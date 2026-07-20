@@ -412,6 +412,9 @@ importers:
       fuzzy:
         specifier: 0.1.3
         version: 0.1.3
+      idb-keyval:
+        specifier: 6.0.3
+        version: 6.0.3
       image-blob-reduce:
         specifier: 3.0.1
         version: 3.0.1

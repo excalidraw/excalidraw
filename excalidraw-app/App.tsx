@@ -965,6 +965,7 @@ const ExcalidrawWrapper = () => {
         fontProviders={fontProviders}
         viewportStatusFrame={viewportStatusFrame}
         userToFollow={userToFollow}
+        // aiEnabled={false}
         onChange={onChange}
         onExport={onExport}
         initialData={initialStatePromiseRef.current.promise}

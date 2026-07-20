@@ -6,6 +6,8 @@ import type { MermaidToExcalidrawResult } from "@excalidraw/mermaid-to-excalidra
 
 import type { RequestError } from "../../errors";
 
+import type { AIRateLimitWarningDescriptor } from "../../aiWarnings";
+
 import type { BinaryFiles } from "../../types";
 
 export type LLMMessage = {
@@ -77,6 +79,12 @@ export interface TTDPersistenceAdapter {
   saveChats(chats: SavedChats): Promise<void>;
 }
 
+export interface TTDTransportAdapter {
+  stream(
+    props: TTTDDialog.OnTextSubmitProps,
+  ): Promise<TTTDDialog.OnTextSubmitRetValue>;
+}
+
 export interface MermaidToExcalidrawLibProps {
   /** loading state of the (lazy) lib. "error" e.g. while offline */
   status: "loading" | "loaded" | "error";
@@ -127,6 +135,7 @@ export namespace TTTDDialog {
    * return undefined to use default rendering
    */
   export type renderWarning = (
+    warning: AIRateLimitWarningDescriptor,
     chatMessage: TChat.ChatMessage,
   ) => React.ReactNode | undefined;
 

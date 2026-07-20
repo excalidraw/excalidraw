@@ -34,6 +34,19 @@ import { saveFilesToFirebase } from "./firebase";
 
 import type { WS_SUBTYPES } from "../app_constants";
 
+export const INTERMEDIATE_PREVIEW_ELEMENT_KEY = "intermediatePreviewElement";
+
+export const isIntermediatePreviewElement = (
+  element: ExcalidrawElement,
+): boolean => element.customData?.[INTERMEDIATE_PREVIEW_ELEMENT_KEY] === true;
+
+export const getPersistableElements = <TElement extends ExcalidrawElement>(
+  elements: readonly TElement[],
+) =>
+  elements.filter(
+    (element) => !isIntermediatePreviewElement(element),
+  ) as TElement[];
+
 const BACKEND_V2_GET = import.meta.env.VITE_APP_BACKEND_V2_GET_URL;
 const BACKEND_V2_POST = import.meta.env.VITE_APP_BACKEND_V2_POST_URL;
 
