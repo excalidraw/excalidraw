@@ -914,7 +914,7 @@ export const ZoomActions = ({
     {minimapUIEnabled && (
       <div
         className={clsx("minimap-toggle zen-mode-transition", {
-          "layer-ui__wrapper__footer-left--transition-bottom": zenModeEnabled,
+          "transition-bottom": zenModeEnabled,
         })}
       >
         {actionManager.renderAction("minimap")}
