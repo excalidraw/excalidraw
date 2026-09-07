@@ -245,8 +245,8 @@ export class API {
       : never;
     elbowed?: boolean;
     fixedSegments?: FixedSegment[] | null;
-    splitPoints?: T extends "arrow"
-      ? ExcalidrawArrowElement["splitPoints"]
+    splitPoints?: T extends "arrow" | "line"
+      ? ExcalidrawLinearElement["splitPoints"]
       : never;
   }): NonDeleted<
     T extends "arrow" | "line"
@@ -400,6 +400,7 @@ export class API {
             pointFrom<LocalPoint>(100, 100),
           ],
           polygon: rest.polygon,
+          splitPoints: rest.splitPoints ?? null,
         });
         break;
       case "image":
