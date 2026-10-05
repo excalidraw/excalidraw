@@ -39,7 +39,12 @@ export const errorFromException = (error: unknown) =>
       );
 
 /** i18n key of the user-facing copy for an error */
-export const getErrorCopyKey = (error: TTAError, isOffline: boolean) => {
+export const getErrorCopyKey = (
+  error: TTAError,
+  isOffline: boolean,
+  /** the failed request searched the web */
+  webSearch = false,
+) => {
   if (
     isOffline &&
     (error.code === "CONNECTION" || error.code === "INTERRUPTED")
@@ -51,8 +56,10 @@ export const getErrorCopyKey = (error: TTAError, isOffline: boolean) => {
       return "tta.errors.rateLimited";
     case "INVALID_OUTPUT":
       return "tta.errors.invalidOutput";
-    case "TOO_COMPLEX":
-      return "tta.errors.tooComplex";
+    case "TOKEN_LIMIT":
+      return webSearch
+        ? "tta.errors.tokenLimitWebSearch"
+        : "tta.errors.tokenLimit";
     case "CONTENT_FILTERED":
       return "tta.errors.contentFiltered";
     case "PROVIDER":

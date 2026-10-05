@@ -9,6 +9,8 @@ import type { t as translate } from "../../i18n";
 
 export type TTAUIConfig = {
   maxImages: number;
+  /** show the web search toggle */
+  webSearch: boolean;
   /** replaces the default "max N images" hint (e.g. with an upsell) */
   renderImageLimit?: (maxImages: number) => ReactNode;
   /** host content under the empty state (storage notice, BYOK link…) */
@@ -56,6 +58,7 @@ export const IconButton = ({
     className={clsx("tta-icon-btn", className, { "is-active": active })}
     onClick={onClick}
     aria-label={label}
+    aria-pressed={active}
     title={label}
     disabled={disabled}
   >

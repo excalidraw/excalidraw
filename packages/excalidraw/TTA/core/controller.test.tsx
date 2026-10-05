@@ -299,6 +299,37 @@ describe("TTAController", () => {
     await settled();
   });
 
+  it("web search: only when offered, sticky across sends, and retry follows the toggle", async () => {
+    const { controller, requests, push, send, settled } = await setup();
+    controller.toggleWebSearch();
+    expect(controller.getSnapshot().composer.webSearch).toBe(false);
+
+    controller.setWebSearchAvailable(true);
+    controller.toggleWebSearch();
+    send("draw");
+    expect(requests[0].webSearch).toBe(true);
+    expect(controller.getSnapshot().composer.webSearch).toBe(true);
+    push({
+      type: "error",
+      error: { code: "TOKEN_LIMIT", message: "cut off", retryable: true },
+    });
+    await settled();
+
+    // e.g. after a token-limit error suggested turning it off
+    controller.toggleWebSearch();
+    controller.retry(controller.getActiveChat()!.messages[1].id);
+    expect(requests[1].webSearch).toBe(false);
+    expect(controller.getActiveChat()!.messages[0]).not.toHaveProperty(
+      "webSearch",
+    );
+    controller.stop();
+    await settled();
+
+    controller.setWebSearchAvailable(false);
+    controller.toggleWebSearch();
+    expect(controller.getSnapshot().composer.webSearch).toBe(false);
+  });
+
   it("undo this turn brings the previous version back and trims the chat", async () => {
     const { controller, push, send, settled } = await setup();
     send("draw");

@@ -1,6 +1,8 @@
+import { FONT_FAMILY, getLineHeight } from "@excalidraw/common";
 import {
   Scene,
   convertToExcalidrawElements,
+  getCommonBounds,
   getContainerElement,
   isBoundToContainer,
   normalizeElbowArrows,
@@ -124,3 +126,40 @@ export const skeletonsToElements = (
 
 export const isTopLevelElement = (element: ExcalidrawElement) =>
   !(element.type === "text" && element.containerId);
+
+const MODEL_LABEL_FONT_SIZE = 12;
+const MODEL_LABEL_GAP = 8;
+
+/**
+ * Dev builds: appends a small monospace label with the model's name just
+ * above the drawing's top-left. In model coordinates, so it's placed (and
+ * replaced by follow-ups, via the stable `id`) together with the drawing.
+ */
+export const withModelLabel = (
+  skeletons: readonly TTASkeleton[],
+  model: string,
+  id: string,
+): TTASkeleton[] => {
+  const elements = skeletonsToElements(skeletons);
+  if (!elements.length) {
+    return [...skeletons];
+  }
+  const [minX, minY] = getCommonBounds(elements);
+  const fontFamily = FONT_FAMILY["Comic Shanns"];
+  return [
+    ...skeletons,
+    {
+      type: "text",
+      id,
+      x: minX,
+      y:
+        minY -
+        MODEL_LABEL_GAP -
+        MODEL_LABEL_FONT_SIZE * getLineHeight(fontFamily),
+      text: model,
+      fontSize: MODEL_LABEL_FONT_SIZE,
+      fontFamily,
+      strokeColor: "#868e96",
+    },
+  ];
+};

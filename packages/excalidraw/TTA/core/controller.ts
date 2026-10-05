@@ -1,10 +1,11 @@
-import { randomId } from "@excalidraw/common";
+import { isDevEnv, randomId } from "@excalidraw/common";
 
 import { errorFromException, ttaError } from "./errors";
 import {
   TTA_COPY_KEY,
   TTA_GENERATION_KEY,
   skeletonsToElements,
+  withModelLabel,
 } from "./convert";
 import {
   CanvasDraft,
@@ -39,7 +40,12 @@ export type TTAState = {
   /** single-flight: at most one generation, in any chat */
   generation: { chatId: string; messageId: string } | null;
   quota: TTAQuota | null;
-  composer: { text: string; images: readonly TTAComposerImage[] };
+  composer: {
+    text: string;
+    images: readonly TTAComposerImage[];
+    /** sticky across sends; only ever on while web search is available */
+    webSearch: boolean;
+  };
 };
 
 type Inflight = {
@@ -120,12 +126,13 @@ export class TTAController {
     view: "chat",
     generation: null,
     quota: null,
-    composer: { text: "", images: [] },
+    composer: { text: "", images: [], webSearch: false },
   };
   private readonly listeners = new Set<() => void>();
   private inflight: Inflight | null = null;
   private readonly persistTimers = new Map<string, number>();
   private mounted = false;
+  private webSearchAvailable = false;
   private hydrating: Promise<void> | null = null;
 
   constructor(
@@ -248,6 +255,22 @@ export class TTAController {
 
   // ---------------------------------------------------------------------------
   // composer & navigation
+
+  /** whether the host offers web search (`<TTA webSearch>`) */
+  setWebSearchAvailable(available: boolean) {
+    this.webSearchAvailable = available;
+    if (!available && this.state.composer.webSearch) {
+      this.set({ composer: { ...this.state.composer, webSearch: false } });
+    }
+  }
+
+  toggleWebSearch = () =>
+    this.set({
+      composer: {
+        ...this.state.composer,
+        webSearch: this.webSearchAvailable && !this.state.composer.webSearch,
+      },
+    });
 
   setComposerText = (text: string) =>
     this.set({ composer: { ...this.state.composer, text } });
@@ -405,6 +428,7 @@ export class TTAController {
   send = (): boolean => {
     const text = this.state.composer.text.trim();
     const images = this.state.composer.images.map((image) => image.dataURL);
+    const { webSearch } = this.state.composer;
     if ((!text && !images.length) || !this.canGenerate()) {
       return false;
     }
@@ -427,6 +451,7 @@ export class TTAController {
       createdAt: now(),
       text,
       ...(images.length ? { images } : {}),
+      ...(webSearch ? { webSearch } : {}),
     };
     const assistant = this.newAssistant();
     const history = chat.messages
@@ -439,7 +464,7 @@ export class TTAController {
       updatedAt: now(),
       messages: [...c.messages, user, assistant],
     }));
-    this.set({ composer: { text: "", images: [] } });
+    this.set({ composer: { text: "", images: [], webSearch } });
     this.run(
       chat.id,
       assistant.id,
@@ -449,6 +474,7 @@ export class TTAController {
         prompt: text,
         ...(images.length ? { images } : {}),
         history,
+        webSearch,
         chatMeta: chat.meta,
       },
       baselineTag,
@@ -481,11 +507,19 @@ export class TTAController {
       .slice(-HISTORY_PROMPTS)
       .map((m) => ({ prompt: m.text }));
     const regenerate = message.status.kind === "done";
+    // the current toggle, not the original's: a token-limit error suggests
+    // turning web search off and retrying
+    const { webSearch } = this.state.composer;
+    const { webSearch: _webSearch, ...prompt } = user;
     const baselineTag = this.currentCanvasTag(chat);
     this.updateChat(chat.id, (c) => ({
       ...c,
       updatedAt: now(),
-      messages: [...c.messages.slice(0, index), assistant],
+      messages: [
+        ...c.messages.slice(0, index - 1),
+        webSearch ? { ...prompt, webSearch } : prompt,
+        assistant,
+      ],
     }));
     this.run(
       chat.id,
@@ -496,6 +530,7 @@ export class TTAController {
         prompt: user.text,
         ...(user.images ? { images: user.images } : {}),
         history,
+        webSearch,
         retry: {
           reason: regenerate ? "user_not_happy" : "generation_error",
           avoidSimilarity: regenerate,
@@ -603,7 +638,7 @@ export class TTAController {
     const startedAt = now();
     const current = new Map<string, TTASkeleton>();
     let outcome:
-      | { kind: "done"; finishReason?: string | null }
+      | { kind: "done"; finishReason?: string | null; model?: string }
       | { kind: "error"; error: TTAError }
       | null = null;
 
@@ -662,7 +697,11 @@ export class TTAController {
             this.set({ quota: event.quota });
             break;
           case "done":
-            outcome = { kind: "done", finishReason: event.finishReason };
+            outcome = {
+              kind: "done",
+              finishReason: event.finishReason,
+              model: event.model,
+            };
             break;
           case "error":
             outcome = { kind: "error", error: event.error };
@@ -690,7 +729,13 @@ export class TTAController {
     let kept = false;
     try {
       if (outcome?.kind === "done" && skeletons.length) {
-        kept = draft.commit(skeletons, { complete: true, select: true });
+        kept = draft.commit(
+          // the label isn't part of the result (not stored on the message)
+          outcome.model && isDevEnv()
+            ? withModelLabel(skeletons, outcome.model, `${chatId}-model`)
+            : skeletons,
+          { complete: true, select: true },
+        );
       } else if (outcome?.kind === "done") {
         draft.revert();
       } else {

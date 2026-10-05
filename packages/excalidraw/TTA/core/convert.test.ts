@@ -5,14 +5,14 @@ import {
   isTextElement,
   measureText,
 } from "@excalidraw/element";
-import { getFontString } from "@excalidraw/common";
+import { FONT_FAMILY, getFontString } from "@excalidraw/common";
 
 import type {
   ExcalidrawTextElement,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { skeletonsToElements } from "./convert";
+import { skeletonsToElements, withModelLabel } from "./convert";
 
 import type { TTASkeleton } from "./types";
 
@@ -461,5 +461,27 @@ describe("skeletonsToElements", () => {
     const text = copy.find((element) => element.type === "text")!;
     const rect = copy.find((element) => element.type === "rectangle")!;
     expect((text as any).containerId).toBe(rect.id);
+  });
+});
+
+describe("withModelLabel", () => {
+  it("puts a monospace label just above the drawing's top-left", () => {
+    const skeletons: TTASkeleton[] = [
+      { type: "rectangle", id: "a", x: 100, y: 200, width: 80, height: 40 },
+      { type: "ellipse", id: "b", x: 50, y: 300, width: 80, height: 40 },
+    ];
+    const result = withModelLabel(skeletons, "some-model", "label");
+    expect(result.slice(0, 2)).toEqual(skeletons);
+
+    const elements = skeletonsToElements(result);
+    const label = getById(elements, "label") as ExcalidrawTextElement;
+    expect(label).toMatchObject({
+      type: "text",
+      text: "some-model",
+      fontFamily: FONT_FAMILY["Comic Shanns"],
+      x: 50,
+    });
+    expect(label.y + label.height).toBeLessThan(200);
+    expect(label.y + label.height).toBeGreaterThan(180);
   });
 });

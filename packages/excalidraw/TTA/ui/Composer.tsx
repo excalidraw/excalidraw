@@ -6,6 +6,7 @@ import { IMAGE_MIME_TYPES, KEYS, MIME_TYPES } from "@excalidraw/common";
 import {
   CloseIcon,
   ImageIcon,
+  globeIcon,
   SendIcon,
   playerStopFilledIcon,
 } from "../../components/icons";
@@ -50,7 +51,7 @@ export const Composer = ({
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) => {
   const { t } = useI18n();
-  const { text, images } = state.composer;
+  const { text, images, webSearch } = state.composer;
   const [imageLimitHit, setImageLimitHit] = useState(false);
   const now = useNow(false);
   const generating = Boolean(state.generation);
@@ -223,6 +224,15 @@ export const Composer = ({
             disabled={quotaExhausted}
             onClick={openImagePicker}
           />
+          {config.webSearch && (
+            <IconButton
+              icon={globeIcon}
+              label={t("tta.composer.webSearch")}
+              active={webSearch}
+              disabled={quotaExhausted}
+              onClick={controller.toggleWebSearch}
+            />
+          )}
           <span className="tta-composer__spacer" />
           {generating ? (
             <button

@@ -20,6 +20,12 @@ import type { TTAController, TTAState } from "../core/controller";
 import type { TTAChat, TTAUserMessage } from "../core/types";
 import type { TTAUIProps } from "./common";
 
+/** the user message an assistant message (at `index`) answers */
+const getPrompt = (chat: TTAChat, index: number) => {
+  const message = chat.messages[index - 1];
+  return message?.role === "user" ? message : null;
+};
+
 const EXAMPLES = [
   "tta.empty.examples.flowchart",
   "tta.empty.examples.wireframe",
@@ -296,7 +302,7 @@ const MessageList = ({
       }}
     >
       <div className="tta-list__content" ref={contentRef}>
-        {chat.messages.map((message) =>
+        {chat.messages.map((message, index) =>
           message.role === "user" ? (
             <UserBubble
               key={message.id}
@@ -311,6 +317,7 @@ const MessageList = ({
               isLatest={message.id === latestId}
               isBusy={busy}
               isQuotaExhausted={quotaExhausted}
+              webSearch={Boolean(getPrompt(chat, index)?.webSearch)}
             />
           ),
         )}

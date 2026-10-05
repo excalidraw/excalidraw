@@ -528,6 +528,7 @@ export {
 export type { StreamChunk } from "./components/TTDDialog/utils/TTDStreamFetch";
 export { TTDRateLimitWarningContent } from "./components/TTDDialog/Chat/TTDRateLimitWarningContent";
 export { TTDDefaultTransportAdapter } from "./components/TTDDialog/utils/TTDStreamFetch";
+// TTA is experimental: everything below is subject to change in any release
 export { TTA } from "./TTA/TTA";
 export type { TTAProps } from "./TTA/TTA";
 export { TTAIndexedDBStorage } from "./TTA/core/storage";

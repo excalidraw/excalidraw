@@ -22,6 +22,10 @@ import type { TTAQuota, TTAStorage, TTATransport } from "./core/types";
 import type { TTAUIConfig } from "./ui/common";
 import type { ReactNode } from "react";
 
+/**
+ * @experimental `<TTA>` and its props, transport and storage contracts are
+ * subject to change in any release.
+ */
 export type TTAProps = {
   /** how generations reach the AI server (e.g. `createLegacyTTATransport`) */
   transport: TTATransport;
@@ -29,6 +33,9 @@ export type TTAProps = {
   storage?: TTAStorage;
   /** images per prompt (default 4) */
   maxImages?: number;
+  /** offer a web search toggle in the composer (default false; the server
+   * must support it) */
+  webSearch?: boolean;
   /** replaces the default "max N images" hint (e.g. with an upsell) */
   renderImageLimit?: (maxImages: number) => ReactNode;
   /** host content under the empty state (storage notice, BYOK link…) */
@@ -78,10 +85,16 @@ const TTATabTrigger = () => {
   );
 };
 
+// one element for every render: tunnel-rat re-appends an `In`'s children
+// whenever they change, so re-creating it would move the trigger behind the
+// host's own triggers each time TTA re-renders (e.g. on resize)
+const TAB_TRIGGER = <TTATabTrigger />;
+
 const TTAInner = ({
   transport,
   storage = TTAIndexedDBStorage,
   maxImages = 4,
+  webSearch = false,
   renderImageLimit,
   renderWelcome,
   renderQuotaExhausted,
@@ -98,6 +111,10 @@ const TTAInner = ({
   }, [controller, transport]);
 
   useEffect(() => {
+    controller.setWebSearchAvailable(webSearch);
+  }, [controller, webSearch]);
+
+  useEffect(() => {
     controller.mount();
     return () => controller.unmount();
   }, [controller]);
@@ -105,11 +122,18 @@ const TTAInner = ({
   const config = useMemo<TTAUIConfig>(
     () => ({
       maxImages,
+      webSearch,
       renderImageLimit,
       renderWelcome,
       renderQuotaExhausted,
     }),
-    [maxImages, renderImageLimit, renderWelcome, renderQuotaExhausted],
+    [
+      maxImages,
+      webSearch,
+      renderImageLimit,
+      renderWelcome,
+      renderQuotaExhausted,
+    ],
   );
 
   // no phone UI yet (the sidebar is a full-screen overlay there)
@@ -124,9 +148,7 @@ const TTAInner = ({
       <TTATriggerTunnel.In>
         <TTAPill controller={controller} />
       </TTATriggerTunnel.In>
-      <DefaultSidebar.TabTriggers>
-        <TTATabTrigger />
-      </DefaultSidebar.TabTriggers>
+      <DefaultSidebar.TabTriggers>{TAB_TRIGGER}</DefaultSidebar.TabTriggers>
       <DefaultSidebarTabsTunnel.In>
         <Sidebar.Tab tab={AI_SIDEBAR_TAB} className="tta-tab">
           <TTAPanel controller={controller} config={config} />
@@ -139,6 +161,9 @@ const TTAInner = ({
 /**
  * AI chat ("text to anything") as a DefaultSidebar tab plus a footer pill.
  * Mount it as a child of `<Excalidraw>`.
+ *
+ * @experimental subject to change in any release (API, props, transport and
+ * storage contracts, persisted chat shape).
  */
 export const TTA = (props: TTAProps) => {
   const app = useApp();

@@ -341,6 +341,8 @@ export const AIComponents = ({
       <TTA
         transport={ttaTransport}
         maxImages={1}
+        // TODO: E+ only once the OSS server stops offering it
+        webSearch
         renderWelcome={renderTTAWelcome}
         renderImageLimit={renderTTAImageLimit}
         renderQuotaExhausted={renderTTAQuotaExhausted}

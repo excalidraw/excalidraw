@@ -12,7 +12,8 @@ export type TTAMeta = Record<string, unknown>;
 export type TTAErrorCode =
   | "RATE_LIMITED"
   | "INVALID_OUTPUT"
-  | "TOO_COMPLEX"
+  /** the model used up its output tokens (thinking included) */
+  | "TOKEN_LIMIT"
   | "CONTENT_FILTERED"
   | "PROVIDER"
   | "BAD_REQUEST"
@@ -36,6 +37,8 @@ export type TTAUserMessage = {
   createdAt: number;
   text: string;
   images?: string[];
+  /** sent with web search on (a retry asks for it again) */
+  webSearch?: true;
 };
 
 export type TTAAssistantStatus =
@@ -97,6 +100,8 @@ export type TTAGenerateRequest = {
   images?: string[];
   /** prior prompts of the chat, oldest first */
   history: { prompt: string }[];
+  /** let the model search the web */
+  webSearch?: boolean;
   retry?: {
     reason: "user_not_happy" | "generation_error";
     avoidSimilarity?: boolean;
@@ -114,7 +119,13 @@ export type TTAStreamEvent =
   | { type: "remove"; ids: string[] }
   | { type: "meta"; chat?: TTAMeta; message?: TTAMeta }
   | { type: "quota"; quota: TTAQuota }
-  | { type: "done"; finishReason?: string | null }
+  | {
+      type: "done";
+      finishReason?: string | null;
+      /** the model that generated the result — development servers send it,
+       * and dev builds label the drawing with it */
+      model?: string;
+    }
   | { type: "error"; error: TTAError };
 
 export interface TTATransport {

@@ -121,7 +121,7 @@ export const createMockTTATransport = (): TTATransport => {
         chat: { mockChatId: request.chatId },
         message: { mockSpecId: request.messageId },
       };
-      yield { type: "done", finishReason: "stop" };
+      yield { type: "done", finishReason: "stop", model: "tta-mock" };
     },
 
     async truncate({ chatMeta, keepThrough }) {

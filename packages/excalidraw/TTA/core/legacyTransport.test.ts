@@ -68,7 +68,12 @@ describe("legacy TTA transport", () => {
         "[DONE]",
       ]),
     );
-    expect(payload).toEqual({ prompt: "draw a flowchart", chatId: null });
+    // explicit: the server keeps web search on when the flag is absent
+    expect(payload).toEqual({
+      prompt: "draw a flowchart",
+      chatId: null,
+      webSearch: false,
+    });
     expect(events).toEqual([
       {
         type: "meta",
@@ -108,6 +113,7 @@ describe("legacy TTA transport", () => {
     expect(neverSucceeded.payload).toEqual({
       prompt: "draw a flowchart",
       chatId: "srv-chat",
+      webSearch: false,
       retry: { reason: "generation_error", avoidSimilarity: false },
     });
 
@@ -144,6 +150,21 @@ describe("legacy TTA transport", () => {
     expect(events.at(-1)).toMatchObject({
       type: "error",
       error: { code: "INTERRUPTED", retryable: true },
+    });
+  });
+
+  it("maps a token-limit stream error to TOKEN_LIMIT", async () => {
+    const { events } = await collect(
+      sse([
+        {
+          type: "error",
+          error: { code: 422, reason: "token_limit", message: "cut off" },
+        },
+      ]),
+    );
+    expect(events.at(-1)).toMatchObject({
+      type: "error",
+      error: { code: "TOKEN_LIMIT", retryable: true },
     });
   });
 

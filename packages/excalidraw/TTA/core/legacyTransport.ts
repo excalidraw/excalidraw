@@ -40,8 +40,13 @@ type LegacyChunk =
       chatId?: string;
       turnId?: string;
       messageId?: string;
+      /** development servers only */
+      model?: string;
     }
-  | { type: "error"; error: { code?: number; message?: string } };
+  | {
+      type: "error";
+      error: { code?: number; message?: string; reason?: "token_limit" };
+    };
 
 export type TTALegacyStreamRequest = {
   method: "POST";
@@ -122,6 +127,8 @@ export const createLegacyTTATransport = (
           prompt: request.prompt,
           ...(request.images?.length ? { images: request.images } : {}),
           chatId: serverChatId ?? null,
+          // explicit: the server keeps web search on when it's absent
+          webSearch: Boolean(request.webSearch),
           ...(request.retry
             ? {
                 retry: {
@@ -223,14 +230,20 @@ export const createLegacyTTATransport = (
                   : {}),
               },
             };
-            yield { type: "done", finishReason: chunk.finishReason };
+            yield {
+              type: "done",
+              finishReason: chunk.finishReason,
+              ...(chunk.model ? { model: chunk.model } : {}),
+            };
             return;
           }
           case "error":
             yield {
               type: "error",
               error:
-                typeof chunk.error?.code === "number"
+                chunk.error?.reason === "token_limit"
+                  ? ttaError("TOKEN_LIMIT", chunk.error.message ?? "")
+                  : typeof chunk.error?.code === "number"
                   ? errorFromHttpStatus(
                       chunk.error.code,
                       chunk.error.message ?? "",

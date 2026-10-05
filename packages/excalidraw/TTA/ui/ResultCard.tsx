@@ -60,12 +60,15 @@ export const ResultCard = ({
   isLatest,
   isBusy,
   isQuotaExhausted,
+  webSearch,
 }: {
   controller: TTAController;
   message: TTAAssistantMessage;
   isLatest: boolean;
   isBusy: boolean;
   isQuotaExhausted: boolean;
+  /** the prompt was sent with web search on */
+  webSearch: boolean;
 }) => {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -127,6 +130,7 @@ export const ResultCard = ({
             getErrorCopyKey(
               status.error,
               typeof navigator !== "undefined" && !navigator.onLine,
+              webSearch,
             ),
           )}
         </span>
