@@ -8,7 +8,6 @@ import {
   IV_LENGTH_BYTES,
 } from "@excalidraw/excalidraw/data/encryption";
 import { serializeAsJSON } from "@excalidraw/excalidraw/data/json";
-import { isIntermediatePreviewElement } from "@excalidraw/excalidraw/TTA/insertAISkeletons";
 import { isInitializedImageElement } from "@excalidraw/element";
 import { t } from "@excalidraw/excalidraw/i18n";
 import { bytesToHexString } from "@excalidraw/common";
@@ -34,19 +33,6 @@ import { encodeFilesForUpload } from "./FileManager";
 import { saveFilesToFirebase } from "./firebase";
 
 import type { WS_SUBTYPES } from "../app_constants";
-
-export { isIntermediatePreviewElement };
-
-/**
- * Filters out TTA intermediate streaming-preview elements — real scene
- * elements that must never be persisted (tta_rewrite_final.md §2.4/N3).
- */
-export const getPersistableElements = <TElement extends ExcalidrawElement>(
-  elements: readonly TElement[],
-) =>
-  elements.filter(
-    (element) => !isIntermediatePreviewElement(element),
-  ) as TElement[];
 
 const BACKEND_V2_GET = import.meta.env.VITE_APP_BACKEND_V2_GET_URL;
 const BACKEND_V2_POST = import.meta.env.VITE_APP_BACKEND_V2_POST_URL;

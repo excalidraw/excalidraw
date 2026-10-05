@@ -15,11 +15,13 @@ type TunnelsContextValue = {
   FooterCenterTunnel: Tunnel;
   DefaultSidebarTriggerTunnel: Tunnel;
   DefaultSidebarTabTriggersTunnel: Tunnel;
+  /** tab panels injected into the DefaultSidebar (e.g. the AI tab) */
+  DefaultSidebarTabsTunnel: Tunnel;
   OverwriteConfirmDialogTunnel: Tunnel;
   TTDDialogTriggerTunnel: Tunnel;
   /** host-registered `<Region.Item>`s */
   regions: RegionRegistry;
-  TTADialogTriggerTunnel: Tunnel;
+  TTATriggerTunnel: Tunnel;
   // this can be removed once we create jotai stores per each editor
   // instance
   tunnelsJotai: ReturnType<typeof createIsolation>;
@@ -42,10 +44,11 @@ export const useInitializeTunnels = () => {
       FooterCenterTunnel: tunnel(),
       DefaultSidebarTriggerTunnel: tunnel(),
       DefaultSidebarTabTriggersTunnel: tunnel(),
+      DefaultSidebarTabsTunnel: tunnel(),
       OverwriteConfirmDialogTunnel: tunnel(),
       TTDDialogTriggerTunnel: tunnel(),
       regions: new RegionRegistry(),
-      TTADialogTriggerTunnel: tunnel(),
+      TTATriggerTunnel: tunnel(),
       tunnelsJotai,
     };
   }, []);

@@ -1,10 +1,9 @@
 import clsx from "clsx";
-import React, { useEffect, useState } from "react";
+import React from "react";
 
 import {
   CLASSES,
   DEFAULT_SIDEBAR,
-  Debug,
   TOOL_TYPE,
   arrayToMap,
   capitalizeString,
@@ -783,44 +782,6 @@ const LayerUI = ({
     editorInterface.canFitSidebar
   );
 
-  const [dockedSidebarWidthPx, setDockedSidebarWidthPx] = useState(0);
-
-  useEffect(() => {
-    if (
-      typeof document === "undefined" ||
-      typeof window === "undefined" ||
-      !isSidebarDockedAndFits
-    ) {
-      setDockedSidebarWidthPx(0);
-      return;
-    }
-
-    const sidebarEl = document.querySelector<HTMLElement>(".sidebar");
-    if (!sidebarEl) {
-      setDockedSidebarWidthPx(0);
-      return;
-    }
-
-    const updateWidth = () => {
-      const width = sidebarEl.getBoundingClientRect().width;
-      setDockedSidebarWidthPx(Number.isFinite(width) ? width : 0);
-    };
-
-    updateWidth();
-
-    const resizeObserver =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(updateWidth);
-    resizeObserver?.observe(sidebarEl);
-
-    window.addEventListener("resize", updateWidth);
-    return () => {
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", updateWidth);
-    };
-  }, [isSidebarDockedAndFits]);
-
   const layerUIJSX = (
     <>
       {/* ------------------------- tunneled UI ---------------------------- */}
@@ -1006,9 +967,12 @@ const LayerUI = ({
             style={
               isSidebarDockedAndFits
                 ? {
-                    width: dockedSidebarWidthPx
-                      ? `calc(100% - ${dockedSidebarWidthPx}px)`
-                      : `calc(100% - var(--right-sidebar-width))`,
+                    // flush against the sidebar's visible edge (like the
+                    // canvas underneath), not the --right-sidebar-width
+                    // column it reserves — the 8px difference is the
+                    // sidebar's own outer margin, which would otherwise be
+                    // a dead gap between the UI area and the sidebar
+                    width: `calc(100% - (var(--right-sidebar-width) - var(--space-factor) * 2))`,
                   }
                 : {}
             }

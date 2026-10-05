@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import {
   DiagramToCodePlugin,
@@ -6,8 +6,8 @@ import {
   getNonDeletedElements,
   getTextFromElements,
   parseSSEStream,
-  TTADialog,
-  TTADefaultTransportAdapter,
+  TTA,
+  createLegacyTTATransport,
   TTDDefaultTransportAdapter,
   TTDDialog,
   TTDStreamFetch,
@@ -19,13 +19,16 @@ import {
 import Trans from "@excalidraw/excalidraw/components/Trans";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import { getDataURL } from "@excalidraw/excalidraw/data/blob";
-import { formatTimeToHourMinute, safelyParseJSON } from "@excalidraw/common";
+import { safelyParseJSON } from "@excalidraw/common";
 
 import type { StreamChunk } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { cacheMermaidChunks } from "../data/cacheMermaidChunks";
 import { TTDIndexedDBAdapter } from "../data/TTDStorage";
+
+import { MockControls, isTTAMockEnabled } from "./tta-mock/MockControls";
+import { createMockTTATransport } from "./tta-mock/mockTransport";
 
 import "./AI.scss";
 
@@ -84,58 +87,14 @@ const ttdTransport = new TTDDefaultTransportAdapter({
     `${AI_BACKEND_BASE_URL}/v1/ai/text-to-diagram/chat-streaming`,
   ),
 });
-const ttaTransport = new TTADefaultTransportAdapter({
-  stream: postJson(`${AI_BACKEND_BASE_URL}/v1/ai/tta/generate/stream`),
-  truncate: postJsonWithoutSignal(
-    `${AI_BACKEND_BASE_URL}/v1/ai/tta/chat/truncate`,
-  ),
-});
-
-const TTASystemRateLimitWarning = ({
-  title,
-  timestamp,
-  children,
-}: {
-  title: string;
-  timestamp: string;
-  children: ReactNode;
-}) => (
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "flex-start",
-      width: "100%",
-      paddingBottom: "0.5rem",
-    }}
-  >
-    <div
-      style={{
-        maxWidth: "80%",
-        minWidth: "6rem",
-        padding: "0.75rem 1rem",
-        borderRadius: "var(--border-radius-md)",
-        background: "var(--color-warning)",
-        color: "var(--color-warning-color)",
-        boxShadow: "var(--chat-msg-shadow)",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "1rem",
-          marginBottom: "0.5rem",
-          fontSize: "0.75rem",
-        }}
-      >
-        <span style={{ fontWeight: 600 }}>{title}</span>
-        <span style={{ fontSize: "0.625rem" }}>{timestamp}</span>
-      </div>
-      <div style={{ fontFamily: "monospace" }}>{children}</div>
-    </div>
-  </div>
-);
+const ttaTransport = isTTAMockEnabled()
+  ? createMockTTATransport()
+  : createLegacyTTATransport({
+      stream: postJson(`${AI_BACKEND_BASE_URL}/v1/ai/tta/generate/stream`),
+      truncate: postJsonWithoutSignal(
+        `${AI_BACKEND_BASE_URL}/v1/ai/tta/chat/truncate`,
+      ),
+    });
 
 const TTAWelcomeScreen = () => {
   const { t } = useI18n();
@@ -143,30 +102,27 @@ const TTAWelcomeScreen = () => {
 
   return (
     <>
-      <div className="tta-chat-empty-tagline">
-        {t("ai.chat.emptyState.guidance")}
-      </div>
       <div className="tta-chat-empty-storage-notice">
-        {t("ai.chat.emptyState.storageNotice")}{" "}
+        {t("tta.app.storageNotice")}{" "}
         <button
           type="button"
           className="tta-chat-empty-storage-notice__more"
           onClick={() => setIsStorageInfoDialogOpen(true)}
         >
-          {t("ai.chat.emptyState.seeMore")}
+          {t("tta.app.seeMore")}
         </button>
       </div>
 
       {isStorageInfoDialogOpen && (
         <Dialog
-          title={t("ai.chat.emptyState.storageDialog.title")}
+          title={t("tta.app.storageDialog.title")}
           size="small"
           onCloseRequest={() => setIsStorageInfoDialogOpen(false)}
         >
           <div className="tta-chat-empty-storage-dialog">
             <p>
               <Trans
-                i18nKey="ai.chat.emptyState.storageDialog.description"
+                i18nKey="tta.app.storageDialog.description"
                 link={(el) => (
                   <a
                     target="_blank"
@@ -193,6 +149,36 @@ const TTAWelcomeScreen = () => {
   );
 };
 
+const renderTTAWelcome = () => <TTAWelcomeScreen />;
+
+const renderTTAImageLimit = () => (
+  <Trans
+    i18nKey="tta.app.imageLimit"
+    link={(el) => (
+      <a
+        target="_blank"
+        rel="noopener"
+        href={`${
+          import.meta.env.VITE_APP_PLUS_LP
+        }/plus?utm_source=excalidraw&utm_medium=app&utm_content=ttt-imageLimit#excalidraw-redirect`}
+      >
+        {el}
+      </a>
+    )}
+  />
+);
+
+const TTAQuotaUpsell = () => {
+  const { t } = useI18n();
+  return (
+    <a target="_blank" rel="noopener" href={TTA_LIMIT_UPSELL_URL}>
+      {t("tta.app.upgrade")}
+    </a>
+  );
+};
+
+const renderTTAQuotaExhausted = () => <TTAQuotaUpsell />;
+
 export const AIComponents = ({
   excalidrawAPI,
 }: {
@@ -206,7 +192,6 @@ export const AIComponents = ({
       }
     },
   );
-  const { t } = useI18n();
 
   return (
     <>
@@ -353,44 +338,14 @@ export const AIComponents = ({
         persistenceAdapter={TTDIndexedDBAdapter}
       />
 
-      <TTADialog
-        transportAdapter={ttaTransport}
+      <TTA
+        transport={ttaTransport}
         maxImages={1}
-        renderWelcomeScreen={() => <TTAWelcomeScreen />}
-        onMaxImages={() => (
-          <Trans
-            i18nKey="ai.chat.imageLimit"
-            link={(el) => (
-              <a
-                target="_blank"
-                rel="noopener"
-                href={`${
-                  import.meta.env.VITE_APP_PLUS_LP
-                }/plus?utm_source=excalidraw&utm_medium=app&utm_content=ttt-imageLimit#excalidraw-redirect`}
-              >
-                {el}
-              </a>
-            )}
-          />
-        )}
-        renderWarning={(warning, message) => {
-          return (
-            <TTASystemRateLimitWarning
-              title={t("chat.role.system")}
-              timestamp={formatTimeToHourMinute(
-                message.createdAt ?? Date.now(),
-              )}
-            >
-              <TTDRateLimitWarningContent
-                warning={warning}
-                onUpgrade={() => {
-                  window.open(TTA_LIMIT_UPSELL_URL, "_blank", "noopener");
-                }}
-              />
-            </TTASystemRateLimitWarning>
-          );
-        }}
+        renderWelcome={renderTTAWelcome}
+        renderImageLimit={renderTTAImageLimit}
+        renderQuotaExhausted={renderTTAQuotaExhausted}
       />
+      {isTTAMockEnabled() && <MockControls />}
     </>
   );
 };

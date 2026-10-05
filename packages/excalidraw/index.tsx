@@ -528,19 +528,16 @@ export {
 export type { StreamChunk } from "./components/TTDDialog/utils/TTDStreamFetch";
 export { TTDRateLimitWarningContent } from "./components/TTDDialog/Chat/TTDRateLimitWarningContent";
 export { TTDDefaultTransportAdapter } from "./components/TTDDialog/utils/TTDStreamFetch";
-export { TTADialog } from "./TTA/TTADialog";
-export { TTAIndexedDBAdapter } from "./TTA/history";
-export { TTADefaultTransportAdapter } from "./TTA/client";
-export { TTAStreamFetch } from "./TTA/client";
-export { TTAWarningMessage } from "./TTA/TTAWarningMessage";
-// TTA canvas tagging: hosts need these to filter intermediate streaming
-// preview elements out of persistence (they are live scene elements that must
-// never be saved — tta_rewrite_final.md §2.4/N3).
-export {
-  isIntermediatePreviewElement,
-  AI_GENERATED_ELEMENTS_KEY,
-  INTERMEDIATE_PREVIEW_ELEMENT_KEY,
-} from "./TTA/insertAISkeletons";
+export { TTA } from "./TTA/TTA";
+export type { TTAProps } from "./TTA/TTA";
+export { TTAIndexedDBStorage } from "./TTA/core/storage";
+// adapter for the current (v1) TTA server wire — goes away with the server
+// rewrite (tta_bible.md §7)
+export { createLegacyTTATransport } from "./TTA/core/legacyTransport";
+export type {
+  TTALegacyFetchers,
+  TTALegacyStreamRequest,
+} from "./TTA/core/legacyTransport";
 export type {
   TTDPersistenceAdapter,
   TTDTransportAdapter,
@@ -553,26 +550,22 @@ export type {
   TTDStreamResponseFetch,
   TTDTransportAdapterConfig,
 } from "./components/TTDDialog/utils/TTDStreamFetch";
-export type { TTADialogProps } from "./TTA/TTADialog";
 export type {
-  TTAStreamFetchOptions,
-  TTAStreamFetchRequest,
-  TTAStreamFetchResult,
-  TTAStreamError,
-  TTAStreamResponseFetch,
-  TTATransportAdapter,
-  TTADefaultTransportAdapterConfig,
-  AIChatTruncateRequest,
-  AIChatTruncateResponse,
-  TTATruncateFetchRequest,
-  TTATruncateResponseFetch,
-} from "./TTA/client";
-export type {
-  TTADialogRenderWelcomeScreen,
-  TTADialogRenderWarning,
-  TTAPersistenceAdapter,
-  ChatConversation as TTAChatConversation,
-} from "./TTA/types";
+  TTAChat,
+  TTAMessage,
+  TTAUserMessage,
+  TTAAssistantMessage,
+  TTAAssistantStatus,
+  TTAError,
+  TTAErrorCode,
+  TTAGenerateRequest,
+  TTAMeta,
+  TTAQuota,
+  TTASkeleton,
+  TTAStorage,
+  TTAStreamEvent,
+  TTATransport,
+} from "./TTA/core/types";
 export type {
   AIRateLimitWarningDescriptor,
   AIRateLimitWarningVariant,

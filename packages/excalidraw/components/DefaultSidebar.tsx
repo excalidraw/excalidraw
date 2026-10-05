@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
 import {
+  AI_SIDEBAR_TAB,
   CANVAS_SEARCH_TAB,
   DEFAULT_SIDEBAR,
   LIBRARY_SIDEBAR_TAB,
@@ -72,9 +73,14 @@ export const DefaultSidebar = Object.assign(
       const appState = useUIAppState();
       const setAppState = useExcalidrawSetAppState();
 
-      const { DefaultSidebarTabTriggersTunnel } = useTunnels();
+      const { DefaultSidebarTabTriggersTunnel, DefaultSidebarTabsTunnel } =
+        useTunnels();
 
-      const isForceDocked = appState.openSidebar?.tab === CANVAS_SEARCH_TAB;
+      // search and the AI chat work with the canvas, so they never cover it
+      // (when the sidebar can't fit, it's still an overlay)
+      const isForceDocked =
+        appState.openSidebar?.tab === CANVAS_SEARCH_TAB ||
+        appState.openSidebar?.tab === AI_SIDEBAR_TAB;
 
       return (
         <Sidebar
@@ -114,6 +120,7 @@ export const DefaultSidebar = Object.assign(
             <Sidebar.Tab tab={CANVAS_SEARCH_TAB}>
               <SearchMenu />
             </Sidebar.Tab>
+            <DefaultSidebarTabsTunnel.Out />
             {children}
           </Sidebar.Tabs>
         </Sidebar>

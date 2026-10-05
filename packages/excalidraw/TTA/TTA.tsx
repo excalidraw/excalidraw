@@ -1,0 +1,149 @@
+import clsx from "clsx";
+import { useEffect, useMemo, useState } from "react";
+
+import { AI_SIDEBAR_TAB, DEFAULT_SIDEBAR } from "@excalidraw/common";
+
+import { useApp, useEditorInterface } from "../components/App";
+import { DefaultSidebar } from "../components/DefaultSidebar";
+import { MagicIcon } from "../components/icons";
+import { Sidebar } from "../components/Sidebar/Sidebar";
+import { useTunnels } from "../context/tunnels";
+import { useUIAppState } from "../context/ui-appState";
+import { useI18n } from "../i18n";
+
+import { TTAController } from "./core/controller";
+import { TTAIndexedDBStorage } from "./core/storage";
+import { useTTAState } from "./ui/common";
+import { TTAPanel } from "./ui/TTAPanel";
+
+import "./TTA.scss";
+
+import type { TTAQuota, TTAStorage, TTATransport } from "./core/types";
+import type { TTAUIConfig } from "./ui/common";
+import type { ReactNode } from "react";
+
+export type TTAProps = {
+  /** how generations reach the AI server (e.g. `createLegacyTTATransport`) */
+  transport: TTATransport;
+  /** where chats are kept; defaults to IndexedDB in this browser */
+  storage?: TTAStorage;
+  /** images per prompt (default 4) */
+  maxImages?: number;
+  /** replaces the default "max N images" hint (e.g. with an upsell) */
+  renderImageLimit?: (maxImages: number) => ReactNode;
+  /** host content under the empty state (storage notice, BYOK link…) */
+  renderWelcome?: () => ReactNode;
+  /** host content shown when the quota is exhausted (e.g. an upsell) */
+  renderQuotaExhausted?: (quota: TTAQuota) => ReactNode;
+};
+
+const TTAPill = ({ controller }: { controller: TTAController }) => {
+  const { t } = useI18n();
+  const app = useApp();
+  const { openSidebar } = useUIAppState();
+  const state = useTTAState(controller);
+  const isOpen =
+    openSidebar?.name === DEFAULT_SIDEBAR.name &&
+    openSidebar.tab === AI_SIDEBAR_TAB;
+  return (
+    <button
+      type="button"
+      className={clsx("tta-pill", { "is-active": isOpen })}
+      aria-expanded={isOpen}
+      onClick={() =>
+        app.api.updateScene({
+          appState: {
+            openSidebar: isOpen
+              ? null
+              : { name: DEFAULT_SIDEBAR.name, tab: AI_SIDEBAR_TAB },
+          },
+        })
+      }
+    >
+      <span className="tta-pill__icon">{MagicIcon}</span>
+      <span>{t("tta.generate")}</span>
+      {state.generation && !isOpen && (
+        <span className="tta-pill__dot" aria-hidden />
+      )}
+    </button>
+  );
+};
+
+const TTATabTrigger = () => {
+  const { t } = useI18n();
+  return (
+    <Sidebar.TabTrigger tab={AI_SIDEBAR_TAB} title={t("tta.tabTitle")}>
+      <span className="tta-tab-trigger">{MagicIcon}</span>
+    </Sidebar.TabTrigger>
+  );
+};
+
+const TTAInner = ({
+  transport,
+  storage = TTAIndexedDBStorage,
+  maxImages = 4,
+  renderImageLimit,
+  renderWelcome,
+  renderQuotaExhausted,
+}: TTAProps) => {
+  const app = useApp();
+  const editorInterface = useEditorInterface();
+  const { TTATriggerTunnel, DefaultSidebarTabsTunnel } = useTunnels();
+  const [controller] = useState(
+    () => new TTAController(app, transport, storage),
+  );
+
+  useEffect(() => {
+    controller.setTransport(transport);
+  }, [controller, transport]);
+
+  useEffect(() => {
+    controller.mount();
+    return () => controller.unmount();
+  }, [controller]);
+
+  const config = useMemo<TTAUIConfig>(
+    () => ({
+      maxImages,
+      renderImageLimit,
+      renderWelcome,
+      renderQuotaExhausted,
+    }),
+    [maxImages, renderImageLimit, renderWelcome, renderQuotaExhausted],
+  );
+
+  // no phone UI yet (the sidebar is a full-screen overlay there)
+  if (editorInterface.formFactor === "phone") {
+    return null;
+  }
+
+  // tunneled content renders at the tunnel's exit, so everything it needs is
+  // passed as props (React context from here wouldn't reach it)
+  return (
+    <>
+      <TTATriggerTunnel.In>
+        <TTAPill controller={controller} />
+      </TTATriggerTunnel.In>
+      <DefaultSidebar.TabTriggers>
+        <TTATabTrigger />
+      </DefaultSidebar.TabTriggers>
+      <DefaultSidebarTabsTunnel.In>
+        <Sidebar.Tab tab={AI_SIDEBAR_TAB} className="tta-tab">
+          <TTAPanel controller={controller} config={config} />
+        </Sidebar.Tab>
+      </DefaultSidebarTabsTunnel.In>
+    </>
+  );
+};
+
+/**
+ * AI chat ("text to anything") as a DefaultSidebar tab plus a footer pill.
+ * Mount it as a child of `<Excalidraw>`.
+ */
+export const TTA = (props: TTAProps) => {
+  const app = useApp();
+  if (app.props.aiEnabled === false) {
+    return null;
+  }
+  return <TTAInner {...props} />;
+};

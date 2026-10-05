@@ -46,8 +46,6 @@ import { FileStatusStore } from "./fileStatusStore";
 import { Locker } from "./Locker";
 import { updateBrowserStateVersion } from "./tabSync";
 
-import { getPersistableElements } from "./index";
-
 const filesStore = createStore("files-db", "files-store");
 
 export const localStorageQuotaExceededAtom = atom(false);
@@ -91,9 +89,7 @@ const saveDataStateToLocalStorage = (
 
     localStorage.setItem(
       STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
-      // like the collab/Firebase path, never persist TTA intermediate
-      // streaming-preview elements (tta_rewrite_final.md §2.4/N3)
-      JSON.stringify(getPersistableElements(getNonDeletedElements(elements))),
+      JSON.stringify(getNonDeletedElements(elements)),
     );
     localStorage.setItem(
       STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,

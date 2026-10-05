@@ -812,89 +812,105 @@
     "delete": "Delete",
     "mmb": "Scroll wheel"
   },
-  "ai": {
-    "input": {
-      "placeholder": "What would you like to create?",
-      "placeholderRefine": "Continue refining your drawing...",
-      "add": "Add",
-      "send": "Send message",
-      "stop": "Stop generation",
-      "maxImages_one": "Only one image per turn is supported.",
-      "maxImages": "Only a maximum of {{maxImages}} images per turn is supported."
+  "tta": {
+    "generate": "Generate",
+    "tabTitle": "AI",
+    "newChat": "New chat",
+    "chats": "Chats",
+    "rename": "Rename",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "more": "More",
+    "untitled": "Untitled chat",
+    "searchChats": "Search chats",
+    "noChats": "No chats yet.",
+    "noChatsMatch": "No chats match your search.",
+    "recent": "Recent",
+    "allChats": "All chats",
+    "deleteChatPrompt": "Delete “{{title}}”?",
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "previous7Days": "Previous 7 days",
+      "older": "Older"
     },
-    "chat": {
-      "preview": "Preview",
-      "untitledChat": "Untitled chat",
-      "history": "History",
-      "keepOpen": "Keep AI sidebar open",
-      "close": "Close AI sidebar",
-      "generatedResult": "Generated result",
-      "attachedImage": "Attached image",
-      "closePreview": "Close preview",
-      "enlargedPreview": "Enlarged AI generated preview",
-      "imageLimit": "Only one image per turn is supported on excalidraw.com. Upgrade to <link>Excalidraw+</link> for more.",
-      "roles": {
-        "you": "You",
-        "assistant": "AI Assistant"
-      },
-      "actions": {
-        "addToCanvas": "Add to canvas",
-        "regenerate": "Regenerate",
-        "delete": "Delete",
-        "retry": "Retry",
-        "rerun": "Run again",
-        "deletePrompt": "Delete this result? This will delete this turn and all later messages, and replace the AI-generated elements on the canvas with the last remaining result.",
-        "deletePromptFirstTurn": "Delete this result? This is the first turn, so this will clear the entire chat and remove AI-generated elements from the canvas."
-      },
-      "emptyState": {
-        "resume": "Continue where you left off",
-        "lastUpdated": "Last updated {{time}}",
-        "guidance": "Create diagrams, wireframes, or anything you want.",
-        "storageNotice": "Your prompts and generations are stored on our servers so you can continue chats later.",
-        "seeMore": "See more.",
-        "storageDialog": {
-          "title": "AI usage",
-          "description": "Your prompts and generated results are saved on our servers so you can pick up your chats anytime.<br></br>We may use content generated on excalidraw.com to help improve our AI in the future. Content created in <link>Excalidraw+</link> will not be used for this purpose."
-        }
-      },
-      "errors": {
-        "rateLimit": "You've exhausted today's free quota. Please try again later or upgrade to Excalidraw Plus.",
-        "serverUnavailable": "The AI server is currently offline or unreachable. Please try again in a moment.",
-        "invalidResult": "The AI response couldn't be rendered. Please regenerate and try again.",
-        "requestFailed": "We couldn't complete this request. Please try again.",
-        "connection": "Connection to the AI service was interrupted. Please retry.",
-        "offline": "You're offline. Please reconnect to the internet and try again.",
-        "deleteFailed": "Couldn't sync the deletion to the server. Deleted messages may reappear when this chat is next loaded.",
-        "supportBanner": "Need help?",
-        "githubIssue": "Open a GitHub issue"
-      },
-      "historyPanel": {
-        "title": "History",
-        "searchPlaceholder": "Search past chats",
-        "noChats": "No chats match your search.",
-        "back": "Go back",
-        "confirm": "Confirm",
-        "cancel": "Cancel",
-        "rename": "Rename",
-        "delete": "Delete",
-        "deletePrompt": "Delete this chat? This will permanently remove it and its messages from your history."
-      },
-      "status": {
-        "thinking": "Thinking...",
-        "finalizing": "Finalizing response...",
-        "completedIn": "Completed in {{time}}",
-        "failedAfter": "Failed after {{time}}",
-        "stoppedAfter": "Stopped after {{time}}",
-        "retrying": "Retrying...",
-        "regenerating": "Regenerating...",
-        "generatedResponse": "Generated response.",
-        "emptyResponse": "(empty response)",
-        "truncatedResponse": "Response was cut short — try a simpler prompt."
-      },
-      "stopReason": {
-        "user": "Generation stopped by user.",
-        "interrupted": "Generation interrupted."
+    "time": {
+      "justNow": "just now",
+      "minutesAgo": "{{count}}m ago",
+      "hoursAgo": "{{count}}h ago",
+      "yesterday": "Yesterday"
+    },
+    "empty": {
+      "title": "Draw with AI",
+      "text": "Describe a diagram, wireframe or anything else — it's drawn right on your canvas.",
+      "examples": {
+        "flowchart": "Flowchart of a user signup process",
+        "wireframe": "Wireframe of a login screen",
+        "mindmap": "Mind map for a product launch",
+        "architecture": "Architecture of a checkout system"
       }
+    },
+    "composer": {
+      "placeholder": "Describe what to draw…",
+      "placeholderFollowUp": "Ask for changes…",
+      "attachImage": "Attach image",
+      "removeImage": "Remove image",
+      "previewImage": "Preview image",
+      "send": "Send",
+      "stop": "Stop",
+      "maxImages_one": "Only one image per prompt.",
+      "maxImages": "Up to {{count}} images per prompt.",
+      "generatingElsewhere": "Generating in “{{title}}”",
+      "view": "View"
+    },
+    "quota": {
+      "left": "{{remaining}} of {{limit}} left today",
+      "resetsIn": "resets in {{hours}}h",
+      "exhausted": "You've used today's {{limit}} generations.",
+      "exhaustedResets": "You've used today's {{limit}} generations. They reset in {{hours}}h."
+    },
+    "result": {
+      "elements": "{{count}} elements",
+      "thinking": "Thinking…",
+      "drawing": "Drawing on canvas…",
+      "stopped": "Stopped",
+      "stoppedKept": "Stopped · {{count}} elements kept",
+      "empty": "No drawing was produced.",
+      "truncated": "The result was cut short — try a simpler prompt.",
+      "keptWithUndo": "Partial result kept on canvas — {{shortcut}} brings back the previous version.",
+      "kept": "Partial result kept on canvas.",
+      "nothingDrawn": "Nothing was drawn — your canvas is unchanged.",
+      "showOnCanvas": "Show on canvas",
+      "addToCanvas": "Add to canvas",
+      "hintOnCanvas": "Click to show on canvas · drag to place a copy",
+      "hintNotOnCanvas": "Click to add to canvas · drag to place it",
+      "regenerate": "Regenerate",
+      "retry": "Retry",
+      "insertCopy": "Add a copy to canvas",
+      "undoTurn": "Undo this turn",
+      "reuse": "Reuse",
+      "reuseTitle": "Put this prompt back in the composer"
+    },
+    "errors": {
+      "offline": "You're offline.",
+      "rateLimited": "You've reached the AI limit for now.",
+      "invalidOutput": "Couldn't produce a valid drawing — try again or rephrase.",
+      "tooComplex": "That's too big to draw in one go — try a simpler prompt.",
+      "contentFiltered": "This request can't be drawn.",
+      "provider": "The AI service ran into a problem.",
+      "badRequest": "The request couldn't be processed.",
+      "connection": "The connection was lost.",
+      "unknown": "Something went wrong."
+    },
+    "app": {
+      "storageNotice": "Your prompts and generations are stored on our servers so you can continue chats later.",
+      "seeMore": "See more.",
+      "storageDialog": {
+        "title": "AI usage",
+        "description": "Your prompts and generated results are saved on our servers so you can pick up your chats anytime.<br></br>We may use content generated on excalidraw.com to help improve our AI in the future. Content created in <link>Excalidraw+</link> will not be used for this purpose."
+      },
+      "imageLimit": "Only one image per prompt on excalidraw.com. Upgrade to <link>Excalidraw+</link> for more.",
+      "upgrade": "Get more with Excalidraw+"
     }
   }
 }

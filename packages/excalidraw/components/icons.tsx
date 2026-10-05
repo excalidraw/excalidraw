@@ -90,7 +90,7 @@ export const PlusPromoIcon = createIcon(
 
 // tabler-icons: book
 export const LibraryIcon = createIcon(
-  <g strokeWidth="1.25">
+  <g strokeWidth="1.5">
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
     <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
     <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
@@ -2083,7 +2083,7 @@ export const laserPointerToolIcon = createIcon(
 );
 
 export const MagicIcon = createIcon(
-  <g stroke="currentColor" fill="none">
+  <g strokeWidth={1.5} stroke="currentColor" fill="none">
     <path stroke="none" d="M0 0h24v24H0z" />
     <path d="M6 21l15 -15l-3 -3l-15 15l3 3" />
     <path d="M15 6l3 3" />
@@ -2564,7 +2564,7 @@ export const sidebarRightIcon = createIcon(
 );
 
 export const messageCircleIcon = createIcon(
-  <g strokeWidth="1.25">
+  <g strokeWidth="1.5">
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
     <path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1" />
   </g>,

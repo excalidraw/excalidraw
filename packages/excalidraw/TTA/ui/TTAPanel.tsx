@@ -1,0 +1,372 @@
+import clsx from "clsx";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import {
+  MagicIcon,
+  PlusIcon,
+  chevronLeftIcon,
+  historyIcon,
+  pencilIcon,
+} from "../../components/icons";
+import { useI18n } from "../../i18n";
+import { getLatestAssistant } from "../core/controller";
+
+import { ChatHistory, ChatRow } from "./ChatHistory";
+import { Composer } from "./Composer";
+import { IconButton, useNow, useTTAState } from "./common";
+import { ResultCard } from "./ResultCard";
+
+import type { TTAController, TTAState } from "../core/controller";
+import type { TTAChat, TTAUserMessage } from "../core/types";
+import type { TTAUIProps } from "./common";
+
+const EXAMPLES = [
+  "tta.empty.examples.flowchart",
+  "tta.empty.examples.wireframe",
+  "tta.empty.examples.mindmap",
+  "tta.empty.examples.architecture",
+] as const;
+
+const Toolbar = ({
+  controller,
+  state,
+  chat,
+  focusComposer,
+}: {
+  controller: TTAController;
+  state: TTAState;
+  chat: TTAChat | null;
+  focusComposer: () => void;
+}) => {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState("");
+
+  if (state.view === "history") {
+    return (
+      <div className="tta-toolbar">
+        <button
+          type="button"
+          className="tta-toolbar__back"
+          onClick={() => {
+            controller.setView("chat");
+            focusComposer();
+          }}
+        >
+          {chevronLeftIcon}
+          <span>{t("tta.chats")}</span>
+        </button>
+        <div className="tta-toolbar__actions">
+          <IconButton
+            icon={PlusIcon}
+            label={t("tta.newChat")}
+            onClick={() => {
+              controller.newChat();
+              focusComposer();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const commit = () => {
+    if (chat) {
+      controller.renameChat(chat.id, title);
+    }
+    setEditing(false);
+  };
+
+  return (
+    <div className="tta-toolbar">
+      {editing && chat ? (
+        <input
+          className="tta-toolbar__title-input"
+          value={title}
+          maxLength={80}
+          autoFocus
+          onChange={(event) => setTitle(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              commit();
+            } else if (event.key === "Escape") {
+              event.stopPropagation();
+              setEditing(false);
+            }
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className={clsx("tta-toolbar__title", { "is-placeholder": !chat })}
+          disabled={!chat}
+          title={chat ? t("tta.rename") : undefined}
+          onClick={() => {
+            if (chat) {
+              setTitle(chat.title);
+              setEditing(true);
+            }
+          }}
+        >
+          <span>
+            {chat ? chat.title || t("tta.untitled") : t("tta.newChat")}
+          </span>
+          {chat && (
+            <span className="tta-toolbar__title-edit">{pencilIcon}</span>
+          )}
+        </button>
+      )}
+      <div className="tta-toolbar__actions">
+        <IconButton
+          icon={historyIcon}
+          label={t("tta.chats")}
+          onClick={() => controller.setView("history")}
+        />
+        <IconButton
+          icon={PlusIcon}
+          label={t("tta.newChat")}
+          disabled={!chat}
+          onClick={() => {
+            controller.newChat();
+            focusComposer();
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+const EmptyState = ({
+  controller,
+  config,
+  state,
+  focusComposer,
+}: TTAUIProps & { state: TTAState; focusComposer: () => void }) => {
+  const { t } = useI18n();
+  const now = useNow(true, 60_000);
+  const recent = useMemo(
+    () =>
+      [...state.chats].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3),
+    [state.chats],
+  );
+  return (
+    <div className="tta-empty">
+      <div className="tta-empty__hero">
+        <div className="tta-empty__icon">{MagicIcon}</div>
+        <div className="tta-empty__title">{t("tta.empty.title")}</div>
+        <div className="tta-empty__text">{t("tta.empty.text")}</div>
+      </div>
+      <div className="tta-chips">
+        {EXAMPLES.map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="tta-chip"
+            onClick={() => {
+              controller.setComposerText(t(key));
+              focusComposer();
+            }}
+          >
+            {t(key)}
+          </button>
+        ))}
+      </div>
+      {!!recent.length && (
+        <div className="tta-recent">
+          <div className="tta-section-head">
+            <span>{t("tta.recent")}</span>
+            <button
+              type="button"
+              className="tta-link"
+              onClick={() => controller.setView("history")}
+            >
+              {t("tta.allChats")}
+            </button>
+          </div>
+          {recent.map((chat) => (
+            <ChatRow
+              key={chat.id}
+              controller={controller}
+              chat={chat}
+              state={state}
+              now={now}
+              compact
+              onOpen={focusComposer}
+            />
+          ))}
+        </div>
+      )}
+      {config.renderWelcome && (
+        <div className="tta-host-slot">{config.renderWelcome()}</div>
+      )}
+    </div>
+  );
+};
+
+const UserBubble = ({
+  controller,
+  message,
+}: {
+  controller: TTAController;
+  message: TTAUserMessage;
+}) => {
+  const { t } = useI18n();
+  return (
+    <div className="tta-user">
+      <div
+        className="tta-user__bubble"
+        title={new Date(message.createdAt).toLocaleString()}
+      >
+        {message.images?.map((image, index) => (
+          <img key={index} src={image} alt="" className="tta-user__image" />
+        ))}
+        {message.text && <div>{message.text}</div>}
+      </div>
+      {message.text && (
+        <button
+          type="button"
+          className="tta-user__reuse"
+          title={t("tta.result.reuseTitle")}
+          onClick={() => controller.setComposerText(message.text)}
+        >
+          {t("tta.result.reuse")}
+        </button>
+      )}
+    </div>
+  );
+};
+
+const MessageList = ({
+  controller,
+  state,
+  chat,
+}: {
+  controller: TTAController;
+  state: TTAState;
+  chat: TTAChat;
+}) => {
+  const listRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
+  const latestId = getLatestAssistant(chat)?.id;
+  const busy = Boolean(state.generation);
+  const quotaExhausted = state.quota !== null && state.quota.remaining <= 0;
+
+  // stay pinned to the bottom while content grows (new turns, thumbnails)
+  useEffect(() => {
+    const list = listRef.current;
+    const content = contentRef.current;
+    if (!list || !content || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (stickRef.current) {
+        list.scrollTop = list.scrollHeight;
+      }
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    stickRef.current = true;
+    const list = listRef.current;
+    if (list) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [chat.id, chat.messages.length]);
+
+  return (
+    <div
+      className="tta-list"
+      ref={listRef}
+      // only the user unsticks (scrolling up); reaching the bottom re-sticks.
+      // Programmatic scrolls racing async growth must not unstick.
+      onWheel={(event) => {
+        if (event.deltaY < 0) {
+          stickRef.current = false;
+        }
+      }}
+      onScroll={(event) => {
+        const el = event.currentTarget;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 8) {
+          stickRef.current = true;
+        }
+      }}
+    >
+      <div className="tta-list__content" ref={contentRef}>
+        {chat.messages.map((message) =>
+          message.role === "user" ? (
+            <UserBubble
+              key={message.id}
+              controller={controller}
+              message={message}
+            />
+          ) : (
+            <ResultCard
+              key={message.id}
+              controller={controller}
+              message={message}
+              isLatest={message.id === latestId}
+              isBusy={busy}
+              isQuotaExhausted={quotaExhausted}
+            />
+          ),
+        )}
+      </div>
+    </div>
+  );
+};
+
+/** the AI sidebar tab's content */
+export const TTAPanel = ({ controller, config }: TTAUIProps) => {
+  const state = useTTAState(controller);
+  const chat = controller.getChat(state.activeChatId);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const focusComposer = () =>
+    requestAnimationFrame(() => inputRef.current?.focus());
+
+  // the tab content remounts whenever the tab is (re)opened
+  useEffect(() => {
+    focusComposer();
+  }, []);
+
+  return (
+    <div className="tta-root">
+      <Toolbar
+        controller={controller}
+        state={state}
+        chat={chat}
+        focusComposer={focusComposer}
+      />
+      {state.view === "history" ? (
+        <ChatHistory
+          controller={controller}
+          state={state}
+          onOpen={focusComposer}
+        />
+      ) : (
+        <>
+          {chat?.messages.length ? (
+            <MessageList controller={controller} state={state} chat={chat} />
+          ) : (
+            <EmptyState
+              controller={controller}
+              config={config}
+              state={state}
+              focusComposer={focusComposer}
+            />
+          )}
+          <Composer
+            controller={controller}
+            config={config}
+            state={state}
+            chat={chat}
+            inputRef={inputRef}
+          />
+        </>
+      )}
+    </div>
+  );
+};

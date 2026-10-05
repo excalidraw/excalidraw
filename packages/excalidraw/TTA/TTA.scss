@@ -1,0 +1,997 @@
+// AI (TTA) sidebar tab + footer pill — editor tokens only (light + dark).
+
+// animatable angle for the streaming card's progress ring
+@property --tta-progress-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.excalidraw {
+  --tta-border: var(--color-surface-low);
+  --tta-bubble: var(--color-surface-low);
+  --tta-muted: var(--text-secondary-color, var(--color-gray-60));
+  --tta-field-bg: #f5f5f9;
+
+  &.theme--dark {
+    --tta-border: var(--color-surface-high);
+    --tta-bubble: var(--color-surface-high);
+    --tta-field-bg: #31303b;
+  }
+
+  // let the chat own the tab's height
+  .sidebar-tabs-root:has(.tta-root) {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .tta-tab {
+    min-height: 0;
+  }
+
+  .tta-root {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--text-primary-color);
+
+    button {
+      font-family: inherit;
+      color: inherit;
+    }
+  }
+
+  // --------------------------------------------------------------- buttons
+
+  .tta-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    color: var(--icon-fill-color);
+    cursor: pointer;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--button-hover-bg);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    &.is-active {
+      color: var(--color-primary);
+      background: var(--color-surface-high);
+    }
+
+    &.is-danger:hover:not(:disabled) {
+      color: var(--color-danger-darkest);
+      background: var(--color-danger-background);
+    }
+  }
+
+  .tta-menu-trigger.dropdown-menu-button {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    --background: transparent;
+    background: transparent;
+
+    &:hover {
+      --background: var(--button-hover-bg);
+    }
+  }
+
+  .tta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 1.875rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--tta-border);
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--button-hover-bg);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    &--primary {
+      border: 0;
+      background: var(--color-primary);
+      color: var(--color-icon-white) !important;
+
+      &:hover:not(:disabled) {
+        background: var(--color-primary-darker);
+      }
+    }
+
+    &--danger {
+      border: 0;
+      background: var(--color-danger-darker);
+      color: #fff !important;
+
+      &:hover:not(:disabled) {
+        background: var(--color-danger-darkest);
+      }
+    }
+  }
+
+  .tta-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-primary) !important;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .tta-dashed {
+    text-decoration: underline dashed;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .tta-spinner {
+    flex: 0 0 auto;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid var(--color-primary-light);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    animation: tta-spin 0.8s linear infinite;
+  }
+
+  @keyframes tta-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  // --------------------------------------------------------------- toolbar
+
+  .tta-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.75rem 0.5rem;
+    min-height: 2.25rem;
+  }
+
+  .tta-toolbar__title,
+  .tta-toolbar__back {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+
+    span:first-of-type {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--button-hover-bg);
+    }
+
+    &.is-placeholder {
+      color: var(--tta-muted) !important;
+      cursor: default;
+    }
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+      flex: 0 0 auto;
+    }
+  }
+
+  .tta-toolbar__back {
+    flex: 0 1 auto;
+    padding-left: 0.25rem;
+  }
+
+  .tta-toolbar__title-edit {
+    opacity: 0;
+    color: var(--tta-muted);
+  }
+
+  .tta-toolbar__title:hover .tta-toolbar__title-edit {
+    opacity: 1;
+  }
+
+  .tta-toolbar__title-input,
+  .tta-row__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--border-radius-md);
+    background: var(--input-bg-color);
+    color: var(--text-primary-color);
+    font: inherit;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .tta-toolbar__actions {
+    display: flex;
+    gap: 0.125rem;
+    margin-left: auto;
+  }
+
+  // --------------------------------------------------------------- empty state
+
+  .tta-empty {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem 0.75rem 0.5rem;
+  }
+
+  .tta-empty__hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.375rem;
+    padding: 0.75rem 0.5rem 0;
+  }
+
+  .tta-empty__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--color-surface-primary-container);
+    color: var(--color-primary);
+    margin-bottom: 0.25rem;
+
+    svg {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
+
+  .tta-empty__title {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .tta-empty__text {
+    font-size: 0.8125rem;
+    color: var(--tta-muted);
+    max-width: 15rem;
+  }
+
+  .tta-chips {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin: 1rem 0 0.25rem;
+  }
+
+  .tta-chip {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--tta-border);
+    border-radius: var(--border-radius-lg);
+    background: transparent;
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--color-primary-light-darker);
+      background: var(--button-hover-bg);
+    }
+  }
+
+  .tta-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 1rem 0.25rem 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--tta-muted);
+  }
+
+  .tta-host-slot {
+    margin: 1.25rem 0.75rem 0.25rem;
+    font-size: 0.6875rem;
+    text-align: center;
+    color: var(--tta-muted);
+  }
+
+  // --------------------------------------------------------------- messages
+
+  .tta-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.25rem 0.75rem 0.75rem;
+  }
+
+  .tta-list__content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+
+    > * {
+      flex-shrink: 0;
+    }
+  }
+
+  .tta-user {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.125rem;
+    margin-top: 0.25rem;
+  }
+
+  .tta-user__bubble {
+    max-width: 85%;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.875rem 0.875rem 0.25rem 0.875rem;
+    background: var(--tta-bubble);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .tta-user__image {
+    display: block;
+    max-width: 100%;
+    max-height: 5rem;
+    border-radius: var(--border-radius-md);
+    margin-bottom: 0.375rem;
+  }
+
+  .tta-user__reuse {
+    padding: 0 0.25rem;
+    border: 0;
+    background: none;
+    font-size: 0.6875rem;
+    color: var(--tta-muted) !important;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+
+    &:hover {
+      color: var(--color-primary) !important;
+    }
+  }
+
+  .tta-user:hover .tta-user__reuse {
+    opacity: 1;
+  }
+
+  .tta-card {
+    border: 1px solid var(--tta-border);
+    border-radius: var(--border-radius-lg);
+    background: var(--island-bg-color);
+    overflow: hidden;
+
+    &.is-error {
+      border-color: var(--color-danger-icon-background);
+    }
+  }
+
+  .tta-card__preview {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem;
+    background: var(--color-surface-mid);
+    border-bottom: 1px solid var(--tta-border);
+    // the card's inner radius, so the hover ring follows its corners
+    border-radius: calc(var(--border-radius-lg) - 1px)
+      calc(var(--border-radius-lg) - 1px) 0 0;
+    cursor: pointer;
+    outline: none;
+
+    &:hover,
+    &:focus-visible {
+      box-shadow: inset 0 0 0 1px var(--color-primary);
+    }
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .tta-card__hint {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--tta-border);
+    border-radius: 999px;
+    background: var(--island-bg-color);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--tta-muted);
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+
+    &.is-on {
+      color: var(--color-primary);
+    }
+  }
+
+  .tta-card__preview:hover .tta-card__hint,
+  .tta-card__preview:focus-visible .tta-card__hint {
+    opacity: 1;
+  }
+
+  .tta-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+
+    svg {
+      display: block;
+    }
+
+    &.is-partial {
+      opacity: 0.7;
+    }
+  }
+
+  .tta-card__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .tta-card__status {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--tta-muted);
+  }
+
+  .tta-status-icon {
+    display: flex;
+    flex: 0 0 auto;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+
+    &.is-ok {
+      color: var(--color-success-text);
+    }
+
+    &.is-error {
+      color: var(--color-danger-darkest);
+    }
+  }
+
+  .tta-card__actions {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .tta-card__note {
+    padding: 0 0.75rem 0.625rem;
+    font-size: 0.75rem;
+    color: var(--tta-muted);
+  }
+
+  .tta-card__cta {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .tta-card--streaming {
+    border-color: var(--color-primary-light-darker);
+    position: relative;
+    // the progress ring sits on the border
+    overflow: visible;
+
+    .tta-card__row {
+      padding-right: 0.75rem;
+    }
+  }
+
+  .tta-card__label {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    b {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .tta-card__meta {
+    font-size: 0.75rem;
+    color: var(--tta-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // a comet arc running around the whole border: a conic gradient on a
+  // ring (content box masked out) laid over the card's 1px border
+  .tta-progress {
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--tta-progress-angle),
+      transparent 0%,
+      transparent 55%,
+      var(--color-primary) 92%,
+      transparent 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    animation: tta-progress 6s linear infinite;
+  }
+
+  @keyframes tta-progress {
+    to {
+      --tta-progress-angle: 360deg;
+    }
+  }
+
+  // --------------------------------------------------------------- composer
+
+  .tta-composer-area {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.75rem 0.75rem;
+  }
+
+  .tta-elsewhere {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--border-radius-md);
+    background: var(--color-surface-mid);
+    font-size: 0.75rem;
+  }
+
+  .tta-elsewhere__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tta-quota-out {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--border-radius-md);
+    background: var(--color-warning);
+    color: var(--color-warning-color);
+    font-size: 0.75rem;
+  }
+
+  .tta-composer {
+    border: 1px solid var(--tta-border);
+    border-radius: 0.75rem;
+    background: var(--input-bg-color);
+    cursor: text;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &:focus-within {
+      border-color: var(--color-primary);
+    }
+
+    &.is-disabled {
+      opacity: 0.6;
+    }
+  }
+
+  .tta-composer__images {
+    display: flex;
+    gap: 0.375rem;
+    padding: 0.5rem 0.5rem 0;
+  }
+
+  .tta-composer__image {
+    position: relative;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--border-radius-md);
+    overflow: hidden;
+    border: 1px solid var(--tta-border);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    button {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      display: flex;
+      width: 1rem;
+      height: 1rem;
+      padding: 2px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.6);
+      color: #fff !important;
+      cursor: pointer;
+
+      svg {
+        width: 100%;
+        height: 100%;
+      }
+    }
+  }
+
+  // outranks the global `.excalidraw textarea:not(...)` input styles
+  .tta-composer .tta-composer__input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.625rem 0.75rem 0.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary-color);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    resize: none;
+    outline: none;
+
+    &::placeholder {
+      color: var(--color-gray-50);
+    }
+  }
+
+  .tta-composer__bar {
+    display: flex;
+    align-items: center;
+    padding: 0.125rem 0.375rem 0.375rem;
+  }
+
+  .tta-composer__spacer {
+    flex: 1;
+  }
+
+  .tta-send {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-lg);
+    background: var(--color-primary);
+    color: var(--color-icon-white) !important;
+    cursor: pointer;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary-darker);
+    }
+
+    &:disabled {
+      background: var(--color-surface-low);
+      color: var(--color-gray-50) !important;
+      cursor: default;
+    }
+
+    &.is-stop {
+      background: var(--text-primary-color);
+      color: var(--island-bg-color) !important;
+
+      svg {
+        width: 0.75rem;
+        height: 0.75rem;
+      }
+    }
+  }
+
+  .tta-hint {
+    padding: 0.375rem 0.25rem 0;
+    font-size: 0.6875rem;
+    color: var(--tta-muted);
+
+    &.is-warn {
+      color: var(--color-warning-darkest);
+    }
+  }
+
+  // --------------------------------------------------------------- history
+
+  .tta-history {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .tta-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    margin: 0 0.75rem 0.25rem;
+    padding: 0 0.625rem;
+    border-radius: var(--border-radius-md);
+    background: var(--tta-field-bg);
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-primary-color);
+      font: inherit;
+      font-size: 0.875rem;
+      outline: none;
+
+      &:focus,
+      &:focus-visible {
+        outline: none;
+        box-shadow: none;
+      }
+    }
+
+    &:focus-within {
+      box-shadow: 0 0 0 1px var(--color-primary);
+    }
+  }
+
+  .tta-search__icon {
+    display: flex;
+    color: var(--tta-muted);
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+
+  .tta-history__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .tta-history__empty {
+    padding: 2rem 0;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: var(--tta-muted);
+  }
+
+  .tta-row {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    border-radius: var(--border-radius-md);
+    cursor: pointer;
+    outline: none;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--button-hover-bg);
+    }
+
+    &.is-active {
+      background: var(--color-surface-high);
+
+      .tta-row__title {
+        font-weight: 600;
+      }
+    }
+
+    &.is-confirm,
+    &.is-rename {
+      display: flex;
+      gap: 0.375rem;
+      cursor: default;
+    }
+
+    &.is-confirm {
+      padding-left: 0.625rem;
+      background: var(--color-danger-background);
+    }
+  }
+
+  .tta-row__thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2rem;
+    border-radius: 0.25rem;
+    background: var(--color-surface-mid);
+    overflow: hidden;
+
+    .tta-thumb {
+      min-height: 0 !important;
+    }
+  }
+
+  .tta-row__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+  }
+
+  .tta-row__meta {
+    display: flex;
+    font-size: 0.6875rem;
+    color: var(--tta-muted);
+    white-space: nowrap;
+  }
+
+  .tta-row__actions {
+    display: none;
+    gap: 0;
+    margin: -0.25rem -0.25rem -0.25rem 0;
+  }
+
+  .tta-row:not(.is-compact):hover {
+    .tta-row__meta {
+      display: none;
+    }
+    .tta-row__actions {
+      display: flex;
+    }
+  }
+
+  .tta-row__confirm-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  // --------------------------------------------------------------- triggers
+
+  .tta-tab-trigger {
+    display: flex;
+
+    svg {
+      width: var(--lg-icon-size);
+      height: var(--lg-icon-size);
+    }
+  }
+
+  .tta-pill__dot {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    animation: tta-pulse 1.2s ease-in-out infinite;
+  }
+
+  .tta-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: var(--lg-button-size);
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--border-radius-lg);
+    background: var(--color-primary);
+    color: var(--color-icon-white);
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &:hover,
+    &.is-active {
+      background: var(--color-primary-darker);
+    }
+
+    .tta-pill__icon {
+      display: flex;
+
+      svg {
+        width: 1rem;
+        height: 1rem;
+      }
+    }
+
+    .tta-pill__dot {
+      top: 6px;
+      right: 6px;
+      background: #fff;
+    }
+  }
+
+  @keyframes tta-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}

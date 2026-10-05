@@ -1,0 +1,89 @@
+// TTA dev mock — demo controls (not part of the design)
+
+.excalidraw {
+  --ttam-border: var(--color-surface-low);
+  --ttam-muted: var(--text-secondary-color, var(--color-gray-60));
+
+  // --------------------------------------------------------------- demo panel
+
+  .ttam-demo {
+    position: fixed;
+    left: 15rem;
+    bottom: 1rem;
+    z-index: var(--zIndex-ui-top, 100);
+    width: 13.5rem;
+    border-radius: var(--border-radius-lg);
+    background: var(--island-bg-color);
+    box-shadow: var(--shadow-island);
+    font-size: 0.75rem;
+    color: var(--text-primary-color);
+    pointer-events: auto;
+    border: 1px dashed var(--color-warning-darker);
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+  }
+
+  .ttam-demo__head {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    background: none;
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-warning-darkest) !important;
+  }
+
+  .ttam-demo__body {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  .ttam-demo__label {
+    margin: 0.5rem 0 0.25rem;
+    color: var(--ttam-muted);
+  }
+
+  .ttam-demo__seg {
+    display: flex;
+    padding: 2px;
+    border-radius: var(--border-radius-md);
+    background: var(--color-surface-low);
+
+    button {
+      flex: 1;
+      padding: 0.25rem 0;
+      border: 0;
+      border-radius: 0.25rem;
+      background: none;
+      font-size: 0.6875rem;
+
+      &.is-on {
+        background: var(--island-bg-color);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+        font-weight: 700;
+      }
+    }
+  }
+
+  .ttam-demo__reset {
+    width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.375rem;
+    border: 1px solid var(--ttam-border);
+    border-radius: var(--border-radius-md);
+    background: none;
+  }
+
+  .ttam-demo__tips {
+    margin-top: 0.5rem;
+    font-size: 0.6875rem;
+    color: var(--ttam-muted);
+  }
+}
