@@ -7,6 +7,7 @@ import {
   findLastIndex,
   getUpdatedTimestamp,
   isTestEnv,
+  TTA_DRAFT_KEY,
 } from "@excalidraw/common";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
@@ -84,6 +85,17 @@ export type OnDuplicateData = {
   >;
 };
 
+/** without TTA's transient preview marker (for copies leaving the scene) */
+export const withoutDraftMarker = <T extends ExcalidrawElement>(
+  element: T,
+): T => {
+  if (!element.customData?.[TTA_DRAFT_KEY]) {
+    return element;
+  }
+  const { [TTA_DRAFT_KEY]: _marker, ...customData } = element.customData;
+  return { ...element, customData };
+};
+
 /**
  * Duplicate an element, often used in the alt-drag operation.
  * Note that this method has gotten a bit complicated since the
@@ -104,6 +116,10 @@ export const duplicateElement = <TElement extends ExcalidrawElement>(
   randomizeSeed?: boolean,
 ): Readonly<TElement> => {
   const copy = deepCopyElement(element);
+  if (copy.customData?.[TTA_DRAFT_KEY]) {
+    // a copy of a streaming preview is the user's own element
+    delete copy.customData[TTA_DRAFT_KEY];
+  }
 
   if (isTestEnv()) {
     __test__defineOrigId(copy, element.id);

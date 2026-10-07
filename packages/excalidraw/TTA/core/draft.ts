@@ -2,8 +2,10 @@ import {
   CaptureUpdateAction,
   getCommonBounds,
   syncMovedIndices,
+  withoutDraftMarker,
 } from "@excalidraw/element";
 import {
+  TTA_DRAFT_KEY,
   arrayToMap,
   randomInteger,
   viewportCoordsToSceneCoords,
@@ -24,7 +26,7 @@ import {
 } from "./convert";
 
 import type { AppClassProperties } from "../../types";
-import type { TTASkeleton } from "./types";
+import type { TTAResult, TTASkeleton } from "./types";
 
 const RENDER_THROTTLE_MS = 300;
 const FOLLOW_THROTTLE_MS = 700;
@@ -75,6 +77,48 @@ const withBlock = (
     [...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)],
     arrayToMap(block),
   );
+};
+
+/**
+ * The offset most shapes agree on (to the pixel): a majority, or a clear
+ * plurality (2+ shapes, ahead of the runner-up); otherwise the stored one,
+ * else the per-axis median.
+ */
+const pickOffset = (
+  deltas: readonly { dx: number; dy: number }[],
+  stored: { dx: number; dy: number } | undefined,
+) => {
+  if (!deltas.length) {
+    return stored ?? null;
+  }
+  const groups = new Map<string, { dx: number; dy: number; count: number }>();
+  for (const delta of deltas) {
+    const key = `${Math.round(delta.dx)},${Math.round(delta.dy)}`;
+    const group = groups.get(key);
+    if (group) {
+      group.count++;
+    } else {
+      groups.set(key, { ...delta, count: 1 });
+    }
+  }
+  const [best, runnerUp] = [...groups.values()].sort(
+    (a, b) => b.count - a.count,
+  );
+  if (
+    best.count > deltas.length / 2 ||
+    (best.count >= 2 && best.count > (runnerUp?.count ?? 0))
+  ) {
+    return { dx: best.dx, dy: best.dy };
+  }
+  if (stored) {
+    return stored;
+  }
+  const median = (values: number[]) =>
+    values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  return {
+    dx: median(deltas.map((delta) => delta.dx)),
+    dy: median(deltas.map((delta) => delta.dy)),
+  };
 };
 
 const selectionOf = (elements: readonly ExcalidrawElement[]) =>
@@ -142,23 +186,26 @@ const showElements = (
  * One generation's canvas draft: "baseline → draft" (tta_bible.md §3.4).
  *
  * - `baseline`: the chat's drawing as it was on canvas when the generation
- *   started (elements tagged with `baselineTag`).
+ *   started (its member elements, tta_bible.md D17), and the result it shows.
  * - `render()` previews the latest snapshot with `NEVER` (throttled,
  *   leading + trailing). Draft elements replace baseline elements by id;
  *   baseline-only elements stay visible until commit.
  * - `commit()` produces exactly ONE undo entry "baseline → result": first
  *   restore the baseline with `NEVER` (so the store snapshot is "before"),
  *   then apply the result with `IMMEDIATELY`.
- * - The placement offset is computed once, from the first render: aligned
- *   with the baseline for follow-ups (honors the user moving the drawing),
- *   otherwise in free space of the visible canvas. Elements never move after
- *   that; the camera follows instead.
+ * - The placement offset is computed once, from the first render: in the
+ *   base result's frame for follow-ups (honors the user moving the drawing),
+ *   on the old drawing's top-left for a `replace`, otherwise in free space of
+ *   the visible canvas. Elements never move after that; the camera follows.
  */
 export class CanvasDraft {
   private readonly baseline = new Map<string, ExcalidrawElement>();
   /** ids this draft currently has in the scene */
   private rendered = new Set<string>();
+  /** baseline ids hidden while a `replace` streams */
+  private hidden = new Set<string>();
   private offset: { dx: number; dy: number } | null = null;
+  private placement: "update" | "replace" = "update";
   private lastFollow = 0;
   /**
    * The user pressed or scrolled on the canvas during this generation: they
@@ -185,25 +232,39 @@ export class CanvasDraft {
   constructor(
     private readonly app: AppClassProperties,
     private readonly generationId: string,
-    baselineTag: string | null,
+    baseline: {
+      elements: readonly ExcalidrawElement[];
+      /** the result the baseline shows (its model frame → the offset) */
+      result?: TTAResult;
+    } | null,
   ) {
     app.interactiveCanvas?.addEventListener("pointerdown", this.takeCamera);
     app.interactiveCanvas?.addEventListener("wheel", this.takeCamera, {
       passive: true,
     });
-    if (baselineTag) {
-      for (const element of getTaggedElements(
-        app,
-        TTA_GENERATION_KEY,
-        baselineTag,
-      )) {
-        this.baseline.set(element.id, element);
-      }
+    for (const element of baseline?.elements ?? []) {
+      this.baseline.set(element.id, element);
     }
+    this.baseResult = baseline?.result ?? null;
   }
+
+  private readonly baseResult: TTAResult | null;
 
   get hasBaseline() {
     return this.baseline.size > 0;
+  }
+
+  /** where the result was placed (model coordinates → canvas) */
+  get placedOffset() {
+    return this.offset ?? undefined;
+  }
+
+  /** `replace`: the result is a new drawing that replaces the baseline (set
+   * before the first content arrives) */
+  setPlacement(placement: "update" | "replace") {
+    if (!this.offset) {
+      this.placement = placement;
+    }
   }
 
   private place(skeletons: readonly TTASkeleton[]) {
@@ -217,6 +278,16 @@ export class CanvasDraft {
   }
 
   private computeOffset(elements: readonly NonDeletedExcalidrawElement[]) {
+    if (this.baseline.size && this.placement === "replace") {
+      const [baseX, baseY] = getCommonBounds([...this.baseline.values()]);
+      const [minX, minY] = getCommonBounds(elements);
+      return { dx: baseX - minX, dy: baseY - minY };
+    }
+    const fromBase = this.offsetFromBase();
+    if (fromBase) {
+      return fromBase;
+    }
+    // legacy records without a base result: align the first shared element
     const shared = elements.find((element) => this.baseline.has(element.id));
     if (shared) {
       const was = this.baseline.get(shared.id)!;
@@ -254,6 +325,36 @@ export class CanvasDraft {
     };
   }
 
+  /**
+   * Where the base result sits now: canvas − model position of the shapes it
+   * still has on the canvas. They agree unless the user moved some shapes
+   * individually; then the majority wins, else the stored offset (the
+   * drawing itself didn't move), else the median (tta_bible.md D19).
+   */
+  private offsetFromBase() {
+    if (!this.baseResult || !this.baseline.size) {
+      return null;
+    }
+    const deltas: { dx: number; dy: number }[] = [];
+    for (const skeleton of this.baseResult.skeletons) {
+      const element = skeleton.id && this.baseline.get(skeleton.id);
+      if (
+        element &&
+        // only shapes keep the model's x/y: arrows are re-routed by bindings,
+        // bound text is re-centered in its container (the v1 server sends
+        // labels as separate text elements)
+        isTopLevelElement(element) &&
+        element.type !== "arrow" &&
+        element.type !== "line" &&
+        typeof skeleton.x === "number" &&
+        typeof skeleton.y === "number"
+      ) {
+        deltas.push({ dx: element.x - skeleton.x, dy: element.y - skeleton.y });
+      }
+    }
+    return pickOffset(deltas, this.baseResult.offset);
+  }
+
   /** previews the latest snapshot (throttled) */
   render(skeletons: TTASkeleton[]) {
     this.latest = skeletons;
@@ -265,27 +366,48 @@ export class CanvasDraft {
     const nextIds = new Set(next.map((element) => element.id));
     const scene = this.app.scene.getElementsIncludingDeleted();
     const sceneById = arrayToMap(scene);
+    // uncommitted versions carry the transient draft marker (D23) — commit
+    // and restore write fresh, unmarked ones
+    const draftMarker = {
+      [TTA_DRAFT_KEY]: { generation: this.generationId, paintedAt: Date.now() },
+    };
+    const marked = (element: ExcalidrawElement) => ({
+      customData: { ...element.customData, ...draftMarker },
+    });
 
     const block: ExcalidrawElement[] = next.map((element) =>
-      bump(element, sceneById.get(element.id)),
+      bump(element, sceneById.get(element.id), marked(element)),
     );
     // the previous version's elements not re-emitted (yet) stay visible,
-    // above the draft (e.g. the model adds a background first)
+    // above the draft (e.g. the model adds a background first) — unless the
+    // result replaces the drawing, which then hides it while streaming
     for (const [id, base] of this.baseline) {
       if (!nextIds.has(id)) {
         const current = sceneById.get(id);
-        block.push(
-          this.rendered.has(id) || !current
-            ? bump(base, current)
-            : bump(current, current),
-        );
+        if (this.placement === "replace") {
+          this.hidden.add(id);
+          block.push(
+            bump(current ?? base, current, {
+              isDeleted: true,
+              ...marked(current ?? base),
+            }),
+          );
+        } else {
+          block.push(
+            this.rendered.has(id) || !current
+              ? bump(base, current)
+              : bump(current, current),
+          );
+        }
       }
     }
     // rendered earlier, gone from this snapshot
     for (const id of this.rendered) {
       const current = sceneById.get(id);
       if (current && !nextIds.has(id) && !this.baseline.has(id)) {
-        block.push(bump(current, current, { isDeleted: true }));
+        block.push(
+          bump(current, current, { isDeleted: true, ...marked(current) }),
+        );
       }
     }
     this.app.api.updateScene({
@@ -367,11 +489,14 @@ export class CanvasDraft {
     const block: ExcalidrawElement[] = final.map((element) =>
       bump(element, sceneById.get(element.id)),
     );
+    // a replaced drawing was hidden while streaming: what's visible is the
+    // result alone, also on stop/error
+    const removeBaseline = opts.complete || this.placement === "replace";
     for (const id of this.baseline.keys()) {
       const current = sceneById.get(id);
       if (current && !finalIds.has(id)) {
         block.push(
-          opts.complete
+          removeBaseline
             ? bump(current, current, { isDeleted: true })
             : // kept, and now part of this generation's drawing
               bump(current, current, {
@@ -407,7 +532,7 @@ export class CanvasDraft {
   /** drops the preview, restoring the baseline, without any undo entry */
   revert() {
     this.detach();
-    if (this.rendered.size) {
+    if (this.rendered.size || this.hidden.size) {
       this.restoreBaseline();
     }
   }
@@ -432,14 +557,18 @@ export class CanvasDraft {
     const sceneById = arrayToMap(scene);
     const block: ExcalidrawElement[] = [...this.baseline].map(([id, base]) => {
       const current = sceneById.get(id);
-      return this.rendered.has(id) || !current
+      return this.rendered.has(id) || this.hidden.has(id) || !current
         ? bump(base, current)
         : bump(current, current);
     });
     for (const id of this.rendered) {
       const current = sceneById.get(id);
       if (current && !this.baseline.has(id)) {
-        block.push(bump(current, current, { isDeleted: true }));
+        // unmarked: this tombstone is the "before" of the commit's history
+        // entry, and undo would bring a marker back with it
+        block.push(
+          withoutDraftMarker(bump(current, current, { isDeleted: true })),
+        );
       }
     }
     this.app.api.updateScene({
@@ -451,6 +580,7 @@ export class CanvasDraft {
       captureUpdate: CaptureUpdateAction.NEVER,
     });
     this.rendered.clear();
+    this.hidden.clear();
   }
 }
 

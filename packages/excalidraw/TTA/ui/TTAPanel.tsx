@@ -16,14 +16,20 @@ import { Composer } from "./Composer";
 import { IconButton, useNow, useTTAState } from "./common";
 import { ResultCard } from "./ResultCard";
 
-import type { TTAController, TTAState } from "../core/controller";
+import type { TTAChatEntry, TTAController, TTAState } from "../core/controller";
 import type { TTAChat, TTAUserMessage } from "../core/types";
 import type { TTAUIProps } from "./common";
 
-/** the user message an assistant message (at `index`) answers */
+/** the user message an assistant message (at `index`) answers — superseded
+ * retry attempts may sit in between */
 const getPrompt = (chat: TTAChat, index: number) => {
-  const message = chat.messages[index - 1];
-  return message?.role === "user" ? message : null;
+  for (let i = index - 1; i >= 0; i--) {
+    const message = chat.messages[i];
+    if (message.role === "user") {
+      return message;
+    }
+  }
+  return null;
 };
 
 const EXAMPLES = [
@@ -41,7 +47,7 @@ const Toolbar = ({
 }: {
   controller: TTAController;
   state: TTAState;
-  chat: TTAChat | null;
+  chat: TTAChatEntry | null;
   focusComposer: () => void;
 }) => {
   const { t } = useI18n();
@@ -303,7 +309,8 @@ const MessageList = ({
     >
       <div className="tta-list__content" ref={contentRef}>
         {chat.messages.map((message, index) =>
-          message.role === "user" ? (
+          message.role === "assistant" &&
+          message.superseded ? null : message.role === "user" ? (
             <UserBubble
               key={message.id}
               controller={controller}
@@ -334,10 +341,12 @@ export const TTAPanel = ({ controller, config }: TTAUIProps) => {
   const focusComposer = () =>
     requestAnimationFrame(() => inputRef.current?.focus());
 
-  // the tab content remounts whenever the tab is (re)opened
+  // the tab content remounts whenever the tab is (re)opened; chats load
+  // the first time
   useEffect(() => {
+    controller.ensureHydrated();
     focusComposer();
-  }, []);
+  }, [controller]);
 
   return (
     <div className="tta-root">
@@ -355,8 +364,15 @@ export const TTAPanel = ({ controller, config }: TTAUIProps) => {
         />
       ) : (
         <>
-          {chat?.messages.length ? (
-            <MessageList controller={controller} state={state} chat={chat} />
+          {chat && !chat.messages ? (
+            // the chat is loading
+            <div className="tta-list" />
+          ) : chat?.messages?.length ? (
+            <MessageList
+              controller={controller}
+              state={state}
+              chat={chat as TTAChat}
+            />
           ) : (
             <EmptyState
               controller={controller}

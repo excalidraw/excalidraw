@@ -3,13 +3,12 @@ import { useMemo, useState } from "react";
 
 import { TrashIcon, pencilIcon, searchIcon } from "../../components/icons";
 import { useI18n } from "../../i18n";
-import { getLatestResult } from "../core/controller";
+import { getChatPreview, getChatPrompts } from "../core/controller";
 
 import { IconButton, dayGroupKey, formatRelativeTime, useNow } from "./common";
 import { Thumb } from "./Thumb";
 
-import type { TTAController, TTAState } from "../core/controller";
-import type { TTAChat } from "../core/types";
+import type { TTAChatEntry, TTAController, TTAState } from "../core/controller";
 
 export const ChatRow = ({
   controller,
@@ -20,7 +19,7 @@ export const ChatRow = ({
   onOpen,
 }: {
   controller: TTAController;
-  chat: TTAChat;
+  chat: TTAChatEntry;
   state: TTAState;
   now: number;
   compact?: boolean;
@@ -29,7 +28,7 @@ export const ChatRow = ({
   const { t } = useI18n();
   const [mode, setMode] = useState<"idle" | "rename" | "confirm">("idle");
   const [title, setTitle] = useState(chat.title);
-  const result = getLatestResult(chat);
+  const preview = getChatPreview(chat);
   const displayTitle = chat.title || t("tta.untitled");
 
   if (mode === "confirm") {
@@ -104,10 +103,10 @@ export const ChatRow = ({
       }}
     >
       <div className="tta-row__thumb">
-        {result?.skeletons && (
+        {preview && (
           <Thumb
-            cacheKey={`row-${result.id}`}
-            skeletons={result.skeletons}
+            cacheKey={`row-${preview.messageId}`}
+            skeletons={preview.skeletons}
             maxHeight={30}
           />
         )}
@@ -160,17 +159,18 @@ export const ChatHistory = ({
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const result: { key: ReturnType<typeof dayGroupKey>; chats: TTAChat[] }[] =
-      [];
+    const result: {
+      key: ReturnType<typeof dayGroupKey>;
+      chats: TTAChatEntry[];
+    }[] = [];
     [...state.chats]
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .filter(
         (chat) =>
           !q ||
           chat.title.toLowerCase().includes(q) ||
-          chat.messages.some(
-            (message) =>
-              message.role === "user" && message.text.toLowerCase().includes(q),
+          getChatPrompts(chat).some((prompt) =>
+            prompt.toLowerCase().includes(q),
           ),
       )
       .forEach((chat) => {

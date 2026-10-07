@@ -12,7 +12,12 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { skeletonsToElements, withModelLabel } from "./convert";
+import {
+  TTA_DRAFT_TTL_MS,
+  isTTADraftElement,
+  skeletonsToElements,
+  withModelLabel,
+} from "./convert";
 
 import type { TTASkeleton } from "./types";
 
@@ -483,5 +488,21 @@ describe("withModelLabel", () => {
     });
     expect(label.y + label.height).toBeLessThan(200);
     expect(label.y + label.height).toBeGreaterThan(180);
+  });
+});
+
+describe("isTTADraftElement", () => {
+  it("expires by paintedAt, which edits don't refresh", () => {
+    const now = Date.now();
+    const draft = (paintedAt: number) =>
+      ({
+        customData: { ttaDraft: { generation: "g", paintedAt } },
+        updated: now,
+      } as any);
+    expect(isTTADraftElement(draft(now - 1000), now)).toBe(true);
+    expect(isTTADraftElement(draft(now - TTA_DRAFT_TTL_MS - 1), now)).toBe(
+      false,
+    );
+    expect(isTTADraftElement({ customData: {} } as any, now)).toBe(false);
   });
 });

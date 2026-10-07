@@ -25,6 +25,7 @@ const request = (
   extra: Partial<TTAGenerateRequest> = {},
 ): TTAGenerateRequest => ({
   chatId: "local-chat",
+  userMessageId: "local-prompt",
   messageId: "local-message",
   prompt: "draw a flowchart",
   history: [],
@@ -107,7 +108,7 @@ describe("legacy TTA transport", () => {
       request({
         chatMeta: { serverChatId: "srv-chat" },
         previousMeta: { serverMessageId: "failed-attempt" },
-        retry: { reason: "generation_error" },
+        retry: { reason: "generation_error", replaces: "failed-local" },
       }),
     );
     expect(neverSucceeded.payload).toEqual({
@@ -125,7 +126,11 @@ describe("legacy TTA transport", () => {
       request({
         chatMeta: { serverChatId: "srv-chat" },
         previousMeta: { lastCompletedServerMessageId: "m1" },
-        retry: { reason: "user_not_happy", avoidSimilarity: true },
+        retry: {
+          reason: "user_not_happy",
+          avoidSimilarity: true,
+          replaces: "done-local",
+        },
       }),
     );
     expect(regenerate.payload.retry).toEqual({

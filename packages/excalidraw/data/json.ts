@@ -5,6 +5,8 @@ import {
   VERSIONS,
 } from "@excalidraw/common";
 
+import { withoutDraftMarker } from "@excalidraw/element";
+
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import type { MaybePromise } from "@excalidraw/common/utility-types";
@@ -54,7 +56,8 @@ export const serializeAsJSON = (
     type: EXPORT_DATA_TYPES.excalidraw,
     version: VERSIONS.excalidraw,
     source: getExportSource(),
-    elements,
+    // a file never carries TTA's transient preview marker
+    elements: type === "local" ? elements.map(withoutDraftMarker) : elements,
     appState:
       type === "local"
         ? cleanAppStateForExport(appState)
@@ -112,7 +115,10 @@ export const serializeLibraryAsJSON = (libraryItems: LibraryItems) => {
     type: EXPORT_DATA_TYPES.excalidrawLibrary,
     version: VERSIONS.excalidrawLibrary,
     source: getExportSource(),
-    libraryItems,
+    libraryItems: libraryItems.map((item) => ({
+      ...item,
+      elements: item.elements.map(withoutDraftMarker),
+    })),
   };
   return JSON.stringify(data, null, 2);
 };

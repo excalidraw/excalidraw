@@ -1,4 +1,4 @@
-import { FONT_FAMILY, getLineHeight } from "@excalidraw/common";
+import { FONT_FAMILY, TTA_DRAFT_KEY, getLineHeight } from "@excalidraw/common";
 import {
   Scene,
   convertToExcalidrawElements,
@@ -23,6 +23,28 @@ export const TTA_GENERATION_KEY = "ttaGeneration";
 /** customData key: a copy of a generation's result inserted from the chat */
 export const TTA_COPY_KEY = "ttaCopyOf";
 
+/** a draft not repainted for this long is an orphan (its generator died)
+ * and counts as committed (tta_bible.md D23) */
+export const TTA_DRAFT_TTL_MS = 10 * 60_000;
+
+/**
+ * An uncommitted TTA preview version: hosts that must never persist previews
+ * skip (or substitute) these. Expiry uses `paintedAt`, which only draft
+ * paints refresh — edits keep `customData` as is — so it's irreversible.
+ */
+export const isTTADraftElement = (
+  element: ExcalidrawElement,
+  now = Date.now(),
+) => {
+  const draft = element.customData?.[TTA_DRAFT_KEY] as
+    | { paintedAt?: unknown }
+    | undefined;
+  return (
+    typeof draft?.paintedAt === "number" &&
+    now - draft.paintedAt < TTA_DRAFT_TTL_MS
+  );
+};
+
 const getLabel = (skeleton: TTASkeleton) =>
   // the label's id isn't in the skeleton type, but the converter honors it
   ("label" in skeleton ? skeleton.label : undefined) as
@@ -44,6 +66,18 @@ const withStableLabelIds = (skeletons: readonly TTASkeleton[]) =>
       id,
       ...(label && !label.id ? { label: { ...label, id: `${id}-label` } } : {}),
     } as TTASkeleton;
+  });
+
+/**
+ * The canvas ids a result's elements get (by the same rule as the
+ * conversion). Over all of a chat's results, superseded attempts included,
+ * they define which canvas elements belong to the chat's drawing —
+ * duplicates and pastes get new ids, so they don't (tta_bible.md D17).
+ */
+export const resultElementIds = (skeletons: readonly TTASkeleton[]) =>
+  withStableLabelIds(skeletons).flatMap((skeleton) => {
+    const labelId = getLabel(skeleton)?.id;
+    return labelId ? [skeleton.id!, labelId] : [skeleton.id!];
   });
 
 /**

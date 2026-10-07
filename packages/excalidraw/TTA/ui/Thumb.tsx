@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { exportToSvg } from "@excalidraw/utils/export";
 
@@ -47,8 +47,34 @@ export const Thumb = ({
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const { theme } = useUIAppState();
+  // render only once scrolled into (or near) view — a long chat list
+  // shouldn't convert and export every preview up front
+  const [visible, setVisible] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
 
   useEffect(() => {
+    const host = ref.current;
+    if (visible || !host) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
     let cancelled = false;
     const key = `${cacheKey}:${theme}:${skeletons.length}`;
     (async () => {
@@ -88,7 +114,7 @@ export const Thumb = ({
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, skeletons, theme, maxHeight]);
+  }, [cacheKey, skeletons, theme, maxHeight, visible]);
 
   return (
     <div

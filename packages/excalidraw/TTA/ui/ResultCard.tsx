@@ -29,7 +29,7 @@ const StreamingCard = ({ message }: { message: TTAAssistantMessage }) => {
   if (message.status.kind !== "streaming") {
     return null;
   }
-  const count = message.skeletons?.length ?? 0;
+  const count = message.result?.skeletons.length ?? 0;
   return (
     <div className="tta-card tta-card--streaming">
       <div className="tta-progress" />
@@ -85,10 +85,10 @@ export const ResultCard = ({
     return <StreamingCard message={message} />;
   }
 
-  const hasResult = Boolean(message.skeletons?.length);
+  const hasResult = Boolean(message.result?.skeletons.length);
   const failed = status.kind === "error";
   const stopped = status.kind === "stopped";
-  const count = message.skeletons?.length ?? 0;
+  const count = message.result?.skeletons.length ?? 0;
   const canGenerate = !isBusy && !isQuotaExhausted;
 
   const showOrInsert = () => {
@@ -191,7 +191,7 @@ export const ResultCard = ({
         >
           <Thumb
             cacheKey={message.id}
-            skeletons={message.skeletons!}
+            skeletons={message.result!.skeletons}
             maxHeight={132}
             className={clsx({ "is-partial": failed || stopped })}
           />

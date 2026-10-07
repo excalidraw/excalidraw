@@ -9,7 +9,7 @@ import {
 } from "@excalidraw/common";
 
 import { mutateElement } from "@excalidraw/element";
-import { deepCopyElement } from "@excalidraw/element";
+import { deepCopyElement, withoutDraftMarker } from "@excalidraw/element";
 import {
   isFrameLikeElement,
   isInitializedImageElement,
@@ -181,10 +181,10 @@ export const serializeAsClipboardJSON = ({
         mutateElement(copiedElement, elementsMap, {
           frameId: null,
         });
-        return copiedElement;
+        return withoutDraftMarker(copiedElement);
       }
 
-      return element;
+      return withoutDraftMarker(element);
     }),
     files: files ? _files : undefined,
   };

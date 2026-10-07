@@ -666,6 +666,13 @@ export const LIBRARY_SIDEBAR_TAB = "library";
 export const CANVAS_SEARCH_TAB = "search";
 export const AI_SIDEBAR_TAB = "ai";
 
+/**
+ * customData key on TTA's uncommitted preview versions: `{ generation,
+ * paintedAt }` (tta_bible.md D23). Transient — never committed, copied or
+ * exported; hosts that must not persist previews check `isTTADraftElement`.
+ */
+export const TTA_DRAFT_KEY = "ttaDraft";
+
 export const DEFAULT_SIDEBAR = {
   name: "default",
   defaultTab: LIBRARY_SIDEBAR_TAB,

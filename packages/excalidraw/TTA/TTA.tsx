@@ -110,6 +110,11 @@ const TTAInner = ({
     controller.setTransport(transport);
   }, [controller, transport]);
 
+  // e.g. a host that scopes chats per scene passes a new storage
+  useEffect(() => {
+    controller.setStorage(storage);
+  }, [controller, storage]);
+
   useEffect(() => {
     controller.setWebSearchAvailable(webSearch);
   }, [controller, webSearch]);

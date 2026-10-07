@@ -20,8 +20,7 @@ import { useI18n } from "../../i18n";
 
 import { IconButton, hoursUntil, useNow } from "./common";
 
-import type { TTAComposerImage } from "../core/controller";
-import type { TTAChat } from "../core/types";
+import type { TTAChatEntry, TTAComposerImage } from "../core/controller";
 import type { TTAUIProps } from "./common";
 import type { TTAState } from "../core/controller";
 import type { RefObject } from "react";
@@ -47,7 +46,7 @@ export const Composer = ({
   inputRef,
 }: TTAUIProps & {
   state: TTAState;
-  chat: TTAChat | null;
+  chat: TTAChatEntry | null;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) => {
   const { t } = useI18n();
@@ -191,7 +190,7 @@ export const Composer = ({
           value={text}
           disabled={quotaExhausted}
           placeholder={
-            chat?.messages.length
+            chat?.messages?.length
               ? t("tta.composer.placeholderFollowUp")
               : t("tta.composer.placeholder")
           }

@@ -531,6 +531,7 @@ export { TTDRateLimitWarningContent } from "./components/TTDDialog/Chat/TTDRateL
 export { TTA } from "./TTA/TTA";
 export type { TTAProps } from "./TTA/TTA";
 export { TTAIndexedDBStorage } from "./TTA/core/storage";
+export { isTTADraftElement } from "./TTA/core/convert";
 // adapter for the current (v1) TTA server wire — goes away with the server
 // rewrite (tta_bible.md §7)
 export { createLegacyTTATransport } from "./TTA/core/legacyTransport";

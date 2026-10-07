@@ -8,16 +8,20 @@ import {
 } from "@excalidraw/element";
 
 import { Excalidraw } from "../../index";
+import { serializeAsJSON } from "../../data/json";
 import { API } from "../../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../../tests/helpers/ui";
 import { render, waitFor } from "../../tests/test-utils";
 
-import { TTAController } from "./controller";
-import { TTA_GENERATION_KEY } from "./convert";
+import { TTAController, getLatestAssistant } from "./controller";
+import { TTA_GENERATION_KEY, isTTADraftElement } from "./convert";
+
+import { summarizeChat } from "./storage";
 
 import type {
   TTAChat,
   TTAGenerateRequest,
+  TTAMessage,
   TTASkeleton,
   TTAStorage,
   TTAStreamEvent,
@@ -68,11 +72,42 @@ const createTestTransport = () => {
   return { transport, requests, push };
 };
 
-const createTestStorage = (chats: TTAChat[] = []): TTAStorage => ({
-  loadChats: vi.fn(async () => chats),
-  saveChat: vi.fn(async () => {}),
-  deleteChat: vi.fn(async () => {}),
-});
+/** in-memory TTAStorage (the IndexedDB one's semantics, without idb) */
+const createTestStorage = (
+  chats: TTAChat[] = [],
+): TTAStorage & { db: Map<string, TTAChat> } => {
+  const db = new Map(chats.map((chat) => [chat.id, chat]));
+  const storage = {
+    db,
+    listChats: vi.fn(async () => [...db.values()].map(summarizeChat)),
+    loadChat: vi.fn(async (id: string) => db.get(id) ?? null),
+    saveChat: vi.fn(async (chat: Omit<TTAChat, "messages">) => {
+      db.set(chat.id, { ...chat, messages: db.get(chat.id)?.messages ?? [] });
+    }),
+    saveMessage: vi.fn(async (chatId: string, message: TTAMessage) => {
+      const chat = db.get(chatId)!;
+      const index = chat.messages.findIndex((m) => m.id === message.id);
+      db.set(chatId, {
+        ...chat,
+        messages:
+          index === -1
+            ? [...chat.messages, message]
+            : chat.messages.map((m, i) => (i === index ? message : m)),
+      });
+    }),
+    deleteMessage: vi.fn(async (chatId: string, messageId: string) => {
+      const chat = db.get(chatId)!;
+      db.set(chatId, {
+        ...chat,
+        messages: chat.messages.filter((m) => m.id !== messageId),
+      });
+    }),
+    deleteChat: vi.fn(async (id: string) => {
+      db.delete(id);
+    }),
+  };
+  return storage;
+};
 
 const rect = (
   id: string,
@@ -258,12 +293,12 @@ describe("TTAController", () => {
     push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
     await settled();
     expect(controller.getSnapshot().activeChatId).toBe(null);
-    expect(controller.getChat(chatId)!.messages[1]).toMatchObject({
+    expect(controller.getLoadedChat(chatId)!.messages[1]).toMatchObject({
       status: { kind: "done" },
     });
   });
 
-  it("retry replaces the latest attempt and hands its meta to the transport", async () => {
+  it("retry supersedes the latest attempt (kept, hidden) and hands its meta to the transport", async () => {
     const { controller, requests, push, send, settled } = await setup();
     send("draw");
     push(
@@ -279,21 +314,30 @@ describe("TTAController", () => {
     expect(controller.retry(failed.id)).toBe(true);
     expect(requests[1]).toMatchObject({
       prompt: "draw",
-      retry: { reason: "generation_error" },
+      userMessageId: requests[0].userMessageId,
+      retry: { reason: "generation_error", replaces: failed.id },
       chatMeta: { server: "c1" },
       previousMeta: { attempt: 1 },
     });
     push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
     await settled();
     const messages = controller.getActiveChat()!.messages;
-    expect(messages).toHaveLength(2);
-    expect(messages[1].id).not.toBe(failed.id);
-    expect(messages[1]).toMatchObject({ status: { kind: "done" } });
+    expect(messages.map((m) => m.id)).toEqual([
+      messages[0].id,
+      failed.id,
+      requests[1].messageId,
+    ]);
+    expect(messages[1]).toMatchObject({ superseded: true });
+    expect(messages[2]).toMatchObject({ status: { kind: "done" } });
+    expect(getLatestAssistant(controller.getActiveChat())!.id).toBe(
+      messages[2].id,
+    );
 
-    controller.retry(messages[1].id);
+    controller.retry(messages[2].id);
     expect(requests[2].retry).toEqual({
       reason: "user_not_happy",
       avoidSimilarity: true,
+      replaces: messages[2].id,
     });
     controller.stop();
     await settled();
@@ -382,13 +426,18 @@ describe("TTAController", () => {
     send("new chat before hydration");
     push({ type: "done" });
     await settled();
-    await controller.hydrate();
+    await controller.ensureHydrated();
     const { chats, hydrated } = controller.getSnapshot();
     expect(hydrated).toBe(true);
     expect(chats).toHaveLength(2);
-    expect(controller.getChat("stored")!.messages[1]).toMatchObject({
-      status: { kind: "stopped" },
-    });
+    // listed as a summary; loaded (and normalized) when opened
+    expect(controller.getChat("stored")!.messages).toBeUndefined();
+    controller.openChat("stored");
+    await waitFor(() =>
+      expect(controller.getLoadedChat("stored")!.messages[1]).toMatchObject({
+        status: { kind: "stopped" },
+      }),
+    );
   });
 
   it("an exhausted quota blocks sending", async () => {
@@ -617,5 +666,325 @@ describe("TTAController", () => {
     Keyboard.redo();
     expect(el("a")!.backgroundColor).toBe("#a5d8ff");
     expect(el("remote")).toBeDefined();
+  });
+  it("a follow-up leaves duplicates of the drawing alone", async () => {
+    const { push, send, settled } = await setup();
+    send("draw");
+    push(
+      { type: "upsert", skeletons: [rect("a"), rect("b", { x: 200 })] },
+      { type: "done" },
+    );
+    await settled();
+    // the result is selected after done → duplicate it
+    Keyboard.withModifierKeys({ ctrl: true }, () => Keyboard.keyPress("d"));
+    const duplicates = h.elements.filter(
+      (element) => !["a", "b"].includes(element.id),
+    );
+    expect(duplicates).toHaveLength(2);
+
+    send("make it blue");
+    push(
+      {
+        type: "upsert",
+        skeletons: [
+          rect("a", { backgroundColor: "#a5d8ff" }),
+          rect("b", { x: 200, backgroundColor: "#a5d8ff" }),
+        ],
+      },
+      { type: "done" },
+    );
+    await settled();
+    for (const duplicate of duplicates) {
+      expect(el(duplicate.id)).toBeDefined();
+    }
+  });
+
+  it("elements a superseded attempt drew stay part of the drawing", async () => {
+    const { controller, push, send, settled } = await setup();
+    send("draw");
+    push(
+      { type: "upsert", skeletons: [rect("a"), rect("b", { x: 200 })] },
+      { type: "done" },
+    );
+    await settled();
+    const first = getLatestAssistant(controller.getActiveChat())!;
+
+    // regenerate, stopped after re-emitting only "a": "b" stays visible
+    controller.retry(first.id);
+    push({
+      type: "upsert",
+      skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+    });
+    await waitFor(() => expect(el("a")!.backgroundColor).toBe("#a5d8ff"));
+    controller.stop();
+    await settled();
+    expect(el("b")).toBeDefined();
+
+    // …and a follow-up that drops "b" removes it (it's still a member)
+    send("only a");
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+      },
+      { type: "done" },
+    );
+    await settled();
+    expect(el("a")).toBeDefined();
+    expect(el("b")).toBeUndefined();
+  });
+
+  it("a follow-up builds on the version on the canvas, also after an undo", async () => {
+    const { controller, requests, push, send, settled } = await setup();
+    send("draw");
+    push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+    await settled();
+    const first = getLatestAssistant(controller.getActiveChat())!;
+
+    send("make it blue");
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+      },
+      { type: "done" },
+    );
+    await settled();
+    expect(requests[1].base).toBe(first.id);
+
+    Keyboard.undo();
+    expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
+    send("make it red");
+    expect(requests[2].base).toBe(first.id);
+    controller.stop();
+    await settled();
+  });
+
+  it("a follow-up keeps the drawing in place when the user moved just one shape", async () => {
+    const { push, send, settled } = await setup();
+    send("draw");
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a"), rect("b", { x: 200 }), rect("c", { x: 400 })],
+      },
+      { type: "done" },
+    );
+    await settled();
+    const before = { b: el("b")!.x, c: el("c")!.x };
+    API.updateScene({
+      elements: h.elements.map((element) =>
+        element.id === "a"
+          ? newElementWith(element, { x: element.x + 500 })
+          : element,
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+
+    send("make it blue");
+    push(
+      {
+        type: "upsert",
+        skeletons: [
+          rect("a", { backgroundColor: "#a5d8ff" }),
+          rect("b", { x: 200, backgroundColor: "#a5d8ff" }),
+          rect("c", { x: 400, backgroundColor: "#a5d8ff" }),
+        ],
+      },
+      { type: "done" },
+    );
+    await settled();
+    // aligned on the majority, not on the first shared shape ("a")
+    expect(el("b")!.x).toBe(before.b);
+    expect(el("c")!.x).toBe(before.c);
+  });
+
+  it("a replace result takes the old drawing's place and removes it in one undo step", async () => {
+    const { push, send, settled } = await setup();
+    send("draw");
+    push(
+      { type: "upsert", skeletons: [rect("a", { x: 100, y: 50 })] },
+      { type: "done" },
+    );
+    await settled();
+    const old = { x: el("a")!.x, y: el("a")!.y };
+    const undoBefore = API.getUndoStack().length;
+
+    send("start over");
+    push(
+      { type: "start", placement: "replace" },
+      { type: "upsert", skeletons: [rect("n1"), rect("n2", { x: 200 })] },
+      { type: "done" },
+    );
+    await settled();
+    expect(el("a")).toBeUndefined();
+    expect(el("n1")).toMatchObject({ x: old.x, y: old.y });
+    expect(API.getUndoStack().length).toBe(undoBefore + 1);
+
+    Keyboard.undo();
+    expect(el("a")).toBeDefined();
+    expect(el("n1")).toBeUndefined();
+  });
+
+  it("deleting a chat lets the transport forget it", async () => {
+    const { controller, push, send, settled } = await setup();
+    const forgetChat = vi.fn(async () => {});
+    controller.setTransport({
+      ...(controller as any).transport,
+      forgetChat,
+    });
+    send("draw");
+    push(
+      { type: "meta", chat: { server: "c1" } },
+      { type: "upsert", skeletons: [rect("a")] },
+      { type: "done" },
+    );
+    await settled();
+    controller.deleteChat(controller.getActiveChat()!.id);
+    expect(forgetChat).toHaveBeenCalledWith({ chatMeta: { server: "c1" } });
+  });
+  it("previews carry the transient draft marker; committed states, copies and files never do", async () => {
+    const { push, send, settled } = await setup();
+    send("draw");
+    push({ type: "upsert", skeletons: [rect("a"), rect("b", { x: 200 })] });
+    await waitFor(() => expect(el("a")).toBeDefined());
+    expect(isTTADraftElement(el("a")!)).toBe(true);
+
+    // a copy made mid-stream is the user's own element
+    API.setSelectedElements([el("a")!]);
+    Keyboard.withModifierKeys({ ctrl: true }, () => Keyboard.keyPress("d"));
+    const copy = h.elements.find(
+      (element) => !["a", "b"].includes(element.id),
+    )!;
+    expect(copy).toBeDefined();
+    expect(isTTADraftElement(copy)).toBe(false);
+    // …and so is a file
+    const file = JSON.parse(serializeAsJSON(h.elements, h.state, {}, "local"));
+    expect(
+      file.elements.some((element: any) => element.customData?.ttaDraft),
+    ).toBe(false);
+
+    push({ type: "done" });
+    await settled();
+    const marked = () =>
+      h.app.scene
+        .getElementsIncludingDeleted()
+        .filter((element) => element.customData?.ttaDraft);
+    expect(marked()).toEqual([]);
+    Keyboard.undo();
+    expect(marked()).toEqual([]);
+    Keyboard.redo();
+    expect(marked()).toEqual([]);
+  });
+  it("saves granularly: chat fields and changed messages only, deletes on undo-turn", async () => {
+    const { controller, storage, push, send, settled } = await setup();
+    send("draw");
+    push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+    await settled();
+    send("make it blue");
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+      },
+      { type: "done" },
+    );
+    await settled();
+    const chatId = controller.getActiveChat()!.id;
+    await waitFor(() =>
+      expect(storage.db.get(chatId)!.messages).toHaveLength(4),
+    );
+    expect(storage.db.get(chatId)!.messages[3]).toMatchObject({
+      status: { kind: "done" },
+      result: { v: 1, kind: "generate" },
+    });
+
+    vi.mocked(storage.saveChat).mockClear();
+    vi.mocked(storage.saveMessage).mockClear();
+    controller.renameChat(chatId, "renamed");
+    await waitFor(() => expect(storage.saveChat).toHaveBeenCalledTimes(1));
+    expect(storage.saveMessage).not.toHaveBeenCalled();
+    expect(storage.db.get(chatId)!.title).toBe("renamed");
+
+    const latest = getLatestAssistant(controller.getActiveChat())!;
+    controller.undoTurn(latest.id);
+    await waitFor(() => expect(storage.deleteMessage).toHaveBeenCalledTimes(2));
+    expect(storage.db.get(chatId)!.messages).toHaveLength(2);
+  });
+
+  it("a storage swap starts over from the new storage", async () => {
+    const { controller } = await setup();
+    await controller.ensureHydrated();
+    expect(controller.getSnapshot().chats).toEqual([]);
+    const other = createTestStorage([
+      {
+        id: "other",
+        title: "elsewhere",
+        createdAt: 1,
+        updatedAt: 1,
+        messages: [],
+      },
+    ]);
+    controller.setStorage(other);
+    await waitFor(() =>
+      expect(controller.getSnapshot().chats.map((chat) => chat.id)).toEqual([
+        "other",
+      ]),
+    );
+  });
+  it("a follow-up follows the moved drawing when labels come as separate bound text (v1 server)", async () => {
+    const { push, send, settled } = await setup();
+    // the v1 server sends labels as text elements bound to their container
+    const boxed = (id: string, x: number, backgroundColor = "transparent") => [
+      rect(id, {
+        x,
+        y: 63,
+        backgroundColor,
+        boundElements: [{ type: "text", id: `${id}-t` }],
+      }),
+      {
+        type: "text",
+        id: `${id}-t`,
+        x: x + 60,
+        y: 90,
+        text: id.toUpperCase(),
+        containerId: id,
+        textAlign: "center",
+        verticalAlign: "middle",
+      } as TTASkeleton,
+    ];
+    send("draw");
+    push(
+      {
+        type: "upsert",
+        skeletons: [...boxed("a", 40), ...boxed("b", 250), ...boxed("c", 480)],
+      },
+      { type: "done" },
+    );
+    await settled();
+    const moved = { x: el("a")!.x, y: el("a")!.y - 1000 };
+    API.updateScene({
+      elements: h.elements.map((element) =>
+        newElementWith(element, { y: element.y - 1000 }),
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+
+    send("make the boxes blue");
+    push(
+      {
+        type: "upsert",
+        skeletons: [
+          ...boxed("a", 40, "#a5d8ff"),
+          ...boxed("b", 250, "#a5d8ff"),
+          ...boxed("c", 480, "#a5d8ff"),
+        ],
+      },
+      { type: "done" },
+    );
+    await settled();
+    expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+    expect(el("a")!.x).toBeCloseTo(moved.x);
+    expect(el("a")!.y).toBeCloseTo(moved.y);
   });
 });
