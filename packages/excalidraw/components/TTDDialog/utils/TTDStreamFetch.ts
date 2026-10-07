@@ -4,7 +4,7 @@ import {
 } from "../../../data/sse";
 import { RequestError } from "../../../errors";
 
-import type { LLMMessage, TTDTransportAdapter, TTTDDialog } from "../types";
+import type { LLMMessage, TTTDDialog } from "../types";
 
 export interface TTDStreamFetchRequest {
   method: "POST";
@@ -46,21 +46,6 @@ export type StreamChunk =
         status?: number;
       };
     };
-
-export interface TTDTransportAdapterConfig {
-  stream: TTDStreamResponseFetch;
-}
-
-export class TTDDefaultTransportAdapter implements TTDTransportAdapter {
-  constructor(private readonly config: TTDTransportAdapterConfig) {}
-
-  stream: TTDTransportAdapter["stream"] = async (options) => {
-    return TTDStreamFetch({
-      ...options,
-      fetch: this.config.stream,
-    });
-  };
-}
 
 export async function* parseSSEStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,

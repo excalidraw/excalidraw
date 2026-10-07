@@ -527,7 +527,6 @@ export {
 } from "./components/TTDDialog/utils/TTDStreamFetch";
 export type { StreamChunk } from "./components/TTDDialog/utils/TTDStreamFetch";
 export { TTDRateLimitWarningContent } from "./components/TTDDialog/Chat/TTDRateLimitWarningContent";
-export { TTDDefaultTransportAdapter } from "./components/TTDDialog/utils/TTDStreamFetch";
 // TTA is experimental: everything below is subject to change in any release
 export { TTA } from "./TTA/TTA";
 export type { TTAProps } from "./TTA/TTA";
@@ -541,7 +540,6 @@ export type {
 } from "./TTA/core/legacyTransport";
 export type {
   TTDPersistenceAdapter,
-  TTDTransportAdapter,
   SavedChat,
   SavedChats,
 } from "./components/TTDDialog/types";
@@ -549,7 +547,6 @@ export type {
   TTDStreamFetchRequest,
   TTDStreamFetchOptions,
   TTDStreamResponseFetch,
-  TTDTransportAdapterConfig,
 } from "./components/TTDDialog/utils/TTDStreamFetch";
 export type {
   TTAChat,

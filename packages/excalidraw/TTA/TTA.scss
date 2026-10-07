@@ -10,12 +10,13 @@
 .excalidraw {
   --tta-border: var(--color-surface-low);
   --tta-bubble: var(--color-surface-low);
-  --tta-muted: var(--text-secondary-color, var(--color-gray-60));
+  --tta-muted: #6f6f78;
   --tta-field-bg: #f5f5f9;
 
   &.theme--dark {
     --tta-border: var(--color-surface-high);
     --tta-bubble: var(--color-surface-high);
+    --tta-muted: #b8b7c6;
     --tta-field-bg: #31303b;
   }
 

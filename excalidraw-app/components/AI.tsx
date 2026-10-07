@@ -8,12 +8,10 @@ import {
   parseSSEStream,
   TTA,
   createLegacyTTATransport,
-  TTDDefaultTransportAdapter,
   TTDDialog,
   TTDStreamFetch,
   THEME,
   useOnExcalidrawStateChange,
-  TTDRateLimitWarningContent,
   useI18n,
 } from "@excalidraw/excalidraw";
 import Trans from "@excalidraw/excalidraw/components/Trans";
@@ -35,10 +33,6 @@ import "./AI.scss";
 const TTA_LIMIT_UPSELL_URL = `${
   import.meta.env.VITE_APP_PLUS_LP
 }/plus?utm_source=excalidraw&utm_medium=app&utm_content=aiChatBanner#excalidraw-redirect`;
-
-const TTD_LIMIT_UPSELL_URL = `${
-  import.meta.env.VITE_APP_PLUS_LP
-}/plus?utm_source=excalidraw&utm_medium=app&utm_content=ttdChatBanner#excalidraw-redirect`;
 
 const AI_BACKEND_BASE_URL = import.meta.env.VITE_APP_AI_BACKEND?.replace(
   /\/$/,
@@ -82,11 +76,9 @@ const postJsonWithoutSignal =
       body: JSON.stringify(payload),
     });
 
-const ttdTransport = new TTDDefaultTransportAdapter({
-  stream: postJson(
-    `${AI_BACKEND_BASE_URL}/v1/ai/text-to-diagram/chat-streaming`,
-  ),
-});
+const ttdFetch = postJson(
+  `${AI_BACKEND_BASE_URL}/v1/ai/text-to-diagram/chat-streaming`,
+);
 const ttaTransport = isTTAMockEnabled()
   ? createMockTTATransport()
   : createLegacyTTATransport({
@@ -324,17 +316,7 @@ export const AIComponents = ({
       />
 
       <TTDDialog
-        transportAdapter={ttdTransport}
-        renderWarning={(warning) => {
-          return (
-            <TTDRateLimitWarningContent
-              warning={warning}
-              onUpgrade={() => {
-                window.open(TTD_LIMIT_UPSELL_URL, "_blank", "noopener");
-              }}
-            />
-          );
-        }}
+        onTextSubmit={(props) => TTDStreamFetch({ ...props, fetch: ttdFetch })}
         persistenceAdapter={TTDIndexedDBAdapter}
       />
 

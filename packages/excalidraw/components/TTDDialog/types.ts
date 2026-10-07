@@ -79,12 +79,6 @@ export interface TTDPersistenceAdapter {
   saveChats(chats: SavedChats): Promise<void>;
 }
 
-export interface TTDTransportAdapter {
-  stream(
-    props: TTTDDialog.OnTextSubmitProps,
-  ): Promise<TTTDDialog.OnTextSubmitRetValue>;
-}
-
 export interface MermaidToExcalidrawLibProps {
   /** loading state of the (lazy) lib. "error" e.g. while offline */
   status: "loading" | "loaded" | "error";

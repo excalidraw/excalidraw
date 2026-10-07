@@ -1,7 +1,7 @@
 .tta-chat-empty-storage-notice {
   font-size: 0.75rem;
   padding: 0 2rem;
-  color: var(--text-secondary-color);
+  color: var(--tta-muted);
   line-height: 1.4;
   text-align: center;
 }
@@ -35,7 +35,7 @@
 }
 
 .tta-chat-empty-storage-dialog {
-  color: var(--text-secondary-color);
+  color: var(--tta-muted);
   font-size: 0.875rem;
   line-height: 1.5;
 
