@@ -27,7 +27,7 @@ import type { ReactNode } from "react";
  * subject to change in any release.
  */
 export type TTAProps = {
-  /** how generations reach the AI server (e.g. `createLegacyTTATransport`) */
+  /** how generations reach the AI server (e.g. `createTTATransport`) */
   transport: TTATransport;
   /** where chats are kept; defaults to IndexedDB in this browser */
   storage?: TTAStorage;

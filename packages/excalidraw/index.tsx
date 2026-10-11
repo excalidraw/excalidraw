@@ -532,13 +532,8 @@ export { TTA } from "./TTA/TTA";
 export type { TTAProps } from "./TTA/TTA";
 export { TTAIndexedDBStorage } from "./TTA/core/storage";
 export { isTTADraftElement } from "./TTA/core/convert";
-// adapter for the current (v1) TTA server wire — goes away with the server
-// rewrite (tta_bible.md §7)
-export { createLegacyTTATransport } from "./TTA/core/legacyTransport";
-export type {
-  TTALegacyFetchers,
-  TTALegacyStreamRequest,
-} from "./TTA/core/legacyTransport";
+export { createTTATransport } from "./TTA/core/transport";
+export type { TTAFetchers, TTAStreamRequest } from "./TTA/core/transport";
 export type {
   TTDPersistenceAdapter,
   SavedChat,
@@ -557,6 +552,8 @@ export type {
   TTAAssistantStatus,
   TTAError,
   TTAErrorCode,
+  TTACanvasElement,
+  TTAChatSummary,
   TTAGenerateRequest,
   TTAMeta,
   TTAQuota,

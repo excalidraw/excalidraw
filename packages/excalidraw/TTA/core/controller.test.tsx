@@ -63,7 +63,6 @@ const createTestTransport = () => {
         signal.removeEventListener("abort", onAbort);
       }
     },
-    truncate: vi.fn(async () => {}),
   };
   const push = (...events: TTAStreamEvent[]) => {
     queue.push(...events);
@@ -298,7 +297,7 @@ describe("TTAController", () => {
     });
   });
 
-  it("retry supersedes the latest attempt (kept, hidden) and hands its meta to the transport", async () => {
+  it("retry supersedes the latest attempt (kept, hidden)", async () => {
     const { controller, requests, push, send, settled } = await setup();
     send("draw");
     push(
@@ -317,7 +316,6 @@ describe("TTAController", () => {
       userMessageId: requests[0].userMessageId,
       retry: { reason: "generation_error", replaces: failed.id },
       chatMeta: { server: "c1" },
-      previousMeta: { attempt: 1 },
     });
     push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
     await settled();
@@ -750,7 +748,21 @@ describe("TTAController", () => {
       { type: "done" },
     );
     await settled();
+    expect(requests[0]).not.toHaveProperty("base");
+    expect(requests[0]).not.toHaveProperty("canvas");
+    expect(requests[0].title).toBe("draw");
     expect(requests[1].base).toBe(first.id);
+    expect(requests[1]).not.toHaveProperty("title");
+    // the drawing as it was when the follow-up was sent
+    expect(requests[1].canvas).toEqual({
+      elements: [
+        expect.objectContaining({
+          id: "a",
+          type: "rectangle",
+          backgroundColor: "transparent",
+        }),
+      ],
+    });
 
     Keyboard.undo();
     expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
@@ -840,8 +852,12 @@ describe("TTAController", () => {
       { type: "done" },
     );
     await settled();
-    controller.deleteChat(controller.getActiveChat()!.id);
-    expect(forgetChat).toHaveBeenCalledWith({ chatMeta: { server: "c1" } });
+    const chatId = controller.getActiveChat()!.id;
+    controller.deleteChat(chatId);
+    expect(forgetChat).toHaveBeenCalledWith({
+      chatId,
+      chatMeta: { server: "c1" },
+    });
   });
   it("previews carry the transient draft marker; committed states, copies and files never do", async () => {
     const { push, send, settled } = await setup();

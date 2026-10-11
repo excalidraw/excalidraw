@@ -7,7 +7,7 @@ import {
   getTextFromElements,
   parseSSEStream,
   TTA,
-  createLegacyTTATransport,
+  createTTATransport,
   TTDDialog,
   TTDStreamFetch,
   THEME,
@@ -81,12 +81,15 @@ const ttdFetch = postJson(
 );
 const ttaTransport = isTTAMockEnabled()
   ? createMockTTATransport()
-  : createLegacyTTATransport({
-      stream: postJson(`${AI_BACKEND_BASE_URL}/v1/ai/tta/generate/stream`),
-      truncate: postJsonWithoutSignal(
-        `${AI_BACKEND_BASE_URL}/v1/ai/tta/chat/truncate`,
-      ),
-    });
+  : createTTATransport(
+      {
+        stream: postJson(`${AI_BACKEND_BASE_URL}/v1/ai/tta/stream`),
+        forget: postJsonWithoutSignal(
+          `${AI_BACKEND_BASE_URL}/v1/ai/tta/chat/forget`,
+        ),
+      },
+      { chatSecrets: true },
+    );
 
 const TTAWelcomeScreen = () => {
   const { t } = useI18n();

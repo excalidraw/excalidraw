@@ -52,13 +52,15 @@ const sleep = (ms: number, signal: AbortSignal) =>
   });
 
 /**
- * Simulates a server that keeps per-chat state: each successful generation's
- * spec is stored, follow-ups build on the chat's latest one, "undo this turn"
- * (truncate) moves the pointer back.
+ * Simulates the server's per-message context: each successful generation's
+ * spec is stored, a follow-up builds on its `base`, a retry on what the
+ * replaced attempt built on. An unknown `base` (e.g. after a reload) starts a
+ * new drawing that replaces the shown one, like the server's fallback.
  */
 export const createMockTTATransport = (): TTATransport => {
   const specs = new Map<string, Spec>();
-  const latest = new Map<string, string | null>();
+  /** message id → the base it built on */
+  const parents = new Map<string, string | undefined>();
 
   return {
     async *generate(request, signal): AsyncGenerator<TTAStreamEvent> {
@@ -76,11 +78,18 @@ export const createMockTTATransport = (): TTATransport => {
       });
       yield { type: "quota", quota: mockSettings.quota };
 
-      const previousId = latest.get(request.chatId);
-      const previous = previousId ? specs.get(previousId) : undefined;
+      const replaced = request.retry && specs.get(request.retry.replaces);
+      const baseId = request.retry
+        ? parents.get(request.retry.replaces)
+        : request.base;
+      parents.set(request.messageId, baseId);
+      const previous = baseId ? specs.get(baseId) : undefined;
+      if (baseId && !previous && !replaced) {
+        yield { type: "start", placement: "replace" };
+      }
       const spec =
-        request.retry?.reason === "user_not_happy" && previous
-          ? varySpec(previous)
+        request.retry?.reason === "user_not_happy" && replaced
+          ? varySpec(replaced)
           : previous
           ? applyFollowUp(previous, request.prompt)
           : createSpec(request.prompt || "diagram from image");
@@ -115,21 +124,7 @@ export const createMockTTATransport = (): TTATransport => {
         return;
       }
       specs.set(request.messageId, spec);
-      latest.set(request.chatId, request.messageId);
-      yield {
-        type: "meta",
-        chat: { mockChatId: request.chatId },
-        message: { mockSpecId: request.messageId },
-      };
       yield { type: "done", finishReason: "stop", model: "tta-mock" };
-    },
-
-    async truncate({ chatMeta, keepThrough }) {
-      const chatId = chatMeta?.mockChatId;
-      if (typeof chatId === "string") {
-        const specId = keepThrough?.mockSpecId;
-        latest.set(chatId, typeof specId === "string" ? specId : null);
-      }
     },
   };
 };

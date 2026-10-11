@@ -2,6 +2,7 @@ import { isDevEnv, randomId } from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { toCanvasContext } from "./context";
 import { errorFromException, ttaError } from "./errors";
 import {
   TTA_COPY_KEY,
@@ -548,7 +549,7 @@ export class TTAController {
     this.chainPersist(chatId, () => storage.deleteChat(chatId));
     if (chat) {
       this.transport
-        .forgetChat?.({ chatMeta: chat.meta })
+        .forgetChat?.({ chatId, chatMeta: chat.meta })
         .catch((error) => console.warn("[TTA] failed to forget chat", error));
     }
   };
@@ -590,6 +591,19 @@ export class TTAController {
       }
     }
     return { members, base };
+  }
+
+  /** `base` and, with it, that drawing as it is on the canvas (§7.1) */
+  private getBaseContext(drawing: ReturnType<TTAController["getDrawing"]>) {
+    return drawing.base
+      ? {
+          base: drawing.base.id,
+          canvas: toCanvasContext(
+            drawing.members,
+            this.app.scene.getNonDeletedElementsMap(),
+          ),
+        }
+      : {};
   }
 
   /** a message's elements on the canvas (not duplicates of them) */
@@ -727,11 +741,12 @@ export class TTAController {
         chatId: chat.id,
         userMessageId: user.id,
         messageId: assistant.id,
-        ...(drawing.base ? { base: drawing.base.id } : {}),
+        ...this.getBaseContext(drawing),
         prompt: text,
         ...(images.length ? { images } : {}),
         history,
         webSearch,
+        ...(!chat.messages.length && chat.title ? { title: chat.title } : {}),
         chatMeta: chat.meta,
       },
       drawing,
@@ -794,7 +809,7 @@ export class TTAController {
         chatId: chat.id,
         userMessageId: user.id,
         messageId: assistant.id,
-        ...(drawing.base ? { base: drawing.base.id } : {}),
+        ...this.getBaseContext(drawing),
         prompt: user.text,
         ...(user.images ? { images: user.images } : {}),
         history,
@@ -805,7 +820,6 @@ export class TTAController {
           replaces: messageId,
         },
         chatMeta: chat.meta,
-        previousMeta: message.meta,
       },
       drawing,
     );
@@ -843,17 +857,6 @@ export class TTAController {
       complete: true,
       select: Boolean(previous),
     });
-
-    const keepThrough =
-      [...remaining]
-        .reverse()
-        .find(
-          (m): m is TTAAssistantMessage =>
-            m.role === "assistant" && Boolean(m.meta),
-        )?.meta ?? null;
-    this.transport
-      .truncate?.({ chatMeta: chat.meta, keepThrough })
-      .catch((error) => console.warn("[TTA] failed to truncate chat", error));
 
     if (!remaining.length) {
       this.deleteChat(chat.id);

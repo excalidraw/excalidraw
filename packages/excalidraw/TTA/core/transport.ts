@@ -1,0 +1,225 @@
+import { extractRateLimitHeaders, iterateSSEJSONChunks } from "../../data/sse";
+
+import { errorFromException, errorFromHttpStatus, ttaError } from "./errors";
+
+import type { TTAErrorCode, TTASkeleton, TTATransport } from "./types";
+
+/** server events (tta_bible.md §7.3) */
+type WireEvent =
+  | { type: "start"; placement?: "update" | "replace" }
+  | { type: "label"; label: string }
+  | { type: "upsert"; skeletons: TTASkeleton[] }
+  | { type: "remove"; ids: string[] }
+  | { type: "done"; finishReason?: string | null; model?: string }
+  | {
+      type: "error";
+      error: { code?: string; message?: string; retryable?: boolean };
+    };
+
+export type TTAStreamRequest = {
+  method: "POST";
+  headers: Record<string, string>;
+  payload: Record<string, unknown>;
+  signal?: AbortSignal;
+};
+
+export type TTAFetchers = {
+  stream: (request: TTAStreamRequest) => Promise<Response>;
+  /** deletes a chat's server-held context (OSS) */
+  forget?: (request: Omit<TTAStreamRequest, "signal">) => Promise<Response>;
+};
+
+const WIRE_ERROR_CODES: Record<string, TTAErrorCode> = {
+  RATE_LIMITED: "RATE_LIMITED",
+  BAD_REQUEST: "BAD_REQUEST",
+  NOT_FOUND: "BAD_REQUEST",
+  INVALID_OUTPUT: "INVALID_OUTPUT",
+  TOKEN_LIMIT: "TOKEN_LIMIT",
+  CONTENT_FILTERED: "CONTENT_FILTERED",
+  PROVIDER: "PROVIDER",
+  UNKNOWN: "UNKNOWN",
+};
+
+const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+
+/** a per-chat capability for servers without accounts (OSS) */
+const mintSecret = () => {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+};
+
+const readErrorMessage = async (response: Response) => {
+  try {
+    const text = await response.text();
+    try {
+      const json = JSON.parse(text);
+      const message = json?.message ?? json?.error;
+      return typeof message === "string" ? message : text;
+    } catch {
+      return text;
+    }
+  } catch {
+    return `HTTP ${response.status}`;
+  }
+};
+
+/**
+ * The TTA wire (tta_bible.md §7.3): one request per generation with
+ * client-minted ids, the `base` the follow-up builds on and that drawing as
+ * `canvas`; the server streams element ops.
+ *
+ * `chatSecrets`: the server has no accounts (OSS), so each chat carries a
+ * secret minted here and kept in chat meta.
+ */
+export const createTTATransport = (
+  fetchers: TTAFetchers,
+  opts: { chatSecrets?: boolean } = {},
+): TTATransport => ({
+  async *generate(request, signal) {
+    let secret = str(request.chatMeta?.secret);
+    if (opts.chatSecrets && !secret) {
+      secret = mintSecret();
+      yield { type: "meta", chat: { secret } };
+    }
+
+    let response: Response;
+    try {
+      response = await fetchers.stream({
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
+        payload: {
+          v: 1,
+          chatId: request.chatId,
+          userMessageId: request.userMessageId,
+          messageId: request.messageId,
+          prompt: request.prompt,
+          ...(request.images?.length ? { images: request.images } : {}),
+          ...(request.base ? { base: request.base } : {}),
+          ...(request.canvas ? { canvas: request.canvas } : {}),
+          ...(request.history.length ? { history: request.history } : {}),
+          ...(request.retry ? { retry: request.retry } : {}),
+          webSearch: Boolean(request.webSearch),
+          ...(secret ? { secret } : {}),
+          ...(request.title ? { title: request.title } : {}),
+        },
+        signal,
+      });
+    } catch (error) {
+      if (!signal.aborted) {
+        yield { type: "error", error: errorFromException(error) };
+      }
+      return;
+    }
+
+    const { rateLimit, rateLimitRemaining } = extractRateLimitHeaders(
+      response.headers,
+    );
+    if (
+      typeof rateLimit === "number" &&
+      typeof rateLimitRemaining === "number"
+    ) {
+      yield {
+        type: "quota",
+        quota: { limit: rateLimit, remaining: rateLimitRemaining },
+      };
+    }
+    if (!response.ok) {
+      yield {
+        type: "error",
+        error: errorFromHttpStatus(
+          response.status,
+          await readErrorMessage(response),
+        ),
+      };
+      return;
+    }
+    if (!response.body) {
+      yield {
+        type: "error",
+        error: ttaError("PROVIDER", "empty response body"),
+      };
+      return;
+    }
+
+    let sawDoneSentinel = false;
+    try {
+      for await (const event of iterateSSEJSONChunks<WireEvent>(response.body, {
+        signal,
+        onDoneSentinel: () => {
+          sawDoneSentinel = true;
+        },
+      })) {
+        switch (event.type) {
+          case "start":
+            yield { type: "start", placement: event.placement ?? "update" };
+            break;
+          case "label":
+            yield { type: "label", label: event.label };
+            break;
+          case "upsert":
+            yield { type: "upsert", skeletons: event.skeletons };
+            break;
+          case "remove":
+            yield { type: "remove", ids: event.ids };
+            break;
+          case "done":
+            yield {
+              type: "done",
+              finishReason: event.finishReason,
+              ...(event.model ? { model: event.model } : {}),
+            };
+            return;
+          case "error": {
+            const code = WIRE_ERROR_CODES[event.error?.code ?? ""] ?? "UNKNOWN";
+            yield {
+              type: "error",
+              error: {
+                code,
+                message: event.error?.message ?? code,
+                retryable: event.error?.retryable ?? code !== "BAD_REQUEST",
+              },
+            };
+            return;
+          }
+        }
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        yield { type: "error", error: errorFromException(error) };
+      }
+      return;
+    }
+    if (!signal.aborted) {
+      yield {
+        type: "error",
+        error: ttaError(
+          "INTERRUPTED",
+          sawDoneSentinel
+            ? "the server ended the stream without a result"
+            : "connection interrupted before the response completed",
+        ),
+      };
+    }
+  },
+
+  async forgetChat({ chatId, chatMeta }) {
+    const secret = str(chatMeta?.secret);
+    if (!secret || !fetchers.forget) {
+      return;
+    }
+    const response = await fetchers.forget({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      payload: { chatId, secret },
+    });
+    if (!response.ok) {
+      throw new Error(`forget failed: HTTP ${response.status}`);
+    }
+  },
+});

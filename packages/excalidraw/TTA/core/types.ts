@@ -2,8 +2,8 @@ import type { ExcalidrawElementSkeleton } from "@excalidraw/element";
 
 export type TTASkeleton = ExcalidrawElementSkeleton;
 
-/** Opaque, transport-owned metadata persisted with chats/messages (e.g. the
- * legacy server's chat/turn ids). The core never interprets it. */
+/** Opaque, transport-owned metadata persisted with chats/messages (e.g. an
+ * OSS chat's secret). The core never interprets it. */
 export type TTAMeta = Record<string, unknown>;
 
 // -----------------------------------------------------------------------------
@@ -111,6 +111,23 @@ export type TTAQuota = {
 // -----------------------------------------------------------------------------
 // transport (public wire, independent of the model-facing format)
 
+/** one element of the base drawing as it is on the canvas, compact */
+export type TTACanvasElement = {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** the element's text, or its container label's */
+  text?: string;
+  strokeColor?: string;
+  backgroundColor?: string;
+  /** arrows: ids of the bound elements */
+  start?: string;
+  end?: string;
+};
+
 export type TTAGenerateRequest = {
   chatId: string;
   /** the user message this generation answers (client-minted) */
@@ -120,6 +137,9 @@ export type TTAGenerateRequest = {
   /** the assistant message whose drawing is on the canvas, if any: the
    * version a follow-up builds on */
   base?: string;
+  /** that drawing as it is on the canvas — sent with `base`, so the server
+   * can rebuild context when its own copy is gone */
+  canvas?: { elements: TTACanvasElement[] };
   prompt: string;
   images?: string[];
   /** prior prompts of the chat, oldest first */
@@ -132,9 +152,10 @@ export type TTAGenerateRequest = {
     /** the assistant message this attempt replaces (kept as superseded) */
     replaces: string;
   };
-  /** transport-owned metadata of the chat / of the message being retried */
+  /** a new chat's title */
+  title?: string;
+  /** transport-owned metadata of the chat */
   chatMeta?: TTAMeta;
-  previousMeta?: TTAMeta;
 };
 
 export type TTAStreamEvent =
@@ -166,17 +187,11 @@ export interface TTATransport {
     request: TTAGenerateRequest,
     signal: AbortSignal,
   ): AsyncIterable<TTAStreamEvent>;
-  /**
-   * Optional server-context trim after "undo this turn" (servers that keep
-   * conversation state). `keepThrough` is the meta of the latest remaining
-   * assistant message, `null` when the chat becomes empty.
-   */
-  truncate?(opts: {
-    chatMeta: TTAMeta | undefined;
-    keepThrough: TTAMeta | null;
-  }): Promise<void>;
   /** Optional: drop server-held context of a deleted chat (best effort). */
-  forgetChat?(opts: { chatMeta: TTAMeta | undefined }): Promise<void>;
+  forgetChat?(opts: {
+    chatId: string;
+    chatMeta: TTAMeta | undefined;
+  }): Promise<void>;
 }
 
 /** what the chat list needs, without loading every chat's messages */
