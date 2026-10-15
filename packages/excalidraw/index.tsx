@@ -533,7 +533,11 @@ export type { TTAProps } from "./TTA/TTA";
 export { TTAIndexedDBStorage } from "./TTA/core/storage";
 export { isTTADraftElement } from "./TTA/core/convert";
 export { createTTATransport } from "./TTA/core/transport";
-export type { TTAFetchers, TTAStreamRequest } from "./TTA/core/transport";
+export type {
+  TTAFetchers,
+  TTAStreamPayload,
+  TTAStreamRequest,
+} from "./TTA/core/transport";
 export type {
   TTDPersistenceAdapter,
   SavedChat,

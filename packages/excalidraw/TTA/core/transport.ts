@@ -2,7 +2,13 @@ import { extractRateLimitHeaders, iterateSSEJSONChunks } from "../../data/sse";
 
 import { errorFromException, errorFromHttpStatus, ttaError } from "./errors";
 
-import type { TTAErrorCode, TTASkeleton, TTATransport } from "./types";
+import type {
+  TTACanvasElement,
+  TTAErrorCode,
+  TTAGenerateRequest,
+  TTASkeleton,
+  TTATransport,
+} from "./types";
 
 /** server events (tta_bible.md §7.3) */
 type WireEvent =
@@ -16,17 +22,38 @@ type WireEvent =
       error: { code?: string; message?: string; retryable?: boolean };
     };
 
-export type TTAStreamRequest = {
+/** the generate request body (tta_bible.md §7.3) */
+export type TTAStreamPayload = {
+  v: 1;
+  chatId: string;
+  userMessageId: string;
+  messageId: string;
+  prompt: string;
+  images?: string[];
+  base?: string;
+  canvas?: { elements: TTACanvasElement[] };
+  history?: { prompt: string }[];
+  retry?: TTAGenerateRequest["retry"];
+  webSearch: boolean;
+  secret?: string;
+  title?: string;
+};
+
+type TTARequest<Payload> = {
   method: "POST";
   headers: Record<string, string>;
-  payload: Record<string, unknown>;
+  payload: Payload;
   signal?: AbortSignal;
 };
+
+export type TTAStreamRequest = TTARequest<TTAStreamPayload>;
 
 export type TTAFetchers = {
   stream: (request: TTAStreamRequest) => Promise<Response>;
   /** deletes a chat's server-held context (OSS) */
-  forget?: (request: Omit<TTAStreamRequest, "signal">) => Promise<Response>;
+  forget?: (
+    request: TTARequest<{ chatId: string; secret: string }>,
+  ) => Promise<Response>;
 };
 
 const WIRE_ERROR_CODES: Record<string, TTAErrorCode> = {
