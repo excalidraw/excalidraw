@@ -1,9 +1,8 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 
-import { exportToSvg } from "@excalidraw/utils/export";
-
 import { useUIAppState } from "../../context/ui-appState";
+import { exportScene } from "../../scene/export";
 import { skeletonsToElements } from "../core/convert";
 
 import type { TTASkeleton } from "../core/types";
@@ -20,13 +19,16 @@ const render = async (
   if (!elements.length) {
     return null;
   }
-  return exportToSvg({
-    elements,
-    appState: { exportBackground: false, exportWithDarkMode: dark },
-    files: null,
-    exportPadding: 8,
-    // inline SVG: the page's already-loaded fonts apply
-    skipInliningFonts: true,
+  return exportScene({
+    type: "svg",
+    data: { elements, files: null },
+    config: {
+      canvasBackgroundColor: false,
+      theme: dark ? "dark" : "light",
+      padding: 8,
+      // inline SVG: the page's already-loaded fonts apply
+      skipInliningFonts: true,
+    },
   });
 };
 
