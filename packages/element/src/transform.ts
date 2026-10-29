@@ -22,7 +22,6 @@ import {
   cloneJSON,
   getFontString,
   getUpdatedTimestamp,
-  isDevEnv,
   toBrandedType,
   getLineHeight,
   DEFAULT_STICKY_NOTE_SIZE,
@@ -1239,10 +1238,12 @@ export const convertToExcalidrawElements = (
     maxX = maxX + PADDING;
     maxY = maxY + PADDING;
 
-    const frameX = frame?.x ?? minX;
-    const frameY = frame?.y ?? minY;
-    const frameWidth = frame?.width ?? maxX - minX;
-    const frameHeight = frame?.height ?? maxY - minY;
+    // the skeleton's own values (the created frame always has numbers), so
+    // an explicit 0 is kept and omitted ones are computed
+    const frameX = element.x ?? minX;
+    const frameY = element.y ?? minY;
+    const frameWidth = element.width ?? maxX - minX;
+    const frameHeight = element.height ?? maxY - minY;
 
     Object.assign(frame, {
       x: frameX,
