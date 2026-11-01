@@ -44,6 +44,8 @@ type InteractiveCanvasProps = {
   scale: number;
   appState: InteractiveCanvasAppState;
   renderScrollbars: boolean;
+  renderTransformHandles: boolean;
+  renderLinearPointHandles: boolean;
   editorInterface: EditorInterface;
   app: AppClassProperties;
   interactionEnabled: boolean;
@@ -167,6 +169,8 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
         remotePointerUserStates,
         selectionColor,
         renderScrollbars: props.renderScrollbars,
+        renderTransformHandles: props.renderTransformHandles,
+        renderLinearPointHandles: props.renderLinearPointHandles,
         // NOTE not memoized on so we don't rerender on cursor move
         lastViewportPosition: props.app.viewport.lastPosition,
       },
@@ -301,6 +305,8 @@ const areEqual = (
     prevProps.visibleElements !== nextProps.visibleElements ||
     prevProps.selectedElements !== nextProps.selectedElements ||
     prevProps.renderScrollbars !== nextProps.renderScrollbars ||
+    prevProps.renderTransformHandles !== nextProps.renderTransformHandles ||
+    prevProps.renderLinearPointHandles !== nextProps.renderLinearPointHandles ||
     prevProps.interactionEnabled !== nextProps.interactionEnabled ||
     prevProps.navigationEnabled !== nextProps.navigationEnabled
   ) {

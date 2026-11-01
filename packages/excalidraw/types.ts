@@ -66,7 +66,7 @@ import type {
 import type {
   ElementRenderOverride,
   ElementRenderOverrides,
-  ElementRenderOffsets,
+  ElementRenderPoses,
   ElementsPendingErasure,
 } from "@excalidraw/element/types";
 
@@ -97,7 +97,7 @@ import type { JSX } from "react";
 export type {
   ElementRenderOverride,
   ElementRenderOverrides,
-  ElementRenderOffsets,
+  ElementRenderPoses,
   ElementsPendingErasure,
 };
 
@@ -886,6 +886,40 @@ export type UIControl =
   | keyof Extract<UIConfig, { enabled: unknown }>["enabled"]
   | keyof Extract<UIConfig, { disabled: unknown }>["disabled"];
 
+/**
+ * How pose editing changed an element's pose, relative to the snapshot's:
+ * the offset adds, the angle adds and the scale multiplies. The angle is the
+ * shortest turn to where the rotation ended, in (-π, π], so a rotation past
+ * half a turn reports the turn the other way. Scales are always positive, so
+ * pulling a handle past the opposite edge doesn't mirror the element.
+ */
+export type ElementRenderPoseChange = Readonly<{
+  offset: Readonly<{ x: number; y: number }>;
+  angle: number;
+  scale: Readonly<{ x: number; y: number }>;
+}>;
+
+/** A drag, nudge, resize or rotation while pose editing, reported when it ends. */
+export type ElementRenderOverridesPoseEvent = Readonly<{
+  /** By element, with frame children and without bound labels (they follow their container). */
+  changes: ReadonlyMap<ExcalidrawElement["id"], ElementRenderPoseChange>;
+}>;
+
+/** see {@link ExcalidrawImperativeAPI.setElementRenderOverrides} for details */
+export type ElementRenderOverridesOptions = Readonly<{
+  /**
+   * Turns on pose editing for the snapshot: the editor interacts with
+   * elements where and how it draws them. Clicks and box selection hit them
+   * in their pose and their selection is outlined there. Dragging, nudging
+   * (arrow keys), resizing and rotating selected elements doesn't change the
+   * document: they follow the pointer on screen and the change is reported
+   * here when it ends. They keep showing it until the next snapshot, which
+   * should include it. Editing points and text is off meanwhile, and so is
+   * transforming frames.
+   */
+  onPoseChange?: (event: ElementRenderOverridesPoseEvent) => void;
+}>;
+
 export interface ExcalidrawProps {
   className?: string;
   /**
@@ -1514,11 +1548,14 @@ export interface ExcalidrawImperativeAPI {
    * snapshot does not), so submit only when something changed.
    * Finite opacity is clamped to 0–100; non-finite values reject the snapshot.
    * Unknown/deleted IDs are ignored when rendering. Reset/unmount clears it.
-   * Bound labels inherit their container's offset; offsets targeting them are
-   * ignored. Label opacity remains independent. Target frame children explicitly.
+   * Bound labels inherit their container's offset, angle and scale; those
+   * targeting them are ignored. Label opacity remains independent. Target frame children explicitly.
    * Frame opacity still multiplies child opacity. Decorations follow their owner.
-   * Exports and interactive geometry (hit tests, selection, editing) use document
-   * values, including while authoring an animation preview in edit mode.
+   * Exports use document values unless given the snapshot (`exportScene`'s
+   * `renderOverrides`). So does interactive geometry (hit tests, selection,
+   * editing) unless `options.onPoseChange` turns on pose editing (see
+   * {@link ElementRenderOverridesOptions}), which, like the snapshot, lasts
+   * until the next call.
    */
   setElementRenderOverrides: InstanceType<
     typeof App

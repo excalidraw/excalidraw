@@ -2,7 +2,9 @@ import {
   getCommonFrameId,
   getFrameChildrenInsertionIndex,
   getContainerElement,
+  getRenderElementWithPose,
   isElementInViewport,
+  isRenderPoseTransformed,
   isTextElement,
 } from "@excalidraw/element";
 
@@ -16,13 +18,13 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import type { Scene } from "@excalidraw/element";
+import type { RenderPose, Scene } from "@excalidraw/element";
 
 import { cancelStaticSceneThrottle } from "../renderer/staticScene";
 
 import type { RenderableElementsMap } from "./types";
 
-import type { AppState, ElementRenderOffsets } from "../types";
+import type { AppState, ElementRenderPoses } from "../types";
 
 type GetRenderableElementsOpts = {
   zoom: AppState["zoom"];
@@ -47,23 +49,22 @@ export class Renderer {
   }
 
   /**
-   * Adjusts the document-visible set for render-override translations: an
-   * element leaves it when its offset moves it out of view and enters it when
-   * its offset brings it in; everything else keeps its document visibility.
-   * Only translated elements go through viewport geometry. The result is
-   * memoized on the offsets' identity so that opacity-only snapshots don't
-   * reach it at all.
+   * Adjusts the document-visible set for render-override poses: an element
+   * leaves it when its pose moves it out of view and enters it when its pose
+   * brings it in; everything else keeps its document visibility. Only posed
+   * elements go through viewport geometry. The result is memoized on the
+   * poses' identity so that opacity-only snapshots don't reach it at all.
    */
   public getVisibleElementsWithRenderOffsets(
     visibleElements: readonly NonDeletedExcalidrawElement[],
     elementsMap: RenderableElementsMap,
     appState: AppState,
-    offsets: ElementRenderOffsets,
+    poses: ElementRenderPoses,
   ) {
     return this._getVisibleElementsWithRenderOffsets({
       visibleElements,
       elementsMap,
-      offsets,
+      poses,
       zoom: appState.zoom,
       scrollX: appState.scrollX,
       scrollY: appState.scrollY,
@@ -82,7 +83,7 @@ export class Renderer {
     ({
       visibleElements,
       elementsMap,
-      offsets,
+      poses,
       selectedElements,
       frameToHighlight,
       ...viewport
@@ -100,27 +101,34 @@ export class Renderer {
     > & {
       visibleElements: readonly NonDeletedExcalidrawElement[];
       elementsMap: RenderableElementsMap;
-      offsets: ElementRenderOffsets;
+      poses: ElementRenderPoses;
     }) => {
       // Shifting the viewport instead of the element also works for arrow
-      // labels, whose coordinates derive from their container.
+      // labels, whose coordinates derive from their container. A turned or
+      // scaled element is tested in its pose.
       const isVisible = (
         element: NonDeletedExcalidrawElement,
-        offset: ElementRenderOffsets extends ReadonlyMap<string, infer T>
-          ? T
-          : never,
+        pose: RenderPose,
       ) =>
-        isElementInViewport(
-          element,
-          viewport.width,
-          viewport.height,
-          {
-            ...viewport,
-            scrollX: viewport.scrollX + offset.x,
-            scrollY: viewport.scrollY + offset.y,
-          },
-          elementsMap,
-        );
+        isRenderPoseTransformed(pose)
+          ? isElementInViewport(
+              getRenderElementWithPose(element, pose, elementsMap),
+              viewport.width,
+              viewport.height,
+              viewport,
+              elementsMap,
+            )
+          : isElementInViewport(
+              element,
+              viewport.width,
+              viewport.height,
+              {
+                ...viewport,
+                scrollX: viewport.scrollX + pose.offset.x,
+                scrollY: viewport.scrollY + pose.offset.y,
+              },
+              elementsMap,
+            );
 
       const documentVisible = this.getVisibleSet(visibleElements);
       const added = new Set<NonDeletedExcalidrawElement>();
@@ -133,9 +141,9 @@ export class Renderer {
           (visible ? added : removed).add(element);
         }
       };
-      for (const [id, offset] of offsets) {
+      for (const [id, pose] of poses) {
         const element = elementsMap.get(id);
-        // A bound label's own offset is ignored, and it needs no entry of
+        // A bound label's own pose is ignored, and it needs no entry of
         // its own: the static renderer draws it with its container and skips
         // its entry, so its document visibility can stay as it is.
         if (
@@ -144,7 +152,7 @@ export class Renderer {
         ) {
           continue;
         }
-        update(element, isVisible(element, offset));
+        update(element, isVisible(element, pose));
       }
 
       if (!added.size && !removed.size) {

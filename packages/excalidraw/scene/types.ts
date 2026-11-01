@@ -70,6 +70,10 @@ export type InteractiveCanvasRenderConfig = {
   // extra options passed to the renderer
   // ---------------------------------------------------------------------------
   renderScrollbars?: boolean;
+  /** off while pose editing frames, which only move */
+  renderTransformHandles: boolean;
+  /** off while pose editing, which leaves points alone */
+  renderLinearPointHandles: boolean;
 };
 
 export type RenderInteractiveSceneCallback = {

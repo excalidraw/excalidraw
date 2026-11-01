@@ -529,6 +529,9 @@ export type {
   ViewportStatusFrame,
   ElementRenderOverride,
   ElementRenderOverrides,
+  ElementRenderOverridesOptions,
+  ElementRenderOverridesPoseEvent,
+  ElementRenderPoseChange,
 } from "./types";
 
 export { zoomToFitBounds, DEFAULT_OVERSCROLL } from "./viewport";

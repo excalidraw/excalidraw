@@ -21,7 +21,9 @@ import {
 } from "@excalidraw/element";
 
 import {
+  getRenderElementWithPose,
   getRenderElementWithPositionOverride,
+  isIdentityRenderPose,
   resolveElementRenderState,
   renderElement,
   withSavedContext,
@@ -448,13 +450,12 @@ const _renderStaticScene = ({
       targetFrame,
       frameState.offset,
     );
-    const isTranslated = (state: ElementRenderState) =>
-      state.offset.x !== 0 || state.offset.y !== 0;
     if (
       (element.frameId === frame.id &&
-        (isTranslated(renderState) || isTranslated(frameState))) ||
+        (!isIdentityRenderPose(renderState.pose) ||
+          !isIdentityRenderPose(frameState.pose))) ||
       shouldApplyFrameClip(
-        getRenderElementWithPositionOverride(element, renderState.offset),
+        getRenderElementWithPose(element, renderState.pose, elementsMap),
         frame,
         appState,
         elementsMap,
