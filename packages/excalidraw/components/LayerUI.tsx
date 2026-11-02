@@ -1,9 +1,11 @@
 import clsx from "clsx";
 import React from "react";
+import { createPortal } from "react-dom";
 
 import {
   CLASSES,
   DEFAULT_SIDEBAR,
+  THEME,
   TOOL_TYPE,
   arrayToMap,
   capitalizeString,
@@ -324,9 +326,40 @@ const LayerUI = ({
     );
   };
 
+  const hasSelectedShapeActions =
+    defaultUIEnabled && showSelectedShapeActions(appState, elements);
+  // a host docks the panel in its own layout (see `stylesPanelContainer`)
+  const { stylesPanelContainer } = appProps;
+
+  const renderDockedStylesPanel = (container: HTMLElement) =>
+    createPortal(
+      <div
+        className={clsx("excalidraw", "excalidraw-docked-styles-panel", {
+          "theme--dark": appState.theme === THEME.DARK,
+        })}
+      >
+        {hasSelectedShapeActions && (
+          <div
+            className={clsx(
+              CLASSES.SHAPE_ACTIONS_MENU,
+              "App-menu__left--docked",
+            )}
+          >
+            <SelectedShapeActions
+              appState={appState}
+              elementsMap={app.scene.getNonDeletedElementsMap()}
+              renderAction={actionManager.renderAction}
+              app={app}
+            />
+          </div>
+        )}
+      </div>,
+      container,
+    );
+
   const renderFixedSideContainer = () => {
     const shouldRenderSelectedShapeActions =
-      defaultUIEnabled && showSelectedShapeActions(appState, elements);
+      hasSelectedShapeActions && !stylesPanelContainer;
 
     const shouldShowStats =
       defaultUIEnabled &&
@@ -680,6 +713,8 @@ const LayerUI = ({
           >
             {renderWelcomeScreen && <tunnels.WelcomeScreenCenterTunnel.Out />}
             {renderFixedSideContainer()}
+            {stylesPanelContainer &&
+              renderDockedStylesPanel(stylesPanelContainer)}
             <Footer
               appState={appState}
               actionManager={actionManager}

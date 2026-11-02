@@ -150,6 +150,7 @@ export class AppText {
    */
   public getTextSidePanels = (): ViewportUIName[] =>
     this.dependencies.getStylesPanelMode() === "full" &&
+    !this.app.props.stylesPanelContainer &&
     this.app.isDefaultUIEnabled() &&
     !this.app.state.zenModeEnabled
       ? ["stats", "stylesPanel"]

@@ -1190,6 +1190,13 @@ export interface ExcalidrawProps {
   renderScrollbars?: boolean;
   viewportStatusFrame?: ViewportStatusFrame | null;
   /**
+   * Renders the styles panel (the selected elements' properties) into this
+   * element, for a host that docks it in its own layout, instead of floating
+   * it over the canvas. It then always shows the full panel, and the canvas
+   * no longer keeps room for it.
+   */
+  stylesPanelContainer?: HTMLElement | null;
+  /**
    * Rendered inside the UserList "who's here" dropdown (desktop) and inline
    * in the mobile menu's collaborators section, below a divider. Accepts a
    * render function — called with `isMobile` so hosts can render different

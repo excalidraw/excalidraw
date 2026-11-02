@@ -120,6 +120,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     fontFavorites,
     renderScrollbars,
     viewportStatusFrame,
+    stylesPanelContainer,
     currentUserControls,
     imageOptions,
   } = props;
@@ -266,6 +267,7 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           fontFavorites={fontFavorites}
           renderScrollbars={renderScrollbars}
           viewportStatusFrame={viewportStatusFrame}
+          stylesPanelContainer={stylesPanelContainer}
           currentUserControls={currentUserControls}
           imageOptions={normalizedImageOptions}
         >
