@@ -783,9 +783,11 @@ export type ElementRenderOverride = Readonly<{
   /**
    * How much of the element is drawn (0–1, clamped), for drawing it in: lines,
    * arrows and freedraw strokes up to that far along their path, with the
-   * arrowhead where the stroke has got to, and text with that share of its
-   * characters typed out. Bound labels type out by their own override. Other
-   * elements draw whole. Bitmap rendering only; omitted: all of it.
+   * arrowhead where the stroke has got to; rectangles, diamonds and ellipses
+   * round their outline, clockwise from the top-left (a filled one's fill
+   * fades in over the last 30%); and text with that share of its characters
+   * typed out. Bound labels type out by their own override. Other elements
+   * draw whole. Bitmap rendering only; omitted: all of it.
    */
   drawProgress?: number;
 }>;

@@ -2,11 +2,16 @@ import { pointFrom, type LocalPoint, type Radians } from "@excalidraw/math";
 import { arrayToMap, ROUNDNESS } from "@excalidraw/common";
 
 import { getElementAbsoluteCoords } from "../src/bounds";
-import { getPartlyDrawnElement, getTypedTextLength } from "../src/drawProgress";
+import {
+  getDrawPasses,
+  getPartlyDrawnElement,
+  getTypedTextLength,
+} from "../src/drawProgress";
 import {
   newArrowElement,
   newElement,
   newFreeDrawElement,
+  newImageElement,
   newTextElement,
 } from "../src/newElement";
 
@@ -28,6 +33,12 @@ const arrow = (fields: Partial<ExcalidrawLinearElement> = {}) =>
     }),
     ...fields,
   } as ExcalidrawLinearElement);
+
+/** A 100×100 shape at the origin. */
+const shape = (
+  type: "rectangle" | "diamond" | "ellipse",
+  fields: Partial<Parameters<typeof newElement>[0]> = {},
+) => newElement({ type, x: 0, y: 0, width: 100, height: 100, ...fields });
 
 const draw = <T extends Parameters<typeof getPartlyDrawnElement>[0]>(
   element: T,
@@ -103,7 +114,57 @@ describe("getPartlyDrawnElement", () => {
   });
 
   it("draws other elements whole", () => {
-    const element = newElement({ type: "rectangle", x: 0, y: 0 });
-    expect(draw(element, 0.5)).toBe(element);
+    const image = newImageElement({ type: "image", x: 0, y: 0 });
+    expect(draw(image, 0.5)).toBe(image);
+  });
+});
+
+describe("getDrawPasses", () => {
+  const passes = <T extends Parameters<typeof getDrawPasses>[0]>(
+    element: T,
+    progress: number,
+  ) => getDrawPasses(element, progress, arrayToMap([element]));
+
+  it("draws a shape's outline round from its top-left corner", () => {
+    const element = shape("rectangle", { width: 200 });
+    // 250 of 600 round: the top edge and half the right one
+    const [outline] = passes(element, 5 / 12);
+
+    expect(outline.element.backgroundColor).toBe("transparent");
+    expect(outline.sweep?.from).toBeCloseTo(Math.atan2(-50, -100));
+    expect(outline.sweep?.to).toBeCloseTo(Math.atan2(0, 100));
+    expect(passes(element, 0)).toEqual([]);
+    expect(passes(element, 1)).toEqual([{ element, opacity: 1, sweep: null }]);
+  });
+
+  it("starts an ellipse at its top and turns with the shape", () => {
+    const element = shape("ellipse", { angle: (Math.PI / 2) as Radians });
+    const [outline] = passes(element, 0.5);
+
+    expect(outline.sweep?.from).toBeCloseTo(0);
+    expect(outline.sweep?.to).toBeCloseTo(Math.PI);
+  });
+
+  it("fades a fill in once the outline is round", () => {
+    const element = shape("diamond", { backgroundColor: "#ffc9c9" });
+
+    expect(passes(element, 0.35)).toHaveLength(1);
+    const [fill, outline] = passes(element, 0.85);
+    expect(fill.element.strokeColor).toBe("transparent");
+    expect(fill.element.backgroundColor).toBe("#ffc9c9");
+    expect(fill.opacity).toBeCloseTo(0.5);
+    expect(outline.sweep).toBeNull();
+  });
+
+  it("draws any element whole, as it is, once drawn in", () => {
+    for (const element of [
+      shape("rectangle", { backgroundColor: "red" }),
+      arrow({ roundness: null }),
+    ]) {
+      expect(passes(element, 1)).toEqual([
+        { element, opacity: 1, sweep: null },
+      ]);
+      expect(passes(element, 1)[0].element).toBe(element);
+    }
   });
 });

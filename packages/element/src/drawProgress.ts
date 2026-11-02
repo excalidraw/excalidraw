@@ -1,4 +1,4 @@
-import { getSizeFromPoints } from "@excalidraw/common";
+import { getSizeFromPoints, isTransparent } from "@excalidraw/common";
 import {
   bezierEquation,
   curveCatmullRomCubicApproxPoints,
@@ -19,9 +19,12 @@ import {
 
 import type {
   ElementsMap,
+  ExcalidrawDiamondElement,
   ExcalidrawElement,
+  ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
+  ExcalidrawRectangleElement,
   ExcalidrawTextElement,
 } from "./types";
 
@@ -149,7 +152,8 @@ const withPoints = <
  * lines, arrows and freedraw strokes up to that far along their path (an
  * arrowhead at where the stroke has got to), and text with that share of its
  * characters typed out. Null while none of it shows yet. Other elements, and
- * any element at 1, are returned as they are.
+ * any element at 1, are returned as they are (shapes draw in through
+ * {@link getDrawPasses}).
  */
 export const getPartlyDrawnElement = <TElement extends ExcalidrawElement>(
   element: TElement,
@@ -196,4 +200,123 @@ export const getPartlyDrawnElement = <TElement extends ExcalidrawElement>(
     };
   }
   return copy;
+};
+
+type OutlinedShape =
+  | ExcalidrawRectangleElement
+  | ExcalidrawDiamondElement
+  | ExcalidrawEllipseElement;
+
+/** Shapes drawn in by a pen going round their outline, then filled. */
+const isOutlinedShape = (
+  element: ExcalidrawElement,
+): element is OutlinedShape =>
+  element.type === "rectangle" ||
+  element.type === "diamond" ||
+  element.type === "ellipse";
+
+/** The share of a filled shape's drawing in that goes round its outline; the fill fades in over the rest. */
+const OUTLINE_SHARE = 0.7;
+/** Points sampled round an ellipse, to pace the pen evenly. */
+const ELLIPSE_STEPS = 64;
+
+/**
+ * Angles about a shape's center, in radians: the wedge from `from` to `to`
+ * (clockwise on screen) holds what of it is drawn.
+ */
+export type DrawSweep = { from: number; to: number };
+
+/**
+ * How far round its outline a pen drawing the shape has got, `progress` of
+ * the way at an even pace, clockwise from its top-left corner (a diamond's and
+ * an ellipse's top). Turned with the shape.
+ */
+const getOutlineSweep = (
+  element: OutlinedShape,
+  progress: number,
+): DrawSweep => {
+  const halfWidth = element.width / 2;
+  const halfHeight = element.height / 2;
+  // about the center, unturned
+  const outline =
+    element.type === "ellipse"
+      ? Array.from({ length: ELLIPSE_STEPS }, (_, step) => {
+          const t = -Math.PI / 2 + (2 * Math.PI * step) / ELLIPSE_STEPS;
+          return pointFrom<LocalPoint>(
+            halfWidth * Math.cos(t),
+            halfHeight * Math.sin(t),
+          );
+        })
+      : element.type === "diamond"
+      ? [
+          pointFrom<LocalPoint>(0, -halfHeight),
+          pointFrom<LocalPoint>(halfWidth, 0),
+          pointFrom<LocalPoint>(0, halfHeight),
+          pointFrom<LocalPoint>(-halfWidth, 0),
+        ]
+      : [
+          pointFrom<LocalPoint>(-halfWidth, -halfHeight),
+          pointFrom<LocalPoint>(halfWidth, -halfHeight),
+          pointFrom<LocalPoint>(halfWidth, halfHeight),
+          pointFrom<LocalPoint>(-halfWidth, halfHeight),
+        ];
+  const closed = [...outline, outline[0]];
+  const [x, y] = getPointAlong(closed, progress * getLength(closed));
+  const from = Math.atan2(closed[0][1], closed[0][0]);
+  let to = Math.atan2(y, x);
+  while (to < from) {
+    to += 2 * Math.PI;
+  }
+  return { from: from + element.angle, to: to + element.angle };
+};
+
+/**
+ * One layer of an element drawn partly: a copy to draw, faded to `opacity`
+ * (0..1) and, with a `sweep`, only within that wedge about its center.
+ */
+export type DrawPass<TElement extends ExcalidrawElement> = {
+  element: TElement;
+  opacity: number;
+  sweep: DrawSweep | null;
+};
+
+/**
+ * How to draw the element `progress` (0..1) of the way drawn in, bottom
+ * layer first; empty while none of it shows. Rectangles, diamonds and
+ * ellipses are drawn round their outline (see `getOutlineSweep`), their fill
+ * fading in once it's round; the rest draw as {@link getPartlyDrawnElement}.
+ */
+export const getDrawPasses = <TElement extends ExcalidrawElement>(
+  element: TElement,
+  progress: number,
+  elementsMap: ElementsMap,
+): DrawPass<TElement>[] => {
+  if (!isOutlinedShape(element) || progress >= 1) {
+    const drawn = getPartlyDrawnElement(element, progress, elementsMap);
+    return drawn ? [{ element: drawn, opacity: 1, sweep: null }] : [];
+  }
+  if (progress <= 0) {
+    return [];
+  }
+  const isFilled = !isTransparent(element.backgroundColor);
+  const outlineProgress = isFilled
+    ? Math.min(progress / OUTLINE_SHARE, 1)
+    : progress;
+  const outline: DrawPass<TElement> = {
+    element: { ...element, backgroundColor: "transparent" },
+    opacity: 1,
+    sweep:
+      outlineProgress < 1 ? getOutlineSweep(element, outlineProgress) : null,
+  };
+  if (!isFilled || progress <= OUTLINE_SHARE) {
+    return [outline];
+  }
+  return [
+    {
+      element: { ...element, strokeColor: "transparent" },
+      opacity: (progress - OUTLINE_SHARE) / (1 - OUTLINE_SHARE),
+      sweep: null,
+    },
+    outline,
+  ];
 };

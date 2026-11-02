@@ -61,7 +61,7 @@ import {
 } from "./typeChecks";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
-import { getPartlyDrawnElement, getTypedTextLength } from "./drawProgress";
+import { getDrawPasses, getTypedTextLength } from "./drawProgress";
 
 import { ShapeCache } from "./shape";
 import {
@@ -72,6 +72,7 @@ import {
 
 import { elementWithCanvasCache } from "./renderCache";
 
+import type { DrawSweep } from "./drawProgress";
 import type { RenderEnvironment } from "./renderEnvironment";
 
 import type {
@@ -1266,15 +1267,13 @@ export const renderElement = (
     !appState.selectedElementIds[element.id] &&
     !appState.hoveredElementIds[element.id];
 
-  const drawProgress = renderConfig.elementRenderOverrides?.get(
-    element.id,
-  )?.drawProgress;
-  // drawn partly (see `ElementRenderOverride.drawProgress`), from a copy
-  const drawnElement =
-    drawProgress === undefined
-      ? element
-      : getPartlyDrawnElement(element, drawProgress, allElementsMap);
-  if (!drawnElement) {
+  // drawn partly (see `ElementRenderOverride.drawProgress`), from copies
+  const passes = getDrawPasses(
+    element,
+    renderConfig.elementRenderOverrides?.get(element.id)?.drawProgress ?? 1,
+    allElementsMap,
+  );
+  if (!passes.length) {
     return;
   }
 
@@ -1295,26 +1294,80 @@ export const renderElement = (
   }
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
-  if (
-    (renderConfig.isExporting || isFrameLikeElement(element)) &&
-    (renderState.offset.x || renderState.offset.y)
-  ) {
+  const isOffsetTranslated =
+    renderConfig.isExporting || isFrameLikeElement(element);
+  if (isOffsetTranslated && (renderState.offset.x || renderState.offset.y)) {
     context.translate(renderState.offset.x, renderState.offset.y);
   }
   try {
-    drawElement(
-      drawnElement,
-      elementsMap,
-      allElementsMap,
-      rc,
-      context,
-      renderConfig,
-      appState,
-      renderState,
-    );
+    for (const pass of passes) {
+      const draw = () =>
+        drawElement(
+          pass.element,
+          elementsMap,
+          allElementsMap,
+          rc,
+          context,
+          renderConfig,
+          appState,
+          renderState,
+        );
+      if (pass.opacity === 1 && !pass.sweep) {
+        draw();
+        continue;
+      }
+      const { sweep } = pass;
+      withSavedContext(context, () => {
+        context.globalAlpha *= pass.opacity;
+        if (sweep) {
+          clipToSweep(context, element, allElementsMap, sweep, {
+            x:
+              appState.scrollX +
+              (isOffsetTranslated ? 0 : renderState.offset.x),
+            y:
+              appState.scrollY +
+              (isOffsetTranslated ? 0 : renderState.offset.y),
+          });
+        }
+        draw();
+      });
+    }
   } finally {
     context.restore();
   }
+};
+
+/** At most this wide a step (radians) round a sweep's arc, to keep it round. */
+const SWEEP_STEP = Math.PI / 8;
+
+/**
+ * Clips drawing to the wedge of the sweep about the element's center
+ * (shifted by `origin`), reaching far past its outline, which rough strokes
+ * overshoot.
+ */
+const clipToSweep = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  { from, to }: DrawSweep,
+  origin: { x: number; y: number },
+) => {
+  const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+    element,
+    elementsMap,
+  );
+  const x = cx + origin.x;
+  const y = cy + origin.y;
+  const radius = 2 * (x2 - x1 + y2 - y1) + 1000;
+  const steps = Math.max(Math.ceil((to - from) / SWEEP_STEP), 1);
+  context.beginPath();
+  context.moveTo(x, y);
+  for (let step = 0; step <= steps; step++) {
+    const angle = from + ((to - from) * step) / steps;
+    context.lineTo(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+  }
+  context.closePath();
+  context.clip();
 };
 
 const drawElement = (
