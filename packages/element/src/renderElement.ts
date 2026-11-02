@@ -61,6 +61,7 @@ import {
 } from "./typeChecks";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
+import { getPartlyDrawnElement, getTypedTextLength } from "./drawProgress";
 
 import { ShapeCache } from "./shape";
 import {
@@ -883,12 +884,32 @@ const drawElementOnCanvas = (
             lineHeightPx,
           );
 
-          for (let index = 0; index < lines.length; index++) {
+          // typing it out: the characters left to show
+          let typed = getTypedTextLength(element) ?? Infinity;
+          for (let index = 0; index < lines.length && typed > 0; index++) {
+            const y = index * lineHeightPx + verticalOffset;
+            const characters = [...lines[index]];
+            if (typed >= characters.length) {
+              context.fillText(lines[index], horizontalOffset, y);
+              typed -= characters.length;
+              continue;
+            }
+            // a partly typed line, where the whole line goes
+            const lineWidth = context.measureText(lines[index]).width;
+            const lineLeft =
+              horizontalOffset -
+              (element.textAlign === "center"
+                ? lineWidth / 2
+                : element.textAlign === "right"
+                ? lineWidth
+                : 0);
+            context.textAlign = rtl ? "right" : "left";
             context.fillText(
-              lines[index],
-              horizontalOffset,
-              index * lineHeightPx + verticalOffset,
+              characters.slice(0, typed).join(""),
+              rtl ? lineLeft + lineWidth : lineLeft,
+              y,
             );
+            typed = 0;
           }
         });
         if (shouldTemporarilyAttach) {
@@ -1245,6 +1266,18 @@ export const renderElement = (
     !appState.selectedElementIds[element.id] &&
     !appState.hoveredElementIds[element.id];
 
+  const drawProgress = renderConfig.elementRenderOverrides?.get(
+    element.id,
+  )?.drawProgress;
+  // drawn partly (see `ElementRenderOverride.drawProgress`), from a copy
+  const drawnElement =
+    drawProgress === undefined
+      ? element
+      : getPartlyDrawnElement(element, drawProgress, allElementsMap);
+  if (!drawnElement) {
+    return;
+  }
+
   context.save();
   context.globalAlpha =
     renderState.opacity *
@@ -1270,7 +1303,7 @@ export const renderElement = (
   }
   try {
     drawElement(
-      element,
+      drawnElement,
       elementsMap,
       allElementsMap,
       rc,

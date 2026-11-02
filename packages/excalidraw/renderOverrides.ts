@@ -1,4 +1,5 @@
 import { clamp } from "@excalidraw/math";
+import { getOverrideRenderPose } from "@excalidraw/element";
 
 import type { RenderPose } from "@excalidraw/element";
 
@@ -17,48 +18,31 @@ export const copyElementRenderOverrides = (
 ): ElementRenderOverrides => {
   const copy = new Map<string, ElementRenderOverride>();
   for (const [id, value] of overrides ?? []) {
-    const { opacity, offset, angle, scale } = value;
+    const { opacity, offset, angle, scale, drawProgress } = value;
     if (
       (opacity !== undefined && !Number.isFinite(opacity)) ||
+      (drawProgress !== undefined && !Number.isFinite(drawProgress)) ||
       (offset !== undefined && !isFinitePair(offset)) ||
       (angle !== undefined && !Number.isFinite(angle)) ||
       (scale !== undefined && !isFinitePair(scale))
     ) {
       throw new TypeError(`Render overrides for ${id} must be finite numbers`);
     }
-    if (
-      opacity === undefined &&
-      offset === undefined &&
-      angle === undefined &&
-      scale === undefined
-    ) {
-      continue;
-    }
-    copy.set(id, {
+    const entry: ElementRenderOverride = {
       ...(opacity !== undefined ? { opacity: clamp(opacity, 0, 100) } : {}),
       ...(offset ? { offset: { x: offset.x, y: offset.y } } : {}),
       ...(angle !== undefined ? { angle } : {}),
       ...(scale ? { scale: { x: scale.x, y: scale.y } } : {}),
-    });
+      ...(drawProgress !== undefined
+        ? { drawProgress: clamp(drawProgress, 0, 1) }
+        : {}),
+    };
+    if (Object.keys(entry).length) {
+      copy.set(id, entry);
+    }
   }
   return copy;
 };
-
-const NO_OFFSET = { x: 0, y: 0 };
-const NO_SCALE = { x: 1, y: 1 };
-
-const toPose = ({
-  offset,
-  angle,
-  scale,
-}: ElementRenderOverride): RenderPose | null =>
-  offset || angle !== undefined || scale
-    ? {
-        offset: offset ?? NO_OFFSET,
-        angle: angle ?? 0,
-        scale: scale ?? NO_SCALE,
-      }
-    : null;
 
 const isSamePose = (a: RenderPose, b: RenderPose) =>
   a.offset.x === b.offset.x &&
@@ -81,7 +65,7 @@ export const getElementRenderPoses = (
   let poseCount = 0;
   let changed = false;
   for (const [id, override] of overrides) {
-    const pose = toPose(override);
+    const pose = getOverrideRenderPose(override);
     if (!pose) {
       continue;
     }
@@ -98,7 +82,7 @@ export const getElementRenderPoses = (
 
   const next = new Map<string, RenderPose>();
   for (const [id, override] of overrides) {
-    const pose = toPose(override);
+    const pose = getOverrideRenderPose(override);
     if (pose) {
       next.set(id, pose);
     }

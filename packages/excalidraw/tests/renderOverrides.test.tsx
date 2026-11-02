@@ -1113,6 +1113,33 @@ describe("render override geometry", () => {
     expect(scale).toHaveBeenCalledWith(2, 3);
   });
 
+  it("draws a stroke partly and nothing before it starts", () => {
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 100,
+      y: 100,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+      roundness: null,
+    });
+    const { draw } = setup([arrow]);
+    const shape = vi.spyOn(Element.ShapeCache, "generateElementShape");
+
+    draw(new Map([[arrow.id, { drawProgress: 0.25 }]]));
+    const drawn = shape.mock.calls.map(([element]) => element);
+    expect(drawn.at(-1)).toMatchObject({
+      id: arrow.id,
+      points: [
+        [0, 0],
+        [25, 0],
+      ],
+    });
+    expect(drawn).not.toContain(arrow);
+
+    shape.mockClear();
+    draw(new Map([[arrow.id, { drawProgress: 0 }]]));
+    expect(shape).not.toHaveBeenCalled();
+  });
+
   it("turns and scales bound labels with their container, and frames not at all", () => {
     const box = API.createElement({
       type: "rectangle",
@@ -1197,15 +1224,20 @@ describe("render override geometry", () => {
     ).toEqual(overrides);
   });
 
-  it("rejects non-finite angles and scales", () => {
+  it.each([
+    { drawProgress: NaN },
+    { angle: NaN },
+    { scale: { x: 1, y: Infinity } },
+  ])("rejects a non-finite %o", (override) => {
     expect(() =>
-      copyElementRenderOverrides(new Map([["a", { angle: NaN }]])),
+      copyElementRenderOverrides(new Map([["a", override]])),
     ).toThrow(TypeError);
-    expect(() =>
-      copyElementRenderOverrides(
-        new Map([["a", { scale: { x: 1, y: Infinity } }]]),
-      ),
-    ).toThrow(TypeError);
+  });
+
+  it("clamps the draw progress", () => {
+    expect(
+      copyElementRenderOverrides(new Map([["a", { drawProgress: 2 }]])),
+    ).toEqual(new Map([["a", { drawProgress: 1 }]]));
   });
 
   it("clips a translated child against the translated frame boundary", () => {

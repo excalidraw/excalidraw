@@ -780,6 +780,14 @@ export type ElementRenderOverride = Readonly<{
    * don't scale.
    */
   scale?: Readonly<{ x: number; y: number }>;
+  /**
+   * How much of the element is drawn (0–1, clamped), for drawing it in: lines,
+   * arrows and freedraw strokes up to that far along their path, with the
+   * arrowhead where the stroke has got to, and text with that share of its
+   * characters typed out. Bound labels type out by their own override. Other
+   * elements draw whole. Bitmap rendering only; omitted: all of it.
+   */
+  drawProgress?: number;
 }>;
 
 /** see {@link ExcalidrawImperativeAPI.setElementRenderOverrides} for details */
