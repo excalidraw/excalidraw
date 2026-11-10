@@ -35,6 +35,23 @@ const AVATAR_SLOT_WIDTH = 38;
 // from ever being the item that tips the row over and wraps onto its own
 // line (chevron 15px + pill's right padding 4px + pill's border 2px)
 const PILL_EXTRA_WIDTH = 21;
+// a single avatar (28px) + the list's padding (2 × 4px)
+const SINGLE_AVATAR_WIDTH = 36;
+
+/**
+ * The narrowest the list renders at: a single avatar — the current user's
+ * pill, if they're in the list (it's always shown).
+ */
+export const getUserListMinWidth = (
+  collaborators: ReadonlyMap<SocketId, Collaborator>,
+) => {
+  for (const collaborator of collaborators.values()) {
+    if (collaborator.isCurrentUser && collaborator.username?.trim()) {
+      return SINGLE_AVATAR_WIDTH + PILL_EXTRA_WIDTH;
+    }
+  }
+  return SINGLE_AVATAR_WIDTH;
+};
 
 const ConditionalTooltipWrapper = ({
   shouldWrap,

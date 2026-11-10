@@ -49,7 +49,7 @@ import { MobileMenu } from "./MobileMenu";
 import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
 import Stack from "./Stack";
-import { UserList } from "./UserList";
+import { UserList, getUserListMinWidth } from "./UserList";
 import { PenModeButton } from "./PenModeButton";
 import { Minimap } from "./Minimap/Minimap";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
@@ -541,7 +541,12 @@ const LayerUI = ({
                           />,
                           // collapses avatars into a "+N" pill as its
                           // width shrinks
-                          { collapse: "shrink", minWidth: 36 },
+                          {
+                            collapse: "shrink",
+                            minWidth: getUserListMinWidth(
+                              appState.collaborators,
+                            ),
+                          },
                         ),
                       ]
                     : []),

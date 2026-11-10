@@ -284,6 +284,9 @@ export const RegionCluster = ({
       return vertical ? rect.height : rect.width;
     };
 
+    // items that take part in the row/stack layout (and thus get a gap),
+    // even when zero-sized (e.g. content that is absolutely positioned)
+    const displayed = new Set<string>();
     for (const element of container.querySelectorAll<HTMLElement>(
       ":scope > [data-region-item]",
     )) {
@@ -292,30 +295,13 @@ export const RegionCluster = ({
       cached[stateOf(id) === "collapsed" ? "collapsed" : "expanded"] =
         sizeOf(element);
       sizes.set(id, cached);
+      if (element.getClientRects().length > 0) {
+        displayed.add(id);
+      }
     }
     const menu = container.querySelector(":scope > .exc-region-overflow");
     if (menu) {
       menuSizeRef.current = sizeOf(menu);
-    }
-
-    const available = getBudget(region);
-    if (!(available > 0)) {
-      return;
-    }
-
-    // learn the collapsed size of `render` items before deciding anything
-    const unprobed = items.filter(
-      (item) =>
-        item.collapse === "render" &&
-        sizes.get(item.id)?.collapsed === undefined &&
-        stateOf(item.id) !== "collapsed",
-    );
-    if (unprobed.length) {
-      setStates((prev) => ({
-        ...prev,
-        ...Object.fromEntries(unprobed.map((item) => [item.id, "collapsed"])),
-      }));
-      return;
     }
 
     const style = getComputedStyle(vertical ? region : container);
@@ -340,8 +326,9 @@ export const RegionCluster = ({
       let sum = 0;
       let count = 0;
       for (const item of items) {
-        const size = sizeIn(item, next[item.id] ?? "expanded");
-        if (size > 0) {
+        const state = next[item.id] ?? "expanded";
+        const size = sizeIn(item, state);
+        if (size > 0 || (state !== "overflow" && displayed.has(item.id))) {
           sum += size;
           count++;
         }
@@ -361,14 +348,10 @@ export const RegionCluster = ({
       )
       .sort((a, b) => a.priority - b.priority || b.seq - a.seq);
 
-    const next: Record<string, ItemState> = {};
-    for (const item of candidates) {
-      if (total(next) <= available + TOLERANCE_PX) {
-        break;
-      }
-      next[item.id] = collapsedState(item);
-    }
-
+    // The floor doesn't depend on the budget, so it's set before the budget
+    // check below. Otherwise a floor measured too small (e.g. 0px, before the
+    // items' tunneled content rendered) shrinks the region to it, the region
+    // then has no budget, and the floor is never measured again.
     if (floor) {
       const floorPx = `${Math.ceil(
         total(
@@ -381,6 +364,34 @@ export const RegionCluster = ({
         region.style.setProperty(FLOOR_VAR, floorPx);
       }
       region.setAttribute(FLOORED_ATTR, "");
+    }
+
+    const available = getBudget(region);
+    if (!(available > 0)) {
+      return;
+    }
+
+    // learn the collapsed size of `render` items before deciding anything
+    const unprobed = items.filter(
+      (item) =>
+        item.collapse === "render" &&
+        sizes.get(item.id)?.collapsed === undefined &&
+        stateOf(item.id) !== "collapsed",
+    );
+    if (unprobed.length) {
+      setStates((prev) => ({
+        ...prev,
+        ...Object.fromEntries(unprobed.map((item) => [item.id, "collapsed"])),
+      }));
+      return;
+    }
+
+    const next: Record<string, ItemState> = {};
+    for (const item of candidates) {
+      if (total(next) <= available + TOLERANCE_PX) {
+        break;
+      }
+      next[item.id] = collapsedState(item);
     }
 
     const changed = items.some(
