@@ -81,6 +81,16 @@
     min-width: var(--exc-region-floor);
   }
 
+  // The floor counts `shrink` items at their `minWidth`, so the top-left
+  // content must be able to get that narrow too. Its grid track would
+  // otherwise size to the content's min-content (e.g. a `nowrap` scene name
+  // at full length), and the cluster would overflow the region under the
+  // toolbar instead of shrinking. (Top-right stretches via its
+  // `minmax(auto, 1fr)` track.)
+  .exc-region-top-left[data-exc-region-floored] > * {
+    min-width: 0;
+  }
+
   .exc-region-overflow {
     display: flex;
     align-items: center;
