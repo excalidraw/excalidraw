@@ -3832,6 +3832,17 @@ class App extends React.Component<AppProps, AppState> {
     this.excalidrawContainerValue.container =
       this.excalidrawContainerRef.current;
 
+    // The constructor couldn't measure the container (it wasn't mounted
+    // yet), so the first render used the default editor interface (desktop,
+    // full UI). Correct it before the first paint — otherwise e.g. a
+    // tablet-sized editor paints the full toolbar, and switches to the
+    // compact one on some later render. (Skipped where the container has no
+    // layout, e.g. when hidden, or in jsdom.)
+    if (this.excalidrawContainerRef.current?.offsetWidth) {
+      this.refreshEditorInterface();
+      this.setState({});
+    }
+
     if (isTestEnv() || isDevEnv()) {
       const setState = this.setState.bind(this);
       Object.defineProperties(window.h, {
