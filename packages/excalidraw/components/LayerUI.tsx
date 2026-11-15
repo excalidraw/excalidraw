@@ -420,7 +420,10 @@ const LayerUI = ({
                           </div>,
                           // scrolls (down to this height) instead of
                           // collapsing
-                          { minHeight: 120 },
+                          {
+                            minHeight: 120,
+                            className: "exc-region-item--self-scrolling",
+                          },
                         ),
                       ]
                     : []),
@@ -593,7 +596,10 @@ const LayerUI = ({
                           />,
                           // scrolls (down to this height) instead of
                           // collapsing
-                          { minHeight: 120 },
+                          {
+                            minHeight: 120,
+                            className: "exc-region-item--self-scrolling",
+                          },
                         ),
                       ]
                     : []

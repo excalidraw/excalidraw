@@ -57,8 +57,7 @@
     max-height: 100%;
   }
 
-  // scrolls down to its `minHeight` (the grid shrinks it that far); content
-  // that bounds itself (the styles and stats panels) scrolls on its own
+  // scrolls down to its `minHeight` (the grid shrinks it that far)
   .exc-region-item--scrolls.exc-region-item--scrolls {
     min-height: var(--exc-region-item-min-height);
     overflow-y: auto;
@@ -66,6 +65,13 @@
     & > * {
       min-height: 0;
     }
+  }
+
+  // content that bounds itself and scrolls on its own (the styles and stats
+  // panels): the item mustn't be a scroll container too, or it would clip
+  // the panel's shadow
+  .exc-region-item--self-scrolling.exc-region-item--self-scrolling {
+    overflow: visible;
   }
 
   // legacy `renderTopLeftUI` / `renderTopRightUI` slots that rendered nothing
