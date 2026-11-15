@@ -697,6 +697,13 @@ body.excalidraw-cursor-resize * {
     place-content: start start;
   }
 
+  // the minimap floats above the bottom-left canvas actions, in this
+  // column's way: the column's center region (the styles panel) stops above
+  // it
+  .exc-regions--minimap .exc-region-center-left {
+    margin-bottom: calc(1rem + var(--minimap-height) + var(--minimap-gap));
+  }
+
   .exc-region-center-right {
     place-content: start end;
   }
@@ -717,8 +724,6 @@ body.excalidraw-cursor-resize * {
     grid-column: 1;
     grid-auto-flow: column;
     place-content: end start;
-    // anchors the minimap
-    position: relative;
 
     // the canvas actions (zoom, undo/redo)
     .exc-region-item > section {

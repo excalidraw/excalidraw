@@ -137,7 +137,7 @@ If you style or query the editor DOM:
 
 #### Behavior changes
 
-- The styles panel is bounded by its region — from below the top-left UI down to the footer band — and scrolls past it, instead of the hardcoded `height - 166px` max-height. Its default position is unchanged; it no longer shifts down when a host renders a tall top-right UI, and it is correctly bounded when the top-left UI is taller than the default menu button.
+- The styles panel is bounded by its region — from below the top-left UI down to the footer band, or the minimap when it's shown — and scrolls past it, instead of the hardcoded `height - 166px` max-height (less the minimap's height). Its default position is unchanged; it no longer shifts down when a host renders a tall top-right UI, and it is correctly bounded when the top-left UI is taller than the default menu button.
 - The styles panel's width no longer depends on the top-left UI's width — a wide `renderTopLeftUI` (e.g. a scene-name field) previously stretched the shared left column, inflating the panel's container and swallowing canvas clicks next to it.
 - The stats panel starts below the top-right UI (default position unchanged in full mode; in compact mode it aligns with the styles panel, 8px higher than before), so tall host UI in the top-right region pushes it down instead of overlapping it — while the toolbar's height and the top-left UI don't affect it.
 - In compact mode, the pen-mode button centers over the styles panel rather than over the top-left UI.

@@ -381,9 +381,14 @@ const LayerUI = ({
     const shouldRenderCanvasActions =
       defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
 
+    const shouldRenderMinimap =
+      shouldRenderCanvasActions && minimapUIEnabled && appState.minimapEnabled;
+
     return (
       <div
-        className="exc-regions"
+        className={clsx("exc-regions", {
+          "exc-regions--minimap": shouldRenderMinimap,
+        })}
         style={
           {
             // gap between vertically stacked regions, e.g. between the
@@ -611,15 +616,13 @@ const LayerUI = ({
 
         <footer className="exc-region-bottom">
           <div className="exc-region exc-region-bottom-left">
-            {shouldRenderCanvasActions &&
-              minimapUIEnabled &&
-              appState.minimapEnabled && (
-                <Minimap
-                  className={clsx("zen-mode-transition", {
-                    "transition-bottom": appState.zenModeEnabled,
-                  })}
-                />
-              )}
+            {shouldRenderMinimap && (
+              <Minimap
+                className={clsx("zen-mode-transition", {
+                  "transition-bottom": appState.zenModeEnabled,
+                })}
+              />
+            )}
             <RegionCluster
               area="bottom-left"
               budget="band"
