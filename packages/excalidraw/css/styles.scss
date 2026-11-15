@@ -948,6 +948,10 @@ body.excalidraw-cursor-resize * {
       left: auto;
       right: auto;
       bottom: auto;
+      // (applies to a flex item even when static) the bar is already
+      // layered; within it, the stack must stay below the toolbar's
+      // "more tools" menu, which opens over it
+      z-index: auto;
       margin-bottom: 0.5rem;
     }
   }
