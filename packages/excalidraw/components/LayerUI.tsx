@@ -945,8 +945,9 @@ const LayerUI = ({
                   ? {
                       // flush against the sidebar's own visible edge, not
                       // just the --right-sidebar-width column it reserves
-                      // (which includes the sidebar's own outer margin)
-                      right: `calc(var(--right-sidebar-width) - var(--space-factor) * 2)`,
+                      // (which includes the sidebar's own outer margin).
+                      // Logical: the sidebar docks on the left in RTL.
+                      insetInlineEnd: `calc(var(--right-sidebar-width) - var(--space-factor) * 2)`,
                     }
                   : undefined
               }
