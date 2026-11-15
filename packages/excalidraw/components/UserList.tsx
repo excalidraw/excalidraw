@@ -1,6 +1,7 @@
 import { Popover } from "radix-ui";
 import clsx from "clsx";
 import React, { useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
 
 import { isShallowEqual } from "@excalidraw/common";
 
@@ -183,10 +184,15 @@ export const UserList = React.memo(
         }
 
         const resizeObserver = new ownerWindow.ResizeObserver((entries) => {
-          for (const entry of entries) {
-            const { width } = entry.contentRect;
-            updateWrapperWidth(width);
-          }
+          // rendered right away (the observer runs before the frame is
+          // painted) — otherwise the list is painted with the avatars that
+          // fit its previous width, for a frame
+          flushSync(() => {
+            for (const entry of entries) {
+              const { width } = entry.contentRect;
+              updateWrapperWidth(width);
+            }
+          });
         });
 
         resizeObserver.observe(userListWrapper.current);
