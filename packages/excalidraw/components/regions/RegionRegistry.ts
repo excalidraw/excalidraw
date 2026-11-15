@@ -26,6 +26,9 @@ export type RegionArea =
  *
  * In the center regions, an item with a `minHeight` first scrolls down to
  * that height before it (or a lower priority item) collapses.
+ *
+ * On tablet-sized editors (`formFactor: "tablet"`), `render` items are
+ * always collapsed and `hide` items hidden.
  */
 export type RegionItemCollapse = "rigid" | "shrink" | "render" | "hide";
 

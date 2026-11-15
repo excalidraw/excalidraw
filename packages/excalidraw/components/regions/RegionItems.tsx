@@ -8,6 +8,7 @@ import React, {
 } from "react";
 
 import { useTunnels } from "../../context/tunnels";
+import { useEditorInterface } from "../App";
 
 import { renderRegionItemContent, sortRegionItems } from "./RegionRegistry";
 
@@ -136,6 +137,11 @@ export const RegionPhoneItems = ({
  * row, so it doesn't depend on the current collapse state and collapsing
  * can't feed back into the width it reacts to.
  *
+ * Tablet-sized editors: every item is collapsed, whatever fits. There the
+ * editor's own UI is compact (e.g. a narrower toolbar), which would give
+ * items collapsed at a wider editor the room to expand again — they'd come
+ * and go as the editor is resized.
+ *
  * Inert where layout isn't measurable (zero sizes, e.g. jsdom): everything
  * renders expanded.
  */
@@ -163,10 +169,17 @@ export const RegionCluster = ({
     new Map<string, { expanded?: number; collapsed?: number }>(),
   );
 
-  const stateOf = (id: string): ItemState => states[id] ?? "expanded";
+  const alwaysCollapsed = useEditorInterface().formFactor !== "desktop";
+  const renderedStates = alwaysCollapsed
+    ? Object.fromEntries(
+        items.map((item) => [item.id, getCollapsedState(item) ?? "expanded"]),
+      )
+    : states;
 
-  const latest = useRef({ items, states });
-  latest.current = { items, states };
+  const stateOf = (id: string): ItemState => renderedStates[id] ?? "expanded";
+
+  const latest = useRef({ items, states: renderedStates, alwaysCollapsed });
+  latest.current = { items, states: renderedStates, alwaysCollapsed };
 
   /** what the items must fit into, or 0 if not measurable */
   const getBudget = (region: HTMLElement) => {
@@ -198,7 +211,7 @@ export const RegionCluster = ({
     if (!container || !region) {
       return;
     }
-    const { items, states } = latest.current;
+    const { items, states, alwaysCollapsed } = latest.current;
     const stateOf = (id: string): ItemState => states[id] ?? "expanded";
     const sizes = sizesRef.current;
     const sizeOf = (element: Element) => {
@@ -278,7 +291,7 @@ export const RegionCluster = ({
     }
 
     const available = getBudget(region);
-    if (!(available > 0)) {
+    if (!(available > 0) || alwaysCollapsed) {
       return;
     }
 
