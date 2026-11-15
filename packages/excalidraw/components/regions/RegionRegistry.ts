@@ -22,28 +22,26 @@ export type RegionArea =
  *              list's "+N" pill). Center: like `rigid`.
  * - `render`   has a collapsed variant: `children` is a function receiving
  *              `{ collapsed }`
- * - `overflow` moves into the region's "⋯" menu
+ * - `hide`     isn't shown while it doesn't fit (with some room to spare)
  *
  * In the center regions, an item with a `minHeight` first scrolls down to
  * that height before it (or a lower priority item) collapses.
  */
-export type RegionItemCollapse = "rigid" | "shrink" | "render" | "overflow";
+export type RegionItemCollapse = "rigid" | "shrink" | "render" | "hide";
 
 /**
  * How an item shows in the phone layout, which only has a top bar:
  *
- * - `same`     top-left / top-right items render in the top bar; items of
- *              the other areas go into the top bar's "⋯" menu (default)
- * - `overflow` always goes into the top bar's "⋯" menu
- * - `hide`     isn't shown on phones
+ * - `same`  top-left / top-right items render in the top bar (default);
+ *           items of the other areas aren't shown — the phone layout
+ *           doesn't have those (render them e.g. in the main menu instead)
+ * - `hide`  isn't shown on phones
  */
-export type RegionItemMobile = "same" | "overflow" | "hide";
+export type RegionItemMobile = "same" | "hide";
 
 export type RegionItemRenderState = {
   /** `collapse="render"` items: render the collapsed variant */
   collapsed: boolean;
-  /** `collapse="overflow"` items: rendering inside the region's "⋯" menu */
-  inOverflowMenu: boolean;
 };
 
 export type RegionItemContent =

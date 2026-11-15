@@ -36,9 +36,9 @@
     pointer-events: none;
   }
 
-  // center regions: the stack is box-less, so its items (and the "⋯" menu)
-  // are rows of the region's grid — the grid shares the region's height
-  // between them, down to each item's minimum
+  // center regions: the stack is box-less, so its items are rows of the
+  // region's grid — the grid shares the region's height between them, down
+  // to each item's minimum
   .exc-region-stack {
     display: contents;
   }
@@ -89,47 +89,5 @@
   // overflow the region, under the toolbar, instead of shrinking.
   .exc-region[data-exc-region-floored] > * {
     min-width: 0;
-  }
-
-  .exc-region-overflow {
-    display: flex;
-    align-items: center;
-    flex: 0 0 auto;
-    pointer-events: var(--ui-pointerEvents);
-
-    // rendered (and measured) but out of the row while nothing overflows
-    &--idle {
-      position: absolute;
-      visibility: hidden;
-      pointer-events: none;
-    }
-  }
-
-  .exc-region-overflow__trigger {
-    @include filledButtonOnCanvas;
-    width: var(--lg-button-size);
-    height: var(--lg-button-size);
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    svg {
-      width: 1.25rem;
-      height: 1.25rem;
-    }
-  }
-
-  .exc-region-overflow__menu {
-    z-index: var(--zIndex-ui-top);
-    // may hold a whole panel (e.g. stats): never taller than the viewport
-    max-height: var(--radix-dropdown-menu-content-available-height);
-    overflow-y: auto;
-  }
-
-  .exc-region-overflow__item {
-    display: flex;
-    align-items: center;
-    padding: 0.25rem;
   }
 }

@@ -8,9 +8,6 @@ import React, {
 } from "react";
 
 import { useTunnels } from "../../context/tunnels";
-import { t } from "../../i18n";
-import DropdownMenu from "../dropdownMenu/DropdownMenu";
-import { DotsHorizontalIcon } from "../icons";
 
 import { renderRegionItemContent, sortRegionItems } from "./RegionRegistry";
 
@@ -22,7 +19,7 @@ import type {
   RegionItemSpec,
 } from "./RegionRegistry";
 
-type ItemState = "expanded" | "collapsed" | "overflow";
+type ItemState = "expanded" | "collapsed" | "hidden";
 
 /**
  * What a region's items have to fit into:
@@ -39,8 +36,22 @@ type Budget = "region" | "band" | "column";
 /** sub-pixel slack, so rounding can't flip an item back and forth */
 const TOLERANCE_PX = 0.5;
 
+/**
+ * `hide` items only show while the row/stack has this much room to spare:
+ * they're optional, so they go before things get tight, not once they are.
+ */
+const HIDE_BUFFER_PX = 32;
+
 const FLOOR_VAR = "--exc-region-floor";
 const FLOORED_ATTR = "data-exc-region-floored";
+
+/** the state an item collapses to, if it collapses at all */
+const getCollapsedState = (item: RegionItemSpec): ItemState | null =>
+  item.collapse === "render"
+    ? "collapsed"
+    : item.collapse === "hide"
+    ? "hidden"
+    : null;
 
 const useRegisteredItems = (area?: RegionArea): RegionItemEntry[] => {
   const { regions } = useTunnels();
@@ -84,68 +95,9 @@ const ItemWrapper = ({
   >
     {renderRegionItemContent(item.content, {
       collapsed: state === "collapsed",
-      inOverflowMenu: false,
     })}
   </div>
 );
-
-/** a "⋯" button whose menu renders `items` (expanded, `inOverflowMenu`) */
-const RegionOverflowMenu = ({
-  items,
-  align,
-  idle,
-}: {
-  items: RegionItemSpec[];
-  align: "start" | "end";
-  /** rendered (and measured) but hidden, while nothing overflows */
-  idle?: boolean;
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  useEffect(() => {
-    if (idle) {
-      setIsOpen(false);
-    }
-  }, [idle]);
-
-  return (
-    <div
-      className={clsx("exc-region-overflow", {
-        "exc-region-overflow--idle": idle,
-      })}
-      aria-hidden={idle || undefined}
-    >
-      <DropdownMenu open={isOpen && !idle}>
-        <DropdownMenu.Trigger
-          className="exc-region-overflow__trigger"
-          onToggle={() => setIsOpen((open) => !open)}
-          title={t("labels.regionOverflow")}
-          aria-label={t("labels.regionOverflow")}
-          tabIndex={idle ? -1 : undefined}
-        >
-          {DotsHorizontalIcon}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content
-          className="exc-region-overflow__menu"
-          align={align}
-          onClickOutside={() => setIsOpen(false)}
-        >
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className={clsx("exc-region-overflow__item", item.className)}
-            >
-              {renderRegionItemContent(item.content, {
-                collapsed: false,
-                inOverflowMenu: true,
-              })}
-            </div>
-          ))}
-        </DropdownMenu.Content>
-      </DropdownMenu>
-    </div>
-  );
-};
 
 /**
  * Phone top bar: a region's `mobile="same"` items, expanded, no collapsing.
@@ -168,36 +120,16 @@ export const RegionPhoneItems = ({
 };
 
 /**
- * Phone top bar: the "⋯" menu for items that don't render in the top bar —
- * `mobile="overflow"` items, and `mobile="same"` items of the areas the
- * phone layout doesn't have (center, bottom).
- */
-export const RegionPhoneOverflowMenu = () => {
-  const items = sortRegionItems(
-    useRegisteredItems().filter(
-      (item) =>
-        item.mobile === "overflow" ||
-        (item.mobile === "same" &&
-          item.area !== "top-left" &&
-          item.area !== "top-right"),
-    ),
-  );
-  if (!items.length) {
-    return null;
-  }
-  return <RegionOverflowMenu items={items} align="end" />;
-};
-
-/**
  * Renders a region's items (editor + host `<Region.Item>`s, by `order`) and
  * collapses them by priority to fit the region's budget — width for a row
  * (top, bottom regions), height for a stack (center regions).
  *
  * Each item's expanded and collapsed sizes are measured and cached (a
  * `render` item is rendered collapsed for one pre-paint pass to learn its
- * collapsed size). Items then collapse — lowest priority first — until the
- * row/stack fits the budget. An item with a `minHeight` (center regions)
- * counts with that height: it scrolls down to it first.
+ * collapsed size). Items then collapse (`render`) or hide (`hide`) — lowest
+ * priority first — until the row/stack fits the budget. An item with a
+ * `minHeight` (center regions) counts with that height: it scrolls down to
+ * it first.
  *
  * Top regions (`floor`): the region's minimum width — what floors its
  * column against the toolbar — is set to the width of the FULLY collapsed
@@ -211,8 +143,6 @@ export const RegionCluster = ({
   area,
   editorItems,
   className,
-  menuAlign,
-  menuPosition,
   budget,
   floor = false,
 }: {
@@ -221,10 +151,6 @@ export const RegionCluster = ({
   /** the row/stack element's class; for center regions, the stack is
    * `display: contents`, so items are the region grid's own items */
   className?: string;
-  /** which side of its trigger the "⋯" menu opens toward */
-  menuAlign: "start" | "end";
-  /** where the "⋯" button sits among the items */
-  menuPosition: "first" | "last";
   budget: Budget;
   floor?: boolean;
 }) => {
@@ -236,12 +162,8 @@ export const RegionCluster = ({
   const sizesRef = useRef(
     new Map<string, { expanded?: number; collapsed?: number }>(),
   );
-  const menuSizeRef = useRef(0);
 
   const stateOf = (id: string): ItemState => states[id] ?? "expanded";
-
-  const hasOverflowItems = items.some((item) => item.collapse === "overflow");
-  const overflowed = items.filter((item) => stateOf(item.id) === "overflow");
 
   const latest = useRef({ items, states });
   latest.current = { items, states };
@@ -299,15 +221,10 @@ export const RegionCluster = ({
         displayed.add(id);
       }
     }
-    const menu = container.querySelector(":scope > .exc-region-overflow");
-    if (menu) {
-      menuSizeRef.current = sizeOf(menu);
-    }
-
     const style = getComputedStyle(vertical ? region : container);
     const gap = parseFloat(vertical ? style.rowGap : style.columnGap) || 0;
     const sizeIn = (item: RegionItemSpec, state: ItemState) => {
-      if (state === "overflow") {
+      if (state === "hidden") {
         return 0;
       }
       const cached = sizes.get(item.id);
@@ -328,24 +245,18 @@ export const RegionCluster = ({
       for (const item of items) {
         const state = next[item.id] ?? "expanded";
         const size = sizeIn(item, state);
-        if (size > 0 || (state !== "overflow" && displayed.has(item.id))) {
+        if (size > 0 || (state !== "hidden" && displayed.has(item.id))) {
           sum += size;
           count++;
         }
-      }
-      if (items.some((item) => next[item.id] === "overflow")) {
-        sum += menuSizeRef.current;
-        count++;
       }
       return sum + gap * Math.max(0, count - 1);
     };
 
     const collapsedState = (item: RegionItemSpec): ItemState =>
-      item.collapse === "render" ? "collapsed" : "overflow";
+      getCollapsedState(item) ?? "expanded";
     const candidates = items
-      .filter(
-        (item) => item.collapse === "render" || item.collapse === "overflow",
-      )
+      .filter((item) => getCollapsedState(item))
       .sort((a, b) => a.priority - b.priority || b.seq - a.seq);
 
     // The floor doesn't depend on the budget, so it's set before the budget
@@ -388,7 +299,12 @@ export const RegionCluster = ({
 
     const next: Record<string, ItemState> = {};
     for (const item of candidates) {
-      if (total(next) <= available + TOLERANCE_PX) {
+      const buffer = candidates.some(
+        (candidate) => candidate.collapse === "hide" && !next[candidate.id],
+      )
+        ? HIDE_BUFFER_PX
+        : 0;
+      if (total(next) + buffer <= available + TOLERANCE_PX) {
         break;
       }
       next[item.id] = collapsedState(item);
@@ -460,23 +376,13 @@ export const RegionCluster = ({
     };
   }, [budget, floor]);
 
-  const overflowMenu = hasOverflowItems && (
-    <RegionOverflowMenu
-      key="exc-region-overflow"
-      items={overflowed}
-      align={menuAlign}
-      idle={overflowed.length === 0}
-    />
-  );
-
   return (
     <div
       className={clsx(className, { "exc-region-stack": vertical })}
       ref={containerRef}
     >
-      {menuPosition === "first" && overflowMenu}
       {items
-        .filter((item) => stateOf(item.id) !== "overflow")
+        .filter((item) => stateOf(item.id) !== "hidden")
         .map((item) => (
           <ItemWrapper
             key={item.id}
@@ -485,7 +391,6 @@ export const RegionCluster = ({
             vertical={vertical}
           />
         ))}
-      {menuPosition === "last" && overflowMenu}
     </div>
   );
 };

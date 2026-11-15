@@ -504,8 +504,8 @@ body.excalidraw-cursor-resize * {
   //
   // The side floors come from the region items (`RegionCluster`): once it
   // has measured them, a top region's minimum width is its FULLY collapsed
-  // row — every `render` item collapsed, every `overflow` item in the "⋯"
-  // menu, `shrink` items at their `minWidth`, `rigid` items as they are.
+  // row — every `render` item collapsed, every `hide` item hidden, `shrink`
+  // items at their `minWidth`, `rigid` items as they are.
   // So within regime 1 a side that outgrows its share first collapses its
   // own items (lowest priority first); only its fully collapsed row pushes
   // the toolbar aside (regime 2). Until measured (or where layout can't be

@@ -292,8 +292,6 @@ const LayerUI = ({
         className="exc-region-top-left-content"
         budget="region"
         floor
-        menuAlign="start"
-        menuPosition="last"
         editorItems={[
           ...(renderTopLeftUI
             ? [
@@ -403,8 +401,6 @@ const LayerUI = ({
               <RegionCluster
                 area="center-left"
                 budget="column"
-                menuAlign="start"
-                menuPosition="last"
                 editorItems={[
                   ...(shouldRenderSelectedShapeActions
                     ? [
@@ -524,8 +520,6 @@ const LayerUI = ({
                 className="exc-region-top-right-content"
                 budget="region"
                 floor
-                menuAlign="end"
-                menuPosition="first"
                 editorItems={[
                   ...(defaultUIEnabled && appState.collaborators.size > 0
                     ? [
@@ -584,8 +578,6 @@ const LayerUI = ({
               <RegionCluster
                 area="center-right"
                 budget="column"
-                menuAlign="end"
-                menuPosition="last"
                 editorItems={
                   shouldShowStats
                     ? [
@@ -599,9 +591,9 @@ const LayerUI = ({
                             }}
                             renderCustomStats={renderCustomStats}
                           />,
-                          // scrolls down to this height, then moves into
-                          // the region's "⋯" menu
-                          { collapse: "overflow", minHeight: 120, priority: 0 },
+                          // scrolls (down to this height) instead of
+                          // collapsing
+                          { minHeight: 120 },
                         ),
                       ]
                     : []
@@ -626,8 +618,6 @@ const LayerUI = ({
               area="bottom-left"
               budget="band"
               className="exc-region-row"
-              menuAlign="start"
-              menuPosition="last"
               editorItems={
                 shouldRenderCanvasActions
                   ? [
@@ -674,8 +664,6 @@ const LayerUI = ({
               area="bottom-right"
               budget="band"
               className="exc-region-row"
-              menuAlign="end"
-              menuPosition="first"
               editorItems={
                 defaultUIEnabled || renderWelcomeScreen
                   ? [

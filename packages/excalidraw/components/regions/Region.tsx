@@ -23,7 +23,7 @@ const RegionAreaContext = React.createContext<RegionArea | null>(null);
  *     <Region.Item priority={10} collapse="render">
  *       {({ collapsed }) => (collapsed ? <ShareIcon /> : <ShareButton />)}
  *     </Region.Item>
- *     <Region.Item priority={1} collapse="overflow">
+ *     <Region.Item priority={1} collapse="hide">
  *       <PromoBanner />
  *     </Region.Item>
  *   </Region>

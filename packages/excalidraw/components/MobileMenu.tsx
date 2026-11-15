@@ -8,10 +8,7 @@ import { getScrollToContentState } from "../scene";
 import { SCROLLBAR_WIDTH, SCROLLBAR_MARGIN } from "../scene/scrollbars";
 
 import { ExitViewModeButton, MobileShapeActions } from "./Actions";
-import {
-  RegionPhoneItems,
-  RegionPhoneOverflowMenu,
-} from "./regions/RegionItems";
+import { RegionPhoneItems } from "./regions/RegionItems";
 import { MobileToolbar } from "./MobileToolbar";
 import { FixedSideContainer } from "./FixedSideContainer";
 
@@ -78,10 +75,8 @@ export const MobileMenu = ({
         <div className="exc-region-top-right-host-slot">
           {renderTopRightUI?.(true, appState)}
         </div>
-        {/* host `<Region.Item>`s — expanded, no collapsing on phones; the
-            ones that don't fit the top bar go into its "⋯" menu */}
+        {/* host `<Region.Item>`s — expanded, no collapsing on phones */}
         <RegionPhoneItems area="top-right" />
-        <RegionPhoneOverflowMenu />
         {!appState.viewModeEnabled && (
           <>
             {defaultUIEnabled && (
