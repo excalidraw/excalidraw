@@ -1014,9 +1014,10 @@ const ExcalidrawWrapper = () => {
       >
         {collabAPI && isCollabAvailable && (
           <Region area="top-right">
-            {editorInterface.formFactor === "desktop" && (
-              // first to go: into the "⋯" menu
-              <Region.Item collapse="overflow" priority={1} mobile="hide">
+            {/* not while collaborating (the collaborator list needs the
+                room); first to go once it doesn't fit */}
+            {!isCollaborating && (
+              <Region.Item collapse="hide" priority={1} mobile="hide">
                 <ExcalidrawPlusPromoBanner
                   isSignedIn={isExcalidrawPlusSignedUser}
                 />
