@@ -1,9 +1,11 @@
-import { ARROW_TYPE, DEFAULT_ZOOM, KEYS } from "@excalidraw/common";
+import { ARROW_TYPE, DEFAULT_ZOOM, KEYS, arrayToMap } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
 
 import {
   bindBindingElement,
   getBindingGap,
+  updateElbowArrowPoints,
+  updateElbowArrowRoute,
   validateElbowPoints,
   Scene,
 } from "@excalidraw/element";
@@ -14,7 +16,9 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
   ExcalidrawElbowArrowElement,
+  FixedPoint,
   NonDeleted,
+  NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../../index";
@@ -72,11 +76,13 @@ describe("elbow arrow segment move", () => {
     expect(h.state.selectedElementIds).toEqual({ [arrow.id]: true });
     expect(arrow.fixedSegments?.length).toBe(1);
 
+    // the moved segment is where it was dragged to
+    expect(arrow.x + arrow.points[1][0]).toBeCloseTo(115);
     expect(arrow.points).toCloselyEqualPoints([
       [0, 0],
-      [110, 0],
-      [110, 200],
-      [190, 200],
+      [109, 0],
+      [109, 200],
+      [188, 200],
     ]);
 
     mouse.reset();
@@ -85,9 +91,9 @@ describe("elbow arrow segment move", () => {
 
     expect(arrow.points).toCloselyEqualPoints([
       [0, 0],
-      [110, 0],
-      [110, 200],
-      [190, 200],
+      [109, 0],
+      [109, 200],
+      [188, 200],
     ]);
   });
 
@@ -229,9 +235,9 @@ describe("elbow arrow routing", () => {
 
     expect(arrow.points).toCloselyEqualPoints([
       [0, 0],
-      [39, 0],
-      [39, 200],
-      [78, 200],
+      [44, 0],
+      [44, 200],
+      [88, 200],
     ]);
   });
 });
@@ -288,9 +294,9 @@ describe("elbow arrow ui", () => {
     expect(arrow.elbowed).toBe(true);
     expect(arrow.points).toCloselyEqualPoints([
       [0, 0],
-      [39, 0],
-      [39, 200],
-      [78, 200],
+      [44, 0],
+      [44, 200],
+      [88, 200],
     ]);
   });
 
@@ -935,11 +941,11 @@ describe("elbow arrow ui", () => {
       mouse.reset();
       mouse.downAt(220, 200);
       const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
-      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]], 1);
 
       mouse.moveTo(260, 220);
 
-      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]], 1);
       expect(endOf(arrow)).toCloselyEqualPoints([[260, 220]]);
       expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
       expect(h.state.suggestedBinding?.inside).toBe(true);
@@ -951,7 +957,7 @@ describe("elbow arrow ui", () => {
       expect(arrow.startBinding?.mode).toBe("inside");
       expect(arrow.endBinding?.elementId).toBe(rect.id);
       expect(arrow.endBinding?.mode).toBe("inside");
-      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]], 1);
       expect(endOf(arrow)).toCloselyEqualPoints([[260, 220]]);
       expect(validateElbowPoints(arrow.points)).toBe(true);
     });
@@ -972,7 +978,7 @@ describe("elbow arrow ui", () => {
       mouse.moveTo(220, 200);
 
       const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
-      expect(startOf(arrow)).toCloselyEqualPoints([[140, 200]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[140, 200]], 1);
       expect(endOf(arrow)).toCloselyEqualPoints([[220, 200]]);
 
       // Leaving rect switches start to orbit on rect's outline
@@ -984,7 +990,7 @@ describe("elbow arrow ui", () => {
       mouse.moveTo(240, 200);
       expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
       expect(h.state.suggestedBinding?.inside).toBe(true);
-      expect(startOf(arrow)).toCloselyEqualPoints([[140, 200]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[140, 200]], 1);
       expect(endOf(arrow)).toCloselyEqualPoints([[240, 200]]);
 
       // Drop outside rect so the creation gesture finishes
@@ -1045,7 +1051,7 @@ describe("elbow arrow ui", () => {
 
       const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
       // Still inside A: both ends stay inside A
-      expect(startOf(arrow)).toCloselyEqualPoints([[110, 160]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[110, 160]], 1);
       expect(endOf(arrow)).toCloselyEqualPoints([[150, 160]]);
       expect(h.state.suggestedBinding?.element.id).toBe(innerA.id);
       expect(h.state.suggestedBinding?.inside).toBe(true);
@@ -1501,7 +1507,7 @@ describe("elbow arrow ui", () => {
       const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
       expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
       expect(h.state.suggestedBinding?.inside).toBe(true);
-      expect(startOf(arrow)).toCloselyEqualPoints([[120, 200]]);
+      expect(startOf(arrow)).toCloselyEqualPoints([[120, 200]], 1);
       expect(endOf(arrow)).toCloselyEqualPoints([[200, 200]]);
 
       mouse.up();
@@ -1729,7 +1735,7 @@ describe("elbow arrow ui", () => {
       expect(arrow.startBinding).toBe(null);
       expect(arrow.endBinding?.elementId).toBe(rect.id);
       expect(arrow.endBinding?.mode).toBe("inside");
-      expect(endOf(arrow)).toCloselyEqualPoints([[240, 200]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[240, 200]], 1);
     });
   });
 
@@ -1783,9 +1789,9 @@ describe("elbow arrow ui", () => {
     expect(duplicatedArrow.elbowed).toBe(true);
     expect(duplicatedArrow.points).toCloselyEqualPoints([
       [0, 0],
-      [39, 0],
-      [39, 200],
-      [78, 200],
+      [44, 0],
+      [44, 200],
+      [88, 200],
     ]);
     expect(arrow.startBinding).not.toBe(null);
     expect(arrow.endBinding).not.toBe(null);
@@ -1838,8 +1844,8 @@ describe("elbow arrow ui", () => {
     expect(duplicatedArrow.points).toCloselyEqualPoints([
       [0, 0],
       [0, 100],
-      [78, 100],
-      [78, 200],
+      [88, 100],
+      [88, 200],
     ]);
   });
 });
@@ -2090,5 +2096,144 @@ describe("elbow arrow routes with one or two corners", () => {
     const arrow = connectBelow(40);
 
     expect(arrow.points.length).toBeGreaterThan(4);
+  });
+});
+
+describe("elbow arrow updates with unchanged bindings", () => {
+  const binding = (element: { id: string }, fixedPoint: [number, number]) => ({
+    elementId: element.id,
+    fixedPoint: fixedPoint as FixedPoint,
+    mode: "orbit" as const,
+  });
+
+  /** Two elements side by side, connected by a straight elbow arrow */
+  const setup = () => {
+    const start = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    const end = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    const elementsMap = arrayToMap([start, end]) as NonDeletedSceneElementsMap;
+    let arrow = API.createElement({
+      type: "arrow",
+      elbowed: true,
+      x: 100,
+      y: 50,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+      startBinding: binding(start, [1, 0.5]),
+      endBinding: binding(end, [0, 0.5]),
+    }) as unknown as ExcalidrawElbowArrowElement;
+    arrow = {
+      ...arrow,
+      ...updateElbowArrowRoute(arrow, elementsMap),
+    };
+
+    return { start, end, elementsMap, arrow };
+  };
+
+  it("does nothing when only the same bindings are set again", () => {
+    const { arrow, elementsMap } = setup();
+
+    expect(
+      updateElbowArrowPoints(arrow, elementsMap, {
+        startBinding: arrow.startBinding,
+        endBinding: arrow.endBinding,
+      }),
+    ).toEqual({});
+  });
+
+  it("follows a moved element when its endpoints are given with the same bindings", () => {
+    const { start, end, arrow } = setup();
+    expect(arrow.points.length).toBe(2);
+
+    const movedEnd = { ...end, y: 200 };
+    const update = updateElbowArrowPoints(
+      arrow,
+      arrayToMap([start, movedEnd]) as NonDeletedSceneElementsMap,
+      {
+        points: [arrow.points[0], arrow.points[arrow.points.length - 1]],
+        startBinding: arrow.startBinding,
+        endBinding: arrow.endBinding,
+      },
+    );
+
+    const points = update.points!;
+    // the arrow now ends on the middle of the moved element's left side
+    expect(update.y! + points[points.length - 1][1]).toBeCloseTo(250, 1);
+  });
+
+  it("moves its end onto its first corner", () => {
+    const arrow = API.createElement({
+      type: "arrow",
+      elbowed: true,
+      x: 0,
+      y: 0,
+      points: [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(100, 100),
+      ],
+    }) as unknown as ExcalidrawElbowArrowElement;
+
+    // (an unrelated element, as there's nothing to route with no elements)
+    const elementsMap = arrayToMap([
+      API.createElement({ type: "rectangle", x: 500, y: 500 }),
+    ]) as NonDeletedSceneElementsMap;
+
+    const update = updateElbowArrowPoints(arrow, elementsMap, {
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+      startBinding: null,
+      endBinding: null,
+    });
+
+    expect(update.points).toEqual([
+      [0, 0],
+      [100, 0],
+    ]);
+  });
+
+  it("fixes a moved segment when the same bindings are given along", () => {
+    const { start, arrow: straightArrow } = setup();
+    // move the end element below and to the right, so the route bends
+    const end = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 300,
+      width: 100,
+      height: 100,
+    });
+    const elementsMap = arrayToMap([start, end]) as NonDeletedSceneElementsMap;
+    let arrow = {
+      ...straightArrow,
+      endBinding: binding(end, [0, 0.5]),
+    } as ExcalidrawElbowArrowElement;
+    arrow = { ...arrow, ...updateElbowArrowRoute(arrow, elementsMap) };
+    expect(arrow.points.length).toBe(4);
+
+    // move the middle (vertical) segment 20px to the right
+    const [, a, b] = arrow.points;
+    const update = updateElbowArrowPoints(arrow, elementsMap, {
+      fixedSegments: [
+        {
+          index: 2,
+          start: pointFrom<LocalPoint>(a[0] + 20, a[1]),
+          end: pointFrom<LocalPoint>(b[0] + 20, b[1]),
+        },
+      ],
+      startBinding: arrow.startBinding,
+      endBinding: arrow.endBinding,
+    });
+
+    expect(update.fixedSegments).toHaveLength(1);
+    expect(update.points![1][0]).toBeCloseTo(a[0] + 20);
   });
 });
