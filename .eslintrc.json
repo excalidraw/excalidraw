@@ -73,6 +73,7 @@
         "packages/element/src/collision.ts",
         "packages/element/src/distance.ts",
         "packages/element/src/elbowArrow.ts",
+        "packages/element/src/elbowArrowRouting.ts",
         "packages/element/src/fractionalIndex.ts",
         "packages/element/src/frame.ts",
         "packages/element/src/linearElementEditor.ts",
