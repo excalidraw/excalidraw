@@ -390,6 +390,7 @@ export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
     clearCanvas: true,
     export: { saveFileToDisk: true },
     loadScene: true,
+    newScene: true,
     saveToActiveFile: true,
     toggleTheme: null,
     saveAsImage: true,

@@ -1154,6 +1154,7 @@ export type CanvasActions = Partial<{
   clearCanvas: boolean;
   export: false | ExportOpts;
   loadScene: boolean;
+  newScene: boolean;
   saveToActiveFile: boolean;
   /**
    * defaults to true if `props.theme` is omitted or `props.onThemeChange`
