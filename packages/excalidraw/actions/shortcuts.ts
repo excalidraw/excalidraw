@@ -13,6 +13,7 @@ export type ShortcutName =
       | "toggleTheme"
       | "loadScene"
       | "clearCanvas"
+      | "newScene"
       | "cut"
       | "copy"
       | "paste"
@@ -60,6 +61,7 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   toggleTheme: [getShortcutKey("Shift+Alt+D")],
   saveScene: [getShortcutKey("CtrlOrCmd+S")],
   loadScene: [getShortcutKey("CtrlOrCmd+O")],
+  newScene: [getShortcutKey("CtrlOrCmd+Alt+N")],
   clearCanvas: [getShortcutKey("CtrlOrCmd+Delete")],
   imageExport: [getShortcutKey("CtrlOrCmd+Shift+E")],
   commandPalette: [

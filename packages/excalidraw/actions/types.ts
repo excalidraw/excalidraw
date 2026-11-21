@@ -90,6 +90,7 @@ export type ActionName =
   | "deleteSelectedElements"
   | "changeViewBackgroundColor"
   | "clearCanvas"
+  | "newScene"
   | "zoomIn"
   | "zoomOut"
   | "resetZoom"

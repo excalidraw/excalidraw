@@ -22,6 +22,7 @@ import { IconButton } from "../components/IconButton";
 import { Tooltip } from "../components/Tooltip";
 import {
   MoonIcon,
+  PlusIcon,
   SunIcon,
   TrashIcon,
   zoomAreaIcon,
@@ -124,6 +125,57 @@ export const actionClearCanvas = register({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
+});
+
+export const actionNewScene = register({
+  name: "newScene",
+  label: "buttons.new",
+  icon: PlusIcon,
+  trackEvent: { category: "canvas" },
+  predicate: (elements, appState, props, app) => {
+    return (
+      !!app.props.UIOptions.canvasActions.newScene &&
+      !appState.viewModeEnabled
+    );
+  },
+  perform: (elements, appState, _, app) => {
+    app.imageCache.clear();
+    app.resetHistory();
+    app.resetStore();
+
+    return {
+      elements: elements.map((element) =>
+        newElementWith(element, { isDeleted: true }),
+      ),
+      appState: {
+        ...getDefaultAppState(),
+        files: {},
+        theme: appState.theme,
+        penMode: appState.penMode,
+        penDetected: appState.penDetected,
+        exportBackground: appState.exportBackground,
+        exportEmbedScene: appState.exportEmbedScene,
+        gridSize: appState.gridSize,
+        gridStep: appState.gridStep,
+        gridModeEnabled: appState.gridModeEnabled,
+        stats: appState.stats,
+        colorTopPicks: appState.colorTopPicks,
+        fontTopPicks: appState.fontTopPicks,
+        activeTool:
+          appState.activeTool.type === "image"
+            ? {
+                ...appState.activeTool,
+                type: app.state.preferredSelectionTool.type,
+              }
+            : appState.activeTool,
+        fileHandle: null,
+        name: null,
+      },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    };
+  },
+  keyTest: (event) =>
+    (event.ctrlKey || event.metaKey) && event.altKey && event.code === CODES.N,
 });
 
 export const actionZoomIn = register({

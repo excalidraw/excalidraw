@@ -3151,7 +3151,10 @@ class App extends React.Component<AppProps, AppState> {
       let zenModeEnabled = actionResult?.appState?.zenModeEnabled || false;
       const theme =
         actionResult?.appState?.theme || this.props.theme || THEME.LIGHT;
-      const name = actionResult?.appState?.name ?? this.state.name;
+      const name =
+        actionResult?.appState && "name" in actionResult.appState
+          ? actionResult.appState.name
+          : this.state.name;
       const errorMessage =
         actionResult?.appState?.errorMessage ?? this.state.errorMessage;
       if (typeof this.props.viewModeEnabled !== "undefined") {
@@ -3538,11 +3541,11 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
-  private resetHistory = () => {
+  public resetHistory = () => {
     this.history.clear();
   };
 
-  private resetStore = () => {
+  public resetStore = () => {
     this.store.clear();
   };
 

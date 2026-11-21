@@ -1227,6 +1227,8 @@ export type AppClassProperties = {
   editorInterface: App["editorInterface"];
   scene: App["scene"];
   syncActionResult: App["syncActionResult"];
+  resetHistory: App["resetHistory"];
+  resetStore: App["resetStore"];
   fonts: App["fonts"];
   clipboard: App["clipboard"];
   id: App["id"];
