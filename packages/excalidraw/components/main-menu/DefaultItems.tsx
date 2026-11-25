@@ -7,6 +7,7 @@ import type { Theme } from "@excalidraw/element/types";
 import {
   actionClearCanvas,
   actionLoadScene,
+  actionNewScene,
   actionSaveToActiveFile,
   actionShortcuts,
   actionToggleArrowBinding,
@@ -57,6 +58,7 @@ import {
   HelpIcon,
   LoadIcon,
   MoonIcon,
+  PlusIcon,
   save,
   searchIcon,
   SunIcon,
@@ -67,6 +69,50 @@ import {
 import "./DefaultItems.scss";
 
 import type { InputDevice } from "../../types";
+
+export const NewScene = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const elements = useExcalidrawElements();
+
+  if (!actionManager.isActionEnabled(actionNewScene)) {
+    return null;
+  }
+
+  const handleSelect = async () => {
+    const hasElements = elements.some((el) => !el.isDeleted);
+    if (
+      !hasElements ||
+      (await openConfirmModal({
+        title: t("overwriteConfirm.modal.newScene.title"),
+        actionLabel: t("overwriteConfirm.modal.newScene.button"),
+        color: "warning",
+        description: (
+          <Trans
+            i18nKey="overwriteConfirm.modal.newScene.description"
+            bold={(text) => <strong>{text}</strong>}
+            br={() => <br />}
+          />
+        ),
+      }))
+    ) {
+      actionManager.executeAction(actionNewScene);
+    }
+  };
+
+  return (
+    <DropdownMenuItem
+      icon={PlusIcon}
+      onSelect={handleSelect}
+      data-testid="new-canvas-button"
+      shortcut={getShortcutFromShortcutName("newScene")}
+      aria-label={t("buttons.new")}
+    >
+      {t("buttons.new")}
+    </DropdownMenuItem>
+  );
+};
+NewScene.displayName = "NewScene";
 
 export const LoadScene = () => {
   const { t } = useI18n();

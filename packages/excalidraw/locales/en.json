@@ -233,6 +233,7 @@
     "texts": "Texts"
   },
   "buttons": {
+    "new": "New",
     "clearReset": "Reset the canvas",
     "exportJSON": "Export to file",
     "exportImage": "Export image...",
@@ -653,6 +654,11 @@
       }
     },
     "modal": {
+      "newScene": {
+        "title": "Create new drawing?",
+        "button": "Create new",
+        "description": "Creating a new drawing will <bold>replace your existing content</bold>.<br></br>You can back up your drawing first using one of the options below."
+      },
       "loadFromFile": {
         "title": "Load from file",
         "button": "Load from file",
