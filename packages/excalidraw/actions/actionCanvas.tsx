@@ -33,6 +33,8 @@ import {
 import { useAppStateValue } from "../hooks/useAppStateValue";
 
 import { t } from "../i18n";
+import { openConfirmModal } from "../components/OverwriteConfirm/OverwriteConfirmState";
+import Trans from "../components/Trans";
 import { getNormalizedZoom } from "../scene";
 import {
   constrainScrollState,
@@ -138,7 +140,27 @@ export const actionNewScene = register({
       !appState.viewModeEnabled
     );
   },
-  perform: (elements, appState, _, app) => {
+  perform: async (elements, appState, _, app) => {
+    const hasElements = elements.some((el) => !el.isDeleted);
+    if (hasElements) {
+      const confirmed = await openConfirmModal({
+        title: t("overwriteConfirm.modal.newScene.title"),
+        actionLabel: t("overwriteConfirm.modal.newScene.button"),
+        color: "warning",
+        description: (
+          <Trans
+            i18nKey="overwriteConfirm.modal.newScene.description"
+            bold={(text) => <strong>{text}</strong>}
+            br={() => <br />}
+          />
+        ),
+      });
+
+      if (!confirmed) {
+        return false;
+      }
+    }
+
     app.imageCache.clear();
     app.resetHistory();
     app.resetStore();

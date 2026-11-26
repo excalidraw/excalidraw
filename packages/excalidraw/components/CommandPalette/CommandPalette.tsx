@@ -18,6 +18,7 @@ import { getShortcutKey } from "../../shortcut";
 import {
   actionClearCanvas,
   actionLink,
+  actionNewScene,
   actionToggleSearchMenu,
   actionToggleTheme,
 } from "../../actions";
@@ -387,6 +388,19 @@ function CommandPaletteInner({
       commandsFromActions = [
         ...elementsCommands,
         ...editorCommands,
+        {
+          label: getActionLabel(actionNewScene),
+          icon: getActionIcon(actionNewScene),
+          shortcut: getShortcutFromShortcutName(
+            actionNewScene.name as ShortcutName,
+          ),
+          category: DEFAULT_CATEGORIES.editor,
+          keywords: ["new", "canvas", "file", "document", "create"],
+          viewMode: false,
+          perform: () => {
+            actionManager.executeAction(actionNewScene);
+          },
+        },
         {
           label: getActionLabel(actionClearCanvas),
           icon: getActionIcon(actionClearCanvas),
