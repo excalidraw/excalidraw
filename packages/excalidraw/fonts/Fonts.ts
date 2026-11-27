@@ -937,9 +937,10 @@ export class Fonts {
         this.registry.registered.get(family) ?? {};
 
       if (!Array.isArray(fontFaces)) {
+        // not with the registry: it prints as a hundred lines, on every
+        // export of a custom family which couldn't be resolved
         console.error(
           `Couldn't find registered fonts for font-family "${family}"`,
-          this.registry.registered,
         );
         continue;
       }
