@@ -356,6 +356,10 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               isOr={true}
             />
             <Shortcut
+              label={t("buttons.new")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Alt+N")]}
+            />
+            <Shortcut
               label={t("buttons.clearReset")}
               shortcuts={[getShortcutKey("CtrlOrCmd+Delete")]}
             />
