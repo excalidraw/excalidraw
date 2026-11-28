@@ -90,6 +90,8 @@ export const ResultCard = ({
   const stopped = status.kind === "stopped";
   const count = message.result?.skeletons.length ?? 0;
   const canGenerate = !isBusy && !isQuotaExhausted;
+  // e.g. an image-only turn a host restored without its images
+  const canRetry = controller.canRetry(message.id);
 
   const showOrInsert = () => {
     controller.showOrInsert(message.id);
@@ -205,7 +207,7 @@ export const ResultCard = ({
       <div className="tta-card__row">
         <span className="tta-card__status">{statusLine}</span>
         <span className="tta-card__actions">
-          {isLatest && status.kind === "done" && (
+          {isLatest && status.kind === "done" && canRetry && (
             <IconButton
               icon={RetryIcon}
               label={t("tta.result.regenerate")}
@@ -248,7 +250,7 @@ export const ResultCard = ({
         </span>
       </div>
       {note && <div className="tta-card__note">{note}</div>}
-      {(failed || stopped) && isLatest && (
+      {(failed || stopped) && isLatest && canRetry && (
         <div className="tta-card__cta">
           <button
             type="button"

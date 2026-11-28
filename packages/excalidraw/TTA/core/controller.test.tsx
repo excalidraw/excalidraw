@@ -13,6 +13,7 @@ import { API } from "../../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../../tests/helpers/ui";
 import { render, waitFor } from "../../tests/test-utils";
 
+import { SAVE_RETRY_MS } from "./chatWriter";
 import { TTAController, getLatestAssistant } from "./controller";
 import { TTA_GENERATION_KEY, isTTADraftElement } from "./convert";
 
@@ -140,6 +141,10 @@ const setup = async (chats: TTAChat[] = []) => {
 };
 
 describe("TTAController", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("send while generating is a no-op that keeps the composer text", async () => {
     const { controller, push, send, settled } = await setup();
     expect(send("first")).toBe(true);
@@ -268,6 +273,152 @@ describe("TTAController", () => {
     Keyboard.undo();
     expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
     expect(el("c")).toBeDefined();
+  });
+
+  describe("a follow-up on an attempt that never finished", () => {
+    /** a finished drawing of a, b, c, then a follow-up that fails midway */
+    const failedFollowUp = async () => {
+      const ctx = await setup();
+      ctx.send("draw");
+      ctx.push(
+        {
+          type: "upsert",
+          skeletons: [rect("a"), rect("b", { x: 200 }), rect("c", { x: 400 })],
+        },
+        { type: "done" },
+      );
+      await ctx.settled();
+      ctx.send("make it blue and add one");
+      ctx.push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { backgroundColor: "#a5d8ff" }),
+            rect("d", { x: 600 }),
+          ],
+        },
+        {
+          type: "error",
+          error: { code: "INTERRUPTED", message: "cut", retryable: true },
+        },
+      );
+      await ctx.settled();
+      expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+      expect(el("d")).toBeDefined();
+      return ctx;
+    };
+
+    it("with the first content, shows the last finished version instead of what the attempt left", async () => {
+      const { controller, push, send, settled, requests } =
+        await failedFollowUp();
+
+      send("add a title");
+      // nothing has arrived yet: the canvas is as the attempt left it
+      expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+      expect(el("d")).toBeDefined();
+      // the request names the attempt: the server decides what to build on
+      const failed = controller.getActiveChat()!.messages[3];
+      expect(requests.at(-1)!.base).toBe(failed.id);
+
+      push({ type: "upsert", skeletons: [rect("t", { y: -80 })] });
+      await waitFor(() => expect(el("t")).toBeDefined());
+      expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
+      expect(el("d")).toBeUndefined();
+      expect(["b", "c"].map((id) => Boolean(el(id)))).toEqual([true, true]);
+
+      push(
+        {
+          type: "upsert",
+          skeletons: [rect("a"), rect("b", { x: 200 })],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(["a", "b", "c", "d", "t"].map((id) => Boolean(el(id)))).toEqual([
+        true,
+        true,
+        false,
+        false,
+        true,
+      ]);
+      expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
+
+      // one step back: the canvas as it was before this turn
+      Keyboard.undo();
+      expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+      expect(["c", "d", "t"].map((id) => Boolean(el(id)))).toEqual([
+        true,
+        true,
+        false,
+      ]);
+    });
+
+    it("keeps that version, not the attempt, when it is stopped itself", async () => {
+      const { controller, push, send, settled } = await failedFollowUp();
+
+      send("add a title");
+      push({ type: "upsert", skeletons: [rect("t", { y: -80 })] });
+      await waitFor(() => expect(el("t")).toBeDefined());
+      controller.stop();
+      await settled();
+
+      expect(["a", "b", "c", "d", "t"].map((id) => Boolean(el(id)))).toEqual([
+        true,
+        true,
+        true,
+        false,
+        true,
+      ]);
+      expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
+      const stopped = controller.getActiveChat()!.messages.at(-1)!;
+      expect(el("a")!.customData?.[TTA_GENERATION_KEY]).toBe(stopped.id);
+      expect(isTTADraftElement(el("a")!)).toBe(false);
+    });
+
+    it("leaves the attempt where it is when the follow-up produces nothing", async () => {
+      const { push, send, settled } = await failedFollowUp();
+      const undoBefore = API.getUndoStack().length;
+
+      send("add a title");
+      push({
+        type: "error",
+        error: { code: "PROVIDER", message: "down", retryable: true },
+      });
+      await settled();
+
+      expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+      expect(el("d")).toBeDefined();
+      expect(API.getUndoStack().length).toBe(undoBefore);
+    });
+
+    it("clears the canvas of a drawing that never had a finished version", async () => {
+      const { controller, push, send, settled } = await setup();
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a"), rect("b", { x: 200 })] });
+      await waitFor(() => expect(el("b")).toBeDefined());
+      controller.stop();
+      await settled();
+      expect(["a", "b"].map((id) => Boolean(el(id)))).toEqual([true, true]);
+
+      send("and make it green");
+      expect(["a", "b"].map((id) => Boolean(el(id)))).toEqual([true, true]);
+
+      push({ type: "upsert", skeletons: [rect("x", { y: 200 })] });
+      await waitFor(() => expect(el("x")).toBeDefined());
+      expect(["a", "b"].map((id) => Boolean(el(id)))).toEqual([false, false]);
+
+      push(
+        {
+          type: "upsert",
+          skeletons: [rect("a", { backgroundColor: "#b2f2bb" })],
+        },
+        { type: "remove", ids: ["x"] },
+        { type: "done" },
+      );
+      await settled();
+      expect(el("a")!.backgroundColor).toBe("#b2f2bb");
+      expect(el("b")).toBeUndefined();
+    });
   });
 
   it("stop before any content leaves the canvas untouched", async () => {
@@ -449,6 +600,183 @@ describe("TTAController", () => {
     await settled();
     expect(send("again")).toBe(false);
     expect(controller.getSnapshot().composer.text).toBe("again");
+  });
+
+  it("a spent quota lapses at its reset time, so the next send asks the server again", async () => {
+    const { controller, push, send, settled } = await setup();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    send("draw");
+    push(
+      {
+        type: "quota",
+        quota: { limit: 20, remaining: 0, resetAt: Date.now() + 60_000 },
+      },
+      { type: "upsert", skeletons: [rect("a")] },
+      { type: "done" },
+    );
+    await settled();
+    expect(send("again")).toBe(false);
+
+    vi.advanceTimersByTime(59_000);
+    expect(controller.getSnapshot().quota).not.toBe(null);
+    vi.advanceTimersByTime(1_000);
+    expect(controller.getSnapshot().quota).toBe(null);
+    expect(send("again")).toBe(true);
+  });
+
+  describe("saving", () => {
+    /** makes the first write that matches fail, like a storage that is briefly away */
+    const failOnce = (
+      storage: ReturnType<typeof createTestStorage>,
+      matches: (message: TTAMessage) => boolean,
+    ) => {
+      const saveMessage = vi.mocked(storage.saveMessage);
+      const save = saveMessage.getMockImplementation()!;
+      const state = { failed: false };
+      saveMessage.mockImplementation(async (chatId, message) => {
+        if (!state.failed && matches(message)) {
+          state.failed = true;
+          throw new Error("offline");
+        }
+        return save(chatId, message);
+      });
+      return state;
+    };
+    const isDone = (message: TTAMessage) =>
+      message.role === "assistant" && message.status.kind === "done";
+    const stored = (
+      storage: ReturnType<typeof createTestStorage>,
+      chatId: string,
+    ) => storage.db.get(chatId)?.messages ?? [];
+
+    it("tries a failed save again by itself", async () => {
+      const { controller, push, send, settled, storage } = await setup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const failure = failOnce(storage, isDone);
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      await waitFor(() => expect(failure.failed).toBe(true));
+      const chatId = controller.getSnapshot().activeChatId!;
+      expect(stored(storage, chatId).some(isDone)).toBe(false);
+
+      // nothing else happens to the chat. (The fake clock also follows the
+      // real one, so "not yet" is checked a second short of the retry.)
+      vi.advanceTimersByTime(SAVE_RETRY_MS - 1_000);
+      await Promise.resolve();
+      expect(stored(storage, chatId).some(isDone)).toBe(false);
+      vi.advanceTimersByTime(1_000);
+      await waitFor(() =>
+        expect(stored(storage, chatId).some(isDone)).toBe(true),
+      );
+    });
+
+    it("undoing a turn whose last save failed leaves nothing of it in storage", async () => {
+      const { controller, push, send, settled, storage } = await setup();
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      const chatId = controller.getSnapshot().activeChatId!;
+      await waitFor(() => expect(stored(storage, chatId)).toHaveLength(2));
+
+      // the second answer is stored while it streams, but not once it is done
+      const failure = failOnce(storage, isDone);
+      send("make it blue");
+      push({
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+      });
+      await waitFor(() => expect(stored(storage, chatId)).toHaveLength(4));
+      push({ type: "done" });
+      await settled();
+      await waitFor(() => expect(failure.failed).toBe(true));
+
+      controller.undoTurn(getLatestAssistant(controller.getActiveChat())!.id);
+      await waitFor(() => expect(stored(storage, chatId)).toHaveLength(2));
+      expect(stored(storage, chatId).map((message) => message.role)).toEqual([
+        "user",
+        "assistant",
+      ]);
+    });
+
+    it("keeps messages in order when an earlier write failed", async () => {
+      const { controller, push, send, settled, storage } = await setup();
+      const failure = failOnce(storage, (message) => message.role === "user");
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      await waitFor(() => expect(failure.failed).toBe(true));
+      const chatId = controller.getSnapshot().activeChatId!;
+
+      // the next save of the chat carries what is missing, first things first
+      controller.renameChat(chatId, "Renamed");
+      await waitFor(() => expect(stored(storage, chatId)).toHaveLength(2));
+      expect(stored(storage, chatId).map((message) => message.role)).toEqual([
+        "user",
+        "assistant",
+      ]);
+    });
+
+    it("a change still unsaved when the storage is swapped reaches the storage it belongs to", async () => {
+      const { controller, push, send, settled, storage } = await setup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      const chatId = controller.getSnapshot().activeChatId!;
+      await waitFor(() => expect(stored(storage, chatId)).toHaveLength(2));
+
+      // the old storage is away for the first attempt
+      const saveChat = vi.mocked(storage.saveChat);
+      const save = saveChat.getMockImplementation()!;
+      saveChat.mockImplementationOnce(async () => {
+        throw new Error("offline");
+      });
+      saveChat.mockImplementation(save);
+      controller.renameChat(chatId, "Renamed");
+      const other = createTestStorage();
+      controller.setStorage(other);
+      await waitFor(() => expect(saveChat).toHaveBeenCalled());
+      expect(storage.db.get(chatId)!.title).not.toBe("Renamed");
+
+      vi.advanceTimersByTime(SAVE_RETRY_MS);
+      await waitFor(() =>
+        expect(storage.db.get(chatId)!.title).toBe("Renamed"),
+      );
+      expect(other.db.size).toBe(0);
+    });
+  });
+
+  it("a turn restored with nothing in it offers no retry", async () => {
+    const chat: TTAChat = {
+      id: "chat",
+      title: "",
+      createdAt: 1,
+      updatedAt: 1,
+      messages: [
+        // a host that doesn't keep prompt images restores an image-only turn
+        // like this
+        { role: "user", id: "u", createdAt: 1, text: "" },
+        {
+          role: "assistant",
+          id: "a",
+          createdAt: 1,
+          status: {
+            kind: "error",
+            elapsedMs: 1,
+            error: { code: "PROVIDER", message: "x", retryable: true },
+          },
+        },
+      ],
+    };
+    const { controller, requests } = await setup([chat]);
+    await controller.ensureHydrated();
+    controller.openChat("chat");
+    await waitFor(() => expect(controller.getActiveChat()).not.toBe(null));
+
+    expect(controller.canRetry("a")).toBe(false);
+    expect(controller.retry("a")).toBe(false);
+    expect(requests).toHaveLength(0);
   });
 
   it("the model's element order is the z-order, also for elements a follow-up adds", async () => {

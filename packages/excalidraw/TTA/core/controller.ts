@@ -2,6 +2,7 @@ import { isDevEnv, randomId } from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { TTAChatWriter, chatFields } from "./chatWriter";
 import { toCanvasContext } from "./context";
 import { errorFromException, ttaError } from "./errors";
 import {
@@ -25,9 +26,10 @@ import type {
   TTAChatSummary,
   TTAError,
   TTAGenerateRequest,
-  TTAMeta,
   TTAMessage,
+  TTAMeta,
   TTAQuota,
+  TTAResult,
   TTASkeleton,
   TTAStorage,
   TTATransport,
@@ -65,6 +67,8 @@ type Inflight = {
 };
 
 const PERSIST_DEBOUNCE_MS = 250;
+/** how long a spent quota blocks sending when the server gave no reset time */
+const QUOTA_RECHECK_MS = 10 * 60_000;
 const HISTORY_PROMPTS = 2;
 const TITLE_MAX_LENGTH = 60;
 
@@ -167,14 +171,6 @@ const normalizeLoaded = (chat: TTAChat): TTAChat => ({
   }),
 });
 
-/** the chat-level fields storage persists (no messages, no summary extras) */
-const chatFields = ({
-  messages: _messages,
-  latest: _latest,
-  prompts: _prompts,
-  ...fields
-}: TTAChatEntry): Omit<TTAChat, "messages"> => fields;
-
 /**
  * Headless owner of the TTA feature (tta_bible.md §3): chats, the single
  * in-flight generation and its canvas draft, persistence. Plain TS — React
@@ -196,12 +192,9 @@ export class TTAController {
   private readonly listeners = new Set<() => void>();
   private inflight: Inflight | null = null;
   private readonly persistTimers = new Map<string, number>();
-  /** what storage has: chat fields + message objects (diffed by identity) */
-  private readonly persisted = new Map<
-    string,
-    { fields: string; messages: Map<string, TTAMessage> | null }
-  >();
-  private readonly persistChains = new Map<string, Promise<void>>();
+  /** saves to the current storage */
+  private writer: TTAChatWriter;
+  private quotaTimer: number | undefined;
   private mounted = false;
   private webSearchAvailable = false;
   private hydrating: Promise<void> | null = null;
@@ -212,7 +205,18 @@ export class TTAController {
     private readonly app: AppClassProperties,
     private transport: TTATransport,
     private storage: TTAStorage,
-  ) {}
+  ) {
+    this.writer = this.createWriter(storage);
+  }
+
+  private createWriter(storage: TTAStorage) {
+    return new TTAChatWriter(storage, this.getChat, this.timers);
+  }
+
+  /** of the window the editor lives in, which need not be the global one */
+  private get timers() {
+    return this.app.ownerWindow;
+  }
 
   // ---------------------------------------------------------------------------
   // store plumbing
@@ -299,14 +303,14 @@ export class TTAController {
 
   /** loads the chat list (summaries); chats load when opened */
   async hydrate() {
-    const storage = this.storage;
+    const writer = this.writer;
     let stored: TTAChatSummary[] = [];
     try {
-      stored = await storage.listChats();
+      stored = await writer.storage.listChats();
     } catch (error) {
       console.warn("[TTA] failed to load chats", error);
     }
-    if (storage !== this.storage) {
+    if (writer !== this.writer) {
       return;
     }
     // merge: anything created/changed in this session wins
@@ -316,10 +320,7 @@ export class TTAController {
       return !current || current.updatedAt < chat.updatedAt;
     });
     for (const chat of merged) {
-      this.persisted.set(chat.id, {
-        fields: JSON.stringify(chatFields(chat)),
-        messages: null,
-      });
+      writer.listed(chat);
     }
     const mergedIds = new Set(merged.map((chat) => chat.id));
     this.set({
@@ -344,22 +345,19 @@ export class TTAController {
 
   /** loads a chat's messages (once) */
   private async loadChat(chatId: string) {
-    const storage = this.storage;
+    const writer = this.writer;
     let stored: TTAChat | null = null;
     try {
-      stored = await storage.loadChat(chatId);
+      stored = await writer.storage.loadChat(chatId);
     } catch (error) {
       console.warn("[TTA] failed to load chat", error);
     }
     const entry = this.getChat(chatId);
-    if (storage !== this.storage || !entry || entry.messages) {
+    if (writer !== this.writer || !entry || entry.messages) {
       return;
     }
     const raw = stored?.messages ?? [];
-    this.persisted.set(chatId, {
-      fields: this.persisted.get(chatId)?.fields ?? "",
-      messages: new Map(raw.map((message) => [message.id, message])),
-    });
+    writer.loaded(chatId, raw);
     const loaded = normalizeLoaded({ ...chatFields(entry), messages: raw });
     // persists the normalization (interrupted → stopped, legacy shape)
     this.updateEntry(chatId, (chat) => ({
@@ -373,13 +371,16 @@ export class TTAController {
     if (storage === this.storage) {
       return;
     }
-    for (const chatId of [...this.persistTimers.keys()]) {
-      this.persistNow(chatId);
+    for (const timer of this.persistTimers.values()) {
+      this.timers.clearTimeout(timer);
     }
+    this.persistTimers.clear();
+    // what isn't saved yet still goes to the storage it belongs to, however
+    // long that takes; nothing of it may reach the new one
+    this.writer.retire(this.state.chats);
     this.stop();
     this.storage = storage;
-    this.persisted.clear();
-    this.persistChains.clear();
+    this.writer = this.createWriter(storage);
     this.set({
       hydrated: false,
       chats: [],
@@ -392,70 +393,23 @@ export class TTAController {
   }
 
   private schedulePersist(chatId: string) {
-    const pending = this.persistTimers.get(chatId);
-    if (pending !== undefined) {
-      window.clearTimeout(pending);
-    }
+    this.timers.clearTimeout(this.persistTimers.get(chatId));
     this.persistTimers.set(
       chatId,
-      window.setTimeout(() => this.persistNow(chatId), PERSIST_DEBOUNCE_MS),
+      this.timers.setTimeout(
+        () => this.persistNow(chatId),
+        PERSIST_DEBOUNCE_MS,
+      ),
     );
   }
 
-  /**
-   * Saves what changed since the last save: chat fields, then changed
-   * messages in order (diffed by identity — messages are immutable), then
-   * removed ones. Chained per chat so writes stay ordered.
-   */
+  /** saves what changed since the last save (see `TTAChatWriter`) */
   private persistNow(chatId: string) {
-    const pending = this.persistTimers.get(chatId);
-    if (pending !== undefined) {
-      window.clearTimeout(pending);
-      this.persistTimers.delete(chatId);
+    this.timers.clearTimeout(this.persistTimers.get(chatId));
+    this.persistTimers.delete(chatId);
+    if (this.getChat(chatId)) {
+      this.writer.save(chatId);
     }
-    const chat = this.getChat(chatId);
-    if (!chat) {
-      return;
-    }
-    const storage = this.storage;
-    const previous = this.persisted.get(chatId);
-    const fields = chatFields(chat);
-    const fieldsKey = JSON.stringify(fields);
-    const ops: (() => Promise<void>)[] = [];
-    if (previous?.fields !== fieldsKey) {
-      ops.push(() => storage.saveChat(fields));
-    }
-    let messages = previous?.messages ?? null;
-    if (chat.messages) {
-      const known = previous?.messages ?? new Map<string, TTAMessage>();
-      for (const message of chat.messages) {
-        if (known.get(message.id) !== message) {
-          ops.push(() => storage.saveMessage(chatId, message));
-        }
-      }
-      const ids = new Set(chat.messages.map((message) => message.id));
-      for (const id of known.keys()) {
-        if (!ids.has(id)) {
-          ops.push(() => storage.deleteMessage(chatId, id));
-        }
-      }
-      messages = new Map(chat.messages.map((message) => [message.id, message]));
-    }
-    this.persisted.set(chatId, { fields: fieldsKey, messages });
-    if (ops.length) {
-      this.chainPersist(chatId, async () => {
-        for (const op of ops) {
-          await op();
-        }
-      });
-    }
-  }
-
-  private chainPersist(chatId: string, task: () => Promise<void>) {
-    const chain = (this.persistChains.get(chatId) ?? Promise.resolve())
-      .then(task)
-      .catch((error) => console.warn("[TTA] failed to save chat", error));
-    this.persistChains.set(chatId, chain);
   }
 
   // ---------------------------------------------------------------------------
@@ -534,19 +488,14 @@ export class TTAController {
     if (this.inflight?.chatId === chatId) {
       this.stop();
     }
-    const pending = this.persistTimers.get(chatId);
-    if (pending !== undefined) {
-      window.clearTimeout(pending);
-      this.persistTimers.delete(chatId);
-    }
+    this.timers.clearTimeout(this.persistTimers.get(chatId));
+    this.persistTimers.delete(chatId);
     this.set({
       chats: this.state.chats.filter((chat) => chat.id !== chatId),
       activeChatId:
         this.state.activeChatId === chatId ? null : this.state.activeChatId,
     });
-    this.persisted.delete(chatId);
-    const storage = this.storage;
-    this.chainPersist(chatId, () => storage.deleteChat(chatId));
+    this.writer.delete(chatId);
     if (chat) {
       this.transport
         .forgetChat?.({ chatId, chatMeta: chat.meta })
@@ -591,6 +540,33 @@ export class TTAController {
       }
     }
     return { members, base };
+  }
+
+  /**
+   * For a drawing that shows an attempt which never finished (stopped or
+   * failed, its partial result kept): the last finished version before it.
+   * The server doesn't build on an unfinished attempt either: it continues
+   * from that version, or starts over when there is none (`previous: null`).
+   */
+  private getUnfinishedBase(
+    chatId: string,
+    base: TTAAssistantMessage | null,
+  ): { previous: TTAResult | null } | undefined {
+    const messages = this.getLoadedChat(chatId)?.messages ?? [];
+    let version = base;
+    if (!version || version.status.kind === "done") {
+      return undefined;
+    }
+    while (version && version.status.kind !== "done") {
+      const id: string = version.id;
+      const index = messages.findIndex((message) => message.id === id);
+      // an attempt that drew on nothing has no version behind it
+      version =
+        version.hadBaseline && index > 0
+          ? getLatestResultIn(messages.slice(0, index))
+          : null;
+    }
+    return { previous: version?.result ?? null };
   }
 
   /** `base` and, with it, that drawing as it is on the canvas (§7.1) */
@@ -687,6 +663,27 @@ export class TTAController {
   }
 
   /**
+   * A spent quota blocks sending, and a blocked composer gets no response
+   * that could say the quota is back — so it would block until a reload.
+   * It lapses at its reset time (after a while, when the server gave none),
+   * and the next send asks the server again.
+   */
+  private setQuota(quota: TTAQuota) {
+    this.timers.clearTimeout(this.quotaTimer);
+    this.set({ quota });
+    if (quota.remaining <= 0) {
+      this.quotaTimer = this.timers.setTimeout(
+        () => {
+          if (this.state.quota === quota) {
+            this.set({ quota: null });
+          }
+        },
+        quota.resetAt ? Math.max(0, quota.resetAt - now()) : QUOTA_RECHECK_MS,
+      );
+    }
+  }
+
+  /**
    * Sends the composer contents. A no-op (returning false, composer kept)
    * while a generation is in flight or the quota is exhausted.
    */
@@ -755,6 +752,16 @@ export class TTAController {
   };
 
   /**
+   * Whether a turn has anything to send again. A host that doesn't keep
+   * prompt images restores an image-only turn with nothing in it.
+   */
+  canRetry = (messageId: string): boolean => {
+    const found = this.findAssistant(messageId);
+    const prompt = found && getTurnPrompt(found.chat, found.index)?.message;
+    return Boolean(prompt && (prompt.text.trim() || prompt.images?.length));
+  };
+
+  /**
    * Error-retry and regenerate (latest turn only): a new attempt replaces the
    * current drawing in place. The replaced message stays, hidden, as
    * `superseded` — elements it drew can outlive it on the canvas, and undo
@@ -762,7 +769,7 @@ export class TTAController {
    */
   retry = (messageId: string): boolean => {
     const found = this.findAssistant(messageId);
-    if (!found || !this.canGenerate()) {
+    if (!found || !this.canGenerate() || !this.canRetry(messageId)) {
       return false;
     }
     const { chat, index, message } = found;
@@ -904,6 +911,7 @@ export class TTAController {
     const draft = new CanvasDraft(this.app, messageId, {
       elements: drawing.members,
       result: drawing.base?.result,
+      unfinished: this.getUnfinishedBase(chatId, drawing.base),
     });
     const inflight: Inflight = { abort, draft, chatId, messageId };
     this.inflight = inflight;
@@ -972,7 +980,7 @@ export class TTAController {
             this.applyMeta(chatId, messageId, event);
             break;
           case "quota":
-            this.set({ quota: event.quota });
+            this.setQuota(event.quota);
             break;
           case "done":
             outcome = {

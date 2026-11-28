@@ -197,13 +197,27 @@ const showElements = (
  *   base result's frame for follow-ups (honors the user moving the drawing),
  *   on the old drawing's top-left for a `replace`, otherwise in free space of
  *   the visible canvas. Elements never move after that; the camera follows.
+ * - A baseline that shows an attempt which never finished (`unfinished`) is
+ *   not built on: the generation continues from the last finished version.
+ *   So with the first content the attempt leaves the canvas, and that
+ *   version (or nothing) is what the draft streams over. The baseline stays
+ *   the "before" of the undo entry.
  */
 export class CanvasDraft {
   private readonly baseline = new Map<string, ExcalidrawElement>();
   /** ids this draft currently has in the scene */
   private rendered = new Set<string>();
-  /** baseline ids hidden while a `replace` streams */
-  private hidden = new Set<string>();
+  /**
+   * Baseline ids this draft changed in the scene without drawing them: hidden
+   * (a `replace`, or what an unfinished attempt added), or showing the
+   * previous version instead.
+   */
+  private overridden = new Set<string>();
+  /**
+   * Set when the baseline shows an unfinished attempt: the elements of the
+   * last finished version that are still part of the drawing, by id.
+   */
+  private readonly previous: Map<string, ExcalidrawElement> | null = null;
   private offset: { dx: number; dy: number } | null = null;
   private placement: "update" | "replace" = "update";
   private lastFollow = 0;
@@ -236,6 +250,12 @@ export class CanvasDraft {
       elements: readonly ExcalidrawElement[];
       /** the result the baseline shows (its model frame → the offset) */
       result?: TTAResult;
+      /**
+       * The baseline shows an attempt that never finished (stopped, failed).
+       * `previous`: the result of the last finished version before it, or
+       * `null` when the drawing never had one.
+       */
+      unfinished?: { previous: TTAResult | null };
     } | null,
   ) {
     app.interactiveCanvas?.addEventListener("pointerdown", this.takeCamera);
@@ -246,6 +266,32 @@ export class CanvasDraft {
       this.baseline.set(element.id, element);
     }
     this.baseResult = baseline?.result ?? null;
+    if (baseline?.unfinished && this.baseline.size) {
+      // applied by the first paint: the attempt stays until the new drawing
+      // starts to arrive, then gives way to it in one step
+      this.previous = this.placePrevious(baseline.unfinished.previous);
+    }
+  }
+
+  /**
+   * The last finished version where the drawing is now. Only what is still
+   * part of the drawing: an element the user deleted since doesn't come back.
+   */
+  private placePrevious(previous: TTAResult | null) {
+    const { dx, dy } = this.offsetFromBase() ??
+      previous?.offset ?? { dx: 0, dy: 0 };
+    const elements = translate(
+      skeletonsToElements(previous?.skeletons ?? [], {
+        customData: { [TTA_GENERATION_KEY]: this.generationId },
+      }),
+      dx,
+      dy,
+    );
+    return new Map(
+      elements
+        .filter((element) => this.baseline.has(element.id))
+        .map((element) => [element.id, element]),
+    );
   }
 
   private readonly baseResult: TTAResult | null;
@@ -380,18 +426,24 @@ export class CanvasDraft {
     );
     // the previous version's elements not re-emitted (yet) stay visible,
     // above the draft (e.g. the model adds a background first) — unless the
-    // result replaces the drawing, which then hides it while streaming
+    // result replaces the drawing, which then hides it while streaming. Of an
+    // unfinished attempt nothing stays: what it added is hidden, what it
+    // changed shows the last finished version.
     for (const [id, base] of this.baseline) {
       if (!nextIds.has(id)) {
         const current = sceneById.get(id);
-        if (this.placement === "replace") {
-          this.hidden.add(id);
+        const previous = this.previous?.get(id);
+        if (this.placement === "replace" || (this.previous && !previous)) {
+          this.overridden.add(id);
           block.push(
             bump(current ?? base, current, {
               isDeleted: true,
               ...marked(current ?? base),
             }),
           );
+        } else if (previous) {
+          this.overridden.add(id);
+          block.push(bump(previous, current, marked(previous)));
         } else {
           block.push(
             this.rendered.has(id) || !current
@@ -495,13 +547,15 @@ export class CanvasDraft {
     for (const id of this.baseline.keys()) {
       const current = sceneById.get(id);
       if (current && !finalIds.has(id)) {
+        // of an unfinished attempt, the last finished version was showing
+        const kept = this.previous ? this.previous.get(id) : current;
         block.push(
-          removeBaseline
+          removeBaseline || !kept
             ? bump(current, current, { isDeleted: true })
             : // kept, and now part of this generation's drawing
-              bump(current, current, {
+              bump(kept, current, {
                 customData: {
-                  ...current.customData,
+                  ...kept.customData,
                   [TTA_GENERATION_KEY]: this.generationId,
                 },
               }),
@@ -532,7 +586,7 @@ export class CanvasDraft {
   /** drops the preview, restoring the baseline, without any undo entry */
   revert() {
     this.detach();
-    if (this.rendered.size || this.hidden.size) {
+    if (this.rendered.size || this.overridden.size) {
       this.restoreBaseline();
     }
   }
@@ -557,7 +611,7 @@ export class CanvasDraft {
     const sceneById = arrayToMap(scene);
     const block: ExcalidrawElement[] = [...this.baseline].map(([id, base]) => {
       const current = sceneById.get(id);
-      return this.rendered.has(id) || this.hidden.has(id) || !current
+      return this.rendered.has(id) || this.overridden.has(id) || !current
         ? bump(base, current)
         : bump(current, current);
     });
@@ -580,7 +634,7 @@ export class CanvasDraft {
       captureUpdate: CaptureUpdateAction.NEVER,
     });
     this.rendered.clear();
-    this.hidden.clear();
+    this.overridden.clear();
   }
 }
 
