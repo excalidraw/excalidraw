@@ -415,6 +415,8 @@ export class Scene {
       isDragging: boolean;
       isBindingEnabled?: boolean;
       isMidpointSnappingEnabled?: boolean;
+      startInside?: boolean;
+      endInside?: boolean;
     } = {
       informMutation: true,
       isDragging: false,
