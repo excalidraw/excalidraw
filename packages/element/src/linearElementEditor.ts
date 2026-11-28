@@ -58,7 +58,6 @@ import {
   calculateFixedPointForNonElbowArrowBinding,
   getBindingStrategyForDraggingBindingElementEndpoints,
   isBindingEnabled,
-  syncBoundElementsWithNextBindings,
   updateBoundPoint,
 } from "./binding";
 import {
@@ -366,7 +365,7 @@ export class LinearElementEditor {
 
     // Apply the point movement if needed
     let suggestedBinding: AppState["suggestedBinding"] = null;
-    const { positions, updates, hit } = pointDraggingUpdates(
+    const { positions, updates, inside, hit } = pointDraggingUpdates(
       [idx],
       deltaX,
       deltaY,
@@ -396,6 +395,7 @@ export class LinearElementEditor {
           app.state.isMidpointSnappingEnabled &&
           !angleLocked &&
           !app.state.gridModeEnabled,
+        ...inside,
       },
     );
     // Set the suggested binding from the updates if available
@@ -571,7 +571,7 @@ export class LinearElementEditor {
 
     // Apply the point movement if needed
     let suggestedBinding: AppState["suggestedBinding"] = null;
-    const { positions, updates, hit } = pointDraggingUpdates(
+    const { positions, updates, inside, hit } = pointDraggingUpdates(
       selectedPointsIndices,
       deltaX,
       deltaY,
@@ -602,6 +602,7 @@ export class LinearElementEditor {
           app.state.isMidpointSnappingEnabled &&
           !angleLocked &&
           !app.state.gridModeEnabled,
+        ...inside,
       },
     );
 
@@ -1668,6 +1669,8 @@ export class LinearElementEditor {
       isBindingEnabled?: boolean;
       isMidpointSnappingEnabled?: boolean;
       moveMidPointsWithElement?: boolean;
+      startInside?: boolean;
+      endInside?: boolean;
     },
   ) {
     const { points } = element;
@@ -1739,6 +1742,8 @@ export class LinearElementEditor {
         isDragging: Array.from(pointUpdates.values()).some((t) => t.isDragging),
         isBindingEnabled: options?.isBindingEnabled,
         isMidpointSnappingEnabled: options?.isMidpointSnappingEnabled,
+        startInside: options?.startInside,
+        endInside: options?.endInside,
       },
     );
   }
@@ -1855,12 +1860,10 @@ export class LinearElementEditor {
       sceneElementsMap?: NonDeletedSceneElementsMap;
       isBindingEnabled?: boolean;
       isMidpointSnappingEnabled?: boolean;
+      startInside?: boolean;
+      endInside?: boolean;
     },
   ) {
-    if (otherUpdates && isArrowElement(element)) {
-      syncBoundElementsWithNextBindings(element, otherUpdates, scene);
-    }
-
     if (isElbowArrow(element)) {
       const updates: {
         startBinding?: FixedPointBinding | null;
@@ -1881,6 +1884,8 @@ export class LinearElementEditor {
         isDragging: options?.isDragging ?? false,
         isBindingEnabled: options?.isBindingEnabled,
         isMidpointSnappingEnabled: options?.isMidpointSnappingEnabled,
+        startInside: options?.startInside,
+        endInside: options?.endInside,
       });
     } else {
       // TODO do we need to get precise coords here just to calc centers?
@@ -2424,6 +2429,7 @@ const pointDraggingUpdates = (
 ): {
   positions: PointsPositionUpdates;
   updates?: PointMoveOtherUpdates;
+  inside?: { startInside?: boolean; endInside?: boolean };
   hit?: NonDeleted<ExcalidrawBindableElement> | null;
 } => {
   const naiveDraggingPoints = new Map(
@@ -2474,45 +2480,9 @@ const pointDraggingUpdates = (
     const suggestedBindingElement = draggedStrategy?.element ?? null;
     const isInside = draggedStrategy?.mode === "inside";
 
-    // Elbow arrows route around the elements they're bound to while dragging
-    // (see `getElbowArrowData`) unless the dragged end binds inside (Alt held),
-    // so the inside binding is applied as the end is dragged. An existing
-    // inside binding falls back to orbiting when Alt is released over the
-    // same element, and is dropped once the end leaves it.
-    const bindingUpdates: Pick<
-      PointMoveOtherUpdates,
-      "startBinding" | "endBinding"
-    > = {};
-    if (startIsDragged !== endIsDragged) {
-      const startOrEnd = startIsDragged ? "start" : "end";
-      const bindingKey = startIsDragged ? "startBinding" : "endBinding";
-      const currentBinding = element[bindingKey];
-
-      if (draggedStrategy?.mode === "inside") {
-        bindingUpdates[bindingKey] = {
-          elementId: draggedStrategy.element.id,
-          mode: "inside",
-          ...calculateFixedPointForNonElbowArrowBinding(
-            element,
-            draggedStrategy.element,
-            startOrEnd,
-            elementsMap,
-            draggedStrategy.focusPoint,
-          ),
-        };
-      } else if (currentBinding?.mode === "inside") {
-        bindingUpdates[bindingKey] =
-          draggedStrategy?.mode === "orbit" &&
-          draggedStrategy.element.id === currentBinding.elementId
-            ? { ...currentBinding, mode: "orbit" }
-            : null;
-      }
-    }
-
     return {
       positions: naiveDraggingPoints,
       updates: {
-        ...bindingUpdates,
         suggestedBinding: suggestedBindingElement
           ? {
               element: suggestedBindingElement,
@@ -2533,6 +2503,13 @@ const pointDraggingUpdates = (
             }
           : null,
       },
+      // Elbow arrows are only bound on drop, so the routing is told whether
+      // the dragged end binds inside (Alt held) instead
+      inside: startIsDragged
+        ? { startInside: isInside }
+        : endIsDragged
+        ? { endInside: isInside }
+        : undefined,
       hit: suggestedBindingElement,
     };
   }

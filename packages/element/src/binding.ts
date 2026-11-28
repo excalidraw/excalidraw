@@ -1139,9 +1139,24 @@ const applyBinding = (
   scene: Scene,
 ): void => {
   const field = startOrEnd === "start" ? "startBinding" : "endBinding";
+  const otherField = startOrEnd === "start" ? "endBinding" : "startBinding";
+  const previousId = arrow[field]?.elementId;
+  const previous =
+    previousId &&
+    previousId !== bindableElement.id &&
+    previousId !== arrow[otherField]?.elementId
+      ? scene.getNonDeletedElementsMap().get(previousId)
+      : null;
 
-  syncBoundElementsWithNextBindings(arrow, { [field]: binding }, scene);
   scene.mutateElement(arrow, { [field]: binding });
+
+  if (previous && isBindableElement(previous)) {
+    scene.mutateElement(previous, {
+      boundElements: previous.boundElements?.filter(
+        (element) => element.id !== arrow.id,
+      ),
+    });
+  }
 
   const boundElementsMap = arrayToMap(bindableElement.boundElements || []);
   if (!boundElementsMap.has(arrow.id)) {
@@ -1169,21 +1184,9 @@ export const bindBindingElement = (
 
   let binding: FixedPointBinding;
 
-  if (isElbowArrow(arrow) && mode === "inside") {
-    // Inside bound elbow arrow endpoints stay where they are within the
-    // element, no outline snapping
-    binding = {
-      elementId: hoveredElement.id,
-      mode: "inside",
-      ...calculateFixedPointForNonElbowArrowBinding(
-        arrow,
-        hoveredElement,
-        startOrEnd,
-        elementsMap,
-        focusPoint,
-      ),
-    };
-  } else if (isElbowArrow(arrow)) {
+  // Inside bound elbow arrow ends stay where they are within the element, with
+  // no outline snapping, the same as other arrows
+  if (isElbowArrow(arrow) && mode !== "inside") {
     binding = {
       elementId: hoveredElement.id,
       mode: "orbit",
@@ -1338,72 +1341,6 @@ export const unbindBindingElement = (
   scene.mutateElement(arrow, { [field]: null });
 
   return binding.elementId;
-};
-
-/**
- * For bindings about to be written onto the arrow directly (e.g. while its
- * endpoint is dragged), records the arrow on the elements it becomes bound to
- * and drops it from those it no longer is, so the elements it's dragged away
- * from don't keep listing it. Call before writing the bindings.
- */
-export const syncBoundElementsWithNextBindings = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
-  nextBindings: {
-    startBinding?: FixedPointBinding | null;
-    endBinding?: FixedPointBinding | null;
-  },
-  scene: Scene,
-): void => {
-  const boundIds = (
-    startBinding: FixedPointBinding | null,
-    endBinding: FixedPointBinding | null,
-  ) =>
-    new Set(
-      [startBinding?.elementId, endBinding?.elementId].filter(
-        (id): id is string => !!id,
-      ),
-    );
-  const prevIds = boundIds(arrow.startBinding, arrow.endBinding);
-  const nextIds = boundIds(
-    nextBindings.startBinding === undefined
-      ? arrow.startBinding
-      : nextBindings.startBinding,
-    nextBindings.endBinding === undefined
-      ? arrow.endBinding
-      : nextBindings.endBinding,
-  );
-
-  const elementsMap = scene.getNonDeletedElementsMap();
-  const bindableById = (id: string) => {
-    const element = elementsMap.get(id);
-    return element && isBindableElement(element) ? element : null;
-  };
-
-  for (const id of prevIds) {
-    const bindable = !nextIds.has(id) && bindableById(id);
-    if (bindable) {
-      scene.mutateElement(bindable, {
-        boundElements: bindable.boundElements?.filter(
-          (element) => element.id !== arrow.id,
-        ),
-      });
-    }
-  }
-
-  for (const id of nextIds) {
-    const bindable = !prevIds.has(id) && bindableById(id);
-    if (
-      bindable &&
-      !bindable.boundElements?.some((element) => element.id === arrow.id)
-    ) {
-      scene.mutateElement(bindable, {
-        boundElements: (bindable.boundElements || []).concat({
-          id: arrow.id,
-          type: "arrow",
-        }),
-      });
-    }
-  }
 };
 
 export const reanchorBindingsToOutline = (

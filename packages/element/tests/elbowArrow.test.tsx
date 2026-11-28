@@ -457,6 +457,52 @@ describe("elbow arrow ui", () => {
     expect(validateElbowPoints(arrow.points)).toBe(true);
   });
 
+  it("snaps an inside bound end onto the outline while dragged without Alt", async () => {
+    const rect = UI.createElement("rectangle", {
+      x: 200,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+
+    UI.clickTool("arrow");
+    UI.clickOnTestId("elbow-arrow");
+
+    mouse.reset();
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.downAt(0, 50);
+      mouse.moveTo(240, 40);
+      mouse.up();
+    });
+
+    const arrow = h.scene.getSelectedElements(
+      h.state,
+    )[0] as ExcalidrawElbowArrowElement;
+    expect(arrow.endBinding?.mode).toBe("inside");
+    const endOf = () => {
+      const end = arrow.points[arrow.points.length - 1];
+      return [[arrow.x + end[0], arrow.y + end[1]]];
+    };
+
+    UI.clickTool("selection");
+    mouse.reset();
+    mouse.downAt(240, 40);
+    mouse.moveTo(250, 30);
+
+    // already where the drop puts it, although still bound inside
+    expect(arrow.endBinding?.mode).toBe("inside");
+    expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+    expect(h.state.suggestedBinding?.inside).toBe(false);
+    const [[previewX, previewY]] = endOf();
+    expect(previewY).toBeLessThan(0);
+
+    mouse.up();
+
+    expect(arrow.endBinding?.elementId).toBe(rect.id);
+    expect(arrow.endBinding?.mode).toBe("orbit");
+    expect(endOf()).toCloselyEqualPoints([[previewX, previewY]]);
+  });
+
   it("switches between inside and outline binding as Alt is pressed and released without moving", async () => {
     const rect = UI.createElement("rectangle", {
       x: 200,
@@ -484,17 +530,17 @@ describe("elbow arrow ui", () => {
       Keyboard.keyDown(KEYS.ALT);
     });
 
-    expect(arrow.endBinding?.elementId).toBe(rect.id);
-    expect(arrow.endBinding?.mode).toBe("inside");
     expect(endOf()).toCloselyEqualPoints([[240, 40]]);
     // no midpoint indicators while binding inside
     expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
     expect(h.state.suggestedBinding?.inside).toBe(true);
     expect(h.state.suggestedBinding?.midPoint).toBeUndefined();
+    // bound only on drop
+    expect(arrow.endBinding).toBe(null);
+    expect(rect.boundElements ?? []).toEqual([]);
 
     Keyboard.keyUp(KEYS.ALT);
 
-    expect(arrow.endBinding?.mode).not.toBe("inside");
     expect(endOf()[0][1]).toBeLessThan(0);
     expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
     expect(h.state.suggestedBinding?.inside).toBe(false);
@@ -533,11 +579,14 @@ describe("elbow arrow ui", () => {
       Keyboard.keyDown(KEYS.ALT);
     });
 
-    // the preview already shows where the click will put the end
+    // the preview already shows where the click will put the end, which
+    // binds it
     expect(endOf()[0]).toBeCloseTo(240);
     expect(endOf()[1]).toBeCloseTo(40);
     expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
     expect(h.state.suggestedBinding?.inside).toBe(true);
+    expect(arrow.endBinding).toBe(null);
+    expect(rect.boundElements ?? []).toEqual([]);
 
     Keyboard.withModifierKeys({ alt: true }, () => {
       mouse.click();
@@ -594,34 +643,6 @@ describe("elbow arrow ui", () => {
     expect(validateElbowPoints(arrow.points)).toBe(true);
   });
 
-  it("drops the click-to-place preview's inside binding when moved off the element", async () => {
-    const rect = UI.createElement("rectangle", {
-      x: 200,
-      y: 0,
-      width: 100,
-      height: 100,
-    });
-
-    UI.clickTool("arrow");
-    UI.clickOnTestId("elbow-arrow");
-
-    mouse.reset();
-    mouse.moveTo(0, 50);
-    mouse.click();
-    Keyboard.withModifierKeys({ alt: true }, () => {
-      mouse.moveTo(240, 40);
-    });
-
-    const arrow = h.state.multiElement as ExcalidrawElbowArrowElement;
-    expect(arrow.endBinding?.elementId).toBe(rect.id);
-    expect(arrow.endBinding?.mode).toBe("inside");
-
-    mouse.moveTo(100, 300);
-
-    expect(arrow.endBinding).toBe(null);
-    expect(rect.boundElements ?? []).toEqual([]);
-  });
-
   describe("finishing click-to-place before the end is placed", () => {
     const isDeleted = (id: string) =>
       h.elements.find((element) => element.id === id)?.isDeleted;
@@ -652,7 +673,7 @@ describe("elbow arrow ui", () => {
       },
     );
 
-    it("drops the discarded arrow from the elements its ends were bound to", () => {
+    it("drops the discarded arrow from the element its start was bound to", () => {
       const start = UI.createElement("rectangle", {
         x: -100,
         y: 0,
@@ -678,7 +699,11 @@ describe("elbow arrow ui", () => {
 
       const arrow = h.state.multiElement as ExcalidrawElbowArrowElement;
       expect(arrow.startBinding?.elementId).toBe(start.id);
-      expect(arrow.endBinding?.elementId).toBe(end.id);
+      expect(start.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
+      // the end is only previewed inside, it binds on the click
+      expect(h.state.suggestedBinding?.element.id).toBe(end.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(arrow.endBinding).toBe(null);
 
       Keyboard.keyPress(KEYS.ESCAPE);
 
@@ -689,7 +714,7 @@ describe("elbow arrow ui", () => {
     });
   });
 
-  describe("retargeting a bound end with Alt held", () => {
+  describe("retargeting a bound end", () => {
     // An elbow arrow bound to `from`, with `to` below it, and the arrow's end
     // ready to be dragged
     const setup = () => {
@@ -724,20 +749,28 @@ describe("elbow arrow ui", () => {
       mouse.reset();
       mouse.downAt(arrow.x + end[0], arrow.y + end[1]);
 
-      return { from, to, arrow };
+      const endOf = () => {
+        const end = arrow.points[arrow.points.length - 1];
+        return [[arrow.x + end[0], arrow.y + end[1]]];
+      };
+
+      return { from, to, arrow, endOf };
     };
 
     it("drops the arrow from the original element when dropped on the canvas", () => {
-      const { from, to, arrow } = setup();
+      const { from, to, arrow, endOf } = setup();
 
       Keyboard.withModifierKeys({ alt: true }, () => {
         mouse.moveTo(240, 340);
 
-        // while inside the other element, it's bound there on both sides
-        expect(arrow.endBinding?.elementId).toBe(to.id);
-        expect(arrow.endBinding?.mode).toBe("inside");
-        expect(to.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
-        expect(from.boundElements ?? []).toEqual([]);
+        // while inside the other element, it's only shown bound there, the
+        // bindings are changed on drop
+        expect(endOf()).toCloselyEqualPoints([[240, 340]]);
+        expect(h.state.suggestedBinding?.element.id).toBe(to.id);
+        expect(h.state.suggestedBinding?.inside).toBe(true);
+        expect(arrow.endBinding?.elementId).toBe(from.id);
+        expect(from.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
+        expect(to.boundElements ?? []).toEqual([]);
 
         mouse.moveTo(600, 600);
         mouse.up();
@@ -748,50 +781,10 @@ describe("elbow arrow ui", () => {
       expect(to.boundElements ?? []).toEqual([]);
     });
 
-    it("drops the arrow from the original element when Alt is released before dropping on the canvas", () => {
+    it("moves the arrow from the original element to the one its end is dropped on without Alt", () => {
       const { from, to, arrow } = setup();
 
-      Keyboard.withModifierKeys({ alt: true }, () => {
-        mouse.moveTo(240, 340);
-      });
-      mouse.moveTo(600, 600);
-      mouse.up();
-
-      expect(arrow.endBinding).toBe(null);
-      expect(from.boundElements ?? []).toEqual([]);
-      expect(to.boundElements ?? []).toEqual([]);
-    });
-
-    it("drops the arrow from the element it was inside when Alt is released and it's dropped on another one's outline", () => {
-      const { from, to, arrow } = setup();
-
-      Keyboard.withModifierKeys({ alt: true }, () => {
-        mouse.moveTo(240, 340);
-      });
-      mouse.moveTo(240, -5);
-
-      expect(arrow.endBinding).toBe(null);
-      expect(to.boundElements ?? []).toEqual([]);
-
-      mouse.up();
-
-      expect(arrow.endBinding?.elementId).toBe(from.id);
-      expect(arrow.endBinding?.mode).toBe("orbit");
-      expect(from.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
-      expect(to.boundElements ?? []).toEqual([]);
-    });
-
-    it("keeps orbiting the element it was inside when Alt is released over it", () => {
-      const { from, to, arrow } = setup();
-
-      Keyboard.withModifierKeys({ alt: true }, () => {
-        mouse.moveTo(240, 340);
-      });
-      mouse.moveTo(250, 350);
-
-      expect(arrow.endBinding?.elementId).toBe(to.id);
-      expect(arrow.endBinding?.mode).toBe("orbit");
-
+      mouse.moveTo(240, 340);
       mouse.up();
 
       expect(arrow.endBinding?.elementId).toBe(to.id);
@@ -828,46 +821,6 @@ describe("elbow arrow ui", () => {
       expect(from.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
       expect(to.boundElements ?? []).toEqual([]);
     });
-  });
-
-  it("moves the arrow from the original element to the one its end is dropped on without Alt", () => {
-    const from = UI.createElement("rectangle", {
-      x: 200,
-      y: 0,
-      width: 100,
-      height: 100,
-    });
-    const to = UI.createElement("rectangle", {
-      x: 200,
-      y: 300,
-      width: 100,
-      height: 100,
-    });
-
-    UI.clickTool("arrow");
-    UI.clickOnTestId("elbow-arrow");
-    mouse.reset();
-    mouse.downAt(0, 50);
-    mouse.moveTo(240, 40);
-    mouse.up();
-
-    const arrow = h.scene.getSelectedElements(
-      h.state,
-    )[0] as ExcalidrawElbowArrowElement;
-    expect(arrow.endBinding?.elementId).toBe(from.id);
-    expect(from.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
-
-    UI.clickTool("selection");
-    const end = arrow.points[arrow.points.length - 1];
-    mouse.reset();
-    mouse.downAt(arrow.x + end[0], arrow.y + end[1]);
-    mouse.moveTo(240, 340);
-    mouse.up();
-
-    expect(arrow.endBinding?.elementId).toBe(to.id);
-    expect(arrow.endBinding?.mode).toBe("orbit");
-    expect(from.boundElements ?? []).toEqual([]);
-    expect(to.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
   });
 
   describe("changing the arrow type of an inside bound arrow", () => {

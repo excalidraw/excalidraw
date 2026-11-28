@@ -260,57 +260,56 @@ export const actionFinalize = register<FormData>({
       ) {
         const { points } = element;
         const { lastCommittedPoint } = appState.selectedLinearElement;
-        if (
+        const endIsUncommitted =
           !lastCommittedPoint ||
-          points[points.length - 1] !== lastCommittedPoint
-        ) {
+          points[points.length - 1] !== lastCommittedPoint;
+        if (endIsUncommitted && isElbowArrow(element)) {
+          // Elbow arrows are placed by their start and end only, the points
+          // after the start being the route to the end. Dropping the
+          // uncommitted end leaves the start alone, so the arrow is
+          // discarded, as other arrows are when only their start is placed.
+          // Only the start is bound by then, the end binds on the click.
           shouldCommit = false;
-          if (isElbowArrow(element)) {
-            // Elbow arrows are placed by their start and end only, the points
-            // after the start being the route to the end. Dropping the
-            // uncommitted end leaves the start alone, so the arrow is
-            // discarded, as other arrows are when only their start is placed.
-            unbindBindingElement(element, "start", scene);
-            unbindBindingElement(element, "end", scene);
-            discard = true;
-          } else {
-            scene.mutateElement(element, {
-              points: element.points.slice(0, -1),
-            });
-            if (
-              isBindingElement(element) &&
-              element.endBinding &&
-              // after slicing the trailing point a <2-point arrow may be left
-              element.points.length > 1
-            ) {
-              const newArrow = !!appState.newElement;
-              const draggedPoints: PointsPositionUpdates = new Map([
-                [
-                  element.points.length - 1,
-                  {
-                    point: element.points[element.points.length - 1],
-                    isDragging: false,
-                  },
-                ],
-              ]);
-              const globalPoint =
-                LinearElementEditor.getPointAtIndexGlobalCoordinates(
-                  element,
-                  -1,
-                  elementsMap,
-                );
-              bindOrUnbindBindingElement(
-                element,
-                draggedPoints,
-                globalPoint[0],
-                globalPoint[1],
-                scene,
-                appState,
+          unbindBindingElement(element, "start", scene);
+          discard = true;
+        } else if (endIsUncommitted) {
+          shouldCommit = false;
+          scene.mutateElement(element, {
+            points: element.points.slice(0, -1),
+          });
+          if (
+            isBindingElement(element) &&
+            element.endBinding &&
+            // after slicing the trailing point a <2-point arrow may be left
+            element.points.length > 1
+          ) {
+            const newArrow = !!appState.newElement;
+            const draggedPoints: PointsPositionUpdates = new Map([
+              [
+                element.points.length - 1,
                 {
-                  newArrow,
+                  point: element.points[element.points.length - 1],
+                  isDragging: false,
                 },
+              ],
+            ]);
+            const globalPoint =
+              LinearElementEditor.getPointAtIndexGlobalCoordinates(
+                element,
+                -1,
+                elementsMap,
               );
-            }
+            bindOrUnbindBindingElement(
+              element,
+              draggedPoints,
+              globalPoint[0],
+              globalPoint[1],
+              scene,
+              appState,
+              {
+                newArrow,
+              },
+            );
           }
         }
       }
