@@ -1220,13 +1220,21 @@ const getElbowArrowData = (
   let hoveredStartElement = null;
   let hoveredEndElement = null;
   if (options?.isDragging && options?.isBindingEnabled !== false) {
-    const elements = Array.from(elementsMap.values());
-    hoveredStartElement =
-      getHoveredElement(origStartGlobalPoint, elementsMap, elements, zoom) ||
-      null;
-    hoveredEndElement =
-      getHoveredElement(origEndGlobalPoint, elementsMap, elements, zoom) ||
-      null;
+    if (!startInside || !endInside) {
+      const elements = Array.from(elementsMap.values());
+      hoveredStartElement = startInside
+        ? null
+        : getHoveredElement(
+            origStartGlobalPoint,
+            elementsMap,
+            elements,
+            zoom,
+          ) || null;
+      hoveredEndElement = endInside
+        ? null
+        : getHoveredElement(origEndGlobalPoint, elementsMap, elements, zoom) ||
+          null;
+    }
   } else {
     hoveredStartElement = arrow.startBinding
       ? getBindableElementForId(arrow.startBinding.elementId, elementsMap) ||
@@ -1251,7 +1259,7 @@ const getElbowArrowData = (
     arrow.startBinding?.fixedPoint,
     origStartGlobalPoint,
     zoom,
-    startInside && options?.isDragging ? null : hoveredStartElement,
+    hoveredStartElement,
     elementsMap,
     options?.isDragging,
     options?.isBindingEnabled,
@@ -1269,7 +1277,7 @@ const getElbowArrowData = (
     arrow.endBinding?.fixedPoint,
     origEndGlobalPoint,
     zoom,
-    endInside && options?.isDragging ? null : hoveredEndElement,
+    hoveredEndElement,
     elementsMap,
     options?.isDragging,
     options?.isBindingEnabled,
