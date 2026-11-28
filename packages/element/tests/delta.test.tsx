@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
 import { arrayToMap } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
@@ -663,6 +665,39 @@ describe("ElementsDelta", () => {
 });
 
 describe("AppStateDelta", () => {
+  it("should rethrow post-processing errors in the test environment", () => {
+    const appState: ObservedAppState = {
+      name: "",
+      viewBackgroundColor: "#ffffff",
+      selectedElementIds: {},
+      selectedGroupIds: {},
+      editingGroupId: null,
+      croppingElementId: null,
+      selectedLinearElement: null,
+      lockedMultiSelections: {},
+      activeLockedId: null,
+    };
+
+    const error = new Error("diff failed");
+    const diffObjects = vi
+      .spyOn(Delta, "diffObjects")
+      .mockImplementation(() => {
+        throw error;
+      });
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    try {
+      expect(() =>
+        AppStateDelta.calculate(appState, { ...appState, name: "scene" }),
+      ).toThrow(error);
+    } finally {
+      diffObjects.mockRestore();
+      consoleError.mockRestore();
+    }
+  });
+
   describe("ensure stable delta properties order", () => {
     it("should maintain stable order for root properties", () => {
       const name = "untitled scene";
