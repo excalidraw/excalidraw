@@ -35,6 +35,7 @@ import {
   hitElementItself,
   intersectElementWithLineSegment,
   isBindableElementInsideOtherBindable,
+  isPointClippedByEnclosingFrame,
   isPointInBindingArea,
   isPointInElement,
 } from "./collision";
@@ -271,8 +272,12 @@ const bindingStrategyForElbowArrowEndpointDragging = (
   draggingPoints: PointsPositionUpdates,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  zoom: AppState["zoom"],
-  altKey?: boolean,
+  appState: AppState,
+  opts?: {
+    altKey?: boolean;
+    newArrow?: boolean;
+    initialBinding?: boolean;
+  },
 ): {
   start: BindingStrategy;
   end: BindingStrategy;
@@ -292,17 +297,29 @@ const bindingStrategyForElbowArrowEndpointDragging = (
     point,
     elementsMap,
   );
-  const hit = getHoveredElementForBinding(
-    globalPoint,
-    elements,
-    elementsMap,
-    zoom,
-  );
+  const bindingEnabled = isBindingEnabled(appState);
+  const hit = bindingEnabled
+    ? getHoveredElementForBinding(
+        globalPoint,
+        elements,
+        elementsMap,
+        appState.zoom,
+      )
+    : null;
 
-  // Elbow arrows bind inside (the endpoint stays where it's dropped within
-  // the element, the route starting from there) only while Alt is held
+  // Shapes that enclosed the start of this creation or endpoint drag gesture
+  // stay eligible for inside-binding until the gesture finishes (pointer up).
+  const enclosingIds =
+    appState.selectedLinearElement?.initialState.elbowDragEnclosingIds;
+  const bindInside =
+    !!hit &&
+    isPointInElement(globalPoint, hit, elementsMap) &&
+    (!!opts?.altKey ||
+      (!!opts?.newArrow && !!opts?.initialBinding) ||
+      !!enclosingIds?.includes(hit.id));
+
   const current: BindingStrategy = hit
-    ? altKey && isPointInElement(globalPoint, hit, elementsMap)
+    ? bindInside
       ? {
           element: hit,
           mode: "inside",
@@ -320,7 +337,34 @@ const bindingStrategyForElbowArrowEndpointDragging = (
     : {
         mode: null,
       };
-  const other: BindingStrategy = { mode: undefined };
+
+  // A new elbow arrow started inside a shape without Alt begins inside-bound
+  // and switches to orbiting its start shape whenever the end is outside it.
+  let other: BindingStrategy = { mode: undefined };
+  if (
+    opts?.newArrow &&
+    pointIdx !== 0 &&
+    arrow.startBinding?.mode === "inside" &&
+    !appState.selectedLinearElement?.initialState.arrowStartIsInside
+  ) {
+    const startElement = elementsMap.get(arrow.startBinding.elementId);
+    if (
+      startElement &&
+      isBindableElement(startElement) &&
+      (!isPointInElement(globalPoint, startElement, elementsMap) ||
+        isPointClippedByEnclosingFrame(startElement, globalPoint, elementsMap))
+    ) {
+      other = {
+        element: startElement,
+        mode: "orbit",
+        focusPoint: LinearElementEditor.getPointAtIndexGlobalCoordinates(
+          arrow,
+          0,
+          elementsMap,
+        ),
+      };
+    }
+  }
 
   return pointIdx === 0
     ? { start: current, end: other }
@@ -706,6 +750,24 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     return { start: { mode: null }, end: { mode: null } };
   }
 
+  // Handle simpler elbow arrow binding (before the !isBindingEnabled early
+  // return so Ctrl only disables the dragged end without losing a new arrow's
+  // start orbit reversion when the end is outside its start shape)
+  if (isElbowArrow(arrow)) {
+    return bindingStrategyForElbowArrowEndpointDragging(
+      arrow,
+      draggingPoints,
+      elementsMap,
+      elements,
+      appState,
+      {
+        altKey: opts?.altKey,
+        newArrow: opts?.newArrow,
+        initialBinding: opts?.initialBinding,
+      },
+    );
+  }
+
   // If binding is disabled and an endpoint is dragged,
   // we actively break the end binding
   if (!isBindingEnabled(appState)) {
@@ -713,18 +775,6 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     end = endDragged ? { mode: null } : end;
 
     return { start, end };
-  }
-
-  // Handle simpler elbow arrow binding
-  if (isElbowArrow(arrow)) {
-    return bindingStrategyForElbowArrowEndpointDragging(
-      arrow,
-      draggingPoints,
-      elementsMap,
-      elements,
-      appState.zoom,
-      opts?.altKey,
-    );
   }
 
   const otherBinding = startDragged ? arrow.endBinding : arrow.startBinding;
@@ -1015,6 +1065,24 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
     return { start: { mode: null }, end: { mode: null } };
   }
 
+  // Handle simpler elbow arrow binding (before the !isBindingEnabled early
+  // return so Ctrl only disables the dragged end without losing a new arrow's
+  // start orbit reversion when the end is outside its start shape)
+  if (isElbowArrow(arrow)) {
+    return bindingStrategyForElbowArrowEndpointDragging(
+      arrow,
+      draggingPoints,
+      elementsMap,
+      elements,
+      appState,
+      {
+        altKey: opts?.altKey,
+        newArrow: opts?.newArrow,
+        initialBinding: opts?.initialBinding,
+      },
+    );
+  }
+
   // If binding is disabled and an endpoint is dragged,
   // we actively break the end binding
   if (!isBindingEnabled(appState)) {
@@ -1022,18 +1090,6 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
     end = endDragged ? { mode: null } : end;
 
     return { start, end };
-  }
-
-  // Handle simpler elbow arrow binding
-  if (isElbowArrow(arrow)) {
-    return bindingStrategyForElbowArrowEndpointDragging(
-      arrow,
-      draggingPoints,
-      elementsMap,
-      elements,
-      appState.zoom,
-      opts?.altKey,
-    );
   }
 
   // Handle new arrow creation separately, as it is special

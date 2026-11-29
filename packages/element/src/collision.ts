@@ -286,7 +286,7 @@ export const hitElementBoundText = (
 
 // Frame children are clipped to their enclosing frame, so a point outside
 // the frame cannot hit them
-const isPointClippedByEnclosingFrame = (
+export const isPointClippedByEnclosingFrame = (
   element: ExcalidrawElement,
   point: Readonly<GlobalPoint>,
   elementsMap: ElementsMap,
@@ -441,6 +441,48 @@ const getBindingCandidates = (
   }
 
   return candidates;
+};
+
+/**
+ * All bindable non-frame elements containing `point`, front to back. Unlike
+ * `getBindingCandidates`, it does not stop at opaque non-frame shapes so
+ * enclosing containers behind a filled child are included too.
+ */
+export const getEnclosingBindableIds = (
+  point: Readonly<GlobalPoint>,
+  elements: readonly Ordered<NonDeletedExcalidrawElement>[],
+  elementsMap: NonDeletedSceneElementsMap,
+): readonly ExcalidrawBindableElement["id"][] => {
+  const ids: ExcalidrawBindableElement["id"][] = [];
+  let occludingFrameId: ExcalidrawElement["id"] | null = null;
+  for (let index = elements.length - 1; index >= 0; --index) {
+    const element = elements[index];
+    if (occludingFrameId && element.frameId !== occludingFrameId) {
+      continue;
+    }
+    if (!isBindableElement(element)) {
+      continue;
+    }
+    if (isFrameLikeElement(element)) {
+      if (
+        isOpaqueForBinding(element) &&
+        isPointInElement(point, element, elementsMap)
+      ) {
+        occludingFrameId = element.id;
+      }
+      continue;
+    }
+    if (
+      element.locked ||
+      isPointClippedByEnclosingFrame(element, point, elementsMap)
+    ) {
+      continue;
+    }
+    if (isPointInElement(point, element, elementsMap)) {
+      ids.push(element.id);
+    }
+  }
+  return ids;
 };
 
 /**

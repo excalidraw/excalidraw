@@ -1246,43 +1246,77 @@ const getElbowArrowData = (
   }
 
   // A dragged inside end stays where it's dragged to instead of snapping to
-  // the outline. Once bound, it's at its fixed point like any bound end.
-  const startGlobalPoint = getGlobalPoint(
-    {
-      ...arrow,
-      angle: 0,
-      type: "arrow",
-      elbowed: true,
-      points: nextPoints,
-    } as ExcalidrawElbowArrowElement,
-    "start",
-    arrow.startBinding?.fixedPoint,
-    origStartGlobalPoint,
-    zoom,
-    hoveredStartElement,
-    elementsMap,
-    options?.isDragging,
-    options?.isBindingEnabled,
-    options?.isMidpointSnappingEnabled,
-  );
-  const endGlobalPoint = getGlobalPoint(
-    {
-      ...arrow,
-      angle: 0,
-      type: "arrow",
-      elbowed: true,
-      points: nextPoints,
-    } as ExcalidrawElbowArrowElement,
-    "end",
-    arrow.endBinding?.fixedPoint,
-    origEndGlobalPoint,
-    zoom,
-    hoveredEndElement,
-    elementsMap,
-    options?.isDragging,
-    options?.isBindingEnabled,
-    options?.isMidpointSnappingEnabled,
-  );
+  // the outline. A non-dragged inside-bound end stays pinned to its fixed
+  // point (so a new arrow's start restores to its origin if the end re-enters
+  // the start shape after temporarily snapping to its outline).
+  const startBoundInsideElement =
+    startInside &&
+    options?.isDragging &&
+    options.startInside === undefined &&
+    arrow.startBinding
+      ? getBindableElementForId(arrow.startBinding.elementId, elementsMap)
+      : null;
+  const endBoundInsideElement =
+    endInside &&
+    options?.isDragging &&
+    options.endInside === undefined &&
+    arrow.endBinding
+      ? getBindableElementForId(arrow.endBinding.elementId, elementsMap)
+      : null;
+  const startGlobalPoint =
+    startBoundInsideElement && arrow.startBinding
+      ? getGlobalFixedPointForBindableElement(
+          arrow.startBinding.fixedPoint,
+          startBoundInsideElement,
+          elementsMap,
+        )
+      : getGlobalPoint(
+          {
+            ...arrow,
+            angle: 0,
+            type: "arrow",
+            elbowed: true,
+            points: nextPoints,
+          } as ExcalidrawElbowArrowElement,
+          "start",
+          arrow.startBinding?.fixedPoint,
+          origStartGlobalPoint,
+          zoom,
+          hoveredStartElement,
+          elementsMap,
+          options?.isDragging,
+          // Ctrl disables binding for the dragged end; when dragging `end`,
+          // a non-dragged start reverting to orbit still snaps to its outline.
+          options?.startInside === false && options?.endInside !== undefined
+            ? true
+            : options?.isBindingEnabled,
+          options?.isMidpointSnappingEnabled,
+        );
+  const endGlobalPoint =
+    endBoundInsideElement && arrow.endBinding
+      ? getGlobalFixedPointForBindableElement(
+          arrow.endBinding.fixedPoint,
+          endBoundInsideElement,
+          elementsMap,
+        )
+      : getGlobalPoint(
+          {
+            ...arrow,
+            angle: 0,
+            type: "arrow",
+            elbowed: true,
+            points: nextPoints,
+          } as ExcalidrawElbowArrowElement,
+          "end",
+          arrow.endBinding?.fixedPoint,
+          origEndGlobalPoint,
+          zoom,
+          hoveredEndElement,
+          elementsMap,
+          options?.isDragging,
+          options?.isBindingEnabled,
+          options?.isMidpointSnappingEnabled,
+        );
   // Routes start right where inside ends are, so the elements they're in are
   // not routed around
   if (startInside) {
