@@ -52,4 +52,31 @@ describe("share link", () => {
     });
     expect(h.elements.map((element) => element.id)).toEqual([rectangle.id]);
   });
+
+  it("should keep the local scene when the shared scene can't be decoded", async () => {
+    const rectangle = API.createElement({ type: "rectangle" });
+    localStorage.setItem(
+      STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
+      JSON.stringify([rectangle]),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array([1, 2]), { status: 200 })),
+    );
+    vi.stubGlobal("alert", vi.fn());
+
+    await render(<ExcalidrawApp />);
+
+    await waitFor(() => {
+      expect(h.elements.map((element) => element.id)).toEqual([rectangle.id]);
+    });
+
+    window.location.hash = "#json=abc123,def456";
+
+    await waitFor(() => {
+      expect(window.alert).toHaveBeenCalled();
+      expect(h.state.isLoading).toBe(false);
+    });
+    expect(h.elements.map((element) => element.id)).toEqual([rectangle.id]);
+  });
 });
