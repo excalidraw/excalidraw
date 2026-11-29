@@ -75,6 +75,7 @@ import {
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 import { isElementInViewport } from "./sizeHelpers";
+import { visibleDrawable } from "./offscreenStrokes";
 
 import { ShapeCache } from "./shape";
 import {
@@ -685,7 +686,13 @@ const drawElementOnCanvas = (
       context.lineJoin = "round";
       context.lineCap = "round";
 
-      rc.draw(ShapeCache.generateElementShape(element, renderConfig));
+      rc.draw(
+        visibleDrawable(
+          ShapeCache.generateElementShape(element, renderConfig),
+          context,
+          Math.max(element.width, element.height),
+        ),
+      );
       if (isButtonElement(element)) {
         drawButtonIcon(element, context, renderConfig);
       }
@@ -696,9 +703,10 @@ const drawElementOnCanvas = (
       context.lineJoin = "round";
       context.lineCap = "round";
 
+      const extent = Math.max(element.width, element.height);
       ShapeCache.generateElementShape(element, renderConfig).forEach(
         (shape) => {
-          rc.draw(shape);
+          rc.draw(visibleDrawable(shape, context, extent));
         },
       );
       break;
