@@ -374,6 +374,11 @@ export interface AppState {
   /** user preference whether to show contextual hints above the toolbar */
   showHints: boolean;
   /**
+   * user preference whether multiline text is pasted split into a text
+   * element per line (set from the toast shown after such a paste)
+   */
+  splitOnPaste: boolean;
+  /**
    * user preference for what the wheel does: with a `trackpad` a plain wheel
    * pans; with a `mouse` a plain wheel zooms. Ctrl/cmd+wheel (how a pinch is
    * delivered) zooms with either device. Shift+wheel pans horizontally;
@@ -388,6 +393,11 @@ export interface AppState {
   suggestedBinding: {
     element: NonDeleted<ExcalidrawBindableElement>;
     midPoint?: GlobalPoint;
+    /**
+     * The endpoint binds inside the element where it is (elbow arrows with
+     * Alt held), so there are no midpoints to snap to
+     */
+    inside?: boolean;
   } | null;
   /**
    * What a text-tool click at the hovered position would act on — the text
@@ -515,8 +525,11 @@ export interface AppState {
     message: React.ReactNode;
     closable?: boolean;
     duration?: number;
+    /** a link-like button after the message; it closes the toast, too */
+    action?: { label: string; onClick: () => void };
   } | null;
   zenModeEnabled: boolean;
+  minimapEnabled: boolean;
   theme: Theme;
   /** grid cell px size */
   gridSize: number;
@@ -799,26 +812,52 @@ export type InteractionConfig = {
   };
 };
 
-export type UIConfig = {
-  /**
-   * Default UI controls that stay enabled while the rest of Excalidraw's
-   * default UI is hidden. Opt-in: anything omitted or `false` is disabled.
-   */
-  enabled: {
-    /**
-     * The zoom-out, reset-zoom, and zoom-in controls.
-     *
-     * @default false
-     */
-    zoom?: boolean;
-    /**
-     * The button shown when the viewport is scrolled away from all content.
-     *
-     * @default false
-     */
-    scrollBackToContent?: boolean;
-  };
-};
+export type UIConfig =
+  | {
+      /**
+       * Default UI controls that stay enabled while the rest of Excalidraw's
+       * default UI is hidden. Opt-in: anything omitted or `false` is
+       * disabled.
+       */
+      enabled: {
+        /**
+         * The zoom controls (zoom out, the zoom level resetting it, zoom in).
+         *
+         * @default false
+         */
+        zoom?: boolean;
+        /**
+         * The button shown when the viewport is scrolled away from all
+         * content.
+         *
+         * @default false
+         */
+        scrollBackToContent?: boolean;
+      };
+    }
+  | {
+      /**
+       * Default UI controls that are removed while the rest of Excalidraw's
+       * default UI is rendered. Opt-out: anything omitted or `false` stays.
+       */
+      disabled: {
+        /**
+         * The minimap, and every way to toggle it (its footer button, the
+         * Preferences menu item, and the command palette and context menu
+         * entries). Without the minimap toggle next to them, the zoom
+         * controls are the zoom out / zoom level / zoom in buttons instead of
+         * the zoom menu.
+         *
+         * @default false
+         */
+        minimap?: boolean;
+      };
+    };
+
+/** A default UI control that `UIConfig` can keep or remove. */
+export type UIControl =
+  | keyof Extract<UIConfig, { enabled: unknown }>["enabled"]
+  | keyof Extract<UIConfig, { disabled: unknown }>["disabled"];
 
 /** Supported visual changes. Geometry, content, bindings and styles are not overridable. */
 export type ElementRenderOverride = Readonly<{
@@ -987,10 +1026,12 @@ export interface ExcalidrawProps {
    * `false`.
    *
    * Pass a config object to keep specific default controls rendered while the
-   * rest of the default UI is hidden (see `UIConfig`):
+   * rest of the default UI is hidden, or to remove specific controls from the
+   * otherwise full default UI (see `UIConfig`):
    *
    * ```tsx
    * <Excalidraw ui={{ enabled: { zoom: true } }} />
+   * <Excalidraw ui={{ disabled: { minimap: true } }} />
    * ```
    *
    * NOTE: this is WIP and what default UI is/is not rendered when ui=false
@@ -1235,6 +1276,7 @@ export type AppClassProperties = {
   onInsertElements: App["onInsertElements"];
   onExportImage: App["onExportImage"];
   viewport: App["viewport"];
+  wheel: App["wheel"];
   addFiles: App["addFiles"];
   addElementsFromPasteOrLibrary: App["addElementsFromPasteOrLibrary"];
   togglePenMode: App["togglePenMode"];
@@ -1248,6 +1290,7 @@ export type AppClassProperties = {
   flowchart: App["flowchart"];
   drawShape: App["drawShape"];
   arrowText: App["arrowText"];
+  text: App["text"];
   textTool: App["textTool"];
   cursor: App["cursor"];
   bucketFill: App["bucketFill"];
@@ -1281,6 +1324,7 @@ export type AppClassProperties = {
 
   isInteractionEnabled: App["isInteractionEnabled"];
   isNavigationEnabled: App["isNavigationEnabled"];
+  isUIControlEnabled: App["isUIControlEnabled"];
 };
 
 export type PointerDownState = Readonly<{

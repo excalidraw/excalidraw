@@ -45,6 +45,8 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     isDragging?: boolean;
     isBindingEnabled?: boolean;
     isMidpointSnappingEnabled?: boolean;
+    startInside?: boolean;
+    endInside?: boolean;
   },
 ) => {
   let didChange = false;
@@ -65,8 +67,8 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
       ...updateElbowArrowPoints(
         {
           ...(element as ExcalidrawElbowArrowElement),
-          x: updates.x || element.x,
-          y: updates.y || element.y,
+          x: updates.x ?? element.x,
+          y: updates.y ?? element.y,
         },
         elementsMap as NonDeletedSceneElementsMap,
         updates as ElementUpdate<ExcalidrawElbowArrowElement>,

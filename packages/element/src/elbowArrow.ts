@@ -900,6 +900,8 @@ export const updateElbowArrowPoints = (
     isDragging?: boolean;
     isBindingEnabled?: boolean;
     isMidpointSnappingEnabled?: boolean;
+    startInside?: boolean;
+    endInside?: boolean;
   },
 ): ElementUpdate<ExcalidrawElbowArrowElement> => {
   if (arrow.points.length < 2) {
@@ -1159,6 +1161,10 @@ export const updateElbowArrowRoute = <T extends ExcalidrawElbowArrowElement>(
  * @param options.isDragging - Indicates if the arrow is being dragged.
  * @param options.startIsMidPoint - Indicates if the start point is a midpoint.
  * @param options.endIsMidPoint - Indicates if the end point is a midpoint.
+ * @param options.startInside - Whether the start binds inside the element
+ * it's dragged into (Alt held). Overrides the start binding's mode, which
+ * is only written on drop.
+ * @param options.endInside - The same for the end.
  *
  * @returns An object containing various properties needed for elbow arrow calculations:
  * - dynamicAABBs: Dynamically generated axis-aligned bounding boxes.
@@ -1189,6 +1195,8 @@ const getElbowArrowData = (
     zoom?: AppState["zoom"];
     isBindingEnabled?: boolean;
     isMidpointSnappingEnabled?: boolean;
+    startInside?: boolean;
+    endInside?: boolean;
   },
 ) => {
   const origStartGlobalPoint: GlobalPoint = pointTranslate<
@@ -1204,16 +1212,29 @@ const getElbowArrowData = (
   // those fall back to the zoom=1 binding distance
   const zoom = options?.zoom ?? DEFAULT_ZOOM;
 
+  // Whether the ends bind inside, the dragged one's coming from the options
+  const startInside =
+    options?.startInside ?? arrow.startBinding?.mode === "inside";
+  const endInside = options?.endInside ?? arrow.endBinding?.mode === "inside";
+
   let hoveredStartElement = null;
   let hoveredEndElement = null;
   if (options?.isDragging && options?.isBindingEnabled !== false) {
-    const elements = Array.from(elementsMap.values());
-    hoveredStartElement =
-      getHoveredElement(origStartGlobalPoint, elementsMap, elements, zoom) ||
-      null;
-    hoveredEndElement =
-      getHoveredElement(origEndGlobalPoint, elementsMap, elements, zoom) ||
-      null;
+    if (!startInside || !endInside) {
+      const elements = Array.from(elementsMap.values());
+      hoveredStartElement = startInside
+        ? null
+        : getHoveredElement(
+            origStartGlobalPoint,
+            elementsMap,
+            elements,
+            zoom,
+          ) || null;
+      hoveredEndElement = endInside
+        ? null
+        : getHoveredElement(origEndGlobalPoint, elementsMap, elements, zoom) ||
+          null;
+    }
   } else {
     hoveredStartElement = arrow.startBinding
       ? getBindableElementForId(arrow.startBinding.elementId, elementsMap) ||
@@ -1224,6 +1245,8 @@ const getElbowArrowData = (
       : null;
   }
 
+  // A dragged inside end stays where it's dragged to instead of snapping to
+  // the outline. Once bound, it's at its fixed point like any bound end.
   const startGlobalPoint = getGlobalPoint(
     {
       ...arrow,
@@ -1260,11 +1283,18 @@ const getElbowArrowData = (
     options?.isBindingEnabled,
     options?.isMidpointSnappingEnabled,
   );
+  // Routes start right where inside ends are, so the elements they're in are
+  // not routed around
+  if (startInside) {
+    hoveredStartElement = null;
+  }
+  if (endInside) {
+    hoveredEndElement = null;
+  }
   const startHeading = getBindPointHeading(
     startGlobalPoint,
     endGlobalPoint,
     hoveredStartElement,
-    origStartGlobalPoint,
     elementsMap,
     zoom,
   );
@@ -1272,7 +1302,6 @@ const getElbowArrowData = (
     endGlobalPoint,
     startGlobalPoint,
     hoveredEndElement,
-    origEndGlobalPoint,
     elementsMap,
     zoom,
   );
@@ -2372,7 +2401,6 @@ const getBindPointHeading = (
   p: GlobalPoint,
   otherPoint: GlobalPoint,
   hoveredElement: ExcalidrawBindableElement | null | undefined,
-  origPoint: GlobalPoint,
   elementsMap: ElementsMap,
   zoom?: AppState["zoom"],
 ): Heading =>
@@ -2391,7 +2419,7 @@ const getBindPointHeading = (
           number,
         ],
       ),
-    origPoint,
+    p,
     elementsMap,
     zoom,
   );
