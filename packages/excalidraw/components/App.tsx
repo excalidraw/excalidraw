@@ -8758,9 +8758,10 @@ class App extends React.Component<AppProps, AppState> {
       const elbowDragEnclosingIds = isElbowArrow(element)
         ? getElbowDragEnclosingIds(
             pointFrom<GlobalPoint>(gridX, gridY),
-            null,
+            element.startBinding,
             this.scene.getNonDeletedElements(),
             elementsMap,
+            this.state.zoom,
           )
         : null;
 

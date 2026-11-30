@@ -1230,6 +1230,73 @@ describe("elbow arrow ui", () => {
       expect(startOf(arrow)[0][1]).toBeCloseTo(266);
     });
 
+    describe("started where a filled shape covers part of another shape", () => {
+      // Filled A sits on top of N and covers part of it, but isn't inside it
+      const setup = () => {
+        const shapeN = API.createElement({
+          type: "rectangle",
+          x: 100,
+          y: 100,
+          width: 200,
+          height: 200,
+        });
+        const shapeA = API.createElement({
+          type: "rectangle",
+          x: 0,
+          y: 150,
+          width: 160,
+          height: 100,
+          backgroundColor: "#a5d8ff",
+        });
+        API.setElements([shapeN, shapeA]);
+
+        UI.clickTool("arrow");
+        UI.clickOnTestId("elbow-arrow");
+        mouse.reset();
+
+        return { shapeN, shapeA };
+      };
+
+      // Drags the end into the visible part of N, close to its right edge
+      const dragEndIntoN = (shapeN: ReturnType<typeof setup>["shapeN"]) => {
+        mouse.moveTo(285, 130);
+        const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+        expect(h.state.suggestedBinding?.element.id).toBe(shapeN.id);
+        expect(h.state.suggestedBinding?.inside).toBe(false);
+        mouse.up();
+
+        expect(arrow.endBinding?.elementId).toBe(shapeN.id);
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        // On N's right outline plus the binding gap, not at the drop point
+        expect(endOf(arrow)[0][0]).toBeCloseTo(300 + getBindingGap(shapeN));
+
+        return arrow;
+      };
+
+      it("orbit-binds N when the start is inside the filled shape on top", () => {
+        const { shapeN, shapeA } = setup();
+
+        mouse.downAt(130, 200);
+        const arrow = dragEndIntoN(shapeN);
+
+        expect(arrow.startBinding?.elementId).toBe(shapeA.id);
+        expect(arrow.startBinding?.mode).toBe("orbit");
+      });
+
+      it("orbit-binds N when the start is unbound because Ctrl was held", () => {
+        const { shapeN } = setup();
+
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyDown(KEYS.CTRL_OR_CMD);
+          mouse.downAt(130, 200);
+        });
+        Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+        const arrow = dragEndIntoN(shapeN);
+
+        expect(arrow.startBinding).toBe(null);
+      });
+    });
+
     it("inside-binds the container enclosing the bound shape when dragging an orbiting end within it", () => {
       const outer = API.createElement({
         type: "rectangle",

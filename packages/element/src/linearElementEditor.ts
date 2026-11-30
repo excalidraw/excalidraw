@@ -1246,6 +1246,7 @@ export class LinearElementEditor {
         clickedPointIndex === 0 ? element.startBinding : element.endBinding,
         scene.getNonDeletedElements(),
         elementsMap,
+        app.state.zoom,
       );
     }
 

@@ -497,32 +497,38 @@ const getEnclosingBindableElements = (
  * endpoint drag gesture, which stay eligible for inside-binding until the
  * gesture finishes. `null` when no shape encloses it.
  *
- * An orbiting end sits in its shape's binding gap, which can also be inside a
- * touching or overlapping neighbour, so only the shapes enclosing its bound
- * shape count as enclosing it.
+ * Only the shape the gesture starts in and the shapes enclosing it count, not
+ * shapes that merely overlap it, e.g. hidden behind it or touching it. That is
+ * the endpoint's bound shape, or for an unbound endpoint the shape the binding
+ * hit test picks there. An orbiting end sits in its shape's binding gap,
+ * outside the shape, so that shape itself doesn't count.
  */
 export const getElbowDragEnclosingIds = (
   point: Readonly<GlobalPoint>,
   draggedBinding: FixedPointBinding | null,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
+  zoom: AppState["zoom"],
 ): readonly ExcalidrawBindableElement["id"][] | null => {
-  let enclosing = getEnclosingBindableElements(point, elements, elementsMap);
-  if (draggedBinding?.mode === "orbit") {
-    const orbitElement = elementsMap.get(draggedBinding.elementId);
-    enclosing =
-      orbitElement && isBindableElement(orbitElement)
-        ? enclosing.filter(
-            (element) =>
-              element.id !== orbitElement.id &&
-              isBindableElementInsideOtherBindable(
-                orbitElement,
-                element,
-                elementsMap,
-              ),
-          )
-        : [];
+  const startElement = draggedBinding
+    ? elementsMap.get(draggedBinding.elementId)
+    : getHoveredElementForBinding(point, elements, elementsMap, zoom);
+  if (!startElement || !isBindableElement(startElement)) {
+    return null;
   }
+  const enclosing = getEnclosingBindableElements(
+    point,
+    elements,
+    elementsMap,
+  ).filter((element) =>
+    element.id === startElement.id
+      ? draggedBinding?.mode !== "orbit"
+      : isBindableElementInsideOtherBindable(
+          startElement,
+          element,
+          elementsMap,
+        ),
+  );
   return enclosing.length > 0 ? enclosing.map((element) => element.id) : null;
 };
 
