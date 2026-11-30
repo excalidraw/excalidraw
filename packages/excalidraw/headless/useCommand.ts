@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -81,21 +81,88 @@ export const useExecuteCommand = <TData = any>(name: ActionName) => {
   const actionManager = useExcalidrawActionManager();
 
   return useCallback(
-    (data?: TData, source?: ActionSource) => {
-      // look the action up at call time — it may have been re-registered
-      const action = actionManager.actions[name];
-      if (!action) {
-        return;
-      }
-      if (source) {
-        actionManager.executeAction(action, source, data);
-      } else {
-        actionManager.executeFromUI(action, data);
-      }
-    },
+    (data?: TData, source?: ActionSource) =>
+      executeCommand(actionManager, name, data, source),
     [actionManager, name],
   );
 };
+
+const executeCommand = (
+  actionManager: ReturnType<typeof useExcalidrawActionManager>,
+  name: ActionName,
+  data: unknown,
+  source: ActionSource | undefined,
+) => {
+  // look the action up at call time — it may have been re-registered
+  const action = actionManager.actions[name];
+  if (!action) {
+    return;
+  }
+  if (source) {
+    actionManager.executeAction(action, source, data);
+  } else {
+    actionManager.executeFromUI(action, data);
+  }
+};
+
+/**
+ * Resolves commands by name at call time, without subscribing the component
+ * to editor state. For UIs that list many commands at once (e.g. the command
+ * palette), where calling `useCommand()` per command isn't possible.
+ *
+ * Values match the corresponding `useCommand()` fields.
+ */
+export const useCommands = () => {
+  const app = useApp();
+  const actionManager = useExcalidrawActionManager();
+
+  return useMemo(() => {
+    const getAction = (name: ActionName): Action | undefined =>
+      actionManager.actions[name];
+
+    return {
+      /**
+       * The registered action, for its metadata (keywords, `viewMode`, …).
+       * Don't call its `predicate` or `perform`: use `isEnabled` and
+       * `execute`.
+       */
+      getAction,
+      isEnabled: (name: ActionName) => {
+        const action = getAction(name);
+        return !!action && actionManager.isActionEnabled(action);
+      },
+      getLabel: (name: ActionName) => {
+        const action = getAction(name);
+        return action
+          ? getCommandLabel(
+              action,
+              actionManager.getElementsIncludingDeleted(),
+              actionManager.getAppState(),
+              app,
+            )
+          : "";
+      },
+      getIcon: (name: ActionName): React.ReactNode => {
+        const action = getAction(name);
+        return action
+          ? getCommandIcon(
+              action,
+              actionManager.getElementsIncludingDeleted(),
+              actionManager.getAppState(),
+            )
+          : null;
+      },
+      /** see `Command#execute()` */
+      execute: <TData = any>(
+        name: ActionName,
+        data?: TData,
+        source?: ActionSource,
+      ) => executeCommand(actionManager, name, data, source),
+    };
+  }, [app, actionManager]);
+};
+
+export type Commands = ReturnType<typeof useCommands>;
 
 /**
  * A command: the logic half of an action (perform, predicate, checked, …)
