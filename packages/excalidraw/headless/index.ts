@@ -5,6 +5,10 @@
  * editor state only through this module. It's the one layer allowed to reach
  * into editor internals (App, ActionManager, scene); everything above it
  * depends on these hooks instead.
+ *
+ * The public subset is exported from the package entry (`index.tsx`). Exports
+ * that take or return editor internals (`app`, property descriptors, …) or are
+ * due to be replaced (`useSetEditorState`, `useSetOpenDialog`) stay internal.
  */
 
 export {
@@ -43,7 +47,7 @@ export {
   getCommandLabel,
   getCommandIcon,
 } from "./useCommand";
-export type { Command, Commands } from "./useCommand";
+export type { Command, CommandMeta, Commands } from "./useCommand";
 
 export {
   useProperty,

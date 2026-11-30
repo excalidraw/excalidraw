@@ -31,6 +31,25 @@ Breaking for direct users of `@excalidraw/element`, `@excalidraw/common` and `@e
 - The geometric shape helpers moved from `@excalidraw/utils/shape` into `@excalidraw/element` (`geometricShapes`). `@excalidraw/utils/shape` still re-exports them. `@excalidraw/utils/test-utils` is removed.
 - `@excalidraw/common`'s type declarations no longer include copies of `@excalidraw/element`'s and `@excalidraw/excalidraw`'s types.
 
+### Headless editor API (2026-11-30)
+
+First step towards an editor UI that hosts can rewrite and customize. The default UI is now built on a public API for the editor's state, commands and style properties, and hosts can build their own UI on the same API.
+
+- New hooks, to be rendered inside `<Excalidraw>` (e.g. in its children):
+  - State: `useEditorState(selector?)` (the UI state, without hot canvas state such as zoom and scroll: use `useExcalidrawStateValue()` for those), `useGetEditorState()` (a getter for the live state, for event handlers), `useSelection()`, `useTool()`, `useHistory()`, `useEditorElements()`, `useElementsGetter()`, `useProjectName()`, `useEditorPermissions()`, `useEditorContainer()`, `useEditorDocument()`.
+  - Commands: `useCommand(name)` returns `{ available, enabled, checked, label, icon, shortcut, keywords, execute }` for an action. `useExecuteCommand(name)` returns just its `execute`, and `useCommands()` resolves commands by name at call time, for UIs listing many of them.
+  - Style properties: `useProperty(name)` returns `{ value, mixed, options, isApplicable, set, update, meta }` for `strokeColor`, `backgroundColor`, `fillStyle`, `strokeWidth`, `strokeStyle`, `roughness`, `opacity`, `fontSize`, `fontFamily`, `textAlign`, `verticalAlign`, `roundness`, `startArrowhead`, `endArrowhead`, `arrowType` and more. `useShapeActionPredicates()` tells which of them apply to the active tool or the selection.
+  - Actions: `useFocusEditor()`, `useInsertElements()`.
+  - Types: `Command`, `CommandMeta`, `Commands`, `Property`, `PropertyName`, `PropertyValue`, `PropertyData`, `PropertyMeta`, `ColorPickerMeta`, `FontFamilyData`, `ShapeActionPredicates`, `EditorSelection`, `ActionName`, `ActionSource`.
+- New `excalidrawAPI.executeAction(name, data?)`: runs a built-in or `registerAction`-registered action as the host (also while the editor is non-interactive, without checking the action's predicate). Returns `false` when no action with that name is registered.
+- Deprecated, removed in the next major version:
+  - `CommandPaletteItem.perform`'s `actionManager`: use `excalidrawAPI.executeAction(name)`.
+  - The 4th argument (`app`) of `CommandPaletteItem.predicate`: derive what you need from `elements`, `appState` and `appProps`.
+  - `Action.PanelComponent` and `ActionManager#renderAction()`: the default UI no longer uses them. `renderAction()` still renders an action's own `PanelComponent`, or the default control for a built-in action.
+- Breaking:
+  - Built-in actions no longer have a `PanelComponent`: their UI moved to separate controls built on `useProperty()` and `useCommand()`. Reading `PanelComponent` off a built-in action now gives `undefined`. Render it with `renderAction(name)` instead.
+  - Generic UI components moved from `components/` to `ui/`: `Button`, `Island`, `Popover`, `Tooltip`, `Switch`, `Range`, `RadioGroup`, `RadioSelection`, `RadioButton`, `TextField`, `Toast`, `IconButton`, `FilledButton`, `Card`, `Spinner`, `Stack`, `CheckboxItem`, `ButtonSeparator`, `ButtonIconCycle`, `Ellipsify`, `InlineIcon`, `ScrollableList`, `DialogActionButton`, `FixedSideContainer`, `QuickSearch`, `Paragraph`, `Modal`, `PropertiesPopover` and `dropdownMenu/*`. Only type imports from their old deep paths (e.g. `@excalidraw/excalidraw/components/Button`) break, as the package ships no JavaScript at deep paths: import from `@excalidraw/excalidraw/ui/…` instead. The root exports (`Button`, `Ellipsify`, …) are unchanged.
+
 ### Custom fonts: font providers, Google Fonts, and a font picker with search and favorites (2026-11-27) [#11601](https://github.com/excalidraw/excalidraw/pull/11601)
 
 - New `fontProviders` prop: fonts beyond the built-in ones, each supplied by a provider under its key. A text in such a font stores `"<provider key>:<font id>"` in `fontFamily`, i.e. `"google:Kalam"`, and the editor asks the provider's `resolve` for the font's files and metrics when it first needs them. A provider also says which fonts the font picker offers (`availableFonts`) and, optionally, answers the picker's search (`search`), pages through more of its fonts (`loadMore`, shown as "Browse more fonts" while there are any), tells what kind of font a family is (`getKind`: `"hand-drawn"`, `"normal"`, `"code"` or `"heading"`, which gives its row the icon our own fonts of that kind have) and a preview text in the family's own script (`getPreviewText`, i.e. `"あ"`, shown as the row's icon). New types: `FontProvider`, `FontProviders`, `FontResolver`, `FontResolvers`, `FontDefinition`, `ProvidedFont`, `FontSearchResult`, `FontKind`.

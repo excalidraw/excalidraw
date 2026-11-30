@@ -43,6 +43,18 @@ export const getCommandIcon = (
     ? action.icon(appState, elements)
     : action.icon;
 
+/** A command's static metadata. */
+export type CommandMeta = {
+  name: ActionName;
+  /** additional search keywords */
+  keywords: readonly string[];
+  /**
+   * As declared by the command: `true` allows it in view mode, `false`
+   * disallows it, `undefined` leaves it to the UI.
+   */
+  viewMode: boolean | undefined;
+};
+
 export type Command<TData = any> = {
   name: ActionName;
   /**
@@ -121,12 +133,17 @@ export const useCommands = () => {
       actionManager.actions[name];
 
     return {
-      /**
-       * The registered action, for its metadata (keywords, `viewMode`, …).
-       * Don't call its `predicate` or `perform`: use `isEnabled` and
-       * `execute`.
-       */
-      getAction,
+      /** the command's static metadata, `null` when it isn't registered */
+      getMeta: (name: ActionName): CommandMeta | null => {
+        const action = getAction(name);
+        return action
+          ? {
+              name,
+              keywords: action.keywords ?? [],
+              viewMode: action.viewMode,
+            }
+          : null;
+      },
       isEnabled: (name: ActionName) => {
         const action = getAction(name);
         return !!action && actionManager.isActionEnabled(action);

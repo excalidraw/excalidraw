@@ -76,7 +76,7 @@ import type { CommandPaletteItem } from "./types";
 import type { ToolbarToolType } from "../Tools";
 import type { AppProps, AppState, LibraryItem, UIAppState } from "../../types";
 import type { ShortcutName } from "../../actions/shortcuts";
-import type { Action, ActionName } from "../../actions/types";
+import type { ActionName } from "../../actions/types";
 
 /**
  * A palette item, internally. Items made from actions carry the action's
@@ -98,7 +98,7 @@ const recentPaletteItemIdsAtom = atom<readonly string[]>([]);
  * menu. They aren't `viewMode: true` actions, as that would also turn on
  * their shortcuts in view mode.
  */
-const VIEW_MODE_ACTIONS: ReadonlySet<Action["name"]> = new Set([
+const VIEW_MODE_ACTIONS: ReadonlySet<ActionName> = new Set([
   "copy",
   "copyAsPng",
   "copyAsSvg",
@@ -290,10 +290,10 @@ function CommandPaletteInner({
     const actionToCommand = (
       name: ActionName,
       category: string,
-      transformer?: (command: PaletteItem, action: Action) => PaletteItem,
+      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
     ): PaletteItem | null => {
-      const action = commands.getAction(name);
-      if (!action) {
+      const meta = commands.getMeta(name);
+      if (!meta) {
         return null;
       }
       const command: PaletteItem = {
@@ -302,24 +302,24 @@ function CommandPaletteInner({
         icon: commands.getIcon(name),
         category,
         shortcut: getShortcutFromShortcutName(name as ShortcutName),
-        keywords: action.keywords,
+        keywords: [...meta.keywords],
         // availability is the command's (see `isCommandAvailable`)
         actionName: name,
         // same rule as for the action's shortcut: in view mode only actions
         // which opt in can run
-        viewMode: action.viewMode === true || VIEW_MODE_ACTIONS.has(name),
+        viewMode: meta.viewMode === true || VIEW_MODE_ACTIONS.has(name),
         perform: () => {
           commands.execute(name, undefined, "commandPalette");
         },
       };
 
-      return transformer ? transformer(command, action) : command;
+      return transformer ? transformer(command, name) : command;
     };
 
     const actionsToCommands = (
       names: readonly ActionName[],
       category: string,
-      transformer?: (command: PaletteItem, action: Action) => PaletteItem,
+      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
     ) =>
       names
         .map((name) => actionToCommand(name, category, transformer))
@@ -371,11 +371,11 @@ function CommandPaletteInner({
           "copyText",
         ],
         DEFAULT_CATEGORIES.elements,
-        (command, action) => ({
+        (command, name) => ({
           ...command,
           // without the context menu's selection, "Add to library" is vague
           label:
-            action.name === "addToLibrary"
+            name === "addToLibrary"
               ? t("labels.addSelectionToLibrary")
               : command.label,
           // element commands act on the selection, on top of whatever else
@@ -408,8 +408,8 @@ function CommandPaletteInner({
           "stats",
         ],
         DEFAULT_CATEGORIES.editor,
-        (command, action) =>
-          action.name === "zoomToFitSelection"
+        (command, name) =>
+          name === "zoomToFitSelection"
             ? {
                 ...command,
                 // a command of its own, next to the "Zoom to selection" one
