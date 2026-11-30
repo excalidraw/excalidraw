@@ -53,6 +53,52 @@ export const getPositionAfterHeightChange = (
   };
 };
 
+type ElementSize = Pick<ExcalidrawElement, "width" | "height">;
+
+export const findProportionalSizeToFit = (
+  minimum: ElementSize,
+  fits: (size: ElementSize) => boolean,
+): ElementSize | null => {
+  const { width, height } = minimum;
+  const longestSide = Math.max(width, height);
+  if (!(width > 0 && height > 0 && Number.isFinite(longestSide))) {
+    return null;
+  }
+  if (fits(minimum)) {
+    return minimum;
+  }
+
+  const sizeAt = (scale: number) => ({
+    width: width * scale,
+    height: height * scale,
+  });
+  let lower = 1;
+  let upper = 2;
+  // Bracket a fit by reflowing at larger sizes. The height measured at a
+  // narrow width can substantially overestimate the room the label needs.
+  while (Number.isFinite(longestSide * upper) && !fits(sizeAt(upper))) {
+    lower = upper;
+    upper *= 2;
+  }
+  if (!Number.isFinite(longestSide * upper)) {
+    return null;
+  }
+
+  // Keep the fitting bound so applying the layout cannot cause overflow.
+  while ((upper - lower) * longestSide > 1e-6) {
+    const mid = lower + (upper - lower) / 2;
+    if (mid === lower || mid === upper) {
+      break;
+    }
+    if (fits(sizeAt(mid))) {
+      upper = mid;
+    } else {
+      lower = mid;
+    }
+  }
+  return sizeAt(upper);
+};
+
 export const INVISIBLY_SMALL_ELEMENT_SIZE = 0.1;
 
 // TODO:  remove invisible elements consistently actions, so that invisible elements are not recorded by the store, exported, broadcasted or persisted

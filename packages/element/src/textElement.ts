@@ -21,7 +21,10 @@ import {
   updateOriginalContainerCache,
 } from "./containerCache";
 import { LinearElementEditor } from "./linearElementEditor";
-import { getPositionAfterHeightChange } from "./sizeHelpers";
+import {
+  findProportionalSizeToFit,
+  getPositionAfterHeightChange,
+} from "./sizeHelpers";
 
 import { updateStickyNoteLayout } from "./stickyNote";
 import { measureText } from "./textMeasurements";
@@ -195,47 +198,39 @@ export const fitBoundTextInProportionalResize = (
 
   // Negative inner widths disable wrapping. Start with room for the padding
   // so the first measurement can wrap the label, even for a tiny Stats input.
-  let width = Math.max(
+  const width = Math.max(
     container.width,
     computeContainerDimensionForBoundText(0, container.type),
   );
-  let height = container.height * (width / container.width);
-  while (Number.isFinite(width) && Number.isFinite(height)) {
-    const candidate = { ...container, width, height };
+  const minimum = {
+    width,
+    height: container.height * (width / container.width),
+  };
+  const initialContainer = { ...container, ...minimum };
+  const initialTextWidth = getBoundTextMaxWidth(initialContainer, textElement);
+  const initialTextHeight = getBoundTextMaxHeight(
+    initialContainer,
+    textElement,
+  );
+
+  return findProportionalSizeToFit(minimum, (size) => {
+    const candidate = { ...container, ...size };
     const metrics = measureBoundText(candidate, textElement, renderEnvironment);
-    const fitsWidth =
-      metrics.width <= getBoundTextMaxWidth(candidate, textElement);
-    const fitsHeight =
-      metrics.height <= getBoundTextMaxHeight(candidate, textElement);
-    if (fitsWidth && fitsHeight) {
-      return { width, height };
-    }
-
-    const minWidth = fitsWidth
-      ? width
-      : computeContainerDimensionForBoundText(metrics.width, container.type);
-    // Fit the widest wrapped line first. The extra width can reduce the
-    // number of lines, so measure again before using their total height.
-    const minHeight =
-      !fitsWidth || fitsHeight
-        ? height
-        : computeContainerDimensionForBoundText(metrics.height, container.type);
-    const scale = Math.max(
-      minWidth / container.width,
-      minHeight / container.height,
+    // Preserve the starting dimensions when they fit. Round the additional
+    // space needed by overflowing text as computeContainerDimensionForBoundText does.
+    return (
+      metrics.width <=
+        Math.max(
+          initialTextWidth,
+          Math.floor(getBoundTextMaxWidth(candidate, textElement)),
+        ) &&
+      metrics.height <=
+        Math.max(
+          initialTextHeight,
+          Math.floor(getBoundTextMaxHeight(candidate, textElement)),
+        )
     );
-    const nextWidth = Math.max(minWidth, container.width * scale);
-    const nextHeight = Math.max(minHeight, container.height * scale);
-    if (nextWidth === width && nextHeight === height) {
-      break;
-    }
-    // Widening the container can rewrap the label. Check the adjusted size
-    // before applying the resize and laying out the label on the scene.
-    width = nextWidth;
-    height = nextHeight;
-  }
-
-  return null;
+  });
 };
 
 export const handleBindTextResize = (

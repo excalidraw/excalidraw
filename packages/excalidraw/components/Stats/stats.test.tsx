@@ -9,6 +9,12 @@ import { isInGroup } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
 
+import {
+  getBoundTextElement,
+  getBoundTextMaxHeight,
+  getBoundTextMaxWidth,
+} from "@excalidraw/element/textElement";
+
 import type { Degrees } from "@excalidraw/math";
 
 import type {
@@ -761,11 +767,35 @@ describe("stats for multiple elements", () => {
   );
 
   it.each([
-    { type: "rectangle", label: "A long rectangle label here" },
-    { type: "stickynote", label: "AAAA".repeat(55) },
+    {
+      name: "rectangle with a multi-word label",
+      type: "rectangle",
+      label: "A long rectangle label here",
+      expectedWidth: 20,
+    },
+    {
+      name: "sticky note with a wrapping label",
+      type: "stickynote",
+      label: "A".repeat(220),
+      expectedWidth: 92,
+    },
+    // With 10px glyphs, the long note needs 9 per line. The long rectangle
+    // fits 200 lines of 4 glyphs at a height of 260px, including padding.
+    {
+      name: "sticky note with a long label",
+      type: "stickynote",
+      label: "A".repeat(450),
+      expectedWidth: 122,
+    },
+    {
+      name: "rectangle with a long label",
+      type: "rectangle",
+      label: "A".repeat(800),
+      expectedWidth: 260 / 4.5,
+    },
   ] as const)(
-    "should shrink a tall labeled $type proportionally when setting W to 1",
-    ({ type, label }) => {
+    "should shrink a tall $name proportionally when setting W to 1",
+    ({ type, label, expectedWidth }) => {
       const originalWidth = 200;
       const originalHeight = 900;
       const container = API.createElement({
@@ -792,11 +822,22 @@ describe("stats for multiple elements", () => {
       ) as HTMLInputElement;
       UI.updateInput(width, "1");
 
-      expect(container.width).toBeLessThan(originalWidth);
       expect(container.height).toBeCloseTo(
         container.width * (originalHeight / originalWidth),
       );
-      expect(text.text).toContain("\n");
+      expect(container.width).toBeCloseTo(expectedWidth);
+      const boundText = getBoundTextElement(
+        container,
+        h.app.scene.getNonDeletedElementsMap(),
+      )!;
+      expect(boundText.originalText).toBe(label);
+      expect(boundText.text).toContain("\n");
+      expect(boundText.width).toBeLessThanOrEqual(
+        getBoundTextMaxWidth(container, boundText),
+      );
+      expect(boundText.height).toBeLessThanOrEqual(
+        getBoundTextMaxHeight(container, boundText),
+      );
       expect(rectangle).toMatchObject({ width: 1, height: 1 });
       expect(width.value).toBe("Mixed");
     },

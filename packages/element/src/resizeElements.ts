@@ -34,6 +34,7 @@ import {
   getElementBounds,
 } from "./bounds";
 import { LinearElementEditor } from "./linearElementEditor";
+import { findProportionalSizeToFit } from "./sizeHelpers";
 import {
   fitBoundTextInProportionalResize,
   getBoundTextElement,
@@ -846,23 +847,39 @@ export const resizeSingleElement = (
       width: nextWidth,
       height: nextHeight,
     };
-    stickyNoteResizeIntent = getStickyNoteResizeIntent(
+    const resizeIntent = getStickyNoteResizeIntent(
       candidate,
       originalElementsMap,
       handleDirection,
       { proportional: true, fromCenter: shouldResizeFromCenter },
     );
-    const { container: fittedNote } = getStickyNoteLayout(
-      candidate,
-      boundTextElement,
-      { ...stickyNoteResizeIntent, renderEnvironment },
+    // Rewrap at each candidate width and keep the requested font ceiling
+    // fixed while finding a size that needs no height correction.
+    const fittedSize = findProportionalSizeToFit(
+      { width: nextWidth, height: nextHeight },
+      ({ width, height }) => {
+        const note = { ...candidate, width, height };
+        const { container, text } = getStickyNoteLayout(
+          note,
+          boundTextElement,
+          {
+            ...resizeIntent,
+            baseHeight: height,
+            renderEnvironment,
+          },
+        );
+        return (
+          container.height === height &&
+          (!text || text.width <= getBoundTextMaxWidth(note, boundTextElement))
+        );
+      },
     );
-    if (fittedNote.height > nextHeight) {
-      // Keep the requested font ceiling while reserving room for the label.
-      nextWidth *= fittedNote.height / nextHeight;
-      nextHeight = fittedNote.height;
-      stickyNoteResizeIntent.baseHeight = nextHeight;
+    if (!fittedSize) {
+      return;
     }
+    nextWidth = fittedSize.width;
+    nextHeight = fittedSize.height;
+    stickyNoteResizeIntent = { ...resizeIntent, baseHeight: nextHeight };
   }
 
   let boundTextFont: { fontSize?: number } = {};
