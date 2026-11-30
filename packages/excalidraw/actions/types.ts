@@ -43,7 +43,8 @@ type ActionFn<TData = any> = (
 export type UpdaterFn = (res: ActionResult) => void;
 export type ActionFilterFn = (action: Action) => void;
 
-export type ActionName =
+/** The names of the editor's built-in actions. */
+export type BuiltinActionName =
   | "copy"
   | "cut"
   | "paste"
@@ -146,6 +147,12 @@ export type ActionName =
   | "toggleWrap"
   | "toggleShapeSwitch"
   | "togglePolygon";
+
+/**
+ * An action's name: a built-in action's (autocompleted), or any name for an
+ * action the host registers with `excalidrawAPI.registerAction()`.
+ */
+export type ActionName = BuiltinActionName | (string & {});
 
 export type PanelComponentProps = {
   elements: readonly ExcalidrawElement[];

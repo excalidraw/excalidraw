@@ -76,7 +76,7 @@ import type { CommandPaletteItem } from "./types";
 import type { ToolbarToolType } from "../Tools";
 import type { AppProps, AppState, LibraryItem, UIAppState } from "../../types";
 import type { ShortcutName } from "../../actions/shortcuts";
-import type { ActionName } from "../../actions/types";
+import type { ActionName, BuiltinActionName } from "../../actions/types";
 
 /**
  * A palette item, internally. Items made from actions carry the action's
@@ -98,7 +98,7 @@ const recentPaletteItemIdsAtom = atom<readonly string[]>([]);
  * menu. They aren't `viewMode: true` actions, as that would also turn on
  * their shortcuts in view mode.
  */
-const VIEW_MODE_ACTIONS: ReadonlySet<ActionName> = new Set([
+const VIEW_MODE_ACTIONS: ReadonlySet<BuiltinActionName> = new Set([
   "copy",
   "copyAsPng",
   "copyAsSvg",
@@ -288,9 +288,12 @@ function CommandPaletteInner({
     let commandsFromActions: PaletteItem[] = [];
 
     const actionToCommand = (
-      name: ActionName,
+      name: BuiltinActionName,
       category: string,
-      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
+      transformer?: (
+        command: PaletteItem,
+        name: BuiltinActionName,
+      ) => PaletteItem,
     ): PaletteItem | null => {
       const meta = commands.getMeta(name);
       if (!meta) {
@@ -317,9 +320,12 @@ function CommandPaletteInner({
     };
 
     const actionsToCommands = (
-      names: readonly ActionName[],
+      names: readonly BuiltinActionName[],
       category: string,
-      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
+      transformer?: (
+        command: PaletteItem,
+        name: BuiltinActionName,
+      ) => PaletteItem,
     ) =>
       names
         .map((name) => actionToCommand(name, category, transformer))
