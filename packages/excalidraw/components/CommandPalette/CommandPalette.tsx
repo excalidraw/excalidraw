@@ -76,7 +76,7 @@ import type { CommandPaletteItem } from "./types";
 import type { ToolbarToolType } from "../Tools";
 import type { AppProps, AppState, LibraryItem, UIAppState } from "../../types";
 import type { ShortcutName } from "../../actions/shortcuts";
-import type { Action, ActionName } from "../../actions/types";
+import type { ActionName } from "../../actions/types";
 
 /**
  * A palette item, internally. Items made from actions carry the action's
@@ -94,6 +94,27 @@ const isSameCommand = (
   a: CommandPaletteItem | null,
   b: CommandPaletteItem | null,
 ) => !!a && !!b && getCommandId(a) === getCommandId(b);
+
+/**
+ * Element commands the palette only offers with a selection, because their
+ * actions don't check for one themselves (they have no predicate).
+ */
+const SELECTION_COMMANDS = new Set<ActionName>([
+  "cut",
+  "copy",
+  "deleteSelectedElements",
+  "copyStyles",
+  "pasteStyles",
+  "bringToFront",
+  "bringForward",
+  "sendBackward",
+  "sendToBack",
+  "duplicateSelection",
+  "flipHorizontal",
+  "flipVertical",
+  "increaseFontSize",
+  "decreaseFontSize",
+]);
 
 const getCategoryOrder = (category: string) => {
   switch (category) {
@@ -268,10 +289,10 @@ function CommandPaletteInner({
     const actionToCommand = (
       name: ActionName,
       category: string,
-      transformer?: (command: PaletteItem, action: Action) => PaletteItem,
+      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
     ): PaletteItem | null => {
-      const action = commands.getAction(name);
-      if (!action) {
+      const meta = commands.getMeta(name);
+      if (!meta) {
         return null;
       }
       const command: PaletteItem = {
@@ -280,22 +301,22 @@ function CommandPaletteInner({
         icon: commands.getIcon(name),
         category,
         shortcut: getShortcutFromShortcutName(name as ShortcutName),
-        keywords: action.keywords,
+        keywords: [...meta.keywords],
         // availability is the command's (see `isCommandAvailable`)
         actionName: name,
-        viewMode: action.viewMode,
+        viewMode: meta.viewMode,
         perform: () => {
           commands.execute(name, undefined, "commandPalette");
         },
       };
 
-      return transformer ? transformer(command, action) : command;
+      return transformer ? transformer(command, name) : command;
     };
 
     const actionsToCommands = (
       names: readonly ActionName[],
       category: string,
-      transformer?: (command: PaletteItem, action: Action) => PaletteItem,
+      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
     ) =>
       names
         .map((name) => actionToCommand(name, category, transformer))
@@ -338,16 +359,14 @@ function CommandPaletteInner({
           "linkToElement",
         ],
         DEFAULT_CATEGORIES.elements,
-        (command, action) =>
-          // element commands without a predicate of their own need a
-          // selection
-          action.predicate
-            ? command
-            : {
+        (command, name) =>
+          SELECTION_COMMANDS.has(name)
+            ? {
                 ...command,
                 predicate: (elements, appState) =>
                   getSelectedElements(elements, appState).length > 0,
-              },
+              }
+            : command,
       );
       const editorCommands = actionsToCommands(
         [

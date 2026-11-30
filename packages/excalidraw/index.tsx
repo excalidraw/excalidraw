@@ -514,6 +514,45 @@ export {
   ExcalidrawAPIContext,
 } from "./components/App.context";
 
+// Headless editor API: the editor's state, commands and style properties, for
+// building custom UI. The hooks must be rendered inside <Excalidraw>, e.g. in
+// its children. For hot state (zoom, scroll, …) use useExcalidrawStateValue().
+export {
+  useEditorState,
+  useGetEditorState,
+  useEditorContainer,
+  useEditorDocument,
+  useEditorPermissions,
+  useProjectName,
+  useEditorElements,
+  useElementsGetter,
+  useSelection,
+  useTool,
+  useFocusEditor,
+  useInsertElements,
+  useCommand,
+  useCommands,
+  useExecuteCommand,
+  useProperty,
+  useShapeActionPredicates,
+  useHistory,
+} from "./headless";
+export type {
+  EditorSelection,
+  Command,
+  CommandMeta,
+  Commands,
+  Property,
+  PropertyName,
+  PropertyValue,
+  PropertyData,
+  PropertyMeta,
+  ColorPickerMeta,
+  FontFamilyData,
+  ShapeActionPredicates,
+} from "./headless";
+export type { ActionName, ActionSource } from "./actions/types";
+
 export { WelcomeScreen };
 export { LiveCollaborationTrigger };
 export { Stats } from "./components/Stats";
