@@ -161,6 +161,74 @@ export const redrawTextBoundingBox = (
   scene.mutateElement(textElement, boundTextUpdates);
 };
 
+const measureBoundText = (
+  container: ExcalidrawElement,
+  textElement: ExcalidrawTextElementWithContainer,
+  renderEnvironment?: RenderEnvironment,
+) => {
+  const font = getFontString(textElement);
+  const text = wrapText(
+    textElement.originalText,
+    font,
+    getBoundTextMaxWidth(container, textElement),
+    renderEnvironment,
+  );
+  return {
+    text,
+    ...measureText(text, font, textElement.lineHeight, renderEnvironment),
+  };
+};
+
+export const fitBoundTextInProportionalResize = (
+  container: ExcalidrawElement,
+  textElement: ExcalidrawTextElementWithContainer,
+  renderEnvironment?: RenderEnvironment,
+) => {
+  if (
+    !textElement.text ||
+    !isValidTextContainer(container) ||
+    isArrowElement(container) ||
+    isStickyNoteElement(container)
+  ) {
+    return { width: container.width, height: container.height };
+  }
+
+  let { width, height } = container;
+  while (Number.isFinite(width) && Number.isFinite(height)) {
+    const candidate = { ...container, width, height };
+    const metrics = measureBoundText(candidate, textElement, renderEnvironment);
+    const fitsWidth =
+      metrics.width <= getBoundTextMaxWidth(candidate, textElement);
+    const fitsHeight =
+      metrics.height <= getBoundTextMaxHeight(candidate, textElement);
+    if (fitsWidth && fitsHeight) {
+      return { width, height };
+    }
+
+    const minWidth = fitsWidth
+      ? width
+      : computeContainerDimensionForBoundText(metrics.width, container.type);
+    const minHeight = fitsHeight
+      ? height
+      : computeContainerDimensionForBoundText(metrics.height, container.type);
+    const scale = Math.max(
+      minWidth / container.width,
+      minHeight / container.height,
+    );
+    const nextWidth = Math.max(minWidth, container.width * scale);
+    const nextHeight = Math.max(minHeight, container.height * scale);
+    if (nextWidth === width && nextHeight === height) {
+      break;
+    }
+    // Widening the container can rewrap the label. Check the adjusted size
+    // before applying the resize and laying out the label on the scene.
+    width = nextWidth;
+    height = nextHeight;
+  }
+
+  return null;
+};
+
 export const handleBindTextResize = (
   container: ExcalidrawElement,
   scene: Scene,
@@ -194,27 +262,18 @@ export const handleBindTextResize = (
     let text = textElement.text;
     let nextHeight = textElement.height;
     let nextWidth = textElement.width;
-    const maxWidth = getBoundTextMaxWidth(container, textElement);
     const maxHeight = getBoundTextMaxHeight(container, textElement);
     let containerHeight = container.height;
     if (
       shouldMaintainAspectRatio ||
       (transformHandleType !== "n" && transformHandleType !== "s")
     ) {
-      if (text) {
-        text = wrapText(
-          textElement.originalText,
-          getFontString(textElement),
-          maxWidth,
-          renderEnvironment,
-        );
-      }
-      const metrics = measureText(
-        text,
-        getFontString(textElement),
-        textElement.lineHeight,
+      const metrics = measureBoundText(
+        container,
+        textElement,
         renderEnvironment,
       );
+      text = metrics.text;
       nextHeight = metrics.height;
       nextWidth = metrics.width;
     }

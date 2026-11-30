@@ -35,6 +35,7 @@ import {
 } from "./bounds";
 import { LinearElementEditor } from "./linearElementEditor";
 import {
+  fitBoundTextInProportionalResize,
   getBoundTextElement,
   getBoundTextElementId,
   getContainerElement,
@@ -760,11 +761,13 @@ export const resizeSingleElement = (
     shouldInformMutation = true,
     shouldMaintainAspectRatio = false,
     shouldResizeFromCenter = false,
+    shouldConstrainToBoundText = false,
     renderEnvironment,
   }: {
     shouldMaintainAspectRatio?: boolean;
     shouldResizeFromCenter?: boolean;
     shouldInformMutation?: boolean;
+    shouldConstrainToBoundText?: boolean;
     renderEnvironment?: RenderEnvironment;
   } = {},
 ) => {
@@ -845,17 +848,50 @@ export const resizeSingleElement = (
         height: nextHeight,
       };
 
-      const nextFont = measureFontSizeFromWidth(
-        boundTextElement,
-        elementsMap,
-        getBoundTextMaxWidth(updatedElement, boundTextElement),
-      );
-      if (nextFont === null) {
-        return;
+      if (shouldConstrainToBoundText) {
+        const originalTextWidth = getBoundTextMaxWidth(
+          origElement,
+          boundTextElement,
+        );
+        const fontScale =
+          isArrowElement(origElement) || originalTextWidth <= 0
+            ? nextWidth / origElement.width
+            : getBoundTextMaxWidth(updatedElement, boundTextElement) /
+              originalTextWidth;
+        const fontSize = Math.max(
+          MIN_FONT_SIZE,
+          boundTextElement.fontSize * fontScale,
+        );
+        if (!Number.isFinite(fontSize)) {
+          return;
+        }
+
+        // Reserve room for the label before moving the corner, since text
+        // layout can otherwise grow the container along just one axis.
+        const fittedSize = fitBoundTextInProportionalResize(
+          updatedElement,
+          { ...boundTextElement, fontSize },
+          renderEnvironment,
+        );
+        if (!fittedSize) {
+          return;
+        }
+        boundTextFont = { fontSize };
+        nextWidth = fittedSize.width;
+        nextHeight = fittedSize.height;
+      } else {
+        const nextFont = measureFontSizeFromWidth(
+          boundTextElement,
+          elementsMap,
+          getBoundTextMaxWidth(updatedElement, boundTextElement),
+        );
+        if (nextFont === null) {
+          return;
+        }
+        boundTextFont = {
+          fontSize: nextFont.size,
+        };
       }
-      boundTextFont = {
-        fontSize: nextFont.size,
-      };
     }
   }
 
@@ -930,7 +966,8 @@ export const resizeSingleElement = (
   if (
     isArrowElement(latestElement) &&
     boundTextElement &&
-    shouldMaintainAspectRatio
+    shouldMaintainAspectRatio &&
+    !shouldConstrainToBoundText
   ) {
     const fontSize =
       (Math.abs(nextWidth) / latestElement.width) * boundTextElement.fontSize;

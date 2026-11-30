@@ -685,6 +685,81 @@ describe("stats for multiple elements", () => {
     },
   );
 
+  it.each([
+    {
+      originalWidth: 100,
+      originalHeight: 50,
+      axis: "W",
+      inputSize: 12,
+      expectedWidth: 24,
+      expectedHeight: 12,
+      expectedFontSize: MIN_FONT_SIZE,
+    },
+    {
+      originalWidth: 200,
+      originalHeight: 50,
+      axis: "W",
+      inputSize: 50,
+      expectedWidth: 64,
+      expectedHeight: 16,
+      expectedFontSize: 20 * (40 / 190),
+    },
+    {
+      originalWidth: 40,
+      originalHeight: 100,
+      axis: "H",
+      inputSize: 20,
+      expectedWidth: 20,
+      expectedHeight: 50,
+      expectedFontSize: MIN_FONT_SIZE,
+    },
+  ])(
+    "should fit a bound label proportionally when setting $axis to $inputSize",
+    ({
+      originalWidth,
+      originalHeight,
+      axis,
+      inputSize,
+      expectedWidth,
+      expectedHeight,
+      expectedFontSize,
+    }) => {
+      const container = API.createElement({
+        type: "rectangle",
+        width: originalWidth,
+        height: originalHeight,
+      });
+      const text = API.createElement({
+        type: "text",
+        text: "A",
+        fontSize: 20,
+        containerId: container.id,
+      });
+      h.app.scene.mutateElement(container, {
+        boundElements: [{ type: "text", id: text.id }],
+      });
+      const rectangle = API.createElement({ x: 300, width: 80, height: 80 });
+
+      API.setElements([container, text, rectangle]);
+      API.setSelectedElements([container, rectangle]);
+
+      const dimension = UI.queryStatsProperty(axis)?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+
+      UI.updateInput(dimension, String(inputSize));
+
+      expect(container.width).toBeCloseTo(expectedWidth);
+      expect(container.height).toBeCloseTo(expectedHeight);
+      expect(text.fontSize).toBeCloseTo(expectedFontSize);
+      expect(rectangle).toMatchObject({
+        width: inputSize,
+        height: inputSize,
+      });
+      expect(dimension.value).toBe("Mixed");
+    },
+  );
+
   it("should display a property when one of the elements is editable for that property", async () => {
     // text, rectangle, frame
     UI.clickTool("text");

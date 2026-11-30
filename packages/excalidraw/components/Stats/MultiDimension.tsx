@@ -318,6 +318,7 @@ const handleDimensionChange: DragInputCallbackType<
             {
               shouldInformMutation: false,
               shouldMaintainAspectRatio: keepAspectRatio,
+              shouldConstrainToBoundText: true,
               renderEnvironment: app.renderEnvironment,
             },
           );
