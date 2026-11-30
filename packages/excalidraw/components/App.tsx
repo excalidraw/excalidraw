@@ -3152,9 +3152,9 @@ class App extends React.Component<AppProps, AppState> {
       const theme =
         actionResult?.appState?.theme || this.props.theme || THEME.LIGHT;
       const name =
-        actionResult?.appState && "name" in actionResult.appState
+        (actionResult?.appState && "name" in actionResult.appState
           ? actionResult.appState.name
-          : this.state.name;
+          : this.state.name) ?? null;
       const errorMessage =
         actionResult?.appState?.errorMessage ?? this.state.errorMessage;
       if (typeof this.props.viewModeEnabled !== "undefined") {

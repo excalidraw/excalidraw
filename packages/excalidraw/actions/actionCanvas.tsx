@@ -161,7 +161,7 @@ export const actionNewScene = register({
       }
     }
 
-    if (appState.isCollaborating || app.ownerWindow.location.hash) {
+    if (app.props.isCollaborating || app.ownerWindow.location.hash) {
       app.ownerWindow.location.hash = "";
     }
 
@@ -196,7 +196,6 @@ export const actionNewScene = register({
             : appState.activeTool,
         fileHandle: null,
         name: null,
-        isCollaborating: false,
       },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
@@ -204,10 +203,7 @@ export const actionNewScene = register({
   keyTest: (event) =>
     (event.ctrlKey || event.metaKey) &&
     event.altKey &&
-    (event.code === CODES.N ||
-      event.key === KEYS.N ||
-      event.key === "n" ||
-      event.key === "N"),
+    (event.code === "KeyN" || event.key.toLowerCase() === "n"),
 });
 
 export const actionZoomIn = register({

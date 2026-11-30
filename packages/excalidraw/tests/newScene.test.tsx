@@ -1,6 +1,6 @@
 import React from "react";
 
-import { CODES, KEYS } from "@excalidraw/common";
+import { KEYS } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
@@ -141,8 +141,8 @@ describe("actionNewScene", () => {
     );
 
     fireEvent.keyDown(document, {
-      key: KEYS.N,
-      code: CODES.N,
+      key: "n",
+      code: "KeyN",
       ctrlKey: true,
       altKey: true,
     });
