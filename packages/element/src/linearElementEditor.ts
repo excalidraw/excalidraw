@@ -60,10 +60,7 @@ import {
   isBindingEnabled,
   updateBoundPoint,
 } from "./binding";
-import {
-  getEnclosingBindableIds,
-  isBindableElementInsideOtherBindable,
-} from "./collision";
+import { getElbowDragEnclosingIds } from "./collision";
 import {
   getElementAbsoluteCoords,
   getElementPointsCoords,
@@ -73,12 +70,7 @@ import {
 import { headingIsHorizontal, vectorToHeading } from "./heading";
 import { mutateElement } from "./mutateElement";
 import { getBoundTextElement, handleBindTextResize } from "./textElement";
-import {
-  isArrowElement,
-  isBindableElement,
-  isBindingElement,
-  isElbowArrow,
-} from "./typeChecks";
+import { isArrowElement, isBindingElement, isElbowArrow } from "./typeChecks";
 
 import { ShapeCache, toggleLinePolygonState } from "./shape";
 
@@ -1249,40 +1241,12 @@ export class LinearElementEditor {
       (clickedPointIndex === 0 ||
         clickedPointIndex === element.points.length - 1)
     ) {
-      const draggedBinding =
-        clickedPointIndex === 0 ? element.startBinding : element.endBinding;
-      const orbitElement =
-        draggedBinding?.mode === "orbit"
-          ? elementsMap.get(draggedBinding.elementId)
-          : null;
-      // An orbiting end sits in its shape's binding gap, which can also be
-      // inside a touching or overlapping neighbour, so only the shapes
-      // enclosing its bound shape count as enclosing it
-      const enclosingIds = getEnclosingBindableIds(
+      elbowDragEnclosingIds = getElbowDragEnclosingIds(
         targetPoint,
+        clickedPointIndex === 0 ? element.startBinding : element.endBinding,
         scene.getNonDeletedElements(),
         elementsMap,
-      ).filter((id) => {
-        if (draggedBinding?.mode !== "orbit") {
-          return true;
-        }
-        const enclosing = elementsMap.get(id);
-        return (
-          id !== draggedBinding.elementId &&
-          !!orbitElement &&
-          isBindableElement(orbitElement) &&
-          !!enclosing &&
-          isBindableElement(enclosing) &&
-          isBindableElementInsideOtherBindable(
-            orbitElement,
-            enclosing,
-            elementsMap,
-          )
-        );
-      });
-      if (enclosingIds.length > 0) {
-        elbowDragEnclosingIds = enclosingIds;
-      }
+      );
     }
 
     ret.linearElementEditor = {

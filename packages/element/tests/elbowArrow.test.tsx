@@ -242,6 +242,11 @@ describe("elbow arrow routing", () => {
 });
 
 describe("elbow arrow ui", () => {
+  const endOf = (arrow: ExcalidrawArrowElement) => {
+    const end = arrow.points[arrow.points.length - 1];
+    return [[arrow.x + end[0], arrow.y + end[1]]];
+  };
+
   beforeEach(async () => {
     localStorage.clear();
     await render(<Excalidraw handleKeyboardGlobally={true} />);
@@ -875,11 +880,6 @@ describe("elbow arrow ui", () => {
       };
     };
 
-    const endOf = (arrow: ExcalidrawArrowElement) => {
-      const end = arrow.points[arrow.points.length - 1];
-      return [[arrow.x + end[0], arrow.y + end[1]]];
-    };
-
     it("keeps the inside anchor when changed to elbow", () => {
       const { rect, arrow } = setup();
 
@@ -925,10 +925,6 @@ describe("elbow arrow ui", () => {
     const startOf = (arrow: ExcalidrawElbowArrowElement) => [
       [arrow.x + arrow.points[0][0], arrow.y + arrow.points[0][1]],
     ];
-    const endOf = (arrow: ExcalidrawElbowArrowElement) => {
-      const end = arrow.points[arrow.points.length - 1];
-      return [[arrow.x + end[0], arrow.y + end[1]]];
-    };
 
     it("binds inside while dragging within the start element and drops inside", () => {
       const rect = UI.createElement("rectangle", {

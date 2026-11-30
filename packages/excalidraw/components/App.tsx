@@ -97,7 +97,7 @@ import {
   getObservedAppState,
   getCommonBounds,
   bindOrUnbindBindingElements,
-  getEnclosingBindableIds,
+  getElbowDragEnclosingIds,
   getHoveredElementForBinding,
   isBindingEnabled,
   updateBoundElements,
@@ -8756,12 +8756,13 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       const elbowDragEnclosingIds = isElbowArrow(element)
-        ? getEnclosingBindableIds(
+        ? getElbowDragEnclosingIds(
             pointFrom<GlobalPoint>(gridX, gridY),
+            null,
             this.scene.getNonDeletedElements(),
             elementsMap,
           )
-        : [];
+        : null;
 
       // An elbow arrow's start bound inside (Alt held, or started inside an
       // enclosing element) has no midpoints to snap to
@@ -8793,10 +8794,7 @@ class App extends React.Component<AppProps, AppState> {
                   pointerDownState.origin.x,
                   pointerDownState.origin.y,
                 ),
-                elbowDragEnclosingIds:
-                  elbowDragEnclosingIds.length > 0
-                    ? elbowDragEnclosingIds
-                    : null,
+                elbowDragEnclosingIds,
               },
             };
           }

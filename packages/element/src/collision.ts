@@ -78,6 +78,7 @@ import type {
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
+  FixedPointBinding,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
@@ -286,7 +287,7 @@ export const hitElementBoundText = (
 
 // Frame children are clipped to their enclosing frame, so a point outside
 // the frame cannot hit them
-export const isPointClippedByEnclosingFrame = (
+const isPointClippedByEnclosingFrame = (
   element: ExcalidrawElement,
   point: Readonly<GlobalPoint>,
   elementsMap: ElementsMap,
@@ -444,16 +445,28 @@ const getBindingCandidates = (
 };
 
 /**
+ * Whether `point` is inside the bindable element and not clipped away by the
+ * frame enclosing it.
+ */
+export const isPointInsideBindable = (
+  point: Readonly<GlobalPoint>,
+  element: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+) =>
+  !isPointClippedByEnclosingFrame(element, point, elementsMap) &&
+  isPointInElement(point, element, elementsMap);
+
+/**
  * All bindable non-frame elements containing `point`, front to back. Unlike
  * `getBindingCandidates`, it does not stop at opaque non-frame shapes so
  * enclosing containers behind a filled child are included too.
  */
-export const getEnclosingBindableIds = (
+const getEnclosingBindableElements = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-): readonly ExcalidrawBindableElement["id"][] => {
-  const ids: ExcalidrawBindableElement["id"][] = [];
+): ExcalidrawBindableElement[] => {
+  const enclosing: ExcalidrawBindableElement[] = [];
   let occludingFrameId: ExcalidrawElement["id"] | null = null;
   for (let index = elements.length - 1; index >= 0; --index) {
     const element = elements[index];
@@ -472,17 +485,45 @@ export const getEnclosingBindableIds = (
       }
       continue;
     }
-    if (
-      element.locked ||
-      isPointClippedByEnclosingFrame(element, point, elementsMap)
-    ) {
-      continue;
-    }
-    if (isPointInElement(point, element, elementsMap)) {
-      ids.push(element.id);
+    if (!element.locked && isPointInsideBindable(point, element, elementsMap)) {
+      enclosing.push(element);
     }
   }
-  return ids;
+  return enclosing;
+};
+
+/**
+ * The shapes enclosing an elbow arrow endpoint at the start of a creation or
+ * endpoint drag gesture, which stay eligible for inside-binding until the
+ * gesture finishes. `null` when no shape encloses it.
+ *
+ * An orbiting end sits in its shape's binding gap, which can also be inside a
+ * touching or overlapping neighbour, so only the shapes enclosing its bound
+ * shape count as enclosing it.
+ */
+export const getElbowDragEnclosingIds = (
+  point: Readonly<GlobalPoint>,
+  draggedBinding: FixedPointBinding | null,
+  elements: readonly Ordered<NonDeletedExcalidrawElement>[],
+  elementsMap: NonDeletedSceneElementsMap,
+): readonly ExcalidrawBindableElement["id"][] | null => {
+  let enclosing = getEnclosingBindableElements(point, elements, elementsMap);
+  if (draggedBinding?.mode === "orbit") {
+    const orbitElement = elementsMap.get(draggedBinding.elementId);
+    enclosing =
+      orbitElement && isBindableElement(orbitElement)
+        ? enclosing.filter(
+            (element) =>
+              element.id !== orbitElement.id &&
+              isBindableElementInsideOtherBindable(
+                orbitElement,
+                element,
+                elementsMap,
+              ),
+          )
+        : [];
+  }
+  return enclosing.length > 0 ? enclosing.map((element) => element.id) : null;
 };
 
 /**
