@@ -706,9 +706,18 @@ describe("stats for multiple elements", () => {
       originalHeight: 50,
       axis: "W",
       inputSize: 50,
-      expectedWidth: 64,
-      expectedHeight: 16,
-      expectedFontSize: 20 * (40 / 190),
+      expectedWidth: 76,
+      expectedHeight: 19,
+      expectedFontSize: 20 * (66 / 190),
+    },
+    {
+      originalWidth: 50,
+      originalHeight: 36,
+      axis: "W",
+      inputSize: 19,
+      expectedWidth: 400 / 9,
+      expectedHeight: 32,
+      expectedFontSize: 20 * ((400 / 9 - 10) / 40),
     },
     {
       originalWidth: 40,
@@ -719,16 +728,31 @@ describe("stats for multiple elements", () => {
       expectedHeight: 50,
       expectedFontSize: MIN_FONT_SIZE,
     },
+    {
+      originalWidth: 50,
+      originalHeight: 200,
+      axis: "W",
+      inputSize: 100,
+      label: Array(7).fill("A").join("\n"),
+      expectedWidth: 100,
+      expectedHeight: 400,
+      expectedFontSize: (400 - 10) / (7 * 1.25),
+      otherSize: { width: 150, height: 1 },
+      expectedOtherSize: { width: 150, height: 1 },
+    },
   ])(
-    "should fit a bound label proportionally when setting $axis to $inputSize",
+    "should fit a bound label proportionally when setting $axis to $inputSize twice",
     ({
       originalWidth,
       originalHeight,
       axis,
       inputSize,
+      label = "A",
       expectedWidth,
       expectedHeight,
       expectedFontSize,
+      otherSize = { width: 80, height: 80 },
+      expectedOtherSize = { width: inputSize, height: inputSize },
     }) => {
       const container = API.createElement({
         type: "rectangle",
@@ -737,14 +761,14 @@ describe("stats for multiple elements", () => {
       });
       const text = API.createElement({
         type: "text",
-        text: "A",
+        text: label,
         fontSize: 20,
         containerId: container.id,
       });
       h.app.scene.mutateElement(container, {
         boundElements: [{ type: "text", id: text.id }],
       });
-      const rectangle = API.createElement({ x: 300, width: 80, height: 80 });
+      const rectangle = API.createElement({ x: 300, ...otherSize });
 
       API.setElements([container, text, rectangle]);
       API.setSelectedElements([container, rectangle]);
@@ -755,14 +779,31 @@ describe("stats for multiple elements", () => {
 
       UI.updateInput(dimension, String(inputSize));
 
+      expect(rectangle).toMatchObject(expectedOtherSize);
+      expect(dimension.value).toBe("Mixed");
+
+      const fittedWidth = container.width;
+      const fittedHeight = container.height;
+      const fittedFontSize = text.fontSize;
+
+      UI.updateInput(dimension, String(inputSize));
+
+      expect(container.width).toBe(fittedWidth);
+      expect(container.height).toBe(fittedHeight);
+      expect(text.fontSize).toBe(fittedFontSize);
       expect(container.width).toBeCloseTo(expectedWidth);
       expect(container.height).toBeCloseTo(expectedHeight);
       expect(text.fontSize).toBeCloseTo(expectedFontSize);
-      expect(rectangle).toMatchObject({
-        width: inputSize,
-        height: inputSize,
-      });
-      expect(dimension.value).toBe("Mixed");
+      const boundText = getBoundTextElement(
+        container,
+        h.app.scene.getNonDeletedElementsMap(),
+      )!;
+      expect(boundText.width).toBeLessThanOrEqual(
+        getBoundTextMaxWidth(container, boundText),
+      );
+      expect(boundText.height).toBeLessThanOrEqual(
+        getBoundTextMaxHeight(container, boundText),
+      );
     },
   );
 

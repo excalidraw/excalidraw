@@ -900,34 +900,18 @@ export const resizeSingleElement = (
       };
 
       if (shouldConstrainToBoundText) {
-        const originalTextWidth = getBoundTextMaxWidth(
-          origElement,
-          boundTextElement,
-        );
-        const fontScale =
-          isArrowElement(origElement) || originalTextWidth <= 0
-            ? nextWidth / origElement.width
-            : getBoundTextMaxWidth(updatedElement, boundTextElement) /
-              originalTextWidth;
-        const fontSize = Math.max(
-          MIN_FONT_SIZE,
-          boundTextElement.fontSize * fontScale,
-        );
-        if (!Number.isFinite(fontSize)) {
-          return;
-        }
-
         // Reserve room for the label before moving the corner, since text
         // layout can otherwise grow the container along just one axis.
         const fittedSize = fitBoundTextInProportionalResize(
           updatedElement,
-          { ...boundTextElement, fontSize },
+          origElement,
+          stateOfBoundTextElementAtResize ?? boundTextElement,
           renderEnvironment,
         );
         if (!fittedSize) {
           return;
         }
-        boundTextFont = { fontSize };
+        boundTextFont = { fontSize: fittedSize.fontSize };
         nextWidth = fittedSize.width;
         nextHeight = fittedSize.height;
       } else {

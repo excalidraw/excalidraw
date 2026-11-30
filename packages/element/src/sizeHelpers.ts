@@ -58,6 +58,7 @@ type ElementSize = Pick<ExcalidrawElement, "width" | "height">;
 export const findProportionalSizeToFit = (
   minimum: ElementSize,
   fits: (size: ElementSize) => boolean,
+  maximumScale = Infinity,
 ): ElementSize | null => {
   const { width, height } = minimum;
   const longestSide = Math.max(width, height);
@@ -73,12 +74,15 @@ export const findProportionalSizeToFit = (
     height: height * scale,
   });
   let lower = 1;
-  let upper = 2;
+  let upper = Math.min(2, maximumScale);
   // Bracket a fit by reflowing at larger sizes. The height measured at a
   // narrow width can substantially overestimate the room the label needs.
   while (Number.isFinite(longestSide * upper) && !fits(sizeAt(upper))) {
+    if (upper === maximumScale) {
+      return null;
+    }
     lower = upper;
-    upper *= 2;
+    upper = Math.min(upper * 2, maximumScale);
   }
   if (!Number.isFinite(longestSide * upper)) {
     return null;
