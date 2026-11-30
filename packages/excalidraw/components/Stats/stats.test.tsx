@@ -818,16 +818,22 @@ describe("stats for multiple elements", () => {
       name: "sticky note with a wrapping label",
       type: "stickynote",
       label: "A".repeat(220),
-      expectedWidth: 92,
+      expectedWidth: 104,
     },
-    // With 10px glyphs, the long note needs 9 per line. The long rectangle
-    // fits 200 lines of 4 glyphs at a height of 260px, including padding.
+    {
+      name: "sticky note with a label that sets the minimum width",
+      type: "stickynote",
+      label: "A".repeat(190),
+      expectedWidth: 102,
+    },
+    // At the 16px font floor, 35 lines need 700px plus the note's body inset.
     {
       name: "sticky note with a long label",
       type: "stickynote",
       label: "A".repeat(450),
-      expectedWidth: 122,
+      expectedWidth: 752 / 4.5,
     },
+    // The rectangle fits 200 lines of 4 glyphs at 260px, including padding.
     {
       name: "rectangle with a long label",
       type: "rectangle",
@@ -835,7 +841,7 @@ describe("stats for multiple elements", () => {
       expectedWidth: 260 / 4.5,
     },
   ] as const)(
-    "should shrink a tall $name proportionally when setting W to 1",
+    "should shrink a tall $name proportionally when setting W to 1 twice",
     ({ type, label, expectedWidth }) => {
       const originalWidth = 200;
       const originalHeight = 900;
@@ -863,6 +869,24 @@ describe("stats for multiple elements", () => {
       ) as HTMLInputElement;
       UI.updateInput(width, "1");
 
+      const fittedWidth = container.width;
+      const fittedHeight = container.height;
+      const fittedFontSize = text.fontSize;
+      const fittedBaseFontSize = text.baseFontSize;
+
+      if (type === "stickynote") {
+        expect(fittedBaseFontSize).toBeCloseTo(
+          20 * (fittedWidth / originalWidth),
+          6,
+        );
+      }
+      expect(width.value).toBe("Mixed");
+      UI.updateInput(width, "1");
+
+      expect(container.width).toBeCloseTo(fittedWidth, 6);
+      expect(container.height).toBeCloseTo(fittedHeight, 6);
+      expect(text.fontSize).toBeCloseTo(fittedFontSize, 6);
+      expect(text.baseFontSize).toBe(fittedBaseFontSize);
       expect(container.height).toBeCloseTo(
         container.width * (originalHeight / originalWidth),
       );
