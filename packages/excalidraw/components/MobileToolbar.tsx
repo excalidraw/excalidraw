@@ -7,7 +7,10 @@ import { t } from "../i18n";
 
 import { useTunnels } from "../context/tunnels";
 
-import DropdownMenu from "./dropdownMenu/DropdownMenu";
+import "../ui/ToolIcon.scss";
+
+import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
+
 import { ToolPopover } from "./ToolPopover";
 import {
   EraserToolButton,
@@ -36,7 +39,6 @@ import {
   stickyNoteToolIcon,
 } from "./icons";
 
-import "./ToolIcon.scss";
 import "./MobileToolbar.scss";
 
 import type { AppClassProperties, UIAppState } from "../types";

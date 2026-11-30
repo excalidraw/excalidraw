@@ -40,9 +40,12 @@ import { atom, useAtom } from "../editor-jotai";
 import { useStable } from "../hooks/useStable";
 import { t } from "../i18n";
 
-import { useApp, useExcalidrawSetAppState } from "./App.context";
-import { Button } from "./Button";
-import { TextField } from "./TextField";
+import { Button } from "../ui/Button";
+import { TextField } from "../ui/TextField";
+
+import { useSetEditorState } from "../headless";
+
+import { useApp } from "./App.context";
 import {
   collapseDownIcon,
   upIcon,
@@ -82,7 +85,7 @@ type SearchQuery = string & { _brand: "SearchQuery" };
 
 export const SearchMenu = () => {
   const app = useApp();
-  const setAppState = useExcalidrawSetAppState();
+  const setAppState = useSetEditorState();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 

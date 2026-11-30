@@ -2,9 +2,9 @@ import React from "react";
 import { nanoid } from "nanoid";
 
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
-import { Card } from "@excalidraw/excalidraw/components/Card";
+import { Card } from "@excalidraw/excalidraw/ui/Card";
 import { ExcalidrawLogo } from "@excalidraw/excalidraw/components/ExcalidrawLogo";
-import { IconButton } from "@excalidraw/excalidraw/components/IconButton";
+import { IconButton } from "@excalidraw/excalidraw/ui/IconButton";
 import { MIME_TYPES, getFrame } from "@excalidraw/common";
 import {
   encryptData,

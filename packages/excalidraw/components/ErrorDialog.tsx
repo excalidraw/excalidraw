@@ -2,7 +2,8 @@ import React, { useState } from "react";
 
 import { t } from "../i18n";
 
-import { useExcalidrawContainer } from "./App.context";
+import { useEditorContainer } from "../headless";
+
 import { Dialog } from "./Dialog";
 
 export const ErrorDialog = ({
@@ -13,7 +14,7 @@ export const ErrorDialog = ({
   onClose?: () => void;
 }) => {
   const [modalIsShown, setModalIsShown] = useState(!!children);
-  const { container: excalidrawContainer } = useExcalidrawContainer();
+  const { container: excalidrawContainer } = useEditorContainer();
 
   const handleClose = React.useCallback(() => {
     setModalIsShown(false);

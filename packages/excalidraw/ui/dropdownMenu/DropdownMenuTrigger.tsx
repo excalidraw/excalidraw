@@ -2,8 +2,7 @@ import clsx from "clsx";
 
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
-import { useEditorInterface } from "../App.context";
-
+import { useUIEnvironment } from "../UIEnvironment";
 const MenuTrigger = ({
   className = "",
   children,
@@ -16,7 +15,7 @@ const MenuTrigger = ({
   onToggle: () => void;
   title?: string;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onSelect">) => {
-  const editorInterface = useEditorInterface();
+  const { editorInterface } = useUIEnvironment();
   const classNames = clsx(
     `dropdown-menu-button ${className}`,
     "zen-mode-transition",

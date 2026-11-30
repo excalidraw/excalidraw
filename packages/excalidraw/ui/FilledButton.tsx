@@ -5,8 +5,9 @@ import { isPromiseLike } from "@excalidraw/common";
 
 import { AbortError } from "../errors";
 
+import { tablerCheckIcon } from "../components/icons";
+
 import Spinner from "./Spinner";
-import { tablerCheckIcon } from "./icons";
 
 import "./FilledButton.scss";
 

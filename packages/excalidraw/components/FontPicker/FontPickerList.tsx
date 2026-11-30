@@ -16,18 +16,19 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { useSyncExternalStore } from "../../hooks/useSyncExternalStore";
 import { t } from "../../i18n";
 import {
-  useApp,
-  useAppProps,
-  useExcalidrawContainer,
-  useExcalidrawSetAppState,
+  useEditorContainer,
+  useEditorFonts,
+  useEditorProps,
+  useGetEditorState,
+  useSetEditorState,
   useStylesPanelMode,
-} from "../App.context";
-import { PropertiesPopover } from "../PropertiesPopover";
-import { QuickSearch } from "../QuickSearch";
-import { ScrollableList } from "../ScrollableList";
+} from "../../headless";
+import { PropertiesPopover } from "../../ui/PropertiesPopover";
+import { QuickSearch } from "../../ui/QuickSearch";
+import { ScrollableList } from "../../ui/ScrollableList";
 import { TopPicksTip } from "../TopPicksDnD/TopPicksTip";
 import { TopPicksDnDOutline } from "../TopPicksDnD/topPicksDnD";
-import DropdownMenuGroup from "../dropdownMenu/DropdownMenuGroup";
+import DropdownMenuGroup from "../../ui/dropdownMenu/DropdownMenuGroup";
 import { DragDropIcon } from "../icons";
 
 import { useFontPickerDnD } from "./fontTopPicksDnD";
@@ -71,12 +72,13 @@ export const FontPickerList = React.memo(
     onClose,
     onResetTopPicks,
   }: FontPickerListProps) => {
-    const { container } = useExcalidrawContainer();
-    const app = useApp();
-    const setAppState = useExcalidrawSetAppState();
-    const fonts = app.fonts.instance;
+    const { container } = useEditorContainer();
+    const fonts = useEditorFonts();
+    const getEditorState = useGetEditorState();
+    const isEditingText = !!getEditorState().editingTextElement;
+    const setAppState = useSetEditorState();
     const { showDeprecatedFonts, fontProviders, fontPickerTip, fontFavorites } =
-      useAppProps();
+      useEditorProps();
     const stylesPanelMode = useStylesPanelMode();
     const hasFontProviders = useMemo(
       () => !!Object.keys(fontProviders ?? {}).length,
@@ -130,7 +132,7 @@ export const FontPickerList = React.memo(
       fonts,
       registeredFonts,
       failedResolutions,
-      isEditingText: !!app.state.editingTextElement,
+      isEditingText,
       onSelect,
     });
     const { results: searchResults, isSearching } = useFontSearch({
@@ -523,7 +525,7 @@ export const FontPickerList = React.memo(
           onClose();
 
           // Refocus text editor when font picker closes if we were editing text
-          if (app.state.editingTextElement) {
+          if (getEditorState().editingTextElement) {
             setTimeout(() => {
               const textEditor = document.querySelector(
                 ".excalidraw-wysiwyg",
@@ -536,7 +538,7 @@ export const FontPickerList = React.memo(
         }}
         onPointerLeave={leaveFontFamily}
         onKeyDown={onKeyDown}
-        preventAutoFocusOnTouch={!!app.state.editingTextElement}
+        preventAutoFocusOnTouch={isEditingText}
       >
         {isSearchShown && (
           <div className="FontPicker__search">

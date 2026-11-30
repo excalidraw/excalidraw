@@ -4,11 +4,11 @@ import { createPortal } from "react-dom";
 
 import { KEYS } from "@excalidraw/common";
 
-import { useCreatePortalContainer } from "../hooks/useCreatePortalContainer";
+import { useCreatePortalContainer } from "./useCreatePortalContainer";
 
 import "./Modal.scss";
 
-import type { AppState } from "../types";
+import type { UIEnvironment } from "./UIEnvironment";
 
 export const Modal: React.FC<{
   className?: string;
@@ -16,7 +16,7 @@ export const Modal: React.FC<{
   maxWidth?: number;
   onCloseRequest(): void;
   labelledBy: string;
-  theme?: AppState["theme"];
+  theme?: UIEnvironment["theme"];
   closeOnClickOutside?: boolean;
 }> = (props) => {
   const { closeOnClickOutside = true } = props;

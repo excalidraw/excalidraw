@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { addEventListener } from "@excalidraw/common";
 
-import { useUIAppState } from "../../context/ui-appState";
 import { t } from "../../i18n";
 import { MERMAID_TO_EXCALIDRAW_CONFIG } from "../../mermaid";
-import { useApp } from "../App.context";
+import {
+  useEditorDocument,
+  useEditorState,
+  useSetOpenDialog,
+} from "../../headless";
 import { Dialog } from "../Dialog";
 import { withInternalFallback } from "../hoc/withInternalFallback";
 
@@ -37,7 +40,7 @@ export const TTDDialog = (
       }
     | { __fallback: true },
 ) => {
-  const appState = useUIAppState();
+  const appState = useEditorState();
 
   if (appState.openDialog?.name !== "ttd") {
     return null;
@@ -98,7 +101,8 @@ const TTDDialogBase = withInternalFallback(
       }
     | { __fallback: true }
   )) => {
-    const app = useApp();
+    const editorDocument = useEditorDocument();
+    const setOpenDialog = useSetOpenDialog();
 
     const [mermaidToExcalidrawLib, setMermaidToExcalidrawLib] =
       useState<MermaidToExcalidrawLibProps>(() => ({
@@ -160,12 +164,12 @@ const TTDDialogBase = withInternalFallback(
         return;
       }
       return addEventListener(
-        app.ownerWindow,
+        editorDocument.ownerWindow,
         "online",
         retryLoadingMermaidToExcalidrawLib,
       );
     }, [
-      app,
+      editorDocument,
       mermaidToExcalidrawLib.status,
       retryLoadingMermaidToExcalidrawLib,
     ]);
@@ -174,7 +178,7 @@ const TTDDialogBase = withInternalFallback(
       <Dialog
         className="ttd-dialog"
         onCloseRequest={() => {
-          app.setOpenDialog(null);
+          setOpenDialog(null);
         }}
         size={1520}
         title={false}

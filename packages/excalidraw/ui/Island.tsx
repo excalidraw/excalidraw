@@ -3,19 +3,17 @@ import clsx from "clsx";
 
 import "./Island.scss";
 
-import type { ViewportUIDock, ViewportUIName } from "../types";
-
 type IslandProps = {
   children: React.ReactNode;
   padding?: number;
   className?: string | boolean;
   style?: object;
-  /** marks the island as a canvas-occluding UI surface measured by
-   * `getViewportOffsets` (see {@link ViewportUIDock}) */
-  "data-viewport-ui"?: ViewportUIDock;
+  /** marks the island as a canvas-occluding UI surface measured by the
+   * editor's `getViewportOffsets` (see the editor's `ViewportUIDock`) */
+  "data-viewport-ui"?: string;
   /** identifies the surface so `getViewportOffsets` can reserve space for
-   * it while hidden (see {@link ViewportUIName}) */
-  "data-viewport-ui-name"?: ViewportUIName;
+   * it while hidden (see the editor's `ViewportUIName`) */
+  "data-viewport-ui-name"?: string;
 };
 
 export const Island = React.forwardRef<HTMLDivElement, IslandProps>(

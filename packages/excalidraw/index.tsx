@@ -497,7 +497,7 @@ export {
 export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
-export { Button } from "./components/Button";
+export { Button } from "./ui/Button";
 export { Footer };
 export { Region };
 export type {
@@ -506,7 +506,7 @@ export type {
   RegionItemRenderState,
 } from "./components/regions/RegionRegistry";
 export { MainMenu };
-export { Ellipsify } from "./components/Ellipsify";
+export { Ellipsify } from "./ui/Ellipsify";
 export {
   useEditorInterface,
   useStylesPanelMode,

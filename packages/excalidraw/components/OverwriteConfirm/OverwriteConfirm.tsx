@@ -3,7 +3,7 @@ import React from "react";
 import { useTunnels } from "../../context/tunnels";
 import { useAtom } from "../../editor-jotai";
 import { Dialog } from "../Dialog";
-import { FilledButton } from "../FilledButton";
+import { FilledButton } from "../../ui/FilledButton";
 import { withInternalFallback } from "../hoc/withInternalFallback";
 import { alertTriangleIcon } from "../icons";
 

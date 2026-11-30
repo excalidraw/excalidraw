@@ -2,10 +2,12 @@ import clsx from "clsx";
 import { useContext } from "react";
 
 import { t } from "../../i18n";
-import { useEditorInterface } from "../App.context";
-import { Button } from "../Button";
-import { Tooltip } from "../Tooltip";
+
+import { Button } from "../../ui/Button";
+import { Tooltip } from "../../ui/Tooltip";
 import { CloseIcon, PinIcon } from "../icons";
+
+import { useEditorInterface } from "../../headless";
 
 import { SidebarPropsContext } from "./common";
 

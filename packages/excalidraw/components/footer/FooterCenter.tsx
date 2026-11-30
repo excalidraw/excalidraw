@@ -1,13 +1,14 @@
 import clsx from "clsx";
 
 import { useTunnels } from "../../context/tunnels";
-import { useUIAppState } from "../../context/ui-appState";
+
+import { useEditorState } from "../../headless";
 
 import "./FooterCenter.scss";
 
 const FooterCenter = ({ children }: { children?: React.ReactNode }) => {
   const { FooterCenterTunnel } = useTunnels();
-  const appState = useUIAppState();
+  const appState = useEditorState();
   return (
     <FooterCenterTunnel.In>
       <div

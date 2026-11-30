@@ -4,15 +4,13 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { useAtom } from "../../../editor-jotai";
 
-import { useApp } from "../../App.context";
+import { useEditorState, useRenderEnvironment } from "../../../headless";
 
 import { chatHistoryAtom, errorAtom, showPreviewAtom } from "../TTDContext";
 import { convertMermaidToExcalidraw } from "../common";
 import { isValidMermaidSyntax } from "../utils/mermaidValidation";
 
 import { getLastAssistantMessage } from "../utils/chat";
-
-import { useUIAppState } from "../../../context/ui-appState";
 
 import type { BinaryFiles } from "../../../types";
 import type { MermaidToExcalidrawLibProps } from "../types";
@@ -61,8 +59,8 @@ export const useMermaidRenderer = ({
   const hasErrorOffsetRef = useRef(false);
   const currentThrottleDelayRef = useRef(FAST_THROTTLE_DELAY);
 
-  const app = useApp();
-  const { theme } = useUIAppState();
+  const renderEnvironment = useRenderEnvironment();
+  const { theme } = useEditorState();
 
   const renderMermaid = useCallback(
     async (mermaidDefinition: string): Promise<boolean> => {
@@ -88,7 +86,7 @@ export const useMermaidRenderer = ({
         setError,
         mermaidDefinition,
         theme,
-        renderEnvironment: app.renderEnvironment,
+        renderEnvironment,
       });
 
       const renderDuration = performance.now() - renderStartTime;
@@ -102,7 +100,7 @@ export const useMermaidRenderer = ({
       isRenderingRef.current = false;
       return result.success;
     },
-    [app, canvasRef, mermaidToExcalidrawLib, setError, theme],
+    [renderEnvironment, canvasRef, mermaidToExcalidrawLib, setError, theme],
   );
 
   const throttledRenderMermaid = useMemo(() => {

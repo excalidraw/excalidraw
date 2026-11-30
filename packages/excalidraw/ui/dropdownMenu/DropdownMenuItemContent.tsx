@@ -1,6 +1,6 @@
-import { useEditorInterface } from "../App.context";
-
 import { Ellipsify } from "../Ellipsify";
+
+import { useUIEnvironment } from "../UIEnvironment";
 
 import type { JSX } from "react";
 
@@ -17,7 +17,7 @@ const MenuItemContent = ({
   children: React.ReactNode;
   badge?: React.ReactNode;
 }) => {
-  const editorInterface = useEditorInterface();
+  const { editorInterface } = useUIEnvironment();
   return (
     <>
       {icon && <div className="dropdown-menu-item__icon">{icon}</div>}

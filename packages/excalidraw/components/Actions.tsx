@@ -4,44 +4,27 @@ import { Popover } from "radix-ui";
 
 import { CLASSES, MAX_ZOOM, MIN_ZOOM } from "@excalidraw/common";
 
-import { isArrowElement } from "@excalidraw/element";
-
-import type {
-  ExcalidrawElement,
-  NonDeletedElementsMap,
-  NonDeletedSceneElementsMap,
-} from "@excalidraw/element/types";
-
-import { actionToggleZenMode } from "../actions";
-import {
-  actionResetZoom,
-  actionZoomIn,
-  actionZoomOut,
-  actionZoomToFit,
-  actionZoomToFitSelectionInViewport,
-} from "../actions/actionCanvas";
-import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { getShortcutKey } from "../shortcut";
-import { useAppStateValue } from "../hooks/useAppStateValue";
-
-import { t } from "../i18n";
-import { getTargetElements } from "../scene";
-
-import { getFormValue } from "../actions/actionProperties";
-
 import { useTextEditorFocus } from "../hooks/useTextEditorFocus";
+import { t } from "../i18n";
+import {
+  useCommand,
+  useEditorContainer,
+  useEditorState,
+  useEditorStateValue,
+  useExecuteCommand,
+  useProperty,
+  useSetEditorState,
+  useShapeActionPredicates,
+} from "../headless";
 
-import { actionToggleViewMode } from "../actions/actionToggleViewMode";
+import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
+import { Island } from "../ui/Island";
+import { PropertiesPopover } from "../ui/PropertiesPopover";
+import { Tooltip } from "../ui/Tooltip";
 
 import "./Actions.scss";
 
-import {
-  useExcalidrawContainer,
-  useExcalidrawSetAppState,
-} from "./App.context";
-import DropdownMenu from "./dropdownMenu/DropdownMenu";
-import { Tooltip } from "./Tooltip";
-import { PropertiesPopover } from "./PropertiesPopover";
 import {
   sharpArrowIcon,
   roundArrowIcon,
@@ -52,19 +35,57 @@ import {
   pencilIcon,
 } from "./icons";
 
-import { Island } from "./Island";
+import {
+  AlignBottomControl,
+  AlignHorizontallyCenteredControl,
+  AlignLeftControl,
+  AlignRightControl,
+  AlignTopControl,
+  AlignVerticallyCenteredControl,
+  ArrowPropertiesControl,
+  ArrowTypeControl,
+  ArrowheadControl,
+  BackgroundColorControl,
+  BringForwardControl,
+  BringToFrontControl,
+  BucketFillColorControl,
+  CropEditorControl,
+  DeleteSelectedControl,
+  DistributeHorizontallyControl,
+  DistributeVerticallyControl,
+  DuplicateSelectionControl,
+  FillStyleControl,
+  FontFamilyControl,
+  FontSizeControl,
+  FreedrawModeControl,
+  GroupControl,
+  HyperlinkControl,
+  LinearEditorControl,
+  MinimapToggleControl,
+  OpacityControl,
+  RedoControl,
+  ResetZoomControl,
+  RoundnessControl,
+  SendBackwardControl,
+  SendToBackControl,
+  SloppinessControl,
+  StrokeColorControl,
+  StrokeStyleControl,
+  StrokeWidthControl,
+  TextAlignControl,
+  UndoControl,
+  UngroupControl,
+  VerticalAlignControl,
+  ZoomInControl,
+  ZoomOutControl,
+} from "./controls";
 
-import { getShapeActionPredicates } from "./shapeActionPredicates";
-
-import type { ShapeActionPredicates } from "./shapeActionPredicates";
-import type { AppClassProperties, UIAppState, AppState } from "../types";
-import type { ActionManager } from "../actions/manager";
+import type { ShapeActionPredicates } from "../headless";
+import type { ActionName } from "../actions/types";
+import type { JSX } from "react";
 
 // re-exported for consumers outside the styles panel (e.g. CommandPalette)
-export {
-  canChangeStrokeColor,
-  canChangeBackgroundColor,
-} from "./shapeActionPredicates";
+export { canChangeStrokeColor, canChangeBackgroundColor } from "../headless";
 
 // Common CSS class combinations
 const PROPERTIES_CLASSES = clsx([
@@ -75,18 +96,14 @@ const PROPERTIES_CLASSES = clsx([
 /**
  * The "arrange" (z-order) fieldset, identical across every styles-panel layout.
  */
-const LayersFieldset = ({
-  renderAction,
-}: {
-  renderAction: ActionManager["renderAction"];
-}) => (
+const LayersFieldset = () => (
   <fieldset>
     <legend>{t("labels.layers")}</legend>
     <div className="buttonList">
-      {renderAction("sendToBack")}
-      {renderAction("sendBackward")}
-      {renderAction("bringForward")}
-      {renderAction("bringToFront")}
+      <SendToBackControl />
+      <SendBackwardControl />
+      <BringForwardControl />
+      <BringToFrontControl />
     </div>
   </fieldset>
 );
@@ -95,13 +112,7 @@ const LayersFieldset = ({
  * The align + distribute fieldset, identical across every styles-panel layout.
  * Button order is mirrored for RTL so the leftmost button always aligns left.
  */
-const AlignFieldset = ({
-  renderAction,
-  showDistribute,
-}: {
-  renderAction: ActionManager["renderAction"];
-  showDistribute: boolean;
-}) => {
+const AlignFieldset = ({ showDistribute }: { showDistribute: boolean }) => {
   const isRTL = document.documentElement.getAttribute("dir") === "rtl";
 
   return (
@@ -111,24 +122,24 @@ const AlignFieldset = ({
         <div className="align-buttons__row">
           {isRTL ? (
             <>
-              {renderAction("alignRight")}
-              {renderAction("alignHorizontallyCentered")}
-              {renderAction("alignLeft")}
+              <AlignRightControl />
+              <AlignHorizontallyCenteredControl />
+              <AlignLeftControl />
             </>
           ) : (
             <>
-              {renderAction("alignLeft")}
-              {renderAction("alignHorizontallyCentered")}
-              {renderAction("alignRight")}
+              <AlignLeftControl />
+              <AlignHorizontallyCenteredControl />
+              <AlignRightControl />
             </>
           )}
-          {showDistribute && renderAction("distributeHorizontally")}
+          {showDistribute && <DistributeHorizontallyControl />}
         </div>
         <div className="align-buttons__row">
-          {renderAction("alignTop")}
-          {renderAction("alignVerticallyCentered")}
-          {renderAction("alignBottom")}
-          {showDistribute && renderAction("distributeVertically")}
+          <AlignTopControl />
+          <AlignVerticallyCenteredControl />
+          <AlignBottomControl />
+          {showDistribute && <DistributeVerticallyControl />}
         </div>
       </div>
     </fieldset>
@@ -139,89 +150,77 @@ const AlignFieldset = ({
  * Full styles panel: the wide, always-expanded layout used on desktop when the
  * UI is in "full" mode.
  */
-export const SelectedShapeActions = ({
-  appState,
-  elementsMap,
-  renderAction,
-  app,
-}: {
-  appState: UIAppState;
-  elementsMap: NonDeletedElementsMap | NonDeletedSceneElementsMap;
-  renderAction: ActionManager["renderAction"];
-  app: AppClassProperties;
-}) => {
-  const targetElements = getTargetElements(elementsMap, appState);
-  const predicates = getShapeActionPredicates(
-    appState,
-    targetElements,
-    elementsMap,
-    app,
-  );
+export const SelectedShapeActions = () => {
+  const activeToolType = useEditorState((state) => state.activeTool.type);
+  const predicates = useShapeActionPredicates();
 
   // the bucket fill tool configures only the fill it creates: color, fill
   // style, and opacity (shared `currentItem*` values; no stroke properties)
-  if (appState.activeTool.type === "bucketfill") {
+  if (activeToolType === "bucketfill") {
     return (
       <div className="selected-shape-actions">
-        <div>{renderAction("changeBucketFillBackgroundColor")}</div>
-        {renderAction("changeFillStyle")}
-        {renderAction("changeOpacity")}
+        <div>
+          <BucketFillColorControl />
+        </div>
+        <FillStyleControl />
+        <OpacityControl />
       </div>
     );
   }
 
   return (
     <div className="selected-shape-actions">
-      <div>{predicates.strokeColor && renderAction("changeStrokeColor")}</div>
+      <div>{predicates.strokeColor && <StrokeColorControl />}</div>
       {predicates.backgroundColor && (
-        <div>{renderAction("changeBackgroundColor")}</div>
+        <div>
+          <BackgroundColorControl />
+        </div>
       )}
-      {predicates.fill && renderAction("changeFillStyle")}
+      {predicates.fill && <FillStyleControl />}
 
-      {predicates.strokeWidth && renderAction("changeStrokeWidth")}
+      {predicates.strokeWidth && <StrokeWidthControl />}
 
-      {predicates.strokeStyle && <>{renderAction("changeStrokeStyle")}</>}
+      {predicates.strokeStyle && <StrokeStyleControl />}
 
-      {predicates.freedrawMode && renderAction("changeFreedrawMode")}
+      {predicates.freedrawMode && <FreedrawModeControl />}
 
-      {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
+      {predicates.sloppiness && <SloppinessControl />}
 
-      {predicates.roundness && <>{renderAction("changeRoundness")}</>}
+      {predicates.roundness && <RoundnessControl />}
 
-      {predicates.arrowType && <>{renderAction("changeArrowType")}</>}
+      {predicates.arrowType && <ArrowTypeControl />}
 
       {predicates.text && (
         <>
-          <fieldset>{renderAction("changeFontFamily")}</fieldset>
-          {renderAction("changeFontSize")}
-          {predicates.textAlign && renderAction("changeTextAlign")}
+          <fieldset>
+            <FontFamilyControl />
+          </fieldset>
+          <FontSizeControl />
+          {predicates.textAlign && <TextAlignControl />}
         </>
       )}
 
-      {predicates.verticalAlign && renderAction("changeVerticalAlign")}
-      {predicates.arrowheads && <>{renderAction("changeArrowhead")}</>}
+      {predicates.verticalAlign && <VerticalAlignControl />}
+      {predicates.arrowheads && <ArrowheadControl />}
 
-      {predicates.opacity && renderAction("changeOpacity")}
+      {predicates.opacity && <OpacityControl />}
 
-      {predicates.layers && <LayersFieldset renderAction={renderAction} />}
+      {predicates.layers && <LayersFieldset />}
 
       {predicates.align && (
-        <AlignFieldset
-          renderAction={renderAction}
-          showDistribute={predicates.distribute}
-        />
+        <AlignFieldset showDistribute={predicates.distribute} />
       )}
       {predicates.showExtraActions && (
         <fieldset>
           <legend>{t("labels.actions")}</legend>
           <div className="buttonList">
-            {renderAction("duplicateSelection")}
-            {renderAction("deleteSelectedElements")}
-            {renderAction("group")}
-            {renderAction("ungroup")}
-            {predicates.link && renderAction("hyperlink")}
-            {predicates.cropEditor && renderAction("cropEditor")}
-            {predicates.lineEditor && renderAction("toggleLinearEditor")}
+            <DuplicateSelectionControl />
+            <DeleteSelectedControl />
+            <GroupControl />
+            <UngroupControl />
+            {predicates.link && <HyperlinkControl />}
+            {predicates.cropEditor && <CropEditorControl />}
+            {predicates.lineEditor && <LinearEditorControl />}
           </div>
         </fieldset>
       )}
@@ -230,26 +229,23 @@ export const SelectedShapeActions = ({
 };
 
 const CombinedShapeProperties = ({
-  appState,
-  renderAction,
-  setAppState,
   predicates,
   container,
 }: {
-  appState: UIAppState;
-  renderAction: ActionManager["renderAction"];
-  setAppState: React.Component<any, AppState>["setState"];
   predicates: ShapeActionPredicates;
   container: HTMLDivElement | null;
 }) => {
+  const activeToolType = useEditorState((state) => state.activeTool.type);
+  const openPopup = useEditorState((state) => state.openPopup);
+  const setAppState = useSetEditorState();
   const shouldShowCombinedProperties =
     predicates.hasSelection ||
-    (appState.activeTool.type !== "selection" &&
-      appState.activeTool.type !== "eraser" &&
-      appState.activeTool.type !== "hand" &&
-      appState.activeTool.type !== "laser" &&
-      appState.activeTool.type !== "lasso");
-  const isOpen = appState.openPopup === "compactStrokeStyles";
+    (activeToolType !== "selection" &&
+      activeToolType !== "eraser" &&
+      activeToolType !== "hand" &&
+      activeToolType !== "laser" &&
+      activeToolType !== "lasso");
+  const isOpen = openPopup === "compactStrokeStyles";
 
   if (!shouldShowCombinedProperties) {
     return null;
@@ -294,21 +290,19 @@ const CombinedShapeProperties = ({
             onClose={() => {}}
           >
             <div className="selected-shape-actions">
-              {predicates.fill && renderAction("changeFillStyle")}
-              {predicates.strokeWidth && renderAction("changeStrokeWidth")}
+              {predicates.fill && <FillStyleControl />}
+              {predicates.strokeWidth && <StrokeWidthControl />}
               {
                 /* in compact UI the freedraw pressure setting is rendered as a
                   standalone cycle button in the compact actions list; we render
                   it in the combined properties popup as well for clarity
                 */
-                predicates.freedrawMode && renderAction("changeFreedrawMode")
+                predicates.freedrawMode && <FreedrawModeControl />
               }
-              {predicates.strokeStyle && (
-                <>{renderAction("changeStrokeStyle")}</>
-              )}
-              {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
-              {predicates.roundness && renderAction("changeRoundness")}
-              {predicates.opacity && renderAction("changeOpacity")}
+              {predicates.strokeStyle && <StrokeStyleControl />}
+              {predicates.sloppiness && <SloppinessControl />}
+              {predicates.roundness && <RoundnessControl />}
+              {predicates.opacity && <OpacityControl />}
             </div>
           </PropertiesPopover>
         )}
@@ -318,27 +312,21 @@ const CombinedShapeProperties = ({
 };
 
 const CombinedArrowProperties = ({
-  appState,
-  renderAction,
-  setAppState,
-  targetElements,
   predicates,
   container,
-  app,
 }: {
-  appState: UIAppState;
-  renderAction: ActionManager["renderAction"];
-  setAppState: React.Component<any, AppState>["setState"];
-  targetElements: ExcalidrawElement[];
   predicates: ShapeActionPredicates;
   container: HTMLDivElement | null;
-  app: AppClassProperties;
 }) => {
+  const openPopup = useEditorState((state) => state.openPopup);
+  const setAppState = useSetEditorState();
+  const arrowType = useProperty("arrowType");
+
   if (!predicates.arrowType) {
     return null;
   }
 
-  const isOpen = appState.openPopup === "compactArrowProperties";
+  const isOpen = openPopup === "compactArrowProperties";
 
   return (
     <div className="compact-action-item">
@@ -370,28 +358,12 @@ const CombinedArrowProperties = ({
           >
             {(() => {
               // Show an icon based on the current arrow type
-              const arrowType = getFormValue(
-                targetElements,
-                app,
-                (element) => {
-                  if (isArrowElement(element)) {
-                    return element.elbowed
-                      ? "elbow"
-                      : element.roundness
-                      ? "round"
-                      : "sharp";
-                  }
-                  return null;
-                },
-                (element) => isArrowElement(element),
-                (hasSelection) =>
-                  hasSelection ? null : appState.currentItemArrowType,
-              );
+              const { targetValue } = arrowType.meta;
 
-              if (arrowType === "elbow") {
+              if (targetValue === "elbow") {
                 return elbowArrowIcon;
               }
-              if (arrowType === "round") {
+              if (targetValue === "round") {
                 return roundArrowIcon;
               }
               return sharpArrowIcon;
@@ -405,7 +377,7 @@ const CombinedArrowProperties = ({
             style={{ maxWidth: "13rem" }}
             onClose={() => {}}
           >
-            {renderAction("changeArrowProperties")}
+            <ArrowPropertiesControl />
           </PropertiesPopover>
         )}
       </Popover.Root>
@@ -414,22 +386,21 @@ const CombinedArrowProperties = ({
 };
 
 const CombinedTextProperties = ({
-  appState,
-  renderAction,
-  setAppState,
   predicates,
   container,
 }: {
-  appState: UIAppState;
-  renderAction: ActionManager["renderAction"];
-  setAppState: React.Component<any, AppState>["setState"];
   predicates: ShapeActionPredicates;
   container: HTMLDivElement | null;
 }) => {
+  const openPopup = useEditorState((state) => state.openPopup);
+  const editingTextElement = useEditorState(
+    (state) => state.editingTextElement,
+  );
+  const setAppState = useSetEditorState();
   const { saveCaretPosition, restoreCaretPosition } = useTextEditorFocus(
     container?.ownerDocument,
   );
-  const isOpen = appState.openPopup === "compactTextProperties";
+  const isOpen = openPopup === "compactTextProperties";
 
   return (
     <div className="compact-action-item">
@@ -437,13 +408,13 @@ const CombinedTextProperties = ({
         open={isOpen}
         onOpenChange={(open) => {
           if (open) {
-            if (appState.editingTextElement) {
+            if (editingTextElement) {
               saveCaretPosition();
             }
             setAppState({ openPopup: "compactTextProperties" });
           } else {
             setAppState({ openPopup: null });
-            if (appState.editingTextElement) {
+            if (editingTextElement) {
               restoreCaretPosition();
             }
           }
@@ -463,7 +434,7 @@ const CombinedTextProperties = ({
               if (isOpen) {
                 setAppState({ openPopup: null });
               } else {
-                if (appState.editingTextElement) {
+                if (editingTextElement) {
                   saveCaretPosition();
                 }
                 setAppState({ openPopup: "compactTextProperties" });
@@ -473,24 +444,24 @@ const CombinedTextProperties = ({
             {TextSizeIcon}
           </button>
         </Popover.Trigger>
-        {appState.openPopup === "compactTextProperties" && (
+        {openPopup === "compactTextProperties" && (
           <PropertiesPopover
             className={PROPERTIES_CLASSES}
             container={container}
             style={{ maxWidth: "13rem" }}
             // Improve focus handling for text editing scenarios
-            preventAutoFocusOnTouch={!!appState.editingTextElement}
+            preventAutoFocusOnTouch={!!editingTextElement}
             onClose={() => {
               // Refocus text editor when popover closes with caret restoration
-              if (appState.editingTextElement) {
+              if (editingTextElement) {
                 restoreCaretPosition();
               }
             }}
           >
             <div className="selected-shape-actions">
-              {predicates.text && renderAction("changeFontSize")}
-              {predicates.textAlign && renderAction("changeTextAlign")}
-              {predicates.verticalAlign && renderAction("changeVerticalAlign")}
+              {predicates.text && <FontSizeControl />}
+              {predicates.textAlign && <TextAlignControl />}
+              {predicates.verticalAlign && <VerticalAlignControl />}
             </div>
           </PropertiesPopover>
         )}
@@ -500,23 +471,19 @@ const CombinedTextProperties = ({
 };
 
 const CombinedExtraActions = ({
-  appState,
-  renderAction,
   predicates,
-  setAppState,
   container,
   showDuplicate,
   showDelete,
 }: {
-  appState: UIAppState;
-  renderAction: ActionManager["renderAction"];
   predicates: ShapeActionPredicates;
-  setAppState: React.Component<any, AppState>["setState"];
   container: HTMLDivElement | null;
   showDuplicate?: boolean;
   showDelete?: boolean;
 }) => {
-  const isOpen = appState.openPopup === "compactOtherProperties";
+  const openPopup = useEditorState((state) => state.openPopup);
+  const setAppState = useSetEditorState();
+  const isOpen = openPopup === "compactOtherProperties";
 
   if (!predicates.showExtraActions) {
     return null;
@@ -564,25 +531,20 @@ const CombinedExtraActions = ({
             onClose={() => {}}
           >
             <div className="selected-shape-actions">
-              {predicates.layers && (
-                <LayersFieldset renderAction={renderAction} />
-              )}
+              {predicates.layers && <LayersFieldset />}
 
               {predicates.align && (
-                <AlignFieldset
-                  renderAction={renderAction}
-                  showDistribute={predicates.distribute}
-                />
+                <AlignFieldset showDistribute={predicates.distribute} />
               )}
               <fieldset>
                 <legend>{t("labels.actions")}</legend>
                 <div className="buttonList">
-                  {renderAction("group")}
-                  {renderAction("ungroup")}
-                  {predicates.linkSingleOnly && renderAction("hyperlink")}
-                  {predicates.cropEditor && renderAction("cropEditor")}
-                  {showDuplicate && renderAction("duplicateSelection")}
-                  {showDelete && renderAction("deleteSelectedElements")}
+                  <GroupControl />
+                  <UngroupControl />
+                  {predicates.linkSingleOnly && <HyperlinkControl />}
+                  {predicates.cropEditor && <CropEditorControl />}
+                  {showDuplicate && <DuplicateSelectionControl />}
+                  {showDelete && <DeleteSelectedControl />}
                 </div>
               </fieldset>
             </div>
@@ -594,10 +556,8 @@ const CombinedExtraActions = ({
 };
 
 const LinearEditorAction = ({
-  renderAction,
   predicates,
 }: {
-  renderAction: ActionManager["renderAction"];
   predicates: ShapeActionPredicates;
 }) => {
   if (!predicates.lineEditor) {
@@ -606,7 +566,7 @@ const LinearEditorAction = ({
 
   return (
     <div className="compact-action-item">
-      {renderAction("toggleLinearEditor")}
+      <LinearEditorControl />
     </div>
   );
 };
@@ -615,44 +575,27 @@ const LinearEditorAction = ({
  * Compact styles panel — the collapsed, popover-driven layout used on tablets
  * and on desktop when the UI is in "compact" mode.
  */
-export const CompactShapeActions = ({
-  appState,
-  elementsMap,
-  renderAction,
-  app,
-  setAppState,
-}: {
-  appState: UIAppState;
-  elementsMap: NonDeletedElementsMap | NonDeletedSceneElementsMap;
-  renderAction: ActionManager["renderAction"];
-  app: AppClassProperties;
-  setAppState: React.Component<any, AppState>["setState"];
-}) => {
-  const targetElements = getTargetElements(elementsMap, appState);
-  const predicates = getShapeActionPredicates(
-    appState,
-    targetElements,
-    elementsMap,
-    app,
-  );
-  const { container } = useExcalidrawContainer();
+export const CompactShapeActions = () => {
+  const activeToolType = useEditorState((state) => state.activeTool.type);
+  const predicates = useShapeActionPredicates();
+  const { container } = useEditorContainer();
 
   return (
     <div className="compact-shape-actions">
       {/* Stroke Color */}
       {predicates.strokeColor && (
         <div className={clsx("compact-action-item")}>
-          {renderAction("changeStrokeColor")}
+          <StrokeColorControl />
         </div>
       )}
 
       {/* Background Color (the bucket fill variant excludes `transparent`) */}
       {predicates.backgroundColor && (
         <div className="compact-action-item">
-          {renderAction(
-            appState.activeTool.type === "bucketfill"
-              ? "changeBucketFillBackgroundColor"
-              : "changeBackgroundColor",
+          {activeToolType === "bucketfill" ? (
+            <BucketFillColorControl />
+          ) : (
+            <BackgroundColorControl />
           )}
         </div>
       )}
@@ -660,31 +603,17 @@ export const CompactShapeActions = ({
       {/* Freedraw pressure: standalone button cycling the variability mode */}
       {predicates.freedrawMode && (
         <div className="compact-action-item">
-          {renderAction("changeFreedrawMode", { cycle: true })}
+          <FreedrawModeControl data={{ cycle: true }} />
         </div>
       )}
 
-      <CombinedShapeProperties
-        appState={appState}
-        renderAction={renderAction}
-        setAppState={setAppState}
-        predicates={predicates}
-        container={container}
-      />
+      <CombinedShapeProperties predicates={predicates} container={container} />
 
-      <CombinedArrowProperties
-        appState={appState}
-        renderAction={renderAction}
-        setAppState={setAppState}
-        targetElements={targetElements}
-        predicates={predicates}
-        container={container}
-        app={app}
-      />
+      <CombinedArrowProperties predicates={predicates} container={container} />
       {/* Linear Editor */}
       {predicates.lineEditor && (
         <div className="compact-action-item">
-          {renderAction("toggleLinearEditor")}
+          <LinearEditorControl />
         </div>
       )}
 
@@ -692,12 +621,9 @@ export const CompactShapeActions = ({
       {predicates.text && (
         <>
           <div className="compact-action-item">
-            {renderAction("changeFontFamily")}
+            <FontFamilyControl />
           </div>
           <CombinedTextProperties
-            appState={appState}
-            renderAction={renderAction}
-            setAppState={setAppState}
             predicates={predicates}
             container={container}
           />
@@ -707,24 +633,18 @@ export const CompactShapeActions = ({
       {/* Dedicated Copy Button */}
       {predicates.showExtraActions && (
         <div className="compact-action-item">
-          {renderAction("duplicateSelection")}
+          <DuplicateSelectionControl />
         </div>
       )}
 
       {/* Dedicated Delete Button */}
       {predicates.showExtraActions && (
         <div className="compact-action-item">
-          {renderAction("deleteSelectedElements")}
+          <DeleteSelectedControl />
         </div>
       )}
 
-      <CombinedExtraActions
-        appState={appState}
-        renderAction={renderAction}
-        predicates={predicates}
-        setAppState={setAppState}
-        container={container}
-      />
+      <CombinedExtraActions predicates={predicates} container={container} />
     </div>
   );
 };
@@ -734,27 +654,10 @@ export const CompactShapeActions = ({
  * overflow measurement that promotes duplicate/delete out of the popover when
  * there is room.
  */
-export const MobileShapeActions = ({
-  appState,
-  elementsMap,
-  renderAction,
-  app,
-  setAppState,
-}: {
-  appState: UIAppState;
-  elementsMap: NonDeletedElementsMap | NonDeletedSceneElementsMap;
-  renderAction: ActionManager["renderAction"];
-  app: AppClassProperties;
-  setAppState: React.Component<any, AppState>["setState"];
-}) => {
-  const targetElements = getTargetElements(elementsMap, appState);
-  const predicates = getShapeActionPredicates(
-    appState,
-    targetElements,
-    elementsMap,
-    app,
-  );
-  const { container } = useExcalidrawContainer();
+export const MobileShapeActions = () => {
+  const activeToolType = useEditorState((state) => state.activeTool.type);
+  const predicates = useShapeActionPredicates();
+  const { container } = useEditorContainer();
   const mobileActionsRef = useRef<HTMLDivElement>(null);
 
   const ACTIONS_WIDTH =
@@ -801,51 +704,37 @@ export const MobileShapeActions = ({
       >
         {predicates.strokeColor && (
           <div className={clsx("compact-action-item")}>
-            {renderAction("changeStrokeColor")}
+            <StrokeColorControl />
           </div>
         )}
         {/* Background Color (the bucket fill variant excludes `transparent`) */}
         {predicates.backgroundColor && (
           <div className="compact-action-item">
-            {renderAction(
-              appState.activeTool.type === "bucketfill"
-                ? "changeBucketFillBackgroundColor"
-                : "changeBackgroundColor",
+            {activeToolType === "bucketfill" ? (
+              <BucketFillColorControl />
+            ) : (
+              <BackgroundColorControl />
             )}
           </div>
         )}
         <CombinedShapeProperties
-          appState={appState}
-          renderAction={renderAction}
-          setAppState={setAppState}
           predicates={predicates}
           container={container}
         />
         {/* Combined Arrow Properties */}
         <CombinedArrowProperties
-          appState={appState}
-          renderAction={renderAction}
-          setAppState={setAppState}
-          targetElements={targetElements}
           predicates={predicates}
           container={container}
-          app={app}
         />
         {/* Linear Editor */}
-        <LinearEditorAction
-          renderAction={renderAction}
-          predicates={predicates}
-        />
+        <LinearEditorAction predicates={predicates} />
         {/* Text Properties */}
         {predicates.text && (
           <>
             <div className="compact-action-item">
-              {renderAction("changeFontFamily")}
+              <FontFamilyControl />
             </div>
             <CombinedTextProperties
-              appState={appState}
-              renderAction={renderAction}
-              setAppState={setAppState}
               predicates={predicates}
               container={container}
             />
@@ -854,10 +743,7 @@ export const MobileShapeActions = ({
 
         {/* Combined Other Actions */}
         <CombinedExtraActions
-          appState={appState}
-          renderAction={renderAction}
           predicates={predicates}
-          setAppState={setAppState}
           container={container}
           showDuplicate={!showDuplicateOutside}
           showDelete={!showDeleteOutside}
@@ -870,16 +756,20 @@ export const MobileShapeActions = ({
           gap: GAP,
         }}
       >
-        <div className="compact-action-item">{renderAction("undo")}</div>
-        <div className="compact-action-item">{renderAction("redo")}</div>
+        <div className="compact-action-item">
+          <UndoControl />
+        </div>
+        <div className="compact-action-item">
+          <RedoControl />
+        </div>
         {showDuplicateOutside && (
           <div className="compact-action-item">
-            {renderAction("duplicateSelection")}
+            <DuplicateSelectionControl />
           </div>
         )}
         {showDeleteOutside && (
           <div className="compact-action-item">
-            {renderAction("deleteSelectedElements")}
+            <DeleteSelectedControl />
           </div>
         )}
       </div>
@@ -893,12 +783,10 @@ export const MobileShapeActions = ({
  * zoom out / zoom level (resetting it) / zoom in buttons instead.
  */
 export const ZoomActions = ({
-  actionManager,
   zoomUIEnabled,
   minimapUIEnabled,
   zenModeEnabled,
 }: {
-  actionManager: ActionManager;
   zoomUIEnabled: boolean;
   minimapUIEnabled: boolean;
   zenModeEnabled: boolean;
@@ -906,12 +794,12 @@ export const ZoomActions = ({
   <div className={CLASSES.ZOOM_ACTIONS}>
     {zoomUIEnabled &&
       (minimapUIEnabled ? (
-        <ZoomMenu actionManager={actionManager} />
+        <ZoomMenu />
       ) : (
         <>
-          {actionManager.renderAction("zoomOut")}
-          {actionManager.renderAction("resetZoom")}
-          {actionManager.renderAction("zoomIn")}
+          <ZoomOutControl />
+          <ResetZoomControl />
+          <ZoomInControl />
         </>
       ))}
     {minimapUIEnabled && (
@@ -920,41 +808,49 @@ export const ZoomActions = ({
           "transition-bottom": zenModeEnabled,
         })}
       >
-        {actionManager.renderAction("minimap")}
+        <MinimapToggleControl />
       </div>
     )}
   </div>
 );
 
-const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const setAppState = useExcalidrawSetAppState();
-  const zoomValue = useAppStateValue((appState) => appState.zoom.value);
-  const zoomLevel = `${(zoomValue * 100).toFixed(0)}%`;
-
-  const renderItem = (
-    action:
-      | typeof actionZoomIn
-      | typeof actionZoomOut
-      | typeof actionResetZoom
-      | typeof actionZoomToFit
-      | typeof actionZoomToFitSelectionInViewport,
-    label: string,
-    {
-      disabled = false,
-      shortcut = getShortcutFromShortcutName(action.name),
-    }: { disabled?: boolean; shortcut?: string } = {},
-  ) => (
+const ZoomMenuItem = ({
+  name,
+  label,
+  disabled = false,
+  shortcut,
+}: {
+  name: Extract<
+    ActionName,
+    | "zoomIn"
+    | "zoomOut"
+    | "resetZoom"
+    | "zoomToFit"
+    | "zoomToFitSelectionInViewport"
+  >;
+  label: string;
+  disabled?: boolean;
+  shortcut?: string;
+}) => {
+  const command = useCommand(name);
+  return (
     <DropdownMenu.Item
-      icon={action.icon}
-      shortcut={shortcut}
+      icon={command.icon as JSX.Element}
+      shortcut={shortcut ?? command.shortcut}
       disabled={disabled}
-      data-testid={`zoom-menu-${action.name}`}
-      onSelect={() => actionManager.executeAction(action, "ui")}
+      data-testid={`zoom-menu-${name}`}
+      onSelect={() => command.execute(undefined, "ui")}
     >
       {label}
     </DropdownMenu.Item>
   );
+};
+
+const ZoomMenu = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const setAppState = useSetEditorState();
+  const zoomValue = useEditorStateValue((appState) => appState.zoom.value);
+  const zoomLevel = `${(zoomValue * 100).toFixed(0)}%`;
 
   return (
     <DropdownMenu open={isOpen}>
@@ -975,77 +871,77 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
         onClickOutside={() => setIsOpen(false)}
         onSelect={() => setIsOpen(false)}
       >
-        {renderItem(actionZoomIn, t("buttons.zoomIn"), {
-          disabled: zoomValue >= MAX_ZOOM,
-        })}
-        {renderItem(actionZoomOut, t("buttons.zoomOut"), {
-          disabled: zoomValue <= MIN_ZOOM,
-        })}
+        <ZoomMenuItem
+          name="zoomIn"
+          label={t("buttons.zoomIn")}
+          disabled={zoomValue >= MAX_ZOOM}
+        />
+        <ZoomMenuItem
+          name="zoomOut"
+          label={t("buttons.zoomOut")}
+          disabled={zoomValue <= MIN_ZOOM}
+        />
         <DropdownMenu.Separator />
-        {renderItem(actionZoomToFit, t("buttons.zoomToFit"))}
-        {renderItem(
-          actionZoomToFitSelectionInViewport,
-          t("helpDialog.zoomToSelection"),
-        )}
+        <ZoomMenuItem name="zoomToFit" label={t("buttons.zoomToFit")} />
+        <ZoomMenuItem
+          name="zoomToFitSelectionInViewport"
+          label={t("helpDialog.zoomToSelection")}
+        />
         {/* Shift+0 rather than its primary CtrlOrCmd+0, in line with the
             Shift+1/2 above (it accepts both) */}
-        {renderItem(actionResetZoom, t("buttons.resetZoom"), {
-          shortcut: getShortcutKey("Shift+0"),
-        })}
+        <ZoomMenuItem
+          name="resetZoom"
+          label={t("buttons.resetZoom")}
+          shortcut={getShortcutKey("Shift+0")}
+        />
       </DropdownMenu.Content>
     </DropdownMenu>
   );
 };
 
-export const UndoRedoActions = ({
-  renderAction,
-  className,
-}: {
-  renderAction: ActionManager["renderAction"];
-  className?: string;
-}) => (
+export const UndoRedoActions = ({ className }: { className?: string }) => (
   <div className={`undo-redo-buttons ${className}`}>
     <div className="undo-button-container">
       <Tooltip label={t("buttons.undo")} delay>
-        {renderAction("undo")}
+        <UndoControl />
       </Tooltip>
     </div>
     <div className="redo-button-container">
       <Tooltip label={t("buttons.redo")} delay>
-        {renderAction("redo")}
+        <RedoControl />
       </Tooltip>
     </div>
   </div>
 );
 
 export const ExitZenModeButton = ({
-  actionManager,
   showExitZenModeBtn,
 }: {
-  actionManager: ActionManager;
   showExitZenModeBtn: boolean;
-}) => (
-  <button
-    type="button"
-    className={clsx("disable-zen-mode", {
-      "disable-zen-mode--visible": showExitZenModeBtn,
-    })}
-    onClick={() => actionManager.executeAction(actionToggleZenMode)}
-  >
-    {t("buttons.exitZenMode")}
-  </button>
-);
+}) => {
+  const toggleZenMode = useExecuteCommand("zenMode");
+  return (
+    <button
+      type="button"
+      className={clsx("disable-zen-mode", {
+        "disable-zen-mode--visible": showExitZenModeBtn,
+      })}
+      onClick={() => toggleZenMode(undefined, "api")}
+    >
+      {t("buttons.exitZenMode")}
+    </button>
+  );
+};
 
-export const ExitViewModeButton = ({
-  actionManager,
-}: {
-  actionManager: ActionManager;
-}) => (
-  <button
-    type="button"
-    className="disable-view-mode"
-    onClick={() => actionManager.executeAction(actionToggleViewMode)}
-  >
-    {pencilIcon}
-  </button>
-);
+export const ExitViewModeButton = () => {
+  const toggleViewMode = useExecuteCommand("viewMode");
+  return (
+    <button
+      type="button"
+      className="disable-view-mode"
+      onClick={() => toggleViewMode(undefined, "api")}
+    >
+      {pencilIcon}
+    </button>
+  );
+};

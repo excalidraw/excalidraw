@@ -21,7 +21,7 @@ import type { CustomFontFamily, FontFamily } from "@excalidraw/common";
 import type { ValueOf } from "@excalidraw/common/utility-types";
 
 import { t } from "../../i18n";
-import { DropDownMenuItemBadgeType } from "../dropdownMenu/DropdownMenuItem";
+import { DropDownMenuItemBadgeType } from "../../ui/dropdownMenu/DropdownMenuItem";
 import {
   FontFamilyCodeIcon,
   FontFamilyHeadingIcon,

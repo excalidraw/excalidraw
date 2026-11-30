@@ -23,6 +23,15 @@ import { useLibraryCache } from "../hooks/useLibraryItemSvg";
 import { useScrollPosition } from "../hooks/useScrollPosition";
 import { t } from "../i18n";
 
+import Spinner from "../ui/Spinner";
+
+import Stack from "../ui/Stack";
+
+import { TextField } from "../ui/TextField";
+import { Button } from "../ui/Button";
+
+import { useEditorInterface } from "../headless";
+
 import { LibraryMenuControlButtons } from "./LibraryMenuControlButtons";
 import { LibraryDropdownMenu } from "./LibraryMenuHeaderContent";
 import {
@@ -30,16 +39,7 @@ import {
   LibraryMenuSectionGrid,
 } from "./LibraryMenuSection";
 
-import Spinner from "./Spinner";
-import Stack from "./Stack";
-
 import "./LibraryMenuItems.scss";
-
-import { TextField } from "./TextField";
-
-import { useEditorInterface } from "./App.context";
-
-import { Button } from "./Button";
 
 import type { ExcalidrawLibraryIds } from "../data/types";
 

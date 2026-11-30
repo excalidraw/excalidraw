@@ -10,11 +10,11 @@ import {
 import type { MarkOptional, Merge } from "@excalidraw/common/utility-types";
 
 import { useTunnels } from "../context/tunnels";
-import { useUIAppState } from "../context/ui-appState";
 
-import "../components/dropdownMenu/DropdownMenu.scss";
+import "../ui/dropdownMenu/DropdownMenu.scss";
 
-import { useExcalidrawSetAppState } from "./App.context";
+import { useEditorState, useSetEditorState } from "../headless";
+
 import { LibraryMenu } from "./LibraryMenu";
 import { SearchMenu } from "./SearchMenu";
 import { Sidebar } from "./Sidebar/Sidebar";
@@ -69,8 +69,8 @@ export const DefaultSidebar = Object.assign(
         onDock?: SidebarProps["onDock"] | false;
       }
     >) => {
-      const appState = useUIAppState();
-      const setAppState = useExcalidrawSetAppState();
+      const appState = useEditorState();
+      const setAppState = useSetEditorState();
 
       const { DefaultSidebarTabTriggersTunnel } = useTunnels();
 

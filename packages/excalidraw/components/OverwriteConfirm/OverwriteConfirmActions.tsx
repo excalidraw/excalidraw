@@ -1,13 +1,8 @@
 import React from "react";
 
-import { actionSaveFileToDisk } from "../../actions";
-import { actionChangeExportEmbedScene } from "../../actions/actionExport";
+import { useExecuteCommand, useSetEditorState } from "../../headless";
 import { useI18n } from "../../i18n";
-import {
-  useExcalidrawActionManager,
-  useExcalidrawSetAppState,
-} from "../App.context";
-import { FilledButton } from "../FilledButton";
+import { FilledButton } from "../../ui/FilledButton";
 
 export type ActionProps = {
   title: string;
@@ -42,15 +37,15 @@ export const Action = ({
 
 export const ExportToImage = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const setAppState = useExcalidrawSetAppState();
+  const changeExportEmbedScene = useExecuteCommand("changeExportEmbedScene");
+  const setAppState = useSetEditorState();
 
   return (
     <Action
       title={t("overwriteConfirm.action.exportToImage.title")}
       actionLabel={t("overwriteConfirm.action.exportToImage.button")}
       onClick={() => {
-        actionManager.executeAction(actionChangeExportEmbedScene, "ui", true);
+        changeExportEmbedScene(true, "ui");
         setAppState({ openDialog: { name: "imageExport" } });
       }}
     >
@@ -61,14 +56,14 @@ export const ExportToImage = () => {
 
 export const SaveToDisk = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
+  const saveFileToDisk = useExecuteCommand("saveFileToDisk");
 
   return (
     <Action
       title={t("overwriteConfirm.action.saveToDisk.title")}
       actionLabel={t("overwriteConfirm.action.saveToDisk.button")}
       onClick={() => {
-        actionManager.executeAction(actionSaveFileToDisk, "ui");
+        saveFileToDisk(undefined, "ui");
       }}
     >
       {t("overwriteConfirm.action.saveToDisk.description")}

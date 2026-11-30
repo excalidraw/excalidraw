@@ -27,19 +27,14 @@ import {
 } from "../../actions/actionElementLink";
 import { getShortcutFromShortcutName } from "../../actions/shortcuts";
 import { trackEvent } from "../../analytics";
-import { useUIAppState } from "../../context/ui-appState";
+
 import { deburr } from "../../deburr";
 import { atom, useAtom, editorJotaiStore } from "../../editor-jotai";
 import { t } from "../../i18n";
-import {
-  useApp,
-  useAppProps,
-  useExcalidrawActionManager,
-  useExcalidrawSetAppState,
-} from "../App.context";
+import { useApp, useExcalidrawActionManager } from "../App.context";
 import { Dialog } from "../Dialog";
-import { InlineIcon } from "../InlineIcon";
-import { TextField } from "../TextField";
+import { InlineIcon } from "../../ui/InlineIcon";
+import { TextField } from "../../ui/TextField";
 import { getSelectedElements } from "../../scene";
 import {
   LockedIcon,
@@ -55,12 +50,18 @@ import {
 } from "../icons";
 
 import { TOOLS, getToolLetter } from "../Tools";
-import { canChangeBackgroundColor, canChangeStrokeColor } from "../Actions";
+import {
+  canChangeBackgroundColor,
+  canChangeStrokeColor,
+  useEditorProps,
+  useEditorState,
+  useSetEditorState,
+} from "../../headless";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
 import { useStable } from "../../hooks/useStable";
 
-import { Ellipsify } from "../Ellipsify";
+import { Ellipsify } from "../../ui/Ellipsify";
 
 import {
   distributeLibraryItemsOnSquareGrid,
@@ -153,8 +154,8 @@ type CommandPaletteProps = {
 
 export const CommandPalette = Object.assign(
   (props: CommandPaletteProps) => {
-    const uiAppState = useUIAppState();
-    const setAppState = useExcalidrawSetAppState();
+    const uiAppState = useEditorState();
+    const setAppState = useSetEditorState();
 
     useEffect(() => {
       const commandPaletteShortcut = (event: KeyboardEvent) => {
@@ -201,9 +202,9 @@ function CommandPaletteInner({
   customCommandPaletteItems,
 }: CommandPaletteProps) {
   const app = useApp();
-  const uiAppState = useUIAppState();
-  const setAppState = useExcalidrawSetAppState();
-  const appProps = useAppProps();
+  const uiAppState = useEditorState();
+  const setAppState = useSetEditorState();
+  const appProps = useEditorProps();
   const actionManager = useExcalidrawActionManager();
 
   const [lastUsedId, setLastUsedId] = useAtom(lastUsedPaletteItemIdAtom);

@@ -4,20 +4,20 @@ import { getFrame } from "@excalidraw/common";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import { actionSaveFileToDisk } from "../actions/actionExport";
-
 import { trackEvent } from "../analytics";
 import { nativeFileSystemSupported } from "../data/filesystem";
+import { useExecuteCommand } from "../headless";
 import { t } from "../i18n";
 
-import { Card } from "./Card";
+import { Card } from "../ui/Card";
+
+import { IconButton } from "../ui/IconButton";
+
 import { Dialog } from "./Dialog";
-import { IconButton } from "./IconButton";
+import { ProjectNameControl } from "./controls/ExportControls";
 import { exportToFileIcon, LinkIcon } from "./icons";
 
 import "./ExportDialog.scss";
-
-import type { ActionManager } from "../actions/manager";
 
 import type { ExportOpts, BinaryFiles, UIAppState } from "../types";
 
@@ -31,7 +31,6 @@ const JSONExportModal = ({
   appState,
   setAppState,
   files,
-  actionManager,
   exportOpts,
   canvas,
   onCloseRequest,
@@ -40,12 +39,12 @@ const JSONExportModal = ({
   setAppState: React.Component<any, UIAppState>["setState"];
   files: BinaryFiles;
   elements: readonly NonDeletedExcalidrawElement[];
-  actionManager: ActionManager;
   onCloseRequest: () => void;
   exportOpts: ExportOpts;
   canvas: HTMLCanvasElement;
 }) => {
   const { onExportToBackend } = exportOpts;
+  const saveFileToDisk = useExecuteCommand("saveFileToDisk");
   return (
     <div className="ExportDialog ExportDialog--json">
       <div className="ExportDialog-cards">
@@ -55,8 +54,7 @@ const JSONExportModal = ({
             <h2>{t("exportDialog.disk_title")}</h2>
             <div className="Card-details">
               {t("exportDialog.disk_details")}
-              {!nativeFileSystemSupported &&
-                actionManager.renderAction("changeProjectName")}
+              {!nativeFileSystemSupported && <ProjectNameControl />}
             </div>
             <IconButton
               className="Card-button"
@@ -65,7 +63,7 @@ const JSONExportModal = ({
               aria-label={t("exportDialog.disk_button")}
               showAriaLabel={true}
               onClick={() => {
-                actionManager.executeAction(actionSaveFileToDisk, "ui");
+                saveFileToDisk(undefined, "ui");
               }}
             />
           </Card>
@@ -104,7 +102,6 @@ export const JSONExportDialog = ({
   elements,
   appState,
   files,
-  actionManager,
   exportOpts,
   canvas,
   setAppState,
@@ -112,7 +109,6 @@ export const JSONExportDialog = ({
   elements: readonly NonDeletedExcalidrawElement[];
   appState: UIAppState;
   files: BinaryFiles;
-  actionManager: ActionManager;
   exportOpts: ExportOpts;
   canvas: HTMLCanvasElement;
   setAppState: React.Component<any, UIAppState>["setState"];
@@ -130,7 +126,6 @@ export const JSONExportDialog = ({
             appState={appState}
             setAppState={setAppState}
             files={files}
-            actionManager={actionManager}
             onCloseRequest={handleClose}
             exportOpts={exportOpts}
             canvas={canvas}

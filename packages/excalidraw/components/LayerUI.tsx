@@ -18,11 +18,7 @@ import { ShapeCache } from "@excalidraw/element";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import {
-  actionShortcuts,
-  actionToggleMinimap,
-  actionToggleStats,
-} from "../actions";
+import { actionToggleMinimap, actionToggleStats } from "../actions";
 import { trackEvent } from "../analytics";
 import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
 import { UIAppStateContext } from "../context/ui-appState";
@@ -37,6 +33,14 @@ import {
   type ColorDefaultKey,
 } from "../actions/colorTargets";
 
+import Stack from "../ui/Stack";
+
+import { Island } from "../ui/Island";
+
+import { Toast } from "../ui/Toast";
+
+import { useEditorPermissions, useExecuteCommand } from "../headless";
+
 import {
   SelectedShapeActions,
   CompactShapeActions,
@@ -48,7 +52,6 @@ import { LoadingMessage } from "./LoadingMessage";
 import { MobileMenu } from "./MobileMenu";
 import { PasteChartDialog } from "./PasteChartDialog";
 import { Section } from "./Section";
-import Stack from "./Stack";
 import { UserList, getUserListMinWidth } from "./UserList";
 import { PenModeButton } from "./PenModeButton";
 import { Minimap } from "./Minimap/Minimap";
@@ -73,10 +76,8 @@ import { FloatingStatusStack } from "./regions/FloatingStatusStack";
 import { RegionCluster } from "./regions/RegionItems";
 import { HelpDialog } from "./HelpDialog";
 import { ImageExportDialog } from "./ImageExportDialog";
-import { Island } from "./Island";
 import { JSONExportDialog } from "./JSONExportDialog";
 import { LaserPointerButton } from "./LaserPointerButton";
-import { Toast } from "./Toast";
 import { Toolbar } from "./Toolbar";
 import {
   ViewportStatusBadge,
@@ -203,6 +204,8 @@ const LayerUI = ({
     stylesPanelMode,
   );
   const tunnels = useInitializeTunnels();
+  const { navigationEnabled } = useEditorPermissions();
+  const toggleShortcuts = useExecuteCommand("toggleShortcuts");
 
   const spacing = isCompactStylesPanel
     ? {
@@ -236,7 +239,6 @@ const LayerUI = ({
         elements={elements}
         appState={appState}
         files={files}
-        actionManager={actionManager}
         exportOpts={UIOptions.canvasActions.export}
         canvas={canvas}
         setAppState={setAppState}
@@ -257,7 +259,6 @@ const LayerUI = ({
         elements={elements}
         appState={appState}
         files={files}
-        actionManager={actionManager}
         onExportImage={onExportImage}
         onCloseRequest={() => setAppState({ openDialog: null })}
         name={app.getName()}
@@ -331,13 +332,7 @@ const LayerUI = ({
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
           >
-            <CompactShapeActions
-              appState={appState}
-              elementsMap={app.scene.getNonDeletedElementsMap()}
-              renderAction={actionManager.renderAction}
-              app={app}
-              setAppState={setAppState}
-            />
+            <CompactShapeActions />
           </Island>
         ) : (
           <Island
@@ -346,12 +341,7 @@ const LayerUI = ({
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
           >
-            <SelectedShapeActions
-              appState={appState}
-              elementsMap={app.scene.getNonDeletedElementsMap()}
-              renderAction={actionManager.renderAction}
-              app={app}
-            />
+            <SelectedShapeActions />
           </Island>
         )}
       </Section>
@@ -384,7 +374,7 @@ const LayerUI = ({
       appState.openDialog?.name !== "elementLinkSelector";
 
     const shouldRenderCanvasActions =
-      defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
+      defaultUIEnabled || (zoomUIEnabled && navigationEnabled);
 
     const shouldRenderMinimap =
       shouldRenderCanvasActions && minimapUIEnabled && appState.minimapEnabled;
@@ -640,9 +630,8 @@ const LayerUI = ({
                         0,
                         <Section heading="canvasActions">
                           {(zoomUIEnabled || minimapUIEnabled) &&
-                            app.isNavigationEnabled() && (
+                            navigationEnabled && (
                               <ZoomActions
-                                actionManager={actionManager}
                                 zoomUIEnabled={zoomUIEnabled}
                                 minimapUIEnabled={minimapUIEnabled}
                                 zenModeEnabled={appState.zenModeEnabled}
@@ -650,7 +639,6 @@ const LayerUI = ({
                             )}
                           {defaultUIEnabled && !appState.viewModeEnabled && (
                             <UndoRedoActions
-                              renderAction={actionManager.renderAction}
                               className={clsx("zen-mode-transition", {
                                 "transition-bottom": appState.zenModeEnabled,
                               })}
@@ -690,9 +678,7 @@ const LayerUI = ({
                           )}
                           {defaultUIEnabled && (
                             <HelpButton
-                              onClick={() =>
-                                actionManager.executeAction(actionShortcuts)
-                              }
+                              onClick={() => toggleShortcuts(undefined, "api")}
                             />
                           )}
                         </div>,
@@ -745,10 +731,7 @@ const LayerUI = ({
         {/* pinned to the UI area rather than docked into a region, so that it
             doesn't fade out with the bottom-right region in zen mode */}
         {defaultUIEnabled && (
-          <ExitZenModeButton
-            actionManager={actionManager}
-            showExitZenModeBtn={showExitZenModeBtn}
-          />
+          <ExitZenModeButton showExitZenModeBtn={showExitZenModeBtn} />
         )}
       </div>
     );
@@ -929,7 +912,6 @@ const LayerUI = ({
           app={app}
           appState={appState}
           elements={elements}
-          actionManager={actionManager}
           renderJSONExportDialog={renderJSONExportDialog}
           renderImageExportDialog={renderImageExportDialog}
           setAppState={setAppState}

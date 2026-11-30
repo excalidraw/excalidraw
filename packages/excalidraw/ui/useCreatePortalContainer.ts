@@ -2,11 +2,7 @@ import { useState, useLayoutEffect } from "react";
 
 import { EVENT, THEME } from "@excalidraw/common";
 
-import {
-  useEditorInterface,
-  useExcalidrawContainer,
-} from "../components/App.context";
-import { useUIAppState } from "../context/ui-appState";
+import { useUIEnvironment } from "./UIEnvironment";
 
 export const useCreatePortalContainer = (opts?: {
   className?: string;
@@ -14,10 +10,11 @@ export const useCreatePortalContainer = (opts?: {
 }) => {
   const [div, setDiv] = useState<HTMLDivElement | null>(null);
 
-  const editorInterface = useEditorInterface();
-  const { theme } = useUIAppState();
-
-  const { container: excalidrawContainer } = useExcalidrawContainer();
+  const {
+    editorInterface,
+    theme,
+    container: excalidrawContainer,
+  } = useUIEnvironment();
 
   useLayoutEffect(() => {
     if (div) {

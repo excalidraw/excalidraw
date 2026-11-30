@@ -4,9 +4,9 @@ import React, { type ReactNode } from "react";
 
 import { isInteractive } from "@excalidraw/common";
 
-import { useEditorInterface } from "./App.context";
 import { Island } from "./Island";
 
+import { useUIEnvironment } from "./UIEnvironment";
 interface PropertiesPopoverProps {
   className?: string;
   container: HTMLDivElement | null;
@@ -39,7 +39,7 @@ export const PropertiesPopover = React.forwardRef<
     },
     ref,
   ) => {
-    const editorInterface = useEditorInterface();
+    const { editorInterface } = useUIEnvironment();
     const isMobilePortrait =
       editorInterface.formFactor === "phone" && !editorInterface.isLandscape;
 
