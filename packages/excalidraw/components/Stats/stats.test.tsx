@@ -3,7 +3,7 @@ import { act, fireEvent, queryByTestId } from "@testing-library/react";
 import React from "react";
 import { vi } from "vitest";
 
-import { setDateTimeForTests, reseed } from "@excalidraw/common";
+import { MIN_FONT_SIZE, setDateTimeForTests, reseed } from "@excalidraw/common";
 
 import { isInGroup } from "@excalidraw/element";
 
@@ -650,7 +650,40 @@ describe("stats for multiple elements", () => {
     UI.updateInput(width, "1");
     expect(wideRectangle).toMatchObject({ width: 4, height: 1 });
     expect(tallRectangle).toMatchObject({ width: 1, height: 5 });
+    expect(width.value).toBe("Mixed");
   });
+
+  it.each(["W", "H"])(
+    "should clamp text at the minimum font size when editing %s in a mixed selection",
+    (label) => {
+      const text = API.createElement({
+        type: "text",
+        text: "Hello!",
+        fontSize: 17,
+        width: 163.38,
+        height: 47.64,
+      });
+      const rectangle = API.createElement({ x: 300, width: 80, height: 80 });
+      const minScale = MIN_FONT_SIZE / text.fontSize;
+      const minWidth = text.width * minScale;
+      const minHeight = text.height * minScale;
+
+      API.setElements([text, rectangle]);
+      API.setSelectedElements([text, rectangle]);
+
+      const dimension = UI.queryStatsProperty(label)?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+
+      UI.updateInput(dimension, "1");
+
+      expect(text.fontSize).toBeCloseTo(MIN_FONT_SIZE);
+      expect(text.width).toBeCloseTo(minWidth);
+      expect(text.height).toBeCloseTo(minHeight);
+      expect(rectangle).toMatchObject({ width: 1, height: 1 });
+      expect(dimension.value).toBe("Mixed");
+    },
+  );
 
   it("should display a property when one of the elements is editable for that property", async () => {
     // text, rectangle, frame

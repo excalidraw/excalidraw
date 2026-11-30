@@ -1,7 +1,7 @@
 import { pointFrom, type GlobalPoint } from "@excalidraw/math";
 import { useMemo } from "react";
 
-import { MIN_WIDTH_OR_HEIGHT } from "@excalidraw/common";
+import { MIN_FONT_SIZE, MIN_WIDTH_OR_HEIGHT } from "@excalidraw/common";
 import {
   getElementsInResizingFrame,
   getNonDeletedElements,
@@ -54,6 +54,30 @@ interface MultiDimensionProps {
 }
 
 const STEP_SIZE = 10;
+
+const getDimensionSizes = (
+  atomicUnits: AtomicUnit[],
+  elementsMap: ElementsMap,
+  property: MultiDimensionProps["property"],
+) =>
+  atomicUnits.flatMap((atomicUnit) => {
+    const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
+    if (elementsInUnit.length === 0) {
+      return [];
+    }
+
+    let size = elementsInUnit[0].latest[property];
+    if (elementsInUnit.length > 1) {
+      const [x1, y1, x2, y2] = getCommonBounds(
+        elementsInUnit.map((el) => el.latest),
+      );
+      size = property === "width" ? x2 - x1 : y2 - y1;
+    }
+    return [Math.round(size * 100) / 100];
+  });
+
+const getDimensionValue = (sizes: number[]) =>
+  new Set(sizes).size === 1 ? sizes[0] : "Mixed";
 
 const getResizedUpdates = (
   anchorX: number,
@@ -198,6 +222,7 @@ const handleDimensionChange: DragInputCallbackType<
   nextValue,
   scene,
   property,
+  setInputValue,
   setAppState,
   app,
 }) => {
@@ -255,13 +280,20 @@ const handleDimensionChange: DragInputCallbackType<
           const originalOtherSize = origElement[otherProperty];
           const keepAspectRatio = originalSize > 0 && originalOtherSize > 0;
           const ratio = originalOtherSize / originalSize;
+          // Allow for roundoff when the text resize converts dimensions back
+          // to a font size and checks the minimum again.
+          const minTextSize = isTextElement(origElement)
+            ? (originalSize / origElement.fontSize) *
+              MIN_FONT_SIZE *
+              (1 + 4 * Number.EPSILON)
+            : 0;
 
-          // Clamp both dimensions through the edited axis to preserve the ratio
-          // even when the other dimension reaches the minimum size.
+          // Apply all minimums through the edited axis to preserve the ratio.
           const nextSize = keepAspectRatio
             ? Math.max(
                 MIN_WIDTH_OR_HEIGHT,
                 MIN_WIDTH_OR_HEIGHT / ratio,
+                minTextSize,
                 nextValue,
               )
             : Math.max(MIN_WIDTH_OR_HEIGHT, Math.round(nextValue));
@@ -311,6 +343,15 @@ const handleDimensionChange: DragInputCallbackType<
       }
     }
 
+    setInputValue(
+      getDimensionValue(
+        getDimensionSizes(
+          atomicUnits,
+          scene.getNonDeletedElementsMap(),
+          property,
+        ),
+      ),
+    );
     scene.triggerUpdate();
 
     return;
@@ -478,41 +519,17 @@ const MultiDimension = ({
   appState,
 }: MultiDimensionProps) => {
   const sizes = useMemo(
-    () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
-
-        if (elementsInUnit.length > 1) {
-          const [x1, y1, x2, y2] = getCommonBounds(
-            elementsInUnit.map((el) => el.latest),
-          );
-          return (
-            Math.round((property === "width" ? x2 - x1 : y2 - y1) * 100) / 100
-          );
-        }
-        const [el] = elementsInUnit;
-
-        return (
-          Math.round(
-            (property === "width" ? el.latest.width : el.latest.height) * 100,
-          ) / 100
-        );
-      }),
+    () => getDimensionSizes(atomicUnits, elementsMap, property),
     [elementsMap, atomicUnits, property],
   );
-
-  const value =
-    new Set(sizes).size === 1 ? Math.round(sizes[0] * 100) / 100 : "Mixed";
-
-  const editable = sizes.length > 0;
 
   return (
     <DragInput
       label={property === "width" ? "W" : "H"}
       elements={elements}
       dragInputCallback={handleDimensionChange}
-      value={value}
-      editable={editable}
+      value={getDimensionValue(sizes)}
+      editable={sizes.length > 0}
       appState={appState}
       property={property}
       scene={scene}
