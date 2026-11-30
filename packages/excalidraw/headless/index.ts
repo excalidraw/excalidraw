@@ -38,11 +38,12 @@ export type { EditorSelection } from "./editorState";
 
 export {
   useCommand,
+  useCommands,
   useExecuteCommand,
   getCommandLabel,
   getCommandIcon,
 } from "./useCommand";
-export type { Command } from "./useCommand";
+export type { Command, Commands } from "./useCommand";
 
 export {
   useProperty,
