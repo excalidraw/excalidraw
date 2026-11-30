@@ -15,9 +15,6 @@ const API_DIR = path.join(OUT_DIR, "api");
 // The packages draw installs, whose declarations are the public API.
 const CHECKED = ["common", "element", "excalidraw"];
 const RELEASE_TAG = /^v(\d+\.\d+\.\d+)$/;
-// How far into nested object types a comparison names the property that broke.
-const MAX_DEPTH = 3;
-
 const major = (version) => Number(version.split(".")[0]);
 
 // Our own declarations, as opposed to React's or the DOM's: only these are
@@ -67,64 +64,74 @@ const comparer = (checker) => {
     checker
       .typeToString(type, undefined, TEXT)
       .replace(/import\("[^"]*"\)\./g, "");
-  const compare = (before, after, where, direction, depth) => {
-    if (
-      depth < MAX_DEPTH &&
-      isRecord(checker, before) &&
-      isRecord(checker, after)
-    ) {
+  // What each pair of types breaks, per direction, named from the pair down:
+  // [the path below it, what broke]. A pair is walked once and its breaks are
+  // named again under every path that reaches it. Records are walked to the
+  // end, since a whole record is never assignable to its own copy once a class
+  // is in it; a pair met again while it is still being walked (a class whose
+  // members lead back to it) adds nothing there.
+  const walked = { in: new Map(), out: new Map() };
+  const walk = (before, after, direction) => {
+    const pairs = walked[direction].get(before) ?? new Map();
+    walked[direction].set(before, pairs);
+    if (pairs.has(after)) {
+      return pairs.get(after) ?? [];
+    }
+    pairs.set(after, null);
+    const found = [];
+    if (isRecord(checker, before) && isRecord(checker, after)) {
       for (const property of checker.getPropertiesOfType(before)) {
         // Symbol-keyed members (Symbol.iterator) carry per-program ids.
         if (property.escapedName.startsWith("__@")) {
           continue;
         }
-        const at = `${where}.${property.name}`;
+        const at = `.${property.name}`;
         const next = checker.getPropertyOfType(after, property.name);
         if (!next) {
-          breaks.add(`${at} was removed`);
+          found.push([at, "was removed"]);
           continue;
         }
         const [was, now] = [isOptional(property), isOptional(next)];
         if (direction === "in" && was && !now) {
-          breaks.add(`${at} became required`);
+          found.push([at, "became required"]);
           continue;
         }
         if (direction === "out" && !was && now) {
-          breaks.add(`${at} became optional`);
+          found.push([at, "became optional"]);
           continue;
         }
-        compare(
+        for (const [below, broke] of walk(
           checker.getTypeOfSymbol(property),
           checker.getTypeOfSymbol(next),
-          at,
           direction,
-          depth + 1,
-        );
+        )) {
+          found.push([`${at}${below}`, broke]);
+        }
       }
-      return;
+    } else if (!((before.flags | after.flags) & ts.TypeFlags.Instantiable)) {
+      // Generic shapes (T[K], conditionals) only compare once instantiated.
+      const [from, to] = direction === "in" ? [before, after] : [after, before];
+      const fits =
+        checker.isTypeAssignableTo(from, to) ||
+        // A function a consumer may either call or implement: a change that
+        // still fits one of those uses widens it rather than removing anything.
+        (callSignatures(checker, before).length > 0 &&
+          checker.isTypeAssignableTo(to, from));
+      if (!fits && text(before) !== text(after)) {
+        found.push([
+          "",
+          `${direction === "in" ? "narrowed" : "changed"} from ${brief(
+            text(before),
+          )} to ${brief(text(after))}`,
+        ]);
+      }
     }
-    // Generic shapes (T[K], conditionals) only compare once instantiated.
-    if ((before.flags | after.flags) & ts.TypeFlags.Instantiable) {
-      return;
-    }
-    const [from, to] = direction === "in" ? [before, after] : [after, before];
-    if (checker.isTypeAssignableTo(from, to)) {
-      return;
-    }
-    // A function a consumer may either call or implement: a change that still
-    // fits one of those uses widens it rather than removing anything.
-    if (
-      callSignatures(checker, before).length > 0 &&
-      checker.isTypeAssignableTo(to, from)
-    ) {
-      return;
-    }
-    if (text(before) !== text(after)) {
-      breaks.add(
-        `${where} ${direction === "in" ? "narrowed" : "changed"} from ${brief(
-          text(before),
-        )} to ${brief(text(after))}`,
-      );
+    pairs.set(after, found);
+    return found;
+  };
+  const compare = (before, after, where, direction) => {
+    for (const [below, broke] of walk(before, after, direction)) {
+      breaks.add(`${where}${below} ${broke}`);
     }
   };
 
@@ -132,7 +139,7 @@ const comparer = (checker) => {
     const [was] = callSignatures(checker, before);
     const [now] = callSignatures(checker, after);
     if (!was || !now) {
-      compare(before, after, where, "out", 0);
+      compare(before, after, where, "out");
       return;
     }
     if (now.minArgumentCount > was.parameters.length) {
@@ -154,7 +161,6 @@ const comparer = (checker) => {
         checker.getTypeOfSymbol(next),
         at,
         "in",
-        0,
       );
     });
   };
@@ -224,7 +230,6 @@ const surfaceBreaks = (entries) => {
             checker.getDeclaredTypeOfSymbol(now),
             where,
             "in",
-            0,
           );
         }
       }
