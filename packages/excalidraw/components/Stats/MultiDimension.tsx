@@ -1,7 +1,7 @@
 import { pointFrom, type GlobalPoint } from "@excalidraw/math";
 import { useMemo } from "react";
 
-import { MIN_FONT_SIZE, MIN_WIDTH_OR_HEIGHT } from "@excalidraw/common";
+import { MIN_WIDTH_OR_HEIGHT } from "@excalidraw/common";
 import {
   getElementsInResizingFrame,
   getNonDeletedElements,
@@ -229,6 +229,7 @@ const handleDimensionChange: DragInputCallbackType<
   const elementsMap = scene.getNonDeletedElementsMap();
   const atomicUnits = getAtomicUnits(originalElements, originalAppState);
   if (nextValue !== undefined) {
+    let resizedProportionally = false;
     for (const atomicUnit of atomicUnits) {
       const elementsInUnit = getElementsInAtomicUnit(
         atomicUnit,
@@ -276,33 +277,41 @@ const handleDimensionChange: DragInputCallbackType<
           isPropertyEditable(latestElement, property)
         ) {
           const otherProperty = property === "width" ? "height" : "width";
-          const originalSize = origElement[property];
-          const originalOtherSize = origElement[otherProperty];
-          const keepAspectRatio = originalSize > 0 && originalOtherSize > 0;
-          const ratio = originalOtherSize / originalSize;
-          // Allow for roundoff when the text resize converts dimensions back
-          // to a font size and checks the minimum again.
-          const minTextSize = isTextElement(origElement)
-            ? (originalSize / origElement.fontSize) *
-              MIN_FONT_SIZE *
-              (1 + 4 * Number.EPSILON)
-            : 0;
+          const { type } = origElement;
+          const keepAspectRatio =
+            (type === "image" ||
+              type === "rectangle" ||
+              type === "ellipse" ||
+              type === "diamond") &&
+            origElement[property] > 0 &&
+            origElement[otherProperty] > 0 &&
+            !getBoundTextElement(latestElement, elementsMap);
 
-          // Apply all minimums through the edited axis to preserve the ratio.
-          const nextSize = keepAspectRatio
-            ? Math.max(
-                MIN_WIDTH_OR_HEIGHT,
-                MIN_WIDTH_OR_HEIGHT / ratio,
-                minTextSize,
-                nextValue,
-              )
-            : Math.max(MIN_WIDTH_OR_HEIGHT, Math.round(nextValue));
-          const nextOtherSize = keepAspectRatio
-            ? nextSize * ratio
-            : Math.max(MIN_WIDTH_OR_HEIGHT, originalOtherSize);
+          const requestedSize = Math.max(0, nextValue);
+          let nextSize = Math.max(
+            MIN_WIDTH_OR_HEIGHT,
+            shouldChangeByStepSize
+              ? getStepSizedValue(requestedSize, STEP_SIZE)
+              : Math.round(requestedSize),
+          );
+          let nextOtherSize = Math.max(
+            MIN_WIDTH_OR_HEIGHT,
+            latestElement[otherProperty],
+          );
 
-          if (!Number.isFinite(nextSize) || !Number.isFinite(nextOtherSize)) {
-            continue;
+          if (keepAspectRatio) {
+            const ratio = origElement[otherProperty] / origElement[property];
+            // Apply both minimum dimensions through the edited axis.
+            nextSize = Math.max(
+              MIN_WIDTH_OR_HEIGHT,
+              MIN_WIDTH_OR_HEIGHT / ratio,
+              requestedSize,
+            );
+            nextOtherSize = nextSize * ratio;
+            if (!Number.isFinite(nextSize) || !Number.isFinite(nextOtherSize)) {
+              continue;
+            }
+            resizedProportionally = true;
           }
 
           resizeSingleElement(
@@ -318,7 +327,6 @@ const handleDimensionChange: DragInputCallbackType<
             {
               shouldInformMutation: false,
               shouldMaintainAspectRatio: keepAspectRatio,
-              shouldConstrainToBoundText: true,
               renderEnvironment: app.renderEnvironment,
             },
           );
@@ -344,15 +352,17 @@ const handleDimensionChange: DragInputCallbackType<
       }
     }
 
-    setInputValue(
-      getDimensionValue(
-        getDimensionSizes(
-          atomicUnits,
-          scene.getNonDeletedElementsMap(),
-          property,
+    if (resizedProportionally) {
+      setInputValue(
+        getDimensionValue(
+          getDimensionSizes(
+            atomicUnits,
+            scene.getNonDeletedElementsMap(),
+            property,
+          ),
         ),
-      ),
-    );
+      );
+    }
     scene.triggerUpdate();
 
     return;

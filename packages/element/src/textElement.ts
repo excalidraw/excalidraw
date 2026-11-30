@@ -3,7 +3,6 @@ import {
   ARROW_LABEL_WIDTH_FRACTION,
   BOUND_TEXT_PADDING,
   DEFAULT_FONT_SIZE,
-  MIN_FONT_SIZE,
   STICKY_NOTE_BODY_INSET_Y,
   STICKY_NOTE_PADDING,
   TEXT_ALIGN,
@@ -13,12 +12,7 @@ import {
   invariant,
 } from "@excalidraw/common";
 
-import {
-  isCloseTo,
-  pointFrom,
-  pointRotateRads,
-  type Radians,
-} from "@excalidraw/math";
+import { pointFrom, pointRotateRads, type Radians } from "@excalidraw/math";
 
 import type { ExtractSetType } from "@excalidraw/common/utility-types";
 
@@ -27,10 +21,7 @@ import {
   updateOriginalContainerCache,
 } from "./containerCache";
 import { LinearElementEditor } from "./linearElementEditor";
-import {
-  findProportionalSizeToFit,
-  getPositionAfterHeightChange,
-} from "./sizeHelpers";
+import { getPositionAfterHeightChange } from "./sizeHelpers";
 
 import { updateStickyNoteLayout } from "./stickyNote";
 import { measureText } from "./textMeasurements";
@@ -170,161 +161,6 @@ export const redrawTextBoundingBox = (
   scene.mutateElement(textElement, boundTextUpdates);
 };
 
-const measureBoundText = (
-  container: ExcalidrawElement,
-  textElement: ExcalidrawTextElementWithContainer,
-  renderEnvironment?: RenderEnvironment,
-) => {
-  const font = getFontString(textElement);
-  const text = wrapText(
-    textElement.originalText,
-    font,
-    getBoundTextMaxWidth(container, textElement),
-    renderEnvironment,
-  );
-  return {
-    text,
-    ...measureText(text, font, textElement.lineHeight, renderEnvironment),
-  };
-};
-
-export const fitBoundTextInProportionalResize = (
-  container: ExcalidrawElement,
-  originalContainer: ExcalidrawElement,
-  textElement: ExcalidrawTextElementWithContainer,
-  renderEnvironment?: RenderEnvironment,
-) => {
-  const originalTextWidth = getBoundTextMaxWidth(
-    originalContainer,
-    textElement,
-  );
-  const fontSizeAtWidth = (width: number) => {
-    const scale =
-      isArrowElement(originalContainer) || originalTextWidth <= 0
-        ? width / originalContainer.width
-        : getBoundTextMaxWidth({ ...container, width }, textElement) /
-          originalTextWidth;
-    return Math.max(MIN_FONT_SIZE, textElement.fontSize * scale);
-  };
-  const initialFontSize = fontSizeAtWidth(container.width);
-  if (!Number.isFinite(initialFontSize)) {
-    return null;
-  }
-  if (
-    !textElement.text ||
-    !isValidTextContainer(container) ||
-    isArrowElement(container) ||
-    isStickyNoteElement(container)
-  ) {
-    return {
-      width: container.width,
-      height: container.height,
-      fontSize: initialFontSize,
-    };
-  }
-
-  // Negative inner widths disable wrapping. Start with room for the padding
-  // so the first measurement can wrap the label, even for a tiny Stats input.
-  const width = Math.max(
-    container.width,
-    computeContainerDimensionForBoundText(0, container.type),
-  );
-  const minimum = {
-    width,
-    height: container.height * (width / container.width),
-  };
-  const requestedFontSize = fontSizeAtWidth(minimum.width);
-  const initialContainer = { ...container, ...minimum };
-  const initialTextWidth = getBoundTextMaxWidth(initialContainer, textElement);
-  const initialTextHeight = getBoundTextMaxHeight(
-    initialContainer,
-    textElement,
-  );
-
-  const fits = (size: typeof minimum, fontSize: number) => {
-    const candidate = { ...container, ...size };
-    const metrics = measureBoundText(
-      candidate,
-      { ...textElement, fontSize },
-      renderEnvironment,
-    );
-    // Preserve the starting dimensions when they fit. Round the additional
-    // space needed by overflowing text as computeContainerDimensionForBoundText does.
-    return (
-      metrics.width <=
-        Math.max(
-          initialTextWidth,
-          Math.floor(getBoundTextMaxWidth(candidate, textElement)),
-        ) &&
-      metrics.height <=
-        Math.max(
-          initialTextHeight,
-          Math.floor(getBoundTextMaxHeight(candidate, textElement)),
-        )
-    );
-  };
-
-  if (fits(minimum, requestedFontSize)) {
-    return { ...minimum, fontSize: requestedFontSize };
-  }
-
-  // Scale the label from each candidate's inner width. The fitted width and
-  // font then keep the same ratio when the next edit uses them as its baseline.
-  if (
-    requestedFontSize > MIN_FONT_SIZE &&
-    minimum.width < originalContainer.width
-  ) {
-    // End at the same doubling bracket on repeated edits. An exact cap at
-    // the original width changes the search when rounded bounds skip a fit.
-    const originalScale = originalContainer.width / minimum.width;
-    const size = findProportionalSizeToFit(
-      minimum,
-      (candidate) => fits(candidate, fontSizeAtWidth(candidate.width)),
-      2 ** Math.ceil(Math.log2(originalScale)),
-    );
-    if (size && size.width <= originalContainer.width + 1e-6) {
-      // Keep an existing fit if the search only moved it by roundoff.
-      if (
-        isCloseTo(size.width, originalContainer.width, 1e-6) &&
-        isCloseTo(size.height, originalContainer.height, 1e-6) &&
-        fits(originalContainer, textElement.fontSize)
-      ) {
-        return {
-          width: originalContainer.width,
-          height: originalContainer.height,
-          fontSize: textElement.fontSize,
-        };
-      }
-      return { ...size, fontSize: fontSizeAtWidth(size.width) };
-    }
-  }
-
-  // If the proportional font cannot fit between the requested and original
-  // sizes, fit the font within the requested geometry. Only grow that geometry
-  // when the minimum font needs more room.
-  const size = findProportionalSizeToFit(minimum, (candidate) =>
-    fits(candidate, MIN_FONT_SIZE),
-  );
-  if (!size || size !== minimum) {
-    return size && { ...size, fontSize: MIN_FONT_SIZE };
-  }
-
-  let lower = MIN_FONT_SIZE;
-  let upper = requestedFontSize;
-  while (upper - lower > 1e-6) {
-    const fontSize = lower + (upper - lower) / 2;
-    if (fontSize === lower || fontSize === upper) {
-      break;
-    }
-    if (fits(size, fontSize)) {
-      lower = fontSize;
-    } else {
-      upper = fontSize;
-    }
-  }
-  return { ...size, fontSize: lower };
-};
-
 export const handleBindTextResize = (
   container: ExcalidrawElement,
   scene: Scene,
@@ -358,18 +194,27 @@ export const handleBindTextResize = (
     let text = textElement.text;
     let nextHeight = textElement.height;
     let nextWidth = textElement.width;
+    const maxWidth = getBoundTextMaxWidth(container, textElement);
     const maxHeight = getBoundTextMaxHeight(container, textElement);
     let containerHeight = container.height;
     if (
       shouldMaintainAspectRatio ||
       (transformHandleType !== "n" && transformHandleType !== "s")
     ) {
-      const metrics = measureBoundText(
-        container,
-        textElement,
+      if (text) {
+        text = wrapText(
+          textElement.originalText,
+          getFontString(textElement),
+          maxWidth,
+          renderEnvironment,
+        );
+      }
+      const metrics = measureText(
+        text,
+        getFontString(textElement),
+        textElement.lineHeight,
         renderEnvironment,
       );
-      text = metrics.text;
       nextHeight = metrics.height;
       nextWidth = metrics.width;
     }

@@ -34,9 +34,7 @@ import {
   getElementBounds,
 } from "./bounds";
 import { LinearElementEditor } from "./linearElementEditor";
-import { findProportionalSizeToFit } from "./sizeHelpers";
 import {
-  fitBoundTextInProportionalResize,
   getBoundTextElement,
   getBoundTextElementId,
   getContainerElement,
@@ -67,7 +65,6 @@ import {
 
 import { isInGroup } from "./groups";
 import {
-  getStickyNoteLayout,
   getStickyNoteMinSize,
   getStickyNoteResizeIntent,
   updateStickyNoteLayout,
@@ -763,13 +760,11 @@ export const resizeSingleElement = (
     shouldInformMutation = true,
     shouldMaintainAspectRatio = false,
     shouldResizeFromCenter = false,
-    shouldConstrainToBoundText = false,
     renderEnvironment,
   }: {
     shouldMaintainAspectRatio?: boolean;
     shouldResizeFromCenter?: boolean;
     shouldInformMutation?: boolean;
-    shouldConstrainToBoundText?: boolean;
     renderEnvironment?: RenderEnvironment;
   } = {},
 ) => {
@@ -796,22 +791,15 @@ export const resizeSingleElement = (
   const elementsMap = scene.getNonDeletedElementsMap();
   const boundTextElement = getBoundTextElement(latestElement, elementsMap);
   const isResizingStickyNote = isStickyNoteElement(latestElement);
-  const shouldFitStickyNote =
-    isResizingStickyNote &&
-    shouldMaintainAspectRatio &&
-    shouldConstrainToBoundText;
   let minSize: { width: number; height: number } | undefined;
   if (isResizingStickyNote) {
-    // When fitting proportionally, check the one-line minimum at each
-    // candidate's scaled font ceiling.
-    minSize =
-      boundTextElement && !shouldFitStickyNote
-        ? getStickyNoteMinSize({
-            fontSize:
-              boundTextElement.baseFontSize ?? boundTextElement.fontSize,
-            fontFamily: boundTextElement.fontFamily,
-          })
-        : { width: STICKY_NOTE_MIN_SIZE, height: STICKY_NOTE_MIN_SIZE };
+    // A note must fit one line at its label's font ceiling.
+    minSize = boundTextElement
+      ? getStickyNoteMinSize({
+          fontSize: boundTextElement.baseFontSize ?? boundTextElement.fontSize,
+          fontFamily: boundTextElement.fontFamily,
+        })
+      : { width: STICKY_NOTE_MIN_SIZE, height: STICKY_NOTE_MIN_SIZE };
   } else if (boundTextElement && !shouldMaintainAspectRatio) {
     minSize = {
       width: getApproxMinLineWidth(
@@ -840,53 +828,6 @@ export const resizeSingleElement = (
     }
   }
 
-  let stickyNoteResizeIntent:
-    | ReturnType<typeof getStickyNoteResizeIntent>
-    | undefined;
-  if (shouldFitStickyNote && boundTextElement) {
-    const getResizeIntent = (note: typeof latestElement) =>
-      getStickyNoteResizeIntent(note, originalElementsMap, handleDirection, {
-        proportional: true,
-        fromCenter: shouldResizeFromCenter,
-      });
-    // Fit the label at the ceiling that will be saved for the fitted size.
-    const fittedSize = findProportionalSizeToFit(
-      { width: nextWidth, height: nextHeight },
-      (size) => {
-        const note = { ...latestElement, ...size };
-        const resizeIntent = getResizeIntent(note);
-        const minimum = getStickyNoteMinSize({
-          fontFamily: boundTextElement.fontFamily,
-          fontSize:
-            resizeIntent.baseFontSize ??
-            boundTextElement.baseFontSize ??
-            boundTextElement.fontSize,
-        });
-        if (size.width < minimum.width || size.height < minimum.height) {
-          return false;
-        }
-        const { container, text } = getStickyNoteLayout(
-          note,
-          boundTextElement,
-          { ...resizeIntent, renderEnvironment },
-        );
-        return (
-          container.height === size.height &&
-          (!text || text.width <= getBoundTextMaxWidth(note, boundTextElement))
-        );
-      },
-    );
-    if (!fittedSize) {
-      return;
-    }
-    nextWidth = fittedSize.width;
-    nextHeight = fittedSize.height;
-    stickyNoteResizeIntent = getResizeIntent({
-      ...latestElement,
-      ...fittedSize,
-    });
-  }
-
   let boundTextFont: { fontSize?: number } = {};
   if (boundTextElement && !isResizingStickyNote) {
     const stateOfBoundTextElementAtResize = originalElementsMap.get(
@@ -904,34 +845,17 @@ export const resizeSingleElement = (
         height: nextHeight,
       };
 
-      if (shouldConstrainToBoundText) {
-        // Reserve room for the label before moving the corner, since text
-        // layout can otherwise grow the container along just one axis.
-        const fittedSize = fitBoundTextInProportionalResize(
-          updatedElement,
-          origElement,
-          stateOfBoundTextElementAtResize ?? boundTextElement,
-          renderEnvironment,
-        );
-        if (!fittedSize) {
-          return;
-        }
-        boundTextFont = { fontSize: fittedSize.fontSize };
-        nextWidth = fittedSize.width;
-        nextHeight = fittedSize.height;
-      } else {
-        const nextFont = measureFontSizeFromWidth(
-          boundTextElement,
-          elementsMap,
-          getBoundTextMaxWidth(updatedElement, boundTextElement),
-        );
-        if (nextFont === null) {
-          return;
-        }
-        boundTextFont = {
-          fontSize: nextFont.size,
-        };
+      const nextFont = measureFontSizeFromWidth(
+        boundTextElement,
+        elementsMap,
+        getBoundTextMaxWidth(updatedElement, boundTextElement),
+      );
+      if (nextFont === null) {
+        return;
       }
+      boundTextFont = {
+        fontSize: nextFont.size,
+      };
     }
   }
 
@@ -1006,8 +930,7 @@ export const resizeSingleElement = (
   if (
     isArrowElement(latestElement) &&
     boundTextElement &&
-    shouldMaintainAspectRatio &&
-    !shouldConstrainToBoundText
+    shouldMaintainAspectRatio
   ) {
     const fontSize =
       (Math.abs(nextWidth) / latestElement.width) * boundTextElement.fontSize;
@@ -1056,16 +979,15 @@ export const resizeSingleElement = (
 
     if (isStickyNoteElement(latestElement)) {
       updateStickyNoteLayout(latestElement, scene, {
-        ...(stickyNoteResizeIntent ??
-          getStickyNoteResizeIntent(
-            latestElement,
-            originalElementsMap,
-            handleDirection,
-            {
-              proportional: shouldMaintainAspectRatio,
-              fromCenter: shouldResizeFromCenter,
-            },
-          )),
+        ...getStickyNoteResizeIntent(
+          latestElement,
+          originalElementsMap,
+          handleDirection,
+          {
+            proportional: shouldMaintainAspectRatio,
+            fromCenter: shouldResizeFromCenter,
+          },
+        ),
         // the arrow pass below is this function's — keep it single
         bindings: false,
         renderEnvironment,

@@ -3,17 +3,16 @@ import { act, fireEvent, queryByTestId } from "@testing-library/react";
 import React from "react";
 import { vi } from "vitest";
 
-import { MIN_FONT_SIZE, setDateTimeForTests, reseed } from "@excalidraw/common";
-
-import { isInGroup } from "@excalidraw/element";
-
-import { isTextElement } from "@excalidraw/element";
+import { setDateTimeForTests, reseed } from "@excalidraw/common";
 
 import {
-  getBoundTextElement,
-  getBoundTextMaxHeight,
-  getBoundTextMaxWidth,
-} from "@excalidraw/element/textElement";
+  handleBindTextResize,
+  isInGroup,
+  isStickyNoteElement,
+  isTextElement,
+  setCustomTextMetricsProvider,
+  updateStickyNoteLayout,
+} from "@excalidraw/element";
 
 import type { Degrees } from "@excalidraw/math";
 
@@ -659,196 +658,55 @@ describe("stats for multiple elements", () => {
     expect(width.value).toBe("Mixed");
   });
 
-  it.each(["W", "H"])(
-    "should clamp text at the minimum font size when editing %s in a mixed selection",
-    (label) => {
-      const text = API.createElement({
-        type: "text",
-        text: "Hello!",
-        fontSize: 17,
-        width: 163.38,
-        height: 47.64,
-      });
-      const rectangle = API.createElement({ x: 300, width: 80, height: 80 });
-      const minScale = MIN_FONT_SIZE / text.fontSize;
-      const minWidth = text.width * minScale;
-      const minHeight = text.height * minScale;
-
-      API.setElements([text, rectangle]);
-      API.setSelectedElements([text, rectangle]);
-
-      const dimension = UI.queryStatsProperty(label)?.querySelector(
-        ".drag-input",
-      ) as HTMLInputElement;
-
-      UI.updateInput(dimension, "1");
-
-      expect(text.fontSize).toBeCloseTo(MIN_FONT_SIZE);
-      expect(text.width).toBeCloseTo(minWidth);
-      expect(text.height).toBeCloseTo(minHeight);
-      expect(rectangle).toMatchObject({ width: 1, height: 1 });
-      expect(dimension.value).toBe("Mixed");
-    },
-  );
+  const longLabel = "One two three four five six seven eight nine ten "
+    .repeat(11)
+    .trim();
 
   it.each([
     {
-      originalWidth: 100,
-      originalHeight: 50,
-      axis: "W",
-      inputSize: 12,
-      expectedWidth: 24,
-      expectedHeight: 12,
-      expectedFontSize: MIN_FONT_SIZE,
-    },
-    {
-      originalWidth: 200,
-      originalHeight: 50,
-      axis: "W",
-      inputSize: 50,
-      expectedWidth: 76,
-      expectedHeight: 19,
-      expectedFontSize: 20 * (66 / 190),
-    },
-    {
-      originalWidth: 50,
-      originalHeight: 36,
-      axis: "W",
-      inputSize: 19,
-      expectedWidth: 400 / 9,
-      expectedHeight: 32,
-      expectedFontSize: 20 * ((400 / 9 - 10) / 40),
-    },
-    {
-      originalWidth: 40,
-      originalHeight: 100,
-      axis: "H",
-      inputSize: 20,
-      expectedWidth: 20,
-      expectedHeight: 50,
-      expectedFontSize: MIN_FONT_SIZE,
-    },
-    {
-      originalWidth: 50,
-      originalHeight: 200,
-      axis: "W",
-      inputSize: 100,
-      label: Array(7).fill("A").join("\n"),
-      expectedWidth: 100,
-      expectedHeight: 400,
-      expectedFontSize: (400 - 10) / (7 * 1.25),
-      otherSize: { width: 150, height: 1 },
-      expectedOtherSize: { width: 150, height: 1 },
-    },
-  ])(
-    "should fit a bound label proportionally when setting $axis to $inputSize twice",
-    ({
-      originalWidth,
-      originalHeight,
-      axis,
-      inputSize,
-      label = "A",
-      expectedWidth,
-      expectedHeight,
-      expectedFontSize,
-      otherSize = { width: 80, height: 80 },
-      expectedOtherSize = { width: inputSize, height: inputSize },
-    }) => {
-      const container = API.createElement({
-        type: "rectangle",
-        width: originalWidth,
-        height: originalHeight,
-      });
-      const text = API.createElement({
-        type: "text",
-        text: label,
-        fontSize: 20,
-        containerId: container.id,
-      });
-      h.app.scene.mutateElement(container, {
-        boundElements: [{ type: "text", id: text.id }],
-      });
-      const rectangle = API.createElement({ x: 300, ...otherSize });
-
-      API.setElements([container, text, rectangle]);
-      API.setSelectedElements([container, rectangle]);
-
-      const dimension = UI.queryStatsProperty(axis)?.querySelector(
-        ".drag-input",
-      ) as HTMLInputElement;
-
-      UI.updateInput(dimension, String(inputSize));
-
-      expect(rectangle).toMatchObject(expectedOtherSize);
-      expect(dimension.value).toBe("Mixed");
-
-      const fittedWidth = container.width;
-      const fittedHeight = container.height;
-      const fittedFontSize = text.fontSize;
-
-      UI.updateInput(dimension, String(inputSize));
-
-      expect(container.width).toBe(fittedWidth);
-      expect(container.height).toBe(fittedHeight);
-      expect(text.fontSize).toBe(fittedFontSize);
-      expect(container.width).toBeCloseTo(expectedWidth);
-      expect(container.height).toBeCloseTo(expectedHeight);
-      expect(text.fontSize).toBeCloseTo(expectedFontSize);
-      const boundText = getBoundTextElement(
-        container,
-        h.app.scene.getNonDeletedElementsMap(),
-      )!;
-      expect(boundText.width).toBeLessThanOrEqual(
-        getBoundTextMaxWidth(container, boundText),
-      );
-      expect(boundText.height).toBeLessThanOrEqual(
-        getBoundTextMaxHeight(container, boundText),
-      );
-    },
-  );
-
-  it.each([
-    {
-      name: "rectangle with a multi-word label",
+      name: "a rectangle with a long label",
       type: "rectangle",
-      label: "A long rectangle label here",
-      expectedWidth: 20,
+      size: { width: 200, height: 900 },
+      label: longLabel,
+      fontCeiling: 20,
+      requestedWidth: 1,
+      expectedContainer: { width: 20, height: 10735 },
+      expectedText: { fontSize: 20, baseFontSize: null },
     },
     {
-      name: "sticky note with a wrapping label",
+      name: "a sticky note with a long label",
       type: "stickynote",
-      label: "A".repeat(220),
-      expectedWidth: 104,
+      size: { width: 200, height: 900 },
+      label: longLabel,
+      fontCeiling: 20,
+      requestedWidth: 1,
+      expectedContainer: { width: 75, height: 2252, baseHeight: 900 },
+      expectedText: { fontSize: 16, baseFontSize: 20 },
     },
     {
-      name: "sticky note with a label that sets the minimum width",
+      name: "a sticky note whose label renders below its font ceiling",
       type: "stickynote",
-      label: "A".repeat(190),
-      expectedWidth: 102,
-    },
-    // At the 16px font floor, 35 lines need 700px plus the note's body inset.
-    {
-      name: "sticky note with a long label",
-      type: "stickynote",
-      label: "A".repeat(450),
-      expectedWidth: 752 / 4.5,
-    },
-    // The rectangle fits 200 lines of 4 glyphs at 260px, including padding.
-    {
-      name: "rectangle with a long label",
-      type: "rectangle",
-      label: "A".repeat(800),
-      expectedWidth: 260 / 4.5,
+      size: { width: 100, height: 100 },
+      label: "A",
+      fontCeiling: 100,
+      requestedWidth: 120,
+      expectedContainer: { width: 157, height: 100, baseHeight: 100 },
+      expectedText: { fontSize: 38, baseFontSize: 100 },
     },
   ] as const)(
-    "should shrink a tall $name proportionally when setting W to 1 twice",
-    ({ type, label, expectedWidth }) => {
-      const originalWidth = 200;
-      const originalHeight = 900;
+    "should keep the existing width resize for $name in a mixed selection",
+    ({
+      type,
+      size,
+      label,
+      fontCeiling,
+      requestedWidth,
+      expectedContainer,
+      expectedText,
+    }) => {
       const container = API.createElement({
         type,
-        width: originalWidth,
-        height: originalHeight,
+        ...size,
       });
       const text = API.createElement({
         type: "text",
@@ -856,55 +714,54 @@ describe("stats for multiple elements", () => {
         fontSize: 20,
         containerId: container.id,
       });
-      h.app.scene.mutateElement(container, {
-        boundElements: [{ type: "text", id: text.id }],
-      });
-      const rectangle = API.createElement({ x: 300, width: 80, height: 80 });
+      const rectangle = API.createElement({ x: 600, width: 80, height: 40 });
 
       API.setElements([container, text, rectangle]);
-      API.setSelectedElements([container, rectangle]);
+      const { scene, renderEnvironment } = h.app;
+      setCustomTextMetricsProvider({
+        getLineWidth: (line, font) => line.length * parseFloat(font) * 0.5,
+      });
+      try {
+        act(() => {
+          scene.mutateElement(container, {
+            boundElements: [{ type: "text", id: text.id }],
+          });
+          if (isStickyNoteElement(container)) {
+            updateStickyNoteLayout(container, scene, {
+              baseFontSize: fontCeiling,
+              renderEnvironment,
+            });
+          } else {
+            handleBindTextResize(
+              container,
+              scene,
+              "se",
+              true,
+              false,
+              false,
+              renderEnvironment,
+            );
+          }
+        });
+        if (fontCeiling === 100) {
+          expect(text.baseFontSize).toBe(fontCeiling);
+          expect(text.fontSize).toBeLessThan(fontCeiling);
+        }
+        expect(container).toMatchObject(size);
 
-      const width = UI.queryStatsProperty("W")?.querySelector(
-        ".drag-input",
-      ) as HTMLInputElement;
-      UI.updateInput(width, "1");
+        API.setSelectedElements([container, rectangle]);
+        const width = UI.queryStatsProperty("W")?.querySelector(
+          ".drag-input",
+        ) as HTMLInputElement;
+        UI.updateInput(width, String(requestedWidth));
 
-      const fittedWidth = container.width;
-      const fittedHeight = container.height;
-      const fittedFontSize = text.fontSize;
-      const fittedBaseFontSize = text.baseFontSize;
-
-      if (type === "stickynote") {
-        expect(fittedBaseFontSize).toBeCloseTo(
-          20 * (fittedWidth / originalWidth),
-          6,
-        );
+        expect(container).toMatchObject(expectedContainer);
+        expect(text).toMatchObject(expectedText);
+        expect(rectangle.width / rectangle.height).toBe(2);
+        expect(width.value).toBe("Mixed");
+      } finally {
+        setCustomTextMetricsProvider(undefined);
       }
-      expect(width.value).toBe("Mixed");
-      UI.updateInput(width, "1");
-
-      expect(container.width).toBeCloseTo(fittedWidth, 6);
-      expect(container.height).toBeCloseTo(fittedHeight, 6);
-      expect(text.fontSize).toBeCloseTo(fittedFontSize, 6);
-      expect(text.baseFontSize).toBe(fittedBaseFontSize);
-      expect(container.height).toBeCloseTo(
-        container.width * (originalHeight / originalWidth),
-      );
-      expect(container.width).toBeCloseTo(expectedWidth);
-      const boundText = getBoundTextElement(
-        container,
-        h.app.scene.getNonDeletedElementsMap(),
-      )!;
-      expect(boundText.originalText).toBe(label);
-      expect(boundText.text).toContain("\n");
-      expect(boundText.width).toBeLessThanOrEqual(
-        getBoundTextMaxWidth(container, boundText),
-      );
-      expect(boundText.height).toBeLessThanOrEqual(
-        getBoundTextMaxHeight(container, boundText),
-      );
-      expect(rectangle).toMatchObject({ width: 1, height: 1 });
-      expect(width.value).toBe("Mixed");
     },
   );
 
@@ -932,7 +789,6 @@ describe("stats for multiple elements", () => {
 
     const text = h.elements.find((el) => el.type === "text");
     const rectangle = h.elements.find((el) => el.type === "rectangle");
-    const textAspectRatio = text!.width / text!.height;
 
     API.setAppState({
       selectedElementIds: h.elements.reduce((acc, el) => {
@@ -970,8 +826,7 @@ describe("stats for multiple elements", () => {
 
     expect(rectangle?.width).toBe(200);
     expect(frame.width).toBe(200);
-    expect(text?.width).toBeCloseTo(200);
-    expect(text?.height).toBeCloseTo(200 / textAspectRatio);
+    expect(text?.width).toBe(200);
 
     UI.updateInput(angle, "40");
 
