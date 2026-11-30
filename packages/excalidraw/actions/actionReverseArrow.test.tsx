@@ -42,8 +42,10 @@ describe("reverse arrow direction", () => {
     expect(reversed.y).toBe(20);
     expect(reversed.points[0]).toEqual(pointFrom(0, 0));
     expect(globalPoints(reversed)).toEqual([...globalPoints(arrow)].reverse());
-    expect(reversed.startArrowhead).toBe("triangle");
-    expect(reversed.endArrowhead).toBe(null);
+    // the arrowheads stay on the start and end, so the head is now drawn at
+    // the other end of the line
+    expect(reversed.startArrowhead).toBe(null);
+    expect(reversed.endArrowhead).toBe("triangle");
   });
 
   it("swaps the bindings with the ends", () => {

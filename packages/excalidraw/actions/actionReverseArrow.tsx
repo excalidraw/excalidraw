@@ -25,8 +25,9 @@ import { register } from "./register";
 
 /**
  * Flips an arrow end for end: the start becomes the end, so it points the other
- * way. The drawn line stays where it is — only its direction changes — and the
- * arrowheads and bindings travel with their ends.
+ * way. The drawn line stays where it is and the bindings travel with their
+ * ends, while the arrowheads stay on the start and end — so the head moves to
+ * the other end of the line.
  */
 export const reverseArrow = <T extends ExcalidrawArrowElement>(
   element: T,
@@ -50,8 +51,6 @@ export const reverseArrow = <T extends ExcalidrawArrowElement>(
     points,
     startBinding: element.endBinding,
     endBinding: element.startBinding,
-    startArrowhead: element.endArrowhead,
-    endArrowhead: element.startArrowhead,
   };
 
   if (isElbowArrow(element)) {
