@@ -2071,6 +2071,7 @@ export const actionChangeArrowProperties = register({
       <div className="selected-shape-actions">
         {renderAction("changeArrowhead")}
         {renderAction("changeArrowType")}
+        {renderAction("changeArrowFlow")}
       </div>
     );
   },

@@ -9,6 +9,7 @@ import { API } from "../tests/helpers/api";
 import { act, render } from "../tests/test-utils";
 
 import { actionChangeArrowFlow } from "./actionArrowFlow";
+import { actionCopyStyles, actionPasteStyles } from "./actionStyles";
 
 import type { ArrowFlowUpdate } from "./actionArrowFlow";
 
@@ -90,6 +91,28 @@ describe("arrow flow", () => {
 
       setFlow({ direction: "none" });
       expect(flowOf(arrow)).toBe(null);
+    });
+
+    it("is carried over by copy and paste styles", () => {
+      const source = API.createElement({ type: "arrow" });
+      const target = API.createElement({ type: "arrow" });
+      const plain = API.createElement({ type: "arrow" });
+      API.setElements([source, target, plain]);
+
+      API.setSelectedElements([source]);
+      setFlow({ direction: "backward" });
+      setFlow({ speed: "slow" });
+      API.executeAction(actionCopyStyles);
+      API.setSelectedElements([target]);
+      API.executeAction(actionPasteStyles);
+      expect(flowOf(target)).toEqual({ direction: "backward", speed: "slow" });
+
+      // pasting a still arrow's style stops the flow
+      API.setSelectedElements([plain]);
+      API.executeAction(actionCopyStyles);
+      API.setSelectedElements([target]);
+      API.executeAction(actionPasteStyles);
+      expect(flowOf(target)).toBe(null);
     });
 
     it("picking a speed on a still arrow starts it moving forward", () => {

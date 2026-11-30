@@ -404,7 +404,6 @@ const CombinedArrowProperties = ({
             onClose={() => {}}
           >
             {renderAction("changeArrowProperties")}
-            {predicates.arrowFlow && renderAction("changeArrowFlow")}
           </PropertiesPopover>
         )}
       </Popover.Root>

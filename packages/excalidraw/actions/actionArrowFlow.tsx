@@ -72,7 +72,11 @@ export const actionChangeArrowFlow = register<ArrowFlowUpdate>({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
-  PanelComponent: ({ elements, updateData, app }) => {
+  PanelComponent: ({ elements, appState, updateData, app }) => {
+    // a flow is set on arrows already drawn, not on the arrow tool
+    if (!app.scene.getSelectedElements(appState).some(isArrowElement)) {
+      return null;
+    }
     const direction = getFormValue<FlowChoice | null>(
       elements,
       app,
