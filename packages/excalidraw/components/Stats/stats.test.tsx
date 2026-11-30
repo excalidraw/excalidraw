@@ -566,15 +566,90 @@ describe("stats for multiple elements", () => {
     ) as HTMLInputElement;
     expect(angle.value).toBe("0");
 
+    const ratios = h.elements.map((el) => el.width / el.height);
+
     UI.updateInput(width, "250");
-    h.elements.forEach((el) => {
+    h.elements.forEach((el, i) => {
       expect(el.width).toBe(250);
+      expect(el.height).toBeCloseTo(250 / ratios[i]);
     });
 
     UI.updateInput(height, "450");
-    h.elements.forEach((el) => {
+    h.elements.forEach((el, i) => {
       expect(el.height).toBe(450);
+      expect(el.width).toBeCloseTo(450 * ratios[i]);
     });
+  });
+
+  it("should resize each selected image proportionally from its top-left corner", () => {
+    const wideImage = API.createElement({
+      type: "image",
+      x: 20,
+      y: 30,
+      width: 100,
+      height: 50,
+    });
+    const tallImage = API.createElement({
+      type: "image",
+      x: 300,
+      y: 80,
+      width: 50,
+      height: 200,
+    });
+
+    API.setElements([wideImage, tallImage]);
+    API.setSelectedElements([wideImage, tallImage]);
+
+    const width = UI.queryStatsProperty("W")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    const height = UI.queryStatsProperty("H")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+    UI.updateInput(width, "200.5");
+    expect(wideImage).toMatchObject({
+      x: 20,
+      y: 30,
+      width: 200.5,
+      height: 100.25,
+    });
+    expect(tallImage).toMatchObject({
+      x: 300,
+      y: 80,
+      width: 200.5,
+      height: 802,
+    });
+
+    UI.updateInput(height, "60.5");
+    expect(wideImage).toMatchObject({
+      x: 20,
+      y: 30,
+      width: 121,
+      height: 60.5,
+    });
+    expect(tallImage).toMatchObject({
+      x: 300,
+      y: 80,
+      width: 15.125,
+      height: 60.5,
+    });
+  });
+
+  it("should preserve aspect ratios when a dimension is clamped to the minimum", () => {
+    const wideRectangle = API.createElement({ width: 100, height: 25 });
+    const tallRectangle = API.createElement({ x: 200, width: 20, height: 100 });
+
+    API.setElements([wideRectangle, tallRectangle]);
+    API.setSelectedElements([wideRectangle, tallRectangle]);
+
+    const width = UI.queryStatsProperty("W")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+    UI.updateInput(width, "1");
+    expect(wideRectangle).toMatchObject({ width: 4, height: 1 });
+    expect(tallRectangle).toMatchObject({ width: 1, height: 5 });
   });
 
   it("should display a property when one of the elements is editable for that property", async () => {
@@ -601,6 +676,7 @@ describe("stats for multiple elements", () => {
 
     const text = h.elements.find((el) => el.type === "text");
     const rectangle = h.elements.find((el) => el.type === "rectangle");
+    const textAspectRatio = text!.width / text!.height;
 
     API.setAppState({
       selectedElementIds: h.elements.reduce((acc, el) => {
@@ -638,7 +714,8 @@ describe("stats for multiple elements", () => {
 
     expect(rectangle?.width).toBe(200);
     expect(frame.width).toBe(200);
-    expect(text?.width).toBe(200);
+    expect(text?.width).toBeCloseTo(200);
+    expect(text?.height).toBeCloseTo(200 / textAspectRatio);
 
     UI.updateInput(angle, "40");
 

@@ -250,41 +250,42 @@ const handleDimensionChange: DragInputCallbackType<
           origElement &&
           isPropertyEditable(latestElement, property)
         ) {
-          let nextWidth =
-            property === "width" ? Math.max(0, nextValue) : latestElement.width;
-          if (property === "width") {
-            if (shouldChangeByStepSize) {
-              nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
-            } else {
-              nextWidth = Math.round(nextWidth);
-            }
-          }
+          const otherProperty = property === "width" ? "height" : "width";
+          const originalSize = origElement[property];
+          const originalOtherSize = origElement[otherProperty];
+          const keepAspectRatio = originalSize > 0 && originalOtherSize > 0;
+          const ratio = originalOtherSize / originalSize;
 
-          let nextHeight =
-            property === "height"
-              ? Math.max(0, nextValue)
-              : latestElement.height;
-          if (property === "height") {
-            if (shouldChangeByStepSize) {
-              nextHeight = getStepSizedValue(nextHeight, STEP_SIZE);
-            } else {
-              nextHeight = Math.round(nextHeight);
-            }
-          }
+          // Clamp both dimensions through the edited axis to preserve the ratio
+          // even when the other dimension reaches the minimum size.
+          const nextSize = keepAspectRatio
+            ? Math.max(
+                MIN_WIDTH_OR_HEIGHT,
+                MIN_WIDTH_OR_HEIGHT / ratio,
+                nextValue,
+              )
+            : Math.max(MIN_WIDTH_OR_HEIGHT, Math.round(nextValue));
+          const nextOtherSize = keepAspectRatio
+            ? nextSize * ratio
+            : Math.max(MIN_WIDTH_OR_HEIGHT, originalOtherSize);
 
-          nextWidth = Math.max(MIN_WIDTH_OR_HEIGHT, nextWidth);
-          nextHeight = Math.max(MIN_WIDTH_OR_HEIGHT, nextHeight);
+          if (!Number.isFinite(nextSize) || !Number.isFinite(nextOtherSize)) {
+            continue;
+          }
 
           resizeSingleElement(
-            nextWidth,
-            nextHeight,
+            property === "width" ? nextSize : nextOtherSize,
+            property === "height" ? nextSize : nextOtherSize,
             latestElement,
             origElement,
             originalElementsMap,
             scene,
-            property === "width" ? "e" : "s",
+            // The corner handle keeps an element's top-left corner anchored
+            // during a proportional resize.
+            keepAspectRatio ? "se" : property === "width" ? "e" : "s",
             {
               shouldInformMutation: false,
+              shouldMaintainAspectRatio: keepAspectRatio,
               renderEnvironment: app.renderEnvironment,
             },
           );
