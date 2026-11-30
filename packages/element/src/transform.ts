@@ -974,10 +974,17 @@ export const convertToExcalidrawElements = (
   // arrows unbound below, by what they were bound to: they still connect it
   // (e.g. they're framed with it)
   const unboundArrowIds = new Map<ExcalidrawElement["id"], string[]>();
+  const arrowTargets = new Map<string, string[]>();
   for (const arrow of scene.getNonDeletedElements()) {
     if (!isArrowElement(arrow)) {
       continue;
     }
+    arrowTargets.set(
+      arrow.id,
+      [arrow.startBinding, arrow.endBinding].flatMap((binding) =>
+        binding ? [binding.elementId] : [],
+      ),
+    );
     // users can't (re)bind an end given (e.g. by a layout engine) beyond the
     // binding area of what it's bound to, so don't leave it bound there,
     // unless it just falls short of it: then extend it onto it. Decide for
@@ -1156,6 +1163,9 @@ export const convertToExcalidrawElements = (
       throw new Error(`Excalidraw element with id ${id} doesn't exist`);
     }
     const childrenElements: ExcalidrawElement[] = [];
+    const childIds = new Set(
+      element.children.map((id) => oldToNewElementIdMap.get(id)),
+    );
 
     element.children.forEach((id) => {
       const newElementId = oldToNewElementIdMap.get(id);
@@ -1178,6 +1188,14 @@ export const convertToExcalidrawElements = (
           throw new Error(
             `Bound element with id ${boundElementId} doesn't exist`,
           );
+        }
+        // An inferred connector can cross frame boundaries. Explicit children
+        // still belong to the frame regardless of what they connect to.
+        if (
+          !childIds.has(ele.id) &&
+          arrowTargets.get(ele.id)?.some((target) => !childIds.has(target))
+        ) {
+          return;
         }
         Object.assign(ele, { frameId: frame.id });
         childrenElements.push(ele);
