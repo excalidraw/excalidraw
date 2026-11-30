@@ -510,17 +510,19 @@ export const getElbowDragEnclosingIds = (
   elementsMap: NonDeletedSceneElementsMap,
   zoom: AppState["zoom"],
 ): readonly ExcalidrawBindableElement["id"][] | null => {
+  const candidates = getEnclosingBindableElements(point, elements, elementsMap);
+  // PERF: Skip the hit test below when nothing encloses the point (e.g. a
+  // gesture starting on empty canvas)
+  if (candidates.length === 0) {
+    return null;
+  }
   const startElement = draggedBinding
     ? elementsMap.get(draggedBinding.elementId)
     : getHoveredElementForBinding(point, elements, elementsMap, zoom);
   if (!startElement || !isBindableElement(startElement)) {
     return null;
   }
-  const enclosing = getEnclosingBindableElements(
-    point,
-    elements,
-    elementsMap,
-  ).filter((element) =>
+  const enclosing = candidates.filter((element) =>
     element.id === startElement.id
       ? draggedBinding?.mode !== "orbit"
       : isBindableElementInsideOtherBindable(
