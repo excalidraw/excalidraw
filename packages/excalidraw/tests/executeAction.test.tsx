@@ -17,7 +17,6 @@ import {
   waitFor,
 } from "./test-utils";
 
-import type { Action, ActionName } from "../actions/types";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "../types";
 
 unmountComponent();
@@ -69,16 +68,14 @@ describe("excalidrawAPI.executeAction()", () => {
     }));
     const excalidrawAPI = await renderWithAPI();
     excalidrawAPI.registerAction({
-      name: "hostAction" as ActionName,
+      name: "hostAction",
       label: "Host action",
       trackEvent: false,
       perform,
-    } as Action);
+    });
 
     act(() => {
-      expect(
-        excalidrawAPI.executeAction("hostAction" as ActionName, { foo: 1 }),
-      ).toBe(true);
+      expect(excalidrawAPI.executeAction("hostAction", { foo: 1 })).toBe(true);
     });
 
     expect(perform).toHaveBeenCalledTimes(1);
@@ -88,9 +85,10 @@ describe("excalidrawAPI.executeAction()", () => {
   it("returns false for an unregistered action", async () => {
     const excalidrawAPI = await renderWithAPI();
 
-    expect(excalidrawAPI.executeAction("doesNotExist" as ActionName)).toBe(
-      false,
-    );
+    expect(excalidrawAPI.executeAction("doesNotExist")).toBe(false);
+    // not mistaken for `Object.prototype` members
+    expect(excalidrawAPI.executeAction("toString")).toBe(false);
+    expect(excalidrawAPI.executeAction("constructor")).toBe(false);
   });
 
   it("runs while the editor is non-interactive", async () => {

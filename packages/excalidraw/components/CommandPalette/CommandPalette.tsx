@@ -76,7 +76,7 @@ import type { CommandPaletteItem } from "./types";
 import type { ToolbarToolType } from "../Tools";
 import type { AppProps, AppState, LibraryItem, UIAppState } from "../../types";
 import type { ShortcutName } from "../../actions/shortcuts";
-import type { ActionName } from "../../actions/types";
+import type { ActionName, BuiltinActionName } from "../../actions/types";
 
 /**
  * A palette item, internally. Items made from actions carry the action's
@@ -99,7 +99,7 @@ const isSameCommand = (
  * Element commands the palette only offers with a selection, because their
  * actions don't check for one themselves (they have no predicate).
  */
-const SELECTION_COMMANDS = new Set<ActionName>([
+const SELECTION_COMMANDS = new Set<BuiltinActionName>([
   "cut",
   "copy",
   "deleteSelectedElements",
@@ -287,9 +287,12 @@ function CommandPaletteInner({
     let commandsFromActions: PaletteItem[] = [];
 
     const actionToCommand = (
-      name: ActionName,
+      name: BuiltinActionName,
       category: string,
-      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
+      transformer?: (
+        command: PaletteItem,
+        name: BuiltinActionName,
+      ) => PaletteItem,
     ): PaletteItem | null => {
       const meta = commands.getMeta(name);
       if (!meta) {
@@ -314,9 +317,12 @@ function CommandPaletteInner({
     };
 
     const actionsToCommands = (
-      names: readonly ActionName[],
+      names: readonly BuiltinActionName[],
       category: string,
-      transformer?: (command: PaletteItem, name: ActionName) => PaletteItem,
+      transformer?: (
+        command: PaletteItem,
+        name: BuiltinActionName,
+      ) => PaletteItem,
     ) =>
       names
         .map((name) => actionToCommand(name, category, transformer))

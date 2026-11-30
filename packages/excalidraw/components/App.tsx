@@ -766,7 +766,7 @@ class App extends React.Component<AppProps, AppState> {
         this.actionManager.registerAction(action);
       },
       executeAction: (name, data) => {
-        const action = this.actionManager.actions[name];
+        const action = this.actionManager.getAction(name);
         if (!action) {
           return false;
         }

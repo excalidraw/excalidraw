@@ -58,7 +58,7 @@ import {
 
 import type { ColorTarget } from "../actions/colorTargets";
 
-import type { ActionName } from "../actions/types";
+import type { BuiltinActionName } from "../actions/types";
 import type {
   AppClassProperties,
   AppState,
@@ -136,7 +136,7 @@ export const getFormValue = function <T extends Primitive>(
  */
 export type PropertyDescriptor<TValue, TData = TValue, TMeta = undefined> = {
   /** the command writing the property */
-  action: ActionName;
+  action: BuiltinActionName;
   /** `null` when the targeted elements have no common value (mixed) */
   getValue: (ctx: PropertyContext) => TValue | null;
   /** the values the property accepts, if it's an enumeration */

@@ -64,7 +64,7 @@ import {
   VerticalAlignControl,
 } from "./TextControls";
 
-import type { ActionName, PanelControl } from "../../actions/types";
+import type { BuiltinActionName, PanelControl } from "../../actions/types";
 
 export * from "./ArrowControls";
 export * from "./CanvasControls";
@@ -79,7 +79,9 @@ export * from "./TextControls";
  * The default UI control of each action, rendered by the (deprecated)
  * `ActionManager#renderAction()` compatibility path.
  */
-export const defaultPanelControls: Partial<Record<ActionName, PanelControl>> = {
+export const defaultPanelControls: Partial<
+  Record<BuiltinActionName, PanelControl>
+> = {
   // colors
   changeStrokeColor: StrokeColorControl,
   changeBackgroundColor: BackgroundColorControl,

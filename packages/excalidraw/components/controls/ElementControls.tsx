@@ -36,7 +36,7 @@ import {
   polygonIcon,
 } from "../icons";
 
-import type { ActionName } from "../../actions/types";
+import type { BuiltinActionName } from "../../actions/types";
 import type { JSX } from "react";
 
 // -----------------------------------------------------------------------------
@@ -48,7 +48,7 @@ const ZIndexButton = ({
   icon,
   title,
 }: {
-  name: ActionName;
+  name: BuiltinActionName;
   icon: JSX.Element;
   title: string;
 }) => {
@@ -118,7 +118,7 @@ const SelectionCommandButton = ({
   label,
   shortcut,
 }: {
-  name: ActionName;
+  name: BuiltinActionName;
   icon: JSX.Element;
   label: string;
   shortcut?: string;
@@ -242,7 +242,7 @@ const SelectionActionButton = ({
   title,
   label,
 }: {
-  name: ActionName;
+  name: BuiltinActionName;
   icon: JSX.Element;
   title: string;
   label: string;

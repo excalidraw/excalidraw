@@ -1,12 +1,14 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { useApp, useExcalidrawActionManager } from "../components/App.context";
 import { useUIAppState } from "../context/ui-appState";
+import { actions as builtinActions } from "../actions/register";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { t } from "../i18n";
 
+import type { ActionManager } from "../actions/manager";
 import type { ShortcutName } from "../actions/shortcuts";
 import type { TranslationKeys } from "../i18n";
 import type { Action, ActionName, ActionSource } from "../actions/types";
@@ -24,11 +26,15 @@ export const getCommandLabel = (
   if (!action.label) {
     return "";
   }
-  return t(
-    (typeof action.label === "function"
+  const label =
+    typeof action.label === "function"
       ? action.label(elements, appState, app)
-      : action.label) as unknown as TranslationKeys,
-  );
+      : action.label;
+  // built-in labels are translation keys; host actions' labels may also be
+  // plain text, shown as-is
+  return builtinActions.includes(action)
+    ? t(label as unknown as TranslationKeys)
+    : t(label as unknown as TranslationKeys, null, label);
 };
 
 /**
@@ -84,6 +90,24 @@ export type Command<TData = any> = {
 };
 
 /**
+ * Re-renders when an action is registered: the host registers its actions
+ * through `excalidrawAPI`, which it only gets after the editor mounted.
+ */
+const useActionsVersion = (actionManager: ActionManager) => {
+  const [version, setVersion] = useState(actionManager.actionsVersion);
+
+  useEffect(() => {
+    const sync = () => setVersion(actionManager.actionsVersion);
+    const unsubscribe = actionManager.onActionsChange.on(sync);
+    // catch registrations between render and subscribing
+    sync();
+    return unsubscribe;
+  }, [actionManager]);
+
+  return version;
+};
+
+/**
  * Returns a function executing the command, without subscribing the component
  * to any editor state (for buttons that don't display the command's state).
  *
@@ -106,7 +130,7 @@ const executeCommand = (
   source: ActionSource | undefined,
 ) => {
   // look the action up at call time — it may have been re-registered
-  const action = actionManager.actions[name];
+  const action = actionManager.getAction(name);
   if (!action) {
     return;
   }
@@ -127,10 +151,11 @@ const executeCommand = (
 export const useCommands = () => {
   const app = useApp();
   const actionManager = useExcalidrawActionManager();
+  // a new resolver when actions are registered, so consumers update
+  const actionsVersion = useActionsVersion(actionManager);
 
   return useMemo(() => {
-    const getAction = (name: ActionName): Action | undefined =>
-      actionManager.actions[name];
+    const getAction = (name: ActionName) => actionManager.getAction(name);
 
     return {
       /** the command's static metadata, `null` when it isn't registered */
@@ -176,7 +201,8 @@ export const useCommands = () => {
         source?: ActionSource,
       ) => executeCommand(actionManager, name, data, source),
     };
-  }, [app, actionManager]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- actionsVersion: a new resolver when actions are registered
+  }, [app, actionManager, actionsVersion]);
 };
 
 export type Commands = ReturnType<typeof useCommands>;
@@ -195,8 +221,9 @@ export const useCommand = <TData = any>(name: ActionName): Command<TData> => {
   // PanelComponents, commands re-render with the editor UI and read
   // scene-derived values (predicate, dynamic label/icon) at render time
   const appState = useUIAppState();
+  useActionsVersion(actionManager);
 
-  const action = actionManager.actions[name] as Action<TData> | undefined;
+  const action = actionManager.getAction(name) as Action<TData> | undefined;
 
   const execute = useExecuteCommand<TData>(name);
 

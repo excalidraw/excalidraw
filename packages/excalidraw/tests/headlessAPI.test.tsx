@@ -1,4 +1,8 @@
 import React from "react";
+import { vi } from "vitest";
+
+import { resolvablePromise } from "@excalidraw/common";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import {
   Excalidraw,
@@ -13,6 +17,8 @@ import {
 
 import { API } from "./helpers/api";
 import { act, fireEvent, render, screen, unmountComponent } from "./test-utils";
+
+import type { ExcalidrawImperativeAPI } from "../types";
 
 unmountComponent();
 
@@ -113,5 +119,43 @@ describe("public headless API", () => {
       h.elements.every((element) => element.strokeColor === "#e03131"),
     ).toBe(true);
     expect(text("stroke")).toBe("#e03131");
+  });
+
+  it("works with host-registered actions", async () => {
+    const perform = vi.fn(() => ({
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    }));
+
+    const HostCommand = () => {
+      const command = useCommand("host:sayHello");
+      return (
+        <button data-testid="host-command" onClick={() => command.execute()}>
+          {command.available ? command.label : "unavailable"}
+        </button>
+      );
+    };
+
+    const apiPromise = resolvablePromise<ExcalidrawImperativeAPI>();
+    await render(
+      <Excalidraw onExcalidrawAPI={(api) => apiPromise.resolve(api as any)}>
+        <HostCommand />
+      </Excalidraw>,
+    );
+    const excalidrawAPI = await apiPromise;
+
+    expect(text("host-command")).toBe("unavailable");
+
+    act(() => {
+      excalidrawAPI.registerAction({
+        name: "host:sayHello",
+        label: "Say hello",
+        trackEvent: false,
+        perform,
+      });
+    });
+    expect(text("host-command")).toBe("Say hello");
+
+    fireEvent.click(screen.getByTestId("host-command"));
+    expect(perform).toHaveBeenCalledTimes(1);
   });
 });

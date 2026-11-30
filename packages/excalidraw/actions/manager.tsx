@@ -1,6 +1,6 @@
 import React from "react";
 
-import { isPromiseLike } from "@excalidraw/common";
+import { Emitter, isPromiseLike } from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
@@ -14,6 +14,7 @@ import type {
   Action,
   UpdaterFn,
   ActionName,
+  BuiltinActionName,
   ActionResult,
   PanelComponentProps,
   PanelControl,
@@ -51,7 +52,11 @@ const trackAction = (
 };
 
 export class ActionManager {
-  actions = {} as Record<ActionName, Action>;
+  /**
+   * The registered actions. Typed by the built-in ones; look up any action,
+   * including host-registered ones, with `getAction()`.
+   */
+  actions = {} as Record<BuiltinActionName, Action>;
 
   updater: (actionResult: ActionResult | Promise<ActionResult>) => void;
 
@@ -79,8 +84,23 @@ export class ActionManager {
     this.app = app;
   }
 
+  /** emits after an action is registered (also by the host, after mount) */
+  onActionsChange = new Emitter();
+  /** incremented on every registration */
+  actionsVersion = 0;
+
   registerAction(action: Action) {
-    this.actions[action.name] = action;
+    (this.actions as Record<string, Action>)[action.name] = action;
+    this.actionsVersion++;
+    this.onActionsChange.trigger();
+  }
+
+  /** a registered action, built-in or registered by the host */
+  getAction(name: ActionName): Action | undefined {
+    // own properties only: any string is a valid name ("toString", …)
+    return Object.prototype.hasOwnProperty.call(this.actions, name)
+      ? (this.actions as Record<string, Action>)[name]
+      : undefined;
   }
 
   registerAll(actions: readonly Action[]) {
@@ -182,9 +202,11 @@ export class ActionManager {
    * ship a (deprecated) `PanelComponent` of their own. Registered by the
    * editor (see App) so that actions stay free of UI code.
    */
-  private panelControls: Partial<Record<ActionName, PanelControl>> = {};
+  private panelControls: Partial<Record<string, PanelControl>> = {};
 
-  registerPanelControls(controls: Partial<Record<ActionName, PanelControl>>) {
+  registerPanelControls(
+    controls: Partial<Record<BuiltinActionName, PanelControl>>,
+  ) {
     Object.assign(this.panelControls, controls);
   }
 
@@ -223,7 +245,7 @@ export class ActionManager {
    */
   isActionAllowedByCanvasActions = (name: ActionName) => {
     const canvasActions = this.app.props.UIOptions.canvasActions;
-    return name in canvasActions
+    return Object.prototype.hasOwnProperty.call(canvasActions, name)
       ? !!canvasActions[name as keyof typeof canvasActions]
       : true;
   };
@@ -235,7 +257,7 @@ export class ActionManager {
    * @param data additional data sent to the PanelComponent
    */
   renderAction = (name: ActionName, data?: PanelComponentProps["data"]) => {
-    const action = this.actions[name];
+    const action = this.getAction(name);
 
     if (!action || !this.isActionAllowedByCanvasActions(name)) {
       return null;

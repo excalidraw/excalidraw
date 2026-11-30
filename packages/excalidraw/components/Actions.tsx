@@ -81,7 +81,7 @@ import {
 } from "./controls";
 
 import type { ShapeActionPredicates } from "../headless";
-import type { ActionName } from "../actions/types";
+import type { BuiltinActionName } from "../actions/types";
 import type { JSX } from "react";
 
 // re-exported for consumers outside the styles panel (e.g. CommandPalette)
@@ -821,7 +821,7 @@ const ZoomMenuItem = ({
   shortcut,
 }: {
   name: Extract<
-    ActionName,
+    BuiltinActionName,
     | "zoomIn"
     | "zoomOut"
     | "resetZoom"

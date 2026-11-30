@@ -5,11 +5,11 @@ import type { SubtypeOf } from "@excalidraw/common/utility-types";
 import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
 
-import type { ActionName } from "./types";
+import type { BuiltinActionName } from "./types";
 
 export type ShortcutName =
   | SubtypeOf<
-      ActionName,
+      BuiltinActionName,
       | "toggleTheme"
       | "loadScene"
       | "clearCanvas"
@@ -120,7 +120,10 @@ const shortcutMap: Record<ShortcutName, string[]> = {
 };
 
 export const getShortcutFromShortcutName = (name: ShortcutName, idx = 0) => {
-  const shortcuts = shortcutMap[name];
+  // own properties only: callers may pass any action name ("toString", …)
+  const shortcuts = Object.prototype.hasOwnProperty.call(shortcutMap, name)
+    ? shortcutMap[name]
+    : undefined;
   // if multiple shortcuts available, take the first one
   return shortcuts && shortcuts.length > 0
     ? shortcuts[idx] || shortcuts[0]
