@@ -272,6 +272,7 @@ const bindingStrategyForElbowArrowEndpointDragging = (
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   zoom: AppState["zoom"],
+  altKey?: boolean,
 ): {
   start: BindingStrategy;
   end: BindingStrategy;
@@ -298,20 +299,28 @@ const bindingStrategyForElbowArrowEndpointDragging = (
     zoom,
   );
 
-  const current = hit
-    ? {
-        element: hit,
-        mode: "orbit" as const,
-        focusPoint: LinearElementEditor.getPointAtIndexGlobalCoordinates(
-          arrow,
-          pointIdx,
-          elementsMap,
-        ),
-      }
+  // Elbow arrows bind inside (the endpoint stays where it's dropped within
+  // the element, the route starting from there) only while Alt is held
+  const current: BindingStrategy = hit
+    ? altKey && isPointInElement(globalPoint, hit, elementsMap)
+      ? {
+          element: hit,
+          mode: "inside",
+          focusPoint: globalPoint,
+        }
+      : {
+          element: hit,
+          mode: "orbit",
+          focusPoint: LinearElementEditor.getPointAtIndexGlobalCoordinates(
+            arrow,
+            pointIdx,
+            elementsMap,
+          ),
+        }
     : {
         mode: null,
       };
-  const other = { mode: undefined };
+  const other: BindingStrategy = { mode: undefined };
 
   return pointIdx === 0
     ? { start: current, end: other }
@@ -714,6 +723,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
       elementsMap,
       elements,
       appState.zoom,
+      opts?.altKey,
     );
   }
 
@@ -972,6 +982,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
   opts?: {
     newArrow?: boolean;
     shiftKey?: boolean;
+    altKey?: boolean;
     finalize?: boolean;
     initialBinding?: boolean;
   },
@@ -1021,6 +1032,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
       elementsMap,
       elements,
       appState.zoom,
+      opts?.altKey,
     );
   }
 
@@ -1116,7 +1128,8 @@ export const bindOrUnbindBindingElements = (
 
 /**
  * Writes a binding onto the arrow and records the arrow on the bind target,
- * keeping the two sides of the relationship in step.
+ * keeping the two sides of the relationship in step: the element the end was
+ * bound to before stops listing the arrow, unless the other end is bound to it.
  */
 const applyBinding = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
@@ -1125,9 +1138,25 @@ const applyBinding = (
   startOrEnd: "start" | "end",
   scene: Scene,
 ): void => {
-  scene.mutateElement(arrow, {
-    [startOrEnd === "start" ? "startBinding" : "endBinding"]: binding,
-  });
+  const field = startOrEnd === "start" ? "startBinding" : "endBinding";
+  const otherField = startOrEnd === "start" ? "endBinding" : "startBinding";
+  const previousId = arrow[field]?.elementId;
+  const previous =
+    previousId &&
+    previousId !== bindableElement.id &&
+    previousId !== arrow[otherField]?.elementId
+      ? scene.getNonDeletedElementsMap().get(previousId)
+      : null;
+
+  scene.mutateElement(arrow, { [field]: binding });
+
+  if (previous && isBindableElement(previous)) {
+    scene.mutateElement(previous, {
+      boundElements: previous.boundElements?.filter(
+        (element) => element.id !== arrow.id,
+      ),
+    });
+  }
 
   const boundElementsMap = arrayToMap(bindableElement.boundElements || []);
   if (!boundElementsMap.has(arrow.id)) {
@@ -1155,7 +1184,9 @@ export const bindBindingElement = (
 
   let binding: FixedPointBinding;
 
-  if (isElbowArrow(arrow)) {
+  // Inside bound elbow arrow ends stay where they are within the element, with
+  // no outline snapping, the same as other arrows
+  if (isElbowArrow(arrow) && mode !== "inside") {
     binding = {
       elementId: hoveredElement.id,
       mode: "orbit",
@@ -1339,7 +1370,7 @@ export const reanchorBindingsToOutline = (
 
       const startOrEndName = startOrEnd === "startBinding" ? "start" : "end";
 
-      if (isElbowArrow(element)) {
+      if (isElbowArrow(element) && binding.mode !== "inside") {
         updates[startOrEnd] = {
           ...binding,
           ...calculateFixedPointForElbowArrowBinding(
