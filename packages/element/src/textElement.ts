@@ -193,7 +193,13 @@ export const fitBoundTextInProportionalResize = (
     return { width: container.width, height: container.height };
   }
 
-  let { width, height } = container;
+  // Negative inner widths disable wrapping. Start with room for the padding
+  // so the first measurement can wrap the label, even for a tiny Stats input.
+  let width = Math.max(
+    container.width,
+    computeContainerDimensionForBoundText(0, container.type),
+  );
+  let height = container.height * (width / container.width);
   while (Number.isFinite(width) && Number.isFinite(height)) {
     const candidate = { ...container, width, height };
     const metrics = measureBoundText(candidate, textElement, renderEnvironment);
@@ -208,9 +214,12 @@ export const fitBoundTextInProportionalResize = (
     const minWidth = fitsWidth
       ? width
       : computeContainerDimensionForBoundText(metrics.width, container.type);
-    const minHeight = fitsHeight
-      ? height
-      : computeContainerDimensionForBoundText(metrics.height, container.type);
+    // Fit the widest wrapped line first. The extra width can reduce the
+    // number of lines, so measure again before using their total height.
+    const minHeight =
+      !fitsWidth || fitsHeight
+        ? height
+        : computeContainerDimensionForBoundText(metrics.height, container.type);
     const scale = Math.max(
       minWidth / container.width,
       minHeight / container.height,

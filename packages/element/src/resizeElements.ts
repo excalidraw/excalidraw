@@ -66,6 +66,7 @@ import {
 
 import { isInGroup } from "./groups";
 import {
+  getStickyNoteLayout,
   getStickyNoteMinSize,
   getStickyNoteResizeIntent,
   updateStickyNoteLayout,
@@ -831,6 +832,39 @@ export const resizeSingleElement = (
     }
   }
 
+  let stickyNoteResizeIntent:
+    | ReturnType<typeof getStickyNoteResizeIntent>
+    | undefined;
+  if (
+    isResizingStickyNote &&
+    boundTextElement &&
+    shouldMaintainAspectRatio &&
+    shouldConstrainToBoundText
+  ) {
+    const candidate = {
+      ...latestElement,
+      width: nextWidth,
+      height: nextHeight,
+    };
+    stickyNoteResizeIntent = getStickyNoteResizeIntent(
+      candidate,
+      originalElementsMap,
+      handleDirection,
+      { proportional: true, fromCenter: shouldResizeFromCenter },
+    );
+    const { container: fittedNote } = getStickyNoteLayout(
+      candidate,
+      boundTextElement,
+      { ...stickyNoteResizeIntent, renderEnvironment },
+    );
+    if (fittedNote.height > nextHeight) {
+      // Keep the requested font ceiling while reserving room for the label.
+      nextWidth *= fittedNote.height / nextHeight;
+      nextHeight = fittedNote.height;
+      stickyNoteResizeIntent.baseHeight = nextHeight;
+    }
+  }
+
   let boundTextFont: { fontSize?: number } = {};
   if (boundTextElement && !isResizingStickyNote) {
     const stateOfBoundTextElementAtResize = originalElementsMap.get(
@@ -1016,15 +1050,16 @@ export const resizeSingleElement = (
 
     if (isStickyNoteElement(latestElement)) {
       updateStickyNoteLayout(latestElement, scene, {
-        ...getStickyNoteResizeIntent(
-          latestElement,
-          originalElementsMap,
-          handleDirection,
-          {
-            proportional: shouldMaintainAspectRatio,
-            fromCenter: shouldResizeFromCenter,
-          },
-        ),
+        ...(stickyNoteResizeIntent ??
+          getStickyNoteResizeIntent(
+            latestElement,
+            originalElementsMap,
+            handleDirection,
+            {
+              proportional: shouldMaintainAspectRatio,
+              fromCenter: shouldResizeFromCenter,
+            },
+          )),
         // the arrow pass below is this function's — keep it single
         bindings: false,
         renderEnvironment,

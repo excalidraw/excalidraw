@@ -760,6 +760,48 @@ describe("stats for multiple elements", () => {
     },
   );
 
+  it.each([
+    { type: "rectangle", label: "A long rectangle label here" },
+    { type: "stickynote", label: "AAAA".repeat(55) },
+  ] as const)(
+    "should shrink a tall labeled $type proportionally when setting W to 1",
+    ({ type, label }) => {
+      const originalWidth = 200;
+      const originalHeight = 900;
+      const container = API.createElement({
+        type,
+        width: originalWidth,
+        height: originalHeight,
+      });
+      const text = API.createElement({
+        type: "text",
+        text: label,
+        fontSize: 20,
+        containerId: container.id,
+      });
+      h.app.scene.mutateElement(container, {
+        boundElements: [{ type: "text", id: text.id }],
+      });
+      const rectangle = API.createElement({ x: 300, width: 80, height: 80 });
+
+      API.setElements([container, text, rectangle]);
+      API.setSelectedElements([container, rectangle]);
+
+      const width = UI.queryStatsProperty("W")?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+      UI.updateInput(width, "1");
+
+      expect(container.width).toBeLessThan(originalWidth);
+      expect(container.height).toBeCloseTo(
+        container.width * (originalHeight / originalWidth),
+      );
+      expect(text.text).toContain("\n");
+      expect(rectangle).toMatchObject({ width: 1, height: 1 });
+      expect(width.value).toBe("Mixed");
+    },
+  );
+
   it("should display a property when one of the elements is editable for that property", async () => {
     // text, rectangle, frame
     UI.clickTool("text");
