@@ -208,6 +208,24 @@ describe("exportScene: canvas", async () => {
 });
 
 describe("exportScene: png & jpeg", () => {
+  it("rejects when embedding the scene in a PNG fails", async () => {
+    const error = new Error("PNG metadata encoding failed");
+    const encode = vi
+      .spyOn(imageModule, "encodePngMetadata")
+      .mockRejectedValue(error);
+    try {
+      await expect(
+        utils.exportScene({
+          type: "png",
+          data: diagramFactory(),
+          config: { embedScene: true },
+        }),
+      ).rejects.toBe(error);
+    } finally {
+      encode.mockRestore();
+    }
+  });
+
   it("exports the requested image type", async () => {
     const png = await utils.exportScene({
       type: "png",
