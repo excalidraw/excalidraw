@@ -60,6 +60,7 @@ import {
   isBindingEnabled,
   updateBoundPoint,
 } from "./binding";
+import { getElbowDragEnclosingIds } from "./collision";
 import {
   getElementAbsoluteCoords,
   getElementPointsCoords,
@@ -159,6 +160,12 @@ export class LinearElementEditor {
     arrowStartIsInside: boolean;
     altFocusPoint: Readonly<GlobalPoint> | null;
     arrowOtherEndpointInitialBinding: FixedPointBinding | null;
+    /**
+     * Bindable shapes that enclosed the start of the current elbow arrow
+     * creation or endpoint drag gesture (eligible for inside-binding until
+     * the gesture finishes).
+     */
+    elbowDragEnclosingIds: readonly ExcalidrawBindableElement["id"][] | null;
   }>;
 
   /** whether you're dragging a point */
@@ -213,6 +220,7 @@ export class LinearElementEditor {
       arrowStartIsInside: false,
       arrowOtherEndpointInitialBinding: null,
       altFocusPoint: null,
+      elbowDragEnclosingIds: null,
     };
     this.hoverPointIndex = -1;
     this.segmentMidPointHoveredCoords = null;
@@ -815,6 +823,7 @@ export class LinearElementEditor {
         origin: null,
         arrowStartIsInside: false,
         arrowOtherEndpointInitialBinding: null,
+        elbowDragEnclosingIds: null,
       },
     };
   }
@@ -1140,6 +1149,7 @@ export class LinearElementEditor {
             (app.state.bindMode === "inside" || app.state.bindMode === "skip"),
           altFocusPoint: null,
           arrowOtherEndpointInitialBinding: element.startBinding,
+          elbowDragEnclosingIds: null,
         },
         selectedPointsIndices: [element.points.length - 1],
         lastUncommittedPoint: null,
@@ -1204,11 +1214,11 @@ export class LinearElementEditor {
     const targetPoint =
       clickedPointIndex > -1 &&
       pointRotateRads(
-        pointFrom(
+        pointFrom<GlobalPoint>(
           element.x + element.points[clickedPointIndex][0],
           element.y + element.points[clickedPointIndex][1],
         ),
-        pointFrom(cx, cy),
+        pointFrom<GlobalPoint>(cx, cy),
         element.angle,
       );
 
@@ -1222,6 +1232,24 @@ export class LinearElementEditor {
             ])
           : [clickedPointIndex]
         : null;
+    let elbowDragEnclosingIds:
+      | readonly ExcalidrawBindableElement["id"][]
+      | null = null;
+    if (
+      isElbowArrow(element) &&
+      targetPoint &&
+      (clickedPointIndex === 0 ||
+        clickedPointIndex === element.points.length - 1)
+    ) {
+      elbowDragEnclosingIds = getElbowDragEnclosingIds(
+        targetPoint,
+        clickedPointIndex === 0 ? element.startBinding : element.endBinding,
+        scene.getNonDeletedElements(),
+        elementsMap,
+        app.state.zoom,
+      );
+    }
+
     ret.linearElementEditor = {
       ...linearElementEditor,
       initialState: {
@@ -1240,6 +1268,7 @@ export class LinearElementEditor {
         arrowOtherEndpointInitialBinding: nextSelectedPointsIndices?.includes(0)
           ? element.endBinding
           : element.startBinding,
+        elbowDragEnclosingIds,
       },
       selectedPointsIndices: nextSelectedPointsIndices,
       pointerOffset: targetPoint
@@ -2504,11 +2533,15 @@ const pointDraggingUpdates = (
           : null,
       },
       // Elbow arrows are only bound on drop, so the routing is told whether
-      // the dragged end binds inside (Alt held) instead
+      // the dragged end binds inside (and whether a temporarily inside-bound
+      // start has reverted to orbiting once the cursor leaves its shape)
       inside: startIsDragged
         ? { startInside: isInside }
         : endIsDragged
-        ? { endInside: isInside }
+        ? {
+            ...(start.mode === "orbit" ? { startInside: false } : undefined),
+            endInside: isInside,
+          }
         : undefined,
       hit: suggestedBindingElement,
     };

@@ -14,7 +14,11 @@ import {
   render,
 } from "@excalidraw/excalidraw/tests/test-utils";
 import "@excalidraw/utils/test-utils";
-import { bindBindingElement, validateElbowPoints } from "@excalidraw/element";
+import {
+  bindBindingElement,
+  getBindingGap,
+  validateElbowPoints,
+} from "@excalidraw/element";
 
 import type { LocalPoint } from "@excalidraw/math";
 
@@ -238,6 +242,11 @@ describe("elbow arrow routing", () => {
 });
 
 describe("elbow arrow ui", () => {
+  const endOf = (arrow: ExcalidrawArrowElement) => {
+    const end = arrow.points[arrow.points.length - 1];
+    return [[arrow.x + end[0], arrow.y + end[1]]];
+  };
+
   beforeEach(async () => {
     localStorage.clear();
     await render(<Excalidraw handleKeyboardGlobally={true} />);
@@ -457,7 +466,7 @@ describe("elbow arrow ui", () => {
     expect(validateElbowPoints(arrow.points)).toBe(true);
   });
 
-  it("snaps an inside bound end onto the outline while dragged without Alt", async () => {
+  it("keeps an inside bound end inside while dragged within the same element, and snaps to outline in the gap", async () => {
     const rect = UI.createElement("rectangle", {
       x: 200,
       y: 0,
@@ -489,8 +498,14 @@ describe("elbow arrow ui", () => {
     mouse.downAt(240, 40);
     mouse.moveTo(250, 30);
 
-    // already where the drop puts it, although still bound inside
+    // Staying inside the element keeps it inside-bound without needing Alt
     expect(arrow.endBinding?.mode).toBe("inside");
+    expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+    expect(h.state.suggestedBinding?.inside).toBe(true);
+    expect(endOf()).toCloselyEqualPoints([[250, 30]]);
+
+    // Moving into the outer binding gap snaps onto the outline
+    mouse.moveTo(250, -5);
     expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
     expect(h.state.suggestedBinding?.inside).toBe(false);
     const [[previewX, previewY]] = endOf();
@@ -865,11 +880,6 @@ describe("elbow arrow ui", () => {
       };
     };
 
-    const endOf = (arrow: ExcalidrawArrowElement) => {
-      const end = arrow.points[arrow.points.length - 1];
-      return [[arrow.x + end[0], arrow.y + end[1]]];
-    };
-
     it("keeps the inside anchor when changed to elbow", () => {
       const { rect, arrow } = setup();
 
@@ -908,6 +918,823 @@ describe("elbow arrow ui", () => {
       expect(arrow().endBinding?.fixedPoint[0]).toBeCloseTo(0.54);
       expect(arrow().endBinding?.fixedPoint[1]).toBeCloseTo(0.35);
       expect(endOf(arrow())).toCloselyEqualPoints([[254, 35]]);
+    });
+  });
+
+  describe("starting an elbow arrow inside an element", () => {
+    const startOf = (arrow: ExcalidrawElbowArrowElement) => [
+      [arrow.x + arrow.points[0][0], arrow.y + arrow.points[0][1]],
+    ];
+
+    it("binds inside while dragging within the start element and drops inside", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(220, 200);
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+
+      mouse.moveTo(260, 220);
+
+      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[260, 220]]);
+      expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(h.state.suggestedBinding?.midPoint).toBeUndefined();
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe(rect.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      expect(startOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[260, 220]]);
+      expect(validateElbowPoints(arrow.points)).toBe(true);
+    });
+
+    it("switches to orbit outside the start element, restores inside if re-entered before release, and orbits on a later drag", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(140, 200);
+      mouse.moveTo(220, 200);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      expect(startOf(arrow)).toCloselyEqualPoints([[140, 200]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[220, 200]]);
+
+      // Leaving rect switches start to orbit on rect's outline
+      mouse.moveTo(380, 200);
+      expect(startOf(arrow)[0][0]).toBeLessThan(100);
+      expect(endOf(arrow)).toCloselyEqualPoints([[380, 200]]);
+
+      // Re-entering rect before releasing returns both ends to inside-binding
+      mouse.moveTo(240, 200);
+      expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(startOf(arrow)).toCloselyEqualPoints([[140, 200]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[240, 200]]);
+
+      // Drop outside rect so the creation gesture finishes
+      mouse.moveTo(380, 200);
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding).toBe(null);
+
+      // Starting a new drag from outside rect and moving back in orbit-binds rect
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.downAt(380, 200);
+      mouse.moveTo(260, 130);
+      expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+      expect(endOf(arrow)[0][1]).toBeLessThan(100);
+      mouse.up();
+
+      expect(arrow.endBinding?.elementId).toBe(rect.id);
+      expect(arrow.endBinding?.mode).toBe("orbit");
+    });
+
+    it("keeps enclosing outer shape P inside-bound across leaving and re-entering P until release", () => {
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+      });
+      // Opaque inner shape A inside outer shape P
+      const innerA = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+        backgroundColor: "#a5d8ff",
+      });
+      // Sibling shape C inside P, does not enclose A
+      const siblingC = API.createElement({
+        type: "rectangle",
+        x: 360,
+        y: 100,
+        width: 120,
+        height: 120,
+      });
+      API.setElements([outer, innerA, siblingC]);
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(110, 160);
+      mouse.moveTo(150, 160);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      // Still inside A: both ends stay inside A
+      expect(startOf(arrow)).toCloselyEqualPoints([[110, 160]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[150, 160]]);
+      expect(h.state.suggestedBinding?.element.id).toBe(innerA.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+
+      // Move out of A into enclosing P: start orbits A, end stays inside P
+      mouse.moveTo(260, 160);
+      expect(startOf(arrow)[0][0]).toBeLessThan(60);
+      expect(endOf(arrow)).toCloselyEqualPoints([[260, 160]]);
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+
+      // Move into sibling C (does not enclose start): end orbit-binds C
+      mouse.moveTo(410, 160);
+      expect(h.state.suggestedBinding?.element.id).toBe(siblingC.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+      expect(endOf(arrow)[0][0]).toBeLessThan(360);
+
+      // Move back from C into P: end goes back to inside P
+      mouse.moveTo(260, 160);
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(endOf(arrow)).toCloselyEqualPoints([[260, 160]]);
+
+      // Move outside P onto canvas and back into P before release: still inside P
+      mouse.moveTo(700, 160);
+      mouse.moveTo(560, 160);
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(endOf(arrow)).toCloselyEqualPoints([[560, 160]]);
+
+      // Drop outside P, then drag the end back into P in a new gesture: orbit-binds P
+      mouse.moveTo(700, 160);
+      mouse.up();
+      expect(arrow.endBinding).toBe(null);
+
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.downAt(700, 160);
+      mouse.moveTo(560, 160);
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+      expect(endOf(arrow)[0][0]).toBeGreaterThan(600);
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(innerA.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding?.elementId).toBe(outer.id);
+      expect(arrow.endBinding?.mode).toBe("orbit");
+    });
+
+    it("keeps dragging an existing arrow end inside-bound to P when it starts inside P (inside-bound or unbound)", () => {
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+      });
+      const innerA = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+      });
+      // Existing elbow arrow: start orbiting A's right edge, end unbound inside P
+      const arrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 186,
+        y: 160,
+        width: 114,
+        height: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(114, 0)],
+        startBinding: {
+          elementId: innerA.id,
+          mode: "orbit",
+          fixedPoint: [1.05, 0.5],
+        },
+        endBinding: null,
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      API.setElements([outer, innerA, arrow]);
+
+      // Drag the unbound end inside P -> binds inside P
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.clickAt(240, 160);
+      mouse.downAt(300, 160);
+      mouse.moveTo(360, 220);
+
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(endOf(arrow)).toCloselyEqualPoints([[360, 220]]);
+
+      // Dragging out of P and back in during the same drag keeps it inside P
+      mouse.moveTo(700, 220);
+      mouse.moveTo(420, 220);
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(endOf(arrow)).toCloselyEqualPoints([[420, 220]]);
+
+      mouse.up();
+
+      expect(arrow.endBinding?.elementId).toBe(outer.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      expect(endOf(arrow)).toCloselyEqualPoints([[420, 220]]);
+
+      // Dragging the now inside-bound end again keeps it inside P, while entering A orbits A
+      mouse.reset();
+      mouse.downAt(420, 220);
+      mouse.moveTo(480, 260);
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(endOf(arrow)).toCloselyEqualPoints([[480, 260]]);
+
+      mouse.moveTo(120, 160);
+      expect(h.state.suggestedBinding?.element.id).toBe(innerA.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+
+      mouse.moveTo(480, 260);
+      mouse.up();
+
+      expect(arrow.endBinding?.elementId).toBe(outer.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      expect(endOf(arrow)).toCloselyEqualPoints([[480, 260]]);
+    });
+
+    it("orbit-binds a shape touching the bound shape when dragging an orbiting end onto it", () => {
+      const rectB = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+      });
+      // C touches B's right edge, so the start orbiting B (in the binding
+      // gap) is inside C
+      const rectC = API.createElement({
+        type: "rectangle",
+        x: 180,
+        y: 60,
+        width: 200,
+        height: 200,
+      });
+      const arrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 186,
+        y: 160,
+        width: 314,
+        height: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(314, 0)],
+        startBinding: {
+          elementId: rectB.id,
+          mode: "orbit",
+          fixedPoint: [1.05, 0.5],
+        },
+        endBinding: null,
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      API.setElements([rectB, rectC, arrow]);
+
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.clickAt(450, 160);
+      mouse.downAt(186, 160);
+      mouse.moveTo(280, 230);
+
+      expect(h.state.suggestedBinding?.element.id).toBe(rectC.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rectC.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      // Snapped onto C's bottom outline (plus the binding gap), not left at
+      // the drop point
+      expect(startOf(arrow)[0][1]).toBeCloseTo(266);
+    });
+
+    describe("started where a filled shape covers part of another shape", () => {
+      // Filled A sits on top of N and covers part of it, but isn't inside it
+      const setup = () => {
+        const shapeN = API.createElement({
+          type: "rectangle",
+          x: 100,
+          y: 100,
+          width: 200,
+          height: 200,
+        });
+        const shapeA = API.createElement({
+          type: "rectangle",
+          x: 0,
+          y: 150,
+          width: 160,
+          height: 100,
+          backgroundColor: "#a5d8ff",
+        });
+        API.setElements([shapeN, shapeA]);
+
+        UI.clickTool("arrow");
+        UI.clickOnTestId("elbow-arrow");
+        mouse.reset();
+
+        return { shapeN, shapeA };
+      };
+
+      // Drags the end into the visible part of N, close to its right edge
+      const dragEndIntoN = (shapeN: ReturnType<typeof setup>["shapeN"]) => {
+        mouse.moveTo(285, 130);
+        const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+        expect(h.state.suggestedBinding?.element.id).toBe(shapeN.id);
+        expect(h.state.suggestedBinding?.inside).toBe(false);
+        mouse.up();
+
+        expect(arrow.endBinding?.elementId).toBe(shapeN.id);
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        // On N's right outline plus the binding gap, not at the drop point
+        expect(endOf(arrow)[0][0]).toBeCloseTo(300 + getBindingGap(shapeN));
+
+        return arrow;
+      };
+
+      it("orbit-binds N when the start is inside the filled shape on top", () => {
+        const { shapeN, shapeA } = setup();
+
+        mouse.downAt(130, 200);
+        const arrow = dragEndIntoN(shapeN);
+
+        expect(arrow.startBinding?.elementId).toBe(shapeA.id);
+        expect(arrow.startBinding?.mode).toBe("orbit");
+      });
+
+      it("orbit-binds N when the start is unbound because Ctrl was held", () => {
+        const { shapeN } = setup();
+
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyDown(KEYS.CTRL_OR_CMD);
+          mouse.downAt(130, 200);
+        });
+        Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+        const arrow = dragEndIntoN(shapeN);
+
+        expect(arrow.startBinding).toBe(null);
+      });
+    });
+
+    it("inside-binds the container enclosing the bound shape when dragging an orbiting end within it", () => {
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+      });
+      const innerA = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+      });
+      const arrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 186,
+        y: 160,
+        width: 114,
+        height: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(114, 0)],
+        startBinding: {
+          elementId: innerA.id,
+          mode: "orbit",
+          fixedPoint: [1.05, 0.5],
+        },
+        endBinding: null,
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      API.setElements([outer, innerA, arrow]);
+
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.clickAt(240, 160);
+      mouse.downAt(186, 160);
+      mouse.moveTo(250, 300);
+
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(outer.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(startOf(arrow)[0][0]).toBeCloseTo(250, 1);
+      expect(startOf(arrow)[0][1]).toBeCloseTo(300, 1);
+    });
+
+    it("drops with start orbiting A and end inside enclosing shape B", () => {
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 500,
+        height: 400,
+      });
+      const innerA = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+        backgroundColor: "#a5d8ff",
+      });
+      API.setElements([outer, innerA]);
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(110, 160);
+      mouse.moveTo(280, 160);
+      mouse.up();
+
+      const arrow = h.scene.getSelectedElements(
+        h.state,
+      )[0] as ExcalidrawElbowArrowElement;
+      expect(arrow.startBinding?.elementId).toBe(innerA.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding?.elementId).toBe(outer.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      expect(endOf(arrow)).toCloselyEqualPoints([[280, 160]]);
+      expect(validateElbowPoints(arrow.points)).toBe(true);
+    });
+
+    it("works in click-to-place mode when starting inside an element", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.moveTo(160, 160);
+      mouse.click();
+      mouse.moveTo(240, 220);
+
+      const arrow = h.state.multiElement as ExcalidrawElbowArrowElement;
+      expect(startOf(arrow)).toCloselyEqualPoints([[160, 160]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[240, 220]]);
+      expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+
+      mouse.click();
+
+      expect(h.state.multiElement).toBe(null);
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe(rect.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      expect(startOf(arrow)).toCloselyEqualPoints([[160, 160]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[240, 220]]);
+    });
+
+    it("keeps start bound inside when Alt was explicitly held at start", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      Keyboard.withModifierKeys({ alt: true }, () => {
+        mouse.downAt(160, 160);
+      });
+      mouse.moveTo(400, 160);
+      mouse.up();
+
+      const arrow = h.scene.getSelectedElements(
+        h.state,
+      )[0] as ExcalidrawElbowArrowElement;
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(startOf(arrow)).toCloselyEqualPoints([[160, 160]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[400, 160]]);
+    });
+
+    it("orbit-binds a nested child C when starting in its enclosing container B", () => {
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 500,
+        height: 400,
+      });
+      const childC = API.createElement({
+        type: "rectangle",
+        x: 260,
+        y: 120,
+        width: 120,
+        height: 120,
+      });
+      API.setElements([outer, childC]);
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(80, 180);
+      mouse.moveTo(310, 180);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      expect(startOf(arrow)).toCloselyEqualPoints([[80, 180]]);
+      expect(h.state.suggestedBinding?.element.id).toBe(childC.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+      expect(endOf(arrow)[0][0]).toBeLessThan(260);
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(outer.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe(childC.id);
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      expect(startOf(arrow)).toCloselyEqualPoints([[80, 180]]);
+      expect(endOf(arrow)[0][0]).toBeLessThan(260);
+    });
+
+    it("uses the grid-snapped start point for enclosing-shape lookup", () => {
+      const rect = API.createElement({
+        type: "rectangle",
+        x: 115,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+      API.setElements([rect]);
+      h.app.setState({ gridModeEnabled: true, gridSize: 20 });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      // Raw pointer (112, 200) is just outside rect (x=115), but snaps to
+      // grid point (120, 200) inside rect
+      mouse.reset();
+      mouse.downAt(112, 200);
+      mouse.moveTo(200, 200);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(startOf(arrow)).toCloselyEqualPoints([[120, 200]]);
+      expect(endOf(arrow)).toCloselyEqualPoints([[200, 200]]);
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe(rect.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+    });
+
+    it("switches start to orbit when dragging into the frame-clipped region of the start shape", () => {
+      const frame = API.createElement({
+        type: "frame",
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 200,
+      });
+      // Child extends past the frame's right edge (x=200..300 is clipped)
+      const child = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 50,
+        width: 200,
+        height: 100,
+        frameId: frame.id,
+      });
+      API.setElements([frame, child]);
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(140, 100);
+      // Drag outside the frame into child's clipped-off area
+      mouse.moveTo(250, 100);
+      mouse.up();
+
+      const arrow = h.scene.getSelectedElements(
+        h.state,
+      )[0] as ExcalidrawElbowArrowElement;
+      expect(arrow.startBinding?.elementId).toBe(child.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding).toBe(null);
+    });
+
+    it("keeps start orbiting when Ctrl is held after dragging outside the start shape", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+      UI.createElement("rectangle", {
+        x: 350,
+        y: 100,
+        width: 100,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(140, 200);
+      mouse.moveTo(390, 200);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      expect(startOf(arrow)[0][0]).toBeLessThan(100);
+
+      // Holding Ctrl while over another shape disables binding for the dragged
+      // end while keeping start on rect's outline and saving start as orbit
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyDown(KEYS.CTRL_OR_CMD);
+        expect(h.state.isBindingEnabled).toBe(false);
+        expect(startOf(arrow)[0][0]).toBeLessThan(100);
+        mouse.moveTo(400, 200);
+        expect(startOf(arrow)[0][0]).toBeLessThan(100);
+        mouse.up();
+      });
+      Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding).toBe(null);
+      expect(startOf(arrow)[0][0]).toBeLessThan(100);
+    });
+
+    it("keeps the orbiting start on the start shape's outline when a neighboring shape is closer to it", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+      // A neighbor a few px away, so the start snapped onto rect's outline
+      // (plus the binding gap) is closer to the neighbor's outline
+      UI.createElement("rectangle", {
+        x: 0,
+        y: 100,
+        width: 97,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(140, 200);
+      mouse.moveTo(380, 200);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      const globalPoints = () =>
+        arrow.points.map((p) => [arrow.x + p[0], arrow.y + p[1]]);
+      const [[startX, startY]] = startOf(arrow);
+      expect(startX).toBeLessThan(100);
+
+      // The start stays put on rect's outline while the end keeps moving
+      for (const y of [205, 210, 215]) {
+        mouse.moveTo(380, y);
+        expect(startOf(arrow)[0][0]).toBeCloseTo(startX);
+        expect(startOf(arrow)[0][1]).toBeCloseTo(startY);
+      }
+      const previewPoints = globalPoints();
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      // The dropped route is the one previewed on the last frame (up to the
+      // fixed point's rounding)
+      const droppedPoints = globalPoints();
+      expect(droppedPoints.length).toBe(previewPoints.length);
+      droppedPoints.forEach(([x, y], i) => {
+        expect(x).toBeCloseTo(previewPoints[i][0], 1);
+        expect(y).toBeCloseTo(previewPoints[i][1], 1);
+      });
+    });
+
+    it("snaps the orbiting start to the start shape's outline when dropped outside it with Ctrl held and no move outside before", () => {
+      // Drags from inside rect to (220, 200) inside it, then releases at
+      // (380, 200) outside it, with or without a move there first
+      const drawArrow = (moveOutsideFirst: boolean) => {
+        API.setElements([]);
+        const rect = UI.createElement("rectangle", {
+          x: 100,
+          y: 100,
+          width: 200,
+          height: 200,
+        });
+
+        UI.clickTool("arrow");
+        UI.clickOnTestId("elbow-arrow");
+
+        mouse.reset();
+        mouse.downAt(140, 200);
+        mouse.moveTo(220, 200);
+        const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+        expect(arrow.startBinding?.mode).toBe("inside");
+
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyDown(KEYS.CTRL_OR_CMD);
+          expect(h.state.isBindingEnabled).toBe(false);
+          if (moveOutsideFirst) {
+            mouse.moveTo(380, 200);
+          }
+          mouse.upAt(380, 200);
+        });
+        Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+
+        return { rect, arrow };
+      };
+
+      const reference = drawArrow(true);
+      const referenceFixedPoint = reference.arrow.startBinding!.fixedPoint;
+      const [[referenceX, referenceY]] = startOf(reference.arrow);
+
+      const { rect, arrow } = drawArrow(false);
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding).toBe(null);
+      // On rect's left outline plus the binding gap, not at the inside origin
+      const [[startX, startY]] = startOf(arrow);
+      expect(startX).toBeCloseTo(100 - getBindingGap(rect), 1);
+      expect(startY).toBeCloseTo(200, 0);
+      expect(arrow.startBinding!.fixedPoint[0]).toBeLessThan(0);
+      // The same as when the pointer moved outside rect before the release
+      expect(startX).toBeCloseTo(referenceX, 1);
+      expect(startY).toBeCloseTo(referenceY, 1);
+      expect(arrow.startBinding!.fixedPoint[0]).toBeCloseTo(
+        referenceFixedPoint[0],
+      );
+      expect(arrow.startBinding!.fixedPoint[1]).toBeCloseTo(
+        referenceFixedPoint[1],
+      );
+    });
+
+    it("still binds inside when starting with Ctrl held and releasing Ctrl inside the same shape", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyDown(KEYS.CTRL_OR_CMD);
+        mouse.downAt(140, 200);
+      });
+      Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+      mouse.moveTo(240, 200);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      expect(h.state.suggestedBinding?.element.id).toBe(rect.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+      expect(endOf(arrow)).toCloselyEqualPoints([[240, 200]]);
+
+      mouse.up();
+
+      expect(arrow.startBinding).toBe(null);
+      expect(arrow.endBinding?.elementId).toBe(rect.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      expect(endOf(arrow)).toCloselyEqualPoints([[240, 200]]);
     });
   });
 
