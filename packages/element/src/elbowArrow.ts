@@ -1216,6 +1216,10 @@ const getElbowArrowData = (
   const startInside =
     options?.startInside ?? arrow.startBinding?.mode === "inside";
   const endInside = options?.endInside ?? arrow.endBinding?.mode === "inside";
+  // A non-dragged start reverting from inside to orbiting (while the end is
+  // dragged) orbits the shape it's bound to, which it's also bound to on drop
+  const startRevertsToOrbit =
+    options?.startInside === false && options?.endInside !== undefined;
 
   let hoveredStartElement = null;
   let hoveredEndElement = null;
@@ -1224,6 +1228,9 @@ const getElbowArrowData = (
       const elements = Array.from(elementsMap.values());
       hoveredStartElement = startInside
         ? null
+        : startRevertsToOrbit && arrow.startBinding
+        ? getBindableElementForId(arrow.startBinding.elementId, elementsMap) ||
+          null
         : getHoveredElement(
             origStartGlobalPoint,
             elementsMap,
@@ -1287,9 +1294,7 @@ const getElbowArrowData = (
           options?.isDragging,
           // Ctrl disables binding for the dragged end; when dragging `end`,
           // a non-dragged start reverting to orbit still snaps to its outline.
-          options?.startInside === false && options?.endInside !== undefined
-            ? true
-            : options?.isBindingEnabled,
+          startRevertsToOrbit ? true : options?.isBindingEnabled,
           options?.isMidpointSnappingEnabled,
         );
   const endGlobalPoint =

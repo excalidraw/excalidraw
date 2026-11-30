@@ -1427,6 +1427,57 @@ describe("elbow arrow ui", () => {
       expect(startOf(arrow)[0][0]).toBeLessThan(100);
     });
 
+    it("keeps the orbiting start on the start shape's outline when a neighboring shape is closer to it", () => {
+      const rect = UI.createElement("rectangle", {
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+      // A neighbor a few px away, so the start snapped onto rect's outline
+      // (plus the binding gap) is closer to the neighbor's outline
+      UI.createElement("rectangle", {
+        x: 0,
+        y: 100,
+        width: 97,
+        height: 200,
+      });
+
+      UI.clickTool("arrow");
+      UI.clickOnTestId("elbow-arrow");
+
+      mouse.reset();
+      mouse.downAt(140, 200);
+      mouse.moveTo(380, 200);
+
+      const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+      const globalPoints = () =>
+        arrow.points.map((p) => [arrow.x + p[0], arrow.y + p[1]]);
+      const [[startX, startY]] = startOf(arrow);
+      expect(startX).toBeLessThan(100);
+
+      // The start stays put on rect's outline while the end keeps moving
+      for (const y of [205, 210, 215]) {
+        mouse.moveTo(380, y);
+        expect(startOf(arrow)[0][0]).toBeCloseTo(startX);
+        expect(startOf(arrow)[0][1]).toBeCloseTo(startY);
+      }
+      const previewPoints = globalPoints();
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      // The dropped route is the one previewed on the last frame (up to the
+      // fixed point's rounding)
+      const droppedPoints = globalPoints();
+      expect(droppedPoints.length).toBe(previewPoints.length);
+      droppedPoints.forEach(([x, y], i) => {
+        expect(x).toBeCloseTo(previewPoints[i][0], 1);
+        expect(y).toBeCloseTo(previewPoints[i][1], 1);
+      });
+    });
+
     it("still binds inside when starting with Ctrl held and releasing Ctrl inside the same shape", () => {
       const rect = UI.createElement("rectangle", {
         x: 100,
