@@ -14,7 +14,11 @@ import {
   render,
 } from "@excalidraw/excalidraw/tests/test-utils";
 import "@excalidraw/utils/test-utils";
-import { bindBindingElement, validateElbowPoints } from "@excalidraw/element";
+import {
+  bindBindingElement,
+  getBindingGap,
+  validateElbowPoints,
+} from "@excalidraw/element";
 
 import type { LocalPoint } from "@excalidraw/math";
 
@@ -1577,6 +1581,65 @@ describe("elbow arrow ui", () => {
         expect(x).toBeCloseTo(previewPoints[i][0], 1);
         expect(y).toBeCloseTo(previewPoints[i][1], 1);
       });
+    });
+
+    it("snaps the orbiting start to the start shape's outline when dropped outside it with Ctrl held and no move outside before", () => {
+      // Drags from inside rect to (220, 200) inside it, then releases at
+      // (380, 200) outside it, with or without a move there first
+      const drawArrow = (moveOutsideFirst: boolean) => {
+        API.setElements([]);
+        const rect = UI.createElement("rectangle", {
+          x: 100,
+          y: 100,
+          width: 200,
+          height: 200,
+        });
+
+        UI.clickTool("arrow");
+        UI.clickOnTestId("elbow-arrow");
+
+        mouse.reset();
+        mouse.downAt(140, 200);
+        mouse.moveTo(220, 200);
+        const arrow = h.state.newElement as ExcalidrawElbowArrowElement;
+        expect(arrow.startBinding?.mode).toBe("inside");
+
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyDown(KEYS.CTRL_OR_CMD);
+          expect(h.state.isBindingEnabled).toBe(false);
+          if (moveOutsideFirst) {
+            mouse.moveTo(380, 200);
+          }
+          mouse.upAt(380, 200);
+        });
+        Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+
+        return { rect, arrow };
+      };
+
+      const reference = drawArrow(true);
+      const referenceFixedPoint = reference.arrow.startBinding!.fixedPoint;
+      const [[referenceX, referenceY]] = startOf(reference.arrow);
+
+      const { rect, arrow } = drawArrow(false);
+
+      expect(arrow.startBinding?.elementId).toBe(rect.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding).toBe(null);
+      // On rect's left outline plus the binding gap, not at the inside origin
+      const [[startX, startY]] = startOf(arrow);
+      expect(startX).toBeCloseTo(100 - getBindingGap(rect), 1);
+      expect(startY).toBeCloseTo(200, 0);
+      expect(arrow.startBinding!.fixedPoint[0]).toBeLessThan(0);
+      // The same as when the pointer moved outside rect before the release
+      expect(startX).toBeCloseTo(referenceX, 1);
+      expect(startY).toBeCloseTo(referenceY, 1);
+      expect(arrow.startBinding!.fixedPoint[0]).toBeCloseTo(
+        referenceFixedPoint[0],
+      );
+      expect(arrow.startBinding!.fixedPoint[1]).toBeCloseTo(
+        referenceFixedPoint[1],
+      );
     });
 
     it("still binds inside when starting with Ctrl held and releasing Ctrl inside the same shape", () => {

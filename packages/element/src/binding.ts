@@ -191,7 +191,9 @@ export const bindOrUnbindBindingElement = (
     "start",
     scene,
     appState.zoom,
-    appState.isBindingEnabled,
+    // Ctrl only disables binding for the dragged end; a non-dragged start
+    // (a new elbow arrow's start reverting to orbit) still snaps to its outline
+    appState.isBindingEnabled || !draggingPoints.has(0),
     isMidpointSnappingEnabled,
   );
   bindOrUnbindBindingElementEdge(
