@@ -1178,6 +1178,107 @@ describe("elbow arrow ui", () => {
       expect(endOf(arrow)).toCloselyEqualPoints([[480, 260]]);
     });
 
+    it("orbit-binds a shape touching the bound shape when dragging an orbiting end onto it", () => {
+      const rectB = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+      });
+      // C touches B's right edge, so the start orbiting B (in the binding
+      // gap) is inside C
+      const rectC = API.createElement({
+        type: "rectangle",
+        x: 180,
+        y: 60,
+        width: 200,
+        height: 200,
+      });
+      const arrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 186,
+        y: 160,
+        width: 314,
+        height: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(314, 0)],
+        startBinding: {
+          elementId: rectB.id,
+          mode: "orbit",
+          fixedPoint: [1.05, 0.5],
+        },
+        endBinding: null,
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      API.setElements([rectB, rectC, arrow]);
+
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.clickAt(450, 160);
+      mouse.downAt(186, 160);
+      mouse.moveTo(280, 230);
+
+      expect(h.state.suggestedBinding?.element.id).toBe(rectC.id);
+      expect(h.state.suggestedBinding?.inside).toBe(false);
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(rectC.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      // Snapped onto C's bottom outline (plus the binding gap), not left at
+      // the drop point
+      expect(startOf(arrow)[0][1]).toBeCloseTo(266);
+    });
+
+    it("inside-binds the container enclosing the bound shape when dragging an orbiting end within it", () => {
+      const outer = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 600,
+        height: 400,
+      });
+      const innerA = API.createElement({
+        type: "rectangle",
+        x: 60,
+        y: 100,
+        width: 120,
+        height: 120,
+      });
+      const arrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 186,
+        y: 160,
+        width: 114,
+        height: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(114, 0)],
+        startBinding: {
+          elementId: innerA.id,
+          mode: "orbit",
+          fixedPoint: [1.05, 0.5],
+        },
+        endBinding: null,
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      API.setElements([outer, innerA, arrow]);
+
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.clickAt(240, 160);
+      mouse.downAt(186, 160);
+      mouse.moveTo(250, 300);
+
+      expect(h.state.suggestedBinding?.element.id).toBe(outer.id);
+      expect(h.state.suggestedBinding?.inside).toBe(true);
+
+      mouse.up();
+
+      expect(arrow.startBinding?.elementId).toBe(outer.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(startOf(arrow)[0][0]).toBeCloseTo(250, 1);
+      expect(startOf(arrow)[0][1]).toBeCloseTo(300, 1);
+    });
+
     it("drops with start orbiting A and end inside enclosing shape B", () => {
       const outer = API.createElement({
         type: "rectangle",

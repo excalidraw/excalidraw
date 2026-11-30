@@ -60,7 +60,10 @@ import {
   isBindingEnabled,
   updateBoundPoint,
 } from "./binding";
-import { getEnclosingBindableIds } from "./collision";
+import {
+  getEnclosingBindableIds,
+  isBindableElementInsideOtherBindable,
+} from "./collision";
 import {
   getElementAbsoluteCoords,
   getElementPointsCoords,
@@ -70,7 +73,12 @@ import {
 import { headingIsHorizontal, vectorToHeading } from "./heading";
 import { mutateElement } from "./mutateElement";
 import { getBoundTextElement, handleBindTextResize } from "./textElement";
-import { isArrowElement, isBindingElement, isElbowArrow } from "./typeChecks";
+import {
+  isArrowElement,
+  isBindableElement,
+  isBindingElement,
+  isElbowArrow,
+} from "./typeChecks";
 
 import { ShapeCache, toggleLinePolygonState } from "./shape";
 
@@ -1243,16 +1251,35 @@ export class LinearElementEditor {
     ) {
       const draggedBinding =
         clickedPointIndex === 0 ? element.startBinding : element.endBinding;
+      const orbitElement =
+        draggedBinding?.mode === "orbit"
+          ? elementsMap.get(draggedBinding.elementId)
+          : null;
+      // An orbiting end sits in its shape's binding gap, which can also be
+      // inside a touching or overlapping neighbour, so only the shapes
+      // enclosing its bound shape count as enclosing it
       const enclosingIds = getEnclosingBindableIds(
         targetPoint,
         scene.getNonDeletedElements(),
         elementsMap,
-      ).filter(
-        (id) =>
-          !(
-            draggedBinding?.mode === "orbit" && draggedBinding.elementId === id
-          ),
-      );
+      ).filter((id) => {
+        if (draggedBinding?.mode !== "orbit") {
+          return true;
+        }
+        const enclosing = elementsMap.get(id);
+        return (
+          id !== draggedBinding.elementId &&
+          !!orbitElement &&
+          isBindableElement(orbitElement) &&
+          !!enclosing &&
+          isBindableElement(enclosing) &&
+          isBindableElementInsideOtherBindable(
+            orbitElement,
+            enclosing,
+            elementsMap,
+          )
+        );
+      });
       if (enclosingIds.length > 0) {
         elbowDragEnclosingIds = enclosingIds;
       }
