@@ -9,9 +9,11 @@ import { useEffect, useState } from "react";
 import { EDITOR_LS_KEYS } from "@excalidraw/common";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
-import { useAppStateValue } from "../../hooks/useAppStateValue";
-
-import type { AppClassProperties } from "../../types";
+import {
+  useEditorContainer,
+  useEditorStateValue,
+  useElementsGetter,
+} from "../../headless";
 
 /** shown through 2026-11-19 (UTC) */
 const ANNOUNCEMENT_END = Date.UTC(2026, 10, 20);
@@ -21,16 +23,17 @@ const ANNOUNCEMENT_END = Date.UTC(2026, 10, 20);
  * (i.e. per page load). An editor that loaded empty doesn't show the dot at
  * all, even once there's content.
  */
-const hadContentOnLoad = new WeakMap<AppClassProperties, boolean>();
+const hadContentOnLoad = new Map<string | null, boolean>();
 
 export const MinimapAnnouncementDot = ({
-  app,
   minimapEnabled,
 }: {
-  app: AppClassProperties;
   minimapEnabled: boolean;
 }) => {
-  const isLoading = useAppStateValue("isLoading");
+  // keyed by the editor instance's id
+  const editorId = useEditorContainer().id;
+  const { getNonDeletedElements } = useElementsGetter();
+  const isLoading = useEditorStateValue("isLoading");
   const [isDismissed, setIsDismissed] = useState(
     () =>
       Date.now() >= ANNOUNCEMENT_END ||
@@ -39,8 +42,8 @@ export const MinimapAnnouncementDot = ({
 
   // decided once, when the initial load is over (the toggle may be mounted
   // before it, or remounted after it)
-  if (!isLoading && !hadContentOnLoad.has(app)) {
-    hadContentOnLoad.set(app, app.scene.getNonDeletedElements().length > 0);
+  if (!isLoading && !hadContentOnLoad.has(editorId)) {
+    hadContentOnLoad.set(editorId, getNonDeletedElements().length > 0);
   }
 
   // dismissed for good once the minimap is opened, whichever way
@@ -54,7 +57,7 @@ export const MinimapAnnouncementDot = ({
     }
   }, [minimapEnabled, isDismissed]);
 
-  if (isDismissed || minimapEnabled || !hadContentOnLoad.get(app)) {
+  if (isDismissed || minimapEnabled || !hadContentOnLoad.get(editorId)) {
     return null;
   }
 

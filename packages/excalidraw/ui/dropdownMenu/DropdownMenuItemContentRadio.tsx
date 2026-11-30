@@ -1,7 +1,7 @@
-import { useEditorInterface } from "../App.context";
 import { Ellipsify } from "../Ellipsify";
 import { RadioGroup } from "../RadioGroup";
 
+import { useUIEnvironment } from "../UIEnvironment";
 type Props<T> = {
   value: T;
   shortcut?: string;
@@ -25,7 +25,7 @@ const DropdownMenuItemContentRadio = <T,>({
   name,
   icon,
 }: Props<T>) => {
-  const editorInterface = useEditorInterface();
+  const { editorInterface } = useUIEnvironment();
 
   return (
     <>

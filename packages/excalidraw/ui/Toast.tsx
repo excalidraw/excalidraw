@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { useStableCallback } from "../hooks/useStableCallback";
 
-import { CloseIcon } from "./icons";
+import { CloseIcon } from "../components/icons";
+
 import { IconButton } from "./IconButton";
 
 import "./Toast.scss";

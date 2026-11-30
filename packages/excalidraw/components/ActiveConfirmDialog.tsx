@@ -1,8 +1,7 @@
-import { actionClearCanvas } from "../actions";
 import { atom, useAtom } from "../editor-jotai";
+import { useExecuteCommand } from "../headless";
 import { t } from "../i18n";
 
-import { useExcalidrawActionManager } from "./App.context";
 import ConfirmDialog from "./ConfirmDialog";
 
 export const activeConfirmDialogAtom = atom<"clearCanvas" | null>(null);
@@ -11,7 +10,7 @@ export const ActiveConfirmDialog = () => {
   const [activeConfirmDialog, setActiveConfirmDialog] = useAtom(
     activeConfirmDialogAtom,
   );
-  const actionManager = useExcalidrawActionManager();
+  const clearCanvas = useExecuteCommand("clearCanvas");
 
   if (!activeConfirmDialog) {
     return null;
@@ -21,7 +20,7 @@ export const ActiveConfirmDialog = () => {
     return (
       <ConfirmDialog
         onConfirm={() => {
-          actionManager.executeAction(actionClearCanvas);
+          clearCanvas(undefined, "api");
           setActiveConfirmDialog(null);
         }}
         onCancel={() => setActiveConfirmDialog(null)}

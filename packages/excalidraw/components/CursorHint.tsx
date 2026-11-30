@@ -5,7 +5,9 @@ import { ARROW_TYPE, EVENT } from "@excalidraw/common";
 
 import { atom, useAtom } from "../editor-jotai";
 
-import { useApp, useExcalidrawContainer } from "./App.context";
+import { useEditorContainer } from "../headless";
+
+import { useApp } from "./App.context";
 import { positionElementBesideCursor } from "./positionElementBesideCursor";
 import {
   LineIcon,
@@ -111,7 +113,7 @@ export class CursorHints {
 export const CursorHint = () => {
   const [hint, setHint] = useAtom(cursorHintAtom);
   const app = useApp();
-  const { container } = useExcalidrawContainer();
+  const { container } = useEditorContainer();
   const hintRef = useRef<HTMLDivElement>(null);
   const [isFadingOut, setIsFadingOut] = useState(false);
 

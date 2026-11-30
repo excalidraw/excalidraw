@@ -4,9 +4,9 @@ import React from "react";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { t } from "../i18n";
 
-import { useExcalidrawAppState, useExcalidrawElements } from "./App.context";
+import { Popover } from "../ui/Popover";
 
-import { Popover } from "./Popover";
+import { useCanvasOverlayState, useEditorElements } from "../headless";
 
 import "./ContextMenu.scss";
 
@@ -32,8 +32,8 @@ export const CONTEXT_MENU_SEPARATOR = "separator";
 
 export const ContextMenu = React.memo(
   ({ actionManager, items, top, left, onClose }: ContextMenuProps) => {
-    const appState = useExcalidrawAppState();
-    const elements = useExcalidrawElements();
+    const appState = useCanvasOverlayState();
+    const elements = useEditorElements();
 
     const filteredItems = items.reduce((acc: ContextMenuItem[], item) => {
       if (

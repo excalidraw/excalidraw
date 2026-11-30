@@ -13,18 +13,19 @@ import {
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { useUIAppState } from "../context/ui-appState";
 import { atom } from "../editor-jotai";
-import { useCreatePortalContainer } from "../hooks/useCreatePortalContainer";
+import { useCreatePortalContainer } from "../ui/useCreatePortalContainer";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import { useStable } from "../hooks/useStable";
 import { getSelectedElements } from "../scene";
 
 import {
-  useApp,
-  useExcalidrawContainer,
-  useExcalidrawElements,
-} from "./App.context";
+  useEditorContainer,
+  useEditorElements,
+  useEditorState,
+} from "../headless";
+
+import { useApp } from "./App.context";
 import { eyeDropperIconSvgPaths } from "./icons";
 import { positionElementBesideCursor } from "./positionElementBesideCursor";
 
@@ -70,8 +71,8 @@ export const EyeDropper: React.FC<{
     className: "excalidraw-eye-dropper-backdrop",
     parentSelector: ".excalidraw-eye-dropper-container",
   });
-  const appState = useUIAppState();
-  const elements = useExcalidrawElements();
+  const appState = useEditorState();
+  const elements = useEditorElements();
   const app = useApp();
   const ownerWindow = app.ownerWindow;
 
@@ -85,7 +86,7 @@ export const EyeDropper: React.FC<{
     selectedElements,
   });
 
-  const { container: excalidrawContainer } = useExcalidrawContainer();
+  const { container: excalidrawContainer } = useEditorContainer();
 
   useLayoutEffect(() => {
     if (!eyeDropperContainer) {

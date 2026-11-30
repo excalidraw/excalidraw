@@ -6,7 +6,7 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { useExcalidrawAppState } from "./App.context";
+import { useCanvasOverlayState } from "../headless";
 
 import "./ElementCanvasButtons.scss";
 
@@ -38,7 +38,7 @@ export const ElementCanvasButtons = ({
   element: NonDeletedExcalidrawElement;
   elementsMap: ElementsMap;
 }) => {
-  const appState = useExcalidrawAppState();
+  const appState = useCanvasOverlayState();
 
   if (
     appState.contextMenu ||

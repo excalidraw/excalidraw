@@ -4,10 +4,10 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
 import { useCallback, useState } from "react";
 
-import { useEditorInterface } from "../App.context";
 import { Island } from "../Island";
 import Stack from "../Stack";
 
+import { useUIEnvironment } from "../UIEnvironment";
 const BASE_ALIGN_OFFSET = -4;
 const BASE_SIDE_OFFSET = 4;
 
@@ -18,7 +18,7 @@ const DropdownMenuSubContent = ({
   children?: React.ReactNode;
   className?: string;
 }) => {
-  const editorInterface = useEditorInterface();
+  const { editorInterface } = useUIEnvironment();
 
   const classNames = clsx(`dropdown-menu dropdown-submenu ${className}`, {
     "dropdown-menu--mobile": editorInterface.formFactor === "phone",

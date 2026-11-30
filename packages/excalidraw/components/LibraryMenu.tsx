@@ -24,7 +24,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
-import { useUIAppState } from "../context/ui-appState";
+
 import {
   distributeLibraryItemsOnSquareGrid,
   libraryItemsAtom,
@@ -34,15 +34,18 @@ import { t } from "../i18n";
 
 import { getSelectedElements } from "../scene";
 
+import Spinner from "../ui/Spinner";
+
 import {
-  useApp,
-  useAppProps,
-  useExcalidrawElements,
-  useExcalidrawSetAppState,
-} from "./App.context";
+  useEditorElements,
+  useEditorProps,
+  useEditorState,
+  useSetEditorState,
+} from "../headless";
+
+import { useApp } from "./App.context";
 import { LibraryMenuControlButtons } from "./LibraryMenuControlButtons";
 import LibraryMenuItems from "./LibraryMenuItems";
-import Spinner from "./Spinner";
 
 import "./LibraryMenu.scss";
 
@@ -190,7 +193,7 @@ const usePendingElementsMemo = (
   appState: UIAppState,
   app: AppClassProperties,
 ) => {
-  const elements = useExcalidrawElements();
+  const elements = useEditorElements();
   const [state, setState] = useState(() =>
     getPendingElements(elements, appState.selectedElementIds),
   );
@@ -262,9 +265,9 @@ const usePendingElementsMemo = (
 export const LibraryMenu = memo(() => {
   const app = useApp();
   const { onInsertElements } = app;
-  const appProps = useAppProps();
-  const appState = useUIAppState();
-  const setAppState = useExcalidrawSetAppState();
+  const appProps = useEditorProps();
+  const appState = useEditorState();
+  const setAppState = useSetEditorState();
   const [selectedItems, setSelectedItems] = useState<LibraryItem["id"][]>([]);
   const memoizedLibrary = useMemo(() => app.library, [app.library]);
   const pendingElements = usePendingElementsMemo(appState, app);

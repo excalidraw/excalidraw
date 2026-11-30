@@ -8,9 +8,11 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { useCallbackRefState } from "../../hooks/useCallbackRefState";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
 import { useStable } from "../../hooks/useStable";
-import { useEditorInterface } from "../App.context";
+
 import { Island } from "../Island";
 import Stack from "../Stack";
+
+import { useUIEnvironment } from "../UIEnvironment";
 
 import { DropdownMenuContentPropsContext } from "./common";
 
@@ -34,7 +36,7 @@ const MenuContent = ({
   style?: React.CSSProperties;
   align?: "start" | "center" | "end";
 }) => {
-  const editorInterface = useEditorInterface();
+  const { editorInterface } = useUIEnvironment();
   const [menuNode, setMenuNode] = useCallbackRefState<HTMLDivElement>();
   // Radix mounts the content lazily. Rebind outside-click listeners when the
   // node becomes available so they attach to its owner document.

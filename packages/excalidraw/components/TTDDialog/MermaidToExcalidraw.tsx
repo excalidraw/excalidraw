@@ -10,13 +10,17 @@ import {
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import { useApp } from "../App.context";
+import {
+  useAddElements,
+  useEditorDocument,
+  useEditorState,
+  useRenderEnvironment,
+  useSetOpenDialog,
+} from "../../headless";
 import { ArrowRightIcon } from "../icons";
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 import { t } from "../../i18n";
 import Trans from "../Trans";
-
-import { useUIAppState } from "../../context/ui-appState";
 
 import { TTDDialogInput } from "./TTDDialogInput";
 import { TTDDialogOutput } from "./TTDDialogOutput";
@@ -109,8 +113,11 @@ const MermaidToExcalidraw = ({
     files: BinaryFiles | null;
   }>({ elements: [], files: null });
 
-  const app = useApp();
-  const { theme } = useUIAppState();
+  const renderEnvironment = useRenderEnvironment();
+  const editorDocument = useEditorDocument();
+  const addElementsFromPasteOrLibrary = useAddElements();
+  const setOpenDialog = useSetOpenDialog();
+  const { theme } = useEditorState();
 
   useEffect(() => {
     const doRender = async () => {
@@ -129,7 +136,7 @@ const MermaidToExcalidraw = ({
           setError,
           mermaidDefinition: deferredText,
           theme,
-          renderEnvironment: app.renderEnvironment,
+          renderEnvironment,
         });
 
         if (!result.success) {
@@ -147,12 +154,18 @@ const MermaidToExcalidraw = ({
       doRender();
       debouncedSaveMermaidDefinition(deferredText);
     }
-  }, [deferredText, mermaidToExcalidrawLib, isActive, theme, app]);
+  }, [
+    deferredText,
+    mermaidToExcalidrawLib,
+    isActive,
+    theme,
+    renderEnvironment,
+  ]);
 
   useEffect(() => {
     const flush = () => debouncedSaveMermaidDefinition.flush();
     const unsubscribe = addEventListener(
-      app.ownerWindow,
+      editorDocument.ownerWindow,
       EVENT.BEFORE_UNLOAD,
       flush,
     );
@@ -160,7 +173,7 @@ const MermaidToExcalidraw = ({
       unsubscribe();
       flush();
     };
-  }, [app]);
+  }, [editorDocument]);
 
   useEffect(() => {
     const errorMessage = error?.message ?? "";
@@ -246,7 +259,7 @@ const MermaidToExcalidraw = ({
 
   const onInsertToEditor = () => {
     insertToEditor({
-      app,
+      editor: { addElementsFromPasteOrLibrary, setOpenDialog },
       data,
       text,
       shouldSaveMermaidDataToStorage: true,

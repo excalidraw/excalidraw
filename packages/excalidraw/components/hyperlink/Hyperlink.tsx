@@ -47,19 +47,20 @@ import {
   getTooltipDiv,
   hideDocumentTooltip,
   updateTooltipPosition,
-} from "../../components/Tooltip";
+} from "../../ui/Tooltip";
 
 import { t } from "../../i18n";
 
-import {
-  useApp,
-  useAppProps,
-  useEditorInterface,
-  useExcalidrawAppState,
-} from "../App.context";
-import { IconButton } from "../IconButton";
+import { IconButton } from "../../ui/IconButton";
 import { FreedrawIcon, TrashIcon, elementLinkIcon } from "../icons";
 import { getSelectedElements } from "../../scene";
+
+import {
+  useCanvasOverlayState,
+  useEditorDocument,
+  useEditorInterface,
+  useEditorProps,
+} from "../../headless";
 
 import { getLinkHandleFromCoords } from "./helpers";
 
@@ -136,9 +137,9 @@ export const Hyperlink = ({
   ) => void;
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
-  const appState = useExcalidrawAppState();
-  const app = useApp();
-  const appProps = useAppProps();
+  const appState = useCanvasOverlayState();
+  const editorDocument = useEditorDocument();
+  const appProps = useEditorProps();
   const editorInterface = useEditorInterface();
 
   const linkVal = element.link || "";
@@ -251,7 +252,7 @@ export const Hyperlink = ({
 
     // the editor may be rendered into another document, in which case pointer
     // events never reach the module-realm window
-    const ownerWindow = app.ownerWindow;
+    const ownerWindow = editorDocument.ownerWindow;
 
     const handlePointerMove = (event: PointerEvent) => {
       if (isEditing) {
@@ -283,7 +284,7 @@ export const Hyperlink = ({
         ownerWindow.clearTimeout(timeoutId);
       }
     };
-  }, [app, appState, element, isEditing, setAppState, elementsMap]);
+  }, [editorDocument, appState, element, isEditing, setAppState, elementsMap]);
 
   const handleRemove = useCallback(() => {
     trackEvent("hyperlink", "delete");

@@ -6,7 +6,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
 import type { ValueOf } from "@excalidraw/common/utility-types";
 
-import { useExcalidrawAppState } from "../App.context";
+import { useUIEnvironment } from "../UIEnvironment";
 
 import {
   getDropdownMenuItemClassName,
@@ -74,7 +74,7 @@ export const DropDownMenuItemBadge = ({
   type?: ValueOf<typeof DropDownMenuItemBadgeType>;
   children: React.ReactNode;
 }) => {
-  const { theme } = useExcalidrawAppState();
+  const { theme } = useUIEnvironment();
   const style = {
     display: "inline-flex",
     marginLeft: "auto",

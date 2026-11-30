@@ -35,7 +35,7 @@ import {
 } from "../actions/actionProperties";
 import { actionCopyStyles, actionPasteStyles } from "../actions/actionStyles";
 import { activeEyeDropperAtom } from "../components/EyeDropper";
-import { getShapeActionPredicates } from "../components/shapeActionPredicates";
+import { getShapeActionPredicates } from "../headless/shapeActionPredicates";
 import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { exportScene } from "../scene/export";

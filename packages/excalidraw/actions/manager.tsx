@@ -16,6 +16,7 @@ import type {
   ActionName,
   ActionResult,
   PanelComponentProps,
+  PanelControl,
   ActionSource,
 } from "./types";
 
@@ -177,45 +178,74 @@ export class ActionManager {
   }
 
   /**
+   * Default UI controls rendered by `renderAction()` for actions that don't
+   * ship a (deprecated) `PanelComponent` of their own. Registered by the
+   * editor (see App) so that actions stay free of UI code.
+   */
+  private panelControls: Partial<Record<ActionName, PanelControl>> = {};
+
+  registerPanelControls(controls: Partial<Record<ActionName, PanelControl>>) {
+    Object.assign(this.panelControls, controls);
+  }
+
+  /**
+   * Performs the action the way the styles-panel controls (and the legacy
+   * `PanelComponent#updateData`) do: no interaction gating, tracked as `ui`,
+   * and always against the state at call time — memoized controls may invoke
+   * a callback minted by an earlier render.
+   */
+  executeFromUI = (action: Action, formData?: any) => {
+    if (this.isActionBlockedByViewportTransition(action)) {
+      return;
+    }
+
+    trackAction(
+      action,
+      "ui",
+      this.getAppState(),
+      this.getElementsIncludingDeleted(),
+      this.app,
+      formData,
+    );
+
+    this.updater(
+      action.perform(
+        this.getElementsIncludingDeleted(),
+        this.getAppState(),
+        formData,
+        this.app,
+      ),
+    );
+  };
+
+  /**
+   * Whether the host's `UIOptions.canvasActions` allow rendering the action.
+   */
+  isActionAllowedByCanvasActions = (name: ActionName) => {
+    const canvasActions = this.app.props.UIOptions.canvasActions;
+    return name in canvasActions
+      ? !!canvasActions[name as keyof typeof canvasActions]
+      : true;
+  };
+
+  /**
+   * @deprecated render the default UI control (components/controls) or build
+   * your own on top of `useCommand()` / `useProperty()` instead.
+   *
    * @param data additional data sent to the PanelComponent
    */
   renderAction = (name: ActionName, data?: PanelComponentProps["data"]) => {
-    const canvasActions = this.app.props.UIOptions.canvasActions;
+    const action = this.actions[name];
 
-    if (
-      this.actions[name] &&
-      "PanelComponent" in this.actions[name] &&
-      (name in canvasActions
-        ? canvasActions[name as keyof typeof canvasActions]
-        : true)
-    ) {
-      const action = this.actions[name];
-      const PanelComponent = action.PanelComponent!;
+    if (!action || !this.isActionAllowedByCanvasActions(name)) {
+      return null;
+    }
+
+    if (action.PanelComponent) {
+      const PanelComponent = action.PanelComponent;
       PanelComponent.displayName = "PanelComponent";
       const updateData = (formState?: any) => {
-        if (this.isActionBlockedByViewportTransition(action)) {
-          return;
-        }
-
-        // read fresh state at call time — memoized panel children may invoke
-        // an `updateData` closure minted by an earlier render
-        trackAction(
-          action,
-          "ui",
-          this.getAppState(),
-          this.getElementsIncludingDeleted(),
-          this.app,
-          formState,
-        );
-
-        this.updater(
-          action.perform(
-            this.getElementsIncludingDeleted(),
-            this.getAppState(),
-            formState,
-            this.app,
-          ),
-        );
+        this.executeFromUI(action, formState);
       };
 
       return (
@@ -229,6 +259,11 @@ export class ActionManager {
           renderAction={this.renderAction}
         />
       );
+    }
+
+    const Control = this.panelControls[name];
+    if (Control) {
+      return <Control data={data} />;
     }
 
     return null;

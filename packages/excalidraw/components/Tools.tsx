@@ -9,7 +9,8 @@ import { trackEvent } from "../analytics";
 import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
+
 import { ToolPopover } from "./ToolPopover";
 import {
   SelectionIcon,

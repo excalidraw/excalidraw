@@ -9,9 +9,13 @@ import { isSpreadsheetValidForChartType, renderSpreadsheet } from "../charts";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
 
-import { useUIAppState } from "../context/ui-appState";
+import {
+  useEditorState,
+  useFocusEditor,
+  useInsertElements,
+  useRenderEnvironment,
+} from "../headless";
 
-import { useApp } from "./App.context";
 import { Dialog } from "./Dialog";
 
 import "./PasteChartDialog.scss";
@@ -47,8 +51,8 @@ const ChartPreviewBtn = (props: {
   const [chartElements, setChartElements] = useState<ChartElements | null>(
     null,
   );
-  const { theme } = useUIAppState();
-  const { renderEnvironment } = useApp();
+  const { theme } = useEditorState();
+  const renderEnvironment = useRenderEnvironment();
 
   useLayoutEffect(() => {
     if (!props.spreadsheet) {
@@ -127,8 +131,8 @@ const PlainTextPreviewBtn = (props: {
   onClick: OnPlainTextPaste;
 }) => {
   const previewRef = useRef<HTMLDivElement | null>(null);
-  const { theme } = useUIAppState();
-  const { renderEnvironment } = useApp();
+  const { theme } = useEditorState();
+  const renderEnvironment = useRenderEnvironment();
 
   useLayoutEffect(() => {
     if (!props.rawText) {
@@ -193,7 +197,9 @@ export const PasteChartDialog = ({
   rawText: string;
   onClose: () => void;
 }) => {
-  const { onInsertElements, focusContainer, renderEnvironment } = useApp();
+  const onInsertElements = useInsertElements();
+  const focusContainer = useFocusEditor();
+  const renderEnvironment = useRenderEnvironment();
   const [colorSeed, setColorSeed] = useState(Math.random());
 
   const handleReshuffleColors = React.useCallback(() => {

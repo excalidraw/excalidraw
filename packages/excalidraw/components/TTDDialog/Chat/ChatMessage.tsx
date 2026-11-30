@@ -2,7 +2,7 @@ import clsx from "clsx";
 import React, { useState, useEffect } from "react";
 
 import { t } from "../../../i18n";
-import { FilledButton } from "../../FilledButton";
+import { FilledButton } from "../../../ui/FilledButton";
 import { TrashIcon, codeIcon, stackPushIcon, RetryIcon } from "../../icons";
 
 import type { TChat, TTTDDialog } from "../types";

@@ -7,12 +7,13 @@ import { Popover } from "radix-ui";
 
 import { trackEvent } from "../analytics";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
+
+import { useEditorContainer } from "../headless";
+
 import { isToolButtonDisabled } from "./toolButtons";
 
 import "./ToolPopover.scss";
-
-import { useExcalidrawContainer } from "./App.context";
 
 import type { AppClassProperties } from "../types";
 
@@ -46,7 +47,7 @@ export const ToolPopover = ({
   const currentType = activeTool.type;
   const isActive = displayedOption.type === currentType;
   const SIDE_OFFSET = 16;
-  const { container } = useExcalidrawContainer();
+  const { container } = useEditorContainer();
 
   // if currentType is not in options, close popup
   if (!options.some((o) => o.type === currentType) && isPopupOpen) {

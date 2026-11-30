@@ -3,7 +3,6 @@ import { useCallback, useState } from "react";
 
 import { muteFSAbortError } from "@excalidraw/common";
 
-import { useUIAppState } from "../context/ui-appState";
 import { fileOpen } from "../data/filesystem";
 import { saveLibraryAsJSON } from "../data/json";
 import { libraryItemsAtom } from "../data/library";
@@ -11,14 +10,17 @@ import { useAtom } from "../editor-jotai";
 import { useLibraryCache } from "../hooks/useLibraryItemSvg";
 import { t } from "../i18n";
 
-import { useApp, useExcalidrawSetAppState } from "./App.context";
+import { IconButton } from "../ui/IconButton";
+
+import { useEditorState, useLibrary, useSetEditorState } from "../headless";
+
+import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
+
 import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
 import PublishLibrary from "./PublishLibrary";
-import { IconButton } from "./IconButton";
 import Trans from "./Trans";
-import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import {
   DotsIcon,
   ExportIcon,
@@ -283,10 +285,10 @@ export const LibraryDropdownMenu = ({
   onSelectItems: (id: LibraryItem["id"][]) => void;
   className?: string;
 }) => {
-  const { library } = useApp();
+  const library = useLibrary();
   const { clearLibraryCache, deleteItemsFromLibraryCache } = useLibraryCache();
-  const appState = useUIAppState();
-  const setAppState = useExcalidrawSetAppState();
+  const appState = useEditorState();
+  const setAppState = useSetEditorState();
 
   const [libraryItemsData] = useAtom(libraryItemsAtom);
 

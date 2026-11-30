@@ -3,10 +3,13 @@ import { memo, useRef, useState } from "react";
 
 import { useLibraryItemSvg } from "../hooks/useLibraryItemSvg";
 
-import { useEditorInterface } from "./App.context";
-import { CheckboxItem } from "./CheckboxItem";
+import { CheckboxItem } from "../ui/CheckboxItem";
+
+import { hideTooltip, showTooltip } from "../ui/Tooltip";
+
+import { useEditorInterface } from "../headless";
+
 import { PlusIcon } from "./icons";
-import { hideTooltip, showTooltip } from "./Tooltip";
 
 import "./LibraryUnit.scss";
 

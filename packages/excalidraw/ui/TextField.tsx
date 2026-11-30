@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 
+import { eyeIcon, eyeClosedIcon } from "../components/icons";
+
 import { Button } from "./Button";
-import { eyeIcon, eyeClosedIcon } from "./icons";
 
 import "./TextField.scss";
 

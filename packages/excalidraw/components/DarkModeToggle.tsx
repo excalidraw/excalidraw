@@ -4,9 +4,9 @@ import type { Theme } from "@excalidraw/element/types";
 
 import { t } from "../i18n";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
 
-import "./ToolIcon.scss";
+import "../ui/ToolIcon.scss";
 
 // We chose to use only explicit toggle and not a third option for system value,
 // but this could be added in the future.

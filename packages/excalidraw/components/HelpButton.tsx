@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 
+import { Tooltip } from "../ui/Tooltip";
+
 import { HelpIcon } from "./icons";
-import { Tooltip } from "./Tooltip";
 
 type HelpButtonProps = {
   name?: string;

@@ -1,4 +1,4 @@
-import { Tooltip } from "@excalidraw/excalidraw/components/Tooltip";
+import { Tooltip } from "@excalidraw/excalidraw/ui/Tooltip";
 import { shield } from "@excalidraw/excalidraw/components/icons";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 

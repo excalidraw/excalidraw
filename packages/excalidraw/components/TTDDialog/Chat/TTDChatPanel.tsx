@@ -1,7 +1,7 @@
 import { t } from "../../../i18n";
 import { ArrowRightIcon } from "../../icons";
 
-import { InlineIcon } from "../../InlineIcon";
+import { InlineIcon } from "../../../ui/InlineIcon";
 
 import { TTDDialogPanel } from "../TTDDialogPanel";
 

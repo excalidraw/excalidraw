@@ -3,9 +3,10 @@ import clsx from "clsx";
 import { MQ_MIN_WIDTH_DESKTOP, type EditorInterface } from "@excalidraw/common";
 
 import { t } from "../../i18n";
-import { Button } from "../Button";
+import { Button } from "../../ui/Button";
 import { share } from "../icons";
-import { useUIAppState } from "../../context/ui-appState";
+
+import { useEditorState } from "../../headless";
 
 import "./LiveCollaborationTrigger.scss";
 
@@ -26,7 +27,7 @@ const LiveCollaborationTrigger = ({
    */
   iconOnly?: boolean;
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) => {
-  const appState = useUIAppState();
+  const appState = useEditorState();
 
   const showIconOnly =
     iconOnly ??

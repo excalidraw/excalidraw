@@ -2,8 +2,8 @@ import clsx from "clsx";
 
 import { Fragment } from "react";
 
-import { Button } from "../Button";
-import Spinner from "../Spinner";
+import { Button } from "../../ui/Button";
+import Spinner from "../../ui/Spinner";
 
 import type { ReactNode } from "react";
 

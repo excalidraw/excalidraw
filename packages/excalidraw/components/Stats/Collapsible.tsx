@@ -1,4 +1,4 @@
-import { InlineIcon } from "../InlineIcon";
+import { InlineIcon } from "../../ui/InlineIcon";
 import { collapseDownIcon, collapseUpIcon } from "../icons";
 
 interface CollapsibleProps {

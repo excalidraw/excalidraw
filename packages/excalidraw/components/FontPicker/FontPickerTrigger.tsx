@@ -5,11 +5,10 @@ import { MOBILE_ACTION_BUTTON_BG } from "@excalidraw/common";
 import type { FontFamily } from "@excalidraw/common";
 
 import { t } from "../../i18n";
-import { IconButton } from "../IconButton";
+import { IconButton } from "../../ui/IconButton";
 import { TextIcon } from "../icons";
 
-import { useExcalidrawSetAppState } from "../App.context";
-
+import { useSetEditorState } from "../../headless";
 interface FontPickerTriggerProps {
   selectedFontFamily: FontFamily | null;
   isOpened?: boolean;
@@ -21,7 +20,7 @@ export const FontPickerTrigger = ({
   isOpened = false,
   compactMode = false,
 }: FontPickerTriggerProps) => {
-  const setAppState = useExcalidrawSetAppState();
+  const setAppState = useSetEditorState();
 
   const compactStyle = compactMode
     ? {

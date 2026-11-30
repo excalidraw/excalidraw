@@ -15,8 +15,10 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
-import { useApp, useExcalidrawSetAppState } from "../App.context";
-import { InlineIcon } from "../InlineIcon";
+import { useApp } from "../App.context";
+import { InlineIcon } from "../../ui/InlineIcon";
+
+import { useSetEditorState } from "../../headless";
 
 import { SMALLEST_DELTA } from "./utils";
 
@@ -41,12 +43,12 @@ export type DragInputCallbackType<
   originalAppState: AppState;
   setInputValue: (value: number) => void;
   app: ReturnType<typeof useApp>;
-  setAppState: ReturnType<typeof useExcalidrawSetAppState>;
+  setAppState: ReturnType<typeof useSetEditorState>;
 }) => void;
 
 export type DragFinishedCallbackType<E = ExcalidrawElement> = (props: {
   app: ReturnType<typeof useApp>;
-  setAppState: ReturnType<typeof useExcalidrawSetAppState>;
+  setAppState: ReturnType<typeof useSetEditorState>;
   originalElements: readonly E[] | null;
   originalAppState: AppState;
 }) => void;
@@ -90,7 +92,7 @@ const StatsDragInput = <
   const app = useApp();
   const ownerDocument = app.ownerDocument;
   const ownerWindow = app.ownerWindow;
-  const setAppState = useExcalidrawSetAppState();
+  const setAppState = useSetEditorState();
   const inputRef = useRef<HTMLInputElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
 

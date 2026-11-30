@@ -15,10 +15,14 @@ import { canvasToBlob, resizeImageFile } from "../data/blob";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
 
-import { useExcalidrawContainer } from "./App.context";
+import DialogActionButton from "../ui/DialogActionButton";
+
+import { IconButton } from "../ui/IconButton";
+
+import { useEditorContainer } from "../headless";
+
 import { Dialog } from "./Dialog";
-import DialogActionButton from "./DialogActionButton";
-import { IconButton } from "./IconButton";
+
 import Trans from "./Trans";
 import { CloseIcon } from "./icons";
 
@@ -232,7 +236,7 @@ const PublishLibrary = ({
   updateItemsInStorage: (items: LibraryItems) => void;
   onRemove: (id: string) => void;
 }) => {
-  const { container } = useExcalidrawContainer();
+  const { container } = useEditorContainer();
 
   const [libraryData, setLibraryData] = useState<PublishLibraryDataParams>({
     authorName: "",

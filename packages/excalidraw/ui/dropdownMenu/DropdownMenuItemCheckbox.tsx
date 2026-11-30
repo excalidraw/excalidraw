@@ -1,4 +1,4 @@
-import { checkIcon, emptyIcon } from "../icons";
+import { checkIcon, emptyIcon } from "../../components/icons";
 
 import DropdownMenuItem from "./DropdownMenuItem";
 

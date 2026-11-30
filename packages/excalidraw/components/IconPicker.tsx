@@ -7,8 +7,9 @@ import { isArrowKey, KEYS } from "@excalidraw/common";
 import { atom, useAtom } from "../editor-jotai";
 import { getLanguage, t } from "../i18n";
 
+import { useEditorContainer } from "../headless";
+
 import Collapsible from "./Stats/Collapsible";
-import { useExcalidrawContainer } from "./App.context";
 
 import "./IconPicker.scss";
 
@@ -79,7 +80,7 @@ function Picker<T>({
   onChange: (value: T) => void;
   onClose: () => void;
 }) {
-  const { container } = useExcalidrawContainer();
+  const { container } = useEditorContainer();
   const [showMoreOptions, setShowMoreOptions] = useAtom(moreOptionsAtom);
   const allSections = [...visibleSections, ...hiddenSections];
   const allOptions = flattenOptions(allSections);

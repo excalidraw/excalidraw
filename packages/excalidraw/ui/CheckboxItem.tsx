@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import React from "react";
 
-import { checkIcon } from "./icons";
+import { checkIcon } from "../components/icons";
 
 import "./CheckboxItem.scss";
 

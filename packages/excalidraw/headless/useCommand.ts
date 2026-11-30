@@ -1,0 +1,166 @@
+import { useCallback } from "react";
+
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import { useApp, useExcalidrawActionManager } from "../components/App.context";
+import { useUIAppState } from "../context/ui-appState";
+import { getShortcutFromShortcutName } from "../actions/shortcuts";
+import { t } from "../i18n";
+
+import type { ShortcutName } from "../actions/shortcuts";
+import type { TranslationKeys } from "../i18n";
+import type { Action, ActionName, ActionSource } from "../actions/types";
+import type { AppClassProperties, UIAppState } from "../types";
+
+/**
+ * Resolves an action's (possibly dynamic) label into a translated string.
+ */
+export const getCommandLabel = (
+  action: Action,
+  elements: readonly ExcalidrawElement[],
+  appState: UIAppState,
+  app: AppClassProperties,
+) => {
+  if (!action.label) {
+    return "";
+  }
+  return t(
+    (typeof action.label === "function"
+      ? action.label(elements, appState, app)
+      : action.label) as unknown as TranslationKeys,
+  );
+};
+
+/**
+ * Resolves an action's (possibly dynamic) icon.
+ */
+export const getCommandIcon = (
+  action: Action,
+  elements: readonly ExcalidrawElement[],
+  appState: UIAppState,
+): React.ReactNode =>
+  typeof action.icon === "function"
+    ? action.icon(appState, elements)
+    : action.icon;
+
+export type Command<TData = any> = {
+  name: ActionName;
+  /**
+   * The command is registered and not turned off by the host
+   * (`UIOptions.canvasActions`).
+   */
+  available: boolean;
+  /** the command's predicate passes (true when it has none) */
+  enabled: boolean;
+  /** toggle state, for commands that have one */
+  checked: boolean;
+  label: string;
+  icon: React.ReactNode;
+  /** primary keyboard shortcut ("" when none) */
+  shortcut: string;
+  keywords: readonly string[];
+  /**
+   * Executes the command.
+   *
+   * Without a `source`, the command runs the way the default UI controls
+   * (and the legacy `PanelComponent#updateData`) do: against the state at
+   * call time, tracked as "ui". With a `source`, it goes through
+   * `ActionManager#executeAction` (which also refuses user-initiated
+   * commands in a non-interactive editor).
+   */
+  execute: (data?: TData, source?: ActionSource) => void;
+};
+
+/**
+ * Returns a function executing the command, without subscribing the component
+ * to any editor state (for buttons that don't display the command's state).
+ *
+ * See `Command#execute()` for the semantics of `source`.
+ */
+export const useExecuteCommand = <TData = any>(name: ActionName) => {
+  const actionManager = useExcalidrawActionManager();
+
+  return useCallback(
+    (data?: TData, source?: ActionSource) => {
+      // look the action up at call time — it may have been re-registered
+      const action = actionManager.actions[name];
+      if (!action) {
+        return;
+      }
+      if (source) {
+        actionManager.executeAction(action, source, data);
+      } else {
+        actionManager.executeFromUI(action, data);
+      }
+    },
+    [actionManager, name],
+  );
+};
+
+/**
+ * A command: the logic half of an action (perform, predicate, checked, …)
+ * along with its metadata, ready to bind to any UI.
+ *
+ * Re-renders with the editor UI (`UIAppState`) — not with the scene, nor with
+ * hot canvas state (zoom, scroll, …). Derived values are read at render time.
+ */
+export const useCommand = <TData = any>(name: ActionName): Command<TData> => {
+  const app = useApp();
+  const actionManager = useExcalidrawActionManager();
+  // NOTE deliberately not subscribed to scene changes: like the legacy
+  // PanelComponents, commands re-render with the editor UI and read
+  // scene-derived values (predicate, dynamic label/icon) at render time
+  const appState = useUIAppState();
+
+  const action = actionManager.actions[name] as Action<TData> | undefined;
+
+  const execute = useExecuteCommand<TData>(name);
+
+  if (!action) {
+    return {
+      name,
+      available: false,
+      enabled: false,
+      checked: false,
+      label: "",
+      icon: null,
+      shortcut: "",
+      keywords: [],
+      execute,
+    };
+  }
+
+  // derived lazily: most consumers read only a couple of these
+  return {
+    name,
+    get available() {
+      return actionManager.isActionAllowedByCanvasActions(name);
+    },
+    get enabled() {
+      return actionManager.isActionEnabled(action);
+    },
+    get checked() {
+      return !!action.checked?.(appState);
+    },
+    get label() {
+      return getCommandLabel(
+        action,
+        actionManager.getElementsIncludingDeleted(),
+        appState,
+        app,
+      );
+    },
+    get icon() {
+      return getCommandIcon(
+        action,
+        actionManager.getElementsIncludingDeleted(),
+        appState,
+      );
+    },
+    get shortcut() {
+      return getShortcutFromShortcutName(name as ShortcutName);
+    },
+    keywords: action.keywords ?? [],
+    execute,
+  };
+};

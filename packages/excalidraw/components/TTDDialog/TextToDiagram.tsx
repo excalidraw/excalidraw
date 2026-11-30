@@ -5,7 +5,13 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import { useAtom, useAtomValue } from "../../editor-jotai";
 import { t } from "../../i18n";
 
-import { useApp, useExcalidrawSetAppState } from "../App.context";
+import {
+  useAddElements,
+  useGetEditorState,
+  useRenderEnvironment,
+  useSetEditorState,
+  useSetOpenDialog,
+} from "../../headless";
 
 import { useChatAgent } from "./Chat";
 
@@ -50,8 +56,11 @@ const TextToDiagramContent = ({
   renderWarning?: TTTDDialog.renderWarning;
   persistenceAdapter: TTDPersistenceAdapter;
 }) => {
-  const app = useApp();
-  const setAppState = useExcalidrawSetAppState();
+  const getEditorState = useGetEditorState();
+  const renderEnvironment = useRenderEnvironment();
+  const addElementsFromPasteOrLibrary = useAddElements();
+  const setOpenDialog = useSetOpenDialog();
+  const setAppState = useSetEditorState();
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useAtom(errorAtom);
@@ -135,13 +144,13 @@ const TextToDiagramContent = ({
       mermaidToExcalidrawLib,
       setError,
       mermaidDefinition: mermaidContent,
-      theme: app.state.theme,
-      renderEnvironment: app.renderEnvironment,
+      theme: getEditorState().theme,
+      renderEnvironment,
     });
 
     if (result.success) {
       insertToEditor({
-        app,
+        editor: { addElementsFromPasteOrLibrary, setOpenDialog },
         data: tempDataRef,
         text: mermaidContent,
         shouldSaveMermaidDataToStorage: true,
@@ -183,7 +192,10 @@ const TextToDiagramContent = ({
   };
 
   const handleInsertToEditor = () => {
-    insertToEditor({ app, data });
+    insertToEditor({
+      editor: { addElementsFromPasteOrLibrary, setOpenDialog },
+      data,
+    });
   };
 
   const handleDeleteMessage = (messageId: string) => {
