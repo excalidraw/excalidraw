@@ -161,6 +161,10 @@ export const actionNewScene = register({
       }
     }
 
+    if (appState.isCollaborating || app.ownerWindow.location.hash) {
+      app.ownerWindow.location.hash = "";
+    }
+
     app.imageCache.clear();
     app.resetHistory();
     app.resetStore();
@@ -192,6 +196,7 @@ export const actionNewScene = register({
             : appState.activeTool,
         fileHandle: null,
         name: null,
+        isCollaborating: false,
       },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
