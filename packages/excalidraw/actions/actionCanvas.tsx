@@ -202,7 +202,12 @@ export const actionNewScene = register({
     };
   },
   keyTest: (event) =>
-    (event.ctrlKey || event.metaKey) && event.altKey && event.code === CODES.N,
+    (event.ctrlKey || event.metaKey) &&
+    event.altKey &&
+    (event.code === CODES.N ||
+      event.key === KEYS.N ||
+      event.key === "n" ||
+      event.key === "N"),
 });
 
 export const actionZoomIn = register({

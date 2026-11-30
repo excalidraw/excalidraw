@@ -1,6 +1,6 @@
 import React from "react";
 
-import { KEYS } from "@excalidraw/common";
+import { CODES, KEYS } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
@@ -17,7 +17,7 @@ describe("actionNewScene", () => {
 
     window.h.app.actionManager.executeAction(actionNewScene);
 
-    const confirmDialog = document.querySelector(".confirm-dialog");
+    const confirmDialog = document.querySelector(".OverwriteConfirm");
     expect(confirmDialog).toBe(null);
     expect(window.h.elements.length).toBe(0);
     expect(window.h.state.fileHandle).toBe(null);
@@ -36,8 +36,9 @@ describe("actionNewScene", () => {
 
     window.h.app.actionManager.executeAction(actionNewScene);
 
-    const confirmDialog = document.querySelector(".confirm-dialog");
-    expect(confirmDialog).not.toBe(null);
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
   });
 
   it("should preserve canvas elements when confirmation dialog is cancelled", async () => {
@@ -50,16 +51,18 @@ describe("actionNewScene", () => {
 
     window.h.app.actionManager.executeAction(actionNewScene);
 
-    const confirmDialog = document.querySelector(".confirm-dialog")!;
-    expect(confirmDialog).not.toBe(null);
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
 
-    const cancelButton =
-      confirmDialog.querySelector('[aria-label="Cancel"]') ||
-      confirmDialog.querySelector(".Dialog__close") ||
-      confirmDialog.querySelector(".close");
-    if (cancelButton) {
-      fireEvent.click(cancelButton);
+    const modalBg = document.querySelector(".Modal__background") as HTMLElement;
+    if (modalBg) {
+      fireEvent.click(modalBg);
     }
+
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).toBe(null);
+    });
 
     expect(window.h.elements.filter((el) => !el.isDeleted).length).toBe(1);
   });
@@ -79,15 +82,15 @@ describe("actionNewScene", () => {
 
     window.h.app.actionManager.executeAction(actionNewScene);
 
-    const confirmDialog = document.querySelector(".confirm-dialog")!;
-    expect(confirmDialog).not.toBe(null);
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
 
-    const confirmButton =
-      confirmDialog.querySelector('[aria-label="Confirm"]') ||
-      confirmDialog.querySelector(".confirm-dialog-confirm");
-    if (confirmButton) {
-      fireEvent.click(confirmButton);
-    }
+    const confirmButton = document.querySelector(
+      ".OverwriteConfirm button",
+    ) as HTMLElement;
+    expect(confirmButton).not.toBe(null);
+    fireEvent.click(confirmButton);
 
     await waitFor(() => {
       expect(window.h.elements.filter((el) => !el.isDeleted).length).toBe(0);
@@ -106,15 +109,15 @@ describe("actionNewScene", () => {
 
     window.h.app.actionManager.executeAction(actionNewScene);
 
-    const confirmDialog = document.querySelector(".confirm-dialog")!;
-    if (confirmDialog) {
-      const confirmButton =
-        confirmDialog.querySelector('[aria-label="Confirm"]') ||
-        confirmDialog.querySelector(".confirm-dialog-confirm");
-      if (confirmButton) {
-        fireEvent.click(confirmButton);
-      }
-    }
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
+
+    const confirmButton = document.querySelector(
+      ".OverwriteConfirm button",
+    ) as HTMLElement;
+    expect(confirmButton).not.toBe(null);
+    fireEvent.click(confirmButton);
 
     await waitFor(() => {
       expect(window.h.elements.filter((el) => !el.isDeleted).length).toBe(0);
@@ -137,11 +140,15 @@ describe("actionNewScene", () => {
       />,
     );
 
-    Keyboard.withModifierKeys({ ctrl: true, alt: true }, () => {
-      Keyboard.keyDown(KEYS.N);
+    fireEvent.keyDown(document, {
+      key: KEYS.N,
+      code: CODES.N,
+      ctrlKey: true,
+      altKey: true,
     });
 
-    const confirmDialog = document.querySelector(".confirm-dialog");
-    expect(confirmDialog).not.toBe(null);
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
   });
 });
