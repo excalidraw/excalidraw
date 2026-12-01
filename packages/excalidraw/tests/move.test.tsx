@@ -169,6 +169,31 @@ describe("move element", () => {
 });
 
 describe("duplicate element on move when ALT is clicked", () => {
+  it("keeps moving the original when Alt is pressed during a drag", async () => {
+    await render(<Excalidraw />);
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      backgroundColor: "red",
+    });
+    API.setElements([rectangle]);
+    API.setSelectedElements([rectangle]);
+
+    const mouse = new Pointer("mouse");
+    mouse.downAt(50, 50);
+    mouse.moveTo(70, 70);
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.moveTo(90, 80);
+    });
+    mouse.upAt();
+
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0]).toMatchObject({ id: rectangle.id, x: 40, y: 30 });
+  });
+
   it("rectangle", async () => {
     const { getByToolName, container } = await render(<Excalidraw />);
     const canvas = container.querySelector("canvas.interactive")!;

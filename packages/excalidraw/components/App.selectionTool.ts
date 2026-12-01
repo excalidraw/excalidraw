@@ -777,9 +777,10 @@ export class AppSelectionTool {
 
       // an alt-drag duplicates only once it's a deliberate drag, leaving
       // alt-clicks to cycle the selection
+      const isStartingAltDrag =
+        event.altKey && !pointerDownState.drag.hasOccurred;
       if (
-        event.altKey &&
-        !pointerDownState.drag.hasOccurred &&
+        isStartingAltDrag &&
         pointDistance(
           pointFrom(pointerDownState.origin.x, pointerDownState.origin.y),
           pointFrom(pointerCoords.x, pointerCoords.y),
@@ -1007,8 +1008,8 @@ export class AppSelectionTool {
           selectionElement: null,
         });
 
-        // We duplicate the selected element if alt is pressed on pointer move
-        if (event.altKey && !pointerDownState.hit.hasBeenDuplicated) {
+        // Pressing Alt to switch windows during an existing drag keeps moving the originals.
+        if (isStartingAltDrag) {
           this.app.duplicate.duplicateDraggedSelection(pointerDownState, event);
         }
 
