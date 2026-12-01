@@ -749,9 +749,19 @@
       "old": "gammel"
     },
     "sceneFonts": "I denne scenen",
+    "favoriteFonts": "",
     "availableFonts": "Tilgjengelige skrifttyper",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Ingen skrifttyper funnet",
-    "topPicksTip": "Tips: dra en font til dine toppvalg for å feste den",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Tilbakestill til standard toppvalg"
   },
   "userList": {
