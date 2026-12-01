@@ -749,8 +749,18 @@
       "old": "lebih lama"
     },
     "sceneFonts": "Pada layar ini",
+    "favoriteFonts": "",
     "availableFonts": "Font yang tersedia",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Tidak ada font yang ditemukan",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
