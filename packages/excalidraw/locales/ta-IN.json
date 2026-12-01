@@ -749,8 +749,18 @@
       "old": "பழைய"
     },
     "sceneFonts": "இந்தத் தளவட்டத்தில்",
+    "favoriteFonts": "",
     "availableFonts": "எழுத்துருக்கள்",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "எழுத்துருக்கள் எதுவும் இல்லை",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
