@@ -749,8 +749,18 @@
       "old": "eski"
     },
     "sceneFonts": "Bu sahnede",
+    "favoriteFonts": "",
     "availableFonts": "Kullanılabilir yazı tipleri",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Yazı tipi bulunamadı",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
