@@ -749,9 +749,19 @@
       "old": "旧的"
     },
     "sceneFonts": "画布中的",
+    "favoriteFonts": "",
     "availableFonts": "可用字体",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "未找到字体",
-    "topPicksTip": "提示：将任意字体拖到首选字体上即可固定",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "恢复默认首选字体"
   },
   "userList": {
