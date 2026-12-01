@@ -180,18 +180,16 @@ export const exportCanvas = async (
   });
 
   if (type === "png") {
-    let blob = canvasToBlob(tempCanvas);
-
-    if (appState.exportEmbedScene) {
-      blob = blob.then((blob) =>
-        import("./image").then(({ encodePngMetadata }) =>
-          encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(elements, appState, files, "local"),
-          }),
-        ),
-      );
-    }
+    const blob = canvasToBlob(tempCanvas).then(async (blob) => {
+      const { encodePngMetadata } = await import("./image");
+      return encodePngMetadata({
+        blob,
+        scale: config.scale,
+        metadata: appState.exportEmbedScene
+          ? serializeAsJSON(elements, appState, files, "local")
+          : undefined,
+      });
+    });
 
     return fileSave(blob, {
       description: "Export to PNG",
