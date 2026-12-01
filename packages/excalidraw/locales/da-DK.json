@@ -749,9 +749,19 @@
       "old": "gammel"
     },
     "sceneFonts": "I denne scene",
+    "favoriteFonts": "",
     "availableFonts": "Tilgængelige skrifttyper",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Der blev ikke fundet nogen skrifttyper",
-    "topPicksTip": "Tip: Træk en skrifttype over på dine favoritter for at fastgøre den",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Nulstil til standardfavoritter"
   },
   "userList": {
