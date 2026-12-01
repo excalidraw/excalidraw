@@ -47,7 +47,6 @@ import {
   useEditorProps,
   useEditorState,
   useElementsGetter,
-  useInsertElements,
   useSetEditorState,
   useTool,
 } from "../../headless";
@@ -225,7 +224,7 @@ function CommandPaletteInner({
   const appProps = useEditorProps();
   const commands = useCommands();
   const { getNonDeletedElements } = useElementsGetter();
-  const insertElements = useInsertElements();
+  const { onInsertElements: insertElements } = useApp();
   const { setActiveTool, toggleLock } = useTool();
   const editorInterface = useEditorInterface();
   // Handed to host callbacks: `CommandPaletteItem#perform` (actionManager)

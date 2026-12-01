@@ -10,13 +10,8 @@ import {
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import {
-  useAddElements,
-  useEditorDocument,
-  useEditorState,
-  useRenderEnvironment,
-  useSetOpenDialog,
-} from "../../headless";
+import { useApp } from "../App.context";
+import { useEditorDocument, useEditorState } from "../../headless";
 import { ArrowRightIcon } from "../icons";
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 import { t } from "../../i18n";
@@ -113,10 +108,9 @@ const MermaidToExcalidraw = ({
     files: BinaryFiles | null;
   }>({ elements: [], files: null });
 
-  const renderEnvironment = useRenderEnvironment();
+  const { renderEnvironment, addElementsFromPasteOrLibrary, setOpenDialog } =
+    useApp();
   const editorDocument = useEditorDocument();
-  const addElementsFromPasteOrLibrary = useAddElements();
-  const setOpenDialog = useSetOpenDialog();
   const { theme } = useEditorState();
 
   useEffect(() => {

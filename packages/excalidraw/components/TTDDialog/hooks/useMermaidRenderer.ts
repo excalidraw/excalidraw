@@ -4,7 +4,8 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { useAtom } from "../../../editor-jotai";
 
-import { useEditorState, useRenderEnvironment } from "../../../headless";
+import { useApp } from "../../App.context";
+import { useEditorState } from "../../../headless";
 
 import { chatHistoryAtom, errorAtom, showPreviewAtom } from "../TTDContext";
 import { convertMermaidToExcalidraw } from "../common";
@@ -59,7 +60,7 @@ export const useMermaidRenderer = ({
   const hasErrorOffsetRef = useRef(false);
   const currentThrottleDelayRef = useRef(FAST_THROTTLE_DELAY);
 
-  const renderEnvironment = useRenderEnvironment();
+  const { renderEnvironment } = useApp();
   const { theme } = useEditorState();
 
   const renderMermaid = useCallback(

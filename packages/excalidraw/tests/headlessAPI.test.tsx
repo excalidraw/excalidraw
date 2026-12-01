@@ -12,7 +12,6 @@ import {
   useHistory,
   useProperty,
   useSelection,
-  useTool,
 } from "../index";
 
 import { API } from "./helpers/api";
@@ -28,7 +27,7 @@ const { h } = window;
 const HostPanel = () => {
   const theme = useEditorState((state) => state.theme);
   const { selectedElements } = useSelection();
-  const { activeTool, setActiveTool } = useTool();
+  const activeToolType = useEditorState((state) => state.activeTool.type);
   const group = useCommand("group");
   const strokeColor = useProperty("strokeColor");
   const { canUndo } = useHistory();
@@ -38,7 +37,7 @@ const HostPanel = () => {
     <div data-testid="host-panel">
       <span data-testid="theme">{theme}</span>
       <span data-testid="selected">{selectedElements.length}</span>
-      <span data-testid="tool">{activeTool.type}</span>
+      <span data-testid="tool">{activeToolType}</span>
       <span data-testid="group-enabled">{String(group.enabled)}</span>
       <span data-testid="group-label">{group.label}</span>
       <span data-testid="stroke">{String(strokeColor.value)}</span>
@@ -48,10 +47,6 @@ const HostPanel = () => {
       </span>
       <button data-testid="group" onClick={() => group.execute()} />
       <button data-testid="red" onClick={() => strokeColor.set("#e03131")} />
-      <button
-        data-testid="rectangle"
-        onClick={() => setActiveTool({ type: "rectangle" })}
-      />
     </div>
   );
 };
@@ -59,11 +54,13 @@ const HostPanel = () => {
 const text = (testId: string) => screen.getByTestId(testId).textContent;
 
 const renderHostPanel = async () => {
+  const apiPromise = resolvablePromise<ExcalidrawImperativeAPI>();
   await render(
-    <Excalidraw>
+    <Excalidraw onExcalidrawAPI={(api) => apiPromise.resolve(api as any)}>
       <HostPanel />
     </Excalidraw>,
   );
+  return apiPromise;
 };
 
 const selectTwoRectangles = () => {
@@ -77,7 +74,7 @@ const selectTwoRectangles = () => {
 
 describe("public headless API", () => {
   it("reads editor state, selection and tools", async () => {
-    await renderHostPanel();
+    const excalidrawAPI = await renderHostPanel();
 
     expect(text("theme")).toBe("light");
     expect(text("selected")).toBe("0");
@@ -87,7 +84,10 @@ describe("public headless API", () => {
     selectTwoRectangles();
     expect(text("selected")).toBe("2");
 
-    fireEvent.click(screen.getByTestId("rectangle"));
+    // changes go through excalidrawAPI, the hooks re-render with them
+    act(() => {
+      excalidrawAPI.setActiveTool({ type: "rectangle" });
+    });
     expect(h.state.activeTool.type).toBe("rectangle");
     expect(text("tool")).toBe("rectangle");
   });

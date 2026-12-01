@@ -206,9 +206,6 @@ export const useGetEditorState = () => {
   return useCallback((): AppState => app.state, [app]);
 };
 
-/** opens a dialog (or closes the open one, with `null`) */
-export const useSetOpenDialog = () => useApp().setOpenDialog;
-
 /** registers editor plugins (e.g. the diagram-to-code generator) */
 export const useSetPlugins = () => {
   const app = useApp();
@@ -245,24 +242,3 @@ export const useEditorPermissions = () => {
     isUIControlEnabled: app.isUIControlEnabled,
   };
 };
-
-/** the editor's font registry (loaded & available font faces) */
-export const useEditorFonts = () => useApp().fonts.instance;
-
-/** the environment elements are rendered in (text metrics, fonts, …) */
-export const useRenderEnvironment = () => useApp().renderEnvironment;
-
-/** moves keyboard focus back to the editor canvas */
-export const useFocusEditor = () => useApp().focusContainer;
-
-/** inserts elements into the scene (e.g. a generated diagram or chart) */
-export const useInsertElements = () => useApp().onInsertElements;
-
-/** the editor's library (library items, persistence) */
-export const useLibrary = () => useApp().library;
-
-/**
- * Adds elements (and their files) to the scene the way pasting or inserting
- * from the library does.
- */
-export const useAddElements = () => useApp().addElementsFromPasteOrLibrary;
