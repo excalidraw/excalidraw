@@ -126,6 +126,8 @@ export interface CollabAPI {
   onPointerUpdate: CollabInstance["onPointerUpdate"];
   startCollaboration: CollabInstance["startCollaboration"];
   stopCollaboration: CollabInstance["stopCollaboration"];
+  hasUnsavedRoomChanges: CollabInstance["hasUnsavedRoomChanges"];
+  disconnectForSignOut: CollabInstance["disconnectForSignOut"];
   syncElements: CollabInstance["syncElements"];
   fetchImageFilesFromFirebase: CollabInstance["fetchImageFilesFromFirebase"];
   setUsername: CollabInstance["setUsername"];
@@ -251,6 +253,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       syncElements: this.syncElements,
       fetchImageFilesFromFirebase: this.fetchImageFilesFromFirebase,
       stopCollaboration: this.stopCollaboration,
+      hasUnsavedRoomChanges: this.hasUnsavedRoomChanges,
+      disconnectForSignOut: this.disconnectForSignOut,
       setUsername: this.setUsername,
       getUsername: this.getUsername,
       getActiveRoomLink: this.getActiveRoomLink,
@@ -378,6 +382,29 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
       console.error(error);
     }
+  };
+
+  hasUnsavedRoomChanges = () => {
+    if (!this.portal.socket) return false;
+    const elements = getSyncableElements(this.getSceneElementsIncludingDeleted());
+    return elements.length > 0 && (
+      !isSavedToFirebase(this.portal, elements) ||
+      this.fileManager.shouldPreventUnload(elements) ||
+      elements.some((el) => !el.isDeleted && isInitializedImageElement(el) && el.status === "pending")
+    );
+  };
+
+  /** Only after a successful Holm logout, immediately before a full reload. */
+  disconnectForSignOut = () => {
+    this.nameCheck?.abort();
+    this.resolveRoomName?.(null);
+    this.queueBroadcastAllElements.cancel();
+    this.queueSaveToFirebase.cancel();
+    this.loadImageFiles.cancel();
+    window.clearTimeout(this.socketInitializationTimer!);
+    // Do not use Stop session: that flow can resume local autosave while the
+    // shared elements are still on screen. Keep the draft locked until reload.
+    this.destroySocketClient({ isUnload: true });
   };
 
   stopCollaboration = (keepRemoteState = true) => {

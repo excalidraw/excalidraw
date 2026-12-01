@@ -97,11 +97,21 @@ with sync_playwright() as pw:
     member[0]='Rowan Example';p.reload();field.wait_for();assert field.input_value()=='Rowan Example';dialog.get_by_role('button',name='Cancel').click();p.wait_for_function('!location.hash');assert alias(p)=='Guest Finch'
     p.goto('about:blank');p.goto(invite);field.wait_for();assert field.input_value()=='Rowan Example';dialog.get_by_role('button',name='Join room').click();dialog.wait_for(state='hidden');presence_name(p,'Rowan Example');assert alias(p)=='Guest Finch'
     print('PASS: invite join uses the new account, cancel leaves the room, confirmed profile name reaches presence.')
+    p.evaluate("sessionStorage.setItem('holm-auth-return', JSON.stringify([Date.now(), location.hash]))")
     p.get_by_role('button',name='Holm account').click()
-    with p.expect_navigation(wait_until='domcontentloaded'):
+    p.evaluate('window.__beforeTestLogout = true')
+    with p.expect_response(lambda r:r.request.is_navigation_request() and r.url==origin+'/'):
         p.get_by_role('button',name='Sign out').click()
-    presence_name(p,'Guest Finch');assert alias(p)=='Guest Finch' and not dialog.count()
-    print('PASS: after sign-out the guest rejoins with the saved guest nickname, not the member name.')
+    p.wait_for_function('!window.__beforeTestLogout')
+    p.get_by_role('button',name='Holm account').wait_for()
+    assert p.url == origin+'/' and not dialog.count()
+    assert p.evaluate("sessionStorage.getItem('holm-auth-return')") is None
+    assert alias(p)=='Guest Finch' and p.locator('.CollabButton-collaborators').count()==0
+    p.get_by_test_id('toolbar-rectangle').wait_for()
+    assert p.evaluate("(JSON.parse(localStorage.getItem('excalidraw')) || []).length") == 0
+    print('PASS: sign-out removes both invite paths, returns to the empty local canvas, and preserves the guest nickname.')
+    p.goto(invite);presence_name(p,'Guest Finch');assert not dialog.count()
+    print('PASS: deliberately reopening the invite still works as a guest.')
     member[0]='';p.reload();field.wait_for();assert field.input_value().strip() not in ('','Rowan Example','Guest Finch','Casey Example');p.keyboard.press('Escape');dialog.wait_for(state='hidden');assert alias(p)=='Guest Finch'
     print('PASS: nameless member is offered an editable pseudonym; Escape cancels.')
     browser.close()

@@ -60,6 +60,41 @@ def verify_links(browser):
  stage='recover read-only snapshot';cb,b=context(browser,'snapshot-reader');ready(b,link);loaded=scene(b,['rectangle','image']);assert geom(loaded)==geom(expected) and pixels(b,loaded)==marker;ok('Read-only share link reopened with identical geometry and PNG pixels')
  file=next(iter(loaded['files']));codes=b.evaluate('''async ([id,cap,f])=>Promise.all(['save','upload/'+f,'exchange'].map(async op=>(await fetch('/api/v1/'+id+'/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Board-Capability':cap},body:'{}'})).status))''',[rid,cap,file]);assert codes==[404]*3;assert not state['leaked'];ok('Reader cannot write, upload or join relay');cb.close()
 
+def verify_room_exit(browser):
+ """Real editor/room APIs; only A's Holm account and logout response are fixtures."""
+ global stage
+ stage='sign-out setup';ca,a=context(browser,'member');cb,b=context(browser,'peer')
+ member={'member':True,'displayName':'Member Finch','picture':None,'account':'/auth/account','logout':'/auth/logout'}
+ posts=[];confirmations=[];accept_loss=[False];hold=[False];pending=[];exchanges=[]
+ def logout(r):
+  posts.append(r.request.method)
+  if len(posts)==1:return r.fulfill(status=503,json={})
+  member.clear();member.update(member=False,login='/auth/login');return r.fulfill(json={})
+ def on_dialog(d):
+  assert d.type=='confirm' and 'still syncing' in d.message
+  confirmations.append(accept_loss[0]);d.accept() if accept_loss[0] else d.dismiss()
+ def save_route(r):
+  if hold[0]:pending.append(r)
+  else:r.continue_()
+ ca.route(origin+'/api/session',lambda r:r.fulfill(json=member,headers={'Cache-Control':'no-store'}));ca.route(origin+'/auth/logout',logout);ca.route('**/api/v1/*/save',save_route);a.on('dialog',on_dialog)
+ a.on('request',lambda r:exchanges.append(1) if r.url.endswith('/exchange') and not r.post_data_json.get('leave') else None)
+ ready(a,origin+'/');draw(a,'ellipse',(425,310),(555,435));draft=geom(scene(a,['ellipse']));a.wait_for_function("JSON.parse(localStorage.getItem('excalidraw')||'[]').some(e=>e.type==='ellipse')")
+ ready(b,origin+'/');b.locator('.collab-button').click();b.get_by_role('button',name='Start session',exact=True).click();invite=b.locator('.ShareDialog__active__linkRow input').input_value();ref,state['key']=urlsplit(invite).fragment[5:].split(',');state['cap']=ref.rsplit('_',1)[1];b.locator('.Modal__background').last.click(position={'x':10,'y':10});presence(b,1);draw(b,'rectangle',(440,310),(650,448))
+ ready(a,invite);a.get_by_role('dialog',name='Choose your room name').get_by_role('button',name='Join room').click();presence(b,2);scene(a,['rectangle']);a.evaluate("sessionStorage.setItem('holm-auth-return', JSON.stringify([Date.now(),location.hash]))")
+ stage='pending edits';hold[0]=True;draw(a,'diamond',(730,360),(820,480));a.get_by_role('button',name='Holm account').click();signout=a.get_by_role('button',name='Sign out',exact=True);signout.click();assert confirmations==[False] and not posts and a.url==invite;ok('Unsynced edits: cancel keeps the account and room, no logout POST')
+ stage='logout failure';accept_loss[0]=True;signout.click();a.get_by_role('status').filter(has_text='Sign out failed').wait_for();assert posts==['POST'] and a.url==invite and a.evaluate("sessionStorage.getItem('holm-auth-return')!==null");presence(b,2);ok('Failed logout did not disconnect, clear the invite or alter the draft')
+ hold[0]=False
+ for r in pending:r.continue_()
+ room=geom(scene(b,['rectangle','diamond']));stage='logout success'
+ a.evaluate('window.__beforeTestLogout = true')
+ with a.expect_response(lambda r:r.request.is_navigation_request() and r.url==origin+'/'):
+  signout.click()
+ a.wait_for_function('!window.__beforeTestLogout && !!document.querySelector("[aria-label=\\"Holm account\\"]")')
+ assert posts==['POST','POST'] and a.url==origin+'/' and a.evaluate("sessionStorage.getItem('holm-auth-return')===null");count=len(exchanges);presence(b,1)
+ assert geom(scene(a,['ellipse']))==draft and not a.locator('.CollabButton-collaborators').count();ok('Successful logout left only this tab, removed invite and restored the original local drawing')
+ stage='remaining peer edits';draw(b,'ellipse',(820,495),(910,600));remaining=geom(scene(b,['rectangle','diamond','ellipse']));assert all(item in remaining for item in room)
+ stage='guest reload';a.reload(wait_until='networkidle');a.get_by_test_id('toolbar-selection').wait_for();assert a.url==origin+'/' and geom(scene(a,['ellipse']))==draft and len(exchanges)==count;assert not state['leaked'];ok('Other peer kept editing; signed-out tab did not poll or rejoin after reload');ca.close();cb.close()
+
 def verify_account_fixture(browser):
  global stage
  stage='account UI fixture';c,p=context(browser,'account-ui');session={'member':True,'picture':'/favicon.png','account':'/auth/account','logout':'/auth/logout'};logout=[]
@@ -73,7 +108,8 @@ def verify_account_fixture(browser):
 with sync_playwright() as pw:
  browser=pw.chromium.launch();result['chromium']=browser.version
  try:
-  if '--links' in sys.argv[3:]: verify_links(browser);verify_account_fixture(browser)
+  if '--signout' in sys.argv[3:]: verify_room_exit(browser)
+  elif '--links' in sys.argv[3:]: verify_links(browser);verify_account_fixture(browser)
   else: run(browser)
   assert not result['scriptErrors'] and not result['blockedHosts'];result['ok']=True
  except Exception as e:

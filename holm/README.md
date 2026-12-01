@@ -8,6 +8,7 @@ An optional build of the **[Excalidraw open-source app](https://github.com/excal
 - **Live collaboration → Start session:** deliberately shares the current board. Guests with the full invite can read **and edit** it. Leaving a session does not revoke existing copies of its invite. An invited guest can recover the board and its images after all prior browsers close.
 - **Share → Export to Link:** takes an encrypted snapshot with a separate read capability. The recipient can open or edit a local copy; the read link cannot overwrite the shared snapshot or upload files to it.
 - **Room names:** when signed in, preview your Holm profile name (or a suggested nickname if no display name is available). Confirm it or choose a nickname before starting or joining. This choice and subsequent room-name edits stay out of the browser’s saved guest nickname. Signing out does not retract a name other participants already saw. Guests keep Excalidraw’s saved-or-random nickname behavior. Room labels aren't proof of identity.
+- **Sign out:** a successful sign-out takes this tab out of the room. It returns to your existing local draft (or an empty canvas), not a guest copy of the shared drawing. Other participants can keep working; the invite still works if you deliberately open it again. If changes are still syncing, you can cancel sign-out and wait or save a copy. A failed sign-out does not disconnect the room.
 - The Holm account button uses the app origin's hosted sign-in/account/sign-out. Personal profiles are not copied to app storage. A signed-in identity is neither necessary nor sufficient for room access. This build does not add member workspaces or automatically sync private drawings/libraries across devices.
 
 **Treat the entire invite as a secret.** The URL fragment contains a public board ID, an access capability and Excalidraw's client-generated AES key. Only the ID appears in API paths; the browser sends the access capability in a header and never needs to send the drawing key to the backend. The node retains capability digests, ciphertext, IVs, revisions, file IDs/sizes and limited presence/routing metadata. E2EE does not hide timing, sizes or all identifiers, and does not protect a compromised browser or prevent a recipient from copying a drawing. Avoid sharing room links in screenshots, logs or issue reports.
@@ -33,11 +34,12 @@ holm @<peer> app request <unused-authorized-host> GET /api/session
 # Python with Playwright + Chromium. Each run writes synthetic boards on the given test host.
 python holm/tests/journey.py https://<test-host> /private/new-evidence-dir
 python holm/tests/journey.py https://<test-host> /private/another-evidence-dir --links
+python holm/tests/journey.py https://<test-host> /private/signout-evidence-dir --signout
 ```
 
 No force/replace, node settings changes, publishing or provider setup is implied. To test the room-name choice and favicons without a node or Google account, serve `dist/holm/web/` at `http://127.0.0.1:8421/` and run `python holm/tests/room_names.py`. This drives the built UI with synthetic session and room responses and checks the name in the encrypted presence message.
 
-`--links` exercises real read-only sharing, then checks account UI using a **session fixture**, not a real identity provider. The main journey uses two isolated browsers, the built editor, native `.excalidraw` exports and decoded image pixels, including interruption and recovery in an empty room. Run `yarn test:app --run` for the upstream Vitest suite; `test:holm` uses the Node test runner for the adapter handler.
+`--signout` uses two independent editors with the member session/logout fixture in one tab. It checks cancellation while edits are syncing, failed logout, removal from the room, recovery of the original local draft, and continued editing by the other participant. `--links` exercises real read-only sharing, then checks account UI using a **session fixture**, not a real identity provider. The main journey uses two isolated browsers, the built editor, native `.excalidraw` exports and decoded image pixels, including interruption and recovery in an empty room. Run `yarn test:app --run` for the upstream Vitest suite; `test:holm` uses the Node test runner for the adapter handler.
 
 ## Backend and operational limits
 

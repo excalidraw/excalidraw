@@ -1023,7 +1023,7 @@ const ExcalidrawWrapper = () => {
 
           return (
             <div className="excalidraw-ui-top-right">
-              {import.meta.env.VITE_APP_HOLM === "true" ? <HolmAccount /> : excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
+              {import.meta.env.VITE_APP_HOLM === "true" ? <HolmAccount room={collabAPI} /> : excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
                 <ExcalidrawPlusPromoBanner
                   isSignedIn={isExcalidrawPlusSignedUser}
                 />
@@ -1040,7 +1040,7 @@ const ExcalidrawWrapper = () => {
             </div>
           );
         }}
-        renderTopLeftUI={import.meta.env.VITE_APP_HOLM === "true" ? (mobile) => mobile ? <HolmAccount /> : null : undefined}
+        renderTopLeftUI={import.meta.env.VITE_APP_HOLM === "true" ? (mobile) => mobile ? <HolmAccount room={collabAPI} /> : null : undefined}
         onLinkOpen={(element, event) => {
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
