@@ -749,9 +749,19 @@
       "old": "vechi"
     },
     "sceneFonts": "În această scenă",
+    "favoriteFonts": "Favorite",
     "availableFonts": "Fonturi disponibile",
+    "loadMore": "Caută mai multe fonturi",
+    "loadingMore": "Se încarcă…",
+    "searchForMore": "Folosește căutarea pentru mai multe",
+    "addToFavorites": "Trage la favorite",
+    "removeFromFavorites": "Elimină de la favorite",
+    "searchResults": "Rezultatele căutării",
+    "moreResults": "Încă +{{count}}, continuă să tastezi pentru a restrânge",
+    "didYouMean": "Te refereai la…",
     "empty": "Niciun font găsit",
-    "topPicksTip": "Sfat: trage orice font la alegerile tale principale pentru a-l fixa",
+    "searching": "Căutare…",
+    "topPicksTip": "Trage un font pentru a-l fixa",
     "resetTopPicks": "Resetare la alegerile principale implicite"
   },
   "userList": {
