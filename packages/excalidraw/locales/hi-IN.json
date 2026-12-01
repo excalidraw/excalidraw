@@ -749,9 +749,19 @@
       "old": "पुराना"
     },
     "sceneFonts": "इस दृश्य में",
+    "favoriteFonts": "",
     "availableFonts": "उपलब्ध लिपियां",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "कोई लिपि नहीं मिली",
-    "topPicksTip": "सुझाव: किसी भी लिपि को पिन करने के लिए उसे अपने शीर्ष विकल्पों पर खींचें",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "शीर्ष विकल्पों को डिफ़ॉल्ट पर रीसेट करें"
   },
   "userList": {
