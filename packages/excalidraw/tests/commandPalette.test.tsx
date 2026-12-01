@@ -118,6 +118,25 @@ describe("CommandPalette", () => {
     expect(queryByText(getPalette(), "Align top")).not.toBeNull();
   });
 
+  // action predicates get all elements, deleted ones included
+  // (`ActionManager#isActionEnabled`): those must not make a command available
+  it("doesn't count deleted elements in action commands' predicates", async () => {
+    await renderWithPalette();
+    const rect = API.createElement({ type: "rectangle", locked: true });
+    API.setElements([rect]);
+    await openCommandPalette();
+
+    expect(queryByText(getPalette(), "Unlock all")).not.toBeNull();
+
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+    API.setElements([{ ...rect, isDeleted: true }]);
+    await openCommandPalette();
+
+    expect(queryByText(getPalette(), "Unlock all")).toBeNull();
+  });
+
   it("executes action commands", async () => {
     await renderWithPalette();
     selectTwoRectangles();

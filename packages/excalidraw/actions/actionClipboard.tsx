@@ -197,7 +197,11 @@ export const actionCopyAsSvg = register({
     }
   },
   predicate: (elements) => {
-    return probablySupportsClipboardWriteText && elements.length > 0;
+    // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+    return (
+      probablySupportsClipboardWriteText &&
+      elements.some((element) => !element.isDeleted)
+    );
   },
   keywords: ["svg", "clipboard", "copy"],
 });
@@ -259,7 +263,11 @@ export const actionCopyAsPng = register({
     }
   },
   predicate: (elements) => {
-    return probablySupportsClipboardBlob && elements.length > 0;
+    // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+    return (
+      probablySupportsClipboardBlob &&
+      elements.some((element) => !element.isDeleted)
+    );
   },
   keyTest: (event) => event.code === CODES.C && event.altKey && event.shiftKey,
   keywords: ["png", "clipboard", "copy"],
