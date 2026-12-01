@@ -44,7 +44,9 @@ import {
   historyCommandIcon,
 } from "../icons";
 
-import { TOOLS, getToolLetter } from "../Tools";
+import { getToolLetter } from "../Tools";
+import { TOOLS } from "../../tools";
+import { DEFAULT_CATEGORIES } from "../../commandPaletteCategories";
 import {
   canChangeBackgroundColor,
   canChangeStrokeColor,
@@ -70,10 +72,8 @@ import {
 import * as defaultItems from "./defaultCommandPaletteItems";
 import "./CommandPalette.scss";
 
-import { DEFAULT_CATEGORIES } from "./categories";
-
 import type { CommandPaletteItem } from "./types";
-import type { ToolbarToolType } from "../Tools";
+import type { ToolbarToolType } from "../../tools";
 import type { AppProps, AppState, LibraryItem, UIAppState } from "../../types";
 import type { ShortcutName } from "../../actions/shortcuts";
 import type { ActionName, BuiltinActionName } from "../../actions/types";

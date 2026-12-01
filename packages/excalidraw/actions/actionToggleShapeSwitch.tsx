@@ -3,7 +3,7 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 import {
   getConversionTypeFromElements,
   convertElementTypePopupAtom,
-} from "../components/ConvertElementTypePopup";
+} from "../convertElementType";
 import { editorJotaiStore } from "../editor-jotai";
 
 import { register } from "./register";
