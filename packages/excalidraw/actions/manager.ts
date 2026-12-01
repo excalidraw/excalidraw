@@ -1,5 +1,3 @@
-import React from "react";
-
 import { Emitter, isPromiseLike } from "@excalidraw/common";
 
 import type {
@@ -9,6 +7,8 @@ import type {
 
 import { trackEvent } from "../analytics";
 
+import type React from "react";
+
 import type { AppClassProperties, AppState } from "../types";
 import type {
   Action,
@@ -16,8 +16,6 @@ import type {
   ActionName,
   BuiltinActionName,
   ActionResult,
-  PanelComponentProps,
-  PanelControl,
   ActionSource,
 } from "./types";
 
@@ -198,19 +196,6 @@ export class ActionManager {
   }
 
   /**
-   * Default UI controls rendered by `renderAction()` for actions that don't
-   * ship a (deprecated) `PanelComponent` of their own. Registered by the
-   * editor (see App) so that actions stay free of UI code.
-   */
-  private panelControls: Partial<Record<string, PanelControl>> = {};
-
-  registerPanelControls(
-    controls: Partial<Record<BuiltinActionName, PanelControl>>,
-  ) {
-    Object.assign(this.panelControls, controls);
-  }
-
-  /**
    * Performs the action the way the styles-panel controls (and the legacy
    * `PanelComponent#updateData`) do: no interaction gating, tracked as `ui`,
    * and always against the state at call time — memoized controls may invoke
@@ -248,47 +233,6 @@ export class ActionManager {
     return Object.prototype.hasOwnProperty.call(canvasActions, name)
       ? !!canvasActions[name as keyof typeof canvasActions]
       : true;
-  };
-
-  /**
-   * @deprecated render the default UI control (components/controls) or build
-   * your own on top of `useCommand()` / `useProperty()` instead.
-   *
-   * @param data additional data sent to the PanelComponent
-   */
-  renderAction = (name: ActionName, data?: PanelComponentProps["data"]) => {
-    const action = this.getAction(name);
-
-    if (!action || !this.isActionAllowedByCanvasActions(name)) {
-      return null;
-    }
-
-    if (action.PanelComponent) {
-      const PanelComponent = action.PanelComponent;
-      PanelComponent.displayName = "PanelComponent";
-      const updateData = (formState?: any) => {
-        this.executeFromUI(action, formState);
-      };
-
-      return (
-        <PanelComponent
-          elements={this.getElementsIncludingDeleted()}
-          appState={this.getAppState()}
-          updateData={updateData}
-          appProps={this.app.props}
-          app={this.app}
-          data={data}
-          renderAction={this.renderAction}
-        />
-      );
-    }
-
-    const Control = this.panelControls[name];
-    if (Control) {
-      return <Control data={data} />;
-    }
-
-    return null;
   };
 
   isActionEnabled = (action: Action) => {

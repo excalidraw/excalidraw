@@ -64,7 +64,10 @@ import {
   VerticalAlignControl,
 } from "./TextControls";
 
-import type { BuiltinActionName, PanelControl } from "../../actions/types";
+import type { ComponentType } from "react";
+
+import type { BuiltinActionName } from "../../actions/types";
+import type { ActionControlProps } from "../ActionControl";
 
 export * from "./ArrowControls";
 export * from "./CanvasControls";
@@ -76,11 +79,11 @@ export * from "./ShapeControls";
 export * from "./TextControls";
 
 /**
- * The default UI control of each action, rendered by the (deprecated)
- * `ActionManager#renderAction()` compatibility path.
+ * The default UI control of each built-in action, rendered by
+ * `<ActionControl>` unless overridden.
  */
-export const defaultPanelControls: Partial<
-  Record<BuiltinActionName, PanelControl>
+export const defaultActionControls: Partial<
+  Record<BuiltinActionName, ComponentType<ActionControlProps>>
 > = {
   // colors
   changeStrokeColor: StrokeColorControl,
@@ -135,7 +138,7 @@ export const defaultPanelControls: Partial<
   zoomOut: ZoomOutControl,
   resetZoom: ResetZoomControl,
   minimap: MinimapToggleControl,
-  goToCollaborator: CollaboratorControl as PanelControl,
+  goToCollaborator: CollaboratorControl as ComponentType<ActionControlProps>,
   // export
   changeProjectName: ProjectNameControl,
   changeExportBackground: ExportBackgroundControl,

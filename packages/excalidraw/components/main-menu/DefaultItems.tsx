@@ -21,7 +21,7 @@ import {
   useSetEditorState,
   useTool,
 } from "../../headless";
-import { CanvasBackgroundColorControl } from "../controls/ColorControls";
+import { ActionControl } from "../ActionControl";
 import DropdownMenuItem from "../../ui/dropdownMenu/DropdownMenuItem";
 import DropdownMenuItemCheckbox from "../../ui/dropdownMenu/DropdownMenuItemCheckbox";
 import DropdownMenuItemContentRadio from "../../ui/dropdownMenu/DropdownMenuItemContentRadio";
@@ -309,7 +309,7 @@ export const ChangeCanvasBackground = () => {
         {t("labels.canvasBackground")}
       </div>
       <div style={{ padding: "0 0.625rem" }}>
-        <CanvasBackgroundColorControl />
+        <ActionControl name="changeViewBackgroundColor" />
       </div>
     </div>
   );

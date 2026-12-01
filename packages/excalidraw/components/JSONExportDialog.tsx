@@ -14,7 +14,7 @@ import { Card } from "../ui/Card";
 import { IconButton } from "../ui/IconButton";
 
 import { Dialog } from "./Dialog";
-import { ProjectNameControl } from "./controls/ExportControls";
+import { ActionControl } from "./ActionControl";
 import { exportToFileIcon, LinkIcon } from "./icons";
 
 import "./ExportDialog.scss";
@@ -54,7 +54,9 @@ const JSONExportModal = ({
             <h2>{t("exportDialog.disk_title")}</h2>
             <div className="Card-details">
               {t("exportDialog.disk_details")}
-              {!nativeFileSystemSupported && <ProjectNameControl />}
+              {!nativeFileSystemSupported && (
+                <ActionControl name="changeProjectName" />
+              )}
             </div>
             <IconButton
               className="Card-button"

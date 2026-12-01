@@ -170,14 +170,6 @@ export type PanelComponentProps = {
   ) => React.JSX.Element | null;
 };
 
-/**
- * A default UI control rendered for an action by the deprecated
- * `ActionManager#renderAction()` compatibility path. Controls read and write
- * editor state through the headless hooks (`useCommand`, `useProperty`, …)
- * rather than through props.
- */
-export type PanelControl = React.FC<{ data?: PanelComponentProps["data"] }>;
-
 export interface Action<TData = any> {
   name: ActionName;
   label:
@@ -197,8 +189,9 @@ export interface Action<TData = any> {
   /**
    * @deprecated actions hold logic and metadata only. The default UI lives in
    * `components/controls` and is built on the headless hooks (`useCommand`,
-   * `useProperty`). Still rendered by `renderAction()` for actions that
-   * define it (e.g. actions registered by a host app).
+   * `useProperty`). Still rendered by `<ActionControl>` for actions that
+   * define it (e.g. actions registered by a host app), unless overridden
+   * with `<ActionControlsProvider>`.
    */
   PanelComponent?: React.FC<PanelComponentProps>;
   perform: ActionFn<TData>;
