@@ -749,9 +749,19 @@
       "old": "antigo"
     },
     "sceneFonts": "Neste cenário",
+    "favoriteFonts": "",
     "availableFonts": "Fontes disponíveis",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nenhuma fonte encontrada",
-    "topPicksTip": "Dica: arraste qualquer fonte para suas escolhas superiores para fixá-la",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Redefinir para escolhas padrão"
   },
   "userList": {
