@@ -22,11 +22,8 @@ import { useOutsideClick } from "../../hooks/useOutsideClick";
 
 import { Island } from "../../ui/Island";
 
-import {
-  useEditorInterface,
-  useEditorState,
-  useSetEditorState,
-} from "../../headless";
+import { useEditorState } from "../../headless";
+import { useEditorInterface, useExcalidrawSetAppState } from "../App.context";
 
 import { SidebarHeader } from "./SidebarHeader";
 import { SidebarTabTrigger } from "./SidebarTabTrigger";
@@ -68,7 +65,7 @@ export const SidebarInner = forwardRef(
       );
     }
 
-    const setAppState = useSetEditorState();
+    const setAppState = useExcalidrawSetAppState();
 
     const setIsSidebarDockedAtom = useSetAtom(isSidebarDockedAtom);
 

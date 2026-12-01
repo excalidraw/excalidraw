@@ -8,10 +8,9 @@ import {
   useCommand,
   useEditorState,
   useExecuteCommand,
-  useElementsGetter,
   useSelection,
-  useStylesPanelMode,
 } from "../../headless";
+import { useApp, useStylesPanelMode } from "../App.context";
 import { IconButton } from "../../ui/IconButton";
 import {
   AlignBottomIcon,
@@ -296,7 +295,7 @@ export const DeleteSelectedControl = () => (
 export const HyperlinkControl = () => {
   const execute = useExecuteCommand("hyperlink");
   const { selectedElements } = useSelection();
-  const { getElementsIncludingDeleted } = useElementsGetter();
+  const app = useApp();
 
   const label = t(
     isEmbeddableElement(selectedElements[0])
@@ -312,7 +311,7 @@ export const HyperlinkControl = () => {
       icon={LinkIcon}
       aria-label={label}
       title={`${
-        isEmbeddableElement(getElementsIncludingDeleted()[0])
+        isEmbeddableElement(app.scene.getElementsIncludingDeleted()[0])
           ? t("labels.link.labelEmbed")
           : t("labels.link.label")
       } - ${getShortcutKey("CtrlOrCmd+K")}`}

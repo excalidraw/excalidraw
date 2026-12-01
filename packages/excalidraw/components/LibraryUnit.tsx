@@ -7,7 +7,7 @@ import { CheckboxItem } from "../ui/CheckboxItem";
 
 import { hideTooltip, showTooltip } from "../ui/Tooltip";
 
-import { useEditorInterface } from "../headless";
+import { useEditorInterface } from "./App.context";
 
 import { PlusIcon } from "./icons";
 

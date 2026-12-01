@@ -9,11 +9,8 @@ import { useEffect, useState } from "react";
 import { EDITOR_LS_KEYS } from "@excalidraw/common";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
-import {
-  useEditorContainer,
-  useEditorStateValue,
-  useElementsGetter,
-} from "../../headless";
+import { useAppStateValue } from "../../hooks/useAppStateValue";
+import { useApp, useExcalidrawContainer } from "../App.context";
 
 /** shown through 2026-11-19 (UTC) */
 const ANNOUNCEMENT_END = Date.UTC(2026, 10, 20);
@@ -31,9 +28,9 @@ export const MinimapAnnouncementDot = ({
   minimapEnabled: boolean;
 }) => {
   // keyed by the editor instance's id
-  const editorId = useEditorContainer().id;
-  const { getNonDeletedElements } = useElementsGetter();
-  const isLoading = useEditorStateValue("isLoading");
+  const editorId = useExcalidrawContainer().id;
+  const app = useApp();
+  const isLoading = useAppStateValue("isLoading");
   const [isDismissed, setIsDismissed] = useState(
     () =>
       Date.now() >= ANNOUNCEMENT_END ||
@@ -43,7 +40,10 @@ export const MinimapAnnouncementDot = ({
   // decided once, when the initial load is over (the toggle may be mounted
   // before it, or remounted after it)
   if (!isLoading && !hadContentOnLoad.has(editorId)) {
-    hadContentOnLoad.set(editorId, getNonDeletedElements().length > 0);
+    hadContentOnLoad.set(
+      editorId,
+      app.scene.getNonDeletedElements().length > 0,
+    );
   }
 
   // dismissed for good once the minimap is opened, whichever way

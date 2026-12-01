@@ -5,8 +5,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import { useAtom, useAtomValue } from "../../editor-jotai";
 import { t } from "../../i18n";
 
-import { useApp } from "../App.context";
-import { useGetEditorState, useSetEditorState } from "../../headless";
+import { useApp, useExcalidrawSetAppState } from "../App.context";
 
 import { useChatAgent } from "./Chat";
 
@@ -51,10 +50,10 @@ const TextToDiagramContent = ({
   renderWarning?: TTTDDialog.renderWarning;
   persistenceAdapter: TTDPersistenceAdapter;
 }) => {
-  const getEditorState = useGetEditorState();
+  const app = useApp();
   const { renderEnvironment, addElementsFromPasteOrLibrary, setOpenDialog } =
-    useApp();
-  const setAppState = useSetEditorState();
+    app;
+  const setAppState = useExcalidrawSetAppState();
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useAtom(errorAtom);
@@ -138,7 +137,7 @@ const TextToDiagramContent = ({
       mermaidToExcalidrawLib,
       setError,
       mermaidDefinition: mermaidContent,
-      theme: getEditorState().theme,
+      theme: app.state.theme,
       renderEnvironment,
     });
 

@@ -15,14 +15,13 @@ import type { FontFamily } from "@excalidraw/common";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useSyncExternalStore } from "../../hooks/useSyncExternalStore";
 import { t } from "../../i18n";
-import { useApp } from "../App.context";
 import {
-  useEditorContainer,
-  useEditorProps,
-  useGetEditorState,
-  useSetEditorState,
+  useApp,
+  useAppProps,
+  useExcalidrawContainer,
+  useExcalidrawSetAppState,
   useStylesPanelMode,
-} from "../../headless";
+} from "../App.context";
 import { PropertiesPopover } from "../../ui/PropertiesPopover";
 import { QuickSearch } from "../../ui/QuickSearch";
 import { ScrollableList } from "../../ui/ScrollableList";
@@ -72,13 +71,13 @@ export const FontPickerList = React.memo(
     onClose,
     onResetTopPicks,
   }: FontPickerListProps) => {
-    const { container } = useEditorContainer();
-    const fonts = useApp().fonts.instance;
-    const getEditorState = useGetEditorState();
-    const isEditingText = !!getEditorState().editingTextElement;
-    const setAppState = useSetEditorState();
+    const { container } = useExcalidrawContainer();
+    const app = useApp();
+    const fonts = app.fonts.instance;
+    const isEditingText = !!app.state.editingTextElement;
+    const setAppState = useExcalidrawSetAppState();
     const { showDeprecatedFonts, fontProviders, fontPickerTip, fontFavorites } =
-      useEditorProps();
+      useAppProps();
     const stylesPanelMode = useStylesPanelMode();
     const hasFontProviders = useMemo(
       () => !!Object.keys(fontProviders ?? {}).length,
@@ -525,7 +524,7 @@ export const FontPickerList = React.memo(
           onClose();
 
           // Refocus text editor when font picker closes if we were editing text
-          if (getEditorState().editingTextElement) {
+          if (app.state.editingTextElement) {
             setTimeout(() => {
               const textEditor = document.querySelector(
                 ".excalidraw-wysiwyg",

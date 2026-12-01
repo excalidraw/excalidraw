@@ -20,7 +20,13 @@ import { trackEvent } from "../../analytics";
 import { deburr } from "../../deburr";
 import { atom, useAtom, editorJotaiStore } from "../../editor-jotai";
 import { t } from "../../i18n";
-import { useApp, useExcalidrawActionManager } from "../App.context";
+import {
+  useApp,
+  useExcalidrawActionManager,
+  useAppProps,
+  useEditorInterface,
+  useExcalidrawSetAppState,
+} from "../App.context";
 import { Dialog } from "../Dialog";
 import { InlineIcon } from "../../ui/InlineIcon";
 import { TextField } from "../../ui/TextField";
@@ -43,12 +49,7 @@ import {
   canChangeBackgroundColor,
   canChangeStrokeColor,
   useCommands,
-  useEditorInterface,
-  useEditorProps,
   useEditorState,
-  useElementsGetter,
-  useSetEditorState,
-  useTool,
 } from "../../headless";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
@@ -173,7 +174,7 @@ type CommandPaletteProps = {
 export const CommandPalette = Object.assign(
   (props: CommandPaletteProps) => {
     const uiAppState = useEditorState();
-    const setAppState = useSetEditorState();
+    const setAppState = useExcalidrawSetAppState();
 
     useEffect(() => {
       const commandPaletteShortcut = (event: KeyboardEvent) => {
@@ -220,18 +221,15 @@ function CommandPaletteInner({
   customCommandPaletteItems,
 }: CommandPaletteProps) {
   const uiAppState = useEditorState();
-  const setAppState = useSetEditorState();
-  const appProps = useEditorProps();
+  const setAppState = useExcalidrawSetAppState();
+  const appProps = useAppProps();
   const commands = useCommands();
-  const { getNonDeletedElements } = useElementsGetter();
-  const { onInsertElements: insertElements } = useApp();
-  const { setActiveTool, toggleLock } = useTool();
-  const editorInterface = useEditorInterface();
-  // Handed to host callbacks: `CommandPaletteItem#perform` (actionManager)
-  // and the deprecated `app` argument of `CommandPaletteItem#predicate`.
-  // Remove both in the next major. `app` is also read for the live state
-  // (rechecking a command before it runs).
   const app = useApp();
+  const { onInsertElements: insertElements, setActiveTool, toggleLock } = app;
+  const editorInterface = useEditorInterface();
+  // Only handed to host callbacks: `CommandPaletteItem#perform` (and with
+  // it, the deprecated `app` argument of `CommandPaletteItem#predicate`).
+  // Remove both in the next major.
   const actionManager = useExcalidrawActionManager();
 
   const [recentIds, setRecentIds] = useAtom(recentPaletteItemIdsAtom);
@@ -718,7 +716,7 @@ function CommandPaletteInner({
 
       return typeof command.predicate === "function"
         ? command.predicate(
-            getNonDeletedElements(),
+            app.scene.getNonDeletedElements(),
             appState as AppState,
             appProps,
             app,

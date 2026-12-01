@@ -12,11 +12,11 @@ import { t } from "../i18n";
 
 import { IconButton } from "../ui/IconButton";
 
-import { useEditorState, useSetEditorState } from "../headless";
+import { useEditorState } from "../headless";
 
 import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
 
-import { useApp } from "./App.context";
+import { useApp, useExcalidrawSetAppState } from "./App.context";
 
 import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
@@ -290,7 +290,7 @@ export const LibraryDropdownMenu = ({
   const { library } = useApp();
   const { clearLibraryCache, deleteItemsFromLibraryCache } = useLibraryCache();
   const appState = useEditorState();
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   const [libraryItemsData] = useAtom(libraryItemsAtom);
 

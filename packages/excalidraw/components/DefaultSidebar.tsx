@@ -13,7 +13,9 @@ import { useTunnels } from "../context/tunnels";
 
 import "../ui/dropdownMenu/DropdownMenu.scss";
 
-import { useEditorState, useSetEditorState } from "../headless";
+import { useEditorState } from "../headless";
+
+import { useExcalidrawSetAppState } from "./App.context";
 
 import { LibraryMenu } from "./LibraryMenu";
 import { SearchMenu } from "./SearchMenu";
@@ -70,7 +72,7 @@ export const DefaultSidebar = Object.assign(
       }
     >) => {
       const appState = useEditorState();
-      const setAppState = useSetEditorState();
+      const setAppState = useExcalidrawSetAppState();
 
       const { DefaultSidebarTabTriggersTunnel } = useTunnels();
 

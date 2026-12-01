@@ -1,16 +1,12 @@
 import { t } from "../../i18n";
-import {
-  useEditorElements,
-  useEditorState,
-  useProperty,
-  useStylesPanelMode,
-} from "../../headless";
+import { useEditorState, useProperty } from "../../headless";
+import { useExcalidrawElements, useStylesPanelMode } from "../App.context";
 import { ColorPicker } from "../ColorPicker/ColorPicker";
 
 export const StrokeColorControl = () => {
   const stylesPanelMode = useStylesPanelMode();
   const appState = useEditorState();
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
   const property = useProperty("strokeColor");
   const { target } = property.meta;
   // a note has no stroke: its "stroke" is the ink of its text and footer
@@ -40,7 +36,7 @@ export const StrokeColorControl = () => {
 export const BackgroundColorControl = () => {
   const stylesPanelMode = useStylesPanelMode();
   const appState = useEditorState();
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
   const property = useProperty("backgroundColor");
   const { target } = property.meta;
 
@@ -69,7 +65,7 @@ export const BackgroundColorControl = () => {
 export const BucketFillColorControl = () => {
   const stylesPanelMode = useStylesPanelMode();
   const appState = useEditorState();
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
   const property = useProperty("bucketFillColor");
   const meta = property.meta;
 
@@ -97,7 +93,7 @@ export const BucketFillColorControl = () => {
 
 export const CanvasBackgroundColorControl = () => {
   const appState = useEditorState();
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
   const property = useProperty("canvasBackgroundColor");
   const meta = property.meta;
 

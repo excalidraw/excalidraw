@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
-import { useEditorState, useSetEditorState } from "../../headless";
+import { useEditorState } from "../../headless";
+import { useExcalidrawSetAppState } from "../App.context";
 
 import "./SidebarTrigger.scss";
 
@@ -16,7 +17,7 @@ export const SidebarTrigger = ({
   className,
   style,
 }: SidebarTriggerProps) => {
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const appState = useEditorState();
 
   const isOpen = appState.openSidebar?.name === name;

@@ -1,6 +1,7 @@
 import React from "react";
 
-import { useExecuteCommand, useSetEditorState } from "../../headless";
+import { useExecuteCommand } from "../../headless";
+import { useExcalidrawSetAppState } from "../App.context";
 import { useI18n } from "../../i18n";
 import { FilledButton } from "../../ui/FilledButton";
 
@@ -38,7 +39,7 @@ export const Action = ({
 export const ExportToImage = () => {
   const { t } = useI18n();
   const changeExportEmbedScene = useExecuteCommand("changeExportEmbedScene");
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   return (
     <Action

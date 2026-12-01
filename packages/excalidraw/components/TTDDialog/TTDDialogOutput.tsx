@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { useEditorDocument } from "../../headless";
+import { useApp } from "../App.context";
 import { Button } from "../../ui/Button";
 import Spinner from "../../ui/Spinner";
 import { t } from "../../i18n";
@@ -38,7 +38,7 @@ export const TTDDialogOutput = ({
   autoFixAvailable,
   onApplyAutoFix,
 }: TTDDialogOutputProps) => {
-  const editorDocument = useEditorDocument();
+  const app = useApp();
   const loadFailed = loadStatus === "error";
   // a chunk failing to load is shown as a load failure (see `loadStatus`),
   // not as a syntax error
@@ -137,7 +137,7 @@ export const TTDDialogOutput = ({
             {loadErrorReloadRequired ? (
               <Button
                 className="ttd-dialog-panel-button"
-                onSelect={() => editorDocument.ownerWindow.location.reload()}
+                onSelect={() => app.ownerWindow.location.reload()}
               >
                 {t("mermaid.reload")}
               </Button>

@@ -19,7 +19,7 @@ import DialogActionButton from "../ui/DialogActionButton";
 
 import { IconButton } from "../ui/IconButton";
 
-import { useEditorContainer } from "../headless";
+import { useExcalidrawContainer } from "./App.context";
 
 import { Dialog } from "./Dialog";
 
@@ -236,7 +236,7 @@ const PublishLibrary = ({
   updateItemsInStorage: (items: LibraryItems) => void;
   onRemove: (id: string) => void;
 }) => {
-  const { container } = useEditorContainer();
+  const { container } = useExcalidrawContainer();
 
   const [libraryData, setLibraryData] = useState<PublishLibraryDataParams>({
     authorName: "",

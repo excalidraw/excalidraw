@@ -12,12 +12,12 @@ import DropdownMenuSub from "../../ui/dropdownMenu/DropdownMenuSub";
 import { withInternalFallback } from "../hoc/withInternalFallback";
 import { HamburgerMenuIcon } from "../icons";
 
+import { useEditorState } from "../../headless";
 import {
+  useAppProps,
   useEditorInterface,
-  useEditorProps,
-  useEditorState,
-  useSetEditorState,
-} from "../../headless";
+  useExcalidrawSetAppState,
+} from "../App.context";
 
 import * as DefaultItems from "./DefaultItems";
 
@@ -37,8 +37,8 @@ const MainMenu = Object.assign(
       const { MainMenuTunnel } = useTunnels();
       const editorInterface = useEditorInterface();
       const appState = useEditorState();
-      const appProps = useEditorProps();
-      const setAppState = useSetEditorState();
+      const appProps = useAppProps();
+      const setAppState = useExcalidrawSetAppState();
 
       return (
         <MainMenuTunnel.In>

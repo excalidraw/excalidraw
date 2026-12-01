@@ -3,11 +3,8 @@ import { useTunnels } from "../../context/tunnels";
 
 import { t, useI18n } from "../../i18n";
 
-import {
-  useEditorInterface,
-  useEditorState,
-  useExecuteCommand,
-} from "../../headless";
+import { useEditorState, useExecuteCommand } from "../../headless";
+import { useEditorInterface } from "../App.context";
 import { ExcalidrawLogo } from "../ExcalidrawLogo";
 import { HelpIcon, LoadIcon, usersIcon } from "../icons";
 

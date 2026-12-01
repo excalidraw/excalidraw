@@ -7,7 +7,7 @@ import { Button } from "../../ui/Button";
 import { Tooltip } from "../../ui/Tooltip";
 import { CloseIcon, PinIcon } from "../icons";
 
-import { useEditorInterface } from "../../headless";
+import { useEditorInterface } from "../App.context";
 
 import { SidebarPropsContext } from "./common";
 

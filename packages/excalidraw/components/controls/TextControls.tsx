@@ -15,14 +15,12 @@ import {
   restoreCaretPosition,
   withCaretPositionPreservation,
 } from "../../hooks/useTextEditorFocus";
+import { useEditorState, useProperty } from "../../headless";
 import {
-  useEditorDocument,
-  useEditorElements,
-  useEditorState,
-  useGetEditorState,
-  useProperty,
+  useApp,
+  useExcalidrawElements,
   useStylesPanelMode,
-} from "../../headless";
+} from "../App.context";
 import { FontPicker } from "../FontPicker/FontPicker";
 import { RadioSelection } from "../../ui/RadioSelection";
 import {
@@ -101,16 +99,15 @@ export const FontSizeControl = ({ data }: TextControlProps) => {
 
 export const FontFamilyControl = () => {
   const appState = useEditorState();
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
   const stylesPanelMode = useStylesPanelMode();
   const isCompact = stylesPanelMode !== "full";
-  const editorDocument = useEditorDocument();
-  const getEditorState = useGetEditorState();
+  const app = useApp();
   const property = useProperty("fontFamily");
 
   // WARN: `FontPicker`'s memo skips re-renders, so its handlers may be from an
   // older render than the state they must act on. They read it through these
-  // refs and `getEditorState`, never through the render-scoped values
+  // refs and `app.state`, never through the render-scoped values
   const propertyRef = useRef(property);
   propertyRef.current = property;
   const isCompactRef = useRef(isCompact);
@@ -140,7 +137,7 @@ export const FontFamilyControl = () => {
       const hovered =
         activeHoveredFontFamily !== undefined
           ? activeHoveredFontFamily
-          : getEditorState().currentHoveredFontFamily;
+          : app.state.currentHoveredFontFamily;
       if (hovered != null) {
         pendingRefreshRef.current = true;
         return;
@@ -148,7 +145,7 @@ export const FontFamilyControl = () => {
 
       propertyRef.current.meta.refreshSnapshot(cachedElementsRef.current);
     },
-    [getEditorState],
+    [app],
   );
 
   const selectedFontFamily = useMemo(() => {
@@ -256,7 +253,7 @@ export const FontFamilyControl = () => {
     const cachedElements = cachedElementsRef.current;
     return () => {
       isPreviewAppliedRef.current = false;
-      if (cachedElements.size && getEditorState().currentHoveredFontFamily) {
+      if (cachedElements.size && app.state.currentHoveredFontFamily) {
         propertyRef.current.update(getResetData());
         // a batched reset would only repeat this
         setBatchedData({});
@@ -264,7 +261,7 @@ export const FontFamilyControl = () => {
       cachedElements.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpened, getEditorState]);
+  }, [isOpened, app]);
 
   return (
     <>
@@ -316,8 +313,8 @@ export const FontFamilyControl = () => {
             setBatchedData(getResetData());
 
             // Refocus text editor when font picker closes if we were editing text
-            if (isCompactRef.current && getEditorState().editingTextElement) {
-              restoreCaretPosition(null, editorDocument.ownerDocument); // Just refocus without saved position
+            if (isCompactRef.current && app.state.editingTextElement) {
+              restoreCaretPosition(null, app.ownerDocument); // Just refocus without saved position
             }
           }
         }}

@@ -11,7 +11,7 @@ import {
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { useApp } from "../App.context";
-import { useEditorDocument, useEditorState } from "../../headless";
+import { useEditorState } from "../../headless";
 import { ArrowRightIcon } from "../icons";
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 import { t } from "../../i18n";
@@ -108,9 +108,9 @@ const MermaidToExcalidraw = ({
     files: BinaryFiles | null;
   }>({ elements: [], files: null });
 
+  const app = useApp();
   const { renderEnvironment, addElementsFromPasteOrLibrary, setOpenDialog } =
-    useApp();
-  const editorDocument = useEditorDocument();
+    app;
   const { theme } = useEditorState();
 
   useEffect(() => {
@@ -159,7 +159,7 @@ const MermaidToExcalidraw = ({
   useEffect(() => {
     const flush = () => debouncedSaveMermaidDefinition.flush();
     const unsubscribe = addEventListener(
-      editorDocument.ownerWindow,
+      app.ownerWindow,
       EVENT.BEFORE_UNLOAD,
       flush,
     );
@@ -167,7 +167,7 @@ const MermaidToExcalidraw = ({
       unsubscribe();
       flush();
     };
-  }, [editorDocument]);
+  }, [app]);
 
   useEffect(() => {
     const errorMessage = error?.message ?? "";

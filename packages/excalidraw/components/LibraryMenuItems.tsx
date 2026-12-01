@@ -30,7 +30,7 @@ import Stack from "../ui/Stack";
 import { TextField } from "../ui/TextField";
 import { Button } from "../ui/Button";
 
-import { useEditorInterface } from "../headless";
+import { useEditorInterface } from "./App.context";
 
 import { LibraryMenuControlButtons } from "./LibraryMenuControlButtons";
 import { LibraryDropdownMenu } from "./LibraryMenuHeaderContent";

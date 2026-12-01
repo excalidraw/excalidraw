@@ -39,7 +39,7 @@ import { Island } from "../ui/Island";
 
 import { Toast } from "../ui/Toast";
 
-import { useEditorPermissions, useExecuteCommand } from "../headless";
+import { useExecuteCommand } from "../headless";
 
 import {
   SelectedShapeActions,
@@ -204,7 +204,6 @@ const LayerUI = ({
     stylesPanelMode,
   );
   const tunnels = useInitializeTunnels();
-  const { navigationEnabled } = useEditorPermissions();
   const toggleShortcuts = useExecuteCommand("toggleShortcuts");
 
   const spacing = isCompactStylesPanel
@@ -374,7 +373,7 @@ const LayerUI = ({
       appState.openDialog?.name !== "elementLinkSelector";
 
     const shouldRenderCanvasActions =
-      defaultUIEnabled || (zoomUIEnabled && navigationEnabled);
+      defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
 
     const shouldRenderMinimap =
       shouldRenderCanvasActions && minimapUIEnabled && appState.minimapEnabled;
@@ -630,7 +629,7 @@ const LayerUI = ({
                         0,
                         <Section heading="canvasActions">
                           {(zoomUIEnabled || minimapUIEnabled) &&
-                            navigationEnabled && (
+                            app.isNavigationEnabled() && (
                               <ZoomActions
                                 zoomUIEnabled={zoomUIEnabled}
                                 minimapUIEnabled={minimapUIEnabled}

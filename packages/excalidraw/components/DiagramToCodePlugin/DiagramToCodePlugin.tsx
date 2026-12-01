@@ -1,19 +1,19 @@
 import { useLayoutEffect } from "react";
 
-import { useSetPlugins } from "../../headless";
+import { useApp } from "../App.context";
 
 import type { GenerateDiagramToCode } from "../../types";
 
 export const DiagramToCodePlugin = (props: {
   generate: GenerateDiagramToCode;
 }) => {
-  const setPlugins = useSetPlugins();
+  const app = useApp();
 
   useLayoutEffect(() => {
-    setPlugins({
+    app.setPlugins({
       diagramToCode: { generate: props.generate },
     });
-  }, [setPlugins, props.generate]);
+  }, [app, props.generate]);
 
   return null;
 };
