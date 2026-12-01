@@ -749,9 +749,19 @@
       "old": "старий"
     },
     "sceneFonts": "На цій сцені",
+    "favoriteFonts": "",
     "availableFonts": "Доступні шрифти",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Шрифти не знайдено",
-    "topPicksTip": "Порада: перетягніть будь-який шрифт до обраних, щоб закріпити його",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Скинути до стандартного набору шрифтів"
   },
   "userList": {
