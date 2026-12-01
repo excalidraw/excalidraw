@@ -31,5 +31,8 @@ export const actionToggleShapeSwitch = register({
   },
   checked: (appState) => appState.gridModeEnabled,
   predicate: (elements, appState, props) =>
-    getConversionTypeFromElements(elements as ExcalidrawElement[]) !== null,
+    // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+    getConversionTypeFromElements(
+      elements.filter((element) => !element.isDeleted) as ExcalidrawElement[],
+    ) !== null,
 });
