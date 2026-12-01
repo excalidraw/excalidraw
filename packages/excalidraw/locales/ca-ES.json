@@ -749,8 +749,18 @@
       "old": "antic"
     },
     "sceneFonts": "En aquesta escena",
+    "favoriteFonts": "",
     "availableFonts": "Lletres tipogràfiques disponibles",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "No s'ha trobat cap lletra tipogràfica",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
