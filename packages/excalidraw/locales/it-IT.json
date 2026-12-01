@@ -749,9 +749,19 @@
       "old": "vecchio"
     },
     "sceneFonts": "In questa scena",
+    "favoriteFonts": "",
     "availableFonts": "Font disponibili",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nessun font trovato",
-    "topPicksTip": "Suggerimento: trascina qualsiasi font sulle tue selezioni superiori per bloccarlo",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Ripristina le selezioni superiori predefinite"
   },
   "userList": {
