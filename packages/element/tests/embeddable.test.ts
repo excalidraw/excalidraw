@@ -271,3 +271,18 @@ describe("Instagram embedding", () => {
     }
   });
 });
+
+describe("Receita Federal embedding", () => {
+  it("should allow servicos.receitafederal.gov.br URLs by default", () => {
+    const url =
+      "https://servicos.receitafederal.gov.br/";
+    const result = getEmbedLink(url);
+
+    expect(embeddableURLValidator(url, undefined)).toBe(true);
+    expect(result).toBeTruthy();
+    expect(result?.type).toBe("generic");
+    if (result?.type === "generic") {
+      expect(result.link).toBe(url);
+    }
+  });
+});
