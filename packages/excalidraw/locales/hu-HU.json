@@ -749,9 +749,19 @@
       "old": "régi"
     },
     "sceneFonts": "Ebben a jelenetben",
+    "favoriteFonts": "",
     "availableFonts": "Elérhető betűtípusok",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nem találhatóak betűtípusok",
-    "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik betűtípust a gyorsválasztók közé",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
   },
   "userList": {
