@@ -79,6 +79,7 @@ import type {
 import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
+import HolmAccount from "../holm/client/Account";
 import CustomStats from "./CustomStats";
 import {
   Provider,
@@ -330,19 +331,26 @@ const initializeScene = async (opts: {
   if (roomLinkData && opts.collabAPI) {
     const { excalidrawAPI } = opts;
 
-    const scene = await opts.collabAPI.startCollaboration(roomLinkData);
+    const joined = await opts.collabAPI.startCollaboration(roomLinkData);
+    if (import.meta.env.VITE_APP_HOLM === "true" && !joined && !opts.collabAPI.isCollaborating()) {
+      // Cancelling a name preview on an invite must not replace a local draft.
+      if (getCollaborationLinkData(window.location.href)?.roomId === roomLinkData.roomId) {
+        window.history.replaceState({}, APP_NAME, window.location.pathname + window.location.search);
+      }
+      return { scene, isExternalScene: false };
+    }
 
     return {
       // when collaborating, the state may have already been updated at this
       // point (we may have received updates from other clients), so reconcile
       // elements and appState with existing state
       scene: {
-        ...scene,
+        ...joined,
         appState: {
           ...restoreAppState(
             {
-              ...scene?.appState,
-              theme: localDataState?.appState?.theme || scene?.appState?.theme,
+              ...joined?.appState,
+              theme: localDataState?.appState?.theme || joined?.appState?.theme,
             },
             excalidrawAPI.getAppState(),
           ),
@@ -351,7 +359,7 @@ const initializeScene = async (opts: {
           isLoading: false,
         },
         elements: reconcileElements(
-          scene?.elements || [],
+          joined?.elements || [],
           excalidrawAPI.getSceneElementsIncludingDeleted() as RemoteExcalidrawElement[],
           excalidrawAPI.getAppState(),
         ),
@@ -626,7 +634,7 @@ const ExcalidrawWrapper = () => {
               });
             }
           });
-          collabAPI?.setUsername(username || "");
+          if (import.meta.env.VITE_APP_HOLM !== "true") collabAPI?.setUsername(username || "");
         }
 
         if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_FILES)) {
@@ -974,7 +982,7 @@ const ExcalidrawWrapper = () => {
             toggleTheme: true,
             export: {
               onExportToBackend,
-              renderCustomUI: excalidrawAPI
+              renderCustomUI: import.meta.env.VITE_APP_HOLM !== "true" && excalidrawAPI
                 ? (elements, appState, files) => {
                     return (
                       <ExportToExcalidrawPlus
@@ -1015,7 +1023,7 @@ const ExcalidrawWrapper = () => {
 
           return (
             <div className="excalidraw-ui-top-right">
-              {excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
+              {import.meta.env.VITE_APP_HOLM === "true" ? <HolmAccount /> : excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
                 <ExcalidrawPlusPromoBanner
                   isSignedIn={isExcalidrawPlusSignedUser}
                 />
@@ -1032,6 +1040,7 @@ const ExcalidrawWrapper = () => {
             </div>
           );
         }}
+        renderTopLeftUI={import.meta.env.VITE_APP_HOLM === "true" ? (mobile) => mobile ? <HolmAccount /> : null : undefined}
         onLinkOpen={(element, event) => {
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
@@ -1057,7 +1066,7 @@ const ExcalidrawWrapper = () => {
         <OverwriteConfirmDialog>
           <OverwriteConfirmDialog.Actions.ExportToImage />
           <OverwriteConfirmDialog.Actions.SaveToDisk />
-          {excalidrawAPI && (
+          {import.meta.env.VITE_APP_HOLM !== "true" && excalidrawAPI && (
             <OverwriteConfirmDialog.Action
               title={t("overwriteConfirm.action.excalidrawPlus.title")}
               actionLabel={t("overwriteConfirm.action.excalidrawPlus.button")}
@@ -1075,9 +1084,9 @@ const ExcalidrawWrapper = () => {
           )}
         </OverwriteConfirmDialog>
         <AppFooter onChange={() => excalidrawAPI?.refresh()} />
-        {excalidrawAPI && <AIComponents excalidrawAPI={excalidrawAPI} />}
+        {import.meta.env.VITE_APP_HOLM !== "true" && excalidrawAPI && <AIComponents excalidrawAPI={excalidrawAPI} />}
 
-        <TTDDialogTrigger />
+        {import.meta.env.VITE_APP_HOLM !== "true" && <TTDDialogTrigger />}
         {isCollaborating && isOffline && (
           <div className="alertalert--warning">
             {t("alerts.collabOfflineWarning")}
@@ -1276,7 +1285,7 @@ const ExcalidrawWrapper = () => {
               label: t("overwriteConfirm.action.excalidrawPlus.button"),
               category: DEFAULT_CATEGORIES.export,
               icon: exportToPlus,
-              predicate: true,
+              predicate: import.meta.env.VITE_APP_HOLM !== "true",
               keywords: ["plus", "export", "save", "backup"],
               perform: () => {
                 if (excalidrawAPI) {
@@ -1321,7 +1330,7 @@ const ExcalidrawWrapper = () => {
 const ExcalidrawApp = () => {
   const isCloudExportWindow =
     window.location.pathname === APP_ROUTES.excalidrawPlusExport;
-  if (isCloudExportWindow) {
+  if (isCloudExportWindow && import.meta.env.VITE_APP_HOLM !== "true") {
     return <ExcalidrawPlusIframeExport />;
   }
 

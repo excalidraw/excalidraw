@@ -146,7 +146,9 @@ export const getCollaborationLinkData = (link: string) => {
 };
 
 export const generateCollaborationLinkData = async () => {
-  const roomId = await generateRoomId();
+  const roomId = import.meta.env.VITE_APP_HOLM === "true"
+    ? (await (await import("../../holm/client/transport.js")).allocate("room")).writer
+    : await generateRoomId();
   const roomKey = await generateEncryptionKey();
 
   if (!roomKey) {
@@ -204,7 +206,9 @@ export const importFromBackend = async (
   decryptionKey: string,
 ): Promise<ImportedDataState> => {
   try {
-    const response = await fetch(`${BACKEND_V2_GET}${id}`);
+    const response = import.meta.env.VITE_APP_HOLM === "true"
+      ? await (await import("../../holm/client/transport.js")).importSnapshot(id)
+      : await fetch(`${BACKEND_V2_GET}${id}`);
 
     if (!response.ok) {
       window.alert(t("alerts.importBackendFailed"));
@@ -272,6 +276,12 @@ export const exportToBackend = async (
       encryptionKey,
       maxBytes: FILE_UPLOAD_MAX_BYTES,
     });
+
+    if (import.meta.env.VITE_APP_HOLM === "true") {
+      const { exportSnapshot } = await import("../../holm/client/transport.js");
+      const ref = await exportSnapshot(payload, filesToUpload);
+      return { url: `${window.location.origin}/#json=${ref},${encryptionKey}`, errorMessage: null };
+    }
 
     const response = await fetch(BACKEND_V2_POST, {
       method: "POST",

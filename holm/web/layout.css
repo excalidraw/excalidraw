@@ -1,0 +1,22 @@
+html,body,#root{height:100%;width:100%;margin:0;overflow:hidden}body{overscroll-behavior:none}.holm-account{position:relative;display:inline-flex;align-items:center;font:14px var(--ui-font,system-ui);color:var(--color-on-surface,#343143)}.holm-account>button{position:relative;display:grid;place-items:center;height:36px;width:36px;border-radius:50%;background:var(--island-bg-color,#fff);color:inherit;border:1px solid var(--default-border-color,#d9d6e2);cursor:pointer}.holm-account img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}.holm-popover{position:absolute;z-index:20;top:calc(100% + 6px);right:0;min-width:128px;background:var(--island-bg-color,#fff);padding:6px;border-radius:8px;box-shadow:var(--shadow-island,0 2px 12px #0003)}.holm-popover a,.holm-popover button{display:block;background:none;border:0;color:inherit;text-align:start;font:inherit;text-decoration:none;padding:8px;cursor:pointer}.holm-account :focus-visible{outline:2px solid var(--color-primary,#6655cc);outline-offset:2px}@media(max-width:730px){.holm-popover{left:0;right:auto}}
+
+.holm-room-name {
+  width: min(24rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  border: 1px solid var(--default-border-color, #d9d6e2);
+  border-radius: 12px;
+  padding: 1.25rem;
+  background: var(--island-bg-color, #fff);
+  color: var(--color-on-surface, #27252e);
+  font: 1rem/1.4 var(--ui-font, system-ui);
+}
+.holm-room-name::backdrop { background: #0006; }
+.holm-room-name h2 { margin: 0; font-size: 1.2rem; }
+.holm-room-name label { display: grid; gap: .25rem; }
+.holm-room-name input, .holm-room-name button { font: inherit; color: inherit; border-radius: 6px; }
+.holm-room-name input { padding: .45rem; border: 1px solid var(--default-border-color, #aaa); background: transparent; }
+.holm-room-name form > div { display: flex; justify-content: end; gap: .5rem; margin-top: 1rem; }
+.holm-room-name button { padding: .4rem .75rem; border: 0; cursor: pointer; }
+.holm-room-name button[type=submit] { color: white; background: var(--color-primary, #6655cc); }
+.holm-room-name button:disabled { opacity: .5; cursor: not-allowed; }
+.holm-room-name :focus-visible { outline: 2px solid var(--color-primary, #6655cc); outline-offset: 2px; }

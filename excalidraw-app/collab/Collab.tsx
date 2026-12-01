@@ -5,6 +5,7 @@ import {
   zoomToFitBounds,
   reconcileElements,
 } from "@excalidraw/excalidraw";
+import RoomNameDialog from "../../holm/client/RoomNameDialog";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { APP_NAME, cloneJSON, EVENT, toBrandedType } from "@excalidraw/common";
 import {
@@ -110,6 +111,7 @@ interface CollabState {
   /** errors related to saving */
   dialogNotifiedErrors: Record<string, boolean>;
   username: string;
+  roomNameDialog?: { suggestion: string; joining: boolean } | null;
   activeRoomLink: string | null;
 }
 
@@ -144,6 +146,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   activeIntervalId: number | null;
   idleTimeoutId: number | null;
 
+  private nameCheck: AbortController | null = null;
+  private resolveRoomName?: (name: string | null) => void;
+  private persistGuestName = false;
   private socketInitializationTimer?: number;
   private lastBroadcastedOrReceivedSceneVersion: number = -1;
   private collaborators = new Map<SocketId, Collaborator>();
@@ -276,6 +281,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   );
 
   componentWillUnmount() {
+    this.nameCheck?.abort();
+    this.resolveRoomName?.(null);
     window.removeEventListener("online", this.onOfflineStatusChange);
     window.removeEventListener("offline", this.onOfflineStatusChange);
     this.onOfflineStatusChange.cancel();
@@ -492,7 +499,44 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   startCollaboration = async (
     existingRoomLinkData: null | { roomId: string; roomKey: string },
   ) => {
-    if (!this.state.username) {
+    if (this.portal.socket || this.nameCheck) return null;
+    if (import.meta.env.VITE_APP_HOLM !== "true") return this.startSession(existingRoomLinkData);
+
+    const check = new AbortController();
+    this.nameCheck = check;
+    try {
+      const { roomNameSuggestion } = await import("../../holm/client/roomName");
+      const { name, confirm, persist } = await roomNameSuggestion(importUsernameFromLocalStorage(), check.signal);
+      if (check.signal.aborted) return null;
+      const chosen = confirm ? await new Promise<string | null>((resolve) => {
+        this.resolveRoomName = resolve;
+        this.setState({ roomNameDialog: { suggestion: name, joining: !!existingRoomLinkData } });
+      }) : name;
+      if (check.signal.aborted) return null;
+      if (chosen === null) {
+        // The wrapper optimistically marks an invite URL as collaborating.
+        // A cancelled preview must leave the editor in its local-draft state.
+        this.setIsCollaborating(false);
+        return null;
+      }
+      this.persistGuestName = persist;
+      if (persist) saveUsernameToLocalStorage(chosen);
+      // Commit before any presence or pointer event can read state.username.
+      await new Promise<void>((resolve) => this.setState({ username: chosen }, resolve));
+      return check.signal.aborted ? null : await this.startSession(existingRoomLinkData);
+    } catch (error) {
+      if (check.signal.aborted) return null;
+      throw error;
+    } finally {
+      this.nameCheck = null;
+      this.resolveRoomName = undefined;
+    }
+  };
+
+  private startSession = async (
+    existingRoomLinkData: null | { roomId: string; roomKey: string },
+  ) => {
+    if (import.meta.env.VITE_APP_HOLM !== "true" && !this.state.username) {
       import("@excalidraw/random-username").then(({ getRandomUsername }) => {
         const username = getRandomUsername();
         this.setUsername(username);
@@ -509,7 +553,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     if (existingRoomLinkData) {
       ({ roomId, roomKey } = existingRoomLinkData);
     } else {
-      ({ roomId, roomKey } = await generateCollaborationLinkData());
+      try {
+        ({ roomId, roomKey } = await generateCollaborationLinkData());
+      } catch (error) {
+        this.setErrorDialog(error instanceof Error ? error.message : t("errors.collabSaveFailed"));
+        return null;
+      }
       window.history.pushState(
         {},
         APP_NAME,
@@ -584,6 +633,17 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       fallbackInitializationHandler,
       INITIAL_SCENE_UPDATE_TIMEOUT,
     );
+
+    if (import.meta.env.VITE_APP_HOLM === "true") {
+      const current = this.portal.socket;
+      current.on("holm-flush", () => this.queueSaveToFirebase());
+      current.on("holm-reconcile", async () => {
+        const elements = await loadFromFirebase(roomId, roomKey, null);
+        if (elements && this.portal.socket === current) {
+          this.handleRemoteSceneUpdate(this._reconcileElements(toBrandedType<readonly RemoteExcalidrawElement[]>(elements)));
+        }
+      });
+    }
 
     // All socket listeners are moving to Portal
     this.portal.socket.on(
@@ -1008,7 +1068,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         );
       }
     },
-    SYNC_FULL_SCENE_INTERVAL_MS,
+    import.meta.env.VITE_APP_HOLM === "true" ? 1200 : SYNC_FULL_SCENE_INTERVAL_MS,
     { leading: false },
   );
 
@@ -1036,7 +1096,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   setUsername = (username: string) => {
     this.setState({ username });
-    saveUsernameToLocalStorage(username);
+    if (import.meta.env.VITE_APP_HOLM !== "true" || this.persistGuestName) {
+      saveUsernameToLocalStorage(username);
+    }
 
     // keep our own collaborator entry in sync
     const socketId = this.portal.socket?.id as SocketId | undefined;
@@ -1077,10 +1139,16 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   render() {
-    const { errorMessage } = this.state;
+    const { errorMessage, roomNameDialog } = this.state;
 
     return (
       <>
+        {import.meta.env.VITE_APP_HOLM === "true" && roomNameDialog && (
+          <RoomNameDialog {...roomNameDialog} onChoose={(name) => {
+            this.setState({ roomNameDialog: null });
+            this.resolveRoomName?.(name);
+          }} />
+        )}
         {errorMessage != null && (
           <ErrorDialog onClose={() => this.setErrorDialog(null)}>
             {errorMessage}
