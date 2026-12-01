@@ -1,6 +1,7 @@
 import React from "react";
 import { vi } from "vitest";
 import { KEYS, reseed, DEFAULT_ZOOM } from "@excalidraw/common";
+import { pointFrom } from "@excalidraw/math";
 import { bindBindingElement } from "@excalidraw/element";
 import "@excalidraw/utils/test-utils";
 
@@ -203,8 +204,8 @@ describe("duplicate element on move when ALT is clicked", () => {
     fireEvent.pointerMove(canvas, { clientX: 10, clientY: 60 });
     fireEvent.pointerUp(canvas);
 
-    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`4`);
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`3`);
+    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`5`);
+    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`4`);
     expect(h.state.selectionElement).toBeNull();
     expect(h.elements.length).toEqual(2);
 
@@ -213,5 +214,133 @@ describe("duplicate element on move when ALT is clicked", () => {
     expect([h.elements[1].x, h.elements[1].y]).toEqual([-10, 60]);
 
     h.elements.forEach((element) => expect(element).toMatchSnapshot());
+  });
+});
+
+describe("duplicate bound arrow on move when ALT is clicked", () => {
+  it.each([{ elbowed: false }, { elbowed: true }])(
+    "elbowed: $elbowed",
+    async ({ elbowed }) => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+      const rectangle = API.createElement({
+        type: "rectangle",
+        id: "rectangle",
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        boundElements: [{ id: "arrow", type: "arrow" }],
+      });
+      const arrow = API.createElement({
+        type: "arrow",
+        id: "arrow",
+        elbowed,
+        x: 100,
+        y: 50,
+        width: 100,
+        height: 0,
+        points: [pointFrom(0, 0), pointFrom(100, 0)],
+        startBinding: {
+          elementId: "rectangle",
+          fixedPoint: [1, 0.5],
+          mode: "orbit",
+        },
+      });
+
+      API.setElements([rectangle, arrow]);
+      API.setSelectedElements([arrow]);
+
+      const mouse = new Pointer("mouse");
+      Keyboard.withModifierKeys({ alt: true }, () => {
+        mouse.downAt(150, 50);
+        mouse.moveTo(150, 100);
+        mouse.moveTo(150, 150);
+        mouse.upAt(150, 150);
+      });
+
+      const original = API.getElement(arrow) as ExcalidrawArrowElement;
+      const duplicate = h.elements.find(
+        (element) => element.type === "arrow" && element.id !== "arrow",
+      ) as ExcalidrawArrowElement;
+
+      expect(h.elements.length).toBe(3);
+
+      // the original stays put and keeps its binding
+      expect(original.startBinding?.elementId).toBe("rectangle");
+      expect(API.getElement(rectangle).boundElements).toEqual([
+        { id: "arrow", type: "arrow" },
+      ]);
+      expect([original.x, original.y]).toEqual([100, 50]);
+
+      // the duplicate is unbound and follows the drag
+      expect(duplicate.startBinding).toBeNull();
+      expect(duplicate.endBinding).toBeNull();
+      expect([duplicate.x, duplicate.y]).toEqual([100, 150]);
+    },
+  );
+
+  it("binds the duplicated arrow to the duplicated rectangle", async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+    const rectangle = API.createElement({
+      type: "rectangle",
+      id: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      boundElements: [{ id: "arrow", type: "arrow" }],
+    });
+    const arrow = API.createElement({
+      type: "arrow",
+      id: "arrow",
+      x: 100,
+      y: 50,
+      width: 100,
+      height: 0,
+      points: [pointFrom(0, 0), pointFrom(100, 0)],
+      startBinding: {
+        elementId: "rectangle",
+        fixedPoint: [1, 0.5],
+        mode: "orbit",
+      },
+    });
+
+    API.setElements([rectangle, arrow]);
+    API.setSelectedElements([rectangle, arrow]);
+
+    const mouse = new Pointer("mouse");
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.downAt(50, 50);
+      mouse.moveTo(50, 100);
+      mouse.moveTo(50, 150);
+      mouse.upAt(50, 150);
+    });
+
+    expect(h.elements.length).toBe(4);
+
+    // the originals stay put and keep their binding
+    expect(API.getElement(arrow).startBinding?.elementId).toBe("rectangle");
+    expect(API.getElement(rectangle).boundElements).toEqual([
+      { id: "arrow", type: "arrow" },
+    ]);
+    expect([API.getElement(rectangle).x, API.getElement(rectangle).y]).toEqual([
+      0, 0,
+    ]);
+
+    // the duplicates are bound to each other and follow the drag
+    const duplicateRectangle = h.elements.find(
+      (element) => element.type === "rectangle" && element.id !== "rectangle",
+    )!;
+    const duplicateArrow = h.elements.find(
+      (element) => element.type === "arrow" && element.id !== "arrow",
+    ) as ExcalidrawArrowElement;
+
+    expect(duplicateArrow.startBinding?.elementId).toBe(duplicateRectangle.id);
+    expect(duplicateRectangle.boundElements).toEqual([
+      { id: duplicateArrow.id, type: "arrow" },
+    ]);
+    expect([duplicateRectangle.x, duplicateRectangle.y]).toEqual([0, 100]);
   });
 });
