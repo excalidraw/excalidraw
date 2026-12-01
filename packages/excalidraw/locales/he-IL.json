@@ -749,8 +749,18 @@
       "old": "ישן"
     },
     "sceneFonts": "בסצינה הנוכחית",
+    "favoriteFonts": "",
     "availableFonts": "הפונטים הקיימים",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "לא נמצאו פונטים",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
