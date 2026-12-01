@@ -749,8 +749,18 @@
       "old": "ancian"
     },
     "sceneFonts": "Dins aquesta scèna",
+    "favoriteFonts": "",
     "availableFonts": "Polissas disponiblas",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Cap de polissa pas trobada",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
