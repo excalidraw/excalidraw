@@ -749,9 +749,19 @@
       "old": "เก่า"
     },
     "sceneFonts": "ในฉากนี้",
+    "favoriteFonts": "",
     "availableFonts": "แบบอักษรที่มี",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "ไม่พบแบบอักษร",
-    "topPicksTip": "เคล็ดลับ: ลากแบบอักษรใดก็ได้ไปวางที่แบบอักษรโปรดเพื่อปักหมุด",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "รีเซ็ตแบบอักษรโปรดเป็นค่าเริ่มต้น"
   },
   "userList": {
