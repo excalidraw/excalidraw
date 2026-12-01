@@ -45,6 +45,8 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     isDragging?: boolean;
     isBindingEnabled?: boolean;
     isMidpointSnappingEnabled?: boolean;
+    startInside?: boolean;
+    endInside?: boolean;
   },
 ) => {
   let didChange = false;

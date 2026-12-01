@@ -239,6 +239,7 @@ const LayerUI = ({
         onExportImage={onExportImage}
         onCloseRequest={() => setAppState({ openDialog: null })}
         name={app.getName()}
+        fontResolvers={app.fonts.instance.fontResolvers}
       />
     );
   };
@@ -694,6 +695,8 @@ const LayerUI = ({
                     onClose={() => setAppState({ toast: null })}
                     duration={appState.toast.duration}
                     closable={appState.toast.closable}
+                    action={appState.toast.action}
+                    timerKey={appState.toast}
                   />
                 )}
                 {!appState.toast &&
