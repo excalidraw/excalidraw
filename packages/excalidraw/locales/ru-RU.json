@@ -749,9 +749,19 @@
       "old": "старый"
     },
     "sceneFonts": "В этой сцене",
+    "favoriteFonts": "",
     "availableFonts": "Доступные шрифты",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Шрифты не найдены",
-    "topPicksTip": "Совет: перетащите любой шрифт в верхний ряд для закрепления",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Сброс к верхнему ряду по умолчанию"
   },
   "userList": {
