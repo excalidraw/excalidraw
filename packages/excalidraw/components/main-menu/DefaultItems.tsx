@@ -13,15 +13,13 @@ import { useSetAtom } from "../../editor-jotai";
 import { useI18n } from "../../i18n";
 import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
 
+import { useCommand, useEditorState, useExecuteCommand } from "../../headless";
 import {
-  useCommand,
-  useEditorElements,
-  useEditorProps,
-  useEditorState,
-  useExecuteCommand,
-  useSetEditorState,
-  useTool,
-} from "../../headless";
+  useApp,
+  useAppProps,
+  useExcalidrawElements,
+  useExcalidrawSetAppState,
+} from "../App.context";
 import { ActionControl } from "../ActionControl";
 import { openConfirmModal } from "../OverwriteConfirm/OverwriteConfirmState";
 import Trans from "../Trans";
@@ -59,7 +57,7 @@ import type { InputDevice } from "../../types";
 export const LoadScene = () => {
   const { t } = useI18n();
   const loadSceneCommand = useCommand("loadScene");
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
 
   if (!loadSceneCommand.enabled) {
     return null;
@@ -120,7 +118,7 @@ export const SaveToActiveFile = () => {
 SaveToActiveFile.displayName = "SaveToActiveFile";
 
 export const SaveAsImage = () => {
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const { t } = useI18n();
   return (
     <DropdownMenuItem
@@ -137,7 +135,7 @@ export const SaveAsImage = () => {
 SaveAsImage.displayName = "SaveAsImage";
 
 export const CommandPalette = (opts?: { className?: string }) => {
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const { t } = useI18n();
 
   return (
@@ -240,7 +238,7 @@ export const ToggleTheme = (
   const appState = useEditorState();
   const toggleThemeCommand = useCommand("toggleTheme");
   const shortcut = getShortcutFromShortcutName("toggleTheme");
-  const appProps = useEditorProps();
+  const appProps = useAppProps();
 
   if (!toggleThemeCommand.enabled) {
     return null;
@@ -312,7 +310,7 @@ ToggleTheme.displayName = "ToggleTheme";
 export const ChangeCanvasBackground = () => {
   const { t } = useI18n();
   const appState = useEditorState();
-  const appProps = useEditorProps();
+  const appProps = useAppProps();
 
   if (
     appState.viewModeEnabled ||
@@ -342,7 +340,7 @@ ChangeCanvasBackground.displayName = "ChangeCanvasBackground";
 
 export const Export = () => {
   const { t } = useI18n();
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   return (
     <DropdownMenuItem
       icon={ExportIcon}
@@ -415,7 +413,7 @@ LiveCollaborationTrigger.displayName = "LiveCollaborationTrigger";
 
 const PreferencesToggleToolLockItem = () => {
   const { t } = useI18n();
-  const { toggleLock } = useTool();
+  const { toggleLock } = useApp();
   const appState = useEditorState();
 
   return (
@@ -435,7 +433,7 @@ const PreferencesToggleToolLockItem = () => {
 const PreferencesBoxSelectionModeItem = () => {
   const { t } = useI18n();
   const appState = useEditorState();
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   return (
     <DropdownMenuItemContentRadio<"contain" | "overlap">
@@ -468,7 +466,7 @@ const PreferencesBoxSelectionModeItem = () => {
 const PreferencesInputDeviceItem = () => {
   const { t } = useI18n();
   const appState = useEditorState();
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   return (
     <DropdownMenuItemContentRadio<Exclude<InputDevice, "auto">>

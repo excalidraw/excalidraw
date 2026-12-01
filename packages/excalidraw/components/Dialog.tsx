@@ -9,13 +9,13 @@ import { t } from "../i18n";
 
 import { Island } from "../ui/Island";
 
-import {
-  useEditorContainer,
-  useEditorInterface,
-  useSetEditorState,
-} from "../headless";
-
 import { Modal } from "../ui/Modal";
+
+import {
+  useEditorInterface,
+  useExcalidrawContainer,
+  useExcalidrawSetAppState,
+} from "./App.context";
 
 import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
 import { CloseIcon } from "./icons";
@@ -53,7 +53,7 @@ function getDialogSize(size: DialogSize): number {
 export const Dialog = (props: DialogProps) => {
   const [islandNode, setIslandNode] = useCallbackRefState<HTMLDivElement>();
   const [lastActiveElement] = useState(document.activeElement);
-  const { id } = useEditorContainer();
+  const { id } = useExcalidrawContainer();
   const isFullscreen = useEditorInterface().formFactor === "phone";
 
   useEffect(() => {
@@ -96,7 +96,7 @@ export const Dialog = (props: DialogProps) => {
     return () => islandNode.removeEventListener("keydown", handleKeyDown);
   }, [islandNode, props.autofocus]);
 
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const setIsLibraryMenuOpen = useSetAtom(isLibraryMenuOpenAtom);
 
   const onClose = () => {

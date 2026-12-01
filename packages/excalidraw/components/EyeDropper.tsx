@@ -19,13 +19,13 @@ import { useOutsideClick } from "../hooks/useOutsideClick";
 import { useStable } from "../hooks/useStable";
 import { getSelectedElements } from "../scene";
 
-import {
-  useEditorContainer,
-  useEditorElements,
-  useEditorState,
-} from "../headless";
+import { useEditorState } from "../headless";
 
-import { useApp } from "./App.context";
+import {
+  useApp,
+  useExcalidrawContainer,
+  useExcalidrawElements,
+} from "./App.context";
 import { eyeDropperIconSvgPaths } from "./icons";
 import { positionElementBesideCursor } from "./positionElementBesideCursor";
 
@@ -72,7 +72,7 @@ export const EyeDropper: React.FC<{
     parentSelector: ".excalidraw-eye-dropper-container",
   });
   const appState = useEditorState();
-  const elements = useEditorElements();
+  const elements = useExcalidrawElements();
   const app = useApp();
   const ownerWindow = app.ownerWindow;
 
@@ -86,7 +86,7 @@ export const EyeDropper: React.FC<{
     selectedElements,
   });
 
-  const { container: excalidrawContainer } = useEditorContainer();
+  const { container: excalidrawContainer } = useExcalidrawContainer();
 
   useLayoutEffect(() => {
     if (!eyeDropperContainer) {

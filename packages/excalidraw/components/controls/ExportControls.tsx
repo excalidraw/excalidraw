@@ -4,12 +4,8 @@ import type { Theme } from "@excalidraw/element/types";
 
 import { nativeFileSystemSupported } from "../../data/filesystem";
 import { t } from "../../i18n";
-import {
-  useExecuteCommand,
-  useEditorInterface,
-  useEditorState,
-  useProjectName,
-} from "../../headless";
+import { useExecuteCommand, useEditorState } from "../../headless";
+import { useApp, useEditorInterface } from "../App.context";
 import { CheckboxItem } from "../../ui/CheckboxItem";
 import { DarkModeToggle } from "../DarkModeToggle";
 import { IconButton } from "../../ui/IconButton";
@@ -23,12 +19,14 @@ export const ProjectNameControl = ({
   data?: { ignoreFocus?: boolean };
 }) => {
   const execute = useExecuteCommand("changeProjectName");
-  const projectName = useProjectName();
+  const app = useApp();
+  // re-render with the editor UI, the name is part of its state
+  useEditorState();
 
   return (
     <ProjectName
       label={t("labels.fileTitle")}
-      value={projectName}
+      value={app.getName()}
       onChange={(name: string) => execute(name)}
       ignoreFocus={data?.ignoreFocus ?? false}
     />

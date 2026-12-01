@@ -6,13 +6,9 @@ import {
 
 import { t } from "../../i18n";
 import { getShortcutKey } from "../../shortcut";
-import {
-  useExecuteCommand,
-  useEditorState,
-  useEditorStateValue,
-  useHistory,
-  useStylesPanelMode,
-} from "../../headless";
+import { useExecuteCommand, useEditorState, useHistory } from "../../headless";
+import { useStylesPanelMode } from "../App.context";
+import { useAppStateValue } from "../../hooks/useAppStateValue";
 import { IconButton } from "../../ui/IconButton";
 import { MinimapAnnouncementDot } from "../Minimap/MinimapAnnouncementDot";
 import { Tooltip, hideTooltip } from "../../ui/Tooltip";
@@ -104,7 +100,7 @@ export const FinalizeControl = ({ data }: SizedControlProps) => {
 
 export const ZoomInControl = () => {
   const execute = useExecuteCommand("zoomIn");
-  const zoomValue = useEditorStateValue((appState) => appState.zoom.value);
+  const zoomValue = useAppStateValue((appState) => appState.zoom.value);
   return (
     <Tooltip
       label={`${t("buttons.zoomIn")} — ${getShortcutKey("CtrlOrCmd++")}`}
@@ -129,7 +125,7 @@ export const ZoomInControl = () => {
 
 export const ZoomOutControl = () => {
   const execute = useExecuteCommand("zoomOut");
-  const zoomValue = useEditorStateValue((appState) => appState.zoom.value);
+  const zoomValue = useAppStateValue((appState) => appState.zoom.value);
   return (
     <Tooltip
       label={`${t("buttons.zoomOut")} — ${getShortcutKey("CtrlOrCmd+-")}`}
@@ -154,7 +150,7 @@ export const ZoomOutControl = () => {
 
 export const ResetZoomControl = () => {
   const execute = useExecuteCommand("resetZoom");
-  const zoomValue = useEditorStateValue((appState) => appState.zoom.value);
+  const zoomValue = useAppStateValue((appState) => appState.zoom.value);
   return (
     <Tooltip
       label={t("buttons.resetZoom")}

@@ -4,35 +4,17 @@
  * The default UI (toolbar, styles panel, menus, dialogs, …) reads and writes
  * editor state, commands and style properties through this module. A hook
  * lives here when it adds something over reading the editor directly: a
- * subscription, derived values, live reads for event handlers, a bound method.
- * Plain access to an editor member (`useApp().renderEnvironment`, …) needs no
- * hook of its own.
+ * subscription or derived values. Anything else — editor members
+ * (`useApp().scene`, `useApp().setActiveTool`, …), the App context hooks
+ * (`useAppProps()`, `useExcalidrawSetAppState()`, …) — the UI reads directly,
+ * without a hook of its own here.
  *
  * The public subset is exported from the package entry (`index.tsx`). Exports
- * that take or return editor internals (`app`, property descriptors, …) or are
- * due to be replaced (`useSetEditorState`) stay internal.
+ * that take or return editor internals (`app`, property descriptors, …) stay
+ * internal.
  */
 
-export {
-  useEditorState,
-  useEditorStateValue,
-  useOnEditorStateChange,
-  useCanvasOverlayState,
-  useSetEditorState,
-  useEditorInterface,
-  useStylesPanelMode,
-  useEditorContainer,
-  useEditorProps,
-  useEditorElements,
-  useElementsGetter,
-  useSelection,
-  useTool,
-  useEditorDocument,
-  useProjectName,
-  useEditorPermissions,
-  useGetEditorState,
-  useSetPlugins,
-} from "./editorState";
+export { useEditorState, useSelection } from "./editorState";
 export type { EditorSelection } from "./editorState";
 
 export {

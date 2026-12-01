@@ -9,7 +9,7 @@ import { trackEvent } from "../analytics";
 
 import { IconButton } from "../ui/IconButton";
 
-import { useEditorContainer } from "../headless";
+import { useExcalidrawContainer } from "./App.context";
 
 import { isToolButtonDisabled } from "./toolButtons";
 
@@ -47,7 +47,7 @@ export const ToolPopover = ({
   const currentType = activeTool.type;
   const isActive = displayedOption.type === currentType;
   const SIDE_OFFSET = 16;
-  const { container } = useEditorContainer();
+  const { container } = useExcalidrawContainer();
 
   // if currentType is not in options, close popup
   if (!options.some((o) => o.type === currentType) && isPopupOpen) {

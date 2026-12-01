@@ -3,7 +3,7 @@ import { useRef } from "react";
 
 import { isMemberOf } from "@excalidraw/common";
 
-import { useSetEditorState } from "../../headless";
+import { useExcalidrawSetAppState } from "../App.context";
 
 import type { ReactNode } from "react";
 
@@ -12,7 +12,7 @@ const TTDDialogTabs = (
     children: ReactNode;
   } & { dialog: "ttd"; tab: "text-to-diagram" | "mermaid" },
 ) => {
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   const rootRef = useRef<HTMLDivElement>(null);
   const minHeightRef = useRef<number>(0);

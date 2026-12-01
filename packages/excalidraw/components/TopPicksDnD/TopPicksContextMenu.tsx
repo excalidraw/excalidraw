@@ -1,6 +1,6 @@
 import { ContextMenu } from "radix-ui";
 
-import { useEditorContainer } from "../../headless";
+import { useExcalidrawContainer } from "../App.context";
 
 import type { ReactElement } from "react";
 
@@ -22,7 +22,7 @@ export const TopPicksContextMenu = ({
   isCustomized: boolean;
   resetLabel: string;
 }) => {
-  const { container } = useEditorContainer();
+  const { container } = useExcalidrawContainer();
 
   if (!onReset) {
     return children;

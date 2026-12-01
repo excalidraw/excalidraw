@@ -56,11 +56,11 @@ import { FreedrawIcon, TrashIcon, elementLinkIcon } from "../icons";
 import { getSelectedElements } from "../../scene";
 
 import {
-  useCanvasOverlayState,
-  useEditorDocument,
+  useApp,
+  useAppProps,
   useEditorInterface,
-  useEditorProps,
-} from "../../headless";
+  useExcalidrawAppState,
+} from "../App.context";
 
 import { getLinkHandleFromCoords } from "./helpers";
 
@@ -137,9 +137,9 @@ export const Hyperlink = ({
   ) => void;
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
-  const appState = useCanvasOverlayState();
-  const editorDocument = useEditorDocument();
-  const appProps = useEditorProps();
+  const appState = useExcalidrawAppState();
+  const app = useApp();
+  const appProps = useAppProps();
   const editorInterface = useEditorInterface();
 
   const linkVal = element.link || "";
@@ -252,7 +252,7 @@ export const Hyperlink = ({
 
     // the editor may be rendered into another document, in which case pointer
     // events never reach the module-realm window
-    const ownerWindow = editorDocument.ownerWindow;
+    const ownerWindow = app.ownerWindow;
 
     const handlePointerMove = (event: PointerEvent) => {
       if (isEditing) {
@@ -284,7 +284,7 @@ export const Hyperlink = ({
         ownerWindow.clearTimeout(timeoutId);
       }
     };
-  }, [editorDocument, appState, element, isEditing, setAppState, elementsMap]);
+  }, [app, appState, element, isEditing, setAppState, elementsMap]);
 
   const handleRemove = useCallback(() => {
     trackEvent("hyperlink", "delete");

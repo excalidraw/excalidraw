@@ -9,19 +9,22 @@ import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { useTextEditorFocus } from "../hooks/useTextEditorFocus";
 import { t } from "../i18n";
 import {
-  useEditorContainer,
   useEditorState,
-  useEditorStateValue,
   useExecuteCommand,
   useProperty,
-  useSetEditorState,
   useShapeActionPredicates,
 } from "../headless";
+import { useAppStateValue } from "../hooks/useAppStateValue";
 
 import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
 import { Island } from "../ui/Island";
 import { PropertiesPopover } from "../ui/PropertiesPopover";
 import { Tooltip } from "../ui/Tooltip";
+
+import {
+  useExcalidrawContainer,
+  useExcalidrawSetAppState,
+} from "./App.context";
 
 import "./Actions.scss";
 
@@ -202,7 +205,7 @@ const CombinedShapeProperties = ({
 }) => {
   const activeToolType = useEditorState((state) => state.activeTool.type);
   const openPopup = useEditorState((state) => state.openPopup);
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const shouldShowCombinedProperties =
     predicates.hasSelection ||
     (activeToolType !== "selection" &&
@@ -292,7 +295,7 @@ const CombinedArrowProperties = ({
   container: HTMLDivElement | null;
 }) => {
   const openPopup = useEditorState((state) => state.openPopup);
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const arrowType = useProperty("arrowType");
 
   if (!predicates.arrowType) {
@@ -369,7 +372,7 @@ const CombinedTextProperties = ({
   const editingTextElement = useEditorState(
     (state) => state.editingTextElement,
   );
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const { saveCaretPosition, restoreCaretPosition } = useTextEditorFocus(
     container?.ownerDocument,
   );
@@ -457,7 +460,7 @@ const CombinedExtraActions = ({
   showDelete?: boolean;
 }) => {
   const openPopup = useEditorState((state) => state.openPopup);
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
   const isOpen = openPopup === "compactOtherProperties";
 
   if (!predicates.showExtraActions) {
@@ -557,7 +560,7 @@ const LinearEditorAction = ({
 export const CompactShapeActions = () => {
   const activeToolType = useEditorState((state) => state.activeTool.type);
   const predicates = useShapeActionPredicates();
-  const { container } = useEditorContainer();
+  const { container } = useExcalidrawContainer();
 
   return (
     <div className="compact-shape-actions">
@@ -636,7 +639,7 @@ export const CompactShapeActions = () => {
 export const MobileShapeActions = () => {
   const activeToolType = useEditorState((state) => state.activeTool.type);
   const predicates = useShapeActionPredicates();
-  const { container } = useEditorContainer();
+  const { container } = useExcalidrawContainer();
   const mobileActionsRef = useRef<HTMLDivElement>(null);
 
   const ACTIONS_WIDTH =
@@ -829,8 +832,8 @@ const ZoomMenuItem = ({
 
 const ZoomMenu = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const setAppState = useSetEditorState();
-  const zoomValue = useEditorStateValue((appState) => appState.zoom.value);
+  const setAppState = useExcalidrawSetAppState();
+  const zoomValue = useAppStateValue((appState) => appState.zoom.value);
   const zoomLevel = `${(zoomValue * 100).toFixed(0)}%`;
 
   return (

@@ -12,9 +12,9 @@ import { Island } from "../ui/Island";
 
 import Stack from "../ui/Stack";
 
-import { useEditorInterface, useStylesPanelMode } from "../headless";
-
 import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
+
+import { useEditorInterface, useStylesPanelMode } from "./App.context";
 
 import { HintViewer } from "./HintViewer";
 import { LockButton } from "./LockButton";

@@ -5,7 +5,7 @@ import { useI18n } from "../../i18n";
 import DropdownMenu from "../../ui/dropdownMenu/DropdownMenu";
 import { brainIcon } from "../icons";
 
-import { useSetEditorState } from "../../headless";
+import { useExcalidrawSetAppState } from "../App.context";
 
 import type { JSX, ReactNode } from "react";
 
@@ -18,7 +18,7 @@ export const TTDDialogTrigger = ({
 }) => {
   const { t } = useI18n();
   const { TTDDialogTriggerTunnel } = useTunnels();
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   return (
     <TTDDialogTriggerTunnel.In>

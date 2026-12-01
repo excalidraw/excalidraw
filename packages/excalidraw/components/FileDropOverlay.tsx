@@ -6,7 +6,7 @@ import { KEYS, MIME_TYPES } from "@excalidraw/common";
 
 import { useI18n } from "../i18n";
 
-import { useEditorContainer, useEditorDocument } from "../headless";
+import { useApp, useExcalidrawContainer } from "./App.context";
 
 import Trans from "./Trans";
 
@@ -20,8 +20,8 @@ type FileDropState = {
 };
 
 export const FileDropOverlay = () => {
-  const editorDocument = useEditorDocument();
-  const { container } = useEditorContainer();
+  const app = useApp();
+  const { container } = useExcalidrawContainer();
   const { t } = useI18n();
   const [dragState, setDragState] = useState<FileDropState | null>(null);
 
@@ -100,31 +100,23 @@ export const FileDropOverlay = () => {
     container.addEventListener("dragenter", onDragEnter);
     container.addEventListener("dragover", onDragOver);
     container.addEventListener("dragleave", onDragLeave);
-    editorDocument.ownerDocument.addEventListener("drop", reset, true);
-    editorDocument.ownerDocument.addEventListener("dragend", reset, true);
-    editorDocument.ownerDocument.addEventListener("keydown", onKeyChange, true);
-    editorDocument.ownerDocument.addEventListener("keyup", onKeyChange, true);
-    editorDocument.ownerWindow.addEventListener("blur", reset);
+    app.ownerDocument.addEventListener("drop", reset, true);
+    app.ownerDocument.addEventListener("dragend", reset, true);
+    app.ownerDocument.addEventListener("keydown", onKeyChange, true);
+    app.ownerDocument.addEventListener("keyup", onKeyChange, true);
+    app.ownerWindow.addEventListener("blur", reset);
 
     return () => {
       container.removeEventListener("dragenter", onDragEnter);
       container.removeEventListener("dragover", onDragOver);
       container.removeEventListener("dragleave", onDragLeave);
-      editorDocument.ownerDocument.removeEventListener("drop", reset, true);
-      editorDocument.ownerDocument.removeEventListener("dragend", reset, true);
-      editorDocument.ownerDocument.removeEventListener(
-        "keydown",
-        onKeyChange,
-        true,
-      );
-      editorDocument.ownerDocument.removeEventListener(
-        "keyup",
-        onKeyChange,
-        true,
-      );
-      editorDocument.ownerWindow.removeEventListener("blur", reset);
+      app.ownerDocument.removeEventListener("drop", reset, true);
+      app.ownerDocument.removeEventListener("dragend", reset, true);
+      app.ownerDocument.removeEventListener("keydown", onKeyChange, true);
+      app.ownerDocument.removeEventListener("keyup", onKeyChange, true);
+      app.ownerWindow.removeEventListener("blur", reset);
     };
-  }, [editorDocument, container]);
+  }, [app, container]);
 
   if (!dragState) {
     return null;

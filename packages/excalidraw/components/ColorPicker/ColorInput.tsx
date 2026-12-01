@@ -10,7 +10,7 @@ import { t } from "../../i18n";
 import { activeEyeDropperAtom } from "../EyeDropper";
 import { eyeDropperIcon } from "../icons";
 
-import { useEditorInterface } from "../../headless";
+import { useEditorInterface } from "../App.context";
 
 import { activeColorPickerSectionAtom } from "./colorPickerUtils";
 

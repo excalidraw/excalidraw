@@ -43,9 +43,7 @@ import { t } from "../i18n";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
 
-import { useSetEditorState } from "../headless";
-
-import { useApp } from "./App.context";
+import { useApp, useExcalidrawSetAppState } from "./App.context";
 import {
   collapseDownIcon,
   upIcon,
@@ -85,7 +83,7 @@ type SearchQuery = string & { _brand: "SearchQuery" };
 
 export const SearchMenu = () => {
   const app = useApp();
-  const setAppState = useSetEditorState();
+  const setAppState = useExcalidrawSetAppState();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
