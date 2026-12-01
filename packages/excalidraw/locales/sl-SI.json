@@ -749,8 +749,18 @@
       "old": "stara"
     },
     "sceneFonts": "V tej sceni",
+    "favoriteFonts": "",
     "availableFonts": "Razpoložljive pisave",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Ni pisav",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
