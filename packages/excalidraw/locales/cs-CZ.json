@@ -749,9 +749,19 @@
       "old": "staré"
     },
     "sceneFonts": "V této scéně",
+    "favoriteFonts": "",
     "availableFonts": "Dostupná písma",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nebyla nalezena žádná písma",
-    "topPicksTip": "Tip: libovolné písmo připnete přetažením mezi oblíbená",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Obnovit výchozí oblíbená písma"
   },
   "userList": {
