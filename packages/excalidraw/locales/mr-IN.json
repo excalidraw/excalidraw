@@ -749,8 +749,18 @@
       "old": "ज़ुनं"
     },
     "sceneFonts": "ह्या दृश्या मधे",
+    "favoriteFonts": "",
     "availableFonts": "उपलब्ध लीपीं",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "लिपि सपडली नाहीं",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
