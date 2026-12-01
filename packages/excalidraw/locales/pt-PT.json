@@ -749,8 +749,18 @@
       "old": "antigo"
     },
     "sceneFonts": "Nesta cena",
+    "favoriteFonts": "",
     "availableFonts": "Fontes disponíveis",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nenhuma fonte encontrada",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
