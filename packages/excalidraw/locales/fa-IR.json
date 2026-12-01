@@ -749,9 +749,19 @@
       "old": "قدیمی"
     },
     "sceneFonts": "در این صحنه",
+    "favoriteFonts": "",
     "availableFonts": "قلم های در دسترس",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "قلمی یافت نشد",
-    "topPicksTip": "نکته: برای سنجاق کردن هر قلم، آن را روی قلم‌های برگزیده‌تان بکشید",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "بازنشانی به قلم‌های برگزیده پیش‌فرض"
   },
   "userList": {
