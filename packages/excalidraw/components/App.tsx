@@ -282,6 +282,7 @@ import {
   actionToggleObjectsSnapMode,
   actionToggleArrowBinding,
   actionToggleMidpointSnapping,
+  actionToggleShowCollaboratorCursors,
   actionToggleCropEditor,
 } from "../actions";
 import { actionWrapTextInContainer } from "../actions/actionBoundText";
@@ -11289,6 +11290,7 @@ class App extends React.Component<AppProps, AppState> {
           actionToggleViewMode,
           actionToggleMinimap,
           actionToggleStats,
+          actionToggleShowCollaboratorCursors,
         ];
       }
 
@@ -11310,6 +11312,7 @@ class App extends React.Component<AppProps, AppState> {
         actionToggleViewMode,
         actionToggleMinimap,
         actionToggleStats,
+        actionToggleShowCollaboratorCursors,
       ];
     }
 

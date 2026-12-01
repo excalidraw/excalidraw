@@ -62,6 +62,7 @@ export type ActionName =
   | "arrowBinding"
   | "midpointSnapping"
   | "showHints"
+  | "showCollaboratorCursors"
   | "stats"
   | "minimap"
   | "changeStrokeColor"
