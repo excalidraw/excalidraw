@@ -749,8 +749,18 @@
       "old": "παλιό"
     },
     "sceneFonts": "Σε αυτή τη σκηνή",
+    "favoriteFonts": "",
     "availableFonts": "Διαθέσιμες γραμματοσειρές",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Δεν βρέθηκαν γραμματοσειρές",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
