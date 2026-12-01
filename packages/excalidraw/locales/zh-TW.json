@@ -749,8 +749,18 @@
       "old": "舊版"
     },
     "sceneFonts": "在此場景中",
+    "favoriteFonts": "",
     "availableFonts": "可用字型",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "找不到字型",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
