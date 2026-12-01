@@ -13,6 +13,16 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Package exports: undo/redo store, editor helpers and shared types (2026-12-01)
+
+Breaking for direct users of `@excalidraw/element`, `@excalidraw/common` and `@excalidraw/utils`. Adds the `@excalidraw/history` package. `@excalidraw/excalidraw` keeps all its exports and adds a few.
+
+- The undo/redo store and history moved from `@excalidraw/element` into the new `@excalidraw/history` package, so `@excalidraw/element` no longer exports `Store`, `StoreChange`, `StoreDelta`, `StoreSnapshot`, `StoreIncrement`, `DurableIncrement`, `EphemeralIncrement`, `CaptureUpdateAction`, `CaptureUpdateActionType`, `getObservedAppState`, `Delta`, `ElementsDelta`, `AppStateDelta`, `ApplyToOptions` or `DeltaContainer`. Import them, along with `History`, `HistoryDelta`, `HistoryChangedEvent` and the `ObservedAppState` types, from `@excalidraw/history`. `CaptureUpdateAction` is still exported from `@excalidraw/excalidraw`, which now also exports `StoreIncrement`, `DurableIncrement`, `EphemeralIncrement` and `StoreDelta` (what `onIncrement` receives and `applyDeltas` takes), and `@excalidraw/excalidraw/types` still exports the `ObservedAppState` types.
+- `@excalidraw/common` no longer exports the editor-only `updateActiveTool`, `isSelectionLikeTool`, `DEFAULT_UI_OPTIONS` and `DEFAULT_IMAGE_OPTIONS`. They're now internal to `@excalidraw/excalidraw`.
+- `@excalidraw/common` now exports the basic types shared by all packages: `FontFamilyKeys`, `FontString`, `UnitlessLineHeight`, `FillStyle`, `StrokeStyle`, `RoundnessType`, `ArrowType`, `Zoom`, `NormalizedZoomValue`, `NullableGridSize` and `UnsubscribeCallback`. `@excalidraw/element/types` and `@excalidraw/excalidraw/types` still export them under the same names. `getStrokeWidthByKey` accepts any element type string.
+- The geometric shape helpers moved from `@excalidraw/utils/shape` into `@excalidraw/element` (`geometricShapes`). `@excalidraw/utils/shape` still re-exports them. `@excalidraw/utils/test-utils` is removed.
+- `@excalidraw/common`'s type declarations no longer include copies of `@excalidraw/element`'s and `@excalidraw/excalidraw`'s types.
+
 ### Custom fonts: font providers, Google Fonts, and a font picker with search and favorites (2026-11-27) [#11601](https://github.com/excalidraw/excalidraw/pull/11601)
 
 - New `fontProviders` prop: fonts beyond the built-in ones, each supplied by a provider under its key. A text in such a font stores `"<provider key>:<font id>"` in `fontFamily`, i.e. `"google:Kalam"`, and the editor asks the provider's `resolve` for the font's files and metrics when it first needs them. A provider also says which fonts the font picker offers (`availableFonts`) and, optionally, answers the picker's search (`search`), pages through more of its fonts (`loadMore`, shown as "Browse more fonts" while there are any), tells what kind of font a family is (`getKind`: `"hand-drawn"`, `"normal"`, `"code"` or `"heading"`, which gives its row the icon our own fonts of that kind have) and a preview text in the family's own script (`getPreviewText`, i.e. `"あ"`, shown as the row's icon). New types: `FontProvider`, `FontProviders`, `FontResolver`, `FontResolvers`, `FontDefinition`, `ProvidedFont`, `FontSearchResult`, `FontKind`.
