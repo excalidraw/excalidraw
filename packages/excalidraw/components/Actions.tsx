@@ -5,10 +5,10 @@ import { Popover } from "radix-ui";
 import { CLASSES, MAX_ZOOM, MIN_ZOOM } from "@excalidraw/common";
 
 import { getShortcutKey } from "../shortcut";
+import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { useTextEditorFocus } from "../hooks/useTextEditorFocus";
 import { t } from "../i18n";
 import {
-  useCommand,
   useEditorContainer,
   useEditorState,
   useEditorStateValue,
@@ -33,6 +33,10 @@ import {
   adjustmentsIcon,
   DotsHorizontalIcon,
   pencilIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+  ZoomResetIcon,
+  zoomAreaIcon,
 } from "./icons";
 
 import {
@@ -816,9 +820,10 @@ export const ZoomActions = ({
 
 const ZoomMenuItem = ({
   name,
+  icon,
   label,
-  disabled = false,
   shortcut,
+  disabled = false,
 }: {
   name: Extract<
     BuiltinActionName,
@@ -828,18 +833,19 @@ const ZoomMenuItem = ({
     | "zoomToFit"
     | "zoomToFitSelectionInViewport"
   >;
+  icon: JSX.Element;
   label: string;
+  shortcut: string;
   disabled?: boolean;
-  shortcut?: string;
 }) => {
-  const command = useCommand(name);
+  const execute = useExecuteCommand(name);
   return (
     <DropdownMenu.Item
-      icon={command.icon as JSX.Element}
-      shortcut={shortcut ?? command.shortcut}
+      icon={icon}
+      shortcut={shortcut}
       disabled={disabled}
       data-testid={`zoom-menu-${name}`}
-      onSelect={() => command.execute(undefined, "ui")}
+      onSelect={() => execute(undefined, "ui")}
     >
       {label}
     </DropdownMenu.Item>
@@ -873,24 +879,36 @@ const ZoomMenu = () => {
       >
         <ZoomMenuItem
           name="zoomIn"
+          icon={ZoomInIcon}
           label={t("buttons.zoomIn")}
+          shortcut={getShortcutFromShortcutName("zoomIn")}
           disabled={zoomValue >= MAX_ZOOM}
         />
         <ZoomMenuItem
           name="zoomOut"
+          icon={ZoomOutIcon}
           label={t("buttons.zoomOut")}
+          shortcut={getShortcutFromShortcutName("zoomOut")}
           disabled={zoomValue <= MIN_ZOOM}
         />
         <DropdownMenu.Separator />
-        <ZoomMenuItem name="zoomToFit" label={t("buttons.zoomToFit")} />
+        <ZoomMenuItem
+          name="zoomToFit"
+          icon={zoomAreaIcon}
+          label={t("buttons.zoomToFit")}
+          shortcut={getShortcutFromShortcutName("zoomToFit")}
+        />
         <ZoomMenuItem
           name="zoomToFitSelectionInViewport"
+          icon={zoomAreaIcon}
           label={t("helpDialog.zoomToSelection")}
+          shortcut={getShortcutFromShortcutName("zoomToFitSelectionInViewport")}
         />
         {/* Shift+0 rather than its primary CtrlOrCmd+0, in line with the
             Shift+1/2 above (it accepts both) */}
         <ZoomMenuItem
           name="resetZoom"
+          icon={ZoomResetIcon}
           label={t("buttons.resetZoom")}
           shortcut={getShortcutKey("Shift+0")}
         />
