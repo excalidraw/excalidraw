@@ -749,9 +749,19 @@
       "old": "gammal"
     },
     "sceneFonts": "I den här scenen",
+    "favoriteFonts": "",
     "availableFonts": "Tillgängliga typsnitt",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Inga typsnitt hittades",
-    "topPicksTip": "Tips: dra ett typsnitt till dina favoriter för att fästa det",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Återställ standardfavoriter"
   },
   "userList": {
