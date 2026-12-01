@@ -749,9 +749,19 @@
       "old": "stara"
     },
     "sceneFonts": "W tej scenie",
+    "favoriteFonts": "",
     "availableFonts": "Dostępne czcionki",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nie znaleziono czcionek",
-    "topPicksTip": "Wskazówka: przeciągnij dowolną czcionkę na najczęściej wybierane, aby ją przypiąć",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Przywróć domyślne najczęściej wybierane"
   },
   "userList": {
