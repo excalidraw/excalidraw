@@ -6,7 +6,6 @@ import type { FONT_FAMILY, ROUNDNESS } from "./constants";
 import type { MakeBrand, ValueOf } from "./utility-types";
 
 export type FontFamilyKeys = keyof typeof FONT_FAMILY;
-export type FontFamilyValues = typeof FONT_FAMILY[FontFamilyKeys];
 export type FontString = string & { _brand: "fontString" };
 /** unitless text line height (multiplier of the font size) */
 export type UnitlessLineHeight = number & { _brand: "unitlessLineHeight" };

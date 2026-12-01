@@ -5,7 +5,7 @@ import type {
   FontFamilyKeys,
   IMAGE_MIME_TYPES,
   MIME_TYPES,
-  FontFamilyValues,
+  FontFamily,
   FontString,
   RoundnessType,
   StrokeStyle,
@@ -32,7 +32,6 @@ import type { RenderEnvironment } from "./renderEnvironment";
 export type {
   FillStyle,
   FontFamilyKeys,
-  FontFamilyValues,
   FontString,
   RoundnessType,
   StrokeStyle,
@@ -156,15 +155,14 @@ export type ExcalidrawIframeLikeElement =
   | ExcalidrawIframeElement
   | ExcalidrawEmbeddableElement;
 
-export type IframeData =
-  | {
-      intrinsicSize: { w: number; h: number };
-      error?: Error;
-      sandbox?: { allowSameOrigin?: boolean };
-    } & (
-      | { type: "video" | "generic"; link: string }
-      | { type: "document"; srcdoc: (theme: Theme) => string }
-    );
+export type IframeData = {
+  intrinsicSize: { w: number; h: number };
+  error?: Error;
+  sandbox?: { allowSameOrigin?: boolean };
+} & (
+  | { type: "video" | "generic"; link: string }
+  | { type: "document"; srcdoc: (theme: Theme) => string }
+);
 
 export type ImageCrop = {
   x: number;
@@ -271,7 +269,7 @@ export type ExcalidrawTextElement = _ExcalidrawElementBase &
   Readonly<{
     type: "text";
     fontSize: number;
-    fontFamily: FontFamilyValues;
+    fontFamily: FontFamily;
     /**
      * The font size the user picked, from which the layout derives `fontSize`.
      * Today only sticky note labels have one: the auto-fit shrinks below it
@@ -646,6 +644,11 @@ export interface ElementsState {
    */
   newElement: NonDeleted<ExcalidrawNonSelectionElement> | null;
   /**
+   * multiElement is for multi-point linear element that's created by clicking as opposed to dragging
+   * - when set and present, the editor will handle linear element creation logic accordingly
+   */
+  multiElement: NonDeleted<ExcalidrawLinearElement> | null;
+  /**
    * tracking current arrow binding editor state (takes into account
    * `bindingPreference` and keyboard modifiers (ctrl/alt)
    */
@@ -657,6 +660,11 @@ export interface ElementsState {
   suggestedBinding: {
     element: NonDeleted<ExcalidrawBindableElement>;
     midPoint?: GlobalPoint;
+    /**
+     * The endpoint binds inside the element where it is (elbow arrows with
+     * Alt held), so there are no midpoints to snap to
+     */
+    inside?: boolean;
   } | null;
   frameToHighlight: NonDeleted<ExcalidrawFrameLikeElement> | null;
   frameRendering: {
@@ -811,4 +819,9 @@ export type StaticCanvasRenderConfig = {
   pendingFlowchartNodes: PendingExcalidrawElements | null;
   theme: ElementsState["theme"];
   elementRenderOverrides?: ElementRenderOverrides;
+  /**
+   * editor only: text in a family this returns true for is left undrawn,
+   * rather than drawn in the fallback font - see `AppFonts.isFontBlocked`
+   */
+  isFontBlocked?: (fontFamily: FontFamily) => boolean;
 };
