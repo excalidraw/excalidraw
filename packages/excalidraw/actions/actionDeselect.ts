@@ -11,7 +11,7 @@ import type { GroupId } from "@excalidraw/element/types";
 
 import { TOGGLE_TOOLS } from "../components/Tools";
 
-import { selectGroupsForSelectedElements } from "../components/App.selection";
+import { selectGroupsForSelectedElements } from "../scene/selection";
 
 import { updateActiveTool } from "../appState";
 

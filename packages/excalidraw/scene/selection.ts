@@ -31,7 +31,7 @@ import type {
   AppState,
   InteractiveCanvasAppState,
 } from "../types";
-import type App from "./App";
+import type App from "../components/App";
 
 export const selectGroupsForSelectedElements = (function () {
   type SelectGroupsReturnType = Pick<

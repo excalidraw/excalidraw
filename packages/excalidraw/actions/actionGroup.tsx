@@ -37,7 +37,7 @@ import type {
 
 import { UngroupIcon, GroupIcon } from "../components/icons";
 
-import { selectGroupsForSelectedElements } from "../components/App.selection";
+import { selectGroupsForSelectedElements } from "../scene/selection";
 
 import { register } from "./register";
 

@@ -389,6 +389,12 @@ import { UIEnvironmentContext } from "../ui/UIEnvironment";
 
 import { updateActiveTool, isSelectionLikeTool } from "../appState";
 
+import {
+  AppSelection,
+  getSelectionStateForElements,
+  selectGroupsForSelectedElements,
+} from "../scene/selection";
+
 import ConvertElementTypePopup, {
   getConversionTypeFromElements,
   convertElementTypePopupAtom,
@@ -411,11 +417,6 @@ import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
 import { AppViewport, RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
 import { AppWheel } from "./App.wheel";
-import {
-  AppSelection,
-  getSelectionStateForElements,
-  selectGroupsForSelectedElements,
-} from "./App.selection";
 import { AppSelectionTool } from "./App.selectionTool";
 import { AppWrap } from "./App.wrap";
 import BraveMeasureTextError from "./BraveMeasureTextError";

@@ -41,7 +41,7 @@ import {
   wrapInFrame,
 } from "../actions/actionFrame";
 
-import { getSelectionStateForElements } from "./App.selection";
+import { getSelectionStateForElements } from "../scene/selection";
 
 import type { ActionResult } from "../actions/types";
 import type { AppState } from "../types";
