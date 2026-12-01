@@ -749,9 +749,19 @@
       "old": "قديم"
     },
     "sceneFonts": "في هذا المشهد",
+    "favoriteFonts": "",
     "availableFonts": "الخطوط المتوفرة",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "لم يتم العثور على خطوط",
-    "topPicksTip": "نصيحة: اسحب أي خط إلى اختياراتك المفضلة لتثبيته",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "إعادة تعيين الاختيارات المفضلة إلى الافتراضية"
   },
   "userList": {
