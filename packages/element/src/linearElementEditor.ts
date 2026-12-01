@@ -60,6 +60,7 @@ import {
   isBindingEnabled,
   updateBoundPoint,
 } from "./binding";
+import { getElbowDragEnclosingIds } from "./collision";
 import {
   getElementAbsoluteCoords,
   getElementPointsCoords,
@@ -159,6 +160,12 @@ export class LinearElementEditor {
     arrowStartIsInside: boolean;
     altFocusPoint: Readonly<GlobalPoint> | null;
     arrowOtherEndpointInitialBinding: FixedPointBinding | null;
+    /**
+     * Bindable shapes that enclosed the start of the current elbow arrow
+     * creation or endpoint drag gesture (eligible for inside-binding until
+     * the gesture finishes).
+     */
+    elbowDragEnclosingIds: readonly ExcalidrawBindableElement["id"][] | null;
   }>;
 
   /** whether you're dragging a point */
@@ -213,6 +220,7 @@ export class LinearElementEditor {
       arrowStartIsInside: false,
       arrowOtherEndpointInitialBinding: null,
       altFocusPoint: null,
+      elbowDragEnclosingIds: null,
     };
     this.hoverPointIndex = -1;
     this.segmentMidPointHoveredCoords = null;
@@ -308,7 +316,9 @@ export class LinearElementEditor {
   }
 
   static handlePointerMove(
-    event: PointerEvent,
+    // only its modifier keys are used, so a keyboard event can re-run the
+    // preview when they change without the pointer moving
+    event: PointerEvent | KeyboardEvent,
     app: AppClassProperties,
     scenePointerX: number,
     scenePointerY: number,
@@ -363,7 +373,7 @@ export class LinearElementEditor {
 
     // Apply the point movement if needed
     let suggestedBinding: AppState["suggestedBinding"] = null;
-    const { positions, updates, hit } = pointDraggingUpdates(
+    const { positions, updates, inside, hit } = pointDraggingUpdates(
       [idx],
       deltaX,
       deltaY,
@@ -393,6 +403,7 @@ export class LinearElementEditor {
           app.state.isMidpointSnappingEnabled &&
           !angleLocked &&
           !app.state.gridModeEnabled,
+        ...inside,
       },
     );
     // Set the suggested binding from the updates if available
@@ -467,7 +478,9 @@ export class LinearElementEditor {
   }
 
   static handlePointDragging(
-    event: PointerEvent,
+    // only its modifier keys are used, so a keyboard event can re-run the drag
+    // when they change without the pointer moving
+    event: PointerEvent | KeyboardEvent,
     app: AppClassProperties,
     scenePointerX: number,
     scenePointerY: number,
@@ -566,7 +579,7 @@ export class LinearElementEditor {
 
     // Apply the point movement if needed
     let suggestedBinding: AppState["suggestedBinding"] = null;
-    const { positions, updates, hit } = pointDraggingUpdates(
+    const { positions, updates, inside, hit } = pointDraggingUpdates(
       selectedPointsIndices,
       deltaX,
       deltaY,
@@ -597,6 +610,7 @@ export class LinearElementEditor {
           app.state.isMidpointSnappingEnabled &&
           !angleLocked &&
           !app.state.gridModeEnabled,
+        ...inside,
       },
     );
 
@@ -809,6 +823,7 @@ export class LinearElementEditor {
         origin: null,
         arrowStartIsInside: false,
         arrowOtherEndpointInitialBinding: null,
+        elbowDragEnclosingIds: null,
       },
     };
   }
@@ -1134,6 +1149,7 @@ export class LinearElementEditor {
             (app.state.bindMode === "inside" || app.state.bindMode === "skip"),
           altFocusPoint: null,
           arrowOtherEndpointInitialBinding: element.startBinding,
+          elbowDragEnclosingIds: null,
         },
         selectedPointsIndices: [element.points.length - 1],
         lastUncommittedPoint: null,
@@ -1198,11 +1214,11 @@ export class LinearElementEditor {
     const targetPoint =
       clickedPointIndex > -1 &&
       pointRotateRads(
-        pointFrom(
+        pointFrom<GlobalPoint>(
           element.x + element.points[clickedPointIndex][0],
           element.y + element.points[clickedPointIndex][1],
         ),
-        pointFrom(cx, cy),
+        pointFrom<GlobalPoint>(cx, cy),
         element.angle,
       );
 
@@ -1216,6 +1232,24 @@ export class LinearElementEditor {
             ])
           : [clickedPointIndex]
         : null;
+    let elbowDragEnclosingIds:
+      | readonly ExcalidrawBindableElement["id"][]
+      | null = null;
+    if (
+      isElbowArrow(element) &&
+      targetPoint &&
+      (clickedPointIndex === 0 ||
+        clickedPointIndex === element.points.length - 1)
+    ) {
+      elbowDragEnclosingIds = getElbowDragEnclosingIds(
+        targetPoint,
+        clickedPointIndex === 0 ? element.startBinding : element.endBinding,
+        scene.getNonDeletedElements(),
+        elementsMap,
+        app.state.zoom,
+      );
+    }
+
     ret.linearElementEditor = {
       ...linearElementEditor,
       initialState: {
@@ -1234,6 +1268,7 @@ export class LinearElementEditor {
         arrowOtherEndpointInitialBinding: nextSelectedPointsIndices?.includes(0)
           ? element.endBinding
           : element.startBinding,
+        elbowDragEnclosingIds,
       },
       selectedPointsIndices: nextSelectedPointsIndices,
       pointerOffset: targetPoint
@@ -1663,6 +1698,8 @@ export class LinearElementEditor {
       isBindingEnabled?: boolean;
       isMidpointSnappingEnabled?: boolean;
       moveMidPointsWithElement?: boolean;
+      startInside?: boolean;
+      endInside?: boolean;
     },
   ) {
     const { points } = element;
@@ -1734,6 +1771,8 @@ export class LinearElementEditor {
         isDragging: Array.from(pointUpdates.values()).some((t) => t.isDragging),
         isBindingEnabled: options?.isBindingEnabled,
         isMidpointSnappingEnabled: options?.isMidpointSnappingEnabled,
+        startInside: options?.startInside,
+        endInside: options?.endInside,
       },
     );
   }
@@ -1850,6 +1889,8 @@ export class LinearElementEditor {
       sceneElementsMap?: NonDeletedSceneElementsMap;
       isBindingEnabled?: boolean;
       isMidpointSnappingEnabled?: boolean;
+      startInside?: boolean;
+      endInside?: boolean;
     },
   ) {
     if (isElbowArrow(element)) {
@@ -1872,6 +1913,8 @@ export class LinearElementEditor {
         isDragging: options?.isDragging ?? false,
         isBindingEnabled: options?.isBindingEnabled,
         isMidpointSnappingEnabled: options?.isMidpointSnappingEnabled,
+        startInside: options?.startInside,
+        endInside: options?.endInside,
       });
     } else {
       // TODO do we need to get precise coords here just to calc centers?
@@ -2415,6 +2458,7 @@ const pointDraggingUpdates = (
 ): {
   positions: PointsPositionUpdates;
   updates?: PointMoveOtherUpdates;
+  inside?: { startInside?: boolean; endInside?: boolean };
   hit?: NonDeleted<ExcalidrawBindableElement> | null;
 } => {
   const naiveDraggingPoints = new Map(
@@ -2461,11 +2505,9 @@ const pointDraggingUpdates = (
   );
 
   if (isElbowArrow(element)) {
-    const suggestedBindingElement = startIsDragged
-      ? start.element
-      : endIsDragged
-      ? end.element
-      : null;
+    const draggedStrategy = startIsDragged ? start : endIsDragged ? end : null;
+    const suggestedBindingElement = draggedStrategy?.element ?? null;
+    const isInside = draggedStrategy?.mode === "inside";
 
     return {
       positions: naiveDraggingPoints,
@@ -2473,21 +2515,34 @@ const pointDraggingUpdates = (
         suggestedBinding: suggestedBindingElement
           ? {
               element: suggestedBindingElement,
-              midPoint: app.state.isMidpointSnappingEnabled
-                ? getSnapOutlineMidPoint(
-                    pointFrom<GlobalPoint>(
-                      scenePointerX - linearElementEditor.pointerOffset.x,
-                      scenePointerY - linearElementEditor.pointerOffset.y,
-                    ),
-                    suggestedBindingElement,
-                    elementsMap,
-                    app.state.zoom,
-                    element,
-                  )
-                : undefined,
+              inside: isInside,
+              midPoint:
+                app.state.isMidpointSnappingEnabled && !isInside
+                  ? getSnapOutlineMidPoint(
+                      pointFrom<GlobalPoint>(
+                        scenePointerX - linearElementEditor.pointerOffset.x,
+                        scenePointerY - linearElementEditor.pointerOffset.y,
+                      ),
+                      suggestedBindingElement,
+                      elementsMap,
+                      app.state.zoom,
+                      element,
+                    )
+                  : undefined,
             }
           : null,
       },
+      // Elbow arrows are only bound on drop, so the routing is told whether
+      // the dragged end binds inside (and whether a temporarily inside-bound
+      // start has reverted to orbiting once the cursor leaves its shape)
+      inside: startIsDragged
+        ? { startInside: isInside }
+        : endIsDragged
+        ? {
+            ...(start.mode === "orbit" ? { startInside: false } : undefined),
+            endInside: isInside,
+          }
+        : undefined,
       hit: suggestedBindingElement,
     };
   }
