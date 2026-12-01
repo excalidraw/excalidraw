@@ -37,7 +37,7 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { getSelectionStateForElements } from "../components/App.selection";
+import { getSelectionStateForElements } from "../scene/selection";
 import { getSelectedElements } from "../scene";
 
 import { register } from "./register";

@@ -55,7 +55,7 @@ import type { Mutable } from "@excalidraw/common/utility-types";
 import type { Radians } from "@excalidraw/math";
 
 import { getDefaultAppState } from "../appState";
-import { getSelectionStateForElements } from "../components/App.selection";
+import { getSelectionStateForElements } from "../scene/selection";
 
 import { register } from "./register";
 

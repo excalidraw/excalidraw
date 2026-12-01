@@ -21,7 +21,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { getSelectedElements, isSomeElementSelected } from "../scene";
 import { TrashIcon } from "../components/icons";
 
-import { selectGroupsForSelectedElements } from "../components/App.selection";
+import { selectGroupsForSelectedElements } from "../scene/selection";
 
 import { updateActiveTool } from "../appState";
 
