@@ -749,9 +749,19 @@
       "old": "gammal"
     },
     "sceneFonts": "I denne scenen",
+    "favoriteFonts": "",
     "availableFonts": "Tilgjengelege skrifter",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Fann ingen skrifter",
-    "topPicksTip": "Tips: Dra ei skrift til toppvala dine for å feste henne",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Tilbakestill til standard toppval"
   },
   "userList": {
