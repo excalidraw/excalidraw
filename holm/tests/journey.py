@@ -4,7 +4,7 @@ import sys,base64,json,time,struct,zlib,hashlib,re
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 origin=sys.argv[1].rstrip('/'); out=Path(sys.argv[2]);out.mkdir(mode=0o700,exist_ok=False)
 u=urlsplit(origin);assert not u.path and not u.username and not u.query and not u.fragment and (u.scheme=='https' or u.hostname.endswith('.holm.localhost'))
 w,h=64,48;rgba=bytes(c for y in range(h) for x in range(w) for c in [(252,42,64,255),(14,202,255,255),(255,205,0,255),(74,29,200,255)][2*(y>=24)+(x>=32)])
@@ -24,7 +24,7 @@ def context(browser,label,size=(1280,800)):
  c.route('**/*',route);p.on('pageerror',lambda e:result['scriptErrors'].append(re.sub(r'[\w-]{20,}','…',str(e))[:160]));p.on('response',lambda r:result['statuses'].update([f'{r.status} '+('API' if '/api/' in r.url else 'asset')]));return c,p
 
 def ready(p,url):p.goto(url,wait_until='domcontentloaded');p.get_by_role('button',name='Holm account').wait_for(timeout=40000)
-def presence(p,n):p.wait_for_function('n=>document.querySelector(".CollabButton-collaborators")?.textContent===String(n)',arg=n,timeout=28000)
+def presence(p,n):expect(p.locator('.CollabButton-collaborators')).to_have_text(str(n),timeout=28000)
 def draw(p,tool,start,end):p.bring_to_front();p.get_by_test_id('toolbar-'+tool).click();p.mouse.move(*start);p.mouse.down();p.mouse.move(*end,steps=5);p.mouse.up();p.keyboard.press('Escape')
 def exported(p):
  p.bring_to_front();p.keyboard.press('Escape')
@@ -78,7 +78,11 @@ def verify_room_exit(browser):
   else:r.continue_()
  ca.route(origin+'/api/session',lambda r:r.fulfill(json=member,headers={'Cache-Control':'no-store'}));ca.route(origin+'/auth/logout',logout);ca.route('**/api/v1/*/save',save_route);a.on('dialog',on_dialog)
  a.on('request',lambda r:exchanges.append(1) if r.url.endswith('/exchange') and not r.post_data_json.get('leave') else None)
- ready(a,origin+'/');draw(a,'ellipse',(425,310),(555,435));draft=geom(scene(a,['ellipse']));a.wait_for_function("JSON.parse(localStorage.getItem('excalidraw')||'[]').some(e=>e.type==='ellipse')")
+ ready(a,origin+'/');draw(a,'ellipse',(425,310),(555,435));draft=geom(scene(a,['ellipse']))
+ deadline=time.monotonic()+12
+ while not a.evaluate("() => JSON.parse(localStorage.getItem('excalidraw')||'[]').some(e=>e.type==='ellipse')"):
+  if time.monotonic()>=deadline: raise AssertionError('Local draft did not persist before the room invite')
+  a.wait_for_timeout(100)
  ready(b,origin+'/');b.locator('.collab-button').click();b.get_by_role('button',name='Start session',exact=True).click();invite=b.locator('.ShareDialog__active__linkRow input').input_value();ref,state['key']=urlsplit(invite).fragment[5:].split(',');state['cap']=ref.rsplit('_',1)[1];b.locator('.Modal__background').last.click(position={'x':10,'y':10});presence(b,1);draw(b,'rectangle',(440,310),(650,448))
  ready(a,invite);a.get_by_role('dialog',name='Choose your room name').get_by_role('button',name='Join room').click();presence(b,2);scene(a,['rectangle']);a.evaluate("sessionStorage.setItem('holm-auth-return', JSON.stringify([Date.now(),location.hash]))")
  stage='pending edits';hold[0]=True;draw(a,'diamond',(730,360),(820,480));a.get_by_role('button',name='Holm account').click();signout=a.get_by_role('button',name='Sign out',exact=True);signout.click();assert confirmations==[False] and not posts and a.url==invite;ok('Unsynced edits: cancel keeps the account and room, no logout POST')
@@ -86,10 +90,9 @@ def verify_room_exit(browser):
  hold[0]=False
  for r in pending:r.continue_()
  room=geom(scene(b,['rectangle','diamond']));stage='logout success'
- a.evaluate('window.__beforeTestLogout = true')
- with a.expect_response(lambda r:r.request.is_navigation_request() and r.url==origin+'/'):
+ with a.expect_response(lambda r:r.request.is_navigation_request() and r.url==origin+'/'), a.expect_event('domcontentloaded'):
   signout.click()
- a.wait_for_function('!window.__beforeTestLogout && !!document.querySelector("[aria-label=\\"Holm account\\"]")')
+ a.get_by_role('button',name='Holm account').wait_for()
  assert posts==['POST','POST'] and a.url==origin+'/' and a.evaluate("sessionStorage.getItem('holm-auth-return')===null");count=len(exchanges);presence(b,1)
  assert geom(scene(a,['ellipse']))==draft and not a.locator('.CollabButton-collaborators').count();ok('Successful logout left only this tab, removed invite and restored the original local drawing')
  stage='remaining peer edits';draw(b,'ellipse',(820,495),(910,600));remaining=geom(scene(b,['rectangle','diamond','ellipse']));assert all(item in remaining for item in room)
