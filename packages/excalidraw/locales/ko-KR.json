@@ -749,9 +749,19 @@
       "old": "구버전"
     },
     "sceneFonts": "이 화면에서 사용 중",
+    "favoriteFonts": "",
     "availableFonts": "사용 가능한 글꼴",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "글꼴을 찾을 수 없습니다",
-    "topPicksTip": "팁: 원하는 글꼴을 빠른 선택 목록으로 드래그하여 고정하세요",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "빠른 선택 목록을 기본값으로 초기화"
   },
   "userList": {
