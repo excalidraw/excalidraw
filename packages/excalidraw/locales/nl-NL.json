@@ -749,9 +749,19 @@
       "old": "oud"
     },
     "sceneFonts": "In deze scène",
+    "favoriteFonts": "",
     "availableFonts": "Beschikbare lettertypen",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Geen lettertypes gevonden",
-    "topPicksTip": "Tip: sleep een lettertype naar je topkiezer om deze vast te zetten",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Standaard topkiezer herstellen"
   },
   "userList": {
