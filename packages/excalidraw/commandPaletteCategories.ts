@@ -1,7 +1,5 @@
 // Default command palette categories.
 
-import "./CommandPalette.scss";
-
 export const DEFAULT_CATEGORIES = {
   app: "App",
   export: "Export",

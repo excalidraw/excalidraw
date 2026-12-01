@@ -9,7 +9,7 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { GroupId } from "@excalidraw/element/types";
 
-import { TOGGLE_TOOLS } from "../components/Tools";
+import { TOGGLE_TOOLS } from "../tools";
 
 import { selectGroupsForSelectedElements } from "../scene/selection";
 

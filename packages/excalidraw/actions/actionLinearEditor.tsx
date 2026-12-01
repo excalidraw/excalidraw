@@ -15,8 +15,7 @@ import type {
   ExcalidrawLineElement,
 } from "@excalidraw/element/types";
 
-import { DEFAULT_CATEGORIES } from "../components/CommandPalette/categories";
-
+import { DEFAULT_CATEGORIES } from "../commandPaletteCategories";
 import { polygonIcon } from "../components/icons";
 
 import { register } from "./register";

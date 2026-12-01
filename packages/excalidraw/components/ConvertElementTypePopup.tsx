@@ -10,9 +10,6 @@ import {
 import { pointFrom, pointRotateRads, type LocalPoint } from "@excalidraw/math";
 
 import {
-  hasBoundTextElement,
-  isArrowBoundToElement,
-  isArrowElement,
   isElbowArrow,
   isLinearElement,
   isUsingAdaptiveRadius,
@@ -83,7 +80,15 @@ import type { Scene } from "@excalidraw/element";
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import { trackEvent } from "../analytics";
-import { atom } from "../editor-jotai";
+import {
+  convertElementTypePopupAtom,
+  getConversionTypeFromElements,
+  GENERIC_TYPES,
+  isConvertibleGenericType,
+  isConvertibleLinearType,
+  isEligibleLinearElement,
+  LINEAR_TYPES,
+} from "../convertElementType";
 
 import { IconButton } from "../ui/IconButton";
 
@@ -103,6 +108,8 @@ import {
 
 import type App from "./App";
 
+import type { ConversionType } from "../convertElementType";
+
 import type { AppClassProperties } from "../types";
 
 const GAP_HORIZONTAL = 8;
@@ -113,39 +120,6 @@ type ExcalidrawConvertibleElement =
   | ExcalidrawDiamondElement
   | ExcalidrawEllipseElement
   | ExcalidrawLinearElement;
-
-// indicates order of switching
-const GENERIC_TYPES = ["rectangle", "diamond", "ellipse"] as const;
-// indicates order of switching
-const LINEAR_TYPES = [
-  "line",
-  "sharpArrow",
-  "curvedArrow",
-  "elbowArrow",
-] as const;
-
-const CONVERTIBLE_GENERIC_TYPES: ReadonlySet<ConvertibleGenericTypes> = new Set(
-  GENERIC_TYPES,
-);
-
-const CONVERTIBLE_LINEAR_TYPES: ReadonlySet<ConvertibleLinearTypes> = new Set(
-  LINEAR_TYPES,
-);
-
-const isConvertibleGenericType = (
-  elementType: string,
-): elementType is ConvertibleGenericTypes =>
-  CONVERTIBLE_GENERIC_TYPES.has(elementType as ConvertibleGenericTypes);
-
-const isConvertibleLinearType = (
-  elementType: string,
-): elementType is ConvertibleLinearTypes =>
-  elementType === "arrow" ||
-  CONVERTIBLE_LINEAR_TYPES.has(elementType as ConvertibleLinearTypes);
-
-export const convertElementTypePopupAtom = atom<{
-  type: "panel";
-} | null>(null);
 
 type CacheKey = string & { _brand: "CacheKey" };
 
@@ -422,8 +396,6 @@ export const adjustBoundTextSize = (
   redrawTextBoundingBox(boundText, container, scene, renderEnvironment);
 };
 
-type ConversionType = "generic" | "linear" | null;
-
 export const convertElementTypes = (
   app: App,
   {
@@ -648,39 +620,6 @@ export const convertElementTypes = (
   }
 
   return true;
-};
-
-export const getConversionTypeFromElements = (
-  elements: readonly ExcalidrawElement[],
-): ConversionType => {
-  if (elements.length === 0) {
-    return null;
-  }
-
-  let canBeLinear = false;
-  for (const element of elements) {
-    if (isConvertibleGenericType(element.type)) {
-      // generic type conversion have preference
-      return "generic";
-    }
-    if (isEligibleLinearElement(element)) {
-      canBeLinear = true;
-    }
-  }
-
-  if (canBeLinear) {
-    return "linear";
-  }
-
-  return null;
-};
-
-const isEligibleLinearElement = (element: ExcalidrawElement) => {
-  return (
-    isLinearElement(element) &&
-    (!isArrowElement(element) ||
-      (!isArrowBoundToElement(element) && !hasBoundTextElement(element)))
-  );
 };
 
 const toCacheKey = (

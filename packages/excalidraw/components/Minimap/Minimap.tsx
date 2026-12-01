@@ -6,12 +6,6 @@ import { useApp } from "../App.context";
 
 import "./Minimap.scss";
 
-/**
- * The minimap isn't available in editors shorter than this (px): it shares
- * the left edge with the styles panel, which would be left with no room.
- */
-export const MINIMAP_MIN_EDITOR_HEIGHT = 500;
-
 export const Minimap = ({ className }: { className?: string }) => {
   const app = useApp();
   const containerRef = useRef<HTMLDivElement>(null);

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import type { ToolbarToolType } from "../components/Tools";
+import type { ToolbarToolType } from "../tools";
 
 /**
  * Toolbar tools that may fold into the extra-tools dropdown when the toolbar

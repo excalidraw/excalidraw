@@ -1,10 +1,14 @@
 import { CaptureUpdateAction } from "@excalidraw/history";
 
-import { MINIMAP_MIN_EDITOR_HEIGHT } from "../components/Minimap/Minimap";
-
 import { minimapIcon } from "../components/icons";
 
 import { register } from "./register";
+
+/**
+ * The minimap isn't available in editors shorter than this (px): it shares
+ * the left edge with the styles panel, which would be left with no room.
+ */
+export const MINIMAP_MIN_EDITOR_HEIGHT = 500;
 
 export const actionToggleMinimap = register({
   name: "minimap",
