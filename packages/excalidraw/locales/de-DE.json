@@ -749,9 +749,19 @@
       "old": "alt"
     },
     "sceneFonts": "In dieser Szene",
+    "favoriteFonts": "",
     "availableFonts": "Verfügbare Schriftarten",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Keine Schriftarten gefunden",
-    "topPicksTip": "Tipp: Ziehe eine Schriftart auf deine Top Picks um sie anzupinnen",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Zurücksetzen auf die Standard Top Picks"
   },
   "userList": {
