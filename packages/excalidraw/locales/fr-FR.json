@@ -749,9 +749,19 @@
       "old": "ancien"
     },
     "sceneFonts": "Dans cette scène",
+    "favoriteFonts": "",
     "availableFonts": "Polices disponibles",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Aucune police trouvée",
-    "topPicksTip": "Astuce : faites glisser une police sur vos polices favorites pour l'épingler",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Rétablir les polices favorites par défaut"
   },
   "userList": {
