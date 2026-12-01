@@ -749,9 +749,19 @@
       "old": "旧"
     },
     "sceneFonts": "このシーン内",
+    "favoriteFonts": "",
     "availableFonts": "利用可能フォント",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "フォントなし",
-    "topPicksTip": "ヒント: フォントをよく使うフォントの欄にドラッグすると固定できます",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "よく使うフォントを初期設定に戻す"
   },
   "userList": {
