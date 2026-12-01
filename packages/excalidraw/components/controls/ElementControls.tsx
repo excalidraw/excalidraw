@@ -294,21 +294,29 @@ export const DeleteSelectedControl = () => (
 // -----------------------------------------------------------------------------
 
 export const HyperlinkControl = () => {
-  const command = useCommand("hyperlink");
+  const execute = useExecuteCommand("hyperlink");
   const { selectedElements } = useSelection();
   const { getElementsIncludingDeleted } = useElementsGetter();
+
+  const label = t(
+    isEmbeddableElement(selectedElements[0])
+      ? "labels.link.editEmbed"
+      : selectedElements[0]?.link
+      ? "labels.link.edit"
+      : "labels.link.create",
+  );
 
   return (
     <IconButton
       type="toggle"
       icon={LinkIcon}
-      aria-label={command.label}
+      aria-label={label}
       title={`${
         isEmbeddableElement(getElementsIncludingDeleted()[0])
           ? t("labels.link.labelEmbed")
           : t("labels.link.label")
       } - ${getShortcutKey("CtrlOrCmd+K")}`}
-      onSelect={() => command.execute(null)}
+      onSelect={() => execute(null)}
       checked={selectedElements.length === 1 && !!selectedElements[0].link}
     />
   );
