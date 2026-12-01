@@ -15,9 +15,9 @@ import type { FontFamily } from "@excalidraw/common";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useSyncExternalStore } from "../../hooks/useSyncExternalStore";
 import { t } from "../../i18n";
+import { useApp } from "../App.context";
 import {
   useEditorContainer,
-  useEditorFonts,
   useEditorProps,
   useGetEditorState,
   useSetEditorState,
@@ -73,7 +73,7 @@ export const FontPickerList = React.memo(
     onResetTopPicks,
   }: FontPickerListProps) => {
     const { container } = useEditorContainer();
-    const fonts = useEditorFonts();
+    const fonts = useApp().fonts.instance;
     const getEditorState = useGetEditorState();
     const isEditingText = !!getEditorState().editingTextElement;
     const setAppState = useSetEditorState();

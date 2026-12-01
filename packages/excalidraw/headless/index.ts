@@ -2,13 +2,15 @@
  * Headless editor core — the UI-facing API of the editor.
  *
  * The default UI (toolbar, styles panel, menus, dialogs, …) reads and writes
- * editor state only through this module. It's the one layer allowed to reach
- * into editor internals (App, ActionManager, scene); everything above it
- * depends on these hooks instead.
+ * editor state, commands and style properties through this module. A hook
+ * lives here when it adds something over reading the editor directly: a
+ * subscription, derived values, live reads for event handlers, a bound method.
+ * Plain access to an editor member (`useApp().renderEnvironment`, …) needs no
+ * hook of its own.
  *
  * The public subset is exported from the package entry (`index.tsx`). Exports
  * that take or return editor internals (`app`, property descriptors, …) or are
- * due to be replaced (`useSetEditorState`, `useSetOpenDialog`) stay internal.
+ * due to be replaced (`useSetEditorState`) stay internal.
  */
 
 export {
@@ -29,14 +31,7 @@ export {
   useProjectName,
   useEditorPermissions,
   useGetEditorState,
-  useSetOpenDialog,
   useSetPlugins,
-  useEditorFonts,
-  useRenderEnvironment,
-  useFocusEditor,
-  useInsertElements,
-  useLibrary,
-  useAddElements,
 } from "./editorState";
 export type { EditorSelection } from "./editorState";
 

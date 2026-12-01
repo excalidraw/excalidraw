@@ -5,13 +5,8 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 import { useAtom, useAtomValue } from "../../editor-jotai";
 import { t } from "../../i18n";
 
-import {
-  useAddElements,
-  useGetEditorState,
-  useRenderEnvironment,
-  useSetEditorState,
-  useSetOpenDialog,
-} from "../../headless";
+import { useApp } from "../App.context";
+import { useGetEditorState, useSetEditorState } from "../../headless";
 
 import { useChatAgent } from "./Chat";
 
@@ -57,9 +52,8 @@ const TextToDiagramContent = ({
   persistenceAdapter: TTDPersistenceAdapter;
 }) => {
   const getEditorState = useGetEditorState();
-  const renderEnvironment = useRenderEnvironment();
-  const addElementsFromPasteOrLibrary = useAddElements();
-  const setOpenDialog = useSetOpenDialog();
+  const { renderEnvironment, addElementsFromPasteOrLibrary, setOpenDialog } =
+    useApp();
   const setAppState = useSetEditorState();
 
   const canvasRef = useRef<HTMLDivElement | null>(null);

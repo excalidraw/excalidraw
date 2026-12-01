@@ -4,11 +4,8 @@ import { addEventListener } from "@excalidraw/common";
 
 import { t } from "../../i18n";
 import { MERMAID_TO_EXCALIDRAW_CONFIG } from "../../mermaid";
-import {
-  useEditorDocument,
-  useEditorState,
-  useSetOpenDialog,
-} from "../../headless";
+import { useApp } from "../App.context";
+import { useEditorDocument, useEditorState } from "../../headless";
 import { Dialog } from "../Dialog";
 import { withInternalFallback } from "../hoc/withInternalFallback";
 
@@ -102,7 +99,7 @@ const TTDDialogBase = withInternalFallback(
     | { __fallback: true }
   )) => {
     const editorDocument = useEditorDocument();
-    const setOpenDialog = useSetOpenDialog();
+    const { setOpenDialog } = useApp();
 
     const [mermaidToExcalidrawLib, setMermaidToExcalidrawLib] =
       useState<MermaidToExcalidrawLibProps>(() => ({

@@ -12,9 +12,11 @@ import { t } from "../i18n";
 
 import { IconButton } from "../ui/IconButton";
 
-import { useEditorState, useLibrary, useSetEditorState } from "../headless";
+import { useEditorState, useSetEditorState } from "../headless";
 
 import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
+
+import { useApp } from "./App.context";
 
 import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
@@ -285,7 +287,7 @@ export const LibraryDropdownMenu = ({
   onSelectItems: (id: LibraryItem["id"][]) => void;
   className?: string;
 }) => {
-  const library = useLibrary();
+  const { library } = useApp();
   const { clearLibraryCache, deleteItemsFromLibraryCache } = useLibraryCache();
   const appState = useEditorState();
   const setAppState = useSetEditorState();

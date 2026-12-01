@@ -21,7 +21,8 @@ import type { FontFamily } from "@excalidraw/common";
 
 import { Fonts } from "../../fonts";
 import { t } from "../../i18n";
-import { useEditorFonts, useEditorProps } from "../../headless";
+import { useApp } from "../App.context";
+import { useEditorProps } from "../../headless";
 import { ButtonSeparator } from "../../ui/ButtonSeparator";
 import {
   FontFamilyCodeIcon,
@@ -135,7 +136,7 @@ const FontTopPicks = ({
 }) => {
   const dnd = useFontPickerDnD();
   const dragState = dnd?.dragState ?? null;
-  const fonts = useEditorFonts();
+  const fonts = useApp().fonts.instance;
   const { fontProviders } = useEditorProps();
   const selectRequestIdRef = useRef(0);
   const [, rerender] = useReducer((count: number) => count + 1, 0);
