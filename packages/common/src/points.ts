@@ -24,6 +24,7 @@ export const rescalePoints = <Point extends GlobalPoint | LocalPoint>(
   newSize: number,
   points: readonly Point[],
   normalize: boolean,
+  normalizeTwoPointElements = false,
 ): Point[] => {
   const coordinates = points.map((point) => point[dimension]);
   const maxCoordinate = Math.max(...coordinates);
@@ -47,7 +48,7 @@ export const rescalePoints = <Point extends GlobalPoint | LocalPoint>(
     return scaledPoints;
   }
 
-  if (scaledPoints.length === 2) {
+  if (scaledPoints.length === 2 && !normalizeTwoPointElements) {
     // we don't translate two-point lines
     return scaledPoints;
   }

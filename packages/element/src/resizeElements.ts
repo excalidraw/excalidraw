@@ -290,8 +290,15 @@ export const rescalePointsInElement = (
         points: rescalePoints(
           0,
           width,
-          rescalePoints(1, height, element.points, normalizePoints),
+          rescalePoints(
+            1,
+            height,
+            element.points,
+            normalizePoints,
+            isFreeDrawElement(element),
+          ),
           normalizePoints,
+          isFreeDrawElement(element),
         ),
       }
     : {};

@@ -1315,11 +1315,19 @@ export const getResizedElementAbsoluteCoords = (
     ];
   }
 
+  const normalizeTwoPointElements = isFreeDrawElement(element);
   const points = rescalePoints(
     0,
     nextWidth,
-    rescalePoints(1, nextHeight, element.points, normalizePoints),
+    rescalePoints(
+      1,
+      nextHeight,
+      element.points,
+      normalizePoints,
+      normalizeTwoPointElements,
+    ),
     normalizePoints,
+    normalizeTwoPointElements,
   );
 
   let bounds: Bounds;

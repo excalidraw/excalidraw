@@ -289,19 +289,11 @@ export const getTransformHandles = (
 
   if (element.type === "freedraw" || isLinearElement(element)) {
     if (element.points.length === 2) {
-      // only check the last point because starting point is always (0,0)
-      const [, p1] = element.points;
-      if (p1[0] === 0 || p1[1] === 0) {
-        omitSides = OMIT_SIDES_FOR_LINE_BACKSLASH;
-      } else if (p1[0] > 0 && p1[1] < 0) {
-        omitSides = OMIT_SIDES_FOR_LINE_SLASH;
-      } else if (p1[0] > 0 && p1[1] > 0) {
-        omitSides = OMIT_SIDES_FOR_LINE_BACKSLASH;
-      } else if (p1[0] < 0 && p1[1] > 0) {
-        omitSides = OMIT_SIDES_FOR_LINE_SLASH;
-      } else if (p1[0] < 0 && p1[1] < 0) {
-        omitSides = OMIT_SIDES_FOR_LINE_BACKSLASH;
-      }
+      const [p0, p1] = element.points;
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
+      omitSides =
+        dx * dy < 0 ? OMIT_SIDES_FOR_LINE_SLASH : OMIT_SIDES_FOR_LINE_BACKSLASH;
     }
   } else if (isFrameLikeElement(element)) {
     omitSides = {

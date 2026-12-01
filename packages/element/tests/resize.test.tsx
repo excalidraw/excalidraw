@@ -28,6 +28,7 @@ import type { LocalPoint } from "@excalidraw/math";
 
 import { isLinearElement } from "../src/typeChecks";
 import { resizeSingleElement } from "../src/resizeElements";
+import { getTransformHandles } from "../src/transformHandles";
 import { distanceToElement } from "../src/distance";
 import { getLinearElementPathSegments } from "../src/utils";
 import { LinearElementEditor } from "../src/linearElementEditor";
@@ -423,6 +424,189 @@ describe.each(["line", "freedraw"] as const)("%s element", (type) => {
     expect(newBounds[2]).toBeCloseTo(bounds[2] + 20);
     expect(newBounds[3]).toBeCloseTo(bounds[3] + 30);
     expect(element.angle).toBeCloseTo(0);
+  });
+});
+
+describe("two-point freedraw element", () => {
+  it("keeps opposite anchor fixed when flipping horizontally and scales in drag direction afterward", () => {
+    const element = API.createElement({
+      type: "freedraw",
+      x: 600,
+      y: 325,
+      width: 200,
+      height: 150,
+      points: [pointFrom(0, 0), pointFrom(200, 150)],
+    });
+    API.setElements([element]);
+
+    // Drag top-right ("ne") handle left across the opposite edge (x = 600) to x = 546
+    UI.resize(element, "ne", [-254, 0]);
+    const flippedBounds = getBoundsFromPoints(element);
+    expect(flippedBounds[0]).toBeCloseTo(546);
+    expect(flippedBounds[1]).toBeCloseTo(325);
+    expect(flippedBounds[2]).toBeCloseTo(600);
+    expect(flippedBounds[3]).toBeCloseTo(475);
+    expect(element.width).toBeCloseTo(54);
+    expect(element.height).toBeCloseTo(150);
+
+    // Drag the top-right ("ne") handle 100px right (from x = 600 to x = 700)
+    UI.resize(element, "ne", [100, 0]);
+    const nextBounds = getBoundsFromPoints(element);
+    expect(nextBounds[0]).toBeCloseTo(546);
+    expect(nextBounds[1]).toBeCloseTo(325);
+    expect(nextBounds[2]).toBeCloseTo(700);
+    expect(nextBounds[3]).toBeCloseTo(475);
+    expect(element.width).toBeCloseTo(154);
+    expect(element.height).toBeCloseTo(150);
+  });
+
+  it("keeps opposite anchor fixed when flipping vertically and scales in drag direction afterward", () => {
+    const element = API.createElement({
+      type: "freedraw",
+      x: 600,
+      y: 325,
+      width: 200,
+      height: 150,
+      points: [pointFrom(0, 0), pointFrom(200, 150)],
+    });
+    API.setElements([element]);
+
+    // Drag bottom-right ("se") handle up across the top edge (y = 325) to y = 265
+    UI.resize(element, "se", [0, -210]);
+    const flippedBounds = getBoundsFromPoints(element);
+    expect(flippedBounds[0]).toBeCloseTo(600);
+    expect(flippedBounds[1]).toBeCloseTo(265);
+    expect(flippedBounds[2]).toBeCloseTo(800);
+    expect(flippedBounds[3]).toBeCloseTo(325);
+    expect(element.width).toBeCloseTo(200);
+    expect(element.height).toBeCloseTo(60);
+
+    // Drag the bottom-left ("sw") endpoint handle 80px down (from y = 325 to y = 405)
+    UI.resize(element, "sw", [0, 80]);
+    const nextBounds = getBoundsFromPoints(element);
+    expect(nextBounds[0]).toBeCloseTo(600);
+    expect(nextBounds[1]).toBeCloseTo(265);
+    expect(nextBounds[2]).toBeCloseTo(800);
+    expect(nextBounds[3]).toBeCloseTo(405);
+    expect(element.width).toBeCloseTo(200);
+    expect(element.height).toBeCloseTo(140);
+  });
+
+  it("resizes and flips in the drag direction when starting with negative point coordinates", () => {
+    const element = API.createElement({
+      type: "freedraw",
+      x: 800,
+      y: 475,
+      width: 200,
+      height: 150,
+      points: [pointFrom(0, 0), pointFrom(-200, -150)],
+    });
+    API.setElements([element]);
+
+    // Drag top-right ("ne") handle 100px right (bounds [600, 325, 800, 475] -> [600, 325, 900, 475])
+    UI.resize(element, "ne", [100, 0]);
+    const grownBounds = getBoundsFromPoints(element);
+    expect(grownBounds[0]).toBeCloseTo(600);
+    expect(grownBounds[1]).toBeCloseTo(325);
+    expect(grownBounds[2]).toBeCloseTo(900);
+    expect(grownBounds[3]).toBeCloseTo(475);
+    expect(element.width).toBeCloseTo(300);
+    expect(element.height).toBeCloseTo(150);
+
+    // Drag bottom-left ("sw") handle up across top edge (y = 325) by 200px to y = 275
+    UI.resize(element, "sw", [0, -200]);
+    const flippedVertBounds = getBoundsFromPoints(element);
+    expect(flippedVertBounds[0]).toBeCloseTo(600);
+    expect(flippedVertBounds[1]).toBeCloseTo(275);
+    expect(flippedVertBounds[2]).toBeCloseTo(900);
+    expect(flippedVertBounds[3]).toBeCloseTo(325);
+    expect(element.width).toBeCloseTo(300);
+    expect(element.height).toBeCloseTo(50);
+
+    // Drag top-right ("ne") handle left across left edge (x = 600) by 354px to x = 546
+    UI.resize(element, "ne", [-354, 0]);
+    const flippedHorizBounds = getBoundsFromPoints(element);
+    expect(flippedHorizBounds[0]).toBeCloseTo(546);
+    expect(flippedHorizBounds[1]).toBeCloseTo(275);
+    expect(flippedHorizBounds[2]).toBeCloseTo(600);
+    expect(flippedHorizBounds[3]).toBeCloseTo(325);
+    expect(element.width).toBeCloseTo(54);
+    expect(element.height).toBeCloseTo(50);
+  });
+
+  it("offers corner handles matching stroke endpoints after horizontal and vertical flips", () => {
+    const getCornerHandleKeys = (el: ExcalidrawFreeDrawElement) => {
+      const handles = getTransformHandles(
+        el,
+        h.state.zoom,
+        h.scene.getNonDeletedElementsMap(),
+        "mouse",
+      );
+      return (["nw", "ne", "sw", "se"] as const).filter((k) =>
+        Boolean(handles[k]),
+      );
+    };
+
+    // Start with a "\" two-point stroke: [0, 0] -> [200, 150]
+    const element = API.createElement({
+      type: "freedraw",
+      x: 600,
+      y: 325,
+      width: 200,
+      height: 150,
+      points: [pointFrom(0, 0), pointFrom(200, 150)],
+    });
+    API.setElements([element]);
+
+    // Horizontal flip turns it into a "/" stroke: [[54, 0], [0, 150]]
+    UI.resize(element, "ne", [-254, 0]);
+    expect(element.points).toEqual([
+      [54, 0],
+      [0, 150],
+    ]);
+    expect(getCornerHandleKeys(element)).toEqual(["ne", "sw"]);
+
+    // Both offered endpoint handles ("ne" and "sw") stay usable for subsequent resizing
+    UI.resize(element, "sw", [-46, 50]);
+    let bounds = getBoundsFromPoints(element);
+    expect(bounds[0]).toBeCloseTo(500);
+    expect(bounds[1]).toBeCloseTo(325);
+    expect(bounds[2]).toBeCloseTo(600);
+    expect(bounds[3]).toBeCloseTo(525);
+
+    // Reset to "\" and flip vertically into a "/" stroke: [[0, 60], [200, 0]]
+    const elementVert = API.createElement({
+      type: "freedraw",
+      x: 600,
+      y: 325,
+      width: 200,
+      height: 150,
+      points: [pointFrom(0, 0), pointFrom(200, 150)],
+    });
+    API.setElements([elementVert]);
+
+    UI.resize(elementVert, "se", [0, -210]);
+    expect(elementVert.points).toEqual([
+      [0, 60],
+      [200, 0],
+    ]);
+    expect(getCornerHandleKeys(elementVert)).toEqual(["ne", "sw"]);
+
+    // Subsequent resize via offered endpoint handle "sw" keeps top edge anchored
+    UI.resize(elementVert, "sw", [-50, 80]);
+    bounds = getBoundsFromPoints(elementVert);
+    expect(bounds[0]).toBeCloseTo(550);
+    expect(bounds[1]).toBeCloseTo(265);
+    expect(bounds[2]).toBeCloseTo(800);
+    expect(bounds[3]).toBeCloseTo(405);
+
+    // And the other offered endpoint handle "ne" keeps bottom-left anchored
+    UI.resize(elementVert, "ne", [20, -20]);
+    bounds = getBoundsFromPoints(elementVert);
+    expect(bounds[0]).toBeCloseTo(550);
+    expect(bounds[1]).toBeCloseTo(245);
+    expect(bounds[2]).toBeCloseTo(820);
+    expect(bounds[3]).toBeCloseTo(405);
   });
 });
 
