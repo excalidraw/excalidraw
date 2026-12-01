@@ -36,6 +36,7 @@ export {
 export type { EditorSelection } from "./editorState";
 
 export {
+  useAction,
   useCommand,
   useCommands,
   useExecuteCommand,

@@ -549,6 +549,16 @@ export type {
   BuiltinActionName,
 } from "./actions/types";
 
+// The control each action renders as, overridable for the default UI too.
+export {
+  ActionControl,
+  ActionControlsProvider,
+} from "./components/ActionControl";
+export type {
+  ActionControlProps,
+  ActionControls,
+} from "./components/ActionControl";
+
 export { WelcomeScreen };
 export { LiveCollaborationTrigger };
 export { Stats } from "./components/Stats";

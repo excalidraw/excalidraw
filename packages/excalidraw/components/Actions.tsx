@@ -39,50 +39,7 @@ import {
   zoomAreaIcon,
 } from "./icons";
 
-import {
-  AlignBottomControl,
-  AlignHorizontallyCenteredControl,
-  AlignLeftControl,
-  AlignRightControl,
-  AlignTopControl,
-  AlignVerticallyCenteredControl,
-  ArrowPropertiesControl,
-  ArrowTypeControl,
-  ArrowheadControl,
-  BackgroundColorControl,
-  BringForwardControl,
-  BringToFrontControl,
-  BucketFillColorControl,
-  CropEditorControl,
-  DeleteSelectedControl,
-  DistributeHorizontallyControl,
-  DistributeVerticallyControl,
-  DuplicateSelectionControl,
-  FillStyleControl,
-  FontFamilyControl,
-  FontSizeControl,
-  FreedrawModeControl,
-  GroupControl,
-  HyperlinkControl,
-  LinearEditorControl,
-  MinimapToggleControl,
-  OpacityControl,
-  RedoControl,
-  ResetZoomControl,
-  RoundnessControl,
-  SendBackwardControl,
-  SendToBackControl,
-  SloppinessControl,
-  StrokeColorControl,
-  StrokeStyleControl,
-  StrokeWidthControl,
-  TextAlignControl,
-  UndoControl,
-  UngroupControl,
-  VerticalAlignControl,
-  ZoomInControl,
-  ZoomOutControl,
-} from "./controls";
+import { ActionControl } from "./ActionControl";
 
 import type { ShapeActionPredicates } from "../headless";
 import type { BuiltinActionName } from "../actions/types";
@@ -104,10 +61,10 @@ const LayersFieldset = () => (
   <fieldset>
     <legend>{t("labels.layers")}</legend>
     <div className="buttonList">
-      <SendToBackControl />
-      <SendBackwardControl />
-      <BringForwardControl />
-      <BringToFrontControl />
+      <ActionControl name="sendToBack" />
+      <ActionControl name="sendBackward" />
+      <ActionControl name="bringForward" />
+      <ActionControl name="bringToFront" />
     </div>
   </fieldset>
 );
@@ -126,24 +83,24 @@ const AlignFieldset = ({ showDistribute }: { showDistribute: boolean }) => {
         <div className="align-buttons__row">
           {isRTL ? (
             <>
-              <AlignRightControl />
-              <AlignHorizontallyCenteredControl />
-              <AlignLeftControl />
+              <ActionControl name="alignRight" />
+              <ActionControl name="alignHorizontallyCentered" />
+              <ActionControl name="alignLeft" />
             </>
           ) : (
             <>
-              <AlignLeftControl />
-              <AlignHorizontallyCenteredControl />
-              <AlignRightControl />
+              <ActionControl name="alignLeft" />
+              <ActionControl name="alignHorizontallyCentered" />
+              <ActionControl name="alignRight" />
             </>
           )}
-          {showDistribute && <DistributeHorizontallyControl />}
+          {showDistribute && <ActionControl name="distributeHorizontally" />}
         </div>
         <div className="align-buttons__row">
-          <AlignTopControl />
-          <AlignVerticallyCenteredControl />
-          <AlignBottomControl />
-          {showDistribute && <DistributeVerticallyControl />}
+          <ActionControl name="alignTop" />
+          <ActionControl name="alignVerticallyCentered" />
+          <ActionControl name="alignBottom" />
+          {showDistribute && <ActionControl name="distributeVertically" />}
         </div>
       </div>
     </fieldset>
@@ -164,50 +121,52 @@ export const SelectedShapeActions = () => {
     return (
       <div className="selected-shape-actions">
         <div>
-          <BucketFillColorControl />
+          <ActionControl name="changeBucketFillBackgroundColor" />
         </div>
-        <FillStyleControl />
-        <OpacityControl />
+        <ActionControl name="changeFillStyle" />
+        <ActionControl name="changeOpacity" />
       </div>
     );
   }
 
   return (
     <div className="selected-shape-actions">
-      <div>{predicates.strokeColor && <StrokeColorControl />}</div>
+      <div>
+        {predicates.strokeColor && <ActionControl name="changeStrokeColor" />}
+      </div>
       {predicates.backgroundColor && (
         <div>
-          <BackgroundColorControl />
+          <ActionControl name="changeBackgroundColor" />
         </div>
       )}
-      {predicates.fill && <FillStyleControl />}
+      {predicates.fill && <ActionControl name="changeFillStyle" />}
 
-      {predicates.strokeWidth && <StrokeWidthControl />}
+      {predicates.strokeWidth && <ActionControl name="changeStrokeWidth" />}
 
-      {predicates.strokeStyle && <StrokeStyleControl />}
+      {predicates.strokeStyle && <ActionControl name="changeStrokeStyle" />}
 
-      {predicates.freedrawMode && <FreedrawModeControl />}
+      {predicates.freedrawMode && <ActionControl name="changeFreedrawMode" />}
 
-      {predicates.sloppiness && <SloppinessControl />}
+      {predicates.sloppiness && <ActionControl name="changeSloppiness" />}
 
-      {predicates.roundness && <RoundnessControl />}
+      {predicates.roundness && <ActionControl name="changeRoundness" />}
 
-      {predicates.arrowType && <ArrowTypeControl />}
+      {predicates.arrowType && <ActionControl name="changeArrowType" />}
 
       {predicates.text && (
         <>
           <fieldset>
-            <FontFamilyControl />
+            <ActionControl name="changeFontFamily" />
           </fieldset>
-          <FontSizeControl />
-          {predicates.textAlign && <TextAlignControl />}
+          <ActionControl name="changeFontSize" />
+          {predicates.textAlign && <ActionControl name="changeTextAlign" />}
         </>
       )}
 
-      {predicates.verticalAlign && <VerticalAlignControl />}
-      {predicates.arrowheads && <ArrowheadControl />}
+      {predicates.verticalAlign && <ActionControl name="changeVerticalAlign" />}
+      {predicates.arrowheads && <ActionControl name="changeArrowhead" />}
 
-      {predicates.opacity && <OpacityControl />}
+      {predicates.opacity && <ActionControl name="changeOpacity" />}
 
       {predicates.layers && <LayersFieldset />}
 
@@ -218,13 +177,15 @@ export const SelectedShapeActions = () => {
         <fieldset>
           <legend>{t("labels.actions")}</legend>
           <div className="buttonList">
-            <DuplicateSelectionControl />
-            <DeleteSelectedControl />
-            <GroupControl />
-            <UngroupControl />
-            {predicates.link && <HyperlinkControl />}
-            {predicates.cropEditor && <CropEditorControl />}
-            {predicates.lineEditor && <LinearEditorControl />}
+            <ActionControl name="duplicateSelection" />
+            <ActionControl name="deleteSelectedElements" />
+            <ActionControl name="group" />
+            <ActionControl name="ungroup" />
+            {predicates.link && <ActionControl name="hyperlink" />}
+            {predicates.cropEditor && <ActionControl name="cropEditor" />}
+            {predicates.lineEditor && (
+              <ActionControl name="toggleLinearEditor" />
+            )}
           </div>
         </fieldset>
       )}
@@ -294,19 +255,27 @@ const CombinedShapeProperties = ({
             onClose={() => {}}
           >
             <div className="selected-shape-actions">
-              {predicates.fill && <FillStyleControl />}
-              {predicates.strokeWidth && <StrokeWidthControl />}
+              {predicates.fill && <ActionControl name="changeFillStyle" />}
+              {predicates.strokeWidth && (
+                <ActionControl name="changeStrokeWidth" />
+              )}
               {
                 /* in compact UI the freedraw pressure setting is rendered as a
                   standalone cycle button in the compact actions list; we render
                   it in the combined properties popup as well for clarity
                 */
-                predicates.freedrawMode && <FreedrawModeControl />
+                predicates.freedrawMode && (
+                  <ActionControl name="changeFreedrawMode" />
+                )
               }
-              {predicates.strokeStyle && <StrokeStyleControl />}
-              {predicates.sloppiness && <SloppinessControl />}
-              {predicates.roundness && <RoundnessControl />}
-              {predicates.opacity && <OpacityControl />}
+              {predicates.strokeStyle && (
+                <ActionControl name="changeStrokeStyle" />
+              )}
+              {predicates.sloppiness && (
+                <ActionControl name="changeSloppiness" />
+              )}
+              {predicates.roundness && <ActionControl name="changeRoundness" />}
+              {predicates.opacity && <ActionControl name="changeOpacity" />}
             </div>
           </PropertiesPopover>
         )}
@@ -381,7 +350,7 @@ const CombinedArrowProperties = ({
             style={{ maxWidth: "13rem" }}
             onClose={() => {}}
           >
-            <ArrowPropertiesControl />
+            <ActionControl name="changeArrowProperties" />
           </PropertiesPopover>
         )}
       </Popover.Root>
@@ -463,9 +432,11 @@ const CombinedTextProperties = ({
             }}
           >
             <div className="selected-shape-actions">
-              {predicates.text && <FontSizeControl />}
-              {predicates.textAlign && <TextAlignControl />}
-              {predicates.verticalAlign && <VerticalAlignControl />}
+              {predicates.text && <ActionControl name="changeFontSize" />}
+              {predicates.textAlign && <ActionControl name="changeTextAlign" />}
+              {predicates.verticalAlign && (
+                <ActionControl name="changeVerticalAlign" />
+              )}
             </div>
           </PropertiesPopover>
         )}
@@ -543,12 +514,16 @@ const CombinedExtraActions = ({
               <fieldset>
                 <legend>{t("labels.actions")}</legend>
                 <div className="buttonList">
-                  <GroupControl />
-                  <UngroupControl />
-                  {predicates.linkSingleOnly && <HyperlinkControl />}
-                  {predicates.cropEditor && <CropEditorControl />}
-                  {showDuplicate && <DuplicateSelectionControl />}
-                  {showDelete && <DeleteSelectedControl />}
+                  <ActionControl name="group" />
+                  <ActionControl name="ungroup" />
+                  {predicates.linkSingleOnly && (
+                    <ActionControl name="hyperlink" />
+                  )}
+                  {predicates.cropEditor && <ActionControl name="cropEditor" />}
+                  {showDuplicate && <ActionControl name="duplicateSelection" />}
+                  {showDelete && (
+                    <ActionControl name="deleteSelectedElements" />
+                  )}
                 </div>
               </fieldset>
             </div>
@@ -570,7 +545,7 @@ const LinearEditorAction = ({
 
   return (
     <div className="compact-action-item">
-      <LinearEditorControl />
+      <ActionControl name="toggleLinearEditor" />
     </div>
   );
 };
@@ -589,7 +564,7 @@ export const CompactShapeActions = () => {
       {/* Stroke Color */}
       {predicates.strokeColor && (
         <div className={clsx("compact-action-item")}>
-          <StrokeColorControl />
+          <ActionControl name="changeStrokeColor" />
         </div>
       )}
 
@@ -597,9 +572,9 @@ export const CompactShapeActions = () => {
       {predicates.backgroundColor && (
         <div className="compact-action-item">
           {activeToolType === "bucketfill" ? (
-            <BucketFillColorControl />
+            <ActionControl name="changeBucketFillBackgroundColor" />
           ) : (
-            <BackgroundColorControl />
+            <ActionControl name="changeBackgroundColor" />
           )}
         </div>
       )}
@@ -607,7 +582,7 @@ export const CompactShapeActions = () => {
       {/* Freedraw pressure: standalone button cycling the variability mode */}
       {predicates.freedrawMode && (
         <div className="compact-action-item">
-          <FreedrawModeControl data={{ cycle: true }} />
+          <ActionControl name="changeFreedrawMode" data={{ cycle: true }} />
         </div>
       )}
 
@@ -617,7 +592,7 @@ export const CompactShapeActions = () => {
       {/* Linear Editor */}
       {predicates.lineEditor && (
         <div className="compact-action-item">
-          <LinearEditorControl />
+          <ActionControl name="toggleLinearEditor" />
         </div>
       )}
 
@@ -625,7 +600,7 @@ export const CompactShapeActions = () => {
       {predicates.text && (
         <>
           <div className="compact-action-item">
-            <FontFamilyControl />
+            <ActionControl name="changeFontFamily" />
           </div>
           <CombinedTextProperties
             predicates={predicates}
@@ -637,14 +612,14 @@ export const CompactShapeActions = () => {
       {/* Dedicated Copy Button */}
       {predicates.showExtraActions && (
         <div className="compact-action-item">
-          <DuplicateSelectionControl />
+          <ActionControl name="duplicateSelection" />
         </div>
       )}
 
       {/* Dedicated Delete Button */}
       {predicates.showExtraActions && (
         <div className="compact-action-item">
-          <DeleteSelectedControl />
+          <ActionControl name="deleteSelectedElements" />
         </div>
       )}
 
@@ -708,16 +683,16 @@ export const MobileShapeActions = () => {
       >
         {predicates.strokeColor && (
           <div className={clsx("compact-action-item")}>
-            <StrokeColorControl />
+            <ActionControl name="changeStrokeColor" />
           </div>
         )}
         {/* Background Color (the bucket fill variant excludes `transparent`) */}
         {predicates.backgroundColor && (
           <div className="compact-action-item">
             {activeToolType === "bucketfill" ? (
-              <BucketFillColorControl />
+              <ActionControl name="changeBucketFillBackgroundColor" />
             ) : (
-              <BackgroundColorControl />
+              <ActionControl name="changeBackgroundColor" />
             )}
           </div>
         )}
@@ -736,7 +711,7 @@ export const MobileShapeActions = () => {
         {predicates.text && (
           <>
             <div className="compact-action-item">
-              <FontFamilyControl />
+              <ActionControl name="changeFontFamily" />
             </div>
             <CombinedTextProperties
               predicates={predicates}
@@ -761,19 +736,19 @@ export const MobileShapeActions = () => {
         }}
       >
         <div className="compact-action-item">
-          <UndoControl />
+          <ActionControl name="undo" />
         </div>
         <div className="compact-action-item">
-          <RedoControl />
+          <ActionControl name="redo" />
         </div>
         {showDuplicateOutside && (
           <div className="compact-action-item">
-            <DuplicateSelectionControl />
+            <ActionControl name="duplicateSelection" />
           </div>
         )}
         {showDeleteOutside && (
           <div className="compact-action-item">
-            <DeleteSelectedControl />
+            <ActionControl name="deleteSelectedElements" />
           </div>
         )}
       </div>
@@ -801,9 +776,9 @@ export const ZoomActions = ({
         <ZoomMenu />
       ) : (
         <>
-          <ZoomOutControl />
-          <ResetZoomControl />
-          <ZoomInControl />
+          <ActionControl name="zoomOut" />
+          <ActionControl name="resetZoom" />
+          <ActionControl name="zoomIn" />
         </>
       ))}
     {minimapUIEnabled && (
@@ -812,7 +787,7 @@ export const ZoomActions = ({
           "transition-bottom": zenModeEnabled,
         })}
       >
-        <MinimapToggleControl />
+        <ActionControl name="minimap" />
       </div>
     )}
   </div>
@@ -921,12 +896,12 @@ export const UndoRedoActions = ({ className }: { className?: string }) => (
   <div className={`undo-redo-buttons ${className}`}>
     <div className="undo-button-container">
       <Tooltip label={t("buttons.undo")} delay>
-        <UndoControl />
+        <ActionControl name="undo" />
       </Tooltip>
     </div>
     <div className="redo-button-container">
       <Tooltip label={t("buttons.redo")} delay>
-        <RedoControl />
+        <ActionControl name="redo" />
       </Tooltip>
     </div>
   </div>

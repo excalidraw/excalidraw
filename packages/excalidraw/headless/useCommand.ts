@@ -108,6 +108,16 @@ const useActionsVersion = (actionManager: ActionManager) => {
 };
 
 /**
+ * The registered action, `undefined` when there's none. Re-renders only when
+ * actions are registered, not with editor state.
+ */
+export const useAction = (name: ActionName): Action | undefined => {
+  const actionManager = useExcalidrawActionManager();
+  useActionsVersion(actionManager);
+  return actionManager.getAction(name);
+};
+
+/**
  * Returns a function executing the command, without subscribing the component
  * to any editor state (for buttons that don't display the command's state).
  *

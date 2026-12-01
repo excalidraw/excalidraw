@@ -5,6 +5,8 @@ import { resolvablePromise } from "@excalidraw/common";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import {
+  ActionControl,
+  ActionControlsProvider,
   Excalidraw,
   useCommand,
   useCommands,
@@ -17,6 +19,7 @@ import {
 import { API } from "./helpers/api";
 import { act, fireEvent, render, screen, unmountComponent } from "./test-utils";
 
+import type { PanelComponentProps } from "../actions/types";
 import type { ExcalidrawImperativeAPI } from "../types";
 
 unmountComponent();
@@ -157,5 +160,98 @@ describe("public headless API", () => {
 
     fireEvent.click(screen.getByTestId("host-command"));
     expect(perform).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("<ActionControl>", () => {
+  it("renders the control a host sets, in the default UI too", async () => {
+    // module-level in a real host: a new object re-renders every control
+    const controls = {
+      undo: () => <button data-testid="host-undo" />,
+    };
+
+    await render(
+      <ActionControlsProvider controls={controls}>
+        <Excalidraw>
+          <div data-testid="host-slot">
+            <ActionControl name="undo" />
+            <ActionControl name="redo" />
+          </div>
+        </Excalidraw>
+      </ActionControlsProvider>,
+    );
+
+    // the default footer and the host's own slot both use the override
+    expect(screen.getAllByTestId("host-undo")).toHaveLength(2);
+    expect(screen.queryByTestId("button-undo")).toBeNull();
+    // actions it doesn't list keep their default control
+    expect(screen.getAllByTestId("button-redo").length).toBeGreaterThan(0);
+  });
+
+  it("renders a host action's PanelComponent once registered", async () => {
+    const perform = vi.fn(() => ({
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    }));
+
+    const PanelComponent = ({
+      data,
+      updateData,
+      renderAction,
+    }: PanelComponentProps) => (
+      <div>
+        <button data-testid="host-panel-button" onClick={() => updateData(1)}>
+          {data?.greeting}
+        </button>
+        {renderAction("redo")}
+      </div>
+    );
+
+    const apiPromise = resolvablePromise<ExcalidrawImperativeAPI>();
+    await render(
+      <Excalidraw onExcalidrawAPI={(api) => apiPromise.resolve(api as any)}>
+        <div data-testid="host-slot">
+          <ActionControl name="host:panel" data={{ greeting: "hello" }} />
+        </div>
+      </Excalidraw>,
+    );
+    const excalidrawAPI = await apiPromise;
+
+    expect(screen.getByTestId("host-slot").childElementCount).toBe(0);
+
+    act(() => {
+      excalidrawAPI.registerAction({
+        name: "host:panel",
+        label: "Host panel",
+        trackEvent: false,
+        perform,
+        PanelComponent,
+      });
+    });
+
+    expect(text("host-panel-button")).toBe("hello");
+    // renderAction renders other actions' controls
+    expect(
+      screen
+        .getByTestId("host-slot")
+        .querySelector("[data-testid='button-redo']"),
+    ).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId("host-panel-button"));
+    expect(perform).toHaveBeenCalledTimes(1);
+    expect(perform.mock.calls[0]).toContain(1);
+  });
+
+  it("renders nothing for actions the host turned off", async () => {
+    await render(
+      <Excalidraw
+        UIOptions={{ canvasActions: { changeViewBackgroundColor: false } }}
+      >
+        <div data-testid="host-slot">
+          <ActionControl name="changeViewBackgroundColor" />
+        </div>
+      </Excalidraw>,
+    );
+
+    expect(screen.getByTestId("host-slot").childElementCount).toBe(0);
   });
 });
