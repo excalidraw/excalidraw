@@ -2,16 +2,16 @@ import { Popover } from "radix-ui";
 
 import { MOBILE_ACTION_BUTTON_BG } from "@excalidraw/common";
 
-import type { FontFamilyValues } from "@excalidraw/element/types";
+import type { FontFamily } from "@excalidraw/common";
 
 import { t } from "../../i18n";
 import { IconButton } from "../IconButton";
 import { TextIcon } from "../icons";
 
-import { useExcalidrawSetAppState } from "../App";
+import { useExcalidrawSetAppState } from "../App.context";
 
 interface FontPickerTriggerProps {
-  selectedFontFamily: FontFamilyValues | null;
+  selectedFontFamily: FontFamily | null;
   isOpened?: boolean;
   compactMode?: boolean;
 }

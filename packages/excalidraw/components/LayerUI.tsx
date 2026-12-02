@@ -45,7 +45,11 @@ import { MINIMAP_RESERVED_HEIGHT } from "./Minimap/Minimap";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
 import MainMenu from "./main-menu/MainMenu";
 import { ActiveConfirmDialog } from "./ActiveConfirmDialog";
-import { useAppProps, useEditorInterface, useStylesPanelMode } from "./App";
+import {
+  useAppProps,
+  useEditorInterface,
+  useStylesPanelMode,
+} from "./App.context";
 import { OverwriteConfirmDialog } from "./OverwriteConfirm/OverwriteConfirm";
 import { sidebarRightIcon } from "./icons";
 import { DefaultSidebar } from "./DefaultSidebar";
@@ -239,6 +243,7 @@ const LayerUI = ({
         onExportImage={onExportImage}
         onCloseRequest={() => setAppState({ openDialog: null })}
         name={app.getName()}
+        fontResolvers={app.fonts.instance.fontResolvers}
       />
     );
   };
@@ -694,6 +699,8 @@ const LayerUI = ({
                     onClose={() => setAppState({ toast: null })}
                     duration={appState.toast.duration}
                     closable={appState.toast.closable}
+                    action={appState.toast.action}
+                    timerKey={appState.toast}
                   />
                 )}
                 {!appState.toast &&
