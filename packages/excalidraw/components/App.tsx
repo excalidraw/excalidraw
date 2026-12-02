@@ -442,6 +442,8 @@ import {
   ExcalidrawActionManagerContext,
   ExcalidrawAPIContext,
 } from "./App.context";
+import { DefaultActionControlsContext } from "./ActionControl";
+import { defaultActionControls } from "./controls";
 
 import type { ExcalidrawLibraryIds } from "../data/types";
 
@@ -2416,187 +2418,197 @@ class App extends React.Component<AppProps, AppState> {
                           <ExcalidrawActionManagerContext.Provider
                             value={this.actionManager}
                           >
-                            <LayerUI
-                              canvas={this.canvas}
-                              appState={this.state}
-                              defaultUIEnabled={this.isDefaultUIEnabled()}
-                              zoomUIEnabled={this.isUIControlEnabled("zoom")}
-                              scrollBackToContentUIEnabled={this.isUIControlEnabled(
-                                "scrollBackToContent",
-                              )}
-                              files={this.files}
-                              setAppState={this.setAppState}
-                              actionManager={this.actionManager}
-                              elements={this.scene.getNonDeletedElements()}
-                              onLockToggle={this.toggleLock}
-                              onPenModeToggle={this.togglePenMode}
-                              langCode={getLanguage().code}
-                              renderTopLeftUI={renderTopLeftUI}
-                              renderTopRightUI={renderTopRightUI}
-                              renderCustomStats={renderCustomStats}
-                              showExitZenModeBtn={
-                                typeof this.props?.zenModeEnabled ===
-                                  "undefined" && this.state.zenModeEnabled
-                              }
-                              UIOptions={this.props.UIOptions}
-                              onExportImage={this.onExportImage}
-                              renderWelcomeScreen={
-                                !this.state.isLoading &&
-                                this.state.showWelcomeScreen &&
-                                this.state.activeTool.type ===
-                                  this.state.preferredSelectionTool.type &&
-                                !this.state.zenModeEnabled &&
-                                !this.scene.getElementsIncludingDeleted().length
-                              }
-                              app={this}
-                              isCollaborating={this.props.isCollaborating}
-                              generateLinkForSelection={
-                                this.props.generateLinkForSelection
-                              }
-                              currentUserControls={
-                                this.props.currentUserControls
-                              }
+                            <DefaultActionControlsContext.Provider
+                              value={defaultActionControls}
                             >
-                              {this.props.children}
-                            </LayerUI>
-
-                            <div className="excalidraw-textEditorContainer" />
-                            <div className="excalidraw-contextMenuContainer" />
-                            <div className="excalidraw-eye-dropper-container" />
-                            <SVGLayer
-                              trails={[
-                                this.laserTrails,
-                                this.lassoTrail,
-                                this.eraserTrail,
-                                this.drawShape.trail,
-                              ]}
-                            />
-                            <StaticCanvas
-                              canvas={this.canvas}
-                              rc={this.rc}
-                              elementsMap={renderableElementsMap}
-                              allElementsMap={allElementsMap}
-                              visibleElements={
-                                this.elementRenderOffsets.size
-                                  ? this.renderer.getVisibleElementsWithRenderOffsets(
-                                      visibleElements,
-                                      renderableElementsMap,
-                                      this.state,
-                                      this.elementRenderOffsets,
-                                    )
-                                  : visibleElements
-                              }
-                              canvasNonce={canvasNonce}
-                              selectionNonce={
-                                this.state.selectionElement?.versionNonce
-                              }
-                              scale={this.ownerWindow.devicePixelRatio}
-                              appState={this.state}
-                              renderConfig={{
-                                imageCache: this.imageCache,
-                                isExporting: false,
-                                scale: this.ownerWindow.devicePixelRatio,
-                                renderEnvironment: this.renderEnvironment,
-                                renderGrid: isGridModeEnabled(this),
-                                renderLinks: this.isLinksEnabled(),
-                                canvasBackgroundColor:
-                                  this.state.viewBackgroundColor,
-                                embedsValidationStatus:
-                                  this.embedsValidationStatus,
-                                elementsPendingErasure:
-                                  this.elementsPendingErasure,
-                                pendingFlowchartNodes:
-                                  this.flowchart.pendingNodes,
-                                theme: this.state.theme,
-                                isFontBlocked: this.fonts.isFontBlocked,
-                                ...this.getRenderOverrideConfig(),
-                              }}
-                            />
-                            {previewElement && (
-                              <NewElementCanvas
+                              <LayerUI
+                                canvas={this.canvas}
                                 appState={this.state}
-                                newElement={previewElement}
-                                scale={this.ownerWindow.devicePixelRatio}
+                                defaultUIEnabled={this.isDefaultUIEnabled()}
+                                zoomUIEnabled={this.isUIControlEnabled("zoom")}
+                                scrollBackToContentUIEnabled={this.isUIControlEnabled(
+                                  "scrollBackToContent",
+                                )}
+                                files={this.files}
+                                setAppState={this.setAppState}
+                                actionManager={this.actionManager}
+                                elements={this.scene.getNonDeletedElements()}
+                                onLockToggle={this.toggleLock}
+                                onPenModeToggle={this.togglePenMode}
+                                langCode={getLanguage().code}
+                                renderTopLeftUI={renderTopLeftUI}
+                                renderTopRightUI={renderTopRightUI}
+                                renderCustomStats={renderCustomStats}
+                                showExitZenModeBtn={
+                                  typeof this.props?.zenModeEnabled ===
+                                    "undefined" && this.state.zenModeEnabled
+                                }
+                                UIOptions={this.props.UIOptions}
+                                onExportImage={this.onExportImage}
+                                renderWelcomeScreen={
+                                  !this.state.isLoading &&
+                                  this.state.showWelcomeScreen &&
+                                  this.state.activeTool.type ===
+                                    this.state.preferredSelectionTool.type &&
+                                  !this.state.zenModeEnabled &&
+                                  !this.scene.getElementsIncludingDeleted()
+                                    .length
+                                }
+                                app={this}
+                                isCollaborating={this.props.isCollaborating}
+                                generateLinkForSelection={
+                                  this.props.generateLinkForSelection
+                                }
+                                currentUserControls={
+                                  this.props.currentUserControls
+                                }
+                              >
+                                {this.props.children}
+                              </LayerUI>
+
+                              <div className="excalidraw-textEditorContainer" />
+                              <div className="excalidraw-contextMenuContainer" />
+                              <div className="excalidraw-eye-dropper-container" />
+                              <SVGLayer
+                                trails={[
+                                  this.laserTrails,
+                                  this.lassoTrail,
+                                  this.eraserTrail,
+                                  this.drawShape.trail,
+                                ]}
+                              />
+                              <StaticCanvas
+                                canvas={this.canvas}
                                 rc={this.rc}
                                 elementsMap={renderableElementsMap}
                                 allElementsMap={allElementsMap}
+                                visibleElements={
+                                  this.elementRenderOffsets.size
+                                    ? this.renderer.getVisibleElementsWithRenderOffsets(
+                                        visibleElements,
+                                        renderableElementsMap,
+                                        this.state,
+                                        this.elementRenderOffsets,
+                                      )
+                                    : visibleElements
+                                }
+                                canvasNonce={canvasNonce}
+                                selectionNonce={
+                                  this.state.selectionElement?.versionNonce
+                                }
+                                scale={this.ownerWindow.devicePixelRatio}
+                                appState={this.state}
                                 renderConfig={{
                                   imageCache: this.imageCache,
                                   isExporting: false,
                                   scale: this.ownerWindow.devicePixelRatio,
                                   renderEnvironment: this.renderEnvironment,
-                                  renderGrid: false,
+                                  renderGrid: isGridModeEnabled(this),
+                                  renderLinks: this.isLinksEnabled(),
                                   canvasBackgroundColor:
                                     this.state.viewBackgroundColor,
                                   embedsValidationStatus:
                                     this.embedsValidationStatus,
                                   elementsPendingErasure:
                                     this.elementsPendingErasure,
-                                  pendingFlowchartNodes: null,
+                                  pendingFlowchartNodes:
+                                    this.flowchart.pendingNodes,
                                   theme: this.state.theme,
+                                  isFontBlocked: this.fonts.isFontBlocked,
                                   ...this.getRenderOverrideConfig(),
                                 }}
-                                // a tool dragged out of the toolbar previews
-                                // translucently; the element itself is drawn
-                                // exactly as it will land
-                                opacity={
-                                  this.toolDrag.preview
-                                    ? TOOL_DRAG_PREVIEW_OPACITY
-                                    : undefined
+                              />
+                              {previewElement && (
+                                <NewElementCanvas
+                                  appState={this.state}
+                                  newElement={previewElement}
+                                  scale={this.ownerWindow.devicePixelRatio}
+                                  rc={this.rc}
+                                  elementsMap={renderableElementsMap}
+                                  allElementsMap={allElementsMap}
+                                  renderConfig={{
+                                    imageCache: this.imageCache,
+                                    isExporting: false,
+                                    scale: this.ownerWindow.devicePixelRatio,
+                                    renderEnvironment: this.renderEnvironment,
+                                    renderGrid: false,
+                                    canvasBackgroundColor:
+                                      this.state.viewBackgroundColor,
+                                    embedsValidationStatus:
+                                      this.embedsValidationStatus,
+                                    elementsPendingErasure:
+                                      this.elementsPendingErasure,
+                                    pendingFlowchartNodes: null,
+                                    theme: this.state.theme,
+                                    ...this.getRenderOverrideConfig(),
+                                  }}
+                                  // a tool dragged out of the toolbar previews
+                                  // translucently; the element itself is drawn
+                                  // exactly as it will land
+                                  opacity={
+                                    this.toolDrag.preview
+                                      ? TOOL_DRAG_PREVIEW_OPACITY
+                                      : undefined
+                                  }
+                                />
+                              )}
+                              <InteractiveCanvas
+                                app={this}
+                                containerRef={this.excalidrawContainerRef}
+                                canvas={this.interactiveCanvas}
+                                elementsMap={renderableElementsMap}
+                                visibleElements={visibleElements}
+                                allElementsMap={allElementsMap}
+                                selectedElements={selectedElements}
+                                canvasNonce={canvasNonce}
+                                selectionNonce={
+                                  this.state.selectionElement?.versionNonce
+                                }
+                                scale={this.ownerWindow.devicePixelRatio}
+                                appState={this.state}
+                                renderScrollbars={
+                                  this.props.renderScrollbars === true
+                                }
+                                editorInterface={this.editorInterface}
+                                interactionEnabled={this.isInteractionEnabled()}
+                                navigationEnabled={this.isNavigationEnabled()}
+                                renderInteractiveSceneCallback={
+                                  this.renderInteractiveSceneCallback
+                                }
+                                handleCanvasRef={
+                                  this.handleInteractiveCanvasRef
+                                }
+                                onContextMenu={this.handleCanvasContextMenu}
+                                onClick={this.handleCanvasClick}
+                                onPointerMove={this.handleCanvasPointerMove}
+                                onPointerUp={this.handleCanvasPointerUp}
+                                onPointerCancel={this.handleCanvasPointerCancel}
+                                onTouchMove={this.handleTouchMove}
+                                onPointerDown={this.handleCanvasPointerDown}
+                                onDoubleClick={this.handleCanvasDoubleClick}
+                              />
+                              {this.renderFrameNames()}
+                              <CanvasOverlays
+                                app={this}
+                                selectedElements={selectedElements}
+                                elementsMap={renderableElementsMap}
+                                onMagicFrameGenerate={(magicFrame) =>
+                                  this.onMagicFrameGenerate(
+                                    magicFrame,
+                                    "button",
+                                  )
+                                }
+                                onIframeSrcCopy={(element) =>
+                                  this.onIframeSrcCopy(element)
+                                }
+                                onIframeFullscreen={(element) =>
+                                  this.onIframeFullscreen(element)
+                                }
+                                updateEmbedValidationStatus={
+                                  this.updateEmbedValidationStatus
                                 }
                               />
-                            )}
-                            <InteractiveCanvas
-                              app={this}
-                              containerRef={this.excalidrawContainerRef}
-                              canvas={this.interactiveCanvas}
-                              elementsMap={renderableElementsMap}
-                              visibleElements={visibleElements}
-                              allElementsMap={allElementsMap}
-                              selectedElements={selectedElements}
-                              canvasNonce={canvasNonce}
-                              selectionNonce={
-                                this.state.selectionElement?.versionNonce
-                              }
-                              scale={this.ownerWindow.devicePixelRatio}
-                              appState={this.state}
-                              renderScrollbars={
-                                this.props.renderScrollbars === true
-                              }
-                              editorInterface={this.editorInterface}
-                              interactionEnabled={this.isInteractionEnabled()}
-                              navigationEnabled={this.isNavigationEnabled()}
-                              renderInteractiveSceneCallback={
-                                this.renderInteractiveSceneCallback
-                              }
-                              handleCanvasRef={this.handleInteractiveCanvasRef}
-                              onContextMenu={this.handleCanvasContextMenu}
-                              onClick={this.handleCanvasClick}
-                              onPointerMove={this.handleCanvasPointerMove}
-                              onPointerUp={this.handleCanvasPointerUp}
-                              onPointerCancel={this.handleCanvasPointerCancel}
-                              onTouchMove={this.handleTouchMove}
-                              onPointerDown={this.handleCanvasPointerDown}
-                              onDoubleClick={this.handleCanvasDoubleClick}
-                            />
-                            {this.renderFrameNames()}
-                            <CanvasOverlays
-                              app={this}
-                              selectedElements={selectedElements}
-                              elementsMap={renderableElementsMap}
-                              onMagicFrameGenerate={(magicFrame) =>
-                                this.onMagicFrameGenerate(magicFrame, "button")
-                              }
-                              onIframeSrcCopy={(element) =>
-                                this.onIframeSrcCopy(element)
-                              }
-                              onIframeFullscreen={(element) =>
-                                this.onIframeFullscreen(element)
-                              }
-                              updateEmbedValidationStatus={
-                                this.updateEmbedValidationStatus
-                              }
-                            />
+                            </DefaultActionControlsContext.Provider>
                           </ExcalidrawActionManagerContext.Provider>
                           {this.renderEmbeddables()}
                         </ExcalidrawElementsContext.Provider>

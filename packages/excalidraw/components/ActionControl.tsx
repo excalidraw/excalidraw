@@ -4,7 +4,6 @@ import { useAction } from "../headless";
 import { useUIAppState } from "../context/ui-appState";
 
 import { useApp, useAppProps, useExcalidrawActionManager } from "./App.context";
-import { defaultActionControls } from "./controls";
 
 import type { Action, ActionName } from "../actions/types";
 
@@ -24,6 +23,17 @@ export type ActionControls = Partial<
 
 /** only the controls set by `<ActionControlsProvider>`s, not the defaults */
 const ActionControlsContext = createContext<ActionControls>({});
+
+/**
+ * The default control of each built-in action, provided by the editor
+ * (`defaultActionControls` from `./controls`).
+ *
+ * Injected rather than imported, so the control files can render
+ * `<ActionControl>` themselves (e.g. for nested actions) without an import
+ * cycle.
+ */
+export const DefaultActionControlsContext = createContext<ActionControls>({});
+DefaultActionControlsContext.displayName = "DefaultActionControlsContext";
 
 const getOwnControl = (controls: ActionControls, name: ActionName) =>
   Object.prototype.hasOwnProperty.call(controls, name)
@@ -67,6 +77,7 @@ export const ActionControl = ({
 }: ActionControlProps & { name: ActionName }) => {
   const action = useAction(name);
   const controls = useContext(ActionControlsContext);
+  const defaultControls = useContext(DefaultActionControlsContext);
   const actionManager = useExcalidrawActionManager();
   // re-render when the host changes `UIOptions.canvasActions`
   useAppProps();
@@ -88,7 +99,7 @@ export const ActionControl = ({
     return <LegacyPanelComponent action={action} data={data} />;
   }
 
-  const DefaultControl = getOwnControl(defaultActionControls, name);
+  const DefaultControl = getOwnControl(defaultControls, name);
   return DefaultControl ? <DefaultControl data={data} /> : null;
 };
 
