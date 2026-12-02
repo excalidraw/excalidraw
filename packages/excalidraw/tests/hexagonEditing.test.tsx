@@ -1,6 +1,6 @@
 import React from "react";
 
-import { getHexagonVertices } from "@excalidraw/element/hexagon";
+import { getHexagonVertices } from "@excalidraw/element";
 
 import { Excalidraw } from "../index";
 

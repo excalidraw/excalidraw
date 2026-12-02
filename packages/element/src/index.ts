@@ -28,6 +28,7 @@ export * from "./frame";
 export * from "./frameChildren";
 export * from "./groups";
 export * from "./heading";
+export * from "./hexagon";
 export * from "./image";
 export * from "./linearElementEditor";
 export * from "./listMarker";
