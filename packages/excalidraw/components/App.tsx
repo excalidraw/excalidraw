@@ -81,7 +81,6 @@ import {
   getFormFactor,
   deriveStylesPanelMode,
   isIOS,
-  isBrave,
   type EditorInterface,
   type StylesPanelMode,
   loadDesktopUIModePreference,
@@ -169,7 +168,6 @@ import {
   hitElementBoundText,
   hitElementItself,
   isElementLink,
-  isMeasureTextSupported,
   getMinTextElementWidth,
   ShapeCache,
   resolveElementRenderState,
@@ -419,7 +417,6 @@ import { AppViewport, RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
 import { AppWheel } from "./App.wheel";
 import { AppSelectionTool } from "./App.selectionTool";
 import { AppWrap } from "./App.wrap";
-import BraveMeasureTextError from "./BraveMeasureTextError";
 import { ContextMenu, CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
 import { activeEyeDropperAtom } from "./EyeDropper";
 import { FileDropOverlay } from "./FileDropOverlay";
@@ -3893,13 +3890,6 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.updateDOMRect(this.initializeScene);
-
-    // note that this check seems to always pass in localhost
-    if (isBrave() && !isMeasureTextSupported()) {
-      this.setState({
-        errorMessage: <BraveMeasureTextError />,
-      });
-    }
 
     const mountPayload = {
       excalidrawAPI: this.api,

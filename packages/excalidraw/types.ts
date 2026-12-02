@@ -427,6 +427,8 @@ export interface AppState extends ElementsState {
     duration?: number;
     /** a link-like button after the message; it closes the toast, too */
     action?: { label: string; onClick: () => void };
+    /** 0–1: shows a progress bar under the message */
+    progress?: number;
   } | null;
   zenModeEnabled: boolean;
   minimapEnabled: boolean;

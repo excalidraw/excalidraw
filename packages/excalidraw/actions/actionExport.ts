@@ -4,8 +4,6 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { Toast } from "../ui/Toast";
-
 import { ExportIcon } from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
 import { isImageFileHandle } from "../data/blob";
@@ -96,15 +94,8 @@ const onProgressToast = (
   const message = progress.message ?? t("progressDialog.defaultMessage");
   app.setAppState({
     toast: {
-      message:
-        progress.progress != null ? (
-          <>
-            {message}
-            <Toast.ProgressBar progress={progress.progress} />
-          </>
-        ) : (
-          message
-        ),
+      message,
+      progress: progress.progress ?? undefined,
       duration: Infinity,
     },
   });

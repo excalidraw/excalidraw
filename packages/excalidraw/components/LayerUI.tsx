@@ -70,6 +70,7 @@ import { TTDDialog } from "./TTDDialog/TTDDialog";
 import { Stats } from "./Stats";
 import ElementLinkDialog from "./ElementLinkDialog";
 import { ErrorDialog } from "./ErrorDialog";
+import { BraveMeasureTextErrorDialog } from "./BraveMeasureTextError";
 import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
 import { HelpButton } from "./HelpButton";
 import { FloatingStatusStack } from "./regions/FloatingStatusStack";
@@ -700,6 +701,7 @@ const LayerUI = ({
                 duration={appState.toast.duration}
                 closable={appState.toast.closable}
                 action={appState.toast.action}
+                progress={appState.toast.progress}
                 timerKey={appState.toast}
               />
             )}
@@ -803,6 +805,7 @@ const LayerUI = ({
       {/* ------------------------------------------------------------------ */}
 
       {defaultUIEnabled && appState.isLoading && <LoadingMessage delay={250} />}
+      {defaultUIEnabled && <BraveMeasureTextErrorDialog />}
       {defaultUIEnabled && appState.errorMessage && (
         <ErrorDialog onClose={() => setAppState({ errorMessage: null })}>
           {appState.errorMessage}
