@@ -205,28 +205,6 @@ body.excalidraw-cursor-resize * {
       position: relative;
     }
 
-    .buttonList {
-      flex-wrap: wrap;
-      display: flex;
-      column-gap: 0.5rem;
-      row-gap: 0.5rem;
-
-      label {
-        font-size: 0.75rem;
-      }
-
-      input[type="radio"],
-      input[type="button"] {
-        opacity: 0;
-        position: absolute;
-        pointer-events: none;
-      }
-
-      .iconRow {
-        margin-top: 8px;
-      }
-    }
-
     fieldset {
       margin: 0;
       padding: 0;
@@ -261,7 +239,29 @@ body.excalidraw-cursor-resize * {
     box-shadow: none !important;
   }
 
+  // an action control's own layout, wherever it's rendered (the default
+  // properties panel, or a host's UI through `<ActionControl>`)
   .buttonList {
+    flex-wrap: wrap;
+    display: flex;
+    column-gap: 0.5rem;
+    row-gap: 0.5rem;
+
+    label {
+      font-size: 0.75rem;
+    }
+
+    input[type="radio"],
+    input[type="button"] {
+      opacity: 0;
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .iconRow {
+      margin-top: 8px;
+    }
+
     .ToolIcon__icon {
       all: unset !important;
       display: flex !important;
