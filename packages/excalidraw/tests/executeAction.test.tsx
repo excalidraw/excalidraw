@@ -91,6 +91,33 @@ describe("excalidrawAPI.executeAction()", () => {
     expect(excalidrawAPI.executeAction("constructor")).toBe(false);
   });
 
+  it("returns false for an action it didn't perform", async () => {
+    const excalidrawAPI = await renderWithAPI();
+
+    // a pending locked transition owns the viewport: navigation is refused
+    act(() => {
+      excalidrawAPI.setViewport({
+        target: [2000, 2000, 3000, 3000],
+        animation: { duration: 1000 },
+        lock: { scroll: true, zoom: true },
+      });
+    });
+    expect(h.app.viewport.isLockedTransitionPending).toBe(true);
+    const zoom = h.state.zoom.value;
+
+    let result;
+    act(() => {
+      result = excalidrawAPI.executeAction("zoomIn");
+    });
+
+    expect(result).toBe(false);
+    expect(h.state.zoom.value).toBe(zoom);
+
+    act(() => {
+      excalidrawAPI.setViewport(null);
+    });
+  });
+
   it("runs while the editor is non-interactive", async () => {
     const excalidrawAPI = await renderWithAPI({ interaction: false });
     API.setSelectedElements(addTwoRectangles());

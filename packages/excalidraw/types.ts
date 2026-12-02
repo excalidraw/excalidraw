@@ -1532,7 +1532,9 @@ export interface ExcalidrawImperativeAPI {
    * by name. It runs as the host: also while the editor is non-interactive,
    * and without checking the action's predicate.
    *
-   * @returns `false` when no action with that name is registered
+   * @returns `false` when no action with that name is registered, or it
+   * wasn't performed (e.g. a navigation action during a locked viewport
+   * transition)
    */
   executeAction: (name: ActionName, data?: unknown) => boolean;
   refresh: InstanceType<typeof App>["refresh"];
