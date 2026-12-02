@@ -7,7 +7,6 @@ import {
   pointDistance,
   type LocalPoint,
   pointRotateRads,
-  polygon,
   polygonFromPoints,
 } from "@excalidraw/math";
 import {
@@ -1180,6 +1179,7 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
     case "rectangle":
     case "stickynote":
     case "diamond":
+    case "hexagon":
     case "frame":
     case "magicframe":
     case "embeddable":
@@ -1209,24 +1209,6 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
           );
     }
 
-    case "hexagon": {
-      const center = pointFrom<Point>(
-        element.x + element.width / 2,
-        element.y + element.height / 2,
-      );
-      return {
-        type: "polygon",
-        data: polygon<Point>(
-          ...getHexagonVertices(element).map((v) =>
-            pointRotateRads(
-              pointFrom<Point>(v[0], v[1]),
-              center,
-              element.angle,
-            ),
-          ),
-        ),
-      };
-    }
     case "ellipse":
       return getEllipseShape(element);
 

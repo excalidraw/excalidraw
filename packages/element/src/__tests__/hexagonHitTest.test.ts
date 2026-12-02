@@ -6,7 +6,7 @@ import type { GlobalPoint } from "@excalidraw/math";
 
 import { API } from "../../../excalidraw/tests/helpers/api";
 
-import { hitElementItself } from "../collision";
+import { hitElementBoundingBox, hitElementItself } from "../collision";
 import { distanceToElement } from "../distance";
 import { getElementBounds } from "../bounds";
 
@@ -43,8 +43,28 @@ describe("hexagon hit-testing and bounds", () => {
     expect(hit(createHexagon(0), [2, 2])).toBe(false);
   });
 
-  it("does not hit the clipped corner at angle PI/6", () => {
-    expect(hit(createHexagon(Math.PI / 6), [2, 2])).toBe(false);
+  it("does not hit the clipped corner of a rotated hexagon", () => {
+    const angle = Math.PI / 6;
+    const element = createHexagon(angle);
+    // rotate a local point about the center (50, 25) into global space
+    const rotate = (lx: number, ly: number): [number, number] => [
+      50 + (lx - 50) * Math.cos(angle) - (ly - 25) * Math.sin(angle),
+      25 + (lx - 50) * Math.sin(angle) + (ly - 25) * Math.cos(angle),
+    ];
+    // local (3, 3) is inside the bounding box but outside the hexagon (its
+    // top-left corner is clipped), so the polygon test, not the bounding-box
+    // early exit, has to reject it
+    const [cx, cy] = rotate(3, 3);
+    expect(
+      hitElementBoundingBox(
+        pointFrom<GlobalPoint>(cx, cy),
+        element,
+        arrayToMap([element]),
+      ),
+    ).toBe(true);
+    expect(hit(element, [cx, cy])).toBe(false);
+    // control: a point just inside the slanted edge still hits when rotated
+    expect(hit(element, rotate(30, 5))).toBe(true);
   });
 
   it("measures ~0 distance to the top edge", () => {

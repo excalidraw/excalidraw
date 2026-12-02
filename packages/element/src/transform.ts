@@ -707,12 +707,17 @@ export const convertToExcalidrawElements = (
       case "ellipse":
       case "diamond":
       case "hexagon": {
+        // a label starts the container at 0x0 so the label pass can size it
+        // to fit; that pass doesn't handle hexagons (no text-in-shape), so a
+        // hexagon keeps its default size and would otherwise stay invisible
+        const sizedByLabel =
+          element.type !== "hexagon" && !!element?.label?.text;
         const width =
-          element?.label?.text && element.width === undefined
+          sizedByLabel && element.width === undefined
             ? 0
             : element?.width || DEFAULT_DIMENSION;
         const height =
-          element?.label?.text && element.height === undefined
+          sizedByLabel && element.height === undefined
             ? 0
             : element?.height || DEFAULT_DIMENSION;
         excalidrawElement = newElement({
