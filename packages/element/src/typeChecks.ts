@@ -261,6 +261,7 @@ export const isExcalidrawElement = (
   switch (type) {
     case "text":
     case "diamond":
+    case "hexagon":
     case "rectangle":
     case "stickynote":
     case "iframe":
@@ -414,6 +415,7 @@ export const isEligibleFrameChildType = (type: ElementOrToolType) => {
     case "rectangle":
     case "stickynote":
     case "diamond":
+    case "hexagon":
     case "ellipse":
     case "arrow":
     case "line":

@@ -28,6 +28,7 @@ import {
 import {
   ArrowToolButton,
   DiamondToolButton,
+  HexagonToolButton,
   EllipseToolButton,
   EraserToolButton,
   FreedrawToolPopover,
@@ -297,6 +298,7 @@ export const Toolbar = ({
         )}
         <RectangleToolButton {...toolProps} />
         <DiamondToolButton {...toolProps} />
+        <HexagonToolButton {...toolProps} />
         <EllipseToolButton {...toolProps} />
         <ArrowToolButton {...toolProps} />
         <LineToolButton {...toolProps} />

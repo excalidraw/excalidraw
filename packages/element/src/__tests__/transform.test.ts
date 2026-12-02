@@ -2102,3 +2102,15 @@ describe("Test Transform", () => {
     measureTextSpy.mockRestore();
   });
 });
+
+describe("hexagon skeleton", () => {
+  it("does not collapse a labelled hexagon to a 0x0 element", () => {
+    const [hexagon] = convertToExcalidrawElements([
+      { type: "hexagon", x: 0, y: 0, label: { text: "label" } },
+    ]);
+
+    expect(hexagon.type).toBe("hexagon");
+    expect(hexagon.width).toBeGreaterThan(0);
+    expect(hexagon.height).toBeGreaterThan(0);
+  });
+});

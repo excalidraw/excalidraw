@@ -124,6 +124,10 @@ export type ExcalidrawDiamondElement = _ExcalidrawElementBase & {
   type: "diamond";
 };
 
+export type ExcalidrawHexagonElement = _ExcalidrawElementBase & {
+  type: "hexagon";
+};
+
 export type ExcalidrawEllipseElement = _ExcalidrawElementBase & {
   type: "ellipse";
 };
@@ -211,6 +215,7 @@ export type ExcalidrawGenericElement =
   | ExcalidrawSelectionElement
   | ExcalidrawRectangleElement
   | ExcalidrawDiamondElement
+  | ExcalidrawHexagonElement
   | ExcalidrawEllipseElement;
 
 export type ExcalidrawFlowchartNodeElement =
@@ -552,6 +557,7 @@ export type ToolType =
   | "lasso"
   | "rectangle"
   | "diamond"
+  | "hexagon"
   | "ellipse"
   | "arrow"
   | "line"
@@ -611,6 +617,7 @@ export type ElementShapes = {
   rectangle: Drawable;
   ellipse: Drawable;
   diamond: Drawable;
+  hexagon: Drawable;
   iframe: Drawable;
   embeddable: Drawable;
   freedraw: (Drawable | SVGPathString)[];

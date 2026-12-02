@@ -47,6 +47,7 @@ import {
 } from "./typeChecks";
 import { getCornerRadius, isPathALoop } from "./utils";
 import { headingForPointIsHorizontal } from "./heading";
+import { getHexagonVertices } from "./hexagon";
 
 import { canChangeRoundness } from "./comparisons";
 import {
@@ -231,6 +232,7 @@ export const generateRoughOptions = (
     case "iframe":
     case "embeddable":
     case "diamond":
+    case "hexagon":
     case "ellipse": {
       options.fillStyle = element.fillStyle;
       options.fill = isTransparent(element.backgroundColor)
@@ -933,6 +935,15 @@ const _generateElementShape = (
       }
       return shape;
     }
+    case "hexagon": {
+      const shape: ElementShapes[typeof element.type] = generator.polygon(
+        getHexagonVertices(element).map(
+          ([vx, vy]) => [vx - element.x, vy - element.y] as [number, number],
+        ),
+        generateRoughOptions(element, false, isDarkMode),
+      );
+      return shape;
+    }
     case "ellipse": {
       const shape: ElementShapes[typeof element.type] = generator.ellipse(
         element.width / 2,
@@ -1168,6 +1179,7 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
     case "rectangle":
     case "stickynote":
     case "diamond":
+    case "hexagon":
     case "frame":
     case "magicframe":
     case "embeddable":

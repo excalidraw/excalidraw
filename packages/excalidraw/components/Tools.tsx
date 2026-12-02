@@ -15,6 +15,7 @@ import {
   SelectionIcon,
   RectangleIcon,
   DiamondIcon,
+  HexagonIcon,
   EllipseIcon,
   ArrowIcon,
   LineIcon,
@@ -90,6 +91,10 @@ export const TOOLS = defineTools({
     icon: DiamondIcon,
     letterKey: KEYS.D,
     numericKey: KEYS["3"],
+    fillable: true,
+  },
+  hexagon: {
+    icon: HexagonIcon,
     fillable: true,
   },
   ellipse: {
@@ -322,6 +327,7 @@ const createToolButton = (
 export const HandToolButton = createToolButton("hand");
 export const RectangleToolButton = createToolButton("rectangle");
 export const DiamondToolButton = createToolButton("diamond");
+export const HexagonToolButton = createToolButton("hexagon");
 export const EllipseToolButton = createToolButton("ellipse");
 export const ArrowToolButton = createToolButton("arrow");
 export const LineToolButton = createToolButton("line");
