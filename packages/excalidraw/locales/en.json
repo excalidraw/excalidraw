@@ -864,6 +864,22 @@
       "generatingElsewhere": "Generating in “{{title}}”",
       "view": "View"
     },
+    "voice": {
+      "startMode": "Start voice mode",
+      "stopMode": "Stop voice mode",
+      "connecting": "Connecting mic…",
+      "listening": "Listening…",
+      "evaluating": "Checking…",
+      "generating": "Generating…",
+      "sending": "Sending…",
+      "queued": "Queued for next turn",
+      "muted": "Muted",
+      "mute": "Mute microphone",
+      "unmute": "Unmute microphone",
+      "sendNow": "Send",
+      "clear": "Clear",
+      "error": "Voice error"
+    },
     "quota": {
       "left": "{{remaining}} of {{limit}} left today",
       "resetsIn": "resets in {{hours}}h",

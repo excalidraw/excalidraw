@@ -64,6 +64,9 @@ type Inflight = {
   draft: CanvasDraft;
   chatId: string;
   messageId: string;
+  prompt: string;
+  startedAt: number;
+  done: Promise<void>;
 };
 
 const PERSIST_DEBOUNCE_MS = 250;
@@ -214,6 +217,10 @@ export class TTAController {
   }
 
   /** of the window the editor lives in, which need not be the global one */
+  get ownerWindow() {
+    return this.app.ownerWindow;
+  }
+
   private get timers() {
     return this.app.ownerWindow;
   }
@@ -658,6 +665,87 @@ export class TTAController {
     return this.inflight !== null;
   }
 
+  /** metadata of the current in-flight generation, if any (used by voice mode) */
+  getInflightInfo = () =>
+    this.inflight
+      ? {
+          chatId: this.inflight.chatId,
+          messageId: this.inflight.messageId,
+          prompt: this.inflight.prompt,
+          startedAt: this.inflight.startedAt,
+        }
+      : null;
+
+  /** compact context snapshot for voice gatekeeper & selection-aware prompts */
+  getVoiceContext = () => {
+    const chat = this.getActiveChat();
+    const recentPrompts = (chat?.messages ?? [])
+      .filter((message): message is TTAUserMessage => message.role === "user")
+      .slice(-3)
+      .map((message) => message.text)
+      .filter(Boolean);
+
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const labelOf = (element: ExcalidrawElement): string | null => {
+      if (element.isDeleted) {
+        return null;
+      }
+      if (element.type === "text") {
+        return element.text.trim() || null;
+      }
+      const boundTextId = element.boundElements?.find(
+        (bound) => bound.type === "text",
+      )?.id;
+      const boundText = boundTextId ? elementsMap.get(boundTextId) : undefined;
+      if (boundText?.type === "text" && !boundText.isDeleted) {
+        return boundText.text.trim() || null;
+      }
+      return null;
+    };
+
+    const canvasLabels: string[] = [];
+    const drawingIds = new Set<string>();
+    const modelLabelId = chat ? `${chat.id}-model` : null;
+    if (chat) {
+      for (const el of this.getDrawing(chat).members) {
+        if (el.id === modelLabelId) {
+          continue;
+        }
+        drawingIds.add(el.id);
+        const label = labelOf(el);
+        if (label && canvasLabels.length < 40) {
+          canvasLabels.push(label);
+        }
+      }
+    }
+
+    const selectedIds = Object.keys(this.app.state.selectedElementIds).filter(
+      (id) => this.app.state.selectedElementIds[id] && id !== modelLabelId,
+    );
+    // Ignore automatic select-all of the entire generated drawing after commit;
+    // only surface selectedLabels when the user narrowed selection to a subset.
+    const isFullDrawingSelected =
+      drawingIds.size > 0 &&
+      selectedIds.length >= drawingIds.size &&
+      selectedIds.every((id) => drawingIds.has(id));
+
+    const selectedLabels: string[] = [];
+    if (!isFullDrawingSelected) {
+      for (const id of selectedIds) {
+        const el = elementsMap.get(id);
+        if (!el) {
+          continue;
+        }
+        const label = labelOf(el) ?? el.type;
+        if (selectedLabels.length < 20) {
+          selectedLabels.push(label);
+        }
+      }
+    }
+
+    return { recentPrompts, canvasLabels, selectedLabels };
+  };
+
   private canGenerate() {
     return !this.inflight && (this.state.quota?.remaining ?? 1) > 0;
   }
@@ -687,10 +775,67 @@ export class TTAController {
    * Sends the composer contents. A no-op (returning false, composer kept)
    * while a generation is in flight or the quota is exhausted.
    */
-  send = (): boolean => {
-    const text = this.state.composer.text.trim();
-    const images = this.state.composer.images.map((image) => image.dataURL);
-    const { webSearch } = this.state.composer;
+  send = (): boolean =>
+    this.dispatchPrompt({
+      text: this.state.composer.text.trim(),
+      images: this.state.composer.images.map((image) => image.dataURL),
+      webSearch: this.state.composer.webSearch,
+      clearComposer: true,
+    });
+
+  /**
+   * Sends a programmatic prompt (e.g. from voice mode) without disturbing any
+   * draft text currently typed in the composer. Optional `displayText` keeps
+   * chat bubbles clean when `prompt` carries extra framing (e.g. interrupt merge).
+   */
+  sendPrompt = (prompt: string, opts?: { displayText?: string }): boolean =>
+    this.dispatchPrompt({
+      text: prompt.trim(),
+      displayText: opts?.displayText?.trim(),
+      images: [],
+      webSearch: this.state.composer.webSearch,
+      clearComposer: false,
+    });
+
+  /**
+   * Aborts any in-flight generation, waits for its draft/state cleanup, and
+   * immediately dispatches a replacement prompt (used by voice interrupts).
+   */
+  interruptAndSend = async (
+    prompt: string,
+    opts?: { displayText?: string },
+  ): Promise<boolean> => {
+    const running = this.inflight;
+    if (running) {
+      running.abort.abort();
+      await running.done;
+    }
+    return this.sendPrompt(prompt, opts);
+  };
+
+  /** Undoes the latest turn of the active chat (when idle). */
+  undoLatestTurn = (): boolean => {
+    const latest = getLatestAssistant(this.getActiveChat());
+    if (!latest || this.inflight) {
+      return false;
+    }
+    this.undoTurn(latest.id);
+    return true;
+  };
+
+  private dispatchPrompt({
+    text,
+    displayText,
+    images,
+    webSearch,
+    clearComposer,
+  }: {
+    text: string;
+    displayText?: string;
+    images: string[];
+    webSearch: boolean;
+    clearComposer: boolean;
+  }): boolean {
     if ((!text && !images.length) || !this.canGenerate()) {
       return false;
     }
@@ -698,13 +843,14 @@ export class TTAController {
       // the active chat is still loading
       return false;
     }
+    const visibleText = displayText || text;
     let chat = this.getActiveChat();
     if (!chat) {
       const createdAt = now();
       chat = {
         id: randomId(),
         // empty for image-only prompts — the UI shows a localized fallback
-        title: toTitle(text),
+        title: toTitle(visibleText),
         createdAt,
         updatedAt: createdAt,
         messages: [],
@@ -715,7 +861,7 @@ export class TTAController {
       role: "user",
       id: randomId(),
       createdAt: now(),
-      text,
+      text: visibleText,
       ...(images.length ? { images } : {}),
       ...(webSearch ? { webSearch } : {}),
     };
@@ -730,7 +876,9 @@ export class TTAController {
       updatedAt: now(),
       messages: [...c.messages, user, assistant],
     }));
-    this.set({ composer: { text: "", images: [], webSearch } });
+    if (clearComposer) {
+      this.set({ composer: { text: "", images: [], webSearch } });
+    }
     this.run(
       chat.id,
       assistant.id,
@@ -749,7 +897,7 @@ export class TTAController {
       drawing,
     );
     return true;
-  };
+  }
 
   /**
    * Whether a turn has anything to send again. A host that doesn't keep
@@ -913,12 +1061,24 @@ export class TTAController {
       result: drawing.base?.result,
       unfinished: this.getUnfinishedBase(chatId, drawing.base),
     });
-    const inflight: Inflight = { abort, draft, chatId, messageId };
+    const startedAt = now();
+    let resolveDone!: () => void;
+    const done = new Promise<void>((resolve) => {
+      resolveDone = resolve;
+    });
+    const inflight: Inflight = {
+      abort,
+      draft,
+      chatId,
+      messageId,
+      prompt: request.prompt,
+      startedAt,
+      done,
+    };
     this.inflight = inflight;
     this.set({ generation: { chatId, messageId } });
     this.persistNow(chatId);
 
-    const startedAt = now();
     const current = new Map<string, TTASkeleton>();
     let outcome:
       | { kind: "done"; finishReason?: string | null; model?: string }
@@ -1059,6 +1219,7 @@ export class TTAController {
       this.inflight = null;
       this.set({ generation: null });
     }
+    resolveDone();
   }
 
   /** idempotent — safe under StrictMode's mount → unmount → mount (chats

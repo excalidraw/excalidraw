@@ -7,7 +7,9 @@ import {
   getTextFromElements,
   parseSSEStream,
   TTA,
+  createMockVoiceConfig,
   createTTATransport,
+  createTTAVoiceConfig,
   TTDDialog,
   TTDStreamFetch,
   THEME,
@@ -90,6 +92,38 @@ const ttaTransport = isTTAMockEnabled()
       },
       { chatSecrets: true },
     );
+
+const ttaVoice = isTTAMockEnabled()
+  ? createMockVoiceConfig()
+  : AI_BACKEND_BASE_URL
+  ? createTTAVoiceConfig({
+      fetchToken: async (signal) => {
+        const res = await fetch(
+          `${AI_BACKEND_BASE_URL}/v1/ai/tta/voice/token`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+            signal,
+          },
+        );
+        if (!res.ok) {
+          throw new Error(
+            (await res.text().catch(() => "")) ||
+              `Failed to fetch voice token (HTTP ${res.status})`,
+          );
+        }
+        return res.json();
+      },
+      decide: ({ payload, signal }) =>
+        fetch(`${AI_BACKEND_BASE_URL}/v1/ai/tta/voice/decide`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal,
+        }),
+    })
+  : undefined;
 
 const TTAWelcomeScreen = () => {
   const { t } = useI18n();
@@ -325,6 +359,7 @@ export const AIComponents = ({
 
       <TTA
         transport={ttaTransport}
+        voice={ttaVoice}
         maxImages={1}
         // TODO: E+ only once the OSS server stops offering it
         webSearch

@@ -18,6 +18,8 @@ import {
 import { fileOpen } from "../../data/filesystem";
 import { useI18n } from "../../i18n";
 
+import { VoiceStagingBar, VoiceToggleButton } from "../voice/VoiceControls";
+
 import { IconButton, hoursUntil, useNow } from "./common";
 
 import type { TTAChatEntry, TTAComposerImage } from "../core/controller";
@@ -149,6 +151,9 @@ export const Composer = ({
           {config.renderQuotaExhausted?.(quota)}
         </div>
       )}
+      {config.voiceController && (
+        <VoiceStagingBar voice={config.voiceController} />
+      )}
       <div
         className={clsx("tta-composer", { "is-disabled": quotaExhausted })}
         // clicking anywhere in the box (padding, empty bar) focuses the input
@@ -230,6 +235,12 @@ export const Composer = ({
               active={webSearch}
               disabled={quotaExhausted}
               onClick={controller.toggleWebSearch}
+            />
+          )}
+          {config.voiceController && (
+            <VoiceToggleButton
+              voice={config.voiceController}
+              disabled={quotaExhausted}
             />
           )}
           <span className="tta-composer__spacer" />

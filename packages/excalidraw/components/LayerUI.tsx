@@ -979,6 +979,7 @@ const LayerUI = ({
           >
             {renderWelcomeScreen && <tunnels.WelcomeScreenCenterTunnel.Out />}
             {renderUIRegions()}
+            <tunnels.TTAVoiceOverlayTunnel.Out />
           </div>
           {renderSidebars()}
         </>

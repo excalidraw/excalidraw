@@ -5,12 +5,15 @@ import type { ReactNode } from "react";
 
 import type { TTAController } from "../core/controller";
 import type { TTAQuota } from "../core/types";
+import type { TTAVoiceController } from "../voice/voiceController";
 import type { t as translate } from "../../i18n";
 
 export type TTAUIConfig = {
   maxImages: number;
   /** show the web search toggle */
   webSearch: boolean;
+  /** optional voice mode controller (when host passes `<TTA voice={...} />`) */
+  voiceController?: TTAVoiceController | null;
   /** replaces the default "max N images" hint (e.g. with an upsell) */
   renderImageLimit?: (maxImages: number) => ReactNode;
   /** host content under the empty state (storage notice, BYOK link…) */

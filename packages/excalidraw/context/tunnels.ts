@@ -22,6 +22,7 @@ type TunnelsContextValue = {
   /** host-registered `<Region.Item>`s */
   regions: RegionRegistry;
   TTATriggerTunnel: Tunnel;
+  TTAVoiceOverlayTunnel: Tunnel;
   // this can be removed once we create jotai stores per each editor
   // instance
   tunnelsJotai: ReturnType<typeof createIsolation>;
@@ -49,6 +50,7 @@ export const useInitializeTunnels = () => {
       TTDDialogTriggerTunnel: tunnel(),
       regions: new RegionRegistry(),
       TTATriggerTunnel: tunnel(),
+      TTAVoiceOverlayTunnel: tunnel(),
       tunnelsJotai,
     };
   }, []);

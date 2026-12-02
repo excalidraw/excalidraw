@@ -15,11 +15,14 @@ import { TTAController } from "./core/controller";
 import { TTAIndexedDBStorage } from "./core/storage";
 import { useTTAState } from "./ui/common";
 import { TTAPanel } from "./ui/TTAPanel";
+import { TTAVoiceController } from "./voice/voiceController";
+import { VoiceOverlay } from "./voice/VoiceControls";
 
 import "./TTA.scss";
 
 import type { TTAQuota, TTAStorage, TTATransport } from "./core/types";
 import type { TTAUIConfig } from "./ui/common";
+import type { TTAVoiceConfig } from "./voice/types";
 import type { ReactNode } from "react";
 
 /**
@@ -36,6 +39,8 @@ export type TTAProps = {
   /** offer a web search toggle in the composer (default false; the server
    * must support it) */
   webSearch?: boolean;
+  /** optional voice mode configuration (streaming STT + decision gatekeeper) */
+  voice?: TTAVoiceConfig;
   /** replaces the default "max N images" hint (e.g. with an upsell) */
   renderImageLimit?: (maxImages: number) => ReactNode;
   /** host content under the empty state (storage notice, BYOK link…) */
@@ -95,16 +100,22 @@ const TTAInner = ({
   storage = TTAIndexedDBStorage,
   maxImages = 4,
   webSearch = false,
+  voice,
   renderImageLimit,
   renderWelcome,
   renderQuotaExhausted,
 }: TTAProps) => {
   const app = useApp();
   const editorInterface = useEditorInterface();
-  const { TTATriggerTunnel, DefaultSidebarTabsTunnel } = useTunnels();
+  const { TTATriggerTunnel, TTAVoiceOverlayTunnel, DefaultSidebarTabsTunnel } =
+    useTunnels();
   const [controller] = useState(
     () => new TTAController(app, transport, storage),
   );
+  const [voiceController, setVoiceController] =
+    useState<TTAVoiceController | null>(() =>
+      voice ? new TTAVoiceController(controller, voice) : null,
+    );
 
   useEffect(() => {
     controller.setTransport(transport);
@@ -120,6 +131,29 @@ const TTAInner = ({
   }, [controller, webSearch]);
 
   useEffect(() => {
+    if (!voice) {
+      setVoiceController((prev) => {
+        prev?.stop({ silent: true });
+        return null;
+      });
+      return;
+    }
+    setVoiceController((prev) => {
+      if (prev) {
+        prev.setConfig(voice);
+        return prev;
+      }
+      return new TTAVoiceController(controller, voice);
+    });
+  }, [controller, voice]);
+
+  useEffect(() => {
+    return () => {
+      voiceController?.stop({ silent: true });
+    };
+  }, [voiceController]);
+
+  useEffect(() => {
     controller.mount();
     return () => controller.unmount();
   }, [controller]);
@@ -128,6 +162,7 @@ const TTAInner = ({
     () => ({
       maxImages,
       webSearch,
+      voiceController,
       renderImageLimit,
       renderWelcome,
       renderQuotaExhausted,
@@ -135,6 +170,7 @@ const TTAInner = ({
     [
       maxImages,
       webSearch,
+      voiceController,
       renderImageLimit,
       renderWelcome,
       renderQuotaExhausted,
@@ -159,6 +195,11 @@ const TTAInner = ({
           <TTAPanel controller={controller} config={config} />
         </Sidebar.Tab>
       </DefaultSidebarTabsTunnel.In>
+      {voiceController && (
+        <TTAVoiceOverlayTunnel.In>
+          <VoiceOverlay voice={voiceController} tta={controller} />
+        </TTAVoiceOverlayTunnel.In>
+      )}
     </>
   );
 };

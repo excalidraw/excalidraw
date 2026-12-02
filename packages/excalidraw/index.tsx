@@ -533,6 +533,26 @@ export type { TTAProps } from "./TTA/TTA";
 export { TTAIndexedDBStorage } from "./TTA/core/storage";
 export { isTTADraftElement } from "./TTA/core/convert";
 export { createTTATransport } from "./TTA/core/transport";
+export {
+  createTTAVoiceConfig,
+  createMockVoiceConfig,
+  createGeminiLiveTranscriber,
+  createHttpVoiceGatekeeper,
+} from "./TTA/voice";
+export type {
+  TTAVoiceAction,
+  TTAVoiceConfig,
+  TTAVoiceDecision,
+  TTAVoiceGatekeeper,
+  TTAVoiceGatekeeperInput,
+  TTAVoiceState,
+  TTAVoiceStatus,
+  TTAVoiceTranscriber,
+  TTAVoiceTranscriberSession,
+  TTAVoiceTranscriptEvent,
+  GeminiVoiceTokenPayload,
+  HttpGatekeeperFetcher,
+} from "./TTA/voice";
 export type {
   TTAFetchers,
   TTAStreamPayload,
