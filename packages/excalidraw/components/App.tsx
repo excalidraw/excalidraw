@@ -765,11 +765,9 @@ class App extends React.Component<AppProps, AppState> {
       },
       executeAction: (name, data) => {
         const action = this.actionManager.getAction(name);
-        if (!action) {
-          return false;
-        }
-        this.actionManager.executeAction(action, "api", data);
-        return true;
+        return (
+          !!action && this.actionManager.executeAction(action, "api", data)
+        );
       },
       refresh: this.refresh,
       setToast: this.setToast,

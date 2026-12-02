@@ -167,11 +167,16 @@ export class ActionManager {
     return true;
   }
 
+  /**
+   * @returns whether the action was performed (its `perform` ran, whatever
+   * it returned); `false` when refused, e.g. during a locked viewport
+   * transition
+   */
   executeAction<T extends Action>(
     action: T,
     source: ActionSource = "api",
     value: Parameters<T["perform"]>[2] = null,
-  ) {
+  ): boolean {
     // the user must not be able to affect a non-interactive editor
     // (programmatic execution by the host remains allowed, as are
     // navigation actions when navigation is)
@@ -180,11 +185,11 @@ export class ActionManager {
       !this.app.isInteractionEnabled() &&
       !(this.app.isNavigationEnabled() && action.navigation === true)
     ) {
-      return;
+      return false;
     }
 
     if (this.isActionBlockedByViewportTransition(action)) {
-      return;
+      return false;
     }
 
     const elements = this.getElementsIncludingDeleted();
@@ -193,6 +198,7 @@ export class ActionManager {
     trackAction(action, source, appState, elements, this.app, value);
 
     this.updater(action.perform(elements, appState, value, this.app));
+    return true;
   }
 
   /**
