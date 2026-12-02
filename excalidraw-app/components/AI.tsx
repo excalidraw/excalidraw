@@ -86,6 +86,9 @@ const ttaTransport = isTTAMockEnabled()
   : createTTATransport(
       {
         stream: postJson(`${AI_BACKEND_BASE_URL}/v1/ai/tta/stream`),
+        unsent: postJsonWithoutSignal(
+          `${AI_BACKEND_BASE_URL}/v1/ai/tta/unsent`,
+        ),
         forget: postJsonWithoutSignal(
           `${AI_BACKEND_BASE_URL}/v1/ai/tta/chat/forget`,
         ),
@@ -114,6 +117,14 @@ const ttaVoice = isTTAMockEnabled()
           );
         }
         return res.json();
+      },
+      reportUsage: async (usage) => {
+        await fetch(`${AI_BACKEND_BASE_URL}/v1/ai/tta/voice/usage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(usage),
+          keepalive: true,
+        });
       },
       decide: ({ payload, signal }) =>
         fetch(`${AI_BACKEND_BASE_URL}/v1/ai/tta/voice/decide`, {

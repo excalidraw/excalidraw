@@ -174,6 +174,35 @@ describe("skeletonsToElements", () => {
     expect(frame.height).toBe(450);
   });
 
+  it("draws a frame whose children haven't all arrived yet", () => {
+    // mid-stream: the frame names a child that isn't there (yet)
+    const skeletons = [
+      { type: "rectangle", id: "here", x: 20, y: 20, width: 100, height: 60 },
+      {
+        type: "frame",
+        id: "frame-1",
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 300,
+        children: ["here", "not-yet"],
+      },
+    ] as TTASkeleton[];
+    let elements: NonDeletedExcalidrawElement[] = [];
+    expect(() => {
+      elements = skeletonsToElements(skeletons);
+    }).not.toThrow();
+    expect(elements.find((element) => element.id === "here")!.frameId).toBe(
+      "frame-1",
+    );
+    expect(elements.find((element) => element.id === "frame-1")).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+    });
+  });
+
   it("preserves layout spacing across multiple frames", () => {
     const skeletons: TTASkeleton[] = [
       {

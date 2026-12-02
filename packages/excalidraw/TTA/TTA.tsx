@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
 
-import { AI_SIDEBAR_TAB, DEFAULT_SIDEBAR } from "@excalidraw/common";
+import { AI_SIDEBAR_TAB, DEFAULT_SIDEBAR, isDevEnv } from "@excalidraw/common";
 
 import { useApp, useEditorInterface } from "../components/App";
 import { DefaultSidebar } from "../components/DefaultSidebar";
@@ -16,7 +16,7 @@ import { TTAIndexedDBStorage } from "./core/storage";
 import { useTTAState } from "./ui/common";
 import { TTAPanel } from "./ui/TTAPanel";
 import { TTAVoiceController } from "./voice/voiceController";
-import { VoiceOverlay } from "./voice/VoiceControls";
+import { VoiceLogOverlay, VoiceOverlay } from "./voice/VoiceControls";
 
 import "./TTA.scss";
 
@@ -131,21 +131,15 @@ const TTAInner = ({
   }, [controller, webSearch]);
 
   useEffect(() => {
-    if (!voice) {
-      setVoiceController((prev) => {
-        prev?.stop({ silent: true });
-        return null;
-      });
-      return;
+    if (voice && voiceController) {
+      voiceController.setConfig(voice);
+    } else if (voice) {
+      setVoiceController(new TTAVoiceController(controller, voice));
+    } else if (voiceController) {
+      voiceController.stop({ silent: true });
+      setVoiceController(null);
     }
-    setVoiceController((prev) => {
-      if (prev) {
-        prev.setConfig(voice);
-        return prev;
-      }
-      return new TTAVoiceController(controller, voice);
-    });
-  }, [controller, voice]);
+  }, [controller, voice, voiceController]);
 
   useEffect(() => {
     return () => {
@@ -197,7 +191,12 @@ const TTAInner = ({
       </DefaultSidebarTabsTunnel.In>
       {voiceController && (
         <TTAVoiceOverlayTunnel.In>
-          <VoiceOverlay voice={voiceController} tta={controller} />
+          <>
+            <VoiceOverlay voice={voiceController} tta={controller} />
+            {isDevEnv() && (
+              <VoiceLogOverlay voice={voiceController} tta={controller} />
+            )}
+          </>
         </TTAVoiceOverlayTunnel.In>
       )}
     </>

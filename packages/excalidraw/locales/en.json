@@ -853,6 +853,7 @@
     "composer": {
       "placeholder": "Describe what to draw…",
       "placeholderFollowUp": "Ask for changes…",
+      "placeholderAmend": "Add to this request…",
       "attachImage": "Attach image",
       "webSearch": "Search the web",
       "removeImage": "Remove image",
@@ -869,7 +870,6 @@
       "stopMode": "Stop voice mode",
       "connecting": "Connecting mic…",
       "listening": "Listening…",
-      "evaluating": "Checking…",
       "generating": "Generating…",
       "sending": "Sending…",
       "queued": "Queued for next turn",
@@ -878,7 +878,33 @@
       "unmute": "Unmute microphone",
       "sendNow": "Send",
       "clear": "Clear",
-      "error": "Voice error"
+      "error": "Voice mode stopped",
+      "reconnecting": "Reconnecting…",
+      "errors": {
+        "micDenied": "Microphone access was blocked. Allow it for this site in your browser and try again.",
+        "micUnavailable": "No microphone could be used. Check that one is connected and not in use by another app.",
+        "micLost": "The microphone was disconnected.",
+        "connection": "The connection to the voice service was lost. Start voice mode again to continue.",
+        "gatekeeper": "Couldn't work out what to do with this right now. Send it yourself, or clear it.",
+        "sendFailed": "This couldn't be sent. Send it yourself once the assistant is available, or clear it."
+      },
+      "errorStatus": {
+        "micDenied": "Microphone blocked",
+        "micUnavailable": "No microphone",
+        "micLost": "Microphone disconnected",
+        "connection": "Connection lost",
+        "gatekeeper": "Couldn't process that",
+        "sendFailed": "Couldn't send"
+      },
+      "goodbye": {
+        "1": "See ya!",
+        "2": "Catch you later!",
+        "3": "Over and out!",
+        "4": "All done!",
+        "5": "Talk soon!",
+        "6": "Signing off!",
+        "7": "Bye for now!"
+      }
     },
     "quota": {
       "left": "{{remaining}} of {{limit}} left today",
@@ -907,6 +933,22 @@
       "undoTurn": "Undo this turn",
       "reuse": "Reuse",
       "reuseTitle": "Put this prompt back in the composer"
+    },
+    "data": {
+      "pasted": "Pasted text",
+      "lines_one": "1 line",
+      "lines": "{{count}} lines",
+      "edit": "Edit in the input",
+      "remove": "Remove",
+      "reattach": "Attach to the next prompt again",
+      "done": "Done editing",
+      "editing": "Editing attached text · Enter to save, Esc to cancel",
+      "limit": "That's more than one prompt takes (4 texts, 24,000 characters in all)."
+    },
+    "unsent": {
+      "label": "Not sent",
+      "ignored": "Voice mode didn't take this as a request",
+      "expired": "Voice mode waited for the rest, and it didn't come"
     },
     "errors": {
       "offline": "You're offline.",

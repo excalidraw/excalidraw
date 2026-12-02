@@ -104,7 +104,7 @@ export const createMockVoiceGatekeeper = (): TTAVoiceGatekeeper => ({
     return {
       action: "dispatch",
       confidence: 0.9,
-      readiness: 1.9,
+      readiness: 0.95,
       latencyMs,
       model: "voice-mock",
     };

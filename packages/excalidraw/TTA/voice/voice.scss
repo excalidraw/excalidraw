@@ -109,10 +109,14 @@
   @keyframes tta-wave-talk {
     0%,
     100% {
-      transform: scaleY(calc(0.55 - var(--tta-voice-amp, 0.45) * 0.18));
+      transform: scaleY(
+        calc(0.55 - max(0.3, var(--tta-voice-level, 0.45)) * 0.18)
+      );
     }
     50% {
-      transform: scaleY(calc(1.15 + var(--tta-voice-amp, 0.45) * 0.42));
+      transform: scaleY(
+        calc(1.15 + max(0.3, var(--tta-voice-level, 0.45)) * 0.42)
+      );
     }
   }
 
@@ -188,6 +192,21 @@
       .tta-voice-overlay__status {
         color: var(--tta-muted);
         animation: tta-voice-goodbye-fade 1.25s ease forwards;
+      }
+    }
+
+    // like the goodbye, but with the reason, left up long enough to read
+    &.is-failed {
+      animation: none;
+
+      .tta-voice-overlay__trigger {
+        color: var(--tta-muted);
+        animation: tta-voice-icon-vanish 0.45s ease-out forwards;
+      }
+
+      .tta-voice-overlay__status {
+        color: var(--color-danger-darkest);
+        animation: tta-voice-goodbye-fade 4s ease forwards;
       }
     }
   }
@@ -409,6 +428,8 @@
     height: 0.5rem;
     border-radius: 50%;
     background: var(--color-primary);
+    // grows with the mic level, which VoiceControls writes to the bar
+    transform: scale(calc(1 + var(--tta-voice-level, 0) * 0.6));
     transition: transform 0.08s linear, background-color 0.18s ease;
   }
 
@@ -511,5 +532,136 @@
   .tta-voice-bar__error {
     color: var(--color-danger-darkest);
     line-height: 1.3;
+  }
+
+  // --------------------------------------------------------------- development log
+  // What became of each utterance, at the top left of the canvas (next to the
+  // main menu button). Mounted inside `.layer-ui__wrapper`: out of the flow,
+  // and click-through outside the toggle and the list.
+
+  .tta-voice-log {
+    position: absolute;
+    top: calc(
+      var(--editor-container-padding) +
+        var(--viewport-status-frame-border-width)
+    );
+    left: calc(
+      var(--editor-container-padding) + var(--lg-button-size) + 0.5rem +
+        var(--viewport-status-frame-border-width)
+    );
+    z-index: var(--zIndex-ui-bottom);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    width: min(28rem, calc(100% - 8rem));
+    pointer-events: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.6875rem;
+    line-height: 1.4;
+
+    // a dark panel reads on a light canvas and on a dark one
+    --tta-voice-log-bg: rgba(24, 24, 28, 0.82);
+    --tta-voice-log-text: #e3e3e8;
+    --tta-voice-log-muted: #a5a5b0;
+  }
+
+  .tta-voice-log__toggle,
+  .tta-voice-log__list {
+    pointer-events: auto;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: var(--border-radius-md);
+    background: var(--tta-voice-log-bg);
+    color: var(--tta-voice-log-text) !important;
+  }
+
+  .tta-voice-log__toggle {
+    padding: 0.0625rem 0.375rem;
+    font: inherit;
+    font-size: 0.625rem;
+    cursor: pointer;
+    opacity: 0.7;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  .tta-voice-log__list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: min(22rem, 45vh);
+    overflow-y: auto;
+    padding: 0.125rem 0;
+    user-select: none;
+  }
+
+  .tta-voice-log__entry {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 100%;
+    padding: 0.125rem 0.375rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--tta-voice-log-text) !important;
+    font: inherit;
+    text-align: left;
+    cursor: copy;
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    &.is-pending .tta-voice-log__outcome {
+      color: #ffd166;
+    }
+
+    &.is-sent .tta-voice-log__outcome {
+      color: #74e89e;
+    }
+
+    &.is-failed .tta-voice-log__outcome {
+      color: #ff8f8f;
+    }
+  }
+
+  .tta-voice-log__meta,
+  .tta-voice-log__text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tta-voice-log__meta,
+  .tta-voice-log__empty {
+    color: var(--tta-voice-log-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tta-voice-log__meta b {
+    color: var(--tta-voice-log-text);
+  }
+
+  .tta-voice-log__empty {
+    padding: 0.125rem 0.375rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tta-waveform__bar,
+    .tta-voice-overlay,
+    .tta-voice-overlay__spinner,
+    .tta-voice-overlay__spinner-arc,
+    .tta-voice-overlay__spinner-arc-trail {
+      animation: none !important;
+    }
+
+    .tta-voice-bar__dot {
+      transform: none;
+    }
   }
 }

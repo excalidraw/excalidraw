@@ -6,7 +6,10 @@ import { IMAGE_MIME_TYPES, KEYS, MIME_TYPES } from "@excalidraw/common";
 import {
   CloseIcon,
   ImageIcon,
+  checkIcon,
+  file as fileIcon,
   globeIcon,
+  pencilIcon,
   SendIcon,
   playerStopFilledIcon,
 } from "../../components/icons";
@@ -20,7 +23,7 @@ import { useI18n } from "../../i18n";
 
 import { VoiceStagingBar, VoiceToggleButton } from "../voice/VoiceControls";
 
-import { IconButton, hoursUntil, useNow } from "./common";
+import { IconButton, formatLines, hoursUntil, useNow } from "./common";
 
 import type { TTAChatEntry, TTAComposerImage } from "../core/controller";
 import type { TTAUIProps } from "./common";
@@ -28,6 +31,23 @@ import type { TTAState } from "../core/controller";
 import type { RefObject } from "react";
 
 const MAX_INPUT_HEIGHT = 168;
+
+/**
+ * Pasted text this long is data to work from rather than a prompt being
+ * typed: it is attached to the chat instead of filling the input (the pen on
+ * it puts it in the input after all).
+ */
+const DATA_PASTE = { chars: 600, lines: 6 };
+const isDataPaste = (text: string) =>
+  text.length >= DATA_PASTE.chars ||
+  text.trim().split("\n").length >= DATA_PASTE.lines;
+
+/** files that are attached as text (by type, or by name when the browser
+ * knows no type for them) */
+const isTextFile = (file: File) =>
+  file.type.startsWith("text/") ||
+  file.type === "application/json" ||
+  /\.(csv|tsv|md|markdown|txt|json|ya?ml|xml|log)$/i.test(file.name);
 
 const prepareImage = async (file: File): Promise<TTAComposerImage> => {
   const resized = await resizeImageFile(file, {
@@ -52,10 +72,13 @@ export const Composer = ({
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) => {
   const { t } = useI18n();
-  const { text, images, webSearch } = state.composer;
+  const { text, images, webSearch, data, editing } = state.composer;
   const [imageLimitHit, setImageLimitHit] = useState(false);
+  const [dataLimitHit, setDataLimitHit] = useState(false);
   const now = useNow(false);
   const generating = Boolean(state.generation);
+  const generatingHere =
+    generating && state.generation?.chatId === state.activeChatId;
   const generatingElsewhere =
     state.generation && state.generation.chatId !== state.activeChatId
       ? controller.getChat(state.generation.chatId)
@@ -77,7 +100,17 @@ export const Composer = ({
     }
   }, [text, inputRef]);
 
+  const addData = (text: string, name?: string) =>
+    setDataLimitHit(!controller.addData(text, name));
+
   const addFiles = async (files: File[]) => {
+    for (const file of files.filter(isTextFile)) {
+      try {
+        addData(await file.text(), file.name);
+      } catch (error) {
+        console.warn("[TTA] failed to read a file", error);
+      }
+    }
     const imageFiles = files.filter((file) => file.type.startsWith("image/"));
     if (!imageFiles.length) {
       return;
@@ -168,7 +201,65 @@ export const Composer = ({
             inputRef.current?.focus();
           }
         }}
+        // files dropped on the box are attached (the canvas is not involved)
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        onDrop={(event) => {
+          const files = Array.from(event.dataTransfer.files);
+          if (files.length) {
+            event.preventDefault();
+            event.stopPropagation();
+            void addFiles(files);
+          }
+        }}
       >
+        {!!data.length && (
+          <div className="tta-composer__data">
+            {data.map((item) => (
+              <div
+                key={item.id}
+                className={clsx("tta-data-chip", {
+                  "is-editing": editing?.id === item.id,
+                })}
+                title={item.text.slice(0, 400)}
+              >
+                <span className="tta-data-chip__icon">{fileIcon}</span>
+                <span className="tta-data-chip__name">
+                  {item.name ?? t("tta.data.pasted")}
+                </span>
+                <span className="tta-data-chip__size">
+                  {formatLines(t, item.text.trim().split("\n").length)}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("tta.data.edit")}
+                  title={t("tta.data.edit")}
+                  onClick={() => {
+                    controller.editData(item.id);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  {pencilIcon}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t("tta.data.remove")}
+                  title={t("tta.data.remove")}
+                  onClick={() => {
+                    controller.removeData(item.id);
+                    setDataLimitHit(false);
+                  }}
+                >
+                  {CloseIcon}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {!!images.length && (
           <div className="tta-composer__images">
             {images.map((image) => (
@@ -195,7 +286,9 @@ export const Composer = ({
           value={text}
           disabled={quotaExhausted}
           placeholder={
-            chat?.messages?.length
+            generatingHere
+              ? t("tta.composer.placeholderAmend")
+              : chat?.messages?.length
               ? t("tta.composer.placeholderFollowUp")
               : t("tta.composer.placeholder")
           }
@@ -204,9 +297,20 @@ export const Composer = ({
           onWheelCapture={(event) => event.stopPropagation()}
           onPaste={(event) => {
             const files = Array.from(event.clipboardData.files);
-            if (files.some((file) => file.type.startsWith("image/"))) {
+            if (
+              files.some(
+                (file) => file.type.startsWith("image/") || isTextFile(file),
+              )
+            ) {
               event.preventDefault();
               void addFiles(files);
+              return;
+            }
+            const pasted = event.clipboardData.getData("text/plain");
+            // (into data being edited, a paste is part of the edit)
+            if (!editing && isDataPaste(pasted)) {
+              event.preventDefault();
+              addData(pasted);
             }
           }}
           onKeyDown={(event) => {
@@ -216,8 +320,13 @@ export const Composer = ({
               !event.nativeEvent.isComposing
             ) {
               event.preventDefault();
-              // a no-op while generating — the text stays
+              // editing attached data: attaches it again. While the chat's
+              // turn is being drawn: adds to its request
               controller.send();
+            } else if (event.key === KEYS.ESCAPE && editing) {
+              event.preventDefault();
+              event.stopPropagation();
+              controller.finishDataEdit(false);
             }
           }}
         />
@@ -244,7 +353,17 @@ export const Composer = ({
             />
           )}
           <span className="tta-composer__spacer" />
-          {generating ? (
+          {editing ? (
+            <button
+              type="button"
+              className="tta-send"
+              aria-label={t("tta.data.done")}
+              title={t("tta.data.done")}
+              onClick={() => controller.finishDataEdit(true)}
+            >
+              {checkIcon}
+            </button>
+          ) : generating ? (
             <button
               type="button"
               className="tta-send is-stop"
@@ -260,7 +379,10 @@ export const Composer = ({
               className="tta-send"
               aria-label={t("tta.composer.send")}
               title={t("tta.composer.send")}
-              disabled={quotaExhausted || (!text.trim() && !images.length)}
+              disabled={
+                quotaExhausted ||
+                (!text.trim() && !images.length && !data.length)
+              }
               onClick={() => controller.send()}
             >
               {SendIcon}
@@ -268,6 +390,12 @@ export const Composer = ({
           )}
         </div>
       </div>
+      {editing && <div className="tta-hint">{t("tta.data.editing")}</div>}
+      {dataLimitHit && (
+        <div className="tta-hint is-warn" role="alert">
+          {t("tta.data.limit")}
+        </div>
+      )}
       {imageLimitHit && (
         <div className="tta-hint is-warn" role="alert">
           {config.renderImageLimit?.(config.maxImages) ??

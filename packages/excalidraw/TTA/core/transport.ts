@@ -8,14 +8,17 @@ import type {
   TTAGenerateRequest,
   TTASkeleton,
   TTATransport,
+  TTAUnsentMessage,
 } from "./types";
 
 /** server events (tta_bible.md §7.3) */
 type WireEvent =
-  | { type: "start"; placement?: "update" | "replace" }
+  | { type: "start"; placement?: "update" | "replace"; turn?: number }
   | { type: "label"; label: string }
   | { type: "upsert"; skeletons: TTASkeleton[] }
   | { type: "remove"; ids: string[] }
+  | { type: "shift"; dx: number; dy: number }
+  | { type: "order"; ids: string[] }
   | { type: "done"; finishReason?: string | null; model?: string }
   | {
       type: "error";
@@ -24,17 +27,31 @@ type WireEvent =
 
 /** the generate request body (tta_bible.md §7.3) */
 export type TTAStreamPayload = {
+  inputSource?: TTAGenerateRequest["inputSource"];
   v: 1;
   chatId: string;
   userMessageId: string;
   messageId: string;
   prompt: string;
   images?: string[];
+  data?: TTAGenerateRequest["data"];
   base?: string;
   canvas?: { elements: TTACanvasElement[] };
   history?: { prompt: string }[];
   retry?: TTAGenerateRequest["retry"];
   webSearch: boolean;
+  secret?: string;
+  title?: string;
+};
+
+/** something said in voice mode and never sent, for the chat on the server */
+export type TTAUnsentPayload = {
+  v: 1;
+  chatId: string;
+  messageId: string;
+  text: string;
+  reason: TTAUnsentMessage["reason"];
+  voice?: TTAUnsentMessage["voice"];
   secret?: string;
   title?: string;
 };
@@ -50,6 +67,8 @@ export type TTAStreamRequest = TTARequest<TTAStreamPayload>;
 
 export type TTAFetchers = {
   stream: (request: TTAStreamRequest) => Promise<Response>;
+  /** keeps an unsent message with the chat (creating the chat if needed) */
+  unsent?: (request: TTARequest<TTAUnsentPayload>) => Promise<Response>;
   /** deletes a chat's server-held context (OSS) */
   forget?: (
     request: TTARequest<{ chatId: string; secret: string }>,
@@ -126,7 +145,9 @@ export const createTTATransport = (
           userMessageId: request.userMessageId,
           messageId: request.messageId,
           prompt: request.prompt,
+          ...(request.inputSource ? { inputSource: request.inputSource } : {}),
           ...(request.images?.length ? { images: request.images } : {}),
+          ...(request.data?.length ? { data: request.data } : {}),
           ...(request.base ? { base: request.base } : {}),
           ...(request.canvas ? { canvas: request.canvas } : {}),
           ...(request.history.length ? { history: request.history } : {}),
@@ -184,7 +205,11 @@ export const createTTATransport = (
       })) {
         switch (event.type) {
           case "start":
-            yield { type: "start", placement: event.placement ?? "update" };
+            yield {
+              type: "start",
+              placement: event.placement ?? "update",
+              ...(typeof event.turn === "number" ? { turn: event.turn } : {}),
+            };
             break;
           case "label":
             yield { type: "label", label: event.label };
@@ -194,6 +219,16 @@ export const createTTATransport = (
             break;
           case "remove":
             yield { type: "remove", ids: event.ids };
+            break;
+          case "shift":
+            if (Number.isFinite(event.dx) && Number.isFinite(event.dy)) {
+              yield { type: "shift", dx: event.dx, dy: event.dy };
+            }
+            break;
+          case "order":
+            if (Array.isArray(event.ids)) {
+              yield { type: "order", ids: event.ids };
+            }
             break;
           case "done":
             yield {
@@ -233,6 +268,40 @@ export const createTTATransport = (
         ),
       };
     }
+  },
+
+  saveUnsent({ chatId, chatMeta, title, message }) {
+    if (!fetchers.unsent) {
+      return { sent: Promise.resolve() };
+    }
+    let secret = str(chatMeta?.secret);
+    // kept by the chat even if the request fails: the server may have
+    // created the chat with it anyway
+    const minted = opts.chatSecrets && !secret ? mintSecret() : undefined;
+    secret ??= minted;
+    const sent = fetchers
+      .unsent({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        payload: {
+          v: 1,
+          chatId,
+          messageId: message.id,
+          text: message.text,
+          reason: message.reason,
+          ...(message.voice ? { voice: message.voice } : {}),
+          ...(secret ? { secret } : {}),
+          ...(title ? { title } : {}),
+        },
+      })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(
+            `saving an unsent prompt failed: HTTP ${response.status}`,
+          );
+        }
+      });
+    return { ...(minted ? { chatMeta: { secret: minted } } : {}), sent };
   },
 
   async forgetChat({ chatId, chatMeta }) {

@@ -61,7 +61,7 @@ describe("TTA transport", () => {
   it("sends the request and passes the server's events through", async () => {
     const { events, payload } = await collect(
       sse([
-        { type: "start", placement: "replace" },
+        { type: "start", placement: "replace", turn: 3 },
         ": ping",
         { type: "label", label: "Fixing…" },
         { type: "upsert", skeletons: [rect] },
@@ -100,7 +100,7 @@ describe("TTA transport", () => {
       title: "Flowchart",
     });
     expect(events).toEqual([
-      { type: "start", placement: "replace" },
+      { type: "start", placement: "replace", turn: 3 },
       { type: "label", label: "Fixing…" },
       { type: "upsert", skeletons: [rect] },
       { type: "remove", ids: ["b"] },
@@ -189,6 +189,62 @@ describe("TTA transport", () => {
     });
     expect(forget.mock.calls.map((call: any) => call[0].payload)).toEqual([
       { chatId: "chat", secret: "s3cret" },
+    ]);
+  });
+
+  it("keeps an unsent message, minting the chat's secret when it has none", async () => {
+    const unsent = vi.fn(async () => new Response("{}"));
+    const transport = createTTATransport(
+      { stream: vi.fn(), unsent },
+      { chatSecrets: true },
+    );
+    const message = {
+      role: "unsent" as const,
+      id: "m1",
+      createdAt: 0,
+      text: "a login flow maybe",
+      reason: "ignored" as const,
+      voice: { slug: "v3" },
+    };
+
+    const first = transport.saveUnsent!({
+      chatId: "chat",
+      chatMeta: undefined,
+      title: "a login flow maybe",
+      message,
+    });
+    await first.sent;
+    const secret = first.chatMeta?.secret as string;
+    expect(secret).toMatch(/^[0-9a-f]{48}$/);
+
+    const second = transport.saveUnsent!({
+      chatId: "chat",
+      chatMeta: { secret },
+      message: { ...message, id: "m2" },
+    });
+    await second.sent;
+    expect(second.chatMeta).toBeUndefined();
+
+    expect(unsent.mock.calls.map((call: any) => call[0].payload)).toEqual([
+      {
+        v: 1,
+        chatId: "chat",
+        messageId: "m1",
+        text: "a login flow maybe",
+        reason: "ignored",
+        voice: { slug: "v3" },
+        secret,
+        title: "a login flow maybe",
+      },
+      {
+        v: 1,
+        chatId: "chat",
+        messageId: "m2",
+        text: "a login flow maybe",
+        reason: "ignored",
+        voice: { slug: "v3" },
+        secret,
+      },
     ]);
   });
 });

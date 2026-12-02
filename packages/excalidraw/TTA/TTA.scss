@@ -418,6 +418,60 @@
     opacity: 1;
   }
 
+  // said in voice mode, never sent
+  .tta-user.is-unsent .tta-user__bubble {
+    background: none;
+    border: 1px dashed var(--tta-muted);
+    color: var(--tta-muted);
+  }
+
+  .tta-user__footer {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .tta-user__unsent {
+    font-size: 0.6875rem;
+    color: var(--tta-muted);
+  }
+
+  // development only: the turn's name (`t12`) over its messages, on hover;
+  // out of the flow, so it changes nothing about the layout
+  .tta-user,
+  .tta-card {
+    position: relative;
+  }
+
+  .tta-turn-slug {
+    position: absolute;
+    top: 0.125rem;
+    left: 0.125rem;
+    z-index: 1;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: var(--island-bg-color);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.625rem;
+    line-height: 1.5;
+    color: var(--tta-muted) !important;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+
+    &:hover {
+      color: var(--color-primary) !important;
+    }
+  }
+
+  .tta-user:hover .tta-turn-slug,
+  .tta-card:hover .tta-turn-slug,
+  .tta-turn-slug:focus-visible,
+  .tta-turn-slug.is-copied {
+    opacity: 1;
+  }
+
   .tta-card {
     border: 1px solid var(--tta-border);
     border-radius: var(--border-radius-lg);
@@ -652,6 +706,95 @@
 
     &.is-disabled {
       opacity: 0.6;
+    }
+  }
+
+  // text attached to the chat (pasted or dropped): goes with each request
+  .tta-composer__data {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    padding: 0.5rem 0.5rem 0;
+  }
+
+  .tta-data-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    padding: 0.125rem 0.25rem 0.125rem 0.375rem;
+    border: 1px solid var(--tta-border);
+    border-radius: var(--border-radius-md);
+    font-size: 0.75rem;
+    line-height: 1.5;
+
+    &.is-editing {
+      border-color: var(--color-primary);
+    }
+
+    button {
+      display: flex;
+      flex-shrink: 0;
+      width: 1.125rem;
+      height: 1.125rem;
+      padding: 2px;
+      border: 0;
+      border-radius: var(--border-radius-md);
+      background: none;
+      color: var(--tta-muted) !important;
+      cursor: pointer;
+
+      &:hover {
+        color: var(--color-primary) !important;
+      }
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  .tta-data-chip__icon {
+    display: flex;
+    flex-shrink: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--tta-muted);
+  }
+
+  .tta-data-chip__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tta-data-chip__size {
+    flex-shrink: 0;
+    color: var(--tta-muted);
+  }
+
+  .tta-user__data {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  // (a button here: it attaches the text again)
+  button.tta-data-chip {
+    width: auto;
+    height: auto;
+    padding: 0.125rem 0.375rem;
+    border: 1px solid var(--tta-border);
+    background: none;
+    color: inherit !important;
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--color-primary);
     }
   }
 

@@ -1,5 +1,7 @@
 import clsx from "clsx";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import { copyTextToSystemClipboard } from "../../clipboard";
 
 import type { ReactNode } from "react";
 
@@ -69,8 +71,65 @@ export const IconButton = ({
   </button>
 );
 
+const COPIED_NOTICE_MS = 1200;
+
+/** copies text to the clipboard; `copied` is true for a moment after */
+export const useCopy = () => {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  const copy = async (text: string) => {
+    try {
+      await copyTextToSystemClipboard(text);
+    } catch (error) {
+      console.warn("[TTA] failed to copy", error);
+      return;
+    }
+    setCopied(true);
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(
+      () => setCopied(false),
+      COPIED_NOTICE_MS,
+    );
+  };
+  return [copied, copy] as const;
+};
+
+/**
+ * Development only: the name of a turn within its chat (`t12`), or of
+ * something said in voice mode (`v7`), shown over its messages on hover. A
+ * click copies it with the chat's id (`<chatId>/t12`), the form the CLI
+ * takes.
+ */
+export const TurnSlug = ({
+  chatId,
+  turn,
+  slug = `t${turn}`,
+}: {
+  chatId: string;
+  turn?: number;
+  slug?: string;
+}) => {
+  const [copied, copy] = useCopy();
+  const reference = `${chatId}/${slug}`;
+  return (
+    <button
+      type="button"
+      className={clsx("tta-turn-slug", { "is-copied": copied })}
+      title={`Copy ${reference}`}
+      onClick={() => copy(reference)}
+    >
+      {copied ? "copied" : slug}
+    </button>
+  );
+};
+
 // -----------------------------------------------------------------------------
 // formatting
+
+/** `42 lines`: the size of attached text */
+export const formatLines = (t: typeof translate, count: number) =>
+  count === 1 ? t("tta.data.lines_one") : t("tta.data.lines", { count });
 
 export const formatElapsed = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));

@@ -543,6 +543,8 @@ export type {
   TTAVoiceAction,
   TTAVoiceConfig,
   TTAVoiceDecision,
+  TTAVoiceError,
+  TTAVoiceErrorCode,
   TTAVoiceGatekeeper,
   TTAVoiceGatekeeperInput,
   TTAVoiceState,

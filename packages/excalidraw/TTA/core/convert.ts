@@ -123,6 +123,26 @@ const fixBoundTextElements = (
   }
 };
 
+/**
+ * A frame lists its children by id, and the converter fails on one that isn't
+ * among the skeletons. While a drawing streams, a child can be missing (not
+ * written yet, or held back by the server): the frame stands on its own
+ * coordinates and takes the child in when it arrives.
+ */
+const withPresentFrameChildren = (skeletons: readonly TTASkeleton[]) => {
+  const ids = new Set(skeletons.map((skeleton) => skeleton.id));
+  return skeletons.map((skeleton) => {
+    const children = (skeleton as { children?: unknown }).children;
+    return Array.isArray(children) &&
+      children.some((id) => !ids.has(id as string))
+      ? ({
+          ...skeleton,
+          children: children.filter((id) => ids.has(id as string)),
+        } as TTASkeleton)
+      : skeleton;
+  });
+};
+
 /** skeletons → scene elements in model coordinates (not positioned) */
 export const skeletonsToElements = (
   skeletons: readonly TTASkeleton[],
@@ -136,8 +156,8 @@ export const skeletonsToElements = (
     JSON.parse(
       JSON.stringify(
         opts.regenerateIds
-          ? withoutLabelIds(skeletons)
-          : withStableLabelIds(skeletons),
+          ? withoutLabelIds(withPresentFrameChildren(skeletons))
+          : withStableLabelIds(withPresentFrameChildren(skeletons)),
       ),
     ),
     { regenerateIds: opts.regenerateIds ?? false },

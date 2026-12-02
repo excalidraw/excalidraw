@@ -5,6 +5,7 @@ import type { GeminiVoiceTokenPayload } from "./geminiTranscriber";
 import type { HttpGatekeeperFetcher } from "./httpGatekeeper";
 import type {
   TTAVoiceConfig,
+  TTAVoiceSessionUsage,
   TTAVoiceThresholds,
   TTAVoiceTimings,
 } from "./types";
@@ -30,6 +31,8 @@ export type {
   TTAVoiceAction,
   TTAVoiceConfig,
   TTAVoiceDecision,
+  TTAVoiceError,
+  TTAVoiceErrorCode,
   TTAVoiceGatekeeper,
   TTAVoiceGatekeeperInput,
   TTAVoiceState,
@@ -47,12 +50,16 @@ export type {
  */
 export const createTTAVoiceConfig = (opts: {
   fetchToken: (signal: AbortSignal) => Promise<GeminiVoiceTokenPayload>;
+  reportUsage?: (usage: TTAVoiceSessionUsage) => Promise<void>;
   decide: HttpGatekeeperFetcher;
   timings?: Partial<TTAVoiceTimings>;
   thresholds?: Partial<TTAVoiceThresholds>;
   includeAudioInGatekeeper?: boolean;
 }): TTAVoiceConfig => ({
-  transcriber: createGeminiLiveTranscriber({ fetchToken: opts.fetchToken }),
+  transcriber: createGeminiLiveTranscriber({
+    fetchToken: opts.fetchToken,
+    reportUsage: opts.reportUsage,
+  }),
   gatekeeper: createHttpVoiceGatekeeper(opts.decide),
   timings: opts.timings,
   thresholds: opts.thresholds,

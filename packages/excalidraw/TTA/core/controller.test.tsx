@@ -11,10 +11,10 @@ import { Excalidraw } from "../../index";
 import { serializeAsJSON } from "../../data/json";
 import { API } from "../../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../../tests/helpers/ui";
-import { render, waitFor } from "../../tests/test-utils";
+import { fireEvent, render, waitFor } from "../../tests/test-utils";
 
 import { SAVE_RETRY_MS } from "./chatWriter";
-import { TTAController, getLatestAssistant } from "./controller";
+import { TTAController, getLatestAssistant, getTurnNumber } from "./controller";
 import { TTA_GENERATION_KEY, isTTADraftElement } from "./convert";
 
 import { summarizeChat } from "./storage";
@@ -145,21 +145,185 @@ describe("TTAController", () => {
     vi.useRealTimers();
   });
 
-  it("send while generating is a no-op that keeps the composer text", async () => {
-    const { controller, push, send, settled } = await setup();
-    expect(send("first")).toBe(true);
-    expect(controller.getSnapshot().composer.text).toBe("");
+  describe("sending while a generation runs", () => {
+    it("adds to the request of the turn being drawn, which starts over; what it drew stays until then", async () => {
+      const { controller, requests, push, send, settled } = await setup();
+      expect(send("draw a box")).toBe(true);
+      push({ type: "upsert", skeletons: [rect("a")] });
+      await waitFor(() => expect(el("a")).toBeDefined());
+      const [prompt, attempt] = controller.getActiveChat()!.messages;
 
-    expect(send("second")).toBe(false);
-    expect(controller.getSnapshot().composer.text).toBe("second");
+      expect(send("and make it red")).toBe(true);
+      expect(controller.getSnapshot().composer.text).toBe("");
+      // not a stop the user asked for (voice mode stays on over it)
+      expect(controller.isBeingReplaced(attempt.id)).toBe(true);
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(controller.isBeingReplaced(attempt.id)).toBe(false);
 
-    push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
-    await settled();
-    const chat = controller.getActiveChat()!;
-    expect(chat.messages.map((message) => message.role)).toEqual([
-      "user",
-      "assistant",
-    ]);
+      // the same turn, asked again as a whole
+      expect(requests[1]).toMatchObject({
+        userMessageId: prompt.id,
+        prompt: "draw a box\nand make it red",
+        retry: { reason: "amended", replaces: attempt.id },
+      });
+      // the half-drawn attempt is still there while the new one thinks
+      expect(el("a")).toBeDefined();
+
+      push(
+        {
+          type: "upsert",
+          skeletons: [rect("b", { backgroundColor: "#ffc9c9" })],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect([el("a"), el("b")].map(Boolean)).toEqual([false, true]);
+      expect(controller.getActiveChat()!.messages).toMatchObject([
+        { role: "user", text: "draw a box\nand make it red" },
+        { role: "assistant", superseded: true, status: { kind: "stopped" } },
+        { role: "assistant", status: { kind: "done" } },
+      ]);
+    });
+
+    it("is a no-op that keeps the input when the generation runs in another chat", async () => {
+      const { controller, requests, push, send, settled } = await setup();
+      expect(send("first")).toBe(true);
+      controller.newChat();
+
+      expect(send("second")).toBe(false);
+      expect(controller.getSnapshot().composer.text).toBe("second");
+
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      expect(requests).toHaveLength(1);
+    });
+  });
+
+  describe("text attached to a prompt", () => {
+    const table = "region,total\nEMEA,12\nAPAC,7";
+    const pending = (controller: TTAController) =>
+      controller.getSnapshot().composer.data;
+
+    it("goes with the next prompt (alone, it is one) and stays with that message", async () => {
+      const { controller, requests, push, send, storage, settled } =
+        await setup();
+      expect(controller.addData(table, "sales.csv")).toBe(true);
+      expect(controller.send()).toBe(true);
+      expect(pending(controller)).toEqual([]);
+      expect(requests[0]).toMatchObject({
+        prompt: "",
+        title: "sales.csv",
+        data: [{ name: "sales.csv", text: table }],
+      });
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+
+      // the next prompt has its own (the server keeps what the turns before
+      // it had, for as long as it shows them to the model)
+      expect(controller.send()).toBe(false);
+      send("make it a bar chart");
+      expect(requests[1]).not.toHaveProperty("data");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+
+      const chat = controller.getActiveChat()!;
+      expect(chat.messages[0]).toMatchObject({
+        role: "user",
+        text: "",
+        data: [{ name: "sales.csv", text: table }],
+      });
+      expect(chat.messages[2]).not.toHaveProperty("data");
+      await waitFor(() =>
+        expect(storage.db.get(chat.id)!.messages[0]).toMatchObject({
+          data: [{ name: "sales.csv", text: table }],
+        }),
+      );
+
+      // a retry asks with what the prompt had
+      push();
+      controller.retry(chat.messages[3].id);
+      expect(requests[2]).not.toHaveProperty("data");
+    });
+
+    it("goes with a spoken prompt too, and with what is added to a running turn", async () => {
+      const { controller, requests, push } = await setup();
+      controller.addData(table);
+      controller.sendPrompt("make a table from this", { inputSource: "voice" });
+      expect(requests[0].data).toEqual([{ text: table }]);
+      expect(pending(controller)).toEqual([]);
+
+      push({ type: "upsert", skeletons: [rect("a")] });
+      await waitFor(() => expect(el("a")).toBeDefined());
+      controller.addData("LATAM,3", "more.csv");
+      expect(controller.send()).toBe(true);
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests[1]).toMatchObject({
+        prompt: "make a table from this",
+        data: [{ text: table }, { name: "more.csv", text: "LATAM,3" }],
+        retry: { reason: "amended" },
+      });
+    });
+
+    it("is edited in the input, which gets its draft back", async () => {
+      const { controller, requests } = await setup();
+      controller.addData(table);
+      controller.setComposerText("a draft");
+      const { id } = pending(controller)[0];
+
+      controller.editData(id);
+      expect(controller.getSnapshot().composer.text).toBe(table);
+      controller.setComposerText(`${table}\nLATAM,3`);
+      // Enter ends the edit: nothing is sent
+      expect(controller.send()).toBe(false);
+      expect(requests).toHaveLength(0);
+      expect(pending(controller)).toEqual([{ id, text: `${table}\nLATAM,3` }]);
+      expect(controller.getSnapshot().composer).toMatchObject({
+        text: "a draft",
+        editing: null,
+      });
+
+      // cancelled: as it was. Emptied: removed
+      controller.editData(id);
+      controller.setComposerText("something else");
+      controller.finishDataEdit(false);
+      expect(pending(controller)[0].text).toBe(`${table}\nLATAM,3`);
+      controller.editData(id);
+      controller.setComposerText("  ");
+      controller.finishDataEdit(true);
+      expect(pending(controller)).toEqual([]);
+    });
+
+    it("has a limit per prompt, not per chat", async () => {
+      const { controller, push, settled } = await setup();
+      expect(controller.addData("x".repeat(20_000))).toBe(true);
+      expect(controller.addData("y".repeat(5_000))).toBe(false);
+      expect(controller.addData("y".repeat(4_000))).toBe(true);
+
+      controller.send();
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      expect(controller.addData("z".repeat(24_000))).toBe(true);
+    });
+  });
+
+  it("a spoken prompt takes the images waiting in the input, and leaves the draft", async () => {
+    const { controller, requests } = await setup();
+    controller.setComposerText("a draft");
+    controller.addComposerImages([{ id: "i1", dataURL: "data:image/1" }], 4);
+
+    expect(
+      controller.sendPrompt("turn this into a diagram", {
+        inputSource: "voice",
+      }),
+    ).toBe(true);
+    expect(requests[0]).toMatchObject({
+      prompt: "turn this into a diagram",
+      images: ["data:image/1"],
+    });
+    expect(controller.getSnapshot().composer).toMatchObject({
+      text: "a draft",
+      images: [],
+    });
   });
 
   it("a finished generation is selected and costs exactly one undo entry", async () => {
@@ -176,6 +340,40 @@ describe("TTAController", () => {
     expect(el("b")).toBeDefined();
     expect(h.state.selectedElementIds).toEqual({ a: true, b: true });
     expect(API.getUndoStack().length).toBe(undoBefore + 1);
+  });
+
+  it("a spoken turn, or a spoken undo, leaves the drawing unselected and the user's own selection alone", async () => {
+    const { controller, push, send, settled } = await setup();
+    send("draw");
+    push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+    await settled();
+    expect(h.state.selectedElementIds).toEqual({ a: true });
+
+    const mine = API.createElement({ type: "rectangle", id: "mine", x: 500 });
+    API.setElements([...h.elements, mine]);
+    API.setSelectedElements([el("a")!, mine]);
+
+    controller.sendPrompt("make it blue", { inputSource: "voice" });
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+      },
+      { type: "done" },
+    );
+    await settled();
+    expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+    expect(h.state.selectedElementIds).toEqual({ mine: true });
+
+    API.setSelectedElements([el("a")!, mine]);
+    await waitFor(() =>
+      expect(h.state.selectedElementIds).toEqual({ a: true, mine: true }),
+    );
+    controller.undoLatestTurn({ select: false });
+    expect(el("a")!.backgroundColor).not.toBe("#a5d8ff");
+    await waitFor(() =>
+      expect(h.state.selectedElementIds).toEqual({ mine: true }),
+    );
   });
 
   it("a follow-up updates in place where the user moved the drawing, and one undo restores the previous version", async () => {
@@ -555,6 +753,66 @@ describe("TTAController", () => {
     expect(controller.getSnapshot().chats).toHaveLength(0);
   });
 
+  describe("replacing the latest turn (a sentence that went out unfinished)", () => {
+    const userTexts = (controller: TTAController) =>
+      controller
+        .getActiveChat()!
+        .messages.flatMap((message) =>
+          message.role === "user" ? [message.text] : [],
+        );
+
+    it("while it runs: the chat shows only the whole sentence", async () => {
+      const { controller, push, send, settled, requests } = await setup();
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+
+      controller.sendPrompt("make it green");
+      push({
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#b2f2bb" })],
+      });
+      await vi.waitFor(() => expect(el("a")!.backgroundColor).toBe("#b2f2bb"));
+
+      const replaced = controller.replaceLatestTurn("make it green background");
+      expect(await replaced).toBe(true);
+      push(
+        {
+          type: "upsert",
+          skeletons: [rect("a", { backgroundColor: "#d3f9d8" })],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(userTexts(controller)).toEqual([
+        "draw",
+        "make it green background",
+      ]);
+      expect(controller.getActiveChat()!.messages).toHaveLength(4);
+      expect(el("a")!.backgroundColor).toBe("#d3f9d8");
+      // built on the version before the replaced turn
+      expect(requests.at(-1)!.history).toEqual([{ prompt: "draw" }]);
+    });
+
+    it("after it finished: its result leaves the canvas too, and a first turn keeps its chat", async () => {
+      const { controller, push, settled } = await setup();
+      controller.sendPrompt("draw a box");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      const chatId = controller.getActiveChat()!.id;
+
+      expect(
+        await controller.replaceLatestTurn("draw a box with a label"),
+      ).toBe(true);
+      expect(el("a")).toBeUndefined();
+      push({ type: "upsert", skeletons: [rect("b")] }, { type: "done" });
+      await settled();
+      expect(controller.getActiveChat()!.id).toBe(chatId);
+      expect(userTexts(controller)).toEqual(["draw a box with a label"]);
+      expect(el("b")).toBeDefined();
+    });
+  });
+
   it("hydration marks interrupted generations stopped and keeps chats created meanwhile", async () => {
     const stored: TTAChat = {
       id: "stored",
@@ -812,6 +1070,26 @@ describe("TTAController", () => {
       .map((element) => element.id);
     expect(order.indexOf("sky")).toBeLessThan(order.indexOf("cat"));
     expect(order.indexOf("sky")).toBeLessThan(order.indexOf("dog"));
+  });
+
+  it("restacks in the final order when the server says the elements arrived in another", async () => {
+    const { push, send, settled } = await setup();
+    send("cards");
+    // a card's text arrived before the card (the card was still being written)
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("text-1", { width: 50, height: 20 })],
+      },
+      { type: "upsert", skeletons: [rect("card-1")] },
+      { type: "order", ids: ["card-1", "text-1"] },
+      { type: "done" },
+    );
+    await settled();
+    const order = h.elements
+      .filter((element) => !element.isDeleted)
+      .map((element) => element.id);
+    expect(order).toEqual(["card-1", "text-1"]);
   });
 
   it("hands only valid fractional indices to the scene", async () => {
@@ -1100,6 +1378,98 @@ describe("TTAController", () => {
     await settled();
   });
 
+  it("a follow-up keeps its context when the canvas shows a turn the chat took back", async () => {
+    const { controller, requests, push, send, settled } = await setup();
+    send("draw");
+    push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+    await settled();
+    const first = getLatestAssistant(controller.getActiveChat())!;
+    send("make it blue");
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#a5d8ff" })],
+      },
+      { type: "done" },
+    );
+    await settled();
+
+    // undo this turn, then the canvas gets that turn's version back (the
+    // editor's undo, or a canvas saved before the chat was): the shape is
+    // tagged with a turn the chat doesn't have any more
+    const second = getLatestAssistant(controller.getActiveChat())!;
+    controller.undoTurn(second.id);
+    API.updateScene({
+      elements: h.elements.map((element) =>
+        newElementWith(element, {
+          backgroundColor: "#a5d8ff",
+          customData: { [TTA_GENERATION_KEY]: second.id },
+        }),
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+
+    send("make it red");
+    expect(requests[2].base).toBe(first.id);
+    expect(requests[2].canvas!.elements).toEqual([
+      expect.objectContaining({ id: "a", backgroundColor: "#a5d8ff" }),
+    ]);
+    push(
+      {
+        type: "upsert",
+        skeletons: [rect("a", { backgroundColor: "#ffc9c9" })],
+      },
+      { type: "done" },
+    );
+    await settled();
+    // updated in place, not drawn a second time beside it
+    expect(h.app.scene.getNonDeletedElements()).toHaveLength(1);
+    expect(el("a")!.backgroundColor).toBe("#ffc9c9");
+  });
+
+  describe("the camera follows the drawing", () => {
+    const scroll = () => [h.state.scrollX, h.state.scrollY];
+    const growFar = async (
+      push: (...events: TTAStreamEvent[]) => void,
+      settled: () => Promise<unknown>,
+    ) => {
+      const before = scroll();
+      push(
+        {
+          type: "upsert",
+          skeletons: [rect("a"), rect("far", { x: 4000, y: 3000 })],
+        },
+        { type: "done" },
+      );
+      await settled();
+      return before;
+    };
+
+    it("also when the user panned while the model was still thinking", async () => {
+      const { push, send, settled } = await setup();
+      send("draw");
+      fireEvent.wheel(h.app.interactiveCanvas!, { deltaY: 50 });
+      push({ type: "upsert", skeletons: [rect("a")] });
+      await waitFor(() => expect(el("a")).toBeDefined());
+      // the rest of that scroll (its momentum) arrives after the first paint
+      fireEvent.wheel(h.app.interactiveCanvas!, { deltaY: 20 });
+      const before = await growFar(push, settled);
+      await waitFor(() => expect(scroll()).not.toEqual(before));
+    });
+
+    it("not once the user scrolls the canvas after it appeared", async () => {
+      const { push, send, settled } = await setup();
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] });
+      await waitFor(() => expect(el("a")).toBeDefined());
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      fireEvent.wheel(h.app.interactiveCanvas!, { deltaY: 50 });
+      const before = await growFar(push, settled);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(scroll()).toEqual(before);
+    });
+  });
+
   it("a follow-up keeps the drawing in place when the user moved just one shape", async () => {
     const { push, send, settled } = await setup();
     send("draw");
@@ -1139,6 +1509,203 @@ describe("TTAController", () => {
     expect(el("c")!.x).toBe(before.c);
   });
 
+  describe("a follow-up that moved the old drawing in its own coordinates to fit something beside it", () => {
+    const draw = async () => {
+      const context = await setup();
+      context.send("draw");
+      context.push(
+        {
+          type: "upsert",
+          skeletons: [rect("a"), rect("b", { x: 200 }), rect("c", { x: 400 })],
+        },
+        { type: "done" },
+      );
+      await context.settled();
+      const before = Object.fromEntries(
+        ["a", "b", "c"].map((id) => [id, { x: el(id)!.x, y: el(id)!.y }]),
+      );
+      const stayed = (...ids: string[]) => {
+        for (const id of ids) {
+          expect(el(id)!.x).toBeCloseTo(before[id].x);
+          expect(el(id)!.y).toBeCloseTo(before[id].y);
+        }
+      };
+      return { ...context, before, stayed };
+    };
+
+    it("leaves the old shapes where they are and puts the new ones around them", async () => {
+      const { push, send, settled, before, stayed } = await draw();
+      send("add boxes around it");
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { x: 300, y: 200 }),
+            rect("b", { x: 500, y: 200 }),
+            rect("c", { x: 700, y: 200 }),
+            rect("left", { x: 100, y: 200 }),
+            rect("top", { x: 500, y: 0 }),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      stayed("a", "b", "c");
+      expect(el("left")!.x).toBeCloseTo(before.a.x - 200);
+      expect(el("top")!.y).toBeCloseTo(before.b.y - 200);
+    });
+
+    it("puts a second drawing to the left of the first, also when it streams first", async () => {
+      const { push, send, settled, before, stayed } = await draw();
+      send("add a second one to the left");
+      push({
+        type: "upsert",
+        skeletons: [rect("d"), rect("e", { x: 200 })],
+      });
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { x: 1000 }),
+            rect("b", { x: 1200 }),
+            rect("c", { x: 1400 }),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      stayed("a", "b", "c");
+      expect(el("d")!.x).toBe(before.a.x - 1000);
+      expect(el("e")!.x).toBe(before.a.x - 800);
+    });
+
+    it("doesn't move the first old shape that arrives when the server said how far the drawing moved", async () => {
+      const { controller, push, send, settled, stayed } = await draw();
+      send("wrap it in a rectangle");
+      // the wrapper is new, and one old shape of three has arrived: too few
+      // to tell by itself, but the server saw the containers still open
+      push(
+        { type: "shift", dx: 24, dy: 24 },
+        {
+          type: "upsert",
+          skeletons: [
+            rect("wrapper", { width: 600, height: 120 }),
+            rect("a", { x: 24, y: 24 }),
+          ],
+        },
+      );
+      await vi.waitFor(() => expect(el("wrapper")).toBeDefined());
+      stayed("a", "b", "c");
+
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("b", { x: 224, y: 24 }),
+            rect("c", { x: 424, y: 24 }),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      stayed("a", "b", "c");
+      expect(controller.getSnapshot().generation).toBeNull();
+    });
+
+    it("takes the server's word for it when an old shape came back under another id", async () => {
+      const { push, send, settled, before } = await draw();
+      send("put boxes around it");
+      // nothing here has an id of the old drawing: only the server can tell
+      // that "a2" is "a", moved by 300
+      push(
+        { type: "shift", dx: 300, dy: 0 },
+        {
+          type: "upsert",
+          skeletons: [rect("a2", { x: 300 }), rect("left", { x: 100 })],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(el("a2")!.x).toBeCloseTo(before.a.x);
+      expect(el("left")!.x).toBeCloseTo(before.a.x - 200);
+    });
+
+    it("keeps a move of the whole drawing, which is what was asked for", async () => {
+      const { push, send, settled, before } = await draw();
+      send("move everything to the right");
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { x: 300 }),
+            rect("b", { x: 500 }),
+            rect("c", { x: 700 }),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      for (const id of ["a", "b", "c"]) {
+        expect(el(id)!.x).toBe(before[id].x + 300);
+      }
+    });
+
+    it("keeps a move of one shape", async () => {
+      const { push, send, settled, before, stayed } = await draw();
+      send("move a down and add a box");
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { y: 100 }),
+            rect("b", { x: 200 }),
+            rect("c", { x: 400 }),
+            rect("d", { x: 600 }),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      stayed("b", "c");
+      expect(el("a")!.y).toBeCloseTo(before.a.y + 100);
+    });
+
+    it("the next follow-up finds the drawing where this one left it", async () => {
+      const { push, send, settled, before, stayed } = await draw();
+      send("add a box to the left");
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { x: 300 }),
+            rect("b", { x: 500 }),
+            rect("c", { x: 700 }),
+            rect("left"),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      send("make a blue");
+      push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("a", { x: 300, backgroundColor: "#a5d8ff" }),
+            rect("b", { x: 500 }),
+            rect("c", { x: 700 }),
+            rect("left"),
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+      stayed("a", "b", "c");
+      expect(el("a")!.backgroundColor).toBe("#a5d8ff");
+      expect(el("left")!.x).toBe(before.a.x - 300);
+    });
+  });
+
   it("a replace result takes the old drawing's place and removes it in one undo step", async () => {
     const { push, send, settled } = await setup();
     send("draw");
@@ -1164,6 +1731,98 @@ describe("TTAController", () => {
     Keyboard.undo();
     expect(el("a")).toBeDefined();
     expect(el("n1")).toBeUndefined();
+  });
+
+  it("a turn has the number the server gave it (saved with the chat), otherwise its place among the prompts", async () => {
+    const { controller, push, send, settled, storage } = await setup();
+    send("draw");
+    push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+    await settled();
+    send("more");
+    push(
+      { type: "start", turn: 7 },
+      { type: "upsert", skeletons: [rect("b", { x: 200 })] },
+      { type: "done" },
+    );
+    await settled();
+
+    const chat = controller.getActiveChat()!;
+    const [, counted, prompt, numbered] = chat.messages;
+    expect(getTurnNumber(chat.messages, counted.id)).toBe(1);
+    expect(getTurnNumber(chat.messages, prompt.id)).toBe(7);
+    expect(getTurnNumber(chat.messages, numbered.id)).toBe(7);
+    await waitFor(() =>
+      expect(storage.db.get(chat.id)!.messages[3]).toMatchObject({ turn: 7 }),
+    );
+  });
+
+  describe("something said in voice mode that wasn't sent", () => {
+    it("opens a chat with it, which the first prompt then goes on, without it in the context", async () => {
+      const { controller, requests, push, storage, send, settled } =
+        await setup();
+      const saveUnsent = vi.fn(() => ({
+        chatMeta: { secret: "minted" },
+        sent: Promise.resolve(),
+      }));
+      controller.setTransport({
+        ...(controller as any).transport,
+        saveUnsent,
+      });
+
+      const chatId = controller.saveUnsentPrompt("hmm, a login flow maybe", {
+        reason: "ignored",
+        voice: { sessionId: "session-1", slug: "v1" },
+      });
+      expect(chatId).toBe(controller.getSnapshot().activeChatId);
+      expect(saveUnsent).toHaveBeenCalledWith({
+        chatId,
+        chatMeta: undefined,
+        title: "hmm, a login flow maybe",
+        message: expect.objectContaining({
+          role: "unsent",
+          text: "hmm, a login flow maybe",
+          reason: "ignored",
+          voice: { sessionId: "session-1", slug: "v1" },
+        }),
+      });
+
+      send("draw a login flow");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+
+      // the same chat, with the secret the transport minted; the server may
+      // not have the chat yet, so the title goes along
+      expect(requests[0]).toMatchObject({
+        chatId,
+        title: "hmm, a login flow maybe",
+        chatMeta: { secret: "minted" },
+        history: [],
+      });
+      expect(
+        controller
+          .getActiveChat()!
+          .messages.map((message) => `${message.role}`),
+      ).toEqual(["unsent", "user", "assistant"]);
+      await waitFor(() =>
+        expect(storage.db.get(chatId!)!.messages[0]).toMatchObject({
+          role: "unsent",
+          text: "hmm, a login flow maybe",
+        }),
+      );
+    });
+
+    it("stays when the turn before it is undone", async () => {
+      const { controller, push, send, settled } = await setup();
+      send("draw");
+      push({ type: "upsert", skeletons: [rect("a")] }, { type: "done" });
+      await settled();
+      controller.saveUnsentPrompt("make it, uh", { reason: "expired" });
+
+      controller.undoTurn(controller.getActiveChat()!.messages[1].id);
+      expect(controller.getActiveChat()!.messages).toMatchObject([
+        { role: "unsent", text: "make it, uh", reason: "expired" },
+      ]);
+    });
   });
 
   it("deleting a chat lets the transport forget it", async () => {

@@ -3,9 +3,26 @@ const CHUNK_SAMPLES = 1600; // 100ms at 16kHz
 const RING_BUFFER_SECONDS = 5;
 const RING_BUFFER_SAMPLES = TARGET_SAMPLE_RATE * RING_BUFFER_SECONDS;
 
-const VAD_START_RMS = 0.014;
-const VAD_STOP_RMS = 0.007;
+/** speech starts this many times above the room's noise floor… */
+const VAD_START_OVER_FLOOR = 2.5;
+/** …but never below / above these levels, however quiet / loud the room */
+const VAD_MIN_START_RMS = 0.008;
+const VAD_MAX_START_RMS = 0.08;
+/** speech ends below this share of the start level */
+const VAD_STOP_RATIO = 0.65;
 const VAD_HANGOVER_MS = 400;
+/** how far back the noise floor looks: long enough for speech to have paused
+ * for a breath, so talking doesn't pass for noise */
+const VAD_NOISE_WINDOW_CHUNKS = 50;
+/** chunks to hear before the measured floor is trusted */
+const VAD_WARMUP_CHUNKS = 10;
+/**
+ * The floor is the window's quietest chunk but this many: a dropout or two
+ * (a glitch reading near zero) must not make every noise count as speech for
+ * the length of the window. Kept small: continuous speech may pause for no
+ * more than a few chunks in it.
+ */
+const VAD_FLOOR_SKIP_QUIETEST = 2;
 /** Keep 2 chunks (~200ms) of pre-roll so the first syllable isn't clipped before VAD trips */
 const VAD_PREROLL_CHUNKS = 2;
 
@@ -16,33 +33,38 @@ class TtaPcm16Processor extends AudioWorkletProcessor {
     this.targetRate = (options.processorOptions && options.processorOptions.targetRate) || 16000;
     this.chunkSize = (options.processorOptions && options.processorOptions.chunkSize) || 1600;
     this.ratio = sampleRate / this.targetRate;
-    this.offset = 0;
+    this.position = 0;
+    this.sum = 0;
+    this.count = 0;
     this.buffer = new Int16Array(this.chunkSize);
     this.written = 0;
   }
 
+  // each output sample is the mean of the input samples it spans: a cheap
+  // low-pass, so what's above the new Nyquist doesn't fold into the speech band
   process(inputs) {
     const input = inputs[0] && inputs[0][0];
     if (!input || !input.length) {
       return true;
     }
-    let idx = this.offset;
-    while (idx < input.length) {
-      const i0 = Math.floor(idx);
-      const i1 = Math.min(i0 + 1, input.length - 1);
-      const frac = idx - i0;
-      const sample = input[i0] * (1 - frac) + input[i1] * frac;
-      const clamped = Math.max(-1, Math.min(1, sample));
-      this.buffer[this.written++] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
-      if (this.written >= this.chunkSize) {
-        const out = this.buffer;
-        this.port.postMessage(out.buffer, [out.buffer]);
-        this.buffer = new Int16Array(this.chunkSize);
-        this.written = 0;
+    for (let i = 0; i < input.length; i++) {
+      this.sum += input[i];
+      this.count++;
+      this.position++;
+      if (this.position >= this.ratio) {
+        this.position -= this.ratio;
+        const clamped = Math.max(-1, Math.min(1, this.sum / this.count));
+        this.sum = 0;
+        this.count = 0;
+        this.buffer[this.written++] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+        if (this.written >= this.chunkSize) {
+          const out = this.buffer;
+          this.port.postMessage(out.buffer, [out.buffer]);
+          this.buffer = new Int16Array(this.chunkSize);
+          this.written = 0;
+        }
       }
-      idx += this.ratio;
     }
-    this.offset = idx - input.length;
     return true;
   }
 }
@@ -54,6 +76,65 @@ export type AudioCaptureCallbacks = {
   onAudioChunk: (pcm16: Int16Array) => void;
   onVadChange: (speaking: boolean) => void;
   onLevel: (level: number) => void;
+  /** the microphone went away (unplugged, permission revoked) */
+  onEnded?: () => void;
+};
+
+/** no microphone this browser could capture from */
+export class MicUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MicUnavailableError";
+  }
+}
+
+/**
+ * Energy-based voice activity detection that follows the room: the quietest
+ * chunks of the last few seconds stand for the noise floor (speech pauses,
+ * steady noise doesn't), and speech is whatever rises clearly above it. A
+ * quiet speaker in a quiet room is heard, and a fan or music stops counting
+ * as speech once it has gone on for the length of the window.
+ */
+export const createVoiceActivityDetector = () => {
+  const recent: number[] = [];
+  let speaking = false;
+  let lastVoiceAt = -Infinity;
+
+  return {
+    get lastVoiceAt() {
+      return lastVoiceAt;
+    },
+    /** (the measured floor stays: muting doesn't change the room) */
+    reset() {
+      speaking = false;
+    },
+    /** takes the next chunk's RMS and tells whether speech is active */
+    push(rms: number, now: number): boolean {
+      recent.push(rms);
+      if (recent.length > VAD_NOISE_WINDOW_CHUNKS) {
+        recent.shift();
+      }
+      const floor =
+        recent.length < VAD_WARMUP_CHUNKS
+          ? 0
+          : [...recent].sort((a, b) => a - b)[VAD_FLOOR_SKIP_QUIETEST];
+      const start = Math.min(
+        VAD_MAX_START_RMS,
+        Math.max(VAD_MIN_START_RMS, floor * VAD_START_OVER_FLOOR),
+      );
+      if (rms >= start) {
+        lastVoiceAt = now;
+        speaking = true;
+      } else if (speaking && rms < start * VAD_STOP_RATIO) {
+        if (now - lastVoiceAt >= VAD_HANGOVER_MS) {
+          speaking = false;
+        }
+      } else if (speaking) {
+        lastVoiceAt = now;
+      }
+      return speaking;
+    },
+  };
 };
 
 export interface AudioCaptureHandle {
@@ -119,7 +200,7 @@ const encodeWavBase64 = (samples: Int16Array, sampleRate: number): string => {
 
 /**
  * Captures mono 16kHz Int16 PCM from the user's microphone, applies lightweight
- * local RMS VAD with hangover so silence isn't streamed unnecessarily, and keeps
+ * local VAD with hangover so silence isn't streamed unnecessarily, and keeps
  * a 5s ring buffer for optional audio-aware gatekeeper calls.
  */
 export async function startAudioCapture(
@@ -128,7 +209,9 @@ export async function startAudioCapture(
 ): Promise<AudioCaptureHandle> {
   const mediaDevices = ownerWindow.navigator?.mediaDevices;
   if (!mediaDevices?.getUserMedia) {
-    throw new Error("Microphone capture is not supported in this browser");
+    throw new MicUnavailableError(
+      "Microphone capture is not supported in this browser",
+    );
   }
 
   const stream = await mediaDevices.getUserMedia({
@@ -147,7 +230,9 @@ export async function startAudioCapture(
   const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
   if (!AudioCtx) {
     stream.getTracks().forEach((track) => track.stop());
-    throw new Error("Web Audio API is not supported in this browser");
+    throw new MicUnavailableError(
+      "Web Audio API is not supported in this browser",
+    );
   }
 
   const ctx = new AudioCtx();
@@ -163,8 +248,8 @@ export async function startAudioCapture(
 
   let muted = false;
   let speaking = false;
-  let lastVoiceAt = 0;
   let stopped = false;
+  const vad = createVoiceActivityDetector();
   const preRoll: Int16Array[] = [];
 
   // rolling PCM ring buffer
@@ -182,6 +267,7 @@ export async function startAudioCapture(
 
   const handleChunk = (pcm: Int16Array) => {
     if (stopped || muted) {
+      vad.reset();
       if (speaking) {
         speaking = false;
         callbacks.onVadChange(false);
@@ -197,27 +283,17 @@ export async function startAudioCapture(
     callbacks.onLevel(level);
 
     const now = Date.now();
-    let justStarted = false;
-    if (rms >= VAD_START_RMS) {
-      lastVoiceAt = now;
-      if (!speaking) {
-        speaking = true;
-        justStarted = true;
-        callbacks.onVadChange(true);
-      }
-    } else if (speaking && rms < VAD_STOP_RMS) {
-      if (now - lastVoiceAt >= VAD_HANGOVER_MS) {
-        speaking = false;
-        callbacks.onVadChange(false);
-      }
-    } else if (speaking) {
-      lastVoiceAt = now;
+    const wasSpeaking = speaking;
+    speaking = vad.push(rms, now);
+    const justStarted = speaking && !wasSpeaking;
+    if (speaking !== wasSpeaking) {
+      callbacks.onVadChange(speaking);
     }
 
     pushRing(pcm);
 
     // stream while speaking or within hangover tail so trailing syllables aren't clipped
-    if (speaking || now - lastVoiceAt < VAD_HANGOVER_MS + 250) {
+    if (speaking || now - vad.lastVoiceAt < VAD_HANGOVER_MS + 250) {
       if (justStarted && preRoll.length) {
         for (const prior of preRoll) {
           callbacks.onAudioChunk(prior);
@@ -266,32 +342,45 @@ export async function startAudioCapture(
 
   if (!workletNode) {
     // Fallback for environments where AudioWorklet is blocked by CSP or unsupported
+    // (same mean-of-the-span downsampling as the worklet)
     const ratio = ctx.sampleRate / TARGET_SAMPLE_RATE;
     let acc: number[] = [];
-    let offset = 0;
+    let position = 0;
+    let sum = 0;
+    let count = 0;
     const node = ctx.createScriptProcessor(4096, 1, 1);
     node.onaudioprocess = (event) => {
       const input = event.inputBuffer.getChannelData(0);
-      let idx = offset;
-      while (idx < input.length) {
-        const i0 = Math.floor(idx);
-        const i1 = Math.min(i0 + 1, input.length - 1);
-        const frac = idx - i0;
-        const sample = input[i0] * (1 - frac) + input[i1] * frac;
-        const clamped = Math.max(-1, Math.min(1, sample));
-        acc.push(clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff);
-        if (acc.length >= CHUNK_SAMPLES) {
-          handleChunk(new Int16Array(acc));
-          acc = [];
+      for (let i = 0; i < input.length; i++) {
+        sum += input[i];
+        count++;
+        position++;
+        if (position >= ratio) {
+          position -= ratio;
+          const clamped = Math.max(-1, Math.min(1, sum / count));
+          sum = 0;
+          count = 0;
+          acc.push(clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff);
+          if (acc.length >= CHUNK_SAMPLES) {
+            handleChunk(new Int16Array(acc));
+            acc = [];
+          }
         }
-        idx += ratio;
       }
-      offset = idx - input.length;
     };
     source.connect(node);
     node.connect(silentGain);
     processorNode = node;
   }
+
+  const onTrackEnded = () => {
+    if (!stopped) {
+      callbacks.onEnded?.();
+    }
+  };
+  stream
+    .getTracks()
+    .forEach((track) => track.addEventListener("ended", onTrackEnded));
 
   return {
     setMuted(nextMuted) {
@@ -332,7 +421,10 @@ export async function startAudioCapture(
       if (workletUrl) {
         win.URL.revokeObjectURL(workletUrl);
       }
-      stream.getTracks().forEach((track) => track.stop());
+      stream.getTracks().forEach((track) => {
+        track.removeEventListener("ended", onTrackEnded);
+        track.stop();
+      });
       void ctx.close().catch(() => {});
     },
   };

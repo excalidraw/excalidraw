@@ -30,6 +30,8 @@ import type { TTAResult, TTASkeleton } from "./types";
 
 const RENDER_THROTTLE_MS = 300;
 const FOLLOW_THROTTLE_MS = 700;
+/** wheel events closer together than this belong to the same scroll */
+const WHEEL_GESTURE_GAP_MS = 150;
 
 /** new instance with a version strictly above `over` (store + collab) */
 const bump = <T extends ExcalidrawElement>(
@@ -121,6 +123,104 @@ const pickOffset = (
   };
 };
 
+const NO_SHIFT = { dx: 0, dy: 0 };
+
+type Placed = { id: string; x: number; y: number };
+
+/**
+ * The skeletons the model gives a place to: not arrows and lines (routed by
+ * what they're bound to), not bound text (centred in its container).
+ */
+const placedSkeletons = (skeletons: readonly TTASkeleton[]) =>
+  skeletons.filter((skeleton): skeleton is TTASkeleton & Placed => {
+    const { id, type, x, y, containerId } = skeleton as Partial<Placed> & {
+      type: string;
+      containerId?: string | null;
+    };
+    return (
+      !!id &&
+      type !== "arrow" &&
+      type !== "line" &&
+      !containerId &&
+      typeof x === "number" &&
+      typeof y === "number"
+    );
+  });
+
+/**
+ * How far a follow-up moved what was already there, in the model's own
+ * coordinates: the distance most of the shapes it kept agree on (to the
+ * pixel). A model that adds something to the left of, above or around a
+ * drawing does it by moving the drawing right and down inside a bigger
+ * container. That is its bookkeeping, not a move the user asked for, so the
+ * draft takes it back out and the old shapes stay where they are on the
+ * canvas.
+ *
+ * The server says what it is (`shift` events): it sees more than arrives
+ * here, the containers that are still open and elements that came back under
+ * another id. This is for a server that doesn't. While the result streams:
+ * only once more than half of the old shapes have arrived agreeing, since a
+ * request that moves a few shapes must not pass for it. At the end, most of
+ * the shapes that are left decide. A result that is the old
+ * drawing moved as a whole, with nothing added or removed, is the user asking
+ * for the move: that one stays.
+ */
+const getFrameShift = (
+  base: readonly TTASkeleton[],
+  next: readonly TTASkeleton[],
+  complete: boolean,
+) => {
+  const basePlaced = new Map(
+    placedSkeletons(base).map((skeleton) => [skeleton.id, skeleton]),
+  );
+  const groups = new Map<string, { dx: number; dy: number; count: number }>();
+  let shared = 0;
+  for (const skeleton of placedSkeletons(next)) {
+    const was = basePlaced.get(skeleton.id);
+    if (!was) {
+      continue;
+    }
+    shared++;
+    const dx = Math.round(skeleton.x - was.x);
+    const dy = Math.round(skeleton.y - was.y);
+    const key = `${dx},${dy}`;
+    const group = groups.get(key);
+    if (group) {
+      group.count++;
+    } else {
+      groups.set(key, { dx, dy, count: 1 });
+    }
+  }
+  const [best, runnerUp] = [...groups.values()].sort(
+    (a, b) => b.count - a.count,
+  );
+  if (!best || (!best.dx && !best.dy)) {
+    return NO_SHIFT;
+  }
+  if (!complete) {
+    return best.count > basePlaced.size / 2
+      ? { dx: best.dx, dy: best.dy }
+      : NO_SHIFT;
+  }
+  const agreed =
+    best.count > shared / 2 ||
+    (best.count >= 2 && best.count > (runnerUp?.count ?? 0));
+  if (!agreed) {
+    return NO_SHIFT;
+  }
+  const ids = (skeletons: readonly TTASkeleton[]) =>
+    new Set(skeletons.map((skeleton) => skeleton.id).filter(Boolean));
+  const baseIds = ids(base);
+  const nextIds = ids(next);
+  const sameElements =
+    baseIds.size === nextIds.size &&
+    [...baseIds].every((id) => nextIds.has(id));
+  if (sameElements && best.count === shared) {
+    return NO_SHIFT;
+  }
+  return { dx: best.dx, dy: best.dy };
+};
+
 const selectionOf = (elements: readonly ExcalidrawElement[]) =>
   Object.fromEntries(
     elements
@@ -197,6 +297,10 @@ const showElements = (
  *   base result's frame for follow-ups (honors the user moving the drawing),
  *   on the old drawing's top-left for a `replace`, otherwise in free space of
  *   the visible canvas. Elements never move after that; the camera follows.
+ *   One exception: a follow-up that moved the old drawing inside its own
+ *   coordinates to fit something beside it (`getFrameShift`). The draft moves
+ *   by that much the other way as soon as it can tell, so what was on the
+ *   canvas stays where it is.
  * - A baseline that shows an attempt which never finished (`unfinished`) is
  *   not built on: the generation continues from the last finished version.
  *   So with the first content the attempt leaves the canvas, and that
@@ -219,6 +323,10 @@ export class CanvasDraft {
    */
   private readonly previous: Map<string, ExcalidrawElement> | null = null;
   private offset: { dx: number; dy: number } | null = null;
+  /** see `getFrameShift` */
+  private frameShift = NO_SHIFT;
+  /** what the server said it is, when it did */
+  private serverFrameShift: { dx: number; dy: number } | null = null;
   private placement: "update" | "replace" = "update";
   private lastFollow = 0;
   /**
@@ -228,7 +336,22 @@ export class CanvasDraft {
    * them).
    */
   private userHasCamera = false;
-  private readonly takeCamera = () => {
+  /** the last wheel event on the canvas (a scroll gesture is a stream of them) */
+  private lastWheelAt = 0;
+  private readonly takeCamera = (event: Event) => {
+    const continuedScroll =
+      event.type === "wheel" &&
+      Date.now() - this.lastWheelAt < WHEEL_GESTURE_GAP_MS;
+    if (event.type === "wheel") {
+      this.lastWheelAt = Date.now();
+    }
+    // Before anything is painted the user can't be leaving the drawing: it
+    // isn't anywhere yet. Panning around while the model thinks doesn't keep
+    // the camera from going where the drawing appears, and neither does the
+    // rest of a scroll that began then (its momentum).
+    if (!this.rendered.size || continuedScroll) {
+      return;
+    }
     this.userHasCamera = true;
     // a follow animation still in flight would move the viewport under the
     // gesture that just started — stop it (as a user pan/zoom does)
@@ -302,7 +425,12 @@ export class CanvasDraft {
 
   /** where the result was placed (model coordinates → canvas) */
   get placedOffset() {
-    return this.offset ?? undefined;
+    return this.offset
+      ? {
+          dx: this.offset.dx - this.frameShift.dx,
+          dy: this.offset.dy - this.frameShift.dy,
+        }
+      : undefined;
   }
 
   /** `replace`: the result is a new drawing that replaces the baseline (set
@@ -313,14 +441,25 @@ export class CanvasDraft {
     }
   }
 
-  private place(skeletons: readonly TTASkeleton[]) {
+  /** the server's word on `getFrameShift`, ahead of the elements it is for */
+  setFrameShift({ dx, dy }: { dx: number; dy: number }) {
+    this.serverFrameShift = { dx, dy };
+  }
+
+  private place(skeletons: readonly TTASkeleton[], complete = false) {
     const elements = skeletonsToElements(skeletons, {
       customData: { [TTA_GENERATION_KEY]: this.generationId },
     });
     if (!this.offset && elements.length) {
       this.offset = this.computeOffset(elements);
     }
-    return translate(elements, this.offset?.dx ?? 0, this.offset?.dy ?? 0);
+    this.frameShift =
+      this.baseResult && this.placement === "update"
+        ? this.serverFrameShift ??
+          getFrameShift(this.baseResult.skeletons, skeletons, complete)
+        : NO_SHIFT;
+    const { dx, dy } = this.placedOffset ?? NO_SHIFT;
+    return translate(elements, dx, dy);
   }
 
   private computeOffset(elements: readonly NonDeletedExcalidrawElement[]) {
@@ -510,6 +649,19 @@ export class CanvasDraft {
     });
   }
 
+  /** the selection without `ids` (undefined: none of them was selected) */
+  private deselected(ids: ReadonlySet<string>) {
+    const selected = this.app.state.selectedElementIds;
+    if (!Object.keys(selected).some((id) => ids.has(id))) {
+      return undefined;
+    }
+    return {
+      selectedElementIds: Object.fromEntries(
+        Object.entries(selected).filter(([id]) => !ids.has(id)),
+      ) as typeof selected,
+    };
+  }
+
   /**
    * Terminal state. `complete`: the model's final answer — previous-version
    * elements it didn't re-emit are removed. Otherwise (stop / error) commit
@@ -521,7 +673,14 @@ export class CanvasDraft {
    */
   commit(
     result: TTASkeleton[] | null,
-    opts: { complete: boolean; select: boolean },
+    opts: {
+      complete: boolean;
+      /**
+       * true: the result ends up selected. false: the selection stays as it
+       * is. "clear": none of the drawing (before or after) stays selected.
+       */
+      select: boolean | "clear";
+    },
   ): boolean {
     this.detach();
     const skeletons = result ?? this.latest;
@@ -529,7 +688,7 @@ export class CanvasDraft {
       this.revert();
       return false;
     }
-    const final = this.place(skeletons);
+    const final = this.place(skeletons, opts.complete);
     const finalIds = new Set(final.map((element) => element.id));
 
     // 1) NEVER: back to the baseline → the store snapshot is "before"
@@ -568,9 +727,12 @@ export class CanvasDraft {
         new Set([...this.baseline.keys(), ...finalIds]),
         block,
       ),
-      appState: opts.select
-        ? { selectedElementIds: selectionOf(final) }
-        : undefined,
+      appState:
+        opts.select === true
+          ? { selectedElementIds: selectionOf(final) }
+          : opts.select === "clear"
+          ? this.deselected(new Set([...this.baseline.keys(), ...finalIds]))
+          : undefined,
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     this.rendered.clear();

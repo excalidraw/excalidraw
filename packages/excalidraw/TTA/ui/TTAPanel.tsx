@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { isDevEnv } from "@excalidraw/common";
+
 import {
   MagicIcon,
   PlusIcon,
@@ -9,16 +11,23 @@ import {
   pencilIcon,
 } from "../../components/icons";
 import { useI18n } from "../../i18n";
-import { getLatestAssistant } from "../core/controller";
+import { getLatestAssistant, getTurnNumber } from "../core/controller";
 
 import { ChatHistory, ChatRow } from "./ChatHistory";
 import { Composer } from "./Composer";
-import { IconButton, useNow, useTTAState } from "./common";
+import {
+  IconButton,
+  TurnSlug,
+  formatLines,
+  useNow,
+  useTTAState,
+} from "./common";
 import { ResultCard } from "./ResultCard";
 
 import type { TTAChatEntry, TTAController, TTAState } from "../core/controller";
-import type { TTAChat, TTAUserMessage } from "../core/types";
+import type { TTAChat, TTAUnsentMessage, TTAUserMessage } from "../core/types";
 import type { TTAUIProps } from "./common";
+import type { ReactNode } from "react";
 
 /** the user message an assistant message (at `index`) answers — superseded
  * retry attempts may sit in between */
@@ -219,22 +228,49 @@ const EmptyState = ({
 const UserBubble = ({
   controller,
   message,
+  turnSlug,
 }: {
   controller: TTAController;
   message: TTAUserMessage;
+  /** development only */
+  turnSlug?: ReactNode;
 }) => {
   const { t } = useI18n();
   return (
     <div className="tta-user">
-      <div
-        className="tta-user__bubble"
-        title={new Date(message.createdAt).toLocaleString()}
-      >
-        {message.images?.map((image, index) => (
-          <img key={index} src={image} alt="" className="tta-user__image" />
-        ))}
-        {message.text && <div>{message.text}</div>}
-      </div>
+      {turnSlug}
+      {/* (attached text alone is a prompt too: then there is no bubble) */}
+      {(message.text || !!message.images?.length) && (
+        <div
+          className="tta-user__bubble"
+          title={new Date(message.createdAt).toLocaleString()}
+        >
+          {message.images?.map((image, index) => (
+            <img key={index} src={image} alt="" className="tta-user__image" />
+          ))}
+          {message.text && <div>{message.text}</div>}
+        </div>
+      )}
+      {!!message.data?.length && (
+        <div className="tta-user__data">
+          {message.data.map((item, index) => (
+            <button
+              key={index}
+              type="button"
+              className="tta-data-chip"
+              title={t("tta.data.reattach")}
+              onClick={() => controller.addData(item.text, item.name)}
+            >
+              <span className="tta-data-chip__name">
+                {item.name ?? t("tta.data.pasted")}
+              </span>
+              <span className="tta-data-chip__size">
+                {formatLines(t, item.text.trim().split("\n").length)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       {message.text && (
         <button
           type="button"
@@ -245,6 +281,44 @@ const UserBubble = ({
           {t("tta.result.reuse")}
         </button>
       )}
+    </div>
+  );
+};
+
+/** something said in voice mode that wasn't sent: kept so it can be reused */
+const UnsentBubble = ({
+  controller,
+  chatId,
+  message,
+}: {
+  controller: TTAController;
+  chatId: string;
+  message: TTAUnsentMessage;
+}) => {
+  const { t } = useI18n();
+  const slug = isDevEnv() ? message.voice?.slug : undefined;
+  return (
+    <div className="tta-user is-unsent">
+      {slug && <TurnSlug chatId={chatId} slug={slug} />}
+      <div
+        className="tta-user__bubble"
+        title={`${t(`tta.unsent.${message.reason}`)}\n${new Date(
+          message.createdAt,
+        ).toLocaleString()}`}
+      >
+        {message.text}
+      </div>
+      <div className="tta-user__footer">
+        <span className="tta-user__unsent">{t("tta.unsent.label")}</span>
+        <button
+          type="button"
+          className="tta-user__reuse"
+          title={t("tta.result.reuseTitle")}
+          onClick={() => controller.setComposerText(message.text)}
+        >
+          {t("tta.result.reuse")}
+        </button>
+      </div>
     </div>
   );
 };
@@ -289,6 +363,11 @@ const MessageList = ({
     }
   }, [chat.id, chat.messages.length]);
 
+  const getTurnSlug = (messageId: string) => {
+    const turn = isDevEnv() ? getTurnNumber(chat.messages, messageId) : null;
+    return turn === null ? null : <TurnSlug chatId={chat.id} turn={turn} />;
+  };
+
   return (
     <div
       className="tta-list"
@@ -310,11 +389,19 @@ const MessageList = ({
       <div className="tta-list__content" ref={contentRef}>
         {chat.messages.map((message, index) =>
           message.role === "assistant" &&
-          message.superseded ? null : message.role === "user" ? (
+          message.superseded ? null : message.role === "unsent" ? (
+            <UnsentBubble
+              key={message.id}
+              controller={controller}
+              chatId={chat.id}
+              message={message}
+            />
+          ) : message.role === "user" ? (
             <UserBubble
               key={message.id}
               controller={controller}
               message={message}
+              turnSlug={getTurnSlug(message.id)}
             />
           ) : (
             <ResultCard
@@ -325,6 +412,7 @@ const MessageList = ({
               isBusy={busy}
               isQuotaExhausted={quotaExhausted}
               webSearch={Boolean(getPrompt(chat, index)?.webSearch)}
+              turnSlug={getTurnSlug(message.id)}
             />
           ),
         )}

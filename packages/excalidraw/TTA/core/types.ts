@@ -31,12 +31,31 @@ export type TTAError = {
 // -----------------------------------------------------------------------------
 // chat model
 
+/** what one prompt can have attached (the server holds to the same): all
+ * of its text together, and how many pieces */
+export const TTA_MAX_DATA_CHARS = 24_000;
+export const TTA_MAX_DATA_ITEMS = 4;
+
+/**
+ * Text attached to a prompt (pasted, or a dropped file): material for the
+ * request. It goes with the next prompt, however that is made (typed,
+ * spoken), and stays with it: follow-ups see it for as long as they see the
+ * prompt.
+ */
+export type TTAData = {
+  /** a file's name; pasted text has none */
+  name?: string;
+  text: string;
+};
+
 export type TTAUserMessage = {
   role: "user";
   id: string;
   createdAt: number;
   text: string;
   images?: string[];
+  /** text attached to the prompt */
+  data?: TTAData[];
   /** sent with web search on (a retry asks for it again) */
   webSearch?: true;
 };
@@ -86,10 +105,35 @@ export type TTAAssistantMessage = {
    * it on the canvas, and undo can bring its version back (tta_bible.md D17).
    */
   superseded?: true;
+  /** the number the server gave the turn (`t<n>` within the chat); a prompt
+   * and its answers, retries included, share one — see `getTurnNumber` */
+  turn?: number;
   meta?: TTAMeta;
 };
 
-export type TTAMessage = TTAUserMessage | TTAAssistantMessage;
+/** why something said wasn't sent: the gatekeeper didn't take it as a
+ * request, or the rest of it never came */
+export type TTAUnsentReason = "ignored" | "expired";
+
+/**
+ * What was said in voice mode but never sent as a prompt. Kept in the chat
+ * so it isn't lost (the user can put it back in the composer); never part of
+ * a generation's context, and not a turn.
+ */
+export type TTAUnsentMessage = {
+  role: "unsent";
+  id: string;
+  createdAt: number;
+  text: string;
+  reason: TTAUnsentReason;
+  /** the voice session and the utterance's name in it (`v<n>`) */
+  voice?: { sessionId?: string; slug?: string };
+};
+
+export type TTAMessage =
+  | TTAUserMessage
+  | TTAAssistantMessage
+  | TTAUnsentMessage;
 
 export type TTAChat = {
   /** client-minted */
@@ -129,6 +173,7 @@ export type TTACanvasElement = {
 };
 
 export type TTAGenerateRequest = {
+  inputSource?: "composer" | "voice";
   chatId: string;
   /** the user message this generation answers (client-minted) */
   userMessageId: string;
@@ -142,12 +187,16 @@ export type TTAGenerateRequest = {
   canvas?: { elements: TTACanvasElement[] };
   prompt: string;
   images?: string[];
+  /** text attached to the prompt */
+  data?: TTAData[];
   /** prior prompts of the chat, oldest first */
   history: { prompt: string }[];
   /** let the model search the web */
   webSearch?: boolean;
   retry?: {
-    reason: "user_not_happy" | "generation_error";
+    /** `amended`: the user added to the request while it was being drawn,
+     * and the attempt was stopped for the whole of it */
+    reason: "user_not_happy" | "generation_error" | "amended";
     avoidSimilarity?: boolean;
     /** the assistant message this attempt replaces (kept as superseded) */
     replaces: string;
@@ -160,13 +209,21 @@ export type TTAGenerateRequest = {
 
 export type TTAStreamEvent =
   /** optional, before any content. `replace`: the result is a new drawing
-   * that replaces the base one (no shared ids to update in place) */
-  | { type: "start"; placement?: "update" | "replace" }
+   * that replaces the base one (no shared ids to update in place). `turn`:
+   * the number of the turn this generation belongs to */
+  | { type: "start"; placement?: "update" | "replace"; turn?: number }
   | { type: "label"; label: string }
   /** add or replace elements by skeleton id (order of first appearance =
    * z-order) */
   | { type: "upsert"; skeletons: TTASkeleton[] }
   | { type: "remove"; ids: string[] }
+  /** a follow-up: how far the old drawing has moved in the model's
+   * coordinates, sent before the elements it holds for, and for good at the
+   * end (the draft takes it back out, see `getFrameShift`) */
+  | { type: "shift"; dx: number; dy: number }
+  /** the result's elements in their final order (= z-order), when it differs
+   * from the order in which they first arrived */
+  | { type: "order"; ids: string[] }
   | { type: "meta"; chat?: TTAMeta; message?: TTAMeta }
   | { type: "quota"; quota: TTAQuota }
   | {
@@ -187,6 +244,19 @@ export interface TTATransport {
     request: TTAGenerateRequest,
     signal: AbortSignal,
   ): AsyncIterable<TTAStreamEvent>;
+  /**
+   * Optional: keeps a copy of an unsent message with the chat on the server
+   * (best effort). Returns at once with the chat meta to keep (e.g. a secret
+   * minted for a chat the server doesn't know yet); `sent` settles with the
+   * request.
+   */
+  saveUnsent?(request: {
+    chatId: string;
+    chatMeta: TTAMeta | undefined;
+    /** a chat the server doesn't have yet is created with it */
+    title?: string;
+    message: TTAUnsentMessage;
+  }): { chatMeta?: TTAMeta; sent: Promise<void> };
   /** Optional: drop server-held context of a deleted chat (best effort). */
   forgetChat?(opts: {
     chatId: string;

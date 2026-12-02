@@ -3,6 +3,7 @@ import { isDevEnv, randomId } from "@excalidraw/common";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { TTAChatWriter, chatFields } from "./chatWriter";
+import { TTA_MAX_DATA_CHARS, TTA_MAX_DATA_ITEMS } from "./types";
 import { toCanvasContext } from "./context";
 import { errorFromException, ttaError } from "./errors";
 import {
@@ -24,6 +25,7 @@ import type {
   TTAAssistantMessage,
   TTAChat,
   TTAChatSummary,
+  TTAData,
   TTAError,
   TTAGenerateRequest,
   TTAMessage,
@@ -33,10 +35,13 @@ import type {
   TTASkeleton,
   TTAStorage,
   TTATransport,
+  TTAUnsentMessage,
   TTAUserMessage,
 } from "./types";
 
 export type TTAComposerImage = { id: string; dataURL: string };
+/** attached text waiting in the input */
+export type TTAComposerData = TTAData & { id: string };
 
 /** a chat as the controller holds it: the summary always, `messages` once
  * loaded (chats load when opened) */
@@ -56,6 +61,11 @@ export type TTAState = {
     images: readonly TTAComposerImage[];
     /** sticky across sends; only ever on while web search is available */
     webSearch: boolean;
+    /** attached text, to go with the next prompt */
+    data: readonly TTAComposerData[];
+    /** the attached data being edited in the input, and the draft that was
+     * in the input before */
+    editing: { id: string; draft: string } | null;
   };
 };
 
@@ -138,6 +148,52 @@ const getTurnPrompt = (chat: TTAChat, assistantIndex: number) => {
   return null;
 };
 
+/**
+ * The number of the turn a message belongs to (`t<n>` within its chat; a
+ * prompt and its answers, retries included, share one): the one the server
+ * gave it, otherwise the turn's place among the chat's prompts. The server
+ * counts the same way, so chats from before it sent numbers have them too.
+ */
+export const getTurnNumber = (
+  messages: readonly TTAMessage[],
+  messageId: string,
+): number | null => {
+  let prompt = messages.findIndex((message) => message.id === messageId);
+  if (prompt === -1) {
+    return null;
+  }
+  while (prompt > 0 && messages[prompt].role !== "user") {
+    prompt--;
+  }
+  const hasPrompt = messages[prompt].role === "user";
+  let stored: number | undefined;
+  for (let i = hasPrompt ? prompt + 1 : prompt; i < messages.length; i++) {
+    const message = messages[i];
+    if (message.role !== "assistant") {
+      break;
+    }
+    stored = message.turn ?? stored;
+  }
+  if (stored !== undefined) {
+    return stored;
+  }
+  const position = messages
+    .slice(0, prompt + 1)
+    .filter((message) => message.role === "user").length;
+  return position || null;
+};
+
+/** attached text as a message keeps it and a request carries it */
+const toMessageData = (data: readonly TTAComposerData[]): TTAData[] =>
+  data.map(({ name, text }) => ({ ...(name ? { name } : {}), text }));
+
+const dataChars = (data: readonly TTAData[]) =>
+  data.reduce((sum, item) => sum + item.text.length, 0);
+
+/** whether a chat has had a prompt sent (not only things said unsent) */
+const hasPrompts = (chat: TTAChat) =>
+  chat.messages.some((message) => message.role === "user");
+
 const toTitle = (text: string) => {
   const title = text.trim().replace(/\s+/g, " ");
   return title.length > TITLE_MAX_LENGTH
@@ -190,10 +246,18 @@ export class TTAController {
     view: "chat",
     generation: null,
     quota: null,
-    composer: { text: "", images: [], webSearch: false },
+    composer: {
+      text: "",
+      images: [],
+      webSearch: false,
+      data: [],
+      editing: null,
+    },
   };
   private readonly listeners = new Set<() => void>();
   private inflight: Inflight | null = null;
+  /** the generation being stopped to start over with more (see `send`) */
+  private replacing: string | null = null;
   private readonly persistTimers = new Map<string, number>();
   /** saves to the current storage */
   private writer: TTAChatWriter;
@@ -466,6 +530,94 @@ export class TTAController {
       },
     });
 
+  // ---------------------------------------------------------------------------
+  // text attached to the next prompt
+
+  private setData(
+    update: (data: readonly TTAComposerData[]) => TTAComposerData[],
+  ) {
+    this.set({
+      composer: {
+        ...this.state.composer,
+        data: update(this.state.composer.data),
+      },
+    });
+  }
+
+  /**
+   * Attaches text (pasted, or a dropped file's) to the next prompt. False
+   * when it doesn't fit (a prompt's attached text has a limit).
+   */
+  addData = (text: string, name?: string): boolean => {
+    const { data } = this.state.composer;
+    if (
+      !text.trim() ||
+      data.length >= TTA_MAX_DATA_ITEMS ||
+      dataChars(data) + text.length > TTA_MAX_DATA_CHARS
+    ) {
+      return false;
+    }
+    this.setData((current) => [
+      ...current,
+      { id: randomId(), ...(name ? { name } : {}), text },
+    ]);
+    return true;
+  };
+
+  removeData = (id: string) => {
+    if (this.state.composer.editing?.id === id) {
+      this.finishDataEdit(false);
+    }
+    this.setData((current) => current.filter((item) => item.id !== id));
+  };
+
+  /** puts attached data in the input to be edited; the draft that is there
+   * comes back when the edit ends (`finishDataEdit`) */
+  editData = (id: string) => {
+    this.finishDataEdit(true);
+    const item = this.state.composer.data.find((item) => item.id === id);
+    if (!item) {
+      return;
+    }
+    this.set({
+      composer: {
+        ...this.state.composer,
+        text: item.text,
+        editing: { id, draft: this.state.composer.text },
+      },
+    });
+  };
+
+  /** ends the edit of attached data: it is attached again as it is in the
+   * input (emptied: removed), or as it was (`save: false`) */
+  finishDataEdit = (save: boolean) => {
+    const { editing, text } = this.state.composer;
+    if (!editing) {
+      return;
+    }
+    if (save) {
+      const others = this.state.composer.data.filter(
+        (item) => item.id !== editing.id,
+      );
+      // over the limit: it stays in the input, to be shortened
+      if (dataChars(others) + text.length > TTA_MAX_DATA_CHARS) {
+        return;
+      }
+      this.setData((current) =>
+        current.flatMap((item) =>
+          item.id !== editing.id
+            ? [item]
+            : text.trim()
+            ? [{ ...item, text }]
+            : [],
+        ),
+      );
+    }
+    this.set({
+      composer: { ...this.state.composer, text: editing.draft, editing: null },
+    });
+  };
+
   setView = (view: TTAState["view"]) => this.set({ view });
 
   newChat = () => this.set({ activeChatId: null, view: "chat" });
@@ -516,8 +668,9 @@ export class TTAController {
   /**
    * The chat's drawing on the canvas (tta_bible.md D17): elements whose id
    * one of the chat's results produced (superseded attempts included) and
-   * whose tag names one of its messages. Duplicates and pastes have new ids;
-   * the tag says which version is shown (undo restores it with the content).
+   * whose tag names one of its messages, or none of them any more (see
+   * `orphans`). Duplicates and pastes have new ids; the tag says which version
+   * is shown (undo restores it with the content).
    */
   private getDrawing(chat: TTAChat) {
     const ids = new Set<string>();
@@ -532,11 +685,23 @@ export class TTAController {
     }
     const members: ExcalidrawElement[] = [];
     const tags = new Set<string>();
+    /**
+     * The drawing's elements tagged with a turn the chat no longer has: the
+     * user took the turn back ("undo this turn") and then brought its canvas
+     * back with the editor's undo, or the canvas was saved before the chat
+     * was. Their ids still say whose they are (a chat's ids are its own).
+     */
+    const orphans: ExcalidrawElement[] = [];
     for (const element of this.app.scene.getNonDeletedElements()) {
+      if (!ids.has(element.id)) {
+        continue;
+      }
       const tag = element.customData?.[TTA_GENERATION_KEY];
-      if (ids.has(element.id) && messageIds.has(tag)) {
+      if (messageIds.has(tag)) {
         members.push(element);
         tags.add(tag);
+      } else {
+        orphans.push(element);
       }
     }
     // the shown version: the latest message the members are tagged with
@@ -546,7 +711,21 @@ export class TTAController {
         base = message;
       }
     }
-    return { members, base };
+    if (!base && orphans.length) {
+      // the latest version that has them, so the follow-up keeps its context
+      const orphanIds = new Set(orphans.map((element) => element.id));
+      for (const message of chat.messages) {
+        if (
+          isVisibleAssistant(message) &&
+          resultElementIds(message.result?.skeletons ?? []).some((id) =>
+            orphanIds.has(id),
+          )
+        ) {
+          base = message;
+        }
+      }
+    }
+    return { members: [...members, ...orphans], base };
   }
 
   /**
@@ -676,7 +855,7 @@ export class TTAController {
         }
       : null;
 
-  /** compact context snapshot for voice gatekeeper & selection-aware prompts */
+  /** what the voice gatekeeper is told about the conversation and the drawing */
   getVoiceContext = () => {
     const chat = this.getActiveChat();
     const recentPrompts = (chat?.messages ?? [])
@@ -691,7 +870,8 @@ export class TTAController {
         return null;
       }
       if (element.type === "text") {
-        return element.text.trim() || null;
+        // a container's text is its label, counted with the container
+        return element.containerId ? null : element.text.trim() || null;
       }
       const boundTextId = element.boundElements?.find(
         (bound) => bound.type === "text",
@@ -704,14 +884,12 @@ export class TTAController {
     };
 
     const canvasLabels: string[] = [];
-    const drawingIds = new Set<string>();
     const modelLabelId = chat ? `${chat.id}-model` : null;
     if (chat) {
       for (const el of this.getDrawing(chat).members) {
         if (el.id === modelLabelId) {
           continue;
         }
-        drawingIds.add(el.id);
         const label = labelOf(el);
         if (label && canvasLabels.length < 40) {
           canvasLabels.push(label);
@@ -719,31 +897,27 @@ export class TTAController {
       }
     }
 
-    const selectedIds = Object.keys(this.app.state.selectedElementIds).filter(
-      (id) => this.app.state.selectedElementIds[id] && id !== modelLabelId,
-    );
-    // Ignore automatic select-all of the entire generated drawing after commit;
-    // only surface selectedLabels when the user narrowed selection to a subset.
-    const isFullDrawingSelected =
-      drawingIds.size > 0 &&
-      selectedIds.length >= drawingIds.size &&
-      selectedIds.every((id) => drawingIds.has(id));
+    // what goes along with the next prompt: speech may refer to it
+    const images = this.state.composer.images.length;
+    const data = this.state.composer.data.map(({ name, text }) => ({
+      ...(name ? { name } : {}),
+      chars: text.length,
+      preview: text.slice(0, 300),
+    }));
 
-    const selectedLabels: string[] = [];
-    if (!isFullDrawingSelected) {
-      for (const id of selectedIds) {
-        const el = elementsMap.get(id);
-        if (!el) {
-          continue;
-        }
-        const label = labelOf(el) ?? el.type;
-        if (selectedLabels.length < 20) {
-          selectedLabels.push(label);
-        }
-      }
-    }
-
-    return { recentPrompts, canvasLabels, selectedLabels };
+    return {
+      chatId: this.state.activeChatId ?? undefined,
+      recentPrompts,
+      canvasLabels,
+      ...(images || data.length
+        ? {
+            attached: {
+              ...(images ? { images } : {}),
+              ...(data.length ? { data } : {}),
+            },
+          }
+        : {}),
+    };
   };
 
   private canGenerate() {
@@ -775,26 +949,112 @@ export class TTAController {
    * Sends the composer contents. A no-op (returning false, composer kept)
    * while a generation is in flight or the quota is exhausted.
    */
-  send = (): boolean =>
-    this.dispatchPrompt({
+  send = (): boolean => {
+    if (this.state.composer.editing) {
+      // the input holds attached data, not a prompt
+      this.finishDataEdit(true);
+      return false;
+    }
+    const running = this.inflight;
+    if (running && running.chatId === this.state.activeChatId) {
+      return this.amendRunning(running);
+    }
+    return this.dispatchPrompt({
       text: this.state.composer.text.trim(),
       images: this.state.composer.images.map((image) => image.dataURL),
+      data: toMessageData(this.state.composer.data),
       webSearch: this.state.composer.webSearch,
-      clearComposer: true,
+      clearComposer: "all",
+      inputSource: "composer",
     });
+  };
+
+  /**
+   * Something sent while the open chat's turn is being drawn is added to
+   * that turn's request: the attempt is stopped and the whole request goes
+   * out again in its place (letting it finish and following up would draw
+   * everything twice). What the attempt drew stays until the new one's first
+   * content replaces it.
+   */
+  private amendRunning(running: Inflight): boolean {
+    const { composer } = this.state;
+    const text = composer.text.trim();
+    const images = composer.images.map((image) => image.dataURL);
+    const data = toMessageData(composer.data);
+    if (!text && !images.length && !data.length) {
+      return false;
+    }
+    const turn = this.findAssistant(running.messageId);
+    const prompt = turn && getTurnPrompt(turn.chat, turn.index)?.message;
+    const all = [...(prompt?.data ?? []), ...data];
+    if (
+      all.length > TTA_MAX_DATA_ITEMS ||
+      dataChars(all) > TTA_MAX_DATA_CHARS
+    ) {
+      // more attached text than one prompt takes: it waits for the next
+      return false;
+    }
+    this.set({ composer: { ...composer, text: "", images: [], data: [] } });
+    this.replacing = running.messageId;
+    running.abort.abort();
+    void running.done.then(() => {
+      const sent = this.retry(running.messageId, {
+        amend: { text, images, data },
+      });
+      this.replacing = null;
+      if (!sent) {
+        // (the quota ran out, the chat was closed…): nothing of it is lost
+        const now = this.state.composer;
+        this.set({
+          composer: {
+            ...now,
+            text: [text, now.text].filter(Boolean).join("\n"),
+            images: [
+              ...composer.images,
+              ...now.images.filter((image) => !composer.images.includes(image)),
+            ],
+            data: [
+              ...composer.data,
+              ...now.data.filter((item) => !composer.data.includes(item)),
+            ],
+          },
+        });
+      }
+    });
+    return true;
+  }
+
+  /** whether a generation is being stopped to start over with what the user
+   * added (not a stop the user asked for) */
+  isBeingReplaced = (messageId: string) => this.replacing === messageId;
 
   /**
    * Sends a programmatic prompt (e.g. from voice mode) without disturbing any
    * draft text currently typed in the composer. Optional `displayText` keeps
    * chat bubbles clean when `prompt` carries extra framing (e.g. interrupt merge).
    */
-  sendPrompt = (prompt: string, opts?: { displayText?: string }): boolean =>
+  sendPrompt = (
+    prompt: string,
+    opts?: {
+      displayText?: string;
+      inputSource?: TTAGenerateRequest["inputSource"];
+      /** besides what is in the input (a replaced turn's own) */
+      images?: string[];
+      data?: TTAData[];
+    },
+  ): boolean =>
     this.dispatchPrompt({
       text: prompt.trim(),
       displayText: opts?.displayText?.trim(),
-      images: [],
+      // what is attached in the input goes with whatever is sent next
+      images: [
+        ...(opts?.images ?? []),
+        ...this.state.composer.images.map((image) => image.dataURL),
+      ],
+      data: [...(opts?.data ?? []), ...toMessageData(this.state.composer.data)],
       webSearch: this.state.composer.webSearch,
-      clearComposer: false,
+      clearComposer: "attached",
+      inputSource: opts?.inputSource,
     });
 
   /**
@@ -803,7 +1063,10 @@ export class TTAController {
    */
   interruptAndSend = async (
     prompt: string,
-    opts?: { displayText?: string },
+    opts?: {
+      displayText?: string;
+      inputSource?: TTAGenerateRequest["inputSource"];
+    },
   ): Promise<boolean> => {
     const running = this.inflight;
     if (running) {
@@ -813,13 +1076,48 @@ export class TTAController {
     return this.sendPrompt(prompt, opts);
   };
 
+  /**
+   * Sends `prompt` in place of the latest turn of the active chat: a running
+   * generation is stopped first, then the turn leaves the chat and the canvas
+   * as if it had never been sent. Voice uses it when a prompt turns out to
+   * have gone out before the user finished the sentence.
+   */
+  replaceLatestTurn = async (
+    prompt: string,
+    opts?: {
+      displayText?: string;
+      inputSource?: TTAGenerateRequest["inputSource"];
+    },
+  ): Promise<boolean> => {
+    const running = this.inflight;
+    if (running) {
+      running.abort.abort();
+      await running.done;
+    }
+    const chat = this.getActiveChat();
+    const latest = getLatestAssistant(chat);
+    // what the turn had attached is part of what was asked
+    const replaced =
+      chat && latest
+        ? getTurnPrompt(chat, chat.messages.indexOf(latest))?.message
+        : undefined;
+    if (latest) {
+      this.undoTurn(latest.id, { select: false, keepChat: true });
+    }
+    return this.sendPrompt(prompt, {
+      ...opts,
+      images: replaced?.images,
+      data: replaced?.data,
+    });
+  };
+
   /** Undoes the latest turn of the active chat (when idle). */
-  undoLatestTurn = (): boolean => {
+  undoLatestTurn = (opts?: { select?: boolean }): boolean => {
     const latest = getLatestAssistant(this.getActiveChat());
     if (!latest || this.inflight) {
       return false;
     }
-    this.undoTurn(latest.id);
+    this.undoTurn(latest.id, opts);
     return true;
   };
 
@@ -827,16 +1125,22 @@ export class TTAController {
     text,
     displayText,
     images,
+    data,
     webSearch,
     clearComposer,
+    inputSource,
   }: {
+    inputSource?: TTAGenerateRequest["inputSource"];
     text: string;
     displayText?: string;
     images: string[];
+    data: TTAData[];
     webSearch: boolean;
-    clearComposer: boolean;
+    /** what of the input went out with the prompt */
+    clearComposer: "all" | "attached";
   }): boolean {
-    if ((!text && !images.length) || !this.canGenerate()) {
+    // attached text alone is a request too: to draw it
+    if ((!text && !images.length && !data.length) || !this.canGenerate()) {
       return false;
     }
     if (this.getChat(this.state.activeChatId) && !this.getActiveChat()) {
@@ -844,25 +1148,19 @@ export class TTAController {
       return false;
     }
     const visibleText = displayText || text;
-    let chat = this.getActiveChat();
-    if (!chat) {
-      const createdAt = now();
-      chat = {
-        id: randomId(),
-        // empty for image-only prompts — the UI shows a localized fallback
-        title: toTitle(visibleText),
-        createdAt,
-        updatedAt: createdAt,
-        messages: [],
-      };
-      this.set({ chats: [chat, ...this.state.chats], activeChatId: chat.id });
-    }
+    // empty title for image-only prompts — the UI shows a localized fallback
+    const chat =
+      this.getActiveChat() ??
+      this.createActiveChat(
+        visibleText || data[0]?.name || data[0]?.text.trim() || "",
+      );
     const user: TTAUserMessage = {
       role: "user",
       id: randomId(),
       createdAt: now(),
       text: visibleText,
       ...(images.length ? { images } : {}),
+      ...(data.length ? { data } : {}),
       ...(webSearch ? { webSearch } : {}),
     };
     const assistant = this.newAssistant();
@@ -876,9 +1174,15 @@ export class TTAController {
       updatedAt: now(),
       messages: [...c.messages, user, assistant],
     }));
-    if (clearComposer) {
-      this.set({ composer: { text: "", images: [], webSearch } });
-    }
+    this.set({
+      composer: {
+        ...this.state.composer,
+        ...(clearComposer === "all" ? { text: "" } : {}),
+        images: [],
+        data: [],
+        webSearch,
+      },
+    });
     this.run(
       chat.id,
       assistant.id,
@@ -888,16 +1192,78 @@ export class TTAController {
         messageId: assistant.id,
         ...this.getBaseContext(drawing),
         prompt: text,
+        inputSource,
         ...(images.length ? { images } : {}),
+        ...(data.length ? { data } : {}),
         history,
         webSearch,
-        ...(!chat.messages.length && chat.title ? { title: chat.title } : {}),
+        // the chat's first prompt (what was said unsent before it doesn't
+        // count: the server may not have the chat yet)
+        ...(!hasPrompts(chat) && chat.title ? { title: chat.title } : {}),
         chatMeta: chat.meta,
       },
       drawing,
     );
     return true;
   }
+
+  /** a new chat, opened, for something said or sent (its title) */
+  private createActiveChat(text: string): TTAChat {
+    const createdAt = now();
+    const chat: TTAChat = {
+      id: randomId(),
+      title: toTitle(text),
+      createdAt,
+      updatedAt: createdAt,
+      messages: [],
+    };
+    this.set({ chats: [chat, ...this.state.chats], activeChatId: chat.id });
+    return chat;
+  }
+
+  /**
+   * Keeps in the active chat (a new one when none is open) what was said in
+   * voice mode but never sent, so it isn't lost; the server gets a copy when
+   * the transport keeps one. Returns the chat's id (null while the open chat
+   * is still loading: nothing is kept then).
+   */
+  saveUnsentPrompt = (
+    text: string,
+    opts: Pick<TTAUnsentMessage, "reason" | "voice">,
+  ): string | null => {
+    const trimmed = text.trim();
+    if (
+      !trimmed ||
+      (this.getChat(this.state.activeChatId) && !this.getActiveChat())
+    ) {
+      return null;
+    }
+    const chat = this.getActiveChat() ?? this.createActiveChat(trimmed);
+    const message: TTAUnsentMessage = {
+      role: "unsent",
+      id: randomId(),
+      createdAt: now(),
+      text: trimmed,
+      reason: opts.reason,
+      ...(opts.voice ? { voice: opts.voice } : {}),
+    };
+    const saved = this.transport.saveUnsent?.({
+      chatId: chat.id,
+      chatMeta: chat.meta,
+      ...(!hasPrompts(chat) && chat.title ? { title: chat.title } : {}),
+      message,
+    });
+    this.updateChat(chat.id, (c) => ({
+      ...c,
+      ...(saved?.chatMeta ? { meta: { ...c.meta, ...saved.chatMeta } } : {}),
+      updatedAt: now(),
+      messages: [...c.messages, message],
+    }));
+    saved?.sent.catch((error) =>
+      console.warn("[TTA] failed to keep an unsent prompt", error),
+    );
+    return chat.id;
+  };
 
   /**
    * Whether a turn has anything to send again. A host that doesn't keep
@@ -906,7 +1272,10 @@ export class TTAController {
   canRetry = (messageId: string): boolean => {
     const found = this.findAssistant(messageId);
     const prompt = found && getTurnPrompt(found.chat, found.index)?.message;
-    return Boolean(prompt && (prompt.text.trim() || prompt.images?.length));
+    return Boolean(
+      prompt &&
+        (prompt.text.trim() || prompt.images?.length || prompt.data?.length),
+    );
   };
 
   /**
@@ -915,7 +1284,13 @@ export class TTAController {
    * `superseded` — elements it drew can outlive it on the canvas, and undo
    * can bring its version back (tta_bible.md D17).
    */
-  retry = (messageId: string): boolean => {
+  retry = (
+    messageId: string,
+    opts?: {
+      /** what the user added to the request while it was being drawn */
+      amend?: { text: string; images: string[]; data: TTAData[] };
+    },
+  ): boolean => {
     const found = this.findAssistant(messageId);
     if (!found || !this.canGenerate() || !this.canRetry(messageId)) {
       return false;
@@ -929,7 +1304,19 @@ export class TTAController {
     ) {
       return false;
     }
-    const user = turn.message;
+    const amend = opts?.amend;
+    const user: TTAUserMessage = amend
+      ? {
+          ...turn.message,
+          text: [turn.message.text, amend.text].filter(Boolean).join("\n"),
+          ...(turn.message.images?.length || amend.images.length
+            ? { images: [...(turn.message.images ?? []), ...amend.images] }
+            : {}),
+          ...(turn.message.data?.length || amend.data.length
+            ? { data: [...(turn.message.data ?? []), ...amend.data] }
+            : {}),
+        }
+      : turn.message;
     const assistant = this.newAssistant();
     const history = chat.messages
       .slice(0, turn.index)
@@ -967,13 +1354,16 @@ export class TTAController {
         ...this.getBaseContext(drawing),
         prompt: user.text,
         ...(user.images ? { images: user.images } : {}),
+        ...(user.data?.length ? { data: user.data } : {}),
         history,
         webSearch,
-        retry: {
-          reason: regenerate ? "user_not_happy" : "generation_error",
-          avoidSimilarity: regenerate,
-          replaces: messageId,
-        },
+        retry: amend
+          ? { reason: "amended", replaces: messageId }
+          : {
+              reason: regenerate ? "user_not_happy" : "generation_error",
+              avoidSimilarity: regenerate,
+              replaces: messageId,
+            },
         chatMeta: chat.meta,
       },
       drawing,
@@ -988,9 +1378,18 @@ export class TTAController {
 
   /**
    * "Undo this turn" (latest turn only): the previous version of the drawing
-   * comes back in one undo step and the turn leaves the chat.
+   * comes back in one undo step and the turn leaves the chat. It comes back
+   * selected unless `select: false` (voice mode, where a selection is only
+   * in the way: then none of the drawing stays selected).
    */
-  undoTurn = (messageId: string) => {
+  undoTurn = (
+    messageId: string,
+    opts?: {
+      select?: boolean;
+      /** a chat left without turns stays (it is about to get a new one) */
+      keepChat?: boolean;
+    },
+  ) => {
     const found = this.findAssistant(messageId);
     if (!found || this.inflight) {
       return;
@@ -999,9 +1398,15 @@ export class TTAController {
     if (getLatestAssistant(chat)?.id !== messageId) {
       return;
     }
-    // the whole turn goes, superseded attempts included
+    // the whole turn goes, superseded attempts included; what was said
+    // unsent meanwhile stays
     const turnStart = getTurnPrompt(chat, index)?.index ?? index;
-    const remaining = chat.messages.slice(0, turnStart);
+    const remaining = [
+      ...chat.messages.slice(0, turnStart),
+      ...chat.messages
+        .slice(turnStart)
+        .filter((message) => message.role === "unsent"),
+    ];
     const previous = getLatestResultIn(remaining);
     const drawing = this.getDrawing(chat);
     const draft = new CanvasDraft(this.app, previous?.id ?? randomId(), {
@@ -1010,10 +1415,10 @@ export class TTAController {
     });
     draft.commit(previous?.result?.skeletons ?? [], {
       complete: true,
-      select: Boolean(previous),
+      select: opts?.select === false ? "clear" : Boolean(previous),
     });
 
-    if (!remaining.length) {
+    if (!remaining.length && !opts?.keepChat) {
       this.deleteChat(chat.id);
       return;
     }
@@ -1110,9 +1515,19 @@ export class TTAController {
           break;
         }
         switch (event.type) {
-          case "start":
+          case "start": {
             draft.setPlacement(event.placement ?? "update");
+            const { turn } = event;
+            if (turn !== undefined) {
+              this.updateAssistant(
+                chatId,
+                messageId,
+                (message) => ({ ...message, turn }),
+                false,
+              );
+            }
             break;
+          }
           case "label":
             this.updateAssistant(
               chatId,
@@ -1136,6 +1551,29 @@ export class TTAController {
             event.ids.forEach((id) => current.delete(id));
             onContent();
             break;
+          case "shift":
+            draft.setFrameShift(event);
+            break;
+          case "order": {
+            // restack in the final order; anything it doesn't name keeps its
+            // place after them
+            const restacked = new Map<string, TTASkeleton>();
+            for (const id of event.ids) {
+              const skeleton = current.get(id);
+              if (skeleton) {
+                restacked.set(id, skeleton);
+              }
+            }
+            for (const [id, skeleton] of current) {
+              if (!restacked.has(id)) {
+                restacked.set(id, skeleton);
+              }
+            }
+            current.clear();
+            restacked.forEach((skeleton, id) => current.set(id, skeleton));
+            onContent();
+            break;
+          }
           case "meta":
             this.applyMeta(chatId, messageId, event);
             break;
@@ -1172,6 +1610,9 @@ export class TTAController {
     const elapsedMs = now() - startedAt;
     const skeletons = snapshot();
     const hadBaseline = draft.hasBaseline;
+    // a spoken turn leaves its drawing unselected: selection handles on what
+    // the user is looking at (and Delete armed on it) are only in the way
+    const spoken = request.inputSource === "voice";
     let kept = false;
     try {
       if (outcome?.kind === "done" && skeletons.length) {
@@ -1180,12 +1621,15 @@ export class TTAController {
           outcome.model && isDevEnv()
             ? withModelLabel(skeletons, outcome.model, `${chatId}-model`)
             : skeletons,
-          { complete: true, select: true },
+          { complete: true, select: spoken ? "clear" : true },
         );
       } else if (outcome?.kind === "done") {
         draft.revert();
       } else {
-        kept = draft.commit(null, { complete: false, select: false });
+        kept = draft.commit(null, {
+          complete: false,
+          select: spoken ? "clear" : false,
+        });
       }
     } catch (error) {
       // e.g. the editor unmounted mid-generation

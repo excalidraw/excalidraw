@@ -22,8 +22,15 @@ import { Thumb } from "./Thumb";
 
 import type { TTAController } from "../core/controller";
 import type { TTAAssistantMessage } from "../core/types";
+import type { ReactNode } from "react";
 
-const StreamingCard = ({ message }: { message: TTAAssistantMessage }) => {
+const StreamingCard = ({
+  message,
+  turnSlug,
+}: {
+  message: TTAAssistantMessage;
+  turnSlug?: ReactNode;
+}) => {
   const { t } = useI18n();
   const now = useNow(true);
   if (message.status.kind !== "streaming") {
@@ -33,6 +40,7 @@ const StreamingCard = ({ message }: { message: TTAAssistantMessage }) => {
   return (
     <div className="tta-card tta-card--streaming">
       <div className="tta-progress" />
+      {turnSlug}
       <div className="tta-card__row" aria-live="polite">
         <span className="tta-spinner" aria-hidden />
         <span className="tta-card__label">
@@ -61,6 +69,7 @@ export const ResultCard = ({
   isBusy,
   isQuotaExhausted,
   webSearch,
+  turnSlug,
 }: {
   controller: TTAController;
   message: TTAAssistantMessage;
@@ -69,6 +78,8 @@ export const ResultCard = ({
   isQuotaExhausted: boolean;
   /** the prompt was sent with web search on */
   webSearch: boolean;
+  /** development only */
+  turnSlug?: ReactNode;
 }) => {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -82,7 +93,7 @@ export const ResultCard = ({
   }, [controller, message.id, status.kind]);
 
   if (status.kind === "streaming") {
-    return <StreamingCard message={message} />;
+    return <StreamingCard message={message} turnSlug={turnSlug} />;
   }
 
   const hasResult = Boolean(message.result?.skeletons.length);
@@ -155,6 +166,7 @@ export const ResultCard = ({
 
   return (
     <div className={clsx("tta-card", { "is-error": failed })}>
+      {turnSlug}
       {hasResult && (
         <div
           className="tta-card__preview"
