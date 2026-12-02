@@ -1,9 +1,9 @@
 import {
-  CaptureUpdateAction,
   getCommonBounds,
   syncMovedIndices,
   withoutDraftMarker,
 } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 import {
   TTA_DRAFT_KEY,
   arrayToMap,

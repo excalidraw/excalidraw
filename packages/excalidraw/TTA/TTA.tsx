@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { AI_SIDEBAR_TAB, DEFAULT_SIDEBAR, isDevEnv } from "@excalidraw/common";
 
-import { useApp, useEditorInterface } from "../components/App";
+import { useApp, useEditorInterface } from "../components/App.context";
 import { DefaultSidebar } from "../components/DefaultSidebar";
 import { MagicIcon } from "../components/icons";
 import { Sidebar } from "../components/Sidebar/Sidebar";

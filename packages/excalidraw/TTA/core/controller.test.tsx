@@ -1,11 +1,8 @@
 import React from "react";
 import { vi } from "vitest";
 
-import {
-  CaptureUpdateAction,
-  newElementWith,
-  validateFractionalIndices,
-} from "@excalidraw/element";
+import { newElementWith, validateFractionalIndices } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { Excalidraw } from "../../index";
 import { serializeAsJSON } from "../../data/json";
