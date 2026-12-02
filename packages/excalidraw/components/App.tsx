@@ -8768,10 +8768,14 @@ class App extends React.Component<AppProps, AppState> {
       | "rectangle"
       | "stickynote"
       | "diamond"
+      | "hexagon"
       | "ellipse"
       | "iframe"
       | "embeddable",
   ) {
+    if (elementType === "hexagon") {
+      return null;
+    }
     return this.state.currentItemRoundness === "round"
       ? {
           type: isUsingAdaptiveRadius(elementType)

@@ -335,6 +335,7 @@
     "image": "Insert image",
     "rectangle": "Rectangle",
     "diamond": "Diamond",
+    "hexagon": "Hexagon",
     "ellipse": "Ellipse",
     "arrow": "Arrow",
     "line": "Line",
@@ -364,6 +365,7 @@
   "element": {
     "rectangle": "Rectangle",
     "diamond": "Diamond",
+    "hexagon": "Hexagon",
     "ellipse": "Ellipse",
     "arrow": "Arrow",
     "line": "Line",
