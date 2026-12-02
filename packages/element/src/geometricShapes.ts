@@ -34,11 +34,14 @@ import {
   type LocalPoint,
 } from "@excalidraw/math";
 
+import { getHexagonVertices } from "./hexagon";
+
 import type { Curve, LineSegment, Polygon, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
+  ExcalidrawHexagonElement,
   ExcalidrawEllipseElement,
   ExcalidrawEmbeddableElement,
   ExcalidrawFrameLikeElement,
@@ -104,6 +107,7 @@ type RectangularElement =
   | ExcalidrawRectangleElement
   | ExcalidrawStickyNoteElement
   | ExcalidrawDiamondElement
+  | ExcalidrawHexagonElement
   | ExcalidrawFrameLikeElement
   | ExcalidrawEmbeddableElement
   | ExcalidrawImageElement
@@ -130,6 +134,12 @@ export const getPolygonShape = <Point extends GlobalPoint | LocalPoint>(
       pointRotateRads(pointFrom(x + width, cy), center, angle),
       pointRotateRads(pointFrom(cx, y + height), center, angle),
       pointRotateRads(pointFrom(x, cy), center, angle),
+    );
+  } else if (element.type === "hexagon") {
+    data = polygon(
+      ...getHexagonVertices(element).map((v) =>
+        pointRotateRads(pointFrom<Point>(v[0], v[1]), center, angle),
+      ),
     );
   } else {
     data = polygon(

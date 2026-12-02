@@ -31,6 +31,7 @@ import type {
 } from "@excalidraw/math";
 import type { Mutable } from "@excalidraw/common/utility-types";
 
+import { getHexagonVertices } from "./hexagon";
 import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
 import { ELBOW_ARROW_CORNER_RADIUS, generateRoughOptions } from "./shape";
@@ -228,6 +229,16 @@ export class ElementBounds {
       const maxX = Math.max(x11, x12, x22, x21);
       const maxY = Math.max(y11, y12, y22, y21);
       bounds = [minX, minY, maxX, maxY];
+    } else if (element.type === "hexagon") {
+      const rotated = getHexagonVertices(element).map((v) =>
+        pointRotateRads(v, pointFrom(cx, cy), element.angle),
+      );
+      bounds = [
+        Math.min(...rotated.map((v) => v[0])),
+        Math.min(...rotated.map((v) => v[1])),
+        Math.max(...rotated.map((v) => v[0])),
+        Math.max(...rotated.map((v) => v[1])),
+      ];
     } else if (element.type === "ellipse") {
       const w = (x2 - x1) / 2;
       const h = (y2 - y1) / 2;
@@ -394,6 +405,13 @@ export const getElementLineSegments = (
     const rotatedSides = getRotatedSides(sides, center, element.angle);
 
     return [...rotatedSides, ...cornerSegments];
+  } else if (element.type === "hexagon") {
+    const rotated = getHexagonVertices(element).map((v) =>
+      pointRotateRads(v, center, element.angle),
+    );
+    return rotated.map((v, i) =>
+      lineSegment(v, rotated[(i + 1) % rotated.length]),
+    );
   } else if (shape.type === "polygon") {
     if (isTextElement(element)) {
       const container = getContainerElement(element, elementsMap);
