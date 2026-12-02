@@ -9,6 +9,8 @@ body,
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  /* left: 50% caps the shrink-to-fit width at half the viewport */
+  width: max-content;
   z-index: var(--zIndex-layerUI);
   display: flex;
   align-items: center;
@@ -73,4 +75,11 @@ body,
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* a floated legend is laid out as regular content, so it sits in the row */
+.bar legend {
+  float: left;
+  padding: 0 4px;
+  color: #888;
 }
