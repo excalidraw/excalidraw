@@ -346,7 +346,6 @@ import { fileOpen } from "../data/filesystem";
 import {
   showHyperlinkTooltip,
   hideHyperlinkToolip,
-  Hyperlink,
 } from "../components/hyperlink/Hyperlink";
 
 import {
@@ -370,7 +369,6 @@ import {
   type SetViewportOptions,
   getViewportForZoomWithScrollConstraints,
 } from "../viewport";
-import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
@@ -399,9 +397,7 @@ import {
 
 import { TOGGLE_TOOLS } from "../tools";
 
-import ConvertElementTypePopup, {
-  convertElementTypes,
-} from "./ConvertElementTypePopup";
+import { convertElementTypes } from "./ConvertElementTypePopup";
 
 import { activeConfirmDialogAtom } from "./ActiveConfirmDialog";
 import { AppArrowText } from "./App.arrowText";
@@ -421,12 +417,9 @@ import { AppViewport, RIGHT_SIDEBAR_WIDTH } from "./App.viewport";
 import { AppWheel } from "./App.wheel";
 import { AppSelectionTool } from "./App.selectionTool";
 import { AppWrap } from "./App.wrap";
-import { ContextMenu, CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
+import { CONTEXT_MENU_SEPARATOR } from "./ContextMenu";
 import { activeEyeDropperAtom } from "./EyeDropper";
-import { FileDropOverlay } from "./FileDropOverlay";
-import { ViewportStatusBorder } from "./ViewportStatusFrame/ViewportStatusFrame";
 import LayerUI from "./LayerUI";
-import { ElementCanvasButton } from "./MagicButton";
 import { SVGLayer } from "./SVGLayer";
 import { searchItemInFocusAtom } from "./SearchMenu";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
@@ -435,13 +428,11 @@ import { StaticCanvas, InteractiveCanvas } from "./canvases";
 import NewElementCanvas from "./canvases/NewElementCanvas";
 import { isPointHittingLink } from "./hyperlink/helpers";
 import { AppHost } from "./App.host";
-import { CursorHint, CursorHints } from "./CursorHint";
-import { MagicIcon, copyIcon, fullscreenIcon } from "./icons";
+import { CanvasOverlays } from "./CanvasOverlays";
+import { CursorHints } from "./CursorHint";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import { findShapeByKey } from "./Tools";
-
-import UnlockPopup from "./UnlockPopup";
 
 import {
   AppContext,
@@ -2352,11 +2343,6 @@ class App extends React.Component<AppProps, AppState> {
             // technically we can just test on this once we make it more safe
             this.state.cursorButton === "down");
 
-    const firstSelectedElement = selectedElements[0];
-
-    const showShapeSwitchPanel =
-      editorJotaiStore.get(convertElementTypePopupAtom)?.type === "panel";
-
     return (
       <div
         translate="no"
@@ -2489,118 +2475,6 @@ class App extends React.Component<AppProps, AppState> {
                                 this.drawShape.trail,
                               ]}
                             />
-                            {this.isDefaultUIEnabled() && <CursorHint />}
-                            {this.isDefaultUIEnabled() &&
-                              this.isInteractionEnabled() &&
-                              !this.state.viewModeEnabled && (
-                                <FileDropOverlay />
-                              )}
-                            {this.isDefaultUIEnabled() &&
-                              selectedElements.length === 1 &&
-                              this.state.openDialog?.name !==
-                                "elementLinkSelector" &&
-                              this.state.showHyperlinkPopup && (
-                                <Hyperlink
-                                  key={firstSelectedElement.id}
-                                  element={firstSelectedElement}
-                                  scene={this.scene}
-                                  setAppState={this.setAppState}
-                                  onLinkOpen={this.props.onLinkOpen}
-                                  setToast={this.setToast}
-                                  updateEmbedValidationStatus={
-                                    this.updateEmbedValidationStatus
-                                  }
-                                />
-                              )}
-                            {this.isDefaultUIEnabled() &&
-                              this.props.aiEnabled !== false &&
-                              selectedElements.length === 1 &&
-                              isMagicFrameElement(firstSelectedElement) && (
-                                <ElementCanvasButtons
-                                  element={firstSelectedElement}
-                                  elementsMap={renderableElementsMap}
-                                >
-                                  <ElementCanvasButton
-                                    title={t("labels.convertToCode")}
-                                    icon={MagicIcon}
-                                    checked={false}
-                                    onChange={() =>
-                                      this.onMagicFrameGenerate(
-                                        firstSelectedElement,
-                                        "button",
-                                      )
-                                    }
-                                  />
-                                </ElementCanvasButtons>
-                              )}
-                            {this.isDefaultUIEnabled() &&
-                              selectedElements.length === 1 &&
-                              isIframeElement(firstSelectedElement) &&
-                              firstSelectedElement.customData?.generationData
-                                ?.status === "done" && (
-                                <ElementCanvasButtons
-                                  element={firstSelectedElement}
-                                  elementsMap={renderableElementsMap}
-                                >
-                                  <ElementCanvasButton
-                                    title={t("labels.copySource")}
-                                    icon={copyIcon}
-                                    checked={false}
-                                    onChange={() =>
-                                      this.onIframeSrcCopy(firstSelectedElement)
-                                    }
-                                  />
-                                  <ElementCanvasButton
-                                    title="Enter fullscreen"
-                                    icon={fullscreenIcon}
-                                    checked={false}
-                                    onChange={() => {
-                                      const iframe =
-                                        this.getHTMLIFrameElement(
-                                          firstSelectedElement,
-                                        );
-                                      if (iframe) {
-                                        try {
-                                          iframe.requestFullscreen();
-                                          this.setState({
-                                            activeEmbeddable: {
-                                              element: firstSelectedElement,
-                                              state: "active",
-                                            },
-                                            selectedElementIds: {
-                                              [firstSelectedElement.id]: true,
-                                            },
-                                            newElement: null,
-                                            selectionElement: null,
-                                          });
-                                        } catch (err: any) {
-                                          console.warn(err);
-                                          this.setState({
-                                            errorMessage:
-                                              "Couldn't enter fullscreen",
-                                          });
-                                        }
-                                      }
-                                    }}
-                                  />
-                                </ElementCanvasButtons>
-                              )}
-
-                            {this.isDefaultUIEnabled() &&
-                              this.state.contextMenu && (
-                                <ContextMenu
-                                  items={this.state.contextMenu.items}
-                                  top={this.state.contextMenu.top}
-                                  left={this.state.contextMenu.left}
-                                  actionManager={this.actionManager}
-                                  onClose={(callback) => {
-                                    this.setState({ contextMenu: null }, () => {
-                                      this.focusContainer();
-                                      callback?.();
-                                    });
-                                  }}
-                                />
-                              )}
                             <StaticCanvas
                               canvas={this.canvas}
                               rc={this.rc}
@@ -2709,24 +2583,24 @@ class App extends React.Component<AppProps, AppState> {
                               onPointerDown={this.handleCanvasPointerDown}
                               onDoubleClick={this.handleCanvasDoubleClick}
                             />
-                            {this.props.viewportStatusFrame?.border &&
-                              this.editorInterface.formFactor === "phone" && (
-                                <ViewportStatusBorder
-                                  border={this.props.viewportStatusFrame.border}
-                                />
-                              )}
                             {this.renderFrameNames()}
-                            {this.isDefaultUIEnabled() &&
-                              this.state.activeLockedId && (
-                                <UnlockPopup
-                                  app={this}
-                                  activeLockedId={this.state.activeLockedId}
-                                />
-                              )}
-                            {this.isDefaultUIEnabled() &&
-                              showShapeSwitchPanel && (
-                                <ConvertElementTypePopup app={this} />
-                              )}
+                            <CanvasOverlays
+                              app={this}
+                              selectedElements={selectedElements}
+                              elementsMap={renderableElementsMap}
+                              onMagicFrameGenerate={(magicFrame) =>
+                                this.onMagicFrameGenerate(magicFrame, "button")
+                              }
+                              onIframeSrcCopy={(element) =>
+                                this.onIframeSrcCopy(element)
+                              }
+                              onIframeFullscreen={(element) =>
+                                this.onIframeFullscreen(element)
+                              }
+                              updateEmbedValidationStatus={
+                                this.updateEmbedValidationStatus
+                              }
+                            />
                           </ExcalidrawActionManagerContext.Provider>
                           {this.renderEmbeddables()}
                         </ExcalidrawElementsContext.Provider>
@@ -2983,6 +2857,31 @@ class App extends React.Component<AppProps, AppState> {
           message: error.message || "Unknown error during generation",
         },
       });
+    }
+  }
+
+  private onIframeFullscreen(element: NonDeleted<ExcalidrawIframeElement>) {
+    const iframe = this.getHTMLIFrameElement(element);
+    if (iframe) {
+      try {
+        iframe.requestFullscreen();
+        this.setState({
+          activeEmbeddable: {
+            element,
+            state: "active",
+          },
+          selectedElementIds: {
+            [element.id]: true,
+          },
+          newElement: null,
+          selectionElement: null,
+        });
+      } catch (err: any) {
+        console.warn(err);
+        this.setState({
+          errorMessage: "Couldn't enter fullscreen",
+        });
+      }
     }
   }
 
