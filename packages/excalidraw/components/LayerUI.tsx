@@ -805,7 +805,10 @@ const LayerUI = ({
       {/* ------------------------------------------------------------------ */}
 
       {defaultUIEnabled && appState.isLoading && <LoadingMessage delay={250} />}
-      {defaultUIEnabled && <BraveMeasureTextErrorDialog />}
+      {/* shares the error dialog slot: waits while another error is shown */}
+      {defaultUIEnabled && !appState.errorMessage && (
+        <BraveMeasureTextErrorDialog />
+      )}
       {defaultUIEnabled && appState.errorMessage && (
         <ErrorDialog onClose={() => setAppState({ errorMessage: null })}>
           {appState.errorMessage}
