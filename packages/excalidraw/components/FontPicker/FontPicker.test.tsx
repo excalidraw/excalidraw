@@ -2,11 +2,8 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 import { FONT_FAMILY, KEYS } from "@excalidraw/common";
-import {
-  CaptureUpdateAction,
-  Scene,
-  updateStickyNoteLayout,
-} from "@excalidraw/element";
+import { Scene, updateStickyNoteLayout } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { FontMetadata } from "@excalidraw/common";
 import type {

@@ -8,18 +8,18 @@ import React, {
 
 import {
   applyDarkModeFilter,
-  DEFAULT_IMAGE_OPTIONS,
-  DEFAULT_UI_OPTIONS,
   getStrokeWidthByKey,
   isShallowEqual,
 } from "@excalidraw/common";
 
-import App, {
+import App from "./components/App";
+import {
   ExcalidrawAPIContext,
   ExcalidrawAPISetContext,
-} from "./components/App";
+} from "./components/App.context";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
+import { Region } from "./components/regions/Region";
 import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
@@ -34,6 +34,8 @@ import polyfill from "./polyfill";
 import "./css/app.scss";
 import "./css/styles.scss";
 import "./fonts/fonts.css";
+
+import { DEFAULT_IMAGE_OPTIONS, DEFAULT_UI_OPTIONS } from "./appState";
 
 import type {
   AppProps,
@@ -481,13 +483,28 @@ export {
   bumpVersion,
 } from "@excalidraw/element";
 
-export { CaptureUpdateAction } from "@excalidraw/element";
+// the history classes the editor's props and API take or hand out
+// (`onIncrement`, `applyDeltas`), so hosts don't need their own dependency on
+// `@excalidraw/history`
+export {
+  CaptureUpdateAction,
+  StoreIncrement,
+  DurableIncrement,
+  EphemeralIncrement,
+  StoreDelta,
+} from "@excalidraw/history";
 
 export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";
 export { Footer };
+export { Region };
+export type {
+  RegionArea,
+  RegionItemCollapse,
+  RegionItemRenderState,
+} from "./components/regions/RegionRegistry";
 export { MainMenu };
 export { Ellipsify } from "./components/Ellipsify";
 export {
@@ -495,7 +512,7 @@ export {
   useStylesPanelMode,
   useExcalidrawAPI,
   ExcalidrawAPIContext,
-} from "./components/App";
+} from "./components/App.context";
 
 export { WelcomeScreen };
 export { LiveCollaborationTrigger };

@@ -23,11 +23,11 @@ import {
   randomId,
 } from "@excalidraw/common";
 
-import "@excalidraw/utils/test-utils";
+import { StoreDelta } from "@excalidraw/history";
 
-import { ElementsDelta, AppStateDelta } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
-import { CaptureUpdateAction, StoreDelta } from "@excalidraw/element";
+import { ElementsDelta, AppStateDelta } from "@excalidraw/history";
 
 import type { LocalPoint, Radians } from "@excalidraw/math";
 
@@ -69,7 +69,6 @@ import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { getTextEditor } from "./queries/dom";
 import { INITIALIZED_IMAGE_PROPS } from "./helpers/constants";
 import {
-  GlobalTestState,
   act,
   assertSelectedElements,
   render,
@@ -78,6 +77,7 @@ import {
   checkpointHistory,
   unmountComponent,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 import { setupImageTest as _setupImageTest } from "./image.test";
 
 import type { AppState } from "../types";

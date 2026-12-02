@@ -1,5 +1,3 @@
-import type { ExcalidrawTextElement } from "@excalidraw/element/types";
-
 import {
   DEFAULT_FONT_FAMILY,
   FONT_FAMILY,
@@ -8,6 +6,8 @@ import {
 } from "./constants";
 
 import type { CustomFontFamily, FontFamily } from "./constants";
+
+import type { UnitlessLineHeight } from "./types";
 
 /**
  * Encapsulates font metrics with additional font metadata.
@@ -195,8 +195,8 @@ export const LOCAL_FONT_PROTOCOL = "local:";
  * Calculates vertical offset for a text with alphabetic baseline.
  */
 export const getVerticalOffset = (
-  fontFamily: ExcalidrawTextElement["fontFamily"],
-  fontSize: ExcalidrawTextElement["fontSize"],
+  fontFamily: FontFamily,
+  fontSize: number,
   lineHeightPx: number,
 ) => {
   const { unitsPerEm, ascender, descender } =
@@ -216,7 +216,7 @@ export const getVerticalOffset = (
 export const getLineHeight = (fontFamily: FontFamily) => {
   const { lineHeight } = getFontMetadata(fontFamily).metrics;
 
-  return lineHeight as ExcalidrawTextElement["lineHeight"];
+  return lineHeight as UnitlessLineHeight;
 };
 
 /**
@@ -235,9 +235,10 @@ export const getLineHeight = (fontFamily: FontFamily) => {
  * the faces are still arriving is corrected along with the baked-in ones, and
  * a scene which never observes a load keeps its stored values.
  */
-export const reconcileLineHeight = (
-  element: Pick<ExcalidrawTextElement, "fontFamily" | "lineHeight">,
-): ExcalidrawTextElement["lineHeight"] | null => {
+export const reconcileLineHeight = (element: {
+  fontFamily: FontFamily;
+  lineHeight: UnitlessLineHeight;
+}): UnitlessLineHeight | null => {
   if (
     !isCustomFontFamily(element.fontFamily) ||
     !isFontMetadataAvailable(element.fontFamily)

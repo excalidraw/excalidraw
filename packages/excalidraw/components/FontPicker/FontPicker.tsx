@@ -21,7 +21,7 @@ import type { FontFamily } from "@excalidraw/common";
 
 import { Fonts } from "../../fonts";
 import { t } from "../../i18n";
-import { useApp, useAppProps } from "../App";
+import { useApp, useAppProps } from "../App.context";
 import { ButtonSeparator } from "../ButtonSeparator";
 import {
   FontFamilyCodeIcon,

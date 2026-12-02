@@ -1,4 +1,9 @@
 .excalidraw {
+  // (the styles panel's region stops above height + gap, see
+  // `.exc-regions--minimap` in styles.scss)
+  --minimap-height: 140px;
+  --minimap-gap: 12px;
+
   .minimap {
     --minimap-element-color: var(--color-gray-40);
     // (drawn translucent, unless the viewport is small)
@@ -6,13 +11,12 @@
 
     // floats above the canvas actions (zoom, undo/redo), without affecting
     // the footer layout
-    // (height + gap are accounted for in MINIMAP_RESERVED_HEIGHT)
     position: absolute;
-    bottom: calc(100% + 12px);
+    bottom: calc(100% + var(--minimap-gap));
     inset-inline-start: 0;
     box-sizing: border-box;
     width: 200px;
-    height: 140px;
+    height: var(--minimap-height);
     overflow: hidden;
 
     background-color: var(--island-bg-color);
