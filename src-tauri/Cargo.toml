@@ -1,0 +1,28 @@
+[package]
+name = "excalibrrr"
+version = "0.1.0"
+description = "An unofficial native desktop fork of Excalidraw"
+authors = ["Excalibrrr contributors"]
+license = "MIT"
+repository = "https://github.com/douglassimoes/excalibrrr"
+edition = "2024"
+rust-version = "1.90"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.4", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.12.5", features = [] }
+tauri-plugin-log = "2"
+base64 = "0.23.1"
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
