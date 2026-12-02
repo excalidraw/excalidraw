@@ -16,6 +16,8 @@ import {
   useSelection,
 } from "../index";
 
+import { actionZoomIn } from "../actions";
+
 import { API } from "./helpers/api";
 import { act, fireEvent, render, screen, unmountComponent } from "./test-utils";
 
@@ -239,6 +241,78 @@ describe("<ActionControl>", () => {
     fireEvent.click(screen.getByTestId("host-panel-button"));
     expect(perform).toHaveBeenCalledTimes(1);
     expect(perform.mock.calls[0]).toContain(1);
+  });
+
+  describe("host action reusing a built-in name", () => {
+    const HostZoomIn = () => <button data-testid="host-zoom-in" />;
+
+    const renderWithHostZoomIn = async (
+      wrap: (children: React.ReactNode) => React.ReactNode = (children) =>
+        children,
+    ) => {
+      const apiPromise = resolvablePromise<ExcalidrawImperativeAPI>();
+      await render(
+        <>
+          {wrap(
+            <Excalidraw
+              onExcalidrawAPI={(api) => apiPromise.resolve(api as any)}
+            >
+              <div data-testid="host-slot">
+                <ActionControl name="zoomIn" />
+              </div>
+            </Excalidraw>,
+          )}
+        </>,
+      );
+      const excalidrawAPI = await apiPromise;
+      act(() => {
+        excalidrawAPI.registerAction({
+          ...actionZoomIn,
+          PanelComponent: HostZoomIn,
+        });
+      });
+    };
+
+    const hostSlot = () => screen.getByTestId("host-slot");
+
+    it("renders the default control for the built-in action", async () => {
+      await render(
+        <Excalidraw>
+          <div data-testid="host-slot">
+            <ActionControl name="zoomIn" />
+          </div>
+        </Excalidraw>,
+      );
+
+      expect(hostSlot().querySelector(".zoom-in-button")).not.toBeNull();
+    });
+
+    it("renders the host action's PanelComponent without a provider", async () => {
+      await renderWithHostZoomIn();
+
+      expect(
+        hostSlot().querySelector("[data-testid='host-zoom-in']"),
+      ).not.toBeNull();
+      expect(hostSlot().querySelector(".zoom-in-button")).toBeNull();
+    });
+
+    it("renders the control a provider sets over the PanelComponent", async () => {
+      const controls = {
+        zoomIn: () => <button data-testid="provider-zoom-in" />,
+      };
+
+      await renderWithHostZoomIn((children) => (
+        <ActionControlsProvider controls={controls}>
+          {children}
+        </ActionControlsProvider>
+      ));
+
+      expect(
+        hostSlot().querySelector("[data-testid='provider-zoom-in']"),
+      ).not.toBeNull();
+      expect(screen.queryByTestId("host-zoom-in")).toBeNull();
+      expect(hostSlot().querySelector(".zoom-in-button")).toBeNull();
+    });
   });
 
   it("renders nothing for actions the host turned off", async () => {
