@@ -102,7 +102,6 @@ const isSameCommand = (
 const SELECTION_COMMANDS = new Set<BuiltinActionName>([
   "cut",
   "copy",
-  "deleteSelectedElements",
   "copyStyles",
   "pasteStyles",
   "bringToFront",

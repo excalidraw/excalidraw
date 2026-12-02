@@ -1,7 +1,8 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { resolvablePromise } from "@excalidraw/common";
+import { arrayToMap, resolvablePromise } from "@excalidraw/common";
+import { LinearElementEditor } from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import {
@@ -111,6 +112,43 @@ describe("public headless API", () => {
       true,
     );
     expect(text("can-undo")).toBe("true");
+  });
+
+  it("enables deleting only with a selection", async () => {
+    const DeleteButton = () => {
+      const command = useCommand("deleteSelectedElements");
+      return (
+        <span data-testid="delete-enabled">{String(command.enabled)}</span>
+      );
+    };
+
+    await render(
+      <Excalidraw>
+        <DeleteButton />
+      </Excalidraw>,
+    );
+    expect(text("delete-enabled")).toBe("false");
+
+    selectTwoRectangles();
+    expect(text("delete-enabled")).toBe("true");
+
+    act(() => {
+      API.setSelectedElements([]);
+    });
+    expect(text("delete-enabled")).toBe("false");
+
+    // editing a line's points deletes points, whatever the selection
+    const line = API.createElement({ type: "line" });
+    act(() => {
+      API.setElements([line]);
+      API.setAppState({
+        selectedLinearElement: {
+          ...new LinearElementEditor(line, arrayToMap([line])),
+          isEditing: true,
+        },
+      });
+    });
+    expect(text("delete-enabled")).toBe("true");
   });
 
   it("reads and sets style properties", async () => {
