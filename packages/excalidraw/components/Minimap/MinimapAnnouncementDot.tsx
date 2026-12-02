@@ -10,7 +10,9 @@ import { EDITOR_LS_KEYS } from "@excalidraw/common";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 import { useAppStateValue } from "../../hooks/useAppStateValue";
-import { useApp, useExcalidrawContainer } from "../App.context";
+import { useApp } from "../App.context";
+
+import type { AppClassProperties } from "../../types";
 
 /** shown through 2026-11-19 (UTC) */
 const ANNOUNCEMENT_END = Date.UTC(2026, 10, 20);
@@ -20,15 +22,13 @@ const ANNOUNCEMENT_END = Date.UTC(2026, 10, 20);
  * (i.e. per page load). An editor that loaded empty doesn't show the dot at
  * all, even once there's content.
  */
-const hadContentOnLoad = new Map<string | null, boolean>();
+const hadContentOnLoad = new WeakMap<AppClassProperties, boolean>();
 
 export const MinimapAnnouncementDot = ({
   minimapEnabled,
 }: {
   minimapEnabled: boolean;
 }) => {
-  // keyed by the editor instance's id
-  const editorId = useExcalidrawContainer().id;
   const app = useApp();
   const isLoading = useAppStateValue("isLoading");
   const [isDismissed, setIsDismissed] = useState(
@@ -39,11 +39,8 @@ export const MinimapAnnouncementDot = ({
 
   // decided once, when the initial load is over (the toggle may be mounted
   // before it, or remounted after it)
-  if (!isLoading && !hadContentOnLoad.has(editorId)) {
-    hadContentOnLoad.set(
-      editorId,
-      app.scene.getNonDeletedElements().length > 0,
-    );
+  if (!isLoading && !hadContentOnLoad.has(app)) {
+    hadContentOnLoad.set(app, app.scene.getNonDeletedElements().length > 0);
   }
 
   // dismissed for good once the minimap is opened, whichever way
@@ -57,7 +54,7 @@ export const MinimapAnnouncementDot = ({
     }
   }, [minimapEnabled, isDismissed]);
 
-  if (isDismissed || minimapEnabled || !hadContentOnLoad.get(editorId)) {
+  if (isDismissed || minimapEnabled || !hadContentOnLoad.get(app)) {
     return null;
   }
 
