@@ -1,8 +1,6 @@
 # Excalidraw on Holm
 
-Draw on your own or invite someone to sketch with you in [Excalidraw](https://github.com/excalidraw/excalidraw). A personal draft stays in your browser. A shared room is encrypted and can be reopened from its invite, even after everyone leaves. Guests don’t need an account.
-
-[Open the whiteboard](https://pea-excalidraw.fazt.sh/) · [View on Port Shelf](https://pea-portshelf.fazt.sh/apps/shared-whiteboard/)
+Run [Excalidraw](https://github.com/excalidraw/excalidraw) on your own Holm node. A personal draft stays in your browser. A shared room is encrypted and can be reopened from its invite, even after everyone leaves. Guests don’t need an account.
 
 ## Self-hosting on Holm
 
@@ -59,6 +57,6 @@ python3 holm/tests/follow_save.py http://board.holm.localhost:4868
 
 These check direct delivery and HTTP fallback, button-up cursor motion, and recovery when a save fails during Follow. The save checks compare the original stroke points with a fresh browser’s reopened drawing. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an installed Chromium.
 
-**Release status:** The hosted baseline is Holm **generation 20**. `holm-generation-20-frozen` marks a local adapter-source checkpoint, not a published Git installer. The exact deployed package was archived separately; a clean checkout of the public fork has not been verified to reproduce it byte for byte.
+This is a build-from-source adapter, not a published Git installer. Keep a copy of your validated `dist/holm/` package if you need to redeploy the same build.
 
 Excalidraw is [MIT-licensed](../LICENSE). This is a community adapter, not an official Excalidraw distribution or an Excalidraw+ service.
