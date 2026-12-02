@@ -31,12 +31,12 @@ const OverwriteConfirmDialog = Object.assign(
 
       const handleClose = () => {
         overwriteConfirmState.onClose();
-        setState((state) => ({ ...state, active: false }));
+        setState({ active: false });
       };
 
       const handleConfirm = () => {
         overwriteConfirmState.onConfirm();
-        setState((state) => ({ ...state, active: false }));
+        setState({ active: false });
       };
 
       return (
