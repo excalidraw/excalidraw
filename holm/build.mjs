@@ -16,5 +16,5 @@ for(const d of await readdir(path.join(repo,'packages/excalidraw/fonts'),{withFi
 await writeFile(path.join(out,'web/NOTICES.txt'),notes.join('\n\n'));
 await addSocialCard(path.join(out,'web'),process.env.HOLM_PUBLIC_ORIGIN);
 const webRoot=path.join(out,'web');
-await writeFile(path.join(webRoot,'direct-test.html'),(await readFile(path.join(webRoot,'index.html'),'utf8')).replace('</head>','<meta name="robots" content="noindex,nofollow" /></head>'));
+for(const page of ['direct-test.html','hover-test.html'])await writeFile(path.join(webRoot,page),(await readFile(path.join(webRoot,'index.html'),'utf8')).replace('</head>','<meta name="robots" content="noindex,nofollow" /></head>'));
 console.log('Built dist/holm/ (local build only).');

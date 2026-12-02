@@ -6,7 +6,10 @@ import {token,request,encode,decode} from './transport.js';
 import {listenForWake} from './wake.js';
 import {OrderedDelivery,directSocket} from './direct.js';
 // Read the original navigation, not the URL after the editor installs its room fragment.
-const DIRECT=typeof window!=='undefined' && ['/direct-test','/direct-test.html'].includes(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).pathname);
+import {HoverPath} from './hover.js';
+const route=typeof window==='undefined'?'':new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).pathname;
+const HOVER=['/','/index.html','/hover-test','/hover-test.html'].includes(route);
+const DIRECT=HOVER||['/direct-test','/direct-test.html'].includes(route);
 const ACTIVE_MIN_REST=16;
 const SEND_MS=50, ACTIVE_MS=90, PAIR_IDLE_MS=150, GROUP_IDLE_MS=350, QUIET_MS=800, ACTIVE_WINDOW=1200;
 export default function connect(_url,options){return new RoomTransport(options?.ownerDocument);}
@@ -14,7 +17,9 @@ class RoomTransport {
   constructor(doc){
     this.doc=doc;
     this.receivingUntil=0;
-    if(DIRECT)this.delivery=new OrderedDelivery(m=>this.fire('client-broadcast',decode(m.c).buffer,decode(m.iv)));
+    if(HOVER)this.hover=new HoverPath();
+    const emit=m=>this.fire('client-broadcast',decode(m.c).buffer,decode(m.iv));
+    if(DIRECT)this.delivery=new OrderedDelivery(m=>this.hover?this.hover.show(m,emit):emit(m));
     this.onVisibility=()=>{
       // Shorten a background wait on return, but never interrupt a request
       // or override outage backoff. On hide the next poll uses the quiet rate.
@@ -65,7 +70,7 @@ class RoomTransport {
       const seq=args[3];
       if(Number.isSafeInteger(seq)){
         if(seq<=this.lastPointerSeq)return;
-        this.lastPointerSeq=seq;this.pointer=event;
+        this.lastPointerSeq=seq;this.pointer=event;this.hover?.remember(event);
       }else this.volatile=event;
       if(this.known.length>1 && !this.doc?.hidden)this.wake();return;
     }
@@ -96,7 +101,7 @@ class RoomTransport {
       if(sendPointer){await sendPointer();if(this.closed)return;}
       let size=0;while(this.queue.length&&batch.length<10&&size+this.queue[0].c.length<300000){const e=this.queue.shift();size+=e.c.length;batch.push(e);}
       // A follow/idle update must not displace the last mouse position.
-      if(this.pointer && size+this.pointer.c.length<300000){sentPointer=this.pointer;batch.push(sentPointer);size+=sentPointer.c.length;this.pointer=null;}
+      if(this.pointer && size+this.pointer.c.length<300000){sentPointer=this.pointer;this.pointer=null;const packet=this.hover?await this.hover.packet(sentPointer):sentPointer;if(this.closed)return;const outgoing=size+packet.c.length<300000?packet:sentPointer;batch.push(outgoing);size+=outgoing.c.length;}
       if(this.volatile && size+this.volatile.c.length<300000){batch.push(this.volatile);this.volatile=null;}
       const r=await request(this.ref,'exchange',{peer:this.secret,cursor:this.cursor,events:batch,following:this.following,wakePreview:!DIRECT,...(DIRECT?{directProbe:true}:{})});
       if(!r.ok)throw Error(`Room unavailable (${r.status})`);
@@ -153,5 +158,5 @@ class RoomTransport {
         this.pendingElements.size||this.queue.length ? SEND_MS : this.receiveDelay(elapsed));
     }
   }
-  close(){this.closed=true;this.delivery?.close();this.directWs?.close();this.wakeSocket?.close();this.doc?.removeEventListener('visibilitychange',this.onVisibility);this.releaseCache?.();clearTimeout(this.timer);this.listeners.clear();this.pendingElements.clear();this.sendScene=null;this.sendPointer=null;this.queue=[];this.volatile=null;this.pointer=null;if(this.ref)request(this.ref,'exchange',{cursor:this.cursor,peer:this.secret,leave:true},{keepalive:true}).catch(()=>{});}
+  close(){this.closed=true;this.hover?.close();this.delivery?.close();this.directWs?.close();this.wakeSocket?.close();this.doc?.removeEventListener('visibilitychange',this.onVisibility);this.releaseCache?.();clearTimeout(this.timer);this.listeners.clear();this.pendingElements.clear();this.sendScene=null;this.sendPointer=null;this.queue=[];this.volatile=null;this.pointer=null;if(this.ref)request(this.ref,'exchange',{cursor:this.cursor,peer:this.secret,leave:true},{keepalive:true}).catch(()=>{});}
 }
