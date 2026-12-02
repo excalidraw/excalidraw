@@ -1,57 +1,64 @@
-# Excalidraw on Holm (test adapter)
+# Excalidraw on Holm
 
-An optional build of the **[Excalidraw open-source app](https://github.com/excalidraw/excalidraw/tree/4a12effe9a774816dcdaf2cd9d40adf3c246c9b5/excalidraw-app)** for Holm App Spec v1. Credit to Excalidraw and its contributors ([MIT license](../LICENSE)). This is a community adapter, not Excalidraw+, an official distribution, or an upstream support commitment. The normal Excalidraw build and Docker entry remain separate.
+Draw on your own or invite someone to sketch with you in [Excalidraw](https://github.com/excalidraw/excalidraw). A personal draft stays in your browser. A shared room is encrypted and can be reopened from its invite, even after everyone leaves. Guests don’t need an account.
 
-## What is shared?
+[Open the whiteboard](https://pea-excalidraw.fazt.sh/) · [View on Port Shelf](https://pea-portshelf.fazt.sh/apps/shared-whiteboard/)
 
-- **Just drawing:** the existing editor uses browser-local storage. Opening the app or signing in does not upload your existing drawing. Use **Save to disk** for a backup.
-- **Live collaboration → Start session:** deliberately shares the current board. Guests with the full invite can read **and edit** it. Leaving a session does not revoke existing copies of its invite. An invited guest can recover the board and its images after all prior browsers close.
-- **Share → Export to Link:** takes an encrypted snapshot with a separate read capability. The recipient can open or edit a local copy; the read link cannot overwrite the shared snapshot or upload files to it.
-- **Room names:** when signed in, preview your Holm profile name (or a suggested nickname if no display name is available). Confirm it or choose a nickname before starting or joining. This choice and subsequent room-name edits stay out of the browser’s saved guest nickname. Signing out does not retract a name other participants already saw. Guests keep Excalidraw’s saved-or-random nickname behavior. Room labels aren't proof of identity.
-- **Sign out:** a successful sign-out takes this tab out of the room. It returns to your existing local draft (or an empty canvas), not a guest copy of the shared drawing. Other participants can keep working; the invite still works if you deliberately open it again. If changes are still syncing, you can cancel sign-out and wait or save a copy. A failed sign-out does not disconnect the room.
-- **Account navigation:** The main menu shows **Sign in** to guests and **Sign out** to members, with no intermediate Account step. Sign-out keeps the unsaved-room safeguard. The toolbar, welcome screen and command palette use the same site’s account flow. The library sidebar does not offer Excalidraw+ trial sign-ups. Personal profiles are not copied to app storage. A signed-in identity is neither necessary nor sufficient for room access. This build does not add member workspaces or automatically sync private drawings/libraries across devices.
+## Self-hosting on Holm
 
-**Treat the entire invite as a secret.** The URL fragment contains a public board ID, an access capability and Excalidraw's client-generated AES key. Only the ID appears in API paths; the browser sends the access capability in a header and never needs to send the drawing key to the backend. The node retains capability digests, ciphertext, IVs, revisions, file IDs/sizes and limited presence/routing metadata. E2EE does not hide timing, sizes or all identifiers, and does not protect a compromised browser or prevent a recipient from copying a drawing. Avoid sharing room links in screenshots, logs or issue reports.
-
-## Build and test
-
-Run from the repository root. Use the pinned Yarn Classic version in `package.json`, a current Node with Web Crypto/Fetch (tested on Node 26), and the Holm CLI (tested on 0.325.0).
+From the repository root, use Yarn Classic 1.22.22, Node.js with Fetch and Web Crypto (tested with Node 26), and the Holm CLI:
 
 ```sh
 yarn install --frozen-lockfile
 yarn build:holm
-yarn test:holm
-yarn test:typecheck
-holm app validate ./dist/holm --spec-v1
+holm app validate dist/holm --spec-v1
 ```
 
-`dist/holm/` is the **prebuilt package**, not `holm/` or the repository root. Its `web/` is public; its `api/` is private. The build uses the upstream React editor and app, local fonts, a separate Vite entry, server code, license notices and generated Holm identity assets. Browser tabs use the same two PNG favicons as the pinned upstream editor, bundled locally rather than fetched from excalidraw.com. It does not need a Firebase project, Socket.IO service, application secret or node-side npm process. For the browser journey use an actual Holm test deployment (serving the `web/` files alone does not provide the API).
+If you know the public hostname, set `HOLM_PUBLIC_ORIGIN` when building (for example, `https://board.example.org`, without a trailing slash). This gives social previews an absolute URL for the bundled Excalidraw image.
+
+Deploy **`dist/holm/`** as one package. `web/` contains the built editor and `api/` handles sessions, room access, live updates and storage. There’s no separate Socket.IO server, Firebase project or node-side JavaScript build to run.
 
 ```sh
-# Operator only: first check the peer, available quota, grant and unused exact test host.
-holm @<peer> app deploy ./dist/holm --spec-v1 --host <unused-authorized-host>
-holm @<peer> app request <unused-authorized-host> GET /api/session
-# Python with Playwright + Chromium. Each run writes synthetic boards on the given test host.
-python holm/tests/journey.py https://<test-host> /private/new-evidence-dir
-python holm/tests/journey.py https://<test-host> /private/another-evidence-dir --links
-python holm/tests/journey.py https://<test-host> /private/signout-evidence-dir --signout
+holm @<peer> app deploy dist/holm --spec-v1 --host <your-app-host>
 ```
 
-No force/replace, node settings changes, publishing or provider setup is implied. To test the room-name choice and favicons without a node or Google account, serve `dist/holm/web/` at `http://127.0.0.1:8421/` and run `python holm/tests/room_names.py`. This drives the built UI with synthetic session and room responses and checks the name in the encrypted presence message.
+Replace the placeholders with your peer and authorized host. For a redeploy, confirm the peer, hostname and app ID before adding `--force`. Validation checks the package, not the running app. To check the deployment, draw in a new room, open its invite in a second browser profile, and draw there too. Close both, then reopen the invite and check that both edits are present.
 
-With that same static preview running, `node holm/tests/account-menu.mjs` checks guest sign-in and member sign-out from the main menu on desktop and mobile using session fixtures. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an installed Chromium.
+## Drawing and sharing
 
-`--signout` uses two independent editors with the member session/logout fixture in one tab. It checks cancellation while edits are syncing, failed logout, removal from the room, recovery of the original local draft, and continued editing by the other participant. `--links` exercises real read-only sharing, then checks account UI using a **session fixture**, not a real identity provider. The main journey uses two isolated browsers, the built editor, native `.excalidraw` exports and decoded image pixels, including interruption and recovery in an empty room. Run `yarn test:app --run` for the upstream Vitest suite; `test:holm` uses the Node test runner for the adapter handler.
+- **Personal draft:** Opening the editor or signing in does not upload your drawing. Use **Save to disk** to keep an independent `.excalidraw` backup before clearing browser data or switching devices.
+- **Editable room:** Choose **Live collaboration → Start session** and share the invite as copied. Anyone with the full link can read and edit the room. Both collaborators use the normal editor; no special test URL is needed.
+- **Read-only snapshot:** Choose **Share → Export to Link** to share the drawing as it is now. A recipient can open it and edit a copy, but cannot write back to that snapshot.
+- **Accounts:** The main menu offers **Sign in** or **Sign out**. A signed-in participant can confirm a display name or choose a nickname for the room. Signing out leaves the room in that tab and returns to the local draft; it doesn’t end the session for others or revoke the invite. If edits are still syncing, wait or save a file before leaving.
 
-For a local performance check, run `node holm/tests/checkpoint-bench.mjs` from the repository root (set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` if needed). It measures Chromium base64 round trips and counts full-scene reads for 20 consecutive 128 KiB synthetic checkpoints. It does not contact a node or measure internet latency.
+**Keep the full invite private.** Its URL fragment contains the room capability and drawing key. The browser sends the capability to the room API to prove access; the drawing key stays in the browser. Don’t include invites in screenshots, logs or support requests. Encryption doesn’t stop an invited participant from saving a copy.
 
-## Backend and operational limits
+## Live updates and saves
 
-`holm/client/storage.js` adapts the narrow persistence interface so the upstream merge, encryption, and file formats stay in the browser. Scene updates retry bounded revision conflicts and temporary storage contention with backoff, re-reading and reconciling before each new write. The writer keeps its last acknowledged encrypted checkpoint in memory for the active room. A consecutive save can merge against that base without first downloading it again. The server still checks the expected revision on every write; a conflict forces a fresh read, and leaving the room clears the cache. Joining and reconnecting always read the authoritative snapshot. Binary updates use native base64 codecs when available and compatible fallbacks otherwise. Persistent failures still surface as unsaved. Idle polls use a read instead of a writer transaction when no presence or lease changes are needed. `holm/client/socket.js` maps the room events to authorized, short-poll HTTPS exchanges; it does **not** put room ciphertext on a public `/_ws` channel. During a stroke the client sends the latest complete version of each changed element together, waking the sender within 50 ms when no request is in flight. With other participants present, a visible receiver waits 90 ms between active exchanges. When idle, two-person rooms wait 150 ms; larger rooms wait 350 ms to limit aggregate load. Hidden receivers and solo rooms poll every 800 ms when they have no pending sends. These waits are in addition to network, processing and render time. Each client keeps at most one polling exchange in flight, backs off on failure, and reconciles from the encrypted snapshot after gaps or reconnects. These intervals are not end-to-end latency guarantees. Ordinary checkpoint revision hints coalesce behind one background read so a slow read doesn't hold up the next pen packet. A relay gap, reconnect or failed background read still requires ordered snapshot recovery. On the receiving editor, small append-only freehand updates are drawn through their received points over animation frames. The playback window adapts to packet cadence and jitter (at most 300 ms); packets received in the same burst share a deadline. An encrypted active-pen hint lets the first segment appear progressively and the final segment finish promptly. On the Holm path a coalesced pointer packet carries up to ten recent real positions (at most 320 ms) inside the existing encrypted event, with no change to the polling schedule. The receiver follows the unplayed parts of that path rather than cutting straight across turns. Trail playback is capped at 120 ms, shorter for a delayed final sample; older clients retain endpoint-only interpolation. Fresh joins, clicks, tool changes and large jumps snap to the true position; reduced-motion users receive positions directly. Cursor updates keep a separate latest-only slot from other presence messages. Persistence, exports and reconciliation always use the complete stroke. Reduced-motion users, large scenes and historical restores get the full update immediately. Follow and camera changes do not schedule checkpoints for unchanged scene content. The drawing tab coalesces edits (450 ms quiet period; 2.5 s maximum wait during continuous input, excluding in-flight writes). Receiving tabs use a delayed fallback instead of racing the drawer on every update. If the merged scene is already durable, no extra revision is written. A busy checkpoint shows a nonblocking retry notice and schedules a recovery pass with the latest edits, even after the pen stops. Persistent failures still warn the user to save to disk. See `api/main.js`, `api/relay.js` and `api/contract.json` for the enforced limits.
+In a two-person room, Holm can push small encrypted updates directly to the other browser over its built-in WebSocket. When you move the mouse without drawing, the adapter can replay sampled positions to follow a bend instead of moving straight to the latest point. Network timing still matters: a fast turn can look different on the other screen.
 
-- At most 32 durable rooms **and snapshots combined** per installation. Creation is rate-limited (six per hour per platform caller) and uses an idempotency key. This test target has no automatic board expiry, deletion UI or invite rotation. When full it refuses new boards; it does not evict existing ones.
-- Eight active participants per room; leases expire after 15 s. A bounded ring retains at most 48 encrypted messages / 384 KiB (including the size allowance). The durable encrypted snapshot is separate. Losing access to an invite is not the same as server-side revocation.
-- Snapshot request limit: 700,000 bytes, including JSON/base64. Up to 32 encrypted files per board; each upload is bounded at 4 MiB + 2 KiB and the upstream editor enforces its own file cap. 16 MiB aggregate attachment reservations. Space and node quotas also apply. A failed reserved upload may require retry with identical ciphertext; no automatic reclamation job.
-- Guest room data uses shared app DS/S3 **behind server access checks**, not member storage or a publicly served uploads directory. No Holm outbound hosts requested. Backups/restore belong to the node operator; download a local `.excalidraw` copy for independent recovery.
+The authorized HTTP room API remains available for larger updates, larger groups and WebSocket disconnects. **Seeing a stroke on another screen is not confirmation that it’s saved.** The browser retries temporary save failures against the latest stored revision. If the warning persists, use **Save to disk** before closing the tab.
 
-The Holm target excludes Excalidraw+ export/migration, hosted AI and publishing libraries to upstream. It is not an upstream cloud proxy. Third-party iframe embeds and arbitrary external resource imports are restricted by same-origin CSP; local file/library workflows are distinct from externally hosted catalogs. No offline service worker, long-term availability, high-fanout performance, formal security review or hosted OAuth provider verification is claimed. Do not use a test instance as the only copy of important work.
+An installation holds **32 rooms and read-only snapshots combined**, with up to **8 active participants** per room. Snapshot requests are limited to 700,000 bytes including encoding. Attachments have separate limits: 32 files per board and a 16 MiB reservation budget across the installation. There’s no automatic board expiry, delete UI or invite rotation. Node backups are the operator’s responsibility.
+
+## Development and verification
+
+The [build script](build.mjs) and [Vite config](vite.config.mts) package the upstream editor with the Holm [client](client/) and [API](api/). From the repository root, run `yarn test:holm` for the adapter’s Node tests. To preview the built editor without a node:
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/holm/web
+```
+
+Open <http://127.0.0.1:4173/>. Static hosting does **not** provide sign-in, rooms or durable saves. For those, run the browser checks against a **disposable loopback Holm deployment**. They create real test rooms. Replace this example URL with your test app; the JavaScript tests use Playwright with Chromium, and the Python test needs Python Playwright.
+
+```sh
+node holm/tests/wake-curve.mjs http://board.holm.localhost:4868/ direct
+node holm/tests/hover-arc.mjs http://board.holm.localhost:4868/
+python3 holm/tests/follow_save.py http://board.holm.localhost:4868
+```
+
+These check direct delivery and HTTP fallback, button-up cursor motion, and recovery when a save fails during Follow. The save checks compare the original stroke points with a fresh browser’s reopened drawing. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an installed Chromium.
+
+**Release status:** The hosted baseline is Holm **generation 20**. `holm-generation-20-frozen` marks a local adapter-source checkpoint, not a published Git installer. The exact deployed package was archived separately; a clean checkout of the public fork has not been verified to reproduce it byte for byte.
+
+Excalidraw is [MIT-licensed](../LICENSE). This is a community adapter, not an official Excalidraw distribution or an Excalidraw+ service.
