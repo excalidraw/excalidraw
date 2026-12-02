@@ -4,6 +4,9 @@ import {token,request,encode,decode} from './transport.js';
 // sending or receiving updates, count the last exchange toward the poll delay.
 // A small rest still leaves time for input batching after a slow round trip.
 import {listenForWake} from './wake.js';
+import {OrderedDelivery,directSocket} from './direct.js';
+// Read the original navigation, not the URL after the editor installs its room fragment.
+const DIRECT=typeof window!=='undefined' && ['/direct-test','/direct-test.html'].includes(new URL(performance.getEntriesByType('navigation')[0]?.name||location.href).pathname);
 const ACTIVE_MIN_REST=16;
 const SEND_MS=50, ACTIVE_MS=90, PAIR_IDLE_MS=150, GROUP_IDLE_MS=350, QUIET_MS=800, ACTIVE_WINDOW=1200;
 export default function connect(_url,options){return new RoomTransport(options?.ownerDocument);}
@@ -11,6 +14,7 @@ class RoomTransport {
   constructor(doc){
     this.doc=doc;
     this.receivingUntil=0;
+    if(DIRECT)this.delivery=new OrderedDelivery(m=>this.fire('client-broadcast',decode(m.c).buffer,decode(m.iv)));
     this.onVisibility=()=>{
       // Shorten a background wait on return, but never interrupt a request
       // or override outage backoff. On hide the next poll uses the quiet rate.
@@ -94,7 +98,7 @@ class RoomTransport {
       // A follow/idle update must not displace the last mouse position.
       if(this.pointer && size+this.pointer.c.length<300000){sentPointer=this.pointer;batch.push(sentPointer);size+=sentPointer.c.length;this.pointer=null;}
       if(this.volatile && size+this.volatile.c.length<300000){batch.push(this.volatile);this.volatile=null;}
-      const r=await request(this.ref,'exchange',{peer:this.secret,cursor:this.cursor,events:batch,following:this.following,wakePreview:true});
+      const r=await request(this.ref,'exchange',{peer:this.secret,cursor:this.cursor,events:batch,following:this.following,wakePreview:!DIRECT,...(DIRECT?{directProbe:true}:{})});
       if(!r.ok)throw Error(`Room unavailable (${r.status})`);
       const data=await r.json();if(this.closed)return;const old=this.known;this.id=data.self;
       observeSceneRevision(this.ref,data.revision);
@@ -112,7 +116,10 @@ class RoomTransport {
       if(followers.join()!==this.followers){this.followers=followers.join();await this.fire('user-follow-room-change',followers);}
       if(this.following&&!ids.includes(this.following)){this.following=null;await this.fire('broadcast-unfollow');}
       if(data.events.length)this.receivingUntil=this.activeUntil=Date.now()+ACTIVE_WINDOW;
-      for(const m of data.events)await this.fire('client-broadcast',decode(m.c).buffer,decode(m.iv));
+      if(this.delivery){
+        await this.delivery.http(data.events,data.cursor);
+        if(!this.closed && !this.directWs && data.direct){try{this.directWs=directSocket(data.direct,this.delivery);}catch{/* HTTP stays active */}}
+      }else for(const m of data.events)await this.fire('client-broadcast',decode(m.c).buffer,decode(m.iv));
       if(!this.initial){
         if(data.gap || this.failures || this.recoveryRequired){
           await this.reconcileTask;
@@ -146,5 +153,5 @@ class RoomTransport {
         this.pendingElements.size||this.queue.length ? SEND_MS : this.receiveDelay(elapsed));
     }
   }
-  close(){this.closed=true;this.wakeSocket?.close();this.doc?.removeEventListener('visibilitychange',this.onVisibility);this.releaseCache?.();clearTimeout(this.timer);this.listeners.clear();this.pendingElements.clear();this.sendScene=null;this.sendPointer=null;this.queue=[];this.volatile=null;this.pointer=null;if(this.ref)request(this.ref,'exchange',{cursor:this.cursor,peer:this.secret,leave:true},{keepalive:true}).catch(()=>{});}
+  close(){this.closed=true;this.delivery?.close();this.directWs?.close();this.wakeSocket?.close();this.doc?.removeEventListener('visibilitychange',this.onVisibility);this.releaseCache?.();clearTimeout(this.timer);this.listeners.clear();this.pendingElements.clear();this.sendScene=null;this.sendPointer=null;this.queue=[];this.volatile=null;this.pointer=null;if(this.ref)request(this.ref,'exchange',{cursor:this.cursor,peer:this.secret,leave:true},{keepalive:true}).catch(()=>{});}
 }

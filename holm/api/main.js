@@ -1,4 +1,5 @@
 import {exchange} from './relay.js';
+import {fastPath} from './direct.js';
 
 // Test-install limits, in addition to node/Space quotas. Do not allocate on failed reads.
 const MAX_ROOMS=32, MAX_FILE=4*1024*1024+2048, MAX_MEDIA=16*1024*1024;
@@ -86,7 +87,11 @@ async function serve(req,env){
         if(other)try{h.realtime.broadcast(await channel(other.id),{wake:true});}catch{} // Mailbox commit already succeeded.
       }
     }
-    return json(status,{...result,self:actor,revision:board.revision||0,wakeChannel});
+    let fast;
+    if(data.directProbe===true && !data.leave && status===200){
+      try{fast=await fastPath(h,proof,id,actor,data,status,result);}catch{/* Mailbox transaction already committed. */}
+    }
+    return json(status,{...result,self:actor,revision:board.revision||0,wakeChannel,...fast});
   }
   if(op==='save'){
     const {revision,iv,ciphertext,sceneVersion}=data;

@@ -4,8 +4,8 @@ from pathlib import Path
 from html.parser import HTMLParser
 p=argparse.ArgumentParser();p.add_argument('package',type=Path);p.add_argument('manifest',type=Path);p.add_argument('--forbid',action='append',default=[],help='Additional private string that must not appear in deployed text');a=p.parse_args();root=a.package.resolve(strict=True);repo=Path(__file__).resolve().parents[2];src=repo/'holm';sha=lambda b:hashlib.sha256(b).hexdigest()
 assert {x.name for x in root.iterdir()}=={'api','web','holm.json','holm.symbol.svg','holm.generated.json'}
-assert {x.name for x in (root/'api').iterdir()}=={'main.js','relay.js','contract.json'}
-for name in ['holm.json','holm.symbol.svg','api/main.js','api/relay.js','api/contract.json']:assert (root/name).read_bytes()==(src/name).read_bytes(),name
+assert {x.name for x in (root/'api').iterdir()}=={'main.js','relay.js','direct.js','contract.json'}
+for name in ['holm.json','holm.symbol.svg','api/main.js','api/relay.js','api/direct.js','api/contract.json']:assert (root/name).read_bytes()==(src/name).read_bytes(),name
 assert (root/'web/EXCALIDRAW-LICENSE.txt').read_bytes()==(repo/'LICENSE').read_bytes()
 for name in ['THIRD-PARTY-NOTICES.txt','NOTICES.txt']:assert (root/'web'/name).stat().st_size>1000
 # Authored tab icons must be the upstream bytes, not Holm's generated identity.
