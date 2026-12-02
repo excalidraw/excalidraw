@@ -1,0 +1,76 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--zIndex-layerUI);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  font: 13px system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.bar.top {
+  top: 12px;
+}
+
+.bar.bottom {
+  bottom: 12px;
+}
+
+.bar .group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bar .hint {
+  padding: 0 4px;
+  color: #888;
+}
+
+.bar > button,
+.bar .group button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bar button[aria-pressed="true"] {
+  border-color: #333;
+}
+
+.bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.bar .group .swatch {
+  width: 22px;
+  height: 22px;
+  border-color: #ddd;
+}
+
+/* the reused default control: drop the fieldset chrome */
+.bar fieldset {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

@@ -213,6 +213,10 @@ export const actionDeleteSelected = register<{
   label: "labels.delete",
   icon: TrashIcon,
   trackEvent: { category: "element", action: "delete" },
+  // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+  predicate: (elements, appState) =>
+    !!appState.selectedLinearElement?.isEditing ||
+    isSomeElementSelected(getNonDeletedElements(elements), appState),
   perform: (elements, appState, formData, app) => {
     if (appState.selectedLinearElement?.isEditing) {
       const { elementId, selectedPointsIndices } =
