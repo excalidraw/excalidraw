@@ -1,3 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import { isExcalibrrr, setActiveExcalibrrrProject } from "./excalibrrr";
+
 import {
   EXPORT_DATA_TYPES,
   getExportSource,
@@ -103,12 +107,50 @@ export const loadFromJSON = async (
   localAppState: AppState,
   localElements: readonly ExcalidrawElement[] | null,
 ) => {
+  // Use the native file picker when running inside Excalibrrr.
+  if (isExcalibrrr()) {
+    const selectedPath = await open({
+      multiple: false,
+      directory: false,
+      title: "Open Excalibrrr project",
+      filters: [
+        {
+          name: "Excalidraw drawings",
+          extensions: ["excalidraw"],
+        },
+      ],
+    });
+
+    // Preserve the existing cancellation behavior.
+    if (!selectedPath || typeof selectedPath !== "string") {
+      throw new DOMException("Open cancelled", "AbortError");
+    }
+
+    // Read the selected project through the Rust backend.
+    const drawingJson = await invoke<string>("open_project", {
+      path: selectedPath,
+    });
+
+    // Reuse Excalidraw's existing document-loading implementation.
+    const filename = selectedPath.split(/[\\/]/).pop() || "drawing.excalidraw";
+
+    const file = new File([drawingJson], filename, {
+      type: MIME_TYPES.excalidraw,
+    });
+
+    const result = await loadFromBlob(file, localAppState, localElements, null);
+
+    // Register the opened file only after loading succeeds.
+    await setActiveExcalibrrrProject(selectedPath);
+
+    return result;
+  }
+
+  // Preserve the standard browser-based Excalidraw workflow.
   const file = await fileOpen({
     description: "Excalidraw files",
-    // ToDo: Be over-permissive until https://bugs.webkit.org/show_bug.cgi?id=34442
-    // gets resolved. Else, iOS users cannot open `.excalidraw` files.
-    // extensions: ["json", "excalidraw", "png", "svg"],
   });
+
   return loadFromBlob(file, localAppState, localElements, file.handle);
 };
 

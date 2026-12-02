@@ -79,6 +79,13 @@ import type {
 import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
+import {
+  isExcalibrrr,
+  loadLastExcalibrrrProject,
+  setActiveExcalibrrrProject,
+  getLastExcalibrrrProject,
+} from "../packages/excalidraw/data/excalibrrr";
+
 import CustomStats from "./CustomStats";
 import {
   Provider,
@@ -231,6 +238,34 @@ const initializeScene = async (opts: {
   const externalUrlMatch = window.location.hash.match(/^#url=(.*)$/);
 
   const localDataState = importFromLocalStorage();
+  // Restore the last opened project from disk when running in Excalibrrr.
+  if (isExcalibrrr() && !id && !jsonBackendMatch && !externalUrlMatch) {
+    const projectPath = getLastExcalibrrrProject();
+
+    if (projectPath) {
+      try {
+        // Read the actual project file instead of restoring a potentially
+        // unrelated drawing from browser localStorage.
+        const projectFile = await loadLastExcalibrrrProject();
+
+        if (projectFile) {
+          const restoredProject = await loadFromBlob(projectFile, null, null);
+
+          // Only register the active path after successful parsing.
+          await setActiveExcalibrrrProject(projectPath);
+
+          return {
+            scene: restoredProject,
+            isExternalScene: false,
+          };
+        }
+      } catch (error) {
+        // Keep the original Excalidraw startup behavior if the file
+        // was moved, deleted, or cannot be opened.
+        console.error("Failed to restore Excalibrrr project:", error);
+      }
+    }
+  }
 
   let scene: Omit<
     RestoredDataState,

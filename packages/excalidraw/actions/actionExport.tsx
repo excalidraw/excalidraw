@@ -34,6 +34,8 @@ import type {
   OnExportProgress,
 } from "../types";
 
+import { isExcalibrrr, saveExcalibrrrProject } from "../data/excalibrrr";
+
 export const actionChangeProjectName = register<AppState["name"]>({
   name: "changeProjectName",
   label: "labels.fileTitle",
@@ -256,6 +258,12 @@ export const actionSaveToActiveFile = register({
   icon: ExportIcon,
   trackEvent: { category: "export" },
   predicate: (elements, appState, props, app) => {
+    // Excalibrrr manages the active project path independently
+    // of Excalidraw's browser File System Access API.
+    if (isExcalibrrr()) {
+      return !appState.viewModeEnabled;
+    }
+
     return (
       !!app.props.UIOptions.canvasActions.saveToActiveFile &&
       !!appState.fileHandle &&
@@ -263,6 +271,7 @@ export const actionSaveToActiveFile = register({
     );
   },
   perform: async (elements, appState, value, app) => {
+    console.log("[Excalibrrr] SAVE TO ACTIVE FILE");
     if (onExportInProgress) {
       return false;
     }
@@ -270,6 +279,28 @@ export const actionSaveToActiveFile = register({
 
     const previousFileHandle = appState.fileHandle;
     const filename = app.getName();
+    if (isExcalibrrr()) {
+      try {
+        await saveExcalibrrrProject(
+          elements,
+          appState,
+          app.files,
+          app.getName(),
+        );
+
+        return {
+          captureUpdate: CaptureUpdateAction.NEVER,
+          appState: {
+            toast: {
+              message: "Excalibrrr project saved",
+              duration: 1500,
+            },
+          },
+        };
+      } finally {
+        onExportInProgress = false;
+      }
+    }
 
     const { abortController, data: exportedDataPromise } =
       prepareDataForJSONExport(elements, appState, app.files, app);
@@ -332,10 +363,35 @@ export const actionSaveFileToDisk = register({
   viewMode: true,
   trackEvent: { category: "export" },
   perform: async (elements, appState, value, app) => {
+    console.log("[Excalibrrr] SAVE FILE TO DISK");
     if (onExportInProgress) {
       return false;
     }
     onExportInProgress = true;
+    if (isExcalibrrr()) {
+      try {
+        await saveExcalibrrrProject(
+          elements,
+          appState,
+          app.files,
+          app.getName(),
+          true,
+        );
+
+        return {
+          captureUpdate: CaptureUpdateAction.NEVER,
+          appState: {
+            openDialog: null,
+            toast: {
+              message: "Excalibrrr project saved",
+              duration: 3000,
+            },
+          },
+        };
+      } finally {
+        onExportInProgress = false;
+      }
+    }
 
     const { abortController, data: exportedDataPromise } =
       prepareDataForJSONExport(elements, appState, app.files, app);
