@@ -1,5 +1,4 @@
-import { pointDistance } from "@excalidraw/math";
-import { pointFrom } from "@excalidraw/math";
+import { pointDistance, pointFrom } from "@excalidraw/math";
 
 import type { GlobalPoint } from "@excalidraw/math";
 

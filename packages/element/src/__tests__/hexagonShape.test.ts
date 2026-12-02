@@ -3,7 +3,10 @@ import { exportScene } from "../../../excalidraw/scene/export";
 import { newElement } from "../newElement";
 import { ShapeCache, getElementShape } from "../shape";
 
-import type { ExcalidrawHexagonElement } from "../types";
+import type {
+  ExcalidrawHexagonElement,
+  NonDeletedExcalidrawElement,
+} from "../types";
 
 const hexagon = newElement({
   type: "hexagon",
@@ -30,7 +33,7 @@ describe("hexagon shape", () => {
   it("exports to svg with a path", async () => {
     const svg = await exportScene({
       type: "svg",
-      data: { elements: [hexagon], files: {} },
+      data: { elements: [hexagon as NonDeletedExcalidrawElement], files: {} },
       config: { canvasBackgroundColor: false },
     });
     expect(svg.querySelector("path")).not.toBeNull();

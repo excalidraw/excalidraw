@@ -34,9 +34,9 @@ import {
   type LocalPoint,
 } from "@excalidraw/math";
 
-import { getHexagonVertices } from "./hexagon";
-
 import type { Curve, LineSegment, Polygon, Radians } from "@excalidraw/math";
+
+import { getHexagonVertices } from "./hexagon";
 
 import type {
   ExcalidrawBindableElement,

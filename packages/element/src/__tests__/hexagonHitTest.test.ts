@@ -1,8 +1,8 @@
 import { pointFrom } from "@excalidraw/math";
 
-import type { GlobalPoint } from "@excalidraw/math";
-
 import { arrayToMap } from "@excalidraw/common";
+
+import type { GlobalPoint } from "@excalidraw/math";
 
 import { API } from "../../../excalidraw/tests/helpers/api";
 
