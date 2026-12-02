@@ -17,7 +17,10 @@ import * as StaticScene from "../renderer/staticScene";
 import { Renderer } from "../scene/Renderer";
 import { exportScene } from "../scene/export";
 import { getNormalizedZoom } from "../scene";
-import { getElementRenderOffsets } from "../renderOverrides";
+import {
+  copyElementRenderOverrides,
+  getElementRenderPoses,
+} from "../renderOverrides";
 
 import { API } from "./helpers/api";
 import {
@@ -31,7 +34,7 @@ import { GlobalTestState } from "./test-utils";
 
 import type {
   AppState,
-  ElementRenderOffsets,
+  ElementRenderPoses,
   ElementRenderOverride,
   ElementRenderOverrides,
 } from "../types";
@@ -45,6 +48,13 @@ const { h } = window;
 afterEach(() => {
   vi.restoreAllMocks();
   restoreOriginalGetBoundingClientRect();
+});
+
+/** the pose of an override that only moves */
+const offsetPose = (offset: { x: number; y: number }) => ({
+  offset,
+  angle: 0,
+  scale: { x: 1, y: 1 },
 });
 
 describe("setElementRenderOverrides", () => {
@@ -448,17 +458,17 @@ describe("setElementRenderOverrides", () => {
     },
   );
 
-  it("keeps the offsets map identity while only opacities change", () => {
-    const first = getElementRenderOffsets(
+  it("keeps the poses map identity while only opacities change", () => {
+    const first = getElementRenderPoses(
       new Map([
         ["a", { opacity: 10, offset: { x: 1, y: 2 } }],
         ["b", { opacity: 20 }],
       ]),
       new Map(),
     );
-    expect([...first]).toEqual([["a", { x: 1, y: 2 }]]);
+    expect([...first]).toEqual([["a", offsetPose({ x: 1, y: 2 })]]);
     expect(
-      getElementRenderOffsets(
+      getElementRenderPoses(
         new Map([
           ["a", { opacity: 99, offset: { x: 1, y: 2 } }],
           ["b", { opacity: 0 }],
@@ -468,21 +478,21 @@ describe("setElementRenderOverrides", () => {
       ),
     ).toBe(first);
     expect(
-      getElementRenderOffsets(
+      getElementRenderPoses(
         new Map([["a", { offset: { x: 1, y: 3 } }]]),
         first,
       ),
     ).not.toBe(first);
-    expect(getElementRenderOffsets(new Map(), first).size).toBe(0);
+    expect(getElementRenderPoses(new Map(), first).size).toBe(0);
     expect(
-      getElementRenderOffsets(
+      getElementRenderPoses(
         new Map([["b", { offset: { x: 1, y: 2 } }]]),
         first,
       ),
     ).not.toBe(first);
   });
 
-  it("does not populate a replacement offsets map during a fade", () => {
+  it("does not populate a replacement poses map during a fade", () => {
     const snapshot = (opacity: number): ElementRenderOverrides =>
       new Map(
         Array.from({ length: 1000 }, (_, index) => [
@@ -490,11 +500,11 @@ describe("setElementRenderOverrides", () => {
           { opacity, offset: { x: index, y: -index } },
         ]),
       );
-    const first = getElementRenderOffsets(snapshot(20), new Map());
+    const first = getElementRenderPoses(snapshot(20), new Map());
     // Snapshot iteration order does not affect offsets or their identity.
     const fade = new Map([...snapshot(80)].reverse());
     const set = vi.spyOn(Map.prototype, "set");
-    const next = getElementRenderOffsets(fade, first);
+    const next = getElementRenderPoses(fade, first);
     const writes = set.mock.calls.length;
     set.mockRestore();
 
@@ -526,20 +536,22 @@ describe("setElementRenderOverrides", () => {
         ["c", { x: 3, y: 4 }],
       ],
     ],
-  ] as const)("replaces the offsets map when %s", (_, entries) => {
-    const previous: ElementRenderOffsets = new Map([
-      ["a", { x: 1, y: 2 }],
-      ["b", { x: 3, y: 4 }],
+  ] as const)("replaces the poses map when %s", (_, entries) => {
+    const previous: ElementRenderPoses = new Map([
+      ["a", offsetPose({ x: 1, y: 2 })],
+      ["b", offsetPose({ x: 3, y: 4 })],
     ]);
-    const next = getElementRenderOffsets(
+    const next = getElementRenderPoses(
       new Map(entries.map(([id, offset]) => [id, { offset }])),
       previous,
     );
     expect(next).not.toBe(previous);
-    expect([...next]).toEqual(entries);
+    expect([...next]).toEqual(
+      entries.map(([id, offset]) => [id, offsetPose(offset)]),
+    );
     expect([...previous]).toEqual([
-      ["a", { x: 1, y: 2 }],
-      ["b", { x: 3, y: 4 }],
+      ["a", offsetPose({ x: 1, y: 2 })],
+      ["b", offsetPose({ x: 3, y: 4 })],
     ]);
   });
 });
@@ -590,7 +602,7 @@ describe("render override geometry", () => {
     };
     // What App hands the static canvas: document culling, adjusted for the
     // snapshot's offsets, whose identity is kept while they don't change.
-    let offsets: ElementRenderOffsets = new Map();
+    let offsets: ElementRenderPoses = new Map();
     const visibleWith = (
       overrides: ElementRenderOverrides,
       state: AppState = appState,
@@ -600,7 +612,7 @@ describe("render override geometry", () => {
         ...state,
         selectedElements: scene.getSelectedElements(state),
       });
-      offsets = getElementRenderOffsets(overrides, offsets);
+      offsets = getElementRenderPoses(overrides, offsets);
       return offsets.size
         ? renderer.getVisibleElementsWithRenderOffsets(
             visibleElements,
@@ -1058,6 +1070,174 @@ describe("render override geometry", () => {
       }).offset,
     ).toEqual({ x: -400, y: 10 });
     expect(visibleWith(overrides)).toContain(label);
+  });
+
+  it("culls a turned or scaled element where it's drawn", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 520,
+      y: 100,
+      width: 50,
+      height: 50,
+    });
+    const { visibleWith } = setup([rect]);
+    expect(visibleWith(new Map())).not.toContain(rect);
+    // four times as wide about its center (545): from 445 to 645
+    expect(
+      visibleWith(new Map([[rect.id, { scale: { x: 4, y: 1 } }]])),
+    ).toContain(rect);
+  });
+
+  it("draws a turned and scaled element about its center", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 50,
+      height: 50,
+    });
+    const { context, draw } = setup([rect]);
+    const rotate = vi.spyOn(context, "rotate");
+    const scale = vi.spyOn(context, "scale");
+    const translate = vi.spyOn(context, "translate");
+    draw(
+      new Map([
+        [
+          rect.id,
+          { offset: { x: 10, y: 0 }, angle: 0.5, scale: { x: 2, y: 3 } },
+        ],
+      ]),
+    );
+    expect(translate).toHaveBeenCalledWith(135, 125);
+    expect(rotate).toHaveBeenCalledWith(0.5);
+    expect(scale).toHaveBeenCalledWith(2, 3);
+  });
+
+  it("draws a stroke partly and nothing before it starts", () => {
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 100,
+      y: 100,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+      roundness: null,
+    });
+    const { draw } = setup([arrow]);
+    const shape = vi.spyOn(Element.ShapeCache, "generateElementShape");
+
+    draw(new Map([[arrow.id, { drawProgress: 0.25 }]]));
+    const drawn = shape.mock.calls.map(([element]) => element);
+    expect(drawn.at(-1)).toMatchObject({
+      id: arrow.id,
+      points: [
+        [0, 0],
+        [25, 0],
+      ],
+    });
+    expect(drawn).not.toContain(arrow);
+
+    shape.mockClear();
+    draw(new Map([[arrow.id, { drawProgress: 0 }]]));
+    expect(shape).not.toHaveBeenCalled();
+  });
+
+  it("turns and scales bound labels with their container, and frames not at all", () => {
+    const box = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    const label = API.createElement({
+      type: "text",
+      text: "Label",
+      containerId: box.id,
+    });
+    const frame = API.createElement({ type: "frame", x: 200, y: 0 });
+    const { scene } = setup([
+      { ...box, boundElements: [{ type: "text", id: label.id }] },
+      label,
+      frame,
+    ]);
+    const elementsMap = scene.getNonDeletedElementsMap();
+    const overrides = new Map([
+      [box.id, { angle: 1, scale: { x: 2, y: 2 } }],
+      [label.id, { angle: 3 }],
+      [frame.id, { offset: { x: 5, y: 0 }, angle: 1, scale: { x: 2, y: 2 } }],
+    ]);
+    expect(Element.getElementRenderPose(label, elementsMap, overrides)).toEqual(
+      { offset: { x: 0, y: 0 }, angle: 1, scale: { x: 2, y: 2 } },
+    );
+    expect(Element.getElementRenderPose(frame, elementsMap, overrides)).toEqual(
+      { offset: { x: 5, y: 0 }, angle: 0, scale: { x: 1, y: 1 } },
+    );
+  });
+
+  it("maps points back through a turned and scaled pose", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+    });
+    const { scene } = setup([rect]);
+    const elementsMap = scene.getNonDeletedElementsMap();
+    const pose = {
+      offset: { x: 100, y: 0 },
+      angle: Math.PI / 2,
+      scale: { x: 2, y: 1 },
+    };
+    const posed = Element.getRenderElementWithPose(rect, pose, elementsMap);
+    expect(posed).toMatchObject({ width: 200, height: 50 });
+    expect(posed.x).toBeCloseTo(50);
+    expect(posed.y).toBeCloseTo(0);
+    expect(posed.angle).toBeCloseTo(Math.PI / 2);
+    // the right end of the scaled box, turned a quarter, is below its center
+    const [x, y] = Element.unposeRenderPoint(
+      pointFrom(150, 125),
+      rect,
+      elementsMap,
+      pose,
+    );
+    expect(x).toBeCloseTo(100);
+    expect(y).toBeCloseTo(25);
+  });
+
+  it("exports bitmaps in the render overrides given", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 50,
+      height: 50,
+    });
+    const render = vi.spyOn(StaticScene, "renderStaticScene");
+    const overrides = new Map([[rect.id, { angle: 1 }]]);
+    await exportScene({
+      type: "canvas",
+      data: { elements: [rect], appState: {}, files: null },
+      config: { renderOverrides: overrides },
+    });
+    expect(
+      render.mock.lastCall![0].renderConfig.elementRenderOverrides,
+    ).toEqual(overrides);
+  });
+
+  it.each([
+    { drawProgress: NaN },
+    { angle: NaN },
+    { scale: { x: 1, y: Infinity } },
+  ])("rejects a non-finite %o", (override) => {
+    expect(() =>
+      copyElementRenderOverrides(new Map([["a", override]])),
+    ).toThrow(TypeError);
+  });
+
+  it("clamps the draw progress", () => {
+    expect(
+      copyElementRenderOverrides(new Map([["a", { drawProgress: 2 }]])),
+    ).toEqual(new Map([["a", { drawProgress: 1 }]]));
   });
 
   it("clips a translated child against the translated frame boundary", () => {

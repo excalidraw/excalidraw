@@ -123,33 +123,41 @@ export class AppSelectionTool {
         pointerDownState.origin.y,
         event.pointerType,
       );
+      const { poseEditing } = this.app;
       if (transformHandle) {
-        // (in the crop editor, the handles crop the image rather than resize it)
-        if (transformHandle.element && !this.app.state.croppingElementId) {
+        // (in the crop editor, the handles crop the image rather than resize
+        // it, and pose editing leaves the document alone)
+        if (
+          transformHandle.element &&
+          !this.app.state.croppingElementId &&
+          !poseEditing.isEnabled
+        ) {
           this.app.setState({ resizingElement: transformHandle.element });
         }
         pointerDownState.resize.handleType =
           transformHandle.transformHandleType;
       }
       if (pointerDownState.resize.handleType) {
+        // while pose editing, the selection transforms from where it's drawn
+        const transformedElements = poseEditing.poseAll(selectedElements);
         pointerDownState.resize.isResizing = true;
         pointerDownState.resize.offset = tupleToCoors(
           getResizeOffsetXY(
             pointerDownState.resize.handleType,
-            selectedElements,
-            elementsMap,
+            [...transformedElements],
+            poseEditing.poseMap(elementsMap),
             pointerDownState.origin.x,
             pointerDownState.origin.y,
           ),
         );
         if (
-          selectedElements.length === 1 &&
-          isLinearElement(selectedElements[0]) &&
-          selectedElements[0].points.length === 2
+          transformedElements.length === 1 &&
+          isLinearElement(transformedElements[0]) &&
+          transformedElements[0].points.length === 2
         ) {
           pointerDownState.resize.arrowDirection = getResizeArrowDirection(
             pointerDownState.resize.handleType,
-            selectedElements[0],
+            transformedElements[0],
           );
         }
         // an alt-click on a resize handle (over the selected element) cycles
@@ -164,7 +172,11 @@ export class AppSelectionTool {
           );
         }
       } else {
-        if (this.app.state.selectedLinearElement) {
+        // pose editing only moves elements, so it leaves their points alone
+        if (
+          this.app.state.selectedLinearElement &&
+          !this.app.poseEditing.isEnabled
+        ) {
           const linearElementEditor = this.app.state.selectedLinearElement;
           const ret = LinearElementEditor.handlePointerDown(
             event,
@@ -575,7 +587,19 @@ export class AppSelectionTool {
       return this.maybeHandleCrop(pointerDownState, event);
     }
 
-    const selectedElements = this.app.scene.getSelectedElements(this.app.state);
+    const documentSelectedElements = this.app.scene.getSelectedElements(
+      this.app.state,
+    );
+    // while pose editing, a resize or rotation runs on posed copies and is
+    // reported (see AppPoseEditing)
+    const poseTransform = pointerDownState.resize.handleType
+      ? this.app.poseEditing.getTransform(documentSelectedElements)
+      : null;
+    const scene = poseTransform?.scene ?? this.app.scene;
+    const originalElements =
+      poseTransform?.originalElements ?? pointerDownState.originalElements;
+    const selectedElements =
+      poseTransform?.selectedElements ?? documentSelectedElements;
     const selectedFrames = selectedElements.filter(isFrameLikeElement);
 
     const transformHandleType = pointerDownState.resize.handleType;
@@ -648,8 +672,8 @@ export class AppSelectionTool {
     });
 
     // check needed for avoiding flickering when a key gets pressed
-    // during dragging
-    if (!this.app.state.selectedElementsAreBeingDragged) {
+    // during dragging (a pose transform doesn't snap to the document)
+    if (!this.app.state.selectedElementsAreBeingDragged && !poseTransform) {
       const [gridX, gridY] = getGridPoint(
         pointerCoords.x,
         pointerCoords.y,
@@ -694,10 +718,10 @@ export class AppSelectionTool {
 
     if (
       transformElements(
-        pointerDownState.originalElements,
+        originalElements,
         transformHandleType,
         selectedElements,
-        this.app.scene,
+        scene,
         shouldRotateWithDiscreteAngle(event),
         shouldResizeFromCenter(event),
         proportionalByDefault
@@ -710,6 +734,10 @@ export class AppSelectionTool {
         this.app.renderEnvironment,
       )
     ) {
+      if (poseTransform) {
+        this.app.poseEditing.transformed();
+        return true;
+      }
       const elementsToHighlight = new Set<NonDeletedExcalidrawElement>();
       selectedFrames.forEach((frame) => {
         getElementsInResizingFrame(
@@ -794,12 +822,14 @@ export class AppSelectionTool {
       const selectedElementsHasAFrame = selectedElements.some((e) =>
         isFrameLikeElement(e),
       );
-      const frameToHighlight = selectedElementsHasAFrame
-        ? null
-        : this.app.getTopLayerFrameAtSceneCoords(pointerCoords, {
-            currentFrameId: getCommonFrameId(selectedElements),
-            excludeElementIds: this.app.state.selectedElementIds,
-          });
+      // a pose drag doesn't change frame membership
+      const frameToHighlight =
+        selectedElementsHasAFrame || this.app.poseEditing.isEnabled
+          ? null
+          : this.app.getTopLayerFrameAtSceneCoords(pointerCoords, {
+              currentFrameId: getCommonFrameId(selectedElements),
+              excludeElementIds: this.app.state.selectedElementIds,
+            });
       // Only update the state if there is a difference
       this.app.updateFrameToHighlight(frameToHighlight);
 
@@ -868,6 +898,22 @@ export class AppSelectionTool {
           if (lockY) {
             dragOffset.y = 0;
           }
+        }
+
+        // a pose drag moves the elements on screen only (see AppPoseEditing)
+        if (this.app.poseEditing.isEnabled) {
+          this.app.poseEditing.dragTo(
+            this.app.scene.getSelectedElements({
+              selectedElementIds: this.app.state.selectedElementIds,
+              includeElementsInFrames: true,
+            }),
+            dragOffset,
+          );
+          this.app.setState({
+            selectedElementsAreBeingDragged: true,
+            selectionElement: null,
+          });
+          return true;
         }
 
         // #region move crop region
@@ -1069,7 +1115,7 @@ export class AppSelectionTool {
         }
         const elementsWithinSelection = this.app.state.selectionElement
           ? getElementsWithinSelection(
-              elements,
+              this.app.poseEditing.poseAll(elements),
               this.app.state.selectionElement,
               this.app.scene.getNonDeletedElementsMap(),
               false,
@@ -1240,7 +1286,7 @@ export class AppSelectionTool {
    * its sides). The selection has none in the element link selector.
    */
   getTransformHandleAt(
-    selectedElements: readonly NonDeletedExcalidrawElement[],
+    documentSelectedElements: readonly NonDeletedExcalidrawElement[],
     sceneX: number,
     sceneY: number,
     pointerType: PointerType,
@@ -1248,10 +1294,15 @@ export class AppSelectionTool {
     element?: NonDeletedExcalidrawElement;
     transformHandleType: TransformHandleType;
   } | null {
-    const { state, editorInterface } = this.app;
-    if (state.openDialog?.name === "elementLinkSelector") {
+    const { state, editorInterface, poseEditing } = this.app;
+    if (
+      state.openDialog?.name === "elementLinkSelector" ||
+      !poseEditing.canTransform(documentSelectedElements)
+    ) {
       return null;
     }
+    // while pose editing, the handles are where the elements are drawn
+    const selectedElements = poseEditing.poseAll(documentSelectedElements);
 
     if (selectedElements.length === 1) {
       const [element] = selectedElements;
@@ -1269,14 +1320,15 @@ export class AppSelectionTool {
       ) {
         return null;
       }
+      // (only selected elements have handles)
       const elementWithTransformHandleType = getElementWithTransformHandleType(
-        this.app.scene.getNonDeletedElements(),
+        selectedElements,
         state,
         sceneX,
         sceneY,
         state.zoom,
         pointerType,
-        this.app.scene.getNonDeletedElementsMap(),
+        poseEditing.poseMap(this.app.scene.getNonDeletedElementsMap()),
         editorInterface,
       );
       return elementWithTransformHandleType?.transformHandleType

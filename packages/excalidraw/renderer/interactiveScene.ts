@@ -1861,7 +1861,8 @@ const _renderInteractiveScene = ({
     if (
       isSingleLinearElementSelected &&
       appState.selectedLinearElement?.elementId === selectedElements[0].id &&
-      !selectedElements[0].locked
+      !selectedElements[0].locked &&
+      renderConfig.renderLinearPointHandles
     ) {
       renderLinearPointHandles(
         context,
@@ -1994,6 +1995,7 @@ const _renderInteractiveScene = ({
       );
       if (
         !appState.viewModeEnabled &&
+        renderConfig.renderTransformHandles &&
         showBoundingBox &&
         // do not show transform handles when text is being edited
         !isTextElement(appState.editingTextElement) &&
@@ -2060,7 +2062,10 @@ const _renderInteractiveScene = ({
             }
           : getOmitSidesForEditorInterface(editorInterface),
       );
-      if (selectedElements.some((element) => !element.locked)) {
+      if (
+        renderConfig.renderTransformHandles &&
+        selectedElements.some((element) => !element.locked)
+      ) {
         renderTransformHandles(
           context,
           renderConfig,

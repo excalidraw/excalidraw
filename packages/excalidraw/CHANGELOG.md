@@ -13,6 +13,15 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Render overrides: rotation, scale, drawing in and pose editing; a docked styles panel (2026-12-01)
+
+- `ElementRenderOverride` takes an `angle` (radians, on top of the element's own) and a `scale` (along the element's own axes; negative flips), both about the element's center. Bound labels turn and scale with their container and ignore their own; frames only move.
+- `ElementRenderOverride` also takes a `drawProgress` (0–1, clamped) that draws part of the element, for drawing it in: lines, arrows and freedraw strokes up to that far along their path with the arrowhead at the tip, rectangles, diamonds and ellipses round their outline clockwise from the top-left (a filled shape's fill fades in over the last 30%), and text with that share of its characters typed out. Other elements draw whole. Bitmap rendering only.
+- `setElementRenderOverrides(overrides, { onPoseChange })` turns on pose editing for that snapshot. Clicks, box selection, selection outlines and transform handles follow the elements where the overrides draw them, and dragging, arrow-key nudges, resizing and rotating report each element's offset, angle and scale change to `onPoseChange` instead of changing the document. The elements keep showing the change until the next snapshot, which should include it. Editing points and text is off meanwhile, and so is transforming frames. A rotation is reported as the shortest turn, in (-π, π], and scales are always positive.
+- `exportScene`'s new `renderOverrides` draws a bitmap export in the given overrides, e.g. for the frames of an animation. The export's bounds still come from the document.
+- New `stylesPanelContainer` prop: renders the styles panel (the selected elements' properties) into the host's element instead of over the canvas. The panel then always shows in full, and the canvas no longer keeps room for it when fitting the viewport or placing text.
+- TypeScript: new `ElementRenderOverridesOptions`, `ElementRenderOverridesPoseEvent` and `ElementRenderPoseChange` types. `@excalidraw/element`'s `ElementRenderOffsets` is replaced by `ElementRenderPoses`, the entries of a snapshot that move, turn or scale.
+
 ### Package exports: undo/redo store, editor helpers and shared types (2026-12-01)
 
 Breaking for direct users of `@excalidraw/element`, `@excalidraw/common` and `@excalidraw/utils`. Adds the `@excalidraw/history` package. `@excalidraw/excalidraw` keeps all its exports and adds a few.

@@ -14,6 +14,7 @@ export * from "./collision";
 export * from "./comparisons";
 export * from "./containerCache";
 export * from "./cropElement";
+export * from "./drawProgress";
 export * from "./distance";
 export * from "./distribute";
 export * from "./dragElements";

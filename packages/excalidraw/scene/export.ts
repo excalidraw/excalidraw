@@ -75,11 +75,18 @@ import {
   copyToClipboard,
 } from "../clipboard";
 
+import { copyElementRenderOverrides } from "../renderOverrides";
+
 import type { FontResolvers } from "../fonts";
 
 import type { RenderableElementsMap } from "./types";
 
-import type { AppState, BinaryFiles, NormalizedZoomValue } from "../types";
+import type {
+  AppState,
+  BinaryFiles,
+  ElementRenderOverrides,
+  NormalizedZoomValue,
+} from "../types";
 
 // Default minimum export size in pixels
 const DEFAULT_SMALLEST_EXPORT_SIZE = 20;
@@ -378,6 +385,12 @@ type ExportSceneBaseConfig = {
    * @default { name: true, outline: true, clip: true }
    */
   frames?: { name?: boolean; outline?: boolean; clip?: boolean };
+  /**
+   * Draws the elements as these render overrides do on the canvas (see
+   * `setElementRenderOverrides`), e.g. for the frames of an animation. The
+   * export's bounds still come from the document. Bitmap exports only.
+   */
+  renderOverrides?: ElementRenderOverrides;
 };
 
 /**
@@ -977,6 +990,9 @@ const exportToCanvas = async ({
       elementsPendingErasure: new Set(),
       pendingFlowchartNodes: null,
       theme,
+      elementRenderOverrides: cfg.renderOverrides
+        ? copyElementRenderOverrides(cfg.renderOverrides)
+        : undefined,
     },
   });
 

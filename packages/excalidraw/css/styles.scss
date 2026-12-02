@@ -804,6 +804,13 @@ body.excalidraw-cursor-resize * {
     min-height: 0;
   }
 
+  // docked in a host's element (see `stylesPanelContainer`), which it fills
+  .App-menu__left--docked {
+    position: static;
+    width: 100%;
+    max-width: none;
+  }
+
   .dropdown-select {
     height: 1.5rem;
     padding: 0;

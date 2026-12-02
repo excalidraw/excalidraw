@@ -28,6 +28,7 @@ import type { Drawable } from "roughjs/bin/core";
 
 import type { LinearElementEditor } from "./linearElementEditor";
 import type { RenderEnvironment } from "./renderEnvironment";
+import type { RenderPose } from "./renderElement";
 
 export type {
   FillStyle,
@@ -768,6 +769,27 @@ export type ElementRenderOverride = Readonly<{
   opacity?: number;
   /** Translation in scene units. Bound labels inherit their container's offset and ignore this field. */
   offset?: Readonly<{ x: number; y: number }>;
+  /**
+   * Rotation in radians on top of the element's own, about its center. Bound
+   * labels turn with their container and ignore this field; frames don't turn.
+   */
+  angle?: number;
+  /**
+   * Scale along the element's own axes, about its center (negative flips).
+   * Bound labels scale with their container and ignore this field; frames
+   * don't scale.
+   */
+  scale?: Readonly<{ x: number; y: number }>;
+  /**
+   * How much of the element is drawn (0–1, clamped), for drawing it in: lines,
+   * arrows and freedraw strokes up to that far along their path, with the
+   * arrowhead where the stroke has got to; rectangles, diamonds and ellipses
+   * round their outline, clockwise from the top-left (a filled one's fill
+   * fades in over the last 30%); and text with that share of its characters
+   * typed out. Bound labels type out by their own override. Other elements
+   * draw whole. Bitmap rendering only; omitted: all of it.
+   */
+  drawProgress?: number;
 }>;
 
 /** see {@link ExcalidrawImperativeAPI.setElementRenderOverrides} for details */
@@ -776,10 +798,10 @@ export type ElementRenderOverrides = ReadonlyMap<
   ElementRenderOverride
 >;
 
-/** The translation part of a snapshot: only the entries that carry an offset. */
-export type ElementRenderOffsets = ReadonlyMap<
+/** The geometry of a snapshot: only the entries that move, turn or scale. */
+export type ElementRenderPoses = ReadonlyMap<
   ExcalidrawElement["id"],
-  NonNullable<ElementRenderOverride["offset"]>
+  RenderPose
 >;
 
 export type ElementsPendingErasure = Set<ExcalidrawElement["id"]>;

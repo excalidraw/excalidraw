@@ -724,7 +724,9 @@ export class AppSelection {
     );
     const boundsPadding =
       (DEFAULT_TRANSFORM_HANDLE_SPACING * 2) / this.app.state.zoom.value;
-    const [x1, y1, x2, y2] = getCommonBounds(selectedElements);
+    const [x1, y1, x2, y2] = getCommonBounds(
+      this.app.poseEditing.poseAll(selectedElements),
+    );
     return (
       point.x > x1 - boundsPadding - threshold &&
       point.x < x2 + boundsPadding + threshold &&

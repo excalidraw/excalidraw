@@ -5,6 +5,7 @@ import {
   type GlobalPoint,
   isRightAngleRads,
   lineSegment,
+  normalizeRadians,
   pointFrom,
   pointRotateRads,
   type Radians,
@@ -60,6 +61,7 @@ import {
 } from "./typeChecks";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
+import { getDrawPasses, getTypedTextLength } from "./drawProgress";
 
 import { ShapeCache } from "./shape";
 import {
@@ -70,6 +72,7 @@ import {
 
 import { elementWithCanvasCache } from "./renderCache";
 
+import type { DrawSweep } from "./drawProgress";
 import type { RenderEnvironment } from "./renderEnvironment";
 
 import type {
@@ -86,6 +89,7 @@ import type {
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import type { ElementsState } from "./types";
 import type {
+  ElementRenderOverride,
   ElementRenderOverrides,
   StaticCanvasRenderConfig,
   RenderableElementsMap,
@@ -117,18 +121,192 @@ const getCanvasPadding = (element: ExcalidrawElement) => {
 
 export type RenderPositionOffset = Readonly<{ x: number; y: number }>;
 
-const ZERO_RENDER_OFFSET: RenderPositionOffset = { x: 0, y: 0 };
+/**
+ * Where an element is drawn relative to the document: moved by `offset`, then
+ * rotated by `angle` (radians, on top of its own) and scaled by `scale` along
+ * its own axes, both about its center.
+ */
+export type RenderPose = Readonly<{
+  offset: RenderPositionOffset;
+  angle: number;
+  scale: Readonly<{ x: number; y: number }>;
+}>;
 
-/** Bound labels follow their container; a label's own offset is ignored. */
-export const getElementRenderOffset = (
+export const IDENTITY_RENDER_POSE: RenderPose = {
+  offset: { x: 0, y: 0 },
+  angle: 0,
+  scale: { x: 1, y: 1 },
+};
+
+/** Whether the pose rotates or scales, beyond moving. */
+export const isRenderPoseTransformed = (pose: RenderPose) =>
+  pose.angle !== 0 || pose.scale.x !== 1 || pose.scale.y !== 1;
+
+export const isIdentityRenderPose = (pose: RenderPose) =>
+  !pose.offset.x && !pose.offset.y && !isRenderPoseTransformed(pose);
+
+/** The pose an override draws its element in, if it moves, turns or scales it. */
+export const getOverrideRenderPose = ({
+  offset,
+  angle,
+  scale,
+}: ElementRenderOverride): RenderPose | null =>
+  offset || angle !== undefined || scale
+    ? {
+        offset: offset ?? IDENTITY_RENDER_POSE.offset,
+        angle: angle ?? 0,
+        scale: scale ?? IDENTITY_RENDER_POSE.scale,
+      }
+    : null;
+
+/**
+ * The element whose center the pose turns and scales about: a bound label
+ * goes with its container.
+ */
+const getRenderPosePivot = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+) =>
+  (isTextElement(element) && getContainerElement(element, elementsMap)) ||
+  element;
+
+/**
+ * The pose the overrides draw the element in, if any. Bound labels follow
+ * their container (their own entry's geometry is ignored), and frames only
+ * move.
+ */
+export const getElementRenderPose = (
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
   overrides: ElementRenderOverrides | undefined,
-): RenderPositionOffset | undefined => {
-  const container = isTextElement(element)
-    ? getContainerElement(element, elementsMap)
-    : null;
-  return overrides?.get((container ?? element).id)?.offset;
+): RenderPose | undefined => {
+  const pivot = getRenderPosePivot(element, elementsMap);
+  const override = overrides?.get(pivot.id);
+  const pose = override && getOverrideRenderPose(override);
+  if (!pose) {
+    return undefined;
+  }
+  return isFrameLikeElement(pivot)
+    ? { ...IDENTITY_RENDER_POSE, offset: pose.offset }
+    : pose;
+};
+
+/** The center an element turns about, as in {@link getElementAbsoluteCoords}. */
+export const getElementAbsoluteCenter = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+) => {
+  const [, , , , cx, cy] = getElementAbsoluteCoords(element, elementsMap);
+  return pointFrom<GlobalPoint>(cx, cy);
+};
+
+/** `point` scaled along the axes about `center`. */
+const pointScaleAbout = (
+  point: GlobalPoint,
+  center: GlobalPoint,
+  scale: RenderPose["scale"],
+) =>
+  pointFrom<GlobalPoint>(
+    center[0] + (point[0] - center[0]) * scale.x,
+    center[1] + (point[1] - center[1]) * scale.y,
+  );
+
+/**
+ * Where `pose` draws a document point of `element`: scaled along its pivot's
+ * axes and turned about the pivot's center, then moved.
+ */
+const poseRenderPoint = (
+  point: GlobalPoint,
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  pose: RenderPose,
+) => {
+  const pivot = getRenderPosePivot(element, elementsMap);
+  const center = getElementAbsoluteCenter(pivot, elementsMap);
+  const [x, y] = pointRotateRads(
+    pointScaleAbout(
+      pointRotateRads(point, center, -pivot.angle as Radians),
+      center,
+      pose.scale,
+    ),
+    center,
+    (pivot.angle + pose.angle) as Radians,
+  );
+  return pointFrom<GlobalPoint>(x + pose.offset.x, y + pose.offset.y);
+};
+
+/**
+ * The document point that `pose` draws at `point`: the inverse of
+ * {@link poseRenderPoint}, for hitting elements where they're drawn. A zero
+ * scale collapses the element, so nothing maps onto it.
+ */
+export const unposeRenderPoint = (
+  point: GlobalPoint,
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  pose: RenderPose,
+): GlobalPoint => {
+  const moved = pointFrom<GlobalPoint>(
+    point[0] - pose.offset.x,
+    point[1] - pose.offset.y,
+  );
+  if (!isRenderPoseTransformed(pose)) {
+    return moved;
+  }
+  if (pose.scale.x === 0 || pose.scale.y === 0) {
+    return pointFrom(Infinity, Infinity);
+  }
+  const pivot = getRenderPosePivot(element, elementsMap);
+  const center = getElementAbsoluteCenter(pivot, elementsMap);
+  return pointRotateRads(
+    pointScaleAbout(
+      pointRotateRads(moved, center, -(pivot.angle + pose.angle) as Radians),
+      center,
+      { x: 1 / pose.scale.x, y: 1 / pose.scale.y },
+    ),
+    center,
+    pivot.angle,
+  );
+};
+
+/**
+ * A copy of the element in `pose`, for interacting with it where it's drawn
+ * (hit tests, bounds, selection outlines, transform handles). Its size and
+ * points are scaled, its text is not re-laid out.
+ */
+export const getRenderElementWithPose = <TElement extends ExcalidrawElement>(
+  element: TElement,
+  pose: RenderPose,
+  elementsMap: ElementsMap,
+): TElement => {
+  // frames only move
+  if (
+    !isRenderPoseTransformed(pose) ||
+    isFrameLikeElement(getRenderPosePivot(element, elementsMap))
+  ) {
+    return getRenderElementWithPositionOverride(element, pose.offset);
+  }
+  const center = getElementAbsoluteCenter(element, elementsMap);
+  const posedCenter = poseRenderPoint(center, element, elementsMap, pose);
+  // the element's origin keeps its place relative to its (scaled) center;
+  // points flip with a negative scale, boxes stay boxes
+  const hasPoints = "points" in element;
+  const { x: sx, y: sy } = pose.scale;
+  return {
+    ...element,
+    x:
+      posedCenter[0] +
+      (element.x - center[0]) * (hasPoints ? sx : Math.abs(sx)),
+    y:
+      posedCenter[1] +
+      (element.y - center[1]) * (hasPoints ? sy : Math.abs(sy)),
+    width: element.width * Math.abs(sx),
+    height: element.height * Math.abs(sy),
+    angle: normalizeRadians((element.angle + pose.angle) as Radians),
+    ...(hasPoints && {
+      points: element.points.map(([x, y]) => pointFrom(x * sx, y * sy)),
+    }),
+  } as TElement;
 };
 
 export const getRenderElementWithPositionOverride = <
@@ -152,6 +330,8 @@ export type ElementRenderState = Readonly<{
   /** Alpha including frame opacity and pending erasure; selection dimming is separate. */
   opacity: number;
   offset: RenderPositionOffset;
+  /** rotation and scale on top of `offset`, if any */
+  pose: RenderPose;
 }>;
 
 /** Resolve visual state at the drawing boundary, preserving document cache keys. */
@@ -192,13 +372,33 @@ export const resolveElementRenderState = (
   ) {
     opacity *= ELEMENT_READY_TO_ERASE_OPACITY / 100;
   }
-  const offset = getElementRenderOffset(
-    element,
-    allElementsMap,
-    elementRenderOverrides,
-  );
+  const pose =
+    getElementRenderPose(element, allElementsMap, elementRenderOverrides) ??
+    IDENTITY_RENDER_POSE;
 
-  return { opacity, offset: offset ?? ZERO_RENDER_OFFSET };
+  return { opacity, offset: pose.offset, pose };
+};
+
+/**
+ * Turns and scales the context about the element's center (its container's,
+ * for a bound label) as its pose does, for drawing it as usual at its offset.
+ */
+const applyRenderPoseTransform = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawElement,
+  allElementsMap: ElementsMap,
+  appState: Pick<ElementsState, "scrollX" | "scrollY">,
+  pose: RenderPose,
+) => {
+  const pivot = getRenderPosePivot(element, allElementsMap);
+  const [cx, cy] = getElementAbsoluteCenter(pivot, allElementsMap);
+  const x = cx + pose.offset.x + appState.scrollX;
+  const y = cy + pose.offset.y + appState.scrollY;
+  context.translate(x, y);
+  context.rotate(pivot.angle + pose.angle);
+  context.scale(pose.scale.x, pose.scale.y);
+  context.rotate(-pivot.angle);
+  context.translate(-x, -y);
 };
 
 const cappedElementCanvasSize = (
@@ -685,12 +885,32 @@ const drawElementOnCanvas = (
             lineHeightPx,
           );
 
-          for (let index = 0; index < lines.length; index++) {
+          // typing it out: the characters left to show
+          let typed = getTypedTextLength(element) ?? Infinity;
+          for (let index = 0; index < lines.length && typed > 0; index++) {
+            const y = index * lineHeightPx + verticalOffset;
+            const characters = [...lines[index]];
+            if (typed >= characters.length) {
+              context.fillText(lines[index], horizontalOffset, y);
+              typed -= characters.length;
+              continue;
+            }
+            // a partly typed line, where the whole line goes
+            const lineWidth = context.measureText(lines[index]).width;
+            const lineLeft =
+              horizontalOffset -
+              (element.textAlign === "center"
+                ? lineWidth / 2
+                : element.textAlign === "right"
+                ? lineWidth
+                : 0);
+            context.textAlign = rtl ? "right" : "left";
             context.fillText(
-              lines[index],
-              horizontalOffset,
-              index * lineHeightPx + verticalOffset,
+              characters.slice(0, typed).join(""),
+              rtl ? lineLeft + lineWidth : lineLeft,
+              y,
             );
+            typed = 0;
           }
         });
         if (shouldTemporarilyAttach) {
@@ -771,8 +991,10 @@ const generateElementWithCanvas = (
 const canSnapElement = (
   element: ExcalidrawElement,
   appState: Pick<ElementsState, "shouldCacheIgnoreZoom">,
+  pose: RenderPose,
 ) =>
   !appState?.shouldCacheIgnoreZoom &&
+  !isRenderPoseTransformed(pose) &&
   (!element.angle || isRightAngleRads(element.angle));
 
 /**
@@ -792,9 +1014,10 @@ const drawElementFromCanvas = (
     "scrollX" | "scrollY" | "shouldCacheIgnoreZoom"
   >,
   allElementsMap: NonDeletedSceneElementsMap,
-  positionOffset: RenderPositionOffset,
+  pose: RenderPose,
 ) => {
   const element = elementWithCanvas.element;
+  const positionOffset = pose.offset;
   // the backing-store scale the cached bitmap was generated with
   // (`generateElementCanvas`); the blit's size math needs the same one, so it
   // is the render config's, not the owner window's
@@ -876,7 +1099,7 @@ const drawElementFromCanvas = (
     let drawY =
       (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
 
-    const transform = canSnapElement(element, appState)
+    const transform = canSnapElement(element, appState, pose)
       ? context.getTransform()
       : null;
 
@@ -1044,32 +1267,107 @@ export const renderElement = (
     !appState.selectedElementIds[element.id] &&
     !appState.hoveredElementIds[element.id];
 
+  // drawn partly (see `ElementRenderOverride.drawProgress`), from copies
+  const passes = getDrawPasses(
+    element,
+    renderConfig.elementRenderOverrides?.get(element.id)?.drawProgress ?? 1,
+    allElementsMap,
+  );
+  if (!passes.length) {
+    return;
+  }
+
   context.save();
   context.globalAlpha =
     renderState.opacity *
     (reduceAlphaForSelection ? DEFAULT_REDUCED_GLOBAL_ALPHA : 1);
+  // a turned or scaled pose turns and scales the whole drawing about the
+  // element's center (cached bitmaps are then drawn without pixel snapping)
+  if (isRenderPoseTransformed(renderState.pose)) {
+    applyRenderPoseTransform(
+      context,
+      element,
+      allElementsMap,
+      appState,
+      renderState.pose,
+    );
+  }
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
-  if (
-    (renderConfig.isExporting || isFrameLikeElement(element)) &&
-    (renderState.offset.x || renderState.offset.y)
-  ) {
+  const isOffsetTranslated =
+    renderConfig.isExporting || isFrameLikeElement(element);
+  if (isOffsetTranslated && (renderState.offset.x || renderState.offset.y)) {
     context.translate(renderState.offset.x, renderState.offset.y);
   }
   try {
-    drawElement(
-      element,
-      elementsMap,
-      allElementsMap,
-      rc,
-      context,
-      renderConfig,
-      appState,
-      renderState,
-    );
+    for (const pass of passes) {
+      const draw = () =>
+        drawElement(
+          pass.element,
+          elementsMap,
+          allElementsMap,
+          rc,
+          context,
+          renderConfig,
+          appState,
+          renderState,
+        );
+      if (pass.opacity === 1 && !pass.sweep) {
+        draw();
+        continue;
+      }
+      const { sweep } = pass;
+      withSavedContext(context, () => {
+        context.globalAlpha *= pass.opacity;
+        if (sweep) {
+          clipToSweep(context, element, allElementsMap, sweep, {
+            x:
+              appState.scrollX +
+              (isOffsetTranslated ? 0 : renderState.offset.x),
+            y:
+              appState.scrollY +
+              (isOffsetTranslated ? 0 : renderState.offset.y),
+          });
+        }
+        draw();
+      });
+    }
   } finally {
     context.restore();
   }
+};
+
+/** At most this wide a step (radians) round a sweep's arc, to keep it round. */
+const SWEEP_STEP = Math.PI / 8;
+
+/**
+ * Clips drawing to the wedge of the sweep about the element's center
+ * (shifted by `origin`), reaching far past its outline, which rough strokes
+ * overshoot.
+ */
+const clipToSweep = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  { from, to }: DrawSweep,
+  origin: { x: number; y: number },
+) => {
+  const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+    element,
+    elementsMap,
+  );
+  const x = cx + origin.x;
+  const y = cy + origin.y;
+  const radius = 2 * (x2 - x1 + y2 - y1) + 1000;
+  const steps = Math.max(Math.ceil((to - from) / SWEEP_STEP), 1);
+  context.beginPath();
+  context.moveTo(x, y);
+  for (let step = 0; step <= steps; step++) {
+    const angle = from + ((to - from) * step) / steps;
+    context.lineTo(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+  }
+  context.closePath();
+  context.clip();
 };
 
 const drawElement = (
@@ -1164,7 +1462,7 @@ const drawElement = (
           renderConfig,
           appState,
           allElementsMap,
-          renderState.offset,
+          renderState.pose,
         );
       }
 
@@ -1282,7 +1580,7 @@ const drawElement = (
 
         // see `canSnapElement` for why not during zoom gestures or at
         // other angles
-        if (canSnapElement(element, appState)) {
+        if (canSnapElement(element, appState, renderState.pose)) {
           // Disabling smoothing makes output much sharper, especially for
           // text. Unless for non-right angles, where the aliasing is really
           // terrible on Chromium.
@@ -1323,7 +1621,7 @@ const drawElement = (
               appState,
               allElementsMap,
               // The crop editor's uncropped preview stays at document coordinates.
-              ZERO_RENDER_OFFSET,
+              IDENTITY_RENDER_POSE,
             );
           });
 
@@ -1349,7 +1647,7 @@ const drawElement = (
               renderConfig,
               appState,
               allElementsMap,
-              renderState.offset,
+              renderState.pose,
             );
           });
         } else {
@@ -1359,7 +1657,7 @@ const drawElement = (
             renderConfig,
             appState,
             allElementsMap,
-            renderState.offset,
+            renderState.pose,
           );
         }
 

@@ -686,7 +686,12 @@ export class AppViewport {
 
     if (opts?.reserve && this.app.editorInterface.formFactor !== "phone") {
       for (const name of ["stylesPanel", "sidebar"] as const) {
-        if (opts.reserve[name] && !renderedSurfaces.has(name)) {
+        if (
+          opts.reserve[name] &&
+          !renderedSurfaces.has(name) &&
+          // a docked styles panel is outside the canvas
+          !(name === "stylesPanel" && this.app.props.stylesPanelContainer)
+        ) {
           const { side, offset } = this.getReservedSide(name);
           measuredOffsets[side] = Math.max(measuredOffsets[side], offset);
         }
