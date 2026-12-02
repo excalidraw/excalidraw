@@ -20,7 +20,9 @@ const createFilledHexagon = () => {
     width: 100,
     height: 50,
   });
-  API.updateElement(el, {
+  // update the live scene element: `el` can be a stale copy once the scene
+  // has re-created the element, so a fill applied to it never takes effect
+  API.updateElement(h.elements[0], {
     backgroundColor: "red",
     fillStyle: "solid",
   } as any);
@@ -30,7 +32,8 @@ const createFilledHexagon = () => {
 beforeEach(async () => {
   localStorage.clear();
   mouse.reset();
-  await render(<Excalidraw />);
+  // needed so Keyboard.undo() reaches the editor
+  await render(<Excalidraw handleKeyboardGlobally={true} />);
 });
 
 describe("hexagon editing", () => {
