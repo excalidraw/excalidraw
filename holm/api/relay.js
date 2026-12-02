@@ -14,6 +14,17 @@ export function exchange(ds, liveId, actor, input, now = Date.now()) {
     total += m.c.length + 160;
   }
   if (total > MAX_RING) return [413,{error:'Live update too large'}];
+  const reply = ({peers,ring,seq}) => [200,{peers:peers.map(({id,following})=>({id,following})),cursor:seq,
+    gap:!!ring.length && cursor<ring[0].n-1,
+    events:ring.filter(m=>m.n>cursor && m.from!==actor && (!m.to || m.to===following))}];
+  // An idle poll with a healthy lease only needs a snapshot. Don't compete
+  // with scene saves for the single database writer hundreds of times a minute.
+  if (!leave && !events.length) {
+    const rec = ds.findOne('live', liveId);
+    const self = rec.peers.find(p => p.id === actor);
+    if (self && self.until-now >= LEASE/2 && self.following === following && rec.peers.every(p => p.until > now)) return reply(rec);
+  }
+  // Re-read under the transaction for joins, renewal, expiry and all mutations.
   return ds.transaction(tx => {
     const rec = tx.findOne('live', liveId);
     const peers = rec.peers.filter(p => p.until > now && !(leave && p.id === actor));
@@ -34,8 +45,6 @@ export function exchange(ds, liveId, actor, input, now = Date.now()) {
       changed = true;
     }
     if (changed) tx.update('live',{id:liveId},{$set:{peers,ring,seq}});
-    return [200,{peers:peers.map(({id,following})=>({id,following})),cursor:seq,
-      gap:!!ring.length && cursor<ring[0].n-1,
-      events:ring.filter(m=>m.n>cursor && m.from!==actor && (!m.to || m.to===following))}];
+    return reply({peers,ring,seq});
   });
 }

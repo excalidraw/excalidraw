@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CollabAPI } from '../../excalidraw-app/collab/Collab';
 import { AUTH_RETURN_KEY } from './authReturn';
 
@@ -8,10 +8,12 @@ function localURL(value: string, path?:string) {
   if (u.origin !== window.location.origin || u.username || u.password || (path && u.pathname !== path)) throw Error('Invalid account URL');
   return u.href;
 }
-export default function HolmAccount({room}: {room: Pick<CollabAPI, 'hasUnsavedRoomChanges' | 'disconnectForSignOut'> | null}) {
+export type AccountActions = { openAccount(): void; signOut(): Promise<void> };
+const HolmAccount = forwardRef<AccountActions, {room: Pick<CollabAPI, 'hasUnsavedRoomChanges' | 'disconnectForSignOut'> | null; onMemberChange: (member:boolean|null)=>void}>(function HolmAccount({room,onMemberChange}, ref) {
   const [signingOut, setSigningOut] = useState(false);
   const [session, setSession] = useState<Session | null>(null), [open, setOpen] = useState(false), [error,setError] = useState('');
   const root = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  useEffect(()=>{onMemberChange(session?.member ?? null);return ()=>onMemberChange(null);},[session,onMemberChange]);
   const refresh = useCallback(async () => {
     setError('');setSession(null);
     try {
@@ -24,6 +26,18 @@ export default function HolmAccount({room}: {room: Pick<CollabAPI, 'hasUnsavedRo
   useEffect(()=>{void refresh();window.addEventListener('pageshow',refresh);return()=>window.removeEventListener('pageshow',refresh);},[refresh]);
   useEffect(()=>{if(!open)return;const away=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false);};const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);button.current?.focus();}};document.addEventListener('pointerdown',away);document.addEventListener('keydown',esc);return()=>{document.removeEventListener('pointerdown',away);document.removeEventListener('keydown',esc);};},[open]);
   function remember() {if(/^#(?:room|json)=[\w-]{1,220},[\w-]{22}$/.test(location.hash)){try{sessionStorage.setItem(AUTH_RETURN_KEY,JSON.stringify([Date.now(),location.hash]));}catch{/* Private storage may be unavailable. */}}}
+  useImperativeHandle(ref, () => ({ openAccount() {
+    const win = button.current?.ownerDocument.defaultView;
+    if (win && session?.member === false) {
+      remember();
+      win.location.assign(session.login);
+      return;
+    }
+    // Members use the existing Account / Sign out controls, including the
+    // unsaved-room safeguard. Unknown sessions never fall back to another host.
+    setOpen(true);
+    button.current?.focus();
+  }, signOut }));
   async function signOut() {
     const win = button.current?.ownerDocument.defaultView;
     if (!win || !session?.member || signingOut) return;
@@ -41,6 +55,7 @@ export default function HolmAccount({room}: {room: Pick<CollabAPI, 'hasUnsavedRo
     } catch {
       setSigningOut(false);
       setError('Sign out failed.');
+      setOpen(true);
       return;
     }
 
@@ -65,4 +80,5 @@ export default function HolmAccount({room}: {room: Pick<CollabAPI, 'hasUnsavedRo
       {session && (!session.member ? <a href={session.login} onClick={remember}>Sign in</a> : <><a href={session.account} onClick={remember}>Account</a><button type="button" disabled={signingOut} onClick={signOut}>Sign out</button></>)}
     </div>}
   </div>;
-}
+});
+export default HolmAccount;

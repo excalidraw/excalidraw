@@ -74,7 +74,19 @@ async function serve(req,env){
   if(op==='exchange'){
     if(board.kind!=='room'||!shaRE.test(data.peer||''))return denied();
     const actor=(await hash('holm-peer-v1:'+id+':'+data.peer)).slice(0,32);
-    const [status,result]=exchange(app.ds,board.liveId,actor,data);return json(status,{...result,self:actor,revision:board.revision||0});
+    const [status,result]=exchange(app.ds,board.liveId,actor,data);
+    // Only authenticated room participants learn their own opaque wake channel.
+    // A wake is not authority to read, write or join; never publish events, keys or IDs.
+    let wakeChannel;
+    if(data.wakePreview===true && status===200 && !data.leave){
+      const channel=async peer=>(await hash('holm-wake-v1:'+proof+':'+id+':'+peer)).slice(0,48);
+      wakeChannel=await channel(actor);
+      if(data.events?.length && result.peers.length===2){
+        const other=result.peers.find(p=>p.id!==actor);
+        if(other)try{h.realtime.broadcast(await channel(other.id),{wake:true});}catch{} // Mailbox commit already succeeded.
+      }
+    }
+    return json(status,{...result,self:actor,revision:board.revision||0,wakeChannel});
   }
   if(op==='save'){
     const {revision,iv,ciphertext,sceneVersion}=data;
@@ -84,4 +96,14 @@ async function serve(req,env){
   }
   return denied();
 }
-export default {fetch:serve};
+export default {async fetch(req,env) {
+  try { return await serve(req,env); }
+  catch (err) {
+    // Some runtime versions throw native transaction errors instead of
+    // returning their documented retryable status to the browser.
+    if (err?.name==='StorageBusyError' || /\b(?:SQLITE_BUSY|STORAGE_BUSY|DS_TRANSACTION_DEADLINE)\b/.test(`${err?.code} ${err?.message}`)) {
+      return fail(503,'Storage temporarily busy');
+    }
+    throw err;
+  }
+}};

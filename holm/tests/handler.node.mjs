@@ -25,6 +25,22 @@ test('session projects only the Holm display name, never contact details or prov
   const r=await api.fetch(req,f.env);assert.equal(r.headers.get('cache-control'),'no-store');assert.deepEqual(await r.json(),{member:true,displayName:expected,picture:null,account:'/auth/account',logout:'/auth/logout'});
  }
 });
+test('idle poll avoids the writer; lease renewal and expiry still use transactions',()=>{
+ const {id,tx,env}=fixture(), live=tx.findOne('boards',id).liveId, ds=env.holm.app.ds;
+ let writes=0;const orig=ds.transaction;ds.transaction=fn=>{writes++;return orig(fn);};
+ const a='a'.repeat(32),b='b'.repeat(32);
+ exchange(ds,live,a,{cursor:0},0);exchange(ds,live,b,{cursor:0,events:[{c:'AAAA',iv:'A'.repeat(16)}]},1);
+ assert.equal(exchange(ds,live,a,{cursor:0},2)[1].events.length,1);assert.equal(writes,2);
+ exchange(ds,live,a,{cursor:1},8000);assert.equal(writes,3);
+ assert.deepEqual(exchange(ds,live,a,{cursor:1},15002)[1].peers,[{id:a,following:null}]);assert.equal(writes,4);
+});
+test('temporary transaction failures return a retryable status without acknowledging a write',async()=>{
+ const f=fixture();for(const message of ['DS_TRANSACTION_DEADLINE: ds transaction deadline exceeded','database is locked (SQLITE_BUSY)']){
+   f.env.holm.app.ds.transaction=()=>{throw Error(message);};
+   const res=await f.request('save',snap);assert.equal(res.status,503);assert.deepEqual(await res.json(),{error:'Storage temporarily busy'});
+   assert.equal((await(await f.request('scene')).json()).revision,0);
+ }
+});
 const snap={revision:0,sceneVersion:2,iv:'A'.repeat(16),ciphertext:'A'.repeat(80)};
 test('room ID does not authorize any data; Origin required even with write capability',async()=>{const f=fixture();for(const op of ['scene','save','exchange','file/image','upload/image'])assert.equal((await f.request(op,{},reader)).status,404);assert.equal((await f.request('save',snap,token,{Origin:'https://other.example.test'})).status,403);assert.equal((await f.request('scene')).headers.get('cache-control'),'no-store');});
 test('snapshot readers cannot overwrite snapshots or their files; writer cannot replace sealed scene',async()=>{const f=fixture('share');assert.equal((await f.request('save',snap)).status,200);assert.equal((await f.request('scene',{},reader)).status,200);for(const op of ['save','exchange','upload/image'])assert.equal((await f.request(op,snap,reader)).status,404);assert.equal((await f.request('save',{...snap,revision:1})).status,409);});
