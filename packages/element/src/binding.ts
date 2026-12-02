@@ -23,12 +23,14 @@ import {
   type GlobalPoint,
 } from "@excalidraw/math";
 
+import { getCenterForBounds } from "@excalidraw/common";
+
 import type { LineSegment, LocalPoint, Radians } from "@excalidraw/math";
-import type { AppState, NullableGridSize } from "@excalidraw/excalidraw/types";
 import type { MapEntry, Mutable } from "@excalidraw/common/utility-types";
 import type { Bounds } from "@excalidraw/common";
 
-import { getCenterForBounds } from "./bounds";
+import type { NullableGridSize } from "@excalidraw/common";
+
 import {
   getAllHoveredElementAtPoint,
   getHoveredElementForBinding,
@@ -37,6 +39,7 @@ import {
   isBindableElementInsideOtherBindable,
   isPointInBindingArea,
   isPointInElement,
+  isPointInsideBindable,
 } from "./collision";
 import { distanceToElement } from "./distance";
 import {
@@ -47,7 +50,8 @@ import {
 } from "./heading";
 import { LinearElementEditor } from "./linearElementEditor";
 import { mutateElement } from "./mutateElement";
-import { getBoundTextElement, handleBindTextResize } from "./textElement";
+import { handleBindTextResize } from "./textElement";
+import { getBoundTextElement } from "./boundText";
 import {
   isArrowElement,
   isBindableElement,
@@ -67,7 +71,7 @@ import {
   projectFixedPointOntoDiagonal,
 } from "./utils";
 
-import { isNonDeletedElement } from ".";
+import { isNonDeletedElement } from "./sceneElements";
 
 import type { RenderEnvironment } from "./renderEnvironment";
 import type { Scene } from "./Scene";
@@ -90,6 +94,7 @@ import type {
   Ordered,
   PointsPositionUpdates,
 } from "./types";
+import type { ElementsState } from "./types";
 
 export type BindingStrategy =
   // Create a new binding with this mode
@@ -132,7 +137,9 @@ export const getBindingGap = (
   return BASE_BINDING_GAP + bindTarget.strokeWidth / 2;
 };
 
-export const maxBindingDistance_simple = (zoom?: AppState["zoom"]): number => {
+export const maxBindingDistance_simple = (
+  zoom?: ElementsState["zoom"],
+): number => {
   const BASE_BINDING_DISTANCE = Math.max(BASE_BINDING_GAP, 15);
   const zoomValue = zoom?.value && zoom.value < 1 ? zoom.value : 1;
   return clamp(
@@ -145,7 +152,7 @@ export const maxBindingDistance_simple = (zoom?: AppState["zoom"]): number => {
 };
 
 export const isBindingEnabled = (appState: {
-  isBindingEnabled: AppState["isBindingEnabled"];
+  isBindingEnabled: ElementsState["isBindingEnabled"];
 }): boolean => {
   return appState.isBindingEnabled;
 };
@@ -156,7 +163,16 @@ export const bindOrUnbindBindingElement = (
   scenePointerX: number,
   scenePointerY: number,
   scene: Scene,
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "bindMode"
+    | "gridModeEnabled"
+    | "gridSize"
+    | "isBindingEnabled"
+    | "isMidpointSnappingEnabled"
+    | "selectedLinearElement"
+    | "zoom"
+  >,
   opts?: {
     newArrow?: boolean;
     altKey?: boolean;
@@ -190,7 +206,6 @@ export const bindOrUnbindBindingElement = (
     "start",
     scene,
     appState.zoom,
-    appState.isBindingEnabled,
     isMidpointSnappingEnabled,
   );
   bindOrUnbindBindingElementEdge(
@@ -199,7 +214,6 @@ export const bindOrUnbindBindingElement = (
     "end",
     scene,
     appState.zoom,
-    appState.isBindingEnabled,
     isMidpointSnappingEnabled,
   );
   if (start.focusPoint || end.focusPoint) {
@@ -244,10 +258,12 @@ const bindOrUnbindBindingElementEdge = (
   { mode, element, focusPoint }: BindingStrategy,
   startOrEnd: "start" | "end",
   scene: Scene,
-  zoom: AppState["zoom"],
-  shouldSnapToOutline = true,
+  zoom: ElementsState["zoom"],
   isMidpointSnappingEnabled = true,
 ): void => {
+  // Bound ends always snap to the outline: Ctrl (binding disabled) leaves
+  // the dragged end unbound, and only a new elbow arrow's non-dragged start
+  // reverting to orbit binds then, which must snap to its outline too
   if (mode === null) {
     // null means break the binding
     unbindBindingElement(arrow, startOrEnd, scene);
@@ -260,7 +276,7 @@ const bindOrUnbindBindingElementEdge = (
       scene,
       zoom,
       focusPoint,
-      shouldSnapToOutline,
+      true,
       isMidpointSnappingEnabled,
     );
   }
@@ -271,7 +287,15 @@ const bindingStrategyForElbowArrowEndpointDragging = (
   draggingPoints: PointsPositionUpdates,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  zoom: AppState["zoom"],
+  appState: Pick<
+    ElementsState,
+    "isBindingEnabled" | "selectedLinearElement" | "zoom"
+  >,
+  opts?: {
+    altKey?: boolean;
+    newArrow?: boolean;
+    initialBinding?: boolean;
+  },
 ): {
   start: BindingStrategy;
   end: BindingStrategy;
@@ -291,27 +315,72 @@ const bindingStrategyForElbowArrowEndpointDragging = (
     point,
     elementsMap,
   );
-  const hit = getHoveredElementForBinding(
-    globalPoint,
-    elements,
-    elementsMap,
-    zoom,
-  );
+  const hit = isBindingEnabled(appState)
+    ? getHoveredElementForBinding(
+        globalPoint,
+        elements,
+        elementsMap,
+        appState.zoom,
+      )
+    : null;
 
-  const current = hit
-    ? {
-        element: hit,
-        mode: "orbit" as const,
-        focusPoint: LinearElementEditor.getPointAtIndexGlobalCoordinates(
-          arrow,
-          pointIdx,
-          elementsMap,
-        ),
-      }
+  // Shapes that enclosed the start of this creation or endpoint drag gesture
+  // stay eligible for inside-binding until the gesture finishes (pointer up).
+  const enclosingIds =
+    appState.selectedLinearElement?.initialState.elbowDragEnclosingIds;
+  const bindInside =
+    !!hit &&
+    (!!opts?.altKey ||
+      (!!opts?.newArrow && !!opts?.initialBinding) ||
+      !!enclosingIds?.includes(hit.id)) &&
+    isPointInElement(globalPoint, hit, elementsMap);
+
+  const current: BindingStrategy = hit
+    ? bindInside
+      ? {
+          element: hit,
+          mode: "inside",
+          focusPoint: globalPoint,
+        }
+      : {
+          element: hit,
+          mode: "orbit",
+          focusPoint: LinearElementEditor.getPointAtIndexGlobalCoordinates(
+            arrow,
+            pointIdx,
+            elementsMap,
+          ),
+        }
     : {
         mode: null,
       };
-  const other = { mode: undefined };
+
+  // A new elbow arrow started inside a shape without Alt begins inside-bound
+  // and switches to orbiting its start shape whenever the end is outside it.
+  let other: BindingStrategy = { mode: undefined };
+  if (
+    opts?.newArrow &&
+    pointIdx !== 0 &&
+    arrow.startBinding?.mode === "inside" &&
+    !appState.selectedLinearElement?.initialState.arrowStartIsInside
+  ) {
+    const startElement = elementsMap.get(arrow.startBinding.elementId);
+    if (
+      startElement &&
+      isBindableElement(startElement) &&
+      !isPointInsideBindable(globalPoint, startElement, elementsMap)
+    ) {
+      other = {
+        element: startElement,
+        mode: "orbit",
+        focusPoint: LinearElementEditor.getPointAtIndexGlobalCoordinates(
+          arrow,
+          0,
+          elementsMap,
+        ),
+      };
+    }
+  }
 
   return pointIdx === 0
     ? { start: current, end: other }
@@ -327,8 +396,8 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
   endDragged: boolean,
   startIdx: number,
   endIdx: number,
-  appState: AppState,
-  globalBindMode?: AppState["bindMode"],
+  appState: Pick<ElementsState, "selectedLinearElement" | "zoom">,
+  globalBindMode?: ElementsState["bindMode"],
   shiftKey?: boolean,
 ): {
   start: BindingStrategy;
@@ -492,9 +561,9 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   oppositeBinding: FixedPointBinding | null,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  globalBindMode: AppState["bindMode"],
+  globalBindMode: ElementsState["bindMode"],
   arrow: NonDeleted<ExcalidrawArrowElement>,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
   finalize?: boolean,
 ): { current: BindingStrategy; other: BindingStrategy } => {
   let current: BindingStrategy = { mode: undefined };
@@ -620,7 +689,16 @@ export const getBindingStrategyForDraggingBindingElementEndpoints = (
   screenPointerY: number,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "bindMode"
+    | "gridModeEnabled"
+    | "gridSize"
+    | "isBindingEnabled"
+    | "isMidpointSnappingEnabled"
+    | "selectedLinearElement"
+    | "zoom"
+  >,
   opts?: {
     newArrow?: boolean;
     angleLocked?: boolean;
@@ -660,7 +738,15 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   scenePointerY: number,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "gridModeEnabled"
+    | "gridSize"
+    | "isBindingEnabled"
+    | "isMidpointSnappingEnabled"
+    | "selectedLinearElement"
+    | "zoom"
+  >,
   opts?: {
     newArrow?: boolean;
     angleLocked?: boolean;
@@ -697,6 +783,20 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     return { start: { mode: null }, end: { mode: null } };
   }
 
+  // Handle simpler elbow arrow binding (before the !isBindingEnabled early
+  // return so Ctrl only disables the dragged end without losing a new arrow's
+  // start orbit reversion when the end is outside its start shape)
+  if (isElbowArrow(arrow)) {
+    return bindingStrategyForElbowArrowEndpointDragging(
+      arrow,
+      draggingPoints,
+      elementsMap,
+      elements,
+      appState,
+      opts,
+    );
+  }
+
   // If binding is disabled and an endpoint is dragged,
   // we actively break the end binding
   if (!isBindingEnabled(appState)) {
@@ -704,17 +804,6 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     end = endDragged ? { mode: null } : end;
 
     return { start, end };
-  }
-
-  // Handle simpler elbow arrow binding
-  if (isElbowArrow(arrow)) {
-    return bindingStrategyForElbowArrowEndpointDragging(
-      arrow,
-      draggingPoints,
-      elementsMap,
-      elements,
-      appState.zoom,
-    );
   }
 
   const otherBinding = startDragged ? arrow.endBinding : arrow.startBinding;
@@ -968,10 +1057,14 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
   draggingPoints: PointsPositionUpdates,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    "bindMode" | "isBindingEnabled" | "selectedLinearElement" | "zoom"
+  >,
   opts?: {
     newArrow?: boolean;
     shiftKey?: boolean;
+    altKey?: boolean;
     finalize?: boolean;
     initialBinding?: boolean;
   },
@@ -1004,6 +1097,20 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
     return { start: { mode: null }, end: { mode: null } };
   }
 
+  // Handle simpler elbow arrow binding (before the !isBindingEnabled early
+  // return so Ctrl only disables the dragged end without losing a new arrow's
+  // start orbit reversion when the end is outside its start shape)
+  if (isElbowArrow(arrow)) {
+    return bindingStrategyForElbowArrowEndpointDragging(
+      arrow,
+      draggingPoints,
+      elementsMap,
+      elements,
+      appState,
+      opts,
+    );
+  }
+
   // If binding is disabled and an endpoint is dragged,
   // we actively break the end binding
   if (!isBindingEnabled(appState)) {
@@ -1011,17 +1118,6 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
     end = endDragged ? { mode: null } : end;
 
     return { start, end };
-  }
-
-  // Handle simpler elbow arrow binding
-  if (isElbowArrow(arrow)) {
-    return bindingStrategyForElbowArrowEndpointDragging(
-      arrow,
-      draggingPoints,
-      elementsMap,
-      elements,
-      appState.zoom,
-    );
   }
 
   // Handle new arrow creation separately, as it is special
@@ -1100,7 +1196,16 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
 export const bindOrUnbindBindingElements = (
   selectedArrows: NonDeleted<ExcalidrawArrowElement>[],
   scene: Scene,
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "bindMode"
+    | "gridModeEnabled"
+    | "gridSize"
+    | "isBindingEnabled"
+    | "isMidpointSnappingEnabled"
+    | "selectedLinearElement"
+    | "zoom"
+  >,
 ): void => {
   selectedArrows.forEach((arrow) => {
     bindOrUnbindBindingElement(
@@ -1116,7 +1221,8 @@ export const bindOrUnbindBindingElements = (
 
 /**
  * Writes a binding onto the arrow and records the arrow on the bind target,
- * keeping the two sides of the relationship in step.
+ * keeping the two sides of the relationship in step: the element the end was
+ * bound to before stops listing the arrow, unless the other end is bound to it.
  */
 const applyBinding = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
@@ -1125,9 +1231,25 @@ const applyBinding = (
   startOrEnd: "start" | "end",
   scene: Scene,
 ): void => {
-  scene.mutateElement(arrow, {
-    [startOrEnd === "start" ? "startBinding" : "endBinding"]: binding,
-  });
+  const field = startOrEnd === "start" ? "startBinding" : "endBinding";
+  const otherField = startOrEnd === "start" ? "endBinding" : "startBinding";
+  const previousId = arrow[field]?.elementId;
+  const previous =
+    previousId &&
+    previousId !== bindableElement.id &&
+    previousId !== arrow[otherField]?.elementId
+      ? scene.getNonDeletedElementsMap().get(previousId)
+      : null;
+
+  scene.mutateElement(arrow, { [field]: binding });
+
+  if (previous && isBindableElement(previous)) {
+    scene.mutateElement(previous, {
+      boundElements: previous.boundElements?.filter(
+        (element) => element.id !== arrow.id,
+      ),
+    });
+  }
 
   const boundElementsMap = arrayToMap(bindableElement.boundElements || []);
   if (!boundElementsMap.has(arrow.id)) {
@@ -1146,7 +1268,7 @@ export const bindBindingElement = (
   mode: BindMode,
   startOrEnd: "start" | "end",
   scene: Scene,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
   focusPoint?: GlobalPoint,
   shouldSnapToOutline = true,
   isMidpointSnappingEnabled = true,
@@ -1155,7 +1277,9 @@ export const bindBindingElement = (
 
   let binding: FixedPointBinding;
 
-  if (isElbowArrow(arrow)) {
+  // Inside bound elbow arrow ends stay where they are within the element, with
+  // no outline snapping, the same as other arrows
+  if (isElbowArrow(arrow) && mode !== "inside") {
     binding = {
       elementId: hoveredElement.id,
       mode: "orbit",
@@ -1195,7 +1319,7 @@ export const isEndBoundBeyondBindingArea = (
   arrow: ExcalidrawArrowElement,
   startOrEnd: "start" | "end",
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): boolean => {
   const binding =
     startOrEnd === "start" ? arrow.startBinding : arrow.endBinding;
@@ -1315,7 +1439,7 @@ export const unbindBindingElement = (
 export const reanchorBindingsToOutline = (
   changedElement: NonDeleted<ExcalidrawBindableElement>,
   scene: Scene,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const center = elementCenterPoint(changedElement, elementsMap);
@@ -1339,7 +1463,7 @@ export const reanchorBindingsToOutline = (
 
       const startOrEndName = startOrEnd === "startBinding" ? "start" : "end";
 
-      if (isElbowArrow(element)) {
+      if (isElbowArrow(element) && binding.mode !== "inside") {
         updates[startOrEnd] = {
           ...binding,
           ...calculateFixedPointForElbowArrowBinding(
@@ -1686,7 +1810,15 @@ const updateArrowBindings = (
   startOrEnd: "startBinding" | "endBinding",
   elementsMap: NonDeletedSceneElementsMap,
   scene: Scene,
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "gridModeEnabled"
+    | "gridSize"
+    | "isBindingEnabled"
+    | "isMidpointSnappingEnabled"
+    | "selectedLinearElement"
+    | "zoom"
+  >,
 ) => {
   invariant(
     !isElbowArrow(latestElement),
@@ -1749,7 +1881,15 @@ const updateArrowBindings = (
 export const updateBindings = (
   latestElement: NonDeletedExcalidrawElement,
   scene: Scene,
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "gridModeEnabled"
+    | "gridSize"
+    | "isBindingEnabled"
+    | "isMidpointSnappingEnabled"
+    | "selectedLinearElement"
+    | "zoom"
+  >,
   options?: {
     simultaneouslyUpdated?: readonly NonDeletedExcalidrawElement[];
     newSize?: { width: number; height: number };
@@ -1833,7 +1973,7 @@ export const getHeadingForElbowArrowSnap = (
   aabb: Bounds | undefined | null,
   origPoint: GlobalPoint,
   elementsMap: ElementsMap,
-  zoom?: AppState["zoom"],
+  zoom?: ElementsState["zoom"],
 ): Heading => {
   const otherPointHeading = vectorToHeading(vectorFromPoint(otherPoint, p));
 
@@ -1861,7 +2001,7 @@ const getDistanceForBinding = (
   point: Readonly<GlobalPoint>,
   bindableElement: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
-  zoom?: AppState["zoom"],
+  zoom?: ElementsState["zoom"],
 ) => {
   const distance = distanceToElement(bindableElement, elementsMap, point);
   const bindDistance = maxBindingDistance_simple(zoom);
@@ -1874,7 +2014,7 @@ export const bindPointToSnapToElementOutline = (
   bindableElement: ExcalidrawBindableElement,
   startOrEnd: "start" | "end",
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
   customIntersector?: LineSegment<GlobalPoint>,
   isMidpointSnappingEnabled = true,
 ): GlobalPoint => {
@@ -2387,7 +2527,7 @@ export const calculateFixedPointForElbowArrowBinding = (
   hoveredElement: ExcalidrawBindableElement,
   startOrEnd: "start" | "end",
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
   shouldSnapToOutline = true,
   isMidpointSnappingEnabled = true,
 ): { fixedPoint: FixedPoint } => {

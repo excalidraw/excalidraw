@@ -8,7 +8,7 @@ import { useTunnels } from "../context/tunnels";
 import { TOOLBAR_FOLD_ORDER } from "../hooks/useToolbarFolding";
 import { t } from "../i18n";
 
-import { useEditorInterface, useStylesPanelMode } from "./App";
+import { useEditorInterface, useStylesPanelMode } from "./App.context";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { LockButton } from "./LockButton";
@@ -37,7 +37,6 @@ import {
   getToolLetter,
   getToolShortcut,
   HandToolButton,
-  isToolButtonDisabled,
   LassoToolButton,
   LineToolButton,
   RectangleToolButton,
@@ -47,6 +46,7 @@ import {
   TextToolButton,
   TOOLS,
 } from "./Tools";
+import { isToolButtonDisabled } from "./toolButtons";
 
 import type { FoldableToolType } from "../hooks/useToolbarFolding";
 

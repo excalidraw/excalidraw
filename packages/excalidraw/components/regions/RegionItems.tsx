@@ -8,7 +8,7 @@ import React, {
 } from "react";
 
 import { useTunnels } from "../../context/tunnels";
-import { useEditorInterface } from "../App";
+import { useEditorInterface } from "../App.context";
 
 import { renderRegionItemContent, sortRegionItems } from "./RegionRegistry";
 
