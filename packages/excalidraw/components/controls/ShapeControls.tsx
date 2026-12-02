@@ -27,7 +27,7 @@ import {
   strokeVariabilityVariableIcon,
 } from "../icons";
 
-import { TogglePolygonControl } from "./ElementControls";
+import { ActionControl } from "../ActionControl";
 
 export const FillStyleControl = () => {
   const property = useProperty("fillStyle");
@@ -281,7 +281,7 @@ export const RoundnessControl = () => {
           value={property.value}
           onChange={property.set}
         />
-        <TogglePolygonControl />
+        <ActionControl name="togglePolygon" />
       </div>
     </fieldset>
   );

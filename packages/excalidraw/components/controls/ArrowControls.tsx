@@ -6,6 +6,7 @@ import { getLanguage, t } from "../../i18n";
 import { useProperty } from "../../headless";
 import { IconPicker } from "../IconPicker";
 import { RadioSelection } from "../../ui/RadioSelection";
+import { ActionControl } from "../ActionControl";
 import {
   ArrowheadArrowIcon,
   ArrowheadBarIcon,
@@ -214,10 +215,13 @@ export const ArrowTypeControl = () => {
   );
 };
 
-/** arrowheads + arrow type, as shown in the compact arrow popover */
+/**
+ * arrowheads + arrow type, as shown in the compact arrow popover. Rendered
+ * through `<ActionControl>` so overrides and `UIOptions` apply here too.
+ */
 export const ArrowPropertiesControl = () => (
   <div className="selected-shape-actions">
-    <ArrowheadControl />
-    <ArrowTypeControl />
+    <ActionControl name="changeArrowhead" />
+    <ActionControl name="changeArrowType" />
   </div>
 );
