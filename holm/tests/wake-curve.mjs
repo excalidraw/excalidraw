@@ -2,7 +2,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const origin=new URL(process.argv[2]);assert(origin.protocol==='http:'&&origin.hostname.endsWith('.holm.localhost')&&['/','/motion-test','/direct-test'].includes(origin.pathname)&&!origin.search&&!origin.hash&&!origin.username&&!origin.password);
+const origin=new URL(process.argv[2]);assert(origin.protocol==='http:'&&origin.hostname.endsWith('.holm.localhost')&&['/','/motion-test','/direct-test','/hover-test'].includes(origin.pathname)&&!origin.search&&!origin.hash&&!origin.username&&!origin.password);
 const direct=process.argv[3]==='direct';
 const wake=process.argv[3]==='wake',wait=n=>new Promise(r=>setTimeout(r,n));
 const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
