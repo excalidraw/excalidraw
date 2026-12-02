@@ -80,7 +80,8 @@ export * from "./TextControls";
 
 /**
  * The default UI control of each built-in action, rendered by
- * `<ActionControl>` unless overridden.
+ * `<ActionControl>` unless overridden. The editor provides them to
+ * `<ActionControl>` through `DefaultActionControlsContext`.
  */
 export const defaultActionControls: Partial<
   Record<BuiltinActionName, ComponentType<ActionControlProps>>
