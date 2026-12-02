@@ -231,6 +231,63 @@ describe("computeBucketFillPolygon", () => {
     expect(polygonArea(result.scenePoints)).toBeCloseTo(15000, -3);
   });
 
+  it("fills a hexagon", () => {
+    const hexagon = API.createElement({
+      type: "hexagon",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    const { elements, elementsMap } = setup([hexagon]);
+
+    const result = computeBucketFillPolygon({
+      point: pointFrom<GlobalPoint>(100, 50),
+      elements,
+      elementsMap,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(isClosed(result.scenePoints)).toBe(true);
+    // flat-top hexagon area = 3/4 * w * h = 15000
+    expect(polygonArea(result.scenePoints)).toBeCloseTo(15000, -3);
+  });
+
+  it("stops at a hexagon's outline inside a rectangle", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 300,
+      roundness: null,
+    });
+    const hexagon = API.createElement({
+      type: "hexagon",
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 100,
+    });
+    const { elements, elementsMap } = setup([rectangle, hexagon]);
+
+    const result = computeBucketFillPolygon({
+      point: pointFrom<GlobalPoint>(200, 150),
+      elements,
+      elementsMap,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    // the fill is the hexagon (3/4 * 200 * 100), not the surrounding rectangle
+    expect(polygonArea(result.scenePoints)).toBeCloseTo(15000, -3);
+  });
+
   it("fills a freedraw loop with a hand-drawn closure gap", () => {
     // regression: isPathALoop accepts closure gaps up to LINE_CONFIRM_THRESHOLD
     // (8px), so the segment chain must be bridged explicitly or the region
