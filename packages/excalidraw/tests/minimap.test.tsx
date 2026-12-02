@@ -431,39 +431,20 @@ describe("minimap", () => {
     fireEvent.pointerUp(minimap, { clientX: 80, clientY: 70 });
   });
 
-  it("keeps the compact styles panel and the pen mode button clear of it", async () => {
-    const rectangle = API.createElement({ type: "rectangle" });
+  it("keeps the styles panel's region clear of it", async () => {
     await render(
-      <Excalidraw
-        UIOptions={{ getFormFactor: () => "tablet" }}
-        initialData={{
-          elements: [rectangle],
-          appState: { minimapEnabled: true },
-        }}
-      />,
+      <Excalidraw initialData={{ appState: { minimapEnabled: true } }} />,
     );
-    fireEvent.resize(window);
-    await waitFor(() =>
-      expect(h.app.editorInterface.formFactor).toBe("tablet"),
-    );
-
-    const getPanel = () =>
-      document.querySelector<HTMLElement>(".compact-shape-actions-island")!;
-
-    API.setSelectedElements([rectangle]);
-    await waitFor(() =>
-      expect(getPanel().style.maxHeight).toBe(
-        `${h.state.height - 166 - 138}px`,
-      ),
-    );
+    // (its region stops above it in CSS, see `.exc-regions--minimap`)
+    const regions = document.querySelector(".exc-regions")!;
+    expect(getMinimap()).not.toBe(null);
+    expect(regions.classList.contains("exc-regions--minimap")).toBe(true);
 
     act(() => {
-      h.setState({ penDetected: true });
+      h.setState({ minimapEnabled: false });
     });
-    expect(document.querySelector(".ToolIcon__penMode")).not.toBe(null);
-    expect(getPanel().style.maxHeight).toBe(
-      `${h.state.height - 166 - 138 - 54}px`,
-    );
+    expect(getMinimap()).toBe(null);
+    expect(regions.classList.contains("exc-regions--minimap")).toBe(false);
   });
 
   it("isn't available in editors too short for it", async () => {

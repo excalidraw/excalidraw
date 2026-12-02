@@ -20,6 +20,10 @@
   .UserList__wrapper {
     display: flex;
     width: 100%;
+    // as tall as the buttons it shares a row with — the list's padding makes
+    // it taller than them on smaller screens (it overflows, centered), and
+    // the row would grow, nudging the buttons, when the list appears
+    height: var(--lg-button-size);
     justify-content: flex-end;
     align-items: center;
     pointer-events: none !important;
