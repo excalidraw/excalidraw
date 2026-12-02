@@ -1,6 +1,7 @@
 import {
   curvePointDistance,
   distanceToLineSegment,
+  lineSegment,
   pointRotateRads,
   polygonIncludesPointNonZero,
 } from "@excalidraw/math";
@@ -16,6 +17,7 @@ import {
 } from "./utils";
 
 import { elementCenterPoint } from "./bounds";
+import { getHexagonVertices } from "./hexagon";
 
 import type {
   ElementsMap,
@@ -23,6 +25,7 @@ import type {
   ExcalidrawElement,
   ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
+  ExcalidrawHexagonElement,
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
 } from "./types";
@@ -45,6 +48,8 @@ export const distanceToElement = (
       return distanceToRectanguloidElement(element, elementsMap, p);
     case "diamond":
       return distanceToDiamondElement(element, elementsMap, p);
+    case "hexagon":
+      return distanceToHexagonElement(element, elementsMap, p);
     case "ellipse":
       return distanceToEllipseElement(element, elementsMap, p);
     case "line":
@@ -106,6 +111,29 @@ const distanceToDiamondElement = (
   return Math.min(
     ...sides.map((s) => distanceToLineSegment(rotatedPoint, s)),
     ...curves.map((a) => curvePointDistance(a, rotatedPoint)),
+  );
+};
+
+/**
+ * Returns the distance of a point and the outline of the provided hexagon
+ * element: the distance to the nearest of its six rotated edges.
+ */
+export const distanceToHexagonElement = (
+  element: ExcalidrawHexagonElement,
+  elementsMap: ElementsMap,
+  p: GlobalPoint,
+): number => {
+  const center = elementCenterPoint(element, elementsMap);
+  const rotatedPoint = pointRotateRads(p, center, -element.angle as Radians);
+  const vertices = getHexagonVertices(element);
+
+  return Math.min(
+    ...vertices.map((v, i) =>
+      distanceToLineSegment(
+        rotatedPoint,
+        lineSegment(v, vertices[(i + 1) % vertices.length]),
+      ),
+    ),
   );
 };
 

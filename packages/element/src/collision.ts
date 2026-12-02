@@ -27,6 +27,7 @@ import type {
   Radians,
 } from "@excalidraw/math";
 
+import { getHexagonVertices } from "./hexagon";
 import { isPathALoop } from "./utils";
 import {
   doBoundsIntersect,
@@ -69,6 +70,7 @@ import type {
   ElementsMap,
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
+  ExcalidrawHexagonElement,
   ExcalidrawElement,
   ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
@@ -651,6 +653,14 @@ export const intersectElementWithLineSegment = (
         offset,
         onlyFirst,
       );
+    case "hexagon":
+      return intersectHexagonWithLineSegment(
+        element,
+        elementsMap,
+        line,
+        offset,
+        onlyFirst,
+      );
     case "ellipse":
       return intersectEllipseWithLineSegment(
         element,
@@ -883,6 +893,44 @@ const intersectDiamondWithLineSegment = (
 
   curveIntersections(
     corners,
+    rotatedIntersector,
+    intersections,
+    center,
+    element.angle,
+    onlyFirst,
+  );
+
+  return intersections;
+};
+
+const intersectHexagonWithLineSegment = (
+  element: ExcalidrawHexagonElement,
+  elementsMap: ElementsMap,
+  l: LineSegment<GlobalPoint>,
+  offset: number = 0,
+  onlyFirst = false,
+): GlobalPoint[] => {
+  const center = elementCenterPoint(element, elementsMap);
+  const intersections: GlobalPoint[] = [];
+  // sharp corners: the outline is the six edges of the (optionally offset)
+  // rotated polygon, so rotate the segment into the element's local frame
+  const rotatedIntersector = lineSegment(
+    pointRotateRads(l[0], center, -element.angle as Radians),
+    pointRotateRads(l[1], center, -element.angle as Radians),
+  );
+  const vertices = getHexagonVertices(element).map((v) => {
+    if (!offset) {
+      return v;
+    }
+    const d = vectorNormalize(vectorFromPoint(v, center));
+    return pointFromVector(vectorScale(d, offset), v);
+  });
+  const sides = vertices.map((v, i) =>
+    lineSegment(v, vertices[(i + 1) % vertices.length]),
+  );
+
+  lineIntersections(
+    sides,
     rotatedIntersector,
     intersections,
     center,
