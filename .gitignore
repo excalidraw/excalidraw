@@ -27,3 +27,6 @@ dev-dist
 html
 meta*.json
 .claude
+# Excalibrrr local development artifacts
+.gtk-test/
+excalibrrr-icon-orig.png
