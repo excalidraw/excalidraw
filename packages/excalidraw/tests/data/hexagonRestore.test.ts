@@ -1,4 +1,7 @@
+import { DEFAULT_ELEMENT_PROPS } from "@excalidraw/common";
 import { newElement } from "@excalidraw/element";
+
+import type { Radians } from "@excalidraw/math";
 
 import { getDefaultAppState } from "../../appState";
 import { serializeAsJSON } from "../../data/json";
@@ -7,13 +10,12 @@ import * as restore from "../../data/restore";
 describe("hexagon persistence", () => {
   it("round-trips a hexagon through serialize, parse and restoreElements", () => {
     const hexagon = newElement({
-      // cast: "hexagon" is not in the type union until the element type lands
-      type: "hexagon" as any,
+      type: "hexagon",
       x: 10,
       y: 20,
       width: 100,
       height: 60,
-      angle: 0.5 as any,
+      angle: 0.5 as Radians,
       strokeColor: "#ff0000",
       backgroundColor: "#00ff00",
     });
@@ -42,8 +44,8 @@ describe("hexagon persistence", () => {
 
     expect(restored.type).toBe("hexagon");
     expect(restored.angle).toBe(0);
-    expect(restored.strokeColor).toBeDefined();
-    expect(restored.opacity).toBeDefined();
+    expect(restored.strokeColor).toBe(DEFAULT_ELEMENT_PROPS.strokeColor);
+    expect(restored.opacity).toBe(DEFAULT_ELEMENT_PROPS.opacity);
   });
 
   it("keeps the hexagon active tool in restoreAppState", () => {
