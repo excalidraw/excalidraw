@@ -22,15 +22,19 @@ export type ActionControls = Partial<
   Record<ActionName, React.ComponentType<ActionControlProps>>
 >;
 
-const ActionControlsContext = createContext<ActionControls>(
-  defaultActionControls,
-);
+/** only the controls set by `<ActionControlsProvider>`s, not the defaults */
+const ActionControlsContext = createContext<ActionControls>({});
+
+const getOwnControl = (controls: ActionControls, name: ActionName) =>
+  Object.prototype.hasOwnProperty.call(controls, name)
+    ? controls[name]
+    : undefined;
 
 /**
  * Overrides the controls `<ActionControl>` renders for the given actions, for
  * everything below it — the editor's default UI included, when it wraps
  * `<Excalidraw>`. Actions it doesn't list keep the control from further up
- * (eventually the default one).
+ * (eventually the action's `PanelComponent`, or the default one).
  *
  * Keep `controls` referentially stable: a new object re-renders every control.
  */
@@ -71,18 +75,21 @@ export const ActionControl = ({
     return null;
   }
 
-  // the host's (or the default) control wins over a host action's legacy
-  // PanelComponent, as the host chose it explicitly
-  const Control = controls[name];
+  // a control the host set wins over a host action's legacy PanelComponent,
+  // as the host chose it explicitly
+  const Control = getOwnControl(controls, name);
   if (Control) {
     return <Control data={data} />;
   }
 
+  // built-in actions have no PanelComponent, so this is a host action's
+  // (possibly one replacing a built-in action of the same name)
   if (action.PanelComponent) {
     return <LegacyPanelComponent action={action} data={data} />;
   }
 
-  return null;
+  const DefaultControl = getOwnControl(defaultActionControls, name);
+  return DefaultControl ? <DefaultControl data={data} /> : null;
 };
 
 const renderAction = (name: ActionName, data?: ActionControlProps["data"]) => (
