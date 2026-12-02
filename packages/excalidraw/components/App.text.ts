@@ -391,6 +391,18 @@ export class AppText {
 
         if (!isDeleted || isExistingElement) {
           this.app.store.scheduleCapture();
+        } else if (element.containerId) {
+          const container = this.app.scene.getElement(element.containerId);
+          if (container && isStickyNoteElement(container)) {
+            // the note's creation was recorded together with this (still
+            // empty) label, so its removal has to become part of that entry,
+            // or redo would bring the label back
+            this.app.history.foldNextRecordIntoCreationOf(
+              element.id,
+              container.id,
+            );
+            this.app.store.scheduleCapture();
+          }
         }
 
         if (!isDeleted) {

@@ -2,6 +2,8 @@ import { Emitter } from "@excalidraw/common";
 
 import {
   CaptureUpdateAction,
+  Delta,
+  ElementsDelta,
   StoreChange,
   StoreDelta,
 } from "@excalidraw/element";
@@ -15,6 +17,8 @@ import type {
 import type { SceneElementsMap } from "@excalidraw/element/types";
 
 import type { AppState } from "./types";
+
+type ElementPartial = ElementsDelta["added"][string]["deleted"];
 
 export class HistoryDelta extends StoreDelta {
   /**
@@ -110,11 +114,103 @@ export class History {
     return this.redoStack.length === 0;
   }
 
+  /**
+   * An element whose creation was already recorded, and which is about to be
+   * discarded again (see `foldNextRecordIntoCreationOf`).
+   */
+  private foldTarget: {
+    elementId: string;
+    /** the only other element the folded delta may touch */
+    relatedElementId: string | null;
+  } | null = null;
+
   constructor(private readonly store: Store) {}
 
   public clear() {
     this.undoStack.length = 0;
     this.redoStack.length = 0;
+    this.foldTarget = null;
+  }
+
+  /**
+   * For an element that was created and recorded, then discarded before it
+   * ever held anything (an empty label): the next recorded delta is folded
+   * into the entry that created it, instead of becoming an entry of its own.
+   * Otherwise redo would replay the creation and bring the element back, as
+   * the discarding was never part of it.
+   *
+   * Falls back to a regular entry unless the last entry did create the
+   * element and the delta touches nothing but it and `relatedElementId`
+   * (the container whose `boundElements` pointed at it).
+   */
+  public foldNextRecordIntoCreationOf(
+    elementId: string,
+    relatedElementId: string | null = null,
+  ) {
+    this.foldTarget = { elementId, relatedElementId };
+  }
+
+  private tryFoldIntoLastEntry(delta: StoreDelta) {
+    const target = this.foldTarget;
+    this.foldTarget = null;
+    const lastEntry = this.undoStack[this.undoStack.length - 1];
+
+    if (!target || !lastEntry) {
+      return false;
+    }
+
+    // entries on the stack are inversed, so a creation is a removal there
+    if (!(target.elementId in lastEntry.elements.removed)) {
+      return false;
+    }
+
+    const touchesOnlyTarget = [
+      delta.elements.added,
+      delta.elements.removed,
+      delta.elements.updated,
+    ].every((deltas) =>
+      Object.keys(deltas).every(
+        (id) => id === target.elementId || id === target.relatedElementId,
+      ),
+    );
+
+    if (!touchesOnlyTarget) {
+      return false;
+    }
+
+    // The element came and went within the entry that created it, so the
+    // entry must not mention it at all: undoing or redoing it would otherwise
+    // restore the element (it is already deleted in the scene).
+    const { [target.elementId]: _discarded, ...removed } =
+      lastEntry.elements.removed;
+    const withoutReference = (partial: ElementPartial): ElementPartial =>
+      partial.boundElements
+        ? {
+            ...partial,
+            boundElements: partial.boundElements.filter(
+              ({ id }) => id !== target.elementId,
+            ),
+          }
+        : partial;
+
+    if (target.relatedElementId && removed[target.relatedElementId]) {
+      const { deleted, inserted } = removed[target.relatedElementId];
+      removed[target.relatedElementId] = Delta.create(
+        withoutReference(deleted),
+        withoutReference(inserted),
+      );
+    }
+
+    this.undoStack[this.undoStack.length - 1] = HistoryDelta.create(
+      ElementsDelta.create(
+        lastEntry.elements.added,
+        removed,
+        lastEntry.elements.updated,
+      ),
+      lastEntry.appState,
+    ) as HistoryDelta;
+
+    return true;
   }
 
   /**
@@ -123,6 +219,10 @@ export class History {
    */
   public record(delta: StoreDelta) {
     if (delta.isEmpty() || delta instanceof HistoryDelta) {
+      return;
+    }
+
+    if (this.tryFoldIntoLastEntry(delta)) {
       return;
     }
 
