@@ -7,6 +7,7 @@ import {
   pointDistance,
   type LocalPoint,
   pointRotateRads,
+  polygon,
   polygonFromPoints,
 } from "@excalidraw/math";
 import {
@@ -47,6 +48,7 @@ import {
 } from "./typeChecks";
 import { getCornerRadius, isPathALoop } from "./utils";
 import { headingForPointIsHorizontal } from "./heading";
+import { getHexagonVertices } from "./hexagon";
 
 import { canChangeRoundness } from "./comparisons";
 import {
@@ -231,6 +233,7 @@ export const generateRoughOptions = (
     case "iframe":
     case "embeddable":
     case "diamond":
+    case "hexagon":
     case "ellipse": {
       options.fillStyle = element.fillStyle;
       options.fill = isTransparent(element.backgroundColor)
@@ -933,6 +936,15 @@ const _generateElementShape = (
       }
       return shape;
     }
+    case "hexagon": {
+      const shape: ElementShapes[typeof element.type] = generator.polygon(
+        getHexagonVertices(element).map(
+          ([vx, vy]) => [vx - element.x, vy - element.y] as [number, number],
+        ),
+        generateRoughOptions(element, false, isDarkMode),
+      );
+      return shape;
+    }
     case "ellipse": {
       const shape: ElementShapes[typeof element.type] = generator.ellipse(
         element.width / 2,
@@ -1197,6 +1209,24 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
           );
     }
 
+    case "hexagon": {
+      const center = pointFrom<Point>(
+        element.x + element.width / 2,
+        element.y + element.height / 2,
+      );
+      return {
+        type: "polygon",
+        data: polygon<Point>(
+          ...getHexagonVertices(element).map((v) =>
+            pointRotateRads(
+              pointFrom<Point>(v[0], v[1]),
+              center,
+              element.angle,
+            ),
+          ),
+        ),
+      };
+    }
     case "ellipse":
       return getEllipseShape(element);
 
