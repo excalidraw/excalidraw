@@ -5,7 +5,10 @@ import {
   CLASSES,
   DEFAULT_SIDEBAR,
   KEYS,
+  getFontString,
 } from "@excalidraw/common";
+
+import { measureText } from "@excalidraw/element";
 
 import type {
   ExcalidrawFrameLikeElement,
@@ -159,6 +162,41 @@ describe("search", () => {
         6,
       );
     });
+  });
+
+  it("should place matches correctly in right and center aligned text", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const text = "hello\nwide world";
+    API.setElements([
+      API.createElement({ type: "text", text, textAlign: "right" }),
+      API.createElement({ type: "text", text, textAlign: "center", y: 100 }),
+    ]);
+
+    const [right, center] = h.elements as ExcalidrawTextElement[];
+    const lineWidth = (line: string) =>
+      measureText(line, getFontString(right), right.lineHeight).width;
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "hello");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(2);
+    });
+
+    const offsetOf = (element: ExcalidrawTextElement) =>
+      h.app.state.searchMatches!.matches.find((m) => m.id === element.id)!
+        .matchedLines[0].offsetX;
+
+    // the line is drawn without the padding search adds to map indexes
+    expect(offsetOf(right)).toBeCloseTo(right.width - lineWidth("hello"));
+    expect(offsetOf(center)).toBeCloseTo(
+      (center.width - lineWidth("hello")) / 2,
+    );
   });
 
   it("should match frame names", async () => {
