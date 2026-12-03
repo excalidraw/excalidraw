@@ -256,6 +256,9 @@ export const SearchMenu = () => {
 
   useEffect(() => {
     return () => {
+      // drop any pending debounced search so it can't re-apply matches
+      // after the menu is closed
+      handleSearch.cancel();
       setFocusIndex(null);
       searchedQueryRef.current = null;
       lastSceneNonceRef.current = undefined;
