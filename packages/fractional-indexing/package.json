@@ -1,6 +1,6 @@
 {
   "name": "@excalidraw/fractional-indexing",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Provides functions for generating ordering strings",
   "type": "module",
   "types": "./dist/types/fractional-indexing/src/index.d.ts",
