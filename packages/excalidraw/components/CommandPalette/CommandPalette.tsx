@@ -313,6 +313,10 @@ function CommandPaletteInner({
     };
 
     if (uiAppState && app.scene && actionManager) {
+      const hasSelection =
+        getSelectedElements(app.scene.getNonDeletedElements(), uiAppState)
+          .length > 0;
+
       const elementsCommands: CommandPaletteItem[] = [
         actionManager.actions.group,
         actionManager.actions.ungroup,
@@ -336,7 +340,7 @@ function CommandPaletteInner({
         actionManager.actions.duplicateSelection,
         actionManager.actions.flipHorizontal,
         actionManager.actions.flipVertical,
-        actionManager.actions.zoomToFitSelection,
+        ...(hasSelection ? [actionManager.actions.zoomToFitSelection] : []),
         actionManager.actions.zoomToFitSelectionInViewport,
         actionManager.actions.increaseFontSize,
         actionManager.actions.decreaseFontSize,
@@ -382,6 +386,9 @@ function CommandPaletteInner({
         actionManager.actions.zoomOut,
         actionManager.actions.resetZoom,
         actionManager.actions.zoomToFit,
+        // with nothing selected, "Zoom to selection" fits the whole scene and,
+        // unlike "Zoom to fit all elements", also zooms in past 100%
+        ...(hasSelection ? [] : [actionManager.actions.zoomToFitSelection]),
         actionManager.actions.zenMode,
         actionManager.actions.viewMode,
         actionManager.actions.gridMode,
@@ -393,7 +400,13 @@ function CommandPaletteInner({
         actionManager.actions.toggleElementLock,
         actionManager.actions.unlockAllElements,
         actionManager.actions.stats,
-      ].map((action) => actionToCommand(action, DEFAULT_CATEGORIES.editor));
+      ].map((action) =>
+        actionToCommand(action, DEFAULT_CATEGORIES.editor, (command, action) =>
+          action.name === "zoomToFitSelection"
+            ? { ...command, label: t("labels.zoomToFitEnlarge") }
+            : command,
+        ),
+      );
 
       const exportCommands: CommandPaletteItem[] = [
         actionManager.actions.saveToActiveFile,

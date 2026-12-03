@@ -133,6 +133,9 @@ describe("command palette", () => {
     for (const label of selectionCommands) {
       expect(getCommandNames()).not.toContain(label);
     }
+    // "Zoom to selection" then fits the whole scene, under another name
+    const zoomToFitEnlarge = "Zoom to fit all elements (enlarge)";
+    expect(getCommandNames()).toContain(zoomToFitEnlarge);
 
     act(() => {
       API.setAppState({ openDialog: null });
@@ -144,6 +147,7 @@ describe("command palette", () => {
         expect.arrayContaining(selectionCommands),
       ),
     );
+    expect(getCommandNames()).not.toContain(zoomToFitEnlarge);
   });
 
   it("lists the file, layout, library and text commands", async () => {
