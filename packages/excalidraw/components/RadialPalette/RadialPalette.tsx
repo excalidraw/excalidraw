@@ -93,6 +93,7 @@ import "./RadialPalette.scss";
 import type { ActionManager } from "../../actions/manager";
 import type { AppState } from "../../types";
 import type { RadialHostSlot } from "../../types";
+import type { RestingTool } from "./equipped";
 import type { PuckPlace } from "./puckPlace";
 import type { RingHit, Sector, Slider } from "./radialLayout";
 import type {
@@ -239,6 +240,7 @@ export const RadialPalette = React.memo(
     phone,
     besideSidebar,
     tool,
+    resting,
   }: {
     actionManager: ActionManager;
     phone: boolean;
@@ -246,6 +248,9 @@ export const RadialPalette = React.memo(
     besideSidebar: boolean;
     /** the active tool, shown on the palette's edge while it is equipped */
     tool: AppState["activeTool"]["type"];
+    /** the tool putting the equipped one down leaves: hand on a phone or
+     * tablet, pointer on a laptop or desktop (`restingTool`) */
+    resting: RestingTool;
   }) => {
     const app = useApp();
     const { container } = useExcalidrawContainer();
@@ -463,9 +468,9 @@ export const RadialPalette = React.memo(
     const shown = moving ?? place;
     const collapsed = !moving && !!place?.collapsed;
     const puckRef = useRef<HTMLButtonElement>(null);
-    const equipped = isEquipped(tool) ? tool : null;
+    const equipped = isEquipped(tool, resting) ? tool : null;
     const unequip = () => {
-      app.setActiveTool({ type: "hand" });
+      app.setActiveTool({ type: resting });
       controller.close();
     };
 
@@ -628,6 +633,8 @@ const Ring = ({
   const app = useApp();
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
+  /** the host's suggestions round the ring, asked for once as it opens */
+  const [slots] = useState(() => controller.hostSlots());
 
   const { offsetLeft, offsetTop, width, height } = appState;
   const { container } = useExcalidrawContainer();
@@ -1657,6 +1664,7 @@ const Ring = ({
         </svg>
         <Slots
           controller={controller}
+          slots={slots}
           center={{ x: place.x + offsetLeft, y: place.y + offsetTop }}
           scale={place.scale}
           bounds={{ width, height }}
@@ -1664,8 +1672,23 @@ const Ring = ({
         />
         {equipped &&
           (() => {
-            // on the ring's rim, in the ring's own box
-            const spot = chipSpot(place, size / 2, { width, height }, insets);
+            // on the ring's rim, in the ring's own box, clear of the slots
+            const taken = slots.length
+              ? placeSlots(slots.length, place, { width, height }).map(
+                  ({ x, y }) => ({
+                    x: place.x + x * place.scale,
+                    y: place.y + y * place.scale,
+                    radius: (SLOT_SIZE * place.scale) / 2,
+                  }),
+                )
+              : [];
+            const spot = chipSpot(
+              place,
+              size / 2,
+              { width, height },
+              insets,
+              taken,
+            );
             return (
               <EquippedChip
                 tool={equipped}
@@ -1689,12 +1712,15 @@ const Ring = ({
  */
 const Slots = ({
   controller,
+  slots,
   center,
   scale,
   bounds,
   ring,
 }: {
   controller: RadialPaletteController;
+  /** the host's suggestions, asked for once when the ring opened */
+  slots: readonly RadialHostSlot[];
   /** the ring's center, in client coordinates */
   center: ClientPoint;
   scale: number;
@@ -1703,7 +1729,6 @@ const Slots = ({
   /** the ring's center and scale, in editor terms */
   ring: { x: number; y: number; scale: number };
 }) => {
-  const [slots] = useState(() => controller.hostSlots());
   const [drag, setDrag] = useState<{
     id: string;
     start: ClientPoint;
