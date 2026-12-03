@@ -196,4 +196,19 @@ describe("command palette", () => {
       expect(getCommandNames()).not.toContain(label);
     }
   });
+
+  it("asks before opening a file over a non-empty canvas", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    API.setElements([API.createElement({ type: "rectangle" })]);
+
+    await openCommandPalette();
+    await runCommand("Open");
+    await waitFor(() =>
+      expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+    );
+  });
 });
