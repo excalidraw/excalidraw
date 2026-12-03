@@ -35,18 +35,25 @@ const CHIP_GAP = 4;
  * to the left, then the bottom */
 const CHIP_ANGLES = [0, -30, -60, -90, -120, -150, 180, 30, 60, 90];
 
+/** something already round the palette's rim, such as a host's slot: a
+ * center and how far from it the chip must keep */
+export type RimTaken = { x: number; y: number; radius: number };
+
 /**
  * Where the equipped chip's center goes, beside a palette centered at
  * `center` with radius `rim`, in an editor of `bounds` whose top and bottom
  * bands the host's controls take (`insets`, as `measureHostInsets` finds
  * them): on the outer right edge when it fits, else at the first spot round
- * the rim that does. A chip under a host's bar could never be pressed.
+ * the rim that does. A chip under a host's bar could never be pressed, and
+ * one over a host's slot (`taken`) would swallow the slot's taps, so it
+ * keeps clear of both, unless no spot round the rim does.
  */
 export const chipSpot = (
   center: { x: number; y: number },
   rim: number,
   bounds: { width: number; height: number },
   insets: HostInsets = { top: 0, bottom: 0 },
+  taken: readonly RimTaken[] = [],
 ) => {
   const reach = rim + CHIP_GAP + CHIP_RADIUS;
   const spots = CHIP_ANGLES.map((degrees) => {
@@ -61,5 +68,15 @@ export const chipSpot = (
     y - CHIP_RADIUS >= insets.top &&
     x + CHIP_RADIUS <= bounds.width &&
     y + CHIP_RADIUS <= bounds.height - insets.bottom;
-  return spots.find(fits) ?? spots[0];
+  const clear = (spot: { x: number; y: number }) =>
+    taken.every(
+      (other) =>
+        Math.hypot(spot.x - other.x, spot.y - other.y) >=
+        CHIP_RADIUS + other.radius,
+    );
+  return (
+    spots.find((spot) => fits(spot) && clear(spot)) ??
+    spots.find(fits) ??
+    spots[0]
+  );
 };

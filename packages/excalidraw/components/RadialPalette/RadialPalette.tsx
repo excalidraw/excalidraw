@@ -45,8 +45,6 @@ import { LONG_PRESS_DELAY, LONG_PRESS_TOLERANCE } from "../App.radialPalette";
 
 import { EquippedChip } from "./EquippedChip";
 import { chipSpot, isEquipped } from "./equipped";
-
-import type { RestingTool } from "./equipped";
 import { measureHostInsets, takesNoTaps as reachesCanvas } from "./hostChrome";
 import { getActivePenPreset } from "./penPresets";
 import {
@@ -95,6 +93,7 @@ import "./RadialPalette.scss";
 import type { ActionManager } from "../../actions/manager";
 import type { AppState } from "../../types";
 import type { RadialHostSlot } from "../../types";
+import type { RestingTool } from "./equipped";
 import type { PuckPlace } from "./puckPlace";
 import type { RingHit, Sector, Slider } from "./radialLayout";
 import type {
@@ -634,6 +633,8 @@ const Ring = ({
   const app = useApp();
   const appState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
+  /** the host's suggestions round the ring, asked for once as it opens */
+  const [slots] = useState(() => controller.hostSlots());
 
   const { offsetLeft, offsetTop, width, height } = appState;
   const { container } = useExcalidrawContainer();
@@ -1663,6 +1664,7 @@ const Ring = ({
         </svg>
         <Slots
           controller={controller}
+          slots={slots}
           center={{ x: place.x + offsetLeft, y: place.y + offsetTop }}
           scale={place.scale}
           bounds={{ width, height }}
@@ -1670,8 +1672,23 @@ const Ring = ({
         />
         {equipped &&
           (() => {
-            // on the ring's rim, in the ring's own box
-            const spot = chipSpot(place, size / 2, { width, height }, insets);
+            // on the ring's rim, in the ring's own box, clear of the slots
+            const taken = slots.length
+              ? placeSlots(slots.length, place, { width, height }).map(
+                  ({ x, y }) => ({
+                    x: place.x + x * place.scale,
+                    y: place.y + y * place.scale,
+                    radius: (SLOT_SIZE * place.scale) / 2,
+                  }),
+                )
+              : [];
+            const spot = chipSpot(
+              place,
+              size / 2,
+              { width, height },
+              insets,
+              taken,
+            );
             return (
               <EquippedChip
                 tool={equipped}
@@ -1695,12 +1712,15 @@ const Ring = ({
  */
 const Slots = ({
   controller,
+  slots,
   center,
   scale,
   bounds,
   ring,
 }: {
   controller: RadialPaletteController;
+  /** the host's suggestions, asked for once when the ring opened */
+  slots: readonly RadialHostSlot[];
   /** the ring's center, in client coordinates */
   center: ClientPoint;
   scale: number;
@@ -1709,7 +1729,6 @@ const Slots = ({
   /** the ring's center and scale, in editor terms */
   ring: { x: number; y: number; scale: number };
 }) => {
-  const [slots] = useState(() => controller.hostSlots());
   const [drag, setDrag] = useState<{
     id: string;
     start: ClientPoint;

@@ -4,13 +4,29 @@ import type { Page, TestInfo } from "@playwright/test";
 
 /** the playground's handle on the editor */
 type Playground = Window & {
-  excalidrawAPI?: { getAppState: () => { activeTool: { type: string } } };
+  excalidrawAPI?: {
+    getAppState: () => { activeTool: { type: string } };
+    getEditorInterface: () => { userAgent: { isMobileDevice: boolean } };
+  };
 };
 
 const activeTool = (page: Page) =>
   page.evaluate(
     () => (window as Playground).excalidrawAPI?.getAppState().activeTool.type,
   );
+
+/** the tool putting one down leaves on this device: the hand where the
+ * browser reads as a phone or tablet, the pointer elsewhere (`restingTool`) */
+const resting = (page: Page) =>
+  page.evaluate(() =>
+    (window as Playground).excalidrawAPI?.getEditorInterface().userAgent
+      .isMobileDevice
+      ? "hand"
+      : "selection",
+  );
+
+/** the key that picks up each tool a hand can rest on */
+const KEY_FOR = { hand: "h", selection: "v" } as const;
 
 const middle = async (page: Page, testId: string) => {
   const box = await page.getByTestId(testId).boundingBox();
@@ -46,15 +62,16 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByTestId("radial-palette-puck")).toBeVisible();
-  // start from the hand, as draw does on a phone
-  await page.keyboard.press("h");
+  // start from the tool a hand rests on here, which shows no chip
+  await page.keyboard.press(KEY_FOR[await resting(page)]);
+  await expect.poll(() => activeTool(page)).toBe(await resting(page));
 });
 
 test("an equipped tool floats on the palette's edge, in the editor, a thumb wide", async ({
   page,
 }, testInfo) => {
   await expect(chip(page)).toBeHidden();
-  await page.screenshot({ path: testInfo.outputPath("1-hand.png") });
+  await page.screenshot({ path: testInfo.outputPath("1-resting.png") });
 
   await equipRectangle(page, testInfo);
   await expect(chip(page)).toBeVisible();
@@ -83,21 +100,33 @@ test("an equipped tool floats on the palette's edge, in the editor, a thumb wide
   await page.screenshot({ path: testInfo.outputPath("3-ring-open.png") });
 });
 
-test("x puts the equipped tool down and picks up the hand", async ({
+test("x puts the equipped tool down and picks up the tool a hand rests on", async ({
   page,
 }, testInfo) => {
   await equipRectangle(page, testInfo);
   await page.keyboard.press("x");
-  await expect.poll(() => activeTool(page)).toBe("hand");
+  await expect.poll(() => activeTool(page)).toBe(await resting(page));
   await expect(chip(page)).toBeHidden();
 });
 
-test("a tap on the chip puts the tool down and picks up the hand", async ({
+test("the other of hand and pointer is equipped too, and x puts it down", async ({
+  page,
+}) => {
+  const rest = await resting(page);
+  const other = rest === "hand" ? "selection" : "hand";
+  await page.keyboard.press(KEY_FOR[other]);
+  await expect(chip(page)).toHaveAttribute("data-tool", other);
+  await page.keyboard.press("x");
+  await expect.poll(() => activeTool(page)).toBe(rest);
+  await expect(chip(page)).toBeHidden();
+});
+
+test("a tap on the chip puts the tool down and picks up the tool a hand rests on", async ({
   page,
 }, testInfo) => {
   await equipRectangle(page, testInfo);
   await tap(page, testInfo, "radial-palette-equipped");
-  await expect.poll(() => activeTool(page)).toBe("hand");
+  await expect.poll(() => activeTool(page)).toBe(await resting(page));
   await expect(chip(page)).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath("4-put-down.png") });
 });
@@ -131,7 +160,6 @@ test("the chip stays clear of a host's bar along the top", async ({
   await page.reload();
   await expect(page.getByTestId("radial-palette-puck")).toBeVisible();
   await addHostBar(page, 64);
-  await page.keyboard.press("h");
   await page.keyboard.press("r");
   await expect(chip(page)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("host-bar-closed.png") });

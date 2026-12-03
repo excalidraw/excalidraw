@@ -70,6 +70,18 @@ describe("the equipped chip's spot", () => {
     expect(spot.y).toBeLessThan(600);
   });
 
+  it("stays clear of a host's slot on the rim", () => {
+    const center = { x: 200, y: 400 };
+    const free = chipSpot(center, 22, screen);
+    // a slot where the chip would have gone
+    const spot = chipSpot(center, 22, screen, undefined, [
+      { x: free.x, y: free.y, radius: 20 },
+    ]);
+    expect(Math.hypot(spot.x - free.x, spot.y - free.y)).toBeGreaterThanOrEqual(
+      CHIP_RADIUS + 20,
+    );
+  });
+
   it("stays clear of the host's bars", () => {
     // the puck against the right side, just under a 64px top bar
     const center = { x: 400 - 38, y: 105 };
