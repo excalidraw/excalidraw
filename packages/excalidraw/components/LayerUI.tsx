@@ -358,6 +358,55 @@ const LayerUI = ({
     );
   };
 
+  const shouldRenderSelectedShapeActions =
+    defaultUIEnabled && showSelectedShapeActions(appState, elements);
+  const liveStylesPanel = shouldRenderSelectedShapeActions
+    ? renderSelectedShapeActions()
+    : null;
+  const canRetainTextStyles =
+    defaultUIEnabled &&
+    !appState.viewModeEnabled &&
+    !appState.zenModeEnabled &&
+    !appState.openDialog &&
+    (appState.activeTool.type === TOOL_TYPE.selection ||
+      appState.activeTool.type === TOOL_TYPE.text);
+  const isEditingText = !!appState.editingTextElement;
+  const [lastTextStylesPanel, setLastTextStylesPanel] =
+    React.useState<React.ReactNode>(null);
+  // Save the last rendered text controls across the two presses of a double-click.
+  const editingStylesPanelRef = React.useRef<React.ReactNode>(null);
+  React.useLayoutEffect(() => {
+    if (canRetainTextStyles && isEditingText) {
+      editingStylesPanelRef.current = liveStylesPanel;
+    }
+  }, [canRetainTextStyles, isEditingText, liveStylesPanel]);
+
+  React.useLayoutEffect(() => {
+    if (!canRetainTextStyles) {
+      editingStylesPanelRef.current = null;
+      setLastTextStylesPanel(null);
+      return;
+    }
+    if (isEditingText) {
+      setLastTextStylesPanel(null);
+      return;
+    }
+    if (!editingStylesPanelRef.current) {
+      return;
+    }
+
+    setLastTextStylesPanel(editingStylesPanelRef.current);
+    editingStylesPanelRef.current = null;
+    const timeout = app.ownerWindow.setTimeout(() => {
+      setLastTextStylesPanel(null);
+    }, 300);
+    return () => app.ownerWindow.clearTimeout(timeout);
+  }, [app, canRetainTextStyles, isEditingText]);
+
+  const retainedStylesPanel =
+    canRetainTextStyles && !isEditingText ? lastTextStylesPanel : null;
+  const stylesPanel = liveStylesPanel || retainedStylesPanel;
+
   /**
    * The editor UI is laid out in 3×3 logical regions (see `.exc-regions` in
    * styles.scss for the how and why). The top and center regions stack in
@@ -368,9 +417,6 @@ const LayerUI = ({
    *   bottom-left  bottom-center  bottom-right
    */
   const renderUIRegions = () => {
-    const shouldRenderSelectedShapeActions =
-      defaultUIEnabled && showSelectedShapeActions(appState, elements);
-
     const shouldShowStats =
       defaultUIEnabled &&
       appState.stats.open &&
@@ -412,7 +458,7 @@ const LayerUI = ({
                 area="center-left"
                 budget="column"
                 editorItems={[
-                  ...(shouldRenderSelectedShapeActions
+                  ...(stylesPanel
                     ? [
                         editorItem(
                           "styles-panel",
@@ -425,8 +471,9 @@ const LayerUI = ({
                                   isCompactStylesPanel,
                               },
                             )}
+                            inert={!liveStylesPanel}
                           >
-                            {renderSelectedShapeActions()}
+                            {stylesPanel}
                           </div>,
                           // scrolls (down to this height) instead of
                           // collapsing
