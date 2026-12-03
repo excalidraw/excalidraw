@@ -32,7 +32,11 @@ export const renderLineChart = (
 ): ChartElements => {
   const series = spreadsheet.series;
   const layout = getCartesianChartLayout("line", series.length);
-  const max = Math.max(1, ...series.flatMap((seriesData) => seriesData.values));
+  const allValues = series.flatMap((seriesData) => seriesData.values);
+  const max = Math.max(1, ...allValues);
+  // Negative values extend the axis below zero so points stay inside the chart.
+  const min = Math.min(0, ...allValues);
+  const range = max - min;
   const colorOffset = getColorOffset(colorSeed);
   const backgroundColor = getBackgroundColor(colorOffset);
   const seriesColors = getSeriesColors(series.length, colorOffset);
@@ -41,7 +45,7 @@ export const renderLineChart = (
     const points = seriesData.values.map((value, valueIndex) =>
       pointFrom<LocalPoint>(
         valueIndex * (layout.slotWidth + layout.gap),
-        -(value / max) * layout.chartHeight,
+        -((value - min) / range) * layout.chartHeight,
       ),
     );
 
@@ -67,7 +71,7 @@ export const renderLineChart = (
   const dots = series.flatMap((seriesData, seriesIndex) =>
     seriesData.values.map((value, valueIndex) => {
       const cx = valueIndex * (layout.slotWidth + layout.gap) + layout.gap / 2;
-      const cy = -(value / max) * layout.chartHeight + layout.gap / 2;
+      const cy = -((value - min) / range) * layout.chartHeight + layout.gap / 2;
       return newElement({
         backgroundColor: seriesColors[seriesIndex],
         ...commonProps,
@@ -84,14 +88,14 @@ export const renderLineChart = (
   );
 
   const guideValues = series[0].values.map((_, valueIndex) =>
-    Math.max(
-      0,
-      ...series.map((seriesData) => seriesData.values[valueIndex] ?? 0),
-    ),
+    Math.max(...series.map((seriesData) => seriesData.values[valueIndex] ?? 0)),
   );
   const guides = guideValues.map((value, valueIndex) => {
     const cx = valueIndex * (layout.slotWidth + layout.gap) + layout.gap / 2;
-    const cy = (value / max) * layout.chartHeight + layout.gap / 2 + layout.gap;
+    const cy =
+      ((value - min) / range) * layout.chartHeight +
+      layout.gap / 2 +
+      layout.gap;
     return newLinearElement({
       backgroundColor,
       ...commonProps,
@@ -114,6 +118,7 @@ export const renderLineChart = (
     max,
     isDevEnv(),
     renderEnvironment,
+    min,
   );
   const xLabels = chartXLabels(
     spreadsheet,
