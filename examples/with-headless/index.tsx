@@ -13,6 +13,7 @@ import {
   CaptureUpdateAction,
   Excalidraw,
   newElementWith,
+  Region,
   useCommand,
   useCommands,
   useEditorState,
@@ -43,6 +44,17 @@ const TOOLS = [
   "text",
   "eraser",
 ] as const;
+
+/** the toolbar's collapsed variant */
+const TOOL_SYMBOLS: Record<typeof TOOLS[number], string> = {
+  selection: "\u2196",
+  rectangle: "\u25AD",
+  ellipse: "\u25EF",
+  arrow: "\u2192",
+  freedraw: "\u270E",
+  text: "T",
+  eraser: "\u232B",
+};
 
 const COLORS = ["#1e1e1e", "#e03131", "#2f9e44", "#1971c2"];
 const FILLS = ["transparent", "#ffc9c9", "#b2f2bb", "#a5d8ff"];
@@ -132,7 +144,11 @@ const CommandButton = ({ name }: { name: ActionName }) => {
   );
 };
 
-const Toolbar = () => {
+/**
+ * Placed into the top-center region (`collapse="render"`): shows symbols
+ * instead of labels when the region runs out of room.
+ */
+const Toolbar = ({ collapsed }: { collapsed: boolean }) => {
   const excalidrawAPI = useExcalidrawAPI();
   const activeTool = useEditorState((state) => state.activeTool.type);
   const { canUndo, canRedo } = useHistory();
@@ -140,21 +156,30 @@ const Toolbar = () => {
   const redo = useCommand("redo");
 
   return (
-    <div className="bar top" data-onboarding="toolbar">
+    <div className="bar" data-onboarding="toolbar">
       {TOOLS.map((type) => (
         <button
           key={type}
+          title={type}
           aria-pressed={activeTool === type}
           onClick={() => excalidrawAPI?.setActiveTool({ type })}
         >
-          {type}
+          {collapsed ? TOOL_SYMBOLS[type] : type}
         </button>
       ))}
-      <button disabled={!canUndo} onClick={() => undo.execute()}>
-        {undo.label}
+      <button
+        title={undo.label}
+        disabled={!canUndo}
+        onClick={() => undo.execute()}
+      >
+        {collapsed ? "\u21B6" : undo.label}
       </button>
-      <button disabled={!canRedo} onClick={() => redo.execute()}>
-        {redo.label}
+      <button
+        title={redo.label}
+        disabled={!canRedo}
+        onClick={() => redo.execute()}
+      >
+        {collapsed ? "\u21B7" : redo.label}
       </button>
     </div>
   );
@@ -165,7 +190,7 @@ const StyleBar = () => {
   const strokeWidth = useProperty("strokeWidth");
 
   return (
-    <div className="bar bottom">
+    <div className="bar">
       <span className="hint">{selectedElements.length} selected</span>
       <div className="group" data-onboarding="swatches">
         <Swatches name="strokeColor" colors={COLORS} />
@@ -222,53 +247,62 @@ const PropertiesPanel = () => {
     return null;
   }
 
+  // placed into the center-right region only while it's shown; the region
+  // bounds its height above the footer, and it scrolls down to `minHeight`
+  // before it would collapse
   return (
-    <div className="panel properties" data-onboarding="properties">
-      <PropertyControl property="strokeColor" action="changeStrokeColor" />
-      <PropertyControl
-        property="backgroundColor"
-        action="changeBackgroundColor"
-      />
-      <PropertyControl property="fillStyle" action="changeFillStyle" />
-      <PropertyControl property="strokeWidth" action="changeStrokeWidth" />
-      <PropertyControl property="strokeStyle" action="changeStrokeStyle" />
-      <PropertyControl property="roughness" action="changeSloppiness" />
-      <PropertyControl property="roundness" action="changeRoundness" />
-      <PropertyControl property="arrowType" action="changeArrowType" />
-      <PropertyControl property="startArrowhead" action="changeArrowhead" />
-      <PropertyControl property="fontFamily" action="changeFontFamily" />
-      <PropertyControl property="fontSize" action="changeFontSize" />
-      <PropertyControl property="textAlign" action="changeTextAlign" />
-      <PropertyControl property="opacity" action="changeOpacity" />
-      {hasSelection && (
-        <fieldset>
-          <legend>Layers</legend>
-          <div className="buttonList">
-            <ActionControl name="sendToBack" />
-            <ActionControl name="sendBackward" />
-            <ActionControl name="bringForward" />
-            <ActionControl name="bringToFront" />
-          </div>
-        </fieldset>
-      )}
-      {canAlign && (
-        <fieldset>
-          <legend>Align</legend>
-          <div className="buttonList">
-            <ActionControl name="alignLeft" />
-            <ActionControl name="alignHorizontallyCentered" />
-            <ActionControl name="alignRight" />
-            {canDistribute && <ActionControl name="distributeHorizontally" />}
-          </div>
-          <div className="buttonList">
-            <ActionControl name="alignTop" />
-            <ActionControl name="alignVerticallyCentered" />
-            <ActionControl name="alignBottom" />
-            {canDistribute && <ActionControl name="distributeVertically" />}
-          </div>
-        </fieldset>
-      )}
-    </div>
+    <Region area="center-right">
+      <Region.Item minHeight={160}>
+        <div className="panel properties" data-onboarding="properties">
+          <PropertyControl property="strokeColor" action="changeStrokeColor" />
+          <PropertyControl
+            property="backgroundColor"
+            action="changeBackgroundColor"
+          />
+          <PropertyControl property="fillStyle" action="changeFillStyle" />
+          <PropertyControl property="strokeWidth" action="changeStrokeWidth" />
+          <PropertyControl property="strokeStyle" action="changeStrokeStyle" />
+          <PropertyControl property="roughness" action="changeSloppiness" />
+          <PropertyControl property="roundness" action="changeRoundness" />
+          <PropertyControl property="arrowType" action="changeArrowType" />
+          <PropertyControl property="startArrowhead" action="changeArrowhead" />
+          <PropertyControl property="fontFamily" action="changeFontFamily" />
+          <PropertyControl property="fontSize" action="changeFontSize" />
+          <PropertyControl property="textAlign" action="changeTextAlign" />
+          <PropertyControl property="opacity" action="changeOpacity" />
+          {hasSelection && (
+            <fieldset>
+              <legend>Layers</legend>
+              <div className="buttonList">
+                <ActionControl name="sendToBack" />
+                <ActionControl name="sendBackward" />
+                <ActionControl name="bringForward" />
+                <ActionControl name="bringToFront" />
+              </div>
+            </fieldset>
+          )}
+          {canAlign && (
+            <fieldset>
+              <legend>Align</legend>
+              <div className="buttonList">
+                <ActionControl name="alignLeft" />
+                <ActionControl name="alignHorizontallyCentered" />
+                <ActionControl name="alignRight" />
+                {canDistribute && (
+                  <ActionControl name="distributeHorizontally" />
+                )}
+              </div>
+              <div className="buttonList">
+                <ActionControl name="alignTop" />
+                <ActionControl name="alignVerticallyCentered" />
+                <ActionControl name="alignBottom" />
+                {canDistribute && <ActionControl name="distributeVertically" />}
+              </div>
+            </fieldset>
+          )}
+        </div>
+      </Region.Item>
+    </Region>
   );
 };
 
@@ -538,8 +572,11 @@ const PaletteDialog = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-/** Toggled with Ctrl/Cmd + / or Ctrl/Cmd + Shift + P. */
-const CommandPalette = () => {
+/**
+ * Toggled with Ctrl/Cmd + / or Ctrl/Cmd + Shift + P. Its trigger collapses to
+ * an icon when the top-right region runs out of room.
+ */
+const CommandPalette = ({ collapsed }: { collapsed: boolean }) => {
   const [open, setOpen] = useState(false);
   const returnFocus = useRef<Element | null>(null);
 
@@ -574,7 +611,7 @@ const CommandPalette = () => {
       <button
         className="bar palette-trigger"
         data-onboarding="palette"
-        title="Ctrl/Cmd + /"
+        title="Commands (Ctrl/Cmd + /)"
         // leave the focus where it is (the canvas), to return it there
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => {
@@ -582,7 +619,7 @@ const CommandPalette = () => {
           setOpen(true);
         }}
       >
-        Commands
+        {collapsed ? "\u2318" : "Commands"}
       </button>
       {open && <PaletteDialog onClose={() => setOpen(false)} />}
     </>
@@ -615,7 +652,7 @@ const HINTS: Hint[] = [
     target: "toolbar",
     kind: "custom",
     title: "Custom toolbar",
-    api: "useEditorState · useHistory · useCommand",
+    api: "useEditorState · useHistory · <Region.Item collapse>",
     at: [0.3, 1],
     offset: [-60, 90],
     align: "center",
@@ -624,10 +661,10 @@ const HINTS: Hint[] = [
     target: "palette",
     kind: "custom",
     title: "Custom command palette, listing the stock commands",
-    api: "useCommands · Ctrl + /",
-    at: [0.5, 1],
-    offset: [30, 100],
-    align: "start",
+    api: "useCommands · <Region.Item collapse>",
+    at: [0, 0.5],
+    offset: [-100, 50],
+    align: "end",
   },
   {
     target: "swatches",
@@ -660,9 +697,9 @@ const HINTS: Hint[] = [
     target: "properties",
     kind: "stock",
     title: "Excalidraw's own controls, laid out by the host",
-    api: "<ActionControl> · useProperty().isApplicable",
-    at: [0, 0.12],
-    offset: [-90, 10],
+    api: "<ActionControl> · useProperty() · <Region.Item>",
+    at: [0, 0.3],
+    offset: [-90, 40],
     align: "end",
   },
   {
@@ -832,10 +869,26 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ActionControlsProvider controls={ACTION_CONTROLS}>
       <Excalidraw ui={false} onExcalidrawAPI={registerHostActions}>
-        <Toolbar />
-        <StyleBar />
+        {/* placed into the editor's layout regions, which keep it clear of
+            each other and of the editor edges — the same way the default UI
+            places its own */}
+        <Region area="top-center">
+          <Region.Item collapse="render">
+            {({ collapsed }) => <Toolbar collapsed={collapsed} />}
+          </Region.Item>
+        </Region>
+        {/* the properties panel (center-right) hangs below it */}
+        <Region area="top-right">
+          <Region.Item collapse="render">
+            {({ collapsed }) => <CommandPalette collapsed={collapsed} />}
+          </Region.Item>
+        </Region>
         <PropertiesPanel />
-        <CommandPalette />
+        <Region area="bottom-center">
+          <Region.Item>
+            <StyleBar />
+          </Region.Item>
+        </Region>
         <OnboardingHints />
       </Excalidraw>
     </ActionControlsProvider>

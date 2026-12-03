@@ -1,15 +1,14 @@
-import type React from "react";
+import React from "react";
 
-/**
- * Regions a host can place UI into. `top-center` (the toolbar) and
- * `bottom-center` (`<Footer>`) are not open to region items.
- */
+/** The editor's layout regions, which `<Region.Item>`s are placed into. */
 export type RegionArea =
   | "top-left"
+  | "top-center"
   | "top-right"
   | "center-left"
   | "center-right"
   | "bottom-left"
+  | "bottom-center"
   | "bottom-right";
 
 /**
@@ -29,6 +28,10 @@ export type RegionArea =
  *
  * On tablet-sized editors (`formFactor: "tablet"`), `render` items are
  * always collapsed and `hide` items hidden.
+ *
+ * Next to the editor's toolbar, `top-center` items keep their size whatever
+ * this says (they're `rigid`): the toolbar folds its tools to make room for
+ * them. Without it (`ui={false}`, view mode), they collapse as anywhere else.
  */
 export type RegionItemCollapse = "rigid" | "shrink" | "render" | "hide";
 
@@ -60,11 +63,13 @@ export type RegionItemSpec = {
   priority: number;
   collapse: RegionItemCollapse;
   /**
-   * Position within the region, ascending. Editor items: top-left — host
-   * `renderTopLeftUI` -10, main menu 0; top-right — collaborator list 0,
+   * Position within the region, ascending. The editor's own items (placed
+   * through `<Region.Item>` too): top-left — host `renderTopLeftUI` -10,
+   * main menu 0; top-center — toolbar 0; top-right — collaborator list 0,
    * host `renderTopRightUI` 10, sidebar trigger 100; center-left — styles
    * panel 0, pen mode button 1; center-right — stats 0; bottom-left —
-   * zoom/undo 0; bottom-right — help 100. Host items default to 10.
+   * zoom/undo 0; bottom-right — help 100. Host items (and `<Footer>`)
+   * default to 10.
    */
   order: number;
   /** `collapse="shrink"` items: the width they never shrink below */
@@ -77,15 +82,17 @@ export type RegionItemSpec = {
   mobile: RegionItemMobile;
   className?: string;
   content: RegionItemContent;
-  /** registration order (tie-breaker) */
+  /** mount order (tie-breaker) */
   seq: number;
 };
 
 export type RegionItemEntry = RegionItemSpec & { area: RegionArea };
 
 /**
- * Per-editor store of host-registered region items (`<Region.Item>`), read
- * by the region renderers in LayerUI / MobileMenu.
+ * Per-editor store of the region items (`<Region.Item>`: the editor's own and
+ * the host's), read by the region renderers (`RegionCluster`,
+ * `RegionPhoneItems`). The editor provides one through
+ * `RegionRegistryContext`.
  */
 export class RegionRegistry {
   private entries = new Map<string, RegionItemEntry>();
@@ -128,3 +135,8 @@ export const renderRegionItemContent = (
 
 export const sortRegionItems = <T extends RegionItemSpec>(items: T[]) =>
   items.sort((a, b) => a.order - b.order || a.seq - b.seq);
+
+export const RegionRegistryContext = React.createContext<RegionRegistry | null>(
+  null,
+);
+RegionRegistryContext.displayName = "RegionRegistryContext";

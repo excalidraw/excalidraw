@@ -20,8 +20,12 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { actionToggleMinimap, actionToggleStats } from "../actions";
 import { trackEvent } from "../analytics";
-import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
-import { UIAppStateContext } from "../context/ui-appState";
+import {
+  TunnelsContext,
+  useInitializeTunnels,
+  useTunnels,
+} from "../context/tunnels";
+import { UIAppStateContext, useUIAppState } from "../context/ui-appState";
 import { useAtom, useAtomValue } from "../editor-jotai";
 import { useToolbarFolding } from "../hooks/useToolbarFolding";
 
@@ -38,6 +42,13 @@ import Stack from "../ui/Stack";
 import { Island } from "../ui/Island";
 
 import { Toast } from "../ui/Toast";
+
+import { Region } from "../ui/regions/Region";
+import { RegionCluster } from "../ui/regions/RegionItems";
+import {
+  RegionRegistry,
+  RegionRegistryContext,
+} from "../ui/regions/RegionRegistry";
 
 import { useExecuteCommand } from "../headless";
 
@@ -73,8 +84,7 @@ import { ErrorDialog } from "./ErrorDialog";
 import { BraveMeasureTextErrorDialog } from "./BraveMeasureTextError";
 import { EyeDropper, activeEyeDropperAtom } from "./EyeDropper";
 import { HelpButton } from "./HelpButton";
-import { FloatingStatusStack } from "./regions/FloatingStatusStack";
-import { RegionCluster } from "./regions/RegionItems";
+import { FloatingStatusStack } from "./FloatingStatusStack";
 import { HelpDialog } from "./HelpDialog";
 import { ImageExportDialog } from "./ImageExportDialog";
 import { JSONExportDialog } from "./JSONExportDialog";
@@ -99,7 +109,6 @@ import type {
   UIAppState,
   AppClassProperties,
 } from "../types";
-import type { RegionItemSpec } from "./regions/RegionRegistry";
 
 interface LayerUIProps {
   actionManager: ActionManager;
@@ -155,6 +164,97 @@ const DefaultMainMenu: React.FC<{
   );
 };
 
+/**
+ * An item of the editor's own UI in a region: it never gives up space, and
+ * isn't shown on phones, whose layout renders its own editor UI.
+ */
+const EditorRegionItem = (
+  props: Omit<React.ComponentProps<typeof Region.Item>, "priority" | "mobile">,
+) => <Region.Item {...props} priority={Infinity} mobile="hide" />;
+
+/**
+ * The default toolbar: the editor's `top-center` region item. It folds tools
+ * to fit the region (see `useToolbarFolding`), measuring itself where the
+ * region renders it.
+ *
+ * Reads the app state from context, not from LayerUI's props: a region
+ * renders its items' content before their latest props are registered —
+ * stale props, alongside fresh local state (e.g. a tool popover that just
+ * opened, and closes again for a tool that isn't active yet).
+ */
+const DefaultToolbar = ({
+  app,
+  setAppState,
+  UIOptions,
+  onPenModeToggle,
+  onLockToggle,
+  isCollaborating,
+  renderWelcomeScreen,
+}: Pick<
+  LayerUIProps,
+  | "app"
+  | "setAppState"
+  | "UIOptions"
+  | "onPenModeToggle"
+  | "onLockToggle"
+  | "isCollaborating"
+  | "renderWelcomeScreen"
+>) => {
+  const appState = useUIAppState();
+  const tunnels = useTunnels();
+  const toolbarRef = React.useRef<HTMLDivElement>(null);
+  const foldedCount = useToolbarFolding(toolbarRef, useStylesPanelMode());
+
+  return (
+    <Section heading="shapes">
+      {(heading: React.ReactNode) => (
+        <div ref={toolbarRef} style={{ position: "relative" }}>
+          {renderWelcomeScreen && (
+            <tunnels.WelcomeScreenToolbarHintTunnel.Out />
+          )}
+          <Stack.Col gap={4} align="start">
+            <Stack.Row
+              gap={1}
+              className={clsx("App-toolbar-container", {
+                "zen-mode": appState.zenModeEnabled,
+              })}
+            >
+              <Toolbar
+                app={app}
+                appState={appState}
+                setAppState={setAppState}
+                UIOptions={UIOptions}
+                onPenModeToggle={onPenModeToggle}
+                onLockToggle={onLockToggle}
+                heading={heading}
+                foldedCount={foldedCount}
+              />
+              {isCollaborating && (
+                <Island
+                  style={{
+                    marginLeft: 8,
+                    alignSelf: "center",
+                    height: "fit-content",
+                  }}
+                >
+                  <LaserPointerButton
+                    title={t("toolBar.laser")}
+                    checked={appState.activeTool.type === TOOL_TYPE.laser}
+                    onChange={() =>
+                      app.setActiveTool({ type: TOOL_TYPE.laser })
+                    }
+                    isMobile
+                  />
+                </Island>
+              )}
+            </Stack.Row>
+          </Stack.Col>
+        </div>
+      )}
+    </Section>
+  );
+};
+
 const DefaultOverwriteConfirmDialog = () => {
   return (
     <OverwriteConfirmDialog __fallback>
@@ -194,36 +294,11 @@ const LayerUI = ({
   const stylesPanelMode = useStylesPanelMode();
   const isCompactStylesPanel = stylesPanelMode === "compact";
 
-  const regionColumnsRef = React.useRef<HTMLDivElement>(null);
-  const toolbarFoldedCount = useToolbarFolding(
-    regionColumnsRef,
-    // the desktop regions (and the toolbar in them) are rendered
-    editorInterface.formFactor !== "phone" &&
-      defaultUIEnabled &&
-      !appState.viewModeEnabled &&
-      appState.openDialog?.name !== "elementLinkSelector",
-    stylesPanelMode,
-  );
   const tunnels = useInitializeTunnels();
+  const [regions] = React.useState(() => new RegionRegistry());
   const toggleShortcuts = useExecuteCommand("toggleShortcuts");
 
-  const spacing = isCompactStylesPanel
-    ? {
-        menuTopGap: 4,
-        toolbarColGap: 4,
-        toolbarRowGap: 1,
-        toolbarInnerRowGap: 0.5,
-        islandPadding: 1,
-        collabMarginLeft: 8,
-      }
-    : {
-        menuTopGap: 6,
-        toolbarColGap: 4,
-        toolbarRowGap: 1,
-        toolbarInnerRowGap: 1,
-        islandPadding: 1,
-        collabMarginLeft: 8,
-      };
+  const spacing = { menuTopGap: isCompactStylesPanel ? 4 : 6 };
 
   const TunnelsJotaiProvider = tunnels.tunnelsJotai.Provider;
 
@@ -269,53 +344,26 @@ const LayerUI = ({
 
   const minimapUIEnabled = actionManager.isActionEnabled(actionToggleMinimap);
 
-  // editor items of the regions, laid out (and collapsed) together with
-  // host `<Region.Item>`s — see `RegionItemSpec.order` for their positions.
-  // They never collapse unless `extra` says so.
-  const editorItem = (
-    id: string,
-    order: number,
-    content: React.ReactNode,
-    extra?: Partial<RegionItemSpec>,
-  ): RegionItemSpec => ({
-    id: `editor:${id}`,
-    order,
-    content,
-    priority: Infinity,
-    collapse: "rigid",
-    minWidth: 0,
-    minHeight: 0,
-    // the phone layout renders its own editor UI
-    mobile: "hide",
-    seq: -1,
-    ...extra,
-  });
+  const shouldRenderSelectedShapeActions =
+    defaultUIEnabled && showSelectedShapeActions(appState, elements);
 
-  const renderCanvasActions = () => (
-    <div style={{ position: "relative" }}>
-      <RegionCluster
-        area="top-left"
-        className="exc-region-top-left-content"
-        budget="region"
-        floor
-        editorItems={[
-          ...(renderTopLeftUI
-            ? [
-                editorItem(
-                  "host-top-left",
-                  -10,
-                  <div className="exc-region-top-left-host-slot">
-                    {renderTopLeftUI(false, appState)}
-                  </div>,
-                ),
-              ]
-            : []),
-          editorItem("main-menu", 0, <tunnels.MainMenuTunnel.Out />),
-        ]}
-      />
-      {renderWelcomeScreen && <tunnels.WelcomeScreenMenuHintTunnel.Out />}
-    </div>
-  );
+  const shouldShowStats =
+    defaultUIEnabled &&
+    appState.stats.open &&
+    !appState.zenModeEnabled &&
+    !appState.viewModeEnabled &&
+    appState.openDialog?.name !== "elementLinkSelector";
+
+  const shouldRenderToolbar =
+    defaultUIEnabled &&
+    !appState.viewModeEnabled &&
+    appState.openDialog?.name !== "elementLinkSelector";
+
+  const shouldRenderCanvasActions =
+    defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
+
+  const shouldRenderMinimap =
+    shouldRenderCanvasActions && minimapUIEnabled && appState.minimapEnabled;
 
   const renderSelectedShapeActions = () => {
     return (
@@ -349,6 +397,173 @@ const LayerUI = ({
   };
 
   /**
+   * The editor's own region items, placed through the same `<Region>` /
+   * `<Region.Item>` API as the host's, so that both are laid out (and
+   * collapsed) together — see `RegionItemSpec.order` for their positions.
+   * Next to the default UI's controls, they're the outlets that host
+   * composition components render into (`<MainMenu>`,
+   * `<DefaultSidebar.Trigger>`, `renderTopLeftUI`, …), which stay with
+   * `ui={false}`. Desktop only: the phone layout renders its own editor UI.
+   */
+  const renderDefaultRegionItems = () => (
+    <>
+      <Region area="top-left">
+        {renderTopLeftUI && (
+          <EditorRegionItem order={-10}>
+            <div className="exc-region-top-left-host-slot">
+              {renderTopLeftUI(false, appState)}
+            </div>
+          </EditorRegionItem>
+        )}
+        <EditorRegionItem order={0}>
+          <tunnels.MainMenuTunnel.Out />
+        </EditorRegionItem>
+      </Region>
+      <Region area="center-left">
+        {shouldRenderSelectedShapeActions && (
+          <EditorRegionItem
+            order={0}
+            // scrolls (down to this height) instead of collapsing
+            minHeight={120}
+            className="exc-region-item--self-scrolling"
+          >
+            <div
+              className={clsx("selected-shape-actions-container", {
+                "selected-shape-actions-container--compact":
+                  isCompactStylesPanel,
+              })}
+            >
+              {renderSelectedShapeActions()}
+            </div>
+          </EditorRegionItem>
+        )}
+        {/* in compact UI the pen mode button lives outside the toolbar, as a
+            separate floating button below the compact actions menu (same as
+            we render it on mobile); shown alongside the compact actions
+            island, i.e. when a drawing tool or elements are selected */}
+        {isCompactStylesPanel &&
+          !appState.viewModeEnabled &&
+          shouldRenderSelectedShapeActions && (
+            <EditorRegionItem order={1} className="exc-region-item--pen-mode">
+              <PenModeButton
+                checked={appState.penMode}
+                onChange={() => onPenModeToggle(null)}
+                title={t("toolBar.penMode")}
+                isMobile
+                penDetected={appState.penDetected}
+              />
+            </EditorRegionItem>
+          )}
+      </Region>
+      <Region area="top-center">
+        {shouldRenderToolbar && (
+          <EditorRegionItem order={0}>
+            <DefaultToolbar
+              app={app}
+              setAppState={setAppState}
+              UIOptions={UIOptions}
+              onPenModeToggle={onPenModeToggle}
+              onLockToggle={onLockToggle}
+              isCollaborating={isCollaborating}
+              renderWelcomeScreen={renderWelcomeScreen}
+            />
+          </EditorRegionItem>
+        )}
+      </Region>
+      <Region area="top-right">
+        {defaultUIEnabled && appState.collaborators.size > 0 && (
+          <EditorRegionItem
+            order={0}
+            // collapses avatars into a "+N" pill as its width shrinks
+            collapse="shrink"
+            minWidth={getUserListMinWidth(appState.collaborators)}
+          >
+            <UserList
+              collaborators={appState.collaborators}
+              userToFollow={appProps.userToFollow?.socketId || null}
+              currentUserControls={currentUserControls}
+            />
+          </EditorRegionItem>
+        )}
+        {renderTopRightUI && (
+          <EditorRegionItem order={10}>
+            <div className="exc-region-top-right-host-slot">
+              {renderTopRightUI(
+                editorInterface.formFactor === "phone",
+                appState,
+              )}
+            </div>
+          </EditorRegionItem>
+        )}
+        {!appState.viewModeEnabled &&
+          appState.openDialog?.name !== "elementLinkSelector" &&
+          // hide button when sidebar docked
+          (!isSidebarDocked ||
+            appState.openSidebar?.name !== DEFAULT_SIDEBAR.name) && (
+            <EditorRegionItem order={100}>
+              <tunnels.DefaultSidebarTriggerTunnel.Out />
+            </EditorRegionItem>
+          )}
+      </Region>
+      <Region area="center-right">
+        {shouldShowStats && (
+          <EditorRegionItem
+            order={0}
+            // scrolls (down to this height) instead of collapsing
+            minHeight={120}
+            className="exc-region-item--self-scrolling"
+          >
+            <Stats
+              app={app}
+              onClose={() => {
+                actionManager.executeAction(actionToggleStats);
+              }}
+              renderCustomStats={renderCustomStats}
+            />
+          </EditorRegionItem>
+        )}
+      </Region>
+      <Region area="bottom-left">
+        {shouldRenderCanvasActions && (
+          <EditorRegionItem order={0}>
+            <Section heading="canvasActions">
+              {(zoomUIEnabled || minimapUIEnabled) &&
+                app.isNavigationEnabled() && (
+                  <ZoomActions
+                    zoomUIEnabled={zoomUIEnabled}
+                    minimapUIEnabled={minimapUIEnabled}
+                    zenModeEnabled={appState.zenModeEnabled}
+                  />
+                )}
+              {defaultUIEnabled && !appState.viewModeEnabled && (
+                <UndoRedoActions
+                  className={clsx("zen-mode-transition", {
+                    "transition-bottom": appState.zenModeEnabled,
+                  })}
+                />
+              )}
+            </Section>
+          </EditorRegionItem>
+        )}
+      </Region>
+      <Region area="bottom-right">
+        {(defaultUIEnabled || renderWelcomeScreen) && (
+          <EditorRegionItem order={100}>
+            <div style={{ position: "relative" }}>
+              {renderWelcomeScreen && (
+                <tunnels.WelcomeScreenHelpHintTunnel.Out />
+              )}
+              {defaultUIEnabled && (
+                <HelpButton onClick={() => toggleShortcuts(undefined, "api")} />
+              )}
+            </div>
+          </EditorRegionItem>
+        )}
+      </Region>
+    </>
+  );
+
+  /**
    * The editor UI is laid out in 3×3 logical regions (see `.exc-regions` in
    * styles.scss for the how and why). The top and center regions stack in
    * three columns; the bottom regions form a separate footer band:
@@ -356,387 +571,162 @@ const LayerUI = ({
    *   top-left     top-center     top-right
    *   center-left                 center-right
    *   bottom-left  bottom-center  bottom-right
+   *
+   * This is only the layout: what's in a region are the `<Region.Item>`s
+   * placed into it (the editor's own, see `renderDefaultRegionItems`, and the
+   * host's — `<Footer>` too, in `bottom-center`), which its `RegionCluster`
+   * renders.
    */
-  const renderUIRegions = () => {
-    const shouldRenderSelectedShapeActions =
-      defaultUIEnabled && showSelectedShapeActions(appState, elements);
-
-    const shouldShowStats =
-      defaultUIEnabled &&
-      appState.stats.open &&
-      !appState.zenModeEnabled &&
-      !appState.viewModeEnabled &&
-      appState.openDialog?.name !== "elementLinkSelector";
-
-    const shouldRenderToolbar =
-      defaultUIEnabled &&
-      !appState.viewModeEnabled &&
-      appState.openDialog?.name !== "elementLinkSelector";
-
-    const shouldRenderCanvasActions =
-      defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
-
-    const shouldRenderMinimap =
-      shouldRenderCanvasActions && minimapUIEnabled && appState.minimapEnabled;
-
-    return (
-      <div
-        className={clsx("exc-regions", {
-          "exc-regions--minimap": shouldRenderMinimap,
-        })}
-        style={
-          {
-            // gap between vertically stacked regions, e.g. between the
-            // top-left menu and the styles panel below it
-            "--exc-regions-row-gap": `calc(var(--space-factor) * ${spacing.menuTopGap})`,
-          } as React.CSSProperties
-        }
-      >
-        <div className="exc-region-columns" ref={regionColumnsRef}>
-          <div className="exc-region-column-left">
-            <div className="exc-region exc-region-top-left">
-              {renderCanvasActions()}
-            </div>
-            <div className="exc-region exc-region-center-left">
+  const renderUIRegions = () => (
+    <div
+      className={clsx("exc-regions", {
+        "exc-regions--minimap": shouldRenderMinimap,
+      })}
+      style={
+        {
+          // gap between vertically stacked regions, e.g. between the
+          // top-left menu and the styles panel below it
+          "--exc-regions-row-gap": `calc(var(--space-factor) * ${spacing.menuTopGap})`,
+        } as React.CSSProperties
+      }
+    >
+      <div className="exc-region-columns">
+        <div className="exc-region-column-left">
+          <div className="exc-region exc-region-top-left">
+            <div style={{ position: "relative" }}>
               <RegionCluster
-                area="center-left"
-                budget="column"
-                editorItems={[
-                  ...(shouldRenderSelectedShapeActions
-                    ? [
-                        editorItem(
-                          "styles-panel",
-                          0,
-                          <div
-                            className={clsx(
-                              "selected-shape-actions-container",
-                              {
-                                "selected-shape-actions-container--compact":
-                                  isCompactStylesPanel,
-                              },
-                            )}
-                          >
-                            {renderSelectedShapeActions()}
-                          </div>,
-                          // scrolls (down to this height) instead of
-                          // collapsing
-                          {
-                            minHeight: 120,
-                            className: "exc-region-item--self-scrolling",
-                          },
-                        ),
-                      ]
-                    : []),
-                  // in compact UI the pen mode button lives outside the
-                  // toolbar, as a separate floating button below the compact
-                  // actions menu (same as we render it on mobile); shown
-                  // alongside the compact actions island, i.e. when a
-                  // drawing tool or elements are selected
-                  ...(isCompactStylesPanel &&
-                  !appState.viewModeEnabled &&
-                  shouldRenderSelectedShapeActions
-                    ? [
-                        editorItem(
-                          "pen-mode",
-                          1,
-                          <PenModeButton
-                            checked={appState.penMode}
-                            onChange={() => onPenModeToggle(null)}
-                            title={t("toolBar.penMode")}
-                            isMobile
-                            penDetected={appState.penDetected}
-                          />,
-                          { className: "exc-region-item--pen-mode" },
-                        ),
-                      ]
-                    : []),
-                ]}
-              />
-            </div>
-          </div>
-          <div className="exc-region-column-center">
-            <div className="exc-region-top-center">
-              {shouldRenderToolbar && (
-                <Section heading="shapes">
-                  {(heading: React.ReactNode) => (
-                    <div style={{ position: "relative" }}>
-                      {renderWelcomeScreen && (
-                        <tunnels.WelcomeScreenToolbarHintTunnel.Out />
-                      )}
-                      <Stack.Col gap={spacing.toolbarColGap} align="start">
-                        <Stack.Row
-                          gap={spacing.toolbarRowGap}
-                          className={clsx("App-toolbar-container", {
-                            "zen-mode": appState.zenModeEnabled,
-                          })}
-                        >
-                          <Toolbar
-                            app={app}
-                            appState={appState}
-                            setAppState={setAppState}
-                            UIOptions={UIOptions}
-                            onPenModeToggle={onPenModeToggle}
-                            onLockToggle={onLockToggle}
-                            heading={heading}
-                            foldedCount={toolbarFoldedCount}
-                          />
-                          {isCollaborating && (
-                            <Island
-                              style={{
-                                marginLeft: spacing.collabMarginLeft,
-                                alignSelf: "center",
-                                height: "fit-content",
-                              }}
-                            >
-                              <LaserPointerButton
-                                title={t("toolBar.laser")}
-                                checked={
-                                  appState.activeTool.type === TOOL_TYPE.laser
-                                }
-                                onChange={() =>
-                                  app.setActiveTool({ type: TOOL_TYPE.laser })
-                                }
-                                isMobile
-                              />
-                            </Island>
-                          )}
-                        </Stack.Row>
-                      </Stack.Col>
-                    </div>
-                  )}
-                </Section>
-              )}
-            </div>
-          </div>
-          <div className="exc-region-column-right">
-            <div
-              className={clsx(
-                "exc-region exc-region-top-right zen-mode-transition",
-                {
-                  "transition-right": appState.zenModeEnabled,
-                  "exc-region-top-right--compact": isCompactStylesPanel,
-                },
-              )}
-            >
-              <RegionCluster
-                area="top-right"
-                className="exc-region-top-right-content"
+                area="top-left"
+                className="exc-region-top-left-content"
                 budget="region"
                 floor
-                editorItems={[
-                  ...(defaultUIEnabled && appState.collaborators.size > 0
-                    ? [
-                        editorItem(
-                          "user-list",
-                          0,
-                          <UserList
-                            collaborators={appState.collaborators}
-                            userToFollow={
-                              appProps.userToFollow?.socketId || null
-                            }
-                            currentUserControls={currentUserControls}
-                          />,
-                          // collapses avatars into a "+N" pill as its
-                          // width shrinks
-                          {
-                            collapse: "shrink",
-                            minWidth: getUserListMinWidth(
-                              appState.collaborators,
-                            ),
-                          },
-                        ),
-                      ]
-                    : []),
-                  ...(renderTopRightUI
-                    ? [
-                        editorItem(
-                          "host-top-right",
-                          10,
-                          <div className="exc-region-top-right-host-slot">
-                            {renderTopRightUI(
-                              editorInterface.formFactor === "phone",
-                              appState,
-                            )}
-                          </div>,
-                        ),
-                      ]
-                    : []),
-                  ...(!appState.viewModeEnabled &&
-                  appState.openDialog?.name !== "elementLinkSelector" &&
-                  // hide button when sidebar docked
-                  (!isSidebarDocked ||
-                    appState.openSidebar?.name !== DEFAULT_SIDEBAR.name)
-                    ? [
-                        editorItem(
-                          "sidebar-trigger",
-                          100,
-                          <tunnels.DefaultSidebarTriggerTunnel.Out />,
-                        ),
-                      ]
-                    : []),
-                ]}
               />
+              {renderWelcomeScreen && (
+                <tunnels.WelcomeScreenMenuHintTunnel.Out />
+              )}
             </div>
-            <div className="exc-region exc-region-center-right">
-              <RegionCluster
-                area="center-right"
-                budget="column"
-                editorItems={
-                  shouldShowStats
-                    ? [
-                        editorItem(
-                          "stats",
-                          0,
-                          <Stats
-                            app={app}
-                            onClose={() => {
-                              actionManager.executeAction(actionToggleStats);
-                            }}
-                            renderCustomStats={renderCustomStats}
-                          />,
-                          // scrolls (down to this height) instead of
-                          // collapsing
-                          {
-                            minHeight: 120,
-                            className: "exc-region-item--self-scrolling",
-                          },
-                        ),
-                      ]
-                    : []
-                }
-              />
-            </div>
+          </div>
+          <div className="exc-region exc-region-center-left">
+            <RegionCluster area="center-left" budget="column" />
           </div>
         </div>
-
-        <footer className="exc-region-bottom">
-          <div className="exc-region exc-region-bottom-left">
-            {shouldRenderMinimap && (
-              <Minimap
-                className={clsx("zen-mode-transition", {
-                  "transition-bottom": appState.zenModeEnabled,
-                })}
-              />
-            )}
+        <div className="exc-region-column-center">
+          <div className="exc-region exc-region-top-center">
             <RegionCluster
-              area="bottom-left"
-              budget="band"
-              className="exc-region-row"
-              editorItems={
-                shouldRenderCanvasActions
-                  ? [
-                      editorItem(
-                        "canvas-actions",
-                        0,
-                        <Section heading="canvasActions">
-                          {(zoomUIEnabled || minimapUIEnabled) &&
-                            app.isNavigationEnabled() && (
-                              <ZoomActions
-                                zoomUIEnabled={zoomUIEnabled}
-                                minimapUIEnabled={minimapUIEnabled}
-                                zenModeEnabled={appState.zenModeEnabled}
-                              />
-                            )}
-                          {defaultUIEnabled && !appState.viewModeEnabled && (
-                            <UndoRedoActions
-                              className={clsx("zen-mode-transition", {
-                                "transition-bottom": appState.zenModeEnabled,
-                              })}
-                            />
-                          )}
-                        </Section>,
-                      ),
-                    ]
-                  : []
-              }
+              area="top-center"
+              className="exc-region-top-center-content"
+              // the toolbar folds to make room for the items next to it;
+              // without it, they collapse like in the other regions
+              budget={shouldRenderToolbar ? "none" : "track"}
             />
           </div>
-          <div className="exc-region-bottom-center">
-            <tunnels.FooterCenterTunnel.Out />
-          </div>
+        </div>
+        <div className="exc-region-column-right">
           <div
             className={clsx(
-              "exc-region exc-region-bottom-right zen-mode-transition",
+              "exc-region exc-region-top-right zen-mode-transition",
               {
                 "transition-right": appState.zenModeEnabled,
+                "exc-region-top-right--compact": isCompactStylesPanel,
               },
             )}
           >
             <RegionCluster
-              area="bottom-right"
-              budget="band"
-              className="exc-region-row"
-              editorItems={
-                defaultUIEnabled || renderWelcomeScreen
-                  ? [
-                      editorItem(
-                        "help",
-                        100,
-                        <div style={{ position: "relative" }}>
-                          {renderWelcomeScreen && (
-                            <tunnels.WelcomeScreenHelpHintTunnel.Out />
-                          )}
-                          {defaultUIEnabled && (
-                            <HelpButton
-                              onClick={() => toggleShortcuts(undefined, "api")}
-                            />
-                          )}
-                        </div>,
-                      ),
-                    ]
-                  : []
-              }
+              area="top-right"
+              className="exc-region-top-right-content"
+              budget="region"
+              floor
             />
           </div>
-        </footer>
-
-        {(appState.toast ||
-          (scrollBackToContentUIEnabled && appState.scrolledOutside) ||
-          appProps.viewportStatusFrame?.label) && (
-          <FloatingStatusStack>
-            {appState.toast && (
-              <Toast
-                message={appState.toast.message}
-                onClose={() => setAppState({ toast: null })}
-                duration={appState.toast.duration}
-                closable={appState.toast.closable}
-                action={appState.toast.action}
-                progress={appState.toast.progress}
-                timerKey={appState.toast}
-              />
-            )}
-            {!appState.toast &&
-              scrollBackToContentUIEnabled &&
-              appState.scrolledOutside && (
-                <button
-                  type="button"
-                  className="scroll-back-to-content"
-                  onClick={() => {
-                    setAppState((appState) => ({
-                      ...getScrollToContentState(elements, appState),
-                    }));
-                  }}
-                >
-                  {t("buttons.scrollBackToContent")}
-                </button>
-              )}
-            {appProps.viewportStatusFrame?.label && (
-              <ViewportStatusBadge
-                label={appProps.viewportStatusFrame.label}
-                border={appProps.viewportStatusFrame.border}
-              />
-            )}
-          </FloatingStatusStack>
-        )}
-
-        {/* pinned to the UI area rather than docked into a region, so that it
-            doesn't fade out with the bottom-right region in zen mode */}
-        {defaultUIEnabled && (
-          <ExitZenModeButton showExitZenModeBtn={showExitZenModeBtn} />
-        )}
+          <div className="exc-region exc-region-center-right">
+            <RegionCluster area="center-right" budget="column" />
+          </div>
+        </div>
       </div>
-    );
-  };
+
+      <footer className="exc-region-bottom">
+        <div className="exc-region exc-region-bottom-left">
+          {shouldRenderMinimap && (
+            <Minimap
+              className={clsx("zen-mode-transition", {
+                "transition-bottom": appState.zenModeEnabled,
+              })}
+            />
+          )}
+          <RegionCluster
+            area="bottom-left"
+            budget="band"
+            className="exc-region-row"
+          />
+        </div>
+        <div className="exc-region exc-region-bottom-center">
+          <RegionCluster
+            area="bottom-center"
+            budget="region"
+            className="exc-region-row exc-region-bottom-center-content"
+          />
+        </div>
+        <div
+          className={clsx(
+            "exc-region exc-region-bottom-right zen-mode-transition",
+            {
+              "transition-right": appState.zenModeEnabled,
+            },
+          )}
+        >
+          <RegionCluster
+            area="bottom-right"
+            budget="band"
+            className="exc-region-row"
+          />
+        </div>
+      </footer>
+
+      {(appState.toast ||
+        (scrollBackToContentUIEnabled && appState.scrolledOutside) ||
+        appProps.viewportStatusFrame?.label) && (
+        <FloatingStatusStack>
+          {appState.toast && (
+            <Toast
+              message={appState.toast.message}
+              onClose={() => setAppState({ toast: null })}
+              duration={appState.toast.duration}
+              closable={appState.toast.closable}
+              action={appState.toast.action}
+              progress={appState.toast.progress}
+              timerKey={appState.toast}
+            />
+          )}
+          {!appState.toast &&
+            scrollBackToContentUIEnabled &&
+            appState.scrolledOutside && (
+              <button
+                type="button"
+                className="scroll-back-to-content"
+                onClick={() => {
+                  setAppState((appState) => ({
+                    ...getScrollToContentState(elements, appState),
+                  }));
+                }}
+              >
+                {t("buttons.scrollBackToContent")}
+              </button>
+            )}
+          {appProps.viewportStatusFrame?.label && (
+            <ViewportStatusBadge
+              label={appProps.viewportStatusFrame.label}
+              border={appProps.viewportStatusFrame.border}
+            />
+          )}
+        </FloatingStatusStack>
+      )}
+
+      {/* pinned to the UI area rather than docked into a region, so that it
+            doesn't fade out with the bottom-right region in zen mode */}
+      {defaultUIEnabled && (
+        <ExitZenModeButton showExitZenModeBtn={showExitZenModeBtn} />
+      )}
+    </div>
+  );
 
   const renderSidebars = () => {
     if (!defaultUIEnabled) {
@@ -769,8 +759,11 @@ const LayerUI = ({
   const layerUIJSX = (
     <>
       {/* ------------------------- tunneled UI ---------------------------- */}
-      {/* make sure we render host app components first so that we can detect
-          them first on initial render to optimize layout shift */}
+      {/* the editor's own region items first: they're placed before host
+          items of the same `order` (ties go by mount order) */}
+      {editorInterface.formFactor !== "phone" && renderDefaultRegionItems()}
+      {/* host app components before the fallback entry points below, so that
+          we can detect them first on initial render to optimize layout shift */}
       {children}
       {/* Fallback entry points are the default UI. Host components above keep
           rendering into the outlets below even when defaults are disabled. */}
@@ -977,7 +970,9 @@ const LayerUI = ({
     <UIAppStateContext.Provider value={appState}>
       <TunnelsJotaiProvider>
         <TunnelsContext.Provider value={tunnels}>
-          {layerUIJSX}
+          <RegionRegistryContext.Provider value={regions}>
+            {layerUIJSX}
+          </RegionRegistryContext.Provider>
         </TunnelsContext.Provider>
       </TunnelsJotaiProvider>
     </UIAppStateContext.Provider>

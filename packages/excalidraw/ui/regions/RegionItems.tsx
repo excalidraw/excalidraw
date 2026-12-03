@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import React, {
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -7,10 +8,13 @@ import React, {
   useSyncExternalStore,
 } from "react";
 
-import { useTunnels } from "../../context/tunnels";
-import { useEditorInterface } from "../App.context";
+import { useUIEnvironment } from "../UIEnvironment";
 
-import { renderRegionItemContent, sortRegionItems } from "./RegionRegistry";
+import {
+  RegionRegistryContext,
+  renderRegionItemContent,
+  sortRegionItems,
+} from "./RegionRegistry";
 
 import "./Region.scss";
 
@@ -25,14 +29,22 @@ type ItemState = "expanded" | "collapsed" | "hidden";
 /**
  * What a region's items have to fit into:
  *
- * - `region`  the region's own width (top regions — the region spans its
- *             column, whose width the top-row grid negotiates)
+ * - `region`  the region's own width (top-left / top-right — the region
+ *             spans its column, whose width the top-row grid negotiates;
+ *             bottom-center — the footer band's flexible track)
  * - `band`    half the footer band's width (bottom-left / bottom-right — a
  *             fixed per-side budget, so the two sides never trade width)
  * - `column`  the height left in the region's column below its top region
  *             (center regions)
+ * - `track`   the region's own width, which the top row negotiates within
+ *             the range set for its column's track: `minmax(<fully
+ *             collapsed row>, <fully expanded row>)` (top-center without
+ *             the editor's toolbar)
+ * - `none`    nothing: the items keep their size (top-center with the
+ *             editor's toolbar, which owns the column's track and folds to
+ *             make room for them)
  */
-type Budget = "region" | "band" | "column";
+type Budget = "region" | "band" | "column" | "track" | "none";
 
 /** sub-pixel slack, so rounding can't flip an item back and forth */
 const TOLERANCE_PX = 0.5;
@@ -45,6 +57,8 @@ const HIDE_BUFFER_PX = 32;
 
 const FLOOR_VAR = "--exc-region-floor";
 const FLOORED_ATTR = "data-exc-region-floored";
+/** top-center's column track (see `useToolbarFolding`, which sets it too) */
+export const TOP_CENTER_TRACK_VAR = "--exc-top-center-track";
 
 /** the state an item collapses to, if it collapses at all */
 const getCollapsedState = (item: RegionItemSpec): ItemState | null =>
@@ -54,51 +68,63 @@ const getCollapsedState = (item: RegionItemSpec): ItemState | null =>
     ? "hidden"
     : null;
 
-const useRegisteredItems = (area?: RegionArea): RegionItemEntry[] => {
-  const { regions } = useTunnels();
+const NO_ENTRIES: readonly RegionItemEntry[] = [];
+const subscribeToNothing = () => () => {};
+const getNoEntries = () => NO_ENTRIES;
+
+const useRegisteredItems = (area: RegionArea): RegionItemEntry[] => {
+  const regions = useContext(RegionRegistryContext);
   const entries = useSyncExternalStore(
-    regions.subscribe,
-    regions.getSnapshot,
-    regions.getSnapshot,
+    regions?.subscribe ?? subscribeToNothing,
+    regions?.getSnapshot ?? getNoEntries,
+    regions?.getSnapshot ?? getNoEntries,
   );
-  return area ? entries.filter((entry) => entry.area === area) : [...entries];
+  return entries.filter((entry) => entry.area === area);
 };
 
-const ItemWrapper = ({
-  item,
-  state,
-  vertical,
-}: {
-  item: RegionItemSpec;
-  state: ItemState;
-  vertical?: boolean;
-}) => (
-  <div
-    className={clsx(
-      "exc-region-item",
-      `exc-region-item--${item.collapse}`,
-      {
-        "exc-region-item--collapsed": state === "collapsed",
-        "exc-region-item--vertical": vertical,
-        "exc-region-item--scrolls": vertical && item.minHeight > 0,
-      },
-      item.className,
-    )}
-    data-region-item={item.id}
-    style={
-      {
-        "--exc-region-item-min-width":
-          item.collapse === "shrink" ? `${item.minWidth}px` : undefined,
-        "--exc-region-item-min-height":
-          vertical && item.minHeight > 0 ? `${item.minHeight}px` : undefined,
-      } as React.CSSProperties
-    }
-  >
-    {renderRegionItemContent(item.content, {
-      collapsed: state === "collapsed",
-    })}
-  </div>
+/**
+ * Memoized: an item's `<Region.Item>` re-registers (a new entry) whenever it
+ * renders, after the region already rendered with its previous entry, so
+ * only that second render needs to render its content.
+ */
+const ItemWrapper = React.memo(
+  ({
+    item,
+    state,
+    vertical,
+  }: {
+    item: RegionItemSpec;
+    state: ItemState;
+    vertical?: boolean;
+  }) => (
+    <div
+      className={clsx(
+        "exc-region-item",
+        `exc-region-item--${item.collapse}`,
+        {
+          "exc-region-item--collapsed": state === "collapsed",
+          "exc-region-item--vertical": vertical,
+          "exc-region-item--scrolls": vertical && item.minHeight > 0,
+        },
+        item.className,
+      )}
+      data-region-item={item.id}
+      style={
+        {
+          "--exc-region-item-min-width":
+            item.collapse === "shrink" ? `${item.minWidth}px` : undefined,
+          "--exc-region-item-min-height":
+            vertical && item.minHeight > 0 ? `${item.minHeight}px` : undefined,
+        } as React.CSSProperties
+      }
+    >
+      {renderRegionItemContent(item.content, {
+        collapsed: state === "collapsed",
+      })}
+    </div>
+  ),
 );
+ItemWrapper.displayName = "RegionItemWrapper";
 
 /**
  * Phone top bar: a region's `mobile="same"` items, expanded, no collapsing.
@@ -121,9 +147,13 @@ export const RegionPhoneItems = ({
 };
 
 /**
- * Renders a region's items (editor + host `<Region.Item>`s, by `order`) and
- * collapses them by priority to fit the region's budget — width for a row
- * (top, bottom regions), height for a stack (center regions).
+ * Renders a region's items (the `<Region.Item>`s registered for `area`, the
+ * editor's own and the host's, by `order`) and collapses them by priority to
+ * fit the region's budget — width for a row (top, bottom regions), height for
+ * a stack (center regions).
+ *
+ * Renders into a region of the layout around it (`.exc-region`; the band
+ * budget also reads `.exc-region-bottom`), which supplies the budget.
  *
  * Each item's expanded and collapsed sizes are measured and cached (a
  * `render` item is rendered collapsed for one pre-paint pass to learn its
@@ -135,7 +165,9 @@ export const RegionPhoneItems = ({
  * Top regions (`floor`): the region's minimum width — what floors its
  * column against the toolbar — is set to the width of the FULLY collapsed
  * row, so it doesn't depend on the current collapse state and collapsing
- * can't feed back into the width it reacts to.
+ * can't feed back into the width it reacts to. Likewise, the `track` budget
+ * bounds the region's column by the fully collapsed and the fully expanded
+ * row.
  *
  * Tablet-sized editors: every item is collapsed, whatever fits. There the
  * editor's own UI is compact (e.g. a narrower toolbar), which would give
@@ -147,13 +179,11 @@ export const RegionPhoneItems = ({
  */
 export const RegionCluster = ({
   area,
-  editorItems,
   className,
   budget,
   floor = false,
 }: {
   area: RegionArea;
-  editorItems: RegionItemSpec[];
   /** the row/stack element's class; for center regions, the stack is
    * `display: contents`, so items are the region grid's own items */
   className?: string;
@@ -161,15 +191,18 @@ export const RegionCluster = ({
   floor?: boolean;
 }) => {
   const vertical = budget === "column";
-  const items = sortRegionItems([...editorItems, ...useRegisteredItems(area)]);
+  const items = sortRegionItems(useRegisteredItems(area));
 
   const [states, setStates] = useState<Record<string, ItemState>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const sizesRef = useRef(
     new Map<string, { expanded?: number; collapsed?: number }>(),
   );
+  /** the column track last set (`track` budget) */
+  const trackRef = useRef<string | null>(null);
 
-  const alwaysCollapsed = useEditorInterface().formFactor !== "desktop";
+  const { formFactor } = useUIEnvironment().editorInterface;
+  const alwaysCollapsed = budget !== "none" && formFactor !== "desktop";
   const renderedStates = alwaysCollapsed
     ? Object.fromEntries(
         items.map((item) => [item.id, getCollapsedState(item) ?? "expanded"]),
@@ -183,7 +216,7 @@ export const RegionCluster = ({
 
   /** what the items must fit into, or 0 if not measurable */
   const getBudget = (region: HTMLElement) => {
-    if (budget === "region") {
+    if (budget === "region" || budget === "track") {
       return region.getBoundingClientRect().width;
     }
     if (budget === "band") {
@@ -208,7 +241,7 @@ export const RegionCluster = ({
   measureRef.current = () => {
     const container = containerRef.current;
     const region = container?.closest<HTMLElement>(".exc-region");
-    if (!container || !region) {
+    if (!container || !region || budget === "none") {
       return;
     }
     const { items, states, alwaysCollapsed } = latest.current;
@@ -290,6 +323,28 @@ export const RegionCluster = ({
       region.setAttribute(FLOORED_ATTR, "");
     }
 
+    if (budget === "track") {
+      const columns = region.closest<HTMLElement>(".exc-region-columns");
+      const fullyCollapsed = total(
+        Object.fromEntries(
+          candidates.map((item) => [item.id, collapsedState(item)]),
+        ),
+      );
+      // at least the collapsed row: expanded sizes are unknown while items
+      // are always collapsed (tablet)
+      const fullyExpanded = Math.max(fullyCollapsed, total({}));
+      const track = `minmax(${Math.ceil(fullyCollapsed)}px, ${Math.ceil(
+        fullyExpanded,
+      )}px)`;
+      if (
+        columns &&
+        columns.style.getPropertyValue(TOP_CENTER_TRACK_VAR) !== track
+      ) {
+        columns.style.setProperty(TOP_CENTER_TRACK_VAR, track);
+      }
+      trackRef.current = track;
+    }
+
     const available = getBudget(region);
     if (!(available > 0) || alwaysCollapsed) {
       return;
@@ -341,7 +396,7 @@ export const RegionCluster = ({
     const container = containerRef.current;
     const region = container?.closest<HTMLElement>(".exc-region");
     const ResizeObserver = container?.ownerDocument.defaultView?.ResizeObserver;
-    if (!container || !region || !ResizeObserver) {
+    if (!container || !region || !ResizeObserver || budget === "none") {
       return;
     }
     let frame = 0;
@@ -385,6 +440,17 @@ export const RegionCluster = ({
       if (floor) {
         region.removeAttribute(FLOORED_ATTR);
         region.style.removeProperty(FLOOR_VAR);
+      }
+      if (budget === "track") {
+        // unless the toolbar took the track over in the meantime
+        const columns = region.closest<HTMLElement>(".exc-region-columns");
+        if (
+          columns?.style.getPropertyValue(TOP_CENTER_TRACK_VAR) ===
+          trackRef.current
+        ) {
+          columns.style.removeProperty(TOP_CENTER_TRACK_VAR);
+        }
+        trackRef.current = null;
       }
     };
   }, [budget, floor]);

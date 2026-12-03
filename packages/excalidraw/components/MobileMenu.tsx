@@ -11,8 +11,9 @@ import { FixedSideContainer } from "../ui/FixedSideContainer";
 
 import { Island } from "../ui/Island";
 
+import { RegionPhoneItems } from "../ui/regions/RegionItems";
+
 import { ExitViewModeButton, MobileShapeActions } from "./Actions";
-import { RegionPhoneItems } from "./regions/RegionItems";
 import { MobileToolbar } from "./MobileToolbar";
 
 import { PenModeButton } from "./PenModeButton";
