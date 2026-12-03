@@ -260,12 +260,16 @@ export const getAtomicUnits = (
   appState: AppState,
 ) => {
   const selectedGroupIds = getSelectedGroupIds(appState);
-  const _atomicUnits = selectedGroupIds.map((gid) => {
-    return getElementsInGroup(targetElements, gid).reduce((acc, el) => {
-      acc[el.id] = true;
-      return acc;
-    }, {} as AtomicUnit);
-  });
+  const _atomicUnits = selectedGroupIds
+    .map((gid) => {
+      return getElementsInGroup(targetElements, gid).reduce((acc, el) => {
+        acc[el.id] = true;
+        return acc;
+      }, {} as AtomicUnit);
+    })
+    // a selected group can be left with no elements, e.g. when a
+    // collaborator ungroups or deletes it while it is selected here
+    .filter((atomicUnit) => Object.keys(atomicUnit).length > 0);
   targetElements
     .filter((el) => !isInGroup(el))
     .forEach((el) => {
