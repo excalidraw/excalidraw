@@ -83,3 +83,110 @@ body,
   padding: 0 4px;
   color: #888;
 }
+
+/* command palette */
+
+.bar.palette-trigger {
+  top: 12px;
+  right: 12px;
+  left: auto;
+  transform: none;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.palette-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: var(--zIndex-modal);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.15);
+  font: 13px system-ui, sans-serif;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100% - 24px));
+  max-height: 60vh;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.palette input {
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid #eee;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.palette ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette > ul {
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.palette .category {
+  padding: 8px 8px 4px;
+  color: #888;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.palette [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.palette [role="option"][aria-selected="true"] {
+  background: #e7f0ff;
+}
+
+.palette .icon {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  color: #444;
+}
+
+.palette .icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.palette .label {
+  flex: 1;
+}
+
+.palette .hint {
+  padding: 8px;
+  color: #888;
+}
+
+.palette [role="option"] .hint {
+  padding: 0;
+}
+
+.palette kbd {
+  color: #888;
+  font: inherit;
+  font-size: 12px;
+}
