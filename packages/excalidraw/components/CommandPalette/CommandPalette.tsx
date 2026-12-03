@@ -433,18 +433,18 @@ function CommandPaletteInner({
           icon: LibraryIcon,
           viewMode: false,
           perform: () => {
-            if (uiAppState.openSidebar) {
-              setAppState({
-                openSidebar: null,
-              });
-            } else {
-              setAppState({
-                openSidebar: {
-                  name: DEFAULT_SIDEBAR.name,
-                  tab: DEFAULT_SIDEBAR.defaultTab,
-                },
-              });
-            }
+            // close only when the library itself is showing, otherwise
+            // switch to it (from another tab or sidebar)
+            setAppState((state) => ({
+              openSidebar:
+                state.openSidebar?.name === DEFAULT_SIDEBAR.name &&
+                state.openSidebar.tab === DEFAULT_SIDEBAR.defaultTab
+                  ? null
+                  : {
+                      name: DEFAULT_SIDEBAR.name,
+                      tab: DEFAULT_SIDEBAR.defaultTab,
+                    },
+            }));
           },
         },
         {

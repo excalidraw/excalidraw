@@ -1,6 +1,6 @@
 import React from "react";
 
-import { THEME } from "@excalidraw/common";
+import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
 
 import { CommandPalette, Excalidraw } from "../index";
 
@@ -22,6 +22,11 @@ const getCommandItem = (label: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(".command-item")).find(
     (item) => item.querySelector(".name")?.textContent === label,
   );
+
+const runCommand = async (label: string) => {
+  await waitFor(() => expect(getCommandItem(label)).toBeDefined());
+  fireEvent.click(getCommandItem(label)!);
+};
 
 const getRecentItems = () => {
   const recents = Array.from(
@@ -52,5 +57,25 @@ describe("command palette", () => {
 
     await openCommandPalette();
     await waitFor(() => expect(getRecentItems()).toEqual(["Light mode"]));
+  });
+
+  it("opens the library when another sidebar tab is open", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    API.setAppState({
+      openSidebar: { name: DEFAULT_SIDEBAR.name, tab: CANVAS_SEARCH_TAB },
+    });
+
+    await openCommandPalette();
+    await runCommand("Library");
+    await waitFor(() =>
+      expect(h.state.openSidebar).toEqual({
+        name: DEFAULT_SIDEBAR.name,
+        tab: DEFAULT_SIDEBAR.defaultTab,
+      }),
+    );
   });
 });
