@@ -86,6 +86,12 @@ import type { Action } from "../../actions/types";
 
 const lastUsedPaletteItem = atom<CommandPaletteItem | null>(null);
 
+/** library item each library command inserts (names aren't unique) */
+const libraryItemIdByCommand = new WeakMap<
+  CommandPaletteItem,
+  LibraryItem["id"]
+>();
+
 const getCategoryOrder = (category: string) => {
   switch (category) {
     case DEFAULT_CATEGORIES.app:
@@ -199,6 +205,9 @@ function CommandPaletteInner({
   const actionManager = useExcalidrawActionManager();
 
   const [lastUsed, setLastUsed] = useAtom(lastUsedPaletteItem);
+  const lastUsedLibraryItemId = lastUsed
+    ? libraryItemIdByCommand.get(lastUsed)
+    : undefined;
   const [allCommands, setAllCommands] = useState<
     MarkRequired<CommandPaletteItem, "haystack" | "order">[] | null
   >(null);
@@ -219,23 +228,27 @@ function CommandPaletteInner({
           (libraryItem): libraryItem is MarkRequired<LibraryItem, "name"> =>
             !!libraryItem.name,
         )
-        .map((libraryItem) => ({
-          label: libraryItem.name,
-          icon: (
-            <LibraryItemIcon
-              id={libraryItem.id}
-              elements={libraryItem.elements}
-            />
-          ),
-          category: "Library",
-          order: getCategoryOrder("Library"),
-          haystack: deburr(libraryItem.name),
-          perform: () => {
-            app.onInsertElements(
-              distributeLibraryItemsOnSquareGrid([libraryItem]),
-            );
-          },
-        })) || []
+        .map((libraryItem) => {
+          const command: CommandPaletteItem = {
+            label: libraryItem.name,
+            icon: (
+              <LibraryItemIcon
+                id={libraryItem.id}
+                elements={libraryItem.elements}
+              />
+            ),
+            category: "Library",
+            order: getCategoryOrder("Library"),
+            haystack: deburr(libraryItem.name),
+            perform: () => {
+              app.onInsertElements(
+                distributeLibraryItemsOnSquareGrid([libraryItem]),
+              );
+            },
+          };
+          libraryItemIdByCommand.set(command, libraryItem.id);
+          return command;
+        }) || []
     );
   }, [app, libraryItemsData.libraryItems]);
 
@@ -614,9 +627,15 @@ function CommandPaletteInner({
 
       setAllCommands(allCommands);
       setLastUsed(
-        [...allCommands, ...libraryCommands].find(
-          (command) => command.label === lastUsed?.label,
-        ) ?? null,
+        (lastUsedLibraryItemId
+          ? // library items can share a name, so match the item itself
+            libraryCommands.find(
+              (command) =>
+                libraryItemIdByCommand.get(command) === lastUsedLibraryItemId,
+            )
+          : [...allCommands, ...libraryCommands].find(
+              (command) => command.label === lastUsed?.label,
+            )) ?? null,
       );
     }
   }, [
@@ -625,6 +644,7 @@ function CommandPaletteInner({
     actionManager,
     setAllCommands,
     lastUsed?.label,
+    lastUsedLibraryItemId,
     setLastUsed,
     setAppState,
     libraryCommands,
