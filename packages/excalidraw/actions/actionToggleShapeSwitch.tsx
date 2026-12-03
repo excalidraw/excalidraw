@@ -12,7 +12,7 @@ export const actionToggleShapeSwitch = register({
   name: "toggleShapeSwitch",
   label: "labels.shapeSwitch",
   icon: () => null,
-  viewMode: true,
+  viewMode: false,
   trackEvent: {
     category: "shape_switch",
     action: "toggle",

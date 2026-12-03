@@ -170,4 +170,30 @@ describe("command palette", () => {
       ),
     );
   });
+
+  it("lists only read-only selection commands in view mode", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const text = API.createElement({ type: "text" });
+    API.setElements([text]);
+    API.setAppState({ viewModeEnabled: true });
+    await waitFor(() => expect(h.state.viewModeEnabled).toBe(true));
+    // e.g. a right-click selects the element even in view mode
+    API.setSelectedElements([text]);
+
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+    for (const label of [
+      "Delete",
+      "Duplicate",
+      "Lock",
+      "Wrap text in a container",
+      "Add selection to library",
+    ]) {
+      expect(getCommandNames()).not.toContain(label);
+    }
+  });
 });

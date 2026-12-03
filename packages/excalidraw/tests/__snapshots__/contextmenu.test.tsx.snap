@@ -99,6 +99,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "keyTest": undefined,
@@ -247,7 +248,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -301,6 +302,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -352,6 +354,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -392,6 +395,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       "separator",
       {
@@ -5111,6 +5115,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "keyTest": undefined,
@@ -5259,7 +5264,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -5313,6 +5318,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -5364,6 +5370,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -5404,6 +5411,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       "separator",
       {
@@ -6488,6 +6496,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "keyTest": undefined,
@@ -6636,7 +6645,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -6690,6 +6699,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -6741,6 +6751,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -6781,6 +6792,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       "separator",
       {
@@ -7902,6 +7914,7 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -7953,6 +7966,7 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -7993,6 +8007,7 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       "separator",
       {
@@ -8697,6 +8712,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "keyTest": undefined,
@@ -8845,7 +8861,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -8899,6 +8915,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -8950,6 +8967,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -8990,6 +9008,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       "separator",
       {
@@ -9844,6 +9863,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "keyTest": undefined,
@@ -9992,7 +10012,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -10046,6 +10066,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -10097,6 +10118,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       {
         "icon": <svg
@@ -10137,6 +10159,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "element",
         },
+        "viewMode": true,
       },
       "separator",
       {

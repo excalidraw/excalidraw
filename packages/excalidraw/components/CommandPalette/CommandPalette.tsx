@@ -299,7 +299,9 @@ function CommandPaletteInner({
         shortcut: getShortcutFromShortcutName(action.name as ShortcutName),
         keywords: action.keywords,
         predicate: action.predicate,
-        viewMode: action.viewMode,
+        // same rule as for the action's shortcut: in view mode only actions
+        // which opt in can run
+        viewMode: action.viewMode === true,
         perform: () => {
           actionManager.executeAction(action, "commandPalette");
         },
@@ -472,6 +474,7 @@ function CommandPaletteInner({
           label: t("labels.shapeSwitch"),
           category: DEFAULT_CATEGORIES.elements,
           icon: boltIcon,
+          viewMode: false,
           predicate: actionToggleShapeSwitch.predicate,
           perform: () => {
             actionManager.executeAction(actionToggleShapeSwitch);
