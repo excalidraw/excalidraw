@@ -6,12 +6,6 @@ body,
 }
 
 .bar {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  /* left: 50% caps the shrink-to-fit width at half the viewport */
-  width: max-content;
-  z-index: var(--zIndex-layerUI);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -21,14 +15,6 @@ body,
   background: #fff;
   font: 13px system-ui, sans-serif;
   white-space: nowrap;
-}
-
-.bar.top {
-  top: 12px;
-}
-
-.bar.bottom {
-  bottom: 12px;
 }
 
 .bar .group {
@@ -87,9 +73,6 @@ body,
 /* command palette */
 
 .bar.palette-trigger {
-  top: 12px;
-  left: 12px;
-  transform: none;
   padding: 4px 8px;
   cursor: pointer;
 }
@@ -192,16 +175,11 @@ body,
 
 /* properties panel: the default UI's controls, recomposed */
 
+/* a center-right region item: the region bounds its height, scrolling it */
 .panel.properties {
-  position: absolute;
-  top: 52px;
-  right: 12px;
-  z-index: var(--zIndex-layerUI);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: calc(100% - 128px);
-  overflow-y: auto;
   padding: 12px;
   border: 1px solid #ccc;
   border-radius: 6px;

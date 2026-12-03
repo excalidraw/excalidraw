@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { TOP_CENTER_TRACK_VAR } from "../ui/regions/RegionItems";
+
 import type { ToolbarToolType } from "../tools";
 
 /**
@@ -36,7 +38,7 @@ export type FoldableToolType = typeof TOOLBAR_FOLD_ORDER[number];
 /** sub-pixel slack, so rounding can't flip a tool in and out */
 const TOLERANCE_PX = 0.5;
 
-const TRACK_VAR = "--exc-toolbar-track";
+const TRACK_VAR = TOP_CENTER_TRACK_VAR;
 
 /**
  * How many tools (in `TOOLBAR_FOLD_ORDER`) fold so that a toolbar which is
@@ -63,9 +65,15 @@ export const getToolbarFoldCount = (
  * or carried over between resizes: the same width always folds the same
  * tools.
  *
- * The toolbar column's track is `minmax(<fully folded>, <unfolded>)`. Both
- * bounds follow from the rendered toolbar (`unfolded = its width + folded
- * tools × step`), so they don't change when tools fold — the column's width
+ * The toolbar is a region item of `top-center`, and other (host) items may
+ * sit next to it, at their own size (the region doesn't collapse items). So
+ * what is measured is the region's whole row: the toolbar folds to make room
+ * for them too.
+ *
+ * The toolbar column's track is `minmax(<fully folded>, <unfolded>)` row
+ * widths. Both bounds follow from the rendered row (`unfolded = its width +
+ * folded tools × step`), so they don't change when tools fold — the column's
+ * width
  * never depends on the folding state, and folding can't feed back into the
  * width it reacts to. The grid then gives the toolbar up to its full width
  * (the side columns still floor at their top region's content), and the
@@ -73,20 +81,21 @@ export const getToolbarFoldCount = (
  * the fully folded width the top row overflows as before.
  *
  * A column resize is handled inside the ResizeObserver callback, so tools
- * fold in the same frame (folding only resizes the toolbar, which is deeper
+ * fold in the same frame (folding only resizes the row, which is deeper
  * than the column — no ResizeObserver loop).
  *
  * Inert where layout isn't measurable (no ResizeObserver, zero sizes —
  * e.g. jsdom).
  *
+ * @param toolbarRef the toolbar, rendered in the `top-center` region
  * @param layoutKey changes when a render changes the toolbar's own width
  *   (compact ⇄ full styles panel), so the track follows in the same commit.
- *   Other changes of its width (e.g. the collab laser button appearing) are
- *   picked up by observing it, a frame later.
+ *   Other changes of the row's width (e.g. the collab laser button
+ *   appearing, a host item placed next to the toolbar) are picked up by
+ *   observing it, a frame later.
  */
 export const useToolbarFolding = (
-  columnsRef: React.RefObject<HTMLElement | null>,
-  enabled: boolean,
+  toolbarRef: React.RefObject<HTMLElement | null>,
   layoutKey: unknown,
 ) => {
   const [foldedCount, setFoldedCount] = useState(0);
@@ -98,25 +107,27 @@ export const useToolbarFolding = (
   });
 
   useLayoutEffect(() => {
-    const columns = columnsRef.current;
-    const ResizeObserver = columns?.ownerDocument.defaultView?.ResizeObserver;
-    const region = columns?.querySelector<HTMLElement>(
-      ".exc-region-top-center",
+    const toolbar = toolbarRef.current;
+    const ResizeObserver = toolbar?.ownerDocument.defaultView?.ResizeObserver;
+    const region = toolbar?.closest<HTMLElement>(".exc-region-top-center");
+    const columns = region?.closest<HTMLElement>(".exc-region-columns");
+    // the region's items: the toolbar, and whatever sits next to it
+    const row = region?.querySelector<HTMLElement>(
+      ".exc-region-top-center-content",
     );
-    const row = region?.querySelector<HTMLElement>(".App-toolbar-container");
 
-    if (!enabled || !columns || !ResizeObserver || !region || !row) {
+    if (!toolbar || !ResizeObserver || !region || !columns || !row) {
       setFoldedCount(0);
       return;
     }
 
     /**
-     * The unfolded toolbar's width, the width a folded tool frees, and the
+     * The unfolded row's width, the width a folded tool frees, and the
      * column track they give — or null where layout isn't measurable.
      */
     const measure = () => {
       // never folds, and is as wide as the tools that do
-      const tool = row.querySelector<HTMLElement>(
+      const tool = toolbar.querySelector<HTMLElement>(
         '[data-testid="toolbar-hand"]',
       );
       const rowWidth = row.getBoundingClientRect().width;
@@ -172,9 +183,9 @@ export const useToolbarFolding = (
 
     let frame = 0;
     const observer = new ResizeObserver((entries) => {
-      // the toolbar resizes when tools fold (same track), or when its own
-      // content changes (e.g. the collab laser button, a forced tool hiding
-      // the lock button)
+      // the row resizes when tools fold (same track), or when its content
+      // changes (e.g. the collab laser button, a forced tool hiding the lock
+      // button, a host item placed next to the toolbar)
       if (
         entries.some((entry) => entry.target === row) &&
         measure()?.track !== metrics?.track
@@ -197,7 +208,7 @@ export const useToolbarFolding = (
       observer.disconnect();
       columns.style.removeProperty(TRACK_VAR);
     };
-  }, [columnsRef, enabled, layoutKey]);
+  }, [toolbarRef, layoutKey]);
 
   return foldedCount;
 };

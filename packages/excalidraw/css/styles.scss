@@ -396,6 +396,11 @@ body.excalidraw-cursor-resize * {
     }
   }
 
+  // …nor the region item around it (desktop)
+  .exc-region-item:has(> .exc-region-top-left-host-slot:empty, > .exc-region-top-right-host-slot:empty) {
+    display: none;
+  }
+
   // The menu trigger keeps its intrinsic size (mobile top bar; on desktop
   // the cluster's children are region items, see Region.scss).
   .exc-region-top-left-content
@@ -481,7 +486,9 @@ body.excalidraw-cursor-resize * {
   //
   // The toolbar column is `minmax(<fully folded>, <unfolded>)` toolbar
   // widths (see `useToolbarFolding`; both are constants, independent of how
-  // many tools are currently folded). The side columns floor at their top
+  // many tools are currently folded). Host items in TOP-CENTER without the
+  // toolbar bound it the same way, by their fully collapsed and fully
+  // expanded rows, and collapse to fit (see `RegionCluster`). The side columns floor at their top
   // region's min-content, then split the leftover space EQUALLY (same `1fr`
   // flex factor). Those floors are what make the top row NEGOTIATE width.
   // As the editor narrows there are four regimes:
@@ -527,7 +534,7 @@ body.excalidraw-cursor-resize * {
   //     its own region rather than to the whole UI area.
   //   - New UI that may be wide belongs in a center region (or the footer
   //     band), not in a top region, else its width negotiates with the
-  //     toolbar.
+  //     toolbar — or, next to it in TOP-CENTER, folds it.
   // ---------------------------------------------------------------------------
 
   // the wrapper is flush with a docked sidebar's visible edge; keep the
@@ -572,8 +579,10 @@ body.excalidraw-cursor-resize * {
     // — with `auto` minimums so each side's top region FLOORS its column:
     // the toolbar moves aside for it instead of covering it. The toolbar
     // track is `minmax(<fully folded>, <unfolded>)` once `useToolbarFolding`
-    // has measured the toolbar (`auto` until then, or where it can't measure)
-    grid-template-columns: minmax(auto, 1fr) var(--exc-toolbar-track, auto) minmax(
+    // has measured the toolbar — or, without the toolbar, `minmax(<fully
+    // collapsed>, <fully expanded>)` once `RegionCluster` has measured the
+    // region's items (`auto` until then, or where they can't be measured)
+    grid-template-columns: minmax(auto, 1fr) var(--exc-top-center-track, auto) minmax(
         auto,
         1fr
       );
@@ -652,10 +661,23 @@ body.excalidraw-cursor-resize * {
   }
 
   // The toolbar folds tools to fit this region's width (regime 3 above); in
-  // regime 4 it pushes the top-right UI past the editor edge.
+  // regime 4 it pushes the top-right UI past the editor edge. Host items
+  // placed next to it keep their size: the toolbar folds for them too (see
+  // `useToolbarFolding`). Without the toolbar (`ui={false}`, view mode), the
+  // region's items set its track — `minmax(<fully collapsed>, <fully
+  // expanded>)` rows — and collapse instead (see `RegionCluster`).
   .exc-region-top-center {
     grid-auto-flow: column;
     place-content: start center;
+
+    // shrink-to-fit (centered by the region), and click-through between its
+    // items, which opt their content back in (Region.scss)
+    & > .exc-region-top-center-content {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
   }
 
   .exc-region-top-right {
@@ -731,14 +753,20 @@ body.excalidraw-cursor-resize * {
     }
   }
 
+  // Its items (`<Footer>`, which takes the leftover width, and other host
+  // items) collapse to fit the band's flexible track — whose width never
+  // depends on them. They can also respond to it with
+  // `@container exc-footer (…)`; the containment doesn't change its layout.
   .exc-region-bottom-center {
     grid-column: 2;
     align-items: end;
     min-width: 0;
-    // `<Footer>` content can respond to its own width with
-    // `@container exc-footer (…)`. Its width is the band's flexible track,
-    // never its content, so the containment doesn't change its layout.
     container: exc-footer / inline-size;
+
+    // centered, or overflowing to the right like the top row (regime 4)
+    & > .exc-region-bottom-center-content {
+      justify-content: safe center;
+    }
   }
 
   .exc-region-bottom-right {

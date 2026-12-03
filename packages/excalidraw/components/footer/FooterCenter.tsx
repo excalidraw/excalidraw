@@ -1,24 +1,29 @@
 import clsx from "clsx";
 
-import { useTunnels } from "../../context/tunnels";
-
 import { useEditorState } from "../../headless";
+import { Region } from "../../ui/regions/Region";
 
 import "./FooterCenter.scss";
 
+/**
+ * Host content for the footer band, between the bottom-left and
+ * bottom-right regions: a `bottom-center` region item that takes the
+ * region's leftover width (other `bottom-center` items keep theirs).
+ */
 const FooterCenter = ({ children }: { children?: React.ReactNode }) => {
-  const { FooterCenterTunnel } = useTunnels();
   const appState = useEditorState();
   return (
-    <FooterCenterTunnel.In>
-      <div
-        className={clsx("footer-center zen-mode-transition", {
-          "transition-bottom": appState.zenModeEnabled,
-        })}
-      >
-        {children}
-      </div>
-    </FooterCenterTunnel.In>
+    <Region area="bottom-center">
+      <Region.Item collapse="shrink">
+        <div
+          className={clsx("footer-center zen-mode-transition", {
+            "transition-bottom": appState.zenModeEnabled,
+          })}
+        >
+          {children}
+        </div>
+      </Region.Item>
+    </Region>
   );
 };
 

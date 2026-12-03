@@ -2,7 +2,7 @@ import React, { useContext, useId, useLayoutEffect, useRef } from "react";
 
 import { isDevEnv } from "@excalidraw/common";
 
-import { useTunnels } from "../../context/tunnels";
+import { RegionRegistryContext } from "./RegionRegistry";
 
 import type {
   RegionArea,
@@ -30,7 +30,9 @@ const RegionAreaContext = React.createContext<RegionArea | null>(null);
  * </Excalidraw>
  * ```
  *
- * See `RegionItemCollapse` for how items give up space.
+ * See `RegionItemCollapse` for how items give up space. The editor places
+ * its own UI the same way, so `order` positions host items among the
+ * editor's (see `RegionItemSpec.order`).
  */
 export const Region = ({
   area,
@@ -73,14 +75,17 @@ const RegionItem = ({
   children?: RegionItemContent;
 }) => {
   const area = useContext(RegionAreaContext);
-  const { regions } = useTunnels();
+  const regions = useContext(RegionRegistryContext);
   const id = useId();
   const seqRef = useRef<number | null>(null);
-  if (seqRef.current === null) {
+  if (seqRef.current === null && regions) {
     seqRef.current = regions.nextSeq();
   }
 
   if (isDevEnv()) {
+    if (!regions) {
+      console.warn("<Region.Item> must be rendered inside <Excalidraw>");
+    }
     if (!area) {
       console.warn("<Region.Item> must be rendered inside <Region area>");
     }
@@ -94,7 +99,7 @@ const RegionItem = ({
   // re-registers on every render, so the region always renders the latest
   // children (like a tunnel)
   useLayoutEffect(() => {
-    if (!area) {
+    if (!area || !regions) {
       return;
     }
     regions.set({
@@ -112,7 +117,7 @@ const RegionItem = ({
     });
   });
 
-  useLayoutEffect(() => () => regions.delete(id), [regions, id]);
+  useLayoutEffect(() => () => regions?.delete(id), [regions, id]);
 
   return null;
 };

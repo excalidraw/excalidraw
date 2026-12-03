@@ -19,7 +19,7 @@ import {
 } from "./components/App.context";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
-import { Region } from "./components/regions/Region";
+import { Region } from "./ui/regions/Region";
 import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
@@ -504,7 +504,7 @@ export type {
   RegionArea,
   RegionItemCollapse,
   RegionItemRenderState,
-} from "./components/regions/RegionRegistry";
+} from "./ui/regions/RegionRegistry";
 export { MainMenu };
 export { Ellipsify } from "./ui/Ellipsify";
 export {
