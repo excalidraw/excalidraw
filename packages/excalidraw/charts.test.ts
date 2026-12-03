@@ -15,6 +15,7 @@ import {
   renderSpreadsheet,
   tryParseCells,
   tryParseNumber,
+  tryParseSpreadsheet,
 } from "./charts";
 
 import type { Spreadsheet } from "./charts";
@@ -49,11 +50,18 @@ describe("charts", () => {
       ["-.1", -0.1],
       ["-$1", -1],
       ["$-1", -1],
+      ["9,6", 9.6],
+      ["0,250", 0.25],
+      ["1.234,56", 1234.56],
+      ["1,234.56", 1234.56],
+      ["1,234,567", 1234567],
+      ["1.234.567", 1234567],
+      ["1,250", 1250],
     ])("should correctly identify %s as numbers", (given, expected) => {
       expect(tryParseNumber(given)).toEqual(expected);
     });
 
-    it.each<[string]>([["a"], ["$"], ["$a"], ["-$a"]])(
+    it.each<[string]>([["a"], ["$"], ["$a"], ["-$a"], ["."], [","], ["1.2.3"]])(
       "should correctly identify %s as not a number",
       (given) => {
         expect(tryParseNumber(given)).toBeNull();
@@ -286,6 +294,40 @@ describe("charts", () => {
         ok: false,
         reason: "Value is not numeric",
       });
+    });
+
+    it("infers decimal separators independently per column", () => {
+      const tsv = [
+        "Item\tComma decimals\tDot decimals",
+        "A\t9,6\t9.6",
+        "B\t1,250\t1,250",
+        "C\t1.234\t1.234",
+      ].join("\n");
+
+      const result = tryParseSpreadsheet(tsv);
+      expect(result.ok).toBe(true);
+
+      const parsed = (result as { ok: true; data: Spreadsheet }).data;
+      expect(parsed.title).toBe("Item");
+      expect(parsed.labels).toEqual(["A", "B", "C"]);
+      expect(parsed.series).toEqual([
+        { title: "Comma decimals", values: [9.6, 1.25, 1234] },
+        { title: "Dot decimals", values: [9.6, 1250, 1.234] },
+      ]);
+    });
+
+    it("infers comma decimal separator in 2-column data", () => {
+      const result = tryParseCells([
+        ["Item", "Val"],
+        ["A", "9,6"],
+        ["B", "1,250"],
+        ["C", "1.234"],
+      ]);
+      expect(result.ok).toBe(true);
+      const parsed = (result as { ok: true; data: Spreadsheet }).data;
+      expect(parsed.series).toEqual([
+        { title: "Val", values: [9.6, 1.25, 1234] },
+      ]);
     });
   });
 
