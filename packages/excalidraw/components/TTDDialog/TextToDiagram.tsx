@@ -78,6 +78,7 @@ const TextToDiagramContent = ({
     isMenuOpen,
     onRestoreChat,
     handleDeleteChat,
+    handleDeleteMessage,
     handleNewChat,
     handleMenuToggle,
     handleMenuClose,
@@ -184,22 +185,6 @@ const TextToDiagramContent = ({
 
   const handleInsertToEditor = () => {
     insertToEditor({ app, data });
-  };
-
-  const handleDeleteMessage = (messageId: string) => {
-    const assistantMessageIndex = chatHistory.messages.findIndex(
-      (msg) => msg.id === messageId && msg.type === "assistant",
-    );
-
-    const remainingMessages = chatHistory.messages.slice(
-      0,
-      assistantMessageIndex - 1,
-    );
-
-    setChatHistory({
-      ...chatHistory,
-      messages: remainingMessages,
-    });
   };
 
   const handlePromptChange = (newPrompt: string) => {
