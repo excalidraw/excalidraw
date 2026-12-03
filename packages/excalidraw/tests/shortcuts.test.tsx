@@ -31,4 +31,23 @@ describe("shortcuts", () => {
       expect(window.h.elements[0].isDeleted).toBe(true);
     });
   });
+
+  it("New canvas shortcut should display confirm dialog when elements exist", async () => {
+    await render(
+      <Excalidraw
+        initialData={{ elements: [API.createElement({ type: "rectangle" })] }}
+        handleKeyboardGlobally
+      />,
+    );
+
+    expect(window.h.elements.length).toBe(1);
+
+    Keyboard.withModifierKeys({ ctrl: true, alt: true }, () => {
+      Keyboard.keyDown(KEYS.N);
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
+  });
 });

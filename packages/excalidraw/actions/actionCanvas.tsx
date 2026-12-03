@@ -6,6 +6,7 @@ import {
   ZOOM_STEP,
   CODES,
   KEYS,
+  getDateTime,
 } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
@@ -19,9 +20,12 @@ import type { Bounds } from "@excalidraw/common";
 import { getDefaultAppState } from "../appState";
 import { ColorPicker } from "../components/ColorPicker/ColorPicker";
 import { IconButton } from "../components/IconButton";
+import { openConfirmModal } from "../components/OverwriteConfirm/OverwriteConfirmState";
 import { Tooltip } from "../components/Tooltip";
+import Trans from "../components/Trans";
 import {
   MoonIcon,
+  PlusIcon,
   SunIcon,
   TrashIcon,
   zoomAreaIcon,
@@ -124,6 +128,82 @@ export const actionClearCanvas = register({
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
+});
+
+export const actionNewScene = register({
+  name: "newScene",
+  label: "buttons.new",
+  icon: PlusIcon,
+  trackEvent: { category: "canvas" },
+  predicate: (elements, appState, props, app) => {
+    return (
+      !!app.props.UIOptions.canvasActions.newScene && !appState.viewModeEnabled
+    );
+  },
+  perform: async (elements, appState, _, app) => {
+    const hasElements = elements.some((el) => !el.isDeleted);
+    if (hasElements) {
+      const confirmed = await openConfirmModal({
+        title: t("overwriteConfirm.modal.newScene.title"),
+        actionLabel: t("overwriteConfirm.modal.newScene.button"),
+        color: "warning",
+        description: (
+          <Trans
+            i18nKey="overwriteConfirm.modal.newScene.description"
+            bold={(text) => <strong>{text}</strong>}
+            br={() => <br />}
+          />
+        ),
+      });
+
+      if (!confirmed) {
+        return false;
+      }
+    }
+
+    if (app.props.isCollaborating || app.ownerWindow.location.hash) {
+      app.ownerWindow.location.hash = "";
+    }
+
+    app.imageCache.clear();
+    app.resetHistory();
+    app.resetStore();
+
+    return {
+      elements: elements.map((element) =>
+        newElementWith(element, { isDeleted: true }),
+      ),
+      appState: {
+        ...getDefaultAppState(),
+        files: {},
+        theme: appState.theme,
+        penMode: appState.penMode,
+        penDetected: appState.penDetected,
+        exportBackground: appState.exportBackground,
+        exportEmbedScene: appState.exportEmbedScene,
+        gridSize: appState.gridSize,
+        gridStep: appState.gridStep,
+        gridModeEnabled: appState.gridModeEnabled,
+        stats: appState.stats,
+        colorTopPicks: appState.colorTopPicks,
+        fontTopPicks: appState.fontTopPicks,
+        activeTool:
+          appState.activeTool.type === "image"
+            ? {
+                ...appState.activeTool,
+                type: app.state.preferredSelectionTool.type,
+              }
+            : appState.activeTool,
+        fileHandle: null,
+        name: app.props.name ?? `${t("labels.untitled")}-${getDateTime()}`,
+      },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    };
+  },
+  keyTest: (event) =>
+    (event.ctrlKey || event.metaKey) &&
+    event.altKey &&
+    (event.code === "KeyN" || event.key.toLowerCase() === "n"),
 });
 
 /**

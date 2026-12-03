@@ -3504,11 +3504,11 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
-  private resetHistory = () => {
+  public resetHistory = () => {
     this.history.clear();
   };
 
-  private resetStore = () => {
+  public resetStore = () => {
     this.store.clear();
   };
 

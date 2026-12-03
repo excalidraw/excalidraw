@@ -1236,6 +1236,7 @@ export type CanvasActions = Partial<{
   clearCanvas: boolean;
   export: false | ExportOpts;
   loadScene: boolean;
+  newScene: boolean;
   saveToActiveFile: boolean;
   /**
    * defaults to true if `props.theme` is omitted or `props.onThemeChange`
@@ -1302,6 +1303,8 @@ export type AppClassProperties = {
   editorInterface: App["editorInterface"];
   scene: App["scene"];
   syncActionResult: App["syncActionResult"];
+  resetHistory: App["resetHistory"];
+  resetStore: App["resetStore"];
   fonts: App["fonts"];
   clipboard: App["clipboard"];
   id: App["id"];
