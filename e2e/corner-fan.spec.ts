@@ -119,12 +119,15 @@ for (const corner of [
     const cells = fan(page).locator(".RadialFan__cell path");
     const count = await cells.count();
     expect(count).toBeGreaterThan(3);
+    // cells along the screen's edges start on it, so half their outline
+    // may hang a pixel or two past it (Chromium counts it); no more
+    const SLACK = 3;
     for (let i = 0; i < count; i++) {
       const box = (await cells.nth(i).boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(-1);
-      expect(box.y).toBeGreaterThanOrEqual(-1);
-      expect(box.x + box.width).toBeLessThanOrEqual(size.width + 1);
-      expect(box.y + box.height).toBeLessThanOrEqual(size.height + 1);
+      expect(box.x).toBeGreaterThanOrEqual(-SLACK);
+      expect(box.y).toBeGreaterThanOrEqual(-SLACK);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width + SLACK);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height + SLACK);
     }
   });
 }
