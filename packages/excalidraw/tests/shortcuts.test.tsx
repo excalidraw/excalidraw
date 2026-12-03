@@ -46,7 +46,8 @@ describe("shortcuts", () => {
       Keyboard.keyDown(KEYS.N);
     });
 
-    const confirmDialog = document.querySelector(".confirm-dialog")!;
-    expect(confirmDialog).not.toBe(null);
+    await waitFor(() => {
+      expect(document.querySelector(".OverwriteConfirm")).not.toBe(null);
+    });
   });
 });

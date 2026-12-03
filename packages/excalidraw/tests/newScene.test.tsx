@@ -2,12 +2,12 @@ import React from "react";
 
 import { KEYS } from "@excalidraw/common";
 
+import { actionNewScene } from "../actions";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { fireEvent, render, waitFor } from "./test-utils";
-import { actionNewScene } from "../actions";
 
 describe("actionNewScene", () => {
   it("should reset empty canvas immediately without prompting confirmation", async () => {
@@ -21,7 +21,7 @@ describe("actionNewScene", () => {
     expect(confirmDialog).toBe(null);
     expect(window.h.elements.length).toBe(0);
     expect(window.h.state.fileHandle).toBe(null);
-    expect(window.h.state.name).toBe(null);
+    expect(window.h.state.name).toMatch(/^Untitled-/);
   });
 
   it("should display confirm dialog when active elements exist on canvas", async () => {
@@ -95,7 +95,8 @@ describe("actionNewScene", () => {
     await waitFor(() => {
       expect(window.h.elements.filter((el) => !el.isDeleted).length).toBe(0);
       expect(window.h.state.fileHandle).toBe(null);
-      expect(window.h.state.name).toBe(null);
+      expect(window.h.state.name).not.toBe("test-diagram");
+      expect(window.h.state.name).toMatch(/^Untitled-/);
     });
   });
 

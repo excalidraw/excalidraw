@@ -6,6 +6,7 @@ import {
   ZOOM_STEP,
   CODES,
   KEYS,
+  getDateTime,
 } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
@@ -19,7 +20,9 @@ import type { Bounds } from "@excalidraw/common";
 import { getDefaultAppState } from "../appState";
 import { ColorPicker } from "../components/ColorPicker/ColorPicker";
 import { IconButton } from "../components/IconButton";
+import { openConfirmModal } from "../components/OverwriteConfirm/OverwriteConfirmState";
 import { Tooltip } from "../components/Tooltip";
+import Trans from "../components/Trans";
 import {
   MoonIcon,
   PlusIcon,
@@ -33,8 +36,6 @@ import {
 import { useAppStateValue } from "../hooks/useAppStateValue";
 
 import { t } from "../i18n";
-import { openConfirmModal } from "../components/OverwriteConfirm/OverwriteConfirmState";
-import Trans from "../components/Trans";
 import { getNormalizedZoom } from "../scene";
 import {
   constrainScrollState,
@@ -136,8 +137,7 @@ export const actionNewScene = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, props, app) => {
     return (
-      !!app.props.UIOptions.canvasActions.newScene &&
-      !appState.viewModeEnabled
+      !!app.props.UIOptions.canvasActions.newScene && !appState.viewModeEnabled
     );
   },
   perform: async (elements, appState, _, app) => {
@@ -195,7 +195,7 @@ export const actionNewScene = register({
               }
             : appState.activeTool,
         fileHandle: null,
-        name: null,
+        name: app.props.name ?? `${t("labels.untitled")}-${getDateTime()}`,
       },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
