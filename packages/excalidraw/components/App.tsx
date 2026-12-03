@@ -5472,7 +5472,9 @@ class App extends React.Component<AppProps, AppState> {
           this.setState((prevState) => ({
             ...selectGroupsForSelectedElements(
               { editingGroupId: groupIdToEdit, selectedElementIds },
-              this.scene.getNonDeletedElements(),
+              this.scene
+                .getNonDeletedElements()
+                .filter((element) => !element.locked),
               prevState,
               this,
             ),

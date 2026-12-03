@@ -5,12 +5,13 @@ import { KEYS, reseed } from "@excalidraw/common";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { Keyboard } from "./helpers/ui";
+import { Keyboard, Pointer } from "./helpers/ui";
 import { render, unmountComponent } from "./test-utils";
 
 unmountComponent();
 
 const { h } = window;
+const mouse = new Pointer("mouse");
 
 describe("Enter to edit a group (#8511)", () => {
   beforeEach(async () => {
@@ -77,6 +78,42 @@ describe("Enter to edit a group (#8511)", () => {
     API.setSelectedElements([rect1, rect2], "outer");
     Keyboard.keyPress(KEYS.ENTER);
     expect(h.state.editingGroupId).toBe("inner");
+  });
+
+  it("skips locked members when Enter selects a nested group", () => {
+    const innerFirst = API.createElement({
+      type: "rectangle",
+      groupIds: ["inner", "outer"],
+    });
+    const innerSecond = API.createElement({
+      type: "rectangle",
+      x: 100,
+      groupIds: ["inner", "outer"],
+    });
+    const lockedInner = API.createElement({
+      type: "rectangle",
+      x: 200,
+      groupIds: ["inner", "outer"],
+      locked: true,
+    });
+    const outerOnly = API.createElement({
+      type: "rectangle",
+      x: 300,
+      groupIds: ["outer"],
+    });
+    API.setElements([innerFirst, innerSecond, lockedInner, outerOnly]);
+    mouse.clickOn(outerOnly);
+    expect(h.state.selectedGroupIds).toEqual({ outer: true });
+
+    Keyboard.keyPress(KEYS.ENTER);
+
+    expect(h.state.editingGroupId).toBe("outer");
+    expect(h.state.selectedGroupIds).toEqual({ inner: true });
+    expect(h.state.selectedElementIds).toEqual({
+      [innerFirst.id]: true,
+      [innerSecond.id]: true,
+      [outerOnly.id]: true,
+    });
   });
 
   it("does nothing when the selection is not exactly one group", () => {
