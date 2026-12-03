@@ -161,14 +161,47 @@ describe("command palette", () => {
       expect(getCommandNames()).toEqual(
         expect.arrayContaining([
           "Open",
-          "Distribute horizontally",
-          "Distribute vertically",
           "Add selection to library",
           "Wrap text in a container",
           "Bind text to the container",
         ]),
       ),
     );
+  });
+
+  it("lists distribute only for 3+ elements without frames", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const rectangles = [0, 100, 300].map((x) =>
+      API.createElement({ type: "rectangle", x, width: 50, height: 50 }),
+    );
+    const frame = API.createElement({ type: "frame", x: 500 });
+    API.setElements([...rectangles, frame]);
+    const distribute = ["Distribute horizontally", "Distribute vertically"];
+
+    API.setSelectedElements(rectangles);
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(expect.arrayContaining(distribute)),
+    );
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+
+    for (const selection of [rectangles.slice(0, 2), [...rectangles, frame]]) {
+      API.setSelectedElements(selection);
+      await openCommandPalette();
+      await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+      for (const label of distribute) {
+        expect(getCommandNames()).not.toContain(label);
+      }
+      act(() => {
+        API.setAppState({ openDialog: null });
+      });
+    }
   });
 
   it("lists only read-only selection commands in view mode", async () => {
