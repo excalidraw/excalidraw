@@ -53,6 +53,7 @@ import {
   newElementWith,
   newTextElement,
   refreshTextDimensions,
+  resetOriginalContainerCache,
   transformElements,
   updateBoundElements,
 } from "@excalidraw/element";
@@ -1116,6 +1117,10 @@ export class AppText {
       });
 
     if (!existingTextElement && shouldBindToContainer && container) {
+      // a container getting new text is at its original height: drop any
+      // height cached by an earlier edit, or the editor would take a resize
+      // since then for text growth and shrink the container to fit (#11795)
+      resetOriginalContainerCache(container.id);
       this.app.scene.mutateElement(container, {
         boundElements: (container.boundElements || []).concat({
           type: "text",

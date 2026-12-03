@@ -1817,6 +1817,86 @@ describe("textWysiwyg", () => {
       expect(diamond.height).toBe(70);
     });
 
+    // #11795: a height cached by an earlier edit must not shrink the
+    // container once it's been resized
+    describe("should not shrink a resized container when typing new text", () => {
+      const editWithText = async (text: string) => {
+        Keyboard.keyPress(KEYS.ENTER);
+        const editor = await getTextEditor();
+        updateTextEditor(editor, text);
+        Keyboard.exitTextEditor(editor);
+      };
+
+      it("after an empty edit and a resize", async () => {
+        const rectangle = API.createElement({
+          type: "rectangle",
+          x: 10,
+          y: 20,
+          width: 100,
+          height: 100,
+          backgroundColor: "red",
+        });
+        API.setElements([rectangle]);
+        API.setSelectedElements([rectangle]);
+        await editWithText("");
+
+        UI.resize(rectangle, "s", [0, 100]);
+        const resizedHeight = rectangle.height;
+        expect(resizedHeight).toBe(200);
+
+        API.setSelectedElements([rectangle]);
+        await editWithText("Hello");
+        expect(rectangle.height).toBe(resizedHeight);
+      });
+
+      it("after an empty edit and a group resize", async () => {
+        const [a, b, c] = [10, 115, 220].map((x) =>
+          API.createElement({
+            type: "rectangle",
+            x,
+            y: 20,
+            width: 100,
+            height: 100,
+            backgroundColor: "red",
+            groupIds: ["group"],
+          }),
+        );
+        API.setElements([a, b, c]);
+        API.setAppState({ editingGroupId: "group" });
+        API.setSelectedElements([a]);
+        await editWithText("");
+
+        API.setAppState({ editingGroupId: null });
+        API.setSelectedElements([a, b, c]);
+        UI.resize([a, b, c], "se", [150, 50]);
+        const resizedHeight = a.height;
+        expect(resizedHeight).toBeGreaterThan(100);
+
+        API.setAppState({ editingGroupId: "group" });
+        API.setSelectedElements([a]);
+        await editWithText("Hello");
+        expect(a.height).toBe(resizedHeight);
+      });
+
+      it("after undoing text that grew the container and a resize", async () => {
+        // the container drawn in beforeEach, so history knows it exists
+        API.setSelectedElements([rectangle]);
+        await editWithText("1\n2\n3\n4\n5\n6");
+        expect(rectangle.height).toBeGreaterThan(75);
+
+        Keyboard.undo();
+        expect(rectangle.height).toBe(75);
+
+        UI.resize(rectangle, "s", [0, 100]);
+        const resizedHeight = rectangle.height;
+        expect(resizedHeight).toBe(175);
+
+        API.setSelectedElements([rectangle]);
+        await editWithText("Hello");
+        expect(rectangle.height).toBe(resizedHeight);
+      });
+    });
+
     it("should bind text to container when double clicked inside of the transparent container", async () => {
       const rectangle = API.createElement({
         type: "rectangle",
