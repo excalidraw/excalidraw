@@ -1,4 +1,8 @@
-import { embeddableURLValidator, getEmbedLink } from "../src/embeddable";
+import {
+  DEFAULT_ALLOWED_EMBED_DOMAINS,
+  embeddableURLValidator,
+  getEmbedLink,
+} from "../src/embeddable";
 
 describe("YouTube timestamp parsing", () => {
   it("should parse YouTube URLs with timestamp in seconds", () => {
@@ -269,5 +273,112 @@ describe("Instagram embedding", () => {
     if (result?.type === "generic") {
       expect(result.link).toBe(expectedLink);
     }
+  });
+});
+
+describe("embeddableURLValidator", () => {
+  it("exports frozen default allowed domains", () => {
+    expect(Object.isFrozen(DEFAULT_ALLOWED_EMBED_DOMAINS)).toBe(true);
+    expect(DEFAULT_ALLOWED_EMBED_DOMAINS).toContain("youtube.com");
+    expect(DEFAULT_ALLOWED_EMBED_DOMAINS).toContain("figma.com");
+  });
+
+  it("supports extending defaults with { allow } options", () => {
+    const validator = {
+      allow: [
+        "custom.example.com",
+        "*.internal.acme.dev",
+        /^https:\/\/app\.local/,
+      ],
+    };
+
+    // Built-in default domains remain allowed
+    expect(
+      embeddableURLValidator(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        validator,
+      ),
+    ).toBe(true);
+    // Custom exact domain (with or without www.)
+    expect(
+      embeddableURLValidator("https://www.custom.example.com/page", validator),
+    ).toBe(true);
+    // Custom wildcard subdomain
+    expect(
+      embeddableURLValidator("https://docs.internal.acme.dev/spec", validator),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator("https://internal.acme.dev/spec", validator),
+    ).toBe(false);
+    // Custom RegExp
+    expect(embeddableURLValidator("https://app.local/embed/1", validator)).toBe(
+      true,
+    );
+    // Unlisted domain remains blocked
+    expect(
+      embeddableURLValidator("https://evil.example.org/embed", validator),
+    ).toBe(false);
+  });
+
+  it("supports disabling defaults with { allow, includeDefaults: false }", () => {
+    const validator = {
+      allow: ["custom.example.com"],
+      includeDefaults: false,
+    };
+
+    expect(
+      embeddableURLValidator("https://custom.example.com/page", validator),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        validator,
+      ),
+    ).toBe(false);
+  });
+
+  it("supports mixed string and RegExp arrays and wildcard/case-insensitive hostnames", () => {
+    const validator = [
+      "MyHost.Example.com",
+      "*.sub.example.org",
+      /^https:\/\/regex\.only\.dev\//,
+    ];
+
+    expect(
+      embeddableURLValidator("https://www.myhost.example.com/a", validator),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator("https://one.sub.example.org/b", validator),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator("https://two.one.sub.example.org/b", validator),
+    ).toBe(false);
+    expect(
+      embeddableURLValidator("https://regex.only.dev/view", validator),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator(
+        "https://youtube.com/watch?v=dQw4w9WgXcQ",
+        validator,
+      ),
+    ).toBe(false);
+  });
+
+  it("handles global/sticky RegExps consistently across repeated calls", () => {
+    const globalRe = /custom\.example\.com/g;
+    expect(
+      embeddableURLValidator("https://custom.example.com/1", globalRe),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator("https://custom.example.com/2", globalRe),
+    ).toBe(true);
+
+    const arrayWithGlobal = [/custom\.example\.com/g];
+    expect(
+      embeddableURLValidator("https://custom.example.com/1", arrayWithGlobal),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator("https://custom.example.com/2", arrayWithGlobal),
+    ).toBe(true);
   });
 });

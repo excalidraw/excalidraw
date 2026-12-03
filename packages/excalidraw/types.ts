@@ -58,6 +58,8 @@ import type { ActiveTool } from "@excalidraw/element/types";
 import type {
   ElementsState,
   EmbeddableValidator,
+  EmbeddableValidatorOptions,
+  EmbeddableValidatorRule,
   GenerateLinkForSelection,
   ImageCache,
   OriginalElementsMap,
@@ -104,6 +106,12 @@ export type {
 export type { ElementsState };
 
 export type { ActiveTool };
+
+export type {
+  EmbeddableValidator,
+  EmbeddableValidatorOptions,
+  EmbeddableValidatorRule,
+};
 
 export type {
   DataURL,

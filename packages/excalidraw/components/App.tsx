@@ -1718,28 +1718,43 @@ class App extends React.Component<AppProps, AppState> {
     ShapeCache.delete(element);
   };
 
-  private updateEmbeddables = () => {
+  private updateEmbeddables = (forceRevalidate = false) => {
     const iframeLikes = new Set<ExcalidrawIframeLikeElement["id"]>();
 
     let updated = false;
-    this.scene.getNonDeletedElements().filter((element) => {
+    let activeEmbeddableInvalidated = false;
+
+    this.scene.getNonDeletedElements().forEach((element) => {
       if (isEmbeddableElement(element)) {
         iframeLikes.add(element.id);
-        if (!this.embedsValidationStatus.has(element.id)) {
-          updated = true;
-
+        if (forceRevalidate || !this.embedsValidationStatus.has(element.id)) {
           const validated = embeddableURLValidator(
             element.link,
             this.props.validateEmbeddable,
           );
 
-          this.updateEmbedValidationStatus(element, validated);
+          if (
+            !this.embedsValidationStatus.has(element.id) ||
+            this.embedsValidationStatus.get(element.id) !== validated
+          ) {
+            updated = true;
+            this.updateEmbedValidationStatus(element, validated);
+            if (!validated) {
+              this.initializedEmbeds.delete(element.id);
+              if (this.state.activeEmbeddable?.element.id === element.id) {
+                activeEmbeddableInvalidated = true;
+              }
+            }
+          }
         }
       } else if (isIframeElement(element)) {
         iframeLikes.add(element.id);
       }
-      return false;
     });
+
+    if (activeEmbeddableInvalidated) {
+      this.setState({ activeEmbeddable: null });
+    }
 
     if (updated) {
       this.scene.triggerUpdate();
@@ -4283,7 +4298,9 @@ class App extends React.Component<AppProps, AppState> {
 
     this.appStateObserver.flush(prevState);
 
-    this.updateEmbeddables();
+    this.updateEmbeddables(
+      prevProps.validateEmbeddable !== this.props.validateEmbeddable,
+    );
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 

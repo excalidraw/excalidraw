@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { Excalidraw } from "../index";
+import { Excalidraw, DEFAULT_ALLOWED_EMBED_DOMAINS } from "../index";
 
 import { API } from "./helpers/api";
 import { Pointer } from "./helpers/ui";
@@ -71,5 +71,87 @@ describe("embeddables", () => {
     expect(h.state.activeEmbeddable).toBe(null);
     await activate();
     expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows extending default domains via validateEmbeddable={{ allow }} and re-validates on prop updates", async () => {
+    const customUrl = "https://custom.example.com/widget";
+    const defaultUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+    const { rerender } = await render(
+      <Excalidraw
+        viewModeEnabled
+        validateEmbeddable={{ allow: ["initial.example.com"] }}
+      />,
+    );
+    await waitFor(() => expect(h.state.width).toBe(200));
+
+    expect(DEFAULT_ALLOWED_EMBED_DOMAINS).toContain("youtube.com");
+
+    API.setElements([
+      {
+        ...API.createElement({
+          type: "embeddable",
+          x: 20,
+          y: 20,
+          width: 120,
+          height: 90,
+        }),
+        link: customUrl,
+      },
+      {
+        ...API.createElement({
+          type: "embeddable",
+          x: 200,
+          y: 20,
+          width: 120,
+          height: 90,
+        }),
+        link: defaultUrl,
+      },
+    ]);
+
+    // Default domain renders immediately; custom.example.com is initially blocked
+    await waitFor(() => {
+      const iframes = document.querySelectorAll(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframes.length).toBe(1);
+      expect(iframes[0].getAttribute("src")).toContain("youtube.com/embed/");
+    });
+
+    // Dynamically add custom.example.com via updated validateEmbeddable prop
+    rerender(
+      <Excalidraw
+        viewModeEnabled
+        validateEmbeddable={{
+          allow: ["initial.example.com", "custom.example.com"],
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      const iframes = document.querySelectorAll(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframes.length).toBe(2);
+      const srcs = Array.from(iframes).map((el) => el.getAttribute("src"));
+      expect(srcs).toContain(customUrl);
+    });
+
+    // Dynamically remove custom.example.com again
+    rerender(
+      <Excalidraw
+        viewModeEnabled
+        validateEmbeddable={{ allow: ["initial.example.com"] }}
+      />,
+    );
+
+    await waitFor(() => {
+      const iframes = document.querySelectorAll(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframes.length).toBe(1);
+      expect(iframes[0].getAttribute("src")).toContain("youtube.com/embed/");
+    });
   });
 });
