@@ -78,4 +78,33 @@ describe("command palette", () => {
       }),
     );
   });
+
+  it("re-enables animations when a command throws", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette
+          customCommandPaletteItems={[
+            {
+              label: "Throwing command",
+              category: "App",
+              perform: () => {
+                throw new Error("command failed");
+              },
+            },
+          ]}
+        />
+      </Excalidraw>,
+    );
+
+    await openCommandPalette();
+    try {
+      await runCommand("Throwing command");
+    } catch {}
+    await waitFor(() => expect(h.state.openDialog).toBe(null));
+    await waitFor(() =>
+      expect(
+        document.body.classList.contains("excalidraw-animations-disabled"),
+      ).toBe(false),
+    );
+  });
 });

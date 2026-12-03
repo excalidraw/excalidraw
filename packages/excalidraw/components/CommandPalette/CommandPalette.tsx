@@ -663,12 +663,14 @@ function CommandPaletteInner({
       event.preventDefault();
       document.body.classList.add("excalidraw-animations-disabled");
       closeCommandPalette(() => {
-        command.perform({ actionManager, event });
-        setLastUsedId(getCommandId(command));
-
-        requestAnimationFrame(() => {
-          document.body.classList.remove("excalidraw-animations-disabled");
-        });
+        try {
+          command.perform({ actionManager, event });
+          setLastUsedId(getCommandId(command));
+        } finally {
+          requestAnimationFrame(() => {
+            document.body.classList.remove("excalidraw-animations-disabled");
+          });
+        }
       });
     }
   };
