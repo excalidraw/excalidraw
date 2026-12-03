@@ -239,7 +239,12 @@ export class RoughGenerator {
       if (o.fillStyle === "solid") {
         paths.push(solidFillPolygon([points], o));
       } else {
-        paths.push(patternFillPolygons([points], o));
+        // the fillers rotate the points in place and back, leaving float
+        // drift in them: hand them a copy, not the caller's (e.g. an
+        // Excalidraw element's) points
+        paths.push(
+          patternFillPolygons([points.map(([x, y]): Point => [x, y])], o),
+        );
       }
     }
     if (o.stroke !== NOS) {

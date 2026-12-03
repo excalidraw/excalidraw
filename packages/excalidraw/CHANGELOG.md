@@ -13,6 +13,14 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### rough.js vendored as `@excalidraw/sloppy` (2026-12-03)
+
+Breaking for TypeScript users of `@excalidraw/element` who pass their own rough.js objects in. Rendering is unchanged.
+
+- The editor packages no longer depend on `roughjs`: its code (4.6.4, with `hachure-fill`, `path-data-parser` and `points-on-path`) now lives in the new `@excalidraw/sloppy` package. `points-on-curve`'s `pointsOnBezierCurves`, `simplify` and `curveToBezier`, and rough.js's `Random`, are now exported from `@excalidraw/math`.
+- `renderElement` and the other APIs typed with rough.js's `RoughCanvas`, `Drawable` or `Options` now take `@excalidraw/sloppy`'s. rough.js's own classes are no longer accepted by TypeScript (they work at runtime): create them with `import { rough } from "@excalidraw/sloppy"` (`rough.canvas(canvas)`, `rough.generator()`) instead.
+- Fix: rendering a sharp line with a hachure, cross-hatch or zigzag fill no longer changes its `points` by a tiny amount each time its shape is regenerated.
+
 ### Package exports: undo/redo store, editor helpers and shared types (2026-12-01)
 
 Breaking for direct users of `@excalidraw/element`, `@excalidraw/common` and `@excalidraw/utils`. Adds the `@excalidraw/history` package. `@excalidraw/excalidraw` keeps all its exports and adds a few.

@@ -58,6 +58,12 @@ const SHAPES: Shape[] = [
     draw: (g, o) => g.rectangle(10, 20, 200, 120, o),
   },
   {
+    // a cross-hatch scan line lands on a boundary here, so float drift in
+    // the points between the two passes changes the number of hachure lines
+    name: "rectangle on a scan-line boundary",
+    draw: (g, o) => g.rectangle(0, 0, 10, 33.7075484089997, o),
+  },
+  {
     name: "negative rectangle",
     draw: (g, o) => g.rectangle(10, 20, -80, -60, o),
   },
@@ -183,6 +189,7 @@ const OPTION_SETS: Options[] = [
     hachureGap: 5,
     roughness: 0,
   },
+  { fill: "red", fillStyle: "cross-hatch", roughness: 0, strokeWidth: 2 },
   { fill: "red", fillStyle: "solid", fillShapeRoughnessGain: 1.2 },
   { fill: "red", fillStyle: "dashed", dashOffset: 6, dashGap: 3 },
   { fill: "red", fillStyle: "zigzag-line", zigzagOffset: 3 },
