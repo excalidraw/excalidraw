@@ -33,9 +33,10 @@ export const renderLineChart = (
   const series = spreadsheet.series;
   const layout = getCartesianChartLayout("line", series.length);
   const allValues = series.flatMap((seriesData) => seriesData.values);
-  const max = Math.max(1, ...allValues);
   // Negative values extend the axis below zero so points stay inside the chart.
   const min = Math.min(0, ...allValues);
+  // All-negative data tops out at 0; otherwise keep the minimum scale of 1.
+  const max = min < 0 ? Math.max(0, ...allValues) : Math.max(1, ...allValues);
   const range = max - min;
   const colorOffset = getColorOffset(colorSeed);
   const backgroundColor = getBackgroundColor(colorOffset);

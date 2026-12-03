@@ -850,7 +850,9 @@ const chartYLabels = (
     renderEnvironment,
   });
 
-  if (minValue >= 0) {
+  // a separate zero line only when the data spans both signs; for
+  // all-negative data the top of the chart is already 0
+  if (minValue >= 0 || maxValue <= 0) {
     return [minYLabel, maxYLabel];
   }
 
@@ -913,7 +915,9 @@ const chartLines = (
     points: [pointFrom(0, 0), pointFrom(chartWidth, 0)],
   });
 
-  if (minValue >= 0) {
+  // a separate zero line only when the data spans both signs; for
+  // all-negative data the top of the chart is already 0
+  if (minValue >= 0 || maxValue <= 0) {
     return [xLine, yLine, maxLine];
   }
 

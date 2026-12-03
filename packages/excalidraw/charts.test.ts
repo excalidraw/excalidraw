@@ -837,6 +837,33 @@ describe("charts", () => {
         expect(getTexts("line")).toContain("-50");
       });
 
+      it("tops all-negative charts out at 0 without an overlapping label", () => {
+        const allNegative: Spreadsheet = {
+          title: "Loss",
+          labels: ["Jan", "Feb", "Mar"],
+          series: [{ title: "Loss", values: [-50, -120, -10] }],
+        };
+        for (const chartType of ["bar", "line"] as const) {
+          const texts = getTexts(chartType, allNegative);
+          expect(texts).toContain("-120");
+          expect(texts.filter((text) => text === "0")).toHaveLength(1);
+          expect(texts).not.toContain("1");
+        }
+
+        const bars = renderSpreadsheet("bar", allNegative, 0, 0)!.filter(
+          (element) =>
+            element.type === "rectangle" &&
+            element.strokeWidth === 1 &&
+            element.opacity === 100 &&
+            !element.roundness,
+        );
+        // every bar hangs from the same top line, the tallest is -120
+        expect(new Set(bars.map((bar) => Math.round(bar.y))).size).toBe(1);
+        expect(Math.max(...bars.map((bar) => bar.height))).toBeCloseTo(
+          bars[1].height,
+        );
+      });
+
       it("leaves charts without negative values unchanged", () => {
         const positive: Spreadsheet = {
           title: "Sales",

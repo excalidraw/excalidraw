@@ -30,9 +30,10 @@ export const renderBarChart = (
   const series = spreadsheet.series;
   const layout = getCartesianChartLayout("bar", series.length);
   const allValues = series.flatMap((seriesData) => seriesData.values);
-  const max = Math.max(1, ...allValues);
   // Negative values extend the axis below zero instead of being clamped to 0.
   const min = Math.min(0, ...allValues);
+  // All-negative data tops out at 0; otherwise keep the minimum scale of 1.
+  const max = min < 0 ? Math.max(0, ...allValues) : Math.max(1, ...allValues);
   const range = max - min;
   const zeroOffset = getZeroLineOffset(min, max, layout.chartHeight);
   const colorOffset = getColorOffset(colorSeed);
