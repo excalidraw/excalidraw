@@ -1,4 +1,3 @@
-import { pointsOnBezierCurves, simplify } from "points-on-curve";
 import { getStroke, getStrokePoints } from "perfect-freehand";
 import { LaserPointer } from "@excalidraw/laser-pointer";
 
@@ -8,6 +7,8 @@ import {
   type LocalPoint,
   pointRotateRads,
   polygonFromPoints,
+  pointsOnBezierCurves,
+  simplify,
 } from "@excalidraw/math";
 import {
   ROUGHNESS,
@@ -20,11 +21,15 @@ import {
   DEFAULT_STROKE_STREAMLINE,
 } from "@excalidraw/common";
 
-import { RoughGenerator } from "roughjs/bin/generator";
+import { RoughGenerator } from "@excalidraw/sloppy";
 
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
+
+import type { Drawable, Options } from "@excalidraw/sloppy";
+
+import type { RoughPoint } from "@excalidraw/sloppy";
 
 import {
   type GeometricShape,
@@ -71,8 +76,6 @@ import type {
   Arrowhead,
 } from "./types";
 
-import type { Drawable, Options } from "roughjs/bin/core";
-import type { Point as RoughPoint } from "roughjs/bin/geometry";
 import type {
   EmbedsValidationStatus,
   ElementShape,

@@ -10,6 +10,7 @@ const PACKAGES = [
   "common",
   "fractional-indexing",
   "math",
+  "sloppy",
   "element",
   "history",
   "excalidraw",

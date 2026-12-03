@@ -1,4 +1,4 @@
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 import {
   arrayToMap,
   type Bounds,
@@ -17,9 +17,8 @@ import {
   pointRotateRads,
   vectorDot,
   vectorFromPoint,
+  pointsOnBezierCurves,
 } from "@excalidraw/math";
-
-import { pointsOnBezierCurves } from "points-on-curve";
 
 import type {
   Curve,
@@ -30,6 +29,10 @@ import type {
   Radians,
 } from "@excalidraw/math";
 import type { Mutable } from "@excalidraw/common/utility-types";
+
+import type { Drawable, Op } from "@excalidraw/sloppy";
+
+import type { RoughPoint } from "@excalidraw/sloppy";
 
 import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
@@ -60,8 +63,6 @@ import {
   isFrameClippable,
 } from "./frame";
 
-import type { Drawable, Op } from "roughjs/bin/core";
-import type { Point as RoughPoint } from "roughjs/bin/geometry";
 import type {
   Arrowhead,
   CardinalityArrowhead,

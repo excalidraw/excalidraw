@@ -18,6 +18,8 @@ import type {
   StaticCanvasRenderConfig,
 } from "@excalidraw/element/types";
 
+import type { RoughCanvas } from "@excalidraw/sloppy";
+
 import type {
   AppClassProperties,
   AppState,
@@ -26,7 +28,6 @@ import type {
   StaticCanvasAppState,
   SocketId,
 } from "../types";
-import type { RoughCanvas } from "roughjs/bin/canvas";
 
 export type { RenderableElementsMap, StaticCanvasRenderConfig };
 

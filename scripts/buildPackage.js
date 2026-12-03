@@ -76,6 +76,7 @@ const getConfig = (outdir) => ({
     "@excalidraw/element",
     "@excalidraw/history",
     "@excalidraw/math",
+    "@excalidraw/sloppy",
     "@excalidraw/fractional-indexing",
   ],
   loader: {

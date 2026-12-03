@@ -8,9 +8,9 @@ import {
 
 import type { LocalPoint } from "@excalidraw/math";
 
-import { API } from "../helpers/api";
+import type { Op } from "@excalidraw/sloppy";
 
-import type { Op } from "roughjs/bin/core";
+import { API } from "../helpers/api";
 
 describe("arrowhead shapes", () => {
   it.each(["triangle", "diamond_outline", "circle"] as const)(

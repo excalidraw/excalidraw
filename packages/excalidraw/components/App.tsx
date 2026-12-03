@@ -2,7 +2,7 @@ import clsx from "clsx";
 import throttle from "lodash.throttle";
 import React from "react";
 import { flushSync } from "react-dom";
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 import { nanoid } from "nanoid";
 
 import { clamp, pointFrom, pointDistance } from "@excalidraw/math";
@@ -249,6 +249,8 @@ import type {
 
 import type { Mutable, ValueOf } from "@excalidraw/common/utility-types";
 
+import type { RoughCanvas } from "@excalidraw/sloppy";
+
 import {
   actionAddToLibrary,
   actionBringForward,
@@ -482,7 +484,6 @@ import type {
   UIConfig,
   UIControl,
 } from "../types";
-import type { RoughCanvas } from "roughjs/bin/canvas";
 import type { Action, ActionResult } from "../actions/types";
 
 const isUIConfig = (ui: AppProps["ui"]): ui is UIConfig =>
