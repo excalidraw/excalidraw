@@ -1,6 +1,6 @@
 {
   "name": "@excalidraw/common",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "types": "./dist/types/common/src/index.d.ts",
   "main": "./dist/prod/index.js",
@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "tinycolor2": "1.6.0",
-    "@excalidraw/math": "2.4.0"
+    "@excalidraw/math": "2.5.0"
   },
   "devDependencies": {
     "@types/tinycolor2": "1.4.6"

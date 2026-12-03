@@ -1,6 +1,6 @@
 {
   "name": "@excalidraw/element",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "types": "./dist/types/element/src/index.d.ts",
   "main": "./dist/prod/index.js",
@@ -63,8 +63,8 @@
     "build:esm": "rimraf dist && node ../../scripts/buildBase.js && yarn gen:types"
   },
   "dependencies": {
-    "@excalidraw/common": "2.4.0",
-    "@excalidraw/math": "2.4.0",
-    "@excalidraw/fractional-indexing": "2.4.0"
+    "@excalidraw/common": "2.5.0",
+    "@excalidraw/math": "2.5.0",
+    "@excalidraw/fractional-indexing": "2.5.0"
   }
 }
