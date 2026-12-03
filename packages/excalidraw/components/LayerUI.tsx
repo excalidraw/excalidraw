@@ -51,6 +51,7 @@ import { HelpDialog } from "./HelpDialog";
 import { ImageExportDialog } from "./ImageExportDialog";
 import { JSONExportDialog } from "./JSONExportDialog";
 import { Toast } from "./Toast";
+import { RadialFan } from "./RadialPalette/RadialFan";
 import { RadialPalette } from "./RadialPalette/RadialPalette";
 import { restingTool } from "./RadialPalette/equipped";
 import {
@@ -547,6 +548,7 @@ const LayerUI = ({
           resting={restingTool(editorInterface)}
         />
       )}
+      {!appState.viewModeEnabled && <RadialFan />}
     </>
   );
 

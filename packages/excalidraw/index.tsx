@@ -697,3 +697,18 @@ export type {
 } from "./renderer/frameOverlay";
 export { readCssTheme } from "./cssTheme";
 export type { CanvasTheme, CssTheme } from "./cssTheme";
+export {
+  FAN_DOCK_RADIUS,
+  FAN_GROUP_BAND,
+  FAN_ITEM_BAND,
+} from "./components/RadialPalette/cornerFan";
+export type {
+  FanCorner,
+  FanTarget,
+} from "./components/RadialPalette/cornerFan";
+export type {
+  RadialTraceAPI,
+  RadialTraceGroup,
+  RadialTraceItem,
+  RadialTraceOptions,
+} from "./components/RadialPalette/radialPaletteController";

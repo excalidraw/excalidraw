@@ -16,6 +16,8 @@ import {
 
 import { FLICK_DISTANCE, MAX_SLOTS } from "./radialLayout";
 
+import { FAN_DOCK_RADIUS, fanFocus, fanTarget } from "./cornerFan";
+
 import {
   STYLE_PROPERTIES,
   getStyleProperty,
@@ -28,8 +30,11 @@ import type {
   ToolType,
   UnsubscribeCallback,
 } from "../../types";
+import type { ReactNode } from "react";
+
 import type App from "../App";
 import type { PenPreset } from "./penPresets";
+import type { Fan, FanCorner, FanTarget } from "./cornerFan";
 
 import type { StylePropertyId } from "./styleProperties";
 
@@ -86,11 +91,76 @@ export type RadialPaletteOpenOptions = Readonly<{
   pointerId?: number;
 }>;
 
+/** an item a host adds to the corner fan, as its own group */
+export type RadialTraceItem = Readonly<{
+  id: string;
+  label: string;
+  /** a glyph to draw for it; its label alone when none */
+  icon?: ReactNode;
+  pick: () => void;
+}>;
+
+/** a group a host adds to the corner fan, after the palette's own */
+export type RadialTraceGroup = Readonly<{
+  id: string;
+  label: string;
+  items: readonly RadialTraceItem[];
+}>;
+
+export type RadialTraceOptions = Readonly<{
+  /** the screen corner the host's dock sits in */
+  corner: FanCorner;
+  /** that corner's point, in client coordinates */
+  origin: ClientPoint;
+  /** the dock's radius in CSS px: a trace that ends inside it picks
+   * nothing; `FAN_DOCK_RADIUS` by default */
+  inner?: number;
+  /** the host's own groups, after the tools, pens and colors */
+  extras?: readonly RadialTraceGroup[];
+}>;
+
+/** a group of the fan, as it draws and picks */
+export type TraceGroup = Readonly<{
+  id: string;
+  label: string;
+  items: readonly (RadialTraceItem &
+    Readonly<{ ring?: RadialRing; index?: number }>)[];
+}>;
+
+/** the corner fan while a press holds it open */
+export type TraceSession = Readonly<{
+  fan: Fan;
+  groups: readonly TraceGroup[];
+  /** where the trace is, in client coordinates; null before it moves */
+  point: ClientPoint | null;
+  target: FanTarget;
+  /** the group the trace zoomed into, while it stays among its items */
+  focus: number | null;
+}>;
+
+/** the corner fan, driven by a host's dock: `start` on a held press,
+ * `move` as it traces, `lift` to pick what it is over */
+export type RadialTraceAPI = Readonly<{
+  /** opens the fan round the corner, closing the ring if it is open */
+  start: (options: RadialTraceOptions) => void;
+  /** traces to `point`, in client coordinates, and says what it is over */
+  move: (point: ClientPoint) => FanTarget | null;
+  /** picks the item the trace is over and closes the fan; false when it
+   * was over no item */
+  lift: () => boolean;
+  /** closes the fan, picking nothing */
+  cancel: () => void;
+  /** what the trace is over; null while no fan is open */
+  target: () => FanTarget | null;
+}>;
+
 /**
  * Drives the radial palette without a pointer, e.g. from a MIDI knob. Every
  * call does nothing in view mode.
  */
 export type RadialPaletteAPI = Readonly<{
+  /** the corner fan a host's dock opens on a held press */
+  trace: RadialTraceAPI;
   /** opens the palette, or moves the highlight to `ring` when it is open */
   open: (options?: RadialPaletteOpenOptions) => void;
   /** moves the highlight `delta` items round its ring, wrapping */
@@ -133,6 +203,7 @@ const wrap = (index: number, length: number) =>
  */
 export class RadialPaletteController {
   private current: RadialSession | null = null;
+  private tracing: TraceSession | null = null;
   /** the ring and highlight to report while closed */
   private last: Pick<RadialSession, "ring" | "index"> = {
     ring: "tools",
@@ -150,6 +221,12 @@ export class RadialPaletteController {
   /** the open session, or null; a new object on every change */
   get session() {
     return this.current;
+  }
+
+  /** the corner fan while a held press traces it, else null; a new object
+   * on every change */
+  get traceSession() {
+    return this.tracing;
   }
 
   get recentColors() {
@@ -596,6 +673,100 @@ export class RadialPaletteController {
     this.recent = rememberColor(this.recent, color, this.getThemeColors());
   }
 
+  /** the fan's groups: the tools, the pens, the colors there are, then the
+   * host's own */
+  private traceGroups(extras: readonly RadialTraceGroup[]): TraceGroup[] {
+    const ofRing = (ring: RadialRing) =>
+      this.items(ring)
+        .map((item, index) => ({
+          ...item,
+          ring,
+          index,
+          pick: () => {
+            this.pick(ring, index);
+          },
+        }))
+        // an empty recent color holds nothing, and the fill chip flips the
+        // ring rather than picking: neither has a place in one trace
+        .filter(({ id }) => id !== "" && !(ring === "colors" && id === "fill"));
+    return [
+      { id: "tools", label: t("radialPalette.tools"), items: ofRing("tools") },
+      { id: "pens", label: t("radialPalette.pens"), items: ofRing("pens") },
+      {
+        id: "colors",
+        label: t("radialPalette.colors"),
+        items: ofRing("colors"),
+      },
+      ...extras,
+    ].filter(({ items }) => items.length);
+  }
+
+  private setTrace(session: TraceSession | null) {
+    this.tracing = session;
+    this.emitter.trigger();
+  }
+
+  startTrace = ({
+    corner,
+    origin,
+    inner = FAN_DOCK_RADIUS,
+    extras = [],
+  }: RadialTraceOptions) => {
+    if (!this.enabled) {
+      return;
+    }
+    this.close();
+    // the color in use is one of the colors to trace to, as the ring shows it
+    this.recent = rememberColor(
+      this.recent,
+      this.app.state.currentItemStrokeColor,
+      this.getThemeColors(),
+    );
+    const groups = this.traceGroups(extras);
+    this.setTrace({
+      fan: {
+        corner,
+        origin,
+        inner,
+        groups: groups.map(({ items }) => items.length),
+      },
+      groups,
+      point: null,
+      target: { kind: "dock" },
+      focus: null,
+    });
+  };
+
+  traceTo = (point: ClientPoint): FanTarget | null => {
+    const { tracing } = this;
+    if (!tracing) {
+      return null;
+    }
+    const target = fanTarget(tracing.fan, point, tracing.focus);
+    this.setTrace({ ...tracing, point, target, focus: fanFocus(target) });
+    return target;
+  };
+
+  liftTrace = (): boolean => {
+    const { tracing } = this;
+    if (!tracing) {
+      return false;
+    }
+    this.setTrace(null);
+    const { target } = tracing;
+    if (target.kind !== "item" || !this.enabled) {
+      return false;
+    }
+    tracing.groups[target.group]?.items[target.item]?.pick();
+    return true;
+  };
+
+  cancelTrace = () => {
+    if (this.tracing) {
+      this.setTrace(null);
+    }
+  };
+
   state = (): RadialPaletteState => {
     const { ring, index } = this.current ?? this.last;
     const items = this.items(ring);
@@ -608,6 +779,13 @@ export class RadialPaletteController {
   };
 
   readonly api: RadialPaletteAPI = {
+    trace: {
+      start: (options) => this.startTrace(options),
+      move: (point) => this.traceTo(point),
+      lift: () => this.liftTrace(),
+      cancel: () => this.cancelTrace(),
+      target: () => this.tracing?.target ?? null,
+    },
     open: ({ ring, at, pointerId } = {}) => {
       const point = at ?? this.defaultPoint();
       this.open({
@@ -641,6 +819,7 @@ export class RadialPaletteController {
   /** the editor unmounted: no session, no listeners */
   destroy() {
     this.current = null;
+    this.tracing = null;
     this.emitter.clear();
   }
 }
