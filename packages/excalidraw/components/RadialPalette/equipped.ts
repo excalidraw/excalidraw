@@ -1,14 +1,30 @@
+import type { EditorInterface } from "@excalidraw/common";
+
 import type { AppState } from "../../types";
 import type { HostInsets } from "./hostChrome";
 
 type ToolType = AppState["activeTool"]["type"];
 
-/** the tools a hand rests on: holding one of these is holding nothing */
-const RESTING: readonly ToolType[] = ["hand", "selection", "lasso"];
+/** the tool an empty hand holds: what putting a tool down leaves */
+export type RestingTool = Extract<ToolType, "hand" | "selection">;
+
+/**
+ * The tool a hand rests on here: the hand (grab) on a phone or tablet, where
+ * a finger that lands on the board should pan it rather than move what it
+ * lands on, and the pointer on a laptop or desktop. View mode has only the
+ * hand to rest on.
+ */
+export const restingTool = (
+  editorInterface: Pick<EditorInterface, "userAgent">,
+  viewMode = false,
+): RestingTool =>
+  viewMode || editorInterface.userAgent.isMobileDevice ? "hand" : "selection";
 
 /** whether `tool` is equipped: picked up, so it shows on the palette's edge
- * and `x` puts it down again (#305) */
-export const isEquipped = (tool: ToolType) => !RESTING.includes(tool);
+ * and `x` puts it down again (#305). Every tool is, pointer, lasso and hand
+ * included, but the one this device rests on. */
+export const isEquipped = (tool: ToolType, resting: RestingTool) =>
+  tool !== resting;
 
 /** the chip's radius: a 44px thumb target */
 export const CHIP_RADIUS = 22;

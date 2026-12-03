@@ -45,6 +45,8 @@ import { LONG_PRESS_DELAY, LONG_PRESS_TOLERANCE } from "../App.radialPalette";
 
 import { EquippedChip } from "./EquippedChip";
 import { chipSpot, isEquipped } from "./equipped";
+
+import type { RestingTool } from "./equipped";
 import { measureHostInsets, takesNoTaps as reachesCanvas } from "./hostChrome";
 import { getActivePenPreset } from "./penPresets";
 import {
@@ -239,6 +241,7 @@ export const RadialPalette = React.memo(
     phone,
     besideSidebar,
     tool,
+    resting,
   }: {
     actionManager: ActionManager;
     phone: boolean;
@@ -246,6 +249,9 @@ export const RadialPalette = React.memo(
     besideSidebar: boolean;
     /** the active tool, shown on the palette's edge while it is equipped */
     tool: AppState["activeTool"]["type"];
+    /** the tool putting the equipped one down leaves: hand on a phone or
+     * tablet, pointer on a laptop or desktop (`restingTool`) */
+    resting: RestingTool;
   }) => {
     const app = useApp();
     const { container } = useExcalidrawContainer();
@@ -463,9 +469,9 @@ export const RadialPalette = React.memo(
     const shown = moving ?? place;
     const collapsed = !moving && !!place?.collapsed;
     const puckRef = useRef<HTMLButtonElement>(null);
-    const equipped = isEquipped(tool) ? tool : null;
+    const equipped = isEquipped(tool, resting) ? tool : null;
     const unequip = () => {
-      app.setActiveTool({ type: "hand" });
+      app.setActiveTool({ type: resting });
       controller.close();
     };
 

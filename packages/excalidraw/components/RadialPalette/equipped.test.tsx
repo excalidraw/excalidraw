@@ -7,20 +7,50 @@ import { API } from "../../tests/helpers/api";
 import { Keyboard } from "../../tests/helpers/ui";
 import { act, render, unmountComponent } from "../../tests/test-utils";
 
-import { CHIP_RADIUS, chipSpot, isEquipped } from "./equipped";
+import { CHIP_RADIUS, chipSpot, isEquipped, restingTool } from "./equipped";
 
 const { h } = window;
 
 const chip = () => queryByTestId(document.body, "radial-palette-equipped");
 
+const laptop = {
+  userAgent: { isMobileDevice: false, platform: "other" as const },
+};
+const phone = {
+  userAgent: { isMobileDevice: true, platform: "ios" as const },
+};
+
+describe("what a hand rests on", () => {
+  it("is the hand on a phone or tablet", () => {
+    expect(restingTool(phone)).toBe("hand");
+  });
+
+  it("is the pointer on a laptop", () => {
+    expect(restingTool(laptop)).toBe("selection");
+  });
+
+  it("is the hand in view mode, which has no pointer to rest on", () => {
+    expect(restingTool(laptop, true)).toBe("hand");
+  });
+});
+
 describe("what is equipped", () => {
-  it("is every tool but the ones a hand rests on", () => {
-    expect(isEquipped("rectangle")).toBe(true);
-    expect(isEquipped("freedraw")).toBe(true);
-    expect(isEquipped("eraser")).toBe(true);
-    expect(isEquipped("hand")).toBe(false);
-    expect(isEquipped("selection")).toBe(false);
-    expect(isEquipped("lasso")).toBe(false);
+  it("on a laptop, every tool but the pointer, the hand included", () => {
+    const resting = restingTool(laptop);
+    expect(isEquipped("rectangle", resting)).toBe(true);
+    expect(isEquipped("freedraw", resting)).toBe(true);
+    expect(isEquipped("eraser", resting)).toBe(true);
+    expect(isEquipped("hand", resting)).toBe(true);
+    expect(isEquipped("lasso", resting)).toBe(true);
+    expect(isEquipped("selection", resting)).toBe(false);
+  });
+
+  it("on a phone, every tool but the hand, the pointer included", () => {
+    const resting = restingTool(phone);
+    expect(isEquipped("rectangle", resting)).toBe(true);
+    expect(isEquipped("selection", resting)).toBe(true);
+    expect(isEquipped("lasso", resting)).toBe(true);
+    expect(isEquipped("hand", resting)).toBe(false);
   });
 });
 
@@ -69,20 +99,27 @@ describe("putting the equipped tool down", () => {
     expect(chip()?.dataset.tool).toBe("rectangle");
   });
 
-  it("x puts it down and picks up the hand", () => {
+  it("x puts it down and picks up the pointer on a laptop", () => {
     act(() => h.app.setActiveTool({ type: "rectangle" }));
     Keyboard.keyPress(KEYS.X);
-    expect(h.state.activeTool.type).toBe("hand");
+    expect(h.state.activeTool.type).toBe("selection");
     expect(chip()).toBeNull();
   });
 
-  it("x puts the pen down too, so x toggles pen and hand", () => {
+  it("x puts the pen down too, so x toggles pen and pointer", () => {
     Keyboard.keyPress(KEYS.X);
     expect(h.state.activeTool.type).toBe("freedraw");
     Keyboard.keyPress(KEYS.X);
-    expect(h.state.activeTool.type).toBe("hand");
+    expect(h.state.activeTool.type).toBe("selection");
     Keyboard.keyPress(KEYS.X);
     expect(h.state.activeTool.type).toBe("freedraw");
+  });
+
+  it("on a laptop the hand is equipped too, and x puts it down", () => {
+    act(() => h.app.setActiveTool({ type: "hand" }));
+    expect(chip()?.dataset.tool).toBe("hand");
+    Keyboard.keyPress(KEYS.X);
+    expect(h.state.activeTool.type).toBe("selection");
   });
 
   it("x puts the laser down in view mode", () => {
@@ -100,10 +137,45 @@ describe("putting the equipped tool down", () => {
     expect(h.state.activeTool.type).toBe("autoshape");
   });
 
-  it("a tap on the chip puts it down and picks up the hand", () => {
+  it("a tap on the chip puts it down and picks up the pointer on a laptop", () => {
     act(() => h.app.setActiveTool({ type: "ellipse" }));
     fireEvent.click(chip()!);
-    expect(h.state.activeTool.type).toBe("hand");
+    expect(h.state.activeTool.type).toBe("selection");
     expect(chip()).toBeNull();
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => {
+      h.app.editorInterface = {
+        ...h.app.editorInterface,
+        userAgent: { isMobileDevice: true, platform: "ios" },
+      };
+    });
+
+    it("the pointer is equipped, so a finger can put it down", () => {
+      act(() => h.app.setActiveTool({ type: "selection" }));
+      expect(chip()?.dataset.tool).toBe("selection");
+      fireEvent.click(chip()!);
+      expect(h.state.activeTool.type).toBe("hand");
+      expect(chip()).toBeNull();
+    });
+
+    it("a tap on a shape's chip puts it down and picks up the hand", () => {
+      act(() => h.app.setActiveTool({ type: "rectangle" }));
+      fireEvent.click(chip()!);
+      expect(h.state.activeTool.type).toBe("hand");
+    });
+
+    it("the lasso is equipped too", () => {
+      act(() => h.app.setActiveTool({ type: "lasso" }));
+      expect(chip()?.dataset.tool).toBe("lasso");
+      Keyboard.keyPress(KEYS.X);
+      expect(h.state.activeTool.type).toBe("hand");
+    });
+
+    it("the hand shows no chip: it is what an empty hand holds", () => {
+      act(() => h.app.setActiveTool({ type: "hand" }));
+      expect(chip()).toBeNull();
+    });
   });
 });
