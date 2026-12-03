@@ -381,4 +381,59 @@ describe("embeddableURLValidator", () => {
       embeddableURLValidator("https://custom.example.com/2", arrayWithGlobal),
     ).toBe(true);
   });
+
+  it("blocks dangerous schemes, userinfo spoofing, and malformed hostnames", () => {
+    const permissiveValidators = [
+      undefined,
+      true,
+      /./,
+      () => true,
+      { allow: [/example\.com/] },
+    ];
+
+    const dangerousUrls = [
+      `${"javascript"}:alert(1)`,
+      `${"javascript"}:alert(1)//https://example.com`,
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:msgbox(1)",
+      "file:///etc/passwd",
+      "ftp://youtube.com/video",
+      "about:blank",
+      "https://youtube.com@evil.com/watch?v=1",
+      "https://user:pass@example.com/embed",
+      "not a url",
+    ];
+
+    for (const validator of permissiveValidators) {
+      for (const url of dangerousUrls) {
+        expect(embeddableURLValidator(url, validator)).toBe(false);
+      }
+    }
+
+    // Reject spoofed subdomains and query-param smuggling on default/hostname validators
+    expect(
+      embeddableURLValidator(
+        "https://youtube.com.evil.com/watch?v=1",
+        undefined,
+      ),
+    ).toBe(false);
+    expect(
+      embeddableURLValidator("https://evil.com/?next=https://youtube.com", [
+        "youtube.com",
+      ]),
+    ).toBe(false);
+
+    // Reject overly broad or malformed hostname rules
+    const badRules = [
+      "*",
+      "*.*",
+      "*.com",
+      "foo.*.com",
+      "https://example.com",
+      "example.com/path",
+      "",
+    ];
+    expect(embeddableURLValidator("https://evil.com", badRules)).toBe(false);
+    expect(embeddableURLValidator("https://localhost", badRules)).toBe(false);
+  });
 });

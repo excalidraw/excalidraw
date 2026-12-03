@@ -217,6 +217,7 @@ import { type ApplyToOptions } from "@excalidraw/history";
 import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
 
 import type {
+  EmbeddableValidator,
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawGenericElement,
@@ -592,6 +593,12 @@ class App extends React.Component<AppProps, AppState> {
    * the validation came from a trusted source (the editor).
    **/
   private embedsValidationStatus: EmbedsValidationStatus = new Map();
+  private embedsValidatedLinks = new Map<
+    ExcalidrawEmbeddableElement["id"],
+    string | null
+  >();
+  private runtimeValidateEmbeddable: EmbeddableValidator | undefined;
+  private hasRuntimeValidateEmbeddable = false;
   /** embeds that have been inserted to DOM (as a perf optim, we don't want to
    * insert to DOM before user initially scrolls to them) */
   private initializedEmbeds = new Set<ExcalidrawIframeLikeElement["id"]>();
@@ -773,6 +780,8 @@ class App extends React.Component<AppProps, AppState> {
       onUserFollow: (cb) => this.onUserFollowEmitter.on(cb),
       onStateChange: this.onStateChange,
       onEvent: this.onEvent,
+      setValidateEmbeddable: this.setValidateEmbeddable,
+      getValidateEmbeddable: this.getValidateEmbeddable,
     };
     return api;
   }
@@ -1710,11 +1719,31 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
+  public getValidateEmbeddable = (): EmbeddableValidator | undefined => {
+    return this.hasRuntimeValidateEmbeddable
+      ? this.runtimeValidateEmbeddable
+      : this.props.validateEmbeddable;
+  };
+
+  public setValidateEmbeddable = (
+    validator: EmbeddableValidator | undefined,
+  ): void => {
+    if (validator === undefined) {
+      this.hasRuntimeValidateEmbeddable = false;
+      this.runtimeValidateEmbeddable = undefined;
+    } else {
+      this.hasRuntimeValidateEmbeddable = true;
+      this.runtimeValidateEmbeddable = validator;
+    }
+    this.updateEmbeddables(true);
+  };
+
   private updateEmbedValidationStatus = (
     element: ExcalidrawEmbeddableElement,
     status: boolean,
   ) => {
     this.embedsValidationStatus.set(element.id, status);
+    this.embedsValidatedLinks.set(element.id, element.link);
     ShapeCache.delete(element);
   };
 
@@ -1723,15 +1752,21 @@ class App extends React.Component<AppProps, AppState> {
 
     let updated = false;
     let activeEmbeddableInvalidated = false;
+    const validator = this.getValidateEmbeddable();
 
     this.scene.getNonDeletedElements().forEach((element) => {
       if (isEmbeddableElement(element)) {
         iframeLikes.add(element.id);
-        if (forceRevalidate || !this.embedsValidationStatus.has(element.id)) {
-          const validated = embeddableURLValidator(
-            element.link,
-            this.props.validateEmbeddable,
-          );
+        const linkChanged =
+          !this.embedsValidatedLinks.has(element.id) ||
+          this.embedsValidatedLinks.get(element.id) !== element.link;
+        if (
+          forceRevalidate ||
+          !this.embedsValidationStatus.has(element.id) ||
+          linkChanged
+        ) {
+          const validated = embeddableURLValidator(element.link, validator);
+          this.embedsValidatedLinks.set(element.id, element.link);
 
           if (
             !this.embedsValidationStatus.has(element.id) ||
@@ -1766,6 +1801,13 @@ class App extends React.Component<AppProps, AppState> {
         this.iFrameRefs.delete(id);
       }
     });
+    this.embedsValidationStatus.forEach((_status, id) => {
+      if (!iframeLikes.has(id)) {
+        this.embedsValidationStatus.delete(id);
+        this.embedsValidatedLinks.delete(id);
+        this.initializedEmbeds.delete(id);
+      }
+    });
   };
 
   private renderEmbeddables() {
@@ -1778,7 +1820,8 @@ class App extends React.Component<AppProps, AppState> {
       .filter(
         (el): el is Ordered<NonDeleted<ExcalidrawIframeLikeElement>> =>
           (isEmbeddableElement(el) &&
-            this.embedsValidationStatus.get(el.id) === true) ||
+            this.embedsValidationStatus.get(el.id) === true &&
+            this.embedsValidatedLinks.get(el.id) === el.link) ||
           isIframeElement(el),
       );
 
@@ -4298,9 +4341,14 @@ class App extends React.Component<AppProps, AppState> {
 
     this.appStateObserver.flush(prevState);
 
-    this.updateEmbeddables(
-      prevProps.validateEmbeddable !== this.props.validateEmbeddable,
-    );
+    const validateEmbeddablePropChanged =
+      prevProps.validateEmbeddable !== this.props.validateEmbeddable;
+    if (validateEmbeddablePropChanged) {
+      this.hasRuntimeValidateEmbeddable = false;
+      this.runtimeValidateEmbeddable = undefined;
+    }
+
+    this.updateEmbeddables(validateEmbeddablePropChanged);
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
@@ -10900,7 +10948,7 @@ class App extends React.Component<AppProps, AppState> {
       const text = textItem.value;
       if (
         text &&
-        embeddableURLValidator(text, this.props.validateEmbeddable) &&
+        embeddableURLValidator(text, this.getValidateEmbeddable()) &&
         (/^(http|https):\/\/[^\s/$.?#].[^\s]*$/.test(text) ||
           getEmbedLink(text)?.type === "video")
       ) {

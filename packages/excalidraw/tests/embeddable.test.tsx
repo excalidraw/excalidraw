@@ -5,11 +5,14 @@ import { Excalidraw, DEFAULT_ALLOWED_EMBED_DOMAINS } from "../index";
 import { API } from "./helpers/api";
 import { Pointer } from "./helpers/ui";
 import {
+  act,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+
+import type { ExcalidrawImperativeAPI } from "../types";
 
 const { h } = window;
 
@@ -152,6 +155,92 @@ describe("embeddables", () => {
       );
       expect(iframes.length).toBe(1);
       expect(iframes[0].getAttribute("src")).toContain("youtube.com/embed/");
+    });
+  });
+
+  it("supports dynamic whitelist updates via excalidrawAPI.setValidateEmbeddable and re-validates on link changes", async () => {
+    let api!: ExcalidrawImperativeAPI;
+    const customUrl = "https://portal.acme.dev/embed/1";
+
+    await render(
+      <Excalidraw
+        viewModeEnabled
+        onExcalidrawAPI={(a) => {
+          if (a) {
+            api = a;
+          }
+        }}
+      />,
+    );
+    await waitFor(() => expect(api).toBeDefined());
+
+    const embed = API.createElement({
+      type: "embeddable",
+      x: 20,
+      y: 20,
+      width: 120,
+      height: 90,
+    });
+    API.setElements([{ ...embed, link: customUrl }]);
+
+    // Initially blocked
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll("iframe.excalidraw__embeddable").length,
+      ).toBe(0);
+    });
+    expect(api.getValidateEmbeddable()).toBeUndefined();
+
+    // Allow via imperative API with regex/domain options
+    const validator = {
+      allow: [/^https:\/\/portal\.acme\.dev\//],
+    };
+    act(() => {
+      api.setValidateEmbeddable(validator);
+    });
+    expect(api.getValidateEmbeddable()).toEqual(validator);
+
+    await waitFor(() => {
+      const iframes = document.querySelectorAll(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframes.length).toBe(1);
+      expect(iframes[0].getAttribute("src")).toBe(customUrl);
+    });
+
+    // Updating the element's link to an unauthorized or dangerous URL re-validates and blocks it
+    act(() => {
+      api.updateScene({
+        elements: [{ ...embed, link: `${"javascript"}:alert(1)` }],
+      });
+    });
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll("iframe.excalidraw__embeddable").length,
+      ).toBe(0);
+    });
+
+    // Restoring a permitted link re-enables it
+    act(() => {
+      api.updateScene({
+        elements: [{ ...embed, link: customUrl }],
+      });
+    });
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll("iframe.excalidraw__embeddable").length,
+      ).toBe(1);
+    });
+
+    // Resetting validator to undefined restores default behavior and blocks customUrl
+    act(() => {
+      api.setValidateEmbeddable(undefined);
+    });
+    expect(api.getValidateEmbeddable()).toBeUndefined();
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll("iframe.excalidraw__embeddable").length,
+      ).toBe(0);
     });
   });
 });
