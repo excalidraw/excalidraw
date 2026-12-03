@@ -11,7 +11,12 @@ import { ProjectName } from "../components/ProjectName";
 import { Toast } from "../components/Toast";
 import { IconButton } from "../components/IconButton";
 import { Tooltip } from "../components/Tooltip";
-import { ExportIcon, questionCircle, saveAs } from "../components/icons";
+import {
+  ExportIcon,
+  LoadIcon,
+  questionCircle,
+  saveAs,
+} from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
 import { isImageFileHandle } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
@@ -394,6 +399,7 @@ export const actionSaveFileToDisk = register({
 export const actionLoadScene = register({
   name: "loadScene",
   label: "buttons.load",
+  icon: LoadIcon,
   trackEvent: { category: "export" },
   predicate: (elements, appState, props, app) => {
     return (

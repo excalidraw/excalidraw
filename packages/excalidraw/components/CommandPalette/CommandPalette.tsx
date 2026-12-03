@@ -342,12 +342,26 @@ function CommandPaletteInner({
         actionLink,
         actionCopyElementLink,
         actionLinkToElement,
+        actionManager.actions.distributeHorizontally,
+        actionManager.actions.distributeVertically,
+        actionManager.actions.addToLibrary,
+        actionManager.actions.selectAllElementsInFrame,
+        actionManager.actions.removeAllElementsFromFrame,
+        actionManager.actions.wrapTextInContainer,
+        actionManager.actions.bindText,
+        actionManager.actions.unbindText,
+        actionManager.actions.copyText,
       ].map((action: Action) =>
         actionToCommand(
           action,
           DEFAULT_CATEGORIES.elements,
           (command, action) => ({
             ...command,
+            // without the context menu's selection, "Add to library" is vague
+            label:
+              action.name === "addToLibrary"
+                ? t("labels.addSelectionToLibrary")
+                : command.label,
             // element commands act on the selection, on top of whatever
             // else the action requires
             predicate: (elements, appState, appProps, app) =>
@@ -378,6 +392,7 @@ function CommandPaletteInner({
       ].map((action) => actionToCommand(action, DEFAULT_CATEGORIES.editor));
 
       const exportCommands: CommandPaletteItem[] = [
+        actionManager.actions.loadScene,
         actionManager.actions.saveToActiveFile,
         actionManager.actions.saveFileToDisk,
         actionManager.actions.copyAsPng,

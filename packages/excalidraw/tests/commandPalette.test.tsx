@@ -144,4 +144,30 @@ describe("command palette", () => {
       ),
     );
   });
+
+  it("lists the file, layout, library and text commands", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const rectangle = API.createElement({ type: "rectangle" });
+    const text = API.createElement({ type: "text" });
+    API.setElements([rectangle, text]);
+    API.setSelectedElements([rectangle, text]);
+
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(
+        expect.arrayContaining([
+          "Open",
+          "Distribute horizontally",
+          "Distribute vertically",
+          "Add selection to library",
+          "Wrap text in a container",
+          "Bind text to the container",
+        ]),
+      ),
+    );
+  });
 });
