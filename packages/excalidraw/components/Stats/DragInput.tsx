@@ -68,6 +68,8 @@ interface StatsDragInputProps<
   /** how many px you need to drag to get 1 unit change */
   sensitivity?: number;
   dragFinishedCallback?: DragFinishedCallbackType;
+  /** shown right after the value, i.e. "%". Not part of the input's value. */
+  unit?: string;
 }
 
 const StatsDragInput = <
@@ -84,6 +86,7 @@ const StatsDragInput = <
   property,
   scene,
   appState,
+  unit,
   sensitivity = 1,
   dragFinishedCallback,
 }: StatsDragInputProps<T, E>) => {
@@ -364,46 +367,56 @@ const StatsDragInput = <
       >
         {icon ? <InlineIcon icon={icon} /> : label}
       </div>
-      <input
-        className="drag-input"
-        autoComplete="off"
-        spellCheck="false"
-        onKeyDown={(event) => {
-          if (editable) {
-            const eventTarget = event.currentTarget;
-            if (
-              eventTarget instanceof ownerWindow.HTMLInputElement &&
-              event.key === KEYS.ENTER
-            ) {
-              handleInputValue(eventTarget.value, elements, appState);
-              app.focusContainer();
+      <div className="drag-input-field">
+        <input
+          className="drag-input"
+          autoComplete="off"
+          spellCheck="false"
+          onKeyDown={(event) => {
+            if (editable) {
+              const eventTarget = event.currentTarget;
+              if (
+                eventTarget instanceof ownerWindow.HTMLInputElement &&
+                event.key === KEYS.ENTER
+              ) {
+                handleInputValue(eventTarget.value, elements, appState);
+                app.focusContainer();
+              }
             }
-          }
-        }}
-        ref={inputRef}
-        value={inputValue}
-        onChange={(event) => {
-          stateRef.current.updatePending = true;
-          setInputValue(event.target.value);
-        }}
-        onFocus={(event) => {
-          event.target.select();
-          stateRef.current.originalElements = elements;
-          stateRef.current.originalAppState = cloneJSON(appState);
-        }}
-        onBlur={(event) => {
-          if (!inputValue) {
-            setInputValue(value.toString());
-          } else if (editable) {
-            handleInputValue(
-              event.target.value,
-              stateRef.current.originalElements,
-              stateRef.current.originalAppState,
-            );
-          }
-        }}
-        disabled={!editable}
-      />
+          }}
+          ref={inputRef}
+          value={inputValue}
+          onChange={(event) => {
+            stateRef.current.updatePending = true;
+            setInputValue(event.target.value);
+          }}
+          onFocus={(event) => {
+            event.target.select();
+            stateRef.current.originalElements = elements;
+            stateRef.current.originalAppState = cloneJSON(appState);
+          }}
+          onBlur={(event) => {
+            if (!inputValue) {
+              setInputValue(value.toString());
+            } else if (editable) {
+              handleInputValue(
+                event.target.value,
+                stateRef.current.originalElements,
+                stateRef.current.originalAppState,
+              );
+            }
+          }}
+          disabled={!editable}
+        />
+        {unit && value !== "Mixed" && (
+          // laid over the input: the (hidden) value pushes the unit past the
+          // input's own text
+          <div className="drag-input-unit" aria-hidden="true">
+            <span>{inputValue}</span>
+            {unit}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

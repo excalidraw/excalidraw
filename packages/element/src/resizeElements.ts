@@ -20,6 +20,7 @@ import type { GlobalPoint } from "@excalidraw/math";
 import type { Mutable } from "@excalidraw/common/utility-types";
 
 import {
+  flipBindingsToElement,
   getArrowLocalFixedPoints,
   unbindBindingElement,
   updateBoundElements,
@@ -49,12 +50,14 @@ import {
   getApproxMinLineHeight,
 } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
+import { flipEllipseArc } from "./ellipseArc";
 
 import {
   isArrowElement,
   isBindingElement,
   isBoundToContainer,
   isElbowArrow,
+  isEllipseArcElement,
   isFrameLikeElement,
   isFreeDrawElement,
   isImageElement,
@@ -89,6 +92,7 @@ import type {
   ExcalidrawImageElement,
   ElementsMap,
   ExcalidrawElbowArrowElement,
+  ExcalidrawEllipseElement,
   ExcalidrawArrowElement,
 } from "./types";
 import type { ElementUpdate } from "./mutateElement";
@@ -954,6 +958,13 @@ export const resizeSingleElement = (
       ...rescaledPoints,
     };
 
+    if (origElement.type === "ellipse" && origElement.arc) {
+      updates = {
+        ...updates,
+        arc: flipEllipseArc(origElement.arc, nextWidth < 0, nextHeight < 0),
+      } as ElementUpdate<ExcalidrawEllipseElement>;
+    }
+
     if (isBindingElement(latestElement)) {
       if (latestElement.startBinding) {
         updates = {
@@ -1010,6 +1021,15 @@ export const resizeSingleElement = (
       );
     }
 
+    if (isEllipseArcElement(latestElement)) {
+      flipBindingsToElement(
+        latestElement,
+        nextWidth < 0,
+        nextHeight < 0,
+        scene,
+        originalElementsMap,
+      );
+    }
     updateBoundElements(latestElement, scene, { renderEnvironment });
   }
 };
@@ -1434,6 +1454,7 @@ export const resizeMultipleElements = (
         startBinding?: ExcalidrawElbowArrowElement["startBinding"];
         endBinding?: ExcalidrawElbowArrowElement["endBinding"];
         fixedSegments?: ExcalidrawElbowArrowElement["fixedSegments"];
+        arc?: ExcalidrawEllipseElement["arc"];
       };
     }[] = [];
 
@@ -1473,6 +1494,11 @@ export const resizeMultipleElements = (
         angle,
         ...rescaledPoints,
       };
+
+      if (orig.type === "ellipse" && orig.arc) {
+        // also when not flipped: dragging back across undoes an earlier flip
+        update.arc = flipEllipseArc(orig.arc, flipByX, flipByY);
+      }
 
       if (isElbowArrow(orig)) {
         // Mirror fixed point binding for elbow arrows
@@ -1582,6 +1608,15 @@ export const resizeMultipleElements = (
           renderEnvironment,
         });
       } else {
+        if (isEllipseArcElement(element)) {
+          flipBindingsToElement(
+            element,
+            flipByX,
+            flipByY,
+            scene,
+            originalElementsMap,
+          );
+        }
         updateBoundElements(element, scene, {
           simultaneouslyUpdated: elementsToUpdate,
           renderEnvironment,

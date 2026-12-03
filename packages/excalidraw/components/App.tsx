@@ -131,6 +131,7 @@ import {
   isMagicFrameElement,
   isTextBindableContainer,
   isElbowArrow,
+  isEllipseArcElement,
   isBindableElement,
   isTextElement,
   isStickyNoteElement,
@@ -6081,9 +6082,24 @@ class App extends React.Component<AppProps, AppState> {
       this.state.selectedElementIds[element.id] &&
       hasBoundingBox([element], this.state, this.editorInterface)
     ) {
-      // if hitting the bounding box, return early
-      // but if not, we should check for other cases as well (e.g. frame name)
-      if (
+      // An ellipse's wedge is hit on the wedge only (filled or not): its box
+      // is the whole ellipse's, which the other wedges of a pie share.
+      if (isEllipseArcElement(element)) {
+        if (
+          hitElementItself({
+            point: pointFrom(x, y),
+            element,
+            threshold: this.getElementHitThreshold(element),
+            elementsMap: this.scene.getNonDeletedElementsMap(),
+            overrideShouldTestInside: true,
+          })
+        ) {
+          return true;
+        }
+        // (its label, which can reach outside of it, is checked below)
+      } else if (
+        // if hitting the bounding box, return early
+        // but if not, we should check for other cases as well (e.g. frame name)
         hitElementBoundingBox(
           pointFrom(x, y),
           element,

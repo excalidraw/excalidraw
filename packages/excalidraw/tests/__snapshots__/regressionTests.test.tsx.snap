@@ -1611,6 +1611,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -2806,6 +2807,7 @@ exports[`regression tests > can drag element that covers another element, while 
         "id6": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -4963,6 +4965,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -5235,6 +5238,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -5697,6 +5701,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -6383,6 +6388,7 @@ exports[`regression tests > drags selected elements from point inside common bou
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -6746,6 +6752,7 @@ exports[`regression tests > draw every type of shape > [end of test] undo stack 
         "id6": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -7511,6 +7518,7 @@ exports[`regression tests > given a group of selected elements with an element t
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -7863,6 +7871,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "#ffc9c9",
             "boundElements": null,
             "created": 1,
@@ -9002,6 +9011,7 @@ exports[`regression tests > key 4 selects ellipse tool > [end of test] undo stac
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -10602,6 +10612,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] undo stac
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -14728,6 +14739,7 @@ exports[`regression tests > switches from group of selected elements to another 
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -15085,6 +15097,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,

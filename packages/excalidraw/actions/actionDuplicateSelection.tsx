@@ -13,7 +13,11 @@ import { getSelectedElements } from "@excalidraw/element";
 
 import { syncMovedIndices } from "@excalidraw/element";
 
-import { duplicateElements } from "@excalidraw/element";
+import {
+  duplicateElements,
+  isEllipseArcElement,
+  normalizeEllipseArc,
+} from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -59,6 +63,14 @@ export const actionDuplicateSelection = register({
       }
     }
 
+    // A wedge of an ellipse selected on its own is duplicated as the next
+    // slice of its pie: in place, starting where the wedge ends.
+    const selectedElements = getSelectedElements(elements, appState);
+    const pieSlice =
+      selectedElements.length === 1 && isEllipseArcElement(selectedElements[0])
+        ? selectedElements[0]
+        : null;
+
     const duplication = duplicateElements({
       type: "in-place",
       elements,
@@ -73,10 +85,22 @@ export const actionDuplicateSelection = register({
       overrides: ({ origElement, origIdToDuplicateId }) => {
         const duplicateFrameId =
           origElement.frameId && origIdToDuplicateId.get(origElement.frameId);
+        const frameId = duplicateFrameId ?? origElement.frameId;
+        if (pieSlice) {
+          return origElement.id === pieSlice.id
+            ? {
+                frameId,
+                arc: normalizeEllipseArc({
+                  start: pieSlice.arc.start + pieSlice.arc.sweep,
+                  sweep: pieSlice.arc.sweep,
+                }),
+              }
+            : { frameId };
+        }
         return {
           x: origElement.x + DEFAULT_GRID_SIZE / 2,
           y: origElement.y + DEFAULT_GRID_SIZE / 2,
-          frameId: duplicateFrameId ?? origElement.frameId,
+          frameId,
         };
       },
     });
