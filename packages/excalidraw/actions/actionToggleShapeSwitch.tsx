@@ -1,7 +1,5 @@
 import { CaptureUpdateAction } from "@excalidraw/history";
 
-import type { ExcalidrawElement } from "@excalidraw/element/types";
-
 import {
   getConversionTypeFromElements,
   convertElementTypePopupAtom,
@@ -30,6 +28,7 @@ export const actionToggleShapeSwitch = register({
     };
   },
   checked: (appState) => appState.gridModeEnabled,
-  predicate: (elements, appState, props) =>
-    getConversionTypeFromElements(elements as ExcalidrawElement[]) !== null,
+  predicate: (elements, appState, _, app) =>
+    getConversionTypeFromElements(app.scene.getSelectedElements(appState)) !==
+    null,
 });

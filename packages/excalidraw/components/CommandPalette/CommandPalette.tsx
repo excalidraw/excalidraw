@@ -348,15 +348,12 @@ function CommandPaletteInner({
           DEFAULT_CATEGORIES.elements,
           (command, action) => ({
             ...command,
-            predicate: action.predicate
-              ? action.predicate
-              : (elements, appState, appProps, app) => {
-                  const selectedElements = getSelectedElements(
-                    elements,
-                    appState,
-                  );
-                  return selectedElements.length > 0;
-                },
+            // element commands act on the selection, on top of whatever
+            // else the action requires
+            predicate: (elements, appState, appProps, app) =>
+              getSelectedElements(elements, appState).length > 0 &&
+              (!action.predicate ||
+                action.predicate(elements, appState, appProps, app)),
           }),
         ),
       );
@@ -460,6 +457,7 @@ function CommandPaletteInner({
           label: t("labels.shapeSwitch"),
           category: DEFAULT_CATEGORIES.elements,
           icon: boltIcon,
+          predicate: actionToggleShapeSwitch.predicate,
           perform: () => {
             actionManager.executeAction(actionToggleShapeSwitch);
           },

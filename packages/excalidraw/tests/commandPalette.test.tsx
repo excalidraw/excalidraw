@@ -23,6 +23,11 @@ const getCommandItem = (label: string) =>
     (item) => item.querySelector(".name")?.textContent === label,
   );
 
+const getCommandNames = () =>
+  Array.from(document.querySelectorAll(".command-item .name")).map(
+    (name) => name.textContent,
+  );
+
 const runCommand = async (label: string) => {
   await waitFor(() => expect(getCommandItem(label)).toBeDefined());
   fireEvent.click(getCommandItem(label)!);
@@ -105,6 +110,38 @@ describe("command palette", () => {
       expect(
         document.body.classList.contains("excalidraw-animations-disabled"),
       ).toBe(false),
+    );
+  });
+
+  it("lists selection commands only when something is selected", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.setElements([rectangle]);
+    const selectionCommands = [
+      "Zoom to selection",
+      "Zoom to fit in viewport",
+      "Switch shape",
+    ];
+
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandNames()).toContain("Dark mode"));
+    for (const label of selectionCommands) {
+      expect(getCommandNames()).not.toContain(label);
+    }
+
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+    API.setSelectedElements([rectangle]);
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(
+        expect.arrayContaining(selectionCommands),
+      ),
     );
   });
 });
