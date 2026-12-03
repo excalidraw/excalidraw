@@ -1,4 +1,5 @@
 import React from "react";
+import { vi } from "vitest";
 
 import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
 
@@ -243,5 +244,32 @@ describe("command palette", () => {
     await waitFor(() =>
       expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
     );
+  });
+
+  it("doesn't run a command which became unavailable while open", async () => {
+    const perform = vi.fn();
+    let available = true;
+    await render(
+      <Excalidraw>
+        <CommandPalette
+          customCommandPaletteItems={[
+            {
+              label: "Custom command",
+              category: "App",
+              predicate: () => available,
+              perform,
+            },
+          ]}
+        />
+      </Excalidraw>,
+    );
+
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandItem("Custom command")).toBeDefined());
+    // e.g. a collaborator deleted the selected element
+    available = false;
+    fireEvent.click(getCommandItem("Custom command")!);
+    await waitFor(() => expect(h.state.openDialog).toBe(null));
+    expect(perform).not.toHaveBeenCalled();
   });
 });

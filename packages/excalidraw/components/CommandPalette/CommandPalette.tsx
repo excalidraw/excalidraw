@@ -681,6 +681,26 @@ function CommandPaletteInner({
     setCommandSearch("");
   };
 
+  const isCommandAvailable = useStableCallback(
+    (
+      command: CommandPaletteItem,
+      appState: UIAppState | AppState = uiAppState,
+    ) => {
+      if (command.viewMode === false && appState.viewModeEnabled) {
+        return false;
+      }
+
+      return typeof command.predicate === "function"
+        ? command.predicate(
+            app.scene.getNonDeletedElements(),
+            appState as AppState,
+            appProps,
+            app,
+          )
+        : command.predicate === undefined || command.predicate;
+    },
+  );
+
   const executeCommand = (
     command: CommandPaletteItem,
     event: React.MouseEvent | React.KeyboardEvent | KeyboardEvent,
@@ -691,8 +711,12 @@ function CommandPaletteInner({
       document.body.classList.add("excalidraw-animations-disabled");
       closeCommandPalette(() => {
         try {
-          command.perform({ actionManager, event });
-          setLastUsedId(getCommandId(command));
+          // the scene may have changed while the palette was open
+          // (e.g. a collaborator deleted the selected element)
+          if (isCommandAvailable(command, app.state)) {
+            command.perform({ actionManager, event });
+            setLastUsedId(getCommandId(command));
+          }
         } finally {
           requestAnimationFrame(() => {
             document.body.classList.remove("excalidraw-animations-disabled");
@@ -701,23 +725,6 @@ function CommandPaletteInner({
       });
     }
   };
-
-  const isCommandAvailable = useStableCallback(
-    (command: CommandPaletteItem) => {
-      if (command.viewMode === false && uiAppState.viewModeEnabled) {
-        return false;
-      }
-
-      return typeof command.predicate === "function"
-        ? command.predicate(
-            app.scene.getNonDeletedElements(),
-            uiAppState as AppState,
-            appProps,
-            app,
-          )
-        : command.predicate === undefined || command.predicate;
-    },
-  );
 
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     const ignoreAlphanumerics =
@@ -864,12 +871,12 @@ function CommandPaletteInner({
       commandSearch?.length > 1
         ? [
             ...allCommands
-              .filter(isCommandAvailable)
+              .filter((command) => isCommandAvailable(command))
               .sort((a, b) => a.order - b.order),
             ...libraryCommands,
           ]
         : allCommands
-            .filter(isCommandAvailable)
+            .filter((command) => isCommandAvailable(command))
             .sort((a, b) => a.order - b.order);
 
     const showLastUsed =
