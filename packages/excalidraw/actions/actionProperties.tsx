@@ -13,7 +13,6 @@ import {
   STROKE_WIDTH_KEYS,
   VERTICAL_ALIGN,
   KEYS,
-  randomInteger,
   arrayToMap,
   getFontFamilyString,
   getLineHeight,
@@ -785,7 +784,6 @@ export const actionChangeSloppiness = register<ExcalidrawElement["roughness"]>({
     return {
       elements: changeProperty(elements, appState, (el) =>
         newElementWith(el, {
-          seed: randomInteger(),
           roughness: value,
         }),
       ),
