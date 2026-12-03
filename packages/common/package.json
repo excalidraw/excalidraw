@@ -78,7 +78,6 @@
     "@excalidraw/math": "workspace:*",
     "es6-promise-pool": "2.5.0",
     "nanoid": "3.3.8",
-    "roughjs": "4.6.4",
     "tinycolor2": "1.6.0"
   },
   "devDependencies": {

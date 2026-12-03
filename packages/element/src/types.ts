@@ -24,7 +24,7 @@ import type {
   ValueOf,
 } from "@excalidraw/common/utility-types";
 
-import type { Drawable } from "roughjs/bin/core";
+import type { Drawable } from "@excalidraw/sloppy";
 
 import type { LinearElementEditor } from "./linearElementEditor";
 import type { RenderEnvironment } from "./renderEnvironment";

@@ -1,5 +1,5 @@
 import React from "react";
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import * as Element from "@excalidraw/element";
 import {

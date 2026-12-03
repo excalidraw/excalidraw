@@ -90,10 +90,9 @@
     "@excalidraw/common": "workspace:*",
     "@excalidraw/fractional-indexing": "workspace:*",
     "@excalidraw/math": "workspace:*",
+    "@excalidraw/sloppy": "workspace:*",
     "lodash.throttle": "4.1.1",
-    "perfect-freehand": "1.2.0",
-    "points-on-curve": "0.2.0",
-    "roughjs": "4.6.4"
+    "perfect-freehand": "1.2.0"
   },
   "devDependencies": {
     "@excalidraw/laser-pointer": "workspace:*",

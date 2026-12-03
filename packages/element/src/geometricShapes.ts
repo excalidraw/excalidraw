@@ -11,7 +11,6 @@
  * also included in this file are methods for converting an Excalidraw element or a Drawable from roughjs
  * to pure shapes
  */
-import { pointsOnBezierCurves } from "points-on-curve";
 
 import { invariant } from "@excalidraw/common";
 import {
@@ -32,9 +31,12 @@ import {
   vectorScale,
   type GlobalPoint,
   type LocalPoint,
+  pointsOnBezierCurves,
 } from "@excalidraw/math";
 
 import type { Curve, LineSegment, Polygon, Radians } from "@excalidraw/math";
+
+import type { Drawable, Op } from "@excalidraw/sloppy";
 
 import type {
   ExcalidrawBindableElement,
@@ -51,8 +53,6 @@ import type {
   ExcalidrawStickyNoteElement,
   ExcalidrawTextElement,
 } from "./types";
-
-import type { Drawable, Op } from "roughjs/bin/core";
 
 // a polyline (made up term here) is a line consisting of other line segments
 // this corresponds to a straight line element in the editor but it could also
