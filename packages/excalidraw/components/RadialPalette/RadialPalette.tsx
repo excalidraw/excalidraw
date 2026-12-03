@@ -104,12 +104,12 @@ import type {
   RadialTool,
 } from "./radialPaletteController";
 
-type Icon = React.ReactElement<React.SVGProps<SVGSVGElement>>;
+export type Icon = React.ReactElement<React.SVGProps<SVGSVGElement>>;
 
 /** an icon as a square of `--control-icon-size` centered on `x, y` */
 /** puts an icon in its segment: a bare svg takes the place itself, anything
  * else (a host's component, say) fills a placed svg around it */
-const placeIcon = (icon: Icon, x: number, y: number) => {
+export const placeIcon = (icon: Icon, x: number, y: number) => {
   const place = {
     x: x - 9,
     y: y - 9,
@@ -124,7 +124,7 @@ const placeIcon = (icon: Icon, x: number, y: number) => {
   );
 };
 
-const TOOL_ICONS: Record<RadialTool, Icon> = {
+export const TOOL_ICONS: Record<RadialTool, Icon> = {
   selection: SelectionIcon,
   hand: handIcon,
   rectangle: RectangleIcon,

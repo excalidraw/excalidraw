@@ -497,3 +497,77 @@
     fill: var(--control-surface-hover);
   }
 }
+
+// the corner fan a host's dock holds open while a press traces it
+// (cornerFan.ts): the groups round the dock, then the open group's items
+.excalidraw {
+  .RadialFan {
+    position: absolute;
+    inset: 0;
+    z-index: var(--zIndex-ui-context-menu);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: var(--control-font);
+  }
+
+  .RadialFan__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .RadialFan__cell path {
+    fill: var(--control-surface);
+    stroke: var(--control-rule);
+    stroke-width: var(--control-rule-width);
+    transition: fill var(--control-motion-duration) var(--control-motion-easing);
+  }
+
+  .RadialFan__cell--open path {
+    fill: var(--control-surface-hover);
+  }
+
+  .RadialFan__cell--over path {
+    fill: var(--control-surface-active);
+    stroke: var(--control-accent);
+    stroke-width: var(--control-active-width);
+  }
+
+  // the group under the trace grows into its items
+  .RadialFan__items {
+    animation: RadialFan-grow var(--control-motion-duration)
+      var(--control-motion-easing);
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  @keyframes RadialFan-grow {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .RadialFan__label {
+    fill: var(--control-text);
+    font-size: var(--control-label-size);
+    text-anchor: middle;
+    dominant-baseline: middle;
+  }
+
+  .RadialFan__swatch {
+    stroke: var(--control-rule);
+    stroke-width: var(--control-rule-width);
+  }
+
+  .RadialFan__trace {
+    stroke: var(--control-accent);
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0.6;
+  }
+}

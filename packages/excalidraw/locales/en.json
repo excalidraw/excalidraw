@@ -757,6 +757,9 @@
     "placeholder": "Quick search"
   },
   "radialPalette": {
+    "tools": "Tools",
+    "pens": "Pens",
+    "colors": "Colors",
     "open": "Palette",
     "expand": "Show the palette",
     "menu": "Menu",
