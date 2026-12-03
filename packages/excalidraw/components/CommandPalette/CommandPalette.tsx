@@ -84,7 +84,15 @@ import type { ShortcutName } from "../../actions/shortcuts";
 import type { TranslationKeys } from "../../i18n";
 import type { Action } from "../../actions/types";
 
-const lastUsedPaletteItem = atom<CommandPaletteItem | null>(null);
+const lastUsedPaletteItemIdAtom = atom<string | null>(null);
+
+const getCommandId = (command: CommandPaletteItem) =>
+  command.id ?? command.label;
+
+const isSameCommand = (
+  a: CommandPaletteItem | null,
+  b: CommandPaletteItem | null,
+) => !!a && !!b && getCommandId(a) === getCommandId(b);
 
 const getCategoryOrder = (category: string) => {
   switch (category) {
@@ -198,7 +206,7 @@ function CommandPaletteInner({
   const appProps = useAppProps();
   const actionManager = useExcalidrawActionManager();
 
-  const [lastUsed, setLastUsed] = useAtom(lastUsedPaletteItem);
+  const [lastUsedId, setLastUsedId] = useAtom(lastUsedPaletteItemIdAtom);
   const [allCommands, setAllCommands] = useState<
     MarkRequired<CommandPaletteItem, "haystack" | "order">[] | null
   >(null);
@@ -220,6 +228,7 @@ function CommandPaletteInner({
             !!libraryItem.name,
         )
         .map((libraryItem) => ({
+          id: libraryItem.id,
           label: libraryItem.name,
           icon: (
             <LibraryItemIcon
@@ -283,6 +292,7 @@ function CommandPaletteInner({
       ) => CommandPaletteItem,
     ): CommandPaletteItem => {
       const command: CommandPaletteItem = {
+        id: action.name,
         label: getActionLabel(action),
         icon: getActionIcon(action),
         category,
@@ -381,6 +391,7 @@ function CommandPaletteInner({
         ...elementsCommands,
         ...editorCommands,
         {
+          id: actionClearCanvas.name,
           label: getActionLabel(actionClearCanvas),
           icon: getActionIcon(actionClearCanvas),
           shortcut: getShortcutFromShortcutName(
@@ -613,22 +624,18 @@ function CommandPaletteInner({
       });
 
       setAllCommands(allCommands);
-      setLastUsed(
-        [...allCommands, ...libraryCommands].find(
-          (command) => command.label === lastUsed?.label,
-        ) ?? null,
-      );
     }
-  }, [
-    stableDeps,
-    app,
-    actionManager,
-    setAllCommands,
-    lastUsed?.label,
-    setLastUsed,
-    setAppState,
-    libraryCommands,
-  ]);
+  }, [stableDeps, app, actionManager, setAllCommands, setAppState]);
+
+  // looked up by id so that commands whose label flips with state
+  // (e.g. "Dark mode" ↔ "Light mode") stay the last used one
+  const lastUsed = useMemo(
+    () =>
+      [...(allCommands ?? []), ...libraryCommands].find(
+        (command) => getCommandId(command) === lastUsedId,
+      ) ?? null,
+    [lastUsedId, allCommands, libraryCommands],
+  );
 
   const [commandSearch, setCommandSearch] = useState("");
   const [currentCommand, setCurrentCommand] =
@@ -657,7 +664,7 @@ function CommandPaletteInner({
       document.body.classList.add("excalidraw-animations-disabled");
       closeCommandPalette(() => {
         command.perform({ actionManager, event });
-        setLastUsed(command);
+        setLastUsedId(getCommandId(command));
 
         requestAnimationFrame(() => {
           document.body.classList.remove("excalidraw-animations-disabled");
@@ -704,8 +711,8 @@ function CommandPaletteInner({
 
     if (event.key === KEYS.ARROW_UP) {
       event.preventDefault();
-      const index = matchingCommands.findIndex(
-        (item) => item.label === currentCommand?.label,
+      const index = matchingCommands.findIndex((item) =>
+        isSameCommand(item, currentCommand),
       );
 
       if (shouldConsiderLastUsed) {
@@ -744,8 +751,8 @@ function CommandPaletteInner({
 
     if (event.key === KEYS.ARROW_DOWN) {
       event.preventDefault();
-      const index = matchingCommands.findIndex(
-        (item) => item.label === currentCommand?.label,
+      const index = matchingCommands.findIndex((item) =>
+        isSameCommand(item, currentCommand),
       );
 
       if (shouldConsiderLastUsed) {
@@ -843,9 +850,7 @@ function CommandPaletteInner({
       setCommandsByCategory(
         getNextCommandsByCategory(
           showLastUsed
-            ? matchingCommands.filter(
-                (command) => command.label !== lastUsed?.label,
-              )
+            ? matchingCommands.filter((command) => command !== lastUsed)
             : matchingCommands,
         ),
       );
@@ -922,7 +927,7 @@ function CommandPaletteInner({
             </div>
             <CommandItem
               command={lastUsed}
-              isSelected={lastUsed.label === currentCommand?.label}
+              isSelected={isSameCommand(lastUsed, currentCommand)}
               onClick={(event) => executeCommand(lastUsed, event)}
               disabled={!isCommandAvailable(lastUsed)}
               onMouseMove={() => setCurrentCommand(lastUsed)}
@@ -939,9 +944,9 @@ function CommandPaletteInner({
                 <div className="command-category-title">{category}</div>
                 {commandsByCategory[category].map((command) => (
                   <CommandItem
-                    key={command.label}
+                    key={getCommandId(command)}
                     command={command}
-                    isSelected={command.label === currentCommand?.label}
+                    isSelected={isSameCommand(command, currentCommand)}
                     onClick={(event) => executeCommand(command, event)}
                     onMouseMove={() => setCurrentCommand(command)}
                     showShortcut={app.editorInterface.formFactor !== "phone"}
