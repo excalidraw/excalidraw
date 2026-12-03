@@ -1,10 +1,10 @@
 import { KEYS, THEME } from "@excalidraw/common";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement, Theme } from "@excalidraw/element/types";
 
-import { useEditorInterface } from "../components/App";
+import { useEditorInterface } from "../components/App.context";
 import { CheckboxItem } from "../components/CheckboxItem";
 import { DarkModeToggle } from "../components/DarkModeToggle";
 import { ProjectName } from "../components/ProjectName";
@@ -280,6 +280,7 @@ export const actionSaveToActiveFile = register({
             exportedDataPromise,
             previousFileHandle,
             filename,
+            app.fonts.instance.fontResolvers,
           )
         : await saveAsJSON({
             data: exportedDataPromise,
@@ -410,6 +411,7 @@ export const actionLoadScene = register({
         elements: loadedElements,
         appState: loadedAppState,
         files,
+        loadFonts: true,
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       };
     } catch (error: any) {
