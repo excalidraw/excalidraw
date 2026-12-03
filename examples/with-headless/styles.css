@@ -88,8 +88,7 @@ body,
 
 .bar.palette-trigger {
   top: 12px;
-  right: 12px;
-  left: auto;
+  left: 12px;
   transform: none;
   padding: 4px 8px;
   cursor: pointer;
@@ -189,4 +188,189 @@ body,
   color: #888;
   font: inherit;
   font-size: 12px;
+}
+
+/* properties panel: the default UI's controls, recomposed */
+
+.panel.properties {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  z-index: var(--zIndex-layerUI);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100% - 128px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  font: 13px system-ui, sans-serif;
+  --default-button-size: 2rem;
+}
+
+.panel fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel fieldset .buttonList + .buttonList {
+  margin-top: 8px;
+}
+
+.panel legend,
+.panel h3 {
+  margin: 0 0 4px;
+  padding: 0;
+  color: #888;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.panel .presets {
+  display: flex;
+  gap: 4px;
+}
+
+.panel .presets button {
+  flex: 1;
+  padding: 4px 0;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.panel .presets button[aria-pressed="true"] {
+  border-color: #333;
+}
+
+/* onboarding hints */
+
+.onboarding {
+  position: absolute;
+  inset: 0;
+  z-index: var(--zIndex-layerUI);
+  pointer-events: none;
+  --stock: #6965db;
+  --custom: #e8590c;
+  --override: #2f9e44;
+}
+
+.onboarding svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.onboarding path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.onboarding path.stock {
+  stroke: var(--stock);
+}
+
+.onboarding path.custom {
+  stroke: var(--custom);
+}
+
+.onboarding path.override {
+  stroke: var(--override);
+}
+
+.onboarding .label {
+  position: absolute;
+  width: max-content;
+  padding: 4px;
+}
+
+.onboarding .title {
+  max-width: 220px;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.onboarding .stock .title,
+.onboarding li.stock::before {
+  color: var(--stock);
+}
+
+.onboarding .custom .title,
+.onboarding li.custom::before {
+  color: var(--custom);
+}
+
+.onboarding .override .title,
+.onboarding li.override::before {
+  color: var(--override);
+}
+
+.onboarding .label.center {
+  text-align: center;
+}
+
+.onboarding .label.end {
+  text-align: end;
+}
+
+.onboarding .label.center .title {
+  margin-inline: auto;
+}
+
+.onboarding .label.end .title {
+  margin-inline-start: auto;
+}
+
+.onboarding code {
+  white-space: nowrap;
+  color: #888;
+  font-size: 11px;
+}
+
+.onboarding .legend {
+  position: absolute;
+  top: 50%;
+  /* left of center: clear of the properties panel's hints */
+  left: calc(50% - 100px);
+  transform: translate(-50%, -50%);
+  width: 300px;
+  color: #888;
+  font: 13px system-ui, sans-serif;
+  text-align: center;
+}
+
+.onboarding .legend .excalifont {
+  margin-bottom: 12px;
+  color: #555;
+  font-size: 28px;
+}
+
+.onboarding .legend ul {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+
+.onboarding .legend li::before {
+  content: "\25CF";
+  margin-inline-end: 8px;
+}
+
+/* like the default UI's hints: no room for them on small screens */
+@media (max-width: 1100px), (max-height: 700px) {
+  .onboarding {
+    display: none;
+  }
 }
