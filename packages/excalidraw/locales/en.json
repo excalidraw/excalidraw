@@ -269,7 +269,8 @@
     "objectsSnapMode": "Snap to objects",
     "exitZenMode": "Exit zen mode",
     "cancel": "Cancel",
-    "saveLibNames": "Save name(s) and exit",
+    "saveLibNames": "Save names and exit",
+    "saveLibNames_one": "Save name and exit",
     "clear": "Clear",
     "remove": "Remove",
     "embed": "Toggle embedding",
@@ -292,12 +293,14 @@
     "collabStopOverridePrompt": "Stopping the session will overwrite your previous, locally stored drawing. Are you sure?\n\n(If you want to keep your local drawing, simply close the browser tab instead.)",
     "errorAddingToLibrary": "Couldn't add item to the library",
     "errorRemovingFromLibrary": "Couldn't remove item from the library",
-    "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
+    "confirmAddLibrary": "This will add {{numShapes}} shapes to your library. Are you sure?",
+    "confirmAddLibrary_one": "This will add {{numShapes}} shape to your library. Are you sure?",
     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
     "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
     "resetLibrary": "This will clear your library. Are you sure?",
-    "removeItemsFromsLibrary": "Delete {{count}} item(s) from library?",
+    "removeItemsFromsLibrary": "Delete {{count}} items from library?",
+    "removeItemsFromsLibrary_one": "Delete {{count}} item from library?",
     "invalidEncryptionKey": "Encryption key must be of 22 characters. Live collaboration is disabled.",
     "collabOfflineWarning": "No internet connection available.\nYour changes will not be saved!",
     "localStorageQuotaExceeded": "Browser storage quota exceeded. Changes will not be saved."
@@ -450,7 +453,8 @@
   },
   "progressDialog": {
     "title": "Saving",
-    "defaultMessage": "Preparing to save..."
+    "defaultMessage": "Preparing to save...",
+    "loadingImages": "Loading images ({{loaded}}/{{total}})..."
   },
   "exportDialog": {
     "disk_title": "Save to disk",
