@@ -86,6 +86,10 @@ export const SearchMenu = () => {
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  // one debounced search per editor, so cancelling it on close can't drop a
+  // search that's still pending in another editor on the same page
+  const handleSearch = useMemo(() => debounce(runSearch, SEARCH_DEBOUNCE), []);
+
   const [inputValue, setInputValue] = useAtom(searchQueryAtom);
   const searchQuery = inputValue.trim() as SearchQuery;
 
@@ -139,6 +143,7 @@ export const SearchMenu = () => {
     setAppState,
     setFocusIndex,
     lastSceneNonceRef,
+    handleSearch,
   ]);
 
   const goToNextItem = () => {
@@ -267,7 +272,7 @@ export const SearchMenu = () => {
       });
       setIsSearching(false);
     };
-  }, [setAppState, setFocusIndex]);
+  }, [handleSearch, setAppState, setFocusIndex]);
 
   const stableState = useStable({
     goToNextItem,
@@ -792,99 +797,95 @@ const escapeSpecialCharacters = (string: string) => {
   return string.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 };
 
-const handleSearch = debounce(
-  (
-    searchQuery: SearchQuery,
-    app: AppClassProperties,
-    cb: (matchItems: SearchMatchItem[], focusIndex: number | null) => void,
-  ) => {
-    if (!searchQuery || searchQuery === "") {
-      cb([], null);
-      return;
-    }
+const runSearch = (
+  searchQuery: SearchQuery,
+  app: AppClassProperties,
+  cb: (matchItems: SearchMatchItem[], focusIndex: number | null) => void,
+) => {
+  if (!searchQuery || searchQuery === "") {
+    cb([], null);
+    return;
+  }
 
-    const elements = app.scene.getNonDeletedElements();
-    const texts = elements.filter((el) =>
-      isTextElement(el),
-    ) as ExcalidrawTextElement[];
+  const elements = app.scene.getNonDeletedElements();
+  const texts = elements.filter((el) =>
+    isTextElement(el),
+  ) as ExcalidrawTextElement[];
 
-    const frames = elements.filter((el) =>
-      isFrameLikeElement(el),
-    ) as ExcalidrawFrameLikeElement[];
+  const frames = elements.filter((el) =>
+    isFrameLikeElement(el),
+  ) as ExcalidrawFrameLikeElement[];
 
-    texts.sort((a, b) => a.y - b.y);
-    frames.sort((a, b) => a.y - b.y);
+  texts.sort((a, b) => a.y - b.y);
+  frames.sort((a, b) => a.y - b.y);
 
-    const textMatches: SearchMatchItem[] = [];
+  const textMatches: SearchMatchItem[] = [];
 
-    const regex = new RegExp(escapeSpecialCharacters(searchQuery), "gi");
+  const regex = new RegExp(escapeSpecialCharacters(searchQuery), "gi");
 
-    for (const textEl of texts) {
-      let match = null;
-      const text = textEl.originalText;
+  for (const textEl of texts) {
+    let match = null;
+    const text = textEl.originalText;
 
-      while ((match = regex.exec(text)) !== null) {
-        const preview = getMatchPreview(text, match.index, searchQuery);
-        const matchedLines = getMatchedLines(
-          textEl,
+    while ((match = regex.exec(text)) !== null) {
+      const preview = getMatchPreview(text, match.index, searchQuery);
+      const matchedLines = getMatchedLines(
+        textEl,
+        searchQuery,
+        match.index,
+        app.renderEnvironment,
+      );
+
+      if (matchedLines.length > 0) {
+        textMatches.push({
+          element: textEl,
           searchQuery,
-          match.index,
-          app.renderEnvironment,
-        );
-
-        if (matchedLines.length > 0) {
-          textMatches.push({
-            element: textEl,
-            searchQuery,
-            preview,
-            index: match.index,
-            matchedLines,
-          });
-        }
+          preview,
+          index: match.index,
+          matchedLines,
+        });
       }
     }
+  }
 
-    const frameMatches: SearchMatchItem[] = [];
+  const frameMatches: SearchMatchItem[] = [];
 
-    for (const frame of frames) {
-      let match = null;
-      const name = frame.name ?? getDefaultFrameName(frame);
+  for (const frame of frames) {
+    let match = null;
+    const name = frame.name ?? getDefaultFrameName(frame);
 
-      while ((match = regex.exec(name)) !== null) {
-        const preview = getMatchPreview(name, match.index, searchQuery);
-        const matchedLines = getMatchInFrame(
-          frame,
+    while ((match = regex.exec(name)) !== null) {
+      const preview = getMatchPreview(name, match.index, searchQuery);
+      const matchedLines = getMatchInFrame(
+        frame,
+        searchQuery,
+        match.index,
+        app.state.zoom.value,
+        app.renderEnvironment,
+      );
+
+      if (matchedLines.length > 0) {
+        frameMatches.push({
+          element: frame,
           searchQuery,
-          match.index,
-          app.state.zoom.value,
-          app.renderEnvironment,
-        );
-
-        if (matchedLines.length > 0) {
-          frameMatches.push({
-            element: frame,
-            searchQuery,
-            preview,
-            index: match.index,
-            matchedLines,
-          });
-        }
+          preview,
+          index: match.index,
+          matchedLines,
+        });
       }
     }
+  }
 
-    const visibleIds = new Set(
-      app.visibleElements.map((visibleElement) => visibleElement.id),
-    );
+  const visibleIds = new Set(
+    app.visibleElements.map((visibleElement) => visibleElement.id),
+  );
 
-    // putting frame matches first
-    const matchItems: SearchMatchItem[] = [...frameMatches, ...textMatches];
+  // putting frame matches first
+  const matchItems: SearchMatchItem[] = [...frameMatches, ...textMatches];
 
-    const focusIndex =
-      matchItems.findIndex((matchItem) =>
-        visibleIds.has(matchItem.element.id),
-      ) ?? null;
+  const focusIndex =
+    matchItems.findIndex((matchItem) => visibleIds.has(matchItem.element.id)) ??
+    null;
 
-    cb(matchItems, focusIndex);
-  },
-  SEARCH_DEBOUNCE,
-);
+  cb(matchItems, focusIndex);
+};
