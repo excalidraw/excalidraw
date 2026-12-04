@@ -56,8 +56,10 @@ import {
 import { intersectElementWithLineSegment } from "./collision";
 import {
   generateSplitCurves,
-  getSplitPoints,
-  getSplitPointsFor,
+  getCurveBreaks,
+  getCurveBreaksFor,
+  hasCurvedSegments,
+  isSplitPoint,
 } from "./splitPoints";
 import {
   elementOverlapsWithFrame,
@@ -949,8 +951,15 @@ const getArrowheadSizeBeyondLastSegment = (
   // don't take up more than half of the last two segments
   const maxSize = (length + prevLength) / 2;
   // the end of curved arrows bends away from a longer arrowhead, and its
-  // direction is too unreliable for a wider one
-  const isCurved = !!element.roundness && !isElbowArrow(element);
+  // direction is too unreliable for a wider one. A sharp arrow's end only
+  // curves when the point next to it is a split (curved) point
+  const isCurved =
+    !isElbowArrow(element) &&
+    (!!element.roundness ||
+      isSplitPoint(
+        element,
+        position === "start" ? 1 : element.points.length - 2,
+      ));
   const marker =
     position === "start" ? element.startArrowhead : element.endArrowhead;
 
@@ -1196,7 +1205,7 @@ const generateLinearElementShape = (
   const options = generateRoughOptions(element);
 
   const method = (() => {
-    if (element.roundness) {
+    if (hasCurvedSegments(element)) {
       return "curve";
     }
     if (options.fill) {
@@ -1211,7 +1220,7 @@ const generateLinearElementShape = (
     return generateSplitCurves(
       generator,
       element.points,
-      getSplitPoints(element),
+      getCurveBreaks(element),
       options,
     );
   }
@@ -1378,14 +1387,17 @@ export const getElementPointsCoords = (
   const options = generateRoughOptions(element);
   // `points` may be a revision the element does not carry yet (a resize, a
   // point insertion, ...), so the splits have to be resolved against them
-  const splitPoints = getSplitPointsFor(
-    element,
-    points as readonly LocalPoint[],
-  );
-  const curves =
-    element.roundness == null
-      ? [gen.linearPath(points as [number, number][], options)]
-      : [generateSplitCurves(gen, points, splitPoints, options)];
+  const localPoints = points as readonly LocalPoint[];
+  const curves = hasCurvedSegments(element, localPoints)
+    ? [
+        generateSplitCurves(
+          gen,
+          points,
+          getCurveBreaksFor(element, localPoints),
+          options,
+        ),
+      ]
+    : [gen.linearPath(points as [number, number][], options)];
   const ops = curves.flatMap((curve) => getCurvePathOps(curve));
   const [minX, minY, maxX, maxY] = getMinMaxXYFromCurvePathOps(ops);
   return [

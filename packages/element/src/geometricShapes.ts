@@ -38,6 +38,8 @@ import type { Curve, LineSegment, Polygon, Radians } from "@excalidraw/math";
 
 import type { Drawable, Op } from "@excalidraw/sloppy";
 
+import { hasCurvedSegments } from "./splitPoints";
+
 import type {
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
@@ -279,7 +281,7 @@ export const getClosedCurveShape = <Point extends GlobalPoint | LocalPoint>(
       angleInRadian,
     );
 
-  if (element.roundness === null) {
+  if (!hasCurvedSegments(element)) {
     return {
       type: "polygon",
       data: polygonFromPoints(

@@ -63,6 +63,7 @@ import { mutateElement } from "./mutateElement";
 import { handleBindTextResize } from "./textElement";
 import { getBoundTextElement } from "./boundText";
 import {
+  hasCurvedSegments,
   shiftSplitPointsOnDelete,
   shiftSplitPointsOnDuplicate,
   shiftSplitPointsOnInsert,
@@ -1008,7 +1009,7 @@ export class LinearElementEditor {
     }
 
     let distance = pointDistance(startPoint, endPoint);
-    if (element.points.length > 2 && element.roundness) {
+    if (element.points.length > 2 && hasCurvedSegments(element)) {
       const [lines, curves] = deconstructLinearOrFreeDrawElement(
         element,
         elementsMap,

@@ -53,8 +53,10 @@ import {
 import { getCornerRadius, isPathALoop } from "./utils";
 import {
   generateSplitCurves,
+  getCurveBreaks,
+  getCurveBreaksFor,
   getSplitPointGroups,
-  getSplitPoints,
+  hasCurvedSegments,
 } from "./splitPoints";
 import { headingForPointIsHorizontal } from "./heading";
 
@@ -686,11 +688,16 @@ export const getFreedrawFillPolygon = (element: ExcalidrawFreeDrawElement) => {
 
 const generateSplittableCurve = (
   generator: RoughGenerator,
-  element: ExcalidrawElement,
+  element: ExcalidrawLinearElement,
   points: readonly LocalPoint[],
   options: Options,
 ): Drawable =>
-  generateSplitCurves(generator, points, getSplitPoints(element), options);
+  generateSplitCurves(
+    generator,
+    points,
+    getCurveBreaksFor(element, points),
+    options,
+  );
 
 export const generateLinearCollisionShape = (
   element: ExcalidrawLinearElement | ExcalidrawFreeDrawElement,
@@ -723,7 +730,7 @@ export const generateLinearCollisionShape = (
           generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),
           options,
         ).sets[0].ops;
-      } else if (!element.roundness) {
+      } else if (!hasCurvedSegments(element)) {
         return points.map((point, idx) => {
           const p = pointRotateRads(
             pointFrom<GlobalPoint>(element.x + point[0], element.y + point[1]),
@@ -741,7 +748,7 @@ export const generateLinearCollisionShape = (
       // SAFETY: LocalPoint pairs are readonly finite [x, y] numbers, exactly
       // the shape roughjs consumes as RoughPoint; the cast only drops
       // readonly
-      return getSplitPointGroups(points, getSplitPoints(element))
+      return getSplitPointGroups(points, getCurveBreaks(element))
         .flatMap((group) =>
           generator
             .curve(group as unknown as RoughPoint[], options)
@@ -1001,7 +1008,7 @@ const _generateElementShape = (
             ),
           ];
         }
-      } else if (!element.roundness) {
+      } else if (!hasCurvedSegments(element)) {
         // curve is always the first element
         // this simplifies finding the curve for an element
         if (options.fill) {
