@@ -539,6 +539,7 @@
     "header": "Ekspor gambar",
     "label": {
       "withBackground": "Latar",
+      "yourDisplay": "",
       "onlySelected": "Hanya yang dipilih",
       "darkMode": "Mode gelap",
       "embedScene": "Sematkan pemandangan",
@@ -546,7 +547,8 @@
       "padding": "Lapisan"
     },
     "tooltip": {
-      "embedScene": "Data pemandangan akan diekspor ke bentuk PNG/SVG sehingga pemandangan dapat dipulihkan darinya.\nUkuran berkas ekspor akan membesar."
+      "embedScene": "Data pemandangan akan diekspor ke bentuk PNG/SVG sehingga pemandangan dapat dipulihkan darinya.\nUkuran berkas ekspor akan membesar.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Ekspor ke PNG",
