@@ -2,16 +2,9 @@ import clsx from "clsx";
 import { useEffect, useRef } from "react";
 
 import { t } from "../../i18n";
-import { useApp } from "../App";
+import { useApp } from "../App.context";
 
 import "./Minimap.scss";
-
-/**
- * The vertical space (px) the UI above the minimap gives up for it: its
- * height + the gap below it (see Minimap.scss), less a part of the clearance
- * that UI keeps from the footer anyway — the minimap can sit closer to it.
- */
-export const MINIMAP_RESERVED_HEIGHT = 138;
 
 /**
  * The minimap isn't available in editors shorter than this (px): it shares

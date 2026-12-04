@@ -1,6 +1,9 @@
 import { pointFrom } from "@excalidraw/math";
 
-import { bindOrUnbindBindingElement } from "@excalidraw/element/binding";
+import {
+  bindOrUnbindBindingElement,
+  unbindBindingElement,
+} from "@excalidraw/element/binding";
 import {
   isValidPolygon,
   LinearElementEditor,
@@ -10,6 +13,7 @@ import {
 
 import {
   isBindingElement,
+  isElbowArrow,
   isFreeDrawElement,
   isLinearElement,
   isLineElement,
@@ -20,13 +24,12 @@ import {
   arrayToMap,
   invariant,
   shouldRotateWithDiscreteAngle,
-  updateActiveTool,
 } from "@excalidraw/common";
 import { isPathALoop } from "@excalidraw/element";
 
 import { isInvisiblySmallElement } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { LocalPoint } from "@excalidraw/math";
 import type {
@@ -40,6 +43,8 @@ import { t } from "../i18n";
 import { done } from "../components/icons";
 import { TOGGLE_TOOLS } from "../components/Tools";
 import { IconButton } from "../components/IconButton";
+
+import { updateActiveTool } from "../appState";
 
 import { register } from "./register";
 
@@ -245,6 +250,8 @@ export const actionFinalize = register<FormData>({
     }
 
     if (element) {
+      let discard = false;
+
       // pen and mouse have hover
       if (
         appState.selectedLinearElement &&
@@ -254,10 +261,19 @@ export const actionFinalize = register<FormData>({
       ) {
         const { points } = element;
         const { lastCommittedPoint } = appState.selectedLinearElement;
-        if (
+        const endIsUncommitted =
           !lastCommittedPoint ||
-          points[points.length - 1] !== lastCommittedPoint
-        ) {
+          points[points.length - 1] !== lastCommittedPoint;
+        if (endIsUncommitted && isElbowArrow(element)) {
+          // Elbow arrows are placed by their start and end only, the points
+          // after the start being the route to the end. Dropping the
+          // uncommitted end leaves the start alone, so the arrow is
+          // discarded, as other arrows are when only their start is placed.
+          // Only the start is bound by then, the end binds on the click.
+          shouldCommit = false;
+          unbindBindingElement(element, "start", scene);
+          discard = true;
+        } else if (endIsUncommitted) {
           shouldCommit = false;
           scene.mutateElement(element, {
             points: element.points.slice(0, -1),
@@ -299,7 +315,7 @@ export const actionFinalize = register<FormData>({
         }
       }
 
-      if (element && isInvisiblySmallElement(element)) {
+      if (element && (discard || isInvisiblySmallElement(element))) {
         // TODO: #7348 in theory this gets recorded by the store, so the invisible elements could be restored by the undo/redo, which might be not what we would want
         newElements = newElements.map((el) => {
           if (el.id === element?.id) {

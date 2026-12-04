@@ -1,9 +1,9 @@
+import { type CaptureUpdateActionType } from "@excalidraw/history";
+
 import type {
   ExcalidrawElement,
   OrderedExcalidrawElement,
 } from "@excalidraw/element/types";
-
-import type { CaptureUpdateActionType } from "@excalidraw/element";
 
 import type {
   AppClassProperties,
@@ -29,6 +29,7 @@ export type ActionResult =
       files?: BinaryFiles | null;
       captureUpdate: CaptureUpdateActionType;
       replaceFiles?: boolean;
+      loadFonts?: boolean;
     }
   | false;
 
