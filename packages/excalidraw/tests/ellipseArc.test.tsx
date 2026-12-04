@@ -17,7 +17,7 @@ import { actionFlipHorizontal } from "../actions/actionFlip";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { Keyboard, Pointer } from "./helpers/ui";
+import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { act, render } from "./test-utils";
 
 const { h } = window;
@@ -207,6 +207,43 @@ describe("ellipse arcs in the editor", () => {
     const { arc } = h.elements[0] as ExcalidrawEllipseElement;
     expect(arc!.start).toBe(0);
     expect(arc!.sweep).toBeCloseTo(Math.PI / 2 + 0.05, 1);
+  });
+
+  describe("arrows drawn to a wedge", () => {
+    // to the bottom right quarter, whose sides run right and down from the
+    // centre at [100, 100]
+    const drawArrow = (
+      type: "round" | "elbow",
+      from: [number, number],
+      to: [number, number],
+    ) => {
+      API.setElements([quarter(0)]);
+      UI.clickTool("arrow");
+      API.setAppState({ currentItemArrowType: type });
+      const mouse = new Pointer("mouse");
+      mouse.downAt(...from);
+      mouse.moveTo(...to);
+      mouse.upAt(...to);
+
+      return h.elements[1] as ExcalidrawArrowElement;
+    };
+
+    it("aims an arrow at the middle of its way through the wedge", () => {
+      // from the right, to just short of the arc. Straight on, the wedge is
+      // from there to the side it ends at (which is where its ellipse's
+      // centre line is, too)
+      const arrow = drawArrow("round", [300, 150], [192, 150]);
+      const arcX = 100 + Math.sqrt(100 ** 2 - 50 ** 2);
+
+      expect(arrow.endBinding).toEqual(
+        expect.objectContaining({ elementId: h.elements[0].id, mode: "orbit" }),
+      );
+      expect(arrow.endBinding!.fixedPoint[0] * 200).toBeCloseTo(
+        (100 + arcX) / 2,
+        0,
+      );
+      expect(arrow.endBinding!.fixedPoint[1] * 200).toBeCloseTo(150, 0);
+    });
   });
 
   it("keeps an arrow on a wedge that's flipped", () => {

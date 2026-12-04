@@ -17,6 +17,7 @@ import {
   lineSegmentClosestParameter,
   lineSegmentIntersectionPoints,
   pointDistance,
+  pointDistanceSq,
   pointFrom,
   pointFromArray,
   pointFromVector,
@@ -37,7 +38,11 @@ import { elementCenterPoint, getDiamondPoints } from "./bounds";
 
 import { generateLinearCollisionShape } from "./shape";
 
-import { hitElementItself, isPointInElement } from "./collision";
+import {
+  hitElementItself,
+  intersectElementWithLineSegment,
+  isPointInElement,
+} from "./collision";
 import { LinearElementEditor } from "./linearElementEditor";
 import {
   isElbowArrow,
@@ -1025,6 +1030,46 @@ export const projectFixedPointOntoDiagonal = (
     if (otherFocusPoint) {
       a = otherFocusPoint;
     }
+  }
+
+  // An ellipse's wedge has no lines through its middle to project onto: its
+  // element's cross where the wedge's sides meet, and may well run along
+  // them. The arrow is aimed at the middle of its way through the wedge
+  // instead.
+  if (isEllipseArcElement(element)) {
+    const through = intersectElementWithLineSegment(
+      element,
+      elementsMap,
+      lineSegment<GlobalPoint>(
+        a,
+        pointFromVector<GlobalPoint>(
+          vectorScale(
+            vectorNormalize(vectorFromPoint(point, a)),
+            pointDistance(a, point) +
+              Math.max(element.width, element.height) * 2,
+          ),
+          a,
+        ),
+      ),
+    ).sort((p, q) => pointDistanceSq(p, a) - pointDistanceSq(q, a));
+
+    // (from where it goes into the wedge to where it leaves it next, which
+    // the first two of its crossings aren't when it starts in the wedge, or
+    // at a corner, which two parts of the outline share)
+    for (let index = 0; index < through.length - 1; index++) {
+      const middle = pointFrom<GlobalPoint>(
+        (through[index][0] + through[index + 1][0]) / 2,
+        (through[index][1] + through[index + 1][1]) / 2,
+      );
+      if (
+        pointDistance(through[index], through[index + 1]) > 1 &&
+        isPointInElement(middle, element, elementsMap)
+      ) {
+        return middle;
+      }
+    }
+
+    return null;
   }
 
   const b = pointFromVector<GlobalPoint>(
