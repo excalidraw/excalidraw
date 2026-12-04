@@ -1,9 +1,7 @@
 import { KEYS, ROUNDNESS } from "@excalidraw/common";
 
-import {
-  convertElementTypePopupAtom,
-  convertElementTypes,
-} from "../components/ConvertElementTypePopup";
+import { convertElementTypes } from "../components/ConvertElementTypePopup";
+import { convertElementTypePopupAtom } from "../convertElementType";
 import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 

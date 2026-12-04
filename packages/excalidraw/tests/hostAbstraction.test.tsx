@@ -28,7 +28,7 @@ import {
   TOOLTIP_CLASS,
   TOOLTIP_DELAY,
   TOOLTIP_VISIBLE_CLASS,
-} from "../components/Tooltip";
+} from "../ui/Tooltip";
 
 import type { AppState, BinaryFiles, DataURL } from "../types";
 import type App from "../components/App";

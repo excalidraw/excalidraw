@@ -7,12 +7,13 @@ import { Popover } from "radix-ui";
 
 import { trackEvent } from "../analytics";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
+
+import { useExcalidrawContainer } from "./App.context";
+
 import { isToolButtonDisabled } from "./toolButtons";
 
 import "./ToolPopover.scss";
-
-import { useExcalidrawContainer } from "./App.context";
 
 import type { AppClassProperties } from "../types";
 

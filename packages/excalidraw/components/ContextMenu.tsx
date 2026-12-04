@@ -4,9 +4,9 @@ import React from "react";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { t } from "../i18n";
 
-import { useExcalidrawAppState, useExcalidrawElements } from "./App.context";
+import { Popover } from "../ui/Popover";
 
-import { Popover } from "./Popover";
+import { useExcalidrawAppState, useExcalidrawElements } from "./App.context";
 
 import "./ContextMenu.scss";
 

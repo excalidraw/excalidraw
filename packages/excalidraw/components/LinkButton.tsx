@@ -1,4 +1,4 @@
-import { FilledButton } from "./FilledButton";
+import { FilledButton } from "../ui/FilledButton";
 
 export const LinkButton = ({
   children,

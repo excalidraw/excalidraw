@@ -24,9 +24,9 @@ import {
   useExcalidrawContainer,
   useStylesPanelMode,
 } from "../App.context";
-import { ButtonSeparator } from "../ButtonSeparator";
+import { ButtonSeparator } from "../../ui/ButtonSeparator";
 import { activeEyeDropperAtom } from "../EyeDropper";
-import { PropertiesPopover } from "../PropertiesPopover";
+import { PropertiesPopover } from "../../ui/PropertiesPopover";
 import { slashIcon, strokeIcon } from "../icons";
 import {
   saveCaretPosition,

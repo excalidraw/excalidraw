@@ -1,10 +1,13 @@
-import type { Action } from "./types";
+import type { Action, BuiltinActionName } from "./types";
 
 export let actions: readonly Action[] = [];
 
 export const register = <
   TData extends any,
-  T extends Action<TData> = Action<TData>,
+  // built-in actions only: their names are type-checked
+  T extends Action<TData> & { name: BuiltinActionName } = Action<TData> & {
+    name: BuiltinActionName;
+  },
 >(
   action: T,
 ) => {

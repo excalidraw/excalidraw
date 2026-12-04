@@ -4,10 +4,10 @@ import { getFontFamilyString } from "@excalidraw/common";
 
 import type { FontFamily } from "@excalidraw/common";
 
-import { DropDownMenuItemBadge } from "../dropdownMenu/DropdownMenuItem";
+import { DropDownMenuItemBadge } from "../../ui/dropdownMenu/DropdownMenuItem";
 
-import MenuItemContent from "../dropdownMenu/DropdownMenuItemContent";
-import { getDropdownMenuItemClassName } from "../dropdownMenu/common";
+import MenuItemContent from "../../ui/dropdownMenu/DropdownMenuItemContent";
+import { getDropdownMenuItemClassName } from "../../ui/dropdownMenu/common";
 import { RetryIcon } from "../icons";
 
 import { useFontPickerDnD } from "./fontTopPicksDnD";

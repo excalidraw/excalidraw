@@ -51,6 +51,8 @@ const TextToDiagramContent = ({
   persistenceAdapter: TTDPersistenceAdapter;
 }) => {
   const app = useApp();
+  const { renderEnvironment, addElementsFromPasteOrLibrary, setOpenDialog } =
+    app;
   const setAppState = useExcalidrawSetAppState();
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -136,12 +138,12 @@ const TextToDiagramContent = ({
       setError,
       mermaidDefinition: mermaidContent,
       theme: app.state.theme,
-      renderEnvironment: app.renderEnvironment,
+      renderEnvironment,
     });
 
     if (result.success) {
       insertToEditor({
-        app,
+        editor: { addElementsFromPasteOrLibrary, setOpenDialog },
         data: tempDataRef,
         text: mermaidContent,
         shouldSaveMermaidDataToStorage: true,
@@ -183,7 +185,10 @@ const TextToDiagramContent = ({
   };
 
   const handleInsertToEditor = () => {
-    insertToEditor({ app, data });
+    insertToEditor({
+      editor: { addElementsFromPasteOrLibrary, setOpenDialog },
+      data,
+    });
   };
 
   const handleDeleteMessage = (messageId: string) => {

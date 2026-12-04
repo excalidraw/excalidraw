@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
+
 import { laserPointerToolIcon } from "./icons";
 
 type LaserPointerButtonProps = {

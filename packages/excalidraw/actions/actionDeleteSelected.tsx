@@ -1,4 +1,4 @@
-import { KEYS, MOBILE_ACTION_BUTTON_BG } from "@excalidraw/common";
+import { KEYS } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
 import { fixBindingsAfterDeletion } from "@excalidraw/element";
@@ -18,14 +18,10 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { t } from "../i18n";
 import { getSelectedElements, isSomeElementSelected } from "../scene";
 import { TrashIcon } from "../components/icons";
-import { IconButton } from "../components/IconButton";
 
-import { useStylesPanelMode } from "../components/App.context";
-
-import { selectGroupsForSelectedElements } from "../components/App.selection";
+import { selectGroupsForSelectedElements } from "../scene/selection";
 
 import { updateActiveTool } from "../appState";
 
@@ -217,6 +213,10 @@ export const actionDeleteSelected = register<{
   label: "labels.delete",
   icon: TrashIcon,
   trackEvent: { category: "element", action: "delete" },
+  // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+  predicate: (elements, appState) =>
+    !!appState.selectedLinearElement?.isEditing ||
+    isSomeElementSelected(getNonDeletedElements(elements), appState),
   perform: (elements, appState, formData, app) => {
     if (appState.selectedLinearElement?.isEditing) {
       const { elementId, selectedPointsIndices } =
@@ -317,25 +317,4 @@ export const actionDeleteSelected = register<{
   keyTest: (event, appState, elements) =>
     (event.key === KEYS.BACKSPACE || event.key === KEYS.DELETE) &&
     !event[KEYS.CTRL_OR_CMD],
-  PanelComponent: ({ elements, appState, updateData, app }) => {
-    const isMobile = useStylesPanelMode() === "mobile";
-
-    return (
-      <IconButton
-        type="button"
-        icon={TrashIcon}
-        title={t("labels.delete")}
-        aria-label={t("labels.delete")}
-        onClick={() => updateData(null)}
-        disabled={
-          !isSomeElementSelected(getNonDeletedElements(elements), appState)
-        }
-        style={{
-          ...(isMobile && appState.openPopup !== "compactOtherProperties"
-            ? MOBILE_ACTION_BUTTON_BG
-            : {}),
-        }}
-      />
-    );
-  },
 });

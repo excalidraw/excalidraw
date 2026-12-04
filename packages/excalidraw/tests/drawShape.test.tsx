@@ -7,7 +7,7 @@ import type { ExcalidrawTextElement } from "@excalidraw/element/types";
 import { Excalidraw } from "../index";
 
 import { actionFinalize } from "../actions";
-import { getShapeActionPredicates } from "../components/shapeActionPredicates";
+import { getShapeActionPredicates } from "../headless/shapeActionPredicates";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
+
 import { LockedIcon, UnlockedIcon } from "./icons";
 
 type LockButtonProps = {

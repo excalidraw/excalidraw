@@ -1,13 +1,29 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { reseed } from "@excalidraw/common";
+import { KEYS, reseed } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 import * as StaticScene from "../renderer/staticScene";
-import { render, queryByTestId, unmountComponent } from "../tests/test-utils";
+import {
+  act,
+  fireEvent,
+  render,
+  queryByTestId,
+  screen,
+  unmountComponent,
+} from "../tests/test-utils";
+
+const { h } = window;
 
 const renderStaticScene = vi.spyOn(StaticScene, "renderStaticScene");
+
+const getBraveError = () =>
+  document.querySelector("[data-testid='brave-measure-text-error']");
+
+const dismissErrorDialog = (content: Element) => {
+  fireEvent.keyDown(content.closest(".Modal")!, { key: KEYS.ESCAPE });
+};
 
 describe("Test <App/>", () => {
   beforeEach(async () => {
@@ -17,14 +33,20 @@ describe("Test <App/>", () => {
     reseed(7);
   });
 
-  it("should show error modal when using brave and measureText API is not working", async () => {
+  // Brave with fingerprinting protection, where measureText returns 0
+  const originalGetContext = global.HTMLCanvasElement.prototype.getContext;
+
+  beforeEach(() => {
     (global.navigator as any).brave = {
       isBrave: {
         name: "isBrave",
       },
     };
 
-    const originalContext = global.HTMLCanvasElement.prototype.getContext("2d");
+    const originalContext = originalGetContext.call(
+      document.createElement("canvas"),
+      "2d",
+    );
     //@ts-ignore
     global.HTMLCanvasElement.prototype.getContext = (contextId) => {
       return {
@@ -34,7 +56,14 @@ describe("Test <App/>", () => {
         }),
       };
     };
+  });
 
+  afterEach(() => {
+    delete (global.navigator as any).brave;
+    global.HTMLCanvasElement.prototype.getContext = originalGetContext;
+  });
+
+  it("should show error modal when using brave and measureText API is not working", async () => {
     await render(<Excalidraw />);
     expect(
       queryByTestId(
@@ -42,5 +71,33 @@ describe("Test <App/>", () => {
         "brave-measure-text-error",
       ),
     ).toMatchSnapshot();
+  });
+
+  it("stays dismissed when the default UI is remounted", async () => {
+    const { rerender } = await render(<Excalidraw />);
+    const app = h.app;
+    dismissErrorDialog(getBraveError()!);
+    expect(getBraveError()).toBe(null);
+
+    rerender(<Excalidraw ui={false} />);
+    rerender(<Excalidraw />);
+    expect(h.app).toBe(app);
+    expect(getBraveError()).toBe(null);
+  });
+
+  it("waits while another error is shown", async () => {
+    await render(<Excalidraw />);
+    expect(getBraveError()).not.toBe(null);
+
+    act(() => {
+      h.setState({ errorMessage: "another error" });
+    });
+    expect(getBraveError()).toBe(null);
+    const otherError = screen.getByText("another error");
+    expect(document.querySelectorAll(".Modal")).toHaveLength(1);
+
+    dismissErrorDialog(otherError);
+    expect(h.state.errorMessage).toBe(null);
+    expect(getBraveError()).not.toBe(null);
   });
 });

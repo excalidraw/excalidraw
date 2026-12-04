@@ -15,10 +15,14 @@ import { canvasToBlob, resizeImageFile } from "../data/blob";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
 
+import DialogActionButton from "../ui/DialogActionButton";
+
+import { IconButton } from "../ui/IconButton";
+
 import { useExcalidrawContainer } from "./App.context";
+
 import { Dialog } from "./Dialog";
-import DialogActionButton from "./DialogActionButton";
-import { IconButton } from "./IconButton";
+
 import Trans from "./Trans";
 import { CloseIcon } from "./icons";
 

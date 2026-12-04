@@ -47,9 +47,12 @@ import {
   getTooltipDiv,
   hideDocumentTooltip,
   updateTooltipPosition,
-} from "../../components/Tooltip";
+} from "../../ui/Tooltip";
 
 import { t } from "../../i18n";
+
+import { IconButton } from "../../ui/IconButton";
+import { FreedrawIcon, TrashIcon, elementLinkIcon } from "../icons";
 
 import {
   useApp,
@@ -57,15 +60,12 @@ import {
   useEditorInterface,
   useExcalidrawAppState,
 } from "../App.context";
-import { IconButton } from "../IconButton";
-import { FreedrawIcon, TrashIcon, elementLinkIcon } from "../icons";
-import { getSelectedElements } from "../../scene";
 
 import { getLinkHandleFromCoords } from "./helpers";
 
 import "./Hyperlink.scss";
 
-import type { AppState, ExcalidrawProps, UIAppState } from "../../types";
+import type { AppState, ExcalidrawProps } from "../../types";
 
 const POPUP_WIDTH = 380;
 const POPUP_HEIGHT = 42;
@@ -425,19 +425,6 @@ const getCoordsForPopover = (
   const x = viewportX - appState.offsetLeft - POPUP_WIDTH / 2;
   const y = viewportY - appState.offsetTop - SPACE_BOTTOM;
   return { x, y };
-};
-
-export const getContextMenuLabel = (
-  elements: readonly NonDeletedExcalidrawElement[],
-  appState: UIAppState,
-) => {
-  const selectedElements = getSelectedElements(elements, appState);
-  const label = isEmbeddableElement(selectedElements[0])
-    ? "labels.link.editEmbed"
-    : selectedElements[0]?.link
-    ? "labels.link.edit"
-    : "labels.link.create";
-  return label;
 };
 
 let HYPERLINK_TOOLTIP_TIMEOUT_ID: number | null = null;

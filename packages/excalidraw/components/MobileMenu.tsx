@@ -7,23 +7,23 @@ import { t } from "../i18n";
 import { getScrollToContentState } from "../scene";
 import { SCROLLBAR_WIDTH, SCROLLBAR_MARGIN } from "../scene/scrollbars";
 
-import { ExitViewModeButton, MobileShapeActions } from "./Actions";
-import { RegionPhoneItems } from "./regions/RegionItems";
-import { MobileToolbar } from "./MobileToolbar";
-import { FixedSideContainer } from "./FixedSideContainer";
+import { FixedSideContainer } from "../ui/FixedSideContainer";
 
-import { Island } from "./Island";
+import { Island } from "../ui/Island";
+
+import { RegionPhoneItems } from "../ui/regions/RegionItems";
+
+import { ExitViewModeButton, MobileShapeActions } from "./Actions";
+import { MobileToolbar } from "./MobileToolbar";
 
 import { PenModeButton } from "./PenModeButton";
 import { ViewportStatusBadge } from "./ViewportStatusFrame/ViewportStatusFrame";
 
-import type { ActionManager } from "../actions/manager";
 import type { AppClassProperties, AppState, UIAppState } from "../types";
 import type { JSX } from "react";
 
 type MobileMenuProps = {
   appState: UIAppState;
-  actionManager: ActionManager;
   renderJSONExportDialog: () => React.ReactNode;
   renderImageExportDialog: () => React.ReactNode;
   setAppState: React.Component<any, AppState>["setState"];
@@ -48,7 +48,6 @@ type MobileMenuProps = {
 export const MobileMenu = ({
   appState,
   elements,
-  actionManager,
   setAppState,
   renderTopLeftUI,
   renderTopRightUI,
@@ -93,9 +92,7 @@ export const MobileMenu = ({
         )}
         {defaultUIEnabled &&
           appState.viewModeEnabled &&
-          app.isInteractionEnabled() && (
-            <ExitViewModeButton actionManager={actionManager} />
-          )}
+          app.isInteractionEnabled() && <ExitViewModeButton />}
       </div>
     );
 
@@ -180,13 +177,7 @@ export const MobileMenu = ({
             </div>
           )}
 
-          <MobileShapeActions
-            appState={appState}
-            elementsMap={app.scene.getNonDeletedElementsMap()}
-            renderAction={actionManager.renderAction}
-            app={app}
-            setAppState={setAppState}
-          />
+          <MobileShapeActions />
 
           <Island className="App-toolbar">
             {appState.openDialog?.name !== "elementLinkSelector" &&

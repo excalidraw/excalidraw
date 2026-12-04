@@ -19,7 +19,7 @@ import { Excalidraw, getNonDeletedElements } from "../../index";
 import { API } from "../helpers/api";
 import { act, getCloneByOrigId, render, unmountComponent } from "../test-utils";
 
-import { selectGroupsForSelectedElements } from "../../components/App.selection";
+import { selectGroupsForSelectedElements } from "../../scene/selection";
 
 import type { AppState } from "../../types";
 

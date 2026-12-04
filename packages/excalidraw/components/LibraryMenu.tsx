@@ -24,7 +24,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
-import { useUIAppState } from "../context/ui-appState";
+
 import {
   distributeLibraryItemsOnSquareGrid,
   libraryItemsAtom,
@@ -34,6 +34,10 @@ import { t } from "../i18n";
 
 import { getSelectedElements } from "../scene";
 
+import Spinner from "../ui/Spinner";
+
+import { useEditorState } from "../headless";
+
 import {
   useApp,
   useAppProps,
@@ -42,7 +46,6 @@ import {
 } from "./App.context";
 import { LibraryMenuControlButtons } from "./LibraryMenuControlButtons";
 import LibraryMenuItems from "./LibraryMenuItems";
-import Spinner from "./Spinner";
 
 import "./LibraryMenu.scss";
 
@@ -263,7 +266,7 @@ export const LibraryMenu = memo(() => {
   const app = useApp();
   const { onInsertElements } = app;
   const appProps = useAppProps();
-  const appState = useUIAppState();
+  const appState = useEditorState();
   const setAppState = useExcalidrawSetAppState();
   const [selectedItems, setSelectedItems] = useState<LibraryItem["id"][]>([]);
   const memoizedLibrary = useMemo(() => app.library, [app.library]);

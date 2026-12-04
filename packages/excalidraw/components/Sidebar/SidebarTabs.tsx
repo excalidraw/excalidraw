@@ -1,15 +1,14 @@
 import { Tabs as RadixTabs } from "radix-ui";
 
-import { useUIAppState } from "../../context/ui-appState";
+import { useEditorState } from "../../headless";
 import { useExcalidrawSetAppState } from "../App.context";
-
 export const SidebarTabs = ({
   children,
   ...rest
 }: {
   children: React.ReactNode;
 } & Omit<React.RefAttributes<HTMLDivElement>, "onSelect">) => {
-  const appState = useUIAppState();
+  const appState = useEditorState();
   const setAppState = useExcalidrawSetAppState();
 
   if (!appState.openSidebar) {

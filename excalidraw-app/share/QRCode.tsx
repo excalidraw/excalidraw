@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Spinner from "@excalidraw/excalidraw/components/Spinner";
+import Spinner from "@excalidraw/excalidraw/ui/Spinner";
 
 interface QRCodeProps {
   value: string;

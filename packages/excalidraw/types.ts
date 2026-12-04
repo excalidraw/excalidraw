@@ -76,7 +76,7 @@ import type {
   EphemeralIncrement,
 } from "@excalidraw/history";
 
-import type { Action } from "./actions/types";
+import type { Action, ActionName } from "./actions/types";
 import type { Spreadsheet } from "./charts";
 import type { ClipboardData } from "./clipboard";
 import type App from "./components/App";
@@ -427,6 +427,8 @@ export interface AppState extends ElementsState {
     duration?: number;
     /** a link-like button after the message; it closes the toast, too */
     action?: { label: string; onClick: () => void };
+    /** 0–1: shows a progress bar under the message */
+    progress?: number;
   } | null;
   zenModeEnabled: boolean;
   minimapEnabled: boolean;
@@ -1229,7 +1231,7 @@ export type ImageOptions = Partial<{
 
 // NOTE at the moment, if action name corresponds to canvasAction prop, its
 // truthiness value will determine whether the action is rendered or not
-// (see manager renderAction). We also override canvasAction values in
+// (see <ActionControl>). We also override canvasAction values in
 // Excalidraw package index.tsx.
 export type CanvasActions = Partial<{
   changeViewBackgroundColor: boolean;
@@ -1303,6 +1305,7 @@ export type AppClassProperties = {
   scene: App["scene"];
   syncActionResult: App["syncActionResult"];
   fonts: App["fonts"];
+  history: App["history"];
   clipboard: App["clipboard"];
   id: App["id"];
   onInsertElements: App["onInsertElements"];
@@ -1524,6 +1527,16 @@ export interface ExcalidrawImperativeAPI {
     typeof App
   >["setElementRenderOverrides"];
   registerAction: (action: Action) => void;
+  /**
+   * Executes a registered action (built-in, or added with `registerAction`)
+   * by name. It runs as the host: also while the editor is non-interactive,
+   * and without checking the action's predicate.
+   *
+   * @returns `false` when no action with that name is registered, or it
+   * wasn't performed (e.g. a navigation action during a locked viewport
+   * transition)
+   */
+  executeAction: (name: ActionName, data?: unknown) => boolean;
   refresh: InstanceType<typeof App>["refresh"];
   setToast: InstanceType<typeof App>["setToast"];
   addFiles: (data: BinaryFileData[]) => void;

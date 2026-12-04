@@ -3,13 +3,15 @@ import { flushSync } from "react-dom";
 import { useSetAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
-import { Dialog } from "./Dialog";
-import DialogActionButton from "./DialogActionButton";
-import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
+import DialogActionButton from "../ui/DialogActionButton";
+
 import {
   useExcalidrawContainer,
   useExcalidrawSetAppState,
 } from "./App.context";
+
+import { Dialog } from "./Dialog";
+import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
 
 import "./ConfirmDialog.scss";
 

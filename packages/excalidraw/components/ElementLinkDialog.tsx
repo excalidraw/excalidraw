@@ -14,9 +14,10 @@ import type { Scene } from "@excalidraw/element";
 import { t } from "../i18n";
 import { getSelectedElements } from "../scene";
 
-import DialogActionButton from "./DialogActionButton";
-import { TextField } from "./TextField";
-import { IconButton } from "./IconButton";
+import DialogActionButton from "../ui/DialogActionButton";
+import { TextField } from "../ui/TextField";
+import { IconButton } from "../ui/IconButton";
+
 import { TrashIcon } from "./icons";
 
 import "./ElementLinkDialog.scss";

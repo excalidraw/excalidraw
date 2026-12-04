@@ -16,12 +16,14 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
 import { isGridModeEnabled } from "../../snapping";
+
+import { Island } from "../../ui/Island";
+import { CloseIcon } from "../icons";
+
 import {
   useExcalidrawAppState,
   useExcalidrawSetAppState,
 } from "../App.context";
-import { Island } from "../Island";
-import { CloseIcon } from "../icons";
 
 import Angle from "./Angle";
 import CanvasGrid from "./CanvasGrid";

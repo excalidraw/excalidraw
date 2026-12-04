@@ -43,7 +43,8 @@ type ActionFn<TData = any> = (
 export type UpdaterFn = (res: ActionResult) => void;
 export type ActionFilterFn = (action: Action) => void;
 
-export type ActionName =
+/** The names of the editor's built-in actions. */
+export type BuiltinActionName =
   | "copy"
   | "cut"
   | "paste"
@@ -147,6 +148,12 @@ export type ActionName =
   | "toggleShapeSwitch"
   | "togglePolygon";
 
+/**
+ * An action's name: a built-in action's (autocompleted), or any name for an
+ * action the host registers with `excalidrawAPI.registerAction()`.
+ */
+export type ActionName = BuiltinActionName | (string & {});
+
 export type PanelComponentProps = {
   elements: readonly ExcalidrawElement[];
   // UIAppState (not AppState) because PanelComponents only re-render when
@@ -179,6 +186,13 @@ export interface Action<TData = any> {
         appState: UIAppState,
         elements: readonly ExcalidrawElement[],
       ) => React.ReactNode);
+  /**
+   * @deprecated actions hold logic and metadata only. The default UI lives in
+   * `components/controls` and is built on the headless hooks (`useCommand`,
+   * `useProperty`). Still rendered by `<ActionControl>` for actions that
+   * define it (e.g. actions registered by a host app), unless overridden
+   * with `<ActionControlsProvider>`.
+   */
   PanelComponent?: React.FC<PanelComponentProps>;
   perform: ActionFn<TData>;
   keyPriority?: number;

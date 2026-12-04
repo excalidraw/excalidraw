@@ -5,7 +5,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import {
   getConversionTypeFromElements,
   convertElementTypePopupAtom,
-} from "../components/ConvertElementTypePopup";
+} from "../convertElementType";
 import { editorJotaiStore } from "../editor-jotai";
 
 import { register } from "./register";
@@ -31,5 +31,8 @@ export const actionToggleShapeSwitch = register({
   },
   checked: (appState) => appState.gridModeEnabled,
   predicate: (elements, appState, props) =>
-    getConversionTypeFromElements(elements as ExcalidrawElement[]) !== null,
+    // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+    getConversionTypeFromElements(
+      elements.filter((element) => !element.isDeleted) as ExcalidrawElement[],
+    ) !== null,
 });

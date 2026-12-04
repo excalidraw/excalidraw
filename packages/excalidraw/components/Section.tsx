@@ -3,7 +3,6 @@ import React from "react";
 import { t } from "../i18n";
 
 import { useExcalidrawContainer } from "./App.context";
-
 export const Section: React.FC<{
   heading: "canvasActions" | "selectedShapeActions" | "shapes";
   children?: React.ReactNode | ((heading: React.ReactNode) => React.ReactNode);
