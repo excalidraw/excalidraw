@@ -9154,6 +9154,12 @@ class App extends React.Component<AppProps, AppState> {
             return;
           }
 
+          // The new point is already moved to the pointer, so this is a drag:
+          // pointer up must not treat it as a click
+          pointerDownState.lastCoords.x = pointerCoords.x;
+          pointerDownState.lastCoords.y = pointerCoords.y;
+          pointerDownState.drag.hasOccurred = true;
+
           // Since we are reading from previous state which is not possible with
           // automatic batching in React 18 hence using flush sync to synchronously
           // update the state. Check https://github.com/excalidraw/excalidraw/pull/5508 for more details.
