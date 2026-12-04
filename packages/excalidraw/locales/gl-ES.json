@@ -539,6 +539,7 @@
     "header": "Exportar imaxe",
     "label": {
       "withBackground": "Fondo",
+      "yourDisplay": "",
       "onlySelected": "Só seleccionados",
       "darkMode": "Modo escuro",
       "embedScene": "",
@@ -546,7 +547,8 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": "Os datos da escena serán gardados no ficheiro PNG/SVG exportado polo que a escena poderá ser restaurada dende el. Isto aumentará o tamaño do ficheiro exportado."
+      "embedScene": "Os datos da escena serán gardados no ficheiro PNG/SVG exportado polo que a escena poderá ser restaurada dende el. Isto aumentará o tamaño do ficheiro exportado.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportar a PNG",
