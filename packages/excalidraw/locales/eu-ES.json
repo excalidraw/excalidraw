@@ -539,6 +539,7 @@
     "header": "Esportatu irudia",
     "label": {
       "withBackground": "Atzeko planoa",
+      "yourDisplay": "",
       "onlySelected": "Hautapena soilik",
       "darkMode": "Modu iluna",
       "embedScene": "Txertatu eszena",
@@ -546,7 +547,8 @@
       "padding": "Betegarria"
     },
     "tooltip": {
-      "embedScene": "Eszenaren datuak esportatutako PNG/SVG fitxategian gordeko dira, eszena bertatik berrezartzeko.\nEsportatutako fitxategien tamaina handituko da."
+      "embedScene": "Eszenaren datuak esportatutako PNG/SVG fitxategian gordeko dira, eszena bertatik berrezartzeko.\nEsportatutako fitxategien tamaina handituko da.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Esportatu PNG gisa",
