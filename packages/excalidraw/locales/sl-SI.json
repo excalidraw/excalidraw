@@ -539,6 +539,7 @@
     "header": "Izvozi sliko",
     "label": {
       "withBackground": "Ozadje",
+      "yourDisplay": "",
       "onlySelected": "Samo izbor",
       "darkMode": "Temni način",
       "embedScene": "Vdelaj sceno",
@@ -546,7 +547,8 @@
       "padding": "Odmik"
     },
     "tooltip": {
-      "embedScene": "Podatki o sceni bodo shranjeni v izvoženo datoteko PNG/SVG, tako da bo sceno mogoče obnoviti iz nje.\nTo bo povečalo velikost izvožene datoteke."
+      "embedScene": "Podatki o sceni bodo shranjeni v izvoženo datoteko PNG/SVG, tako da bo sceno mogoče obnoviti iz nje.\nTo bo povečalo velikost izvožene datoteke.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Izvozi v PNG",
