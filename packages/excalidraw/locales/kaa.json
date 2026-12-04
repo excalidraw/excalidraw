@@ -539,6 +539,7 @@
     "header": "Súwretti eksportlaw",
     "label": {
       "withBackground": "Fon",
+      "yourDisplay": "",
       "onlySelected": "",
       "darkMode": "Qarańǵı tema",
       "embedScene": "",
@@ -546,7 +547,8 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "",
