@@ -539,6 +539,7 @@
     "header": "ייצוא תמונה",
     "label": {
       "withBackground": "רקע",
+      "yourDisplay": "",
       "onlySelected": "רק את מה שנבחר",
       "darkMode": "מצב כהה",
       "embedScene": "הטמעת סצנה",
@@ -546,7 +547,8 @@
       "padding": "ריפוד"
     },
     "tooltip": {
-      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא."
+      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "ייצוא ל־PNG",
