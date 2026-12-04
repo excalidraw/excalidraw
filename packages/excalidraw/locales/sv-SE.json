@@ -539,6 +539,7 @@
     "header": "Exportera bild",
     "label": {
       "withBackground": "Bakgrund",
+      "yourDisplay": "",
       "onlySelected": "Endast markerade",
       "darkMode": "Mörkt läge",
       "embedScene": "Bädda in skiss",
@@ -546,7 +547,8 @@
       "padding": "Utfyllnad"
     },
     "tooltip": {
-      "embedScene": "Skissdata kommer att sparas i den exporterade PNG/SVG-filen så att skissen kan återställas från den.\nKommer att öka exporterad filstorlek."
+      "embedScene": "Skissdata kommer att sparas i den exporterade PNG/SVG-filen så att skissen kan återställas från den.\nKommer att öka exporterad filstorlek.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportera till PNG",
