@@ -539,6 +539,7 @@
     "header": "تصدير الصورة",
     "label": {
       "withBackground": "مع الخلفية",
+      "yourDisplay": "",
       "onlySelected": "المحدد فقط",
       "darkMode": "الوضع الداكن",
       "embedScene": "تضمين المشهد",
@@ -546,7 +547,8 @@
       "padding": "الهوامش"
     },
     "tooltip": {
-      "embedScene": "سيتم حفظ بيانات المشهد في ملف PNG/SVG المصدر بحيث يمكن استعادة المشهد منه.\nسيزيد هذا من حجم الملف المصدر."
+      "embedScene": "سيتم حفظ بيانات المشهد في ملف PNG/SVG المصدر بحيث يمكن استعادة المشهد منه.\nسيزيد هذا من حجم الملف المصدر.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "تصدير بصيغة PNG",
