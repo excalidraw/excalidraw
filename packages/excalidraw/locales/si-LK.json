@@ -539,6 +539,7 @@
     "header": "පින්තූර නිර්යාත සංවාදය",
     "label": {
       "withBackground": "පසුබිම සමඟ",
+      "yourDisplay": "",
       "onlySelected": "තෝරාගත් පමණක්",
       "darkMode": "අඳුරු මාදිලිය",
       "embedScene": "දර්ශනය බිහිදැමීම",
@@ -546,7 +547,8 @@
       "padding": "පෑඩිං"
     },
     "tooltip": {
-      "embedScene": "දර්ශනය බිහිදැමීම ගැන ඉඟිය"
+      "embedScene": "දර්ශනය බිහිදැමීම ගැන ඉඟිය",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG ලෙස නිර්යාත",
