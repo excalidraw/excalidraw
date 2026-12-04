@@ -7,8 +7,6 @@ import {
 
 import type { LocalPoint } from "@excalidraw/math";
 
-import { isElbowArrow, isLinearElement } from "./typeChecks";
-
 import type {
   Drawable,
   Op,
@@ -17,6 +15,9 @@ import type {
   RoughGenerator,
   RoughPoint,
 } from "@excalidraw/sloppy";
+
+import { isElbowArrow, isLinearElement } from "./typeChecks";
+
 import type {
   ExcalidrawElement,
   ExcalidrawLinearElement,

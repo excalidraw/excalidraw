@@ -28,11 +28,8 @@ import type {
   LocalPoint,
   Radians,
 } from "@excalidraw/math";
-import type { Mutable } from "@excalidraw/common/utility-types";
 
 import type { Drawable, Op } from "@excalidraw/sloppy";
-
-import type { RoughPoint } from "@excalidraw/sloppy";
 
 import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
