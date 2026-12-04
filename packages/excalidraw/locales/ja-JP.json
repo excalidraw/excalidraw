@@ -539,6 +539,7 @@
     "header": "画像をエクスポート",
     "label": {
       "withBackground": "背景",
+      "yourDisplay": "",
       "onlySelected": "選択した図形のみ",
       "darkMode": "ダークモード",
       "embedScene": "シーンを埋め込む",
@@ -546,7 +547,8 @@
       "padding": "余白"
     },
     "tooltip": {
-      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。"
+      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG にエクスポート",
