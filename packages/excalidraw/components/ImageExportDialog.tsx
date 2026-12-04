@@ -258,16 +258,15 @@ const ImageExportModal = ({
     return () => {
       previewRenderRequestIdRef.current += 1;
     };
+    // only what the preview renders: it is always at scale 1 (fit to the
+    // container) with no embedded scene, so scale/embed changes don't redraw it
   }, [
     appStateSnapshot,
     files,
     exportedElements,
     exportingFrame,
-    projectName,
     exportWithBackground,
     exportWithDarkMode,
-    exportScale,
-    embedScene,
     fontResolvers,
     app?.renderEnvironment,
   ]);
