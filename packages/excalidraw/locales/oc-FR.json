@@ -539,6 +539,7 @@
     "header": "Exportar imatges",
     "label": {
       "withBackground": "Rèireplan",
+      "yourDisplay": "",
       "onlySelected": "Seleccion sonque",
       "darkMode": "Mòde escur",
       "embedScene": "Embarcar la scèna",
@@ -546,7 +547,8 @@
       "padding": "Espaçament"
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportar en PNG",
