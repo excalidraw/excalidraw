@@ -62,6 +62,46 @@ const RE_REDDIT_EMBED =
 const RE_INSTAGRAM =
   /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/;
 
+// Desmos apps (2D graphing calculator, 3D, geometry, scientific, …), either
+// blank (`/calculator`) or a saved graph (`/calculator/<graphId>`). Saved-graph
+// embed links are the same URL with an `?embed` query param.
+const RE_DESMOS_PATH =
+  /^\/(calculator|3d|geometry|scientific|fourfunction|matrix)(?:\/([a-zA-Z0-9]+))?\/?$/;
+
+/**
+ * Returns a normalized `https://www.desmos.com/...` link for Desmos app and
+ * saved-graph URLs, or null for anything else (including lookalike domains
+ * and other desmos.com pages).
+ */
+const parseDesmosLink = (url: string): string | null => {
+  try {
+    const urlObj = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+    if (
+      (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") ||
+      (urlObj.hostname !== "desmos.com" &&
+        urlObj.hostname !== "www.desmos.com") ||
+      urlObj.username ||
+      urlObj.password
+    ) {
+      return null;
+    }
+
+    const pathMatch = urlObj.pathname.match(RE_DESMOS_PATH);
+    if (!pathMatch) {
+      return null;
+    }
+    const [, app, graphId] = pathMatch;
+
+    // always https (http would be blocked as mixed content), canonical host,
+    // and keep the query (`embed`, `lang`, …) which Desmos uses for display
+    return `https://www.desmos.com/${app}${graphId ? `/${graphId}` : ""}${
+      urlObj.search
+    }`;
+  } catch (error) {
+    return null;
+  }
+};
+
 const parseYouTubeLikeTimestamp = (url: string): number => {
   let timeParam: string | null | undefined;
 
@@ -154,8 +194,12 @@ const ALLOWED_DOMAINS = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  "desmos.com",
 ]);
 
+// Desmos is deliberately not listed: its graphs render and are interactive in
+// an opaque-origin sandbox. Only its icon font doesn't load there (the font is
+// served without CORS headers), which doesn't justify `allow-same-origin`.
 const ALLOW_SAME_ORIGIN = new Set([
   "youtube.com",
   "youtu.be",
@@ -335,6 +379,25 @@ export const getEmbedLink = (
   if (valLink) {
     link =
       valLink[1] === "embed" ? valLink[0] : valLink[0].replace("/v", "/embed");
+    embeddedLinkCache.set(originalLink, {
+      link,
+      intrinsicSize: aspectRatio,
+      type,
+      sandbox: { allowSameOrigin },
+    });
+    return {
+      link,
+      intrinsicSize: aspectRatio,
+      type,
+      sandbox: { allowSameOrigin },
+    };
+  }
+
+  const desmosLink = parseDesmosLink(link);
+  if (desmosLink) {
+    link = desmosLink;
+    // landscape, leaves room for the expression list next to the graph
+    aspectRatio = { w: 800, h: 500 };
     embeddedLinkCache.set(originalLink, {
       link,
       intrinsicSize: aspectRatio,

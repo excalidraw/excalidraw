@@ -1240,6 +1240,46 @@ describe("paste routing", () => {
     });
   });
 
+  it.each([
+    "https://www.desmos.com/calculator",
+    "https://www.desmos.com/calculator/zukjgk9iry",
+    "https://www.desmos.com/3d/vg0fyyu9yh",
+  ])("should paste a Desmos link as an embeddable: %s", async (url) => {
+    pasteWithCtrlCmdV(url);
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "embeddable",
+          link: url,
+          width: 800,
+          height: 500,
+        }),
+      ]);
+    });
+  });
+
+  it("should paste Desmos iframe embed code as an embeddable", async () => {
+    pasteWithCtrlCmdV(
+      `<iframe src="https://www.desmos.com/calculator/zukjgk9iry?embed" width="500" height="500" style="border: 1px solid #ccc" frameborder=0></iframe>`,
+    );
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "embeddable",
+          link: "https://www.desmos.com/calculator/zukjgk9iry?embed",
+        }),
+      ]);
+    });
+  });
+
+  it("should not paste a Desmos lookalike link as an embeddable", async () => {
+    pasteWithCtrlCmdV("https://desmos.com.evil.com/calculator");
+    await waitFor(() => {
+      expect(h.elements.length).toBeGreaterThan(0);
+    });
+    expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
+  });
+
   it("should leave a paste to the host when its onPaste returns false", async () => {
     unmountComponent();
     const onPaste = vi.fn(() => false);

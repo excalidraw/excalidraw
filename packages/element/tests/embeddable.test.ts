@@ -1,4 +1,8 @@
-import { embeddableURLValidator, getEmbedLink } from "../src/embeddable";
+import {
+  embeddableURLValidator,
+  getEmbedLink,
+  maybeParseEmbedSrc,
+} from "../src/embeddable";
 
 describe("YouTube timestamp parsing", () => {
   it("should parse YouTube URLs with timestamp in seconds", () => {
@@ -269,5 +273,201 @@ describe("Instagram embedding", () => {
     if (result?.type === "generic") {
       expect(result.link).toBe(expectedLink);
     }
+  });
+});
+
+describe("Desmos embedding", () => {
+  const DESMOS_SIZE = { w: 800, h: 500 };
+
+  it.each([
+    {
+      name: "blank graphing calculator",
+      url: "https://www.desmos.com/calculator",
+      expectedLink: "https://www.desmos.com/calculator",
+    },
+    {
+      name: "calculator on the bare domain",
+      url: "https://desmos.com/calculator",
+      expectedLink: "https://www.desmos.com/calculator",
+    },
+    {
+      name: "calculator with a trailing slash and language",
+      url: "https://www.desmos.com/calculator/?lang=es",
+      expectedLink: "https://www.desmos.com/calculator?lang=es",
+    },
+    {
+      name: "saved graph",
+      url: "https://www.desmos.com/calculator/zukjgk9iry",
+      expectedLink: "https://www.desmos.com/calculator/zukjgk9iry",
+    },
+    {
+      name: "saved graph over http (upgraded to https)",
+      url: "http://desmos.com/calculator/zukjgk9iry",
+      expectedLink: "https://www.desmos.com/calculator/zukjgk9iry",
+    },
+    {
+      name: "saved graph embed link",
+      url: "https://www.desmos.com/calculator/zukjgk9iry?embed",
+      expectedLink: "https://www.desmos.com/calculator/zukjgk9iry?embed",
+    },
+    {
+      name: "saved graph embed link with a fragment",
+      url: "https://www.desmos.com/calculator/zukjgk9iry?embed#top",
+      expectedLink: "https://www.desmos.com/calculator/zukjgk9iry?embed",
+    },
+    {
+      name: "blank 3D calculator",
+      url: "https://www.desmos.com/3d",
+      expectedLink: "https://www.desmos.com/3d",
+    },
+    {
+      name: "saved 3D graph",
+      url: "https://www.desmos.com/3d/vg0fyyu9yh",
+      expectedLink: "https://www.desmos.com/3d/vg0fyyu9yh",
+    },
+    {
+      name: "saved 3D graph embed link",
+      url: "https://www.desmos.com/3d/vg0fyyu9yh?embed",
+      expectedLink: "https://www.desmos.com/3d/vg0fyyu9yh?embed",
+    },
+    {
+      name: "geometry tool",
+      url: "https://www.desmos.com/geometry",
+      expectedLink: "https://www.desmos.com/geometry",
+    },
+    {
+      name: "scientific calculator",
+      url: "https://www.desmos.com/scientific",
+      expectedLink: "https://www.desmos.com/scientific",
+    },
+  ])("should embed Desmos $name", ({ url, expectedLink }) => {
+    expect(embeddableURLValidator(url, undefined)).toBe(true);
+
+    const result = getEmbedLink(url);
+    expect(result?.type).toBe("generic");
+    if (result?.type === "generic") {
+      expect(result.link).toBe(expectedLink);
+    }
+    expect(result?.intrinsicSize).toEqual(DESMOS_SIZE);
+  });
+
+  it("should parse the src out of Desmos iframe embed code", () => {
+    const embedCode = `<iframe src="https://www.desmos.com/calculator/zukjgk9iry?embed" width="500" height="500" style="border: 1px solid #ccc" frameborder=0></iframe>`;
+    const src = maybeParseEmbedSrc(embedCode);
+
+    expect(src).toBe("https://www.desmos.com/calculator/zukjgk9iry?embed");
+    expect(embeddableURLValidator(src, undefined)).toBe(true);
+  });
+
+  it("should leave other desmos.com pages unnormalized", () => {
+    // allowed by domain like every other whitelisted site, but not one of the
+    // calculator apps, so it doesn't get the Desmos link rewrite or size
+    const url = "https://www.desmos.com/api/v1.11/docs/index.html";
+    expect(embeddableURLValidator(url, undefined)).toBe(true);
+
+    const result = getEmbedLink(url);
+    expect(result?.type).toBe("generic");
+    if (result?.type === "generic") {
+      expect(result.link).toBe(url);
+    }
+    expect(result?.intrinsicSize).not.toEqual(DESMOS_SIZE);
+  });
+
+  it.each([
+    // lookalike / misleading hosts
+    "https://desmos.com.evil.com/calculator",
+    "https://www.desmos.com.evil.com/calculator/zukjgk9iry",
+    "https://evildesmos.com/calculator",
+    "https://my-desmos.com/calculator",
+    "https://www.desmos.co/calculator",
+    "https://desmos.org/calculator",
+    "https://www.desmos.com.attacker.net/3d",
+    // credentials trick: the real host is evil.com
+    "https://desmos.com@evil.com/calculator",
+    "https://www.desmos.com:pass@evil.com/calculator",
+    // desmos.com only in the path or query
+    "https://evil.com/www.desmos.com/calculator",
+    "https://evil.com/?url=https://www.desmos.com/calculator",
+    "https://evil.com/#https://www.desmos.com/calculator",
+    // subdomains other than www aren't allowed (classroom/teacher apps)
+    "https://teacher.desmos.com/activitybuilder",
+    "https://student.desmos.com/",
+    // non-http(s) schemes
+    // eslint-disable-next-line no-script-url -- checking that it's rejected
+    "javascript:alert(1)//www.desmos.com/calculator",
+    "data:text/html,<script>alert(1)</script>desmos.com",
+    // no scheme isn't a valid URL for the validator
+    "www.desmos.com/calculator",
+  ])("should reject misleading Desmos URL: %s", (url) => {
+    expect(embeddableURLValidator(url, undefined)).toBe(false);
+  });
+
+  it.each([
+    "https://desmos.com.evil.com/calculator",
+    "https://evildesmos.com/calculator/zukjgk9iry",
+    "https://desmos.com@evil.com/calculator",
+    "https://evil.com/www.desmos.com/calculator",
+  ])("should not rewrite a lookalike URL into a Desmos link: %s", (url) => {
+    const result = getEmbedLink(url);
+    if (result?.type === "generic") {
+      expect(result.link).toBe(url);
+      expect(result.link.startsWith("https://www.desmos.com/")).toBe(false);
+    }
+    expect(result?.intrinsicSize).not.toEqual(DESMOS_SIZE);
+    expect(result?.sandbox.allowSameOrigin).toBe(false);
+  });
+});
+
+describe("embed iframe security rules", () => {
+  it.each([
+    "https://www.desmos.com/calculator",
+    "https://www.desmos.com/calculator/zukjgk9iry",
+    "https://www.desmos.com/calculator/zukjgk9iry?embed",
+    "https://www.desmos.com/3d/vg0fyyu9yh",
+    "https://desmos.com/calculator",
+    "https://www.desmos.com/api/v1.11/docs/index.html",
+  ])("should not grant allow-same-origin to Desmos: %s", (url) => {
+    expect(getEmbedLink(url)?.sandbox.allowSameOrigin).toBe(false);
+  });
+
+  it.each([
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://vimeo.com/123456789",
+    "https://www.figma.com/file/abc123/design",
+    "https://www.instagram.com/p/BsOGulcndj-/",
+  ])(
+    "should keep allow-same-origin for previously allowed sites: %s",
+    (url) => {
+      expect(getEmbedLink(url)?.sandbox.allowSameOrigin).toBe(true);
+    },
+  );
+
+  it.each([
+    "https://val.town/v/user.myVal",
+    "https://gist.github.com/user/0123456789abcdef",
+    "https://link.excalidraw.com/readonly/abc123",
+    "https://example.com/",
+  ])("should keep withholding allow-same-origin from: %s", (url) => {
+    expect(getEmbedLink(url)?.sandbox.allowSameOrigin).toBe(false);
+  });
+
+  it.each([
+    "https://example.com/",
+    "https://evil.com/calculator",
+    "https://notyoutube.com/watch?v=dQw4w9WgXcQ",
+  ])("should still reject non-whitelisted sites: %s", (url) => {
+    expect(embeddableURLValidator(url, undefined)).toBe(false);
+  });
+
+  it("should let the host app's validateEmbeddable override the whitelist for Desmos", () => {
+    const url = "https://www.desmos.com/calculator/zukjgk9iry";
+
+    expect(embeddableURLValidator(url, false)).toBe(false);
+    expect(embeddableURLValidator(url, () => false)).toBe(false);
+    expect(embeddableURLValidator(url, ["youtube.com"])).toBe(false);
+    expect(embeddableURLValidator(url, /^https:\/\/vimeo\.com\//)).toBe(false);
+    // undefined from a validator function falls back to the default whitelist
+    expect(embeddableURLValidator(url, () => undefined)).toBe(true);
+    expect(embeddableURLValidator(url, ["www.desmos.com"])).toBe(true);
   });
 });
