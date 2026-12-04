@@ -539,6 +539,7 @@
     "header": "匯出圖片",
     "label": {
       "withBackground": "背景",
+      "yourDisplay": "",
       "onlySelected": "僅選取物件",
       "darkMode": "深色模式",
       "embedScene": "嵌入場景",
@@ -546,7 +547,8 @@
       "padding": "內間距"
     },
     "tooltip": {
-      "embedScene": "用於回復場景的場景資料會被包含在輸出的 PNG/SVG 檔案中。\n會增加輸出的檔案大小。"
+      "embedScene": "用於回復場景的場景資料會被包含在輸出的 PNG/SVG 檔案中。\n會增加輸出的檔案大小。",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "輸出成 PNG",
