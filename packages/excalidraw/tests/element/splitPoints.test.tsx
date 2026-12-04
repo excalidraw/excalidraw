@@ -9,22 +9,7 @@ import {
   pointsOnBezierCurves,
 } from "@excalidraw/math";
 import { ROUNDNESS, arrayToMap, reseed } from "@excalidraw/common";
-import {
-  Excalidraw,
-  exportToCanvas,
-  exportToSvg,
-} from "@excalidraw/excalidraw";
-import { actionDuplicateSelection } from "@excalidraw/excalidraw/actions";
-import { API } from "@excalidraw/excalidraw/tests/helpers/api";
-import { Keyboard, Pointer } from "@excalidraw/excalidraw/tests/helpers/ui";
-import {
-  act,
-  render,
-  unmountComponent,
-} from "@excalidraw/excalidraw/tests/test-utils";
 import { RoughGenerator } from "@excalidraw/sloppy";
-
-import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import {
   canSplitPoints,
@@ -37,19 +22,26 @@ import {
   shiftSplitPointsOnInsert,
   splitPointsFromIndices,
   toggleSplitPoint,
-} from "../src/splitPoints";
-import { generateLinearCollisionShape, getElementShape } from "../src/shape";
-import { LinearElementEditor } from "../src/linearElementEditor";
-import { mutateElement, newElementWith } from "../src/mutateElement";
-import { CaptureUpdateAction } from "../src/store";
+} from "@excalidraw/element/splitPoints";
+import {
+  generateLinearCollisionShape,
+  getElementShape,
+} from "@excalidraw/element/shape";
+import { LinearElementEditor } from "@excalidraw/element/linearElementEditor";
+import {
+  mutateElement,
+  newElementWith,
+} from "@excalidraw/element/mutateElement";
 import {
   getElementBounds,
   getElementPointsCoords,
   getResizedElementAbsoluteCoords,
-} from "../src/bounds";
-import { transformElements } from "../src/resizeElements";
+} from "@excalidraw/element/bounds";
+import { transformElements } from "@excalidraw/element/resizeElements";
 
-import type { Op } from "roughjs/bin/core";
+import { CaptureUpdateAction } from "@excalidraw/history";
+
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawArrowElement,
@@ -57,7 +49,15 @@ import type {
   ExcalidrawLinearElement,
   NonDeleted,
   SplitPoint,
-} from "../src/types";
+} from "@excalidraw/element/types";
+
+import type { Op } from "@excalidraw/sloppy";
+
+import { Excalidraw, exportScene } from "../../index";
+import { actionDuplicateSelection } from "../../actions";
+import { API } from "../helpers/api";
+import { Keyboard, Pointer } from "../helpers/ui";
+import { act, render, unmountComponent } from "../test-utils";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -1066,12 +1066,10 @@ describe("arrow and line split points", () => {
     });
 
     const exportArrow = async (arrow: NonDeleted<ExcalidrawArrowElement>) =>
-      exportToSvg({
-        elements: [arrow],
-        // @ts-ignore
-        appState: { ...h.state, exportBackground: false },
-        files: null,
-        exportPadding: 0,
+      exportScene({
+        type: "svg",
+        data: { elements: [arrow], appState: h.state, files: null },
+        config: { canvasBackgroundColor: false, padding: 0 },
       });
 
     // roughjs draws each curve twice (multi-stroke), so an `M` count of 2 means
@@ -1107,12 +1105,10 @@ describe("arrow and line split points", () => {
         arrow: NonDeleted<ExcalidrawArrowElement>,
       ) => {
         moveTo.mockClear();
-        await exportToCanvas({
-          elements: [arrow],
-          // @ts-ignore
-          appState: { ...h.state, exportBackground: false },
-          files: null,
-          exportPadding: 0,
+        await exportScene({
+          type: "canvas",
+          data: { elements: [arrow], appState: h.state, files: null },
+          config: { canvasBackgroundColor: false, padding: 0 },
         });
         return moveTo.mock.calls.length;
       };

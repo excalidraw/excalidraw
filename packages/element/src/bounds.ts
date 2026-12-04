@@ -32,8 +32,6 @@ import type { Mutable } from "@excalidraw/common/utility-types";
 
 import type { Drawable, Op } from "@excalidraw/sloppy";
 
-import type { RoughPoint } from "@excalidraw/sloppy";
-
 import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
 import { ELBOW_ARROW_CORNER_RADIUS, generateRoughOptions } from "./shape";
