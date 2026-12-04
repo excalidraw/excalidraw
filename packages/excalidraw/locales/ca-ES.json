@@ -539,6 +539,7 @@
     "header": "Exporteu la imatge",
     "label": {
       "withBackground": "Fons",
+      "yourDisplay": "",
       "onlySelected": "Només seleccionat",
       "darkMode": "Mode fosc",
       "embedScene": "Incrusta escena",
@@ -546,7 +547,8 @@
       "padding": "Marge intern (padding)"
     },
     "tooltip": {
-      "embedScene": "Les dades de l’escena es desaran al fitxer PNG/SVG de manera que es pugui restaurar l’escena.\nAixò farà augmentar la mida del fitxer exportat."
+      "embedScene": "Les dades de l’escena es desaran al fitxer PNG/SVG de manera que es pugui restaurar l’escena.\nAixò farà augmentar la mida del fitxer exportat.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exporteu a PNG",
