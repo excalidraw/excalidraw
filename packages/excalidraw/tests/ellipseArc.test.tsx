@@ -47,7 +47,7 @@ describe("ellipse arcs in the editor", () => {
     expect(h.app.hitElement(50, 50, selected)).toBe(false);
   });
 
-  it("hits a selected wedge's label where it reaches out of the wedge", () => {
+  it("puts a wedge's label outside its ellipse, at its centre line", () => {
     const [wedge, label] = convertToExcalidrawElements([
       {
         type: "ellipse",
@@ -56,17 +56,52 @@ describe("ellipse arcs in the editor", () => {
         width: 200,
         height: 200,
         arc: { start: 0 as Radians, sweep: QUARTER },
-        label: { text: "A label" },
+        // (one that takes two lines)
+        label: { text: "A label that is rather long" },
       },
     ]);
     API.setElements([wedge, label]);
     API.setSelectedElements([wedge]);
-    // in the label, left of the centre the wedge starts at
-    const x = label.x + 5;
-    const y = label.y + label.height / 2;
 
-    expect(x).toBeLessThan(100);
-    expect(h.app.hitElement(x, y, wedge)).toBe(true);
+    // the ellipse stays as it is, rather than growing to fit the label
+    expect(label).toEqual(
+      expect.objectContaining({ text: expect.stringContaining("\n") }),
+    );
+    expect(wedge).toEqual(expect.objectContaining({ width: 200, height: 200 }));
+    // to the right of the wedge's centre line, which runs down and right
+    // from the centre: the middle of its left side is on the line
+    const centerX = label.x + label.width / 2;
+    const centerY = label.y + label.height / 2;
+    expect(label.x - 100).toBeGreaterThan(0);
+    expect(label.x - 100).toBeCloseTo(centerY - 100);
+    // as close to the circle as the gap lets its nearest corner be
+    expect(Math.hypot(label.x - 100, label.y - 100)).toBeCloseTo(108);
+    // and it's a part of the selected wedge still
+    expect(h.app.hitElement(centerX, centerY, wedge)).toBe(true);
+  });
+
+  it("keeps the label of a turned wedge upright", () => {
+    const labeled = (angle: number, start: number) =>
+      convertToExcalidrawElements([
+        {
+          type: "ellipse",
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 200,
+          angle: angle as Radians,
+          arc: { start: start as Radians, sweep: QUARTER },
+          label: { text: "A label" },
+        },
+      ])[1];
+
+    // turning a circle is no different from moving its arc's start
+    const turned = labeled(1, 0);
+    const moved = labeled(0, 1);
+
+    expect(turned.angle).toBe(0);
+    expect(turned.x).toBeCloseTo(moved.x);
+    expect(turned.y).toBeCloseTo(moved.y);
   });
 
   it("keeps an arrow on a wedge that's flipped", () => {

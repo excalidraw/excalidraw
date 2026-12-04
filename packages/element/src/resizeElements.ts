@@ -37,6 +37,7 @@ import {
   handleBindTextResize,
   getBoundTextMaxWidth,
   computeBoundTextPosition,
+  getBoundTextAngle,
 } from "./textElement";
 import {
   getBoundTextElement,
@@ -276,7 +277,7 @@ const rotateSingleElement = (
         scene.getNonDeletedElementsMap(),
       );
       scene.mutateElement(textElement, {
-        angle,
+        angle: getBoundTextAngle(element),
         x,
         y,
       });
@@ -512,7 +513,7 @@ const rotateMultipleElements = (
         scene.mutateElement(boundText, {
           x,
           y,
-          angle: normalizeRadians((centerAngle + origAngle) as Radians),
+          angle: getBoundTextAngle(element),
         });
       }
     }
@@ -1586,8 +1587,6 @@ export const resizeMultipleElements = (
       element,
       update: { boundTextFontSize, ...update },
     } of elementsAndUpdates) {
-      const { angle } = update;
-
       scene.mutateElement(element, update);
 
       if (isStickyNoteElement(element)) {
@@ -1644,7 +1643,9 @@ export const resizeMultipleElements = (
       ) {
         scene.mutateElement(boundTextElement, {
           fontSize: boundTextFontSize,
-          angle: isLinearElement(element) ? undefined : angle,
+          angle: isLinearElement(element)
+            ? undefined
+            : getBoundTextAngle(element),
         });
         handleBindTextResize(
           element,

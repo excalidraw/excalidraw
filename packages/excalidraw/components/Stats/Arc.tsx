@@ -1,8 +1,10 @@
 import {
   DEFAULT_ELLIPSE_ARC_START,
+  getBoundTextElement,
   isArrowElement,
   normalizeEllipseArc,
   reanchorBindingsToOutline,
+  redrawTextBoundingBox,
   updateBindings,
 } from "@excalidraw/element";
 
@@ -111,6 +113,20 @@ const handleArcChange: DragInputCallbackType<ArcProps["property"]> = ({
           },
     ),
   });
+  // a wedge's label follows the middle of its arc, and is back inside once
+  // the ellipse is whole
+  const boundText = getBoundTextElement(
+    latestElement,
+    scene.getNonDeletedElementsMap(),
+  );
+  if (boundText) {
+    redrawTextBoundingBox(
+      boundText,
+      latestElement,
+      scene,
+      app.renderEnvironment,
+    );
+  }
   // Arrows bound to a part of the outline that's now gone move to what's
   // drawn. They do from where they were bound as the change began, for them
   // to be back there when a drag returns to where it started.

@@ -1,6 +1,6 @@
 import { degreesToRadians, radiansToDegrees } from "@excalidraw/math";
 
-import { getBoundTextElement } from "@excalidraw/element";
+import { getBoundTextElement, updateBoundTextAngle } from "@excalidraw/element";
 import { isArrowElement } from "@excalidraw/element";
 
 import { isInGroup } from "@excalidraw/element";
@@ -59,7 +59,7 @@ const handleDegreeChange: DragInputCallbackType<
 
       const boundTextElement = getBoundTextElement(element, elementsMap);
       if (boundTextElement && !isArrowElement(element)) {
-        scene.mutateElement(boundTextElement, { angle: nextAngle });
+        updateBoundTextAngle(element, boundTextElement, scene);
       }
     }
 
@@ -93,7 +93,7 @@ const handleDegreeChange: DragInputCallbackType<
 
     const boundTextElement = getBoundTextElement(latestElement, elementsMap);
     if (boundTextElement && !isArrowElement(latestElement)) {
-      scene.mutateElement(boundTextElement, { angle: nextAngle });
+      updateBoundTextAngle(latestElement, boundTextElement, scene);
     }
   }
   scene.triggerUpdate();

@@ -5,7 +5,7 @@ import { vi } from "vitest";
 
 import { setDateTimeForTests, reseed } from "@excalidraw/common";
 
-import { isInGroup } from "@excalidraw/element";
+import { convertToExcalidrawElements, isInGroup } from "@excalidraw/element";
 import { distanceToElement, LinearElementEditor } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
@@ -429,6 +429,53 @@ describe("stats for a non-generic element", () => {
     UI.updateInput(input("Start")!, "0");
     UI.updateInput(input("Sweep")!, "100");
     expect(arc()).toBe(null);
+  });
+
+  it("ellipse arc: a label follows the arc, and is inside a whole ellipse", () => {
+    const [ellipse, label] = convertToExcalidrawElements([
+      {
+        type: "ellipse",
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 200,
+        label: { text: "A label" },
+      },
+    ]);
+    API.setElements([ellipse, label]);
+    API.setSelectedElements([ellipse]);
+
+    const input = (name: string) =>
+      UI.queryStatsProperty(name)!.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+    const center = () => {
+      const text = h.elements[1];
+      return [text.x + text.width / 2, text.y + text.height / 2];
+    };
+
+    // the right half: its label is to the right of the ellipse
+    UI.updateInput(input("Sweep"), "50");
+    expect(center()[0] - h.elements[1].width / 2).toBeGreaterThan(200);
+    expect(center()[1]).toBeCloseTo(100);
+
+    // the bottom half: under it
+    UI.updateInput(input("Start"), "25");
+    expect(center()[0]).toBeCloseTo(100);
+    expect(h.elements[1].y).toBeGreaterThan(200);
+
+    // turned by a quarter, the bottom half is the left one. The label goes
+    // there with it, and stays upright
+    UI.updateInput(input("A"), "90");
+    expect(h.elements[1].x + h.elements[1].width).toBeLessThan(0);
+    expect(center()[1]).toBeCloseTo(100);
+    expect(h.elements[1].angle).toBe(0);
+
+    // it turns with a whole ellipse, which it's in
+    UI.updateInput(input("Sweep"), "100");
+    expect(center()[0]).toBeCloseTo(100, 0);
+    expect(center()[1]).toBeCloseTo(100, 0);
+    expect(h.elements[1].angle).toBeCloseTo(Math.PI / 2);
   });
 
   it("ellipse arc: bound arrows move to what's left of the outline", () => {

@@ -14,7 +14,9 @@ import { getSelectedElements } from "@excalidraw/element";
 import { syncMovedIndices } from "@excalidraw/element";
 
 import {
+  computeBoundTextPosition,
   duplicateElements,
+  isBoundToContainer,
   isEllipseArcElement,
   normalizeEllipseArc,
 } from "@excalidraw/element";
@@ -87,15 +89,28 @@ export const actionDuplicateSelection = register({
           origElement.frameId && origIdToDuplicateId.get(origElement.frameId);
         const frameId = duplicateFrameId ?? origElement.frameId;
         if (pieSlice) {
-          return origElement.id === pieSlice.id
-            ? {
-                frameId,
-                arc: normalizeEllipseArc({
-                  start: pieSlice.arc.start + pieSlice.arc.sweep,
-                  sweep: pieSlice.arc.sweep,
-                }),
-              }
-            : { frameId };
+          const arc = normalizeEllipseArc({
+            start: pieSlice.arc.start + pieSlice.arc.sweep,
+            sweep: pieSlice.arc.sweep,
+          });
+          if (origElement.id === pieSlice.id) {
+            return { frameId, arc };
+          }
+          // the slice's label moves on with its arc
+          if (
+            isBoundToContainer(origElement) &&
+            origElement.containerId === pieSlice.id
+          ) {
+            return {
+              frameId,
+              ...computeBoundTextPosition(
+                { ...pieSlice, arc },
+                origElement,
+                app.scene.getNonDeletedElementsMap(),
+              ),
+            };
+          }
+          return { frameId };
         }
         return {
           x: origElement.x + DEFAULT_GRID_SIZE / 2,
