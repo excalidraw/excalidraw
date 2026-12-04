@@ -539,6 +539,7 @@
     "header": "Xuất thành hình ảnh",
     "label": {
       "withBackground": "Nền",
+      "yourDisplay": "",
       "onlySelected": "Chỉ phần tử đã lựa chọn",
       "darkMode": "Chế độ tối",
       "embedScene": "",
@@ -546,7 +547,8 @@
       "padding": "Phần đệm"
     },
     "tooltip": {
-      "embedScene": "Dữ liệu của bối cảnh sẽ được lưu dưới định dạng PNG/SVG vậy nên bối cảnh có thể khôi phục lại từ nó.\nSẽ tăng kích thước của tệp được lưu."
+      "embedScene": "Dữ liệu của bối cảnh sẽ được lưu dưới định dạng PNG/SVG vậy nên bối cảnh có thể khôi phục lại từ nó.\nSẽ tăng kích thước của tệp được lưu.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "",
