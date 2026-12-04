@@ -25,13 +25,18 @@ import type {
 } from "./types";
 
 /**
- * Split points break a curved arrow or line into several independent curves.
- * The element still has a single, continuous `points` array and the split
- * simply marks the point where one curve ends and the next one begins,
- * which renders as a sharp transition instead of a smooth one.
+ * Split points flip the transition at a point of an arrow or line to the
+ * opposite of the element's edge style. On a round element a split point is a
+ * sharp corner where one curve ends and the next one begins; on a sharp
+ * element it is a curved point, joining the segments on either side of it
+ * into one curve. The element still has a single, continuous `points` array;
+ * the split only marks the point.
+ *
+ * Changing the edge style keeps the splits, so every point's transition flips
+ * with it and changing it back restores the element exactly.
  *
  * Only interior points (i.e. neither the first nor the last one) can be split,
- * and only on curved, non-elbow arrows and lines.
+ * and only on non-elbow arrows and lines.
  *
  * A split records the marked point's local coordinates next to its index,
  * because `points` and `splitPoints` are independent properties which can be
@@ -42,15 +47,10 @@ import type {
  * index is re-anchored on read instead of silently marking another corner.
  */
 
-const canStoreSplitPoints = <T extends ExcalidrawElement>(
-  element: T,
-): element is T & ExcalidrawLinearElement =>
-  isLinearElement(element) && !isElbowArrow(element);
-
 export const canSplitPoints = <T extends ExcalidrawElement>(
   element: T,
 ): element is T & ExcalidrawLinearElement =>
-  canStoreSplitPoints(element) && !!element.roundness;
+  isLinearElement(element) && !isElbowArrow(element);
 
 const isInteriorPointIndex = (
   points: readonly LocalPoint[],
@@ -161,14 +161,12 @@ const anchorSplitPointsOn = (
   splitPointsFromIndices(points, resolveSplitPointIndices(points, splitPoints));
 
 /**
- * The element's splits, resolved against its current points, whether or not
- * they currently render (a sharp element keeps its splits so that turning it
- * curved again restores the same corners).
+ * The element's splits, resolved against its current points.
  */
 const getStoredSplitPoints = (
   element: ExcalidrawElement,
 ): readonly SplitPoint[] =>
-  canStoreSplitPoints(element) && element.splitPoints?.length
+  canSplitPoints(element) && element.splitPoints?.length
     ? anchorSplitPointsOn(element.points, element.splitPoints) ?? []
     : [];
 
@@ -191,6 +189,46 @@ export const getSplitPoints = (element: ExcalidrawElement): readonly number[] =>
 
 export const isSplitPoint = (element: ExcalidrawElement, index: number) =>
   getSplitPoints(element).includes(index);
+
+/**
+ * Whether the element, drawn through `points`, has any curve in it: a round
+ * element always does, a sharp one only around its split (curved) points.
+ */
+export const hasCurvedSegments = (
+  element: ExcalidrawLinearElement,
+  points: readonly LocalPoint[] = element.points,
+): boolean =>
+  !isElbowArrow(element) &&
+  (!!element.roundness || getSplitPointsFor(element, points).length > 0);
+
+/**
+ * The indices at which the drawn curve breaks into separate curves, resolved
+ * against `points`: the splits of a round element, and every interior point
+ * but the splits of a sharp one.
+ */
+export const getCurveBreaksFor = (
+  element: ExcalidrawElement,
+  points: readonly LocalPoint[],
+): readonly number[] => {
+  const splitPoints = getSplitPointsFor(element, points);
+
+  if (element.roundness) {
+    return splitPoints;
+  }
+
+  const breaks: number[] = [];
+
+  for (let index = 1; index < points.length - 1; index++) {
+    if (!splitPoints.includes(index)) {
+      breaks.push(index);
+    }
+  }
+
+  return breaks;
+};
+
+export const getCurveBreaks = (element: ExcalidrawLinearElement) =>
+  getCurveBreaksFor(element, element.points);
 
 const splitPointsEqual = (
   a: ExcalidrawLinearElement["splitPoints"],
@@ -222,7 +260,7 @@ export const reanchorSplitPoints = (
   nextPoints: readonly LocalPoint[],
 ): ExcalidrawLinearElement["splitPoints"] | undefined => {
   if (
-    !canStoreSplitPoints(element) ||
+    !canSplitPoints(element) ||
     !element.splitPoints?.length ||
     nextPoints.length !== element.points.length
   ) {

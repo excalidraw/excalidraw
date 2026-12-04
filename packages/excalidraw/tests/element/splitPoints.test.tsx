@@ -14,6 +14,8 @@ import { RoughGenerator } from "@excalidraw/sloppy";
 import {
   canSplitPoints,
   generateSplitCurves,
+  getCurveBreaks,
+  hasCurvedSegments,
   getSplitPointGroups,
   getSplitPoints,
   isSplitPoint,
@@ -55,6 +57,7 @@ import type { Op } from "@excalidraw/sloppy";
 
 import { Excalidraw, exportScene } from "../../index";
 import { actionDuplicateSelection } from "../../actions";
+import { actionChangeRoundness } from "../../actions/actionProperties";
 import { API } from "../helpers/api";
 import { Keyboard, Pointer } from "../helpers/ui";
 import { act, render, unmountComponent } from "../test-utils";
@@ -143,11 +146,11 @@ const createLine = (
 
 describe("arrow and line split points", () => {
   describe("helpers", () => {
-    it("only curved, non-elbow arrows and lines can be split", () => {
+    it("only non-elbow arrows and lines can be split", () => {
       expect(canSplitPoints(createArrow())).toBe(true);
       expect(canSplitPoints(createLine())).toBe(true);
-      expect(canSplitPoints(createArrow({ roundness: null }))).toBe(false);
-      expect(canSplitPoints(createLine({ roundness: null }))).toBe(false);
+      expect(canSplitPoints(createArrow({ roundness: null }))).toBe(true);
+      expect(canSplitPoints(createLine({ roundness: null }))).toBe(true);
       expect(
         canSplitPoints(
           API.createElement({
@@ -167,14 +170,57 @@ describe("arrow and line split points", () => {
       ).toBe(false);
     });
 
-    it("toggles a split on a curved line", () => {
+    it("toggles a split on a curved or sharp line", () => {
       expect(splitIndices(toggleSplitPoint(createLine(), 1))).toEqual([1]);
       expect(
         splitIndices(toggleSplitPoint(createLine({ splitPoints: [1] }), 1)),
       ).toBe(null);
       expect(
         splitIndices(toggleSplitPoint(createLine({ roundness: null }), 1)),
-      ).toBeUndefined();
+      ).toEqual([1]);
+    });
+
+    it("breaks a round element's curve at its splits and a sharp one's everywhere else", () => {
+      const points = [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(50, 50),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(150, 50),
+        pointFrom<LocalPoint>(200, 0),
+      ];
+
+      const round = createArrow({ points, splitPoints: [2] });
+      expect(getCurveBreaks(round)).toEqual([2]);
+      expect(hasCurvedSegments(round)).toBe(true);
+
+      const sharp = createArrow({ points, roundness: null, splitPoints: [2] });
+      expect(getCurveBreaks(sharp)).toEqual([1, 3]);
+      expect(hasCurvedSegments(sharp)).toBe(true);
+
+      const plainSharp = createArrow({ points, roundness: null });
+      expect(getCurveBreaks(plainSharp)).toEqual([1, 2, 3]);
+      expect(hasCurvedSegments(plainSharp)).toBe(false);
+    });
+
+    it("draws a sharp element whose every point is split as the round curve", () => {
+      const points = [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(50, 50),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(150, 50),
+      ];
+      const round = createArrow({ points, seed: 7 });
+      const sharp = createArrow({
+        points,
+        seed: 7,
+        roundness: null,
+        splitPoints: [1, 2],
+      });
+
+      expect(getCurveBreaks(sharp)).toEqual([]);
+      expect(getElementPointsCoords(sharp, sharp.points)).toEqual(
+        getElementPointsCoords(round, round.points),
+      );
     });
 
     it("toggles a split on and off", () => {
@@ -290,10 +336,9 @@ describe("arrow and line split points", () => {
       ).toBeUndefined();
     });
 
-    it("remaps dormant split indices while the element is sharp", () => {
-      // a sharp element keeps its splits so switching back to curved restores
-      // the same corners — point edits made meanwhile still have to move them,
-      // even though none of them render
+    it("remaps split indices while the element is sharp", () => {
+      // on a sharp element the splits mark its curved points — point edits
+      // have to move them just like a round element's corners
       const sharp = createArrow({
         roundness: null,
         points: [
@@ -306,7 +351,7 @@ describe("arrow and line split points", () => {
         splitPoints: [3],
       });
 
-      expect(getSplitPoints(sharp)).toEqual([]);
+      expect(getSplitPoints(sharp)).toEqual([3]);
       expect(splitIndices(shiftSplitPointsOnInsert(sharp, 2))).toEqual([4]);
       expect(splitIndices(shiftSplitPointsOnDuplicate(sharp, [1]))).toEqual([
         4,
@@ -843,7 +888,7 @@ describe("arrow and line split points", () => {
       expect(updated.points[4]).toEqual(splitPointBefore);
     });
 
-    it("keeps a dormant split on the same point while the arrow is sharp", () => {
+    it("keeps a split on the same point while the arrow is sharp", () => {
       const arrow = fivePointArrow({ roundness: null });
       const splitPointBefore = arrow.points[3];
       editWithSelectedPoint(arrow, 1);
@@ -855,7 +900,7 @@ describe("arrow and line split points", () => {
       const updated = h.elements[0] as ExcalidrawArrowElement;
 
       expect(updated.points).toHaveLength(6);
-      // switching back to curved has to put the corner back where it was
+      // the curved point stays on the point it marked
       expect(splitIndices(updated.splitPoints)).toEqual([4]);
       expect(updated.points[4]).toEqual(splitPointBefore);
     });
@@ -1180,14 +1225,51 @@ describe("arrow and line split points", () => {
       ).toEqual(null);
     });
 
-    it("does not split sharp arrows", () => {
+    it("makes a sharp arrow's point curved", () => {
       const arrow = createArrow({ x: 100, y: 100, roundness: null });
       edit(arrow);
 
       mouse.doubleClickAt(200, 200);
-      expect(
-        splitIndices((h.elements[0] as ExcalidrawArrowElement).splitPoints),
-      ).toEqual(null);
+      const splitArrow = h.elements[0] as ExcalidrawArrowElement;
+      expect(splitIndices(splitArrow.splitPoints)).toEqual([1]);
+      expect(hasCurvedSegments(splitArrow)).toBe(true);
+
+      mouse.doubleClickAt(200, 200);
+      const unsplitArrow = h.elements[0] as ExcalidrawArrowElement;
+      expect(splitIndices(unsplitArrow.splitPoints)).toEqual(null);
+      expect(hasCurvedSegments(unsplitArrow)).toBe(false);
+    });
+
+    it("flips every point's transition when the edge style changes", () => {
+      const arrow = createArrow({
+        x: 100,
+        y: 100,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(50, 50),
+          pointFrom<LocalPoint>(100, 0),
+          pointFrom<LocalPoint>(150, 50),
+          pointFrom<LocalPoint>(200, 0),
+        ],
+        splitPoints: [2],
+      });
+      edit(arrow, false);
+
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeRoundness, "ui", "sharp");
+      });
+      const sharp = h.elements[0] as ExcalidrawArrowElement;
+      expect(sharp.roundness).toBe(null);
+      // the sharp corner became the only curved point
+      expect(splitIndices(sharp.splitPoints)).toEqual([2]);
+      expect(getCurveBreaks(sharp)).toEqual([1, 3]);
+
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeRoundness, "ui", "round");
+      });
+      const round = h.elements[0] as ExcalidrawArrowElement;
+      expect(splitIndices(round.splitPoints)).toEqual([2]);
+      expect(getCurveBreaks(round)).toEqual([2]);
     });
 
     it("does not split endpoints", () => {

@@ -36,6 +36,11 @@ import { hasBackground } from "./comparisons";
 import { distanceToElement } from "./distance";
 import { getFreedrawStrokeCenterPoints } from "./shape";
 import {
+  getCurveBreaks,
+  getSplitPointGroups,
+  hasCurvedSegments,
+} from "./splitPoints";
+import {
   isFreeDrawElement,
   isLinearElement,
   isLineElement,
@@ -337,21 +342,27 @@ const lineElementIdealSegments = (
   elementsMap: ElementsMap,
 ): LineSegment<GlobalPoint>[] => {
   const center = elementCenterPoint(element, elementsMap);
-  // curved (`roundness`) lines render a smooth curve fitted through the
-  // points — sample that same fit (curveToBezier is what roughjs' curve op
-  // uses) so the boundary follows what's actually on screen instead of
-  // cutting corners along the raw polyline
-  const localPoints =
-    element.roundness && element.points.length > 2
-      ? (pointsOnBezierCurves(
-          curveToBezier(element.points as unknown as [number, number][]),
-          // near-exact adaptive subdivision (the lib default); the sample
-          // count is then bounded by the RDP pass below, which is the
-          // actual fidelity knob
-          0.15,
-          BUCKET_FILL_CURVE_MAX_DEVIATION,
-        ) as unknown as readonly LocalPoint[])
-      : element.points;
+  // curved lines render a smooth curve fitted through each run of points
+  // between their sharp corners (see `getCurveBreaks()`) — sample that same
+  // fit (curveToBezier is what roughjs' curve op uses) so the boundary
+  // follows what's actually on screen instead of cutting corners along the
+  // raw polyline
+  const localPoints = hasCurvedSegments(element)
+    ? getSplitPointGroups(element.points, getCurveBreaks(element)).flatMap(
+        (group, groupIdx) =>
+          (group.length > 2
+            ? (pointsOnBezierCurves(
+                curveToBezier(group as unknown as [number, number][]),
+                // near-exact adaptive subdivision (the lib default); the
+                // sample count is then bounded by the RDP pass below, which
+                // is the actual fidelity knob
+                0.15,
+                BUCKET_FILL_CURVE_MAX_DEVIATION,
+              ) as unknown as readonly LocalPoint[])
+            : group
+          ).slice(groupIdx > 0 ? 1 : 0),
+      )
+    : element.points;
   const points = localPoints.map((point) =>
     pointRotateRads(
       pointFrom<GlobalPoint>(element.x + point[0], element.y + point[1]),
