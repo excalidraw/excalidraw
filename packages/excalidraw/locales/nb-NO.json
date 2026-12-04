@@ -539,6 +539,7 @@
     "header": "Eksporter bilde",
     "label": {
       "withBackground": "Bakgrunn",
+      "yourDisplay": "",
       "onlySelected": "Kun valgte",
       "darkMode": "Mørk modus",
       "embedScene": "Bygg inn scene",
@@ -546,7 +547,8 @@
       "padding": "Avstand"
     },
     "tooltip": {
-      "embedScene": "Scenedata vil bli lagret i den eksporterte PNG/SVG-filen, slik at scenen kan gjenopprettes fra den.\nDet vil øke den eksporterte filstørrelsen."
+      "embedScene": "Scenedata vil bli lagret i den eksporterte PNG/SVG-filen, slik at scenen kan gjenopprettes fra den.\nDet vil øke den eksporterte filstørrelsen.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Eksporter til PNG",
