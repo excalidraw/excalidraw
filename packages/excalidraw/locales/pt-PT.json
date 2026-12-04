@@ -539,6 +539,7 @@
     "header": "Exportar imagem",
     "label": {
       "withBackground": "Fundo",
+      "yourDisplay": "",
       "onlySelected": "Apenas o selecionado",
       "darkMode": "Modo escuro",
       "embedScene": "Cena incorporada",
@@ -546,7 +547,8 @@
       "padding": "Espaçamento"
     },
     "tooltip": {
-      "embedScene": "Os dados da cena serão guardados no ficheiro PNG / SVG exportado para que a cena possa ser restaurada a partir dele.\nIsto aumentará o tamanho do ficheiro exportado."
+      "embedScene": "Os dados da cena serão guardados no ficheiro PNG / SVG exportado para que a cena possa ser restaurada a partir dele.\nIsto aumentará o tamanho do ficheiro exportado.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportar em PNG",
