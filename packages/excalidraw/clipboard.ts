@@ -59,17 +59,27 @@ type ParsedClipboardEventTextData =
   | { type: "text"; value: string }
   | { type: "mixedContent"; value: PastedMixedContent };
 
-export const probablySupportsClipboardReadText =
-  "clipboard" in navigator && "readText" in navigator.clipboard;
+export const supportsClipboardReadText = () =>
+  typeof navigator !== "undefined" &&
+  Boolean(navigator.clipboard && "readText" in navigator.clipboard);
 
-export const probablySupportsClipboardWriteText =
-  "clipboard" in navigator && "writeText" in navigator.clipboard;
+export const supportsClipboardWriteText = () =>
+  typeof navigator !== "undefined" &&
+  Boolean(navigator.clipboard && "writeText" in navigator.clipboard);
 
-export const probablySupportsClipboardBlob =
-  "clipboard" in navigator &&
-  "write" in navigator.clipboard &&
+export const supportsClipboardBlob = () =>
+  typeof navigator !== "undefined" &&
+  Boolean(navigator.clipboard && "write" in navigator.clipboard) &&
+  typeof window !== "undefined" &&
   "ClipboardItem" in window &&
+  typeof HTMLCanvasElement !== "undefined" &&
   "toBlob" in HTMLCanvasElement.prototype;
+
+export const probablySupportsClipboardReadText = supportsClipboardReadText();
+
+export const probablySupportsClipboardWriteText = supportsClipboardWriteText();
+
+export const probablySupportsClipboardBlob = supportsClipboardBlob();
 
 const clipboardContainsElements = (
   contents: any,
@@ -555,6 +565,17 @@ export const parseClipboard = async (
 };
 
 export const copyBlobToClipboardAsPng = async (blob: Blob | Promise<Blob>) => {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.clipboard?.write ||
+    typeof ClipboardItem === "undefined"
+  ) {
+    if (isPromiseLike(blob)) {
+      await blob;
+    }
+    throw new TypeError("Clipboard API is not available");
+  }
+
   try {
     // in Safari so far we need to construct the ClipboardItem synchronously
     // (i.e. in the same tick) otherwise browser will complain for lack of
@@ -569,13 +590,21 @@ export const copyBlobToClipboardAsPng = async (blob: Blob | Promise<Blob>) => {
         [MIME_TYPES.png]: blob,
       }),
     ]);
+    if (isPromiseLike(blob)) {
+      await blob;
+    }
   } catch (error: any) {
     // if we're using a Promise ClipboardItem, let's try constructing
-    // with resolution value instead
-    if (isPromiseLike(blob)) {
+    // with resolution value instead (unless permission/security was denied)
+    if (
+      isPromiseLike(blob) &&
+      error?.name !== "NotAllowedError" &&
+      error?.name !== "SecurityError"
+    ) {
+      const resolvedBlob = await blob;
       await navigator.clipboard.write([
         new ClipboardItem({
-          [MIME_TYPES.png]: await blob,
+          [MIME_TYPES.png]: resolvedBlob,
         }),
       ]);
     } else {
@@ -619,7 +648,11 @@ export const copyTextToSystemClipboard = async <
   // (2) if we don't have access to clipboardEvent, or that fails,
   // at least try setting text/plain via navigator.clipboard.writeText
   // (navigator.clipboard.write doesn't work with non-standard mime types)
-  if (probablySupportsClipboardWriteText && plainTextEntry) {
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.clipboard?.writeText === "function" &&
+    plainTextEntry
+  ) {
     try {
       // NOTE: doesn't work on FF on non-HTTPS domains, or when document
       // not focused

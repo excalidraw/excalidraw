@@ -17,10 +17,14 @@ import {
   actionChangeExportScale,
   actionChangeProjectName,
 } from "../actions/actionExport";
-import { probablySupportsClipboardBlob } from "../clipboard";
+import {
+  probablySupportsClipboardBlob,
+  supportsClipboardBlob,
+} from "../clipboard";
 import { prepareElementsForExport } from "../data";
 import { canvasToBlob } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
+import { getErrorMessage } from "../errors";
 import { useCopyStatus } from "../hooks/useCopiedIndicator";
 
 import { t } from "../i18n";
@@ -62,6 +66,7 @@ type ImageExportModalProps = {
   name: string;
   exportWithDarkMode: boolean;
   fontResolvers: FontResolvers;
+  errorMessage?: React.ReactNode;
 };
 
 const ImageExportModal = ({
@@ -73,6 +78,7 @@ const ImageExportModal = ({
   name,
   exportWithDarkMode,
   fontResolvers,
+  errorMessage,
 }: ImageExportModalProps) => {
   const hasSelection = isSomeElementSelected(
     elementsSnapshot,
@@ -92,15 +98,31 @@ const ImageExportModal = ({
   const previewRef = useRef<HTMLDivElement>(null);
   const previewRenderRequestIdRef = useRef(0);
   const [renderError, setRenderError] = useState<Error | null>(null);
+  const [clipboardError, setClipboardError] = useState<string | null>(null);
+  const awaitingClipboardErrorRef = useRef(false);
 
   const { onCopy, copyStatus, resetCopyStatus } = useCopyStatus();
+
+  useEffect(() => {
+    if (
+      awaitingClipboardErrorRef.current &&
+      typeof errorMessage === "string" &&
+      errorMessage
+    ) {
+      setClipboardError(errorMessage);
+      awaitingClipboardErrorRef.current = false;
+    }
+  }, [errorMessage]);
 
   useEffect(() => {
     // if user changes setting right after export to clipboard, reset the status
     // so they don't have to wait for the timeout to click the button again
     resetCopyStatus();
+    setClipboardError(null);
+    awaitingClipboardErrorRef.current = false;
   }, [
     projectName,
+    exportSelectionOnly,
     exportWithBackground,
     exportWithDarkMode,
     exportScale,
@@ -310,6 +332,12 @@ const ImageExportModal = ({
           />
         </ExportSetting>
 
+        {clipboardError && (
+          <div className="ImageExportModal__error" role="alert">
+            {clipboardError}
+          </div>
+        )}
+
         <div className="ImageExportModal__settings__buttons">
           <FilledButton
             className="ImageExportModal__settings__buttons__button"
@@ -335,20 +363,42 @@ const ImageExportModal = ({
           >
             {t("imageExportDialog.button.exportToSvg")}
           </FilledButton>
-          {(probablySupportsClipboardBlob || isFirefox) && (
+          {(probablySupportsClipboardBlob ||
+            isFirefox ||
+            supportsClipboardBlob()) && (
             <FilledButton
               className="ImageExportModal__settings__buttons__button"
               label={t("imageExportDialog.title.copyPngToClipboard")}
               status={copyStatus}
               onClick={async () => {
-                await onExportImage(
-                  EXPORT_IMAGE_TYPES.clipboard,
-                  exportedElements,
-                  {
-                    exportingFrame,
-                  },
-                );
-                onCopy();
+                setClipboardError(null);
+                awaitingClipboardErrorRef.current = false;
+                try {
+                  const success = await onExportImage(
+                    EXPORT_IMAGE_TYPES.clipboard,
+                    exportedElements,
+                    {
+                      exportingFrame,
+                    },
+                  );
+                  if (success !== false) {
+                    onCopy();
+                  } else {
+                    resetCopyStatus();
+                    awaitingClipboardErrorRef.current = true;
+                    setClipboardError(
+                      typeof errorMessage === "string" && errorMessage
+                        ? errorMessage
+                        : t("alerts.couldNotCopyToClipboard"),
+                    );
+                  }
+                } catch (error: any) {
+                  console.error(error);
+                  resetCopyStatus();
+                  setClipboardError(
+                    getErrorMessage(error, t("alerts.couldNotCopyToClipboard")),
+                  );
+                }
               }}
               icon={copyIcon}
             >
@@ -433,6 +483,7 @@ export const ImageExportDialog = ({
         name={name}
         exportWithDarkMode={appState.exportWithDarkMode}
         fontResolvers={fontResolvers}
+        errorMessage={appState.errorMessage}
       />
     </Dialog>
   );

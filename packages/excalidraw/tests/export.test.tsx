@@ -1,21 +1,30 @@
 import React from "react";
+import { vi } from "vitest";
 
-import { MIME_TYPES, SVG_NS } from "@excalidraw/common";
+import { MIME_TYPES, SVG_NS, THEME } from "@excalidraw/common";
 
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
 
+import {
+  actionCopy,
+  actionCopyAsPng,
+  actionCopyAsSvg,
+  copyText,
+} from "../actions/actionClipboard";
 import { getDefaultAppState } from "../appState";
 import * as clipboardModule from "../clipboard";
 import { exportCanvas, prepareElementsForExport } from "../data";
 import { getDataURL } from "../data/blob";
+import { decodeSvgBase64Payload } from "../data/encode";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
+import { CanvasError } from "../errors";
+import { t } from "../i18n";
 import { Excalidraw } from "../index";
 import { encodeSvgBase64Payload, exportScene } from "../scene/export";
-import { decodeSvgBase64Payload } from "../data/encode";
 
 import { API } from "./helpers/api";
-import { render, waitFor } from "./test-utils";
+import { fireEvent, render, screen, waitFor } from "./test-utils";
 
 const { h } = window;
 
@@ -289,5 +298,298 @@ describe("export", () => {
     // in case of regressions, save the SVG to a file and visually compare to:
     // src/tests/fixtures/svg-image-exporting-reference.svg
     expect(svgText).toMatchSnapshot(`svg export output`);
+  });
+});
+
+describe("clipboard export error handling and retry", () => {
+  const originalClipboard = navigator.clipboard;
+
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      writable: true,
+      value: originalClipboard,
+    });
+  });
+
+  const setupNavigatorClipboard = ({
+    write = vi.fn().mockResolvedValue(undefined),
+    writeText = vi.fn().mockResolvedValue(undefined),
+  }: {
+    write?: ReturnType<typeof vi.fn>;
+    writeText?: ReturnType<typeof vi.fn>;
+  } = {}) => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      writable: true,
+      value: { write, writeText },
+    });
+    vi.stubGlobal(
+      "ClipboardItem",
+      class MockClipboardItem {
+        constructor(public items: Record<string, Blob | Promise<Blob>>) {}
+      },
+    );
+    return { write, writeText };
+  };
+
+  it("preserves elements and state on ImageExportDialog clipboard failure and allows retry", async () => {
+    const writeMock = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new DOMException("Permission denied", "NotAllowedError"),
+      )
+      .mockResolvedValueOnce(undefined);
+    setupNavigatorClipboard({ write: writeMock });
+
+    const rect = API.createElement({
+      type: "rectangle",
+      width: 100,
+      height: 80,
+    });
+    const text = API.createElement({
+      type: "text",
+      text: "Keep me",
+      width: 60,
+      height: 20,
+    });
+    API.setElements([rect, text]);
+    API.setAppState({
+      theme: THEME.DARK,
+      openDialog: { name: "imageExport" },
+    });
+
+    const copyBtn = await screen.findByLabelText(
+      t("imageExportDialog.title.copyPngToClipboard"),
+    );
+
+    // First attempt fails
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(t("alerts.couldNotCopyToClipboard"));
+    });
+
+    // Elements and drawing state must remain completely intact
+    expect(h.elements).toHaveLength(2);
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id, text.id]);
+    expect(h.state.theme).toBe(THEME.DARK);
+    expect(h.state.openDialog).toEqual({ name: "imageExport" });
+
+    // Inline error feedback is displayed and Copy button is NOT marked as success/disabled
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(t("alerts.couldNotCopyToClipboard"));
+    expect(copyBtn).not.toHaveClass("ExcButton--status-success");
+    expect(copyBtn).not.toBeDisabled();
+
+    // Dismiss ErrorDialog and retry
+    fireEvent.keyDown(
+      screen.getByText(t("errorDialog.title")).closest(".Modal")!,
+      {
+        key: "Escape",
+      },
+    );
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBeNull();
+    });
+
+    // Retry succeeds
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(copyBtn).toHaveClass("ExcButton--status-success");
+    });
+    expect(writeMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(h.state.errorMessage).toBeNull();
+    expect(h.elements).toHaveLength(2);
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id, text.id]);
+  });
+
+  it("shows canvas-too-big error when blob creation fails during clipboard export", async () => {
+    setupNavigatorClipboard();
+    vi.spyOn(clipboardModule, "copyBlobToClipboardAsPng").mockRejectedValueOnce(
+      new CanvasError("Error: Canvas too big", "CANVAS_POSSIBLY_TOO_BIG"),
+    );
+
+    const rect = API.createElement({
+      type: "rectangle",
+      width: 50,
+      height: 50,
+    });
+    API.setElements([rect]);
+    API.setAppState({ openDialog: { name: "imageExport" } });
+
+    const copyBtn = await screen.findByLabelText(
+      t("imageExportDialog.title.copyPngToClipboard"),
+    );
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(t("canvasError.canvasTooBig"));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(
+        t("canvasError.canvasTooBig"),
+      );
+    });
+    expect(copyBtn).not.toBeDisabled();
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
+  });
+
+  it("handles actionCopyAsPng failure without resetting scene or state, and succeeds on retry", async () => {
+    const writeMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Clipboard write blocked"))
+      .mockRejectedValueOnce(new Error("Clipboard write blocked"))
+      .mockResolvedValueOnce(undefined);
+    setupNavigatorClipboard({ write: writeMock });
+
+    const rect = API.createElement({
+      type: "rectangle",
+      width: 100,
+      height: 80,
+    });
+    API.setElements([rect]);
+    API.setSelectedElements([rect]);
+    API.setAppState({
+      theme: THEME.DARK,
+      zenModeEnabled: true,
+    });
+
+    API.executeAction(actionCopyAsPng);
+
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(t("alerts.couldNotCopyToClipboard"));
+    });
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
+    expect(h.state.theme).toBe(THEME.DARK);
+    expect(h.state.zenModeEnabled).toBe(true);
+
+    // Clear error and retry
+    API.setAppState({ errorMessage: null });
+    API.executeAction(actionCopyAsPng);
+
+    await waitFor(() => {
+      expect(h.state.toast?.message).toBeTruthy();
+    });
+    expect(h.state.errorMessage).toBeNull();
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
+    expect(h.state.theme).toBe(THEME.DARK);
+    expect(h.state.zenModeEnabled).toBe(true);
+  });
+
+  it("handles actionCopyAsSvg failure without resetting appState or elements, and succeeds on retry", async () => {
+    const copySpy = vi
+      .spyOn(clipboardModule, "copyTextToSystemClipboard")
+      .mockRejectedValueOnce(new Error("Clipboard unavailable"))
+      .mockResolvedValueOnce(undefined);
+
+    const rect = API.createElement({
+      type: "rectangle",
+      width: 100,
+      height: 80,
+    });
+    API.setElements([rect]);
+    API.setSelectedElements([rect]);
+    API.setAppState({
+      theme: THEME.DARK,
+      zenModeEnabled: true,
+      viewModeEnabled: true,
+    });
+
+    API.executeAction(actionCopyAsSvg);
+
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(
+        t("errors.copyToSystemClipboardFailed"),
+      );
+    });
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
+    expect(h.state.theme).toBe(THEME.DARK);
+    expect(h.state.zenModeEnabled).toBe(true);
+    expect(h.state.viewModeEnabled).toBe(true);
+
+    // Clear error and retry
+    API.setAppState({ errorMessage: null });
+    API.executeAction(actionCopyAsSvg);
+
+    await waitFor(() => {
+      expect(copySpy).toHaveBeenCalledTimes(2);
+      expect(h.state.toast?.message).toBeTruthy();
+    });
+    expect(h.state.errorMessage).toBeNull();
+    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
+    expect(h.state.theme).toBe(THEME.DARK);
+    expect(h.state.zenModeEnabled).toBe(true);
+    expect(h.state.viewModeEnabled).toBe(true);
+  });
+
+  it("handles copyText and actionCopy clipboard failures gracefully and allows retry", async () => {
+    const copyTextSpy = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(""))
+      .mockResolvedValueOnce(undefined);
+    vi.spyOn(clipboardModule, "copyTextToSystemClipboard").mockImplementation(
+      copyTextSpy,
+    );
+
+    const copyToClipboardSpy = vi
+      .fn()
+      .mockRejectedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined);
+    vi.spyOn(clipboardModule, "copyToClipboard").mockImplementation(
+      copyToClipboardSpy,
+    );
+
+    const textEl = API.createElement({
+      type: "text",
+      text: "Hello Excalidraw",
+      width: 120,
+      height: 24,
+    });
+    API.setElements([textEl]);
+    API.setSelectedElements([textEl]);
+
+    // copyText failure -> sets meaningful errorMessage, keeps elements intact
+    API.executeAction(copyText);
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(
+        t("errors.copyToSystemClipboardFailed"),
+      );
+    });
+    expect(h.elements.map((el) => el.id)).toEqual([textEl.id]);
+
+    // copyText retry -> succeeds
+    API.setAppState({ errorMessage: null });
+    API.executeAction(copyText);
+    await waitFor(() => {
+      expect(copyTextSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(h.state.errorMessage).toBeNull();
+
+    // actionCopy failure with undefined rejection -> sets fallback errorMessage
+    API.executeAction(actionCopy);
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(
+        t("errors.copyToSystemClipboardFailed"),
+      );
+    });
+    expect(h.elements.map((el) => el.id)).toEqual([textEl.id]);
+
+    // actionCopy retry -> succeeds
+    API.setAppState({ errorMessage: null });
+    API.executeAction(actionCopy);
+    await waitFor(() => {
+      expect(copyToClipboardSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(h.state.errorMessage).toBeNull();
+    expect(h.elements.map((el) => el.id)).toEqual([textEl.id]);
   });
 });

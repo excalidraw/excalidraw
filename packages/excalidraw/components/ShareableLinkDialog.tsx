@@ -28,9 +28,11 @@ export const ShareableLinkDialog = ({
   const timerRef = useRef<number>(0);
   const ref = useRef<HTMLInputElement>(null);
 
+  const { onCopy, copyStatus } = useCopyStatus();
   const copyRoomLink = async () => {
     try {
       await copyTextToSystemClipboard(link);
+      onCopy();
     } catch (e) {
       setErrorMessage(t("errors.copyToSystemClipboardFailed"));
     }
@@ -46,7 +48,6 @@ export const ShareableLinkDialog = ({
 
     ref.current?.select();
   };
-  const { onCopy, copyStatus } = useCopyStatus();
   return (
     <Dialog onCloseRequest={onCloseRequest} title={false} size="small">
       <div className="ShareableLinkDialog">
@@ -65,10 +66,7 @@ export const ShareableLinkDialog = ({
             label={t("buttons.copyLink")}
             icon={copyIcon}
             status={copyStatus}
-            onClick={() => {
-              onCopy();
-              copyRoomLink();
-            }}
+            onClick={copyRoomLink}
           />
         </div>
         <div className="ShareableLinkDialog__description">
