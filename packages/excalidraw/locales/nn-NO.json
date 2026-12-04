@@ -539,6 +539,7 @@
     "header": "Eksporter bilete",
     "label": {
       "withBackground": "Bakgrunn",
+      "yourDisplay": "",
       "onlySelected": "Berre valde",
       "darkMode": "Mørk modus",
       "embedScene": "Bygg inn scene",
@@ -546,7 +547,8 @@
       "padding": "Avstand"
     },
     "tooltip": {
-      "embedScene": "Scenedata vert lagra i den eksporterte PNG/SVG-fila, slik at scenen kan gjenopprettast frå henne.\nDet gjer den eksporterte fila større."
+      "embedScene": "Scenedata vert lagra i den eksporterte PNG/SVG-fila, slik at scenen kan gjenopprettast frå henne.\nDet gjer den eksporterte fila større.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Eksporter til PNG",
