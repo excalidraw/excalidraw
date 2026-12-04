@@ -56,12 +56,13 @@ export const updateImageCache = async ({
         updatedFiles.set(fileId, true);
         return promises.concat(
           (async () => {
+            let imagePromise: Promise<HTMLImageElement> | undefined;
             try {
               if (fileData.mimeType === MIME_TYPES.binary) {
                 throw new Error("Only images can be added to ImageCache");
               }
 
-              const imagePromise = loadHTMLImageElement(
+              imagePromise = loadHTMLImageElement(
                 fileData.dataURL,
                 createImage,
               );
@@ -77,6 +78,12 @@ export const updateImageCache = async ({
 
               imageCache.set(fileId, { ...data, image });
             } catch (error: any) {
+              if (
+                imagePromise &&
+                imageCache.get(fileId)?.image === imagePromise
+              ) {
+                imageCache.delete(fileId);
+              }
               erroredFiles.set(fileId, true);
             }
           })(),
