@@ -120,9 +120,11 @@ export type HitTestArgs = {
 
 let cachedPoint: GlobalPoint | null = null;
 let cachedElement: WeakRef<ExcalidrawElement> | null = null;
-// The ellipse's arc the result was cached for. Elements are mutated in
-// place, which the version check below can't see (it compares the element
-// with itself), and a changed arc changes what is hit at a point.
+let cachedVersion = -1;
+let cachedVersionNonce = -1;
+// The ellipse's arc the result was cached for: a changed arc changes what is
+// hit at a point. Arc changes go through a mutation and so bump the version
+// checked below as well; this keeps the check independent of that.
 let cachedArc: ExcalidrawEllipseElement["arc"] | undefined;
 let cachedThreshold: number = Infinity;
 let cachedHit: boolean = false;
@@ -149,6 +151,8 @@ export const hitElementItself = ({
   frameNameBound = null,
   overrideShouldTestInside = false,
 }: HitTestArgs) => {
+  const testedElement = element;
+
   // Return cached result if the same point and element version is tested again.
   // A cached hit stays valid for any larger threshold, while a cached miss
   // stays valid only for a threshold no larger than the cached one (a larger
@@ -163,12 +167,10 @@ export const hitElementItself = ({
     overrideShouldTestInside === cachedOverrideShouldTestInside &&
     frameNameBoundsEqual(frameNameBound, cachedFrameNameBound)
   ) {
-    const derefElement = cachedElement?.deref();
     if (
-      derefElement &&
-      derefElement.id === element.id &&
-      derefElement.version === element.version &&
-      derefElement.versionNonce === element.versionNonce &&
+      cachedElement?.deref() === element &&
+      cachedVersion === element.version &&
+      cachedVersionNonce === element.versionNonce &&
       cachedArc === (element.type === "ellipse" ? element.arc : undefined)
     ) {
       return cachedHit;
@@ -228,8 +230,10 @@ export const hitElementItself = ({
 
   // Cache end result
   cachedPoint = point;
-  cachedElement = new WeakRef(element);
-  cachedArc = element.type === "ellipse" ? element.arc : undefined;
+  cachedElement = new WeakRef(testedElement);
+  cachedVersion = testedElement.version;
+  cachedVersionNonce = testedElement.versionNonce;
+  cachedArc = testedElement.type === "ellipse" ? testedElement.arc : undefined;
   cachedThreshold = threshold;
   cachedOverrideShouldTestInside = overrideShouldTestInside;
   cachedFrameNameBound = frameNameBound;
