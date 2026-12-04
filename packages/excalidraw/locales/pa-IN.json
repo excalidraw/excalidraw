@@ -539,6 +539,7 @@
     "header": "ਤਸਵੀਰ ਨਿਰਯਾਤ ਕਰੋ",
     "label": {
       "withBackground": "ਪਿਛੋਕੜ",
+      "yourDisplay": "",
       "onlySelected": "ਸਿਰਫ ਚੁਣੇ ਹੋਏ",
       "darkMode": "ਡਾਰਕ ਮੋਡ",
       "embedScene": "ਦ੍ਰਿਸ਼ ਮੜ੍ਹੋ",
@@ -546,7 +547,8 @@
       "padding": "ਪੈਡਿੰਗ"
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG ਵਿੱਚ ਨਿਰਯਾਤ ਕਰੋ",
