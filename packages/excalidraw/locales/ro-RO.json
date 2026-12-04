@@ -539,6 +539,7 @@
     "header": "Exportare imagine",
     "label": {
       "withBackground": "Fundal",
+      "yourDisplay": "",
       "onlySelected": "Numai selecția",
       "darkMode": "Mod întunecat",
       "embedScene": "Încorporare scenă",
@@ -546,7 +547,8 @@
       "padding": "Spațiere"
     },
     "tooltip": {
-      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat."
+      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportare ca PNG",
