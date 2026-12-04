@@ -539,6 +539,7 @@
     "header": "Kép exportálása",
     "label": {
       "withBackground": "Háttér",
+      "yourDisplay": "",
       "onlySelected": "Csak a kijelölt",
       "darkMode": "Sötét mód",
       "embedScene": "Jelenet beágyazása",
@@ -546,7 +547,8 @@
       "padding": "Eltartás"
     },
     "tooltip": {
-      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét."
+      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportálás PNG-be",
