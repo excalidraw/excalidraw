@@ -1289,15 +1289,21 @@ const getCanvasSize = (
   return [minX, minY, width, height];
 };
 
+export type ExportContentSize = {
+  width: number;
+  height: number;
+  padding: number;
+};
+
 /**
- * Computes the exact pixel dimensions that `exportToCanvas` produces for an
- * unconstrained export of `elements` at `scale`.
+ * Measures the unscaled content size (and effective padding) of an
+ * unconstrained export of `elements`. Expensive (restores the elements and
+ * computes their bounds), so measure once and size with `getExportSize()`.
  */
-export const getExportSize = ({
+export const getExportContentSize = ({
   elements,
   exportingFrame = null,
   padding = DEFAULT_EXPORT_PADDING,
-  scale = 1,
   frames,
   theme = THEME.LIGHT,
   renderEnvironment,
@@ -1305,11 +1311,10 @@ export const getExportSize = ({
   elements: readonly NonDeletedExcalidrawElement[];
   exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
   padding?: number;
-  scale?: number;
   frames?: ExportSceneBaseConfig["frames"];
   theme?: Theme;
   renderEnvironment?: RenderEnvironment;
-}): { width: number; height: number } => {
+}): ExportContentSize => {
   const restoredElements = getNonDeletedElements(
     restoreElements(elements, null, { deleteInvisibleElements: true }),
   );
@@ -1323,22 +1328,24 @@ export const getExportSize = ({
     frameRendering,
     renderEnvironment: resolvedRenderEnvironment,
   });
-  const effectivePadding = exportingFrame ? 0 : padding;
-  const [, , origWidth, origHeight] = getCanvasSize(
+  const [, , width, height] = getCanvasSize(
     exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
   );
-
-  return {
-    width: Math.max(
-      1,
-      Math.round(origWidth * scale + effectivePadding * 2 * scale),
-    ),
-    height: Math.max(
-      1,
-      Math.round(origHeight * scale + effectivePadding * 2 * scale),
-    ),
-  };
+  return { width, height, padding: exportingFrame ? 0 : padding };
 };
+
+/**
+ * The exact pixel dimensions `exportToCanvas` produces at `scale` for content
+ * measured by `getExportContentSize()`.
+ */
+export const getExportSize = (
+  { width, height, padding }: ExportContentSize,
+  scale: number,
+): { width: number; height: number } => ({
+  // same arithmetic as `exportToCanvas` so the rounding matches
+  width: Math.max(1, Math.round(width * scale + padding * 2 * scale)),
+  height: Math.max(1, Math.round(height * scale + padding * 2 * scale)),
+});
 
 // ---------------------------------------------------------------------------
 // exportToBlob

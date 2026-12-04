@@ -73,14 +73,17 @@ export const getExportScales = (
  * Resolved lazily rather than at module scope: this module is pulled in by the
  * export pipeline, which must be importable outside a browser realm.
  */
-const getDefaultExportScale = () => {
-  return getDeviceExportScale() ?? 1;
+export const getDefaultExportScale = (ownerWindow?: Window | null) => {
+  return getDeviceExportScale(ownerWindow) ?? 1;
 };
 
-export const getDefaultAppState = (): Omit<
-  AppState,
-  "offsetTop" | "offsetLeft" | "width" | "height"
-> => {
+/**
+ * @param ownerWindow the editor's window (defaults to the global one), which
+ * the default export scale follows
+ */
+export const getDefaultAppState = (
+  ownerWindow?: Window | null,
+): Omit<AppState, "offsetTop" | "offsetLeft" | "width" | "height"> => {
   return {
     showWelcomeScreen: false,
     theme: THEME.LIGHT,
@@ -123,7 +126,7 @@ export const getDefaultAppState = (): Omit<
     penDetected: false,
     errorMessage: null,
     exportBackground: true,
-    exportScale: getDefaultExportScale(),
+    exportScale: getDefaultExportScale(ownerWindow),
     exportEmbedScene: false,
     exportWithDarkMode: false,
     fileHandle: null,

@@ -29,6 +29,7 @@ import { isSomeElementSelected } from "../scene";
 import {
   exportScene,
   getExportConfigFromAppState,
+  getExportContentSize,
   getExportSize,
 } from "../scene/export";
 
@@ -152,15 +153,15 @@ const ImageExportModal = ({
     [elementsSnapshot, appStateSnapshot, exportSelectionOnly],
   );
 
-  const exportDimensions = useMemo(() => {
+  // measured once per content change; scale changes only multiply
+  const exportContentSize = useMemo(() => {
     if (exportedElements.length === 0) {
       return null;
     }
-    return getExportSize({
+    return getExportContentSize({
       elements: exportedElements,
       exportingFrame,
       padding: DEFAULT_EXPORT_PADDING,
-      scale: exportScale,
       frames: appStateSnapshot.frameRendering.enabled
         ? appStateSnapshot.frameRendering
         : { name: false, outline: false, clip: false },
@@ -170,11 +171,12 @@ const ImageExportModal = ({
   }, [
     exportedElements,
     exportingFrame,
-    exportScale,
     appStateSnapshot.frameRendering,
     exportWithDarkMode,
     app?.renderEnvironment,
   ]);
+  const exportDimensions =
+    exportContentSize && getExportSize(exportContentSize, exportScale);
 
   const exportScaleChoices = useMemo(
     () => getExportScales(deviceExportScale, exportScale),

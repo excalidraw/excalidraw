@@ -19,6 +19,7 @@ import { Excalidraw } from "../index";
 import {
   encodeSvgBase64Payload,
   exportScene,
+  getExportContentSize,
   getExportSize,
 } from "../scene/export";
 import { decodeSvgBase64Payload } from "../data/encode";
@@ -358,8 +359,9 @@ describe("export scale & image export dialog", () => {
     });
     const elements = [rect];
 
+    const contentSize = getExportContentSize({ elements });
     for (const scale of [1, 1.5, 2, 3]) {
-      const expected = getExportSize({ elements, scale });
+      const expected = getExportSize(contentSize, scale);
       const canvas = await exportScene({
         type: "canvas",
         data: { elements },
@@ -376,11 +378,10 @@ describe("export scale & image export dialog", () => {
       height: 1000,
     });
     expect(
-      getExportSize({
-        elements: [frame],
-        exportingFrame: frame,
-        scale: 1.5,
-      }),
+      getExportSize(
+        getExportContentSize({ elements: [frame], exportingFrame: frame }),
+        1.5,
+      ),
     ).toEqual({ width: 1500, height: 1500 });
   });
 
