@@ -510,6 +510,7 @@ const renderBindingHighlightForBindableElement_simple = (
           suggestedBinding.element.strokeWidth / 2;
         const closest =
           pointerCoords &&
+          midpoints.length > 0 &&
           midpoints.reduce((a, b) =>
             pointDistance(a, pointerCoords) <= pointDistance(b, pointerCoords)
               ? a

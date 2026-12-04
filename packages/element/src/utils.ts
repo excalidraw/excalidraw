@@ -39,7 +39,11 @@ import { generateLinearCollisionShape } from "./shape";
 
 import { hitElementItself, isPointInElement } from "./collision";
 import { LinearElementEditor } from "./linearElementEditor";
-import { isElbowArrow, isRectangularElement } from "./typeChecks";
+import {
+  isElbowArrow,
+  isEllipseArcElement,
+  isRectangularElement,
+} from "./typeChecks";
 import { getBindingGap, maxBindingDistance_simple } from "./binding";
 
 import {
@@ -886,6 +890,12 @@ export const getAllMidpoints = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
 ): GlobalPoint[] => {
+  // An ellipse's wedge has none to snap to: its ellipse's are mostly where
+  // there's nothing of it.
+  if (isEllipseArcElement(element)) {
+    return [];
+  }
+
   const center = elementCenterPoint(element, elementsMap);
 
   if (element.type === "diamond") {
@@ -914,6 +924,10 @@ export const getElbowArrowSnapMidPoint = (
   elementsMap: ElementsMap,
   zoom: ElementsState["zoom"],
 ) => {
+  if (isEllipseArcElement(element)) {
+    return undefined;
+  }
+
   const TOLERANCE = 0.05;
   const maxDistance = maxBindingDistance_simple(zoom) + element.strokeWidth / 2;
 
