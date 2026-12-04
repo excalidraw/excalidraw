@@ -1491,6 +1491,24 @@ export const aabbForElement = (
   elementsMap: ElementsMap,
   offset?: [number, number, number, number],
 ) => {
+  // An ellipse's wedge is all there is of it for an arrow to go around, or to
+  // head for: the rest of its ellipse's box is empty.
+  if (isEllipseArcElement(element)) {
+    const [minX, minY, maxX, maxY] = getElementVisibleBounds(
+      element,
+      elementsMap,
+    );
+    const [topOffset, rightOffset, downOffset, leftOffset] = offset ?? [
+      0, 0, 0, 0,
+    ];
+    return [
+      minX - leftOffset,
+      minY - topOffset,
+      maxX + rightOffset,
+      maxY + downOffset,
+    ] as Bounds;
+  }
+
   const bbox = {
     minX: element.x,
     minY: element.y,
