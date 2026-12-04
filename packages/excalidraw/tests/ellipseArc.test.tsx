@@ -244,6 +244,18 @@ describe("ellipse arcs in the editor", () => {
       );
       expect(arrow.endBinding!.fixedPoint[1] * 200).toBeCloseTo(150, 0);
     });
+
+    it("binds an elbow arrow to the side of the wedge it's drawn to", () => {
+      // from the left to just inside the side the wedge ends at: which is
+      // below the centre of its ellipse, but on the left of the wedge
+      const arrow = drawArrow("elbow", [-100, 150], [110, 150]);
+      const [endX, endY] = arrow.points[arrow.points.length - 1];
+
+      expect(arrow.points.length).toBe(2);
+      expect(arrow.x + endX).toBeLessThan(100);
+      expect(arrow.x + endX).toBeGreaterThan(85);
+      expect(arrow.y + endY).toBeCloseTo(150);
+    });
   });
 
   it("keeps an arrow on a wedge that's flipped", () => {

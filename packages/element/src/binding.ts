@@ -43,6 +43,10 @@ import {
 } from "./collision";
 import { distanceToElement } from "./distance";
 import {
+  HEADING_DOWN,
+  HEADING_LEFT,
+  HEADING_RIGHT,
+  HEADING_UP,
   headingForPointFromElement,
   headingIsHorizontal,
   vectorToHeading,
@@ -85,6 +89,7 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
   ExcalidrawElbowArrowElement,
+  ExcalidrawEllipseArcElement,
   ExcalidrawElement,
   ExcalidrawRectanguloidElement,
   ExcalidrawTextElement,
@@ -2094,9 +2099,9 @@ export const getHeadingForElbowArrowSnap = (
   );
 
   if (!distance) {
-    return vectorToHeading(
-      vectorFromPoint(p, elementCenterPoint(bindableElement, elementsMap)),
-    );
+    // (the box's center, which is the element's unless it's an ellipse's
+    // wedge: see `aabbForElement`)
+    return vectorToHeading(vectorFromPoint(p, getCenterForBounds(aabb)));
   }
 
   return headingForPointFromElement(bindableElement, aabb, p);
@@ -2112,6 +2117,58 @@ const getDistanceForBinding = (
   const bindDistance = maxBindingDistance_simple(zoom);
 
   return distance > bindDistance ? null : distance;
+};
+
+/**
+ * Where the end of an elbow arrow at the point is bound to an ellipse's
+ * wedge: on the side of the wedge that the point is on, as its box has it
+ * (which is the way the arrow comes), straight across from the point.
+ *
+ * Of the places the line through the point crosses the wedge's outline, it's
+ * the last one that way: the others have the wedge between them and the
+ * arrow, which would run through it.
+ */
+const snapElbowArrowPointToEllipseArcOutline = (
+  point: GlobalPoint,
+  element: ExcalidrawEllipseArcElement,
+  aabb: Bounds,
+  elementsMap: ElementsMap,
+): GlobalPoint | null => {
+  const bindingGap = getBindingGap(element);
+  const reach = Math.max(element.width, element.height) * 2 + bindingGap * 2;
+  const center = getCenterForBounds(aabb);
+
+  const outermostCrossing = (heading: Heading): GlobalPoint | undefined =>
+    intersectElementWithLineSegment(
+      element,
+      elementsMap,
+      lineSegment<GlobalPoint>(
+        pointFrom<GlobalPoint>(
+          point[0] - heading[0] * reach,
+          point[1] - heading[1] * reach,
+        ),
+        pointFrom<GlobalPoint>(
+          point[0] + heading[0] * reach,
+          point[1] + heading[1] * reach,
+        ),
+      ),
+      bindingGap,
+    ).sort(
+      (a, b) => (b[0] - a[0]) * heading[0] + (b[1] - a[1]) * heading[1],
+    )[0];
+
+  const heading = headingForPointFromElement(element, aabb, point);
+  // (the other way to the wedge, where the line that way misses it: by a
+  // corner of its box that the wedge doesn't reach)
+  const otherHeading = headingIsHorizontal(heading)
+    ? point[1] < center[1]
+      ? HEADING_UP
+      : HEADING_DOWN
+    : point[0] < center[0]
+    ? HEADING_LEFT
+    : HEADING_RIGHT;
+
+  return outermostCrossing(heading) ?? outermostCrossing(otherHeading) ?? null;
 };
 
 export const bindPointToSnapToElementOutline = (
@@ -2157,7 +2214,14 @@ export const bindPointToSnapToElementOutline = (
   const bindableCenter = getCenterForBounds(aabb);
 
   let intersection: GlobalPoint | null = null;
-  if (elbowed) {
+  if (elbowed && isEllipseArcElement(bindableElement) && !customIntersector) {
+    intersection = snapElbowArrowPointToEllipseArcOutline(
+      point,
+      bindableElement,
+      aabb,
+      elementsMap,
+    );
+  } else if (elbowed) {
     const snap = isMidpointSnappingEnabled
       ? getElbowArrowSnapMidPoint(edgePoint, bindableElement, elementsMap, zoom)
       : undefined;
