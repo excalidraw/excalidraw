@@ -539,6 +539,7 @@
     "header": "",
     "label": {
       "withBackground": "Фон",
+      "yourDisplay": "",
       "onlySelected": "Само избраното",
       "darkMode": "Тъмен режим",
       "embedScene": "",
@@ -546,7 +547,8 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Изнасяне в PNG",
