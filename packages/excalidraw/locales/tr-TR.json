@@ -539,6 +539,7 @@
     "header": "Resmi dışa aktar",
     "label": {
       "withBackground": "Arka plan",
+      "yourDisplay": "",
       "onlySelected": "Sadece seçilen",
       "darkMode": "Karanlık mod",
       "embedScene": "Sahne yerleştir",
@@ -546,7 +547,8 @@
       "padding": "Dış boşluk"
     },
     "tooltip": {
-      "embedScene": "Sahne verisi, sahnenin geri yüklenebilmesi için dışarı aktarılan PNG/SVG dosyasına kaydedilecektir. Bu, dışa aktarılan dosya boyutunu arttıracaktır."
+      "embedScene": "Sahne verisi, sahnenin geri yüklenebilmesi için dışarı aktarılan PNG/SVG dosyasına kaydedilecektir. Bu, dışa aktarılan dosya boyutunu arttıracaktır.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG olarak dışa aktar",
