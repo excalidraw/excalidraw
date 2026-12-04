@@ -246,10 +246,15 @@ const StatsDragInput = <
               startValue = 0;
             }
 
+            // start from the pointerdown position so the first pointermove
+            // already counts toward the change
             let lastPointer: {
               x: number;
               y: number;
-            } | null = null;
+            } | null = {
+              x: event.clientX,
+              y: event.clientY,
+            };
 
             let originalElementsMap: ElementsMap | null = app.scene
               .getNonDeletedElements()

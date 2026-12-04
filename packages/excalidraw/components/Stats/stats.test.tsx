@@ -209,6 +209,45 @@ describe("stats for a generic element", () => {
     });
   });
 
+  it("should apply the first pointer movement when scrubbing a value", () => {
+    const xInput = UI.queryStatsProperty("X")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    UI.updateInput(xInput, "120");
+    expect(h.elements[0].x).toBe(120);
+
+    const xLabel = UI.queryStatsProperty("X")?.querySelector(
+      ".drag-input-label",
+    ) as HTMLElement;
+
+    // a single 12px move to the right
+    fireEvent.pointerDown(xLabel, { clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(window, { clientX: 112, clientY: 100 });
+    fireEvent.pointerUp(window, { clientX: 112, clientY: 100 });
+
+    expect(h.elements[0].x).toBe(132);
+
+    // the scrub is a single undo step
+    Keyboard.undo();
+    expect(h.elements[0].x).toBe(120);
+  });
+
+  it("should not change the value when the label is clicked without moving", () => {
+    const xInput = UI.queryStatsProperty("X")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    UI.updateInput(xInput, "120");
+
+    const xLabel = UI.queryStatsProperty("X")?.querySelector(
+      ".drag-input-label",
+    ) as HTMLElement;
+
+    fireEvent.pointerDown(xLabel, { clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(window, { clientX: 100, clientY: 100 });
+
+    expect(h.elements[0].x).toBe(120);
+  });
+
   it("should be able to edit all properties for a general element", () => {
     const rectangle = h.elements[0];
     const initialX = rectangle.x;
