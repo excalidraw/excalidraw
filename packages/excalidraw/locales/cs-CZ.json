@@ -539,6 +539,7 @@
     "header": "Exportovat obrázek",
     "label": {
       "withBackground": "Pozadí",
+      "yourDisplay": "",
       "onlySelected": "Pouze vybrané",
       "darkMode": "Tmavý režim",
       "embedScene": "Vložit scénu",
@@ -546,7 +547,8 @@
       "padding": "Odsazení"
     },
     "tooltip": {
-      "embedScene": "Data scény budou uložena do exportovaného souboru PNG/SVG tak, aby z něj mohla být scéna obnovena.\nZvýší se velikost exportovaného souboru."
+      "embedScene": "Data scény budou uložena do exportovaného souboru PNG/SVG tak, aby z něj mohla být scéna obnovena.\nZvýší se velikost exportovaného souboru.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportovat do PNG",
