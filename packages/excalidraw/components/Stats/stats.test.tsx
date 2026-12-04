@@ -416,9 +416,40 @@ describe("stats for a non-generic element", () => {
     expect(input("Start")!.value).toBe("75");
     expect(arc()!.sweep).toBe(Math.PI / 2);
 
+    // a click on either icon has both count in degrees instead
+    const clickIcon = (label: string) => {
+      fireEvent.pointerDown(
+        UI.queryStatsProperty(label)!.querySelector(".drag-input-label")!,
+      );
+      fireEvent.pointerUp(window);
+    };
+    // (which their tooltips say)
+    vi.useFakeTimers();
+    fireEvent.pointerEnter(
+      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!,
+    );
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    expect(document.querySelector(".excalidraw-tooltip")).toHaveTextContent(
+      "Sweep (click for degrees)",
+    );
+    clickIcon("Start");
+    expect(unit("Sweep")).toHaveTextContent("90°");
+    expect(unit("Start")).toHaveTextContent("270°");
+    UI.updateInput(input("Sweep")!, "180");
+    expect(arc()!.sweep).toBe(Math.PI);
+    clickIcon("Sweep");
+    expect(unit("Sweep")).toHaveTextContent("50%");
+    UI.updateInput(input("Sweep")!, "25");
+
     // there's always some sweep
     UI.updateInput(input("Sweep")!, "0");
     expect(input("Sweep")!.value).toBe("0.01");
+    // and all of it once the input is emptied
+    fireEvent.change(input("Sweep")!, { target: { value: "" } });
+    fireEvent.keyDown(input("Sweep")!, { key: "Enter" });
+    expect(arc()!.sweep).toBe(Math.PI * 2);
+    UI.updateInput(input("Sweep")!, "0");
     // sweeping all of the ellipse hides the start, but keeps it...
     UI.updateInput(input("Sweep")!, "120");
     expect(arc()).toEqual({ start: Math.PI, sweep: Math.PI * 2 });

@@ -11,6 +11,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { angleIcon } from "../icons";
 
 import DragInput from "./DragInput";
@@ -93,6 +94,7 @@ const Angle = ({ element, scene, appState, property }: AngleProps) => {
     <DragInput
       label="A"
       icon={angleIcon}
+      tooltip={t("stats.angle")}
       value={Math.round((radiansToDegrees(element.angle) % 360) * 100) / 100}
       elements={[element]}
       dragInputCallback={handleDegreeChange}

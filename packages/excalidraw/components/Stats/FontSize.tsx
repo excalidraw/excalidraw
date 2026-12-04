@@ -13,6 +13,7 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { fontSizeIcon } from "../icons";
 
 import StatsDragInput from "./DragInput";
@@ -106,6 +107,7 @@ const FontSize = ({ element, scene, appState, property }: FontSizeProps) => {
       elements={[_element]}
       dragInputCallback={handleFontSizeChange}
       icon={fontSizeIcon}
+      tooltip={t("labels.fontSize")}
       appState={appState}
       scene={scene}
       property={property}

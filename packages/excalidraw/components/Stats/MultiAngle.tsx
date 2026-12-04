@@ -11,6 +11,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { angleIcon } from "../icons";
 
 import DragInput from "./DragInput";
@@ -121,6 +122,7 @@ const MultiAngle = ({
     <DragInput
       label="A"
       icon={angleIcon}
+      tooltip={t("stats.angle")}
       value={value}
       elements={elements}
       dragInputCallback={handleDegreeChange}
