@@ -539,6 +539,7 @@
     "header": "Bild exportieren",
     "label": {
       "withBackground": "Hintergrund",
+      "yourDisplay": "",
       "onlySelected": "Nur ausgewählte",
       "darkMode": "Dunkler Modus",
       "embedScene": "Szene einbetten",
@@ -546,7 +547,8 @@
       "padding": "Abstand"
     },
     "tooltip": {
-      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer."
+      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Als PNG exportieren",
