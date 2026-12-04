@@ -1275,7 +1275,7 @@ export const encodeSvgBase64Payload = ({
 };
 
 // ---------------------------------------------------------------------------
-// getCanvasSize
+// getCanvasSize / getExportSize
 // ---------------------------------------------------------------------------
 
 // calculate smallest area to fit the contents in
@@ -1287,6 +1287,57 @@ const getCanvasSize = (
   const height = distance(minY, maxY);
 
   return [minX, minY, width, height];
+};
+
+/**
+ * Computes the exact pixel dimensions that `exportToCanvas` produces for an
+ * unconstrained export of `elements` at `scale`.
+ */
+export const getExportSize = ({
+  elements,
+  exportingFrame = null,
+  padding = DEFAULT_EXPORT_PADDING,
+  scale = 1,
+  frames,
+  theme = THEME.LIGHT,
+  renderEnvironment,
+}: {
+  elements: readonly NonDeletedExcalidrawElement[];
+  exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
+  padding?: number;
+  scale?: number;
+  frames?: ExportSceneBaseConfig["frames"];
+  theme?: Theme;
+  renderEnvironment?: RenderEnvironment;
+}): { width: number; height: number } => {
+  const restoredElements = getNonDeletedElements(
+    restoreElements(elements, null, { deleteInvisibleElements: true }),
+  );
+  const resolvedRenderEnvironment =
+    getExportRenderEnvironment(renderEnvironment);
+  const frameRendering = getFrameRenderingConfig(exportingFrame, frames);
+  const elementsForRender = prepareElementsForRender({
+    elements: restoredElements,
+    exportingFrame,
+    theme,
+    frameRendering,
+    renderEnvironment: resolvedRenderEnvironment,
+  });
+  const effectivePadding = exportingFrame ? 0 : padding;
+  const [, , origWidth, origHeight] = getCanvasSize(
+    exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
+  );
+
+  return {
+    width: Math.max(
+      1,
+      Math.round(origWidth * scale + effectivePadding * 2 * scale),
+    ),
+    height: Math.max(
+      1,
+      Math.round(origHeight * scale + effectivePadding * 2 * scale),
+    ),
+  };
 };
 
 // ---------------------------------------------------------------------------
