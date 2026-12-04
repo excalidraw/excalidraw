@@ -539,6 +539,7 @@
     "header": "导出图片",
     "label": {
       "withBackground": "背景",
+      "yourDisplay": "",
       "onlySelected": "仅选中",
       "darkMode": "深色模式",
       "embedScene": "包含画布数据",
@@ -546,7 +547,8 @@
       "padding": "内边距"
     },
     "tooltip": {
-      "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。"
+      "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "导出为 PNG",
