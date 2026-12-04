@@ -171,5 +171,14 @@
         }
       }
     }
+
+    &__error {
+      color: var(--color-danger-color, var(--color-danger));
+      background-color: var(--color-danger-background);
+      border-radius: var(--border-radius-lg);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      white-space: pre-wrap;
+    }
   }
 }

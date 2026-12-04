@@ -59,7 +59,6 @@ import {
   wrapEvent,
   updateObject,
   isTransparent,
-  muteFSAbortError,
   isTestEnv,
   isDevEnv,
   updateStable,
@@ -347,7 +346,7 @@ import {
 } from "../components/hyperlink/Hyperlink";
 
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError } from "../errors";
+import { ImageSceneDataError, getErrorMessage } from "../errors";
 import {
   getSnapLinesAtPointer,
   isActiveToolNonLinearSnappable,
@@ -2742,32 +2741,45 @@ class App extends React.Component<AppProps, AppState> {
     type: keyof typeof EXPORT_IMAGE_TYPES,
     elements: ExportedElements,
     opts: { exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null },
-  ) => {
+  ): Promise<boolean> => {
     trackEvent("export", type, "ui");
-    const fileHandle = await exportCanvas(
-      type,
-      elements,
-      this.state,
-      this.files,
-      {
-        name: this.getName(),
-        exportingFrame: opts.exportingFrame,
-        fontResolvers: this.fonts.instance.fontResolvers,
-        renderEnvironment: this.renderEnvironment,
-      },
-    )
-      .catch(muteFSAbortError)
-      .catch((error) => {
-        console.error(error);
-        this.setState({ errorMessage: error.message });
-      });
+    try {
+      const fileHandle = await exportCanvas(
+        type,
+        elements,
+        this.state,
+        this.files,
+        {
+          name: this.getName(),
+          exportingFrame: opts.exportingFrame,
+          fontResolvers: this.fonts.instance.fontResolvers,
+          renderEnvironment: this.renderEnvironment,
+        },
+      );
 
-    if (
-      this.state.exportEmbedScene &&
-      fileHandle &&
-      isImageFileHandle(fileHandle)
-    ) {
-      this.setState({ fileHandle });
+      if (
+        this.state.exportEmbedScene &&
+        fileHandle &&
+        isImageFileHandle(fileHandle)
+      ) {
+        this.setState({ fileHandle });
+      }
+      return true;
+    } catch (error: any) {
+      if (error?.name === "AbortError") {
+        console.warn(error);
+        return false;
+      }
+      console.error(error);
+      this.setState({
+        errorMessage: getErrorMessage(
+          error,
+          type === "clipboard"
+            ? t("alerts.couldNotCopyToClipboard")
+            : "Couldn't export image.",
+        ),
+      });
+      return false;
     }
   };
 
@@ -2937,14 +2949,24 @@ class App extends React.Component<AppProps, AppState> {
     }
   }
 
-  private onIframeSrcCopy(element: ExcalidrawIframeElement) {
+  private async onIframeSrcCopy(element: ExcalidrawIframeElement) {
     if (element.customData?.generationData?.status === "done") {
-      copyTextToSystemClipboard(element.customData.generationData.html);
-      this.setToast({
-        message: "copied to clipboard",
-        closable: false,
-        duration: 1500,
-      });
+      try {
+        await copyTextToSystemClipboard(element.customData.generationData.html);
+        this.setToast({
+          message: "copied to clipboard",
+          closable: false,
+          duration: 1500,
+        });
+      } catch (error: any) {
+        console.error(error);
+        this.setState({
+          errorMessage: getErrorMessage(
+            error,
+            t("errors.copyToSystemClipboardFailed"),
+          ),
+        });
+      }
     }
   }
 
