@@ -393,6 +393,7 @@ import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
 import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor } from "./App.cursor";
+import { AppEllipseArc } from "./App.ellipseArc";
 import { AppDrawShape } from "./App.drawshape";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
@@ -625,6 +626,7 @@ class App extends React.Component<AppProps, AppState> {
   public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
+  public ellipseArc: AppEllipseArc = new AppEllipseArc(this);
   public arrowText: AppArrowText = new AppArrowText(this);
   public pan: AppPan = new AppPan(this, {
     getPointerCount: () => gesture.pointers.size,
@@ -6865,7 +6867,8 @@ class App extends React.Component<AppProps, AppState> {
       !this.state.newElement &&
       !this.state.selectionElement &&
       !this.state.selectedElementsAreBeingDragged &&
-      !this.state.multiElement
+      !this.state.multiElement &&
+      !this.ellipseArc.isDraggingSide
     ) {
       if (isOverScrollBar) {
         this.cursor.set(CURSOR_TYPE.AUTO);
@@ -7188,6 +7191,15 @@ class App extends React.Component<AppProps, AppState> {
       this.text.isHittingTextAutoResizeHandle(selectedElements, scenePointer)
     ) {
       this.cursor.set(CURSOR_TYPE.POINTER);
+      return;
+    }
+
+    const ellipseArcSideCursor = this.ellipseArc.getSideCursorAt(
+      selectedElements,
+      scenePointer,
+    );
+    if (ellipseArcSideCursor) {
+      this.cursor.set(ellipseArcSideCursor);
       return;
     }
 
@@ -7780,6 +7792,15 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (this.handleDraggingScrollBar(event, pointerDownState)) {
+      return;
+    }
+
+    if (
+      this.ellipseArc.handleSidePointerDown(
+        selectedElements,
+        pointerDownState.origin,
+      )
+    ) {
       return;
     }
 

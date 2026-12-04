@@ -5,6 +5,8 @@ import {
   resizeMultipleElements,
 } from "@excalidraw/element";
 
+import { CaptureUpdateAction } from "@excalidraw/history";
+
 import type { LocalPoint, Radians } from "@excalidraw/math";
 import type {
   ExcalidrawArrowElement,
@@ -15,6 +17,7 @@ import { actionFlipHorizontal } from "../actions/actionFlip";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
+import { Keyboard, Pointer } from "./helpers/ui";
 import { act, render } from "./test-utils";
 
 const { h } = window;
@@ -32,7 +35,7 @@ const quarter = (start: number) =>
 
 describe("ellipse arcs in the editor", () => {
   beforeEach(async () => {
-    await render(<Excalidraw />);
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
   });
 
   it("hits a selected wedge on the wedge, not on its ellipse's box", () => {
@@ -102,6 +105,108 @@ describe("ellipse arcs in the editor", () => {
     expect(turned.angle).toBe(0);
     expect(turned.x).toBeCloseTo(moved.x);
     expect(turned.y).toBeCloseTo(moved.y);
+  });
+
+  it("sweeps a selected wedge by its side", () => {
+    // the bottom right quarter, which ends straight down from the centre
+    const wedge = quarter(0);
+    API.updateScene({
+      elements: [wedge],
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    API.setSelectedElements([wedge]);
+    const arc = () => (h.elements[0] as ExcalidrawEllipseElement).arc!;
+    const mouse = new Pointer("mouse");
+
+    // dragged to the left of the centre, that side goes there with the
+    // pointer
+    mouse.downAt(100, 150);
+    mouse.moveTo(20, 100);
+    expect(arc().start).toBe(0);
+    expect(arc().sweep).toBeCloseTo(Math.PI);
+    // and on around, past where the wedge starts: that's all of the ellipse
+    mouse.moveTo(100, 20);
+    mouse.moveTo(180, 100);
+    mouse.moveTo(150, 150);
+    expect(arc().sweep).toBe(Math.PI * 2);
+    mouse.upAt(150, 150);
+
+    // (the drag is one change to undo)
+    Keyboard.undo();
+    expect(arc().sweep).toBe(QUARTER);
+  });
+
+  it("keeps a wedge's dragged side at the pointer, all around the ellipse", () => {
+    // the bottom right quarter again, dragged by the side it ends at
+    const wedge = quarter(0);
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const sweep = () => (h.elements[0] as ExcalidrawEllipseElement).arc!.sweep;
+    const mouse = new Pointer("mouse");
+    // (the pointer at an angle clockwise from where the wedge starts, in
+    // half turns)
+    const moveTo = (halfTurns: number) =>
+      mouse.moveTo(
+        100 + 50 * Math.cos(halfTurns * Math.PI),
+        100 + 50 * Math.sin(halfTurns * Math.PI),
+      );
+
+    mouse.downAt(100, 150);
+    // back past where the wedge starts, which leaves next to nothing of it
+    moveTo(0);
+    moveTo(-0.5);
+    moveTo(-0.9);
+    expect(sweep()).toBeLessThan(0.1);
+    // on that way around the ellipse, the pointer is where the side of a
+    // large wedge is rather than half a turn behind a small one's
+    moveTo(-1.2);
+    expect(sweep()).toBeCloseTo(0.8 * Math.PI);
+    moveTo(-1.7);
+    expect(sweep()).toBeCloseTo(0.3 * Math.PI);
+    // and back the other way from there
+    moveTo(-1.5);
+    expect(sweep()).toBeCloseTo(0.5 * Math.PI);
+    mouse.upAt();
+  });
+
+  it("turns a selected wedge around its ellipse by the side it starts at", () => {
+    // the bottom right quarter, which starts to the right of the centre
+    const wedge = quarter(0);
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    mouse.downAt(150, 100);
+    mouse.moveTo(100, 160);
+    mouse.upAt(100, 160);
+
+    // it's the bottom left quarter now
+    const { arc } = h.elements[0] as ExcalidrawEllipseElement;
+    expect(arc!.start).toBeCloseTo(Math.PI / 2);
+    expect(arc!.sweep).toBe(QUARTER);
+  });
+
+  it("sweeps a thin selected wedge from anywhere on it", () => {
+    const wedge = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      arc: { start: 0 as Radians, sweep: 0.05 as Radians },
+    });
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    // by the centre, which isn't a part of a side that's dragged otherwise
+    // (and from where a press would move another wedge)
+    mouse.downAt(103, 100);
+    mouse.moveTo(100, 160);
+    mouse.upAt(100, 160);
+
+    expect(h.elements[0]).toEqual(expect.objectContaining({ x: 0, y: 0 }));
+    const { arc } = h.elements[0] as ExcalidrawEllipseElement;
+    expect(arc!.start).toBe(0);
+    expect(arc!.sweep).toBeCloseTo(Math.PI / 2 + 0.05, 1);
   });
 
   it("keeps an arrow on a wedge that's flipped", () => {

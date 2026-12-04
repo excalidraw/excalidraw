@@ -1,11 +1,6 @@
 import {
   DEFAULT_ELLIPSE_ARC_START,
-  getBoundTextElement,
-  isArrowElement,
   normalizeEllipseArc,
-  reanchorBindingsToOutline,
-  redrawTextBoundingBox,
-  updateBindings,
 } from "@excalidraw/element";
 
 import type { Radians } from "@excalidraw/math";
@@ -19,6 +14,7 @@ import type { Scene } from "@excalidraw/element";
 
 import { atom, useAtom } from "../../editor-jotai";
 import { t } from "../../i18n";
+import { setEllipseArc } from "../App.ellipseArc";
 import { arcStartIcon, arcSweepIcon } from "../icons";
 
 import DragInput from "./DragInput";
@@ -120,61 +116,27 @@ const createArcChangeHandler =
     // the property that isn't changing keeps its exact value, not the rounded
     // one its input shows
     const arc = getArc(origElement);
-    scene.mutateElement(latestElement, {
+    setEllipseArc(
+      latestElement,
       // the whole ellipse from 12 o'clock leaves no arc. From another start
       // the arc stays, for a sweep of 100% not to lose the start.
-      arc: normalizeEllipseArc(
+      normalizeEllipseArc(
         property === "arcSweep"
           ? {
               ...arc,
-              sweep:
-                (Math.min(Math.max(value, MIN_SWEEP), fullTurn) / fullTurn) *
-                FULL_TURN,
+              sweep: ((Math.min(Math.max(value, MIN_SWEEP), fullTurn) /
+                fullTurn) *
+                FULL_TURN) as Radians,
             }
           : {
               ...arc,
-              start: DEFAULT_ELLIPSE_ARC_START + (value / fullTurn) * FULL_TURN,
+              start: (DEFAULT_ELLIPSE_ARC_START +
+                (value / fullTurn) * FULL_TURN) as Radians,
             },
       ),
-    });
-    // a wedge's label follows the middle of its arc, and is back inside once
-    // the ellipse is whole
-    const boundText = getBoundTextElement(
-      latestElement,
-      scene.getNonDeletedElementsMap(),
+      app,
+      originalElementsMap,
     );
-    if (boundText) {
-      redrawTextBoundingBox(
-        boundText,
-        latestElement,
-        scene,
-        app.renderEnvironment,
-      );
-    }
-    // Arrows bound to a part of the outline that's now gone move to what's
-    // drawn. They do from where they were bound as the change began, for them
-    // to be back there when a drag returns to where it started.
-    const elementsMap = scene.getNonDeletedElementsMap();
-    for (const { id } of latestElement.boundElements ?? []) {
-      const arrow = elementsMap.get(id);
-      const original = originalElementsMap.get(id);
-      if (isArrowElement(arrow) && isArrowElement(original)) {
-        // (only the ends bound to this ellipse: the other may have changed
-        // meanwhile, for a reason of its own)
-        for (const end of ["startBinding", "endBinding"] as const) {
-          if (
-            arrow[end]?.elementId === latestElement.id &&
-            original[end]?.elementId === latestElement.id
-          ) {
-            scene.mutateElement(arrow, { [end]: original[end] });
-          }
-        }
-      }
-    }
-    reanchorBindingsToOutline(latestElement, scene, app.state.zoom, true);
-    updateBindings(latestElement, scene, app.state, {
-      renderEnvironment: app.renderEnvironment,
-    });
   };
 
 const ARC_CHANGE_HANDLERS = {
