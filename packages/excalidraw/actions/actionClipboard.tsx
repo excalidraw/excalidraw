@@ -61,7 +61,7 @@ export const actionPaste = register({
     try {
       types = await readSystemClipboard();
     } catch (error: any) {
-      if (error.name === "AbortError" || error.name === "NotAllowedError") {
+      if (error.name === "AbortError") {
         // user probably aborted the action. Though not 100% sure, it's best
         // to not annoy them with an error message.
         return false;
