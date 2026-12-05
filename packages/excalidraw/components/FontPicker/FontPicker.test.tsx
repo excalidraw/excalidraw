@@ -1768,6 +1768,7 @@ describe("FontPicker", () => {
         "Nunito",
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
         "Aardvark",
         "Zebra",
       ]);
@@ -1789,6 +1790,7 @@ describe("FontPicker", () => {
         "Excalifont",
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
       ]);
     });
 
@@ -1815,6 +1817,7 @@ describe("FontPicker", () => {
         "Nunito",
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
         "Cascadia",
         "Helvetica",
         "Virgil",
@@ -1870,6 +1873,7 @@ describe("FontPicker", () => {
             "Nunito",
             "Comic Shanns",
             "Lilita One",
+            "LXGW WenKai",
             "Aardvark",
             "Mango",
             "Zulu",
@@ -2040,6 +2044,7 @@ describe("FontPicker", () => {
             FONT_FAMILY.Nunito,
             FONT_FAMILY["Comic Shanns"],
             FONT_FAMILY["Lilita One"],
+            FONT_FAMILY["LXGW WenKai"],
           ].map((fontFamily) =>
             API.createElement({ type: "text", text: "a", fontFamily }),
           ),
@@ -2083,6 +2088,7 @@ describe("FontPicker", () => {
       expect(getGroupFamilies("Available fonts")).toEqual([
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
       ]);
       expect(
         Array.from(
