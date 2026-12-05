@@ -59,17 +59,48 @@ export const fileSave = (
     fileHandle?: FileSystemFileHandle | null;
   },
 ) => {
-  return _fileSave(
-    blob,
-    {
-      fileName: `${opts.name}.${opts.extension}`,
-      description: opts.description,
-      extensions: [`.${opts.extension}`],
-      mimeTypes: opts.mimeTypes,
-    },
-    opts.fileHandle,
-    false,
-  );
+  return (async () => {
+    let sourceSize: number | null = null;
+    const trackedBlob =
+      blob instanceof Blob
+        ? ((sourceSize = blob.size), blob)
+        : blob.then((resolved) => {
+            sourceSize = resolved.size;
+            return resolved;
+          });
+
+    const fileHandle = await _fileSave(
+      trackedBlob,
+      {
+        fileName: `${opts.name}.${opts.extension}`,
+        description: opts.description,
+        extensions: [`.${opts.extension}`],
+        mimeTypes: opts.mimeTypes,
+      },
+      opts.fileHandle,
+      false,
+    );
+
+    if (
+      fileHandle &&
+      typeof fileHandle.getFile === "function" &&
+      sourceSize !== null &&
+      sourceSize > 0
+    ) {
+      let savedFile: File | null = null;
+      try {
+        savedFile = await fileHandle.getFile();
+      } catch (error) {
+        console.warn("Unable to verify saved file size", error);
+      }
+
+      if (savedFile && savedFile.size === 0) {
+        throw new Error("Saved file is empty (0 bytes)");
+      }
+    }
+
+    return fileHandle;
+  })();
 };
 
 export { nativeFileSystemSupported };
