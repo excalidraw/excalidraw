@@ -404,11 +404,44 @@ describe("Desmos embedding", () => {
     "https://www.desmos.com/",
     "https://www.desmos.com/api/v1.11/docs/index.html",
     "https://www.desmos.com/calculator/zukjgk9iry/extra",
+    // the same on the trailing-dot (fully qualified) form of the host
+    "https://user:secret@www.desmos.com./calculator",
+    "https://:secret@desmos.com./3d/vg0fyyu9yh",
+    "ftp://www.desmos.com./calculator",
+    "file://desmos.com./calculator",
+    "https://www.desmos.com./api/v1.11/docs/index.html",
   ])(
     "should reject a Desmos-host URL the Desmos parser rejects, without falling back to a generic embed: %s",
     (url) => {
       expect(embeddableURLValidator(url, undefined)).toBe(false);
       expect(getEmbedLink(url)).toBe(null);
+    },
+  );
+
+  it.each([
+    ["https://www.desmos.com./calculator", "https://www.desmos.com/calculator"],
+    [
+      "http://desmos.com./calculator/zukjgk9iry",
+      "https://www.desmos.com/calculator/zukjgk9iry",
+    ],
+    [
+      "https://WWW.DESMOS.COM./3d/vg0fyyu9yh?embed",
+      "https://www.desmos.com/3d/vg0fyyu9yh?embed",
+    ],
+    ["https://www.desmos.com../3d", "https://www.desmos.com/3d"],
+  ])(
+    "should normalize the trailing-dot Desmos host to the canonical link: %s",
+    (url, expectedLink) => {
+      const result = getEmbedLink(url);
+      expect(result?.type).toBe("generic");
+      if (result?.type === "generic") {
+        expect(result.link).toBe(expectedLink);
+      }
+      expect(result?.intrinsicSize).toEqual(DESMOS_SIZE);
+      expect(result?.sandbox.allowSameOrigin).toBe(false);
+      // like any whitelisted site's trailing-dot form, it isn't on the
+      // default whitelist (only a host app's override can allow it)
+      expect(embeddableURLValidator(url, undefined)).toBe(false);
     },
   );
 
@@ -546,6 +579,16 @@ describe("embed iframe security rules", () => {
     "https://www.desmos.com/api/v1.11/docs/index.html",
     "https://www.desmos.com/calculator/zukjgk9iry/extra",
     "https://desmos.com/activitybuilder",
+    // the trailing-dot (fully qualified) form of the host
+    "https://user@www.desmos.com./calculator",
+    "https://user:secret@www.desmos.com./calculator",
+    "https://:secret@desmos.com./3d/vg0fyyu9yh",
+    "ftp://www.desmos.com./calculator",
+    "file://desmos.com./calculator",
+    "ws://www.desmos.com./calculator",
+    "https://www.desmos.com./",
+    "https://www.desmos.com./api/v1.11/docs/index.html",
+    "https://www.desmos.com../calculator/zukjgk9iry/extra",
   ];
 
   describe.each(ACCEPTING_OVERRIDES)(
@@ -568,6 +611,28 @@ describe("embed iframe security rules", () => {
       ])("should accept the valid Desmos URL %s", (url) => {
         expect(embeddableURLValidator(url, validateEmbeddable)).toBe(true);
       });
+    },
+  );
+
+  it.each<[string, EmbeddableValidator]>([
+    ["a function returning true", () => true],
+    ["true", true],
+    ["a RegExp", /desmos/],
+  ])(
+    "should accept a valid trailing-dot Desmos URL when the host app's validateEmbeddable (%s) allows it",
+    (_, validateEmbeddable) => {
+      expect(
+        embeddableURLValidator(
+          "https://www.desmos.com./calculator",
+          validateEmbeddable,
+        ),
+      ).toBe(true);
+      expect(
+        embeddableURLValidator(
+          "http://desmos.com./3d/vg0fyyu9yh",
+          validateEmbeddable,
+        ),
+      ).toBe(true);
     },
   );
 

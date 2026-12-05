@@ -69,13 +69,26 @@ const RE_DESMOS_PATH =
   /^\/(calculator|3d|geometry|scientific|fourfunction|matrix)(?:\/([a-zA-Z0-9]+))?\/?$/;
 
 /**
+ * `desmos.com` or `www.desmos.com`, including the fully qualified form with a
+ * trailing dot (`www.desmos.com.`), which `URL` keeps in `hostname`.
+ */
+const isDesmosHost = (hostname: string): boolean => {
+  // strip trailing dots (a loop, not a regex, to stay linear)
+  let end = hostname.length;
+  while (end > 0 && hostname[end - 1] === ".") {
+    end--;
+  }
+  const host = hostname.slice(0, end);
+  return host === "desmos.com" || host === "www.desmos.com";
+};
+
+/**
  * Whether the URL's host is Desmos, whatever its scheme, credentials or path.
  * Such URLs embed only in the form `parseDesmosLink()` accepts.
  */
 const isDesmosHostname = (url: string): boolean => {
   try {
-    const { hostname } = new URL(url);
-    return hostname === "desmos.com" || hostname === "www.desmos.com";
+    return isDesmosHost(new URL(url).hostname);
   } catch (error) {
     return false;
   }
@@ -91,8 +104,7 @@ const parseDesmosLink = (url: string): string | null => {
     const urlObj = new URL(url);
     if (
       (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") ||
-      (urlObj.hostname !== "desmos.com" &&
-        urlObj.hostname !== "www.desmos.com") ||
+      !isDesmosHost(urlObj.hostname) ||
       urlObj.username ||
       urlObj.password
     ) {

@@ -175,6 +175,10 @@ describe("Desmos embeds", () => {
     ["file", "file://desmos.com/calculator"],
     ["lookalike host", "https://desmos.com.evil.com/calculator"],
     ["credentials hiding the real host", "https://www.desmos.com@evil.com/3d"],
+    [
+      "trailing-dot host with credentials",
+      "https://user:secret@www.desmos.com./calculator",
+    ],
   ];
 
   const expectNoIframe = async () => {
@@ -292,6 +296,15 @@ describe("Desmos embeds", () => {
     ["ftp", "ftp://www.desmos.com/calculator"],
     ["file", "file://desmos.com/calculator"],
     ["unsupported page", "https://www.desmos.com/api/v1.11/docs/index.html"],
+    [
+      "trailing-dot host with credentials",
+      "https://user:secret@www.desmos.com./calculator",
+    ],
+    ["trailing-dot host, ftp", "ftp://www.desmos.com./calculator"],
+    [
+      "trailing-dot host, unsupported page",
+      "https://www.desmos.com./api/v1.11/docs/index.html",
+    ],
   ];
 
   const expectNoIframeAtAll = async () => {
@@ -329,6 +342,11 @@ describe("Desmos embeds", () => {
         ],
         [
           "http://desmos.com/3d/twnfjfx3lb",
+          "https://www.desmos.com/3d/twnfjfx3lb",
+        ],
+        // the trailing-dot host is normalized to the canonical link
+        [
+          "https://www.desmos.com./3d/twnfjfx3lb",
           "https://www.desmos.com/3d/twnfjfx3lb",
         ],
       ])(

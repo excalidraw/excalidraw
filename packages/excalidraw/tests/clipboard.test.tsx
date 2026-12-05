@@ -1304,6 +1304,8 @@ describe("paste routing", () => {
     "ftp://www.desmos.com/calculator",
     "file://desmos.com/calculator",
     "https://www.desmos.com/api/v1.11/docs/index.html",
+    "https://user:secret@www.desmos.com./calculator",
+    "https://www.desmos.com./api/v1.11/docs/index.html",
   ])(
     "should not paste an invalid Desmos link as an embeddable even if the host app's validateEmbeddable allows it: %s",
     async (url) => {
@@ -1323,6 +1325,30 @@ describe("paste routing", () => {
       expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
     },
   );
+
+  it("should paste a trailing-dot Desmos link the host app allows as a Desmos embed", async () => {
+    unmountComponent();
+    await render(
+      <Excalidraw
+        autoFocus={true}
+        handleKeyboardGlobally={true}
+        validateEmbeddable={() => true}
+      />,
+    );
+
+    pasteWithCtrlCmdV("https://www.desmos.com./calculator");
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "embeddable",
+          link: "https://www.desmos.com./calculator",
+          // the Desmos intrinsic size, not the generic embed's
+          width: 800,
+          height: 500,
+        }),
+      ]);
+    });
+  });
 
   it("should leave a paste to the host when its onPaste returns false", async () => {
     unmountComponent();
