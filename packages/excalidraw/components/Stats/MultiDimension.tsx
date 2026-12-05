@@ -55,6 +55,30 @@ interface MultiDimensionProps {
 
 const STEP_SIZE = 10;
 
+const getDimensionSizes = (
+  atomicUnits: AtomicUnit[],
+  elementsMap: ElementsMap,
+  property: MultiDimensionProps["property"],
+) =>
+  atomicUnits.flatMap((atomicUnit) => {
+    const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
+    if (elementsInUnit.length === 0) {
+      return [];
+    }
+
+    let size = elementsInUnit[0].latest[property];
+    if (elementsInUnit.length > 1) {
+      const [x1, y1, x2, y2] = getCommonBounds(
+        elementsInUnit.map((el) => el.latest),
+      );
+      size = property === "width" ? x2 - x1 : y2 - y1;
+    }
+    return [Math.round(size * 100) / 100];
+  });
+
+const getDimensionValue = (sizes: number[]) =>
+  new Set(sizes).size === 1 ? sizes[0] : "Mixed";
+
 const getResizedUpdates = (
   anchorX: number,
   anchorY: number,
@@ -198,12 +222,14 @@ const handleDimensionChange: DragInputCallbackType<
   nextValue,
   scene,
   property,
+  setInputValue,
   setAppState,
   app,
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const atomicUnits = getAtomicUnits(originalElements, originalAppState);
   if (nextValue !== undefined) {
+    let resizedProportionally = false;
     for (const atomicUnit of atomicUnits) {
       const elementsInUnit = getElementsInAtomicUnit(
         atomicUnit,
@@ -250,41 +276,57 @@ const handleDimensionChange: DragInputCallbackType<
           origElement &&
           isPropertyEditable(latestElement, property)
         ) {
-          let nextWidth =
-            property === "width" ? Math.max(0, nextValue) : latestElement.width;
-          if (property === "width") {
-            if (shouldChangeByStepSize) {
-              nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
-            } else {
-              nextWidth = Math.round(nextWidth);
-            }
-          }
+          const otherProperty = property === "width" ? "height" : "width";
+          const { type } = origElement;
+          const keepAspectRatio =
+            (type === "image" ||
+              type === "rectangle" ||
+              type === "ellipse" ||
+              type === "diamond") &&
+            origElement[property] > 0 &&
+            origElement[otherProperty] > 0 &&
+            !getBoundTextElement(latestElement, elementsMap);
 
-          let nextHeight =
-            property === "height"
-              ? Math.max(0, nextValue)
-              : latestElement.height;
-          if (property === "height") {
-            if (shouldChangeByStepSize) {
-              nextHeight = getStepSizedValue(nextHeight, STEP_SIZE);
-            } else {
-              nextHeight = Math.round(nextHeight);
-            }
-          }
+          const requestedSize = Math.max(0, nextValue);
+          let nextSize = Math.max(
+            MIN_WIDTH_OR_HEIGHT,
+            shouldChangeByStepSize
+              ? getStepSizedValue(requestedSize, STEP_SIZE)
+              : Math.round(requestedSize),
+          );
+          let nextOtherSize = Math.max(
+            MIN_WIDTH_OR_HEIGHT,
+            latestElement[otherProperty],
+          );
 
-          nextWidth = Math.max(MIN_WIDTH_OR_HEIGHT, nextWidth);
-          nextHeight = Math.max(MIN_WIDTH_OR_HEIGHT, nextHeight);
+          if (keepAspectRatio) {
+            const ratio = origElement[otherProperty] / origElement[property];
+            // Apply both minimum dimensions through the edited axis.
+            nextSize = Math.max(
+              MIN_WIDTH_OR_HEIGHT,
+              MIN_WIDTH_OR_HEIGHT / ratio,
+              requestedSize,
+            );
+            nextOtherSize = nextSize * ratio;
+            if (!Number.isFinite(nextSize) || !Number.isFinite(nextOtherSize)) {
+              continue;
+            }
+            resizedProportionally = true;
+          }
 
           resizeSingleElement(
-            nextWidth,
-            nextHeight,
+            property === "width" ? nextSize : nextOtherSize,
+            property === "height" ? nextSize : nextOtherSize,
             latestElement,
             origElement,
             originalElementsMap,
             scene,
-            property === "width" ? "e" : "s",
+            // The corner handle keeps an element's top-left corner anchored
+            // during a proportional resize.
+            keepAspectRatio ? "se" : property === "width" ? "e" : "s",
             {
               shouldInformMutation: false,
+              shouldMaintainAspectRatio: keepAspectRatio,
               renderEnvironment: app.renderEnvironment,
             },
           );
@@ -310,6 +352,17 @@ const handleDimensionChange: DragInputCallbackType<
       }
     }
 
+    if (resizedProportionally) {
+      setInputValue(
+        getDimensionValue(
+          getDimensionSizes(
+            atomicUnits,
+            scene.getNonDeletedElementsMap(),
+            property,
+          ),
+        ),
+      );
+    }
     scene.triggerUpdate();
 
     return;
@@ -477,41 +530,17 @@ const MultiDimension = ({
   appState,
 }: MultiDimensionProps) => {
   const sizes = useMemo(
-    () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
-
-        if (elementsInUnit.length > 1) {
-          const [x1, y1, x2, y2] = getCommonBounds(
-            elementsInUnit.map((el) => el.latest),
-          );
-          return (
-            Math.round((property === "width" ? x2 - x1 : y2 - y1) * 100) / 100
-          );
-        }
-        const [el] = elementsInUnit;
-
-        return (
-          Math.round(
-            (property === "width" ? el.latest.width : el.latest.height) * 100,
-          ) / 100
-        );
-      }),
+    () => getDimensionSizes(atomicUnits, elementsMap, property),
     [elementsMap, atomicUnits, property],
   );
-
-  const value =
-    new Set(sizes).size === 1 ? Math.round(sizes[0] * 100) / 100 : "Mixed";
-
-  const editable = sizes.length > 0;
 
   return (
     <DragInput
       label={property === "width" ? "W" : "H"}
       elements={elements}
       dragInputCallback={handleDimensionChange}
-      value={value}
-      editable={editable}
+      value={getDimensionValue(sizes)}
+      editable={sizes.length > 0}
       appState={appState}
       property={property}
       scene={scene}
