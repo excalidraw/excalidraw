@@ -33,7 +33,10 @@ export class ImageSceneDataError extends Error {
   }
 }
 
-type WorkerErrorCodes = "WORKER_URL_NOT_DEFINED" | "WORKER_IN_THE_MAIN_CHUNK";
+type WorkerErrorCodes =
+  | "WORKER_URL_NOT_DEFINED"
+  | "WORKER_IN_THE_MAIN_CHUNK"
+  | "WORKER_CROSS_ORIGIN";
 
 export class WorkerUrlNotDefinedError extends Error {
   public code;
@@ -55,6 +58,18 @@ export class WorkerInTheMainChunkError extends Error {
   ) {
     super(message);
     this.name = "WorkerInTheMainChunkError";
+    this.code = code;
+  }
+}
+
+export class WorkerCrossOriginError extends Error {
+  public code;
+  constructor(
+    message = "Worker script has to be served from the same origin as the page!",
+    code: WorkerErrorCodes = "WORKER_CROSS_ORIGIN",
+  ) {
+    super(message);
+    this.name = "WorkerCrossOriginError";
     this.code = code;
   }
 }
