@@ -59,4 +59,5 @@ export * from "./zindex";
 export * from "./arrowStacking";
 export * from "./arrows/helpers";
 export * from "./arrowheads";
+export * from "./arrowFlow";
 export * from "./convertToShape";
