@@ -32,11 +32,9 @@ import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
 import {
   useExcalidrawSetAppState,
   useExcalidrawActionManager,
-  useExcalidrawElements,
   useAppProps,
   useApp,
 } from "../App.context";
-import { loadSceneWithConfirm } from "../OverwriteConfirm/loadSceneWithConfirm";
 import DropdownMenuItem from "../dropdownMenu/DropdownMenuItem";
 import DropdownMenuItemCheckbox from "../dropdownMenu/DropdownMenuItemCheckbox";
 import DropdownMenuItemContentRadio from "../dropdownMenu/DropdownMenuItemContentRadio";
@@ -71,7 +69,6 @@ import type { InputDevice } from "../../types";
 export const LoadScene = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
-  const elements = useExcalidrawElements();
 
   if (!actionManager.isActionEnabled(actionLoadScene)) {
     return null;
@@ -80,7 +77,7 @@ export const LoadScene = () => {
   return (
     <DropdownMenuItem
       icon={LoadIcon}
-      onSelect={() => loadSceneWithConfirm(actionManager, elements)}
+      onSelect={() => actionManager.executeAction(actionLoadScene)}
       data-testid="load-button"
       shortcut={getShortcutFromShortcutName("loadScene")}
       aria-label={t("buttons.load")}

@@ -18,7 +18,6 @@ import { getShortcutKey } from "../../shortcut";
 import {
   actionClearCanvas,
   actionLink,
-  actionLoadScene,
   actionToggleSearchMenu,
   actionToggleTheme,
 } from "../../actions";
@@ -39,7 +38,6 @@ import {
   useExcalidrawSetAppState,
 } from "../App.context";
 import { Dialog } from "../Dialog";
-import { loadSceneWithConfirm } from "../OverwriteConfirm/loadSceneWithConfirm";
 import { InlineIcon } from "../InlineIcon";
 import { TextField } from "../TextField";
 import { getSelectedElements } from "../../scene";
@@ -422,6 +420,7 @@ function CommandPaletteInner({
       );
 
       const exportCommands: CommandPaletteItem[] = [
+        actionManager.actions.loadScene,
         actionManager.actions.saveToActiveFile,
         actionManager.actions.saveFileToDisk,
         actionManager.actions.copyAsPng,
@@ -431,16 +430,6 @@ function CommandPaletteInner({
       commandsFromActions = [
         ...elementsCommands,
         ...editorCommands,
-        {
-          ...actionToCommand(actionLoadScene, DEFAULT_CATEGORIES.export),
-          // asks before replacing a non-empty canvas, as the main menu does
-          perform: () => {
-            loadSceneWithConfirm(
-              actionManager,
-              app.scene.getNonDeletedElements(),
-            );
-          },
-        },
         {
           id: actionClearCanvas.name,
           label: getActionLabel(actionClearCanvas),

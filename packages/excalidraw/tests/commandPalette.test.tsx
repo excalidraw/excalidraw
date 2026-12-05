@@ -17,6 +17,21 @@ import { act, fireEvent, render, waitFor } from "./test-utils";
 
 const { h } = window;
 
+const { fileOpen } = vi.hoisted(() => ({ fileOpen: vi.fn() }));
+vi.mock("../data/filesystem", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../data/filesystem")>()),
+  fileOpen,
+}));
+
+const confirmOverwrite = async () => {
+  await waitFor(() =>
+    expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+  );
+  fireEvent.click(
+    document.querySelector(".OverwriteConfirm__Description button")!,
+  );
+};
+
 const openCommandPalette = async () => {
   act(() => {
     API.setAppState({ openDialog: { name: "commandPalette" } });
@@ -253,19 +268,59 @@ describe("command palette", () => {
     copyAsPng.mockRestore();
   });
 
-  it("asks before opening a file over a non-empty canvas", async () => {
-    await render(
-      <Excalidraw>
-        <CommandPalette />
-      </Excalidraw>,
-    );
-    API.setElements([API.createElement({ type: "rectangle" })]);
+  describe("open", () => {
+    beforeEach(async () => {
+      fileOpen.mockReset();
+      // as if the file dialog got cancelled
+      fileOpen.mockRejectedValue(
+        Object.assign(new Error("cancelled"), { name: "AbortError" }),
+      );
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      await render(
+        <Excalidraw handleKeyboardGlobally>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      API.setElements([API.createElement({ type: "rectangle" })]);
+    });
 
-    await openCommandPalette();
-    await runCommand("Open");
-    await waitFor(() =>
-      expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
-    );
+    it("asks before replacing a non-empty canvas", async () => {
+      await openCommandPalette();
+      await runCommand("Open");
+      await waitFor(() =>
+        expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+      );
+      expect(fileOpen).not.toHaveBeenCalled();
+
+      await confirmOverwrite();
+      await waitFor(() => expect(fileOpen).toHaveBeenCalledTimes(1));
+    });
+
+    it("asks when run by its shortcut too", async () => {
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyPress("o");
+      });
+      await waitFor(() =>
+        expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+      );
+      expect(fileOpen).not.toHaveBeenCalled();
+    });
+
+    it("doesn't open a file if the editor got into view mode meanwhile", async () => {
+      await openCommandPalette();
+      await runCommand("Open");
+      await waitFor(() =>
+        expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+      );
+      API.setAppState({ viewModeEnabled: true });
+      await waitFor(() => expect(h.state.viewModeEnabled).toBe(true));
+
+      await confirmOverwrite();
+      await waitFor(() =>
+        expect(document.querySelector(".OverwriteConfirm")).toBeNull(),
+      );
+      expect(fileOpen).not.toHaveBeenCalled();
+    });
   });
 
   it("doesn't run a command which became unavailable while open", async () => {
