@@ -576,7 +576,10 @@ export { elementsOverlappingBBox } from "@excalidraw/element";
 
 export { DiagramToCodePlugin } from "./components/DiagramToCodePlugin/DiagramToCodePlugin";
 export { getDataURL } from "./data/blob";
-export { isElementLink } from "@excalidraw/element";
+export {
+  isElementLink,
+  DEFAULT_ALLOWED_EMBED_DOMAINS,
+} from "@excalidraw/element";
 
 export { Fonts } from "./fonts/Fonts";
 export { registerFontResolvers } from "./fonts/resolvers";

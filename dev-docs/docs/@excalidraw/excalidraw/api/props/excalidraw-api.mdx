@@ -13,7 +13,7 @@ Once the callback is triggered, you will need to store the api in state to acces
 ```jsx showLineNumbers
 export default function App() {
   const [excalidrawAPI, setExcalidrawAPI] = useState(null);
-  return <Excalidraw excalidrawAPI={(api)=> setExcalidrawAPI(api)} />;
+  return <Excalidraw excalidrawAPI={(api) => setExcalidrawAPI(api)} />;
 }
 ```
 
@@ -362,10 +362,9 @@ This API has the below signature. It sets the `tool` passed in param as the acti
 
 ```ts
 (
-  tool: (
-    | { type: ToolType }
-    | { type: "custom"; customType: string }
-  ) & { locked?: boolean },
+  tool: ({ type: ToolType } | { type: "custom"; customType: string }) & {
+    locked?: boolean;
+  },
 ) => {};
 ```
 
@@ -447,3 +446,19 @@ Returns an unsubscribe function.
 Subscribes to canvas `pointerup` events.
 
 Returns an unsubscribe function.
+
+## setValidateEmbeddable
+
+```tsx
+(validator: EmbeddableValidator | undefined) => void
+```
+
+Dynamically updates the web embed URL validator at runtime (supporting `{ allow, includeDefaults }`, hostname/wildcard/`RegExp` arrays, a `RegExp`, a predicate, `boolean`, or `undefined` to revert to [`props.validateEmbeddable`](/docs/@excalidraw/excalidraw/api/props#validateembeddable)). Existing embeddables on the canvas are re-validated immediately.
+
+## getValidateEmbeddable
+
+```tsx
+() => EmbeddableValidator | undefined;
+```
+
+Returns the currently active web embed URL validator.

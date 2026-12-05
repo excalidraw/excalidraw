@@ -745,13 +745,30 @@ export type ImageCache = Map<
   }
 >;
 
+/** A single rule accepted by `validateEmbeddable` arrays/options */
+export type EmbeddableValidatorRule = string | RegExp;
+
+/** Options object accepted by `validateEmbeddable` */
+export type EmbeddableValidatorOptions = {
+  /**
+   * Additional hostnames (e.g. `"example.com"`, `"*.example.com"`) or RegExps
+   * to allow.
+   */
+  allow?: readonly EmbeddableValidatorRule[];
+  /**
+   * Whether to fall back to Excalidraw's built-in default allowed domains.
+   * @default true
+   */
+  includeDefaults?: boolean;
+};
+
 /** host-supplied validation of embeddable URLs (the `validateEmbeddable` prop) */
 export type EmbeddableValidator =
   | boolean
-  | string[]
+  | readonly EmbeddableValidatorRule[]
   | RegExp
-  | RegExp[]
-  | ((link: string) => boolean | undefined);
+  | ((link: string) => boolean | undefined)
+  | EmbeddableValidatorOptions;
 
 /** host-supplied element link generator (the `generateLinkForSelection` prop) */
 export type GenerateLinkForSelection = (
