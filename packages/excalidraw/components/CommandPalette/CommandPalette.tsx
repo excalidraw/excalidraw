@@ -18,6 +18,7 @@ import { getShortcutKey } from "../../shortcut";
 import {
   actionClearCanvas,
   actionLink,
+  actionLoadScene,
   actionToggleSearchMenu,
   actionToggleTheme,
 } from "../../actions";
@@ -38,6 +39,7 @@ import {
   useExcalidrawSetAppState,
 } from "../App.context";
 import { Dialog } from "../Dialog";
+import { loadSceneWithConfirm } from "../OverwriteConfirm/loadSceneWithConfirm";
 import { InlineIcon } from "../InlineIcon";
 import { TextField } from "../TextField";
 import { getSelectedElements } from "../../scene";
@@ -299,7 +301,9 @@ function CommandPaletteInner({
         shortcut: getShortcutFromShortcutName(action.name as ShortcutName),
         keywords: action.keywords,
         predicate: action.predicate,
-        viewMode: action.viewMode,
+        // same rule as for the action's shortcut: in view mode only actions
+        // which opt in can run
+        viewMode: action.viewMode === true,
         perform: () => {
           actionManager.executeAction(action, "commandPalette");
         },
@@ -309,6 +313,10 @@ function CommandPaletteInner({
     };
 
     if (uiAppState && app.scene && actionManager) {
+      const hasSelection =
+        getSelectedElements(app.scene.getNonDeletedElements(), uiAppState)
+          .length > 0;
+
       const elementsCommands: CommandPaletteItem[] = [
         actionManager.actions.group,
         actionManager.actions.ungroup,
@@ -332,7 +340,7 @@ function CommandPaletteInner({
         actionManager.actions.duplicateSelection,
         actionManager.actions.flipHorizontal,
         actionManager.actions.flipVertical,
-        actionManager.actions.zoomToFitSelection,
+        ...(hasSelection ? [actionManager.actions.zoomToFitSelection] : []),
         actionManager.actions.zoomToFitSelectionInViewport,
         actionManager.actions.increaseFontSize,
         actionManager.actions.decreaseFontSize,
@@ -342,21 +350,32 @@ function CommandPaletteInner({
         actionLink,
         actionCopyElementLink,
         actionLinkToElement,
+        actionManager.actions.distributeHorizontally,
+        actionManager.actions.distributeVertically,
+        actionManager.actions.addToLibrary,
+        actionManager.actions.selectAllElementsInFrame,
+        actionManager.actions.removeAllElementsFromFrame,
+        actionManager.actions.wrapTextInContainer,
+        actionManager.actions.bindText,
+        actionManager.actions.unbindText,
+        actionManager.actions.copyText,
       ].map((action: Action) =>
         actionToCommand(
           action,
           DEFAULT_CATEGORIES.elements,
           (command, action) => ({
             ...command,
-            predicate: action.predicate
-              ? action.predicate
-              : (elements, appState, appProps, app) => {
-                  const selectedElements = getSelectedElements(
-                    elements,
-                    appState,
-                  );
-                  return selectedElements.length > 0;
-                },
+            // without the context menu's selection, "Add to library" is vague
+            label:
+              action.name === "addToLibrary"
+                ? t("labels.addSelectionToLibrary")
+                : command.label,
+            // element commands act on the selection, on top of whatever
+            // else the action requires
+            predicate: (elements, appState, appProps, app) =>
+              getSelectedElements(elements, appState).length > 0 &&
+              (!action.predicate ||
+                action.predicate(elements, appState, appProps, app)),
           }),
         ),
       );
@@ -367,6 +386,9 @@ function CommandPaletteInner({
         actionManager.actions.zoomOut,
         actionManager.actions.resetZoom,
         actionManager.actions.zoomToFit,
+        // with nothing selected, "Zoom to selection" fits the whole scene and,
+        // unlike "Zoom to fit all elements", also zooms in past 100%
+        ...(hasSelection ? [] : [actionManager.actions.zoomToFitSelection]),
         actionManager.actions.zenMode,
         actionManager.actions.viewMode,
         actionManager.actions.gridMode,
@@ -378,7 +400,13 @@ function CommandPaletteInner({
         actionManager.actions.toggleElementLock,
         actionManager.actions.unlockAllElements,
         actionManager.actions.stats,
-      ].map((action) => actionToCommand(action, DEFAULT_CATEGORIES.editor));
+      ].map((action) =>
+        actionToCommand(action, DEFAULT_CATEGORIES.editor, (command, action) =>
+          action.name === "zoomToFitSelection"
+            ? { ...command, label: t("labels.zoomToFitEnlarge") }
+            : command,
+        ),
+      );
 
       const exportCommands: CommandPaletteItem[] = [
         actionManager.actions.saveToActiveFile,
@@ -390,6 +418,16 @@ function CommandPaletteInner({
       commandsFromActions = [
         ...elementsCommands,
         ...editorCommands,
+        {
+          ...actionToCommand(actionLoadScene, DEFAULT_CATEGORIES.export),
+          // asks before replacing a non-empty canvas, as the main menu does
+          perform: () => {
+            loadSceneWithConfirm(
+              actionManager,
+              app.scene.getNonDeletedElements(),
+            );
+          },
+        },
         {
           id: actionClearCanvas.name,
           label: getActionLabel(actionClearCanvas),
@@ -433,18 +471,18 @@ function CommandPaletteInner({
           icon: LibraryIcon,
           viewMode: false,
           perform: () => {
-            if (uiAppState.openSidebar) {
-              setAppState({
-                openSidebar: null,
-              });
-            } else {
-              setAppState({
-                openSidebar: {
-                  name: DEFAULT_SIDEBAR.name,
-                  tab: DEFAULT_SIDEBAR.defaultTab,
-                },
-              });
-            }
+            // close only when the library itself is showing, otherwise
+            // switch to it (from another tab or sidebar)
+            setAppState((state) => ({
+              openSidebar:
+                state.openSidebar?.name === DEFAULT_SIDEBAR.name &&
+                state.openSidebar.tab === DEFAULT_SIDEBAR.defaultTab
+                  ? null
+                  : {
+                      name: DEFAULT_SIDEBAR.name,
+                      tab: DEFAULT_SIDEBAR.defaultTab,
+                    },
+            }));
           },
         },
         {
@@ -460,6 +498,8 @@ function CommandPaletteInner({
           label: t("labels.shapeSwitch"),
           category: DEFAULT_CATEGORIES.elements,
           icon: boltIcon,
+          viewMode: false,
+          predicate: actionToggleShapeSwitch.predicate,
           perform: () => {
             actionManager.executeAction(actionToggleShapeSwitch);
           },
@@ -654,6 +694,26 @@ function CommandPaletteInner({
     setCommandSearch("");
   };
 
+  const isCommandAvailable = useStableCallback(
+    (
+      command: CommandPaletteItem,
+      appState: UIAppState | AppState = uiAppState,
+    ) => {
+      if (command.viewMode === false && appState.viewModeEnabled) {
+        return false;
+      }
+
+      return typeof command.predicate === "function"
+        ? command.predicate(
+            app.scene.getNonDeletedElements(),
+            appState as AppState,
+            appProps,
+            app,
+          )
+        : command.predicate === undefined || command.predicate;
+    },
+  );
+
   const executeCommand = (
     command: CommandPaletteItem,
     event: React.MouseEvent | React.KeyboardEvent | KeyboardEvent,
@@ -663,32 +723,21 @@ function CommandPaletteInner({
       event.preventDefault();
       document.body.classList.add("excalidraw-animations-disabled");
       closeCommandPalette(() => {
-        command.perform({ actionManager, event });
-        setLastUsedId(getCommandId(command));
-
-        requestAnimationFrame(() => {
-          document.body.classList.remove("excalidraw-animations-disabled");
-        });
+        try {
+          // the scene may have changed while the palette was open
+          // (e.g. a collaborator deleted the selected element)
+          if (isCommandAvailable(command, app.state)) {
+            command.perform({ actionManager, event });
+            setLastUsedId(getCommandId(command));
+          }
+        } finally {
+          requestAnimationFrame(() => {
+            document.body.classList.remove("excalidraw-animations-disabled");
+          });
+        }
       });
     }
   };
-
-  const isCommandAvailable = useStableCallback(
-    (command: CommandPaletteItem) => {
-      if (command.viewMode === false && uiAppState.viewModeEnabled) {
-        return false;
-      }
-
-      return typeof command.predicate === "function"
-        ? command.predicate(
-            app.scene.getNonDeletedElements(),
-            uiAppState as AppState,
-            appProps,
-            app,
-          )
-        : command.predicate === undefined || command.predicate;
-    },
-  );
 
   const handleKeyDown = useStableCallback((event: KeyboardEvent) => {
     const ignoreAlphanumerics =
@@ -835,12 +884,12 @@ function CommandPaletteInner({
       commandSearch?.length > 1
         ? [
             ...allCommands
-              .filter(isCommandAvailable)
+              .filter((command) => isCommandAvailable(command))
               .sort((a, b) => a.order - b.order),
             ...libraryCommands,
           ]
         : allCommands
-            .filter(isCommandAvailable)
+            .filter((command) => isCommandAvailable(command))
             .sort((a, b) => a.order - b.order);
 
     const showLastUsed =

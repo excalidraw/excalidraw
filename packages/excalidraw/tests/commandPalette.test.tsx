@@ -1,6 +1,7 @@
 import React from "react";
+import { vi } from "vitest";
 
-import { THEME } from "@excalidraw/common";
+import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
 
 import { CommandPalette, Excalidraw } from "../index";
 
@@ -22,6 +23,16 @@ const getCommandItem = (label: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(".command-item")).find(
     (item) => item.querySelector(".name")?.textContent === label,
   );
+
+const getCommandNames = () =>
+  Array.from(document.querySelectorAll(".command-item .name")).map(
+    (name) => name.textContent,
+  );
+
+const runCommand = async (label: string) => {
+  await waitFor(() => expect(getCommandItem(label)).toBeDefined());
+  fireEvent.click(getCommandItem(label)!);
+};
 
 const getRecentItems = () => {
   const recents = Array.from(
@@ -52,5 +63,217 @@ describe("command palette", () => {
 
     await openCommandPalette();
     await waitFor(() => expect(getRecentItems()).toEqual(["Light mode"]));
+  });
+
+  it("opens the library when another sidebar tab is open", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    API.setAppState({
+      openSidebar: { name: DEFAULT_SIDEBAR.name, tab: CANVAS_SEARCH_TAB },
+    });
+
+    await openCommandPalette();
+    await runCommand("Library");
+    await waitFor(() =>
+      expect(h.state.openSidebar).toEqual({
+        name: DEFAULT_SIDEBAR.name,
+        tab: DEFAULT_SIDEBAR.defaultTab,
+      }),
+    );
+  });
+
+  it("re-enables animations when a command throws", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette
+          customCommandPaletteItems={[
+            {
+              label: "Throwing command",
+              category: "App",
+              perform: () => {
+                throw new Error("command failed");
+              },
+            },
+          ]}
+        />
+      </Excalidraw>,
+    );
+
+    await openCommandPalette();
+    try {
+      await runCommand("Throwing command");
+    } catch {}
+    await waitFor(() => expect(h.state.openDialog).toBe(null));
+    await waitFor(() =>
+      expect(
+        document.body.classList.contains("excalidraw-animations-disabled"),
+      ).toBe(false),
+    );
+  });
+
+  it("lists selection commands only when something is selected", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.setElements([rectangle]);
+    const selectionCommands = [
+      "Zoom to selection",
+      "Zoom to fit in viewport",
+      "Switch shape",
+    ];
+
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandNames()).toContain("Dark mode"));
+    for (const label of selectionCommands) {
+      expect(getCommandNames()).not.toContain(label);
+    }
+    // "Zoom to selection" then fits the whole scene, under another name
+    const zoomToFitEnlarge = "Zoom to fit all elements (enlarge)";
+    expect(getCommandNames()).toContain(zoomToFitEnlarge);
+
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+    API.setSelectedElements([rectangle]);
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(
+        expect.arrayContaining(selectionCommands),
+      ),
+    );
+    expect(getCommandNames()).not.toContain(zoomToFitEnlarge);
+  });
+
+  it("lists the file, layout, library and text commands", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const rectangle = API.createElement({ type: "rectangle" });
+    const text = API.createElement({ type: "text" });
+    API.setElements([rectangle, text]);
+    API.setSelectedElements([rectangle, text]);
+
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(
+        expect.arrayContaining([
+          "Open",
+          "Add selection to library",
+          "Wrap text in a container",
+          "Bind text to the container",
+        ]),
+      ),
+    );
+  });
+
+  it("lists distribute only for 3+ elements without frames", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const rectangles = [0, 100, 300].map((x) =>
+      API.createElement({ type: "rectangle", x, width: 50, height: 50 }),
+    );
+    const frame = API.createElement({ type: "frame", x: 500 });
+    API.setElements([...rectangles, frame]);
+    const distribute = ["Distribute horizontally", "Distribute vertically"];
+
+    API.setSelectedElements(rectangles);
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(expect.arrayContaining(distribute)),
+    );
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+
+    for (const selection of [rectangles.slice(0, 2), [...rectangles, frame]]) {
+      API.setSelectedElements(selection);
+      await openCommandPalette();
+      await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+      for (const label of distribute) {
+        expect(getCommandNames()).not.toContain(label);
+      }
+      act(() => {
+        API.setAppState({ openDialog: null });
+      });
+    }
+  });
+
+  it("lists only read-only selection commands in view mode", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const text = API.createElement({ type: "text" });
+    API.setElements([text]);
+    API.setAppState({ viewModeEnabled: true });
+    await waitFor(() => expect(h.state.viewModeEnabled).toBe(true));
+    // e.g. a right-click selects the element even in view mode
+    API.setSelectedElements([text]);
+
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+    for (const label of [
+      "Delete",
+      "Duplicate",
+      "Lock",
+      "Wrap text in a container",
+      "Add selection to library",
+    ]) {
+      expect(getCommandNames()).not.toContain(label);
+    }
+  });
+
+  it("asks before opening a file over a non-empty canvas", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    API.setElements([API.createElement({ type: "rectangle" })]);
+
+    await openCommandPalette();
+    await runCommand("Open");
+    await waitFor(() =>
+      expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+    );
+  });
+
+  it("doesn't run a command which became unavailable while open", async () => {
+    const perform = vi.fn();
+    let available = true;
+    await render(
+      <Excalidraw>
+        <CommandPalette
+          customCommandPaletteItems={[
+            {
+              label: "Custom command",
+              category: "App",
+              predicate: () => available,
+              perform,
+            },
+          ]}
+        />
+      </Excalidraw>,
+    );
+
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandItem("Custom command")).toBeDefined());
+    // e.g. a collaborator deleted the selected element
+    available = false;
+    fireEvent.click(getCommandItem("Custom command")!);
+    await waitFor(() => expect(h.state.openDialog).toBe(null));
+    expect(perform).not.toHaveBeenCalled();
   });
 });
