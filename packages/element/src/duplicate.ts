@@ -250,12 +250,13 @@ export const duplicateElements = (
 
         processedIds.set(element.id, true);
 
-        // SAFETY: this should never happen, but we
-        // want to make sure we log it if it does
+        // Groups, frames and containers are collected from all elements, so
+        // they can bring in deleted members. A copy of a deleted element is
+        // born deleted and can never be restored, so skip it. References to
+        // it from the copies are dropped with the other uncopied ones
+        // (fixDuplicatedBindingsAfterDuplication).
         if (!isNonDeletedElement(element)) {
-          console.error(
-            "[NONDELETED][INVARIANT] Element to duplicate should be non-deleted",
-          );
+          return acc;
         }
 
         const newElement = duplicateElement(

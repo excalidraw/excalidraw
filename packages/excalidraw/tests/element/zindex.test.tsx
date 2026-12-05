@@ -89,9 +89,12 @@ const populateElements = (
     },
   );
 
-  // initialize `boundElements` on containers, if applicable
-  API.setElements(
-    newElements.map((element, index, elements) => {
+  // Set the elements and the selection in one update: rendering in between
+  // would pair the new elements with the previous selection, which can point
+  // at elements that are now deleted
+  act(() => {
+    // initialize `boundElements` on containers, if applicable
+    h.elements = newElements.map((element, index, elements) => {
       const nextElement = elements[index + 1];
       if (
         nextElement &&
@@ -104,10 +107,7 @@ const populateElements = (
         };
       }
       return element;
-    }),
-  );
-
-  act(() => {
+    });
     h.setState({
       ...selectGroupsForSelectedElements(
         { ...h.state, ...appState, selectedElementIds },
@@ -1134,7 +1134,7 @@ describe("z-index manipulation", () => {
     ]);
   });
 
-  it("group-selected duplication should includes deleted elements that weren't selected on account of being deleted", () => {
+  it("group-selected duplication skips the group's deleted elements", () => {
     populateElements([
       { id: "A", groupIds: ["g1"], isDeleted: true },
       { id: "B", groupIds: ["g1"], isSelected: true },
@@ -1143,15 +1143,21 @@ describe("z-index manipulation", () => {
     ]);
     expect(h.state.selectedGroupIds).toEqual({ g1: true });
     API.executeAction(actionDuplicateSelection);
+    const cloneB = getCloneByOrigId("B");
+    const cloneC = getCloneByOrigId("C");
+    expect(getCloneByOrigId("A", true)).toBe(null);
     expect(h.elements.map((element) => element.id)).toEqual([
       "A",
       "B",
       "C",
-      getCloneByOrigId("A").id,
-      getCloneByOrigId("B").id,
-      getCloneByOrigId("C").id,
+      cloneB.id,
+      cloneC.id,
       "D",
     ]);
+    expect(h.state.selectedElementIds).toEqual({
+      [cloneB.id]: true,
+      [cloneC.id]: true,
+    });
   });
 
   it("text-container binding should be atomic", () => {
