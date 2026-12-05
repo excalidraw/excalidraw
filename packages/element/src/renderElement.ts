@@ -39,7 +39,11 @@ import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
 
-import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
+import {
+  getArrowheadScale,
+  getElementAbsoluteCoords,
+  getElementBounds,
+} from "./bounds";
 import { getUncroppedImageElement } from "./cropElement";
 import { LinearElementEditor } from "./linearElementEditor";
 import {
@@ -100,7 +104,7 @@ const isPendingImageElement = (
   isInitializedImageElement(element) &&
   !renderConfig.imageCache.has(element.fileId);
 
-const getCanvasPadding = (element: ExcalidrawElement) => {
+const getBaseCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
     case "freedraw":
       return element.strokeWidth * 12;
@@ -115,6 +119,12 @@ const getCanvasPadding = (element: ExcalidrawElement) => {
       return 20;
   }
 };
+
+// thick arrows draw larger arrowheads (see getArrowheadScale()), which stick
+// out of the line's bounds further than the base padding reaches
+const getCanvasPadding = (element: ExcalidrawElement) =>
+  getBaseCanvasPadding(element) *
+  (isArrowElement(element) ? getArrowheadScale(element) : 1);
 
 export type RenderPositionOffset = Readonly<{ x: number; y: number }>;
 

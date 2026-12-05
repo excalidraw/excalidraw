@@ -377,3 +377,62 @@ describe("getArrowheadPoints()", () => {
     ).toBeCloseTo(lastSegmentLength);
   });
 });
+
+describe("getArrowheadPoints() on thick strokes", () => {
+  /** a long straight arrow pointing right, so nothing scales its head down */
+  const getStraightArrowhead = (
+    endArrowhead: Arrowhead,
+    strokeWidth: number,
+  ) => {
+    const arrow = API.createElement({
+      type: "arrow",
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(1000, 0)],
+      endArrowhead,
+      roughness: 0,
+      strokeWidth,
+    });
+    const [tipX, tipY, x1, y1, x2, y2] = getArrowheadPoints(
+      arrow,
+      ShapeCache.generateElementShape(arrow, null),
+      "end",
+      endArrowhead,
+    )!;
+
+    return {
+      length: tipX - (x1 + x2) / 2,
+      halfWidth: Math.abs(y1 - y2) / 2,
+      tipY,
+    };
+  };
+
+  it.each([1, 2, 4])(
+    "keeps the base arrowhead size up to the style panel's widest stroke (%ipx)",
+    (strokeWidth) => {
+      for (const arrowhead of ["arrow", "triangle"] as const) {
+        expect(getStraightArrowhead(arrowhead, strokeWidth).length).toBeCloseTo(
+          getArrowheadSize(arrowhead) *
+            Math.cos(degreesToRadians(getArrowheadAngle(arrowhead))),
+        );
+      }
+    },
+  );
+
+  it.each([10, 20, 40])(
+    "grows arrowheads with thicker strokes (%ipx), keeping them wider than the line",
+    (strokeWidth) => {
+      for (const arrowhead of ["arrow", "triangle"] as const) {
+        const base = getStraightArrowhead(arrowhead, 4);
+        const thick = getStraightArrowhead(arrowhead, strokeWidth);
+
+        expect(thick.length).toBeCloseTo((base.length * strokeWidth) / 4);
+        // same shape, just larger
+        expect(thick.halfWidth / thick.length).toBeCloseTo(
+          base.halfWidth / base.length,
+        );
+        // the head's sides reach past the line's edge, otherwise the line
+        // swallows the arrowhead
+        expect(thick.halfWidth).toBeGreaterThan(strokeWidth / 2);
+      }
+    },
+  );
+});
