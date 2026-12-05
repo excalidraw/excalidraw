@@ -512,6 +512,9 @@ export type UIAppState = Omit<
   | "textToolHover"
   | "frameToHighlight"
   | "elementsToHighlight"
+  // flipped by holding Cmd/Ctrl to suspend arrow binding; only the canvas and
+  // pointer handlers read it (the UI shows `bindingPreference` instead)
+  | "isBindingEnabled"
 >;
 
 export type Gesture = {
