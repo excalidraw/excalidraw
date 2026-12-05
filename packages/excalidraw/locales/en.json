@@ -3,6 +3,8 @@
     "signUp": "Sign up",
     "signIn": "Sign in",
     "upgrade": "Upgrade",
+    "tryExcalidrawPlus": "Try Excalidraw+",
+    "plusFreeTrial": "14-day free trial",
     "paste": "Paste",
     "pasteAsPlaintext": "Paste as plaintext",
     "pasteCharts": "Paste charts",
@@ -537,6 +539,7 @@
     "header": "Export image",
     "label": {
       "withBackground": "Background",
+      "yourDisplay": "your display",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
       "embedScene": "Embed scene",
@@ -544,7 +547,8 @@
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
+      "scaleMatchesDisplay": "Matches your display scaling ({{percent}}%), so it looks like your canvas at 100% zoom."
     },
     "title": {
       "exportToPng": "Export to PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "Saved to {filename}",
     "canvas": "canvas",
     "selection": "selection",
-    "pasteAsSingleElement": "Use {{shortcut}} to paste as a single element,\nor paste into an existing text editor",
+    "pastedAsSingleText": "Pasted as a single text element.",
+    "splitIntoTextElements": "Split into separate text elements",
+    "pastedAsTextElements": "Pasted as separate text elements.",
+    "pasteAsSingleText": "Paste as a single text element",
     "unableToEmbed": "Embedding this url is currently not allowed. Raise an issue on GitHub to request the url whitelisted",
     "unrecognizedLinkFormat": "The link you embedded does not match the expected format. Please try to paste the 'embed' string provided by the source site",
     "elementLinkCopied": "Link copied to clipboard"
@@ -744,9 +751,19 @@
       "old": "old"
     },
     "sceneFonts": "In this scene",
+    "favoriteFonts": "Favorites",
     "availableFonts": "Available fonts",
+    "loadMore": "Browse more fonts",
+    "loadingMore": "Loading…",
+    "searchForMore": "Use search for more",
+    "addToFavorites": "Drag to favorite",
+    "removeFromFavorites": "Remove favorite",
+    "searchResults": "Search results",
+    "moreResults": "+{{count}} more, keep typing to narrow",
+    "didYouMean": "Did you mean…",
     "empty": "No fonts found",
-    "topPicksTip": "Tip: drag any font onto your top picks to pin it",
+    "searching": "Searching…",
+    "topPicksTip": "Drag a font to pin",
     "resetTopPicks": "Reset to default top picks"
   },
   "userList": {
@@ -785,16 +802,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Scroll wheel"
-  },
-  "promoBanner": {
-    "presentations": "Presentations",
-    "mcp": "Draw with AI",
-    "comments": "Make comments",
-    "teams": "Work in a team",
-    "voiceChat": "Voice chat",
-    "withExcalidrawPlus": "with Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "for humans & AI"
   }
 }

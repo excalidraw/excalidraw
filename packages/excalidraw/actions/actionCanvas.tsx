@@ -12,7 +12,7 @@ import { getNonDeletedElements } from "@excalidraw/element";
 import { newElementWith } from "@excalidraw/element";
 import { getCommonBounds } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { Bounds } from "@excalidraw/common";
 
@@ -100,7 +100,7 @@ export const actionClearCanvas = register({
         newElementWith(element, { isDeleted: true }),
       ),
       appState: {
-        ...getDefaultAppState(),
+        ...getDefaultAppState(app.ownerWindow),
         files: {},
         theme: appState.theme,
         penMode: appState.penMode,
