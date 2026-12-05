@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Pegar",
     "pasteAsPlaintext": "Pegar en tèxt brut",
     "pasteCharts": "Pegar los grafics",
@@ -537,6 +539,7 @@
     "header": "Exportar imatges",
     "label": {
       "withBackground": "Rèireplan",
+      "yourDisplay": "",
       "onlySelected": "Seleccion sonque",
       "darkMode": "Mòde escur",
       "embedScene": "Embarcar la scèna",
@@ -544,7 +547,8 @@
       "padding": "Espaçament"
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportar en PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "Enregistrat jos {filename}",
     "canvas": "canabàs",
     "selection": "seleccion",
-    "pasteAsSingleElement": "",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
     "elementLinkCopied": "Copiats al quichapapièrs"
@@ -744,8 +751,18 @@
       "old": "ancian"
     },
     "sceneFonts": "Dins aquesta scèna",
+    "favoriteFonts": "",
     "availableFonts": "Polissas disponiblas",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Cap de polissa pas trobada",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +802,5 @@
     "spacebar": "Espaci",
     "delete": "Suprimir",
     "mmb": "Clic rodeta"
-  },
-  "promoBanner": {
-    "presentations": "Presentacions",
-    "mcp": "L’IA dessenha",
-    "comments": "Comentaris",
-    "teams": "En equipa",
-    "voiceChat": "Apèls vocals",
-    "withExcalidrawPlus": "amb Excalidraw+",
-    "excalidrawPlusMcp": "MCP Excalidraw+",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pels umans e l’IA"
   }
 }

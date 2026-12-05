@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "បិទភ្ជាប់",
     "pasteAsPlaintext": "បិទភ្ជាប់ជាអត្ថបទធម្មតា",
     "pasteCharts": "បិទភ្ជាប់តារាង",
@@ -537,6 +539,7 @@
     "header": "",
     "label": {
       "withBackground": "",
+      "yourDisplay": "",
       "onlySelected": "",
       "darkMode": "",
       "embedScene": "",
@@ -544,7 +547,8 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "បានរក្សាទុកនៅក្នុង {filename}",
     "canvas": "តំបន់គំនូរ",
     "selection": "ការជ្រើសរើស",
-    "pasteAsSingleElement": "ប្រើ {{shortcut}} ដើម្បីបិទភ្ជាប់ជាធាតុតែមួយ,\nឬបិទភ្ជាប់ទៅក្នុងកម្មវិធីនិពន្ធអត្ថបទដែលមានស្រាប់",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
     "elementLinkCopied": ""
@@ -744,8 +751,18 @@
       "old": ""
     },
     "sceneFonts": "",
+    "favoriteFonts": "",
     "availableFonts": "",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +802,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "",
-    "mcp": "",
-    "comments": "",
-    "teams": "",
-    "voiceChat": "",
-    "withExcalidrawPlus": "",
-    "excalidrawPlusMcp": "",
-    "cli": "",
-    "cliTagline": ""
   }
 }

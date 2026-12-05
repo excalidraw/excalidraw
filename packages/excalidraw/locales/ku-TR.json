@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "دانانەوە",
     "pasteAsPlaintext": "دایبنێ وەک دەقی سادە",
     "pasteCharts": "دانانەوەی خشتەکان",
@@ -537,6 +539,7 @@
     "header": "وێنە هەناردە بکە",
     "label": {
       "withBackground": "پاشبنەما",
+      "yourDisplay": "",
       "onlySelected": "تەنها دیاریکراوەکان",
       "darkMode": "دۆخی تاریک",
       "embedScene": "دیمەنەکە بەکاربهێنەرەوە",
@@ -544,7 +547,8 @@
       "padding": "بۆشایی"
     },
     "tooltip": {
-      "embedScene": "داتاکانی دیمەنەکە لە فایلە هەناردەکراوەکەی PNG/SVG هەڵدەگیرێن بۆ ئەوەی دیمەنەکە لێیەوە بگەڕێتەوە.\nقەبارەی پەڕگەی هەناردەکراو زیاد دەکات."
+      "embedScene": "داتاکانی دیمەنەکە لە فایلە هەناردەکراوەکەی PNG/SVG هەڵدەگیرێن بۆ ئەوەی دیمەنەکە لێیەوە بگەڕێتەوە.\nقەبارەی پەڕگەی هەناردەکراو زیاد دەکات.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "هەناردە بکە وەک PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "هەڵگیراوە بۆ {filename}",
     "canvas": "تابلۆ",
     "selection": "دەستنیشانکراوەکان",
-    "pasteAsSingleElement": "بۆ دانانەوە وەکو یەک توخم یان دانانەوە بۆ نێو دەسکاریکەرێکی دەق کە بوونی هەیە {{shortcut}} بەکاربهێنە",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
     "elementLinkCopied": ""
@@ -744,8 +751,18 @@
       "old": ""
     },
     "sceneFonts": "",
+    "favoriteFonts": "",
     "availableFonts": "",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +802,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "پێشکەشکردن",
-    "mcp": "کێشان بە AI",
-    "comments": "نووسینی لێدوان",
-    "teams": "کاری تیمی",
-    "voiceChat": "چاتی دەنگی",
-    "withExcalidrawPlus": "بە Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "بۆ مرۆڤ و AI"
   }
 }

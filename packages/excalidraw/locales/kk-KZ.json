@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Қою",
     "pasteAsPlaintext": "",
     "pasteCharts": "Диаграммаларды қою",
@@ -537,6 +539,7 @@
     "header": "",
     "label": {
       "withBackground": "",
+      "yourDisplay": "",
       "onlySelected": "",
       "darkMode": "",
       "embedScene": "",
@@ -544,7 +547,8 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "{filename} сақталды",
     "canvas": "",
     "selection": "таңдау",
-    "pasteAsSingleElement": "",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
     "elementLinkCopied": ""
@@ -744,8 +751,18 @@
       "old": ""
     },
     "sceneFonts": "",
+    "favoriteFonts": "",
     "availableFonts": "",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +802,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "Презентация",
-    "mcp": "AI-мен сызу",
-    "comments": "Пікір қалдыру",
-    "teams": "Топтық жұмыс",
-    "voiceChat": "Дауыстық чат",
-    "withExcalidrawPlus": "Excalidraw+-пен",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "адам мен AI үшін"
   }
 }

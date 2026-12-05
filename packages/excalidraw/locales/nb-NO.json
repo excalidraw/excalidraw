@@ -3,6 +3,8 @@
     "signUp": "Registrer deg",
     "signIn": "Logg inn",
     "upgrade": "Oppgrader",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Lim inn",
     "pasteAsPlaintext": "Lim inn som klartekst",
     "pasteCharts": "Lim inn diagrammer",
@@ -537,6 +539,7 @@
     "header": "Eksporter bilde",
     "label": {
       "withBackground": "Bakgrunn",
+      "yourDisplay": "",
       "onlySelected": "Kun valgte",
       "darkMode": "Mørk modus",
       "embedScene": "Bygg inn scene",
@@ -544,7 +547,8 @@
       "padding": "Avstand"
     },
     "tooltip": {
-      "embedScene": "Scenedata vil bli lagret i den eksporterte PNG/SVG-filen, slik at scenen kan gjenopprettes fra den.\nDet vil øke den eksporterte filstørrelsen."
+      "embedScene": "Scenedata vil bli lagret i den eksporterte PNG/SVG-filen, slik at scenen kan gjenopprettes fra den.\nDet vil øke den eksporterte filstørrelsen.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Eksporter til PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "Lagret til {filename}",
     "canvas": "lerret",
     "selection": "utvalg",
-    "pasteAsSingleElement": "Bruk {{shortcut}} for å lime inn som ett enkelt element,\neller lim inn i en eksisterende tekstbehandler",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Innbygging av denne nettadressen er ikke tillatt. Oppret en sak på GitHub for å be om url-hvitelisting",
     "unrecognizedLinkFormat": "Linken du bygget inn samsvarer ikke med det forventede formatet. Prøv å lime inn \"bygg inn\"-strengen fra kildesiden",
     "elementLinkCopied": "Lenke kopiert til utklippstavlen"
@@ -744,9 +751,19 @@
       "old": "gammel"
     },
     "sceneFonts": "I denne scenen",
+    "favoriteFonts": "",
     "availableFonts": "Tilgjengelige skrifttyper",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Ingen skrifttyper funnet",
-    "topPicksTip": "Tips: dra en font til dine toppvalg for å feste den",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Tilbakestill til standard toppvalg"
   },
   "userList": {
@@ -785,16 +802,5 @@
     "spacebar": "Mellomrom",
     "delete": "Slett",
     "mmb": "Rullehjul"
-  },
-  "promoBanner": {
-    "presentations": "Presenter",
-    "mcp": "Tegn med KI",
-    "comments": "Kommenter",
-    "teams": "Jobb i team",
-    "voiceChat": "Taleanrop",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "for folk & KI"
   }
 }

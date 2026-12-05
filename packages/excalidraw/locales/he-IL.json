@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "הדבקה",
     "pasteAsPlaintext": "הדבקה ללא עיצוב",
     "pasteCharts": "הדבקת תרשימים",
@@ -537,6 +539,7 @@
     "header": "ייצוא תמונה",
     "label": {
       "withBackground": "רקע",
+      "yourDisplay": "",
       "onlySelected": "רק את מה שנבחר",
       "darkMode": "מצב כהה",
       "embedScene": "הטמעת סצנה",
@@ -544,7 +547,8 @@
       "padding": "ריפוד"
     },
     "tooltip": {
-      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא."
+      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "ייצוא ל־PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "נשמר לקובץ {filename}",
     "canvas": "קנבאס",
     "selection": "בחירה",
-    "pasteAsSingleElement": "השתמש ב- {{shortcut}} כדי להדביק כפריט יחיד,\nאו הדבק לתוך עורך טקסט קיים",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "הטמעת כתובת הרשת הזו אינה מותרת לעת עתה. העלו סוגיה ב-GitHub כדי לבקש שכתובת זו תכנס לרשימה המותרת",
     "unrecognizedLinkFormat": "הקישור שהוטמע אינו בפורמט המצופה. אנא נסו להדביק מחדש את מחרוזת ההטמעה מהאתר המבוקש",
     "elementLinkCopied": "קישור הועתק ללוח"
@@ -744,8 +751,18 @@
       "old": "ישן"
     },
     "sceneFonts": "בסצינה הנוכחית",
+    "favoriteFonts": "",
     "availableFonts": "הפונטים הקיימים",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "לא נמצאו פונטים",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +802,5 @@
     "spacebar": "רווח",
     "delete": "מחיקה",
     "mmb": "גלגלת העכבר"
-  },
-  "promoBanner": {
-    "presentations": "מצגות",
-    "mcp": "ציור בעזרת AI",
-    "comments": "הוספת הערות",
-    "teams": "עבודת צוות",
-    "voiceChat": "שיחה קולית",
-    "withExcalidrawPlus": "ב־Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "לבני אדם ול־AI"
   }
 }

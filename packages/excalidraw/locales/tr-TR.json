@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Yapıştır",
     "pasteAsPlaintext": "Düz metin olarak yapıştır",
     "pasteCharts": "Grafikleri yapıştır",
@@ -537,6 +539,7 @@
     "header": "Resmi dışa aktar",
     "label": {
       "withBackground": "Arka plan",
+      "yourDisplay": "",
       "onlySelected": "Sadece seçilen",
       "darkMode": "Karanlık mod",
       "embedScene": "Sahne yerleştir",
@@ -544,7 +547,8 @@
       "padding": "Dış boşluk"
     },
     "tooltip": {
-      "embedScene": "Sahne verisi, sahnenin geri yüklenebilmesi için dışarı aktarılan PNG/SVG dosyasına kaydedilecektir. Bu, dışa aktarılan dosya boyutunu arttıracaktır."
+      "embedScene": "Sahne verisi, sahnenin geri yüklenebilmesi için dışarı aktarılan PNG/SVG dosyasına kaydedilecektir. Bu, dışa aktarılan dosya boyutunu arttıracaktır.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG olarak dışa aktar",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "{filename} kaydedildi",
     "canvas": "tuval",
     "selection": "seçim",
-    "pasteAsSingleElement": "Tekil obje olarak yapıştırmak için veya var olan bir metin editörüne yapıştırmak için {{shortcut}} kullanın",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Bu URL'i yerleştirmeye şu anda izin verilmiyor. URL'in beyaz listeye alınmasını istiyorsanız GitHub'da bir issue açın",
     "unrecognizedLinkFormat": "Yerleştirdiğiniz bağlantı beklenen biçime uymuyor. Lütfen kaynak sitenin sağladığı \"yerleştir\" dizesini yapıştırmayı deneyin",
     "elementLinkCopied": "Bağlantı panoya kopyalandı"
@@ -744,8 +751,18 @@
       "old": "eski"
     },
     "sceneFonts": "Bu sahnede",
+    "favoriteFonts": "",
     "availableFonts": "Kullanılabilir yazı tipleri",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Yazı tipi bulunamadı",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +802,5 @@
     "spacebar": "Boşluk",
     "delete": "Sil",
     "mmb": "Kaydırma tekerleği"
-  },
-  "promoBanner": {
-    "presentations": "Sunumlar",
-    "mcp": "YZ ile çiz",
-    "comments": "Yorum yap",
-    "teams": "Ekip çalışması",
-    "voiceChat": "Sesli sohbet",
-    "withExcalidrawPlus": "Excalidraw+ ile",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "insan ve YZ için"
   }
 }

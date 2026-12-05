@@ -3,6 +3,8 @@
     "signUp": "Regisztráció",
     "signIn": "Bejelentkezés",
     "upgrade": "Frissítés",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Beillesztés",
     "pasteAsPlaintext": "Beillesztés formázatlan szövegként",
     "pasteCharts": "Grafikon beillesztése",
@@ -537,6 +539,7 @@
     "header": "Kép exportálása",
     "label": {
       "withBackground": "Háttér",
+      "yourDisplay": "",
       "onlySelected": "Csak a kijelölt",
       "darkMode": "Sötét mód",
       "embedScene": "Jelenet beágyazása",
@@ -544,7 +547,8 @@
       "padding": "Eltartás"
     },
     "tooltip": {
-      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét."
+      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportálás PNG-be",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "Mentve mint {filename}",
     "canvas": "rajzvászon",
     "selection": "kijelölés",
-    "pasteAsSingleElement": "Egyetlen elemként való beillesztéshez használd a {{shortcut}} billentyűkombinációt,\nvagy illeszd be egy éppen szerkesztett szövegbe",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Ennek az URL-nek a beágyazása jelenleg nem engedélyezett. Nyiss egy hibajegyet a GitHubon, és kérd az URL felvételét az engedélyezett listára",
     "unrecognizedLinkFormat": "A beágyazott hivatkozás nem a várt formátumú. Próbáld meg a forrásoldal által biztosított 'embed' kódot beilleszteni",
     "elementLinkCopied": "Hivatkozás a vágólapra másolva"
@@ -744,9 +751,19 @@
       "old": "régi"
     },
     "sceneFonts": "Ebben a jelenetben",
+    "favoriteFonts": "",
     "availableFonts": "Elérhető betűtípusok",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nem találhatóak betűtípusok",
-    "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik betűtípust a gyorsválasztók közé",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
   },
   "userList": {
@@ -785,16 +802,5 @@
     "spacebar": "Szóköz",
     "delete": "Delete",
     "mmb": "Görgő"
-  },
-  "promoBanner": {
-    "presentations": "Prezentációk",
-    "mcp": "Rajzolj AI-jal",
-    "comments": "Megjegyzések",
-    "teams": "Csapatmunka",
-    "voiceChat": "Hangcsevegés",
-    "withExcalidrawPlus": "Excalidraw+-szal",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "embernek & AI-nak"
   }
 }

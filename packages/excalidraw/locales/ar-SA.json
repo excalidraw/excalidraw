@@ -3,6 +3,8 @@
     "signUp": "أنشئ حسابًا",
     "signIn": "سجّل الدخول",
     "upgrade": "ترقية",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "لصق",
     "pasteAsPlaintext": "اللصق كنص عادي",
     "pasteCharts": "لصق الرسوم البيانية",
@@ -537,6 +539,7 @@
     "header": "تصدير الصورة",
     "label": {
       "withBackground": "مع الخلفية",
+      "yourDisplay": "",
       "onlySelected": "المحدد فقط",
       "darkMode": "الوضع الداكن",
       "embedScene": "تضمين المشهد",
@@ -544,7 +547,8 @@
       "padding": "الهوامش"
     },
     "tooltip": {
-      "embedScene": "سيتم حفظ بيانات المشهد في ملف PNG/SVG المصدر بحيث يمكن استعادة المشهد منه.\nسيزيد هذا من حجم الملف المصدر."
+      "embedScene": "سيتم حفظ بيانات المشهد في ملف PNG/SVG المصدر بحيث يمكن استعادة المشهد منه.\nسيزيد هذا من حجم الملف المصدر.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "تصدير بصيغة PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "تم الحفظ باسم {filename}",
     "canvas": "لوحة الرسم",
     "selection": "العنصر المحدد",
-    "pasteAsSingleElement": "استخدم {{shortcut}} للصق كعنصر واحد،\nأو لصق في محرر نص موجود",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "تضمين هذا الرابط غير مسموح حاليًا. افتح بلاغًا على GitHub لطلب إدراج عنوان URL في القائمة البيضاء",
     "unrecognizedLinkFormat": "الرابط الذي أدرجته لا يتطابق مع التنسيق المتوقع. الرجاء محاولة لصق النص 'المضمن' المُزوَد من موقع المصدر",
     "elementLinkCopied": "تم نسخ الرابط إلى الحافظة"
@@ -744,9 +751,19 @@
       "old": "قديم"
     },
     "sceneFonts": "في هذا المشهد",
+    "favoriteFonts": "",
     "availableFonts": "الخطوط المتوفرة",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "لم يتم العثور على خطوط",
-    "topPicksTip": "نصيحة: اسحب أي خط إلى اختياراتك المفضلة لتثبيته",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "إعادة تعيين الاختيارات المفضلة إلى الافتراضية"
   },
   "userList": {
@@ -785,16 +802,5 @@
     "spacebar": "مسافة",
     "delete": "احذف",
     "mmb": "عجلة التمرير"
-  },
-  "promoBanner": {
-    "presentations": "عروض تقديمية",
-    "mcp": "ارسم بـ AI",
-    "comments": "أضف تعليقات",
-    "teams": "العمل الجماعي",
-    "voiceChat": "محادثة صوتية",
-    "withExcalidrawPlus": "مع Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "للبشر و AI"
   }
 }

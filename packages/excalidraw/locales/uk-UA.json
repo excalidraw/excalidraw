@@ -3,6 +3,8 @@
     "signUp": "Зареєструватися",
     "signIn": "Увійти",
     "upgrade": "Оновити план",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Вставити",
     "pasteAsPlaintext": "Вставити як текст",
     "pasteCharts": "Вставити діаграми",
@@ -537,6 +539,7 @@
     "header": "Експортувати зображення",
     "label": {
       "withBackground": "Тло",
+      "yourDisplay": "",
       "onlySelected": "Тільки вибране",
       "darkMode": "Темний режим",
       "embedScene": "Вбудована сцена",
@@ -544,7 +547,8 @@
       "padding": "Відступ"
     },
     "tooltip": {
-      "embedScene": "Дані сцени будуть збережені в експортований файл PNG/SVG. Ця сцена може бути відновлена з нього, однак це збільшить розмір експортованого файлу."
+      "embedScene": "Дані сцени будуть збережені в експортований файл PNG/SVG. Ця сцена може бути відновлена з нього, однак це збільшить розмір експортованого файлу.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Експортувати в PNG",
@@ -588,7 +592,10 @@
     "fileSavedToFilename": "Збережено в {filename}",
     "canvas": "полотно",
     "selection": "виділення",
-    "pasteAsSingleElement": "Використайте {{shortcut}} для вставки самостійного зразка або використайте в текстовому редакторі",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Вбудування цієї url на даний час не допускається. Підніміть питання на GitHub, щоб попросити внести URL-адресу до білого списку",
     "unrecognizedLinkFormat": "Посилання, яке ви вставили, не відповідає очікуваному формату. Будь ласка, спробуйте вставити рядок \"embed\", наданий сайтом-джерелом",
     "elementLinkCopied": "Посилання скопійовано в буфер обміну"
@@ -744,9 +751,19 @@
       "old": "старий"
     },
     "sceneFonts": "На цій сцені",
+    "favoriteFonts": "",
     "availableFonts": "Доступні шрифти",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Шрифти не знайдено",
-    "topPicksTip": "Порада: перетягніть будь-який шрифт до обраних, щоб закріпити його",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Скинути до стандартного набору шрифтів"
   },
   "userList": {
@@ -785,16 +802,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Коліщатко"
-  },
-  "promoBanner": {
-    "presentations": "Презентації",
-    "mcp": "Малюйте з ШІ",
-    "comments": "Коментарі",
-    "teams": "Співпраця",
-    "voiceChat": "Аудіочат",
-    "withExcalidrawPlus": "в Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "для людей і ШІ"
   }
 }
