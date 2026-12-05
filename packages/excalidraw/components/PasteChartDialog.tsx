@@ -235,20 +235,14 @@ export const PasteChartDialog = ({
           <div className="PasteChartDialog__titleText">
             {t("labels.pasteCharts")}
           </div>
-          <div
+          <button
+            type="button"
             className="PasteChartDialog__reshuffleBtn"
+            aria-label={t("labels.shuffleChartColors")}
             onClick={handleReshuffleColors}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                handleReshuffleColors();
-              }
-            }}
           >
             {bucketFillIcon}
-          </div>
+          </button>
         </div>
       }
       className={"PasteChartDialog"}
