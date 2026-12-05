@@ -115,6 +115,37 @@ describe("element locking", () => {
     expect(API.getSelectedElements().length).toBe(1);
   });
 
+  it("selectAll should edit the lone selected arrow, not the first element", () => {
+    const lockedRectangle = API.createElement({
+      type: "rectangle",
+      locked: true,
+    });
+    const arrow = API.createElement({ type: "arrow" });
+    API.setElements([lockedRectangle, arrow]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.A);
+    });
+
+    expect(API.getSelectedElements().map((el) => el.id)).toEqual([arrow.id]);
+    expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+  });
+
+  it("selectAll shouldn't edit a locked line when another element is selected", () => {
+    const lockedLine = API.createElement({ type: "line", locked: true });
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.setElements([lockedLine, rectangle]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.A);
+    });
+
+    expect(API.getSelectedElements().map((el) => el.id)).toEqual([
+      rectangle.id,
+    ]);
+    expect(h.state.selectedLinearElement).toBe(null);
+  });
+
   it("clicking on a locked element should not select the unlocked element beneath it", () => {
     const rectangle = API.createElement({
       type: "rectangle",
