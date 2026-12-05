@@ -567,6 +567,10 @@
   },
   "stats": {
     "angle": "Angle",
+    "arcSweep": "Sweep",
+    "arcStart": "Start",
+    "arcShowInDegrees": "{{property}} (click for degrees)",
+    "arcShowInPercent": "{{property}} (click for percent)",
     "shapes": "Shapes",
     "height": "Height",
     "scene": "Scene",

@@ -20,6 +20,7 @@ export * from "./dragElements";
 export * from "./duplicate";
 export * from "./elbowArrow";
 export * from "./elementLink";
+export * from "./ellipseArc";
 export * from "./embeddable";
 export * from "./flowchart";
 export * from "./arrows/focus";

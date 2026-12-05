@@ -134,6 +134,7 @@ exports[`select single element on the scene > diamond 1`] = `
 exports[`select single element on the scene > ellipse 1`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "transparent",
   "boundElements": null,
   "created": 1,
