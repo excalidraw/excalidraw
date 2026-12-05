@@ -51,12 +51,18 @@ vi.mock("../../excalidraw-app/data/firebase.ts", () => {
   };
 });
 
+const socketListeners = vi.hoisted(
+  () => new Map<string, (...args: unknown[]) => unknown>(),
+);
+
 vi.mock("socket.io-client", () => {
   return {
     default: () => {
       return {
         close: () => {},
-        on: () => {},
+        on: (event: string, listener: (...args: unknown[]) => unknown) => {
+          socketListeners.set(event, listener);
+        },
         once: () => {},
         off: () => {},
         emit: () => {},
@@ -250,5 +256,48 @@ describe("collaboration", () => {
         expect.objectContaining({ ...rect2Props, isDeleted: true }),
       ]);
     });
+  });
+
+  it("catches decryption failures in the client-broadcast listener", async () => {
+    socketListeners.clear();
+    await render(<ExcalidrawApp />);
+
+    window.collab.startCollaboration({
+      roomId: "test-room",
+      roomKey: "test-key",
+    });
+
+    await waitFor(() => {
+      expect(socketListeners.has("client-broadcast")).toBe(true);
+    });
+
+    const broadcastListener = socketListeners.get("client-broadcast")!;
+    const decryptionError = new Error("decryption failed");
+    const collab = window.collab as unknown as {
+      decryptPayload: (...args: unknown[]) => Promise<unknown>;
+    };
+    const decryptSpy = vi
+      .spyOn(collab, "decryptPayload")
+      .mockRejectedValue(decryptionError);
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    try {
+      await act(async () => {
+        await expect(
+          broadcastListener(new ArrayBuffer(0), new Uint8Array(0)),
+        ).resolves.toBeUndefined();
+      });
+
+      expect(decryptSpy).toHaveBeenCalledTimes(1);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "Failed to process client broadcast:",
+        decryptionError,
+      );
+    } finally {
+      decryptSpy.mockRestore();
+      consoleErrorSpy.mockRestore();
+    }
   });
 });

@@ -589,104 +589,108 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           return;
         }
 
-        const decryptedData = await this.decryptPayload(
-          iv,
-          encryptedData,
-          this.portal.roomKey,
-        );
+        try {
+          const decryptedData = await this.decryptPayload(
+            iv,
+            encryptedData,
+            this.portal.roomKey,
+          );
 
-        switch (decryptedData.type) {
-          case WS_SUBTYPES.INVALID_RESPONSE:
-            return;
-          case WS_SUBTYPES.INIT: {
-            if (!this.portal.socketInitialized) {
-              this.initializeRoom({ fetchScene: false });
-              const remoteElements = toBrandedType<
-                readonly RemoteExcalidrawElement[]
-              >(decryptedData.payload.elements);
-              const reconciledElements =
-                this._reconcileElements(remoteElements);
-              this.handleRemoteSceneUpdate(reconciledElements);
-              // noop if already resolved via init from firebase
-              scenePromise.resolve({
-                elements: reconciledElements,
-                scrollToContent: true,
-              });
+          switch (decryptedData.type) {
+            case WS_SUBTYPES.INVALID_RESPONSE:
+              return;
+            case WS_SUBTYPES.INIT: {
+              if (!this.portal.socketInitialized) {
+                this.initializeRoom({ fetchScene: false });
+                const remoteElements = toBrandedType<
+                  readonly RemoteExcalidrawElement[]
+                >(decryptedData.payload.elements);
+                const reconciledElements =
+                  this._reconcileElements(remoteElements);
+                this.handleRemoteSceneUpdate(reconciledElements);
+                // noop if already resolved via init from firebase
+                scenePromise.resolve({
+                  elements: reconciledElements,
+                  scrollToContent: true,
+                });
+              }
+              break;
             }
-            break;
-          }
-          case WS_SUBTYPES.UPDATE:
-            this.handleRemoteSceneUpdate(
-              this._reconcileElements(
-                toBrandedType<readonly RemoteExcalidrawElement[]>(
-                  decryptedData.payload.elements,
+            case WS_SUBTYPES.UPDATE:
+              this.handleRemoteSceneUpdate(
+                this._reconcileElements(
+                  toBrandedType<readonly RemoteExcalidrawElement[]>(
+                    decryptedData.payload.elements,
+                  ),
                 ),
-              ),
-            );
-            break;
-          case WS_SUBTYPES.MOUSE_LOCATION: {
-            const { pointer, button, username, selectedElementIds } =
-              decryptedData.payload;
-
-            const socketId: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["socketId"] =
-              decryptedData.payload.socketId ||
-              // @ts-ignore legacy, see #2094 (#2097)
-              decryptedData.payload.socketID;
-
-            this.updateCollaborator(socketId, {
-              pointer,
-              button,
-              selectedElementIds,
-              username,
-            });
-
-            break;
-          }
-
-          case WS_SUBTYPES.USER_VISIBLE_SCENE_BOUNDS: {
-            const { sceneBounds, socketId } = decryptedData.payload;
-
-            const userToFollow = appJotaiStore.get(userToFollowAtom);
-
-            // we're not following the user
-            // (shouldn't happen, but could be late message or bug upstream)
-            if (userToFollow?.socketId !== socketId) {
-              console.warn(
-                `receiving remote client's (from ${socketId}) viewport bounds even though we're not subscribed to it!`,
               );
-              return;
+              break;
+            case WS_SUBTYPES.MOUSE_LOCATION: {
+              const { pointer, button, username, selectedElementIds } =
+                decryptedData.payload;
+
+              const socketId: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["socketId"] =
+                decryptedData.payload.socketId ||
+                // @ts-ignore legacy, see #2094 (#2097)
+                decryptedData.payload.socketID;
+
+              this.updateCollaborator(socketId, {
+                pointer,
+                button,
+                selectedElementIds,
+                username,
+              });
+
+              break;
             }
 
-            // cross-follow case, ignore updates in this case
-            if (this.followedBy.has(userToFollow.socketId)) {
-              return;
+            case WS_SUBTYPES.USER_VISIBLE_SCENE_BOUNDS: {
+              const { sceneBounds, socketId } = decryptedData.payload;
+
+              const userToFollow = appJotaiStore.get(userToFollowAtom);
+
+              // we're not following the user
+              // (shouldn't happen, but could be late message or bug upstream)
+              if (userToFollow?.socketId !== socketId) {
+                console.warn(
+                  `receiving remote client's (from ${socketId}) viewport bounds even though we're not subscribed to it!`,
+                );
+                return;
+              }
+
+              // cross-follow case, ignore updates in this case
+              if (this.followedBy.has(userToFollow.socketId)) {
+                return;
+              }
+
+              const appState = this.excalidrawAPI.getAppState();
+
+              this.excalidrawAPI.updateScene({
+                appState: zoomToFitBounds({
+                  appState,
+                  bounds: sceneBounds,
+                  fit: "contain",
+                }).appState,
+              });
+
+              break;
             }
 
-            const appState = this.excalidrawAPI.getAppState();
+            case WS_SUBTYPES.IDLE_STATUS: {
+              const { userState, socketId, username } = decryptedData.payload;
+              this.updateCollaborator(socketId, {
+                userState,
+                username,
+              });
+              break;
+            }
 
-            this.excalidrawAPI.updateScene({
-              appState: zoomToFitBounds({
-                appState,
-                bounds: sceneBounds,
-                fit: "contain",
-              }).appState,
-            });
-
-            break;
+            default: {
+              assertNever(decryptedData, null);
+            }
           }
-
-          case WS_SUBTYPES.IDLE_STATUS: {
-            const { userState, socketId, username } = decryptedData.payload;
-            this.updateCollaborator(socketId, {
-              userState,
-              username,
-            });
-            break;
-          }
-
-          default: {
-            assertNever(decryptedData, null);
-          }
+        } catch (error) {
+          console.error("Failed to process client broadcast:", error);
         }
       },
     );
