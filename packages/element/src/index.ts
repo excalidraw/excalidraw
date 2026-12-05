@@ -46,6 +46,7 @@ export * from "./showSelectedShapeActions";
 export * from "./sizeHelpers";
 export * from "./viewport";
 export * from "./sortElements";
+export * from "./splitPoints";
 export * from "./stickyNote";
 export * from "./textElement";
 export * from "./boundText";
