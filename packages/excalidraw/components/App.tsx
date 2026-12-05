@@ -297,6 +297,11 @@ import {
 } from "../actions/actionFrame";
 import { createRedoAction, createUndoAction } from "../actions/actionHistory";
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
+import {
+  actionTextToUpperCase,
+  actionTextToLowerCase,
+  actionTextToTitleCase,
+} from "../actions/actionTextCase";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { ActionManager } from "../actions/manager";
 import { actions } from "../actions/register";
@@ -11301,6 +11306,9 @@ class App extends React.Component<AppProps, AppState> {
       CONTEXT_MENU_SEPARATOR,
       actionGroup,
       actionTextAutoResize,
+      actionTextToUpperCase,
+      actionTextToLowerCase,
+      actionTextToTitleCase,
       actionUnbindText,
       actionBindText,
       actionWrapTextInContainer,
