@@ -136,13 +136,15 @@ export const actionPasteStyles = register({
             });
 
             if (isTextElement(newElement)) {
+              // Only a copied text element carries typography. Pasting the
+              // style of a shape or arrow onto text keeps the text's own
+              // font size, font family, alignment and line height.
+              const sourceIsText = isTextElement(elementStylesToCopyFrom);
               const sourceText =
                 elementStylesToCopyFrom as ExcalidrawTextElement;
-              const fontSize =
-                (isTextElement(elementStylesToCopyFrom)
-                  ? getBaseFontSize(elementStylesToCopyFrom, copiedElementsMap)
-                  : sourceText.fontSize) || DEFAULT_FONT_SIZE;
-              const fontFamily = sourceText.fontFamily || DEFAULT_FONT_FAMILY;
+              const fontFamily = sourceIsText
+                ? sourceText.fontFamily || DEFAULT_FONT_FAMILY
+                : newElement.fontFamily;
               let container = null;
               const containerId = newElement.containerId;
               if (containerId) {
@@ -151,12 +153,20 @@ export const actionPasteStyles = register({
                     (element) => element.id === containerId,
                   ) || null;
               }
-              const newTextElement = newElementWith(newElement, {
-                ...getBaseFontSizeUpdate(newElement, fontSize, elementsMap),
-                fontFamily,
-                textAlign: sourceText.textAlign || DEFAULT_TEXT_ALIGN,
-                lineHeight: sourceText.lineHeight || getLineHeight(fontFamily),
-              });
+              const newTextElement = sourceIsText
+                ? newElementWith(newElement, {
+                    ...getBaseFontSizeUpdate(
+                      newElement,
+                      getBaseFontSize(sourceText, copiedElementsMap) ||
+                        DEFAULT_FONT_SIZE,
+                      elementsMap,
+                    ),
+                    fontFamily,
+                    textAlign: sourceText.textAlign || DEFAULT_TEXT_ALIGN,
+                    lineHeight:
+                      sourceText.lineHeight || getLineHeight(fontFamily),
+                  })
+                : newElement;
               newElement = newTextElement;
 
               if (isStickyNoteBoundText(newTextElement, elementsMap)) {
