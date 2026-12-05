@@ -706,6 +706,7 @@ describe("embed iframe security rules", () => {
     );
     try {
       for (const url of [
+        // eslint-disable-next-line no-script-url -- checking that it's rejected
         "javascript://www.desmos.com/%0aalert(1)",
         "foo://www.desmos.com/calculator",
         "foo://user:secret@desmos.com./3d",
