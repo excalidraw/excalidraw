@@ -5,9 +5,11 @@ import { vi } from "vitest";
 
 import { setDateTimeForTests, reseed } from "@excalidraw/common";
 
-import { isInGroup } from "@excalidraw/element";
+import { isInGroup, newElementWith } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { Degrees } from "@excalidraw/math";
 
@@ -529,6 +531,42 @@ describe("stats for multiple elements", () => {
 
   afterAll(() => {
     restoreOriginalGetBoundingClientRect();
+  });
+
+  it("should not crash when a selected group loses its elements", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 60,
+    });
+    const ellipse = API.createElement({
+      type: "ellipse",
+      x: 200,
+      y: 0,
+      width: 100,
+      height: 60,
+    });
+    API.setElements([rectangle, ellipse]);
+    API.setSelectedElements([rectangle, ellipse]);
+    API.executeAction(actionGroup);
+    expect(Object.keys(h.state.selectedGroupIds)).toHaveLength(1);
+
+    // e.g. a collaborator ungroups the shapes while the group is selected
+    API.updateScene({
+      elements: h.elements.map((element) =>
+        newElementWith(element, { groupIds: [] }),
+      ),
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+
+    expect(UI.queryStats()).not.toBeNull();
+    const x = UI.queryStatsProperty("X")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    expect(x).not.toBeNull();
+    expect(x.value).toBe("Mixed");
   });
 
   it("should display MIXED for elements with different values", () => {
