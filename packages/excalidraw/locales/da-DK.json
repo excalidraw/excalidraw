@@ -539,7 +539,7 @@
     "header": "Eksportér billede",
     "label": {
       "withBackground": "Baggrund",
-      "yourDisplay": "",
+      "yourDisplay": "din skærm",
       "onlySelected": "Kun det valgte",
       "darkMode": "Mørk tilstand",
       "embedScene": "Indlejr scene",
@@ -548,7 +548,7 @@
     },
     "tooltip": {
       "embedScene": "Scenedata gemmes i den eksporterede PNG/SVG-fil, så scenen kan gendannes fra den.\nDet gør den eksporterede fil større.",
-      "scaleMatchesDisplay": ""
+      "scaleMatchesDisplay": "Svarer til skaleringen af din skærm ({{percent}}%), så billedet ser ud som lærredet ved 100% zoom."
     },
     "title": {
       "exportToPng": "Eksportér til PNG",
