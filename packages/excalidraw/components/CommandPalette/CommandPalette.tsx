@@ -252,6 +252,8 @@ function CommandPaletteInner({
           category: "Library",
           order: getCategoryOrder("Library"),
           haystack: deburr(libraryItem.name),
+          // inserts elements
+          viewMode: false,
           perform: () => {
             app.onInsertElements(
               distributeLibraryItemsOnSquareGrid([libraryItem]),
@@ -889,7 +891,7 @@ function CommandPaletteInner({
             ...allCommands
               .filter((command) => isCommandAvailable(command))
               .sort((a, b) => a.order - b.order),
-            ...libraryCommands,
+            ...libraryCommands.filter((command) => isCommandAvailable(command)),
           ]
         : allCommands
             .filter((command) => isCommandAvailable(command))

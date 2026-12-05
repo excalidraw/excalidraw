@@ -327,6 +327,48 @@ describe("command palette", () => {
     });
   });
 
+  it("lists library items only when they can be inserted", async () => {
+    await render(
+      <Excalidraw
+        initialData={{
+          libraryItems: [
+            {
+              id: "libraryItem_id0",
+              status: "unpublished",
+              elements: [API.createElement({ type: "rectangle" })],
+              created: 0,
+              name: "Sprocket",
+            },
+          ],
+        }}
+      >
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const search = () => {
+      fireEvent.change(
+        document.querySelector(".command-palette-dialog input")!,
+        { target: { value: "sprocket" } },
+      );
+    };
+
+    await openCommandPalette();
+    search();
+    await waitFor(() => expect(getCommandNames()).toContain("Sprocket"));
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+
+    API.setAppState({ viewModeEnabled: true });
+    await waitFor(() => expect(h.state.viewModeEnabled).toBe(true));
+    await openCommandPalette();
+    search();
+    await waitFor(() =>
+      expect(document.querySelector(".no-match")).not.toBeNull(),
+    );
+    expect(getCommandNames()).not.toContain("Sprocket");
+  });
+
   it("doesn't run a command which became unavailable while open", async () => {
     const perform = vi.fn();
     let available = true;
