@@ -25,6 +25,7 @@ export const hasStrokeColor = (type: ElementOrToolType) =>
   type === "line" ||
   type === "text" ||
   type === "embeddable" ||
+  type === "iframe" ||
   type === "autoshape";
 
 export const hasStrokeWidth = (type: ElementOrToolType) =>
