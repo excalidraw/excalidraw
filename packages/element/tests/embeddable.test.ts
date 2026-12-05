@@ -656,6 +656,48 @@ describe("embed iframe security rules", () => {
     expect(validateEmbeddable).toHaveBeenCalledTimes(1);
   });
 
+  it("should reject Desmos file authorities when URL drops their hostname", () => {
+    const OriginalURL = URL;
+    // Firefox on macOS parses file://desmos.com/calculator as file:///calculator.
+    vi.stubGlobal(
+      "URL",
+      class extends OriginalURL {
+        constructor(url: string | URL, base?: string | URL) {
+          super(url, base);
+          if (this.protocol === "file:") {
+            this.hostname = "";
+          }
+        }
+      },
+    );
+    try {
+      for (const url of [
+        "file://desmos.com/calculator?firefox-regression",
+        "\u0000file://desmos.com/calculator?firefox-regression",
+        "file://WWW.DESMOS.COM./3d?firefox-regression",
+        "file://www%2Edesmos.com/calculator?firefox-regression",
+        "file:\\\\desmos.com\\calculator?firefox-regression",
+        " fi\tle://desmos.com/calculator?firefox-regression ",
+      ]) {
+        const validateEmbeddable = vi.fn(() => true);
+        expect(embeddableURLValidator(url, validateEmbeddable)).toBe(false);
+        expect(validateEmbeddable).not.toHaveBeenCalled();
+        expect(getEmbedLink(url)).toBe(null);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    "file:///www.desmos.com/calculator",
+    "file://example.com/calculator",
+    "file://desmos.com.evil.com/calculator",
+  ])("should leave non-Desmos file URLs to the host app: %s", (url) => {
+    expect(embeddableURLValidator(url, true)).toBe(true);
+    expect(getEmbedLink(url)).toEqual(expect.objectContaining({ link: url }));
+  });
+
   it("should leave other sites to the host app's validator", () => {
     // not whitelisted, but the host app allows them
     expect(embeddableURLValidator("https://example.com/", () => true)).toBe(

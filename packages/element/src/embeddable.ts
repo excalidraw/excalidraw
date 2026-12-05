@@ -88,7 +88,18 @@ const isDesmosHost = (hostname: string): boolean => {
  */
 const isDesmosHostname = (url: string): boolean => {
   try {
-    return isDesmosHost(new URL(url).hostname);
+    // Firefox can discard a file URL's authority. Read it before parsing so a
+    // Desmos file URL cannot bypass validation through a host-app override.
+    const urlObj = new URL(url);
+    const fileAuthority =
+      urlObj.protocol === "file:"
+        ? url.replace(/[\t\n\r]/g, "").match(/file:[/\\]{2}([^/\\?#]+)/i)?.[1]
+        : undefined;
+    return isDesmosHost(
+      fileAuthority
+        ? new URL(`https://${fileAuthority}`).hostname
+        : urlObj.hostname,
+    );
   } catch (error) {
     return false;
   }
