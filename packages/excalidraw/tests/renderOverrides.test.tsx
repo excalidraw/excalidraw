@@ -1,5 +1,5 @@
 import React from "react";
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import * as Element from "@excalidraw/element";
 import {
@@ -22,12 +22,12 @@ import { getElementRenderOffsets } from "../renderOverrides";
 import { API } from "./helpers/api";
 import {
   act,
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type {
   AppState,
