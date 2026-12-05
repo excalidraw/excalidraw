@@ -245,7 +245,11 @@ describe("command palette", () => {
     API.setSelectedElements([text]);
 
     await openCommandPalette();
-    await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+    await waitFor(() =>
+      expect(getCommandNames()).toEqual(
+        expect.arrayContaining(["Copy", "Copy link to object"]),
+      ),
+    );
     for (const label of [
       "Delete",
       "Duplicate",

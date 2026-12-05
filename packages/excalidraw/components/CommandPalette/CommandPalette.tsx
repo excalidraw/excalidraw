@@ -96,6 +96,7 @@ const VIEW_MODE_ACTIONS: ReadonlySet<Action["name"]> = new Set([
   "copyAsPng",
   "copyAsSvg",
   "copyText",
+  "copyElementLink",
 ]);
 
 const getCommandId = (command: CommandPaletteItem) =>
