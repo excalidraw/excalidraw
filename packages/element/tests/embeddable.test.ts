@@ -689,6 +689,48 @@ describe("embed iframe security rules", () => {
     }
   });
 
+  it("should reject Desmos authorities when URL drops the hostname of other schemes", () => {
+    const OriginalURL = URL;
+    // Firefox also keeps no hostname for non-special schemes such as
+    // javascript://www.desmos.com/…
+    vi.stubGlobal(
+      "URL",
+      class extends OriginalURL {
+        constructor(url: string | URL, base?: string | URL) {
+          super(url, base);
+          if (this.protocol !== "http:" && this.protocol !== "https:") {
+            this.hostname = "";
+          }
+        }
+      },
+    );
+    try {
+      for (const url of [
+        "javascript://www.desmos.com/%0aalert(1)",
+        "foo://www.desmos.com/calculator",
+        "foo://user:secret@desmos.com./3d",
+      ]) {
+        const validateEmbeddable = vi.fn(() => true);
+        expect(embeddableURLValidator(url, validateEmbeddable)).toBe(false);
+        expect(validateEmbeddable).not.toHaveBeenCalled();
+        expect(getEmbedLink(url)).toBe(null);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    // URL (in Node, Chrome and WebKit) rejects file URLs with credentials
+    "file://user:secret@desmos.com/calculator",
+    "file://user@www.desmos.com/3d",
+  ])("should reject Desmos URLs whose authority URL can't parse: %s", (url) => {
+    const validateEmbeddable = vi.fn(() => true);
+    expect(embeddableURLValidator(url, validateEmbeddable)).toBe(false);
+    expect(validateEmbeddable).not.toHaveBeenCalled();
+    expect(getEmbedLink(url)).toBe(null);
+  });
+
   it.each([
     "file:///www.desmos.com/calculator",
     "file://example.com/calculator",

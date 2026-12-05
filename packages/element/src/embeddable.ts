@@ -82,27 +82,44 @@ const isDesmosHost = (hostname: string): boolean => {
   return host === "desmos.com" || host === "www.desmos.com";
 };
 
+const getHostname = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch (error) {
+    return "";
+  }
+};
+
+/**
+ * The authority written after `scheme://` in the URL string. `URL` doesn't
+ * always report it: Firefox keeps no hostname for `file://desmos.com/…` or
+ * non-special schemes such as `javascript://desmos.com/…`, and Chrome and
+ * WebKit can't parse `file://user:pass@desmos.com/…` at all.
+ */
+const getRawAuthority = (url: string): string | undefined => {
+  // like `URL`, ignore tabs and newlines, and leading C0 controls and spaces
+  const value = url.replace(/[\t\n\r]/g, "");
+  let start = 0;
+  while (start < value.length && value.charCodeAt(start) <= 0x20) {
+    start++;
+  }
+  return value
+    .slice(start)
+    .match(/^[a-z][a-z\d+.-]*:[/\\]{2}([^/\\?#]+)/i)?.[1];
+};
+
 /**
  * Whether the URL's host is Desmos, whatever its scheme, credentials or path.
- * Such URLs embed only in the form `parseDesmosLink()` accepts.
+ * Such URLs embed only in the form `parseDesmosLink()` accepts. The authority
+ * is also read from the string, so a Desmos URL whose host the browser's
+ * `URL` drops can't bypass validation through a host-app override.
  */
 const isDesmosHostname = (url: string): boolean => {
-  try {
-    // Firefox can discard a file URL's authority. Read it before parsing so a
-    // Desmos file URL cannot bypass validation through a host-app override.
-    const urlObj = new URL(url);
-    const fileAuthority =
-      urlObj.protocol === "file:"
-        ? url.replace(/[\t\n\r]/g, "").match(/file:[/\\]{2}([^/\\?#]+)/i)?.[1]
-        : undefined;
-    return isDesmosHost(
-      fileAuthority
-        ? new URL(`https://${fileAuthority}`).hostname
-        : urlObj.hostname,
-    );
-  } catch (error) {
-    return false;
-  }
+  const authority = getRawAuthority(url);
+  return (
+    isDesmosHost(getHostname(url)) ||
+    (!!authority && isDesmosHost(getHostname(`https://${authority}`)))
+  );
 };
 
 /**
