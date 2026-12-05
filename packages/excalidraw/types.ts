@@ -19,6 +19,7 @@ import type {
   ExcalidrawArrowElement,
   Theme,
   ExcalidrawEmbeddableElement,
+  ExcalidrawIframeElement,
   ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
   OrderedExcalidrawElement,
@@ -1114,6 +1115,10 @@ export interface ExcalidrawProps {
   validateEmbeddable?: EmbeddableValidator;
   renderEmbeddable?: (
     element: NonDeleted<ExcalidrawEmbeddableElement>,
+    appState: AppState,
+  ) => JSX.Element | null;
+  renderIframe?: (
+    element: NonDeleted<ExcalidrawIframeElement>,
     appState: AppState,
   ) => JSX.Element | null;
   aiEnabled?: boolean;
