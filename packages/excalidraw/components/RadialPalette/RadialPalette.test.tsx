@@ -460,22 +460,28 @@ describe("RadialPalette", () => {
         openRing();
       });
 
-      it("writes every pen's name above its sample stroke, at any angle", () => {
-        // an 8px label's half height, and the widest sample's: its curve and
+      it("draws every pen's icon above its sample stroke, at any angle", () => {
+        // the icon's bottom edge, and the widest sample's: its curve and
         // half its 12px stroke, and a few pixels between them
-        const clearance = 18;
+        const clearance = 9;
         const crowded = h.app.radialPalette
           .getPresets()
           .map(({ id }) => {
             const segment = byTestId(`radial-pen-${id}`)!;
-            const label = segment.querySelector(".RadialPalette__label")!;
+            const icon = segment.querySelector(".RadialPalette__icon")!;
             const sample = segment.querySelector(".RadialPalette__sample")!;
             const sampleY = Number(
               /translate\(\S+ (\S+)\)/.exec(
                 sample.getAttribute("transform")!,
               )![1],
             );
-            return { id, gap: sampleY - Number(label.getAttribute("y")) };
+            return {
+              id,
+              gap:
+                sampleY -
+                (Number(icon.getAttribute("y")) +
+                  Number(icon.getAttribute("height"))),
+            };
           })
           .filter(({ gap }) => gap < clearance);
         expect(crowded).toEqual([]);

@@ -33,7 +33,12 @@ import {
   TextIcon,
   frameToolIcon,
   handIcon,
+  brushPenIcon,
+  linerPenIcon,
+  markerPenIcon,
+  pencilIcon,
   stickyNoteToolIcon,
+  washPenIcon,
 } from "../icons";
 import {
   PEN_SIZE_SLIDER_MAX,
@@ -47,6 +52,8 @@ import { EquippedChip } from "./EquippedChip";
 import { chipSpot, isEquipped } from "./equipped";
 import { measureHostInsets, takesNoTaps as reachesCanvas } from "./hostChrome";
 import { getActivePenPreset } from "./penPresets";
+
+import type { PenPresetId } from "./penPresets";
 import {
   dropPuck,
   forgetPuckPlace,
@@ -136,6 +143,17 @@ export const TOOL_ICONS: Record<RadialTool, Icon> = {
   text: TextIcon,
   stickynote: stickyNoteToolIcon,
   frame: frameToolIcon,
+};
+
+/** the icon each built-in pen preset shows on the pens ring: the ring
+ * used to draw only a sample stroke and a text label for these, so the
+ * presets were the one ring with no icons at all */
+const PEN_PRESET_ICONS: Record<PenPresetId, Icon> = {
+  liner: linerPenIcon,
+  pencil: pencilIcon,
+  brush: brushPenIcon,
+  marker: markerPenIcon,
+  wash: washPenIcon,
 };
 
 /** the ring each hit kind's items belong to */
@@ -1560,9 +1578,7 @@ const Ring = ({
                   )}
                   opacity={preset.state.currentItemOpacity / 100}
                 />
-                <text x={label.x} y={label.y} className="RadialPalette__label">
-                  {t(`radialPalette.pen_${preset.id}` as const)}
-                </text>
+                {placeIcon(PEN_PRESET_ICONS[preset.id], label.x, label.y)}
               </>,
             );
           })}

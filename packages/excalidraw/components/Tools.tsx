@@ -29,6 +29,7 @@ import {
   handIcon,
   frameToolIcon,
   EmbedIcon,
+  MagicIcon,
   stickyNoteToolIcon,
 } from "./icons";
 
@@ -156,6 +157,9 @@ export const TOOLS = defineTools({
   lasso: {
     icon: LassoIcon,
     fillable: false,
+  },
+  magicframe: {
+    icon: MagicIcon,
   },
 });
 

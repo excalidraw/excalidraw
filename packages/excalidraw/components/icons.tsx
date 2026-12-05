@@ -2528,6 +2528,43 @@ export const pencilIcon = createIcon(
   tablerIconProps,
 );
 
+export const linerPenIcon = createIcon(
+  <g stroke="currentColor" fill="none">
+    <path stroke="none" d="M0 0h24v24H0z" />
+    <path d="M12 3 L16 9 L12 15 L8 9 Z" />
+    <path d="M12 15 L12 21" />
+  </g>,
+  tablerIconProps,
+);
+
+export const brushPenIcon = createIcon(
+  <g stroke="currentColor" fill="none">
+    <path stroke="none" d="M0 0h24v24H0z" />
+    <path d="M12 3 C15 3 16.5 7 16 11 C15.5 14 14 15.5 12 15.5 C10 15.5 8.5 14 8 11 C7.5 7 9 3 12 3 Z" />
+    <path d="M12 15.5 L12 21" />
+  </g>,
+  tablerIconProps,
+);
+
+export const markerPenIcon = createIcon(
+  <g stroke="currentColor" fill="none">
+    <path stroke="none" d="M0 0h24v24H0z" />
+    <path d="M8 3 H16 V15 L12 19 L8 15 Z" />
+    <path d="M8 7 H16" />
+  </g>,
+  tablerIconProps,
+);
+
+export const washPenIcon = createIcon(
+  <g stroke="currentColor" fill="none">
+    <path stroke="none" d="M0 0h24v24H0z" />
+    <path d="M12 3 V8" />
+    <path d="M5 8 H19 V16 H5 Z" />
+    <path d="M5 20 L8 18 L11 20 L14 18 L19 20" />
+  </g>,
+  tablerIconProps,
+);
+
 export const chevronLeftIcon = createIcon(
   <g strokeWidth={1}>
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
