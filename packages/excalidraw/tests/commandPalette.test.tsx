@@ -1,11 +1,18 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
+import {
+  CANVAS_SEARCH_TAB,
+  CODES,
+  DEFAULT_SIDEBAR,
+  THEME,
+} from "@excalidraw/common";
 
+import { actionCopyAsPng } from "../actions";
 import { CommandPalette, Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
+import { Keyboard } from "./helpers/ui";
 import { act, fireEvent, render, waitFor } from "./test-utils";
 
 const { h } = window;
@@ -211,7 +218,7 @@ describe("command palette", () => {
 
   it("lists only read-only selection commands in view mode", async () => {
     await render(
-      <Excalidraw>
+      <Excalidraw handleKeyboardGlobally>
         <CommandPalette />
       </Excalidraw>,
     );
@@ -233,6 +240,17 @@ describe("command palette", () => {
     ]) {
       expect(getCommandNames()).not.toContain(label);
     }
+    act(() => {
+      API.setAppState({ openDialog: null });
+    });
+
+    // listing a copy command in view mode must not turn on its shortcut there
+    const copyAsPng = vi.spyOn(actionCopyAsPng, "perform");
+    Keyboard.withModifierKeys({ shift: true, alt: true }, () => {
+      Keyboard.codePress(CODES.C);
+    });
+    expect(copyAsPng).not.toHaveBeenCalled();
+    copyAsPng.mockRestore();
   });
 
   it("asks before opening a file over a non-empty canvas", async () => {

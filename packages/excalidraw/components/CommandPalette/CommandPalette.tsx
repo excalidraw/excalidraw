@@ -88,6 +88,18 @@ import type { Action } from "../../actions/types";
 
 const lastUsedPaletteItemIdAtom = atom<string | null>(null);
 
+/**
+ * Read-only actions offered in view mode, same as in the view mode context
+ * menu. They aren't `viewMode: true` actions, as that would also turn on
+ * their shortcuts in view mode.
+ */
+const VIEW_MODE_ACTIONS: ReadonlySet<Action["name"]> = new Set([
+  "copy",
+  "copyAsPng",
+  "copyAsSvg",
+  "copyText",
+]);
+
 const getCommandId = (command: CommandPaletteItem) =>
   command.id ?? command.label;
 
@@ -303,7 +315,8 @@ function CommandPaletteInner({
         predicate: action.predicate,
         // same rule as for the action's shortcut: in view mode only actions
         // which opt in can run
-        viewMode: action.viewMode === true,
+        viewMode:
+          action.viewMode === true || VIEW_MODE_ACTIONS.has(action.name),
         perform: () => {
           actionManager.executeAction(action, "commandPalette");
         },

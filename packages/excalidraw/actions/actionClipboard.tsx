@@ -30,7 +30,6 @@ export const actionCopy = register<ClipboardEvent | null>({
   name: "copy",
   label: "labels.copy",
   icon: DuplicateIcon,
-  viewMode: true,
   trackEvent: { category: "element" },
   perform: async (elements, appState, event, app) => {
     const elementsToCopy = app.scene.getSelectedElements({
@@ -138,7 +137,6 @@ export const actionCopyAsSvg = register({
   name: "copyAsSvg",
   label: "labels.copyAsSvg",
   icon: svgIcon,
-  viewMode: true,
   trackEvent: { category: "element" },
   perform: async (elements, appState, _data, app) => {
     if (!app.canvas) {
@@ -208,7 +206,6 @@ export const actionCopyAsPng = register({
   name: "copyAsPng",
   label: "labels.copyAsPng",
   icon: pngIcon,
-  viewMode: true,
   trackEvent: { category: "element" },
   perform: async (elements, appState, _data, app) => {
     if (!app.canvas) {
@@ -272,7 +269,6 @@ export const copyText = register({
   name: "copyText",
   label: "labels.copyText",
   icon: copyIcon,
-  viewMode: true,
   trackEvent: { category: "element" },
   perform: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements({
