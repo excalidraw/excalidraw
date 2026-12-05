@@ -4139,6 +4139,24 @@ class App extends React.Component<AppProps, AppState> {
         this.wheel.handle,
         { passive: false },
       ),
+      addEventListener(
+        this.excalidrawContainerRef.current,
+        EVENT.POINTER_ENTER,
+        this.onContainerPointerEnter,
+        { passive: true },
+      ),
+      addEventListener(
+        this.ownerDocument,
+        EVENT.ANIMATION_END,
+        this.onAncestorTransitionOrAnimationEnd,
+        { passive: true },
+      ),
+      addEventListener(
+        this.ownerDocument,
+        EVENT.TRANSITION_END,
+        this.onAncestorTransitionOrAnimationEnd,
+        { passive: true },
+      ),
       addEventListener(this.ownerDocument, EVENT.COPY, this.clipboard.onCopy, {
         passive: false,
       }),
@@ -6638,7 +6656,12 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    const scenePointer = viewportCoordsToSceneCoords(event, this.state);
+    const updatedRect = this.updateDOMRect();
+    const stateForCoords = updatedRect
+      ? { ...this.state, ...updatedRect }
+      : this.state;
+
+    const scenePointer = viewportCoordsToSceneCoords(event, stateForCoords);
     if (
       this.isLinksEnabled() &&
       this.maybeHandleElementLinkClick(event, scenePointer)
@@ -7539,7 +7562,12 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    const scenePointer = viewportCoordsToSceneCoords(event, this.state);
+    const updatedRect = this.updateDOMRect();
+    const stateForCoords = updatedRect
+      ? { ...this.state, ...updatedRect }
+      : this.state;
+
+    const scenePointer = viewportCoordsToSceneCoords(event, stateForCoords);
     const { x: scenePointerX, y: scenePointerY } = scenePointer;
     this.lastPointerMoveCoords = {
       x: scenePointerX,
@@ -7757,7 +7785,10 @@ class App extends React.Component<AppProps, AppState> {
 
     // State for the duration of a pointer interaction, which starts with a
     // pointerDown event, ends with a pointerUp event (or another pointerDown)
-    const pointerDownState = this.initialPointerDownState(event);
+    const pointerDownState = this.initialPointerDownState(
+      event,
+      stateForCoords,
+    );
 
     this.setState({
       selectedElementsAreBeingDragged: false,
@@ -8131,8 +8162,9 @@ class App extends React.Component<AppProps, AppState> {
 
   private initialPointerDownState(
     event: React.PointerEvent<HTMLElement>,
+    state: AppState = this.state,
   ): PointerDownState {
-    const origin = viewportCoordsToSceneCoords(event, this.state);
+    const origin = viewportCoordsToSceneCoords(event, state);
     const selectedElements = this.scene.getSelectedElements(this.state);
     const [minX, minY, maxX, maxY] = getCommonBounds(selectedElements);
     const isElbowArrowOnly = selectedElements.findIndex(isElbowArrow) === 0;
@@ -11371,7 +11403,24 @@ class App extends React.Component<AppProps, AppState> {
     }
   }, 300);
 
-  private updateDOMRect = (cb?: () => void) => {
+  private onContainerPointerEnter = () => {
+    this.updateDOMRect();
+  };
+
+  private onAncestorTransitionOrAnimationEnd = (event: Event) => {
+    const container = this.excalidrawContainerRef.current;
+    if (
+      container &&
+      event.target instanceof this.ownerWindow.Node &&
+      event.target.contains(container)
+    ) {
+      this.updateDOMRect();
+    }
+  };
+
+  private updateDOMRect = (
+    cb?: () => void,
+  ): Pick<AppState, "width" | "height" | "offsetLeft" | "offsetTop"> | null => {
     if (this.excalidrawContainerRef?.current) {
       const excalidrawContainer = this.excalidrawContainerRef.current;
       const {
@@ -11396,25 +11445,25 @@ class App extends React.Component<AppProps, AppState> {
         if (cb) {
           cb();
         }
-        return;
+        return null;
       }
 
-      this.setState(
-        {
-          width,
-          height,
-          offsetLeft,
-          offsetTop,
-        },
-        () => {
-          if (cb) {
-            cb();
-          }
-        },
-      );
+      const nextRect = {
+        width,
+        height,
+        offsetLeft,
+        offsetTop,
+      };
+      this.setState(nextRect, () => {
+        if (cb) {
+          cb();
+        }
+      });
       // a smaller viewport may push the min zoom up / shrink the pan range
       this.viewport.constrain();
+      return nextRect;
     }
+    return null;
   };
 
   public refresh = () => {
