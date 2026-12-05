@@ -2,12 +2,15 @@ import React from "react";
 
 import { actionSaveFileToDisk } from "../../actions";
 import { actionChangeExportEmbedScene } from "../../actions/actionExport";
+import { useAtomValue } from "../../editor-jotai";
 import { useI18n } from "../../i18n";
 import {
   useExcalidrawActionManager,
   useExcalidrawSetAppState,
 } from "../App.context";
 import { FilledButton } from "../FilledButton";
+
+import { overwriteConfirmStateAtom } from "./OverwriteConfirmState";
 
 export type ActionProps = {
   title: string;
@@ -60,6 +63,7 @@ export const ExportToImage = () => {
 };
 
 export const SaveToDisk = () => {
+  const dialog = useAtomValue(overwriteConfirmStateAtom);
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
 
@@ -68,7 +72,11 @@ export const SaveToDisk = () => {
       title={t("overwriteConfirm.action.saveToDisk.title")}
       actionLabel={t("overwriteConfirm.action.saveToDisk.button")}
       onClick={() => {
-        actionManager.executeAction(actionSaveFileToDisk, "ui");
+        if (dialog.active && dialog.onSaveToDisk) {
+          dialog.onSaveToDisk();
+        } else {
+          actionManager.executeAction(actionSaveFileToDisk, "ui");
+        }
       }}
     >
       {t("overwriteConfirm.action.saveToDisk.description")}
