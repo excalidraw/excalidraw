@@ -2093,5 +2093,31 @@ describe("Test Linear Elements", () => {
 
       expect(angleDifference).toBeLessThan(tolerance);
     });
+
+    // #10575
+    it("should snap an almost straight arrow straight when dragging its endpoint with SHIFT key", () => {
+      // ~1.4 deg off horizontal
+      const arrow = API.createElement({
+        type: "arrow",
+        x: 100,
+        y: 100,
+        roughness: 0,
+        points: [pointFrom(0, 0), pointFrom(200, -5)],
+      });
+      API.setElements([arrow]);
+      mouse.clickAt(100, 100);
+      expect(h.state.selectedElementIds[arrow.id]).toBe(true);
+
+      // drag the endpoint level with the start point
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        mouse.downAt(300, 95);
+        mouse.moveTo(320, 100);
+        mouse.upAt(320, 100);
+      });
+
+      const [start, end] = (h.elements[0] as ExcalidrawLinearElement).points;
+      expect(end[0]).toBeGreaterThan(start[0]);
+      expect(end[1]).toBeCloseTo(start[1]);
+    });
   });
 });
