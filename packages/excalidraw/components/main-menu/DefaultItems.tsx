@@ -14,6 +14,7 @@ import {
   actionToggleMidpointSnapping,
   actionToggleObjectsSnapMode,
   actionToggleSearchMenu,
+  actionToggleShowCollaboratorCursors,
   actionToggleShowHints,
   actionToggleMinimap,
   actionToggleStats,
@@ -582,6 +583,26 @@ const PreferencesToggleShowHintsItem = () => {
   );
 };
 
+const PreferencesToggleShowCollaboratorCursorsItem = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const appState = useUIAppState();
+  if (!actionManager.isActionEnabled(actionToggleShowCollaboratorCursors)) {
+    return null;
+  }
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.showCollaboratorCursors}
+      onSelect={(event) => {
+        actionManager.executeAction(actionToggleShowCollaboratorCursors);
+        event.preventDefault();
+      }}
+    >
+      {t("labels.showCollaboratorCursors")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 export const PreferencesToggleGridModeItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -706,6 +727,7 @@ export const Preferences = ({
             <PreferencesToggleArrowBindingItem />
             <PreferencesToggleMidpointSnappingItem />
             <PreferencesToggleShowHintsItem />
+            <PreferencesToggleShowCollaboratorCursorsItem />
           </>
         )}
         {additionalItems}
@@ -721,6 +743,8 @@ Preferences.ToggleSnapMode = PreferencesToggleSnapModeItem;
 Preferences.ToggleArrowBinding = PreferencesToggleArrowBindingItem;
 Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;
 Preferences.ToggleShowHints = PreferencesToggleShowHintsItem;
+Preferences.ToggleShowCollaboratorCursors =
+  PreferencesToggleShowCollaboratorCursorsItem;
 Preferences.ToggleGridMode = PreferencesToggleGridModeItem;
 Preferences.ToggleZenMode = PreferencesToggleZenModeItem;
 Preferences.ToggleViewMode = PreferencesToggleViewModeItem;

@@ -234,6 +234,7 @@ export type InteractiveCanvasAppState = Readonly<
     elementsToHighlight: AppState["elementsToHighlight"];
     // Collaborators
     collaborators: AppState["collaborators"];
+    showCollaboratorCursors: AppState["showCollaboratorCursors"];
     // SnapLines
     snapLines: AppState["snapLines"];
     zenModeEnabled: AppState["zenModeEnabled"];
@@ -325,6 +326,8 @@ export interface AppState extends ElementsState {
   bindingPreference: "enabled" | "disabled";
   /** user preference whether to show contextual hints above the toolbar */
   showHints: boolean;
+  /** user preference whether to show remote collaborators' cursors and selections */
+  showCollaboratorCursors: boolean;
   /**
    * user preference whether multiline text is pasted split into a text
    * element per line (set from the toast shown after such a paste)
