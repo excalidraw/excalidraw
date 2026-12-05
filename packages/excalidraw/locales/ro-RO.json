@@ -539,7 +539,7 @@
     "header": "Exportare imagine",
     "label": {
       "withBackground": "Fundal",
-      "yourDisplay": "",
+      "yourDisplay": "afișaju tău",
       "onlySelected": "Numai selecția",
       "darkMode": "Mod întunecat",
       "embedScene": "Încorporare scenă",
@@ -548,7 +548,7 @@
     },
     "tooltip": {
       "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat.",
-      "scaleMatchesDisplay": ""
+      "scaleMatchesDisplay": "Se adaptează la scala afișajului tău ({{percent}}%), astfel încât pare că pânza are o încadrare de 100%."
     },
     "title": {
       "exportToPng": "Exportare ca PNG",
