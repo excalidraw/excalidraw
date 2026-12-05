@@ -766,9 +766,7 @@ export class AppSelectionTool {
       !isSelectingPointsInLineEditor &&
       !pointerDownState.drag.blockDragging
     ) {
-      const selectedElements = this.app.scene.getSelectedElements(
-        this.app.state,
-      );
+      let selectedElements = this.app.scene.getSelectedElements(this.app.state);
       if (
         selectedElements.length > 0 &&
         selectedElements.every((element) => element.locked)
@@ -847,9 +845,7 @@ export class AppSelectionTool {
           y: pointerCoords.y - pointerDownState.drag.origin.y,
         };
 
-        const originalElements = [
-          ...pointerDownState.originalElements.values(),
-        ];
+        let originalElements = [...pointerDownState.originalElements.values()];
 
         // We only drag in one direction if shift is pressed
         const lockDirection = event.shiftKey;
@@ -971,6 +967,16 @@ export class AppSelectionTool {
           }
         }
 
+        // We duplicate the selected element if alt is pressed on pointer move.
+        // This happens before the drag is applied, so that the originals are
+        // left untouched (e.g. a bound arrow isn't unbound by the drag) and
+        // it's the duplicates that get dragged.
+        if (event.altKey && !pointerDownState.hit.hasBeenDuplicated) {
+          this.app.duplicate.duplicateDraggedSelection(pointerDownState, event);
+          selectedElements = this.app.scene.getSelectedElements(this.app.state);
+          originalElements = [...pointerDownState.originalElements.values()];
+        }
+
         // Snap cache *must* be synchronously popuplated before initial drag,
         // otherwise the first drag even will not snap, causing a jump before
         // it snaps to its position if previously snapped already.
@@ -1007,11 +1013,6 @@ export class AppSelectionTool {
           // should be removed
           selectionElement: null,
         });
-
-        // We duplicate the selected element if alt is pressed on pointer move
-        if (event.altKey && !pointerDownState.hit.hasBeenDuplicated) {
-          this.app.duplicate.duplicateDraggedSelection(pointerDownState, event);
-        }
 
         return true;
       }

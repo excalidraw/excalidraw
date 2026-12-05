@@ -5,7 +5,6 @@ import {
   distance,
   getGridPoint,
   randomInteger,
-  viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 
 import {
@@ -493,13 +492,6 @@ export class AppDuplicate {
           },
           [],
         );
-
-      // update drag origin to the position at which we started
-      // the duplication so that the drag offset is correct
-      pointerDownState.drag.origin = viewportCoordsToSceneCoords(
-        event,
-        this.app.state,
-      );
 
       // switch selected elements to the duplicated ones
       this.app.setState((prevState) => ({
