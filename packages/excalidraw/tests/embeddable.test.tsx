@@ -2,6 +2,8 @@ import { vi } from "vitest";
 
 import { KEYS } from "@excalidraw/common";
 
+import type { EmbeddableValidator } from "@excalidraw/element/types";
+
 import { t } from "../i18n";
 import { Excalidraw } from "../index";
 
@@ -279,4 +281,110 @@ describe("Desmos embeds", () => {
       expect(h.elements[0].height).toBe(100);
     },
   );
+
+  // Desmos-host URLs `getEmbedLink()` can't turn into an embed link. A host
+  // app's validateEmbeddable used to be applied before the Desmos check, so
+  // one that returned true rendered these as an iframe with an empty src.
+  const INVALID_DESMOS_HOST_URLS = [
+    ["username", "https://user@www.desmos.com/calculator"],
+    ["username and password", "https://user:secret@www.desmos.com/3d"],
+    ["password only", "https://:secret@desmos.com/calculator/abc123xyz"],
+    ["ftp", "ftp://www.desmos.com/calculator"],
+    ["file", "file://desmos.com/calculator"],
+    ["unsupported page", "https://www.desmos.com/api/v1.11/docs/index.html"],
+  ];
+
+  const expectNoIframeAtAll = async () => {
+    await waitFor(() => expect(h.elements.length).toBe(1));
+    // the embed is validated on the first render pass; give it a few
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.elements[0].type).toBe("embeddable");
+    expect(document.querySelector("iframe")).toBe(null);
+  };
+
+  const ACCEPTING_OVERRIDES: [string, EmbeddableValidator][] = [
+    ["a function returning true", () => true],
+    ["true", true],
+  ];
+
+  describe.each(ACCEPTING_OVERRIDES)(
+    "with a host-app validateEmbeddable that is %s",
+    (_, validateEmbeddable) => {
+      it.each(INVALID_DESMOS_HOST_URLS)(
+        "renders no iframe for an invalid Desmos URL (%s)",
+        async (_, link) => {
+          await render(<Excalidraw validateEmbeddable={validateEmbeddable} />);
+          await waitFor(() => expect(h.state.width).toBe(400));
+
+          setEmbeddable(link);
+
+          await expectNoIframeAtAll();
+        },
+      );
+
+      it.each([
+        [
+          "https://www.desmos.com/calculator",
+          "https://www.desmos.com/calculator",
+        ],
+        [
+          "http://desmos.com/3d/twnfjfx3lb",
+          "https://www.desmos.com/3d/twnfjfx3lb",
+        ],
+      ])(
+        "still renders the valid Desmos URL %s in the restricted sandbox",
+        async (link, expectedSrc) => {
+          await render(<Excalidraw validateEmbeddable={validateEmbeddable} />);
+          await waitFor(() => expect(h.state.width).toBe(400));
+
+          setEmbeddable(link);
+
+          const iframe = await waitForIframe();
+          expect(iframe.getAttribute("src")).toBe(expectedSrc);
+          expect(getSandboxTokens(iframe)).toEqual(RESTRICTED_SANDBOX);
+        },
+      );
+
+      it("still renders other sites it allows", async () => {
+        await render(<Excalidraw validateEmbeddable={validateEmbeddable} />);
+        await waitFor(() => expect(h.state.width).toBe(400));
+
+        setEmbeddable("https://example.com/page");
+
+        const iframe = await waitForIframe();
+        expect(iframe.getAttribute("src")).toBe("https://example.com/page");
+        expect(getSandboxTokens(iframe)).toEqual(RESTRICTED_SANDBOX);
+      });
+
+      it.each(INVALID_DESMOS_HOST_URLS)(
+        "rejects an invalid Desmos link in the link editor (%s)",
+        async (_, link) => {
+          await render(<Excalidraw validateEmbeddable={validateEmbeddable} />);
+          await waitFor(() => expect(h.state.width).toBe(400));
+
+          const embeddable = setEmbeddable(null);
+          API.setSelectedElements([embeddable]);
+          act(() => {
+            h.setState({ showHyperlinkPopup: "editor" });
+          });
+          await submitLink(link);
+
+          await waitFor(() =>
+            expect(h.state.toast?.message).toBe(t("toast.unableToEmbed")),
+          );
+          expect(h.elements[0].link).toBe(link);
+          expect(document.querySelector("iframe")).toBe(null);
+        },
+      );
+    },
+  );
+
+  it("still lets a host-app validateEmbeddable reject a valid Desmos URL", async () => {
+    await render(<Excalidraw validateEmbeddable={() => false} />);
+    await waitFor(() => expect(h.state.width).toBe(400));
+
+    setEmbeddable("https://www.desmos.com/calculator");
+
+    await expectNoIframeAtAll();
+  });
 });

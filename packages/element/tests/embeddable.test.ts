@@ -1,8 +1,12 @@
+import { vi } from "vitest";
+
 import {
   embeddableURLValidator,
   getEmbedLink,
   maybeParseEmbedSrc,
 } from "../src/embeddable";
+
+import type { EmbeddableValidator } from "../src/types";
 
 describe("YouTube timestamp parsing", () => {
   it("should parse YouTube URLs with timestamp in seconds", () => {
@@ -511,5 +515,123 @@ describe("embed iframe security rules", () => {
     // undefined from a validator function falls back to the default whitelist
     expect(embeddableURLValidator(url, () => undefined)).toBe(true);
     expect(embeddableURLValidator(url, ["www.desmos.com"])).toBe(true);
+  });
+
+  // every form of host-app override that would accept a Desmos URL
+  const ACCEPTING_OVERRIDES: [string, EmbeddableValidator][] = [
+    ["a function returning true", () => true],
+    ["true", true],
+    ["a RegExp", /desmos/],
+    ["a domain list", ["desmos.com"]],
+    ["a RegExp list", [/desmos\.com/]],
+  ];
+
+  const INVALID_DESMOS_HOST_URLS = [
+    // credentials
+    "https://user@www.desmos.com/calculator",
+    "https://user:secret@www.desmos.com/calculator",
+    "https://:secret@www.desmos.com/3d/vg0fyyu9yh",
+    "http://user:secret@desmos.com/calculator/zukjgk9iry",
+    // ftp and file
+    "ftp://www.desmos.com/calculator",
+    "ftp://desmos.com/3d/vg0fyyu9yh",
+    "file://desmos.com/calculator",
+    "file://www.desmos.com/3d/vg0fyyu9yh",
+    // other schemes
+    "ws://www.desmos.com/calculator",
+    // eslint-disable-next-line no-script-url -- checking that it's rejected
+    "javascript://www.desmos.com/calculator%0Aalert(1)",
+    // unsupported desmos.com pages
+    "https://www.desmos.com/",
+    "https://www.desmos.com/api/v1.11/docs/index.html",
+    "https://www.desmos.com/calculator/zukjgk9iry/extra",
+    "https://desmos.com/activitybuilder",
+  ];
+
+  describe.each(ACCEPTING_OVERRIDES)(
+    "with a host-app validateEmbeddable that is %s",
+    (_, validateEmbeddable) => {
+      it.each(INVALID_DESMOS_HOST_URLS)(
+        "should still reject the invalid Desmos-host URL %s",
+        (url) => {
+          expect(embeddableURLValidator(url, validateEmbeddable)).toBe(false);
+          // what made the override unsafe: there's no embed link to render
+          expect(getEmbedLink(url)).toBe(null);
+        },
+      );
+
+      it.each([
+        "https://www.desmos.com/calculator",
+        "http://desmos.com/calculator/zukjgk9iry",
+        "https://www.desmos.com/3d",
+        "https://www.desmos.com/3d/vg0fyyu9yh?embed",
+      ])("should accept the valid Desmos URL %s", (url) => {
+        expect(embeddableURLValidator(url, validateEmbeddable)).toBe(true);
+      });
+    },
+  );
+
+  it("should not consult the host app's validator for an invalid Desmos-host URL", () => {
+    const validateEmbeddable = vi.fn(() => true);
+
+    expect(
+      embeddableURLValidator(
+        "https://user:secret@www.desmos.com/calculator",
+        validateEmbeddable,
+      ),
+    ).toBe(false);
+    expect(validateEmbeddable).not.toHaveBeenCalled();
+
+    expect(
+      embeddableURLValidator(
+        "https://www.desmos.com/calculator",
+        validateEmbeddable,
+      ),
+    ).toBe(true);
+    expect(validateEmbeddable).toHaveBeenCalledTimes(1);
+  });
+
+  it("should leave other sites to the host app's validator", () => {
+    // not whitelisted, but the host app allows them
+    expect(embeddableURLValidator("https://example.com/", () => true)).toBe(
+      true,
+    );
+    expect(
+      embeddableURLValidator("https://user:secret@example.com/", true),
+    ).toBe(true);
+    expect(
+      embeddableURLValidator("https://example.com/page", /example\.com/),
+    ).toBe(true);
+    // a lookalike isn't the Desmos host, so it's the host app's call as for
+    // any other site, and it embeds as a generic link to the real host
+    expect(
+      embeddableURLValidator(
+        "https://desmos.com.evil.com/calculator",
+        () => true,
+      ),
+    ).toBe(true);
+    expect(getEmbedLink("https://desmos.com.evil.com/calculator")).toEqual(
+      expect.objectContaining({
+        type: "generic",
+        link: "https://desmos.com.evil.com/calculator",
+      }),
+    );
+    // whitelisted, but the host app rejects them
+    expect(
+      embeddableURLValidator(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        () => false,
+      ),
+    ).toBe(false);
+    expect(
+      embeddableURLValidator("https://vimeo.com/123456789", ["youtube.com"]),
+    ).toBe(false);
+    // undefined from the validator falls back to the whitelist
+    expect(
+      embeddableURLValidator(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        () => undefined,
+      ),
+    ).toBe(true);
   });
 });

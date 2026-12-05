@@ -621,6 +621,14 @@ export const embeddableURLValidator = (
   if (!url) {
     return false;
   }
+  // Desmos URLs embed only in the exact form `parseDesmosLink()` accepts, and
+  // this is checked before any host-app override: for any other Desmos URL
+  // `getEmbedLink()` returns null, so an override could only produce an iframe
+  // without a src. (The generic domain check below would also accept any
+  // scheme and credentials.)
+  if (isDesmosHostname(url) && parseDesmosLink(url) === null) {
+    return false;
+  }
   if (validateEmbeddable != null) {
     if (typeof validateEmbeddable === "function") {
       const ret = validateEmbeddable(url);
@@ -646,11 +654,5 @@ export const embeddableURLValidator = (
     }
   }
 
-  const hostname = matchHostname(url, ALLOWED_DOMAINS);
-  // the generic domain check accepts any scheme and credentials, so Desmos
-  // URLs must also be in the exact form `parseDesmosLink()` accepts
-  if (hostname === "desmos.com") {
-    return parseDesmosLink(url) !== null;
-  }
-  return !!hostname;
+  return !!matchHostname(url, ALLOWED_DOMAINS);
 };

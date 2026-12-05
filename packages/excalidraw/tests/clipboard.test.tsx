@@ -1299,6 +1299,31 @@ describe("paste routing", () => {
     expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
   });
 
+  it.each([
+    "https://user:secret@www.desmos.com/calculator",
+    "ftp://www.desmos.com/calculator",
+    "file://desmos.com/calculator",
+    "https://www.desmos.com/api/v1.11/docs/index.html",
+  ])(
+    "should not paste an invalid Desmos link as an embeddable even if the host app's validateEmbeddable allows it: %s",
+    async (url) => {
+      unmountComponent();
+      await render(
+        <Excalidraw
+          autoFocus={true}
+          handleKeyboardGlobally={true}
+          validateEmbeddable={() => true}
+        />,
+      );
+
+      pasteWithCtrlCmdV(url);
+      await waitFor(() => {
+        expect(h.elements.length).toBeGreaterThan(0);
+      });
+      expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
+    },
+  );
+
   it("should leave a paste to the host when its onPaste returns false", async () => {
     unmountComponent();
     const onPaste = vi.fn(() => false);
