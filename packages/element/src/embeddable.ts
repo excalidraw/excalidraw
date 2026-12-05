@@ -70,9 +70,18 @@ const RE_DESMOS_PATH =
 
 /**
  * `desmos.com` or `www.desmos.com`, including the fully qualified form with a
- * trailing dot (`www.desmos.com.`), which `URL` keeps in `hostname`.
+ * single trailing dot (`www.desmos.com.`), which `URL` keeps in `hostname`.
  */
 const isDesmosHost = (hostname: string): boolean => {
+  const host = hostname.endsWith(".") ? hostname.slice(0, -1) : hostname;
+  return host === "desmos.com" || host === "www.desmos.com";
+};
+
+/**
+ * Like `isDesmosHost()`, but also matching malformed forms with several
+ * trailing dots (`www.desmos.com..`), so they get the strict Desmos check.
+ */
+const isDesmosLikeHost = (hostname: string): boolean => {
   // strip trailing dots (a loop, not a regex, to stay linear)
   let end = hostname.length;
   while (end > 0 && hostname[end - 1] === ".") {
@@ -109,16 +118,30 @@ const getRawAuthority = (url: string): string | undefined => {
 };
 
 /**
- * Whether the URL's host is Desmos, whatever its scheme, credentials or path.
- * Such URLs embed only in the form `parseDesmosLink()` accepts. The authority
- * is also read from the string, so a Desmos URL whose host the browser's
- * `URL` drops can't bypass validation through a host-app override.
+ * The host in a raw authority: after the last `@` (credentials, as `URL`
+ * reads them) and before any port, valid or not, so that a malformed port
+ * (`desmos.com:abc`, `desmos.com:99999`) doesn't hide the host.
+ */
+const getAuthorityHost = (authority: string): string => {
+  const host = authority.slice(authority.lastIndexOf("@") + 1);
+  // an IPv6 literal ([…]) has colons of its own, and isn't Desmos anyway
+  const portStart = host.startsWith("[") ? -1 : host.indexOf(":");
+  return portStart === -1 ? host : host.slice(0, portStart);
+};
+
+/**
+ * Whether the URL's host is Desmos, whatever its scheme, credentials, port or
+ * path, including malformed forms. Such URLs embed only in the form
+ * `parseDesmosLink()` accepts. The host is also read from the string, so a
+ * Desmos URL whose host the browser's `URL` drops, or which `URL` can't parse,
+ * can't bypass validation through a host-app override.
  */
 const isDesmosHostname = (url: string): boolean => {
   const authority = getRawAuthority(url);
+  const host = authority ? getAuthorityHost(authority) : "";
   return (
-    isDesmosHost(getHostname(url)) ||
-    (!!authority && isDesmosHost(getHostname(`https://${authority}`)))
+    isDesmosLikeHost(getHostname(url)) ||
+    (!!host && isDesmosLikeHost(getHostname(`https://${host}`)))
   );
 };
 

@@ -410,6 +410,13 @@ describe("Desmos embedding", () => {
     "ftp://www.desmos.com./calculator",
     "file://desmos.com./calculator",
     "https://www.desmos.com./api/v1.11/docs/index.html",
+    // more than one trailing dot isn't a valid host form
+    "https://www.desmos.com../3d",
+    "https://desmos.com.../calculator",
+    "http://WWW.DESMOS.COM../calculator/zukjgk9iry",
+    // ports URL can't parse
+    "https://desmos.com:abc/calculator",
+    "https://www.desmos.com:99999/calculator",
   ])(
     "should reject a Desmos-host URL the Desmos parser rejects, without falling back to a generic embed: %s",
     (url) => {
@@ -428,7 +435,6 @@ describe("Desmos embedding", () => {
       "https://WWW.DESMOS.COM./3d/vg0fyyu9yh?embed",
       "https://www.desmos.com/3d/vg0fyyu9yh?embed",
     ],
-    ["https://www.desmos.com../3d", "https://www.desmos.com/3d"],
   ])(
     "should normalize the trailing-dot Desmos host to the canonical link: %s",
     (url, expectedLink) => {
@@ -589,6 +595,13 @@ describe("embed iframe security rules", () => {
     "https://www.desmos.com./",
     "https://www.desmos.com./api/v1.11/docs/index.html",
     "https://www.desmos.com../calculator/zukjgk9iry/extra",
+    // more than one trailing dot
+    "https://www.desmos.com../3d",
+    "https://desmos.com.../calculator",
+    // malformed ports, which URL can't parse
+    "https://desmos.com:abc/calculator",
+    "https://www.desmos.com:99999/calculator",
+    "foo://user:pass@www.desmos.com:abc/3d",
   ];
 
   describe.each(ACCEPTING_OVERRIDES)(
@@ -731,6 +744,48 @@ describe("embed iframe security rules", () => {
     expect(validateEmbeddable).not.toHaveBeenCalled();
     expect(getEmbedLink(url)).toBe(null);
   });
+
+  it.each([
+    // malformed ports, which URL can't parse
+    "https://desmos.com:abc/calculator",
+    "https://www.desmos.com:99999/calculator",
+    "foo://user:pass@www.desmos.com:abc/3d",
+    "http://desmos.com:-1/3d",
+    "https://user:secret@www.desmos.com:abc/calculator",
+    "https://www.desmos.com.:abc/calculator",
+    "file://desmos.com:abc/calculator",
+    // more than one trailing dot, with or without a port
+    "https://www.desmos.com../3d",
+    "https://desmos.com.../calculator/zukjgk9iry",
+    "https://www.desmos.com..:443/calculator",
+  ])(
+    "should reject a malformed Desmos authority before the host app's validator: %s",
+    (url) => {
+      const validateEmbeddable = vi.fn(() => true);
+      expect(embeddableURLValidator(url, validateEmbeddable)).toBe(false);
+      expect(validateEmbeddable).not.toHaveBeenCalled();
+      expect(embeddableURLValidator(url, undefined)).toBe(false);
+      expect(getEmbedLink(url)).toBe(null);
+    },
+  );
+
+  it.each([
+    "https://desmos.com@evil.com/calculator",
+    "https://www.desmos.com:abc@evil.com/calculator",
+    "https://user:desmos.com@evil.com/3d",
+    "foo://www.desmos.com@evil.com/calculator",
+  ])(
+    "should not treat desmos.com in the credentials as the Desmos host: %s",
+    (url) => {
+      const validateEmbeddable = vi.fn(() => true);
+      // the host app's call, as for any other site
+      expect(embeddableURLValidator(url, validateEmbeddable)).toBe(true);
+      expect(validateEmbeddable).toHaveBeenCalledTimes(1);
+      const result = getEmbedLink(url);
+      expect(result).toEqual(expect.objectContaining({ link: url }));
+      expect(result?.sandbox.allowSameOrigin).toBe(false);
+    },
+  );
 
   it.each([
     "file:///www.desmos.com/calculator",
