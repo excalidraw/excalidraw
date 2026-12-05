@@ -359,18 +359,61 @@ describe("Desmos embedding", () => {
     expect(embeddableURLValidator(src, undefined)).toBe(true);
   });
 
-  it("should leave other desmos.com pages unnormalized", () => {
-    // allowed by domain like every other whitelisted site, but not one of the
-    // calculator apps, so it doesn't get the Desmos link rewrite or size
-    const url = "https://www.desmos.com/api/v1.11/docs/index.html";
+  it.each([
+    // http and https, 2D and 3D, any scheme/host case
+    ["http://www.desmos.com/calculator", "https://www.desmos.com/calculator"],
+    ["https://desmos.com/3d", "https://www.desmos.com/3d"],
+    [
+      "http://www.desmos.com/3d/vg0fyyu9yh",
+      "https://www.desmos.com/3d/vg0fyyu9yh",
+    ],
+    [
+      "HTTPS://WWW.DESMOS.COM/calculator/zukjgk9iry",
+      "https://www.desmos.com/calculator/zukjgk9iry",
+    ],
+  ])("should accept Desmos over http(s): %s", (url, expectedLink) => {
     expect(embeddableURLValidator(url, undefined)).toBe(true);
 
     const result = getEmbedLink(url);
     expect(result?.type).toBe("generic");
     if (result?.type === "generic") {
-      expect(result.link).toBe(url);
+      expect(result.link).toBe(expectedLink);
     }
-    expect(result?.intrinsicSize).not.toEqual(DESMOS_SIZE);
+    expect(result?.sandbox.allowSameOrigin).toBe(false);
+  });
+
+  it.each([
+    // credentials on the real Desmos host
+    "https://user@www.desmos.com/calculator",
+    "https://user:secret@www.desmos.com/calculator",
+    "https://:secret@www.desmos.com/3d/vg0fyyu9yh",
+    "http://user:secret@desmos.com/calculator/zukjgk9iry",
+    // schemes other than http(s) on the real Desmos host
+    "ftp://www.desmos.com/calculator",
+    "ftp://desmos.com/calculator/zukjgk9iry",
+    "file://desmos.com/calculator",
+    "file://www.desmos.com/3d/vg0fyyu9yh",
+    "ws://www.desmos.com/calculator",
+    // eslint-disable-next-line no-script-url -- checking that it's rejected
+    "javascript://www.desmos.com/calculator%0Aalert(1)",
+    // desmos.com pages that aren't one of the calculator apps
+    "https://www.desmos.com/",
+    "https://www.desmos.com/api/v1.11/docs/index.html",
+    "https://www.desmos.com/calculator/zukjgk9iry/extra",
+  ])(
+    "should reject a Desmos-host URL the Desmos parser rejects, without falling back to a generic embed: %s",
+    (url) => {
+      expect(embeddableURLValidator(url, undefined)).toBe(false);
+      expect(getEmbedLink(url)).toBe(null);
+    },
+  );
+
+  it.each([
+    "file:///www.desmos.com/calculator",
+    "ftp://desmos.com.evil.com/calculator",
+    "https://user:secret@desmos.com.evil.com/calculator",
+  ])("should reject a non-http(s) or lookalike Desmos URL: %s", (url) => {
+    expect(embeddableURLValidator(url, undefined)).toBe(false);
   });
 
   it.each([
@@ -425,7 +468,6 @@ describe("embed iframe security rules", () => {
     "https://www.desmos.com/calculator/zukjgk9iry?embed",
     "https://www.desmos.com/3d/vg0fyyu9yh",
     "https://desmos.com/calculator",
-    "https://www.desmos.com/api/v1.11/docs/index.html",
   ])("should not grant allow-same-origin to Desmos: %s", (url) => {
     expect(getEmbedLink(url)?.sandbox.allowSameOrigin).toBe(false);
   });

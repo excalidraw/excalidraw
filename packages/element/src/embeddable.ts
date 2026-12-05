@@ -69,13 +69,26 @@ const RE_DESMOS_PATH =
   /^\/(calculator|3d|geometry|scientific|fourfunction|matrix)(?:\/([a-zA-Z0-9]+))?\/?$/;
 
 /**
+ * Whether the URL's host is Desmos, whatever its scheme, credentials or path.
+ * Such URLs embed only in the form `parseDesmosLink()` accepts.
+ */
+const isDesmosHostname = (url: string): boolean => {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === "desmos.com" || hostname === "www.desmos.com";
+  } catch (error) {
+    return false;
+  }
+};
+
+/**
  * Returns a normalized `https://www.desmos.com/...` link for Desmos app and
- * saved-graph URLs, or null for anything else (including lookalike domains
- * and other desmos.com pages).
+ * saved-graph URLs, or null for anything else: other schemes than http(s),
+ * URLs with credentials, lookalike domains and other desmos.com pages.
  */
 const parseDesmosLink = (url: string): string | null => {
   try {
-    const urlObj = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+    const urlObj = new URL(url);
     if (
       (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") ||
       (urlObj.hostname !== "desmos.com" &&
@@ -393,8 +406,13 @@ export const getEmbedLink = (
     };
   }
 
-  const desmosLink = parseDesmosLink(link);
-  if (desmosLink) {
+  if (isDesmosHostname(link)) {
+    const desmosLink = parseDesmosLink(link);
+    if (!desmosLink) {
+      // don't let a rejected Desmos URL (credentials, non-http(s) scheme,
+      // unsupported page) fall through to the generic iframe below
+      return null;
+    }
     link = desmosLink;
     // landscape, leaves room for the expression list next to the graph
     aspectRatio = { w: 800, h: 500 };
@@ -628,5 +646,11 @@ export const embeddableURLValidator = (
     }
   }
 
-  return !!matchHostname(url, ALLOWED_DOMAINS);
+  const hostname = matchHostname(url, ALLOWED_DOMAINS);
+  // the generic domain check accepts any scheme and credentials, so Desmos
+  // URLs must also be in the exact form `parseDesmosLink()` accepts
+  if (hostname === "desmos.com") {
+    return parseDesmosLink(url) !== null;
+  }
+  return !!hostname;
 };

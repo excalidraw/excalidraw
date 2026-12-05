@@ -2,6 +2,7 @@ import { vi } from "vitest";
 
 import { KEYS } from "@excalidraw/common";
 
+import { t } from "../i18n";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -161,17 +162,49 @@ describe("Desmos embeds", () => {
     ]);
   });
 
-  it("doesn't render lookalike Desmos domains", async () => {
-    await render(<Excalidraw />);
-    await waitFor(() => expect(h.state.width).toBe(400));
+  // Desmos-host URLs the Desmos parser rejects, plus deceptive hosts. Before
+  // the fix the first five passed the generic domain check and rendered
+  // as an iframe with the URL as-is.
+  const REJECTED_DESMOS_URLS = [
+    ["username", "https://user@www.desmos.com/calculator"],
+    ["username and password", "https://user:secret@www.desmos.com/3d"],
+    ["password only", "https://:secret@desmos.com/calculator/abc123xyz"],
+    ["ftp", "ftp://www.desmos.com/calculator"],
+    ["file", "file://desmos.com/calculator"],
+    ["lookalike host", "https://desmos.com.evil.com/calculator"],
+    ["credentials hiding the real host", "https://www.desmos.com@evil.com/3d"],
+  ];
 
-    setEmbeddable("https://desmos.com.evil.com/calculator");
-
+  const expectNoIframe = async () => {
     // let the validation and render pass run
     await waitFor(() => expect(h.elements.length).toBe(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.querySelector("iframe.excalidraw__embeddable")).toBe(null);
-  });
+  };
+
+  it.each(REJECTED_DESMOS_URLS)(
+    "doesn't render a Desmos embed with a rejected URL (%s)",
+    async (_, link) => {
+      await render(<Excalidraw />);
+      await waitFor(() => expect(h.state.width).toBe(400));
+
+      setEmbeddable(link);
+
+      await expectNoIframe();
+    },
+  );
+
+  const submitLink = async (link: string) => {
+    const input = await waitFor(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        ".excalidraw-hyperlinkContainer-input",
+      );
+      expect(input).not.toBe(null);
+      return input!;
+    });
+    fireEvent.change(input, { target: { value: link } });
+    fireEvent.keyDown(input, { key: KEYS.ENTER });
+  };
 
   it("sets and edits a Desmos link through the link editor", async () => {
     await render(<Excalidraw />);
@@ -182,18 +215,6 @@ describe("Desmos embeds", () => {
     act(() => {
       h.setState({ showHyperlinkPopup: "editor" });
     });
-
-    const submitLink = async (link: string) => {
-      const input = await waitFor(() => {
-        const input = document.querySelector<HTMLInputElement>(
-          ".excalidraw-hyperlinkContainer-input",
-        );
-        expect(input).not.toBe(null);
-        return input!;
-      });
-      fireEvent.change(input, { target: { value: link } });
-      fireEvent.keyDown(input, { key: KEYS.ENTER });
-    };
 
     await submitLink("https://desmos.com/calculator/abc123xyz");
 
@@ -223,4 +244,39 @@ describe("Desmos embeds", () => {
     expect(getSandboxTokens(iframe)).toEqual(RESTRICTED_SANDBOX);
     expect(h.elements[0].link).toBe("https://www.desmos.com/3d/twnfjfx3lb");
   });
+
+  it.each(REJECTED_DESMOS_URLS)(
+    "rejects a Desmos link in the link editor (%s) and removes the iframe",
+    async (_, link) => {
+      await render(<Excalidraw />);
+      await waitFor(() => expect(h.state.width).toBe(400));
+
+      // start from a working Desmos embed
+      const embeddable = setEmbeddable(null);
+      API.setSelectedElements([embeddable]);
+      act(() => {
+        h.setState({ showHyperlinkPopup: "editor" });
+      });
+      await submitLink("https://www.desmos.com/calculator");
+      await waitForIframe();
+
+      act(() => {
+        h.setState({ showHyperlinkPopup: "editor" });
+      });
+      await submitLink(link);
+
+      await waitFor(() =>
+        expect(h.state.toast?.message).toBe(t("toast.unableToEmbed")),
+      );
+      await waitFor(() =>
+        expect(document.querySelector("iframe.excalidraw__embeddable")).toBe(
+          null,
+        ),
+      );
+      // the link is kept, as for any other non-embeddable URL, but not embedded
+      expect(h.elements[0].link).toBe(link);
+      expect(h.elements[0].width).toBe(160);
+      expect(h.elements[0].height).toBe(100);
+    },
+  );
 });

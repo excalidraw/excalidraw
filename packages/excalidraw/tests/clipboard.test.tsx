@@ -1272,8 +1272,27 @@ describe("paste routing", () => {
     });
   });
 
-  it("should not paste a Desmos lookalike link as an embeddable", async () => {
-    pasteWithCtrlCmdV("https://desmos.com.evil.com/calculator");
+  it.each([
+    "https://desmos.com.evil.com/calculator",
+    "https://user:secret@www.desmos.com/calculator",
+    "https://:secret@www.desmos.com/3d/vg0fyyu9yh",
+    "ftp://www.desmos.com/calculator",
+    "file://desmos.com/calculator",
+  ])(
+    "should not paste a rejected Desmos link as an embeddable: %s",
+    async (url) => {
+      pasteWithCtrlCmdV(url);
+      await waitFor(() => {
+        expect(h.elements.length).toBeGreaterThan(0);
+      });
+      expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
+    },
+  );
+
+  it("should not paste Desmos embed code with credentials as an embeddable", async () => {
+    pasteWithCtrlCmdV(
+      `<iframe src="https://user:secret@www.desmos.com/calculator/zukjgk9iry?embed" width="500" height="500"></iframe>`,
+    );
     await waitFor(() => {
       expect(h.elements.length).toBeGreaterThan(0);
     });
