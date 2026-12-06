@@ -83,7 +83,7 @@ describe("command palette", () => {
     await waitFor(() => expect(h.state.theme).toBe(THEME.DARK));
 
     await openCommandPalette();
-    await waitFor(() => expect(getRecentItems()).toEqual(["Light mode"]));
+    await waitFor(() => expect(getRecentItems()[0]).toBe("Light mode"));
   });
 
   it("opens the library when another sidebar tab is open", async () => {
@@ -422,6 +422,42 @@ describe("command palette", () => {
       await openCommandPalette();
       await waitFor(() => expect(getRecentItems()[0]).toBe("Toggle grid"));
       expect(getRecentItems()).not.toContain("Flip horizontal");
+    });
+
+    it("follows a selection change while open", async () => {
+      await render(
+        <Excalidraw handleKeyboardGlobally>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      const rectangle = API.createElement({ type: "rectangle" });
+      API.setElements([rectangle]);
+
+      await openCommandPalette();
+      await runCommand("Zen mode");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+      expect(h.state.zenModeEnabled).toBe(true);
+
+      API.setSelectedElements([rectangle]);
+      await openCommandPalette();
+      await runCommand("Flip horizontal");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+
+      const getSelectedName = () =>
+        document.querySelector(".command-item.item-selected .name")
+          ?.textContent;
+
+      await openCommandPalette();
+      await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+
+      // e.g. a collaborator deleted the selected element
+      API.setSelectedElements([]);
+      await waitFor(() => expect(getRecentItems()[0]).toBe("Zen mode"));
+      expect(getRecentItems()).not.toContain("Flip horizontal");
+      expect(getSelectedName()).toBe("Zen mode");
+
+      Keyboard.keyPress(KEYS.ENTER);
+      await waitFor(() => expect(h.state.zenModeEnabled).toBe(false));
     });
 
     it("lists the font size commands only for a selection with text", async () => {

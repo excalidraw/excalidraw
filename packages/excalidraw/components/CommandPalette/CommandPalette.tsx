@@ -679,6 +679,7 @@ function CommandPaletteInner({
   }, [stableDeps, app, actionManager, setAllCommands, setAppState]);
 
   const [commandSearch, setCommandSearch] = useState("");
+  const lastCommandSearchRef = useRef(commandSearch);
   const [currentCommand, setCurrentCommand] =
     useState<CommandPaletteItem | null>(null);
   const [commandsByCategory, setCommandsByCategory] = useState<
@@ -715,6 +716,13 @@ function CommandPaletteInner({
     },
   );
 
+  // What the commands' availability depends on. The lists are recomputed when
+  // it changes so that they don't go stale while the palette is open (e.g. a
+  // collaborator deletes the selected element).
+  const availabilityKey = `${app.scene.getSceneNonce()}:${
+    uiAppState.viewModeEnabled
+  }:${Object.keys(uiAppState.selectedElementIds).join()}`;
+
   // The commands offered as "recently used", the most recent first: those
   // that apply right now (e.g. to the current selection). If none does, the
   // most recent one alone, which then renders as disabled.
@@ -734,7 +742,14 @@ function CommandPaletteInner({
       .slice(0, RECENT_COMMANDS_SHOWN);
 
     return available.length ? available : remembered.slice(0, 1);
-  }, [recentIds, allCommands, libraryCommands, isCommandAvailable]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see availabilityKey
+  }, [
+    recentIds,
+    allCommands,
+    libraryCommands,
+    isCommandAvailable,
+    availabilityKey,
+  ]);
 
   const executeCommand = (
     command: CommandPaletteItem,
@@ -861,6 +876,25 @@ function CommandPaletteInner({
       return nextCommandsByCategory;
     };
 
+    // Unless the search changed, stay on the selected command if it's still
+    // there (the lists are also recomputed when the commands' availability
+    // changes).
+    const searchChanged = lastCommandSearchRef.current !== commandSearch;
+    lastCommandSearchRef.current = commandSearch;
+    const selectCommand = (
+      selectableCommands: CommandPaletteItem[],
+      defaultCommand: CommandPaletteItem | null,
+    ) => {
+      setCurrentCommand(
+        (current) =>
+          (!searchChanged &&
+            selectableCommands.find((command) =>
+              isSameCommand(command, current),
+            )) ||
+          defaultCommand,
+      );
+    };
+
     let matchingCommands =
       commandSearch?.length > 1
         ? [
@@ -884,7 +918,8 @@ function CommandPaletteInner({
           ),
         ),
       );
-      setCurrentCommand(
+      selectCommand(
+        matchingCommands,
         availableRecentCommands[0] ?? matchingCommands[0] ?? null,
       );
       return;
@@ -901,13 +936,14 @@ function CommandPaletteInner({
       .map((item) => item.original);
 
     setCommandsByCategory(getNextCommandsByCategory(matchingCommands));
-    setCurrentCommand(matchingCommands[0] ?? null);
+    selectCommand(matchingCommands, matchingCommands[0] ?? null);
   }, [
     commandSearch,
     allCommands,
     isCommandAvailable,
     recentCommands,
     libraryCommands,
+    availabilityKey,
   ]);
 
   return (
