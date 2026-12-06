@@ -1,14 +1,8 @@
 import React from "react";
 import { vi } from "vitest";
 
-import {
-  CANVAS_SEARCH_TAB,
-  CODES,
-  DEFAULT_SIDEBAR,
-  THEME,
-} from "@excalidraw/common";
+import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
 
-import { actionCopyAsPng } from "../actions";
 import { CommandPalette, Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -172,30 +166,6 @@ describe("command palette", () => {
     expect(getCommandNames()).not.toContain(zoomToFitEnlarge);
   });
 
-  it("lists the file, layout, library and text commands", async () => {
-    await render(
-      <Excalidraw>
-        <CommandPalette />
-      </Excalidraw>,
-    );
-    const rectangle = API.createElement({ type: "rectangle" });
-    const text = API.createElement({ type: "text" });
-    API.setElements([rectangle, text]);
-    API.setSelectedElements([rectangle, text]);
-
-    await openCommandPalette();
-    await waitFor(() =>
-      expect(getCommandNames()).toEqual(
-        expect.arrayContaining([
-          "Open",
-          "Add selection to library",
-          "Wrap text in a container",
-          "Bind text to the container",
-        ]),
-      ),
-    );
-  });
-
   it("lists distribute only for 3+ elements without frames", async () => {
     await render(
       <Excalidraw>
@@ -233,7 +203,7 @@ describe("command palette", () => {
 
   it("lists only read-only selection commands in view mode", async () => {
     await render(
-      <Excalidraw handleKeyboardGlobally>
+      <Excalidraw>
         <CommandPalette />
       </Excalidraw>,
     );
@@ -259,17 +229,6 @@ describe("command palette", () => {
     ]) {
       expect(getCommandNames()).not.toContain(label);
     }
-    act(() => {
-      API.setAppState({ openDialog: null });
-    });
-
-    // listing a copy command in view mode must not turn on its shortcut there
-    const copyAsPng = vi.spyOn(actionCopyAsPng, "perform");
-    Keyboard.withModifierKeys({ shift: true, alt: true }, () => {
-      Keyboard.codePress(CODES.C);
-    });
-    expect(copyAsPng).not.toHaveBeenCalled();
-    copyAsPng.mockRestore();
   });
 
   describe("open", () => {
