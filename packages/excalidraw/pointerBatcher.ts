@@ -1,13 +1,11 @@
-import type { CollaboratorPointer } from "@excalidraw/excalidraw/types";
+import type {
+  CollaboratorPointerSample,
+  CollaboratorPointerUpdate,
+} from "./remoteCursors";
+import type { CollaboratorPointer } from "./types";
 
-/** [t (ms, sender clock), x, y] in scene coordinates */
-export type PointerSample = [t: number, x: number, y: number];
-
-export type PointerBatch = {
-  pointer: CollaboratorPointer;
-  button: "up" | "down";
-  samples: PointerSample[];
-};
+/** A pointer update that always carries the path it covers. */
+export type PointerBatch = Required<CollaboratorPointerUpdate>;
 
 /** How often a moving pointer is broadcast. */
 export const POINTER_FLUSH_INTERVAL = 50;
@@ -27,9 +25,20 @@ const MIN_SAMPLE_INTERVAL = 16;
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
- * Records pointer moves at full resolution and sends them in batches, so a
- * moving pointer costs ~20 messages per second while receivers can still
+ * Records the local pointer at full resolution and hands it over in batches,
+ * so a moving pointer costs ~20 messages per second while receivers can still
  * replay its exact path.
+ *
+ * Feed it from `onPointerUpdate`, send each batch to the collaborators, and
+ * pass what they receive to `excalidrawAPI.updateCollaboratorPointer()`:
+ *
+ * ```ts
+ * const batcher = new PointerBatcher((batch) => socket.emit("pointer", batch));
+ *
+ * <Excalidraw
+ *   onPointerUpdate={({ pointer, button }) => batcher.push(pointer, button)}
+ * />;
+ * ```
  *
  * - the first move after a pause is sent right away, so remote cursors
  *   start moving without waiting for a batch
@@ -37,14 +46,16 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  *   strokes start exactly where they happened
  * - when the pointer stops, its last position is sent again with a fresh
  *   timestamp, so receivers know it's resting there
+ *
+ * Call `stop()` when the tab gets hidden and `reset()` when leaving the room.
  */
 export class PointerBatcher {
-  private samples: PointerSample[] = [];
+  private samples: CollaboratorPointerSample[] = [];
   private pointer: CollaboratorPointer | null = null;
   private lastPointer: CollaboratorPointer | null = null;
   private button: "up" | "down" = "up";
   private lastSent: {
-    sample: PointerSample;
+    sample: CollaboratorPointerSample;
     button: string;
     tool: string;
   } | null = null;
@@ -53,11 +64,17 @@ export class PointerBatcher {
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = true;
 
+  /**
+   * @param send called with each batch to broadcast
+   * @param now clock the samples are stamped with, in ms. It only has to be
+   * monotonic: receivers never compare it to their own clock directly.
+   */
   constructor(
     private readonly send: (batch: PointerBatch) => void,
     private readonly now: () => number = () => performance.now(),
   ) {}
 
+  /** Records a pointer position, in scene coordinates. */
   push(pointer: CollaboratorPointer, button: "up" | "down") {
     const now = Math.round(this.now());
     const x = round2(pointer.x);
@@ -73,7 +90,7 @@ export class PointerBatcher {
     }
 
     const last = this.samples[this.samples.length - 1] ?? this.lastSent?.sample;
-    if (!stateChanged && last && last[1] === x && last[2] === y) {
+    if (!stateChanged && last && last.x === x && last.y === y) {
       return;
     }
 
@@ -88,8 +105,8 @@ export class PointerBatcher {
 
     // never reuse a timestamp the receiver has already seen
     const t =
-      this.lastSent && now <= this.lastSent.sample[0]
-        ? this.lastSent.sample[0] + 1
+      this.lastSent && now <= this.lastSent.sample.t
+        ? this.lastSent.sample.t + 1
         : now;
     const pending = this.samples[this.samples.length - 1];
     const beforePending =
@@ -97,13 +114,13 @@ export class PointerBatcher {
     if (
       pending &&
       beforePending &&
-      pending[0] - beforePending[0] < MIN_SAMPLE_INTERVAL
+      pending.t - beforePending.t < MIN_SAMPLE_INTERVAL
     ) {
       // the newest sample is too close to the one before it: move it here.
       // Its timestamp moves too, receivers derive the pointer's speed from it
-      this.samples[this.samples.length - 1] = [t, x, y];
+      this.samples[this.samples.length - 1] = { t, x, y };
     } else {
-      this.samples.push([t, x, y]);
+      this.samples.push({ t, x, y });
     }
 
     if (stateChanged || now - this.lastFlushTime >= POINTER_FLUSH_INTERVAL) {
@@ -116,6 +133,7 @@ export class PointerBatcher {
     }
   }
 
+  /** Sends what was recorded since the last batch, if anything. */
   flush = () => {
     if (this.timer !== null) {
       clearTimeout(this.timer);
@@ -128,7 +146,7 @@ export class PointerBatcher {
 
     const last = samples[samples.length - 1];
     this.send({
-      pointer: { ...pointer, x: last[1], y: last[2] },
+      pointer: { ...pointer, x: last.x, y: last.y },
       button: this.button,
       samples,
     });
@@ -163,14 +181,15 @@ export class PointerBatcher {
     // the pointer is still where it was: receivers bring the cursor to rest
     // there instead of carrying it on
     this.pointer = this.pointer ?? this.lastPointer;
-    this.samples.push([
-      Math.max(Math.round(this.now()), last[0] + 1),
-      last[1],
-      last[2],
-    ]);
+    this.samples.push({
+      t: Math.max(Math.round(this.now()), last.t + 1),
+      x: last.x,
+      y: last.y,
+    });
     this.flush();
   };
 
+  /** Drops what wasn't sent yet and forgets the pointer, without sending. */
   reset() {
     if (this.timer !== null) {
       clearTimeout(this.timer);

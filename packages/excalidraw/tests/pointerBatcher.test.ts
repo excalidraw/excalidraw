@@ -3,7 +3,7 @@ import {
   POINTER_STOP_DELAY,
   PointerBatcher,
   type PointerBatch,
-} from "../collab/PointerBatcher";
+} from "../pointerBatcher";
 
 const at = (x: number, y = 0, tool: "pointer" | "laser" = "pointer") => ({
   x,
@@ -35,7 +35,7 @@ describe("PointerBatcher", () => {
   it("sends the first move right away", () => {
     batcher.push(at(10), "up");
     expect(sent).toHaveLength(1);
-    expect(sent[0].samples).toEqual([[1000, 10, 0]]);
+    expect(sent[0].samples).toEqual([{ t: 1000, x: 10, y: 0 }]);
   });
 
   it("batches a moving pointer and always sends its last position", () => {
@@ -53,12 +53,12 @@ describe("PointerBatcher", () => {
     const samples = sent.flatMap((batch) => batch.samples);
     // every move is kept, plus the stop
     expect(samples).toHaveLength(32);
-    expect(samples[samples.length - 2].slice(1)).toEqual([300, 0]);
-    expect(samples[samples.length - 1].slice(1)).toEqual([300, 0]);
+    expect(samples[samples.length - 2]).toMatchObject({ x: 300, y: 0 });
+    expect(samples[samples.length - 1]).toMatchObject({ x: 300, y: 0 });
     expect(sent[sent.length - 1].pointer).toMatchObject({ x: 300, y: 0 });
     // strictly increasing timestamps
     for (let i = 1; i < samples.length; i++) {
-      expect(samples[i][0]).toBeGreaterThan(samples[i - 1][0]);
+      expect(samples[i].t).toBeGreaterThan(samples[i - 1].t);
     }
   });
 
@@ -73,12 +73,12 @@ describe("PointerBatcher", () => {
     advance(POINTER_FLUSH_INTERVAL);
 
     expect(sent.flatMap((batch) => batch.samples)).toEqual([
-      [1000, 0, 0],
-      [1020, 1, 0],
+      { t: 1000, x: 0, y: 0 },
+      { t: 1020, x: 1, y: 0 },
       // 1024 was too close to 1020, so it moved to 1028
-      [1028, 3, 0],
+      { t: 1028, x: 3, y: 0 },
       // stopped
-      [1028 + POINTER_STOP_DELAY, 3, 0],
+      { t: 1028 + POINTER_STOP_DELAY, x: 3, y: 0 },
     ]);
   });
 
@@ -92,12 +92,12 @@ describe("PointerBatcher", () => {
 
     const samples = sent.flatMap((batch) => batch.samples).slice(0, -1);
     // 1px per ms, so x always matches its timestamp
-    for (const [t, x] of samples) {
+    for (const { t, x } of samples) {
       expect(x).toBe(t - 1000);
     }
     // about half of the 21 moves (a batch may end on a closer one)
     expect(samples.length).toBeLessThanOrEqual(14);
-    expect(samples[samples.length - 1]).toEqual([1140, 140, 0]);
+    expect(samples[samples.length - 1]).toEqual({ t: 1140, x: 140, y: 0 });
   });
 
   it("sends button changes right away, in their own batch", () => {
@@ -108,7 +108,7 @@ describe("PointerBatcher", () => {
     batcher.push(at(5), "down");
 
     expect(sent.map((batch) => batch.button)).toEqual(["up", "up", "down"]);
-    expect(sent[2].samples).toEqual([[1040, 5, 0]]);
+    expect(sent[2].samples).toEqual([{ t: 1040, x: 5, y: 0 }]);
   });
 
   it("sends tool changes right away", () => {
@@ -127,9 +127,9 @@ describe("PointerBatcher", () => {
     advance(POINTER_STOP_DELAY);
 
     expect(sent.flatMap((batch) => batch.samples)).toEqual([
-      [1000, 0, 0],
-      [1020, 7, 0],
-      [1020 + POINTER_STOP_DELAY, 7, 0],
+      { t: 1000, x: 0, y: 0 },
+      { t: 1020, x: 7, y: 0 },
+      { t: 1020 + POINTER_STOP_DELAY, x: 7, y: 0 },
     ]);
     const count = sent.length;
 
@@ -150,9 +150,9 @@ describe("PointerBatcher", () => {
 
     expect(sent).toHaveLength(2);
     expect(sent[1].samples).toEqual([
-      [1020, 4, 0],
-      [1040, 8, 0],
-      [1041, 8, 0],
+      { t: 1020, x: 4, y: 0 },
+      { t: 1040, x: 8, y: 0 },
+      { t: 1041, x: 8, y: 0 },
     ]);
 
     // nothing left for the timers to send
