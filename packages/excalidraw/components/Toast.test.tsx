@@ -51,4 +51,17 @@ describe("Toast", () => {
     advanceTimersByTime(100);
     expect(window.h.state.toast).toBe(null);
   });
+
+  it.each([
+    [0, "5%"],
+    [0.5, "50%"],
+    [1, "100%"],
+    [1.5, "100%"],
+  ])("should fill a progress bar at %s progress to %s", (progress, width) => {
+    const { container } = render(<Toast.ProgressBar progress={progress} />);
+    const fill = container.querySelector<HTMLElement>(
+      ".Toast__progress-bar-fill",
+    );
+    expect(fill?.style.width).toBe(width);
+  });
 });
