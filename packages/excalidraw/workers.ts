@@ -1,6 +1,17 @@
 import { debounce } from "@excalidraw/common";
 
-import { WorkerInTheMainChunkError, WorkerUrlNotDefinedError } from "./errors";
+import {
+  WorkerCrossOriginError,
+  WorkerInTheMainChunkError,
+  WorkerUrlNotDefinedError,
+} from "./errors";
+
+/**
+ * Browsers refuse to construct a worker from a script served from a different
+ * origin than the page (i.e. a `file:` path or a CDN), so there is no point in trying.
+ */
+const isSameOriginAsPage = (url: URL) =>
+  typeof location === "undefined" || url.origin === location.origin;
 
 class IdleWorker {
   public instance: Worker;
@@ -41,7 +52,7 @@ export class WorkerPool<T, R> {
    *
    * @param workerUrl - The URL of the worker file.
    * @param options - The options for the worker pool.
-   * @throws If the worker is bundled into the main chunk.
+   * @throws If the worker is bundled into the main chunk or served from a different origin than the page.
    * @returns A new worker pool instance.
    */
   public static create<T, R>(
@@ -57,6 +68,10 @@ export class WorkerPool<T, R> {
     if (!import.meta.url || workerUrl.toString() === import.meta.url) {
       // in case the worker code is bundled into the main chunk
       throw new WorkerInTheMainChunkError();
+    }
+
+    if (!isSameOriginAsPage(workerUrl)) {
+      throw new WorkerCrossOriginError();
     }
 
     return new WorkerPool(workerUrl, options);
