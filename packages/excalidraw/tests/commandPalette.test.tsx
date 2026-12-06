@@ -447,17 +447,79 @@ describe("command palette", () => {
         document.querySelector(".command-item.item-selected .name")
           ?.textContent;
 
+      const zoomToFitEnlarge = "Zoom to fit all elements (enlarge)";
+
       await openCommandPalette();
       await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+      expect(getCommandNames()).toContain("Zoom to selection");
+      expect(getCommandNames()).not.toContain(zoomToFitEnlarge);
 
       // e.g. a collaborator deleted the selected element
       API.setSelectedElements([]);
       await waitFor(() => expect(getRecentItems()[0]).toBe("Zen mode"));
       expect(getRecentItems()).not.toContain("Flip horizontal");
       expect(getSelectedName()).toBe("Zen mode");
+      expect(getCommandNames()).not.toContain("Zoom to selection");
+      expect(getCommandNames()).toContain(zoomToFitEnlarge);
 
       Keyboard.keyPress(KEYS.ENTER);
       await waitFor(() => expect(h.state.zenModeEnabled).toBe(false));
+    });
+
+    it("stays on a recently used library item when the scene changes", async () => {
+      await render(
+        <Excalidraw
+          handleKeyboardGlobally
+          initialData={{
+            libraryItems: [
+              {
+                id: "libraryItem_id0",
+                status: "unpublished",
+                elements: [API.createElement({ type: "rectangle" })],
+                created: 0,
+                name: "Sprocket",
+              },
+            ],
+          }}
+        >
+          <CommandPalette />
+        </Excalidraw>,
+      );
+
+      await openCommandPalette();
+      fireEvent.change(
+        document.querySelector(".command-palette-dialog input")!,
+        { target: { value: "sprocket" } },
+      );
+      await runCommand("Sprocket");
+      await waitFor(() => expect(h.elements.length).toBe(1));
+      await openCommandPalette();
+      await runCommand("Toggle grid");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+      const { gridModeEnabled } = h.state;
+
+      const getSelectedName = () =>
+        document.querySelector(".command-item.item-selected .name")
+          ?.textContent;
+
+      await openCommandPalette();
+      await waitFor(() =>
+        expect(getRecentItems().slice(0, 2)).toEqual([
+          "Toggle grid",
+          "Sprocket",
+        ]),
+      );
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      await waitFor(() => expect(getSelectedName()).toBe("Sprocket"));
+
+      // e.g. a collaborator added an element
+      API.setElements([...h.elements, API.createElement({ type: "ellipse" })]);
+      await waitFor(() => expect(h.elements.length).toBe(2));
+      expect(getSelectedName()).toBe("Sprocket");
+
+      Keyboard.keyPress(KEYS.ENTER);
+      await waitFor(() => expect(h.elements.length).toBe(3));
+      expect(h.state.gridModeEnabled).toBe(gridModeEnabled);
     });
 
     it("lists the font size commands only for a selection with text", async () => {

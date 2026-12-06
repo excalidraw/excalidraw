@@ -333,10 +333,6 @@ function CommandPaletteInner({
     };
 
     if (uiAppState && app.scene && actionManager) {
-      const hasSelection =
-        getSelectedElements(app.scene.getNonDeletedElements(), uiAppState)
-          .length > 0;
-
       const elementsCommands: CommandPaletteItem[] = [
         actionManager.actions.group,
         actionManager.actions.ungroup,
@@ -360,7 +356,7 @@ function CommandPaletteInner({
         actionManager.actions.duplicateSelection,
         actionManager.actions.flipHorizontal,
         actionManager.actions.flipVertical,
-        ...(hasSelection ? [actionManager.actions.zoomToFitSelection] : []),
+        actionManager.actions.zoomToFitSelection,
         actionManager.actions.zoomToFitSelectionInViewport,
         actionManager.actions.increaseFontSize,
         actionManager.actions.decreaseFontSize,
@@ -408,7 +404,7 @@ function CommandPaletteInner({
         actionManager.actions.zoomToFit,
         // with nothing selected, "Zoom to selection" fits the whole scene and,
         // unlike "Zoom to fit all elements", also zooms in past 100%
-        ...(hasSelection ? [] : [actionManager.actions.zoomToFitSelection]),
+        actionManager.actions.zoomToFitSelection,
         actionManager.actions.zenMode,
         actionManager.actions.viewMode,
         actionManager.actions.gridMode,
@@ -423,7 +419,17 @@ function CommandPaletteInner({
       ].map((action) =>
         actionToCommand(action, DEFAULT_CATEGORIES.editor, (command, action) =>
           action.name === "zoomToFitSelection"
-            ? { ...command, label: t("labels.zoomToFitEnlarge") }
+            ? {
+                ...command,
+                // a command of its own, next to the "Zoom to selection" one
+                // which needs a selection
+                id: "zoomToFitEnlarge",
+                label: t("labels.zoomToFitEnlarge"),
+                predicate: (elements, appState, appProps, app) =>
+                  getSelectedElements(elements, appState).length === 0 &&
+                  (!action.predicate ||
+                    action.predicate(elements, appState, appProps, app)),
+              }
             : command,
         ),
       );
@@ -919,7 +925,9 @@ function CommandPaletteInner({
         ),
       );
       selectCommand(
-        matchingCommands,
+        // the recently used ones can also be library items, which are
+        // otherwise listed only when searching
+        [...availableRecentCommands, ...matchingCommands],
         availableRecentCommands[0] ?? matchingCommands[0] ?? null,
       );
       return;
