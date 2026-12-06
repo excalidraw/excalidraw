@@ -42,6 +42,8 @@ export type StatsInputProperty =
   | "width"
   | "height"
   | "angle"
+  | "arcSweep"
+  | "arcStart"
   | "fontSize"
   | "gridStep";
 

@@ -57,6 +57,7 @@ import {
   isBindableElement,
   isBoundToContainer,
   isElbowArrow,
+  isEllipseArcElement,
   isRectangularElement,
   isRectanguloidElement,
   isTextElement,
@@ -66,6 +67,7 @@ import { aabbForElement, elementCenterPoint } from "./bounds";
 import { updateElbowArrowPoints } from "./elbowArrow";
 import {
   deconstructDiamondElement,
+  getClosestPointOnEllipseArcOutline,
   deconstructRectanguloidElement,
   getElbowArrowSnapMidPoint,
   projectFixedPointOntoDiagonal,
@@ -1436,14 +1438,93 @@ export const unbindBindingElement = (
   return binding.elementId;
 };
 
+/**
+ * Mirrors where arrows are bound to an element that got flipped, for one
+ * that isn't the same mirrored (an ellipse's wedge). The bindings are those
+ * the arrows have in `originalElementsMap`, from before the element was
+ * flipped, so that this can be done over as a resize goes on.
+ */
+export const flipBindingsToElement = (
+  flippedElement: NonDeleted<ExcalidrawBindableElement>,
+  flipX: boolean,
+  flipY: boolean,
+  scene: Scene,
+  originalElementsMap: ElementsMap,
+) => {
+  const elementsMap = scene.getNonDeletedElementsMap();
+
+  boundElementsVisitor(elementsMap, flippedElement, (arrow) => {
+    const original = arrow && originalElementsMap.get(arrow.id);
+    if (!isArrowElement(arrow) || !isArrowElement(original)) {
+      return;
+    }
+    const updates: {
+      startBinding?: FixedPointBinding;
+      endBinding?: FixedPointBinding;
+    } = {};
+    for (const startOrEnd of ["startBinding", "endBinding"] as const) {
+      const binding = original[startOrEnd];
+      if (binding?.elementId === flippedElement.id) {
+        const [x, y] = binding.fixedPoint;
+        updates[startOrEnd] = {
+          ...binding,
+          fixedPoint: [flipX ? 1 - x : x, flipY ? 1 - y : y],
+        };
+      }
+    }
+    if (updates.startBinding || updates.endBinding) {
+      mutateElement(arrow, elementsMap, updates);
+    }
+  });
+};
+
 export const reanchorBindingsToOutline = (
   changedElement: NonDeleted<ExcalidrawBindableElement>,
   scene: Scene,
   zoom: ElementsState["zoom"],
+  /**
+   * Whether elbow arrows are anchored from where they're bound alone, as
+   * other arrows are: for a change made in steps (a drag), where the arrows'
+   * routes are what the step before left, and each step is to give what it
+   * would as the only one.
+   */
+  byBinding = false,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const center = elementCenterPoint(changedElement, elementsMap);
   const reach = Math.max(changedElement.width, changedElement.height) * 2;
+
+  /** the point of the outline to move a point that isn't by it to */
+  const getClosestOutlinePoint = (point: GlobalPoint): GlobalPoint | null => {
+    // An ellipse's wedge has no outline in most directions from its centre
+    // (where its edges meet): take the closest point of it.
+    if (isEllipseArcElement(changedElement)) {
+      return getClosestPointOnEllipseArcOutline(
+        changedElement,
+        elementsMap,
+        point,
+      );
+    }
+    const direction = vectorFromPoint(point, center);
+    if (direction[0] === 0 && direction[1] === 0) {
+      return null;
+    }
+    return (
+      intersectElementWithLineSegment(
+        changedElement,
+        elementsMap,
+        lineSegment(
+          center,
+          pointFromVector(
+            vectorScale(vectorNormalize(direction), reach),
+            center,
+          ),
+        ),
+      ).sort(
+        (a, b) => pointDistanceSq(a, point) - pointDistanceSq(b, point),
+      )[0] ?? null
+    );
+  };
 
   boundElementsVisitor(elementsMap, changedElement, (element) => {
     if (!isArrowElement(element) || !isNonDeletedElement(element)) {
@@ -1464,14 +1545,55 @@ export const reanchorBindingsToOutline = (
       const startOrEndName = startOrEnd === "startBinding" ? "start" : "end";
 
       if (isElbowArrow(element) && binding.mode !== "inside") {
+        if (!byBinding) {
+          updates[startOrEnd] = {
+            ...binding,
+            ...calculateFixedPointForElbowArrowBinding(
+              element,
+              changedElement,
+              startOrEndName,
+              elementsMap,
+              zoom,
+            ),
+          };
+          continue;
+        }
+
+        // From where the arrow is bound alone, a binding gap off the
+        // outline: not from the arrow's route as above, which is where the
+        // last of a series of changes left it.
+        const gap = getBindingGap(changedElement);
+        const bound = getGlobalFixedPointForBindableElement(
+          binding.fixedPoint,
+          changedElement,
+          elementsMap,
+        );
+        const inside = isPointInElement(bound, changedElement, elementsMap);
+        if (
+          !inside &&
+          distanceToElement(changedElement, elementsMap, bound) <= gap + 1
+        ) {
+          // it's by the outline as it is
+          continue;
+        }
+        const outlinePoint = getClosestOutlinePoint(bound);
+        if (!outlinePoint) {
+          continue;
+        }
+        const outwards = inside
+          ? vectorFromPoint(outlinePoint, bound)
+          : vectorFromPoint(bound, outlinePoint);
         updates[startOrEnd] = {
           ...binding,
-          ...calculateFixedPointForElbowArrowBinding(
+          ...calculateFixedPointForNonElbowArrowBinding(
             element,
             changedElement,
             startOrEndName,
             elementsMap,
-            zoom,
+            pointFromVector(
+              vectorScale(vectorNormalize(outwards), gap),
+              outlinePoint,
+            ),
           ),
         };
         continue;
@@ -1495,24 +1617,7 @@ export const reanchorBindingsToOutline = (
         continue;
       }
 
-      const direction = vectorFromPoint(focusPoint, center);
-      if (direction[0] === 0 && direction[1] === 0) {
-        continue;
-      }
-      const outlinePoint = intersectElementWithLineSegment(
-        changedElement,
-        elementsMap,
-        lineSegment(
-          center,
-          pointFromVector(
-            vectorScale(vectorNormalize(direction), reach),
-            center,
-          ),
-        ),
-      ).sort(
-        (a, b) =>
-          pointDistanceSq(a, focusPoint) - pointDistanceSq(b, focusPoint),
-      )[0];
+      const outlinePoint = getClosestOutlinePoint(focusPoint);
 
       if (!outlinePoint) {
         continue;

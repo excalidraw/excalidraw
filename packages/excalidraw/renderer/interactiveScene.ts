@@ -36,6 +36,7 @@ import {
   isArrowElement,
   isBindableElement,
   isElbowArrow,
+  isEllipseArcElement,
   isFrameLikeElement,
   isImageElement,
   isLinearElement,
@@ -71,6 +72,7 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
   ExcalidrawElement,
+  ExcalidrawEllipseArcElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawImageElement,
   ExcalidrawLinearElement,
@@ -255,6 +257,33 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
   );
 };
 
+/**
+ * Adds an ellipse of the given radii to the path, or the wedge of it the
+ * element draws (see `EllipseArc`). The path isn't closed.
+ */
+const traceEllipse = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawElement,
+  radiusX: number,
+  radiusY: number,
+) => {
+  if (isEllipseArcElement(element)) {
+    const { start, sweep } = element.arc;
+    context.moveTo(radiusX, radiusY);
+    context.ellipse(
+      radiusX,
+      radiusY,
+      radiusX,
+      radiusY,
+      0,
+      start,
+      start + sweep,
+    );
+  } else {
+    context.ellipse(radiusX, radiusY, radiusX, radiusY, 0, 0, 2 * Math.PI);
+  }
+};
+
 const renderBindingHighlightForBindableElement_simple = (
   context: CanvasRenderingContext2D,
   suggestedBinding: NonNullable<AppState["suggestedBinding"]>,
@@ -339,14 +368,11 @@ const renderBindingHighlightForBindableElement_simple = (
       switch (suggestedBinding.element.type) {
         case "ellipse":
           context.beginPath();
-          context.ellipse(
+          traceEllipse(
+            context,
+            suggestedBinding.element,
             suggestedBinding.element.width / 2,
             suggestedBinding.element.height / 2,
-            suggestedBinding.element.width / 2,
-            suggestedBinding.element.height / 2,
-            0,
-            0,
-            2 * Math.PI,
           );
           context.closePath();
           context.stroke();
@@ -619,14 +645,11 @@ const renderBindingHighlightForBindableElement_complex = (
       switch (element.type) {
         case "ellipse":
           context.beginPath();
-          context.ellipse(
+          traceEllipse(
+            context,
+            element,
             (element.width + offset * 2) / 2,
             (element.height + offset * 2) / 2,
-            (element.width + offset * 2) / 2,
-            (element.height + offset * 2) / 2,
-            0,
-            0,
-            2 * Math.PI,
           );
           context.closePath();
           context.stroke();
@@ -916,6 +939,53 @@ type ElementSelectionBorder = {
   cy: number;
   activeEmbeddable: boolean;
   padding?: number;
+};
+
+/**
+ * The rest of a selected wedge's ellipse, dashed: it shows what the wedge is
+ * cut from, and why its selection box reaches as far as it does.
+ */
+const renderEllipseArcRemainder = (
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  element: ExcalidrawEllipseArcElement,
+) => {
+  const { start, sweep } = element.arc;
+  const zoom = appState.zoom.value;
+  const rx = element.width / 2;
+  const ry = element.height / 2;
+
+  // a whole number of dashes around the ellipse, so that the pattern has no
+  // seam where it wraps (Ramanujan's approximation of the perimeter)
+  const h = rx + ry > 0 ? ((rx - ry) / (rx + ry)) ** 2 : 0;
+  const perimeter =
+    Math.PI * (rx + ry) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+  const dashCount = Math.max(1, Math.round((perimeter * zoom) / 14));
+  const dashPeriod = perimeter / dashCount;
+
+  context.save();
+  context.translate(
+    appState.scrollX + element.x + rx,
+    appState.scrollY + element.y + ry,
+  );
+  context.rotate(element.angle);
+
+  // The dashes belong to the whole ellipse and the wedge only hides its share
+  // of them. Stroking just the remainder would start the pattern at the
+  // wedge's end, and the dashes would crawl as the arc changes.
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.ellipse(0, 0, rx * 2, ry * 2, 0, start + sweep, start + Math.PI * 2);
+  context.closePath();
+  context.clip();
+
+  context.lineWidth = 1 / zoom;
+  context.setLineDash([(dashPeriod * 8) / 14, (dashPeriod * 6) / 14]);
+  context.strokeStyle = getThemedColor("rgba(0, 0, 0, 0.35)", appState.theme);
+  context.beginPath();
+  context.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
 };
 
 const renderSelectionBorder = (
@@ -1978,6 +2048,14 @@ const _renderInteractiveScene = ({
       selections.forEach((selection) =>
         renderSelectionBorder(context, appState, selection),
       );
+
+      // (not with other elements selected too, when it'd run across them)
+      if (
+        selectedElements.length === 1 &&
+        isEllipseArcElement(selectedElements[0])
+      ) {
+        renderEllipseArcRemainder(context, appState, selectedElements[0]);
+      }
     }
     // Paint resize transformHandles
     context.save();

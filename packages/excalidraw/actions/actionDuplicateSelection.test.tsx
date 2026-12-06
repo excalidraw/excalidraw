@@ -1,5 +1,10 @@
 import { ORIG_ID } from "@excalidraw/common";
 
+import { convertToExcalidrawElements } from "@excalidraw/element";
+
+import type { Radians } from "@excalidraw/math";
+import type { ExcalidrawEllipseElement } from "@excalidraw/element/types";
+
 import { Excalidraw } from "../index";
 import { Fonts } from "../fonts";
 import { API } from "../tests/helpers/api";
@@ -18,6 +23,68 @@ const { h } = window;
 describe("actionDuplicateSelection", () => {
   beforeEach(async () => {
     await render(<Excalidraw />);
+  });
+
+  describe("duplicating an ellipse's wedge", () => {
+    const duplicate = (arc: ExcalidrawEllipseElement["arc"]) => {
+      const ellipse = API.createElement({ type: "ellipse", x: 10, y: 20, arc });
+      API.setElements([ellipse]);
+      API.setSelectedElements([ellipse]);
+
+      act(() => {
+        h.app.actionManager.executeAction(actionDuplicateSelection);
+      });
+
+      return h.elements[1] as ExcalidrawEllipseElement;
+    };
+
+    it("stacks the copy as the pie's next slice", () => {
+      const copy = duplicate({ start: 5 as Radians, sweep: 2 as Radians });
+
+      expect(copy).toEqual(expect.objectContaining({ x: 10, y: 20 }));
+      expect(copy.arc!.start).toBeCloseTo(7 - Math.PI * 2);
+      expect(copy.arc!.sweep).toBe(2);
+      expect(h.state.selectedElementIds).toEqual({ [copy.id]: true });
+    });
+
+    it("moves the copy's label on with its arc", () => {
+      // the bottom right quarter, whose copy is the bottom left one
+      const [wedge, label] = convertToExcalidrawElements([
+        {
+          type: "ellipse",
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 200,
+          arc: { start: 0 as Radians, sweep: (Math.PI / 2) as Radians },
+          label: { text: "A label" },
+        },
+      ]);
+      API.setElements([wedge, label]);
+      API.setSelectedElements([wedge]);
+
+      act(() => {
+        h.app.actionManager.executeAction(actionDuplicateSelection);
+      });
+
+      const copy = h.elements[3];
+      expect(copy.type).toBe("text");
+      // mirrored to the other side of the pie
+      expect(copy.x + copy.width / 2).toBeCloseTo(
+        200 - (label.x + label.width / 2),
+      );
+      expect(copy.y).toBeCloseTo(label.y);
+    });
+
+    it("offsets the copy of a whole ellipse, whatever its start", () => {
+      const copy = duplicate({
+        start: 5 as Radians,
+        sweep: (Math.PI * 2) as Radians,
+      });
+
+      expect(copy.x).toBeGreaterThan(10);
+      expect(copy.arc).toEqual({ start: 5, sweep: Math.PI * 2 });
+    });
   });
 
   describe("duplicating frames", () => {

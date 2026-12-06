@@ -44,6 +44,7 @@ import {
   isArrowElement,
   isBoundToContainer,
   isElbowArrow,
+  isEllipseArcElement,
   isFrameLikeElement,
   isFreeDrawElement,
   isLinearElement,
@@ -502,6 +503,31 @@ const getSegmentsOnCurve = (
   return segments;
 };
 
+/**
+ * The bounds of what an element draws. They're the element's bounds, except
+ * for an ellipse's wedge: its element's bounds are the whole ellipse's (see
+ * `EllipseArc`), which is what wedges are aligned and resized by, while
+ * selecting goes by what's there to see.
+ */
+export const getElementVisibleBounds = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+): Bounds => {
+  if (!isEllipseArcElement(element)) {
+    return getElementBounds(element, elementsMap);
+  }
+  const bounds: Mutable<Bounds> = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const segment of getSegmentsOnEllipse(element)) {
+    for (const [x, y] of segment) {
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], y);
+      bounds[2] = Math.max(bounds[2], x);
+      bounds[3] = Math.max(bounds[3], y);
+    }
+  }
+  return bounds;
+};
+
 const getSegmentsOnEllipse = (
   ellipse: ExcalidrawEllipseElement,
 ): LineSegment<GlobalPoint>[] => {
@@ -518,11 +544,25 @@ const getSegmentsOnEllipse = (
   const n = 90;
   const deltaT = (Math.PI * 2) / n;
 
-  for (let i = 0; i < n; i++) {
-    const t = i * deltaT;
-    const x = center[0] + a * Math.cos(t);
-    const y = center[1] + b * Math.sin(t);
-    points.push(pointRotateRads(pointFrom(x, y), center, ellipse.angle));
+  if (isEllipseArcElement(ellipse)) {
+    // the wedge: from the centre along the arc and back
+    const { start, sweep } = ellipse.arc;
+    const steps = Math.max(1, Math.ceil(sweep / deltaT));
+    points.push(center);
+    for (let i = 0; i <= steps; i++) {
+      const t = start + (i / steps) * sweep;
+      const x = center[0] + a * Math.cos(t);
+      const y = center[1] + b * Math.sin(t);
+      points.push(pointRotateRads(pointFrom(x, y), center, ellipse.angle));
+    }
+    points.push(center);
+  } else {
+    for (let i = 0; i < n; i++) {
+      const t = i * deltaT;
+      const x = center[0] + a * Math.cos(t);
+      const y = center[1] + b * Math.sin(t);
+      points.push(pointRotateRads(pointFrom(x, y), center, ellipse.angle));
+    }
   }
 
   for (let i = 0; i < points.length - 1; i++) {
@@ -1554,6 +1594,7 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   excludeElementsInFrames,
   shouldIgnoreElementFromSelection,
   includeStroke = true,
+  byVisiblePart = false,
 }: {
   elements: readonly T[];
   elementsMap?: ElementsMap;
@@ -1567,6 +1608,11 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   shouldIgnoreElementFromSelection?: (element: T) => boolean;
   /** whether elements extend by their stroke, as they render */
   includeStroke?: boolean;
+  /**
+   * whether an element counts by what it draws (see
+   * `getElementVisibleBounds()`) rather than by its own bounds
+   */
+  byVisiblePart?: boolean;
 }) => {
   if (!elementsMap) {
     elementsMap = arrayToMap(elements) as ElementsMap;
@@ -1617,7 +1663,9 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
 
     const strokeWidth = includeStroke ? element.strokeWidth : 0;
     let labelAABB: Bounds | null = null;
-    let elementAABB = getElementBounds(element, elementsMap);
+    let elementAABB = byVisiblePart
+      ? getElementVisibleBounds(element, elementsMap)
+      : getElementBounds(element, elementsMap);
 
     elementAABB = [
       elementAABB[0] - strokeWidth / 2,
@@ -1720,7 +1768,9 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
 
           return pointInsideBounds(rotatedPoint, selectionBounds);
         });
-      } else {
+      } else if (!isEllipseArcElement(element)) {
+        // (not for an ellipse's wedge, which may not draw these points of
+        // its ellipse: it's left to its outline below)
         const nonRotatedElementBounds = getElementBounds(
           element,
           elementsMap,
