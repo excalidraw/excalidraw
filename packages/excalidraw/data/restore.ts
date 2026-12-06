@@ -34,6 +34,7 @@ import {
   type StrokeWidthKey,
   isTransparent,
   DEFAULT_ZOOM,
+  IFRAME_DEFAULT_STYLE,
 } from "@excalidraw/common";
 
 import {
@@ -775,9 +776,19 @@ export const restoreElement = (
     case "ellipse":
     case "rectangle":
     case "diamond":
-    case "iframe":
     case "embeddable":
       return restoreElementWithProperties(element, {});
+    case "iframe":
+      // iframes used to store both colors as transparent to mean "default
+      // style": store the default colors instead, so that a transparent
+      // stroke the user picks later means no border (#10842)
+      return restoreElementWithProperties(
+        isTransparent(element.strokeColor) &&
+          isTransparent(element.backgroundColor)
+          ? { ...element, ...IFRAME_DEFAULT_STYLE }
+          : element,
+        {},
+      );
     case "stickynote":
       return normalizeStickyNote(
         restoreElementWithProperties(element, {

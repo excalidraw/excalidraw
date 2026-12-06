@@ -19,6 +19,7 @@ import {
   LINE_POLYGON_POINT_MERGE_DISTANCE,
   applyDarkModeFilter,
   DEFAULT_STROKE_STREAMLINE,
+  IFRAME_DEFAULT_STYLE,
 } from "@excalidraw/common";
 
 import { RoughGenerator } from "@excalidraw/sloppy";
@@ -283,13 +284,18 @@ const modifyIframeLikeForRoughOptions = (
       fillStyle: "solid",
     } as const;
   } else if (isIframeElement(element)) {
+    // both colors transparent is how iframes used to store their default
+    // style; a transparent stroke on its own means no border (#10842)
+    const isLegacyDefaultStyle =
+      isTransparent(element.strokeColor) &&
+      isTransparent(element.backgroundColor);
     return {
       ...element,
-      strokeColor: isTransparent(element.strokeColor)
-        ? "#000000"
+      strokeColor: isLegacyDefaultStyle
+        ? IFRAME_DEFAULT_STYLE.strokeColor
         : element.strokeColor,
       backgroundColor: isTransparent(element.backgroundColor)
-        ? "#f4f4f6"
+        ? IFRAME_DEFAULT_STYLE.backgroundColor
         : element.backgroundColor,
     };
   }
