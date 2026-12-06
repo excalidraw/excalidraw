@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "পেস্ট করুন",
     "pasteAsPlaintext": "প্লেইনটেক্সট হিসাবে পেস্ট করুন",
     "pasteCharts": "চার্ট পেস্ট করুন",
@@ -118,6 +120,7 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "সংগ্রহে যোগ করুন",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "সংগ্রহ থেকে বের করুন",
     "libraryLoadingMessage": "সংগ্রহ তৈরি হচ্ছে",
     "libraries": "সংগ্রহ দেখুন",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
+    "zoomToFitEnlarge": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
@@ -537,6 +541,7 @@
     "header": "",
     "label": {
       "withBackground": "",
+      "yourDisplay": "",
       "onlySelected": "",
       "darkMode": "",
       "embedScene": "",
@@ -544,7 +549,8 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": ""
+      "embedScene": "",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "",
     "canvas": "",
     "selection": "বাছাই",
-    "pasteAsSingleElement": "",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
     "elementLinkCopied": ""
@@ -744,8 +753,18 @@
       "old": ""
     },
     "sceneFonts": "",
+    "favoriteFonts": "",
     "availableFonts": "",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +804,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "",
-    "mcp": "",
-    "comments": "",
-    "teams": "",
-    "voiceChat": "",
-    "withExcalidrawPlus": "",
-    "excalidrawPlusMcp": "",
-    "cli": "",
-    "cliTagline": ""
   }
 }

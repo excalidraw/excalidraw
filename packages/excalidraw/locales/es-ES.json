@@ -3,6 +3,8 @@
     "signUp": "Registrarse",
     "signIn": "Iniciar sesión",
     "upgrade": "Actualizar",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Pegar",
     "pasteAsPlaintext": "Pegar como texto sin formato",
     "pasteCharts": "Pegar gráficos",
@@ -118,6 +120,7 @@
     "minimap": "Minimapa",
     "zoom": "Zoom",
     "addToLibrary": "Añadir a la biblioteca",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Eliminar de la biblioteca",
     "libraryLoadingMessage": "Cargando biblioteca…",
     "libraries": "Explorar bibliotecas",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "Zoom para encajar en la ventana",
     "zoomToFitSelection": "Zoom para ajustar la selección",
     "zoomToFit": "Zoom para mostrar todos los elementos",
+    "zoomToFitEnlarge": "",
     "installPWA": "Instalar Excalidraw localmente (PWA)",
     "autoResize": "Activar redimensionado automático de texto",
     "toggleAutoResize": "Alternar redimensionado automático de texto",
@@ -537,6 +541,7 @@
     "header": "Exportar imagen",
     "label": {
       "withBackground": "Fondo",
+      "yourDisplay": "",
       "onlySelected": "Solo seleccionados",
       "darkMode": "Modo oscuro",
       "embedScene": "Incrustar escena",
@@ -544,7 +549,8 @@
       "padding": "Espaciado"
     },
     "tooltip": {
-      "embedScene": "Los datos de la escena se guardarán en el archivo PNG/SVG exportado, así la escena puede ser restaurada desde la misma. Esto acción aumentará el tamaño del archivo exportado."
+      "embedScene": "Los datos de la escena se guardarán en el archivo PNG/SVG exportado, así la escena puede ser restaurada desde la misma. Esto acción aumentará el tamaño del archivo exportado.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportar a PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "Guardado en {filename}",
     "canvas": "lienzo",
     "selection": "selección",
-    "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un solo elemento,\no pegar en un editor de texto existente",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Incorporar esta url no está permitido actualmente. Señale esta incidencia en nuestro GitHub para solicitar que esta url esté entre las permitidas",
     "unrecognizedLinkFormat": "El enlace que incrustó no coincide con el formato esperado. Por favor intente pegar la cadena 'embed' proporcionada por el sitio de origen",
     "elementLinkCopied": "Enlace copiado al portapapeles"
@@ -744,9 +753,19 @@
       "old": "viejo"
     },
     "sceneFonts": "En esta escena",
+    "favoriteFonts": "",
     "availableFonts": "Fuentes disponibles",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "No se han encontrado fuentes",
-    "topPicksTip": "Consejo: arrastra cualquier fuente a tus favoritas para fijarla",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Restablecer las fuentes favoritas predeterminadas"
   },
   "userList": {
@@ -785,16 +804,5 @@
     "spacebar": "Espacio",
     "delete": "Eliminar",
     "mmb": "Rueda del ratón"
-  },
-  "promoBanner": {
-    "presentations": "Presentaciones",
-    "mcp": "Dibuja con IA",
-    "comments": "Comentarios",
-    "teams": "En equipo",
-    "voiceChat": "Chat de voz",
-    "withExcalidrawPlus": "con Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "para personas e IA"
   }
 }

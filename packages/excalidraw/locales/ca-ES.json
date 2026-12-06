@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Enganxa",
     "pasteAsPlaintext": "Enganxar com a text pla",
     "pasteCharts": "Enganxa els diagrames",
@@ -118,6 +120,7 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Afegir a la biblioteca",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Eliminar de la biblioteca",
     "libraryLoadingMessage": "S'està carregant la biblioteca…",
     "libraries": "Explora les biblioteques",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "Amplia per adaptar-se a la finestra",
     "zoomToFitSelection": "Zoom per veure la selecció",
     "zoomToFit": "Zoom per veure tots els elements",
+    "zoomToFitEnlarge": "",
     "installPWA": "Instal·la Excalidraw localment (PWA)",
     "autoResize": "Activa la redimensió de text automàtica",
     "toggleAutoResize": "",
@@ -537,6 +541,7 @@
     "header": "Exporteu la imatge",
     "label": {
       "withBackground": "Fons",
+      "yourDisplay": "",
       "onlySelected": "Només seleccionat",
       "darkMode": "Mode fosc",
       "embedScene": "Incrusta escena",
@@ -544,7 +549,8 @@
       "padding": "Marge intern (padding)"
     },
     "tooltip": {
-      "embedScene": "Les dades de l’escena es desaran al fitxer PNG/SVG de manera que es pugui restaurar l’escena.\nAixò farà augmentar la mida del fitxer exportat."
+      "embedScene": "Les dades de l’escena es desaran al fitxer PNG/SVG de manera que es pugui restaurar l’escena.\nAixò farà augmentar la mida del fitxer exportat.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exporteu a PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "S'ha desat a {filename}",
     "canvas": "el llenç",
     "selection": "la selecció",
-    "pasteAsSingleElement": "Fer servir {{shortcut}} per enganxar com un sol element,\no enganxeu-lo en un editor de text existent",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Actualment no es permet incrustar aquesta URL. Planteja un problema a GitHub per sol·licitar que l'URL estigui a la llista blanca",
     "unrecognizedLinkFormat": "L'enllaç que has incrustat no coincideix amb el format esperat. Si us plau, intenta enganxar l'enllaç 'embed' proporcionada pel lloc web d'origen",
     "elementLinkCopied": "Enllaç copiat al porta-retalls"
@@ -744,8 +753,18 @@
       "old": "antic"
     },
     "sceneFonts": "En aquesta escena",
+    "favoriteFonts": "",
     "availableFonts": "Lletres tipogràfiques disponibles",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "No s'ha trobat cap lletra tipogràfica",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +804,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "Presentacions",
-    "mcp": "Dibuixa amb IA",
-    "comments": "Comentaris",
-    "teams": "En equip",
-    "voiceChat": "Xat de veu",
-    "withExcalidrawPlus": "amb Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "per a humans i IA"
   }
 }

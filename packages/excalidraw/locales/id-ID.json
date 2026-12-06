@@ -3,6 +3,8 @@
     "signUp": "Daftar",
     "signIn": "Daftar",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Tempel",
     "pasteAsPlaintext": "Tempel sebagai teks biasa",
     "pasteCharts": "Tempel diagram",
@@ -118,6 +120,7 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Tambahkan ke pustaka",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Hapus dari pustaka",
     "libraryLoadingMessage": "Memuat pustaka…",
     "libraries": "Telusur pustaka",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "Perbesar agar sesuai dengan viewport",
     "zoomToFitSelection": "Memperbesar agar sesuai dengan pilihan",
     "zoomToFit": "Memperbesar agar unsur pas semua",
+    "zoomToFitEnlarge": "",
     "installPWA": "Install Excalidraw secara lokal (PWA)",
     "autoResize": "Mengaktifkan pengubahan ukuran teks secara otomatis",
     "toggleAutoResize": "",
@@ -537,6 +541,7 @@
     "header": "Ekspor gambar",
     "label": {
       "withBackground": "Latar",
+      "yourDisplay": "",
       "onlySelected": "Hanya yang dipilih",
       "darkMode": "Mode gelap",
       "embedScene": "Sematkan pemandangan",
@@ -544,7 +549,8 @@
       "padding": "Lapisan"
     },
     "tooltip": {
-      "embedScene": "Data pemandangan akan diekspor ke bentuk PNG/SVG sehingga pemandangan dapat dipulihkan darinya.\nUkuran berkas ekspor akan membesar."
+      "embedScene": "Data pemandangan akan diekspor ke bentuk PNG/SVG sehingga pemandangan dapat dipulihkan darinya.\nUkuran berkas ekspor akan membesar.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Ekspor ke PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "Disimpan ke {filename}",
     "canvas": "kanvas",
     "selection": "pilihan",
-    "pasteAsSingleElement": "Gunakan {{shortcut}} untuk menempel unsur tunggal,\natau tempel ke penyunting teks",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Menyemat URL ini saat ini tidak boleh. Ajukan \"Issue\" di GitHub untuk meminta URL masuk daftar putih",
     "unrecognizedLinkFormat": "Tautan yang disematkan tidak sesuai dengan syarat format. Coba tempel untaian 'embed' (semat) yang disediakan situs sumber",
     "elementLinkCopied": "Tautan disalin ke papan klip"
@@ -744,8 +753,18 @@
       "old": "lebih lama"
     },
     "sceneFonts": "Pada layar ini",
+    "favoriteFonts": "",
     "availableFonts": "Font yang tersedia",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Tidak ada font yang ditemukan",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +804,5 @@
     "spacebar": "Spasi",
     "delete": "Hapus",
     "mmb": "Roda gulir"
-  },
-  "promoBanner": {
-    "presentations": "Presentasi",
-    "mcp": "Gambar via AI",
-    "comments": "Beri komentar",
-    "teams": "Kerja tim",
-    "voiceChat": "Obrolan suara",
-    "withExcalidrawPlus": "di Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "bagi manusia & AI"
   }
 }

@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Επικόλληση",
     "pasteAsPlaintext": "Επικόλληση ως απλό κείμενο",
     "pasteCharts": "Επικόλληση γραφημάτων",
@@ -118,6 +120,7 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Προσθήκη στη βιβλιοθήκη",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Αφαίρεση από τη βιβλιοθήκη",
     "libraryLoadingMessage": "Φόρτωση βιβλιοθήκης…",
     "libraries": "Άλλες βιβλιοθήκες",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "Εστίαση για να χωρέσει στο παράθυρο προβολής",
     "zoomToFitSelection": "Εστίαση για να χωρέσει στην επιλογή",
     "zoomToFit": "Εστίαση για να χωρέσει σε όλα τα στοιχεία",
+    "zoomToFitEnlarge": "",
     "installPWA": "Τοπική εγκατάσταση Excalidraw (PWA)",
     "autoResize": "Ενεργοποίηση αυτόματης αλλαγής μεγέθους κειμένου",
     "toggleAutoResize": "",
@@ -537,6 +541,7 @@
     "header": "Εξαγωγή εικόνας",
     "label": {
       "withBackground": "Παρασκήνιο",
+      "yourDisplay": "",
       "onlySelected": "Μόνο τα επιλεγμένα",
       "darkMode": "Σκοτεινό θέμα",
       "embedScene": "Ενσωμάτωση σκηνής",
@@ -544,7 +549,8 @@
       "padding": "Περιθώριο"
     },
     "tooltip": {
-      "embedScene": "Τα δεδομένα σκηνής θα αποθηκευτούν στο αρχείο PNG/SVG προς εξαγωγή ώστε η σκηνή να είναι δυνατό να αποκατασταθεί από αυτό.\nΘα αυξήσει το μέγεθος του αρχείου προς εξαγωγή."
+      "embedScene": "Τα δεδομένα σκηνής θα αποθηκευτούν στο αρχείο PNG/SVG προς εξαγωγή ώστε η σκηνή να είναι δυνατό να αποκατασταθεί από αυτό.\nΘα αυξήσει το μέγεθος του αρχείου προς εξαγωγή.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Εξαγωγή σε PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "Αποθηκεύτηκε στο {filename}",
     "canvas": "καμβάς",
     "selection": "επιλογή",
-    "pasteAsSingleElement": "Χρησιμοποίησε το {{shortcut}} για να επικολλήσεις ως ένα μόνο στοιχείο,\nή να επικολλήσεις σε έναν υπάρχοντα επεξεργαστή κειμένου",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Η ενσωμάτωση αυτού του url δεν επιτρέπεται αυτήν τη στιγμή. Θέστε ένα πρόβλημα στο GitHub για να ζητήσετε το url να είναι στη λίστα των επιτρεπόμενων.",
     "unrecognizedLinkFormat": "Ο σύνδεσμος που ενσωματώσατε δεν ταιριάζει με την αναμενόμενη μορφή. Παρακαλώ προσπαθήστε να επικολλήσετε τη συμβολοσειρά 'embed' που παρέχεται από τον ιστότοπο προορισμού",
     "elementLinkCopied": ""
@@ -744,8 +753,18 @@
       "old": "παλιό"
     },
     "sceneFonts": "Σε αυτή τη σκηνή",
+    "favoriteFonts": "",
     "availableFonts": "Διαθέσιμες γραμματοσειρές",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Δεν βρέθηκαν γραμματοσειρές",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +804,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "Παρουσίαση",
-    "mcp": "Σχέδια με ΤΝ",
-    "comments": "Σχόλια",
-    "teams": "Ομάδες",
-    "voiceChat": "Κλήσεις ήχου",
-    "withExcalidrawPlus": "στο Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "για άτομα & ΤΝ"
   }
 }

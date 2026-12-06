@@ -3,6 +3,8 @@
     "signUp": "注册",
     "signIn": "登录",
     "upgrade": "升级",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "粘贴",
     "pasteAsPlaintext": "粘贴为纯文本",
     "pasteCharts": "粘贴图表",
@@ -118,6 +120,7 @@
     "minimap": "小地图",
     "zoom": "缩放",
     "addToLibrary": "添加到素材库中",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "从素材库中移除",
     "libraryLoadingMessage": "正在加载素材库…",
     "libraries": "浏览素材库",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "缩放以适应视图",
     "zoomToFitSelection": "缩放以适应选区",
     "zoomToFit": "缩放以适应所有元素",
+    "zoomToFitEnlarge": "",
     "installPWA": "在本地安装 Excalidraw (PWA)",
     "autoResize": "启用文本自动缩放",
     "toggleAutoResize": "切换文本自动缩放",
@@ -537,6 +541,7 @@
     "header": "导出图片",
     "label": {
       "withBackground": "背景",
+      "yourDisplay": "",
       "onlySelected": "仅选中",
       "darkMode": "深色模式",
       "embedScene": "包含画布数据",
@@ -544,7 +549,8 @@
       "padding": "内边距"
     },
     "tooltip": {
-      "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。"
+      "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "导出为 PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "保存到 {filename}",
     "canvas": "画布",
     "selection": "所选项",
-    "pasteAsSingleElement": "使用 {{shortcut}} 粘贴为单个元素，\n或粘贴到现有的文本编辑器里",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "目前不允许嵌入此网址。请在 GitHub 上提 issue 请求将此网址加入白名单",
     "unrecognizedLinkFormat": "您嵌入的链接不符合格式要求。请尝试粘贴源网站提供的“嵌入 (embed)”字符串",
     "elementLinkCopied": "链接已复制到剪贴板"
@@ -744,9 +753,19 @@
       "old": "旧的"
     },
     "sceneFonts": "画布中的",
+    "favoriteFonts": "",
     "availableFonts": "可用字体",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "未找到字体",
-    "topPicksTip": "提示：将任意字体拖到首选字体上即可固定",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "恢复默认首选字体"
   },
   "userList": {
@@ -785,16 +804,5 @@
     "spacebar": "空格",
     "delete": "Delete",
     "mmb": "鼠标滚轮"
-  },
-  "promoBanner": {
-    "presentations": "演示文稿",
-    "mcp": "用 AI 绘图",
-    "comments": "添加评论",
-    "teams": "团队协作",
-    "voiceChat": "语音聊天",
-    "withExcalidrawPlus": "使用 Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "为人类与 AI 打造"
   }
 }

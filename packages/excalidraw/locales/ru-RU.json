@@ -3,6 +3,8 @@
     "signUp": "Регистрация",
     "signIn": "Вход",
     "upgrade": "Обновить",
+    "tryExcalidrawPlus": "Попробовать Excalidraw+",
+    "plusFreeTrial": "14 дней бесплатно",
     "paste": "Вставить",
     "pasteAsPlaintext": "Вставить как обычный текст",
     "pasteCharts": "Вставить диаграммы",
@@ -118,6 +120,7 @@
     "minimap": "Мини-карта",
     "zoom": "Масштаб",
     "addToLibrary": "Добавить в библиотеку",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Удалить из библиотеки",
     "libraryLoadingMessage": "Загрузка библиотеки…",
     "libraries": "Просмотреть библиотеки",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "Масштабировать до области просмотра",
     "zoomToFitSelection": "Увеличить до выделенного",
     "zoomToFit": "Приблизьте все элементы",
+    "zoomToFitEnlarge": "",
     "installPWA": "Установить Excalidraw локально (PWA)",
     "autoResize": "Включить автоизменение размера текста",
     "toggleAutoResize": "Переключить автоизменение размера текста",
@@ -537,6 +541,7 @@
     "header": "Экспортировать изображение",
     "label": {
       "withBackground": "Фон",
+      "yourDisplay": "",
       "onlySelected": "Только выделенное",
       "darkMode": "Тёмная тема",
       "embedScene": "Встроить сцену",
@@ -544,7 +549,8 @@
       "padding": "Отступ"
     },
     "tooltip": {
-      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла."
+      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Экспорт в PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "Сохранено в {filename}",
     "canvas": "холст",
     "selection": "выделение",
-    "pasteAsSingleElement": "Используйте {{shortcut}}, чтобы вставить один объект,\nили вставьте в существующий текстовый редактор",
+    "pastedAsSingleText": "Вставлено как один текстовый элемент.",
+    "splitIntoTextElements": "Разделить на отдельные элементы текста",
+    "pastedAsTextElements": "Вставлено как отдельные текстовые элементы.",
+    "pasteAsSingleText": "Вставить как один текстовый элемент",
     "unableToEmbed": "Встраивание этого URL в данный момент не разрешено. Сделайте Issue на GitHub для добавления URL в белый список",
     "unrecognizedLinkFormat": "Ссылка, которую вы ввели не соответствует ожидаемому формату. Пожалуйста, попробуйте вставить строку «встраивание», предоставленную исходным сайтом",
     "elementLinkCopied": "Ссылка скопирована в буфер обмена"
@@ -744,9 +753,19 @@
       "old": "старый"
     },
     "sceneFonts": "В этой сцене",
+    "favoriteFonts": "",
     "availableFonts": "Доступные шрифты",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Шрифты не найдены",
-    "topPicksTip": "Совет: перетащите любой шрифт в верхний ряд для закрепления",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Сброс к верхнему ряду по умолчанию"
   },
   "userList": {
@@ -785,16 +804,5 @@
     "spacebar": "Пробел",
     "delete": "Delete",
     "mmb": "Колёсико мыши"
-  },
-  "promoBanner": {
-    "presentations": "Презентации",
-    "mcp": "Рисуйте с ИИ",
-    "comments": "Комментарии",
-    "teams": "Команды",
-    "voiceChat": "Аудиочат",
-    "withExcalidrawPlus": "в Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "для людей и ИИ"
   }
 }

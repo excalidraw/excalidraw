@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "चिटकवा",
     "pasteAsPlaintext": "साधा मजकूर च्या रुपात पेस्ट करा",
     "pasteCharts": "चार्ट चिकटवा",
@@ -118,6 +120,7 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "संग्रह मधे सम्मिलित करा",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "संग्रहातून काढ़ा",
     "libraryLoadingMessage": "संग्रह लोड होत आहे…",
     "libraries": "संग्रह देखे",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "पूर्ण दृश्यरूप आकार",
     "zoomToFitSelection": "निवडी प्रयंत दृश्यरूप आकार करा",
     "zoomToFit": "सर्व तत्व दिसतील असे दृश्यरूप आकार करा",
+    "zoomToFitEnlarge": "",
     "installPWA": "एक्षकाली ड्रॉ स्थानीय स्वरूपात इंस्टॉल करावे (PWA)",
     "autoResize": "स्वयं आकार पुनः निर्धारण",
     "toggleAutoResize": "",
@@ -537,6 +541,7 @@
     "header": "प्रतिमा निर्यात करा",
     "label": {
       "withBackground": "पार्श्वभूमि",
+      "yourDisplay": "",
       "onlySelected": "फक्त चयन केलेले",
       "darkMode": "अंधारमय स्थिति",
       "embedScene": "दृश्य रुतवा",
@@ -544,7 +549,8 @@
       "padding": "ग़ादी"
     },
     "tooltip": {
-      "embedScene": "दृश्य डेटा निर्यात केलेल्या पी-एन-जी किव्हा एस-वी-जी फ़ाईल मधे सुरक्षीत केला जाईल, त्याने दृश्य पुनः परत आणता येईल. निर्यात केलेली फ़ाईल चा आकार त्याने वाढेल."
+      "embedScene": "दृश्य डेटा निर्यात केलेल्या पी-एन-जी किव्हा एस-वी-जी फ़ाईल मधे सुरक्षीत केला जाईल, त्याने दृश्य पुनः परत आणता येईल. निर्यात केलेली फ़ाईल चा आकार त्याने वाढेल.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "पी-एन-जी स्वरूपात बाहेर ठेवा",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "{filename} मधे जतन झाली",
     "canvas": "पटल",
     "selection": "निवड",
-    "pasteAsSingleElement": "एक घटक म्हणून चिपकावण्या साठी {{shortcut}} वापरा,\nकिंवा विद्यमान मजकूर संपादकात चिपकवा",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "युआरेल रूतवणे प्रतिबंधित आहेत. आपली युआरेल श्वेतसूचित आणण्या साठी कृपया एक मुद्दा ग़िटहब वर उठवा",
     "unrecognizedLinkFormat": "जी युआरेल तुम्हीं रतवली आहे, ती आपेक्षित प्रकारे नाही आहे. कृपया स्त्रोत साइट नी 'रूतवण्या साठी दिलेलि लिपि' चिपकावण्याचा प्रयास करा",
     "elementLinkCopied": "दुवा क्लिप बोर्ड वर कॉपी झाली"
@@ -744,8 +753,18 @@
       "old": "ज़ुनं"
     },
     "sceneFonts": "ह्या दृश्या मधे",
+    "favoriteFonts": "",
     "availableFonts": "उपलब्ध लीपीं",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "लिपि सपडली नाहीं",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +804,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "सादरीकरणे",
-    "mcp": "AI ने चित्र काढा",
-    "comments": "टिप्पणी करा",
-    "teams": "एकत्र काम करा",
-    "voiceChat": "व्हॉइस चॅट",
-    "withExcalidrawPlus": "Excalidraw+ सह",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "मानव व AI साठी"
   }
 }

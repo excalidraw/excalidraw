@@ -3,6 +3,8 @@
     "signUp": "Aanmelden",
     "signIn": "Inloggen",
     "upgrade": "Upgraden",
+    "tryExcalidrawPlus": "Probeer Excalidraw+",
+    "plusFreeTrial": "14-dagen gratis proefperiode",
     "paste": "Plakken",
     "pasteAsPlaintext": "Plakken als platte tekst",
     "pasteCharts": "Grafieken plakken",
@@ -118,6 +120,7 @@
     "minimap": "Minikaart",
     "zoom": "Zoom",
     "addToLibrary": "Toevoegen aan bibliotheek",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Verwijder uit bibliotheek",
     "libraryLoadingMessage": "Bibliotheek laden…",
     "libraries": "Blader door bibliotheken",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "Zoom om in het venster te laten passen",
     "zoomToFitSelection": "Zoom om in selectie te laten passen",
     "zoomToFit": "Zoom om alle element te laten passen",
+    "zoomToFitEnlarge": "",
     "installPWA": "Installeer Excalidraw lokaal (PWA)",
     "autoResize": "Automatisch aanpassen van tekst inschakelen",
     "toggleAutoResize": "Autom. tekstgrootte in-/uitschakelen",
@@ -537,6 +541,7 @@
     "header": "Exporteer afbeelding",
     "label": {
       "withBackground": "Achtergrond",
+      "yourDisplay": "jouw beeldscherm",
       "onlySelected": "Alleen geselecteerd",
       "darkMode": "Donkere modus",
       "embedScene": "Scène embedden",
@@ -544,7 +549,8 @@
       "padding": "Opvulling"
     },
     "tooltip": {
-      "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen."
+      "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen.",
+      "scaleMatchesDisplay": "Komt overeen met je weergaveschaling ({{percent}}%), zodat het lijkt op je canvas met 100% zoom."
     },
     "title": {
       "exportToPng": "Exporteer naar PNG",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "Opgeslagen als {filename}",
     "canvas": "canvas",
     "selection": "selectie",
-    "pasteAsSingleElement": "Gebruik {{shortcut}} om te plakken als een enkel element,\nof plak in een bestaande teksteditor",
+    "pastedAsSingleText": "Geplakt als een enkel tekstelement.",
+    "splitIntoTextElements": "Gesplitst in afzonderlijke tekstelementen",
+    "pastedAsTextElements": "Geplakt als aparte tekstelementen.",
+    "pasteAsSingleText": "Plakken als een enkel tekstelement",
     "unableToEmbed": "Het insluiten van deze URL is momenteel niet toegestaan. Zet een probleem op GitHub om de URL op de whitelist te zetten",
     "unrecognizedLinkFormat": "De link die u hebt ingesloten komt niet overeen met het verwachte formaat. Probeer de 'embed' string van de bronsite te plakken",
     "elementLinkCopied": "Link gekopieerd naar klembord"
@@ -744,9 +753,19 @@
       "old": "oud"
     },
     "sceneFonts": "In deze scène",
+    "favoriteFonts": "Favorieten",
     "availableFonts": "Beschikbare lettertypen",
+    "loadMore": "Meer lettertypen bekijken",
+    "loadingMore": "Laden…",
+    "searchForMore": "Gebruik zoeken naar meer",
+    "addToFavorites": "Sleep naar favorieten",
+    "removeFromFavorites": "Verwijderen uit favorieten",
+    "searchResults": "Zoekresultaten",
+    "moreResults": "+{{count}} meer, blijf typen voor minder",
+    "didYouMean": "Bedoelde je…",
     "empty": "Geen lettertypes gevonden",
-    "topPicksTip": "Tip: sleep een lettertype naar je topkiezer om deze vast te zetten",
+    "searching": "Zoeken…",
+    "topPicksTip": "Sleep een lettertype om vast te maken",
     "resetTopPicks": "Standaard topkiezer herstellen"
   },
   "userList": {
@@ -785,16 +804,5 @@
     "spacebar": "Spatie",
     "delete": "Delete",
     "mmb": "Muiswiel"
-  },
-  "promoBanner": {
-    "presentations": "Presentaties",
-    "mcp": "Teken met AI",
-    "comments": "Opmerkingen",
-    "teams": "Samenwerken",
-    "voiceChat": "Spraakchat",
-    "withExcalidrawPlus": "met Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "voor mens & AI"
   }
 }

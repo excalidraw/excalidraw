@@ -3,6 +3,8 @@
     "signUp": "회원가입",
     "signIn": "로그인",
     "upgrade": "업그레이드",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "붙여 넣기",
     "pasteAsPlaintext": "일반 텍스트로 붙여 넣기",
     "pasteCharts": "차트 붙여 넣기",
@@ -118,6 +120,7 @@
     "minimap": "미니맵",
     "zoom": "확대/축소",
     "addToLibrary": "라이브러리에 추가",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "라이브러리에서 제거",
     "libraryLoadingMessage": "라이브러리 불러오는 중…",
     "libraries": "라이브러리 찾기",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "뷰포트에 맞게 확대/축소",
     "zoomToFitSelection": "선택 영역으로 확대/축소",
     "zoomToFit": "모든 요소가 보이도록 확대/축소",
+    "zoomToFitEnlarge": "",
     "installPWA": "Excalidraw 설치(PWA)",
     "autoResize": "텍스트 크기 자동 조절 켜기",
     "toggleAutoResize": "텍스트 크기 자동 조절 켜기/끄기",
@@ -537,6 +541,7 @@
     "header": "이미지 내보내기",
     "label": {
       "withBackground": "배경",
+      "yourDisplay": "",
       "onlySelected": "선택한 항목만",
       "darkMode": "다크 모드",
       "embedScene": "화면을 담기",
@@ -544,7 +549,8 @@
       "padding": "여백"
     },
     "tooltip": {
-      "embedScene": "화면 정보가 내보내는 PNG/SVG 파일에 저장되어 이후에 파일에서 화면을 복구할 수 있습니다. 파일 크기가 증가합니다."
+      "embedScene": "화면 정보가 내보내는 PNG/SVG 파일에 저장되어 이후에 파일에서 화면을 복구할 수 있습니다. 파일 크기가 증가합니다.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG로 내보내기",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "{filename} 로 저장되었습니다",
     "canvas": "캔버스",
     "selection": "선택한 요소",
-    "pasteAsSingleElement": "단일 요소로 붙여넣거나, 기존 텍스트 에디터에 붙여넣으려면 {{shortcut}} 을 사용하세요.",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "이 URL의 임베딩이 허용되지 않았습니다. GitHub에 이슈를 남겨서 이 URL이 화이트리스트에 등재될 수 있도록 요청하세요",
     "unrecognizedLinkFormat": "임베딩하려는 링크의 형식이 잘못된 것 같습니다. 원본 사이트에서 제공하는 \"임베딩\" 텍스트를 그대로 붙여 넣어 주세요",
     "elementLinkCopied": "링크를 클립보드에 복사했습니다"
@@ -744,9 +753,19 @@
       "old": "구버전"
     },
     "sceneFonts": "이 화면에서 사용 중",
+    "favoriteFonts": "",
     "availableFonts": "사용 가능한 글꼴",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "글꼴을 찾을 수 없습니다",
-    "topPicksTip": "팁: 원하는 글꼴을 빠른 선택 목록으로 드래그하여 고정하세요",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "빠른 선택 목록을 기본값으로 초기화"
   },
   "userList": {
@@ -785,16 +804,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "스크롤 휠"
-  },
-  "promoBanner": {
-    "presentations": "프레젠테이션",
-    "mcp": "AI로 그리기",
-    "comments": "댓글 달기",
-    "teams": "팀과 협업하기",
-    "voiceChat": "음성 채팅",
-    "withExcalidrawPlus": "Excalidraw+에서",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "사람과 AI를 위한"
   }
 }

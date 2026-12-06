@@ -3,6 +3,8 @@
     "signUp": "新規登録",
     "signIn": "ログイン",
     "upgrade": "アップグレード",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "貼り付け",
     "pasteAsPlaintext": "書式なしテキストとして貼り付け",
     "pasteCharts": "チャートの貼り付け",
@@ -118,6 +120,7 @@
     "minimap": "ミニマップ",
     "zoom": "ズーム",
     "addToLibrary": "ライブラリに追加",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "ライブラリから削除",
     "libraryLoadingMessage": "ライブラリを読み込み中…",
     "libraries": "ライブラリを参照する",
@@ -184,6 +187,7 @@
     "zoomToFitViewport": "表示範囲に合わせてズーム",
     "zoomToFitSelection": "選択範囲に合わせてズーム",
     "zoomToFit": "すべての要素が収まるようにズーム",
+    "zoomToFitEnlarge": "",
     "installPWA": "Excalidrawをローカルにインストール(PWA)",
     "autoResize": "テキストの自動サイズ変更を有効化",
     "toggleAutoResize": "テキストの自動サイズ変更を切り替え",
@@ -537,6 +541,7 @@
     "header": "画像をエクスポート",
     "label": {
       "withBackground": "背景",
+      "yourDisplay": "",
       "onlySelected": "選択した図形のみ",
       "darkMode": "ダークモード",
       "embedScene": "シーンを埋め込む",
@@ -544,7 +549,8 @@
       "padding": "余白"
     },
     "tooltip": {
-      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。"
+      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "PNG にエクスポート",
@@ -588,7 +594,10 @@
     "fileSavedToFilename": "{filename} に保存しました",
     "canvas": "キャンバス",
     "selection": "選択",
-    "pasteAsSingleElement": "{{shortcut}} を使用して単一の要素として貼り付けるか、\n既存のテキストエディタに貼り付け",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "この URL の埋め込みは現在許可されていません。URL のホワイトリストへの追加をリクエストするには、GitHub で Issue を上げてください。",
     "unrecognizedLinkFormat": "埋め込もうとしたリンクは期待するフォーマットと一致しません。埋め込み元のサイトで提供される「embed」の文字列を貼り付けてください。",
     "elementLinkCopied": "リンクをクリップボードにコピーしました"
@@ -744,9 +753,19 @@
       "old": "旧"
     },
     "sceneFonts": "このシーン内",
+    "favoriteFonts": "",
     "availableFonts": "利用可能フォント",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "フォントなし",
-    "topPicksTip": "ヒント: フォントをよく使うフォントの欄にドラッグすると固定できます",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "よく使うフォントを初期設定に戻す"
   },
   "userList": {
@@ -785,16 +804,5 @@
     "spacebar": "スペース",
     "delete": "Delete",
     "mmb": "スクロールホイール"
-  },
-  "promoBanner": {
-    "presentations": "プレゼン",
-    "mcp": "AIで作図",
-    "comments": "コメント",
-    "teams": "チーム作業",
-    "voiceChat": "音声通話",
-    "withExcalidrawPlus": "Excalidraw+で",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "人間とAI向け"
   }
 }
