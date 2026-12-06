@@ -84,7 +84,13 @@ import type { ShortcutName } from "../../actions/shortcuts";
 import type { TranslationKeys } from "../../i18n";
 import type { Action } from "../../actions/types";
 
-const lastUsedPaletteItemIdAtom = atom<string | null>(null);
+/** how many recently used commands are remembered */
+const RECENT_COMMANDS_LIMIT = 5;
+/** how many of them are offered at most */
+const RECENT_COMMANDS_SHOWN = 3;
+
+/** ids of recently used commands, the most recent first */
+const recentPaletteItemIdsAtom = atom<readonly string[]>([]);
 
 /**
  * Read-only actions offered in view mode, same as in the view mode context
@@ -219,7 +225,7 @@ function CommandPaletteInner({
   const appProps = useAppProps();
   const actionManager = useExcalidrawActionManager();
 
-  const [lastUsedId, setLastUsedId] = useAtom(lastUsedPaletteItemIdAtom);
+  const [recentIds, setRecentIds] = useAtom(recentPaletteItemIdsAtom);
   const [allCommands, setAllCommands] = useState<
     MarkRequired<CommandPaletteItem, "haystack" | "order">[] | null
   >(null);
@@ -672,16 +678,6 @@ function CommandPaletteInner({
     }
   }, [stableDeps, app, actionManager, setAllCommands, setAppState]);
 
-  // looked up by id so that commands whose label flips with state
-  // (e.g. "Dark mode" ↔ "Light mode") stay the last used one
-  const lastUsed = useMemo(
-    () =>
-      [...(allCommands ?? []), ...libraryCommands].find(
-        (command) => getCommandId(command) === lastUsedId,
-      ) ?? null,
-    [lastUsedId, allCommands, libraryCommands],
-  );
-
   const [commandSearch, setCommandSearch] = useState("");
   const [currentCommand, setCurrentCommand] =
     useState<CommandPaletteItem | null>(null);
@@ -719,6 +715,27 @@ function CommandPaletteInner({
     },
   );
 
+  // The commands offered as "recently used", the most recent first: those
+  // that apply right now (e.g. to the current selection). If none does, the
+  // most recent one alone, which then renders as disabled.
+  //
+  // Looked up by id so that commands whose label flips with state
+  // (e.g. "Dark mode" ↔ "Light mode") are still found.
+  const recentCommands = useMemo(() => {
+    const commands: CommandPaletteItem[] = [
+      ...(allCommands ?? []),
+      ...libraryCommands,
+    ];
+    const remembered = recentIds
+      .map((id) => commands.find((command) => getCommandId(command) === id))
+      .filter((command): command is CommandPaletteItem => !!command);
+    const available = remembered
+      .filter((command) => isCommandAvailable(command))
+      .slice(0, RECENT_COMMANDS_SHOWN);
+
+    return available.length ? available : remembered.slice(0, 1);
+  }, [recentIds, allCommands, libraryCommands, isCommandAvailable]);
+
   const executeCommand = (
     command: CommandPaletteItem,
     event: React.MouseEvent | React.KeyboardEvent | KeyboardEvent,
@@ -733,7 +750,13 @@ function CommandPaletteInner({
           // (e.g. a collaborator deleted the selected element)
           if (isCommandAvailable(command, app.state)) {
             command.perform({ actionManager, event });
-            setLastUsedId(getCommandId(command));
+            const id = getCommandId(command);
+            setRecentIds((ids) =>
+              [id, ...ids.filter((recentId) => recentId !== id)].slice(
+                0,
+                RECENT_COMMANDS_LIMIT,
+              ),
+            );
           }
         } finally {
           requestAnimationFrame(() => {
@@ -759,73 +782,26 @@ function CommandPaletteInner({
       return;
     }
 
-    const matchingCommands = Object.values(commandsByCategory).flat();
-    const shouldConsiderLastUsed =
-      lastUsed && !commandSearch && isCommandAvailable(lastUsed);
-
-    if (event.key === KEYS.ARROW_UP) {
+    if (event.key === KEYS.ARROW_UP || event.key === KEYS.ARROW_DOWN) {
       event.preventDefault();
-      const index = matchingCommands.findIndex((item) =>
+      // in the order they're rendered (the recently used ones aren't
+      // repeated in the categories)
+      const selectableCommands = [
+        ...(commandSearch
+          ? []
+          : recentCommands.filter((command) => isCommandAvailable(command))),
+        ...Object.values(commandsByCategory).flat(),
+      ];
+      const index = selectableCommands.findIndex((item) =>
         isSameCommand(item, currentCommand),
       );
-
-      if (shouldConsiderLastUsed) {
-        if (index === 0) {
-          setCurrentCommand(lastUsed);
-          return;
-        }
-
-        if (currentCommand === lastUsed) {
-          const nextItem = matchingCommands[matchingCommands.length - 1];
-          if (nextItem) {
-            setCurrentCommand(nextItem);
-          }
-          return;
-        }
-      }
-
-      let nextIndex;
-
-      if (index === -1) {
-        nextIndex = matchingCommands.length - 1;
-      } else {
-        nextIndex =
-          index === 0
-            ? matchingCommands.length - 1
-            : (index - 1) % matchingCommands.length;
-      }
-
-      const nextItem = matchingCommands[nextIndex];
-      if (nextItem) {
-        setCurrentCommand(nextItem);
-      }
-
-      return;
-    }
-
-    if (event.key === KEYS.ARROW_DOWN) {
-      event.preventDefault();
-      const index = matchingCommands.findIndex((item) =>
-        isSameCommand(item, currentCommand),
-      );
-
-      if (shouldConsiderLastUsed) {
-        if (!currentCommand || index === matchingCommands.length - 1) {
-          setCurrentCommand(lastUsed);
-          return;
-        }
-
-        if (currentCommand === lastUsed) {
-          const nextItem = matchingCommands[0];
-          if (nextItem) {
-            setCurrentCommand(nextItem);
-          }
-          return;
-        }
-      }
-
-      const nextIndex = (index + 1) % matchingCommands.length;
-      const nextItem = matchingCommands[nextIndex];
+      const nextIndex =
+        event.key === KEYS.ARROW_DOWN
+          ? (index + 1) % selectableCommands.length
+          : index <= 0
+          ? selectableCommands.length - 1
+          : index - 1;
+      const nextItem = selectableCommands[nextIndex];
       if (nextItem) {
         setCurrentCommand(nextItem);
       }
@@ -897,18 +873,20 @@ function CommandPaletteInner({
             .filter((command) => isCommandAvailable(command))
             .sort((a, b) => a.order - b.order);
 
-    const showLastUsed =
-      !commandSearch && lastUsed && isCommandAvailable(lastUsed);
-
     if (!commandSearch) {
+      const availableRecentCommands = recentCommands.filter((command) =>
+        isCommandAvailable(command),
+      );
       setCommandsByCategory(
         getNextCommandsByCategory(
-          showLastUsed
-            ? matchingCommands.filter((command) => command !== lastUsed)
-            : matchingCommands,
+          matchingCommands.filter(
+            (command) => !availableRecentCommands.includes(command),
+          ),
         ),
       );
-      setCurrentCommand(showLastUsed ? lastUsed : matchingCommands[0] || null);
+      setCurrentCommand(
+        availableRecentCommands[0] ?? matchingCommands[0] ?? null,
+      );
       return;
     }
 
@@ -928,7 +906,7 @@ function CommandPaletteInner({
     commandSearch,
     allCommands,
     isCommandAvailable,
-    lastUsed,
+    recentCommands,
     libraryCommands,
   ]);
 
@@ -966,7 +944,7 @@ function CommandPaletteInner({
       )}
 
       <div className="commands">
-        {lastUsed && !commandSearch && (
+        {recentCommands.length > 0 && !commandSearch && (
           <div className="command-category">
             <div className="command-category-title">
               {t("commandPalette.recents")}
@@ -979,15 +957,18 @@ function CommandPaletteInner({
                 {historyCommandIcon}
               </div>
             </div>
-            <CommandItem
-              command={lastUsed}
-              isSelected={isSameCommand(lastUsed, currentCommand)}
-              onClick={(event) => executeCommand(lastUsed, event)}
-              disabled={!isCommandAvailable(lastUsed)}
-              onMouseMove={() => setCurrentCommand(lastUsed)}
-              showShortcut={app.editorInterface.formFactor !== "phone"}
-              appState={uiAppState}
-            />
+            {recentCommands.map((command) => (
+              <CommandItem
+                key={getCommandId(command)}
+                command={command}
+                isSelected={isSameCommand(command, currentCommand)}
+                onClick={(event) => executeCommand(command, event)}
+                disabled={!isCommandAvailable(command)}
+                onMouseMove={() => setCurrentCommand(command)}
+                showShortcut={app.editorInterface.formFactor !== "phone"}
+                appState={uiAppState}
+              />
+            ))}
           </div>
         )}
 

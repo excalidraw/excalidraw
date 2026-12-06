@@ -1,7 +1,12 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
+import {
+  CANVAS_SEARCH_TAB,
+  DEFAULT_SIDEBAR,
+  KEYS,
+  THEME,
+} from "@excalidraw/common";
 
 import { CommandPalette, Excalidraw } from "../index";
 
@@ -353,5 +358,96 @@ describe("command palette", () => {
     fireEvent.click(getCommandItem("Custom command")!);
     await waitFor(() => expect(h.state.openDialog).toBe(null));
     expect(perform).not.toHaveBeenCalled();
+  });
+
+  describe("recently used", () => {
+    const closeCommandPalette = () => {
+      act(() => {
+        API.setAppState({ openDialog: null });
+      });
+    };
+
+    it("offers the most recent commands which apply to the selection", async () => {
+      await render(
+        <Excalidraw handleKeyboardGlobally>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      const rectangle = API.createElement({ type: "rectangle" });
+      API.setElements([rectangle]);
+
+      await openCommandPalette();
+      await runCommand("Toggle grid");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+
+      API.setSelectedElements([rectangle]);
+      await openCommandPalette();
+      await runCommand("Flip horizontal");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+
+      const getSelectedName = () =>
+        document.querySelector(".command-item.item-selected .name")
+          ?.textContent;
+
+      // most recent first, up to three
+      await openCommandPalette();
+      await waitFor(() =>
+        expect(getRecentItems().slice(0, 2)).toEqual([
+          "Flip horizontal",
+          "Toggle grid",
+        ]),
+      );
+      expect(getRecentItems().length).toBeLessThanOrEqual(3);
+      // listed once only
+      expect(
+        getCommandNames().filter((name) => name === "Toggle grid"),
+      ).toHaveLength(1);
+
+      // arrow keys walk through them and wrap around the whole list
+      expect(getSelectedName()).toBe("Flip horizontal");
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      await waitFor(() => expect(getSelectedName()).toBe("Toggle grid"));
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      await waitFor(() =>
+        expect(getSelectedName()).toBe(getCommandNames().at(-1)),
+      );
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+      closeCommandPalette();
+
+      // with nothing selected, only those that still apply
+      API.setSelectedElements([]);
+      await openCommandPalette();
+      await waitFor(() => expect(getRecentItems()[0]).toBe("Toggle grid"));
+      expect(getRecentItems()).not.toContain("Flip horizontal");
+    });
+
+    it("lists the font size commands only for a selection with text", async () => {
+      await render(
+        <Excalidraw>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      const rectangle = API.createElement({ type: "rectangle" });
+      const text = API.createElement({ type: "text" });
+      API.setElements([rectangle, text]);
+      const fontSize = ["Increase font size", "Decrease font size"];
+
+      API.setSelectedElements([rectangle]);
+      await openCommandPalette();
+      await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+      for (const label of fontSize) {
+        expect(getCommandNames()).not.toContain(label);
+      }
+      closeCommandPalette();
+
+      API.setSelectedElements([rectangle, text]);
+      await openCommandPalette();
+      await waitFor(() =>
+        expect(getCommandNames()).toEqual(expect.arrayContaining(fontSize)),
+      );
+    });
   });
 });
