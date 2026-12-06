@@ -33,6 +33,7 @@ import { encodeFilesForUpload } from "./FileManager";
 import { saveFilesToFirebase } from "./firebase";
 
 import type { WS_SUBTYPES } from "../app_constants";
+import type { PointerSample } from "../collab/PointerBatcher";
 
 const BACKEND_V2_GET = import.meta.env.VITE_APP_BACKEND_V2_GET_URL;
 const BACKEND_V2_POST = import.meta.env.VITE_APP_BACKEND_V2_POST_URL;
@@ -72,6 +73,11 @@ export type SocketUpdateDataSource = {
       button: "down" | "up";
       selectedElementIds: AppState["selectedElementIds"];
       username: string;
+      /**
+       * The path since the previous update as `[t, x, y]`, `t` being the
+       * sender's clock in ms. Ends at `pointer`. Missing from older clients.
+       */
+      samples?: PointerSample[];
     };
   };
   USER_VISIBLE_SCENE_BOUNDS: {

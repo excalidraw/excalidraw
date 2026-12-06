@@ -369,6 +369,7 @@ import {
 } from "../viewport";
 import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
+import { RemoteCursors } from "../remoteCursors";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { LassoTrail } from "../lasso";
@@ -477,6 +478,8 @@ import type {
   SidebarTabName,
   KeyboardModifiersObject,
   CollaboratorPointer,
+  CollaboratorPointerUpdate,
+  SocketId,
   ToolType,
   OnUserFollowedPayload,
   UnsubscribeCallback,
@@ -676,6 +679,9 @@ class App extends React.Component<AppProps, AppState> {
 
   drawShape = new AppDrawShape(this);
   laserTrails = new LaserTrails(this);
+  remoteCursors = new RemoteCursors((socketId, points) =>
+    this.laserTrails.addCollabPoints(socketId, points),
+  );
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
   cursorHints = new CursorHints(this);
@@ -767,6 +773,7 @@ class App extends React.Component<AppProps, AppState> {
       setActiveTool: this.setActiveTool,
       setCursor: this.cursor.set,
       resetCursor: this.cursor.reset,
+      updateCollaboratorPointer: this.updateCollaboratorPointer,
       getEditorInterface: () => this.editorInterface,
       updateFrameRendering: this.updateFrameRendering,
       toggleSidebar: this.toggleSidebar,
@@ -3918,6 +3925,7 @@ class App extends React.Component<AppProps, AppState> {
     this.removeEventListeners();
     this.library.destroy();
     this.laserTrails.stop();
+    this.remoteCursors.destroy();
     this.drawShape.stop();
     this.toolDrag.cancel();
     this.eraserTrail.stop();
@@ -4955,11 +4963,25 @@ class App extends React.Component<AppProps, AppState> {
       );
 
       if (collaborators) {
-        this.laserTrails.updateCollabTrails(collaborators);
+        this.remoteCursors.syncCollaborators(collaborators);
+        this.laserTrails.syncCollaborators(collaborators);
         this.setState({ collaborators });
       }
     },
   );
+
+  /**
+   * see {@link ExcalidrawImperativeAPI.updateCollaboratorPointer} for details
+   */
+  public updateCollaboratorPointer = (
+    socketId: SocketId,
+    update: CollaboratorPointerUpdate,
+  ) => {
+    if (this.unmounted) {
+      return;
+    }
+    this.remoteCursors.update(socketId, update);
+  };
 
   /**
    * see {@link ExcalidrawImperativeAPI.setElementRenderOverrides} for details
