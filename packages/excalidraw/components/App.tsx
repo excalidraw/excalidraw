@@ -7197,6 +7197,7 @@ class App extends React.Component<AppProps, AppState> {
     const ellipseArcSideCursor = this.ellipseArc.getSideCursorAt(
       selectedElements,
       scenePointer,
+      event.pointerType,
     );
     if (ellipseArcSideCursor) {
       this.cursor.set(ellipseArcSideCursor);
@@ -7799,6 +7800,7 @@ class App extends React.Component<AppProps, AppState> {
       this.ellipseArc.handleSidePointerDown(
         selectedElements,
         pointerDownState.origin,
+        event.pointerType,
       )
     ) {
       return;

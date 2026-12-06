@@ -28,6 +28,7 @@ import type {
   ExcalidrawEllipseArcElement,
   ExcalidrawEllipseElement,
   NonDeleted,
+  PointerType,
 } from "@excalidraw/element/types";
 
 import {
@@ -46,6 +47,40 @@ const FULL_TURN = Math.PI * 2;
 // the least of a wedge a drag of its side leaves
 const MIN_DRAGGED_SWEEP = Math.PI / 180;
 
+type Size = { width: number; height: number };
+
+/**
+ * The ellipses that have grown to fit their labels in the course of a change
+ * to their arcs (a drag, which the map of the elements as it began stands
+ * for), with the sizes they grew from and to.
+ *
+ * A whole ellipse grows to fit a label, which is in it then. It's not to stay
+ * that large once the same drag has it a wedge again: it's a slice of the
+ * same pie as before.
+ */
+const labelGrowth = new WeakMap<
+  ElementsMap,
+  Map<ExcalidrawElement["id"], { from: Size; to: Size }>
+>();
+
+/**
+ * The ellipse at the size it had before its label grew it in the change, if
+ * that's the size it's still at: anything else to have resized it since (a
+ * collaborator) is what it's left at.
+ */
+const withoutLabelGrowth = <T extends ExcalidrawEllipseElement>(
+  element: T,
+  originalElementsMap: ElementsMap,
+): T => {
+  const growth = labelGrowth.get(originalElementsMap)?.get(element.id);
+
+  return growth &&
+    element.width === growth.to.width &&
+    element.height === growth.to.height
+    ? { ...element, ...growth.from }
+    : element;
+};
+
 /**
  * Sets an ellipse's arc, and has what's attached to the ellipse follow: its
  * label, and the arrows bound to it.
@@ -61,7 +96,8 @@ export const setEllipseArc = (
   originalElementsMap: ElementsMap,
 ) => {
   const { scene } = app;
-  scene.mutateElement(element, { arc });
+  const { width, height } = withoutLabelGrowth(element, originalElementsMap);
+  scene.mutateElement(element, { arc, width, height });
 
   // a wedge's label follows the middle of its arc, and is back inside once
   // the ellipse is whole
@@ -69,6 +105,16 @@ export const setEllipseArc = (
   const boundText = getBoundTextElement(element, elementsMap);
   if (boundText) {
     redrawTextBoundingBox(boundText, element, scene, app.renderEnvironment);
+  }
+  if (element.width !== width || element.height !== height) {
+    const grown = labelGrowth.get(originalElementsMap) ?? new Map();
+    grown.set(element.id, {
+      from: { width, height },
+      to: { width: element.width, height: element.height },
+    });
+    labelGrowth.set(originalElementsMap, grown);
+  } else {
+    labelGrowth.get(originalElementsMap)?.delete(element.id);
   }
 
   // arrows bound to a part of the outline that's now gone move to what's
@@ -115,6 +161,7 @@ export class AppEllipseArc {
   private getSideAt(
     selectedElements: readonly NonDeleted<ExcalidrawElement>[],
     point: Readonly<{ x: number; y: number }>,
+    pointerType: PointerType,
   ): {
     element: NonDeleted<ExcalidrawEllipseArcElement>;
     side: EllipseArcSide;
@@ -127,6 +174,21 @@ export class AppEllipseArc {
       element.locked ||
       app.state.activeTool.type !== "selection" ||
       app.state.viewModeEnabled
+    ) {
+      return null;
+    }
+
+    if (
+      // what a frame clips of the wedge isn't there to drag
+      app.isClippedByFrameAt(point.x, point.y, element) ||
+      // and the selection's handles and border come first, where a side (or
+      // a thin wedge) reaches them
+      app.selectionTool.getTransformHandleAt(
+        selectedElements,
+        point.x,
+        point.y,
+        pointerType,
+      )
     ) {
       return null;
     }
@@ -154,8 +216,9 @@ export class AppEllipseArc {
   public getSideCursorAt = (
     selectedElements: readonly NonDeleted<ExcalidrawElement>[],
     point: Readonly<{ x: number; y: number }>,
+    pointerType: PointerType,
   ): string | null => {
-    const hit = this.getSideAt(selectedElements, point);
+    const hit = this.getSideAt(selectedElements, point, pointerType);
 
     return hit && getEllipseArcSideCursor(hit.element, hit.side);
   };
@@ -167,8 +230,9 @@ export class AppEllipseArc {
   public handleSidePointerDown = (
     selectedElements: readonly NonDeleted<ExcalidrawElement>[],
     origin: Readonly<{ x: number; y: number }>,
+    pointerType: PointerType,
   ): boolean => {
-    const hit = this.getSideAt(selectedElements, origin);
+    const hit = this.getSideAt(selectedElements, origin, pointerType);
     if (!hit) {
       return false;
     }
@@ -202,8 +266,10 @@ export class AppEllipseArc {
         return;
       }
 
+      // (around the ellipse that it's a slice of: a whole ellipse may have
+      // grown, to fit its label)
       const angle = getEllipseArcAngleAt(
-        latestElement,
+        withoutLabelGrowth(latestElement, originalElementsMap),
         viewportCoordsToSceneCoords(event, app.state),
       );
       // (the shorter way around from where the pointer last was)

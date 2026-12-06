@@ -38,6 +38,7 @@ import {
   getBoundTextMaxWidth,
   computeBoundTextPosition,
   getBoundTextAngle,
+  isEllipseArcLabel,
 } from "./textElement";
 import {
   getBoundTextElement,
@@ -1355,7 +1356,9 @@ export const resizeMultipleElements = (
     }, [] as ExcalidrawTextElementWithContainer[]);
 
     boundingBox = getCommonBoundingBox([
-      ...targetElements.map(({ orig }) => orig),
+      ...targetElements
+        .map(({ orig }) => orig)
+        .filter((orig) => !isEllipseArcLabel(orig, originalElementsMap!)),
       ...boundTextElements,
     ]);
   }

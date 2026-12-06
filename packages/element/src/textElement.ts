@@ -508,6 +508,18 @@ export const getContainerCoords = (container: ExcalidrawElement) => {
 };
 
 /**
+ * Whether the element is the label of an ellipse's wedge, which is outside of
+ * the ellipse. It's not a part of what a selection of the wedge is flipped or
+ * resized as: that's the ellipse's box, for the wedge to stay on its pie.
+ */
+export const isEllipseArcLabel = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+) =>
+  isBoundToContainer(element) &&
+  isEllipseArcElement(elementsMap.get(element.containerId));
+
+/**
  * Whether a container is as large as its label needs it to be, at least. Not
  * when the label is outside of it: an arrow's, or a wedge's.
  */

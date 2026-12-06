@@ -292,6 +292,147 @@ describe("ellipse arcs in the editor", () => {
     ).toBeCloseTo(0.2);
   });
 
+  it("flips a labeled wedge in place", () => {
+    const [wedge, label] = convertToExcalidrawElements([
+      {
+        type: "ellipse",
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 200,
+        arc: { start: 0 as Radians, sweep: QUARTER },
+        label: { text: "Apples" },
+      },
+    ]);
+    API.setElements([wedge, label]);
+    API.setSelectedElements([wedge]);
+
+    API.executeAction(actionFlipHorizontal);
+
+    // its label, outside of the ellipse, is no part of what it's flipped in
+    expect(h.elements[0]).toEqual(
+      expect.objectContaining({ x: 0, y: 0, width: 200, height: 200 }),
+    );
+    // (and is on the left of the ellipse now)
+    expect(h.elements[1].x + h.elements[1].width).toBeLessThan(100);
+  });
+
+  it("keeps a wedge's size when it's swept to all of its ellipse and back", () => {
+    // a small slice with a tall label, which the whole ellipse grows to fit
+    const [wedge, label] = convertToExcalidrawElements([
+      {
+        type: "ellipse",
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        arc: { start: 0 as Radians, sweep: QUARTER },
+        label: { text: "A\nlabel\nof\nfive\nlines" },
+      },
+    ]);
+    API.setElements([wedge, label]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+    const moveTo = (halfTurns: number) =>
+      mouse.moveTo(
+        50 + 30 * Math.cos(halfTurns * Math.PI),
+        50 + 30 * Math.sin(halfTurns * Math.PI),
+      );
+
+    // by the side it ends at, all the way around
+    mouse.downAt(50, 80);
+    moveTo(1);
+    moveTo(1.5);
+    moveTo(2.1);
+    expect(h.elements[0].height).toBeGreaterThan(100);
+    moveTo(1.5);
+    moveTo(1);
+    moveTo(0.5);
+    mouse.upAt();
+
+    expect(h.elements[0]).toEqual(
+      expect.objectContaining({ x: 0, y: 0, width: 100, height: 100 }),
+    );
+  });
+
+  it("doesn't drag a wedge by what its frame clips of its side", () => {
+    // the bottom right quarter, of which the frame shows the left half
+    const frame = API.createElement({ type: "frame", width: 150, height: 250 });
+    const wedge = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      frameId: frame.id,
+      arc: { start: 0 as Radians, sweep: QUARTER },
+    });
+    API.setElements([frame, wedge]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    // on the side it starts at, right of the frame
+    mouse.downAt(170, 100);
+    mouse.moveTo(170, 160);
+    mouse.upAt();
+
+    expect((h.elements[1] as ExcalidrawEllipseElement).arc!.start).toBe(0);
+
+    // (which it doesn't once frames aren't set to clip: it's there to see)
+    API.setAppState({
+      frameRendering: { ...h.state.frameRendering, clip: false },
+    });
+    API.setSelectedElements([wedge]);
+    mouse.downAt(170, 100);
+    mouse.moveTo(100, 170);
+    mouse.upAt();
+
+    expect((h.elements[1] as ExcalidrawEllipseElement).arc!.start).toBeCloseTo(
+      QUARTER,
+    );
+  });
+
+  it("leaves a wedge where a collaborator puts it as its side is dragged", () => {
+    const wedge = quarter(0);
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    mouse.downAt(100, 150);
+    mouse.moveTo(60, 150);
+    // (moved and resized from elsewhere, mid-drag)
+    act(() => {
+      h.app.scene.mutateElement(h.elements[0], {
+        x: 60,
+        y: 30,
+        width: 260,
+        height: 180,
+      });
+    });
+    mouse.moveTo(60, 140);
+    mouse.upAt();
+
+    expect(h.elements[0]).toEqual(
+      expect.objectContaining({ x: 60, y: 30, width: 260, height: 180 }),
+    );
+  });
+
+  it("leaves a thin wedge's ellipse to be resized by its border", () => {
+    // 2° of a circle, to the right of its centre: all of it is dragged as
+    // its side is, but for where the selection's border crosses it
+    const wedge = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      arc: { start: -0.0175 as Radians, sweep: 0.035 as Radians },
+    });
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+
+    UI.resize(wedge, "e", [40, 0]);
+
+    expect(h.elements[0].width).toBe(240);
+    expect((h.elements[0] as ExcalidrawEllipseElement).arc!.sweep).toBe(0.035);
+  });
+
   it("unmirrors a wedge when a resize flips a selection and flips it back", () => {
     const wedge = quarter(0);
     const rectangle = API.createElement({ type: "rectangle", x: 300 });
