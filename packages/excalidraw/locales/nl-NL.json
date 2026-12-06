@@ -539,7 +539,7 @@
     "header": "Exporteer afbeelding",
     "label": {
       "withBackground": "Achtergrond",
-      "yourDisplay": "",
+      "yourDisplay": "jouw beeldscherm",
       "onlySelected": "Alleen geselecteerd",
       "darkMode": "Donkere modus",
       "embedScene": "Scène embedden",
@@ -548,7 +548,7 @@
     },
     "tooltip": {
       "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen.",
-      "scaleMatchesDisplay": ""
+      "scaleMatchesDisplay": "Komt overeen met je weergaveschaling ({{percent}}%), zodat het lijkt op je canvas met 100% zoom."
     },
     "title": {
       "exportToPng": "Exporteer naar PNG",
@@ -594,8 +594,8 @@
     "selection": "selectie",
     "pastedAsSingleText": "Geplakt als een enkel tekstelement.",
     "splitIntoTextElements": "Gesplitst in afzonderlijke tekstelementen",
-    "pastedAsTextElements": "",
-    "pasteAsSingleText": "",
+    "pastedAsTextElements": "Geplakt als aparte tekstelementen.",
+    "pasteAsSingleText": "Plakken als een enkel tekstelement",
     "unableToEmbed": "Het insluiten van deze URL is momenteel niet toegestaan. Zet een probleem op GitHub om de URL op de whitelist te zetten",
     "unrecognizedLinkFormat": "De link die u hebt ingesloten komt niet overeen met het verwachte formaat. Probeer de 'embed' string van de bronsite te plakken",
     "elementLinkCopied": "Link gekopieerd naar klembord"
@@ -751,19 +751,19 @@
       "old": "oud"
     },
     "sceneFonts": "In deze scène",
-    "favoriteFonts": "",
+    "favoriteFonts": "Favorieten",
     "availableFonts": "Beschikbare lettertypen",
-    "loadMore": "",
-    "loadingMore": "",
-    "searchForMore": "",
-    "addToFavorites": "",
-    "removeFromFavorites": "",
-    "searchResults": "",
-    "moreResults": "",
-    "didYouMean": "",
+    "loadMore": "Meer lettertypen bekijken",
+    "loadingMore": "Laden…",
+    "searchForMore": "Gebruik zoeken naar meer",
+    "addToFavorites": "Sleep naar favorieten",
+    "removeFromFavorites": "Verwijderen uit favorieten",
+    "searchResults": "Zoekresultaten",
+    "moreResults": "+{{count}} meer, blijf typen voor minder",
+    "didYouMean": "Bedoelde je…",
     "empty": "Geen lettertypes gevonden",
-    "searching": "",
-    "topPicksTip": "",
+    "searching": "Zoeken…",
+    "topPicksTip": "Sleep een lettertype om vast te maken",
     "resetTopPicks": "Standaard topkiezer herstellen"
   },
   "userList": {
