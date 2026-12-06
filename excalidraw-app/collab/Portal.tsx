@@ -200,6 +200,7 @@ class Portal {
   broadcastMouseLocation = (payload: {
     pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
     button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
+    samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
   }) => {
     if (this.socket?.id) {
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
@@ -208,9 +209,12 @@ class Portal {
           socketId: this.socket.id as SocketId,
           pointer: payload.pointer,
           button: payload.button || "up",
+          // older clients overwrite these with whatever we send (even
+          // `undefined`), so they ride along on every update
           selectedElementIds:
             this.collab.excalidrawAPI.getAppState().selectedElementIds,
           username: this.collab.state.username,
+          samples: payload.samples,
         },
       };
 

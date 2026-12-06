@@ -194,6 +194,8 @@ describe("laser tool interactions", () => {
 
     act(() => {
       h.app.updateScene({ collaborators });
+      // the trail is traced as the remote cursor plays back
+      h.app.remoteCursors.frame(performance.now() + 1000);
     });
 
     expect(svgLayer.querySelectorAll("path")).toHaveLength(1);
