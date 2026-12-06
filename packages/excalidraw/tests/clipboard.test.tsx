@@ -1240,6 +1240,116 @@ describe("paste routing", () => {
     });
   });
 
+  it.each([
+    "https://www.desmos.com/calculator",
+    "https://www.desmos.com/calculator/zukjgk9iry",
+    "https://www.desmos.com/3d/vg0fyyu9yh",
+  ])("should paste a Desmos link as an embeddable: %s", async (url) => {
+    pasteWithCtrlCmdV(url);
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "embeddable",
+          link: url,
+          width: 800,
+          height: 500,
+        }),
+      ]);
+    });
+  });
+
+  it("should paste Desmos iframe embed code as an embeddable", async () => {
+    pasteWithCtrlCmdV(
+      `<iframe src="https://www.desmos.com/calculator/zukjgk9iry?embed" width="500" height="500" style="border: 1px solid #ccc" frameborder=0></iframe>`,
+    );
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "embeddable",
+          link: "https://www.desmos.com/calculator/zukjgk9iry?embed",
+        }),
+      ]);
+    });
+  });
+
+  it.each([
+    "https://desmos.com.evil.com/calculator",
+    "https://user:secret@www.desmos.com/calculator",
+    "https://:secret@www.desmos.com/3d/vg0fyyu9yh",
+    "ftp://www.desmos.com/calculator",
+    "file://desmos.com/calculator",
+  ])(
+    "should not paste a rejected Desmos link as an embeddable: %s",
+    async (url) => {
+      pasteWithCtrlCmdV(url);
+      await waitFor(() => {
+        expect(h.elements.length).toBeGreaterThan(0);
+      });
+      expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
+    },
+  );
+
+  it("should not paste Desmos embed code with credentials as an embeddable", async () => {
+    pasteWithCtrlCmdV(
+      `<iframe src="https://user:secret@www.desmos.com/calculator/zukjgk9iry?embed" width="500" height="500"></iframe>`,
+    );
+    await waitFor(() => {
+      expect(h.elements.length).toBeGreaterThan(0);
+    });
+    expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
+  });
+
+  it.each([
+    "https://user:secret@www.desmos.com/calculator",
+    "ftp://www.desmos.com/calculator",
+    "file://desmos.com/calculator",
+    "https://www.desmos.com/api/v1.11/docs/index.html",
+    "https://user:secret@www.desmos.com./calculator",
+    "https://www.desmos.com./api/v1.11/docs/index.html",
+  ])(
+    "should not paste an invalid Desmos link as an embeddable even if the host app's validateEmbeddable allows it: %s",
+    async (url) => {
+      unmountComponent();
+      await render(
+        <Excalidraw
+          autoFocus={true}
+          handleKeyboardGlobally={true}
+          validateEmbeddable={() => true}
+        />,
+      );
+
+      pasteWithCtrlCmdV(url);
+      await waitFor(() => {
+        expect(h.elements.length).toBeGreaterThan(0);
+      });
+      expect(h.elements.some((el) => el.type === "embeddable")).toBe(false);
+    },
+  );
+
+  it("should paste a trailing-dot Desmos link the host app allows as a Desmos embed", async () => {
+    unmountComponent();
+    await render(
+      <Excalidraw
+        autoFocus={true}
+        handleKeyboardGlobally={true}
+        validateEmbeddable={() => true}
+      />,
+    );
+
+    pasteWithCtrlCmdV("https://www.desmos.com./calculator");
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "embeddable",
+          link: "https://www.desmos.com./calculator",
+          // the Desmos intrinsic size, not the generic embed's
+          width: 800,
+          height: 500,
+        }),
+      ]);
+    });
+  });
+
   it("should leave a paste to the host when its onPaste returns false", async () => {
     unmountComponent();
     const onPaste = vi.fn(() => false);
