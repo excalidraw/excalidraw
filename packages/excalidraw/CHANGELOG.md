@@ -116,7 +116,7 @@ Breaking. `exportToCanvas`, `exportToBlob` and `exportToSvg` (in both `@excalidr
 
 ## Excalidraw API
 
-### `updateCollaboratorPointer`: smooth remote cursors without re-rendering (2026-12-06)
+### `updateCollaboratorPointer`: smooth remote cursors without re-rendering (2026-12-06) [#12878](https://github.com/excalidraw/excalidraw/pull/12878)
 
 - New `excalidrawAPI.updateCollaboratorPointer(socketId, { pointer, button, samples? })` moves a collaborator's cursor without re-rendering the editor. `samples` is the path the pointer took since the previous update, oldest first, as `{ t, x, y }` in scene coordinates, with `t` in ms on the sender's own clock: the cursor then replays that path a moment behind the sender, however irregularly the updates arrive, and comes to rest exactly on the last position. The collaborator must also be in `appState.collaborators`. New types: `CollaboratorPointerSample`, `CollaboratorPointerUpdate`.
 - Pointers set on collaborators (`Collaborator.pointer`, via `updateScene({ collaborators })`) keep working, and are now interpolated between updates too. The cursor and a collaborator's laser trail are drawn as the pointer is played back, so they follow an update by a few tens of ms rather than jumping to it.
