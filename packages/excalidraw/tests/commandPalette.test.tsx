@@ -1,7 +1,12 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR, THEME } from "@excalidraw/common";
+import {
+  CANVAS_SEARCH_TAB,
+  DEFAULT_SIDEBAR,
+  KEYS,
+  THEME,
+} from "@excalidraw/common";
 
 import { CommandPalette, Excalidraw } from "../index";
 
@@ -78,7 +83,7 @@ describe("command palette", () => {
     await waitFor(() => expect(h.state.theme).toBe(THEME.DARK));
 
     await openCommandPalette();
-    await waitFor(() => expect(getRecentItems()).toEqual(["Light mode"]));
+    await waitFor(() => expect(getRecentItems()[0]).toBe("Light mode"));
   });
 
   it("opens the library when another sidebar tab is open", async () => {
@@ -353,5 +358,194 @@ describe("command palette", () => {
     fireEvent.click(getCommandItem("Custom command")!);
     await waitFor(() => expect(h.state.openDialog).toBe(null));
     expect(perform).not.toHaveBeenCalled();
+  });
+
+  describe("recently used", () => {
+    const closeCommandPalette = () => {
+      act(() => {
+        API.setAppState({ openDialog: null });
+      });
+    };
+
+    it("offers the most recent commands which apply to the selection", async () => {
+      await render(
+        <Excalidraw handleKeyboardGlobally>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      const rectangle = API.createElement({ type: "rectangle" });
+      API.setElements([rectangle]);
+
+      await openCommandPalette();
+      await runCommand("Toggle grid");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+
+      API.setSelectedElements([rectangle]);
+      await openCommandPalette();
+      await runCommand("Flip horizontal");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+
+      const getSelectedName = () =>
+        document.querySelector(".command-item.item-selected .name")
+          ?.textContent;
+
+      // most recent first, up to three
+      await openCommandPalette();
+      await waitFor(() =>
+        expect(getRecentItems().slice(0, 2)).toEqual([
+          "Flip horizontal",
+          "Toggle grid",
+        ]),
+      );
+      expect(getRecentItems().length).toBeLessThanOrEqual(3);
+      // listed once only
+      expect(
+        getCommandNames().filter((name) => name === "Toggle grid"),
+      ).toHaveLength(1);
+
+      // arrow keys walk through them and wrap around the whole list
+      expect(getSelectedName()).toBe("Flip horizontal");
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      await waitFor(() => expect(getSelectedName()).toBe("Toggle grid"));
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      await waitFor(() =>
+        expect(getSelectedName()).toBe(getCommandNames().at(-1)),
+      );
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+      closeCommandPalette();
+
+      // with nothing selected, only those that still apply
+      API.setSelectedElements([]);
+      await openCommandPalette();
+      await waitFor(() => expect(getRecentItems()[0]).toBe("Toggle grid"));
+      expect(getRecentItems()).not.toContain("Flip horizontal");
+    });
+
+    it("follows a selection change while open", async () => {
+      await render(
+        <Excalidraw handleKeyboardGlobally>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      const rectangle = API.createElement({ type: "rectangle" });
+      API.setElements([rectangle]);
+
+      await openCommandPalette();
+      await runCommand("Zen mode");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+      expect(h.state.zenModeEnabled).toBe(true);
+
+      API.setSelectedElements([rectangle]);
+      await openCommandPalette();
+      await runCommand("Flip horizontal");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+
+      const getSelectedName = () =>
+        document.querySelector(".command-item.item-selected .name")
+          ?.textContent;
+
+      const zoomToFitEnlarge = "Zoom to fit all elements (enlarge)";
+
+      await openCommandPalette();
+      await waitFor(() => expect(getSelectedName()).toBe("Flip horizontal"));
+      expect(getCommandNames()).toContain("Zoom to selection");
+      expect(getCommandNames()).not.toContain(zoomToFitEnlarge);
+
+      // e.g. a collaborator deleted the selected element
+      API.setSelectedElements([]);
+      await waitFor(() => expect(getRecentItems()[0]).toBe("Zen mode"));
+      expect(getRecentItems()).not.toContain("Flip horizontal");
+      expect(getSelectedName()).toBe("Zen mode");
+      expect(getCommandNames()).not.toContain("Zoom to selection");
+      expect(getCommandNames()).toContain(zoomToFitEnlarge);
+
+      Keyboard.keyPress(KEYS.ENTER);
+      await waitFor(() => expect(h.state.zenModeEnabled).toBe(false));
+    });
+
+    it("stays on a recently used library item when the scene changes", async () => {
+      await render(
+        <Excalidraw
+          handleKeyboardGlobally
+          initialData={{
+            libraryItems: [
+              {
+                id: "libraryItem_id0",
+                status: "unpublished",
+                elements: [API.createElement({ type: "rectangle" })],
+                created: 0,
+                name: "Sprocket",
+              },
+            ],
+          }}
+        >
+          <CommandPalette />
+        </Excalidraw>,
+      );
+
+      await openCommandPalette();
+      fireEvent.change(
+        document.querySelector(".command-palette-dialog input")!,
+        { target: { value: "sprocket" } },
+      );
+      await runCommand("Sprocket");
+      await waitFor(() => expect(h.elements.length).toBe(1));
+      await openCommandPalette();
+      await runCommand("Toggle grid");
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+      const { gridModeEnabled } = h.state;
+
+      const getSelectedName = () =>
+        document.querySelector(".command-item.item-selected .name")
+          ?.textContent;
+
+      await openCommandPalette();
+      await waitFor(() =>
+        expect(getRecentItems().slice(0, 2)).toEqual([
+          "Toggle grid",
+          "Sprocket",
+        ]),
+      );
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      await waitFor(() => expect(getSelectedName()).toBe("Sprocket"));
+
+      // e.g. a collaborator added an element
+      API.setElements([...h.elements, API.createElement({ type: "ellipse" })]);
+      await waitFor(() => expect(h.elements.length).toBe(2));
+      expect(getSelectedName()).toBe("Sprocket");
+
+      Keyboard.keyPress(KEYS.ENTER);
+      await waitFor(() => expect(h.elements.length).toBe(3));
+      expect(h.state.gridModeEnabled).toBe(gridModeEnabled);
+    });
+
+    it("lists the font size commands only for a selection with text", async () => {
+      await render(
+        <Excalidraw>
+          <CommandPalette />
+        </Excalidraw>,
+      );
+      const rectangle = API.createElement({ type: "rectangle" });
+      const text = API.createElement({ type: "text" });
+      API.setElements([rectangle, text]);
+      const fontSize = ["Increase font size", "Decrease font size"];
+
+      API.setSelectedElements([rectangle]);
+      await openCommandPalette();
+      await waitFor(() => expect(getCommandNames()).toContain("Copy"));
+      for (const label of fontSize) {
+        expect(getCommandNames()).not.toContain(label);
+      }
+      closeCommandPalette();
+
+      API.setSelectedElements([rectangle, text]);
+      await openCommandPalette();
+      await waitFor(() =>
+        expect(getCommandNames()).toEqual(expect.arrayContaining(fontSize)),
+      );
+    });
   });
 });
