@@ -74,7 +74,9 @@ const distributeSelectedElements = (
 export const distributeHorizontally = register({
   name: "distributeHorizontally",
   label: "labels.distributeHorizontally",
+  icon: DistributeHorizontallyIcon,
   trackEvent: { category: "element" },
+  predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
     return {
       appState,
@@ -105,7 +107,9 @@ export const distributeHorizontally = register({
 export const distributeVertically = register({
   name: "distributeVertically",
   label: "labels.distributeVertically",
+  icon: DistributeVerticallyIcon,
   trackEvent: { category: "element" },
+  predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
     return {
       appState,
