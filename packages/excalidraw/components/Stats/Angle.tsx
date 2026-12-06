@@ -33,6 +33,7 @@ const handleDegreeChange: DragInputCallbackType<AngleProps["property"]> = ({
   originalElements,
   shouldChangeByStepSize,
   nextValue,
+  setInputValue,
   scene,
   app,
 }) => {
@@ -45,7 +46,10 @@ const handleDegreeChange: DragInputCallbackType<AngleProps["property"]> = ({
     }
 
     if (nextValue !== undefined) {
-      const nextAngle = degreesToRadians(nextValue as Degrees);
+      // wrap into [0, 360) like dragging does
+      const nextAngleInDegrees = (((nextValue % 360) + 360) % 360) as Degrees;
+      const nextAngle = degreesToRadians(nextAngleInDegrees);
+      setInputValue(nextAngleInDegrees);
       scene.mutateElement(latestElement, {
         angle: nextAngle,
       });
