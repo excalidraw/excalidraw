@@ -153,6 +153,7 @@ export const FONT_FAMILY = {
   "Comic Shanns": 8,
   "Liberation Sans": 9,
   Assistant: 10,
+  "LXGW WenKai": 11,
 };
 
 /** separates the provider id from the family name, i.e. "google:Roboto" */
