@@ -284,8 +284,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.onOfflineStatusChange.cancel();
     window.removeEventListener(EVENT.BEFORE_UNLOAD, this.beforeUnload);
     window.removeEventListener(EVENT.UNLOAD, this.onUnload);
-    window.removeEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
-    window.removeEventListener(
+    document.removeEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
+    document.removeEventListener(
       EVENT.VISIBILITY_CHANGE,
       this.onVisibilityChange,
     );
@@ -493,6 +493,23 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   };
 
+  private decryptQueue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Decrypts messages in the order they arrived. Decrypting takes a varying
+   * amount of time, and pointer updates sent together (the path up to a
+   * click, then the click) only make sense in order.
+   */
+  private decryptInOrder = (
+    ...args: Parameters<Collab["decryptPayload"]>
+  ): ReturnType<Collab["decryptPayload"]> => {
+    const decrypted = this.decryptQueue.then(() =>
+      this.decryptPayload(...args),
+    );
+    this.decryptQueue = decrypted;
+    return decrypted;
+  };
+
   private fallbackInitializationHandler: null | (() => any) = null;
 
   startCollaboration = async (
@@ -616,7 +633,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           return;
         }
 
-        const decryptedData = await this.decryptPayload(
+        const decryptedData = await this.decryptInOrder(
           iv,
           encryptedData,
           this.portal.roomKey,
@@ -669,7 +686,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
               !isShallowEqual(
                 collaborator.selectedElementIds ?? {},
                 selectedElementIds ?? {},
-              )
+              ) ||
+              this.editorLostCollaborators()
             ) {
               this.updateCollaborator(socketId, {
                 selectedElementIds,
@@ -726,7 +744,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             if (
               !collaborator ||
               collaborator.userState !== userState ||
-              collaborator.username !== username
+              collaborator.username !== username ||
+              this.editorLostCollaborators()
             ) {
               this.updateCollaborator(socketId, {
                 userState,
@@ -746,6 +765,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.portal.socket.on("first-in-room", async () => {
       if (this.portal.socket) {
         this.portal.socket.off("first-in-room");
+      }
+      // The server says this again to a client that reconnects after
+      // everyone else left. The scene is here already: loading it would
+      // first empty it, along with what wasn't saved yet.
+      if (this.portal.socketInitialized) {
+        return;
       }
       const sceneData = await this.initializeRoom({
         fetchScene: true,
@@ -990,6 +1015,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       this.setUserToFollow(null);
     }
   }
+
+  /**
+   * Whether the editor no longer has the collaborators it was given.
+   * Resetting the scene or clearing the canvas empties them.
+   */
+  private editorLostCollaborators = () =>
+    this.excalidrawAPI.getAppState().collaborators !== this.collaborators;
 
   updateCollaborator = (socketId: SocketId, updates: Partial<Collaborator>) => {
     const isCurrentUser = socketId === this.portal.socket?.id;

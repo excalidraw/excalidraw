@@ -101,8 +101,16 @@ const SNAP_DISTANCE = 600;
 const CATCH_UP_TIME = 250;
 /** Time constant for easing a leading playhead back to its target. */
 const SLOW_DOWN_TIME = 100;
-/** A clock estimate further off than this is reset, not smoothed. */
+/**
+ * An update this far off the sender's clock as known so far comes from a
+ * different clock (the sender reloaded, say), not from a slow network.
+ */
 const CLOCK_RESET_DISTANCE = 2000;
+/**
+ * How fast the sender's clock and the local one are assumed to drift apart
+ * at most, in ms per ms. Well above what real clocks do.
+ */
+const MAX_CLOCK_DRIFT = 0.0005;
 
 /**
  * Plays back one collaborator's pointer slightly in the past so every
@@ -113,6 +121,8 @@ export class RemoteCursorTimeline {
   private samples: TimelineSample[] = [];
   /** sender clock minus local clock, as seen by the fastest update */
   private clockOffset: number | null = null;
+  /** local time `clockOffset` was last measured at */
+  private measuredAt = 0;
   /** how far behind the newest sample playback has to stay to not stall */
   private requiredDelay: number;
   /** sender-clock time being displayed */
@@ -169,11 +179,6 @@ export class RemoteCursorTimeline {
     this.renderCursor = pointer.renderCursor !== false;
     this.laserColor = pointer.laserColor;
 
-    const shownBefore =
-      this.playhead !== null && this.samples.length
-        ? this.positionAt(this.playhead)
-        : null;
-
     const incoming: CollaboratorPointerSample[] =
       this.source === "samples" && update.samples?.length
         ? [...update.samples]
@@ -183,6 +188,21 @@ export class RemoteCursorTimeline {
     if (last.x !== pointer.x || last.y !== pointer.y) {
       incoming.push({ t: last.t, x: pointer.x, y: pointer.y });
     }
+
+    if (
+      this.clockOffset !== null &&
+      Math.abs(last.t - now - this.clockOffset) > CLOCK_RESET_DISTANCE
+    ) {
+      // The sender's clock restarted (it reloaded and kept its id, say).
+      // What was recorded on the old clock can't be ordered against this,
+      // and would otherwise make every new sample look out of date.
+      this.reset();
+    }
+
+    const shownBefore =
+      this.playhead !== null && this.samples.length
+        ? this.positionAt(this.playhead)
+        : null;
 
     const prevNewest = this.newest;
     const prevNewestTime = prevNewest?.t ?? -Infinity;
@@ -224,6 +244,17 @@ export class RemoteCursorTimeline {
 
   private get newest(): TimelineSample | undefined {
     return this.samples[this.samples.length - 1];
+  }
+
+  /** Forgets the path and the sender's clock. The measured cadence stays. */
+  private reset() {
+    this.samples = [];
+    this.clockOffset = null;
+    this.playhead = null;
+    this.lastFrameTime = null;
+    this.wasResting = true;
+    this.correction = { x: 0, y: 0 };
+    this.playedUntil = -Infinity;
   }
 
   private append(
@@ -268,23 +299,32 @@ export class RemoteCursorTimeline {
   ) {
     const offset = newestTime - now;
 
-    if (
-      this.clockOffset === null ||
-      Math.abs(offset - this.clockOffset) > CLOCK_RESET_DISTANCE
-    ) {
+    if (this.clockOffset === null) {
       this.clockOffset = offset;
       this.playhead = null;
-    } else if (offset > this.clockOffset) {
-      // the fastest update so far defines the clock offset
-      this.clockOffset = offset;
+    } else {
+      // The fastest update defines the clock offset. Two clocks drift apart
+      // over time though, so a past fastest update is let go of slowly:
+      // held on to, it would make a sender whose clock runs slower look
+      // later and later.
+      this.clockOffset = Math.max(
+        offset,
+        this.clockOffset - (now - this.measuredAt) * MAX_CLOCK_DRIFT,
+      );
     }
+    this.measuredAt = now;
 
     // While the pointer keeps moving, the playhead must still be short of
     // the previous newest sample when this update arrives. How far the
     // sender's clock had run past that sample is the delay that was needed
     // (update interval + network jitter).
     if (prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
-      const required = now + this.clockOffset - prevNewest.t;
+      // more than playback ever waits is no use, and would take long to
+      // shrink back from
+      const required = Math.min(
+        now + this.clockOffset - prevNewest.t,
+        MAX_PLAYBACK_DELAY,
+      );
       // grow at once so the cursor doesn't stall again, shrink slowly
       this.requiredDelay =
         required > this.requiredDelay
@@ -611,6 +651,11 @@ const velocity = (
  */
 export class RemoteCursors {
   private timelines = new Map<SocketId, RemoteCursorTimeline>();
+  /**
+   * Collaborators whose pointer comes through `update()`. A pointer set on
+   * their `Collaborator` is not played back.
+   */
+  private direct = new Set<SocketId>();
   /** last pointer seen per collaborator on the legacy `collaborators` path */
   private legacyPointers = new Map<
     SocketId,
@@ -631,12 +676,16 @@ export class RemoteCursors {
     update: CollaboratorPointerUpdate,
     now = performance.now(),
   ) => {
+    // without the sender's timestamps (an older client, say) there is no
+    // telling how the pointer was moving, so nothing to predict from
+    const source = update.samples?.length ? "samples" : "legacy";
     let timeline = this.timelines.get(socketId);
-    if (!timeline || timeline.source !== "samples") {
-      timeline = new RemoteCursorTimeline("samples");
+    if (!timeline || timeline.source !== source) {
+      timeline = new RemoteCursorTimeline(source);
       this.timelines.set(socketId, timeline);
-      this.legacyPointers.delete(socketId);
     }
+    this.direct.add(socketId);
+    this.legacyPointers.delete(socketId);
     timeline.push(update, now);
     this.notify();
   };
@@ -656,18 +705,16 @@ export class RemoteCursors {
       if (!collaborators.has(socketId)) {
         this.timelines.delete(socketId);
         this.legacyPointers.delete(socketId);
+        this.direct.delete(socketId);
         changed = true;
       }
     }
 
     for (const [socketId, collaborator] of collaborators) {
-      if (collaborator.isCurrentUser) {
+      if (this.direct.has(socketId)) {
         continue;
       }
       const timeline = this.timelines.get(socketId);
-      if (timeline?.source === "samples") {
-        continue;
-      }
 
       const { pointer, button } = collaborator;
       if (!pointer) {
@@ -746,6 +793,7 @@ export class RemoteCursors {
     this.listeners.clear();
     this.timelines.clear();
     this.legacyPointers.clear();
+    this.direct.clear();
   }
 
   private notify() {

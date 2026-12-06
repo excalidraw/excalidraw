@@ -27,6 +27,8 @@ class Portal {
   roomId: string | null = null;
   roomKey: string | null = null;
   broadcastedElementVersions: Map<string, number> = new Map();
+  /** the previous pointer update, once it's sent or failed to be */
+  private pointerBroadcast: Promise<unknown> = Promise.resolve();
 
   constructor(collab: TCollabClass) {
     this.collab = collab;
@@ -218,10 +220,17 @@ class Portal {
         },
       };
 
-      return this._broadcastSocketData(
-        data as SocketUpdateData,
-        true, // volatile
+      // Encrypting takes a varying amount of time, and two updates can be
+      // sent together (the path up to a click, then the click): wait for
+      // the previous one so they leave in order.
+      const sent = this.pointerBroadcast.then(() =>
+        this._broadcastSocketData(
+          data as SocketUpdateData,
+          true, // volatile
+        ),
       );
+      this.pointerBroadcast = sent.catch(() => {});
+      return sent;
     }
   };
 

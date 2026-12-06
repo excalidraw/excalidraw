@@ -140,6 +140,56 @@ describe("PointerBatcher", () => {
     expect(sent).toHaveLength(count);
   });
 
+  describe("when the thread is too busy to run timers on time", () => {
+    let clock = 0;
+
+    beforeEach(() => {
+      clock = 0;
+      batcher = new PointerBatcher(
+        (batch) => sent.push(batch),
+        () => clock,
+      );
+    });
+
+    it("lets a waiting pointer move go before marking a stop", () => {
+      batcher.push(at(0), "up");
+      // a 60ms frame: the stop timer was due at 40, and runs just before
+      // the pointer move that waited behind the same frame
+      clock = 60;
+      advance(POINTER_STOP_DELAY);
+      batcher.push(at(10), "up");
+
+      expect(sent.flatMap((batch) => batch.samples)).toEqual([
+        { t: 0, x: 0, y: 0 },
+        { t: 60, x: 10, y: 0 },
+      ]);
+
+      // no move follows this time: the pointer did stop
+      clock = 100;
+      advance(POINTER_STOP_DELAY);
+      expect(sent.flatMap((batch) => batch.samples)).toEqual([
+        { t: 0, x: 0, y: 0 },
+        { t: 60, x: 10, y: 0 },
+        { t: 100, x: 10, y: 0 },
+      ]);
+    });
+
+    it("still marks the stop when no move was waiting", () => {
+      batcher.push(at(0), "up");
+      clock = 60;
+      advance(POINTER_STOP_DELAY);
+      expect(sent).toHaveLength(1);
+
+      // even if the thread stays busy
+      clock = 200;
+      advance(POINTER_STOP_DELAY);
+      expect(sent.flatMap((batch) => batch.samples)).toEqual([
+        { t: 0, x: 0, y: 0 },
+        { t: 200, x: 0, y: 0 },
+      ]);
+    });
+  });
+
   it("sends pending samples and the stop at once on stop()", () => {
     batcher.push(at(0), "up");
     advance(20);

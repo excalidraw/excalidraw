@@ -16,6 +16,13 @@ export const POINTER_FLUSH_INTERVAL = 50;
  */
 export const POINTER_STOP_DELAY = 40;
 /**
+ * A stop timer running this late means the thread was busy, and a pointer
+ * move may be waiting behind it.
+ */
+const STOP_TIMER_TOLERANCE = 5;
+/** How long a late stop timer waits for that pointer move: over a frame. */
+const STOP_RECHECK_DELAY = 20;
+/**
  * Samples are kept at least this far apart: on high refresh rate screens
  * pointer moves come more often, and a closer one replaces the newest sample
  * instead of adding one.
@@ -62,6 +69,8 @@ export class PointerBatcher {
   private lastFlushTime = -Infinity;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
+  /** when `stopTimer` is meant to run */
+  private stopDue = 0;
   private stopped = true;
 
   /**
@@ -98,10 +107,7 @@ export class PointerBatcher {
     this.lastPointer = pointer;
     this.button = button;
     this.stopped = false;
-    if (this.stopTimer !== null) {
-      clearTimeout(this.stopTimer);
-    }
-    this.stopTimer = setTimeout(this.markStopped, POINTER_STOP_DELAY);
+    this.armStopTimer(POINTER_STOP_DELAY, true);
 
     // never reuse a timestamp the receiver has already seen
     const t =
@@ -163,16 +169,36 @@ export class PointerBatcher {
    * will throttle them.
    */
   stop() {
-    if (this.stopTimer !== null) {
-      clearTimeout(this.stopTimer);
-    }
+    this.clearStopTimer();
     this.markStopped();
     // nothing to mark (already stopped): still send what's pending
     this.flush();
   }
 
-  private markStopped = () => {
-    this.stopTimer = null;
+  private clearStopTimer() {
+    if (this.stopTimer !== null) {
+      clearTimeout(this.stopTimer);
+      this.stopTimer = null;
+    }
+  }
+
+  private armStopTimer(delay: number, mayRecheck: boolean) {
+    this.clearStopTimer();
+    this.stopDue = this.now() + delay;
+    this.stopTimer = setTimeout(() => {
+      this.stopTimer = null;
+      if (mayRecheck && this.now() - this.stopDue > STOP_TIMER_TOLERANCE) {
+        // The thread was too busy to run this on time, so a pointer move
+        // may be waiting for its turn too. It goes first: a stop marked
+        // between two moves makes remote cursors rest, then jump.
+        this.armStopTimer(STOP_RECHECK_DELAY, false);
+        return;
+      }
+      this.markStopped();
+    }, delay);
+  }
+
+  private markStopped() {
     const last = this.samples[this.samples.length - 1] ?? this.lastSent?.sample;
     if (this.stopped || !this.lastPointer || !last) {
       return;
@@ -187,7 +213,7 @@ export class PointerBatcher {
       y: last.y,
     });
     this.flush();
-  };
+  }
 
   /** Drops what wasn't sent yet and forgets the pointer, without sending. */
   reset() {
@@ -195,10 +221,7 @@ export class PointerBatcher {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    if (this.stopTimer !== null) {
-      clearTimeout(this.stopTimer);
-      this.stopTimer = null;
-    }
+    this.clearStopTimer();
     this.stopped = true;
     this.lastPointer = null;
     this.samples = [];

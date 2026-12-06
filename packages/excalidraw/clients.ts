@@ -79,7 +79,7 @@ export const renderRemoteCursors = ({
 
   for (const [socketId, cursor] of cursors) {
     const collaborator = appState.collaborators.get(socketId);
-    if (!collaborator || collaborator.isCurrentUser || !cursor.renderCursor) {
+    if (!collaborator || !cursor.renderCursor) {
       continue;
     }
 

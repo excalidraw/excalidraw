@@ -103,7 +103,10 @@ export class LaserTrails implements Trail {
    */
   addCollabPoints(socketId: SocketId, points: RemotePointerPlaybackPoint[]) {
     const container = this.container;
-    if (!container) {
+    const collaborator = this.app.state.collaborators.get(socketId);
+    // the current user's own laser is `localTrail`, and someone who isn't
+    // a collaborator (yet) has no cursor either
+    if (!container || !collaborator || collaborator.isCurrentUser) {
       return;
     }
 

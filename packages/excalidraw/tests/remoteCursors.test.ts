@@ -427,6 +427,106 @@ describe("RemoteCursorTimeline", () => {
     const { cursor } = timeline.frame(600_000 + 10_000);
     expect(cursor!.x).toBe(599_984);
   });
+
+  it("follows a sender whose clock restarted", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    // an hour into the sender's session
+    for (let i = 0; i <= 10; i++) {
+      const t = 3_600_000 + i * 50;
+      timeline.push(
+        {
+          pointer: pointerAt(i * 10, 0),
+          button: "up",
+          samples: [{ t, x: i * 10, y: 0 }],
+        },
+        i * 50 + 40,
+      );
+      timeline.frame(i * 50 + 40);
+    }
+    expect(timeline.frame(2000).cursor!.x).toBe(100);
+
+    // the sender reloads and keeps its id: its clock starts over
+    for (let i = 0; i <= 10; i++) {
+      const t = 200 + i * 50;
+      timeline.push(
+        {
+          pointer: pointerAt(500 + i * 10, 0),
+          button: "up",
+          samples: [{ t, x: 500 + i * 10, y: 0 }],
+        },
+        5000 + i * 50 + 40,
+      );
+      timeline.frame(5000 + i * 50 + 40);
+    }
+    expect(timeline.frame(8000)).toMatchObject({
+      cursor: { x: 600 },
+      moving: false,
+    });
+  });
+
+  it("keeps up with a sender whose clock runs slower", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    // 200ppm slower: 720ms behind after an hour
+    const senderTime = (local: number) => 100_000 + local * (1 - 200e-6);
+
+    // a second of movement every minute, for an hour
+    for (let minute = 0; minute < 60; minute++) {
+      for (let i = 0; i <= 20; i++) {
+        const sent = minute * 60_000 + i * 50;
+        const t = senderTime(sent);
+        const x = minute * 1000 + i * 50;
+        timeline.push(
+          {
+            pointer: pointerAt(x, 0),
+            button: "up",
+            samples: [
+              { t: t - 32, x: x - 32, y: 0 },
+              { t: t - 16, x: x - 16, y: 0 },
+              { t, x, y: 0 },
+            ],
+          },
+          sent + 50,
+        );
+        for (let f = 0; f < 3; f++) {
+          timeline.frame(sent + 50 + f * 16);
+        }
+      }
+    }
+
+    // still playing as close behind the sender as in the first minute
+    expect(timeline.playbackDelay).toBeLessThan(95);
+    expect(timeline.frame(60 * 60_000).cursor!.x).toBe(60_000);
+  });
+
+  it("recovers quickly after updates were held up", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const push = (sent: number, arrival: number) =>
+      timeline.push(
+        {
+          pointer: pointerAt(sent, 0),
+          button: "up",
+          samples: [{ t: 100_000 + sent, x: sent, y: 0 }],
+        },
+        arrival,
+      );
+
+    for (let sent = 0; sent < 1000; sent += 50) {
+      push(sent, sent + 50);
+      timeline.frame(sent + 50);
+    }
+    // the network stalls for 1.5s, then delivers everything at once
+    for (let sent = 1000; sent < 2500; sent += 50) {
+      push(sent, 2550);
+    }
+    timeline.frame(2550);
+    // back to normal for two seconds
+    for (let sent = 2500; sent < 4500; sent += 50) {
+      push(sent, sent + 50);
+      timeline.frame(sent + 50);
+    }
+
+    expect(timeline.playbackDelay).toBeLessThan(300);
+  });
 });
 
 describe("RemoteCursors", () => {
@@ -494,7 +594,7 @@ describe("RemoteCursors", () => {
     });
   });
 
-  it("doesn't draw the current user's own pointer", () => {
+  it("plays back a pointer set on the current user's own entry too", () => {
     const cursors = new RemoteCursors();
     cursors.syncCollaborators(
       new Map([
@@ -505,6 +605,52 @@ describe("RemoteCursors", () => {
       ]),
       0,
     );
-    expect(cursors.frame(1000).cursors.size).toBe(0);
+    expect(cursors.frame(1000).cursors.get(alice)).toMatchObject({
+      x: 10,
+      y: 20,
+    });
+  });
+
+  it("doesn't run past the stop of a sender that sends no samples", () => {
+    const cursors = new RemoteCursors();
+    cursors.syncCollaborators(new Map([[alice, {}]]));
+
+    // an older client: a position every 33ms, no timestamps, no stop marker
+    const xs: number[] = [];
+    let now = 0;
+    for (let i = 0; i <= 10; i++) {
+      cursors.update(
+        alice,
+        { pointer: pointerAt(i * 60, 0), button: "up" },
+        now,
+      );
+      for (let f = 0; f < 2; f++) {
+        xs.push(cursors.frame(now + f * 16.5).cursors.get(alice)!.x);
+      }
+      now += 33;
+    }
+    for (; now < 1000; now += 16.5) {
+      xs.push(cursors.frame(now).cursors.get(alice)!.x);
+    }
+
+    // a guess would carry it up to 10px further
+    expect(Math.max(...xs)).toBeLessThan(600.5);
+    expect(xs[xs.length - 1]).toBe(600);
+  });
+
+  it("keeps ignoring a collaborator's own pointer once updated directly", () => {
+    const cursors = new RemoteCursors();
+    cursors.update(alice, { pointer: pointerAt(50, 50), button: "up" }, 0);
+    cursors.syncCollaborators(
+      new Map([[alice, { pointer: pointerAt(0, 0), button: "up" }]]),
+      1,
+    );
+    // and a collaborator without a pointer keeps the cursor it was given
+    cursors.syncCollaborators(new Map([[alice, {}]]), 2);
+
+    expect(cursors.frame(1000).cursors.get(alice)).toMatchObject({
+      x: 50,
+      y: 50,
+    });
   });
 });
