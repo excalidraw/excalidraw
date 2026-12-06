@@ -12,6 +12,8 @@ import { exportScene } from "../../scene/export";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 
+import { isModuleLoadError } from "./utils/mermaidError";
+
 import type { MermaidToExcalidrawLibProps } from "./types";
 
 import type { AppClassProperties, BinaryFiles } from "../../types";
@@ -79,7 +81,9 @@ export const convertMermaidToExcalidraw = async ({
     } catch (err: unknown) {
       const originalParseError = err as Error;
 
-      if (!mermaidDefinition.includes('"')) {
+      // a chunk that failed to load (after retries) won't load for the
+      // quote-fixed definition either
+      if (isModuleLoadError(err) || !mermaidDefinition.includes('"')) {
         return { success: false, error: originalParseError };
       }
 

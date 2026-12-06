@@ -1,4 +1,4 @@
-import { expect, vi } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 
 import * as MermaidToExcalidrawLib from "@excalidraw/mermaid-to-excalidraw";
 import { pointFrom } from "@excalidraw/math";
@@ -116,6 +116,8 @@ const normalizeDialogSnapshot = (dialog: Element) => {
 
 describe("Test <MermaidToExcalidraw/>", () => {
   beforeEach(async () => {
+    // the dialog restores the last definition from storage
+    localStorage.clear();
     await render(
       <Excalidraw
         initialData={{
@@ -171,13 +173,55 @@ describe("Test <MermaidToExcalidraw/>", () => {
 
     updateTextEditor(editor, "sequenceDiagram");
 
-    await waitFor(() =>
-      expect(
-        dialog.querySelector('[data-testid="ttd-dialog-output-load-error"]'),
-      ).not.toBeNull(),
+    // shown once the retries failed too
+    await waitFor(
+      () =>
+        expect(
+          dialog.querySelector('[data-testid="ttd-dialog-output-load-error"]'),
+        ).not.toBeNull(),
+      { timeout: 3000 },
     );
     expect(
       dialog.querySelector('[data-testid="ttd-dialog-output-error"]'),
     ).toBeNull();
+  });
+
+  it("should retry a diagram chunk that failed to load", async () => {
+    const dialog = document.querySelector(".ttd-dialog")!;
+    const selector = ".ttd-dialog-input";
+    const editor = await getTextEditor({ selector, waitForEditor: true });
+    await waitFor(() => expect(dialog.querySelector("canvas")).not.toBeNull());
+
+    const definition = "flowchart TD\n A --> B";
+    const parse = vi.mocked(MermaidToExcalidrawLib.parseMermaidToExcalidraw);
+    const parseImpl = parse.getMockImplementation()!;
+    let failed = false;
+    // the diagram's chunk fails to load once (e.g. a network blip)
+    parse.mockImplementation(async (text, config) => {
+      if (text === definition && !failed) {
+        failed = true;
+        throw new TypeError(
+          "Failed to fetch dynamically imported module: http://localhost/assets/flowchart.js",
+        );
+      }
+      return parseImpl(text, config);
+    });
+    onTestFinished(() => {
+      parse.mockImplementation(parseImpl);
+    });
+
+    updateTextEditor(editor, definition);
+
+    await waitFor(
+      () =>
+        expect(
+          parse.mock.calls.filter(([text]) => text === definition),
+        ).toHaveLength(2),
+      { timeout: 2000 },
+    );
+    expect(
+      dialog.querySelector('[data-testid="ttd-dialog-output-load-error"]'),
+    ).toBeNull();
+    expect(dialog.querySelector("canvas")).not.toBeNull();
   });
 });
