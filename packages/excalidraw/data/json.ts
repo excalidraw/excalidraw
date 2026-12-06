@@ -14,8 +14,18 @@ import { cleanAppStateForExport, clearAppStateForDatabase } from "../appState";
 import { isImageFileHandle, loadFromBlob } from "./blob";
 import { fileOpen, fileSave } from "./filesystem";
 
-import type { AppState, BinaryFiles, LibraryItems } from "../types";
-import type { ExportedDataState, ExportedLibraryData } from "./types";
+import type {
+  AppState,
+  BinaryFiles,
+  LibraryFolder,
+  LibraryItems,
+} from "../types";
+import type {
+  ExportedDataState,
+  ImportedDataState,
+  ExportedLibraryData,
+  ImportedLibraryData,
+} from "./types";
 
 export type JSONExportData = {
   elements: readonly ExcalidrawElement[];
@@ -107,18 +117,47 @@ export const loadFromJSON = async (
   return loadFromBlob(file, localAppState, localElements, file.handle);
 };
 
-export const serializeLibraryAsJSON = (libraryItems: LibraryItems) => {
+export const isValidExcalidrawData = (data?: {
+  type?: any;
+  elements?: any;
+  appState?: any;
+}): data is ImportedDataState => {
+  return (
+    data?.type === EXPORT_DATA_TYPES.excalidraw &&
+    (!data.elements ||
+      (Array.isArray(data.elements) &&
+        (!data.appState || typeof data.appState === "object")))
+  );
+};
+
+export const isValidLibrary = (json: any): json is ImportedLibraryData => {
+  return (
+    typeof json === "object" &&
+    json &&
+    json.type === EXPORT_DATA_TYPES.excalidrawLibrary &&
+    (json.version === 1 || json.version === 2)
+  );
+};
+
+export const serializeLibraryAsJSON = (
+  libraryItems: LibraryItems,
+  libraryFolders?: readonly LibraryFolder[],
+) => {
   const data: ExportedLibraryData = {
     type: EXPORT_DATA_TYPES.excalidrawLibrary,
     version: VERSIONS.excalidrawLibrary,
     source: getExportSource(),
     libraryItems,
+    ...(libraryFolders?.length ? { libraryFolders } : {}),
   };
   return JSON.stringify(data, null, 2);
 };
 
-export const saveLibraryAsJSON = async (libraryItems: LibraryItems) => {
-  const serialized = serializeLibraryAsJSON(libraryItems);
+export const saveLibraryAsJSON = async (
+  libraryItems: LibraryItems,
+  libraryFolders?: readonly LibraryFolder[],
+) => {
+  const serialized = serializeLibraryAsJSON(libraryItems, libraryFolders);
   await fileSave(
     new Blob([serialized], {
       type: MIME_TYPES.excalidrawlib,
