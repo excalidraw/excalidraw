@@ -120,6 +120,61 @@ describe("PointerBatcher", () => {
     expect(sent[1].pointer.tool).toBe("laser");
   });
 
+  it("sends a cursor hidden in place right away", () => {
+    batcher.push(at(5), "up");
+    // long enough for the stop to be marked: the pointer rests
+    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    sent = [];
+
+    batcher.push({ ...at(5), renderCursor: false }, "up");
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].pointer).toMatchObject({ x: 5, renderCursor: false });
+
+    // and shown again, where leaving `renderCursor` out means shown
+    batcher.push(at(5), "up");
+    expect(sent).toHaveLength(2);
+    expect(sent[1].pointer.renderCursor).toBeUndefined();
+  });
+
+  it("sends a laser recolored in place right away", () => {
+    batcher.push({ ...at(5, 0, "laser"), laserColor: "red" }, "up");
+    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    sent = [];
+
+    batcher.push({ ...at(5, 0, "laser"), laserColor: "blue" }, "up");
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].pointer.laserColor).toBe("blue");
+  });
+
+  it("keeps what was recorded before the cursor got hidden visible", () => {
+    batcher.push(at(0), "up");
+    advance(20);
+    batcher.push(at(5), "up");
+    advance(20);
+    batcher.push({ ...at(9), renderCursor: false }, "up");
+
+    expect(sent.map(({ pointer }) => pointer.renderCursor)).toEqual([
+      undefined,
+      undefined,
+      false,
+    ]);
+    expect(sent[1].samples).toEqual([{ t: 1020, x: 5, y: 0 }]);
+    expect(sent[2].samples).toEqual([{ t: 1040, x: 9, y: 0 }]);
+  });
+
+  it("doesn't send a resting pointer again when nothing changed", () => {
+    batcher.push({ ...at(5), renderCursor: false, laserColor: "red" }, "up");
+    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    sent = [];
+
+    batcher.push({ ...at(5), renderCursor: false, laserColor: "red" }, "up");
+    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+
+    expect(sent).toHaveLength(0);
+  });
+
   it("marks a stop once, by repeating the last position", () => {
     batcher.push(at(0), "up");
     advance(20);

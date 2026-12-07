@@ -4931,7 +4931,12 @@ class App extends React.Component<AppProps, AppState> {
        */
       captureUpdate?: SceneData["captureUpdate"];
     }) => {
-      const { elements, appState, collaborators, captureUpdate } = sceneData;
+      const { elements, appState, captureUpdate } = sceneData;
+      // collaborators are part of the app state, and some hosts pass them
+      // as such
+      const collaborators =
+        sceneData.collaborators ??
+        (appState as Partial<AppState> | null | undefined)?.collaborators;
 
       if (captureUpdate) {
         const nextElements = elements ? elements : undefined;

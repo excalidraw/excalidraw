@@ -738,7 +738,9 @@ export class RemoteCursors {
       ) {
         continue;
       }
-      this.legacyPointers.set(socketId, { pointer, button });
+      // a copy: a host may keep one pointer object per collaborator and
+      // change it in place
+      this.legacyPointers.set(socketId, { pointer: { ...pointer }, button });
 
       let legacy = timeline;
       if (!legacy) {
