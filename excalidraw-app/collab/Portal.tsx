@@ -1,3 +1,4 @@
+import { CursorTrail } from '@excalidraw/excalidraw/renderer/cursorTrail';
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { encryptData } from "@excalidraw/excalidraw/data/encryption";
@@ -30,11 +31,14 @@ class Portal {
   roomKey: string | null = null;
   broadcastedElementVersions: Map<string, number> = new Map();
 
+  private pointerSequence = 0;
+  private cursorTrail = new CursorTrail();
   constructor(collab: TCollabClass) {
     this.collab = collab;
   }
 
   open(socket: Socket, id: string, key: string) {
+    this.cursorTrail.reset();
     this.socket = socket;
     this.roomId = id;
     this.roomKey = key;
@@ -88,13 +92,25 @@ class Portal {
     roomId?: string,
   ) {
     if (this.isOpen()) {
+      const socket = this.socket;
+      const target = roomId ?? this.roomId;
+      // The adapter coalesces mouse updates. Preserve capture order even if
+      // an older encryption finishes after a newer one. This local sequence
+      // is not included in the encrypted message or sent to the room server.
+      const seq = import.meta.env.VITE_APP_HOLM === 'true' && volatile && data.type === WS_SUBTYPES.MOUSE_LOCATION
+        ? ++this.pointerSequence : undefined;
       const json = JSON.stringify(data);
       const encoded = new TextEncoder().encode(json);
       const { encryptedBuffer, iv } = await encryptData(this.roomKey!, encoded);
 
-      this.socket?.emit(
+      if (socket !== this.socket) return;
+      if (seq !== undefined) {
+        socket?.emit(WS_EVENTS.SERVER_VOLATILE, target, encryptedBuffer, iv, seq);
+        return;
+      }
+      socket?.emit(
         volatile ? WS_EVENTS.SERVER_VOLATILE : WS_EVENTS.SERVER,
-        roomId ?? this.roomId,
+        target,
         encryptedBuffer,
         iv,
       );
@@ -179,6 +195,21 @@ class Portal {
 
     this.queueFileUpload();
 
+    if (import.meta.env.VITE_APP_HOLM === 'true' && updateType === WS_SUBTYPES.UPDATE && this.isOpen()) {
+      // Only this adapter pulls encrypted updates in batches. Initialization
+      // and the upstream Socket.IO deployment keep their original semantics.
+      const room = this.socket as Socket & {
+        queueSceneUpdate(elements: SyncableExcalidrawElement[], send: (latest: SyncableExcalidrawElement[]) => Promise<void>): void;
+      };
+      room.queueSceneUpdate(syncableElements, latest => {
+        const pen = this.collab.excalidrawAPI.getAppState().newElement;
+        const update: SocketUpdateDataSource[WS_SUBTYPES.UPDATE] = {
+          type: WS_SUBTYPES.UPDATE, payload: { elements: latest, activeInkId: pen?.type === 'freedraw' ? pen.id : null },
+        };
+        return this._broadcastSocketData(update as SocketUpdateData);
+      });
+      return;
+    }
     await this._broadcastSocketData(data as SocketUpdateData);
   };
 
@@ -204,11 +235,18 @@ class Portal {
     button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
   }) => {
     if (this.socket?.id) {
+      const capturedAt = performance.now();
+      let pointer = payload.pointer;
+      if (import.meta.env.VITE_APP_HOLM === 'true') {
+        if (pointer.tool === 'pointer') {
+          pointer = {...pointer, trail: this.cursorTrail.append(pointer.x, pointer.y, payload.button || 'up', capturedAt)};
+        } else this.cursorTrail.reset();
+      }
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
         type: WS_SUBTYPES.MOUSE_LOCATION,
         payload: {
           socketId: this.socket.id as SocketId,
-          pointer: payload.pointer,
+          pointer,
           button: payload.button || "up",
           selectedElementIds:
             this.collab.excalidrawAPI.getAppState().selectedElementIds,
@@ -216,6 +254,14 @@ class Portal {
         },
       };
 
+      if (import.meta.env.VITE_APP_HOLM === 'true' && pointer.tool === 'pointer' && this.isOpen()) {
+        const room = this.socket as Socket & {queuePointerUpdate(send: () => Promise<void>): void};
+        room.queuePointerUpdate(() => {
+          if (performance.now() - capturedAt >= 75) data.payload.pointer = {...pointer, settling:true};
+          return this._broadcastSocketData(data as SocketUpdateData,true);
+        });
+        return;
+      }
       return this._broadcastSocketData(
         data as SocketUpdateData,
         true, // volatile

@@ -90,13 +90,15 @@ export type SocketUpdateDataSource = {
     type: WS_SUBTYPES.UPDATE;
     payload: {
       elements: readonly OrderedExcalidrawElement[];
+      // Optional presentation hint inside the encrypted live message only.
+      activeInkId?: string | null;
     };
   };
   MOUSE_LOCATION: {
     type: WS_SUBTYPES.MOUSE_LOCATION;
     payload: {
       socketId: SocketId;
-      pointer: { x: number; y: number; tool: "pointer" | "laser" };
+      pointer: { x: number; y: number; tool: "pointer" | "laser"; trail?: readonly import('@excalidraw/excalidraw/renderer/cursorTrail').CursorSample[]; settling?: boolean };
       button: "down" | "up";
       selectedElementIds: AppState["selectedElementIds"];
       username: string;

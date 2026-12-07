@@ -8,7 +8,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
-import { renderStaticScene } from "../../renderer/staticScene";
+import { renderStaticScene, cancelStaticSceneThrottle } from "../../renderer/staticScene";
+import { hasActiveRemoteInk, visibleRemoteInk } from "../../renderer/remoteInk";
 
 import type {
   RenderableElementsMap,
@@ -56,19 +57,33 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       canvas.classList.add("excalidraw__canvas", "static");
     }
 
-    renderStaticScene(
-      {
-        canvas,
-        rc: props.rc,
-        scale: props.scale,
-        elementsMap: props.elementsMap,
-        allElementsMap: props.allElementsMap,
-        visibleElements: props.visibleElements,
-        appState: props.appState,
-        renderConfig: props.renderConfig,
-      },
-      isRenderThrottlingEnabled(),
-    );
+    const config = { canvas, rc:props.rc, scale:props.scale, elementsMap:props.elementsMap,
+      allElementsMap:props.allElementsMap, visibleElements:props.visibleElements, appState:props.appState, renderConfig:props.renderConfig };
+    const win = canvas.ownerDocument.defaultView;
+    const start = Date.now();
+    if (import.meta.env.VITE_APP_HOLM !== 'true' || !win || props.visibleElements.length>500 ||
+        !props.visibleElements.some(el=>hasActiveRemoteInk(el,start)) || canvas.ownerDocument.hidden || win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      renderStaticScene(config,isRenderThrottlingEnabled());
+      return;
+    }
+    let frame: number | undefined;
+    const paint = () => {
+      const now=Date.now(); let animated=false;
+      const visibleElements=props.visibleElements.map(el=>{
+        const view=visibleRemoteInk(el,now);
+        if(view!==el)animated=true;
+        return view;
+      });
+      if(animated){
+        cancelStaticSceneThrottle(canvas);
+        renderStaticScene({...config,visibleElements});
+        frame=win.requestAnimationFrame(paint);
+      }else{
+        renderStaticScene(config,isRenderThrottlingEnabled());
+      }
+    };
+    paint();
+    return () => { if(frame!==undefined)win.cancelAnimationFrame(frame); };
   });
 
   return <div className="excalidraw__canvas-wrapper" ref={wrapperRef} />;

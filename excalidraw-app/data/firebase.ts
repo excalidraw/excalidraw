@@ -114,8 +114,14 @@ const decryptElements = async (
   return JSON.parse(decodedData);
 };
 
+function savedStamp(elements: readonly ExcalidrawElement[]) {
+  // A total of version numbers can collide across different peer edits.
+  return import.meta.env.VITE_APP_HOLM === 'true'
+    ? JSON.stringify(elements.map(el=>[el.id,el.version,el.versionNonce,el.index,el.isDeleted]))
+    : getSceneVersion(elements);
+}
 class FirebaseSceneVersionCache {
-  private static cache = new WeakMap<Socket, number>();
+  private static cache = new WeakMap<Socket, number | string>();
   static get = (socket: Socket) => {
     return FirebaseSceneVersionCache.cache.get(socket);
   };
@@ -123,7 +129,7 @@ class FirebaseSceneVersionCache {
     socket: Socket,
     elements: readonly SyncableExcalidrawElement[],
   ) => {
-    FirebaseSceneVersionCache.cache.set(socket, getSceneVersion(elements));
+    FirebaseSceneVersionCache.cache.set(socket, savedStamp(elements));
   };
 }
 
@@ -132,9 +138,7 @@ export const isSavedToFirebase = (
   elements: readonly ExcalidrawElement[],
 ): boolean => {
   if (portal.socket && portal.roomId && portal.roomKey) {
-    const sceneVersion = getSceneVersion(elements);
-
-    return FirebaseSceneVersionCache.get(portal.socket) === sceneVersion;
+    return FirebaseSceneVersionCache.get(portal.socket) === savedStamp(elements);
   }
   // if no room exists, consider the room saved so that we don't unnecessarily
   // prevent unload (there's nothing we could do at that point anyway)
@@ -221,6 +225,7 @@ export const saveToFirebase = async (
     const prevStoredElements = getSyncableElements(
       restoreElements(await decryptElements(prevStoredScene, roomKey), null),
     );
+    const beforeMerge = import.meta.env.VITE_APP_HOLM === 'true' ? JSON.stringify(prevStoredElements) : null;
     const reconciledElements = getSyncableElements(
       reconcileElements(
         elements,
@@ -229,6 +234,11 @@ export const saveToFirebase = async (
       ),
     );
 
+    if (beforeMerge !== null && JSON.stringify(reconciledElements) === beforeMerge) {
+      // Another peer already committed these edits. No new revision or write.
+      // The adapter re-reads from the node before accepting a cache-only no-op.
+      return prevStoredScene;
+    }
     const storedScene = await createFirebaseSceneDocument(
       reconciledElements,
       roomKey,

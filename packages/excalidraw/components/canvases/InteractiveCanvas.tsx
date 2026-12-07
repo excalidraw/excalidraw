@@ -23,11 +23,13 @@ import { t } from "../../i18n";
 import { getSelectionColor } from "../../renderer/helpers";
 import { renderInteractiveScene } from "../../renderer/interactiveScene";
 
+import { RemoteCursorPlayback } from '../../renderer/remoteCursorPlayback';
 import { AnimationController } from "../../renderer/animation";
 
 import type {
   AppClassProperties,
   AppState,
+  SocketId,
   InteractiveCanvasAppState,
 } from "../../types";
 import type { DOMAttributes } from "react";
@@ -85,6 +87,7 @@ type InteractiveCanvasProps = {
 
 const InteractiveCanvas = (props: InteractiveCanvasProps) => {
   const isComponentMounted = useRef(false);
+  const cursorPlayback = useRef<RemoteCursorPlayback | null>(null);
   const rendererParams = useRef(null as InteractiveSceneRenderConfig | null);
   // Unique per mounted instance so concurrent editors don't share the
   // interactive scene animation slot.
@@ -117,6 +120,11 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
     const remotePointerUserStates: InteractiveCanvasRenderConfig["remotePointerUserStates"] =
       new Map();
 
+    const win = props.app.ownerWindow;
+    const allowPlayback = import.meta.env.VITE_APP_HOLM === 'true' && !props.app.ownerDocument.hidden &&
+      props.appState.collaborators.size > 0 && !win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const playback = allowPlayback ? (cursorPlayback.current ??= new RemoteCursorPlayback()) : (cursorPlayback.current = null);
+    const receivedAt = win.performance.now();
     props.appState.collaborators.forEach((user, socketId) => {
       if (user.selectedElementIds) {
         for (const id of Object.keys(user.selectedElementIds)) {
@@ -145,8 +153,10 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
           props.appState,
         ),
       );
+      playback?.accept(socketId,user.pointer,user.button,props.appState.zoom.value,receivedAt);
       remotePointerButton.set(socketId, user.button);
     });
+    playback?.retain(id => remotePointerViewportCoords.has(id as SocketId));
 
     const selectionColor = getSelectionColor(props.containerRef?.current);
 
@@ -178,7 +188,8 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       deltaTime: 0,
     };
 
-    if (!AnimationController.running(animationKey)) {
+    const render = () => {
+      if (AnimationController.running(animationKey)) return;
       AnimationController.start<InteractiveSceneRenderAnimationState>(
         animationKey,
         ({ deltaTime, state }) => {
@@ -204,7 +215,24 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
         },
         props.app.ownerWindow,
       );
-    }
+    };
+    if (!playback) { render(); return; }
+
+    let frame: number | undefined;
+    const paint = () => {
+      const now = win.performance.now();
+      let moving = false;
+      for (const id of remotePointerViewportCoords.keys()) {
+        const p = playback.movingPosition(id,now);
+        const point = p ?? props.appState.collaborators.get(id)!.pointer!;
+        moving ||= p !== null;
+        remotePointerViewportCoords.set(id,sceneCoordsToViewportCoords({sceneX:point.x,sceneY:point.y},props.appState));
+      }
+      render();
+      if (moving) frame = win.requestAnimationFrame(paint);
+    };
+    paint();
+    return () => { if (frame !== undefined) win.cancelAnimationFrame(frame); };
   });
 
   return (

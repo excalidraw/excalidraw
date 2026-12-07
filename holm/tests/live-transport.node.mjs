@@ -22,8 +22,8 @@ test('only a visible pair receiving events discounts the completed exchange time
   await advance(120);assert.equal(calls.length,2);
   release(Response.json({self:'a',peers:[{id:'a'},{id:'b'}],events:[{c:'AQ==',iv:'AAAAAAAAAAAAAAAA'}],cursor:2,revision:1}));await turn();
   await advance(15);assert.equal(calls.length,2);await advance(1);assert.equal(calls.length,3);
-  assert.equal(room.receiveDelay(30),60);doc.hidden=true;assert.equal(room.receiveDelay(120),800);
-  doc.hidden=false;await advance(1300);assert.equal(room.receiveDelay(120),150);
+  assert.equal(room.receiveDelay(30),40);doc.hidden=true;assert.equal(room.receiveDelay(120),800);
+  doc.hidden=false;await advance(1300);assert.equal(room.receiveDelay(120),120);
 });
 test('a visible pair flushes new pen and pointer samples after a slow exchange with a bounded rest',async t=>{
   const {room,calls,replies,advance}=await setup(t);
@@ -38,7 +38,7 @@ test('a visible pair flushes new pen and pointer samples after a slow exchange w
 test('fast idle receives are limited to visible pairs; hidden tabs, solo rooms and larger groups do not accelerate',async t=>{
   const doc=new EventTarget();doc.hidden=false;
   const {room,calls,replies,advance}=await setup(t,doc);
-  await advance(149);assert.equal(calls.length,1);await advance(1);assert.equal(calls.length,2);
+  await advance(119);assert.equal(calls.length,1);await advance(1);assert.equal(calls.length,2);
   doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));
   await advance(150);assert.equal(calls.length,3);
   room.emit('server-volatile-broadcast','board',Uint8Array.of(1),new Uint8Array(12),1);
@@ -64,15 +64,15 @@ test('a stroke wakes an idle poll, coalesces by element ID and never overlaps ex
 test('raw pointer movements coalesce before encryption without adding exchange requests',async t=>{
   const {room,calls,advance}=await setup(t);const encrypted=[];
   for(let n=0;n<30;n++)room.queuePointerUpdate(async()=>{encrypted.push(n);room.emit('server-volatile-broadcast','board',Uint8Array.of(n),new Uint8Array(12),n+1);});
-  assert.deepEqual(encrypted,[]);await advance(50);
+  assert.deepEqual(encrypted,[]);await advance(33);
   assert.deepEqual(encrypted,[29]);assert.equal(calls.length,2);assert.equal(calls[1].events.length,1);
 });
 test('the final pointer survives late encryption and unrelated presence updates',async t=>{
   const {room,calls,advance}=await setup(t);
   const emit=(value,seq)=>room.emit('server-volatile-broadcast','board',Uint8Array.of(value),new Uint8Array(12),seq);
-  emit(2,2);emit(3);emit(1,1);await advance(50);
+  emit(2,2);emit(3);emit(1,1);await advance(33);
   assert.deepEqual(calls.at(-1).events.map(e=>e.c),['Ag==','Aw==']);
-  emit(1,1);await advance(90);assert.equal(calls.at(-1).events.length,0);
+  emit(1,1);await advance(70);assert.equal(calls.at(-1).events.length,0);
 });
 test('slow checkpoint reads do not block live ink; newer revision hints coalesce',async t=>{
   const {room,replies,advance}=await setup(t);const modes=[],ink=[];let finish;

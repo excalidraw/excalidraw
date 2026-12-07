@@ -17,6 +17,9 @@ import { isExcalidrawPlusSignedUser } from "../app_constants";
 import { saveDebugState } from "./DebugCanvas";
 
 export const AppMainMenu: React.FC<{
+  onAccount?: () => void;
+  accountMember: boolean | null;
+  onSignOut: () => void;
   onCollabDialogOpen: () => any;
   isCollaborating: boolean;
   isCollabEnabled: boolean;
@@ -41,7 +44,7 @@ export const AppMainMenu: React.FC<{
       <MainMenu.DefaultItems.Help />
       <MainMenu.DefaultItems.ClearCanvas />
       <MainMenu.Separator />
-      <MainMenu.ItemLink
+      {!props.onAccount && <MainMenu.ItemLink
         icon={ExcalLogo}
         href={`${
           import.meta.env.VITE_APP_PLUS_LP
@@ -49,9 +52,11 @@ export const AppMainMenu: React.FC<{
         className=""
       >
         Excalidraw+
-      </MainMenu.ItemLink>
+      </MainMenu.ItemLink>}
       <MainMenu.DefaultItems.Socials />
-      <MainMenu.ItemLink
+      {props.onAccount ? (props.accountMember !== null && <MainMenu.Item icon={loginIcon} onSelect={props.accountMember ? props.onSignOut : props.onAccount}>
+        {props.accountMember ? 'Sign out' : t('labels.signIn')}
+      </MainMenu.Item>) : <MainMenu.ItemLink
         icon={loginIcon}
         href={`${import.meta.env.VITE_APP_PLUS_APP}${
           isExcalidrawPlusSignedUser ? "" : "/sign-up"
@@ -59,7 +64,7 @@ export const AppMainMenu: React.FC<{
         className="highlighted"
       >
         {isExcalidrawPlusSignedUser ? t("labels.signIn") : t("labels.signUp")}
-      </MainMenu.ItemLink>
+      </MainMenu.ItemLink>}
       {isDevEnv() && (
         <MainMenu.Item
           icon={eyeIcon}

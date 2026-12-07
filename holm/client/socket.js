@@ -11,7 +11,7 @@ const route=typeof window==='undefined'?'':new URL(performance.getEntriesByType(
 const HOVER=['/','/index.html','/hover-test','/hover-test.html'].includes(route);
 const DIRECT=HOVER||['/direct-test','/direct-test.html'].includes(route);
 const ACTIVE_MIN_REST=16;
-const SEND_MS=50, ACTIVE_MS=90, PAIR_IDLE_MS=150, GROUP_IDLE_MS=350, QUIET_MS=800, ACTIVE_WINDOW=1200;
+const SEND_MS=33, ACTIVE_MS=70, PAIR_IDLE_MS=120, GROUP_IDLE_MS=350, QUIET_MS=800, ACTIVE_WINDOW=1200;
 export default function connect(_url,options){return new RoomTransport(options?.ownerDocument);}
 class RoomTransport {
   constructor(doc){

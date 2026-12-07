@@ -1,10 +1,13 @@
 import {
   CaptureUpdateAction,
   getSceneVersion,
+  hashElementsVersion,
   restoreElements,
   zoomToFitBounds,
   reconcileElements,
 } from "@excalidraw/excalidraw";
+import { createCheckpointQueue } from '../../holm/client/checkpointQueue.js';
+import { markRemoteInk } from '@excalidraw/excalidraw/renderer/remoteInk';
 import RoomNameDialog from "../../holm/client/RoomNameDialog";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { APP_NAME, cloneJSON, EVENT, toBrandedType } from "@excalidraw/common";
@@ -138,6 +141,7 @@ export interface CollabAPI {
 }
 
 interface CollabProps {
+  ownerDocument?: Document;
   excalidrawAPI: ExcalidrawImperativeAPI;
 }
 
@@ -148,6 +152,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   activeIntervalId: number | null;
   idleTimeoutId: number | null;
 
+  private lastRoomScene?: {socket: Portal['socket']; fingerprint:number};
+  private receivedRoomScene?: {socket: Portal['socket']; fingerprint:number};
+  private roomCheckpoints?: {socket: Portal['socket']; queue: ReturnType<typeof createCheckpointQueue>};
   private nameCheck: AbortController | null = null;
   private resolveRoomName?: (name: string | null) => void;
   private persistGuestName = false;
@@ -344,7 +351,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   saveCollabRoomToFirebase = async (
     syncableElements: readonly SyncableExcalidrawElement[],
+    deferBusyDialog = false,
   ) => {
+    const socket = this.portal.socket;
     syncableElements = cloneJSON(syncableElements);
     try {
       const storedElements = await saveToFirebase(
@@ -353,15 +362,29 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         this.excalidrawAPI.getAppState(),
       );
 
+      if (import.meta.env.VITE_APP_HOLM === 'true' && socket !== this.portal.socket) return;
       this.resetErrorIndicator();
 
       if (this.isCollaborating() && storedElements) {
         this.handleRemoteSceneUpdate(this._reconcileElements(storedElements));
       }
     } catch (error: any) {
-      const errorMessage = /is longer than.*?bytes/.test(error.message)
-        ? t("errors.collabSaveFailed_sizeExceeded")
-        : t("errors.collabSaveFailed");
+      if (import.meta.env.VITE_APP_HOLM === 'true' && socket !== this.portal.socket) return;
+      const busy = import.meta.env.VITE_APP_HOLM === 'true' && [409,503].includes(error.status) && error.retryable !== false;
+      if (busy && deferBusyDialog) {
+        const message = 'Room save delayed. Retrying automatically; save to disk before leaving.';
+        this.setErrorIndicator(message);
+        this.excalidrawAPI.setToast({message});
+        return 'busy';
+      }
+      const tooLarge = /is longer than.*?bytes/.test(error.message) || error.status === 413;
+      let errorMessage = t(tooLarge ? "errors.collabSaveFailed_sizeExceeded" : "errors.collabSaveFailed");
+      if (import.meta.env.VITE_APP_HOLM === 'true' && !tooLarge) {
+        // Show only the status, never a room ID, invite or response body.
+        if (busy) errorMessage = 'The room is busy. Your latest edits are not confirmed saved. Save to disk before leaving.';
+        else if ([401, 403, 404].includes(error.status)) errorMessage = 'This room is no longer accessible. Save a copy to disk before leaving.';
+        else if (error.name === 'TimeoutError' || error instanceof TypeError) errorMessage = 'Could not confirm the room save. Check your connection and save a copy to disk before leaving.';
+      }
 
       if (
         !this.state.dialogNotifiedErrors[errorMessage] ||
@@ -381,6 +404,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       }
 
       console.error(error);
+      if (busy) return 'busy';
     }
   };
 
@@ -456,6 +480,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private destroySocketClient = (opts?: { isUnload: boolean }) => {
+    this.roomCheckpoints?.queue.close();
+    this.roomCheckpoints=undefined;
+    this.receivedRoomScene=undefined;
+    this.lastRoomScene=undefined;
     this.lastBroadcastedOrReceivedSceneVersion = -1;
     this.portal.close();
     this.fileManager.reset();
@@ -620,6 +648,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       this.portal.socket = this.portal.open(
         socketIOClient(import.meta.env.VITE_APP_WS_SERVER_URL, {
           transports: ["websocket", "polling"],
+          ...(import.meta.env.VITE_APP_HOLM === 'true' ? {ownerDocument:this.props.ownerDocument} : {}),
         }),
         roomId,
         roomKey,
@@ -663,11 +692,18 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
     if (import.meta.env.VITE_APP_HOLM === "true") {
       const current = this.portal.socket;
-      current.on("holm-flush", () => this.queueSaveToFirebase());
-      current.on("holm-reconcile", async () => {
-        const elements = await loadFromFirebase(roomId, roomKey, null);
+      current.on("holm-connection", (connected: boolean) => {
+        if (connected && this.portal.socket === current) this.requestRoomCheckpoint();
+        if (this.portal.socket === current) this.excalidrawAPI.setToast({
+          message: connected ? "Live updates resumed." : "Reconnecting to the room. Others may not see your latest edits yet.",
+        });
+      });
+      current.on("holm-flush", () => this.requestRoomCheckpoint());
+      current.on("holm-reconcile", async (liveCheckpoint = false) => {
+        const elements = await loadFromFirebase(roomId, roomKey, current);
         if (elements && this.portal.socket === current) {
-          this.handleRemoteSceneUpdate(this._reconcileElements(toBrandedType<readonly RemoteExcalidrawElement[]>(elements)));
+          // Merge into the scene as it is now, not as it was when the read began.
+          this.handleRemoteSceneUpdate(this._reconcileElements(toBrandedType<readonly RemoteExcalidrawElement[]>(elements), liveCheckpoint));
         }
       });
     }
@@ -712,6 +748,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
                 toBrandedType<readonly RemoteExcalidrawElement[]>(
                   decryptedData.payload.elements,
                 ),
+                true,
+                decryptedData.payload.activeInkId,
               ),
             );
             break;
@@ -858,6 +896,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private _reconcileElements = (
     remoteElements: readonly RemoteExcalidrawElement[],
+    liveUpdate = false,
+    activeInkId?: string | null,
   ): ReconciledExcalidrawElement[] => {
     const appState = this.excalidrawAPI.getAppState();
 
@@ -878,6 +918,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       reconciledElements,
       existingElements,
     );
+
+    if (liveUpdate && import.meta.env.VITE_APP_HOLM === 'true') {
+      const previous = this.excalidrawAPI.getSceneElementsMapIncludingDeleted();
+      const now = Date.now();
+      for (const next of reconciledElements) {
+        if (next.type==='freedraw' && previous.get(next.id)!==next) markRemoteInk(previous.get(next.id), next, now, activeInkId);
+      }
+    }
 
     // Avoid broadcasting to the rest of the collaborators the scene
     // we just received!
@@ -908,6 +956,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private handleRemoteSceneUpdate = (
     elements: ReconciledExcalidrawElement[],
   ) => {
+    if (import.meta.env.VITE_APP_HOLM === 'true') {
+      this.receivedRoomScene={socket:this.portal.socket,fingerprint:hashElementsVersion(elements)};
+    }
     this.excalidrawAPI.updateScene({
       elements,
       captureUpdate: CaptureUpdateAction.NEVER,
@@ -1068,6 +1119,16 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   syncElements = (elements: readonly OrderedExcalidrawElement[]) => {
     this.broadcastElements(elements);
+    if (import.meta.env.VITE_APP_HOLM === 'true') {
+      if (!this.portal.socketInitialized) return;
+      const fingerprint=hashElementsVersion(elements), socket=this.portal.socket;
+      if (this.lastRoomScene?.socket===socket && this.lastRoomScene.fingerprint===fingerprint) return;
+      this.lastRoomScene={socket,fingerprint};
+      const fromPeer=this.receivedRoomScene?.socket===socket && this.receivedRoomScene.fingerprint===fingerprint;
+      this.receivedRoomScene=undefined;
+      this.requestRoomCheckpoint(fromPeer);
+      return;
+    }
     this.queueSaveToFirebase();
   };
 
@@ -1085,6 +1146,21 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.setLastBroadcastedOrReceivedSceneVersion(newVersion);
   }, SYNC_FULL_SCENE_INTERVAL_MS);
 
+  private requestRoomCheckpoint = (remoteOnly = false) => {
+    const socket=this.portal.socket;
+    if (!socket || !this.portal.socketInitialized) return;
+    if (this.roomCheckpoints?.socket!==socket) {
+      this.roomCheckpoints?.queue.close();
+      const queue=createCheckpointQueue(async (retrying: boolean) => {
+        if (this.portal.socket!==socket) return;
+        const latest=getSyncableElements(this.getSceneElementsIncludingDeleted());
+        return this.saveCollabRoomToFirebase(latest,!retrying);
+      });
+      this.roomCheckpoints={socket,queue};
+    }
+    this.roomCheckpoints.queue.request(remoteOnly);
+  };
+
   queueSaveToFirebase = throttle(
     () => {
       if (this.portal.socketInitialized) {
@@ -1095,7 +1171,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         );
       }
     },
-    import.meta.env.VITE_APP_HOLM === "true" ? 1200 : SYNC_FULL_SCENE_INTERVAL_MS,
+    SYNC_FULL_SCENE_INTERVAL_MS,
     { leading: false },
   );
 

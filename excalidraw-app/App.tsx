@@ -1,5 +1,6 @@
 import {
   Excalidraw,
+  DefaultSidebar,
   LiveCollaborationTrigger,
   TTDDialogTrigger,
   CaptureUpdateAction,
@@ -79,7 +80,7 @@ import type {
 import type { ResolutionType } from "@excalidraw/common/utility-types";
 import type { ResolvablePromise } from "@excalidraw/common/utils";
 
-import HolmAccount from "../holm/client/Account";
+import HolmAccount, { type AccountActions } from "../holm/client/Account";
 import CustomStats from "./CustomStats";
 import {
   Provider,
@@ -404,6 +405,12 @@ const ExcalidrawWrapper = () => {
       resolvablePromise<ExcalidrawInitialDataState | null>();
   }
 
+  const editorRoot = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<AccountActions>(null);
+  const [accountMember,setAccountMember] = useState<boolean|null>(null);
+  const signOutLocal = useCallback(() => { void accountRef.current?.signOut(); }, []);
+  const openLocalAccount = useCallback(() => accountRef.current?.openAccount(), []);
+  const accountAction = import.meta.env.VITE_APP_HOLM === 'true' ? openLocalAccount : undefined;
   const debugCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -965,6 +972,7 @@ const ExcalidrawWrapper = () => {
   return (
     <div
       style={{ height: "100%" }}
+      ref={editorRoot}
       className={clsx("excalidraw-app", {
         "is-collaborating": isCollaborating,
       })}
@@ -1017,13 +1025,14 @@ const ExcalidrawWrapper = () => {
         theme={editorTheme}
         onThemeChange={setAppTheme}
         renderTopRightUI={(isMobile) => {
-          if (isMobile || !collabAPI || !isCollabAvailable) {
-            return null;
+          if (isMobile) return null;
+          if (!collabAPI || !isCollabAvailable) {
+            return accountAction ? <HolmAccount ref={accountRef} onMemberChange={setAccountMember} room={collabAPI} /> : null;
           }
 
           return (
             <div className="excalidraw-ui-top-right">
-              {import.meta.env.VITE_APP_HOLM === "true" ? <HolmAccount room={collabAPI} /> : excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
+              {accountAction ? <HolmAccount ref={accountRef} onMemberChange={setAccountMember} room={collabAPI} /> : excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
                 <ExcalidrawPlusPromoBanner
                   isSignedIn={isExcalidrawPlusSignedUser}
                 />
@@ -1040,7 +1049,7 @@ const ExcalidrawWrapper = () => {
             </div>
           );
         }}
-        renderTopLeftUI={import.meta.env.VITE_APP_HOLM === "true" ? (mobile) => mobile ? <HolmAccount room={collabAPI} /> : null : undefined}
+        renderTopLeftUI={accountAction ? (mobile) => mobile ? <HolmAccount ref={accountRef} onMemberChange={setAccountMember} room={collabAPI} /> : null : undefined}
         onLinkOpen={(element, event) => {
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
@@ -1053,6 +1062,9 @@ const ExcalidrawWrapper = () => {
         }}
       >
         <AppMainMenu
+          onAccount={accountAction}
+          accountMember={accountMember}
+          onSignOut={signOutLocal}
           onCollabDialogOpen={onCollabDialogOpen}
           isCollaborating={isCollaborating}
           isCollabEnabled={isCollabAvailable}
@@ -1060,6 +1072,7 @@ const ExcalidrawWrapper = () => {
           refresh={() => forceRefresh((prev) => !prev)}
         />
         <AppWelcomeScreen
+          onAccount={accountAction}
           onCollabDialogOpen={onCollabDialogOpen}
           isCollabEnabled={isCollabAvailable}
         />
@@ -1105,7 +1118,7 @@ const ExcalidrawWrapper = () => {
           />
         )}
         {excalidrawAPI && !isCollabDisabled && (
-          <Collab excalidrawAPI={excalidrawAPI} />
+          <Collab excalidrawAPI={excalidrawAPI} ownerDocument={editorRoot.current?.ownerDocument} />
         )}
 
         <ShareDialog
@@ -1125,7 +1138,7 @@ const ExcalidrawWrapper = () => {
           }}
         />
 
-        <AppSidebar />
+        {accountAction ? <DefaultSidebar /> : <AppSidebar />}
 
         {errorMessage && (
           <ErrorDialog onClose={() => setErrorMessage("")}>
@@ -1272,7 +1285,10 @@ const ExcalidrawWrapper = () => {
                 );
               },
             },
-            ...(isExcalidrawPlusSignedUser
+            ...(accountAction ? [{
+              label: 'Account', category: DEFAULT_CATEGORIES.links, predicate: true,
+              icon: ExcalLogo, keywords: ['sign in','sign up','sign out','login','account'], perform: accountAction,
+            }] : isExcalidrawPlusSignedUser
               ? [
                   {
                     ...ExcalidrawPlusAppCommand,
