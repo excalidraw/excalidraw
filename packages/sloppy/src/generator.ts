@@ -18,6 +18,7 @@ import {
   ellipseArc,
   ellipseArcFill,
   curve,
+  isPointGroups,
   svgPath,
 } from "./renderer";
 
@@ -186,11 +187,22 @@ export class RoughGenerator {
     return this._d("ellipseArc", paths, o);
   }
 
-  curve(points: Point[], options?: Options): Drawable {
+  /**
+   * `points` may also be several groups of points sharing their boundary
+   * points, see the renderer's `curve()`.
+   */
+  curve(points: Point[] | Point[][], options?: Options): Drawable {
     const o = this._o(options);
     const paths: OpSet[] = [];
     const outline = curve(points, o);
-    if (o.fill && o.fill !== NOS && points.length >= 3) {
+    const groups = (isPointGroups(points) ? points : [points]).filter(
+      (group) => group.length > 1,
+    );
+    if (
+      o.fill &&
+      o.fill !== NOS &&
+      (groups.length > 1 || groups[0]?.length >= 3)
+    ) {
       if (o.fillStyle === "solid") {
         const fillShape = curve(points, {
           ...o,
@@ -202,11 +214,17 @@ export class RoughGenerator {
           ops: this._mergedShape(fillShape.ops),
         });
       } else {
-        const bcurve = curveToBezier(points);
-        const polyPoints = pointsOnBezierCurves(
-          bcurve,
-          10,
-          (1 + o.roughness) / 2,
+        const polyPoints = groups.flatMap((group) =>
+          group.length < 3
+            ? // the fillers rotate the points in place: hand them a copy, not
+              // the caller's points
+              group.map(([x, y]): Point => [x, y])
+            : pointsOnBezierCurves(
+                // a lone curve keeps the fill roughjs gives it
+                curveToBezier(group, 0, groups.length > 1),
+                10,
+                (1 + o.roughness) / 2,
+              ),
         );
         paths.push(patternFillPolygons([polyPoints], o));
       }

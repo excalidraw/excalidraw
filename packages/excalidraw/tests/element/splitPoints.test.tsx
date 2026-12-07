@@ -1,5 +1,3 @@
-import { vi } from "vitest";
-
 import {
   distanceToLineSegment,
   lineSegment,
@@ -52,8 +50,6 @@ import type {
   NonDeleted,
   SplitPoint,
 } from "@excalidraw/element/types";
-
-import type { Op } from "@excalidraw/sloppy";
 
 import { Excalidraw, exportScene } from "../../index";
 import { actionDuplicateSelection } from "../../actions";
@@ -464,61 +460,35 @@ describe("arrow and line split points", () => {
       expect(split.filter((op) => op.op === "bcurveTo")).toHaveLength(2);
     });
 
-    it("fills a split polygon as a single region", () => {
-      // the fill comes from the whole, unsplit curve — filling each split
-      // group on its own would seam the polygon along the split
-      const options = {
-        seed: 1,
-        roughness: 0,
-        fill: "#000",
-        fillStyle: "solid",
-      };
+    it("fills a split polygon along its split outline", () => {
       const points = [
         pointFrom<LocalPoint>(0, 0),
         pointFrom<LocalPoint>(100, 100),
         pointFrom<LocalPoint>(200, 0),
+        pointFrom<LocalPoint>(100, -50),
         pointFrom<LocalPoint>(0, 0),
       ];
-      const drawable = generateSplitCurves(
-        new RoughGenerator(),
-        points,
-        [1],
-        options,
-      );
-      const strokeSets = drawable.sets.filter((set) => set.type === "path");
+      const drawable = generateSplitCurves(new RoughGenerator(), points, [2], {
+        seed: 1,
+        roughness: 0,
+        fill: "#000",
+        fillStyle: "solid",
+      });
+      const strokeOps = drawable.sets
+        .filter((set) => set.type === "path")
+        .flatMap((set) => set.ops);
       const fillOps = drawable.sets
         .filter((set) => set.type === "fillPath")
         .flatMap((set) => set.ops);
 
-      // two separate stroked curves, each kept in its own set (rough.js draws
-      // each of them twice)
-      expect(strokeSets).toHaveLength(2);
-      expect(
-        strokeSets.map(
-          (set) => set.ops.filter((op) => op.op === "move").length,
-        ),
-      ).toEqual([2, 2]);
+      // one continuous stroke per pass (two passes)
+      expect(strokeOps.filter((op) => op.op === "move")).toHaveLength(2);
 
-      // the fill is a single region — filling each curve on its own would
-      // seam them closed across the split
-      expect(fillOps.filter((op) => op.op === "move")).toHaveLength(1);
-
-      // ...and it follows the split contour, not the smooth one the element
-      // no longer draws. At roughness 0 the fill shape is the outline.
-      const firstPass = (ops: readonly Op[]) => {
-        const passEnd = ops.findIndex((op, idx) => idx > 0 && op.op === "move");
-
-        return passEnd === -1 ? ops : ops.slice(0, passEnd);
-      };
-
+      // the fill is a single region following the split contour, not the
+      // smooth one the element no longer draws. At roughness 0 the fill shape
+      // is the outline.
       expect(fillOps.map((op) => op.data)).toEqual(
-        strokeSets.flatMap((set, idx) =>
-          firstPass(set.ops)
-            // only the first curve keeps its `move`; the rest continue the
-            // region from where the previous one ended
-            .filter((op, opIdx) => idx === 0 || opIdx > 0)
-            .map((op) => op.data),
-        ),
+        strokeOps.slice(0, strokeOps.length / 2).map((op) => op.data),
       );
     });
 
@@ -559,7 +529,7 @@ describe("arrow and line split points", () => {
               }
             }
 
-            return pointsOnBezierCurves(controlPoints, 10, 5) as LocalPoint[];
+            return pointsOnBezierCurves(controlPoints) as LocalPoint[];
           }),
       );
 
@@ -580,9 +550,10 @@ describe("arrow and line split points", () => {
         .filter(
           (point) =>
             !polygonIncludesPoint(point, outline) &&
-            // the clip lands the endpoints exactly on the outline, where an
-            // even-odd test is a coin flip
-            distanceToOutline(point, outline) > 1,
+            // the clip lands the endpoints on the outline, where an even-odd
+            // test is a coin flip, and the filler follows a curve a little
+            // more coarsely than the stroke does
+            distanceToOutline(point, outline) > 2,
         );
 
       expect(strayPoints).toEqual([]);
@@ -636,53 +607,37 @@ describe("arrow and line split points", () => {
       expect(secondCurveStart[1]).toBeCloseTo(100, 5);
     });
 
-    it("makes consecutive curves touch at any roughness", () => {
-      // rough.js `curve()` randomly offsets endpoints proportionally to
-      // roughness (it ignores `preserveVertices`), so without pinning, each
-      // multi-stroke pass of both curves would miss the shared vertex
-      // independently
-      const arrow = createArrow({ splitPoints: [1], roughness: 1 });
-      const drawable = generateSplitCurves(
-        new RoughGenerator(),
-        arrow.points,
-        getSplitPoints(arrow),
-        { seed: arrow.seed, roughness: arrow.roughness },
-      );
-      const ops = drawable.sets
-        .filter((set) => set.type === "path")
-        .flatMap((set) => set.ops);
+    it("draws through the split point at any roughness", () => {
+      // a curve's points are randomly offset proportionally to roughness, so
+      // without pinning, every stroke pass would miss the corner on its own
+      const points = [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(50, 80),
+        pointFrom<LocalPoint>(100, 100),
+        pointFrom<LocalPoint>(150, 80),
+        pointFrom<LocalPoint>(200, 0),
+      ];
+      const ops = generateSplitCurves(new RoughGenerator(), points, [2], {
+        seed: 1,
+        roughness: 1,
+      }).sets.flatMap((set) => set.ops);
 
-      // two curves × two multi-stroke passes
-      const moveIndices = ops
-        .map((op, idx) => (op.op === "move" ? idx : -1))
-        .filter((idx) => idx !== -1);
+      // two stroke passes, each one continuous stroke of four segments
+      expect(ops.map((op) => op.op)).toEqual([
+        "move",
+        ...Array(4).fill("bcurveTo"),
+        "move",
+        ...Array(4).fill("bcurveTo"),
+      ]);
 
-      expect(moveIndices).toHaveLength(4);
-
-      const strokeEndsAt = (startIdx: number) => {
-        let idx = startIdx;
-        while (idx + 1 < ops.length && ops[idx + 1].op !== "move") {
-          idx++;
-        }
-        return ops[idx].data.slice(-2);
-      };
-
-      // both passes of the first curve end exactly on the split vertex, and
-      // both passes of the second curve start exactly there too
-      for (const [strokeIdx, moveIdx] of moveIndices.entries()) {
-        const firstCurve = strokeIdx < 2;
-
-        if (firstCurve) {
-          expect(strokeEndsAt(moveIdx)).toEqual([100, 100]);
-        } else {
-          expect(ops[moveIdx].data).toEqual([100, 100]);
-        }
-      }
+      // the second segment of either pass ends on the split point
+      expect(ops[2].data.slice(-2)).toEqual([100, 100]);
+      expect(ops[7].data.slice(-2)).toEqual([100, 100]);
+      // ...unlike on any other point
+      expect(ops[1].data.slice(-2)).not.toEqual([50, 80]);
     });
 
-    // the merged drawable holds one stroke pass per curve (two when rough.js
-    // double strokes them), and each pass is its own chain of cubic control
-    // points; the closed shape has to convert them separately
+    // the closed shape is traced from the drawable's stroke
     it.each([
       ["solid", [1]],
       ["solid", [1, 2]],
@@ -1117,53 +1072,18 @@ describe("arrow and line split points", () => {
         config: { canvasBackgroundColor: false, padding: 0 },
       });
 
-    // roughjs draws each curve twice (multi-stroke), so an `M` count of 2 means
-    // one continuous curve and 4 means two disconnected ones
-    const countSubpaths = (svg: SVGSVGElement) =>
-      Array.from(svg.querySelectorAll("path")).reduce(
-        (acc, path) => acc + (path.getAttribute("d")?.match(/M/g)?.length ?? 0),
-        0,
-      );
+    it("exports a split arrow as one continuous stroke with a corner", async () => {
+      const paths = async (arrow: NonDeleted<ExcalidrawArrowElement>) =>
+        Array.from((await exportArrow(arrow)).querySelectorAll("path")).map(
+          (path) => path.getAttribute("d")!,
+        );
+      const unsplit = await paths(createArrow());
+      const split = await paths(createArrow({ splitPoints: [1] }));
 
-    it("renders the split as separate subpaths in SVG exports", async () => {
-      const unsplit = await exportArrow(createArrow());
-      const split = await exportArrow(createArrow({ splitPoints: [1] }));
-
-      expect(countSubpaths(unsplit)).toBe(2);
-      expect(countSubpaths(split)).toBe(4);
-
-      // each curve is exported as its own path element, and the second one
-      // starts exactly at the split point, points[1]
-      const paths = Array.from(split.querySelectorAll("path")).map((path) =>
-        path.getAttribute("d"),
-      );
-
-      expect(unsplit.querySelectorAll("path")).toHaveLength(1);
-      expect(paths).toHaveLength(2);
-      expect(paths[1]).toContain("M100 100");
-    });
-
-    it("strokes both curves in canvas (PNG) exports", async () => {
-      const moveTo = vi.spyOn(CanvasRenderingContext2D.prototype, "moveTo");
-
-      const exportArrowToCanvas = async (
-        arrow: NonDeleted<ExcalidrawArrowElement>,
-      ) => {
-        moveTo.mockClear();
-        await exportScene({
-          type: "canvas",
-          data: { elements: [arrow], appState: h.state, files: null },
-          config: { canvasBackgroundColor: false, padding: 0 },
-        });
-        return moveTo.mock.calls.length;
-      };
-
-      expect(await exportArrowToCanvas(createArrow())).toBe(2);
-      expect(await exportArrowToCanvas(createArrow({ splitPoints: [1] }))).toBe(
-        4,
-      );
-
-      moveTo.mockRestore();
+      expect(split).toHaveLength(1);
+      // one subpath per stroke pass
+      expect(split[0].match(/M/g)).toHaveLength(2);
+      expect(split).not.toEqual(unsplit);
     });
   });
 

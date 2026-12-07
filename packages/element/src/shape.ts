@@ -233,10 +233,9 @@ export const generateRoughOptions = (
     hachureGap: element.strokeWidth * 4,
     roughness: adjustRoughness(element),
     stroke: applyDarkModeFilter(element.strokeColor, isDarkMode),
-    // note that rough.js only honors preserveVertices for lines/linear
-    // paths and svg paths. Curves always offset their vertices with
-    // roughness, so split arrows instead pin their shared boundary
-    // vertices in `generateSplitCurves()`
+    // note that only lines/linear paths and svg paths honor
+    // preserveVertices. Curves always offset their vertices with roughness,
+    // except for the corners between the curves of a split arrow or line
     preserveVertices:
       continuousPath || element.roughness < ROUGHNESS.cartoonist,
   };

@@ -352,7 +352,7 @@ const lineElementIdealSegments = (
         (group, groupIdx) =>
           (group.length > 2
             ? (pointsOnBezierCurves(
-                curveToBezier(group as unknown as [number, number][]),
+                curveToBezier(group as unknown as [number, number][], 0, true),
                 // near-exact adaptive subdivision (the lib default); the
                 // sample count is then bounded by the RDP pass below, which
                 // is the actual fidelity knob
