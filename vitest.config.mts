@@ -10,11 +10,6 @@ export default defineConfig({
   },
   //@ts-ignore
   test: {
-    // by default, vitest starts a worker for (almost) every CPU core, which
-    // makes the machine unusable during a full run. Override with `--maxWorkers`.
-    maxWorkers: process.env.CI ? undefined : "33%",
-    // defaults to the number of cores too, and can't be above the maximum
-    minWorkers: process.env.CI ? undefined : 1,
     // git worktrees created inside this checkout have their own test runs
     exclude: [...configDefaults.exclude, "worktree-*/**"],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
