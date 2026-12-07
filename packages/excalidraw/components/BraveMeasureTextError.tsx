@@ -1,3 +1,9 @@
+import { useEffect, useState } from "react";
+
+import { isBrave } from "@excalidraw/common";
+import { isMeasureTextSupported } from "@excalidraw/element";
+
+import { ErrorDialog } from "./ErrorDialog";
 import Trans from "./Trans";
 
 const BraveMeasureTextError = () => {
@@ -40,4 +46,24 @@ const BraveMeasureTextError = () => {
   );
 };
 
-export default BraveMeasureTextError;
+/**
+ * Warns Brave users whose fingerprinting protection breaks text measuring.
+ */
+export const BraveMeasureTextErrorDialog = () => {
+  const [isShown, setIsShown] = useState(false);
+
+  useEffect(() => {
+    // note that this check seems to always pass in localhost
+    setIsShown(isBrave() && !isMeasureTextSupported());
+  }, []);
+
+  if (!isShown) {
+    return null;
+  }
+
+  return (
+    <ErrorDialog onClose={() => setIsShown(false)}>
+      <BraveMeasureTextError />
+    </ErrorDialog>
+  );
+};

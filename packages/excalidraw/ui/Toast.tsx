@@ -23,13 +23,14 @@ const ProgressBar = ({ progress }: { progress: number }) => (
   </div>
 );
 
-const ToastComponent = ({
+export const Toast = ({
   message,
   onClose,
   closable = false,
   // To prevent autoclose, pass duration as Infinity
   duration = DEFAULT_TOAST_TIMEOUT,
   action,
+  progress,
   timerKey,
   style,
 }: {
@@ -39,6 +40,8 @@ const ToastComponent = ({
   duration?: number;
   /** a link-like button after the message; it closes the toast, too */
   action?: { label: string; onClick: () => void };
+  /** 0–1: shows a progress bar under the message */
+  progress?: number;
   /**
    * What the toast is shown for (its host's toast object, say): shown for
    * something else, even if with the same message, it's given its full
@@ -97,6 +100,7 @@ const ToastComponent = ({
             </button>
           </>
         )}
+        {progress != null && <ProgressBar progress={progress} />}
       </div>
       {closable && (
         <IconButton
@@ -110,5 +114,3 @@ const ToastComponent = ({
     </div>
   );
 };
-
-export const Toast = Object.assign(ToastComponent, { ProgressBar });

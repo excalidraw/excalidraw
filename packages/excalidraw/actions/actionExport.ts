@@ -4,10 +4,7 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { Toast } from "../ui/Toast";
-
-import Trans from "../components/Trans";
-import { openConfirmModal } from "../components/OverwriteConfirm/OverwriteConfirmState";
+import { confirmLoadFromFile } from "../components/OverwriteConfirm/confirmLoadFromFile";
 import { ExportIcon, LoadIcon } from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
 import { isImageFileHandle } from "../data/blob";
@@ -98,15 +95,8 @@ const onProgressToast = (
   const message = progress.message ?? t("progressDialog.defaultMessage");
   app.setAppState({
     toast: {
-      message:
-        progress.progress != null ? (
-          <>
-            {message}
-            <Toast.ProgressBar progress={progress.progress} />
-          </>
-        ) : (
-          message
-        ),
+      message,
+      progress: progress.progress ?? undefined,
       duration: Infinity,
     },
   });
@@ -364,18 +354,7 @@ export const actionLoadScene = register({
     // (whichever way the action was run: menu, shortcut, command palette)
     if (
       app.scene.getNonDeletedElements().length &&
-      !(await openConfirmModal({
-        title: t("overwriteConfirm.modal.loadFromFile.title"),
-        actionLabel: t("overwriteConfirm.modal.loadFromFile.button"),
-        color: "warning",
-        description: (
-          <Trans
-            i18nKey="overwriteConfirm.modal.loadFromFile.description"
-            bold={(text) => <strong>{text}</strong>}
-            br={() => <br />}
-          />
-        ),
-      }))
+      !(await confirmLoadFromFile())
     ) {
       return false;
     }
