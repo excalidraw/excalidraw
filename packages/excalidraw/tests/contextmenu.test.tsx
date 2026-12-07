@@ -1,11 +1,15 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { KEYS, STROKE_WIDTH, reseed } from "@excalidraw/common";
+import { FONT_FAMILY, KEYS, STROKE_WIDTH, reseed } from "@excalidraw/common";
 
 import { setDateTimeForTests } from "@excalidraw/common";
 
-import { copiedStyles } from "../actions/actionStyles";
+import {
+  actionCopyStyles,
+  actionPasteStyles,
+  copiedStyles,
+} from "../actions/actionStyles";
 import { Excalidraw } from "../index";
 import * as StaticScene from "../renderer/staticScene";
 
@@ -25,6 +29,8 @@ import {
   checkpointHistory,
 } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
+
+import type { ExcalidrawTextElement } from "@excalidraw/element/types";
 
 import type { ShortcutName } from "../actions/shortcuts";
 import type { ActionName } from "../actions/types";
@@ -382,6 +388,70 @@ describe("contextMenu element", () => {
     expect(firstRect.strokeStyle).toBe("dotted");
     expect(firstRect.roughness).toBe(2); // Cartoonist: 2
     expect(firstRect.opacity).toBe(60);
+  });
+
+  it("keeps a text element's typography when pasting a shape's styles onto it", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      strokeColor: "#1971c2",
+      backgroundColor: "#a5d8ff",
+      fillStyle: "solid",
+    });
+    const text = API.createElement({
+      type: "text",
+      x: 200,
+      text: "Quarterly plan",
+      fontSize: 36,
+      fontFamily: FONT_FAMILY.Nunito,
+      textAlign: "center",
+    });
+    API.setElements([rect, text]);
+
+    API.setSelectedElements([rect]);
+    API.executeAction(actionCopyStyles);
+    API.setSelectedElements([text]);
+    API.executeAction(actionPasteStyles);
+
+    const pasted = h.elements.find(
+      (element) => element.id === text.id,
+    ) as ExcalidrawTextElement;
+    // the shape's colors are pasted...
+    expect(pasted.strokeColor).toBe("#1971c2");
+    // ...but the text keeps its own typography
+    expect(pasted.fontSize).toBe(36);
+    expect(pasted.fontFamily).toBe(FONT_FAMILY.Nunito);
+    expect(pasted.textAlign).toBe("center");
+  });
+
+  it("still pastes typography when the copied styles come from text", () => {
+    const source = API.createElement({
+      type: "text",
+      text: "Source",
+      fontSize: 28,
+      fontFamily: FONT_FAMILY["Comic Shanns"],
+      textAlign: "right",
+    });
+    const target = API.createElement({
+      type: "text",
+      x: 200,
+      text: "Target",
+      fontSize: 36,
+      fontFamily: FONT_FAMILY.Nunito,
+      textAlign: "center",
+    });
+    API.setElements([source, target]);
+
+    API.setSelectedElements([source]);
+    API.executeAction(actionCopyStyles);
+    API.setSelectedElements([target]);
+    API.executeAction(actionPasteStyles);
+
+    const pasted = h.elements.find(
+      (element) => element.id === target.id,
+    ) as ExcalidrawTextElement;
+    expect(pasted.fontSize).toBe(28);
+    expect(pasted.fontFamily).toBe(FONT_FAMILY["Comic Shanns"]);
+    expect(pasted.textAlign).toBe("right");
   });
 
   it("selecting 'Delete' in context menu deletes element", () => {
