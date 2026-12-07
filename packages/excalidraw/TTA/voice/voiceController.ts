@@ -1241,6 +1241,7 @@ export class TTAVoiceController {
     const {
       chatId,
       recentPrompts,
+      lastResult,
       canvasLabels,
       canvasCounts,
       selectedLabels,
@@ -1276,6 +1277,7 @@ export class TTAVoiceController {
                   : {}),
               },
           recentPrompts,
+          ...(lastResult ? { lastResult } : {}),
           canvasLabels,
           ...(canvasCounts ? { canvasCounts } : {}),
           ...(selectedLabels ? { selectedLabels } : {}),
@@ -1634,7 +1636,14 @@ export class TTAVoiceController {
       case "stop":
         return confidence >= this.thresholds.stopConfidence ? "stop" : "wait";
       case "undo":
-        return confidence >= this.thresholds.undoConfidence ? "undo" : "wait";
+        if (confidence >= this.thresholds.undoConfidence) {
+          return "undo";
+        }
+        // Not sure enough to take a turn back ("change it back": undo, or a
+        // request?). On the second pause it goes out as a request rather than
+        // being left to expire: the model that answers reads it with what the
+        // last turn changed.
+        return ctx.isSecondChance && !ctx.isGenerating ? "dispatch" : "wait";
       case "ignore": {
         if (ctx.isSecondChance && !ctx.isGenerating) {
           // Decisive on second-chance pause: clear chatter instead of leaving it stranded

@@ -1134,6 +1134,39 @@ describe("TTAVoiceController", () => {
     voice.stop();
   });
 
+  it("sends what may be an undo as a request when the gatekeeper stays unsure", async () => {
+    const fake = createFakeTTA();
+    const stt = createFakeTranscriber();
+    // (the decision a "Change it back." got: undo, under its bar both times)
+    const decide = vi.fn(
+      async (): Promise<TTAVoiceDecision> => ({
+        action: "undo",
+        confidence: 0.7,
+        probabilities: { undo: 0.7, dispatch: 0.27, ignore: 0.01 },
+        readiness: 0.8,
+      }),
+    );
+
+    const voice = new TTAVoiceController(fake.tta as unknown as TTAController, {
+      transcriber: stt.transcriber,
+      gatekeeper: { decide },
+      timings: { idlePauseMs: 400, secondChanceSilenceMs: 1200 },
+    });
+
+    await voice.start();
+    stt.emit({ type: "replace", text: "Change it back." });
+
+    await vi.advanceTimersByTimeAsync(400);
+    expect(fake.sentPrompts).toHaveLength(0);
+    expect(fake.tta.undoLatestTurn).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(800);
+    expect(fake.sentPrompts).toEqual(["Change it back."]);
+    expect(fake.tta.undoLatestTurn).not.toHaveBeenCalled();
+
+    voice.stop();
+  });
+
   it("second-chance fallback dispatches actionable text instead of stranding it", async () => {
     const fake = createFakeTTA();
     const stt = createFakeTranscriber();

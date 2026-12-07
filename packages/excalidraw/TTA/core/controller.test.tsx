@@ -459,6 +459,49 @@ describe("TTAController", () => {
       expect(controller.getActiveChat()!.messages).toHaveLength(2);
     });
 
+    it("a turn that is taken back before it changed anything leaves earlier edits alone", async () => {
+      const { controller, push, send, settled, requests } = await drawn();
+      send("make the queue red");
+      push(
+        {
+          type: "patch",
+          ops: [{ op: "set", refs: ["queue"], attrs: { fill: "#ffc9c9" } }],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(el("queue")!.backgroundColor).toBe("#ffc9c9");
+
+      // voice: the next prompt went out before the sentence was finished, so
+      // it is stopped and sent again whole
+      send("and the api");
+      await controller.replaceLatestTurn("and the api should be blue");
+      expect(requests.at(-1)!.prompt).toBe("and the api should be blue");
+      expect(controller.getActiveChat()!.messages.map((m) => m.role)).toEqual([
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+      ]);
+      // the edit before it is still there, on the canvas and in what is sent
+      expect(el("queue")!.backgroundColor).toBe("#ffc9c9");
+      expect(requests.at(-1)!.edit!.view).toContain('fill="#ffc9c9"');
+      push({ type: "done" });
+      await settled();
+
+      // and a turn that failed with nothing drawn, undone
+      send("x");
+      push({
+        type: "error",
+        error: { code: "PROVIDER", message: "x", retryable: true },
+      });
+      await settled();
+      controller.undoTurn(getLatestAssistant(controller.getActiveChat())!.id);
+      expect(el("queue")!.backgroundColor).toBe("#ffc9c9");
+    });
+
     it("a retry starts from the drawing as it was before the edit", async () => {
       const { controller, requests, push, send, settled } = await drawn();
       send("make the queue red");
@@ -563,6 +606,21 @@ describe("TTAController", () => {
         result: { v: 2, kind: "patch", added: [], changed: 0, removed: 0 },
       });
       expect(API.getUndoStack().length).toBe(undoBefore);
+      // voice is told: the same thing said again is then a request, not chatter
+      expect(controller.getVoiceContext()).toMatchObject({
+        recentPrompts: ["draw", "keep it as it is"],
+        lastResult: "unchanged",
+      });
+      send("make the queue red");
+      push(
+        {
+          type: "patch",
+          ops: [{ op: "set", refs: ["queue"], attrs: { fill: "#ffc9c9" } }],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(controller.getVoiceContext().lastResult).toBeUndefined();
     });
 
     it("a patch that can't be carried out fails the turn and leaves the canvas alone", async () => {

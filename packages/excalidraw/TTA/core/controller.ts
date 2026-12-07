@@ -952,9 +952,24 @@ export class TTAController {
     // with these the gatekeeper also says which model the speech is for
     const editing = chat ? this.getEditContext(this.getDrawing(chat)) : null;
 
+    // a prompt in the list isn't always one that was carried out: when the
+    // last one changed nothing, saying it again is a request, not chatter
+    const latest = getLatestAssistant(chat);
+    const lastResult =
+      latest?.status.kind === "error"
+        ? ("failed" as const)
+        : latest?.status.kind === "done" &&
+          latest.result?.kind === "patch" &&
+          !latest.result.added.length &&
+          latest.result.changed === 0 &&
+          latest.result.removed === 0
+        ? ("unchanged" as const)
+        : undefined;
+
     return {
       chatId: this.state.activeChatId ?? undefined,
       recentPrompts,
+      ...(lastResult && recentPrompts.length ? { lastResult } : {}),
       canvasLabels,
       ...(editing
         ? {
@@ -1510,12 +1525,20 @@ export class TTAController {
         .slice(turnStart)
         .filter((message) => message.role === "unsent"),
     ];
+    const drawing = this.getDrawing(chat);
+    const attempts = new Set(
+      chat.messages.slice(turnStart).map((message) => message.id),
+    );
     if (found.message.result?.kind === "patch") {
       // an edit: the drawing is as it was before it
       revertEdit(this.app, found.message.result);
-    } else {
+    } else if (!drawing.base || attempts.has(drawing.base.id)) {
+      // the canvas shows what this turn drew (or nothing of the drawing any
+      // more): the version before it comes back. A turn that put nothing on
+      // the canvas (stopped or failed before it did, an edit that never came)
+      // leaves the drawing as it is, with the edits made to it since it was
+      // drawn: the stored version doesn't have those.
       const previous = getLatestResultIn(remaining);
-      const drawing = this.getDrawing(chat);
       const draft = new CanvasDraft(this.app, previous?.id ?? randomId(), {
         elements: drawing.members,
         result: drawingOf(drawing.base),

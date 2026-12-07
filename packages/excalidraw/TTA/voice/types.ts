@@ -63,6 +63,9 @@ export type TTAVoiceGatekeeperInput = {
       }
     | { status: "generating"; prompt: string; elapsedMs: number };
   recentPrompts: string[];
+  /** what came of the last of them, when it wasn't a change to the canvas:
+   * nothing needed changing, or it failed */
+  lastResult?: "unchanged" | "failed";
   /** the text in the active chat's drawing (labels of shapes, text elements) */
   canvasLabels: string[];
   /** how much is in that drawing, and what of it is selected: with these the
