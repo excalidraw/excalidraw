@@ -51,6 +51,8 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  *   start moving without waiting for a batch
  * - button and tool changes are sent right away, so remote clicks and laser
  *   strokes start exactly where they happened
+ * - so is a change of `renderCursor` or `laserColor`, even when the pointer
+ *   hasn't moved
  * - when the pointer stops, its last position is sent again with a fresh
  *   timestamp, so receivers know it's resting there
  *
@@ -89,12 +91,18 @@ export class PointerBatcher {
     const x = round2(pointer.x);
     const y = round2(pointer.y);
 
+    // the pointer pushed before this one, sent or not
+    const prev = this.lastPointer;
     const stateChanged =
       button !== (this.pointer ? this.button : this.lastSent?.button) ||
-      pointer.tool !== (this.pointer?.tool ?? this.lastSent?.tool);
+      pointer.tool !== (this.pointer?.tool ?? this.lastSent?.tool) ||
+      // hiding the cursor or recoloring the laser changes nothing about
+      // where the pointer is, so it has to count on its own
+      (pointer.renderCursor !== false) !== (prev?.renderCursor !== false) ||
+      pointer.laserColor !== prev?.laserColor;
 
     if (stateChanged && this.samples.length) {
-      // samples in one batch share a button and tool
+      // samples in one batch share a button, tool and look
       this.flush();
     }
 

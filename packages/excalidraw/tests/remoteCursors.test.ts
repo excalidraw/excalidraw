@@ -572,6 +572,22 @@ describe("RemoteCursors", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it("follows a pointer that the host changes in place", () => {
+    const cursors = new RemoteCursors();
+    // one pointer object kept per collaborator
+    const pointer = pointerAt(10, 20);
+    const collaborators = () =>
+      new Map<SocketId, Collaborator>([[alice, { pointer, button: "up" }]]);
+
+    cursors.syncCollaborators(collaborators(), 0);
+    expect(cursors.frame(1000).cursors.get(alice)).toMatchObject({ x: 10 });
+
+    pointer.x = 50;
+    cursors.syncCollaborators(collaborators(), 2000);
+
+    expect(cursors.frame(3000).cursors.get(alice)).toMatchObject({ x: 50 });
+  });
+
   it("prefers sampled updates over pointers set on collaborators", () => {
     const cursors = new RemoteCursors();
     cursors.update(
