@@ -1,6 +1,6 @@
 // @vitest-environment-options {"url": "http://localhost/"}
 
-import { RoughCanvas } from "roughjs/bin/canvas";
+import { RoughCanvas } from "@excalidraw/sloppy";
 
 import { newElement } from "@excalidraw/element";
 

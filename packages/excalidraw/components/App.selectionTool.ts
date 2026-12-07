@@ -2,7 +2,6 @@ import {
   CURSOR_TYPE,
   DRAGGING_THRESHOLD,
   getGridPoint,
-  isSelectionLikeTool,
   KEYS,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
@@ -77,6 +76,8 @@ import {
 } from "../scene";
 
 import { snapDraggedElements, snapResizingElements } from "../snapping";
+
+import { isSelectionLikeTool } from "../appState";
 
 import { selectGroupsForSelectedElements } from "./App.selection";
 
@@ -1193,7 +1194,11 @@ export class AppSelectionTool {
       );
 
       if (this.app.state.editingGroupId) {
-        updateGroupIdsAfterEditingGroup(elementsToAdd);
+        updateGroupIdsAfterEditingGroup(
+          elementsToAdd.filter(
+            (element) => element.frameId !== topLayerFrame.id,
+          ),
+        );
       }
 
       nextElements = addElementsToFrame(

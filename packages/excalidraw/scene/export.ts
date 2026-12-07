@@ -1,4 +1,4 @@
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import {
   FRAME_STYLE,
@@ -6,7 +6,6 @@ import {
   SVG_NS,
   THEME,
   MIME_TYPES,
-  EXPORT_DATA_TYPES,
   COLOR_WHITE,
   DEFAULT_EXPORT_PADDING,
   arrayToMap,
@@ -17,7 +16,11 @@ import {
   removeDarkModeFilter,
 } from "@excalidraw/common";
 
-import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getElementAbsoluteCoords,
+  Scene,
+} from "@excalidraw/element";
 
 import {
   getInitializedImageElements,
@@ -56,12 +59,12 @@ import type {
 } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
-import { base64ToString, decode, encode, stringToBase64 } from "../data/encode";
+import { encode, stringToBase64 } from "../data/encode";
 import { serializeAsJSON } from "../data/json";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { encodePngMetadata } from "../data/image";
 
-import { Fonts } from "../fonts";
+import { Fonts, getExportFontResolvers } from "../fonts";
 
 import { renderStaticScene } from "../renderer/staticScene";
 import { renderSceneToSvg } from "../renderer/staticSvgScene";
@@ -71,6 +74,8 @@ import {
   copyTextToSystemClipboard,
   copyToClipboard,
 } from "../clipboard";
+
+import type { FontResolvers } from "../fonts";
 
 import type { RenderableElementsMap } from "./types";
 
@@ -346,6 +351,23 @@ type ExportSceneBaseConfig = {
    * Host environment overrides, e.g. for test environments or Node.js.
    */
   environment?: ExportEnvironment;
+  /**
+   * Resolvers for custom (provider-qualified) font families, keyed by provider
+   * id - without the matching resolver that text falls back to a generic font.
+   * Pass the same resolvers given to `fontProviders`.
+   *
+   * Rather than passing them to every export, register them once with
+   * `registerFontResolvers()`. What is passed here wins over a registered
+   * resolver for the same provider.
+   *
+   * Needed even when an editor on the page has the fonts registered, if
+   * exporting through `@excalidraw/utils` - it ships its own copy of the font
+   * registry (and of the registered resolvers).
+   *
+   * Exports render persisted geometry as-is - text measured before its font
+   * loaded keeps those (fallback-derived) measurements.
+   */
+  fontResolvers?: FontResolvers;
 
   exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
   /**
@@ -564,6 +586,35 @@ const configExportDimension = async ({
 
   const { exportingFrame } = cfg;
 
+  // exports never record resolution failures - a transient one must not mark
+  // the family failed for a live editor sharing the page-scoped failure set
+  const fontResolvers = getExportFontResolvers(cfg.fontResolvers);
+  // The fonts go into the document the export draws in: a canvas can't use
+  // the faces of another one (i.e. an editor in a popout window, whose
+  // exports would otherwise load them into the opener's). A document without
+  // a font set (a DOM implementation's) is left to the defaults.
+  const fontsDocument = renderEnvironment.document?.fonts
+    ? renderEnvironment.document
+    : undefined;
+  const fonts = new Fonts(new Scene(), fontResolvers, undefined, {
+    ownerDocument: fontsDocument,
+  });
+
+  // resolve custom families before `restore` - a programmatic text element
+  // (one without `lineHeight`/`height`) derives its line height from the
+  // family metrics, which only exist once registered
+  // (not for what won't be exported: `data.elements` may hold deleted ones)
+  const exportedElements = data.elements.filter(
+    (element) => !element.isDeleted,
+  );
+  if (Object.keys(fontResolvers).length) {
+    await Fonts.registerElementsFonts(exportedElements, fonts, {
+      recordFailure: false,
+    });
+  }
+  // nothing else would tell: the text just comes out in another font
+  Fonts.warnAboutUnresolvableFonts(exportedElements, fonts);
+
   // restore elements (normalizes & drops invisible elements) and filter out
   // deleted ones. The type contract requires non-deleted elements already,
   // but types alone don't protect JS consumers passing raw scene data.
@@ -673,7 +724,7 @@ const configExportDimension = async ({
   if (cfg.environment?.loadFonts) {
     await cfg.environment.loadFonts();
   } else {
-    await Fonts.loadElementsFonts(elements);
+    await Fonts.loadElementsFonts(elements, fonts, { recordFailure: false });
   }
 
   // value used to scale the canvas context. By default, we use this to
@@ -828,6 +879,7 @@ const configExportDimension = async ({
     backgroundColor,
     paintedBackgroundColor,
     theme,
+    fonts,
   };
 };
 
@@ -944,6 +996,7 @@ type ExportToSvgConfig = Pick<
   | "scale"
   | "frames"
   | "environment"
+  | "fontResolvers"
 > &
   ExportSizeConfig & {
     /**
@@ -1001,6 +1054,7 @@ const exportToSvg = async ({
     backgroundColor,
     paintedBackgroundColor,
     theme,
+    fonts,
   } = await configExportDimension({ data, config, renderEnvironment });
 
   const offsetX = -(x - normalizedPadding);
@@ -1107,7 +1161,9 @@ const exportToSvg = async ({
 
   const fontFaces =
     config?.skipInliningFonts !== true
-      ? await Fonts.generateFontFaceDeclarations(elements)
+      ? await Fonts.generateFontFaceDeclarations(elements, fonts, {
+          recordFailure: false,
+        })
       : [];
 
   const delimiter = "\n      "; // 6 spaces
@@ -1218,42 +1274,8 @@ export const encodeSvgBase64Payload = ({
   metadataElement.appendChild(createHTMLComment(ownerDocument, "payload-end"));
 };
 
-export const decodeSvgBase64Payload = ({ svg }: { svg: string }) => {
-  if (svg.includes(`payload-type:${MIME_TYPES.excalidraw}`)) {
-    const match = svg.match(
-      /<!-- payload-start -->\s*(.+?)\s*<!-- payload-end -->/,
-    );
-    if (!match) {
-      throw new Error("INVALID");
-    }
-    const versionMatch = svg.match(/<!-- payload-version:(\d+) -->/);
-    const version = versionMatch?.[1] || "1";
-    const isByteString = version !== "1";
-
-    try {
-      const json = base64ToString(match[1], isByteString);
-      const encodedData = JSON.parse(json);
-      if (!("encoded" in encodedData)) {
-        // legacy, un-encoded scene JSON
-        if (
-          "type" in encodedData &&
-          encodedData.type === EXPORT_DATA_TYPES.excalidraw
-        ) {
-          return json;
-        }
-        throw new Error("FAILED");
-      }
-      return decode(encodedData);
-    } catch (error: any) {
-      console.error(error);
-      throw new Error("FAILED");
-    }
-  }
-  throw new Error("INVALID");
-};
-
 // ---------------------------------------------------------------------------
-// getCanvasSize
+// getCanvasSize / getExportSize
 // ---------------------------------------------------------------------------
 
 // calculate smallest area to fit the contents in
@@ -1266,6 +1288,64 @@ const getCanvasSize = (
 
   return [minX, minY, width, height];
 };
+
+export type ExportContentSize = {
+  width: number;
+  height: number;
+  padding: number;
+};
+
+/**
+ * Measures the unscaled content size (and effective padding) of an
+ * unconstrained export of `elements`. Expensive (restores the elements and
+ * computes their bounds), so measure once and size with `getExportSize()`.
+ */
+export const getExportContentSize = ({
+  elements,
+  exportingFrame = null,
+  padding = DEFAULT_EXPORT_PADDING,
+  frames,
+  theme = THEME.LIGHT,
+  renderEnvironment,
+}: {
+  elements: readonly NonDeletedExcalidrawElement[];
+  exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
+  padding?: number;
+  frames?: ExportSceneBaseConfig["frames"];
+  theme?: Theme;
+  renderEnvironment?: RenderEnvironment;
+}): ExportContentSize => {
+  const restoredElements = getNonDeletedElements(
+    restoreElements(elements, null, { deleteInvisibleElements: true }),
+  );
+  const resolvedRenderEnvironment =
+    getExportRenderEnvironment(renderEnvironment);
+  const frameRendering = getFrameRenderingConfig(exportingFrame, frames);
+  const elementsForRender = prepareElementsForRender({
+    elements: restoredElements,
+    exportingFrame,
+    theme,
+    frameRendering,
+    renderEnvironment: resolvedRenderEnvironment,
+  });
+  const [, , width, height] = getCanvasSize(
+    exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
+  );
+  return { width, height, padding: exportingFrame ? 0 : padding };
+};
+
+/**
+ * The exact pixel dimensions `exportToCanvas` produces at `scale` for content
+ * measured by `getExportContentSize()`.
+ */
+export const getExportSize = (
+  { width, height, padding }: ExportContentSize,
+  scale: number,
+): { width: number; height: number } => ({
+  // same arithmetic as `exportToCanvas` so the rounding matches
+  width: Math.max(1, Math.round(width * scale + padding * 2 * scale)),
+  height: Math.max(1, Math.round(height * scale + padding * 2 * scale)),
+});
 
 // ---------------------------------------------------------------------------
 // exportToBlob
@@ -1378,6 +1458,27 @@ export function exportScene(
 }
 
 // ---------------------------------------------------------------------------
+// serializeSvg
+// ---------------------------------------------------------------------------
+
+/**
+ * The SVG as markup, for anything which leaves the page (a file, the
+ * clipboard).
+ *
+ * `outerHTML` is *HTML* serialization, which writes a non-breaking space as
+ * `&nbsp;` - an entity XML doesn't define, so the result fails to parse
+ * everywhere but inside an HTML document. It's the only such entity: the
+ * others it writes (`&amp;`, `&lt;`, `&gt;`, `&quot;`) are XML's own, and a
+ * literal "&nbsp;" in the text comes out as `&amp;nbsp;`, so replacing it is
+ * exact.
+ *
+ * Not `XMLSerializer`, as engines disagree on our `xmlns` attribute - jsdom
+ * declares the namespace twice, which is no more parseable.
+ */
+export const serializeSvg = (svg: SVGSVGElement): string =>
+  svg.outerHTML.replace(/&nbsp;/g, "&#160;");
+
+// ---------------------------------------------------------------------------
 // exportToClipboard
 // ---------------------------------------------------------------------------
 
@@ -1390,7 +1491,7 @@ export const exportToClipboard = async (
 ) => {
   if (opts.type === "svg") {
     const svg = await exportScene(opts);
-    await copyTextToSystemClipboard(svg.outerHTML);
+    await copyTextToSystemClipboard(serializeSvg(svg));
   } else if (opts.type === "png") {
     await copyBlobToClipboardAsPng(exportScene(opts));
   } else if (opts.type === "json") {

@@ -112,6 +112,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -765,6 +766,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -1344,6 +1346,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -1722,6 +1725,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -2101,6 +2105,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -2381,6 +2386,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -2854,6 +2860,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -3179,6 +3186,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -3522,6 +3530,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -3837,6 +3846,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -4142,6 +4152,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -4395,6 +4406,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -4671,6 +4683,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -4963,6 +4976,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -5210,6 +5224,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -5457,6 +5472,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -5723,6 +5739,7 @@ exports[`history > multiplayer undo/redo > conflicts in bound text elements and 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -6000,6 +6017,7 @@ exports[`history > multiplayer undo/redo > conflicts in frames and their childre
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -6274,6 +6292,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -6621,6 +6640,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -7071,6 +7091,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -7471,6 +7492,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -7790,6 +7812,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -8098,6 +8121,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -8344,6 +8368,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -8716,6 +8741,7 @@ exports[`history > multiplayer undo/redo > should iterate through the history wh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -9094,6 +9120,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -9513,6 +9540,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -9819,6 +9847,7 @@ exports[`history > multiplayer undo/redo > should not let remote changes to inte
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10100,6 +10129,7 @@ exports[`history > multiplayer undo/redo > should not override remote changes on
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10382,6 +10412,7 @@ exports[`history > multiplayer undo/redo > should not override remote changes on
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10631,6 +10662,7 @@ exports[`history > multiplayer undo/redo > should override remotely added groups
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10945,6 +10977,7 @@ exports[`history > multiplayer undo/redo > should override remotely added points
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -11276,6 +11309,7 @@ exports[`history > multiplayer undo/redo > should redistribute deltas when eleme
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -11531,6 +11565,7 @@ exports[`history > multiplayer undo/redo > should redraw arrows on undo > [end o
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -12475,6 +12510,7 @@ exports[`history > multiplayer undo/redo > should update history entries after r
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -12641,6 +12677,524 @@ exports[`history > multiplayer undo/redo > should update history entries after r
 ]
 `;
 
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a drag out of the drag's undo entry > [end of test] appState 1`] = `
+{
+  "activeEmbeddable": null,
+  "activeLockedId": null,
+  "activeTool": {
+    "customType": null,
+    "fromSelection": false,
+    "lastActiveTool": null,
+    "locked": false,
+    "type": "selection",
+  },
+  "bindMode": "orbit",
+  "bindingPreference": "enabled",
+  "boxSelectionMode": "contain",
+  "collaborators": Map {},
+  "colorTopPicks": {
+    "bucketFill": null,
+    "elementBackground": null,
+    "elementStroke": null,
+    "stickyNoteBackground": null,
+    "stickyNoteStroke": null,
+  },
+  "contextMenu": null,
+  "croppingElementId": null,
+  "currentHoveredFontFamily": null,
+  "currentItemArrowType": "round",
+  "currentItemBackgroundColor": "transparent",
+  "currentItemEndArrowhead": "arrow",
+  "currentItemFillStyle": "solid",
+  "currentItemFontFamily": 5,
+  "currentItemFontSize": 20,
+  "currentItemOpacity": 100,
+  "currentItemRoughness": 1,
+  "currentItemRoundness": "sharp",
+  "currentItemStartArrowhead": null,
+  "currentItemStickynoteBackgroundColor": "#ffdf6b",
+  "currentItemStickynoteStrokeColor": "#1e1e1e",
+  "currentItemStrokeColor": "#1e1e1e",
+  "currentItemStrokeStyle": "solid",
+  "currentItemStrokeVariability": "constant",
+  "currentItemStrokeWidthKey": "medium",
+  "currentItemTextAlign": "left",
+  "cursorButton": "up",
+  "defaultSidebarDockedPreference": false,
+  "editingFrame": null,
+  "editingGroupId": null,
+  "editingTextElement": null,
+  "elementsToHighlight": null,
+  "errorMessage": null,
+  "exportBackground": true,
+  "exportEmbedScene": false,
+  "exportScale": 1,
+  "exportWithDarkMode": false,
+  "fileHandle": null,
+  "fontTopPicks": null,
+  "frameRendering": {
+    "clip": true,
+    "enabled": true,
+    "name": true,
+    "outline": true,
+  },
+  "frameToHighlight": null,
+  "gridModeEnabled": false,
+  "gridSize": 20,
+  "gridStep": 5,
+  "height": 0,
+  "hoveredElementIds": {},
+  "inputDevice": "auto",
+  "isBindingEnabled": true,
+  "isCropping": false,
+  "isLoading": false,
+  "isMidpointSnappingEnabled": true,
+  "isResizing": false,
+  "isRotating": false,
+  "lastPointerDownWith": "mouse",
+  "lockedMultiSelections": {},
+  "minimapEnabled": false,
+  "multiElement": null,
+  "newElement": null,
+  "objectsSnapModeEnabled": false,
+  "offsetLeft": 0,
+  "offsetTop": 0,
+  "openDialog": null,
+  "openMenu": null,
+  "openPopup": null,
+  "openSidebar": null,
+  "originSnapOffset": null,
+  "penDetected": false,
+  "penMode": false,
+  "preferredSelectionTool": {
+    "initialized": true,
+    "type": "selection",
+  },
+  "previousSelectedElementIds": {
+    "id0": true,
+  },
+  "resizingElement": null,
+  "scrollConstraints": null,
+  "scrollX": 0,
+  "scrollY": 0,
+  "searchMatches": null,
+  "selectedElementIds": {},
+  "selectedElementsAreBeingDragged": false,
+  "selectedGroupIds": {},
+  "selectionElement": null,
+  "shouldCacheIgnoreZoom": false,
+  "showHints": true,
+  "showHyperlinkPopup": false,
+  "showWelcomeScreen": true,
+  "snapLines": [],
+  "splitOnPaste": false,
+  "stats": {
+    "open": false,
+    "panels": 3,
+  },
+  "suggestedBinding": null,
+  "textToolHover": null,
+  "theme": "light",
+  "toast": null,
+  "viewBackgroundColor": "#ffffff",
+  "viewModeEnabled": false,
+  "width": 0,
+  "zenModeEnabled": false,
+  "zoom": {
+    "value": 1,
+  },
+}
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a drag out of the drag's undo entry > [end of test] element 0 1`] = `
+{
+  "angle": 0,
+  "autoResize": true,
+  "backgroundColor": "transparent",
+  "baseFontSize": null,
+  "boundElements": null,
+  "containerId": null,
+  "created": 1,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "fontFamily": "test.historyrepair:Font",
+  "fontSize": 20,
+  "frameId": null,
+  "groupIds": [],
+  "height": 100,
+  "id": "id0",
+  "index": "a0",
+  "isDeleted": false,
+  "labelPosition": null,
+  "lineHeight": 2,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "originalText": "drag me",
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "text": "drag me",
+  "textAlign": "left",
+  "type": "text",
+  "updated": 1,
+  "version": 5,
+  "verticalAlign": "top",
+  "width": 100,
+  "x": 10,
+  "y": 10,
+}
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a drag out of the drag's undo entry > [end of test] number of elements 1`] = `1`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a drag out of the drag's undo entry > [end of test] number of renders 1`] = `9`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a drag out of the drag's undo entry > [end of test] redo stack 1`] = `
+[
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {},
+        },
+        "inserted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {},
+      "updated": {
+        "id0": {
+          "deleted": {
+            "version": 5,
+            "x": 10,
+          },
+          "inserted": {
+            "version": 4,
+            "x": 40,
+          },
+        },
+      },
+    },
+    "id": "id6",
+  },
+]
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a drag out of the drag's undo entry > [end of test] undo stack 1`] = `
+[
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {},
+        "inserted": {},
+      },
+    },
+    "elements": {
+      "added": {},
+      "removed": {
+        "id0": {
+          "deleted": {
+            "angle": 0,
+            "autoResize": true,
+            "backgroundColor": "transparent",
+            "baseFontSize": null,
+            "boundElements": null,
+            "containerId": null,
+            "created": 1,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "fontFamily": "test.historyrepair:Font",
+            "fontSize": 20,
+            "frameId": null,
+            "groupIds": [],
+            "height": 100,
+            "index": "a0",
+            "isDeleted": false,
+            "labelPosition": null,
+            "lineHeight": "1.25000",
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "originalText": "drag me",
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "text": "drag me",
+            "textAlign": "left",
+            "type": "text",
+            "version": 2,
+            "verticalAlign": "top",
+            "width": 100,
+            "x": 10,
+            "y": 10,
+          },
+          "inserted": {
+            "isDeleted": true,
+            "version": 1,
+          },
+        },
+      },
+      "updated": {},
+    },
+    "id": "id2",
+  },
+]
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a text edit out of the edit's undo entry > [end of test] appState 1`] = `
+{
+  "activeEmbeddable": null,
+  "activeLockedId": null,
+  "activeTool": {
+    "customType": null,
+    "fromSelection": false,
+    "lastActiveTool": null,
+    "locked": false,
+    "type": "selection",
+  },
+  "bindMode": "orbit",
+  "bindingPreference": "enabled",
+  "boxSelectionMode": "contain",
+  "collaborators": Map {},
+  "colorTopPicks": {
+    "bucketFill": null,
+    "elementBackground": null,
+    "elementStroke": null,
+    "stickyNoteBackground": null,
+    "stickyNoteStroke": null,
+  },
+  "contextMenu": null,
+  "croppingElementId": null,
+  "currentHoveredFontFamily": null,
+  "currentItemArrowType": "round",
+  "currentItemBackgroundColor": "transparent",
+  "currentItemEndArrowhead": "arrow",
+  "currentItemFillStyle": "solid",
+  "currentItemFontFamily": 5,
+  "currentItemFontSize": 20,
+  "currentItemOpacity": 100,
+  "currentItemRoughness": 1,
+  "currentItemRoundness": "sharp",
+  "currentItemStartArrowhead": null,
+  "currentItemStickynoteBackgroundColor": "#ffdf6b",
+  "currentItemStickynoteStrokeColor": "#1e1e1e",
+  "currentItemStrokeColor": "#1e1e1e",
+  "currentItemStrokeStyle": "solid",
+  "currentItemStrokeVariability": "constant",
+  "currentItemStrokeWidthKey": "medium",
+  "currentItemTextAlign": "left",
+  "cursorButton": "up",
+  "defaultSidebarDockedPreference": false,
+  "editingFrame": null,
+  "editingGroupId": null,
+  "editingTextElement": null,
+  "elementsToHighlight": null,
+  "errorMessage": null,
+  "exportBackground": true,
+  "exportEmbedScene": false,
+  "exportScale": 1,
+  "exportWithDarkMode": false,
+  "fileHandle": null,
+  "fontTopPicks": null,
+  "frameRendering": {
+    "clip": true,
+    "enabled": true,
+    "name": true,
+    "outline": true,
+  },
+  "frameToHighlight": null,
+  "gridModeEnabled": false,
+  "gridSize": 20,
+  "gridStep": 5,
+  "height": 0,
+  "hoveredElementIds": {},
+  "inputDevice": "auto",
+  "isBindingEnabled": true,
+  "isCropping": false,
+  "isLoading": false,
+  "isMidpointSnappingEnabled": true,
+  "isResizing": false,
+  "isRotating": false,
+  "lastPointerDownWith": "mouse",
+  "lockedMultiSelections": {},
+  "minimapEnabled": false,
+  "multiElement": null,
+  "newElement": null,
+  "objectsSnapModeEnabled": false,
+  "offsetLeft": 0,
+  "offsetTop": 0,
+  "openDialog": null,
+  "openMenu": null,
+  "openPopup": null,
+  "openSidebar": null,
+  "originSnapOffset": null,
+  "penDetected": false,
+  "penMode": false,
+  "preferredSelectionTool": {
+    "initialized": true,
+    "type": "selection",
+  },
+  "previousSelectedElementIds": {},
+  "resizingElement": null,
+  "scrollConstraints": null,
+  "scrollX": 0,
+  "scrollY": 0,
+  "searchMatches": null,
+  "selectedElementIds": {},
+  "selectedElementsAreBeingDragged": false,
+  "selectedGroupIds": {},
+  "selectionElement": null,
+  "shouldCacheIgnoreZoom": false,
+  "showHints": true,
+  "showHyperlinkPopup": false,
+  "showWelcomeScreen": true,
+  "snapLines": [],
+  "splitOnPaste": false,
+  "stats": {
+    "open": false,
+    "panels": 3,
+  },
+  "suggestedBinding": null,
+  "textToolHover": null,
+  "theme": "light",
+  "toast": null,
+  "viewBackgroundColor": "#ffffff",
+  "viewModeEnabled": false,
+  "width": 0,
+  "zenModeEnabled": false,
+  "zoom": {
+    "value": 1,
+  },
+}
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a text edit out of the edit's undo entry > [end of test] element 0 1`] = `
+{
+  "angle": 0,
+  "autoResize": true,
+  "backgroundColor": "transparent",
+  "baseFontSize": null,
+  "boundElements": null,
+  "containerId": null,
+  "created": 1,
+  "customData": undefined,
+  "fillStyle": "solid",
+  "fontFamily": 5,
+  "fontSize": 20,
+  "frameId": null,
+  "groupIds": [],
+  "height": 25,
+  "id": "id0",
+  "index": "a0",
+  "isDeleted": true,
+  "labelPosition": null,
+  "lineHeight": 2,
+  "link": null,
+  "locked": false,
+  "opacity": 100,
+  "originalText": "hello",
+  "roughness": 1,
+  "roundness": null,
+  "strokeColor": "#1e1e1e",
+  "strokeStyle": "solid",
+  "strokeWidth": 2,
+  "text": "hello",
+  "textAlign": "left",
+  "type": "text",
+  "updated": 1,
+  "version": 5,
+  "verticalAlign": "top",
+  "width": 50,
+  "x": 100,
+  "y": "87.50000",
+}
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a text edit out of the edit's undo entry > [end of test] number of elements 1`] = `1`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a text edit out of the edit's undo entry > [end of test] number of renders 1`] = `11`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a text edit out of the edit's undo entry > [end of test] redo stack 1`] = `
+[
+  {
+    "appState": AppStateDelta {
+      "delta": Delta {
+        "deleted": {
+          "selectedElementIds": {},
+        },
+        "inserted": {
+          "selectedElementIds": {
+            "id0": true,
+          },
+        },
+      },
+    },
+    "elements": {
+      "added": {
+        "id0": {
+          "deleted": {
+            "isDeleted": true,
+            "version": 5,
+          },
+          "inserted": {
+            "angle": 0,
+            "autoResize": true,
+            "backgroundColor": "transparent",
+            "baseFontSize": null,
+            "boundElements": null,
+            "containerId": null,
+            "created": 1,
+            "customData": undefined,
+            "fillStyle": "solid",
+            "fontFamily": 5,
+            "fontSize": 20,
+            "frameId": null,
+            "groupIds": [],
+            "height": 25,
+            "index": "a0",
+            "isDeleted": false,
+            "labelPosition": null,
+            "lineHeight": 2,
+            "link": null,
+            "locked": false,
+            "opacity": 100,
+            "originalText": "hello",
+            "roughness": 1,
+            "roundness": null,
+            "strokeColor": "#1e1e1e",
+            "strokeStyle": "solid",
+            "strokeWidth": 2,
+            "text": "hello",
+            "textAlign": "left",
+            "type": "text",
+            "version": 4,
+            "verticalAlign": "top",
+            "width": 50,
+            "x": 100,
+            "y": "87.50000",
+          },
+        },
+      },
+      "removed": {},
+      "updated": {},
+    },
+    "id": "id3",
+  },
+]
+`;
+
+exports[`history > singleplayer undo/redo > keeps a font repair deferred during a text edit out of the edit's undo entry > [end of test] undo stack 1`] = `[]`;
+
 exports[`history > singleplayer undo/redo > remounting undo/redo buttons should initialize undo/redo state correctly > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -12749,6 +13303,7 @@ exports[`history > singleplayer undo/redo > remounting undo/redo buttons should 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -13003,6 +13558,7 @@ exports[`history > singleplayer undo/redo > should clear the redo stack on eleme
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -13255,6 +13811,7 @@ exports[`history > singleplayer undo/redo > should create entry when selecting f
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -13682,6 +14239,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -13905,6 +14463,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on e
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -14132,6 +14691,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -14448,6 +15008,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on i
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -14764,6 +15325,7 @@ exports[`history > singleplayer undo/redo > should create new history entry on s
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -15029,6 +15591,7 @@ exports[`history > singleplayer undo/redo > should disable undo/redo buttons whe
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -15283,6 +15846,7 @@ exports[`history > singleplayer undo/redo > should end up with no history entry 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -15537,6 +16101,7 @@ exports[`history > singleplayer undo/redo > should iterate through the history w
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -15800,6 +16365,7 @@ exports[`history > singleplayer undo/redo > should not clear the redo stack on s
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -16150,6 +16716,7 @@ exports[`history > singleplayer undo/redo > should not collapse when applying co
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -16337,6 +16904,7 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -16637,6 +17205,7 @@ exports[`history > singleplayer undo/redo > should not end up with history entry
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -16918,6 +17487,7 @@ exports[`history > singleplayer undo/redo > should not modify anything on unrela
   "showHyperlinkPopup": false,
   "showWelcomeScreen": false,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -17087,6 +17657,7 @@ exports[`history > singleplayer undo/redo > should not override appstate changes
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -17384,6 +17955,7 @@ exports[`history > singleplayer undo/redo > should restore elements' order when 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -17861,6 +18433,7 @@ exports[`history > singleplayer undo/redo > should support appstate name or view
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -18038,6 +18611,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -18811,6 +19385,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -19482,6 +20057,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -20151,6 +20727,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -20928,6 +21505,7 @@ exports[`history > singleplayer undo/redo > should support bidirectional binding
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -21721,6 +22299,7 @@ exports[`history > singleplayer undo/redo > should support changes in elements' 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -22223,6 +22802,7 @@ exports[`history > singleplayer undo/redo > should support duplication of groups
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -22753,6 +23333,7 @@ exports[`history > singleplayer undo/redo > should support element creation, del
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -23234,6 +23815,7 @@ exports[`history > singleplayer undo/redo > should support linear element creati
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
