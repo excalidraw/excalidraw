@@ -22,6 +22,12 @@ const mocks = vi.hoisted(() => {
       handlers.delete(event);
     },
     emit: () => {},
+    // the reconnect pacing sets these
+    io: {
+      reconnectionDelay: () => {},
+      randomizationFactor: () => {},
+      reconnectionDelayMax: () => {},
+    },
   };
   return {
     socket,

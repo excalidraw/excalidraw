@@ -33,6 +33,12 @@ const mocks = vi.hoisted(() => {
     emit: (...args: any[]) => {
       emitted.push(args);
     },
+    // the reconnect pacing sets these
+    io: {
+      reconnectionDelay: () => {},
+      randomizationFactor: () => {},
+      reconnectionDelayMax: () => {},
+    },
   };
   return {
     socket,

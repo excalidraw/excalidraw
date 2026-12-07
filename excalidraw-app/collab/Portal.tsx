@@ -15,6 +15,8 @@ import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
 import { isSyncableElement } from "../data/syncable";
 
+import { paceReconnects } from "./reconnectPacing";
+
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
 import type { TCollabClass } from "./Collab";
 import type { Socket } from "socket.io-client";
@@ -29,6 +31,7 @@ class Portal {
   broadcastedElementVersions: Map<string, number> = new Map();
   /** the previous pointer update, once it's sent or failed to be */
   private pointerBroadcast: Promise<unknown> = Promise.resolve();
+  private stopPacingReconnects: (() => void) | null = null;
 
   constructor(collab: TCollabClass) {
     this.collab = collab;
@@ -61,6 +64,8 @@ class Portal {
       this.collab.setCollaborators(clients);
     });
 
+    this.stopPacingReconnects = paceReconnects(socket);
+
     return socket;
   }
 
@@ -68,6 +73,8 @@ class Portal {
     if (!this.socket) {
       return;
     }
+    this.stopPacingReconnects?.();
+    this.stopPacingReconnects = null;
     this.queueFileUpload.flush();
     this.socket.close();
     this.socket = null;
