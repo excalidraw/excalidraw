@@ -13,6 +13,10 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Fixes
+
+- Dragging the opacity slider now creates one undo step instead of one per intermediate value. [#12904](https://github.com/excalidraw/excalidraw/pull/12904)
+
 ### rough.js vendored as `@excalidraw/sloppy` (2026-12-03)
 
 Breaking for TypeScript users of `@excalidraw/element` who pass their own rough.js objects in. Rendering is unchanged.
