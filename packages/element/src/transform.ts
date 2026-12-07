@@ -45,6 +45,7 @@ import {
   unbindBindingElement,
   updateBoundArrow,
 } from "./binding";
+import { updateElbowArrowRoute, validateElbowPoints } from "./elbowArrow";
 import {
   newArrowElement,
   newElement,
@@ -1090,6 +1091,15 @@ export const convertToExcalidrawElements = (
         (binding) => binding && placedElementsMap.has(binding.elementId),
       )
     ) {
+      // the editor only creates elbow arrows routed at right angles, and
+      // reroutes them when they're edited, so route the ones given as a
+      // diagonal now, or they'd jump when first edited (#10305)
+      if (isElbowArrow(arrow) && !validateElbowPoints(arrow.points)) {
+        scene.mutateElement(
+          arrow,
+          updateElbowArrowRoute(arrow, placedElementsMap),
+        );
+      }
       continue;
     }
     // also wraps and measures its label, along it as placed. Nothing it's
