@@ -217,8 +217,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   }
 
   private onUmmount: (() => void) | null = null;
+  /** an unmounted instance must not connect: nothing would disconnect it */
+  private mounted = false;
 
   componentDidMount() {
+    this.mounted = true;
     window.addEventListener(EVENT.BEFORE_UNLOAD, this.beforeUnload);
     window.addEventListener("online", this.onOfflineStatusChange);
     window.addEventListener("offline", this.onOfflineStatusChange);
@@ -297,8 +300,18 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       window.clearTimeout(this.idleTimeoutId);
       this.idleTimeoutId = null;
     }
-    window.clearTimeout(this.resyncTimer!);
     this.onUmmount?.();
+
+    // Nothing else disconnects this instance: left connected, it would stay
+    // in the room and keep applying what it receives (a hot reload mounts a
+    // new instance, which joins the room again).
+    this.mounted = false;
+    this.pointerBatcher.reset();
+    this.queueBroadcastAllElements.cancel();
+    this.loadImageFiles.cancel();
+    // save what changed since the last save while the room is still known
+    this.queueSaveToFirebase.flush();
+    this.destroySocketClient({ isUnload: true });
   }
 
   isCollaborating = () => appJotaiStore.get(isCollaboratingAtom)!;
@@ -348,7 +361,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
       this.resetErrorIndicator();
 
-      if (this.isCollaborating() && storedElements) {
+      // a save that outlives this instance leaves the scene alone
+      if (this.mounted && this.isCollaborating() && storedElements) {
         this.handleRemoteSceneUpdate(this._reconcileElements(storedElements));
       }
     } catch (error: any) {
@@ -428,6 +442,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private destroySocketClient = (opts?: { isUnload: boolean }) => {
     window.clearTimeout(this.resyncTimer!);
+    window.clearTimeout(this.socketInitializationTimer!);
     this.lastBroadcastedOrReceivedSceneVersion = -1;
     this.portal.close();
     this.fileManager.reset();
@@ -522,7 +537,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       });
     }
 
-    if (this.portal.socket) {
+    if (this.portal.socket || !this.mounted) {
       return null;
     }
 
@@ -552,6 +567,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     const { default: socketIOClient } = await import(
       /* webpackChunkName: "socketIoClient" */ "socket.io-client"
     );
+
+    // unmounted while the client was loading
+    if (!this.mounted) {
+      return null;
+    }
 
     const fallbackInitializationHandler = () => {
       this.initializeRoom({
