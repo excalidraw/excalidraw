@@ -1,6 +1,6 @@
 import path from "path";
 
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -10,6 +10,13 @@ export default defineConfig({
   },
   //@ts-ignore
   test: {
+    // by default, vitest starts a worker for (almost) every CPU core, which
+    // makes the machine unusable during a full run. Override with `--maxWorkers`.
+    maxWorkers: process.env.CI ? undefined : "33%",
+    // defaults to the number of cores too, and can't be above the maximum
+    minWorkers: process.env.CI ? undefined : 1,
+    // git worktrees created inside this checkout have their own test runs
+    exclude: [...configDefaults.exclude, "worktree-*/**"],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
     // we need to run them in parallel
     sequence: {
