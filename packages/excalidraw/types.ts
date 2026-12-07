@@ -1447,6 +1447,11 @@ export type PointerDownState = Readonly<{
     // If the box selection tool is activated on pointer down
     hasOccurred: boolean;
   };
+  longPress: {
+    // Whether this touch gesture's long-press opened the context menu, which
+    // makes its pointer up not a click. Set when the long-press timer fires
+    openedContextMenu: boolean;
+  };
 }>;
 
 export type ExcalidrawMountPayload = {

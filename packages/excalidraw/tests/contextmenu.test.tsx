@@ -1,7 +1,12 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { KEYS, STROKE_WIDTH, reseed } from "@excalidraw/common";
+import {
+  KEYS,
+  STROKE_WIDTH,
+  TOUCH_CTX_MENU_TIMEOUT,
+  reseed,
+} from "@excalidraw/common";
 
 import { setDateTimeForTests } from "@excalidraw/common";
 
@@ -23,11 +28,13 @@ import {
   togglePopover,
   unmountComponent,
   checkpointHistory,
+  act,
 } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 
 import type { ShortcutName } from "../actions/shortcuts";
 import type { ActionName } from "../actions/types";
+import type { ExcalidrawImperativeAPI } from "../types";
 
 const checkpoint = (name: string) => {
   expect(renderStaticScene.mock.calls.length).toMatchSnapshot(
@@ -624,5 +631,450 @@ describe("contextMenu element", () => {
       expect.objectContaining({ id: rectangle1.id }),
       expect.objectContaining({ id: rectangle2.id }),
     ]);
+  });
+});
+
+// A touch long-press opens the context menu for the current selection; the
+// finger lifting afterwards must not be treated as a click (#9517)
+describe("touch long-press keeps the selection (#9517)", () => {
+  const touch = new Pointer("touch");
+  const secondTouch = new Pointer("touch", 2);
+
+  const createRects = () => [
+    API.createElement({ type: "rectangle", id: "r1", x: 0, y: 0 }),
+    API.createElement({ type: "rectangle", id: "r2", x: 200, y: 0 }),
+    API.createElement({ type: "rectangle", id: "r3", x: 400, y: 0 }),
+  ];
+
+  const selectedIds = () => Object.keys(h.state.selectedElementIds).sort();
+
+  const menuItems = (root: ParentNode = document) =>
+    [
+      ...(root
+        .querySelector(".context-menu")
+        ?.querySelectorAll("li[data-testid]") ?? []),
+    ].map((li) => li.getAttribute("data-testid"));
+
+  const advance = async (ms: number) => {
+    await act(async () => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+
+  const holdPastLongPress = () => advance(TOUCH_CTX_MENU_TIMEOUT + 50);
+
+  /** touch down, hold until the long-press menu opens, lift */
+  const longPress = async (x: number, y: number) => {
+    touch.downAt(x, y);
+    await holdPastLongPress();
+    touch.upAt(x, y);
+    await advance(50);
+  };
+
+  const tap = async (pointer: Pointer, x: number, y: number) => {
+    pointer.downAt(x, y);
+    pointer.upAt(x, y);
+    await advance(50);
+  };
+
+  const touchEvent = (x: number, y: number, pointerId = 1) => ({
+    clientX: x,
+    clientY: y,
+    pointerType: "touch",
+    pointerId,
+  });
+
+  let rects: ReturnType<typeof createRects>;
+
+  beforeEach(async () => {
+    unmountComponent();
+    localStorage.clear();
+    reseed(7);
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    rects = createRects();
+    API.setElements(rects);
+    API.setSelectedElements(rects);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    // lift any finger a failed test left down: the gesture's pointer map is
+    // module-level and would otherwise turn later touches into multi-touch
+    const canvas = GlobalTestState.interactiveCanvas;
+    if (canvas) {
+      fireEvent.pointerUp(canvas, touchEvent(0, 0, 2));
+      fireEvent.pointerUp(canvas, touchEvent(0, 0, 1));
+    }
+  });
+
+  // reproduced scenarios: fail on master, pass with the fix
+  // ---------------------------------------------------------------------------
+
+  it.each([
+    ["T1: on R2's stroke", 200, 50],
+    ["T2: inside R2 (no fill)", 250, 50],
+    ["T3: in the gap between R1 and R2", 150, 50],
+  ])("%s", async (_name, x, y) => {
+    touch.downAt(x, y);
+    await holdPastLongPress();
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(menuItems()).toContain("group");
+
+    touch.upAt(x, y);
+    await advance(50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(UI.queryContextMenu()).not.toBeNull();
+    expect(menuItems()).toContain("group");
+  });
+
+  // behaviour safeguards: equal to master
+  // ---------------------------------------------------------------------------
+
+  it("S1: a normal tap on R2 still selects only R2", async () => {
+    await tap(touch, 200, 50);
+    await holdPastLongPress();
+    expect(selectedIds()).toEqual(["r2"]);
+    expect(UI.queryContextMenu()).toBeNull();
+  });
+
+  it("S2: a normal tap in the gap still clears the selection", async () => {
+    await tap(touch, 150, 50);
+    await holdPastLongPress();
+    expect(selectedIds()).toEqual([]);
+    expect(UI.queryContextMenu()).toBeNull();
+  });
+
+  it("S3: a drag before the long-press timeout moves the selection", async () => {
+    touch.downAt(200, 50);
+    touch.move(10, 0);
+    touch.move(10, 0);
+    touch.upAt();
+    await holdPastLongPress();
+    expect(UI.queryContextMenu()).toBeNull();
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(h.elements.map((el) => el.x)).toEqual([20, 220, 420]);
+  });
+
+  it("S4: a pen long-press does not open the menu and selects as a click", async () => {
+    const pen = new Pointer("pen");
+    pen.downAt(200, 50);
+    await holdPastLongPress();
+    expect(UI.queryContextMenu()).toBeNull();
+    pen.upAt();
+    await advance(50);
+    expect(selectedIds()).toEqual(["r2"]);
+  });
+
+  it("S5: a mouse right-click keeps the selection", async () => {
+    mouse.rightClickAt(200, 50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(menuItems()).toContain("group");
+  });
+
+  // as on master: the second finger's press ends the first one's (which
+  // was a click on R2), and the second finger, held, opens its own menu
+  it("S6: a second finger before the timeout takes over the long-press", async () => {
+    touch.downAt(200, 50);
+    secondTouch.downAt(400, 50);
+    expect(selectedIds()).toEqual(["r2"]);
+    await holdPastLongPress();
+    expect(selectedIds()).toEqual(["r3"]);
+    expect(UI.queryContextMenu()).not.toBeNull();
+    secondTouch.upAt();
+    touch.upAt();
+    await advance(50);
+    expect(selectedIds()).toEqual(["r3"]);
+    expect(UI.queryContextMenu()).not.toBeNull();
+  });
+
+  it("S7: a long-press on a single selected element keeps it", async () => {
+    API.setSelectedElements([rects[1]]);
+    await longPress(200, 50);
+    expect(selectedIds()).toEqual(["r2"]);
+    expect(UI.queryContextMenu()).not.toBeNull();
+    expect(menuItems()).not.toContain("group");
+  });
+
+  it("S8: a long-press on an unselected element keeps what the menu showed", async () => {
+    API.setSelectedElements([rects[0], rects[2]]);
+    touch.downAt(200, 50);
+    await holdPastLongPress();
+    const whileHeld = selectedIds();
+    const menuWhileHeld = menuItems();
+    touch.upAt();
+    await advance(50);
+    expect(whileHeld).toEqual(["r2"]);
+    expect(selectedIds()).toEqual(whileHeld);
+    expect(menuItems()).toEqual(menuWhileHeld);
+  });
+
+  it("S9: a long-press on empty canvas opens the canvas menu", async () => {
+    touch.downAt(700, 500);
+    await holdPastLongPress();
+    const whileHeld = selectedIds();
+    expect(menuItems()).toContain("selectAll");
+    touch.upAt();
+    await advance(50);
+    expect(whileHeld).toEqual([]);
+    expect(selectedIds()).toEqual(whileHeld);
+    expect(menuItems()).toContain("selectAll");
+  });
+
+  it("S10: a long-press on a line in the line editor leaves a consistent state", async () => {
+    const line = API.createElement({
+      type: "line",
+      id: "line",
+      x: 0,
+      y: 300,
+      width: 100,
+      height: 0,
+      points: [
+        [0, 0],
+        [100, 0],
+      ] as any,
+    });
+    API.setElements([...rects, line]);
+    mouse.clickAt(50, 300);
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.ENTER);
+    });
+    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
+
+    touch.downAt(50, 300);
+    await holdPastLongPress();
+    const editingWhileHeld = h.state.selectedLinearElement?.isEditing;
+    touch.upAt();
+    await advance(50);
+
+    expect(editingWhileHeld).toBe(true);
+    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
+    expect(h.state.selectedLinearElement?.elementId).toBe("line");
+    expect(selectedIds()).toEqual(["line"]);
+  });
+
+  it("S10b: a long-press off the line, in its box, leaves a consistent state", async () => {
+    const line = API.createElement({
+      type: "line",
+      id: "line",
+      x: 0,
+      y: 300,
+      width: 100,
+      height: 100,
+      points: [
+        [0, 0],
+        [100, 100],
+      ] as any,
+    });
+    API.setElements([...rects, line]);
+    mouse.clickAt(50, 350);
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.ENTER);
+    });
+    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
+
+    touch.downAt(80, 320);
+    await holdPastLongPress();
+    const whileHeld = {
+      selected: selectedIds(),
+      editing: h.state.selectedLinearElement?.isEditing,
+    };
+    touch.upAt();
+    await advance(50);
+
+    // as on master: the press off the line already left the editor
+    expect(whileHeld).toEqual({ selected: ["line"], editing: false });
+    expect({
+      selected: selectedIds(),
+      editing: h.state.selectedLinearElement?.isEditing,
+    }).toEqual(whileHeld);
+  });
+
+  it("S12: a drag after the menu opened behaves as on master", async () => {
+    touch.downAt(200, 50);
+    await holdPastLongPress();
+    expect(menuItems()).toContain("group");
+    touch.move(15, 0);
+    touch.move(15, 0);
+    touch.upAt();
+    await advance(50);
+    expect(h.elements.map((el) => el.x)).toEqual([30, 230, 430]);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(UI.queryContextMenu()).not.toBeNull();
+  });
+
+  it("S13: a box selection after the menu opened behaves as on master", async () => {
+    touch.downAt(550, 150);
+    await holdPastLongPress();
+    expect(UI.queryContextMenu()).not.toBeNull();
+    touch.move(-200, -90);
+    touch.move(-200, -90);
+    touch.upAt();
+    await advance(50);
+    expect(selectedIds()).toEqual(["r2", "r3"]);
+    expect(UI.queryContextMenu()).not.toBeNull();
+  });
+
+  // clearing, interruption and isolation
+  // ---------------------------------------------------------------------------
+
+  it("C1: pointercancel after the menu opened keeps the selection", async () => {
+    touch.downAt(200, 50);
+    await holdPastLongPress();
+    fireEvent.pointerCancel(
+      GlobalTestState.interactiveCanvas,
+      touchEvent(200, 50),
+    );
+    await advance(50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+
+    await tap(touch, 200, 50);
+    expect(selectedIds()).toEqual(["r2"]);
+  });
+
+  it("C2: pointercancel before the timeout, then a long-press still works", async () => {
+    touch.downAt(200, 50);
+    fireEvent.pointerCancel(
+      GlobalTestState.interactiveCanvas,
+      touchEvent(200, 50),
+    );
+    await holdPastLongPress();
+    expect(UI.queryContextMenu()).toBeNull();
+    expect(selectedIds()).toEqual(["r2"]);
+
+    API.setSelectedElements(rects);
+    await longPress(200, 50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(menuItems()).toContain("group");
+  });
+
+  it("C3: a second finger after the menu opened keeps the selection", async () => {
+    touch.downAt(200, 50);
+    await holdPastLongPress();
+    secondTouch.downAt(400, 50);
+    await advance(50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(UI.queryContextMenu()).toBeNull();
+    secondTouch.upAt();
+    touch.upAt();
+    await advance(50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+
+    await tap(touch, 200, 50);
+    expect(selectedIds()).toEqual(["r2"]);
+  });
+
+  it("C4: a second finger before the timeout never opens the menu", async () => {
+    touch.downAt(200, 50);
+    secondTouch.downAt(400, 50);
+    secondTouch.upAt();
+    await holdPastLongPress();
+    expect(UI.queryContextMenu()).toBeNull();
+    touch.upAt();
+    await advance(50);
+    expect(UI.queryContextMenu()).toBeNull();
+    expect(selectedIds()).toEqual(["r2"]);
+  });
+
+  it("C5: a window focus replay while held keeps the selection", async () => {
+    touch.downAt(200, 50);
+    await holdPastLongPress();
+    fireEvent.focus(window);
+    await advance(50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    touch.upAt();
+    await advance(50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+
+    await tap(touch, 200, 50);
+    expect(selectedIds()).toEqual(["r2"]);
+  });
+
+  it("C6: the next normal tap after a long-press is a click again", async () => {
+    await longPress(200, 50);
+    await tap(touch, 200, 50);
+    expect(selectedIds()).toEqual(["r2"]);
+    expect(UI.queryContextMenu()).toBeNull();
+  });
+
+  it("C7: a second long-press re-arms the tracking", async () => {
+    await longPress(200, 50);
+    await longPress(400, 50);
+    expect(selectedIds()).toEqual(["r1", "r2", "r3"]);
+    expect(menuItems()).toContain("group");
+  });
+
+  it("C9: two editors on one page don't share the long-press state", async () => {
+    vi.useRealTimers();
+    unmountComponent();
+    const apis: Record<"A" | "B", ExcalidrawImperativeAPI | null> = {
+      A: null,
+      B: null,
+    };
+    const { container } = await render(
+      <>
+        <div data-testid="editor-A">
+          <Excalidraw onExcalidrawAPI={(api) => (apis.A = api)} />
+        </div>
+        <div data-testid="editor-B">
+          <Excalidraw onExcalidrawAPI={(api) => (apis.B = api)} />
+        </div>
+      </>,
+    );
+    await waitFor(() => {
+      expect(apis.A && apis.B).toBeTruthy();
+    });
+    const roots = {
+      A: container.querySelector('[data-testid="editor-A"]')!,
+      B: container.querySelector('[data-testid="editor-B"]')!,
+    };
+    const canvas = (id: "A" | "B") =>
+      roots[id].querySelector("canvas.interactive")!;
+    const selected = (id: "A" | "B") =>
+      Object.keys(apis[id]!.getAppState().selectedElementIds).sort();
+    for (const id of ["A", "B"] as const) {
+      await act(async () => {
+        apis[id]!.updateScene({
+          elements: createRects(),
+          appState: { selectedElementIds: { r1: true, r2: true, r3: true } },
+        });
+      });
+    }
+    vi.useFakeTimers();
+
+    // long-press in B: B keeps its selection, A is untouched
+    fireEvent.pointerDown(canvas("B"), touchEvent(200, 50));
+    await holdPastLongPress();
+    expect(menuItems(roots.B)).toContain("group");
+    fireEvent.pointerUp(canvas("B"), touchEvent(200, 50));
+    await advance(50);
+    expect(selected("B")).toEqual(["r1", "r2", "r3"]);
+    expect(menuItems(roots.B)).toContain("group");
+    expect(selected("A")).toEqual(["r1", "r2", "r3"]);
+    expect(roots.A.querySelector(".context-menu")).toBeNull();
+
+    // a long-press in A doesn't mark B's next gesture: a tap in B is a click
+    fireEvent.pointerDown(canvas("A"), touchEvent(400, 50));
+    await holdPastLongPress();
+    fireEvent.pointerUp(canvas("A"), touchEvent(400, 50));
+    await advance(50);
+    expect(selected("A")).toEqual(["r1", "r2", "r3"]);
+    expect(menuItems(roots.A)).toContain("group");
+
+    fireEvent.pointerDown(canvas("B"), touchEvent(200, 50));
+    fireEvent.pointerUp(canvas("B"), touchEvent(200, 50));
+    await advance(50);
+    expect(selected("B")).toEqual(["r2"]);
+    expect(selected("A")).toEqual(["r1", "r2", "r3"]);
+  });
+
+  // keep last: leaves a pointer down when the editor goes away
+  it("C8: unmounting during a long-press leaves nothing behind", async () => {
+    const app = h.app as any;
+    touch.downAt(200, 50);
+    unmountComponent();
+    await holdPastLongPress();
+    expect(document.querySelector(".context-menu")).toBeNull();
+    expect(app.longPressGesture ?? null).toBeNull();
   });
 });

@@ -670,6 +670,12 @@ class App extends React.Component<AppProps, AppState> {
   // and browser doubleClick sucks to begin with)
   lastPointerUpIsDoubleClick: boolean = false;
   lastPointerMoveEvent: PointerEvent | null = null;
+  /**
+   * the touch gesture whose context-menu long-press timer is armed, so that
+   * the timer marks this gesture (and not another, nor another editor's)
+   * when it opens the context menu
+   */
+  private longPressGesture: PointerDownState | null = null;
   /** current frame pointer cords */
   lastPointerMoveCoords: { x: number; y: number } | null = null;
   private lastCompletedCanvasClicks: { x: number; y: number }[] = [];
@@ -3932,6 +3938,7 @@ class App extends React.Component<AppProps, AppState> {
     isSomeElementSelected.clearCache();
     selectGroupsForSelectedElements.clearCache();
     touchTimeout = 0;
+    this.longPressGesture = null;
     this.ownerDocument.documentElement.style.overscrollBehaviorX = "";
   }
 
@@ -7759,6 +7766,15 @@ class App extends React.Component<AppProps, AppState> {
     // pointerDown event, ends with a pointerUp event (or another pointerDown)
     const pointerDownState = this.initialPointerDownState(event);
 
+    // link this touch press to the long-press timer it just armed
+    if (
+      event.pointerType === "touch" &&
+      touchTimeout &&
+      !invalidateContextMenu
+    ) {
+      this.longPressGesture = pointerDownState;
+    }
+
     this.setState({
       selectedElementsAreBeingDragged: false,
     });
@@ -7997,6 +8013,10 @@ class App extends React.Component<AppProps, AppState> {
   private maybeOpenContextMenuAfterPointerDownOnTouchDevices = (
     event: React.PointerEvent<HTMLElement>,
   ): void => {
+    // a new press (of any pointer) ends the previous one's long-press link;
+    // the press links itself again once its state exists
+    this.longPressGesture = null;
+
     // deal with opening context menu on touch devices
     if (event.pointerType === "touch") {
       invalidateContextMenu = false;
@@ -8012,6 +8032,10 @@ class App extends React.Component<AppProps, AppState> {
         touchTimeout = this.ownerWindow.setTimeout(() => {
           touchTimeout = 0;
           if (!invalidateContextMenu) {
+            if (this.longPressGesture) {
+              this.longPressGesture.longPress.openedContextMenu = true;
+            }
+            this.longPressGesture = null;
             this.handleCanvasContextMenu(event);
           }
         }, TOUCH_CTX_MENU_TIMEOUT);
@@ -8023,6 +8047,7 @@ class App extends React.Component<AppProps, AppState> {
     clearTimeout(touchTimeout);
     touchTimeout = 0;
     invalidateContextMenu = false;
+    this.longPressGesture = null;
   };
 
   /**
@@ -8199,6 +8224,9 @@ class App extends React.Component<AppProps, AppState> {
       },
       boxSelection: {
         hasOccurred: false,
+      },
+      longPress: {
+        openedContextMenu: false,
       },
     };
   }
@@ -9448,6 +9476,12 @@ class App extends React.Component<AppProps, AppState> {
   ): (event: PointerEvent) => void {
     return withBatchedUpdates((childEvent: PointerEvent) => {
       const elementsMap = this.scene.getNonDeletedElementsMap();
+
+      // the gesture is ending (lifted, canceled or replayed): its long-press
+      // timer can no longer mark it
+      if (this.longPressGesture === pointerDownState) {
+        this.longPressGesture = null;
+      }
 
       this.removePointer(childEvent);
       pointerDownState.drag.blockDragging = false;
