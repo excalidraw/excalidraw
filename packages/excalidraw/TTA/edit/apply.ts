@@ -102,6 +102,8 @@ const roundnessFor = (type: string, corner: string | undefined) =>
 
 const isLinear = (element: El) =>
   element.type === "arrow" || element.type === "line";
+/** how far two sizes may differ and be the same */
+const SIZE_TOLERANCE = 0.5;
 const isLabel = (element: El) =>
   element.type === "text" && !!element.containerId;
 const isShape = (element: El) =>
@@ -151,6 +153,8 @@ export const applyPatch = (
   const movedOnPurpose = new Set<string>();
   /** new shapes the patch gave no look of their own (they took one from a neighbour) */
   const unstyled = new Set<string>();
+  /** boxes a tree layout placed: the room they need is the tree's business */
+  const laidOut = new Set<string>();
 
   /** after elements were added or removed */
   const rebuild = () => {
@@ -661,6 +665,7 @@ export const applyPatch = (
         [...boxesBefore].filter(([id]) => component.has(id)),
       );
       const layout = layoutTree(tree, boxes, kept);
+      component.forEach((id) => laidOut.add(id));
       const bounds = (all: Iterable<Box>) => {
         const list = [...all];
         const x = Math.min(...list.map((box) => box.x));
@@ -723,6 +728,158 @@ export const applyPatch = (
             makeRoom(strip, side, obstaclesFor(byId(tree.root), members), gap),
           );
         }
+      }
+    }
+    growFrames();
+  };
+
+  // ---- rows and columns -------------------------------------------------------------------
+
+  /**
+   * What a shape that grew does to those around it, once the operations are done (tta_next.md
+   * T7). A shape grows when the patch sizes it, and when its label no longer fits.
+   * - It makes room: what it now covers moves, a row or column whole (`makeRoom`). A `<Set w h>`
+   *   did that when it was carried out, and then nothing is in the way any more; a label that
+   *   grew its box didn't.
+   * - The shapes of its row grow with it when it got taller, those of its column when it got
+   *   wider, if they were as tall (or wide) as it before the patch: a grid of notes, a row of
+   *   cards. Read off the canvas as it was (`lineThrough`), so it holds for what the user drew.
+   *   Not for shapes joined by arrows: the boxes of a flowchart's row are alike too, and one
+   *   long label doesn't make them all bigger.
+   * Shapes a tree layout placed are the tree's.
+   */
+  const settleLines = () => {
+    const was = new Map<string, El>(
+      input.map((element) => [element.id, element as El]),
+    );
+    const inGraph = new Set(
+      [...edgesOf(input as El[]), ...edgesOf(elements)].flatMap(
+        ({ from, to }) => [from, to],
+      ),
+    );
+    // sizes as the operations left them: what differs from before the patch was sized by it
+    const sized = new Map<string, { width: number; height: number }>(
+      elements.map((element) => [
+        element.id,
+        { width: element.width, height: element.height },
+      ]),
+    );
+    for (const axis of ["h", "w"] as const) {
+      const size = axis === "h" ? "height" : "width";
+      const [along, across] =
+        axis === "h" ? (["x", "y"] as const) : (["y", "x"] as const);
+      const grew = (id: string) => {
+        const old = was.get(id);
+        return !!old && sized.get(id)![size] - old[size] > SIZE_TOLERANCE;
+      };
+      /** shapes whose row (or column) is settled */
+      const settled = new Set<string>();
+      for (const element of [...elements]) {
+        const old = was.get(element.id);
+        if (
+          !old ||
+          !isShape(element) ||
+          laidOut.has(element.id) ||
+          settled.has(element.id) ||
+          !grew(element.id)
+        ) {
+          continue;
+        }
+        // its row (for a height) or column (for a width), as it stood before the patch
+        const siblings = input
+          .filter(
+            (other) =>
+              isNode(other) &&
+              (other.frameId ?? null) === (old.frameId ?? null),
+          )
+          .map(boxOf);
+        const line = inGraph.has(element.id)
+          ? [boxOf(old)]
+          : lineThrough(
+              boxOf(old),
+              siblings,
+              along,
+              gapsAround(boxOf(old), siblings)[along],
+            );
+        line.forEach(({ id }) => settled.add(id));
+        // as big as the biggest of those that grew
+        const target = Math.max(
+          ...line
+            .filter(({ id }) => grew(id))
+            .map(({ id }) => sized.get(id)![size]),
+        );
+        const grown: El[] = [];
+        for (const { id } of line) {
+          const mate = byId(id);
+          const mateWas = was.get(id);
+          if (!mate || !mateWas || !isShape(mate)) {
+            continue;
+          }
+          if (grew(id)) {
+            grown.push(mate);
+            continue;
+          }
+          if (
+            inGraph.has(id) ||
+            // the patch gave it a size of its own
+            Math.abs(sized.get(id)![size] - mateWas[size]) > SIZE_TOLERANCE
+          ) {
+            continue;
+          }
+          mutate(mate, { [size]: target });
+          const label = labelOf(mate);
+          if (label) {
+            redraw(label, mate);
+          } else {
+            updateBoundElements(mate, scene);
+          }
+          grown.push(mate);
+        }
+        // room for the whole line at once, with the gap its neighbours kept before the patch:
+        // from where the line ended to where its biggest member ends now
+        const boxes = grown.map(boxOf);
+        const ended = Math.min(
+          ...grown.map((mate) => mate[across] + was.get(mate.id)![size]),
+        );
+        const ends = Math.max(...boxes.map((box) => box[across] + box[axis]));
+        if (ends - ended <= SIZE_TOLERANCE) {
+          continue;
+        }
+        const start = Math.min(...boxes.map((box) => box[along]));
+        const span =
+          Math.max(
+            ...boxes.map((box) => box[along] + box[axis === "h" ? "w" : "h"]),
+          ) - start;
+        // the gap the line kept to what comes after it, before the patch
+        const members = new Set(line.map(({ id }) => id));
+        const beyond = siblings
+          .filter(
+            (box) =>
+              !members.has(box.id) &&
+              box[along] < start + span &&
+              start < box[along] + box[axis === "h" ? "w" : "h"] &&
+              box[across] >= ended - SIZE_TOLERANCE,
+          )
+          .map((box) => box[across] - ended);
+        const gap = beyond.length
+          ? Math.round(Math.min(...beyond))
+          : gapsAround(boxOf(old), siblings)[across];
+        const obstacles = obstaclesFor(element, grown);
+        shiftAll(
+          axis === "h"
+            ? makeRoom(
+                { x: start, w: span, y: ended, h: ends - ended },
+                "below",
+                obstacles,
+                gap,
+              )
+            : makeRoom(
+                { y: start, h: span, x: ended, w: ends - ended },
+                "right",
+                obstacles,
+                gap,
+              ),
+        );
       }
     }
     growFrames();
@@ -1854,6 +2011,7 @@ export const applyPatch = (
   }
   spliceAll();
   relayoutTrees();
+  settleLines();
   return {
     elements: [
       ...scene.getNonDeletedElements(),

@@ -992,5 +992,103 @@
       }
     ],
     "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#billing\" h=\"240\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["billing"],
+        "attrs": {
+          "h": "240"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#billing\" w=\"320\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["billing"],
+        "attrs": {
+          "w": "320"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#billing\" text=\"Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["billing"],
+        "attrs": {
+          "text": "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#research\" text=\"Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["research"],
+        "attrs": {
+          "text": "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#billing\" h=\"240\" /><Set ref=\"#support\" h=\"150\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["billing"],
+        "attrs": {
+          "h": "240"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["support"],
+        "attrs": {
+          "h": "150"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#build\" text=\"Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["build"],
+        "attrs": {
+          "text": "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#api-gateway\" text=\"Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["api-gateway"],
+        "attrs": {
+          "text": "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting"
+        }
+      }
+    ],
+    "errors": []
   }
 }

@@ -678,4 +678,150 @@ describe("applyPatch", () => {
     );
     expect(recoloured.result.changed).toEqual(["coo"]);
   });
+
+  describe("a shape that grows", () => {
+    const LONG =
+      "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting";
+    const heights = (get: (name: string) => El, ...names: string[]) =>
+      names.map((name) => Math.round(get(name).height));
+    const noOverlap = (elements: El[]) => {
+      const boxes = shapes(elements).map(box);
+      return boxes.every((a, i) =>
+        boxes.every((b, j) => i >= j || !overlaps(a, b)),
+      );
+    };
+
+    it("takes its row along in a grid, and the rows below move", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#billing" h="240" /></P>`,
+        fixture("sticky-grid"),
+      );
+      expect(result.errors).toEqual([]);
+      // the notes beside it are as tall as it is now, the other rows as they were
+      expect(heights(get, "support", "billing", "mobile")).toEqual([
+        240, 240, 240,
+      ]);
+      expect(heights(get, "research", "pricing", "search", "export")).toEqual([
+        120, 120, 120, 120,
+      ]);
+      // the row below moved whole, by what the middle row grew
+      expect(
+        ["search", "sharing", "export"].map((name) => get(name).y),
+      ).toEqual([400, 400, 400]);
+      expect(
+        ["research", "support", "search"].map((name) => get(name).x),
+      ).toEqual([0, 0, 0]);
+    });
+
+    it("takes its column along when it gets wider", () => {
+      const { get } = run(
+        `<P v="2.0"><Set ref="#billing" w="320" /></P>`,
+        fixture("sticky-grid"),
+      );
+      expect(
+        ["pricing", "billing", "sharing"].map((name) => get(name).width),
+      ).toEqual([320, 320, 320]);
+      expect(
+        ["onboarding", "mobile", "export"].map((name) => get(name).x),
+      ).toEqual([520, 520, 520]);
+      expect(get("research").width).toBe(160);
+    });
+
+    it("makes room when it is its label that grew", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#billing" text="${LONG}" /></P>`,
+        fixture("sticky-grid"),
+      );
+      const [support, billing, mobile] = heights(
+        get,
+        "support",
+        "billing",
+        "mobile",
+      );
+      expect(billing).toBeGreaterThan(200);
+      expect([support, mobile]).toEqual([billing, billing]);
+      expect(get("sharing").y).toBeGreaterThanOrEqual(
+        get("billing").y + get("billing").height,
+      );
+      expect(get("search").y).toBe(get("sharing").y);
+      expect(noOverlap(result.elements)).toBe(true);
+    });
+
+    it("keeps the gap to the row below, whatever stands close above, patch after patch", () => {
+      // (a caption stands 8 px above the grid; the rows are 20 px apart)
+      const taller = run(
+        `<P v="2.0"><Set ref="#billing" h="240" /></P>`,
+        fixture("sticky-grid"),
+      );
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#research" text="${LONG}" /></P>`,
+        taller.result.elements,
+      );
+      const top = get("research").height;
+      expect(top).toBeGreaterThan(200);
+      // the first row grew where it stood, and the rows below are 20 px under what is above them
+      expect(
+        ["research", "pricing", "onboarding"].map((name) => box(get(name))),
+      ).toEqual([0, 180, 360].map((x) => ({ x, y: 0, w: 160, h: top })));
+      expect(
+        ["support", "billing", "mobile"].map((name) => get(name).y),
+      ).toEqual([1, 2, 3].map(() => top + 20));
+      expect(get("sharing").y).toBe(top + 20 + 240 + 20);
+      expect(get("roadmap-topics").y).toBe(taller.get("roadmap-topics").y);
+      expect(noOverlap(result.elements)).toBe(true);
+    });
+
+    it("leaves a neighbour the patch sized itself as it was sized", () => {
+      const { get } = run(
+        `<P v="2.0"><Set ref="#billing" h="240" /><Set ref="#support" h="150" /></P>`,
+        fixture("sticky-grid"),
+      );
+      expect(heights(get, "support", "billing", "mobile")).toEqual([
+        150, 240, 240,
+      ]);
+    });
+
+    it("keeps a row of cards in a frame the same height, and the frame holds them", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#build" text="${LONG}" /></P>`,
+        fixture("cards"),
+      );
+      const [research, design, build, launch] = heights(
+        get,
+        "research",
+        "design",
+        "build",
+        "launch",
+      );
+      expect(build).toBeGreaterThan(140);
+      expect([research, design, launch]).toEqual([build, build, build]);
+      const frame = get("q3-roadmap");
+      expect(frame.y + frame.height).toBeGreaterThan(
+        get("build").y + get("build").height,
+      );
+      expect(noOverlap(result.elements)).toBe(true);
+    });
+
+    it("doesn't size the other boxes of a diagram: they are joined by arrows", () => {
+      const before = fixture("architecture");
+      const { get } = run(
+        `<P v="2.0"><Set ref="#api-gateway" text="${LONG}" /></P>`,
+        before,
+      );
+      expect(get("api-gateway").height).toBeGreaterThan(
+        before.find((element: El) => element.id === get("api-gateway").id)
+          .height,
+      );
+      for (const shape of shapes(before)) {
+        if (shape.id !== get("api-gateway").id) {
+          const now = get(shape.id) ?? shape;
+          expect([shape.id, now.width, now.height]).toEqual([
+            shape.id,
+            shape.width,
+            shape.height,
+          ]);
+        }
+      }
+    });
+  });
 });
