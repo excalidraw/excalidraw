@@ -2,23 +2,27 @@ import { arrayToMap } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
 import {
   convertToExcalidrawElements,
+  isPointInElement,
   resizeMultipleElements,
 } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
-import type { LocalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawEllipseElement,
 } from "@excalidraw/element/types";
 
 import { actionFlipHorizontal } from "../actions/actionFlip";
+import { editorJotaiStore } from "../editor-jotai";
+import { getEllipseArcSweepLabelPosition } from "../ellipseArcSide";
+import { arcUnitAtom } from "../ellipseArcUnit";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
-import { act, render } from "./test-utils";
+import { act, GlobalTestState, render } from "./test-utils";
 
 const { h } = window;
 
@@ -166,7 +170,74 @@ describe("ellipse arcs in the editor", () => {
     // and back the other way from there
     moveTo(-1.5);
     expect(sweep()).toBeCloseTo(0.5 * Math.PI);
+    // (in steps of 5% of the ellipse with shift held: to 30% from next to
+    // it. Or of 15° once the stats panel is set to degrees: to 105°)
+    Keyboard.withModifierKeys({ shift: true }, () => moveTo(-1.5 + 0.11));
+    expect(sweep()).toBeCloseTo(0.3 * Math.PI * 2);
+    editorJotaiStore.set(arcUnitAtom, "degrees");
+    Keyboard.withModifierKeys({ shift: true }, () => moveTo(-1.5 + 0.1));
+    editorJotaiStore.set(arcUnitAtom, "percent");
+    expect(sweep()).toBeCloseTo((105 / 180) * Math.PI);
     mouse.upAt();
+  });
+
+  it("puts a dragged sweep's label in the wedge, or by its side if it's thin", () => {
+    const size = { width: 40, height: 18 };
+    const positionIn = (sweep: number, diameter = 200, start = 0) => {
+      const wedge = API.createElement({
+        type: "ellipse",
+        width: diameter,
+        height: diameter,
+        arc: { start: start as Radians, sweep: sweep as Radians },
+      });
+      const elementsMap = arrayToMap([wedge]);
+      const [x, y] = getEllipseArcSweepLabelPosition(
+        wedge as ExcalidrawEllipseElement,
+        elementsMap,
+        size,
+        1,
+      );
+      return {
+        x,
+        y,
+        isInWedge: isPointInElement(
+          pointFrom<GlobalPoint>(x, y),
+          wedge,
+          elementsMap,
+        ),
+      };
+    };
+
+    // the bottom right quarter has room for it
+    expect(positionIn(QUARTER).isInWedge).toBe(true);
+    // A sliver to the right of the centre doesn't. The label is under the
+    // side it ends at then: where a larger sweep takes that side, and in the
+    // ellipse's box
+    const bySide = positionIn(0.1);
+    expect(bySide.isInWedge).toBe(false);
+    expect(bySide.x).toBeGreaterThan(100);
+    expect(bySide.x).toBeLessThan(200);
+    expect(bySide.y - size.height / 2).toBeGreaterThan(100);
+    expect(bySide.y).toBeLessThan(200);
+
+    // (further in along the side of a small ellipse, where it'd reach out of
+    // the ellipse's box otherwise: by a sliver that ends up and to the right)
+    const inBox = positionIn(0.09, 100, -Math.PI / 4 - 0.09);
+    expect(inBox.isInWedge).toBe(false);
+    // (give or take a pixel: it's weighed against where it'd be otherwise)
+    expect(inBox.x + size.width / 2).toBeLessThan(101);
+    expect(inBox.y - size.height / 2).toBeGreaterThan(-1);
+
+    // and it doesn't jump as the side is dragged around, on an ellipse too
+    // small for it to be in the box everywhere
+    let last = positionIn(0.09, 70, -0.09);
+    let maxStep = 0;
+    for (let degrees = 0.25; degrees <= 360; degrees += 0.25) {
+      const next = positionIn(0.09, 70, (degrees * Math.PI) / 180 - 0.09);
+      maxStep = Math.max(maxStep, Math.hypot(next.x - last.x, next.y - last.y));
+      last = next;
+    }
+    expect(maxStep).toBeLessThan(3);
   });
 
   it("turns a selected wedge around its ellipse by the side it starts at", () => {
@@ -178,12 +249,38 @@ describe("ellipse arcs in the editor", () => {
 
     mouse.downAt(150, 100);
     mouse.moveTo(100, 160);
+    const { style } = GlobalTestState.interactiveCanvas;
+    const cursor = style.cursor;
     mouse.upAt(100, 160);
 
     // it's the bottom left quarter now
     const { arc } = h.elements[0] as ExcalidrawEllipseElement;
     expect(arc!.start).toBeCloseTo(Math.PI / 2);
     expect(arc!.sweep).toBe(QUARTER);
+    // with the pointer on its side still, as the cursor has it
+    expect(cursor).not.toBe("");
+    expect(style.cursor).toBe(cursor);
+  });
+
+  it("doesn't move a selected wedge from anywhere along its sides", () => {
+    const mouse = new Pointer("mouse");
+
+    // as far out of the wedge as it's hit at, by the middle of the side it
+    // starts at and by that side's end
+    for (const x of [150, 195]) {
+      const wedge = quarter(0);
+      const distance = h.app.getElementHitThreshold(wedge) - 0.1;
+      API.setElements([wedge]);
+      API.setSelectedElements([wedge]);
+      mouse.downAt(x, 100 - distance);
+      mouse.moveTo(x, 130);
+      mouse.upAt();
+
+      expect(h.elements[0]).toEqual(expect.objectContaining({ x: 0, y: 0 }));
+      expect(
+        (h.elements[0] as ExcalidrawEllipseElement).arc!.start,
+      ).toBeGreaterThan(0.1);
+    }
   });
 
   it("sweeps a thin selected wedge from anywhere on it", () => {

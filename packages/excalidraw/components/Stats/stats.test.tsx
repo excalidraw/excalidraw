@@ -90,6 +90,11 @@ describe("step sized value", () => {
     values.forEach((value) => {
       expect(getStepSizedValue(value, stepSize)).toEqual(0);
     });
+
+    // below zero as above it
+    expect(getStepSizedValue(-3, 5)).toEqual(-5);
+    expect(getStepSizedValue(-8, 15)).toEqual(-15);
+    expect(getStepSizedValue(-2, 5)).toEqual(0);
   });
 });
 

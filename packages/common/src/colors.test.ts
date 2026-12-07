@@ -1,6 +1,7 @@
 import {
   applyDarkModeFilter,
   COLOR_PALETTE,
+  getMostReadableColor,
   removeDarkModeFilter,
   rgbToHex,
 } from "./index";
@@ -301,5 +302,16 @@ describe("rgbToHex", () => {
       // 0.05 * 255 = 12.75 -> rounds to 13 = 0x0d
       expect(rgbToHex(255, 0, 0, 0.05)).toBe("#ff00000d");
     });
+  });
+});
+
+describe("getMostReadableColor", () => {
+  it("picks the color of the higher contrast to the background", () => {
+    const colors = ["#fff", "#1e1e1e"];
+    // (a bright green is "dark" by its brightness alone, and white is next
+    // to unreadable on it)
+    expect(getMostReadableColor("#00ff00", colors)).toBe("#1e1e1e");
+    expect(getMostReadableColor("#ffffff", colors)).toBe("#1e1e1e");
+    expect(getMostReadableColor("#6965db", colors)).toBe("#ffffff");
   });
 });

@@ -6868,7 +6868,7 @@ class App extends React.Component<AppProps, AppState> {
       !this.state.selectionElement &&
       !this.state.selectedElementsAreBeingDragged &&
       !this.state.multiElement &&
-      !this.ellipseArc.isDraggingSide
+      !this.ellipseArc.draggedSide
     ) {
       if (isOverScrollBar) {
         this.cursor.set(CURSOR_TYPE.AUTO);

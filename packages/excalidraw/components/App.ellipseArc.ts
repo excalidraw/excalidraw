@@ -1,8 +1,4 @@
-import {
-  EVENT,
-  SHIFT_LOCKING_ANGLE,
-  viewportCoordsToSceneCoords,
-} from "@excalidraw/common";
+import { EVENT, viewportCoordsToSceneCoords } from "@excalidraw/common";
 import {
   DEFAULT_ELLIPSE_ARC_START,
   deepCopyElement,
@@ -31,6 +27,8 @@ import type {
   PointerType,
 } from "@excalidraw/element/types";
 
+import { editorJotaiStore } from "../editor-jotai";
+import { ARC_UNITS, arcUnitAtom } from "../ellipseArcUnit";
 import {
   getEllipseArcAngleAt,
   getEllipseArcSideAt,
@@ -40,6 +38,7 @@ import {
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 
 import type { EllipseArcSide } from "../ellipseArcSide";
+import type { ArcUnit } from "../ellipseArcUnit";
 import type { AppClassProperties } from "../types";
 import type App from "./App";
 
@@ -147,12 +146,24 @@ export const setEllipseArc = (
  */
 export class AppEllipseArc {
   /**
-   * whether a side is being dragged, which is when the cursor is the drag's
-   * (see `App.handleCanvasPointerMove`)
+   * The side that's being dragged, and the ellipse it's of. The cursor is the
+   * drag's meanwhile (see `App.handleCanvasPointerMove`), and a dragged sweep
+   * is shown next to the wedge (see `renderEllipseArcSweepLabel`).
    */
-  public isDraggingSide = false;
+  public draggedSide: {
+    elementId: ExcalidrawElement["id"];
+    side: EllipseArcSide;
+  } | null = null;
 
   constructor(private app: App) {}
+
+  /**
+   * what arcs are shown and stepped in, on the canvas as in the stats panel
+   * (where it's set)
+   */
+  public get unit(): ArcUnit {
+    return editorJotaiStore.get(arcUnitAtom);
+  }
 
   /**
    * The side of the selected wedge that's dragged from the point, if any, of
@@ -194,7 +205,8 @@ export class AppEllipseArc {
     }
 
     const zoomValue = app.state.zoom.value;
-    const side = getEllipseArcSideAt(point, element, zoomValue);
+    const hitThreshold = app.getElementHitThreshold(element);
+    const side = getEllipseArcSideAt(point, element, zoomValue, hitThreshold);
     if (side) {
       return { element, side };
     }
@@ -204,7 +216,7 @@ export class AppEllipseArc {
       hitElementItself({
         point: pointFrom<GlobalPoint>(point.x, point.y),
         element,
-        threshold: app.getElementHitThreshold(element),
+        threshold: hitThreshold,
         elementsMap: app.scene.getNonDeletedElementsMap(),
         overrideShouldTestInside: true,
       })
@@ -251,7 +263,7 @@ export class AppEllipseArc {
       }
     }
 
-    const cursor = getEllipseArcSideCursor(element, side, true);
+    const cursor = getEllipseArcSideCursor(element, side);
 
     // How far the side has been turned. It's counted on as the pointer moves
     // around the centre, for it to tell a full turn from none.
@@ -293,10 +305,12 @@ export class AppEllipseArc {
         }
       }
 
+      // (in steps of what the stats panel's inputs are stepped by: 5%, or 15°
+      // when they're set to degrees)
+      const { stepSize, fullTurn } = ARC_UNITS[this.unit];
+      const snapStep = (stepSize / fullTurn) * FULL_TURN;
       const snap = (value: number) =>
-        event.shiftKey
-          ? Math.round(value / SHIFT_LOCKING_ANGLE) * SHIFT_LOCKING_ANGLE
-          : value;
+        event.shiftKey ? Math.round(value / snapStep) * snapStep : value;
 
       setEllipseArc(
         latestElement,
@@ -324,7 +338,7 @@ export class AppEllipseArc {
       // (the side has turned)
       app.cursor.set(
         isEllipseArcElement(latestElement)
-          ? getEllipseArcSideCursor(latestElement, side, true)
+          ? getEllipseArcSideCursor(latestElement, side)
           : cursor,
       );
     }, app.ownerWindow);
@@ -335,8 +349,10 @@ export class AppEllipseArc {
       app.ownerWindow.removeEventListener(EVENT.POINTER_UP, onPointerUp);
       onPointerMove.flush();
 
-      this.isDraggingSide = false;
-      app.cursor.reset();
+      // (The cursor stays as it is. The pointer's next move sets the one for
+      // what's under it, which is the side still, as a rule: the default one
+      // would only flash in between.)
+      this.draggedSide = null;
       app.setState({ cursorButton: "up" });
       app.syncActionResult({ captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     });
@@ -344,7 +360,7 @@ export class AppEllipseArc {
     app.host.setPointerUp(onPointerUp);
     app.ownerWindow.addEventListener(EVENT.POINTER_MOVE, onPointerMove);
     app.ownerWindow.addEventListener(EVENT.POINTER_UP, onPointerUp);
-    this.isDraggingSide = true;
+    this.draggedSide = { elementId: element.id, side };
     app.cursor.set(cursor);
 
     return true;

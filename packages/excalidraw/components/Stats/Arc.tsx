@@ -12,7 +12,8 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
-import { atom, useAtom } from "../../editor-jotai";
+import { useAtom } from "../../editor-jotai";
+import { ARC_UNITS, arcUnitAtom } from "../../ellipseArcUnit";
 import { t } from "../../i18n";
 import { setEllipseArc } from "../App.ellipseArc";
 import { arcStartIcon, arcSweepIcon } from "../icons";
@@ -21,6 +22,7 @@ import DragInput from "./DragInput";
 import { getStepSizedValue } from "./utils";
 
 import type { DragInputCallbackType } from "./DragInput";
+import type { ArcUnit } from "../../ellipseArcUnit";
 import type { AppState } from "../../types";
 
 interface ArcProps {
@@ -33,24 +35,6 @@ interface ArcProps {
 const FULL_TURN = Math.PI * 2;
 // the smallest sweep the input can show
 const MIN_SWEEP = 0.01;
-
-/**
- * What the inputs count in: percent of a full turn, or degrees. Clicking an
- * input's icon switches both of them, until the editor is reloaded.
- */
-const ARC_UNITS = {
-  percent: {
-    symbol: "%",
-    fullTurn: 100,
-    // how far a drag with the step modifier held moves the value at a time
-    stepSize: 5,
-  },
-  degrees: { symbol: "°", fullTurn: 360, stepSize: 15 },
-} as const;
-
-type ArcUnit = keyof typeof ARC_UNITS;
-
-const arcUnitAtom = atom<ArcUnit>("percent");
 
 const round = (value: number) => Math.round(value * 100) / 100;
 

@@ -16,6 +16,7 @@ import {
   DEFAULT_TRANSFORM_HANDLE_SPACING,
   FRAME_STYLE,
   getFeatureFlag,
+  getMostReadableColor,
   invariant,
   shouldRotateWithDiscreteAngle,
   THEME,
@@ -73,6 +74,7 @@ import type {
   ExcalidrawBindableElement,
   ExcalidrawElement,
   ExcalidrawEllipseArcElement,
+  ExcalidrawEllipseElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawImageElement,
   ExcalidrawLinearElement,
@@ -92,6 +94,8 @@ import {
 } from "../scene/scrollbars";
 
 import { getClientColor, renderRemoteCursors } from "../clients";
+import { getEllipseArcSweepLabelPosition } from "../ellipseArcSide";
+import { ARC_UNITS } from "../ellipseArcUnit";
 import {
   getTextAutoResizeHandle,
   getTextBoxPadding,
@@ -110,6 +114,7 @@ import type {
   AppClassProperties,
   InteractiveCanvasAppState,
 } from "../types";
+import type { ArcUnit } from "../ellipseArcUnit";
 import type {
   InteractiveCanvasRenderConfig,
   InteractiveSceneRenderConfig,
@@ -986,6 +991,57 @@ const renderEllipseArcRemainder = (
   context.beginPath();
   context.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   context.stroke();
+  context.restore();
+};
+
+/**
+ * How much of its ellipse a wedge is, shown as its sweep is dragged (by the
+ * side it ends at): in percent or degrees, as the stats panel shows it.
+ */
+const renderEllipseArcSweepLabel = (
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  element: ExcalidrawEllipseElement,
+  elementsMap: ElementsMap,
+  color: string,
+  unit: ArcUnit,
+) => {
+  const zoom = appState.zoom.value;
+  const { symbol, fullTurn } = ARC_UNITS[unit];
+  const sweep = isEllipseArcElement(element) ? element.arc.sweep : Math.PI * 2;
+  // (rounded: with its decimals, which the stats panel has, it changes with
+  // about every move of the pointer)
+  const text = `${Math.round((sweep / (Math.PI * 2)) * fullTurn)}${symbol}`;
+
+  context.save();
+  context.font = `600 ${12 / zoom}px sans-serif`;
+  const width = context.measureText(text).width + 10 / zoom;
+  const height = 18 / zoom;
+  const [x, y] = getEllipseArcSweepLabelPosition(
+    element,
+    elementsMap,
+    { width, height },
+    zoom,
+  );
+
+  context.translate(appState.scrollX, appState.scrollY);
+  context.fillStyle = color;
+  context.lineWidth = 1 / zoom;
+  roundRect(
+    context,
+    x - width / 2,
+    y - height / 2,
+    width,
+    height,
+    4 / zoom,
+    color,
+  );
+  // (dark on a selection color that white doesn't read on: the dark theme's
+  // is one, and one a host sets may be)
+  context.fillStyle = getMostReadableColor(color, ["#fff", "#1e1e1e"]);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(text, x, y);
   context.restore();
 };
 
@@ -2056,6 +2112,20 @@ const _renderInteractiveScene = ({
         isEllipseArcElement(selectedElements[0])
       ) {
         renderEllipseArcRemainder(context, appState, selectedElements[0]);
+      }
+
+      const sweptElement =
+        app.ellipseArc.draggedSide?.side === "end" &&
+        elementsMap.get(app.ellipseArc.draggedSide.elementId);
+      if (sweptElement && sweptElement.type === "ellipse") {
+        renderEllipseArcSweepLabel(
+          context,
+          appState,
+          sweptElement,
+          elementsMap,
+          selectionColor,
+          app.ellipseArc.unit,
+        );
       }
     }
     // Paint resize transformHandles
