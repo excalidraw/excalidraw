@@ -1,9 +1,10 @@
-import { actionLoadScene, actionShortcuts } from "../../actions";
 import { getShortcutFromShortcutName } from "../../actions/shortcuts";
 import { useTunnels } from "../../context/tunnels";
-import { useUIAppState } from "../../context/ui-appState";
+
 import { t, useI18n } from "../../i18n";
-import { useEditorInterface, useExcalidrawActionManager } from "../App.context";
+
+import { useEditorState, useExecuteCommand } from "../../headless";
+import { useEditorInterface } from "../App.context";
 import { ExcalidrawLogo } from "../ExcalidrawLogo";
 import { HelpIcon, LoadIcon, usersIcon } from "../icons";
 
@@ -133,11 +134,11 @@ const Menu = ({ children }: { children?: React.ReactNode }) => {
 Menu.displayName = "Menu";
 
 const MenuItemHelp = () => {
-  const actionManager = useExcalidrawActionManager();
+  const toggleShortcutsCommand = useExecuteCommand("toggleShortcuts");
 
   return (
     <WelcomeScreenMenuItem
-      onSelect={() => actionManager.executeAction(actionShortcuts)}
+      onSelect={() => toggleShortcutsCommand(undefined, "api")}
       shortcut="?"
       icon={HelpIcon}
     >
@@ -148,8 +149,8 @@ const MenuItemHelp = () => {
 MenuItemHelp.displayName = "MenuItemHelp";
 
 const MenuItemLoadScene = () => {
-  const appState = useUIAppState();
-  const actionManager = useExcalidrawActionManager();
+  const appState = useEditorState();
+  const loadSceneCommand = useExecuteCommand("loadScene");
 
   if (appState.viewModeEnabled) {
     return null;
@@ -157,7 +158,7 @@ const MenuItemLoadScene = () => {
 
   return (
     <WelcomeScreenMenuItem
-      onSelect={() => actionManager.executeAction(actionLoadScene)}
+      onSelect={() => loadSceneCommand(undefined, "api")}
       shortcut={getShortcutFromShortcutName("loadScene")}
       icon={LoadIcon}
     >

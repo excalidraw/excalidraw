@@ -7,8 +7,9 @@ import { isArrowKey, KEYS } from "@excalidraw/common";
 import { atom, useAtom } from "../editor-jotai";
 import { getLanguage, t } from "../i18n";
 
-import Collapsible from "./Stats/Collapsible";
 import { useExcalidrawContainer } from "./App.context";
+
+import Collapsible from "./Stats/Collapsible";
 
 import "./IconPicker.scss";
 

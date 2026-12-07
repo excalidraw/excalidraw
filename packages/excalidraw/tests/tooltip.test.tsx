@@ -11,7 +11,7 @@ import {
   TOOLTIP_VISIBLE_CLASS,
   Tooltip,
   hideTooltip,
-} from "../components/Tooltip";
+} from "../ui/Tooltip";
 import {
   hideHyperlinkToolip,
   showHyperlinkTooltip,

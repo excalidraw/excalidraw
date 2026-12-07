@@ -145,12 +145,15 @@ export const saveMermaidDataToStorage = (mermaidDefinition: string) => {
 };
 
 export const insertToEditor = ({
-  app,
+  editor,
   data,
   text,
   shouldSaveMermaidDataToStorage,
 }: {
-  app: AppClassProperties;
+  editor: Pick<
+    AppClassProperties,
+    "addElementsFromPasteOrLibrary" | "setOpenDialog"
+  >;
   data: React.MutableRefObject<{
     elements: readonly NonDeletedExcalidrawElement[];
     files: BinaryFiles | null;
@@ -164,13 +167,13 @@ export const insertToEditor = ({
     return;
   }
 
-  app.addElementsFromPasteOrLibrary({
+  editor.addElementsFromPasteOrLibrary({
     elements: newElements,
     files,
     position: "center",
     fit: "scale-down",
   });
-  app.setOpenDialog(null);
+  editor.setOpenDialog(null);
 
   if (shouldSaveMermaidDataToStorage && text) {
     saveMermaidDataToStorage(text);

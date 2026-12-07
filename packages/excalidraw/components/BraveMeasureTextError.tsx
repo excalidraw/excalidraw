@@ -1,4 +1,13 @@
+import { useState } from "react";
+
+import { isBrave } from "@excalidraw/common";
+import { isMeasureTextSupported } from "@excalidraw/element";
+
+import { useApp } from "./App.context";
+import { ErrorDialog } from "./ErrorDialog";
 import Trans from "./Trans";
+
+import type { AppClassProperties } from "../types";
 
 const BraveMeasureTextError = () => {
   return (
@@ -40,4 +49,38 @@ const BraveMeasureTextError = () => {
   );
 };
 
-export default BraveMeasureTextError;
+/**
+ * Whether the warning is still to be shown, per editor instance. Detected
+ * once per editor and cleared on dismissal, so remounting the default UI
+ * doesn't bring it back.
+ */
+const isWarningPending = new WeakMap<AppClassProperties, boolean>();
+
+/**
+ * Warns Brave users whose fingerprinting protection breaks text measuring.
+ */
+export const BraveMeasureTextErrorDialog = () => {
+  const app = useApp();
+  const [isShown, setIsShown] = useState(() => {
+    if (!isWarningPending.has(app)) {
+      // note that this check seems to always pass in localhost
+      isWarningPending.set(app, isBrave() && !isMeasureTextSupported());
+    }
+    return isWarningPending.get(app)!;
+  });
+
+  if (!isShown) {
+    return null;
+  }
+
+  return (
+    <ErrorDialog
+      onClose={() => {
+        isWarningPending.set(app, false);
+        setIsShown(false);
+      }}
+    >
+      <BraveMeasureTextError />
+    </ErrorDialog>
+  );
+};

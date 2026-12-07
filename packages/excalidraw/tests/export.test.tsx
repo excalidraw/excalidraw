@@ -14,7 +14,7 @@ import { exportCanvas, prepareElementsForExport } from "../data";
 import { getDataURL } from "../data/blob";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
-import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
+import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../ui/Tooltip";
 import { Excalidraw } from "../index";
 import {
   encodeSvgBase64Payload,

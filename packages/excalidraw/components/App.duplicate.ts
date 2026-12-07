@@ -32,7 +32,7 @@ import type {
   ExcalidrawTextElement,
 } from "@excalidraw/element/types";
 
-import { getSelectionStateForElements } from "./App.selection";
+import { getSelectionStateForElements } from "../scene/selection";
 
 import type { PointerDownState } from "../types";
 

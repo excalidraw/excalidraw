@@ -83,7 +83,10 @@ describe("<Excalidraw/>", () => {
       </Excalidraw>,
     ));
     const footerCenter = container.querySelector(".footer-center");
-    expect(footerCenter?.parentElement).toHaveClass("exc-region-bottom-center");
+    // a bottom-center region item
+    expect(
+      footerCenter?.closest("[data-region-item]")?.parentElement?.parentElement,
+    ).toHaveClass("exc-region-bottom-center");
     expect(footerCenter?.closest("footer.exc-region-bottom")).not.toBe(null);
     expect(footerCenter).toMatchInlineSnapshot(
       `

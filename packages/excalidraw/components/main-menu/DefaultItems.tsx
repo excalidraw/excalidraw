@@ -4,42 +4,23 @@ import { THEME } from "@excalidraw/common";
 
 import type { Theme } from "@excalidraw/element/types";
 
-import {
-  actionClearCanvas,
-  actionLoadScene,
-  actionSaveToActiveFile,
-  actionShortcuts,
-  actionToggleArrowBinding,
-  actionToggleGridMode,
-  actionToggleMidpointSnapping,
-  actionToggleObjectsSnapMode,
-  actionToggleSearchMenu,
-  actionToggleShowHints,
-  actionToggleMinimap,
-  actionToggleStats,
-  actionToggleTheme,
-  actionToggleZenMode,
-} from "../../actions";
-import { actionToggleViewMode } from "../../actions/actionToggleViewMode";
 import { resolveInputDevice } from "../../appState";
 
 import { getShortcutFromShortcutName } from "../../actions/shortcuts";
 import { trackEvent } from "../../analytics";
-import { useUIAppState } from "../../context/ui-appState";
+
 import { useSetAtom } from "../../editor-jotai";
 import { useI18n } from "../../i18n";
 import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
-import {
-  useExcalidrawSetAppState,
-  useExcalidrawActionManager,
-  useAppProps,
-  useApp,
-} from "../App.context";
-import DropdownMenuItem from "../dropdownMenu/DropdownMenuItem";
-import DropdownMenuItemCheckbox from "../dropdownMenu/DropdownMenuItemCheckbox";
-import DropdownMenuItemContentRadio from "../dropdownMenu/DropdownMenuItemContentRadio";
-import DropdownMenuItemLink from "../dropdownMenu/DropdownMenuItemLink";
-import DropdownMenuSub from "../dropdownMenu/DropdownMenuSub";
+
+import { useCommand, useEditorState, useExecuteCommand } from "../../headless";
+import { useApp, useAppProps, useExcalidrawSetAppState } from "../App.context";
+import { ActionControl } from "../ActionControl";
+import DropdownMenuItem from "../../ui/dropdownMenu/DropdownMenuItem";
+import DropdownMenuItemCheckbox from "../../ui/dropdownMenu/DropdownMenuItemCheckbox";
+import DropdownMenuItemContentRadio from "../../ui/dropdownMenu/DropdownMenuItemContentRadio";
+import DropdownMenuItemLink from "../../ui/dropdownMenu/DropdownMenuItemLink";
+import DropdownMenuSub from "../../ui/dropdownMenu/DropdownMenuSub";
 import {
   GithubIcon,
   DiscordIcon,
@@ -68,16 +49,16 @@ import type { InputDevice } from "../../types";
 
 export const LoadScene = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
+  const loadSceneCommand = useCommand("loadScene");
 
-  if (!actionManager.isActionEnabled(actionLoadScene)) {
+  if (!loadSceneCommand.enabled) {
     return null;
   }
 
   return (
     <DropdownMenuItem
       icon={LoadIcon}
-      onSelect={() => actionManager.executeAction(actionLoadScene)}
+      onSelect={() => loadSceneCommand.execute(undefined, "api")}
       data-testid="load-button"
       shortcut={getShortcutFromShortcutName("loadScene")}
       aria-label={t("buttons.load")}
@@ -90,9 +71,9 @@ LoadScene.displayName = "LoadScene";
 
 export const SaveToActiveFile = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
+  const saveToActiveFileCommand = useCommand("saveToActiveFile");
 
-  if (!actionManager.isActionEnabled(actionSaveToActiveFile)) {
+  if (!saveToActiveFileCommand.enabled) {
     return null;
   }
 
@@ -100,7 +81,7 @@ export const SaveToActiveFile = () => {
     <DropdownMenuItem
       shortcut={getShortcutFromShortcutName("saveScene")}
       data-testid="save-button"
-      onSelect={() => actionManager.executeAction(actionSaveToActiveFile)}
+      onSelect={() => saveToActiveFileCommand.execute(undefined, "api")}
       icon={save}
       aria-label={`${t("buttons.save")}`}
     >{`${t("buttons.save")}`}</DropdownMenuItem>
@@ -149,14 +130,14 @@ CommandPalette.displayName = "CommandPalette";
 
 export const SearchMenu = (opts?: { className?: string }) => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
+  const searchMenuCommand = useExecuteCommand("searchMenu");
 
   return (
     <DropdownMenuItem
       icon={searchIcon}
       data-testid="search-menu-button"
       onSelect={() => {
-        actionManager.executeAction(actionToggleSearchMenu);
+        searchMenuCommand(undefined, "api");
       }}
       shortcut={getShortcutFromShortcutName("searchMenu")}
       aria-label={t("search.title")}
@@ -171,13 +152,13 @@ SearchMenu.displayName = "SearchMenu";
 export const Help = () => {
   const { t } = useI18n();
 
-  const actionManager = useExcalidrawActionManager();
+  const toggleShortcutsCommand = useExecuteCommand("toggleShortcuts");
 
   return (
     <DropdownMenuItem
       data-testid="help-menu-item"
       icon={HelpIcon}
-      onSelect={() => actionManager.executeAction(actionShortcuts)}
+      onSelect={() => toggleShortcutsCommand(undefined, "api")}
       shortcut="?"
       aria-label={t("helpDialog.title")}
     >
@@ -191,9 +172,9 @@ export const ClearCanvas = () => {
   const { t } = useI18n();
 
   const setActiveConfirmDialog = useSetAtom(activeConfirmDialogAtom);
-  const actionManager = useExcalidrawActionManager();
+  const clearCanvasCommand = useCommand("clearCanvas");
 
-  if (!actionManager.isActionEnabled(actionClearCanvas)) {
+  if (!clearCanvasCommand.enabled) {
     return null;
   }
 
@@ -226,12 +207,12 @@ export const ToggleTheme = (
       },
 ) => {
   const { t } = useI18n();
-  const appState = useUIAppState();
-  const actionManager = useExcalidrawActionManager();
+  const appState = useEditorState();
+  const toggleThemeCommand = useCommand("toggleTheme");
   const shortcut = getShortcutFromShortcutName("toggleTheme");
   const appProps = useAppProps();
 
-  if (!actionManager.isActionEnabled(actionToggleTheme)) {
+  if (!toggleThemeCommand.enabled) {
     return null;
   }
 
@@ -279,7 +260,7 @@ export const ToggleTheme = (
         // do not close the menu when changing theme
         event.preventDefault();
 
-        actionManager.executeAction(actionToggleTheme);
+        toggleThemeCommand.execute(undefined, "api");
       }}
       icon={appState.theme === THEME.DARK ? SunIcon : MoonIcon}
       data-testid="toggle-dark-mode"
@@ -300,8 +281,7 @@ ToggleTheme.displayName = "ToggleTheme";
 
 export const ChangeCanvasBackground = () => {
   const { t } = useI18n();
-  const appState = useUIAppState();
-  const actionManager = useExcalidrawActionManager();
+  const appState = useEditorState();
   const appProps = useAppProps();
 
   if (
@@ -323,7 +303,7 @@ export const ChangeCanvasBackground = () => {
         {t("labels.canvasBackground")}
       </div>
       <div style={{ padding: "0 0.625rem" }}>
-        {actionManager.renderAction("changeViewBackgroundColor")}
+        <ActionControl name="changeViewBackgroundColor" />
       </div>
     </div>
   );
@@ -405,15 +385,15 @@ LiveCollaborationTrigger.displayName = "LiveCollaborationTrigger";
 
 const PreferencesToggleToolLockItem = () => {
   const { t } = useI18n();
-  const app = useApp();
-  const appState = useUIAppState();
+  const { toggleLock } = useApp();
+  const appState = useEditorState();
 
   return (
     <DropdownMenuItemCheckbox
       checked={appState.activeTool.locked}
       shortcut={getShortcutFromShortcutName("toolLock")}
       onSelect={(event) => {
-        app.toggleLock();
+        toggleLock();
         event.preventDefault();
       }}
     >
@@ -424,7 +404,7 @@ const PreferencesToggleToolLockItem = () => {
 
 const PreferencesBoxSelectionModeItem = () => {
   const { t } = useI18n();
-  const appState = useUIAppState();
+  const appState = useEditorState();
   const setAppState = useExcalidrawSetAppState();
 
   return (
@@ -457,7 +437,7 @@ const PreferencesBoxSelectionModeItem = () => {
 
 const PreferencesInputDeviceItem = () => {
   const { t } = useI18n();
-  const appState = useUIAppState();
+  const appState = useEditorState();
   const setAppState = useExcalidrawSetAppState();
 
   return (
@@ -491,14 +471,14 @@ const PreferencesInputDeviceItem = () => {
 
 const PreferencesToggleSnapModeItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const objectsSnapModeCommand = useExecuteCommand("objectsSnapMode");
+  const appState = useEditorState();
   return (
     <DropdownMenuItemCheckbox
       checked={appState.objectsSnapModeEnabled}
       shortcut={getShortcutFromShortcutName("objectsSnapMode")}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleObjectsSnapMode);
+        objectsSnapModeCommand(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -509,13 +489,13 @@ const PreferencesToggleSnapModeItem = () => {
 
 const PreferencesToggleArrowBindingItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const arrowBindingCommand = useExecuteCommand("arrowBinding");
+  const appState = useEditorState();
   return (
     <DropdownMenuItemCheckbox
       checked={appState.bindingPreference === "enabled"}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleArrowBinding);
+        arrowBindingCommand(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -526,13 +506,13 @@ const PreferencesToggleArrowBindingItem = () => {
 
 const PreferencesToggleMidpointSnappingItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const midpointSnappingCommand = useExecuteCommand("midpointSnapping");
+  const appState = useEditorState();
   return (
     <DropdownMenuItemCheckbox
       checked={appState.isMidpointSnappingEnabled}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleMidpointSnapping);
+        midpointSnappingCommand(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -543,13 +523,13 @@ const PreferencesToggleMidpointSnappingItem = () => {
 
 const PreferencesToggleShowHintsItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const showHintsCommand = useExecuteCommand("showHints");
+  const appState = useEditorState();
   return (
     <DropdownMenuItemCheckbox
       checked={appState.showHints}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleShowHints);
+        showHintsCommand(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -560,15 +540,15 @@ const PreferencesToggleShowHintsItem = () => {
 
 export const PreferencesToggleGridModeItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const gridModeCommand = useExecuteCommand("gridMode");
+  const appState = useEditorState();
 
   return (
     <DropdownMenuItemCheckbox
       checked={appState.gridModeEnabled}
       shortcut={getShortcutFromShortcutName("gridMode")}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleGridMode);
+        gridModeCommand(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -579,14 +559,14 @@ export const PreferencesToggleGridModeItem = () => {
 
 export const PreferencesToggleZenModeItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const zenModeCommand = useExecuteCommand("zenMode");
+  const appState = useEditorState();
   return (
     <DropdownMenuItemCheckbox
       checked={appState.zenModeEnabled}
       shortcut={getShortcutFromShortcutName("zenMode")}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleZenMode);
+        zenModeCommand(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -597,9 +577,9 @@ export const PreferencesToggleZenModeItem = () => {
 
 const PreferencesToggleViewModeItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
-  if (!actionManager.isActionEnabled(actionToggleViewMode)) {
+  const viewModeCommand = useCommand("viewMode");
+  const appState = useEditorState();
+  if (!viewModeCommand.enabled) {
     return null;
   }
   return (
@@ -607,7 +587,7 @@ const PreferencesToggleViewModeItem = () => {
       checked={appState.viewModeEnabled}
       shortcut={getShortcutFromShortcutName("viewMode")}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleViewMode);
+        viewModeCommand.execute(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -618,16 +598,16 @@ const PreferencesToggleViewModeItem = () => {
 
 const PreferencesToggleMinimapItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
-  if (!actionManager.isActionEnabled(actionToggleMinimap)) {
+  const minimapCommand = useCommand("minimap");
+  const appState = useEditorState();
+  if (!minimapCommand.enabled) {
     return null;
   }
   return (
     <DropdownMenuItemCheckbox
       checked={appState.minimapEnabled}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleMinimap);
+        minimapCommand.execute(undefined, "api");
         event.preventDefault();
       }}
     >
@@ -638,14 +618,14 @@ const PreferencesToggleMinimapItem = () => {
 
 const PreferencesToggleElementPropertiesItem = () => {
   const { t } = useI18n();
-  const actionManager = useExcalidrawActionManager();
-  const appState = useUIAppState();
+  const statsCommand = useExecuteCommand("stats");
+  const appState = useEditorState();
   return (
     <DropdownMenuItemCheckbox
       checked={appState.stats.open}
       shortcut={getShortcutFromShortcutName("stats")}
       onSelect={(event) => {
-        actionManager.executeAction(actionToggleStats);
+        statsCommand(undefined, "api");
         event.preventDefault();
       }}
     >

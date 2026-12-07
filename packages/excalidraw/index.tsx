@@ -19,7 +19,7 @@ import {
 } from "./components/App.context";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
-import { Region } from "./components/regions/Region";
+import { Region } from "./ui/regions/Region";
 import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
@@ -497,22 +497,67 @@ export {
 export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
-export { Button } from "./components/Button";
+export { Button } from "./ui/Button";
 export { Footer };
 export { Region };
 export type {
   RegionArea,
   RegionItemCollapse,
   RegionItemRenderState,
-} from "./components/regions/RegionRegistry";
+} from "./ui/regions/RegionRegistry";
 export { MainMenu };
-export { Ellipsify } from "./components/Ellipsify";
+export { Ellipsify } from "./ui/Ellipsify";
 export {
   useEditorInterface,
   useStylesPanelMode,
   useExcalidrawAPI,
   ExcalidrawAPIContext,
 } from "./components/App.context";
+
+// Headless editor API: the editor's state, commands and style properties, for
+// building custom UI. The hooks must be rendered inside <Excalidraw>, e.g. in
+// its children. For hot state (zoom, scroll, …) use useExcalidrawStateValue().
+//
+// Public are only the hooks without an equivalent elsewhere: for one-off reads
+// and for changes, use `excalidrawAPI` (getAppState(), getSceneElements(),
+// setActiveTool(), selection, …). The rest of ./headless is internal.
+export {
+  useEditorState,
+  useSelection,
+  useCommand,
+  useCommands,
+  useExecuteCommand,
+  useProperty,
+  useHistory,
+} from "./headless";
+export type {
+  EditorSelection,
+  Command,
+  CommandMeta,
+  Commands,
+  Property,
+  PropertyName,
+  PropertyValue,
+  PropertyData,
+  PropertyMeta,
+  ColorPickerMeta,
+  FontFamilyData,
+} from "./headless";
+export type {
+  ActionName,
+  ActionSource,
+  BuiltinActionName,
+} from "./actions/types";
+
+// The control each action renders as, overridable for the default UI too.
+export {
+  ActionControl,
+  ActionControlsProvider,
+} from "./components/ActionControl";
+export type {
+  ActionControlProps,
+  ActionControls,
+} from "./components/ActionControl";
 
 export { WelcomeScreen };
 export { LiveCollaborationTrigger };

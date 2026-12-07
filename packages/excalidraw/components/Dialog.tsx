@@ -7,14 +7,17 @@ import { useSetAtom } from "../editor-jotai";
 import { useCallbackRefState } from "../hooks/useCallbackRefState";
 import { t } from "../i18n";
 
+import { Island } from "../ui/Island";
+
+import { Modal } from "../ui/Modal";
+
 import {
-  useExcalidrawContainer,
   useEditorInterface,
+  useExcalidrawContainer,
   useExcalidrawSetAppState,
 } from "./App.context";
-import { Island } from "./Island";
+
 import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
-import { Modal } from "./Modal";
 import { CloseIcon } from "./icons";
 
 import "./Dialog.scss";

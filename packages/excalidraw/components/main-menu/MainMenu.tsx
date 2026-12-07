@@ -3,18 +3,21 @@ import React from "react";
 import { composeEventHandlers } from "@excalidraw/common";
 
 import { useTunnels } from "../../context/tunnels";
-import { useUIAppState } from "../../context/ui-appState";
+
 import { t } from "../../i18n";
+
+import { UserList } from "../UserList";
+import DropdownMenu from "../../ui/dropdownMenu/DropdownMenu";
+import DropdownMenuSub from "../../ui/dropdownMenu/DropdownMenuSub";
+import { withInternalFallback } from "../hoc/withInternalFallback";
+import { HamburgerMenuIcon } from "../icons";
+
+import { useEditorState } from "../../headless";
 import {
   useAppProps,
   useEditorInterface,
   useExcalidrawSetAppState,
 } from "../App.context";
-import { UserList } from "../UserList";
-import DropdownMenu from "../dropdownMenu/DropdownMenu";
-import DropdownMenuSub from "../dropdownMenu/DropdownMenuSub";
-import { withInternalFallback } from "../hoc/withInternalFallback";
-import { HamburgerMenuIcon } from "../icons";
 
 import * as DefaultItems from "./DefaultItems";
 
@@ -33,7 +36,7 @@ const MainMenu = Object.assign(
     }) => {
       const { MainMenuTunnel } = useTunnels();
       const editorInterface = useEditorInterface();
-      const appState = useUIAppState();
+      const appState = useEditorState();
       const appProps = useAppProps();
       const setAppState = useExcalidrawSetAppState();
 

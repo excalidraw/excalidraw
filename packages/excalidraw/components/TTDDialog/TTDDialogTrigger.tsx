@@ -1,9 +1,11 @@
 import { trackEvent } from "../../analytics";
 import { useTunnels } from "../../context/tunnels";
 import { useI18n } from "../../i18n";
-import { useExcalidrawSetAppState } from "../App.context";
-import DropdownMenu from "../dropdownMenu/DropdownMenu";
+
+import DropdownMenu from "../../ui/dropdownMenu/DropdownMenu";
 import { brainIcon } from "../icons";
+
+import { useExcalidrawSetAppState } from "../App.context";
 
 import type { JSX, ReactNode } from "react";
 

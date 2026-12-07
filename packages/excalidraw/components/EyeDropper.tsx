@@ -13,12 +13,13 @@ import {
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
-import { useUIAppState } from "../context/ui-appState";
 import { atom } from "../editor-jotai";
-import { useCreatePortalContainer } from "../hooks/useCreatePortalContainer";
+import { useCreatePortalContainer } from "../ui/useCreatePortalContainer";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import { useStable } from "../hooks/useStable";
 import { getSelectedElements } from "../scene";
+
+import { useEditorState } from "../headless";
 
 import {
   useApp,
@@ -70,7 +71,7 @@ export const EyeDropper: React.FC<{
     className: "excalidraw-eye-dropper-backdrop",
     parentSelector: ".excalidraw-eye-dropper-container",
   });
-  const appState = useUIAppState();
+  const appState = useEditorState();
   const elements = useExcalidrawElements();
   const app = useApp();
   const ownerWindow = app.ownerWindow;

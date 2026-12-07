@@ -9,9 +9,10 @@ import { isSpreadsheetValidForChartType, renderSpreadsheet } from "../charts";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
 
-import { useUIAppState } from "../context/ui-appState";
+import { useEditorState } from "../headless";
 
 import { useApp } from "./App.context";
+
 import { Dialog } from "./Dialog";
 
 import "./PasteChartDialog.scss";
@@ -47,7 +48,7 @@ const ChartPreviewBtn = (props: {
   const [chartElements, setChartElements] = useState<ChartElements | null>(
     null,
   );
-  const { theme } = useUIAppState();
+  const { theme } = useEditorState();
   const { renderEnvironment } = useApp();
 
   useLayoutEffect(() => {
@@ -127,7 +128,7 @@ const PlainTextPreviewBtn = (props: {
   onClick: OnPlainTextPaste;
 }) => {
   const previewRef = useRef<HTMLDivElement | null>(null);
-  const { theme } = useUIAppState();
+  const { theme } = useEditorState();
   const { renderEnvironment } = useApp();
 
   useLayoutEffect(() => {

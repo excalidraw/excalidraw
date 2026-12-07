@@ -92,6 +92,23 @@ describe("minimap", () => {
       expect(getDot()).not.toBe(null);
     });
 
+    it("keeps what the editor loaded with when the default UI is remounted", async () => {
+      const { rerender } = await render(
+        <Excalidraw initialData={withContent} />,
+      );
+      const app = h.app;
+      expect(getDot()).not.toBe(null);
+
+      act(() => {
+        API.setElements([]);
+      });
+      rerender(<Excalidraw initialData={withContent} ui={false} />);
+      expect(getDot()).toBe(null);
+      rerender(<Excalidraw initialData={withContent} />);
+      expect(h.app).toBe(app);
+      expect(getDot()).not.toBe(null);
+    });
+
     it("isn't shown once the announcement is over", async () => {
       vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 10, 20));
       await render(<Excalidraw initialData={withContent} />);

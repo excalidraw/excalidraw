@@ -2,9 +2,9 @@ import clsx from "clsx";
 
 import { t } from "../../../i18n";
 import { historyIcon, TrashIcon } from "../../icons";
-import DropdownMenu from "../../dropdownMenu/DropdownMenu";
+import DropdownMenu from "../../../ui/dropdownMenu/DropdownMenu";
 
-import { FilledButton } from "../../FilledButton";
+import { FilledButton } from "../../../ui/FilledButton";
 
 import type { SavedChat } from "../types";
 

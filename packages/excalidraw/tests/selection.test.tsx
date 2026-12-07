@@ -11,7 +11,7 @@ import { pointFrom, pointRotateRads, type LocalPoint } from "@excalidraw/math";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
-import { TOOLS } from "../components/Tools";
+import { TOOLS } from "../tools";
 
 import { Excalidraw } from "../index";
 import * as InteractiveCanvas from "../renderer/interactiveScene";

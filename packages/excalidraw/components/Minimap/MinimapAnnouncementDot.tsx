@@ -10,6 +10,7 @@ import { EDITOR_LS_KEYS } from "@excalidraw/common";
 
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 import { useAppStateValue } from "../../hooks/useAppStateValue";
+import { useApp } from "../App.context";
 
 import type { AppClassProperties } from "../../types";
 
@@ -24,12 +25,11 @@ const ANNOUNCEMENT_END = Date.UTC(2026, 10, 20);
 const hadContentOnLoad = new WeakMap<AppClassProperties, boolean>();
 
 export const MinimapAnnouncementDot = ({
-  app,
   minimapEnabled,
 }: {
-  app: AppClassProperties;
   minimapEnabled: boolean;
 }) => {
+  const app = useApp();
   const isLoading = useAppStateValue("isLoading");
   const [isDismissed, setIsDismissed] = useState(
     () =>

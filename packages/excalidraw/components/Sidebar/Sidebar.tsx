@@ -17,11 +17,13 @@ import {
   updateObject,
 } from "@excalidraw/common";
 
-import { useUIAppState } from "../../context/ui-appState";
 import { atom, useSetAtom } from "../../editor-jotai";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
+
+import { Island } from "../../ui/Island";
+
+import { useEditorState } from "../../headless";
 import { useEditorInterface, useExcalidrawSetAppState } from "../App.context";
-import { Island } from "../Island";
 
 import { SidebarHeader } from "./SidebarHeader";
 import { SidebarTabTrigger } from "./SidebarTabTrigger";
@@ -169,7 +171,7 @@ SidebarInner.displayName = "SidebarInner";
 
 export const Sidebar = Object.assign(
   forwardRef((props: SidebarProps, ref: React.ForwardedRef<HTMLDivElement>) => {
-    const appState = useUIAppState();
+    const appState = useEditorState();
 
     const { onStateChange } = props;
 

@@ -2,8 +2,6 @@ import { createIsolation } from "jotai-scope";
 import React from "react";
 import tunnel from "tunnel-rat";
 
-import { RegionRegistry } from "../components/regions/RegionRegistry";
-
 export type Tunnel = ReturnType<typeof tunnel>;
 
 type TunnelsContextValue = {
@@ -12,13 +10,10 @@ type TunnelsContextValue = {
   WelcomeScreenToolbarHintTunnel: Tunnel;
   WelcomeScreenHelpHintTunnel: Tunnel;
   WelcomeScreenCenterTunnel: Tunnel;
-  FooterCenterTunnel: Tunnel;
   DefaultSidebarTriggerTunnel: Tunnel;
   DefaultSidebarTabTriggersTunnel: Tunnel;
   OverwriteConfirmDialogTunnel: Tunnel;
   TTDDialogTriggerTunnel: Tunnel;
-  /** host-registered `<Region.Item>`s */
-  regions: RegionRegistry;
   // this can be removed once we create jotai stores per each editor
   // instance
   tunnelsJotai: ReturnType<typeof createIsolation>;
@@ -38,12 +33,10 @@ export const useInitializeTunnels = () => {
       WelcomeScreenToolbarHintTunnel: tunnel(),
       WelcomeScreenHelpHintTunnel: tunnel(),
       WelcomeScreenCenterTunnel: tunnel(),
-      FooterCenterTunnel: tunnel(),
       DefaultSidebarTriggerTunnel: tunnel(),
       DefaultSidebarTabTriggersTunnel: tunnel(),
       OverwriteConfirmDialogTunnel: tunnel(),
       TTDDialogTriggerTunnel: tunnel(),
-      regions: new RegionRegistry(),
       tunnelsJotai,
     };
   }, []);

@@ -3,7 +3,6 @@ import { useCallback, useState } from "react";
 
 import { muteFSAbortError } from "@excalidraw/common";
 
-import { useUIAppState } from "../context/ui-appState";
 import { fileOpen } from "../data/filesystem";
 import { saveLibraryAsJSON } from "../data/json";
 import { libraryItemsAtom } from "../data/library";
@@ -11,14 +10,19 @@ import { useAtom } from "../editor-jotai";
 import { useLibraryCache } from "../hooks/useLibraryItemSvg";
 import { t } from "../i18n";
 
+import { IconButton } from "../ui/IconButton";
+
+import { useEditorState } from "../headless";
+
+import DropdownMenu from "../ui/dropdownMenu/DropdownMenu";
+
 import { useApp, useExcalidrawSetAppState } from "./App.context";
+
 import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
 import PublishLibrary from "./PublishLibrary";
-import { IconButton } from "./IconButton";
 import Trans from "./Trans";
-import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import {
   DotsIcon,
   ExportIcon,
@@ -285,7 +289,7 @@ export const LibraryDropdownMenu = ({
 }) => {
   const { library } = useApp();
   const { clearLibraryCache, deleteItemsFromLibraryCache } = useLibraryCache();
-  const appState = useUIAppState();
+  const appState = useEditorState();
   const setAppState = useExcalidrawSetAppState();
 
   const [libraryItemsData] = useAtom(libraryItemsAtom);

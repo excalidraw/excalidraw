@@ -10,13 +10,6 @@ import {
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import {
-  actionExportWithDarkMode,
-  actionChangeExportBackground,
-  actionChangeExportEmbedScene,
-  actionChangeExportScale,
-  actionChangeProjectName,
-} from "../actions/actionExport";
 import { getDeviceExportScale, getExportScales } from "../appState";
 import { probablySupportsClipboardBlob } from "../clipboard";
 import { prepareElementsForExport } from "../data";
@@ -24,6 +17,7 @@ import { canvasToBlob } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 import { useCopyStatus } from "../hooks/useCopiedIndicator";
 
+import { useExecuteCommand } from "../headless";
 import { t } from "../i18n";
 import { isSomeElementSelected } from "../scene";
 import {
@@ -33,17 +27,16 @@ import {
   getExportSize,
 } from "../scene/export";
 
+import { RadioGroup } from "../ui/RadioGroup";
+import { Switch } from "../ui/Switch";
+import { Tooltip } from "../ui/Tooltip";
+import { FilledButton } from "../ui/FilledButton";
+
 import { useApp } from "./App.context";
-import { copyIcon, DeviceDesktopIcon, downloadIcon, helpIcon } from "./icons";
 import { Dialog } from "./Dialog";
-import { RadioGroup } from "./RadioGroup";
-import { Switch } from "./Switch";
-import { Tooltip } from "./Tooltip";
-import { FilledButton } from "./FilledButton";
+import { copyIcon, DeviceDesktopIcon, downloadIcon, helpIcon } from "./icons";
 
 import "./ImageExportDialog.scss";
-
-import type { ActionManager } from "../actions/manager";
 
 import type { FontResolvers } from "../fonts";
 import type { AppClassProperties, BinaryFiles, UIAppState } from "../types";
@@ -88,7 +81,6 @@ type ImageExportModalProps = {
   appStateSnapshot: Readonly<UIAppState>;
   elementsSnapshot: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles;
-  actionManager: ActionManager;
   onExportImage: AppClassProperties["onExportImage"];
   name: string;
   exportWithDarkMode: boolean;
@@ -99,12 +91,16 @@ const ImageExportModal = ({
   appStateSnapshot,
   elementsSnapshot,
   files,
-  actionManager,
   onExportImage,
   name,
   exportWithDarkMode,
   fontResolvers,
 }: ImageExportModalProps) => {
+  const changeProjectName = useExecuteCommand("changeProjectName");
+  const changeExportBackground = useExecuteCommand("changeExportBackground");
+  const changeExportWithDarkMode = useExecuteCommand("exportWithDarkMode");
+  const changeExportEmbedScene = useExecuteCommand("changeExportEmbedScene");
+  const changeExportScale = useExecuteCommand("changeExportScale");
   const hasSelection = isSomeElementSelected(
     elementsSnapshot,
     appStateSnapshot,
@@ -303,11 +299,7 @@ const ImageExportModal = ({
               style={{ width: "30ch" }}
               onChange={(event) => {
                 setProjectName(event.target.value);
-                actionManager.executeAction(
-                  actionChangeProjectName,
-                  "ui",
-                  event.target.value,
-                );
+                changeProjectName(event.target.value, "ui");
               }}
             />
           )}
@@ -338,11 +330,7 @@ const ImageExportModal = ({
             checked={exportWithBackground}
             onChange={(checked) => {
               setExportWithBackground(checked);
-              actionManager.executeAction(
-                actionChangeExportBackground,
-                "ui",
-                checked,
-              );
+              changeExportBackground(checked, "ui");
             }}
           />
         </ExportSetting>
@@ -354,11 +342,7 @@ const ImageExportModal = ({
             name="exportDarkModeSwitch"
             checked={exportWithDarkMode}
             onChange={(checked) => {
-              actionManager.executeAction(
-                actionExportWithDarkMode,
-                "ui",
-                checked,
-              );
+              changeExportWithDarkMode(checked, "ui");
             }}
           />
         </ExportSetting>
@@ -372,11 +356,7 @@ const ImageExportModal = ({
             checked={embedScene}
             onChange={(checked) => {
               setEmbedScene(checked);
-              actionManager.executeAction(
-                actionChangeExportEmbedScene,
-                "ui",
-                checked,
-              );
+              changeExportEmbedScene(checked, "ui");
             }}
           />
         </ExportSetting>
@@ -390,11 +370,7 @@ const ImageExportModal = ({
               value={exportScale}
               onChange={(scale) => {
                 setExportScale(scale);
-                actionManager.executeAction(
-                  actionChangeExportScale,
-                  "ui",
-                  scale,
-                );
+                changeExportScale(scale, "ui");
               }}
               choices={exportScaleChoices.map((scale) => {
                 const matchesDisplay = scale === deviceExportScale;
@@ -519,7 +495,6 @@ export const ImageExportDialog = ({
   elements,
   appState,
   files,
-  actionManager,
   onExportImage,
   onCloseRequest,
   name,
@@ -528,7 +503,6 @@ export const ImageExportDialog = ({
   appState: UIAppState;
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles;
-  actionManager: ActionManager;
   onExportImage: AppClassProperties["onExportImage"];
   onCloseRequest: () => void;
   name: string;
@@ -549,7 +523,6 @@ export const ImageExportDialog = ({
         elementsSnapshot={elementsSnapshot}
         appStateSnapshot={appStateSnapshot}
         files={files}
-        actionManager={actionManager}
         onExportImage={onExportImage}
         name={name}
         exportWithDarkMode={appState.exportWithDarkMode}

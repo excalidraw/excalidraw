@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { EVENT, KEYS } from "@excalidraw/common";
 
-import Spinner from "../Spinner";
+import Spinner from "../../ui/Spinner";
 
-import { useUIAppState } from "../../context/ui-appState";
+import { useEditorState } from "../../headless";
 
 import type { ComponentType } from "react";
 import type { CodeMirrorEditorProps } from "./CodeMirrorEditor";
@@ -41,7 +41,7 @@ export const TTDDialogInput = ({
   });
   const [showSpinner, setShowSpinner] = useState(false);
 
-  const { theme } = useUIAppState();
+  const { theme } = useEditorState();
 
   // Lazy-load CodeMirror editor
   useEffect(() => {

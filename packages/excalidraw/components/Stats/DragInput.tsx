@@ -16,7 +16,7 @@ import type {
 import type { Scene } from "@excalidraw/element";
 
 import { useApp, useExcalidrawSetAppState } from "../App.context";
-import { InlineIcon } from "../InlineIcon";
+import { InlineIcon } from "../../ui/InlineIcon";
 
 import { SMALLEST_DELTA } from "./utils";
 

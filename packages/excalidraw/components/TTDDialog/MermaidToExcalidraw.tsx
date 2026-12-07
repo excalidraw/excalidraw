@@ -11,12 +11,11 @@ import {
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { useApp } from "../App.context";
+import { useEditorState } from "../../headless";
 import { ArrowRightIcon } from "../icons";
 import { EditorLocalStorage } from "../../data/EditorLocalStorage";
 import { t } from "../../i18n";
 import Trans from "../Trans";
-
-import { useUIAppState } from "../../context/ui-appState";
 
 import { TTDDialogInput } from "./TTDDialogInput";
 import { TTDDialogOutput } from "./TTDDialogOutput";
@@ -110,7 +109,9 @@ const MermaidToExcalidraw = ({
   }>({ elements: [], files: null });
 
   const app = useApp();
-  const { theme } = useUIAppState();
+  const { renderEnvironment, addElementsFromPasteOrLibrary, setOpenDialog } =
+    app;
+  const { theme } = useEditorState();
 
   useEffect(() => {
     const doRender = async () => {
@@ -129,7 +130,7 @@ const MermaidToExcalidraw = ({
           setError,
           mermaidDefinition: deferredText,
           theme,
-          renderEnvironment: app.renderEnvironment,
+          renderEnvironment,
         });
 
         if (!result.success) {
@@ -147,7 +148,13 @@ const MermaidToExcalidraw = ({
       doRender();
       debouncedSaveMermaidDefinition(deferredText);
     }
-  }, [deferredText, mermaidToExcalidrawLib, isActive, theme, app]);
+  }, [
+    deferredText,
+    mermaidToExcalidrawLib,
+    isActive,
+    theme,
+    renderEnvironment,
+  ]);
 
   useEffect(() => {
     const flush = () => debouncedSaveMermaidDefinition.flush();
@@ -246,7 +253,7 @@ const MermaidToExcalidraw = ({
 
   const onInsertToEditor = () => {
     insertToEditor({
-      app,
+      editor: { addElementsFromPasteOrLibrary, setOpenDialog },
       data,
       text,
       shouldSaveMermaidDataToStorage: true,

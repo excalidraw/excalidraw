@@ -1,8 +1,8 @@
 import clsx from "clsx";
 
 import { useApp } from "../App.context";
-import { Button } from "../Button";
-import Spinner from "../Spinner";
+import { Button } from "../../ui/Button";
+import Spinner from "../../ui/Spinner";
 import { t } from "../../i18n";
 import { alertTriangleIcon } from "../icons";
 

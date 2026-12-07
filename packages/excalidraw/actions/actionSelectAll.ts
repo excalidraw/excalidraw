@@ -12,7 +12,7 @@ import type {
   NonDeleted,
 } from "@excalidraw/element/types";
 
-import { selectGroupsForSelectedElements } from "../components/App.selection";
+import { selectGroupsForSelectedElements } from "../scene/selection";
 
 import { selectAllIcon } from "../components/icons";
 

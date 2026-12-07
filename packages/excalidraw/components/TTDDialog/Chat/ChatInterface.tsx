@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useLayoutEffect } from "react";
 import { KEYS } from "@excalidraw/common";
 
 import { ArrowRightIcon, stop as StopIcon } from "../../icons";
-import { InlineIcon } from "../../InlineIcon";
+import { InlineIcon } from "../../../ui/InlineIcon";
 
 import { t } from "../../../i18n";
 

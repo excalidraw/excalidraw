@@ -1,5 +1,26 @@
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
 import type { ActionManager } from "../../actions/manager";
 import type { Action } from "../../actions/types";
+import type {
+  AppClassProperties,
+  AppState,
+  ExcalidrawProps,
+} from "../../types";
+
+/**
+ * Whether a command palette item is shown, evaluated when the palette opens.
+ */
+export type CommandPaletteItemPredicate = (
+  elements: readonly ExcalidrawElement[],
+  appState: AppState,
+  appProps: ExcalidrawProps,
+  /**
+   * @deprecated Editor internals: will be removed in the next major version.
+   * Derive what you need from `elements`, `appState` and `appProps`.
+   */
+  app: AppClassProperties,
+) => boolean;
 
 export type CommandPaletteItem = {
   /**
@@ -19,11 +40,15 @@ export type CommandPaletteItem = {
   icon?: Action["icon"];
   category: string;
   order?: number;
-  predicate?: boolean | Action["predicate"];
+  predicate?: boolean | CommandPaletteItemPredicate;
   shortcut?: string | null;
   /** if false, command will not show while in view mode */
   viewMode?: boolean;
   perform: (data: {
+    /**
+     * @deprecated Editor internals: will be removed in the next major version.
+     * Use `excalidrawAPI.executeAction(name)` to run an action.
+     */
     actionManager: ActionManager;
     event: React.MouseEvent | React.KeyboardEvent | KeyboardEvent;
   }) => void;

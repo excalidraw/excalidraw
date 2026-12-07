@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { IconButton } from "./IconButton";
+import { IconButton } from "../ui/IconButton";
 
 import type { JSX } from "react";
 

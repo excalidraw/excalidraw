@@ -159,6 +159,25 @@ importers:
         specifier: 4.0.0
         version: 4.0.0
 
+  examples/with-headless:
+    dependencies:
+      '@excalidraw/excalidraw':
+        specifier: workspace:*
+        version: link:../../packages/excalidraw
+      react:
+        specifier: 19.0.0
+        version: 19.0.0
+      react-dom:
+        specifier: 19.0.0
+        version: 19.0.0(react@19.0.0)
+    devDependencies:
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vite:
+        specifier: 5.4.21
+        version: 5.4.21(@types/node@22.13.10)(sass@1.85.1)(terser@5.39.0)
+
   examples/with-nextjs:
     dependencies:
       '@excalidraw/excalidraw':

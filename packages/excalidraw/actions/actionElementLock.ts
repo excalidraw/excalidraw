@@ -166,7 +166,8 @@ export const actionUnlockAllElements = register({
     const selectedElements = getSelectedElements(elements, appState);
     return (
       selectedElements.length === 0 &&
-      elements.some((element) => element.locked)
+      // `elements` may include deleted ones (`ActionManager#isActionEnabled`)
+      elements.some((element) => element.locked && !element.isDeleted)
     );
   },
   perform: (elements, appState) => {

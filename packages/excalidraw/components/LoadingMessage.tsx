@@ -7,7 +7,7 @@ import type { Theme } from "@excalidraw/element/types";
 
 import { t } from "../i18n";
 
-import Spinner from "./Spinner";
+import Spinner from "../ui/Spinner";
 
 export const LoadingMessage: React.FC<{ delay?: number; theme?: Theme }> = ({
   delay,
