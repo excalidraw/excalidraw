@@ -900,6 +900,71 @@ describe("charts", () => {
       expect(epsilonRadius).toBeGreaterThan(alphaRadius);
     });
 
+    describe("radar negative values", () => {
+      const getPolygons = (spreadsheet: Spreadsheet) =>
+        renderSpreadsheet("radar", spreadsheet, 0, 0)!.filter(
+          (element): element is NonDeleted<ExcalidrawLineElement> =>
+            element.type === "line" &&
+            "polygon" in element &&
+            element.polygon === true,
+        );
+      const getSeries = (spreadsheet: Spreadsheet) =>
+        getPolygons(spreadsheet).filter((polygon) => polygon.strokeWidth === 2);
+      const getZeroRings = (spreadsheet: Spreadsheet) =>
+        getPolygons(spreadsheet).filter(
+          (polygon) => polygon.strokeStyle === "dashed",
+        );
+      const getRadius = (point: readonly [number, number]) =>
+        Math.hypot(point[0], point[1]);
+
+      const mixed: Spreadsheet = {
+        title: "Skill",
+        labels: ["Speed", "Power", "Aim"],
+        series: [
+          { title: "A", values: [-5, 4, 2] },
+          { title: "B", values: [3, -2, 5] },
+        ],
+      };
+
+      it("places negative values inside a dashed zero ring", () => {
+        const [seriesA, seriesB] = getSeries(mixed);
+        const [zeroRing] = getZeroRings(mixed);
+        const zeroRadius = getRadius(zeroRing.points[0]!);
+
+        // -2 sits between the centre (-5) and the zero ring
+        expect(getRadius(seriesB.points[1]!)).toBeGreaterThan(
+          getRadius(seriesA.points[0]!),
+        );
+        expect(getRadius(seriesB.points[1]!)).toBeLessThan(zeroRadius);
+        // positive values sit outside the zero ring
+        expect(getRadius(seriesA.points[1]!)).toBeGreaterThan(zeroRadius);
+        expect(getRadius(seriesB.points[2]!)).toBeGreaterThan(zeroRadius);
+      });
+
+      it("handles all-negative data", () => {
+        const spreadsheet: Spreadsheet = {
+          title: "Loss",
+          labels: ["Jan", "Feb", "Mar"],
+          series: [{ title: "Loss", values: [-50, -10, -120] }],
+        };
+        const [polygon] = getSeries(spreadsheet);
+        const radii = polygon.points.slice(0, 3).map(getRadius);
+
+        expect(radii[1]).toBeGreaterThan(radii[0]);
+        expect(radii[0]).toBeGreaterThan(radii[2]);
+        expect(getZeroRings(spreadsheet)).toHaveLength(1);
+      });
+
+      it("does not draw a zero ring for positive-only data", () => {
+        const spreadsheet: Spreadsheet = {
+          title: "Skill",
+          labels: ["Speed", "Power", "Aim"],
+          series: [{ title: "A", values: [5, 4, 2] }],
+        };
+        expect(getZeroRings(spreadsheet)).toHaveLength(0);
+      });
+    });
+
     it("does not render 0/max value labels for radar charts", () => {
       const spreadsheet: Spreadsheet = {
         title: "Scores",

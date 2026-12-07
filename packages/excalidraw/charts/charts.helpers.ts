@@ -241,9 +241,22 @@ export const getRadarValueScale = (
   series: SpreadsheetSeries[],
   _labelsLength: number,
 ) => {
-  const allValues = series.flatMap((s) =>
-    s.values.map((value) => Math.max(0, value)),
-  );
+  const rawValues = series.flatMap((s) => s.values);
+  const min = Math.min(0, ...rawValues);
+
+  // With negative values the centre is the lowest value instead of 0, and
+  // `zeroRatio` says how far out from the centre zero is.
+  if (min < 0) {
+    const max = Math.max(0, ...rawValues);
+    const range = max - min;
+    return {
+      renderSteps: false,
+      zeroRatio: -min / range,
+      normalize: (value: number, _axisIndex: number) => (value - min) / range,
+    };
+  }
+
+  const allValues = rawValues.map((value) => Math.max(0, value));
   const positiveValues = allValues.filter((value) => value > 0);
   const max = Math.max(1, ...allValues);
   const minPositive =
@@ -255,6 +268,7 @@ export const getRadarValueScale = (
 
   return {
     renderSteps: false,
+    zeroRatio: 0,
     normalize: (value: number, _axisIndex: number) => {
       const safeValue = Math.max(0, value);
       return useLogScale

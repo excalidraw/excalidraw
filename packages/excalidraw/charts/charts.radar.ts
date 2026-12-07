@@ -40,6 +40,8 @@ import {
 
 import type { ChartElements, Spreadsheet } from "./charts.types";
 
+const ZERO_RING_OPACITY = 50;
+
 export const renderRadarChart = (
   spreadsheet: Spreadsheet,
   x: number,
@@ -56,7 +58,10 @@ export const renderRadarChart = (
     spreadsheet.series[0].values.map((_, index) => `Value ${index + 1}`);
 
   const series = spreadsheet.series;
-  const { normalize, renderSteps } = getRadarValueScale(series, labels.length);
+  const { normalize, renderSteps, zeroRatio } = getRadarValueScale(
+    series,
+    labels.length,
+  );
   const colorOffset = getColorOffset(colorSeed);
   const backgroundColor = getBackgroundColor(colorOffset);
   const seriesColors = getSeriesColors(series.length, colorOffset);
@@ -164,6 +169,38 @@ export const renderRadarChart = (
     });
   });
 
+  // with negative values, a dashed ring marks where zero is
+  const zeroRing =
+    zeroRatio > 0
+      ? (() => {
+          const zeroRadius = radius * zeroRatio;
+          const points = angles.map((angle) =>
+            pointFrom<LocalPoint>(
+              Math.cos(angle) * zeroRadius,
+              Math.sin(angle) * zeroRadius,
+            ),
+          );
+          points.push(pointFrom(points[0][0], points[0][1]));
+          return [
+            newLinearElement({
+              backgroundColor: "transparent",
+              ...commonProps,
+              type: "line",
+              x: centerX,
+              y: centerY,
+              width: zeroRadius * 2,
+              height: zeroRadius * 2,
+              strokeStyle: "dashed",
+              roughness: ROUGHNESS.architect,
+              // stronger than the grid, as it's the only reference for zero
+              opacity: ZERO_RING_OPACITY,
+              polygon: true,
+              points,
+            }),
+          ];
+        })()
+      : [];
+
   const seriesPolygons = series.map((seriesData, index) => {
     const points = angles.map((angle, axisIndex) => {
       const value = seriesData.values[axisIndex] ?? 0;
@@ -205,6 +242,7 @@ export const renderRadarChart = (
     ...axisLabels,
     ...radarGridLines,
     ...spokes,
+    ...zeroRing,
     ...seriesPolygons,
     ...seriesLegend,
   ];
