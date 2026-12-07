@@ -39,7 +39,7 @@ export type DragInputCallbackType<
   nextValue?: number;
   property: P;
   originalAppState: AppState;
-  setInputValue: (value: number) => void;
+  setInputValue: (value: number | "Mixed") => void;
   app: ReturnType<typeof useApp>;
   setAppState: ReturnType<typeof useExcalidrawSetAppState>;
 }) => void;

@@ -5,9 +5,14 @@ import { vi } from "vitest";
 
 import { setDateTimeForTests, reseed } from "@excalidraw/common";
 
-import { isInGroup } from "@excalidraw/element";
-
-import { isTextElement } from "@excalidraw/element";
+import {
+  handleBindTextResize,
+  isInGroup,
+  isStickyNoteElement,
+  isTextElement,
+  setCustomTextMetricsProvider,
+  updateStickyNoteLayout,
+} from "@excalidraw/element";
 
 import type { Degrees } from "@excalidraw/math";
 
@@ -566,16 +571,199 @@ describe("stats for multiple elements", () => {
     ) as HTMLInputElement;
     expect(angle.value).toBe("0");
 
+    const ratios = h.elements.map((el) => el.width / el.height);
+
     UI.updateInput(width, "250");
-    h.elements.forEach((el) => {
+    h.elements.forEach((el, i) => {
       expect(el.width).toBe(250);
+      expect(el.height).toBeCloseTo(250 / ratios[i]);
     });
 
     UI.updateInput(height, "450");
-    h.elements.forEach((el) => {
+    h.elements.forEach((el, i) => {
       expect(el.height).toBe(450);
+      expect(el.width).toBeCloseTo(450 * ratios[i]);
     });
   });
+
+  it("should resize each selected image proportionally from its top-left corner", () => {
+    const wideImage = API.createElement({
+      type: "image",
+      x: 20,
+      y: 30,
+      width: 100,
+      height: 50,
+    });
+    const tallImage = API.createElement({
+      type: "image",
+      x: 300,
+      y: 80,
+      width: 50,
+      height: 200,
+    });
+
+    API.setElements([wideImage, tallImage]);
+    API.setSelectedElements([wideImage, tallImage]);
+
+    const width = UI.queryStatsProperty("W")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    const height = UI.queryStatsProperty("H")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+    UI.updateInput(width, "200.5");
+    expect(wideImage).toMatchObject({
+      x: 20,
+      y: 30,
+      width: 200.5,
+      height: 100.25,
+    });
+    expect(tallImage).toMatchObject({
+      x: 300,
+      y: 80,
+      width: 200.5,
+      height: 802,
+    });
+
+    UI.updateInput(height, "60.5");
+    expect(wideImage).toMatchObject({
+      x: 20,
+      y: 30,
+      width: 121,
+      height: 60.5,
+    });
+    expect(tallImage).toMatchObject({
+      x: 300,
+      y: 80,
+      width: 15.125,
+      height: 60.5,
+    });
+  });
+
+  it("should preserve aspect ratios when a dimension is clamped to the minimum", () => {
+    const wideRectangle = API.createElement({ width: 100, height: 25 });
+    const tallRectangle = API.createElement({ x: 200, width: 20, height: 100 });
+
+    API.setElements([wideRectangle, tallRectangle]);
+    API.setSelectedElements([wideRectangle, tallRectangle]);
+
+    const width = UI.queryStatsProperty("W")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+    UI.updateInput(width, "1");
+    expect(wideRectangle).toMatchObject({ width: 4, height: 1 });
+    expect(tallRectangle).toMatchObject({ width: 1, height: 5 });
+    expect(width.value).toBe("Mixed");
+  });
+
+  const longLabel = "One two three four five six seven eight nine ten "
+    .repeat(11)
+    .trim();
+
+  it.each([
+    {
+      name: "a rectangle with a long label",
+      type: "rectangle",
+      size: { width: 200, height: 900 },
+      label: longLabel,
+      fontCeiling: 20,
+      requestedWidth: 1,
+      expectedContainer: { width: 20, height: 10735 },
+      expectedText: { fontSize: 20, baseFontSize: null },
+    },
+    {
+      name: "a sticky note with a long label",
+      type: "stickynote",
+      size: { width: 200, height: 900 },
+      label: longLabel,
+      fontCeiling: 20,
+      requestedWidth: 1,
+      expectedContainer: { width: 75, height: 2252, baseHeight: 900 },
+      expectedText: { fontSize: 16, baseFontSize: 20 },
+    },
+    {
+      name: "a sticky note whose label renders below its font ceiling",
+      type: "stickynote",
+      size: { width: 100, height: 100 },
+      label: "A",
+      fontCeiling: 100,
+      requestedWidth: 120,
+      expectedContainer: { width: 157, height: 100, baseHeight: 100 },
+      expectedText: { fontSize: 38, baseFontSize: 100 },
+    },
+  ] as const)(
+    "should keep the existing width resize for $name in a mixed selection",
+    ({
+      type,
+      size,
+      label,
+      fontCeiling,
+      requestedWidth,
+      expectedContainer,
+      expectedText,
+    }) => {
+      const container = API.createElement({
+        type,
+        ...size,
+      });
+      const text = API.createElement({
+        type: "text",
+        text: label,
+        fontSize: 20,
+        containerId: container.id,
+      });
+      const rectangle = API.createElement({ x: 600, width: 80, height: 40 });
+
+      API.setElements([container, text, rectangle]);
+      const { scene, renderEnvironment } = h.app;
+      setCustomTextMetricsProvider({
+        getLineWidth: (line, font) => line.length * parseFloat(font) * 0.5,
+      });
+      try {
+        act(() => {
+          scene.mutateElement(container, {
+            boundElements: [{ type: "text", id: text.id }],
+          });
+          if (isStickyNoteElement(container)) {
+            updateStickyNoteLayout(container, scene, {
+              baseFontSize: fontCeiling,
+              renderEnvironment,
+            });
+          } else {
+            handleBindTextResize(
+              container,
+              scene,
+              "se",
+              true,
+              false,
+              false,
+              renderEnvironment,
+            );
+          }
+        });
+        if (fontCeiling === 100) {
+          expect(text.baseFontSize).toBe(fontCeiling);
+          expect(text.fontSize).toBeLessThan(fontCeiling);
+        }
+        expect(container).toMatchObject(size);
+
+        API.setSelectedElements([container, rectangle]);
+        const width = UI.queryStatsProperty("W")?.querySelector(
+          ".drag-input",
+        ) as HTMLInputElement;
+        UI.updateInput(width, String(requestedWidth));
+
+        expect(container).toMatchObject(expectedContainer);
+        expect(text).toMatchObject(expectedText);
+        expect(rectangle.width / rectangle.height).toBe(2);
+        expect(width.value).toBe("Mixed");
+      } finally {
+        setCustomTextMetricsProvider(undefined);
+      }
+    },
+  );
 
   it("should display a property when one of the elements is editable for that property", async () => {
     // text, rectangle, frame
