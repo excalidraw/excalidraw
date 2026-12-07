@@ -32,6 +32,7 @@ import {
   act,
   fireEvent,
   render,
+  screen,
   waitFor,
   GlobalTestState,
   unmountComponent,
@@ -1268,6 +1269,14 @@ describe("paste routing", () => {
       expect(h.state.openDialog?.name).toBe("charts");
     });
     expect(h.elements.length).toBe(0);
+  });
+
+  it("should give the chart color shuffle button an accessible name", async () => {
+    pasteWithCtrlCmdV("Month,Sales\nJan,10\nFeb,20\nMar,30");
+
+    expect(
+      await screen.findByRole("button", { name: "Shuffle chart colors" }),
+    ).toBeInTheDocument();
   });
 
   it("should paste the text of mixed content when images can't be inserted", async () => {
