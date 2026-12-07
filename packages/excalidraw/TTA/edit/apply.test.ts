@@ -802,6 +802,48 @@ describe("applyPatch", () => {
       expect(noOverlap(result.elements)).toBe(true);
     });
 
+    it("moves the paragraphs below a paragraph that got longer", () => {
+      const before = fixture("paragraphs");
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#second-paragraph-consist" text="${LONG} ${LONG}" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      const [first, second, third] = [
+        "first-paragraph-clear",
+        "second-paragraph-consist",
+        "third-paragraph-ending",
+      ].map((name) => get(name));
+      const was = (element: El) =>
+        before.find((other: El) => other.id === element.id);
+      expect(second.height).toBeGreaterThan(was(second).height);
+      expect(box(first)).toEqual(box(was(first)));
+      expect([second.x, second.y, second.width]).toEqual([
+        was(second).x,
+        was(second).y,
+        was(second).width,
+      ]);
+      // the gap between them is the one they had
+      expect(third.y - (second.y + second.height)).toBe(
+        was(third).y - (was(second).y + was(second).height),
+      );
+    });
+
+    it("leaves a table's cells where they are when the text in one gets longer", () => {
+      const before = fixture("pricing-table");
+      const { result } = run(
+        `<P v="2.0"><Set ref="#c2-2" text="${LONG}" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      for (const cell of shapes(before)) {
+        const now = result.elements.find(
+          (element: El) => element.id === cell.id,
+        );
+        expect([cell.id, box(now)]).toEqual([cell.id, box(cell)]);
+      }
+    });
+
     it("doesn't size the other boxes of a diagram: they are joined by arrows", () => {
       const before = fixture("architecture");
       const { get } = run(

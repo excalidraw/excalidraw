@@ -737,7 +737,8 @@ export const applyPatch = (
 
   /**
    * What a shape that grew does to those around it, once the operations are done (tta_next.md
-   * T7). A shape grows when the patch sizes it, and when its label no longer fits.
+   * T7). A shape grows when the patch sizes it, and when its label no longer fits. A text of
+   * its own that got longer makes room the same way (a paragraph in a column of them).
    * - It makes room: what it now covers moves, a row or column whole (`makeRoom`). A `<Set w h>`
    *   did that when it was carried out, and then nothing is in the way any more; a label that
    *   grew its box didn't.
@@ -757,6 +758,25 @@ export const applyPatch = (
         ({ from, to }) => [from, to],
       ),
     );
+    /**
+     * A text of its own that stands in nothing: a paragraph, a heading. One that stands in a
+     * shape (a table cell's, a card's) is that shape's to make room for.
+     */
+    const shapesBefore = (input as El[]).filter(isShape).map(boxOf);
+    const standsAlone = (element: El) => {
+      const old = was.get(element.id);
+      if (element.type !== "text" || isLabel(element) || !old) {
+        return false;
+      }
+      const middle = centre(old);
+      return !shapesBefore.some(
+        (box) =>
+          box.x <= middle.x &&
+          middle.x <= box.x + box.w &&
+          box.y <= middle.y &&
+          middle.y <= box.y + box.h,
+      );
+    };
     // sizes as the operations left them: what differs from before the patch was sized by it
     const sized = new Map<string, { width: number; height: number }>(
       elements.map((element) => [
@@ -778,7 +798,7 @@ export const applyPatch = (
         const old = was.get(element.id);
         if (
           !old ||
-          !isShape(element) ||
+          !(isShape(element) || standsAlone(element)) ||
           laidOut.has(element.id) ||
           settled.has(element.id) ||
           !grew(element.id)
@@ -793,14 +813,15 @@ export const applyPatch = (
               (other.frameId ?? null) === (old.frameId ?? null),
           )
           .map(boxOf);
-        const line = inGraph.has(element.id)
-          ? [boxOf(old)]
-          : lineThrough(
-              boxOf(old),
-              siblings,
-              along,
-              gapsAround(boxOf(old), siblings)[along],
-            );
+        const line =
+          inGraph.has(element.id) || !isShape(element)
+            ? [boxOf(old)]
+            : lineThrough(
+                boxOf(old),
+                siblings,
+                along,
+                gapsAround(boxOf(old), siblings)[along],
+              );
         line.forEach(({ id }) => settled.add(id));
         // as big as the biggest of those that grew
         const target = Math.max(
@@ -812,7 +833,7 @@ export const applyPatch = (
         for (const { id } of line) {
           const mate = byId(id);
           const mateWas = was.get(id);
-          if (!mate || !mateWas || !isShape(mate)) {
+          if (!mate || !mateWas || !(isShape(mate) || mate === element)) {
             continue;
           }
           if (grew(id)) {
