@@ -100,7 +100,7 @@ export const actionClearCanvas = register({
         newElementWith(element, { isDeleted: true }),
       ),
       appState: {
-        ...getDefaultAppState(),
+        ...getDefaultAppState(app.ownerWindow),
         files: {},
         theme: appState.theme,
         penMode: appState.penMode,

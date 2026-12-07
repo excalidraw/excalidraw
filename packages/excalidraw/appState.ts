@@ -24,20 +24,66 @@ import type {
   ToolType,
 } from "./types";
 
+const MIN_DYNAMIC_EXPORT_SCALE = EXPORT_SCALES[0];
+const MAX_DYNAMIC_EXPORT_SCALE = EXPORT_SCALES[EXPORT_SCALES.length - 1];
+
+/**
+ * Returns the window's device pixel ratio normalized to 2 decimal places when
+ * it falls within the supported export scale range (`[1, 3]`), else `null`.
+ */
+export const getDeviceExportScale = (
+  ownerWindow?: Window | null,
+): number | null => {
+  const win =
+    ownerWindow ?? (typeof window !== "undefined" ? window : undefined);
+  const rawDpr = win?.devicePixelRatio;
+  if (!rawDpr || !Number.isFinite(rawDpr)) {
+    return null;
+  }
+  const dpr = Math.round(rawDpr * 100) / 100;
+  if (dpr < MIN_DYNAMIC_EXPORT_SCALE || dpr > MAX_DYNAMIC_EXPORT_SCALE) {
+    return null;
+  }
+  return dpr;
+};
+
+/**
+ * Returns sorted export scale choices, inserting the user's dPR scale (and any
+ * persisted non-default scale) where it fits among the default picks.
+ */
+export const getExportScales = (
+  deviceExportScale: number | null,
+  currentScale?: number,
+): number[] => {
+  const scales = new Set<number>(EXPORT_SCALES);
+  if (deviceExportScale != null) {
+    scales.add(deviceExportScale);
+  }
+  if (
+    currentScale != null &&
+    Number.isFinite(currentScale) &&
+    currentScale > 0
+  ) {
+    scales.add(currentScale);
+  }
+  return Array.from(scales).sort((a, b) => a - b);
+};
+
 /**
  * Resolved lazily rather than at module scope: this module is pulled in by the
  * export pipeline, which must be importable outside a browser realm.
  */
-const getDefaultExportScale = () => {
-  const devicePixelRatio =
-    typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  return EXPORT_SCALES.includes(devicePixelRatio) ? devicePixelRatio : 1;
+export const getDefaultExportScale = (ownerWindow?: Window | null) => {
+  return getDeviceExportScale(ownerWindow) ?? 1;
 };
 
-export const getDefaultAppState = (): Omit<
-  AppState,
-  "offsetTop" | "offsetLeft" | "width" | "height"
-> => {
+/**
+ * @param ownerWindow the editor's window (defaults to the global one), which
+ * the default export scale follows
+ */
+export const getDefaultAppState = (
+  ownerWindow?: Window | null,
+): Omit<AppState, "offsetTop" | "offsetLeft" | "width" | "height"> => {
   return {
     showWelcomeScreen: false,
     theme: THEME.LIGHT,
@@ -80,7 +126,7 @@ export const getDefaultAppState = (): Omit<
     penDetected: false,
     errorMessage: null,
     exportBackground: true,
-    exportScale: getDefaultExportScale(),
+    exportScale: getDefaultExportScale(ownerWindow),
     exportEmbedScene: false,
     exportWithDarkMode: false,
     fileHandle: null,

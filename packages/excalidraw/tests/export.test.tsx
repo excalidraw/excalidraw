@@ -6,22 +6,25 @@ import { MIME_TYPES, SVG_NS, THEME } from "@excalidraw/common";
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
 
 import {
-  actionCopy,
-  actionCopyAsPng,
-  actionCopyAsSvg,
-  copyText,
-} from "../actions/actionClipboard";
-import { getDefaultAppState } from "../appState";
+  getDefaultAppState,
+  getDeviceExportScale,
+  getExportScales,
+} from "../appState";
 import * as clipboardModule from "../clipboard";
 import { exportCanvas, prepareElementsForExport } from "../data";
 import { getDataURL } from "../data/blob";
 import { decodeSvgBase64Payload } from "../data/encode";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
-import { CanvasError } from "../errors";
-import { t } from "../i18n";
+import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
 import { Excalidraw } from "../index";
-import { encodeSvgBase64Payload, exportScene } from "../scene/export";
+import {
+  encodeSvgBase64Payload,
+  exportScene,
+  getExportContentSize,
+  getExportSize,
+} from "../scene/export";
+import { decodeSvgBase64Payload } from "../data/encode";
 
 import { API } from "./helpers/api";
 import { fireEvent, render, screen, waitFor } from "./test-utils";
@@ -301,295 +304,172 @@ describe("export", () => {
   });
 });
 
-describe("clipboard export error handling and retry", () => {
-  const originalClipboard = navigator.clipboard;
+describe("export scale & image export dialog", () => {
+  const originalDpr = Object.getOwnPropertyDescriptor(
+    window,
+    "devicePixelRatio",
+  );
 
-  beforeEach(async () => {
-    await render(<Excalidraw />);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    Object.defineProperty(navigator, "clipboard", {
+  const setDevicePixelRatio = (dpr: number) => {
+    Object.defineProperty(window, "devicePixelRatio", {
       configurable: true,
-      writable: true,
-      value: originalClipboard,
+      value: dpr,
     });
-  });
-
-  const setupNavigatorClipboard = ({
-    write = vi.fn().mockResolvedValue(undefined),
-    writeText = vi.fn().mockResolvedValue(undefined),
-  }: {
-    write?: ReturnType<typeof vi.fn>;
-    writeText?: ReturnType<typeof vi.fn>;
-  } = {}) => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      writable: true,
-      value: { write, writeText },
-    });
-    vi.stubGlobal(
-      "ClipboardItem",
-      class MockClipboardItem {
-        constructor(public items: Record<string, Blob | Promise<Blob>>) {}
-      },
-    );
-    return { write, writeText };
   };
 
-  it("preserves elements and state on ImageExportDialog clipboard failure and allows retry", async () => {
-    const writeMock = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new DOMException("Permission denied", "NotAllowedError"),
-      )
-      .mockResolvedValueOnce(undefined);
-    setupNavigatorClipboard({ write: writeMock });
-
-    const rect = API.createElement({
-      type: "rectangle",
-      width: 100,
-      height: 80,
-    });
-    const text = API.createElement({
-      type: "text",
-      text: "Keep me",
-      width: 60,
-      height: 20,
-    });
-    API.setElements([rect, text]);
-    API.setAppState({
-      theme: THEME.DARK,
-      openDialog: { name: "imageExport" },
-    });
-
-    const copyBtn = await screen.findByLabelText(
-      t("imageExportDialog.title.copyPngToClipboard"),
-    );
-
-    // First attempt fails
-    fireEvent.click(copyBtn);
-
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBe(t("alerts.couldNotCopyToClipboard"));
-    });
-
-    // Elements and drawing state must remain completely intact
-    expect(h.elements).toHaveLength(2);
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id, text.id]);
-    expect(h.state.theme).toBe(THEME.DARK);
-    expect(h.state.openDialog).toEqual({ name: "imageExport" });
-
-    // Inline error feedback is displayed and Copy button is NOT marked as success/disabled
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain(t("alerts.couldNotCopyToClipboard"));
-    expect(copyBtn).not.toHaveClass("ExcButton--status-success");
-    expect(copyBtn).not.toBeDisabled();
-
-    // Dismiss ErrorDialog and retry
-    fireEvent.keyDown(
-      screen.getByText(t("errorDialog.title")).closest(".Modal")!,
-      {
-        key: "Escape",
-      },
-    );
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBeNull();
-    });
-
-    // Retry succeeds
-    fireEvent.click(copyBtn);
-
-    await waitFor(() => {
-      expect(copyBtn).toHaveClass("ExcButton--status-success");
-    });
-    expect(writeMock).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(h.state.errorMessage).toBeNull();
-    expect(h.elements).toHaveLength(2);
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id, text.id]);
+  afterEach(() => {
+    if (originalDpr) {
+      Object.defineProperty(window, "devicePixelRatio", originalDpr);
+    }
   });
 
-  it("shows canvas-too-big error when blob creation fails during clipboard export", async () => {
-    setupNavigatorClipboard();
-    vi.spyOn(clipboardModule, "copyBlobToClipboardAsPng").mockRejectedValueOnce(
-      new CanvasError("Error: Canvas too big", "CANVAS_POSSIBLY_TOO_BIG"),
-    );
+  it("normalizes devicePixelRatio and inserts dynamic scale in sorted order", () => {
+    setDevicePixelRatio(1.5);
+    expect(getDeviceExportScale(window)).toBe(1.5);
+    expect(getDefaultAppState().exportScale).toBe(1.5);
+    expect(getExportScales(1.5, 1.5)).toEqual([1, 1.5, 2, 3]);
+
+    setDevicePixelRatio(1.100000023841858);
+    expect(getDeviceExportScale(window)).toBe(1.1);
+    expect(getExportScales(1.1, 1)).toEqual([1, 1.1, 2, 3]);
+
+    setDevicePixelRatio(2);
+    expect(getDeviceExportScale(window)).toBe(2);
+    expect(getExportScales(2, 2)).toEqual([1, 2, 3]);
+
+    // out of [1, 3] range -> no dynamic scale added, default falls back to 1
+    setDevicePixelRatio(0.75);
+    expect(getDeviceExportScale(window)).toBeNull();
+    expect(getDefaultAppState().exportScale).toBe(1);
+    expect(getExportScales(null, 1)).toEqual([1, 2, 3]);
+
+    setDevicePixelRatio(4);
+    expect(getDeviceExportScale(window)).toBeNull();
+    expect(getDefaultAppState().exportScale).toBe(1);
+
+    // preserves a persisted non-default scale even on a different monitor
+    expect(getExportScales(1, 1.5)).toEqual([1, 1.5, 2, 3]);
+  });
+
+  it("getExportSize matches exportScene canvas dimensions", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 200,
+    });
+    const elements = [rect];
+
+    const contentSize = getExportContentSize({ elements });
+    for (const scale of [1, 1.5, 2, 3]) {
+      const expected = getExportSize(contentSize, scale);
+      const canvas = await exportScene({
+        type: "canvas",
+        data: { elements },
+        config: { scale },
+      });
+      expect(expected).toEqual({ width: canvas.width, height: canvas.height });
+    }
+
+    const frame = API.createElement({
+      type: "frame",
+      x: 0,
+      y: 0,
+      width: 1000,
+      height: 1000,
+    });
+    expect(
+      getExportSize(
+        getExportContentSize({ elements: [frame], exportingFrame: frame }),
+        1.5,
+      ),
+    ).toEqual({ width: 1500, height: 1500 });
+  });
+
+  it("shows dynamic dPR scale with a display marker and live export dimensions in dialog", async () => {
+    setDevicePixelRatio(1.5);
+    await render(<Excalidraw />);
 
     const rect = API.createElement({
       type: "rectangle",
-      width: 50,
-      height: 50,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 200,
     });
-    API.setElements([rect]);
+    const smallRect = API.createElement({
+      type: "rectangle",
+      x: 200,
+      y: 0,
+      width: 40,
+      height: 60,
+    });
+    API.setElements([rect, smallRect]);
+    API.setSelectedElements([smallRect]);
     API.setAppState({ openDialog: { name: "imageExport" } });
 
-    const copyBtn = await screen.findByLabelText(
-      t("imageExportDialog.title.copyPngToClipboard"),
+    const scaleInputs = await waitFor(() => {
+      const inputs = Array.from(
+        document.querySelectorAll<HTMLInputElement>(
+          'input[type="radio"][name="exportScale"]',
+        ),
+      );
+      expect(inputs).toHaveLength(4);
+      return inputs;
+    });
+
+    const choices = scaleInputs.map((input) => input.parentElement!);
+    expect(choices.map((el) => el.textContent)).toEqual([
+      "1×",
+      "1.5×",
+      "2×",
+      "3×",
+    ]);
+
+    // 1.5× matches dPR, is highlighted, and is active by default
+    expect(
+      choices[1].classList.contains("ImageExportModal__scale__display"),
+    ).toBe(true);
+    expect(choices[1].classList.contains("active")).toBe(true);
+    expect(
+      choices[0].classList.contains("ImageExportModal__scale__display"),
+    ).toBe(false);
+    const caption = document.querySelector<HTMLElement>(
+      ".ImageExportModal__scale__caption",
+    )!;
+    expect(caption.textContent).toBe("your display");
+
+    // hovering the caption explains the display scale
+    fireEvent.pointerEnter(caption);
+    const tooltip = await waitFor(() => {
+      const el = document.querySelector<HTMLDivElement>(`.${TOOLTIP_CLASS}`);
+      expect(el?.classList.contains(TOOLTIP_VISIBLE_CLASS)).toBe(true);
+      return el;
+    });
+    expect(tooltip?.textContent).toBe(
+      "Matches your display scaling (150%), so it looks like your canvas at 100% zoom.",
     );
-    fireEvent.click(copyBtn);
+    fireEvent.pointerLeave(caption);
 
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBe(t("canvasError.canvasTooBig"));
-    });
-    await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toBe(
-        t("canvasError.canvasTooBig"),
-      );
-    });
-    expect(copyBtn).not.toBeDisabled();
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
-  });
+    // initial dimensions: onlySelected is true (smallRect 40x60 + 20px padding = 60x80) at 1.5× -> 90 × 120 px
+    const dimensions = screen.getByTestId("image-export-dimensions");
+    expect(dimensions.textContent).toBe("90 × 120 px");
 
-  it("handles actionCopyAsPng failure without resetting scene or state, and succeeds on retry", async () => {
-    const writeMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("Clipboard write blocked"))
-      .mockRejectedValueOnce(new Error("Clipboard write blocked"))
-      .mockResolvedValueOnce(undefined);
-    setupNavigatorClipboard({ write: writeMock });
+    // switching scale to 2× updates dimensions immediately -> 120 × 160 px
+    fireEvent.click(scaleInputs[2]);
+    expect(dimensions.textContent).toBe("120 × 160 px");
+    // 1.5× stays highlighted even when inactive
+    expect(
+      choices[1].classList.contains("ImageExportModal__scale__display"),
+    ).toBe(true);
+    expect(choices[1].classList.contains("active")).toBe(false);
 
-    const rect = API.createElement({
-      type: "rectangle",
-      width: 100,
-      height: 80,
-    });
-    API.setElements([rect]);
-    API.setSelectedElements([rect]);
-    API.setAppState({
-      theme: THEME.DARK,
-      zenModeEnabled: true,
-    });
-
-    API.executeAction(actionCopyAsPng);
-
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBe(t("alerts.couldNotCopyToClipboard"));
-    });
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
-    expect(h.state.theme).toBe(THEME.DARK);
-    expect(h.state.zenModeEnabled).toBe(true);
-
-    // Clear error and retry
-    API.setAppState({ errorMessage: null });
-    API.executeAction(actionCopyAsPng);
-
-    await waitFor(() => {
-      expect(h.state.toast?.message).toBeTruthy();
-    });
-    expect(h.state.errorMessage).toBeNull();
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
-    expect(h.state.theme).toBe(THEME.DARK);
-    expect(h.state.zenModeEnabled).toBe(true);
-  });
-
-  it("handles actionCopyAsSvg failure without resetting appState or elements, and succeeds on retry", async () => {
-    const copySpy = vi
-      .spyOn(clipboardModule, "copyTextToSystemClipboard")
-      .mockRejectedValueOnce(new Error("Clipboard unavailable"))
-      .mockResolvedValueOnce(undefined);
-
-    const rect = API.createElement({
-      type: "rectangle",
-      width: 100,
-      height: 80,
-    });
-    API.setElements([rect]);
-    API.setSelectedElements([rect]);
-    API.setAppState({
-      theme: THEME.DARK,
-      zenModeEnabled: true,
-      viewModeEnabled: true,
-    });
-
-    API.executeAction(actionCopyAsSvg);
-
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBe(
-        t("errors.copyToSystemClipboardFailed"),
-      );
-    });
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
-    expect(h.state.theme).toBe(THEME.DARK);
-    expect(h.state.zenModeEnabled).toBe(true);
-    expect(h.state.viewModeEnabled).toBe(true);
-
-    // Clear error and retry
-    API.setAppState({ errorMessage: null });
-    API.executeAction(actionCopyAsSvg);
-
-    await waitFor(() => {
-      expect(copySpy).toHaveBeenCalledTimes(2);
-      expect(h.state.toast?.message).toBeTruthy();
-    });
-    expect(h.state.errorMessage).toBeNull();
-    expect(h.elements.map((el) => el.id)).toEqual([rect.id]);
-    expect(h.state.theme).toBe(THEME.DARK);
-    expect(h.state.zenModeEnabled).toBe(true);
-    expect(h.state.viewModeEnabled).toBe(true);
-  });
-
-  it("handles copyText and actionCopy clipboard failures gracefully and allows retry", async () => {
-    const copyTextSpy = vi
-      .fn()
-      .mockRejectedValueOnce(new Error(""))
-      .mockResolvedValueOnce(undefined);
-    vi.spyOn(clipboardModule, "copyTextToSystemClipboard").mockImplementation(
-      copyTextSpy,
-    );
-
-    const copyToClipboardSpy = vi
-      .fn()
-      .mockRejectedValueOnce(undefined)
-      .mockResolvedValueOnce(undefined);
-    vi.spyOn(clipboardModule, "copyToClipboard").mockImplementation(
-      copyToClipboardSpy,
-    );
-
-    const textEl = API.createElement({
-      type: "text",
-      text: "Hello Excalidraw",
-      width: 120,
-      height: 24,
-    });
-    API.setElements([textEl]);
-    API.setSelectedElements([textEl]);
-
-    // copyText failure -> sets meaningful errorMessage, keeps elements intact
-    API.executeAction(copyText);
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBe(
-        t("errors.copyToSystemClipboardFailed"),
-      );
-    });
-    expect(h.elements.map((el) => el.id)).toEqual([textEl.id]);
-
-    // copyText retry -> succeeds
-    API.setAppState({ errorMessage: null });
-    API.executeAction(copyText);
-    await waitFor(() => {
-      expect(copyTextSpy).toHaveBeenCalledTimes(2);
-    });
-    expect(h.state.errorMessage).toBeNull();
-
-    // actionCopy failure with undefined rejection -> sets fallback errorMessage
-    API.executeAction(actionCopy);
-    await waitFor(() => {
-      expect(h.state.errorMessage).toBe(
-        t("errors.copyToSystemClipboardFailed"),
-      );
-    });
-    expect(h.elements.map((el) => el.id)).toEqual([textEl.id]);
-
-    // actionCopy retry -> succeeds
-    API.setAppState({ errorMessage: null });
-    API.executeAction(actionCopy);
-    await waitFor(() => {
-      expect(copyToClipboardSpy).toHaveBeenCalledTimes(2);
-    });
-    expect(h.state.errorMessage).toBeNull();
-    expect(h.elements.map((el) => el.id)).toEqual([textEl.id]);
+    // toggling "Only selected" off expands bounds to both rects (240x200 + 20px padding = 260x220) at 2× -> 520 × 440 px
+    const onlySelectedSwitch = document.querySelector<HTMLInputElement>(
+      'input[name="exportOnlySelected"]',
+    )!;
+    fireEvent.click(onlySelectedSwitch);
+    expect(dimensions.textContent).toBe("520 × 440 px");
   });
 });

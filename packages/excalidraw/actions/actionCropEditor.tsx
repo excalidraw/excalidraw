@@ -14,7 +14,7 @@ export const actionToggleCropEditor = register({
   name: "cropEditor",
   label: "helpDialog.cropStart",
   icon: cropIcon,
-  viewMode: true,
+  viewMode: false,
   trackEvent: { category: "menu" },
   keywords: ["image", "crop"],
   perform(elements, appState, _, app) {
