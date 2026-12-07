@@ -8,8 +8,18 @@ import { Excalidraw, Footer, MainMenu } from "../index";
 import { actionExportWithDarkMode } from "../actions/actionExport";
 
 import { API } from "./helpers/api";
-import { act, fireEvent, toggleMenu, render, waitFor } from "./test-utils";
+import {
+  act,
+  fireEvent,
+  toggleMenu,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "./test-utils";
 import { GlobalTestState } from "./test-utils";
+
+import type { ExcalidrawImperativeAPI } from "../types";
 
 const { h } = window;
 
@@ -454,5 +464,53 @@ describe("<Excalidraw/>", () => {
     expect(container.querySelector(".excalidraw")).toHaveClass(
       "custom-excalidraw",
     );
+  });
+
+  it("clears only the editor that opened the clear canvas dialog", async () => {
+    const firstElement = API.createElement({ type: "rectangle" });
+    const secondElement = API.createElement({ type: "ellipse" });
+    const firstAPI = vi.fn<(api: ExcalidrawImperativeAPI) => void>();
+    const secondAPI = vi.fn<(api: ExcalidrawImperativeAPI) => void>();
+
+    const { getByTestId } = await render(
+      <>
+        <div data-testid="first-editor">
+          <Excalidraw
+            initialData={{ elements: [firstElement] }}
+            onInitialize={firstAPI}
+          />
+        </div>
+        <Excalidraw
+          initialData={{ elements: [secondElement] }}
+          onInitialize={secondAPI}
+        />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(firstAPI.mock.calls[0]?.[0].getSceneElements()).toHaveLength(1);
+      expect(secondAPI.mock.calls[0]?.[0].getSceneElements()).toHaveLength(1);
+    });
+
+    const firstEditor = getByTestId("first-editor");
+    toggleMenu(firstEditor);
+    fireEvent.click(within(firstEditor).getByTestId("clear-canvas-button"));
+
+    expect(screen.queryAllByRole("dialog")).toHaveLength(1);
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", {
+        name: t("clearCanvasDialog.title"),
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("buttons.confirm") }),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(firstAPI.mock.calls[0]?.[0].getSceneElements()).toEqual([]);
+    expect(
+      secondAPI.mock.calls[0]?.[0].getSceneElements().map(({ id }) => id),
+    ).toEqual([secondElement.id]);
   });
 });
