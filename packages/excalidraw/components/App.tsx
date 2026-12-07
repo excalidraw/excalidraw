@@ -3826,8 +3826,14 @@ class App extends React.Component<AppProps, AppState> {
       this.excalidrawContainerRef.current
     ) {
       this.resizeObserver = new this.ownerWindow.ResizeObserver(() => {
+        const prevFormFactor = this.editorInterface.formFactor;
         this.refreshEditorInterface();
         this.updateDOMRect();
+        // `editorInterface` isn't state, and `updateDOMRect` doesn't re-render
+        // if the size is already known (such as on the first observation)
+        if (this.editorInterface.formFactor !== prevFormFactor) {
+          this.triggerRender();
+        }
       });
       this.resizeObserver?.observe(this.excalidrawContainerRef.current);
     }
