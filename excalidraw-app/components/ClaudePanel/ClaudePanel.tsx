@@ -440,7 +440,7 @@ const CodexConnectCard = ({
       ) : (
         <>
           <p>
-            Install Codex for the bridge (<code>yarn install:codex-bridge</code>
+            Install Codex for the bridge (<code>pnpm install:codex-bridge</code>
             ), restart it, then check again.
           </p>
           <button className="claude-primary" onClick={onCheck}>
@@ -1652,7 +1652,7 @@ export const ClaudePanel = ({
                       service is up. Running locally? Start (or, after an
                       update, restart) it in a terminal:
                     </p>
-                    <code>cd claude-bridge && yarn install && yarn start</code>
+                    <code>cd claude-bridge && pnpm install --ignore-workspace && pnpm start</code>
                   </div>
                 )}
                 {status?.state === "signin_required" && (

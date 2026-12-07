@@ -158,7 +158,7 @@ export default defineConfig(({ mode }) => {
       // open the browser
       open: true,
       // Excalidraw Plus server (plus-server/), same-origin so its session
-      // cookie works: `yarn start:plus-server`
+      // cookie works: `pnpm start:plus-server`
       proxy: {
         ...Object.fromEntries(
           ["/api", "/mcp"].map((prefix) => [
@@ -172,7 +172,7 @@ export default defineConfig(({ mode }) => {
             },
           ]),
         ),
-        // local Claude bridge (claude-bridge/): `yarn start:claude-bridge`
+        // local Claude bridge (claude-bridge/): `pnpm start:claude-bridge`
         "/claude-bridge": {
           target: envVars.VITE_APP_CLAUDE_BRIDGE_URL || "http://127.0.0.1:3016",
         },

@@ -4,9 +4,9 @@ Powers the **Claude** chat panel in the Excalidraw app. It runs the [Claude Agen
 
 ```bash
 claude login                 # once, if you aren't signed in yet
-yarn install:claude-bridge   # from the repo root
-yarn start:claude-bridge     # listens on 127.0.0.1:3016
-yarn start                   # the app; /claude-bridge is proxied by Vite
+pnpm install:claude-bridge   # from the repo root
+pnpm start:claude-bridge     # listens on 127.0.0.1:3016
+pnpm start                   # the app; /claude-bridge is proxied by Vite
 ```
 
 - Claude gets **no** file/shell tools. Its only tools draw on the canvas (`add_elements`, `update_elements`, `delete_elements`, `clear_canvas`); the browser applies them.
@@ -28,7 +28,7 @@ All users run as the same operating-system user, so the separation rests on no a
 | Codex | `CODEX_HOME`, credentials kept in a file | shell, image viewing and other tools switched off; a model list without `apply_patch`, which reads files even in the read-only sandbox |
 | Antigravity | its own `HOME`, token kept in a file | the guard hook, plus `read_file` deny rules on other users' folders and `/proc` in case the hook fails |
 
-Keep all of these, and run `yarn test` after updating any CLI or SDK: `test/isolation.node-test.mjs` and `test/agents.node-test.mjs` check this against the real CLIs (the Antigravity ones are skipped where `agy` isn't installed).
+Keep all of these, and run `pnpm test` after updating any CLI or SDK: `test/isolation.node-test.mjs` and `test/agents.node-test.mjs` check this against the real CLIs (the Antigravity ones are skipped where `agy` isn't installed).
 
 Local mode has no authentication and only listens on this machine.
 
@@ -41,19 +41,19 @@ Local mode has no authentication and only listens on this machine.
 `skills/` holds the skills every assistant starts with: `designer`, `excalidraw` and `creativity` (one `SKILL.md` each).
 
 - **Chat panels** (Claude, Antigravity, Codex): the bridge adds the skills to their instructions. Restart the bridge after editing one.
-- **Coding tools in this repository**: copies in `.claude/skills` (Claude Code) and `.agents/skills` (Codex, Antigravity) are committed, so they work on clone. After editing a skill, run `yarn skills:sync`; `yarn test` in `claude-bridge` fails if the copies are stale.
-- **Coding tools everywhere**: `yarn skills:install` copies them to `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills`. A skill of your own with the same name is kept unless you pass `--force`.
+- **Coding tools in this repository**: copies in `.claude/skills` (Claude Code) and `.agents/skills` (Codex, Antigravity) are committed, so they work on clone. After editing a skill, run `pnpm skills:sync`; `pnpm test` in `claude-bridge` fails if the copies are stale.
+- **Coding tools everywhere**: `pnpm skills:install` copies them to `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills`. A skill of your own with the same name is kept unless you pass `--force`.
 
 ## Attachments and logs
 
 - `POST /chat` accepts `attachments: [{ name, mediaType, data }]` (base64): up to 5 files, **5 MB each**. PDFs and images go to Claude as document/image blocks; text files (txt, md, csv, json, code…) are inlined. Word/Excel files must be exported to PDF/CSV first. Claude still gets no file or shell tools.
-- The event stream also carries `tool_use` (full input), `tool_result`, and `done` stats, which the panel's **Logs** tab shows. `yarn test` runs the helper tests.
+- The event stream also carries `tool_use` (full input), `tool_result`, and `done` stats, which the panel's **Logs** tab shows. `pnpm test` runs the helper tests.
 
 ## Antigravity
 
 The same bridge powers the **Antigravity** chat, picked from the plate at the bottom of the canvas. It runs your own [Antigravity CLI](https://antigravity.google/docs/cli/headless/) (`agy`) in headless stream-json mode, so requests use **your Antigravity sign-in**. The Python Antigravity SDK is not used: it only accepts a Gemini API key or Vertex AI.
 
-- **Run** (from the repo root): `yarn start:antigravity-bridge`, or `yarn dev:antigravity-bridge` to restart on file changes. These are the Claude bridge's commands under another name: one process on port 3016 serves both chats, so run only one of them.
+- **Run** (from the repo root): `pnpm start:antigravity-bridge`, or `pnpm dev:antigravity-bridge` to restart on file changes. These are the Claude bridge's commands under another name: one process on port 3016 serves both chats, so run only one of them.
 - **Sign-in / sign-out**: the panel opens a terminal running `agy` on the bridge's machine. Sign in there, or type `/logout`.
 - **Canvas edits**: the bridge serves the canvas tools to `agy` as an MCP server. Each turn has a new secret address.
 - **Lockdown**: `agy` runs in `~/.excalidraw-antigravity`, where a `PreToolUse` hook (`antigravity-guard.mjs`) refuses every tool except the canvas ones and reading uploaded files. Permission rules also deny commands, file writes and URL access, and a turn is stopped if a refused tool ever runs.
@@ -66,7 +66,7 @@ The same bridge powers the **Antigravity** chat, picked from the plate at the bo
 
 The same bridge powers the **Codex** chat. Turns run through the [Codex SDK](https://www.npmjs.com/package/@openai/codex-sdk); sign-in and the model list come from `codex app-server`, the CLI that ships with the SDK, so requests use **your own ChatGPT plan**.
 
-- **Install and run** (from the repo root): `yarn install:codex-bridge`, then `yarn start:codex-bridge`, or `yarn dev:codex-bridge` to restart on file changes. One process on port 3016 serves all three chats: run only one of these commands.
+- **Install and run** (from the repo root): `pnpm install:codex-bridge`, then `pnpm start:codex-bridge`, or `pnpm dev:codex-bridge` to restart on file changes. One process on port 3016 serves all three chats: run only one of these commands.
 - **Sign-in / sign-out**: **Sign in with ChatGPT** in the panel opens the approval page; the panel updates once you approve. The browser must be on the bridge's machine.
 - **Separate from your Codex CLI**: the panel keeps its sign-in, settings and sessions in `~/.excalidraw-codex`, so your Codex MCP servers, plugins and hooks never load. Sign in once in the panel.
 - **Canvas edits**: the bridge serves the canvas tools to Codex as an MCP server. Each turn has a new secret address.

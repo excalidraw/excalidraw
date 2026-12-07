@@ -55,7 +55,7 @@ const CACHE_TTL = 5 * 60 * 1000;
 const MAX_TEXT_CHARS = 400_000;
 
 const NOT_INSTALLED =
-  "Codex isn't installed for the bridge. Run `yarn install:codex-bridge`, then restart it.";
+  "Codex isn't installed for the bridge. Run `pnpm install:codex-bridge`, then restart it.";
 
 const INSTRUCTIONS = `${systemPrompt("Codex")}
 The canvas tools are on the "excalidraw" MCP server. They are the only way you can act: you cannot run commands, read or write files, or browse. If asked for something unrelated to drawing, answer briefly.`;

@@ -43,7 +43,7 @@ test("the chat panels get the skills in their instructions", () => {
   assert.ok(prompt.length < 14000, `instructions are ${prompt.length} chars`);
 });
 
-test("the repository's copies match the skills (yarn skills:sync)", () => {
+test("the repository's copies match the skills (pnpm skills:sync)", () => {
   for (const dir of targets(false)) {
     for (const name of skillNames()) {
       const source = path.join(SKILLS_DIR, name);

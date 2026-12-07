@@ -1,5 +1,6 @@
 packages:
   - excalidraw-app
+  - plus-server
   - packages/*
   - examples/*
 

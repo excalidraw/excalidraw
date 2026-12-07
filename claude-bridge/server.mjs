@@ -7,7 +7,7 @@
  *
  * Two modes:
  *  - local (default): one user, uses the machine's own `claude login`.
- *      cd claude-bridge && yarn install && yarn start
+ *      cd claude-bridge && pnpm install --ignore-workspace && pnpm start
  *  - multiuser (CLAUDE_BRIDGE_MODE=multiuser, used by docker-compose.plus.yml):
  *      sits behind the Plus server, which authenticates the user and adds
  *      `x-claude-user` + a shared `x-bridge-secret`. Each user gets an isolated

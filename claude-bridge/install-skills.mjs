@@ -1,8 +1,8 @@
 /**
  * Copies the default skills to where coding tools look for them.
  *
- *   yarn skills:sync      this repository (committed, so it works on clone)
- *   yarn skills:install   your home folder, so every project gets them
+ *   pnpm skills:sync      this repository (committed, so it works on clone)
+ *   pnpm skills:install   your home folder, so every project gets them
  *
  * Claude Code reads `.claude/skills`; Codex and Antigravity read
  * `.agents/skills`. Their per-user folders differ, see `targets`.

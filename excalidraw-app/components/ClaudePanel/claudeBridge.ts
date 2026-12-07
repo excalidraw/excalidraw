@@ -56,7 +56,7 @@ export type BridgeStatus =
   | { state: "offline" };
 
 const OFFLINE_MESSAGE =
-  "Can't reach the bridge. Start (or restart) it with `cd claude-bridge && yarn install && yarn start`.";
+  "Can't reach the bridge. Start (or restart) it with `cd claude-bridge && pnpm install --ignore-workspace && pnpm start`.";
 
 const post = async (url: string, body?: unknown) => {
   const res = await fetch(url, {

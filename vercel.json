@@ -79,7 +79,7 @@
     }
   ],
   "framework": null,
-  "buildCommand": "yarn build",
+  "buildCommand": "pnpm build",
   "outputDirectory": "excalidraw-app/build",
   "installCommand": "pnpm install --frozen-lockfile --config.confirm-modules-purge=false"
 }

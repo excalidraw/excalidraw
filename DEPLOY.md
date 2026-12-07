@@ -190,11 +190,11 @@ On the server, in `docker-compose.plus.yml`, replace the `build:` block of the `
 Needs Node.js 22.18 or later and a reverse proxy with HTTPS.
 
 ```bash
-yarn install --frozen-lockfile
+pnpm install --frozen-lockfile
 ```
 
 ```bash
-yarn build:app:docker
+pnpm build:app:docker
 ```
 
 Run `node plus-server/src/index.ts` as a service with the variables from `.env.plus.example` (set `PORT` instead of `PLUS_PORT`), plus `PLUS_PUBLIC_URL=https://your-domain`, `PLUS_SECURE_COOKIES=true` and `PLUS_DATA_DIR=/var/lib/excalidraw-plus`. It listens on port 3015 and serves `excalidraw-app/build` itself.

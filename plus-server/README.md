@@ -24,14 +24,14 @@ To deploy to a server, follow [DEPLOY.md](../DEPLOY.md) (Docker + automatic HTTP
 In development, run the server next to the app's Vite dev server, which proxies `/api` and `/mcp` to it so the app reaches it same-origin:
 
 ```bash
-yarn start:plus-server
+pnpm start:plus-server
 ```
 
 ```bash
-yarn start
+pnpm start
 ```
 
-In production, build the app (`yarn build:app`) and start the server: it serves `excalidraw-app/build` itself when that folder exists, so one process hosts both. Put it behind HTTPS and set `PLUS_SECURE_COOKIES=true`.
+In production, build the app (`pnpm build:app`) and start the server: it serves `excalidraw-app/build` itself when that folder exists, so one process hosts both. Put it behind HTTPS and set `PLUS_SECURE_COOKIES=true`.
 
 ## Configuration
 
@@ -88,7 +88,7 @@ Tools: `list_teams`, `list_folders`, `list_scenes`, `get_scene`, `create_scene`,
 ## Tests
 
 ```bash
-yarn test:plus-server
+pnpm test:plus-server
 ```
 
 The tests start the server on a random port with an in-memory database and a fake AI provider, so they need no network or API key.
