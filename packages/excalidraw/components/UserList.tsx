@@ -1,12 +1,13 @@
 import { Popover } from "radix-ui";
 import clsx from "clsx";
 import React, { useLayoutEffect } from "react";
+import { flushSync } from "react-dom";
 
 import { isShallowEqual } from "@excalidraw/common";
 
 import { t } from "../i18n";
 
-import { useExcalidrawActionManager } from "./App";
+import { useExcalidrawActionManager } from "./App.context";
 import { chevronDownIcon } from "./icons";
 import { Island } from "./Island";
 import { QuickSearch } from "./QuickSearch";
@@ -35,6 +36,23 @@ const AVATAR_SLOT_WIDTH = 38;
 // from ever being the item that tips the row over and wraps onto its own
 // line (chevron 15px + pill's right padding 4px + pill's border 2px)
 const PILL_EXTRA_WIDTH = 21;
+// a single avatar (28px) + the list's padding (2 × 4px)
+const SINGLE_AVATAR_WIDTH = 36;
+
+/**
+ * The narrowest the list renders at: a single avatar — the current user's
+ * pill, if they're in the list (it's always shown).
+ */
+export const getUserListMinWidth = (
+  collaborators: ReadonlyMap<SocketId, Collaborator>,
+) => {
+  for (const collaborator of collaborators.values()) {
+    if (collaborator.isCurrentUser && collaborator.username?.trim()) {
+      return SINGLE_AVATAR_WIDTH + PILL_EXTRA_WIDTH;
+    }
+  }
+  return SINGLE_AVATAR_WIDTH;
+};
 
 const ConditionalTooltipWrapper = ({
   shouldWrap,
@@ -147,7 +165,7 @@ export const UserList = React.memo(
 
     const [searchTerm, setSearchTerm] = React.useState("");
     const filteredCollaborators = collaboratorsArray.filter((collaborator) =>
-      collaborator.username?.toLowerCase().includes(searchTerm),
+      collaborator.username?.toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
     const userListWrapper = React.useRef<HTMLDivElement | null>(null);
@@ -166,10 +184,15 @@ export const UserList = React.memo(
         }
 
         const resizeObserver = new ownerWindow.ResizeObserver((entries) => {
-          for (const entry of entries) {
-            const { width } = entry.contentRect;
-            updateWrapperWidth(width);
-          }
+          // rendered right away (the observer runs before the frame is
+          // painted) — otherwise the list is painted with the avatars that
+          // fit its previous width, for a frame
+          flushSync(() => {
+            for (const entry of entries) {
+              const { width } = entry.contentRect;
+              updateWrapperWidth(width);
+            }
+          });
         });
 
         resizeObserver.observe(userListWrapper.current);

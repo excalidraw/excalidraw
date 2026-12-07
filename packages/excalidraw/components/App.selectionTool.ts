@@ -2,7 +2,6 @@ import {
   CURSOR_TYPE,
   DRAGGING_THRESHOLD,
   getGridPoint,
-  isSelectionLikeTool,
   KEYS,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
@@ -77,6 +76,8 @@ import {
 } from "../scene";
 
 import { snapDraggedElements, snapResizingElements } from "../snapping";
+
+import { isSelectionLikeTool } from "../appState";
 
 import { selectGroupsForSelectedElements } from "./App.selection";
 
@@ -1193,7 +1194,11 @@ export class AppSelectionTool {
       );
 
       if (this.app.state.editingGroupId) {
-        updateGroupIdsAfterEditingGroup(elementsToAdd);
+        updateGroupIdsAfterEditingGroup(
+          elementsToAdd.filter(
+            (element) => element.frameId !== topLayerFrame.id,
+          ),
+        );
       }
 
       nextElements = addElementsToFrame(
@@ -1230,8 +1235,9 @@ export class AppSelectionTool {
    *
    * A lone selected element has none while the line editor is open or one of
    * its line points is hovered, nor does an elbow arrow, a two-point line or
-   * arrow, or (on mobile devices) any line or arrow. The selection has none in
-   * the element link selector.
+   * arrow, (on mobile devices) any line or arrow, or the text being edited
+   * (none are drawn for it; see `AppText.getEditedTextResizeHandleAt()` for
+   * its sides). The selection has none in the element link selector.
    */
   getTransformHandleAt(
     selectedElements: readonly NonDeletedExcalidrawElement[],
@@ -1254,6 +1260,7 @@ export class AppSelectionTool {
         (state.selectedLinearElement &&
           state.selectedLinearElement.hoverPointIndex !== -1) ||
         isElbowArrow(element) ||
+        element.id === state.editingTextElement?.id ||
         // HACK: Disable transform handles for linear elements on mobile until a
         // better way of showing them is found
         (isLinearElement(element) &&

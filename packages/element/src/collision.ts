@@ -27,8 +27,6 @@ import type {
   Radians,
 } from "@excalidraw/math";
 
-import type { AppState, FrameNameBounds } from "@excalidraw/excalidraw/types";
-
 import { isPathALoop } from "./utils";
 import {
   doBoundsIntersect,
@@ -56,10 +54,8 @@ import {
   deconstructRectanguloidElement,
 } from "./utils";
 
-import {
-  getBoundTextElement,
-  getTextElementWithAccuratePosition,
-} from "./textElement";
+import { getTextElementWithAccuratePosition } from "./textElement";
+import { getBoundTextElement } from "./boundText";
 
 import { distanceToElement } from "./distance";
 
@@ -78,11 +74,14 @@ import type {
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
+  FixedPointBinding,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
   Ordered,
 } from "./types";
+import type { FrameNameBounds } from "./types";
+import type { ElementsState } from "./types";
 
 export const shouldTestInside = (element: ExcalidrawElement) => {
   if (element.type === "arrow") {
@@ -345,7 +344,7 @@ export const isPointInBindingArea = (
   point: GlobalPoint,
   element: NonDeleted<ExcalidrawBindableElement>,
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ) => {
   const maxDistance = maxBindingDistance_simple(zoom);
   return (
@@ -383,7 +382,7 @@ const getBindingCandidates = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): BindingCandidate[] => {
   const maxDistance = maxBindingDistance_simple(zoom);
   const candidates: BindingCandidate[] = [];
@@ -444,6 +443,96 @@ const getBindingCandidates = (
 };
 
 /**
+ * Whether `point` is inside the bindable element and not clipped away by the
+ * frame enclosing it.
+ */
+export const isPointInsideBindable = (
+  point: Readonly<GlobalPoint>,
+  element: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+) =>
+  !isPointClippedByEnclosingFrame(element, point, elementsMap) &&
+  isPointInElement(point, element, elementsMap);
+
+/**
+ * All bindable non-frame elements containing `point`, front to back. Unlike
+ * `getBindingCandidates`, it does not stop at opaque non-frame shapes so
+ * enclosing containers behind a filled child are included too.
+ */
+const getEnclosingBindableElements = (
+  point: Readonly<GlobalPoint>,
+  elements: readonly Ordered<NonDeletedExcalidrawElement>[],
+  elementsMap: NonDeletedSceneElementsMap,
+): ExcalidrawBindableElement[] => {
+  const enclosing: ExcalidrawBindableElement[] = [];
+  let occludingFrameId: ExcalidrawElement["id"] | null = null;
+  for (let index = elements.length - 1; index >= 0; --index) {
+    const element = elements[index];
+    if (occludingFrameId && element.frameId !== occludingFrameId) {
+      continue;
+    }
+    if (!isBindableElement(element)) {
+      continue;
+    }
+    if (isFrameLikeElement(element)) {
+      if (
+        isOpaqueForBinding(element) &&
+        isPointInElement(point, element, elementsMap)
+      ) {
+        occludingFrameId = element.id;
+      }
+      continue;
+    }
+    if (!element.locked && isPointInsideBindable(point, element, elementsMap)) {
+      enclosing.push(element);
+    }
+  }
+  return enclosing;
+};
+
+/**
+ * The shapes enclosing an elbow arrow endpoint at the start of a creation or
+ * endpoint drag gesture, which stay eligible for inside-binding until the
+ * gesture finishes. `null` when no shape encloses it.
+ *
+ * Only the shape the gesture starts in and the shapes enclosing it count, not
+ * shapes that merely overlap it, e.g. hidden behind it or touching it. That is
+ * the endpoint's bound shape, or for an unbound endpoint the shape the binding
+ * hit test picks there. An orbiting end sits in its shape's binding gap,
+ * outside the shape, so that shape itself doesn't count.
+ */
+export const getElbowDragEnclosingIds = (
+  point: Readonly<GlobalPoint>,
+  draggedBinding: FixedPointBinding | null,
+  elements: readonly Ordered<NonDeletedExcalidrawElement>[],
+  elementsMap: NonDeletedSceneElementsMap,
+  zoom: ElementsState["zoom"],
+): readonly ExcalidrawBindableElement["id"][] | null => {
+  const candidates = getEnclosingBindableElements(point, elements, elementsMap);
+  // PERF: Skip the hit test below when nothing encloses the point (e.g. a
+  // gesture starting on empty canvas)
+  if (candidates.length === 0) {
+    return null;
+  }
+  const startElement = draggedBinding
+    ? elementsMap.get(draggedBinding.elementId)
+    : getHoveredElementForBinding(point, elements, elementsMap, zoom);
+  if (!startElement || !isBindableElement(startElement)) {
+    return null;
+  }
+  const enclosing = candidates.filter((element) =>
+    element.id === startElement.id
+      ? draggedBinding?.mode !== "orbit"
+      : isBindableElementInsideOtherBindable(
+          startElement,
+          element,
+          elementsMap,
+        ),
+  );
+  return enclosing.length > 0 ? enclosing.map((element) => element.id) : null;
+};
+
+/**
  * All elements an arrow endpoint at the point could bind to. Always includes
  * the result of `getHoveredElementForBinding` for the same arguments.
  */
@@ -451,7 +540,7 @@ export const getAllHoveredElementAtPoint = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): NonDeleted<ExcalidrawBindableElement>[] =>
   getBindingCandidates(point, elements, elementsMap, zoom).map(
     ({ element }) => element,
@@ -461,7 +550,7 @@ export const getHoveredElementForBinding = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): NonDeleted<ExcalidrawBindableElement> | null => {
   const candidates = getBindingCandidates(point, elements, elementsMap, zoom);
 

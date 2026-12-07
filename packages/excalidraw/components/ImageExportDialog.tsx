@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DEFAULT_EXPORT_PADDING,
   EXPORT_IMAGE_TYPES,
+  THEME,
   isFirefox,
-  EXPORT_SCALES,
   cloneJSON,
 } from "@excalidraw/common";
 
@@ -17,6 +17,7 @@ import {
   actionChangeExportScale,
   actionChangeProjectName,
 } from "../actions/actionExport";
+import { getDeviceExportScale, getExportScales } from "../appState";
 import { probablySupportsClipboardBlob } from "../clipboard";
 import { prepareElementsForExport } from "../data";
 import { canvasToBlob } from "../data/blob";
@@ -25,9 +26,15 @@ import { useCopyStatus } from "../hooks/useCopiedIndicator";
 
 import { t } from "../i18n";
 import { isSomeElementSelected } from "../scene";
-import { exportScene, getExportConfigFromAppState } from "../scene/export";
+import {
+  exportScene,
+  getExportConfigFromAppState,
+  getExportContentSize,
+  getExportSize,
+} from "../scene/export";
 
-import { copyIcon, downloadIcon, helpIcon } from "./icons";
+import { useApp } from "./App.context";
+import { copyIcon, DeviceDesktopIcon, downloadIcon, helpIcon } from "./icons";
 import { Dialog } from "./Dialog";
 import { RadioGroup } from "./RadioGroup";
 import { Switch } from "./Switch";
@@ -38,7 +45,32 @@ import "./ImageExportDialog.scss";
 
 import type { ActionManager } from "../actions/manager";
 
+import type { FontResolvers } from "../fonts";
 import type { AppClassProperties, BinaryFiles, UIAppState } from "../types";
+
+/** ms before the dialog's tooltips show */
+const EXPORT_DIALOG_TOOLTIP_DELAY = 200;
+
+const useDeviceExportScale = (ownerWindow: Window | null | undefined) => {
+  const [rawDpr, setRawDpr] = useState(() => ownerWindow?.devicePixelRatio);
+
+  useEffect(() => {
+    const update = () => setRawDpr(ownerWindow?.devicePixelRatio);
+    update();
+    if (!ownerWindow?.matchMedia) {
+      return;
+    }
+    const mq = ownerWindow.matchMedia(
+      `(resolution: ${ownerWindow.devicePixelRatio}dppx)`,
+    );
+    mq.addEventListener?.("change", update);
+    return () => {
+      mq.removeEventListener?.("change", update);
+    };
+  }, [ownerWindow, rawDpr]);
+
+  return getDeviceExportScale(ownerWindow);
+};
 
 export const ErrorCanvasPreview = () => {
   return (
@@ -60,6 +92,7 @@ type ImageExportModalProps = {
   onExportImage: AppClassProperties["onExportImage"];
   name: string;
   exportWithDarkMode: boolean;
+  fontResolvers: FontResolvers;
 };
 
 const ImageExportModal = ({
@@ -70,11 +103,15 @@ const ImageExportModal = ({
   onExportImage,
   name,
   exportWithDarkMode,
+  fontResolvers,
 }: ImageExportModalProps) => {
   const hasSelection = isSomeElementSelected(
     elementsSnapshot,
     appStateSnapshot,
   );
+
+  const app = useApp();
+  const deviceExportScale = useDeviceExportScale(app?.ownerWindow);
 
   const [projectName, setProjectName] = useState(name);
   const [exportSelectionOnly, setExportSelectionOnly] = useState(hasSelection);
@@ -86,6 +123,7 @@ const ImageExportModal = ({
   );
   const [exportScale, setExportScale] = useState(appStateSnapshot.exportScale);
 
+  const previewContainerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewRenderRequestIdRef = useRef(0);
   const [renderError, setRenderError] = useState<Error | null>(null);
@@ -105,19 +143,54 @@ const ImageExportModal = ({
     resetCopyStatus,
   ]);
 
-  const { exportedElements, exportingFrame } = prepareElementsForExport(
-    elementsSnapshot,
-    appStateSnapshot,
-    exportSelectionOnly,
+  const { exportedElements, exportingFrame } = useMemo(
+    () =>
+      prepareElementsForExport(
+        elementsSnapshot,
+        appStateSnapshot,
+        exportSelectionOnly,
+      ),
+    [elementsSnapshot, appStateSnapshot, exportSelectionOnly],
+  );
+
+  // measured once per content change; scale changes only multiply
+  const exportContentSize = useMemo(() => {
+    if (exportedElements.length === 0) {
+      return null;
+    }
+    return getExportContentSize({
+      elements: exportedElements,
+      exportingFrame,
+      padding: DEFAULT_EXPORT_PADDING,
+      frames: appStateSnapshot.frameRendering.enabled
+        ? appStateSnapshot.frameRendering
+        : { name: false, outline: false, clip: false },
+      theme: exportWithDarkMode ? THEME.DARK : THEME.LIGHT,
+      renderEnvironment: app?.renderEnvironment,
+    });
+  }, [
+    exportedElements,
+    exportingFrame,
+    appStateSnapshot.frameRendering,
+    exportWithDarkMode,
+    app?.renderEnvironment,
+  ]);
+  const exportDimensions =
+    exportContentSize && getExportSize(exportContentSize, exportScale);
+
+  const exportScaleChoices = useMemo(
+    () => getExportScales(deviceExportScale, exportScale),
+    [deviceExportScale, exportScale],
   );
 
   useEffect(() => {
+    const previewContainer = previewContainerRef.current;
     const previewNode = previewRef.current;
-    if (!previewNode) {
+    if (!previewContainer || !previewNode) {
       return;
     }
-    const maxWidth = previewNode.offsetWidth;
-    const maxHeight = previewNode.offsetHeight;
+    const maxWidth = previewContainer.offsetWidth;
+    const maxHeight = previewContainer.offsetHeight;
     if (!maxWidth) {
       return;
     }
@@ -145,6 +218,8 @@ const ImageExportModal = ({
         padding: DEFAULT_EXPORT_PADDING,
         maxWidthOrHeight: Math.max(maxWidth, maxHeight),
         exportingFrame,
+        fontResolvers,
+        environment: app?.renderEnvironment,
       },
     })
       .then(async (canvas) => {
@@ -176,30 +251,48 @@ const ImageExportModal = ({
         }
 
         console.error(error);
+        previewNode.replaceChildren();
         setRenderError(error);
       });
 
     return () => {
       previewRenderRequestIdRef.current += 1;
     };
+    // only what the preview renders: it is always at scale 1 (fit to the
+    // container) with no embedded scene, so scale/embed changes don't redraw it
   }, [
     appStateSnapshot,
     files,
     exportedElements,
     exportingFrame,
-    projectName,
     exportWithBackground,
     exportWithDarkMode,
-    exportScale,
-    embedScene,
+    fontResolvers,
+    app?.renderEnvironment,
   ]);
 
   return (
     <div className="ImageExportModal">
       <h3>{t("imageExportDialog.header")}</h3>
       <div className="ImageExportModal__preview">
-        <div className="ImageExportModal__preview__canvas" ref={previewRef}>
+        <div
+          className="ImageExportModal__preview__canvas"
+          ref={previewContainerRef}
+        >
+          <div
+            className="ImageExportModal__preview__canvas__content"
+            ref={previewRef}
+            hidden={!!renderError}
+          />
           {renderError && <ErrorCanvasPreview />}
+          {!renderError && exportDimensions && (
+            <div
+              className="ImageExportModal__preview__dimensions"
+              data-testid="image-export-dimensions"
+            >
+              {`${exportDimensions.width} \u00d7 ${exportDimensions.height} px`}
+            </div>
+          )}
         </div>
         <div className="ImageExportModal__preview__filename">
           {!nativeFileSystemSupported && (
@@ -291,18 +384,51 @@ const ImageExportModal = ({
           label={t("imageExportDialog.label.scale")}
           name="exportScale"
         >
-          <RadioGroup
-            name="exportScale"
-            value={exportScale}
-            onChange={(scale) => {
-              setExportScale(scale);
-              actionManager.executeAction(actionChangeExportScale, "ui", scale);
-            }}
-            choices={EXPORT_SCALES.map((scale) => ({
-              value: scale,
-              label: `${scale}\u00d7`,
-            }))}
-          />
+          <div className="ImageExportModal__scale">
+            <RadioGroup
+              name="exportScale"
+              value={exportScale}
+              onChange={(scale) => {
+                setExportScale(scale);
+                actionManager.executeAction(
+                  actionChangeExportScale,
+                  "ui",
+                  scale,
+                );
+              }}
+              choices={exportScaleChoices.map((scale) => {
+                const matchesDisplay = scale === deviceExportScale;
+                return {
+                  value: scale,
+                  label: matchesDisplay ? (
+                    <>
+                      {DeviceDesktopIcon}
+                      {`${scale}\u00d7`}
+                    </>
+                  ) : (
+                    `${scale}\u00d7`
+                  ),
+                  className: matchesDisplay
+                    ? "ImageExportModal__scale__display"
+                    : undefined,
+                };
+              })}
+            />
+            {deviceExportScale !== null && (
+              <Tooltip
+                className="ImageExportModal__scale__caption"
+                label={t("imageExportDialog.tooltip.scaleMatchesDisplay", {
+                  percent: Math.round(deviceExportScale * 100),
+                })}
+                long
+                delay={EXPORT_DIALOG_TOOLTIP_DELAY}
+              >
+                {DeviceDesktopIcon}
+                {t("imageExportDialog.label.yourDisplay")}
+                {helpIcon}
+              </Tooltip>
+            )}
+          </div>
         </ExportSetting>
 
         <div className="ImageExportModal__settings__buttons">
@@ -370,14 +496,14 @@ const ExportSetting = ({
   name,
 }: ExportSettingProps) => {
   return (
-    <div className="ImageExportModal__settings__setting" title={label}>
+    <div className="ImageExportModal__settings__setting">
       <label
         htmlFor={name}
         className="ImageExportModal__settings__setting__label"
       >
         {label}
         {tooltip && (
-          <Tooltip label={tooltip} long={true}>
+          <Tooltip label={tooltip} long delay={EXPORT_DIALOG_TOOLTIP_DELAY}>
             {helpIcon}
           </Tooltip>
         )}
@@ -397,6 +523,7 @@ export const ImageExportDialog = ({
   onExportImage,
   onCloseRequest,
   name,
+  fontResolvers,
 }: {
   appState: UIAppState;
   elements: readonly NonDeletedExcalidrawElement[];
@@ -405,6 +532,7 @@ export const ImageExportDialog = ({
   onExportImage: AppClassProperties["onExportImage"];
   onCloseRequest: () => void;
   name: string;
+  fontResolvers: FontResolvers;
 }) => {
   // we need to take a snapshot so that the exported state can't be modified
   // while the dialog is open
@@ -425,6 +553,7 @@ export const ImageExportDialog = ({
         onExportImage={onExportImage}
         name={name}
         exportWithDarkMode={appState.exportWithDarkMode}
+        fontResolvers={fontResolvers}
       />
     </Dialog>
   );

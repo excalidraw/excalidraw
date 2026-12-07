@@ -1,13 +1,9 @@
 import type {
-  IMAGE_MIME_TYPES,
   UserIdleState,
   throttleRAF,
-  MIME_TYPES,
   EditorInterface,
-  StrokeWidthKey,
+  FontFamily,
 } from "@excalidraw/common";
-
-import type { LinearElementEditor } from "@excalidraw/element";
 
 import type {
   ListMarkerAdvance,
@@ -16,46 +12,69 @@ import type {
 
 import type {
   PointerType,
-  ExcalidrawLinearElement,
   NonDeletedExcalidrawElement,
   NonDeleted,
   TextAlign,
   ExcalidrawElement,
-  GroupId,
-  ExcalidrawBindableElement,
   ExcalidrawArrowElement,
-  Arrowhead,
-  FontFamilyValues,
-  FileId,
   Theme,
-  StrokeRoundness,
   ExcalidrawEmbeddableElement,
   ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
-  ExcalidrawElementType,
-  ExcalidrawIframeLikeElement,
   OrderedExcalidrawElement,
-  ExcalidrawNonSelectionElement,
-  BindMode,
   ExcalidrawTextElement,
   StrokeVariability,
 } from "@excalidraw/element/types";
 
+import type { Merge, MaybePromise } from "@excalidraw/common/utility-types";
+
+import type { RenderEnvironment, OnDuplicateData } from "@excalidraw/element";
+
 import type {
-  Merge,
-  MaybePromise,
-  ValueOf,
-  MakeBrand,
-} from "@excalidraw/common/utility-types";
+  ArrowType,
+  NormalizedZoomValue,
+  NullableGridSize,
+  UnsubscribeCallback,
+  Zoom,
+} from "@excalidraw/common";
+
+import type {
+  DataURL,
+  BinaryFileData,
+  BinaryFileMetadata,
+  BinaryFiles,
+  ToolType,
+  ElementOrToolType,
+  BoxSelectionMode,
+  PointerCoords,
+  FrameNameBounds,
+  EmbedsValidationStatus,
+  PendingExcalidrawElements,
+  Offsets,
+} from "@excalidraw/element/types";
+
+import type { ActiveTool } from "@excalidraw/element/types";
+
+import type {
+  ElementsState,
+  EmbeddableValidator,
+  GenerateLinkForSelection,
+  ImageCache,
+  OriginalElementsMap,
+} from "@excalidraw/element/types";
+
+import type {
+  ElementRenderOverride,
+  ElementRenderOverrides,
+  ElementRenderOffsets,
+  ElementsPendingErasure,
+} from "@excalidraw/element/types";
 
 import type {
   CaptureUpdateActionType,
   DurableIncrement,
   EphemeralIncrement,
-  RenderEnvironment,
-  OnDuplicateData,
-} from "@excalidraw/element";
-import type { GlobalPoint } from "@excalidraw/math";
+} from "@excalidraw/history";
 
 import type { Action } from "./actions/types";
 import type { Spreadsheet } from "./charts";
@@ -68,9 +87,46 @@ import type { ImportedDataState } from "./data/types";
 import type { SetViewportOptions } from "./viewport";
 
 import type { Language } from "./i18n";
+
+import type { FontResolver } from "./fonts";
+
 import type { isOverScrollBars } from "./scene/scrollbars";
 import type React from "react";
 import type { JSX } from "react";
+
+export type {
+  ElementRenderOverride,
+  ElementRenderOverrides,
+  ElementRenderOffsets,
+  ElementsPendingErasure,
+};
+
+export type { ElementsState };
+
+export type { ActiveTool };
+
+export type {
+  DataURL,
+  BinaryFileData,
+  BinaryFileMetadata,
+  BinaryFiles,
+  ToolType,
+  ElementOrToolType,
+  BoxSelectionMode,
+  PointerCoords,
+  FrameNameBounds,
+  EmbedsValidationStatus,
+  PendingExcalidrawElements,
+  Offsets,
+};
+
+export type {
+  ArrowType,
+  NormalizedZoomValue,
+  NullableGridSize,
+  UnsubscribeCallback,
+  Zoom,
+};
 
 export type { App };
 
@@ -116,71 +172,6 @@ export type CollaboratorPointer = {
    */
   laserColor?: string;
 };
-
-export type DataURL = string & { _brand: "DataURL" };
-
-export type BinaryFileData = {
-  mimeType:
-    | ValueOf<typeof IMAGE_MIME_TYPES>
-    // future user or unknown file type
-    | typeof MIME_TYPES.binary;
-  id: FileId;
-  dataURL: DataURL;
-  /**
-   * Epoch timestamp in milliseconds
-   */
-  created: number;
-  /**
-   * Indicates when the file was last retrieved from storage to be loaded
-   * onto the scene. We use this flag to determine whether to delete unused
-   * files from storage.
-   *
-   * Epoch timestamp in milliseconds.
-   */
-  lastRetrieved?: number;
-  /**
-   * indicates the version of the file. This can be used to determine whether
-   * the file dataURL has changed e.g. as part of restore due to schema update.
-   */
-  version?: number;
-};
-
-export type BinaryFileMetadata = Omit<BinaryFileData, "dataURL">;
-
-export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
-
-export type ToolType =
-  | "selection"
-  | "lasso"
-  | "rectangle"
-  | "diamond"
-  | "ellipse"
-  | "arrow"
-  | "line"
-  | "freedraw"
-  | "text"
-  | "image"
-  | "eraser"
-  | "hand"
-  | "frame"
-  | "magicframe"
-  | "stickynote"
-  | "embeddable"
-  | "laser"
-  | "autoshape"
-  | "bucketfill";
-
-export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
-
-export type ActiveTool =
-  | {
-      type: ToolType;
-      customType: null;
-    }
-  | {
-      type: "custom";
-      customType: string;
-    };
 
 export type SidebarName = string;
 export type SidebarTabName = string;
@@ -262,28 +253,11 @@ export type InteractiveCanvasAppState = Readonly<
   }
 >;
 
-export type ObservedAppState = ObservedStandaloneAppState &
-  ObservedElementsAppState;
-
-export type ObservedStandaloneAppState = {
-  name: AppState["name"];
-  viewBackgroundColor: AppState["viewBackgroundColor"];
-};
-
-export type ObservedElementsAppState = {
-  editingGroupId: AppState["editingGroupId"];
-  selectedElementIds: AppState["selectedElementIds"];
-  selectedGroupIds: AppState["selectedGroupIds"];
-  selectedLinearElement: {
-    elementId: LinearElementEditor["elementId"];
-    isEditing: boolean;
-  } | null;
-  croppingElementId: AppState["croppingElementId"];
-  lockedMultiSelections: AppState["lockedMultiSelections"];
-  activeLockedId: AppState["activeLockedId"];
-};
-
-export type BoxSelectionMode = "contain" | "overlap";
+export type {
+  ObservedAppState,
+  ObservedStandaloneAppState,
+  ObservedElementsAppState,
+} from "@excalidraw/history";
 
 /**
  * The pointing device the wheel mappings are tuned for. `auto` is reserved
@@ -327,7 +301,7 @@ export type ScrollConstraints = {
   offsets?: Offsets;
 };
 
-export interface AppState {
+export interface AppState extends ElementsState {
   contextMenu: {
     items: ContextMenuItems;
     top: number;
@@ -341,38 +315,21 @@ export interface AppState {
     state: "hover" | "active";
   } | null;
   /**
-   * for a newly created element
-   * - set on pointer down, updated during pointer move, used on pointer up
-   */
-  newElement: NonDeleted<ExcalidrawNonSelectionElement> | null;
-  /**
    * for a single element that's being resized
    * - set on pointer down when it's selected and the active tool is selection
    */
   resizingElement: NonDeletedExcalidrawElement | null;
-  /**
-   * multiElement is for multi-point linear element that's created by clicking as opposed to dragging
-   * - when set and present, the editor will handle linear element creation logic accordingly
-   */
-  multiElement: NonDeleted<ExcalidrawLinearElement> | null;
-  /**
-   * decoupled from newElement, dragging selection only creates selectionElement
-   * - set on pointer down, updated during pointer move
-   */
-  selectionElement: NonDeletedExcalidrawElement | null;
-  /**
-   * tracking current arrow binding editor state (takes into account
-   * `bindingPreference` and keyboard modifiers (ctrl/alt)
-   */
-  isBindingEnabled: boolean;
   /** user box selection preference; defaults to "contain" when unset */
   boxSelectionMode: BoxSelectionMode;
   /** user arrow binding preference */
   bindingPreference: "enabled" | "disabled";
-  /** user preference whether arrow snap to midpoints while binding */
-  isMidpointSnappingEnabled: boolean;
   /** user preference whether to show contextual hints above the toolbar */
   showHints: boolean;
+  /**
+   * user preference whether multiline text is pasted split into a text
+   * element per line (set from the toast shown after such a paste)
+   */
+  splitOnPaste: boolean;
   /**
    * user preference for what the wheel does: with a `trackpad` a plain wheel
    * pans; with a `mouse` a plain wheel zooms. Ctrl/cmd+wheel (how a pinch is
@@ -381,14 +338,6 @@ export interface AppState {
    * device detection exists — see `resolveInputDevice`
    */
   inputDevice: InputDevice;
-  /**
-   * The bindable element the UI highlights for the user when an arrow is
-   * dragged or otherwise its endpoint being close to said element.
-   */
-  suggestedBinding: {
-    element: NonDeleted<ExcalidrawBindableElement>;
-    midPoint?: GlobalPoint;
-  } | null;
   /**
    * What a text-tool click at the hovered position would act on — the text
    * it would edit, the empty container it would label, or the arrow anchor
@@ -405,13 +354,6 @@ export interface AppState {
         anchor: "start" | "end" | "label";
       }
     | null;
-  frameToHighlight: NonDeleted<ExcalidrawFrameLikeElement> | null;
-  frameRendering: {
-    enabled: boolean;
-    name: boolean;
-    outline: boolean;
-    clip: boolean;
-  };
   /**
    * frame-like element whose name is currently being edited
    */
@@ -421,20 +363,6 @@ export interface AppState {
    * would get added to a frame being dragged/resized.
    */
   elementsToHighlight: readonly NonDeletedExcalidrawElement[] | null;
-  /**
-   * set when a new text is created or when an existing text is being edited
-   */
-  editingTextElement: ExcalidrawTextElement | null;
-  activeTool: {
-    /**
-     * indicates a previous tool we should revert back to if we deselect the
-     * currently active tool. At the moment applies to `eraser` and `hand` tool.
-     */
-    lastActiveTool: ActiveTool | null;
-    locked: boolean;
-    // indicates if the current tool is temporarily switched on from the selection tool
-    fromSelection: boolean;
-  } & ActiveTool;
   preferredSelectionTool: {
     type: "selection" | "lasso";
     initialized: boolean;
@@ -448,34 +376,20 @@ export interface AppState {
   exportEmbedScene: boolean;
   exportWithDarkMode: boolean;
   exportScale: number;
-  currentItemStrokeColor: string;
   currentItemStickynoteStrokeColor: string;
   currentItemStickynoteBackgroundColor: string;
-  currentItemBackgroundColor: string;
-  currentItemFillStyle: ExcalidrawElement["fillStyle"];
-  currentItemStrokeWidthKey: StrokeWidthKey;
-  currentItemStrokeStyle: ExcalidrawElement["strokeStyle"];
-  currentItemRoughness: number;
   currentItemStrokeVariability: StrokeVariability;
-  currentItemOpacity: number;
-  currentItemFontFamily: FontFamilyValues;
+  currentItemFontFamily: FontFamily;
   currentItemFontSize: number;
   currentItemTextAlign: TextAlign;
-  currentItemStartArrowhead: Arrowhead | null;
-  currentItemEndArrowhead: Arrowhead | null;
-  currentHoveredFontFamily: FontFamilyValues | null;
-  currentItemRoundness: StrokeRoundness;
-  currentItemArrowType: "sharp" | "round" | "elbow";
-  viewBackgroundColor: string;
-  scrollX: number;
-  scrollY: number;
+  currentHoveredFontFamily: FontFamily | null;
+  currentItemArrowType: ArrowType;
   scrollConstraints: ScrollConstraints | null;
   cursorButton: "up" | "down";
   scrolledOutside: boolean;
   name: string | null;
   isResizing: boolean;
   isRotating: boolean;
-  zoom: Zoom;
   openMenu: "canvas" | null;
   openPopup:
     | "canvasBackground"
@@ -506,33 +420,17 @@ export interface AppState {
   defaultSidebarDockedPreference: boolean;
 
   lastPointerDownWith: PointerType;
-  selectedElementIds: Readonly<{ [id: string]: true }>;
-  hoveredElementIds: Readonly<{ [id: string]: true }>;
   previousSelectedElementIds: { [id: string]: true };
-  selectedElementsAreBeingDragged: boolean;
-  shouldCacheIgnoreZoom: boolean;
   toast: {
     message: React.ReactNode;
     closable?: boolean;
     duration?: number;
+    /** a link-like button after the message; it closes the toast, too */
+    action?: { label: string; onClick: () => void };
   } | null;
   zenModeEnabled: boolean;
-  theme: Theme;
-  /** grid cell px size */
-  gridSize: number;
+  minimapEnabled: boolean;
   gridStep: number;
-  gridModeEnabled: boolean;
-  viewModeEnabled: boolean;
-
-  /** top-most selected groups (i.e. does not include nested groups) */
-  selectedGroupIds: { [groupId: string]: boolean };
-  /** group being edited when you drill down to its constituent element
-    (e.g. when you double-click on a group's element) */
-  editingGroupId: GroupId | null;
-  width: number;
-  height: number;
-  offsetTop: number;
-  offsetLeft: number;
 
   fileHandle: FileSystemFileHandle | null;
   collaborators: Map<SocketId, Collaborator>;
@@ -542,7 +440,6 @@ export interface AppState {
     panels: number;
   };
   showHyperlinkPopup: false | "info" | "editor";
-  selectedLinearElement: LinearElementEditor | null;
   snapLines: readonly SnapLine[];
   originSnapOffset: {
     x: number;
@@ -552,7 +449,6 @@ export interface AppState {
 
   /** image cropping */
   isCropping: boolean;
-  croppingElementId: ExcalidrawElement["id"] | null;
 
   /** null if no search matches found / search closed */
   searchMatches: Readonly<{
@@ -567,10 +463,6 @@ export interface AppState {
   // as elements are unlocked, we remove the groupId from the elements
   // and also remove groupId from this map
   lockedMultiSelections: { [groupId: string]: true };
-  // Stores the current bind mode which is detemined at various points during
-  // a drag operation (like pointer position vs bindable element) but needed
-  // globally for calculating the binding strategy
-  bindMode: BindMode;
   /** user-customized color-picker top picks (pinned via drag & drop from the
    * color picker popup). `null` means no customization (defaults, or
    * host-supplied `topPicks`, are used). Kept per picker. */
@@ -587,7 +479,7 @@ export interface AppState {
   };
   /** user-customized font-picker top picks (pinned via drag & drop from the
    * font picker popup). `null` means no customization (defaults are used) */
-  fontTopPicks: readonly FontFamilyValues[] | null;
+  fontTopPicks: readonly FontFamily[] | null;
 }
 
 export type SearchMatch = {
@@ -621,17 +513,6 @@ export type UIAppState = Omit<
   | "frameToHighlight"
   | "elementsToHighlight"
 >;
-
-export type NormalizedZoomValue = number & { _brand: "normalizedZoom" };
-
-export type Zoom = Readonly<{
-  value: NormalizedZoomValue;
-}>;
-
-export type PointerCoords = Readonly<{
-  x: number;
-  y: number;
-}>;
 
 export type Gesture = {
   pointers: Map<number, PointerCoords>;
@@ -712,6 +593,165 @@ export type OnExportProgress = {
   /** 0-1 range */
   progress?: number;
 };
+
+/**
+ * What a font is for, as the font picker's icons tell it: handwriting, text,
+ * code (monospace) or headings (display).
+ */
+export type FontKind = "hand-drawn" | "normal" | "code" | "heading";
+
+export interface FontProvider {
+  /**
+   * The icon of a family's row in the font list where the provider says
+   * nothing else about it - see `getKind` and `getPreviewText`. Without one
+   * such a row gets the icon of a "normal" font.
+   */
+  icon?: React.JSX.Element;
+  /**
+   * Resolve a bare font family name (i.e. "Roboto") into a loadable font
+   * definition.
+   *
+   * WARN: family names are treated as *exact* - reject a name you don't
+   * recognise verbatim rather than normalising it. The name is persisted into
+   * `fontFamily`, so it has to mean one thing: resolving both "Roboto" and
+   * "roboto" puts two ids for one font into documents.
+   */
+  resolve: FontResolver;
+  /**
+   * The fonts to offer up front in the font picker - see {@link ProvidedFont}.
+   *
+   * Taken as-is: keep them unique, and mind that a name shadowing a built-in
+   * font (i.e. "Nunito") shows up as a separate entry next to it.
+   */
+  availableFonts: readonly ProvidedFont[];
+  /**
+   * Text previewing a family, written in that family. Return a sample in the
+   * family's script, i.e. "あ" for a Japanese font, and nothing for a Latin
+   * one.
+   *
+   * It stands for the family when pinned to the font picker's top picks -
+   * "Aa" when omitted, empty or failed, and while a returned promise is
+   * pending ("Aa" falls back to another font where the family has no Latin
+   * glyphs). In the font list it is the icon of the family's row, so that a
+   * family named in Latin letters shows which script it writes; without one
+   * the row's icon follows `getKind`, then `icon`.
+   *
+   * Asked once per listed or pinned family, the answer is kept for the
+   * session.
+   *
+   * @param fontFamily the family's id, i.e. "Roboto" - see {@link ProvidedFont}
+   */
+  getPreviewText?(fontFamily: string): string | Promise<string>;
+  /**
+   * What kind of font a family is. Its row in the font list gets the icon
+   * our own fonts of that kind have, so that the list reads the same way
+   * throughout. Return nothing for a family you can't tell it of - its row
+   * gets `icon`.
+   *
+   * Asked once per listed family, the answer is kept for the session.
+   *
+   * @param fontFamily the family's id, i.e. "Roboto" - see {@link ProvidedFont}
+   */
+  getKind?(
+    fontFamily: string,
+  ): FontKind | undefined | Promise<FontKind | undefined>;
+  /**
+   * Find families beyond `availableFonts` as the user types into the font
+   * picker's search (debounced, and aborted via `signal` once superseded).
+   *
+   * Return every hit, most relevant first - the picker lists only the first
+   * few, so the user narrows down by typing more. Ids follow `resolve`'s
+   * exactness rule: return the canonical spelling.
+   *
+   * Only what this returns is offered: a typed name is never tried as a font
+   * of its own, as ids aren't necessarily something a user could type.
+   *
+   * @param query trimmed search text, i.e. "rob"
+   */
+  search?(
+    query: string,
+    opts: { signal: AbortSignal },
+  ): Promise<FontSearchResult>;
+  /**
+   * More of the provider's fonts than `availableFonts`, a page at a time -
+   * turns "Browse more fonts" on at the end of the font picker's list, as
+   * long as there is a font to show for it: the picker asks for the first
+   * page as it opens (once), and offers nothing where that brings no font it
+   * doesn't list already. It asks for the next page when the user clicks, and
+   * from then on whenever they reach the end of the list.
+   *
+   * Return the fonts in an order which stays the same between calls (i.e.
+   * most popular first), `limit` of them at most - fewer mean there are no
+   * more. Fonts the picker lists already are skipped, and what gets loaded is
+   * appended as it comes, not sorted. It stays listed when the picker closes
+   * and reopens, until `fontProviders` changes.
+   *
+   * @param opts.offset how many fonts the earlier calls returned
+   */
+  loadMore?(opts: {
+    offset: number;
+    limit: number;
+    signal: AbortSignal;
+  }): Promise<readonly ProvidedFont[]>;
+}
+
+/**
+ * A font a provider offers. `id` is the family part of its font id
+ * (`"<provider>:<id>"`) - what gets saved into `fontFamily` and handed to
+ * `resolve` - and `label` the name the font picker shows and searches by. A
+ * plain string is shorthand for the two being the same, i.e. "Roboto" for a
+ * Google font.
+ *
+ * Tell them apart wherever the id isn't a name - an uploaded font's id
+ * should be something stable (i.e. a hash or a uuid), so that renaming the
+ * font or another organization uploading one under the same name doesn't
+ * change what a document refers to.
+ */
+export type ProvidedFont = string | { id: string; label: string };
+
+export type FontSearchResult = {
+  /**
+   * "match" when every label contains the query (case-insensitive substring),
+   * "suggestion" when none does and the labels are merely similar, i.e.
+   * "Roboto" for "rovoto" - listed only while nothing matches
+   */
+  kind: "match" | "suggestion";
+  fonts: readonly ProvidedFont[];
+};
+
+/**
+ * Font providers, by provider key. The key is persisted as part of every font
+ * family id it resolves (`<provider>:<family>`, i.e. "com.acme.fonts:Brand
+ * Sans") and travels with the document, so it can never change. It must be:
+ *
+ * - `"google"` ({@link GOOGLE_FONT_PROVIDER_KEY}) for Google Fonts, or
+ * - a lowercase reverse-DNS key under a domain you own, containing at least
+ *   one dot, i.e. "com.acme.fonts". Keys without a dot are reserved.
+ *
+ * The key names the catalog, not whoever serves the files: a mirror of Google
+ * Fonts still registers as `"google"`.
+ *
+ * The contract every provider signs up to, as ids end up in files, libraries
+ * and the clipboard, and are read by other hosts:
+ *
+ * - One id means one rendering. A family is resolved once, then cached and
+ *   shared across every editor on the page until reload, so resolvers must
+ *   return equivalent faces and metadata for the same family.
+ * - Ids are exact. Resolve only the names you publish, verbatim, and reject
+ *   the rest rather than normalizing them.
+ * - Never stop resolving a family you once offered - documents using it are
+ *   out there for good.
+ * - A family is a family: don't publish its weights or styles as separate
+ *   families (i.e. "Roboto Light").
+ *
+ * A rejection is not retried automatically - the family is shown as failed in
+ * the picker until a deliberate user action, which keeps host code off the
+ * path of every scene update. Resolvers are expected to cache their
+ * definitions and to retry internally before rejecting. The verdict is
+ * page-scoped and clears as soon as the family resolves anywhere; image
+ * exports never record one, so a blip while rendering cannot disable a font.
+ */
+export type FontProviders = Record<string, FontProvider>;
 
 export type InteractionConfig = {
   /**
@@ -799,46 +839,52 @@ export type InteractionConfig = {
   };
 };
 
-export type UIConfig = {
-  /**
-   * Default UI controls that stay enabled while the rest of Excalidraw's
-   * default UI is hidden. Opt-in: anything omitted or `false` is disabled.
-   */
-  enabled: {
-    /**
-     * The zoom-out, reset-zoom, and zoom-in controls.
-     *
-     * @default false
-     */
-    zoom?: boolean;
-    /**
-     * The button shown when the viewport is scrolled away from all content.
-     *
-     * @default false
-     */
-    scrollBackToContent?: boolean;
-  };
-};
+export type UIConfig =
+  | {
+      /**
+       * Default UI controls that stay enabled while the rest of Excalidraw's
+       * default UI is hidden. Opt-in: anything omitted or `false` is
+       * disabled.
+       */
+      enabled: {
+        /**
+         * The zoom controls (zoom out, the zoom level resetting it, zoom in).
+         *
+         * @default false
+         */
+        zoom?: boolean;
+        /**
+         * The button shown when the viewport is scrolled away from all
+         * content.
+         *
+         * @default false
+         */
+        scrollBackToContent?: boolean;
+      };
+    }
+  | {
+      /**
+       * Default UI controls that are removed while the rest of Excalidraw's
+       * default UI is rendered. Opt-out: anything omitted or `false` stays.
+       */
+      disabled: {
+        /**
+         * The minimap, and every way to toggle it (its footer button, the
+         * Preferences menu item, and the command palette and context menu
+         * entries). Without the minimap toggle next to them, the zoom
+         * controls are the zoom out / zoom level / zoom in buttons instead of
+         * the zoom menu.
+         *
+         * @default false
+         */
+        minimap?: boolean;
+      };
+    };
 
-/** Supported visual changes. Geometry, content, bindings and styles are not overridable. */
-export type ElementRenderOverride = Readonly<{
-  /** Absolute render opacity (0–100, clamped). Omitted: use element.opacity. */
-  opacity?: number;
-  /** Translation in scene units. Bound labels inherit their container's offset and ignore this field. */
-  offset?: Readonly<{ x: number; y: number }>;
-}>;
-
-/** see {@link ExcalidrawImperativeAPI.setElementRenderOverrides} for details */
-export type ElementRenderOverrides = ReadonlyMap<
-  ExcalidrawElement["id"],
-  ElementRenderOverride
->;
-
-/** The translation part of a snapshot: only the entries that carry an offset. */
-export type ElementRenderOffsets = ReadonlyMap<
-  ExcalidrawElement["id"],
-  NonNullable<ElementRenderOverride["offset"]>
->;
+/** A default UI control that `UIConfig` can keep or remove. */
+export type UIControl =
+  | keyof Extract<UIConfig, { enabled: unknown }>["enabled"]
+  | keyof Extract<UIConfig, { disabled: unknown }>["disabled"];
 
 export interface ExcalidrawProps {
   className?: string;
@@ -941,6 +987,10 @@ export interface ExcalidrawProps {
    * prevent the duplication as a whole, return `false`. If no duplicate
    * remains, the duplication is cancelled and the returned elements are
    * ignored (alt-drag then moves the original elements instead).
+   *
+   * NOTE: replacing a text element's `fontFamily` here leaves its measured
+   * geometry (width, wrapping, container size) to you - the editor does not
+   * re-measure host-swapped duplicates.
    */
   onDuplicate?: (
     nextElements: readonly ExcalidrawElement[],
@@ -987,10 +1037,12 @@ export interface ExcalidrawProps {
    * `false`.
    *
    * Pass a config object to keep specific default controls rendered while the
-   * rest of the default UI is hidden (see `UIConfig`):
+   * rest of the default UI is hidden, or to remove specific controls from the
+   * otherwise full default UI (see `UIConfig`):
    *
    * ```tsx
    * <Excalidraw ui={{ enabled: { zoom: true } }} />
+   * <Excalidraw ui={{ disabled: { minimap: true } }} />
    * ```
    *
    * NOTE: this is WIP and what default UI is/is not rendered when ui=false
@@ -1041,7 +1093,7 @@ export interface ExcalidrawProps {
   onLibraryChange?: (libraryItems: LibraryItems) => void | Promise<any>;
   autoFocus?: boolean;
   generateIdForFile?: (file: File) => string | Promise<string>;
-  generateLinkForSelection?: (id: string, type: "element" | "group") => string;
+  generateLinkForSelection?: GenerateLinkForSelection;
   onLinkOpen?: (
     element: NonDeletedExcalidrawElement,
     event: CustomEvent<{
@@ -1059,18 +1111,48 @@ export interface ExcalidrawProps {
   onScrollChange?: (scrollX: number, scrollY: number, zoom: Zoom) => void;
   onUserFollow?: (payload: OnUserFollowedPayload) => void;
   children?: React.ReactNode;
-  validateEmbeddable?:
-    | boolean
-    | string[]
-    | RegExp
-    | RegExp[]
-    | ((link: string) => boolean | undefined);
+  validateEmbeddable?: EmbeddableValidator;
   renderEmbeddable?: (
     element: NonDeleted<ExcalidrawEmbeddableElement>,
     appState: AppState,
   ) => JSX.Element | null;
   aiEnabled?: boolean;
   showDeprecatedFonts?: boolean;
+  /**
+   * Font providers for custom font support, keyed by provider key. Custom
+   * fonts are identified by that key as a prefix in `fontFamily`, i.e.
+   * `"google:Roboto"`; built-in fonts are unaffected. See
+   * {@link FontProviders} for which keys are allowed.
+   *
+   * Providers are scoped to this editor; resolved font faces are shared
+   * page-wide, so a family any editor resolved renders in all of them.
+   */
+  fontProviders?: FontProviders;
+  /**
+   * The user's favorite fonts, and what to do when they change - turns
+   * favorites on in the font picker. A font is added by dragging it from the
+   * picker's list onto the drop zone which takes the search's place for the
+   * drag, and removed the same way. Favorites are listed in a section of
+   * their own, below the fonts the scene uses.
+   *
+   * Controlled: the editor keeps nothing, so that the host can store the
+   * list where it stores the user's other preferences.
+   */
+  fontFavorites?: {
+    /** font ids as in `fontFamily`, i.e. `5` or `"google:Roboto"` */
+    fonts: readonly FontFamily[];
+    onChange: (fonts: FontFamily[]) => void;
+  };
+  /**
+   * Replaces the tip at the bottom of the font picker ("Drag a font to pin"),
+   * i.e. to say where the fonts offered there come from and where to change
+   * them. `null` shows none.
+   *
+   * Replaces the whole text rather than adding to it, so that the tip never
+   * mixes the host's translations with the editor's - localize it yourself.
+   * The editor's reset link for customized top picks stays next to it.
+   */
+  fontPickerTip?: React.ReactNode;
   renderScrollbars?: boolean;
   viewportStatusFrame?: ViewportStatusFrame | null;
   /**
@@ -1215,13 +1297,7 @@ export type AppClassProperties = {
   canvas: HTMLCanvasElement;
   focusContainer(): void;
   library: Library;
-  imageCache: Map<
-    FileId,
-    {
-      image: HTMLImageElement | Promise<HTMLImageElement>;
-      mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
-    }
-  >;
+  imageCache: ImageCache;
   files: BinaryFiles;
   editorInterface: App["editorInterface"];
   scene: App["scene"];
@@ -1232,6 +1308,7 @@ export type AppClassProperties = {
   onInsertElements: App["onInsertElements"];
   onExportImage: App["onExportImage"];
   viewport: App["viewport"];
+  wheel: App["wheel"];
   addFiles: App["addFiles"];
   addElementsFromPasteOrLibrary: App["addElementsFromPasteOrLibrary"];
   togglePenMode: App["togglePenMode"];
@@ -1245,6 +1322,7 @@ export type AppClassProperties = {
   flowchart: App["flowchart"];
   drawShape: App["drawShape"];
   arrowText: App["arrowText"];
+  text: App["text"];
   textTool: App["textTool"];
   cursor: App["cursor"];
   bucketFill: App["bucketFill"];
@@ -1278,6 +1356,7 @@ export type AppClassProperties = {
 
   isInteractionEnabled: App["isInteractionEnabled"];
   isNavigationEnabled: App["isNavigationEnabled"];
+  isUIControlEnabled: App["isUIControlEnabled"];
 };
 
 export type PointerDownState = Readonly<{
@@ -1291,7 +1370,7 @@ export type PointerDownState = Readonly<{
   lastCoords: { x: number; y: number };
   // original element frozen snapshots so we can access the original
   // element attribute values at time of pointerdown
-  originalElements: Map<string, NonDeleted<ExcalidrawElement>>;
+  originalElements: OriginalElementsMap;
   resize: {
     // Handle when resizing, might change during the pointer interaction
     handleType: MaybeTransformHandleType;
@@ -1369,8 +1448,6 @@ export type PointerDownState = Readonly<{
     hasOccurred: boolean;
   };
 }>;
-
-export type UnsubscribeCallback = () => void;
 
 export type ExcalidrawMountPayload = {
   excalidrawAPI: ExcalidrawImperativeAPI;
@@ -1496,13 +1573,6 @@ export interface ExcalidrawImperativeAPI {
   onEvent: InstanceType<typeof App>["onEvent"];
 }
 
-export type FrameNameBounds = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
 export type FrameNameBoundsCache = {
   get: (
     frameElement: ExcalidrawFrameLikeElement | ExcalidrawMagicFrameElement,
@@ -1534,20 +1604,7 @@ export type Primitive =
 
 export type JSONValue = string | number | boolean | null | object;
 
-export type EmbedsValidationStatus = Map<
-  ExcalidrawIframeLikeElement["id"],
-  boolean
->;
-
-export type ElementsPendingErasure = Set<ExcalidrawElement["id"]>;
-
-export type PendingExcalidrawElements = NonDeletedExcalidrawElement[];
-
 /** Runtime gridSize value. Null indicates disabled grid. */
-export type NullableGridSize =
-  | (AppState["gridSize"] & MakeBrand<"NullableGridSize">)
-  | null;
-
 export type GenerateDiagramToCode = (props: {
   frame: NonDeleted<ExcalidrawMagicFrameElement>;
   children: readonly NonDeletedExcalidrawElement[];
@@ -1558,13 +1615,6 @@ export type GenerateDiagramToCode = (props: {
    */
   onPartial?: (html: string) => void;
 }) => MaybePromise<{ html: string }>;
-
-export type Offsets = Partial<{
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}>;
 
 /**
  * Value of the `data-viewport-ui` attribute, marking a DOM node as a UI

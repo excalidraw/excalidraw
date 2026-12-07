@@ -445,6 +445,7 @@ const renderBindingHighlightForBindableElement_simple = (
     appState.isMidpointSnappingEnabled &&
     !appState.gridModeEnabled &&
     !angleLocked &&
+    !suggestedBinding.inside &&
     (isFrameLikeElement(suggestedBinding.element) ||
       isBindableElement(suggestedBinding.element))
   ) {
@@ -1693,7 +1694,11 @@ const _renderInteractiveScene = ({
     }
   }
 
-  const activeTextElement = getActiveTextElement(selectedElements, appState);
+  const activeTextElement = getActiveTextElement(
+    selectedElements,
+    appState,
+    allElementsMap,
+  );
 
   if (activeTextElement && !activeTextElement.autoResize) {
     renderResetAutoResizeHandle(

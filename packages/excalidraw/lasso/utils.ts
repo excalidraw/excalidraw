@@ -1,5 +1,3 @@
-import { simplify } from "points-on-curve";
-
 import {
   polygonFromPoints,
   lineSegment,
@@ -7,6 +5,7 @@ import {
   pointOnLineSegment,
   polygonIncludesPointNonZero,
   PRECISION,
+  simplify,
 } from "@excalidraw/math";
 
 import { type Bounds } from "@excalidraw/common";

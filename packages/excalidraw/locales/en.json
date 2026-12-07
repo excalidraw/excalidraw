@@ -117,7 +117,10 @@
     "collaborators": "Collaborators",
     "you": "You",
     "toggleGrid": "Toggle grid",
+    "minimap": "Minimap",
+    "zoom": "Zoom",
     "addToLibrary": "Add to library",
+    "addSelectionToLibrary": "Add selection to library",
     "removeFromLibrary": "Remove from library",
     "libraryLoadingMessage": "Loading library…",
     "libraries": "Browse libraries",
@@ -184,8 +187,10 @@
     "zoomToFitViewport": "Zoom to fit in viewport",
     "zoomToFitSelection": "Zoom to fit selection",
     "zoomToFit": "Zoom to fit all elements",
+    "zoomToFitEnlarge": "Zoom to fit all elements (enlarge)",
     "installPWA": "Install Excalidraw locally (PWA)",
     "autoResize": "Enable text auto-resizing",
+    "toggleAutoResize": "Toggle text auto-resizing",
     "imageCropping": "Image cropping",
     "unCroppedDimension": "Uncropped dimension",
     "copyElementLink": "Copy link to object",
@@ -202,7 +207,7 @@
     "boxSelectionOverlap": "Overlap",
     "arrowBinding": "Arrow binding",
     "midpointSnapping": "Snap to midpoints",
-    "showHints": "Show hints",
+    "showHints": "Toolbar hints",
     "inputDevice": "Input",
     "inputDeviceTrackpad": "Trackpad",
     "inputDeviceMouse": "Mouse"
@@ -249,6 +254,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "resetZoom": "Reset zoom",
+    "zoomToFit": "Zoom to fit",
     "menu": "Menu",
     "done": "Done",
     "edit": "Edit",
@@ -392,6 +398,7 @@
     "autoshape": "Draw rectangles, circles, diamonds, lines and arrows",
     "text_selected": "Double-click or press {{shortcut}} to edit text",
     "text_editing": "Press {{shortcut_1}} or {{shortcut_2}} to finish editing",
+    "toggleTextAutoResize": "{{shortcut}} to toggle text auto-resize",
     "linearElementMulti": "Click on last point or press {{shortcut_1}} or {{shortcut_2}} to finish",
     "lockAngle": "You can constrain angle by holding {{shortcut}}",
     "resize": "You can constrain proportions by holding {{shortcut_1}} while resizing,\nhold {{shortcut_2}} to resize from the center",
@@ -534,6 +541,7 @@
     "header": "Export image",
     "label": {
       "withBackground": "Background",
+      "yourDisplay": "your display",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
       "embedScene": "Embed scene",
@@ -541,7 +549,8 @@
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
+      "scaleMatchesDisplay": "Matches your display scaling ({{percent}}%), so it looks like your canvas at 100% zoom."
     },
     "title": {
       "exportToPng": "Export to PNG",
@@ -585,7 +594,10 @@
     "fileSavedToFilename": "Saved to {filename}",
     "canvas": "canvas",
     "selection": "selection",
-    "pasteAsSingleElement": "Use {{shortcut}} to paste as a single element,\nor paste into an existing text editor",
+    "pastedAsSingleText": "Pasted as a single text element.",
+    "splitIntoTextElements": "Split into separate text elements",
+    "pastedAsTextElements": "Pasted as separate text elements.",
+    "pasteAsSingleText": "Paste as a single text element",
     "unableToEmbed": "Embedding this url is currently not allowed. Raise an issue on GitHub to request the url whitelisted",
     "unrecognizedLinkFormat": "The link you embedded does not match the expected format. Please try to paste the 'embed' string provided by the source site",
     "elementLinkCopied": "Link copied to clipboard"
@@ -741,9 +753,19 @@
       "old": "old"
     },
     "sceneFonts": "In this scene",
+    "favoriteFonts": "Favorites",
     "availableFonts": "Available fonts",
+    "loadMore": "Browse more fonts",
+    "loadingMore": "Loading…",
+    "searchForMore": "Use search for more",
+    "addToFavorites": "Drag to favorite",
+    "removeFromFavorites": "Remove favorite",
+    "searchResults": "Search results",
+    "moreResults": "+{{count}} more, keep typing to narrow",
+    "didYouMean": "Did you mean…",
     "empty": "No fonts found",
-    "topPicksTip": "Tip: drag any font onto your top picks to pin it",
+    "searching": "Searching…",
+    "topPicksTip": "Drag a font to pin",
     "resetTopPicks": "Reset to default top picks"
   },
   "userList": {
