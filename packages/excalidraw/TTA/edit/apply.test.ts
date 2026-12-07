@@ -829,21 +829,157 @@ describe("applyPatch", () => {
       );
     });
 
-    it("leaves a table's cells where they are when the text in one gets longer", () => {
-      const before = fixture("pricing-table");
+    it("keeps a heading on its line when its lettering changes", () => {
+      // (the generator gives a text the width of what it says: in a wider font it broke)
+      const { get } = run(
+        `<P v="2.0"><Set ref="#order-processing" family="code" /></P>`,
+        fixture("architecture"),
+      );
+      expect(get("order-processing").text).toBe("Order processing");
+      expect(get("order-processing").fontFamily).toBe(8);
+    });
+  });
+
+  describe("a table", () => {
+    const LONG =
+      "Alexandra Thompson-Richardson, lead design systems engineer, with the platform team since the migration";
+    /** the cells of the table, row by row, and the text standing in each */
+    const read = (elements: El[]) => {
+      const names = new Map(
+        [...buildView(elements).ids].map(([name, id]) => [id, name]),
+      );
+      const texts = elements.filter((element) => element.type === "text");
+      const cells = new Map<string, { cell: El; text: El }>();
+      for (const cell of shapes(elements)) {
+        const text = texts.find(
+          (candidate) =>
+            candidate.x >= cell.x &&
+            candidate.x < cell.x + cell.width &&
+            candidate.y >= cell.y &&
+            candidate.y < cell.y + cell.height,
+        );
+        cells.set(names.get(cell.id)!, { cell, text });
+      }
+      return (name: string) => cells.get(name)!;
+    };
+    const column = (at: ReturnType<typeof read>, col: number) =>
+      [1, 2, 3, 4].map((row) => at(`c${row}-${col}`).cell);
+
+    it("keeps its headings on their lines when their lettering changes", () => {
       const { result } = run(
-        `<P v="2.0"><Set ref="#c2-2" text="${LONG}" /></P>`,
+        `<P v="2.0"><Set ref="#c1-1 #c1-2 #c1-3 #c1-4"><B family="code" /></Set></P>`,
+        fixture("items-table"),
+      );
+      const at = read(result.elements);
+      expect([1, 2, 3, 4].map((col) => at(`c1-${col}`).text.text)).toEqual([
+        "Item",
+        "Owner",
+        "Status",
+        "Notes",
+      ]);
+      // each as wide as its cell leaves it, where it stood
+      expect(at("c1-1").text).toMatchObject({
+        x: at("c1-1").cell.x + 12,
+        width: 160 - 24,
+      });
+    });
+
+    it("makes a column as wide as its cells are made, and stays a table", () => {
+      const before = fixture("items-table");
+      const was = read(before);
+      const { result } = run(
+        `<P v="2.0"><Set ref="#c1-4 #c2-4 #c3-4 #c4-4" w="560" /></P>`,
         before,
       );
       expect(result.errors).toEqual([]);
-      for (const cell of shapes(before)) {
-        const now = result.elements.find(
-          (element: El) => element.id === cell.id,
-        );
-        expect([cell.id, box(now)]).toEqual([cell.id, box(cell)]);
+      const at = read(result.elements);
+      expect(column(at, 4).map((cell) => [cell.x, cell.width])).toEqual(
+        column(was, 4).map((cell) => [cell.x, 560]),
+      );
+      // the other columns are where they were, and every row is as tall as it was
+      for (const col of [1, 2, 3]) {
+        expect(column(at, col).map(box)).toEqual(column(was, col).map(box));
       }
+      expect(column(at, 4).map((cell) => [cell.y, cell.height])).toEqual(
+        column(was, 4).map((cell) => [cell.y, cell.height]),
+      );
+      // a text that was wrapped has the room now
+      expect(at("c2-4").text.width).toBe(560 - 24);
+      expect(at("c2-4").text.text.split("\n").length).toBeLessThanOrEqual(
+        was("c2-4").text.text.split("\n").length,
+      );
+      // and one cell made wider is its column made wider
+      const one = run(
+        `<P v="2.0"><Set ref="#c3-2" w="200" /></P>`,
+        fixture("items-table"),
+      );
+      const atOne = read(one.result.elements);
+      expect(column(atOne, 2).map((cell) => cell.width)).toEqual([
+        200, 200, 200, 200,
+      ]);
+      expect(column(atOne, 3).map((cell) => cell.x)).toEqual(
+        column(was, 3).map((cell) => cell.x + 60),
+      );
+      expect(atOne("c2-3").text.x).toBe(was("c2-3").text.x + 60);
     });
 
+    it("makes a row as tall as the text in its cells needs, and the rows below move", () => {
+      const before = fixture("items-table");
+      const was = read(before);
+      const { result } = run(
+        `<P v="2.0"><Set ref="#c3-2" text="${LONG}" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      const at = read(result.elements);
+      const text = at("c3-2").text;
+      const height = at("c3-2").cell.height;
+      // wrapped in its column, which is as wide as it was
+      expect(text.text).toContain("\n");
+      expect(at("c3-2").cell.width).toBe(was("c3-2").cell.width);
+      expect(text.x + text.width).toBeLessThanOrEqual(
+        at("c3-2").cell.x + at("c3-2").cell.width,
+      );
+      expect(height).toBeGreaterThanOrEqual(text.height + 24);
+      expect(height).toBeGreaterThan(was("c3-2").cell.height);
+      expect([1, 2, 3, 4].map((col) => at(`c3-${col}`).cell.height)).toEqual([
+        height,
+        height,
+        height,
+        height,
+      ]);
+      // the row below is as far under it as before, with its texts
+      const grewBy = height - was("c3-2").cell.height;
+      expect(at("c4-1").cell.y).toBe(was("c4-1").cell.y + grewBy);
+      expect(at("c4-1").text.y).toBe(was("c4-1").text.y + grewBy);
+      expect(at("c2-1").cell.y).toBe(was("c2-1").cell.y);
+    });
+
+    it("leaves a table alone that the patch only recolours", () => {
+      const before = fixture("items-table");
+      const { result } = run(
+        `<P v="2.0"><Set ref="#c2-1 #c2-2" fill="#b2f2bb" /></P>`,
+        before,
+      );
+      expect(result.changed).toHaveLength(2);
+    });
+
+    it("gives a corner the radius that is asked for", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#c1-1" corner="6" /><Set ref="#c1-2" corner="round" /></P>`,
+        fixture("items-table"),
+      );
+      expect(get("c1-1").roundness).toEqual({ type: 3, value: 6 });
+      expect(get("c1-2").roundness).toEqual({ type: 3 });
+      const view = buildView(result.elements).exml;
+      expect(view).toMatch(/<R id="c1-1"[^>]* corner="6"/);
+      expect(view).toMatch(/<R id="c1-2"[^>]* corner="round"/);
+    });
+  });
+
+  describe("a shape that grows, in a diagram", () => {
+    const LONG =
+      "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting";
     it("doesn't size the other boxes of a diagram: they are joined by arrows", () => {
       const before = fixture("architecture");
       const { get } = run(

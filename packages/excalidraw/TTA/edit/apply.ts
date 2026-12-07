@@ -93,17 +93,25 @@ const ARROWHEADS: Record<string, string | null> = {
   dot: "circle",
   bar: "bar",
 };
-/** `corner="round | sharp"` as the element library says it: a rectangle's corners have a fixed
- * radius, a diamond's one in proportion (ROUNDNESS in `@excalidraw/common`) */
-const roundnessFor = (type: string, corner: string | undefined) =>
-  corner === "round" && (type === "rectangle" || type === "diamond")
+/** `corner="round | sharp"`, or a radius in pixels, as the element library says it: a
+ * rectangle's corners have a fixed radius (32 unless one is given), a diamond's one in
+ * proportion (ROUNDNESS in `@excalidraw/common`) */
+const roundnessFor = (type: string, corner: string | undefined) => {
+  const radius = Number(corner);
+  if (type === "rectangle" && corner && Number.isFinite(radius)) {
+    return radius > 0 ? { type: 3, value: radius } : null;
+  }
+  return corner === "round" && (type === "rectangle" || type === "diamond")
     ? { type: type === "rectangle" ? 3 : 2 }
     : null;
+};
 
 const isLinear = (element: El) =>
   element.type === "arrow" || element.type === "line";
 /** how far two sizes may differ and be the same */
 const SIZE_TOLERANCE = 0.5;
+/** a text in a cell keeps at least this much width, however narrow the cell is made */
+const MIN_TEXT_WIDTH = 20;
 const isLabel = (element: El) =>
   element.type === "text" && !!element.containerId;
 const isShape = (element: El) =>
@@ -182,7 +190,7 @@ export const applyPatch = (
    * The text standing in a table cell: read and changed as the cell's label (as the view
    * shows it), though it is an element of its own and stays where it is.
    */
-  const cellTexts = (() => {
+  const [tableCells, cellTexts] = (() => {
     const rects = elements
       .filter((element) => element.type === "rectangle" && !element.angle)
       .map(boxOf);
@@ -192,8 +200,23 @@ export const applyPatch = (
           element.type === "text" && !element.containerId && !element.angle,
       )
       .map(boxOf);
-    return readCellTexts(readTables(rects), rects, free);
+    const cells = readTables(rects);
+    return [cells, readCellTexts(cells, rects, free)] as const;
   })();
+  /** the texts that stand in table cells */
+  const cellTextIds = new Set(cellTexts.values());
+  /** texts that were on their lines as written, not wrapped: they stay so (see `redraw`) */
+  const unwrapped = new Set<string>(
+    elements
+      .filter(
+        (element) =>
+          element.type === "text" &&
+          !element.containerId &&
+          element.text.split("\n").length ===
+            (element.originalText ?? element.text).split("\n").length,
+      )
+      .map((element) => element.id),
+  );
   const cellTextOf = (element: El): El | undefined =>
     element.boundElements?.some((bound: El) => bound.type === "text")
       ? undefined
@@ -215,9 +238,12 @@ export const applyPatch = (
       regenerateIds: false,
     }) as El[];
 
-  /** an element with what moves with it: its label, and a frame's content */
+  /** an element with what moves with it: its label, the text standing in it when it is a
+   * table's cell, and a frame's content */
   const members = (element: El): El[] => {
-    const own = [element, labelOf(element)].filter(Boolean);
+    const own = [element, labelOf(element), cellTextOf(element)].filter(
+      Boolean,
+    );
     if (element.type !== "frame") {
       return own;
     }
@@ -733,6 +759,237 @@ export const applyPatch = (
     growFrames();
   };
 
+  // ---- tables -----------------------------------------------------------------------------
+
+  /**
+   * A table the patch changed is laid out again, as it was read off the canvas before the
+   * patch (`readTables`): its columns and rows are what it is made of, so a cell can't be sized
+   * or grow by itself.
+   * - A column is as wide as the patch made any of its cells (the widest, when it sized several
+   *   differently), else as it was.
+   * - A text standing in a cell is as wide as its cell leaves it, and wraps there: also one whose
+   *   words or lettering the patch changed, which was only as wide as what it said before.
+   * - A row is as tall as the patch made any of its cells, and never less than its texts need.
+   * - Columns and rows keep the gaps they had, and the texts their place in their cells.
+   * - Where the table is bigger than it was, what is beside it makes room, once.
+   * A table that lost a cell isn't one any more: it stays as the operations left it.
+   */
+  const settleTables = () => {
+    const was = new Map<string, El>(
+      input.map((element) => [element.id, element as El]),
+    );
+    const tables = new Map<number, string[][]>();
+    for (const [id, { table, row, col }] of tableCells) {
+      const grid = tables.get(table) ?? [];
+      (grid[row - 1] ??= [])[col - 1] = id;
+      tables.set(table, grid);
+    }
+    const differs = (a: number, b: number) => Math.abs(a - b) > SIZE_TOLERANCE;
+    const rewrap = (text: El, container: El | null) =>
+      redrawTextBoundingBox(text, container, scene);
+    for (const grid of tables.values()) {
+      const cells = grid.flat();
+      if (cells.some((id) => !byId(id) || !was.get(id))) {
+        continue;
+      }
+      const textOf = (id: string) => cellTextOf(byId(id));
+      const textChanged = (id: string) => {
+        const text = textOf(id);
+        const old = text && was.get(text.id);
+        return (
+          !!text &&
+          !!old &&
+          (text.originalText !== old.originalText ||
+            text.fontSize !== old.fontSize ||
+            text.fontFamily !== old.fontFamily)
+        );
+      };
+      const sized = (id: string, size: "width" | "height") =>
+        differs(byId(id)[size], was.get(id)![size]);
+      if (
+        !cells.some(
+          (id) => sized(id, "width") || sized(id, "height") || textChanged(id),
+        )
+      ) {
+        continue;
+      }
+      const before = cells.map((id) => boxOf(was.get(id)));
+      const boxBefore = (id: string) => boxOf(was.get(id));
+      const columns = grid[0].map((_, col) => grid.map((row) => row[col]));
+      const widths = columns.map((column) => {
+        const set = column.filter((id) => sized(id, "width"));
+        return set.length
+          ? Math.max(...set.map((id) => byId(id).width))
+          : boxBefore(column[0]).w;
+      });
+      // texts first: how tall a row has to be depends on how its texts wrap
+      const insets = new Map<string, { x: number; y: number }>();
+      grid.forEach((row) =>
+        row.forEach((id, col) => {
+          const text = textOf(id);
+          const old = text && was.get(text.id);
+          if (!text || !old) {
+            return;
+          }
+          const [cell, textBox] = [boxBefore(id), boxOf(old)];
+          const left = textBox.x - cell.x;
+          const refit =
+            textChanged(id) || differs(widths[col], cell.w) || undefined;
+          // a text that was only as wide as what it said has its inset on one side only
+          const inset = {
+            x: Math.max(
+              0,
+              refit
+                ? Math.min(left, cell.x + cell.w - (textBox.x + textBox.w))
+                : left,
+            ),
+            y: Math.max(0, textBox.y - cell.y),
+          };
+          insets.set(id, inset);
+          if (refit) {
+            mutate(text, {
+              width: Math.max(MIN_TEXT_WIDTH, widths[col] - 2 * inset.x),
+              autoResize: false,
+            });
+            rewrap(text, null);
+          }
+        }),
+      );
+      const heights = grid.map((row) => {
+        const set = row.filter((id) => sized(id, "height"));
+        const asked = set.length
+          ? Math.max(...set.map((id) => byId(id).height))
+          : boxBefore(row[0]).h;
+        const needed = row.map((id) => {
+          const text = textOf(id);
+          return text ? text.height + 2 * insets.get(id)!.y : 0;
+        });
+        return Math.max(asked, ...needed);
+      });
+      // from where the first cell stands now, with the gaps the table had
+      const origin = boxOf(byId(grid[0][0]));
+      const xs = [origin.x];
+      columns.slice(1).forEach((column, index) => {
+        const [previous, next] = [
+          boxBefore(columns[index][0]),
+          boxBefore(column[0]),
+        ];
+        xs.push(xs[index] + widths[index] + next.x - (previous.x + previous.w));
+      });
+      const ys = [origin.y];
+      grid.slice(1).forEach((row, index) => {
+        const [previous, next] = [boxBefore(grid[index][0]), boxBefore(row[0])];
+        ys.push(
+          ys[index] + heights[index] + next.y - (previous.y + previous.h),
+        );
+      });
+      const moved: El[] = [];
+      grid.forEach((row, r) =>
+        row.forEach((id, col) => {
+          const cell = byId(id);
+          const target = {
+            x: xs[col],
+            y: ys[r],
+            w: widths[col],
+            h: heights[r],
+          };
+          const now = boxOf(cell);
+          if (
+            differs(now.x, target.x) ||
+            differs(now.y, target.y) ||
+            differs(now.w, target.w) ||
+            differs(now.h, target.h)
+          ) {
+            mutate(cell, {
+              x: target.x,
+              y: target.y,
+              width: target.w,
+              height: target.h,
+            });
+            moved.push(cell);
+            const label = labelOf(cell);
+            if (label) {
+              rewrap(label, cell);
+            }
+          }
+          const text = textOf(id);
+          const inset = insets.get(id);
+          if (text && inset) {
+            const at = { x: target.x + inset.x, y: target.y + inset.y };
+            if (differs(text.x, at.x) || differs(text.y, at.y)) {
+              mutate(text, at);
+            }
+          }
+        }),
+      );
+      for (const cell of moved) {
+        updateBoundElements(cell, scene, { simultaneouslyUpdated: moved });
+      }
+      // where the table is bigger than it was, what is beside it makes room
+      const bounds = (boxes: Box[]) => {
+        const x = Math.min(...boxes.map((box) => box.x));
+        const y = Math.min(...boxes.map((box) => box.y));
+        return {
+          x,
+          y,
+          w: Math.max(...boxes.map((box) => box.x + box.w)) - x,
+          h: Math.max(...boxes.map((box) => box.y + box.h)) - y,
+        };
+      };
+      const [old, now] = [
+        bounds(before),
+        bounds(cells.map((id) => boxOf(byId(id)))),
+      ];
+      const own = cells.flatMap((id) => members(byId(id)));
+      const ownIds = new Set(own.map((element) => element.id));
+      const anchor = byId(grid[0][0]);
+      const others = (input as El[])
+        .filter(
+          (element) =>
+            isNode(element) &&
+            !ownIds.has(element.id) &&
+            (element.frameId ?? null) === (anchor.frameId ?? null),
+        )
+        .map(boxOf);
+      for (const side of ["below", "right"] as const) {
+        const [along, across, span, depth] =
+          side === "below"
+            ? (["x", "y", "w", "h"] as const)
+            : (["y", "x", "h", "w"] as const);
+        const grewBy = now[depth] - old[depth];
+        if (grewBy <= SIZE_TOLERANCE) {
+          continue;
+        }
+        const ended = old[across] + old[depth];
+        // the gap the table kept to what comes after it, before the patch
+        const beyond = others
+          .filter(
+            (box) =>
+              box[along] < old[along] + old[span] &&
+              old[along] < box[along] + box[span] &&
+              box[across] >= ended - SIZE_TOLERANCE,
+          )
+          .map((box) => box[across] - ended);
+        if (!beyond.length) {
+          continue;
+        }
+        const strip = {
+          ...now,
+          [across]: now[across] + old[depth],
+          [depth]: grewBy,
+        };
+        shiftAll(
+          makeRoom(
+            strip,
+            side,
+            obstaclesFor(anchor, own),
+            Math.round(Math.min(...beyond)),
+          ),
+        );
+      }
+    }
+  };
+
   // ---- rows and columns -------------------------------------------------------------------
 
   /**
@@ -800,6 +1057,7 @@ export const applyPatch = (
           !old ||
           !(isShape(element) || standsAlone(element)) ||
           laidOut.has(element.id) ||
+          tableCells.has(element.id) ||
           settled.has(element.id) ||
           !grew(element.id)
         ) {
@@ -909,6 +1167,30 @@ export const applyPatch = (
   // ---- text -------------------------------------------------------------------------------
 
   const redraw = (label: El, container: El | null) => {
+    if (
+      !container &&
+      label.type === "text" &&
+      !label.autoResize &&
+      unwrapped.has(label.id) &&
+      !cellTextIds.has(label.id)
+    ) {
+      // A text of its own that wasn't wrapped is as wide as what it says (the generator gives
+      // it that width, and no room to grow): in another font or with other words it would
+      // break in the middle of a word. It stays on its lines, where its alignment keeps it.
+      const before = boxOf(label);
+      mutate(label, { autoResize: true, text: label.originalText });
+      redrawTextBoundingBox(label, null, scene);
+      mutate(label, {
+        autoResize: false,
+        x:
+          label.textAlign === "center"
+            ? before.x + (before.w - label.width) / 2
+            : label.textAlign === "right"
+            ? before.x + before.w - label.width
+            : before.x,
+      });
+      return;
+    }
     redrawTextBoundingBox(label, container, scene);
     if (container && !isLinear(container)) {
       updateBoundElements(container, scene);
@@ -1517,7 +1799,8 @@ export const applyPatch = (
           mutate(element, { [key === "w" ? "width" : "height"]: size });
           // what it newly covers pushes what is there, as an insert would
           const grewBy = size - (key === "w" ? was.w : was.h);
-          if (grewBy > 0 && !isLinear(element)) {
+          // (a table's cell takes its column or row along: `settleTables`)
+          if (grewBy > 0 && !isLinear(element) && !tableCells.has(element.id)) {
             const obstacles = obstaclesFor(element, [element]);
             const gaps = gapsAround(was, obstacles);
             shiftAll(
@@ -2032,6 +2315,7 @@ export const applyPatch = (
   }
   spliceAll();
   relayoutTrees();
+  settleTables();
   settleLines();
   return {
     elements: [

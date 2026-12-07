@@ -227,7 +227,11 @@ export const buildView = (
           w: round(element.width),
           h: round(element.height),
           ...style(element),
-          corner: element.type !== "ellipse" && element.roundness && "round",
+          // (a radius of its own is said as the number)
+          corner:
+            element.type !== "ellipse" &&
+            element.roundness &&
+            (element.roundness.value ?? "round"),
         })}`;
         return inner ? `${open}>${inner}</${tag}>` : `${open} />`;
       }
