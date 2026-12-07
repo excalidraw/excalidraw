@@ -1,5 +1,6 @@
 import {
   DEFAULT_ELLIPSE_ARC_START,
+  getEllipseArc,
   normalizeEllipseArc,
 } from "@excalidraw/element";
 
@@ -13,9 +14,13 @@ import type {
 import type { Scene } from "@excalidraw/element";
 
 import { useAtom } from "../../editor-jotai";
-import { ARC_UNITS, arcUnitAtom } from "../../ellipseArcUnit";
+import {
+  ARC_UNITS,
+  arcUnitAtom,
+  arcUnitToRadians,
+  radiansToArcUnit,
+} from "../../ellipseArcUnit";
 import { t } from "../../i18n";
-import { setEllipseArc } from "../App.ellipseArc";
 import { arcStartIcon, arcSweepIcon } from "../icons";
 
 import DragInput from "./DragInput";
@@ -38,13 +43,6 @@ const MIN_SWEEP = 0.01;
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** an ellipse's arc, the whole ellipse being one from 12 o'clock all around */
-const getArc = (element: ExcalidrawEllipseElement) =>
-  element.arc ?? {
-    start: DEFAULT_ELLIPSE_ARC_START,
-    sweep: FULL_TURN as Radians,
-  };
-
 /**
  * The arc as the inputs show it, both in the same unit (percent of a full
  * turn, unless switched): one wedge then starts where the one before it ends,
@@ -56,76 +54,69 @@ const getArcValue = (
   property: ArcProps["property"],
   unit: ArcUnit,
 ) => {
-  const { fullTurn } = ARC_UNITS[unit];
-  const { start, sweep } = getArc(element);
+  const { start, sweep } = getEllipseArc(element);
   if (property === "arcSweep") {
-    return round((sweep / FULL_TURN) * fullTurn);
+    return round(radiansToArcUnit(sweep, unit));
   }
   const fromTop =
     (((start - DEFAULT_ELLIPSE_ARC_START) % FULL_TURN) + FULL_TURN) % FULL_TURN;
   // a start a hair short of a full turn is one at 0
-  return round((fromTop / FULL_TURN) * fullTurn) % fullTurn;
+  return round(radiansToArcUnit(fromTop, unit)) % ARC_UNITS[unit].fullTurn;
 };
 
-const createArcChangeHandler =
-  (unit: ArcUnit): DragInputCallbackType<ArcProps["property"]> =>
-  ({
-    accumulatedChange,
-    originalElements,
+const handleArcChange: DragInputCallbackType<ArcProps["property"]> = ({
+  accumulatedChange,
+  originalElements,
+  originalElementsMap,
+  shouldChangeByStepSize,
+  nextValue,
+  property,
+  scene,
+  app,
+}) => {
+  const { unit } = app.ellipseArc;
+  const { fullTurn, stepSize } = ARC_UNITS[unit];
+  const origElement = originalElements[0];
+  const latestElement =
+    origElement && scene.getNonDeletedElementsMap().get(origElement.id);
+  if (origElement?.type !== "ellipse" || latestElement?.type !== "ellipse") {
+    return;
+  }
+
+  let value =
+    nextValue ??
+    getArcValue(origElement, property, unit) + Math.round(accumulatedChange);
+  if (nextValue === undefined && shouldChangeByStepSize) {
+    value = getStepSizedValue(value, stepSize);
+  }
+  if (!Number.isFinite(value)) {
+    return;
+  }
+
+  // the property that isn't changing keeps its exact value, not the rounded
+  // one its input shows
+  const arc = getEllipseArc(origElement);
+  app.ellipseArc.setArc(
+    latestElement,
+    // the whole ellipse from 12 o'clock leaves no arc. From another start
+    // the arc stays, for a sweep of 100% not to lose the start.
+    normalizeEllipseArc(
+      property === "arcSweep"
+        ? {
+            ...arc,
+            sweep: arcUnitToRadians(
+              Math.min(Math.max(value, MIN_SWEEP), fullTurn),
+              unit,
+            ),
+          }
+        : {
+            ...arc,
+            start: (DEFAULT_ELLIPSE_ARC_START +
+              arcUnitToRadians(value, unit)) as Radians,
+          },
+    ),
     originalElementsMap,
-    shouldChangeByStepSize,
-    nextValue,
-    property,
-    scene,
-    app,
-  }) => {
-    const { fullTurn, stepSize } = ARC_UNITS[unit];
-    const origElement = originalElements[0];
-    const latestElement =
-      origElement && scene.getNonDeletedElementsMap().get(origElement.id);
-    if (origElement?.type !== "ellipse" || latestElement?.type !== "ellipse") {
-      return;
-    }
-
-    let value =
-      nextValue ??
-      getArcValue(origElement, property, unit) + Math.round(accumulatedChange);
-    if (nextValue === undefined && shouldChangeByStepSize) {
-      value = getStepSizedValue(value, stepSize);
-    }
-    if (!Number.isFinite(value)) {
-      return;
-    }
-
-    // the property that isn't changing keeps its exact value, not the rounded
-    // one its input shows
-    const arc = getArc(origElement);
-    setEllipseArc(
-      latestElement,
-      // the whole ellipse from 12 o'clock leaves no arc. From another start
-      // the arc stays, for a sweep of 100% not to lose the start.
-      normalizeEllipseArc(
-        property === "arcSweep"
-          ? {
-              ...arc,
-              sweep: ((Math.min(Math.max(value, MIN_SWEEP), fullTurn) /
-                fullTurn) *
-                FULL_TURN) as Radians,
-            }
-          : {
-              ...arc,
-              start: (DEFAULT_ELLIPSE_ARC_START +
-                (value / fullTurn) * FULL_TURN) as Radians,
-            },
-      ),
-      app,
-      originalElementsMap,
-    );
-  };
-
-const ARC_CHANGE_HANDLERS = {
-  percent: createArcChangeHandler("percent"),
-  degrees: createArcChangeHandler("degrees"),
+  );
 };
 
 /**
@@ -162,7 +153,7 @@ const Arc = ({ element, scene, appState, property }: ArcProps) => {
       // no sweep set is the whole ellipse, rather than (next to) none of it
       emptyValue={property === "arcSweep" ? fullTurn : 0}
       elements={[element]}
-      dragInputCallback={ARC_CHANGE_HANDLERS[unit]}
+      dragInputCallback={handleArcChange}
       scene={scene}
       appState={appState}
       property={property}

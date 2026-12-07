@@ -16,7 +16,6 @@ import {
   DEFAULT_TRANSFORM_HANDLE_SPACING,
   FRAME_STYLE,
   getFeatureFlag,
-  getMostReadableColor,
   invariant,
   shouldRotateWithDiscreteAngle,
   THEME,
@@ -73,8 +72,6 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
   ExcalidrawElement,
-  ExcalidrawEllipseArcElement,
-  ExcalidrawEllipseElement,
   ExcalidrawFrameLikeElement,
   ExcalidrawImageElement,
   ExcalidrawLinearElement,
@@ -86,6 +83,10 @@ import type {
 } from "@excalidraw/element/types";
 
 import { renderSnaps } from "../renderer/renderSnaps";
+import {
+  renderEllipseArcRemainder,
+  renderEllipseArcSweepLabel,
+} from "../renderer/renderEllipseArc";
 import { roundRect } from "../renderer/roundRect";
 import {
   getScrollBars,
@@ -94,8 +95,6 @@ import {
 } from "../scene/scrollbars";
 
 import { getClientColor, renderRemoteCursors } from "../clients";
-import { getEllipseArcSweepLabelPosition } from "../ellipseArcSide";
-import { ARC_UNITS } from "../ellipseArcUnit";
 import {
   getTextAutoResizeHandle,
   getTextBoxPadding,
@@ -114,7 +113,6 @@ import type {
   AppClassProperties,
   InteractiveCanvasAppState,
 } from "../types";
-import type { ArcUnit } from "../ellipseArcUnit";
 import type {
   InteractiveCanvasRenderConfig,
   InteractiveSceneRenderConfig,
@@ -945,104 +943,6 @@ type ElementSelectionBorder = {
   cy: number;
   activeEmbeddable: boolean;
   padding?: number;
-};
-
-/**
- * The rest of a selected wedge's ellipse, dashed: it shows what the wedge is
- * cut from, and why its selection box reaches as far as it does.
- */
-const renderEllipseArcRemainder = (
-  context: CanvasRenderingContext2D,
-  appState: InteractiveCanvasAppState,
-  element: ExcalidrawEllipseArcElement,
-) => {
-  const { start, sweep } = element.arc;
-  const zoom = appState.zoom.value;
-  const rx = element.width / 2;
-  const ry = element.height / 2;
-
-  // a whole number of dashes around the ellipse, so that the pattern has no
-  // seam where it wraps (Ramanujan's approximation of the perimeter)
-  const h = rx + ry > 0 ? ((rx - ry) / (rx + ry)) ** 2 : 0;
-  const perimeter =
-    Math.PI * (rx + ry) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
-  const dashCount = Math.max(1, Math.round((perimeter * zoom) / 14));
-  const dashPeriod = perimeter / dashCount;
-
-  context.save();
-  context.translate(
-    appState.scrollX + element.x + rx,
-    appState.scrollY + element.y + ry,
-  );
-  context.rotate(element.angle);
-
-  // The dashes belong to the whole ellipse and the wedge only hides its share
-  // of them. Stroking just the remainder would start the pattern at the
-  // wedge's end, and the dashes would crawl as the arc changes.
-  context.beginPath();
-  context.moveTo(0, 0);
-  context.ellipse(0, 0, rx * 2, ry * 2, 0, start + sweep, start + Math.PI * 2);
-  context.closePath();
-  context.clip();
-
-  context.lineWidth = 1 / zoom;
-  context.setLineDash([(dashPeriod * 8) / 14, (dashPeriod * 6) / 14]);
-  context.strokeStyle = getThemedColor("rgba(0, 0, 0, 0.35)", appState.theme);
-  context.beginPath();
-  context.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
-};
-
-/**
- * How much of its ellipse a wedge is, shown as its sweep is dragged (by the
- * side it ends at): in percent or degrees, as the stats panel shows it.
- */
-const renderEllipseArcSweepLabel = (
-  context: CanvasRenderingContext2D,
-  appState: InteractiveCanvasAppState,
-  element: ExcalidrawEllipseElement,
-  elementsMap: ElementsMap,
-  color: string,
-  unit: ArcUnit,
-) => {
-  const zoom = appState.zoom.value;
-  const { symbol, fullTurn } = ARC_UNITS[unit];
-  const sweep = isEllipseArcElement(element) ? element.arc.sweep : Math.PI * 2;
-  // (rounded: with its decimals, which the stats panel has, it changes with
-  // about every move of the pointer)
-  const text = `${Math.round((sweep / (Math.PI * 2)) * fullTurn)}${symbol}`;
-
-  context.save();
-  context.font = `600 ${12 / zoom}px sans-serif`;
-  const width = context.measureText(text).width + 10 / zoom;
-  const height = 18 / zoom;
-  const [x, y] = getEllipseArcSweepLabelPosition(
-    element,
-    elementsMap,
-    { width, height },
-    zoom,
-  );
-
-  context.translate(appState.scrollX, appState.scrollY);
-  context.fillStyle = color;
-  context.lineWidth = 1 / zoom;
-  roundRect(
-    context,
-    x - width / 2,
-    y - height / 2,
-    width,
-    height,
-    4 / zoom,
-    color,
-  );
-  // (dark on a selection color that white doesn't read on: the dark theme's
-  // is one, and one a host sets may be)
-  context.fillStyle = getMostReadableColor(color, ["#fff", "#1e1e1e"]);
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(text, x, y);
-  context.restore();
 };
 
 const renderSelectionBorder = (

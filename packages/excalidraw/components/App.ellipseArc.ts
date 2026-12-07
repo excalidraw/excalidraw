@@ -28,7 +28,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { editorJotaiStore } from "../editor-jotai";
-import { ARC_UNITS, arcUnitAtom } from "../ellipseArcUnit";
+import { ARC_UNITS, arcUnitAtom, arcUnitToRadians } from "../ellipseArcUnit";
 import {
   getEllipseArcAngleAt,
   getEllipseArcSideAt,
@@ -39,7 +39,6 @@ import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 
 import type { EllipseArcSide } from "../ellipseArcSide";
 import type { ArcUnit } from "../ellipseArcUnit";
-import type { AppClassProperties } from "../types";
 import type App from "./App";
 
 const FULL_TURN = Math.PI * 2;
@@ -81,66 +80,6 @@ const withoutLabelGrowth = <T extends ExcalidrawEllipseElement>(
 };
 
 /**
- * Sets an ellipse's arc, and has what's attached to the ellipse follow: its
- * label, and the arrows bound to it.
- *
- * The arrows do from where they were bound as the change began (which
- * `originalElementsMap` has them at), for them to be back there when a drag
- * returns to where it started.
- */
-export const setEllipseArc = (
-  element: NonDeleted<ExcalidrawEllipseElement>,
-  arc: EllipseArc | null,
-  app: Pick<AppClassProperties, "scene" | "state" | "renderEnvironment">,
-  originalElementsMap: ElementsMap,
-) => {
-  const { scene } = app;
-  const { width, height } = withoutLabelGrowth(element, originalElementsMap);
-  scene.mutateElement(element, { arc, width, height });
-
-  // a wedge's label follows the middle of its arc, and is back inside once
-  // the ellipse is whole
-  const elementsMap = scene.getNonDeletedElementsMap();
-  const boundText = getBoundTextElement(element, elementsMap);
-  if (boundText) {
-    redrawTextBoundingBox(boundText, element, scene, app.renderEnvironment);
-  }
-  if (element.width !== width || element.height !== height) {
-    const grown = labelGrowth.get(originalElementsMap) ?? new Map();
-    grown.set(element.id, {
-      from: { width, height },
-      to: { width: element.width, height: element.height },
-    });
-    labelGrowth.set(originalElementsMap, grown);
-  } else {
-    labelGrowth.get(originalElementsMap)?.delete(element.id);
-  }
-
-  // arrows bound to a part of the outline that's now gone move to what's
-  // drawn
-  for (const { id } of element.boundElements ?? []) {
-    const arrow = elementsMap.get(id);
-    const original = originalElementsMap.get(id);
-    if (isArrowElement(arrow) && isArrowElement(original)) {
-      // (only the ends bound to this ellipse: the other may have changed
-      // meanwhile, for a reason of its own)
-      for (const end of ["startBinding", "endBinding"] as const) {
-        if (
-          arrow[end]?.elementId === element.id &&
-          original[end]?.elementId === element.id
-        ) {
-          scene.mutateElement(arrow, { [end]: original[end] });
-        }
-      }
-    }
-  }
-  reanchorBindingsToOutline(element, scene, app.state.zoom, true);
-  updateBindings(element, scene, app.state, {
-    renderEnvironment: app.renderEnvironment,
-  });
-};
-
-/**
  * Dragging the sides of a selected wedge: the one it ends at sets its sweep,
  * and the one it starts at turns it around its ellipse.
  */
@@ -164,6 +103,66 @@ export class AppEllipseArc {
   public get unit(): ArcUnit {
     return editorJotaiStore.get(arcUnitAtom);
   }
+
+  /**
+   * Sets an ellipse's arc, and has what's attached to the ellipse follow: its
+   * label, and the arrows bound to it.
+   *
+   * The arrows do from where they were bound as the change began (which
+   * `originalElementsMap` has them at), for them to be back there when a drag
+   * returns to where it started.
+   */
+  public setArc = (
+    element: NonDeleted<ExcalidrawEllipseElement>,
+    arc: EllipseArc | null,
+    originalElementsMap: ElementsMap,
+  ) => {
+    const { app } = this;
+    const { scene } = app;
+    const { width, height } = withoutLabelGrowth(element, originalElementsMap);
+    scene.mutateElement(element, { arc, width, height });
+
+    // a wedge's label follows the middle of its arc, and is back inside once
+    // the ellipse is whole
+    const elementsMap = scene.getNonDeletedElementsMap();
+    const boundText = getBoundTextElement(element, elementsMap);
+    if (boundText) {
+      redrawTextBoundingBox(boundText, element, scene, app.renderEnvironment);
+    }
+    if (element.width !== width || element.height !== height) {
+      const grown = labelGrowth.get(originalElementsMap) ?? new Map();
+      grown.set(element.id, {
+        from: { width, height },
+        to: { width: element.width, height: element.height },
+      });
+      labelGrowth.set(originalElementsMap, grown);
+    } else {
+      labelGrowth.get(originalElementsMap)?.delete(element.id);
+    }
+
+    // arrows bound to a part of the outline that's now gone move to what's
+    // drawn
+    for (const { id } of element.boundElements ?? []) {
+      const arrow = elementsMap.get(id);
+      const original = originalElementsMap.get(id);
+      if (isArrowElement(arrow) && isArrowElement(original)) {
+        // (only the ends bound to this ellipse: the other may have changed
+        // meanwhile, for a reason of its own)
+        for (const end of ["startBinding", "endBinding"] as const) {
+          if (
+            arrow[end]?.elementId === element.id &&
+            original[end]?.elementId === element.id
+          ) {
+            scene.mutateElement(arrow, { [end]: original[end] });
+          }
+        }
+      }
+    }
+    reanchorBindingsToOutline(element, scene, app.state.zoom, true);
+    updateBindings(element, scene, app.state, {
+      renderEnvironment: app.renderEnvironment,
+    });
+  };
 
   /**
    * The side of the selected wedge that's dragged from the point, if any, of
@@ -307,12 +306,14 @@ export class AppEllipseArc {
 
       // (in steps of what the stats panel's inputs are stepped by: 5%, or 15°
       // when they're set to degrees)
-      const { stepSize, fullTurn } = ARC_UNITS[this.unit];
-      const snapStep = (stepSize / fullTurn) * FULL_TURN;
+      const snapStep = arcUnitToRadians(
+        ARC_UNITS[this.unit].stepSize,
+        this.unit,
+      );
       const snap = (value: number) =>
         event.shiftKey ? Math.round(value / snapStep) * snapStep : value;
 
-      setEllipseArc(
+      this.setArc(
         latestElement,
         normalizeEllipseArc(
           side === "end"
@@ -332,7 +333,6 @@ export class AppEllipseArc {
                 sweep: arc.sweep,
               },
         ),
-        app,
         originalElementsMap,
       );
       // (the side has turned)

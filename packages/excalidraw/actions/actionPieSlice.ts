@@ -1,7 +1,4 @@
-import {
-  DEFAULT_ELLIPSE_ARC_START,
-  isEllipseArcElement,
-} from "@excalidraw/element";
+import { getEllipseArc, isEllipseArcElement } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -11,7 +8,6 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { setEllipseArc } from "../components/App.ellipseArc";
 import { arcSweepIcon } from "../components/icons";
 
 import { register } from "./register";
@@ -52,14 +48,13 @@ export const actionConvertToPieSlice = register({
     getSelectedWholeEllipses(appState, app).length > 0,
   perform(elements, appState, _, app) {
     for (const ellipse of getSelectedWholeEllipses(appState, app)) {
-      setEllipseArc(
+      app.ellipseArc.setArc(
         ellipse,
         {
           // (a whole ellipse may have one from when it was a slice before)
-          start: ellipse.arc?.start ?? DEFAULT_ELLIPSE_ARC_START,
+          start: getEllipseArc(ellipse).start,
           sweep: PIE_SLICE_SWEEP,
         },
-        app,
         new Map(),
       );
     }

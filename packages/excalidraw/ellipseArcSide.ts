@@ -8,14 +8,9 @@ import {
   type Radians,
 } from "@excalidraw/math";
 
-import {
-  getElementBounds,
-  isEllipseArcElement,
-  isPointInElement,
-} from "@excalidraw/element";
+import { getEllipseArcPoint } from "@excalidraw/element";
 
 import type {
-  ElementsMap,
   ExcalidrawEllipseArcElement,
   ExcalidrawEllipseElement,
 } from "@excalidraw/element/types";
@@ -38,26 +33,14 @@ const RESIZE_CURSORS = ["ew", "nwse", "ns", "nesw"];
 export type EllipseArcSide = "start" | "end";
 
 /** a wedge's sides, each from the ellipse's centre to the ellipse */
-const getEllipseArcSides = (element: ExcalidrawEllipseArcElement) => {
-  const rx = element.width / 2;
-  const ry = element.height / 2;
-  const center = pointFrom<GlobalPoint>(element.x + rx, element.y + ry);
-  const pointAt = (angle: number) =>
-    pointRotateRads(
-      pointFrom<GlobalPoint>(
-        center[0] + rx * Math.cos(angle),
-        center[1] + ry * Math.sin(angle),
-      ),
-      center,
-      element.angle,
-    );
-
-  return {
-    center,
-    start: pointAt(element.arc.start),
-    end: pointAt(element.arc.start + element.arc.sweep),
-  };
-};
+const getEllipseArcSides = (element: ExcalidrawEllipseArcElement) => ({
+  center: pointFrom<GlobalPoint>(
+    element.x + element.width / 2,
+    element.y + element.height / 2,
+  ),
+  start: getEllipseArcPoint(element, element.arc.start),
+  end: getEllipseArcPoint(element, element.arc.start + element.arc.sweep),
+});
 
 /**
  * Whether the wedge's sides are too close to each other, on screen, for the
@@ -157,123 +140,6 @@ export const getEllipseArcSideCursor = (
         RESIZE_CURSORS.length
     ]
   }-resize`;
-};
-
-// how far off the wedge's outline its sweep's label is, in it or by its side
-const SWEEP_LABEL_MARGIN = 4;
-// How far along the wedge's centre line the label is, and along the side it's
-// next to otherwise. (It's at the one place in the wedge or not in it at all:
-// moving it to where a thinner wedge still has room has it jump about as the
-// sweep is dragged.)
-const SWEEP_LABEL_RATIO = 0.6;
-// how much the label's being off that place along the side counts, next to
-// its reaching out of the ellipse's box (which the label is kept in)
-const SWEEP_LABEL_PLACE_WEIGHT = 0.03;
-
-/**
- * Where the label of an ellipse's sweep is centred, as the sweep is dragged:
- * in the wedge if it fits there, and otherwise next to the dragged side (the
- * one the wedge ends at), outside of the wedge, where the rest of the ellipse
- * would be.
- */
-export const getEllipseArcSweepLabelPosition = (
-  element: ExcalidrawEllipseElement,
-  elementsMap: ElementsMap,
-  size: Readonly<{ width: number; height: number }>,
-  zoomValue: number,
-): GlobalPoint => {
-  if (!isEllipseArcElement(element)) {
-    // all of the ellipse
-    return pointFrom<GlobalPoint>(
-      element.x + element.width / 2,
-      element.y + element.height / 2,
-    );
-  }
-
-  const margin = SWEEP_LABEL_MARGIN / zoomValue;
-  const { center, end } = getEllipseArcSides(element);
-  const along = (to: GlobalPoint, ratio: number) =>
-    pointFrom<GlobalPoint>(
-      center[0] + (to[0] - center[0]) * ratio,
-      center[1] + (to[1] - center[1]) * ratio,
-    );
-
-  const rx = element.width / 2;
-  const ry = element.height / 2;
-  const middleAngle = element.arc.start + element.arc.sweep / 2;
-  const middle = pointRotateRads(
-    pointFrom<GlobalPoint>(
-      center[0] + rx * Math.cos(middleAngle),
-      center[1] + ry * Math.sin(middleAngle),
-    ),
-    center,
-    element.angle,
-  );
-  const [insideX, insideY] = along(middle, SWEEP_LABEL_RATIO);
-  const fits = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].every(([horizontal, vertical]) =>
-    isPointInElement(
-      pointFrom<GlobalPoint>(
-        insideX + horizontal * (size.width / 2 + margin),
-        insideY + vertical * (size.height / 2 + margin),
-      ),
-      element,
-      elementsMap,
-    ),
-  );
-  if (fits) {
-    return pointFrom<GlobalPoint>(insideX, insideY);
-  }
-
-  // across the side, on from the wedge (the way a larger sweep takes it)
-  const sideLength = pointDistance(center, end) || 1;
-  const acrossX = -(end[1] - center[1]) / sideLength;
-  const acrossY = (end[0] - center[0]) / sideLength;
-  const distance =
-    margin +
-    (Math.abs(acrossX) * size.width) / 2 +
-    (Math.abs(acrossY) * size.height) / 2;
-  const offset = [acrossX * distance, acrossY * distance];
-
-  // As far along the side as in the wedge, unless the label reaches out of
-  // the ellipse's box there, which it does on a small ellipse: it's further
-  // in or out along the side then, as far as that helps.
-  //
-  // (It's weighed up rather than ruled, for the label not to jump as the
-  // side is dragged: leaving the box counts for much more than leaving the
-  // place along the side, but the latter counts too, which settles where the
-  // label is when nowhere along the side has all of it in the box.)
-  const bounds = getElementBounds(element, elementsMap);
-  const cost = (ratio: number) =>
-    [size.width, size.height].reduce((sum, extent, axis) => {
-      const at =
-        center[axis] + (end[axis] - center[axis]) * ratio + offset[axis];
-      const outOfBox = Math.max(
-        0,
-        bounds[axis] + extent / 2 - at,
-        at - (bounds[axis + 2] - extent / 2),
-      );
-      return sum + outOfBox ** 2;
-    }, SWEEP_LABEL_PLACE_WEIGHT * (sideLength * (ratio - SWEEP_LABEL_RATIO)) ** 2);
-
-  // (the cost has one lowest point along the side: it's convex)
-  let from = 0;
-  let to = 1;
-  for (let step = 0; step < 40; step++) {
-    const third = (to - from) / 3;
-    if (cost(from + third) < cost(to - third)) {
-      to -= third;
-    } else {
-      from += third;
-    }
-  }
-  const [x, y] = along(end, (from + to) / 2);
-
-  return pointFrom<GlobalPoint>(x + offset[0], y + offset[1]);
 };
 
 /**

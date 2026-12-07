@@ -1,3 +1,5 @@
+import type { Radians } from "@excalidraw/math";
+
 import { atom } from "./editor-jotai";
 
 /**
@@ -19,3 +21,12 @@ export const ARC_UNITS = {
 export type ArcUnit = keyof typeof ARC_UNITS;
 
 export const arcUnitAtom = atom<ArcUnit>("percent");
+
+const FULL_TURN = Math.PI * 2;
+
+/** an angle of an arc (a sweep, or a start as counted on from another) in the unit */
+export const radiansToArcUnit = (radians: number, unit: ArcUnit) =>
+  (radians / FULL_TURN) * ARC_UNITS[unit].fullTurn;
+
+export const arcUnitToRadians = (value: number, unit: ArcUnit) =>
+  ((value / ARC_UNITS[unit].fullTurn) * FULL_TURN) as Radians;

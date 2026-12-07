@@ -16,9 +16,9 @@ import type {
 
 import { actionFlipHorizontal } from "../actions/actionFlip";
 import { editorJotaiStore } from "../editor-jotai";
-import { getEllipseArcSweepLabelPosition } from "../ellipseArcSide";
 import { arcUnitAtom } from "../ellipseArcUnit";
 import { Excalidraw } from "../index";
+import { getEllipseArcSweepLabelPosition } from "../renderer/renderEllipseArc";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";

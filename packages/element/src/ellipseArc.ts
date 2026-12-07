@@ -1,6 +1,11 @@
-import type { Radians } from "@excalidraw/math";
+import {
+  pointFrom,
+  pointRotateRads,
+  type GlobalPoint,
+  type Radians,
+} from "@excalidraw/math";
 
-import type { EllipseArc } from "./types";
+import type { EllipseArc, ExcalidrawEllipseElement } from "./types";
 
 const FULL_TURN = Math.PI * 2;
 // a sweep this close to a full turn would draw as a slit in the ellipse
@@ -11,6 +16,38 @@ const TOLERANCE = 1e-6;
  * sweep runs as a pie chart's or a clock's does.
  */
 export const DEFAULT_ELLIPSE_ARC_START = ((Math.PI * 3) / 2) as Radians;
+
+/**
+ * The arc that an ellipse draws: all of the ellipse, from the default start,
+ * when it has none set.
+ */
+export const getEllipseArc = (element: ExcalidrawEllipseElement): EllipseArc =>
+  element.arc ?? {
+    start: DEFAULT_ELLIPSE_ARC_START,
+    sweep: FULL_TURN as Radians,
+  };
+
+/**
+ * The point of an ellipse at an angle of its arc (as the arc's angles are:
+ * see `EllipseArc`), where the element's rotation has it.
+ */
+export const getEllipseArcPoint = (
+  element: ExcalidrawEllipseElement,
+  angle: number,
+): GlobalPoint => {
+  const rx = element.width / 2;
+  const ry = element.height / 2;
+  const center = pointFrom<GlobalPoint>(element.x + rx, element.y + ry);
+
+  return pointRotateRads(
+    pointFrom<GlobalPoint>(
+      center[0] + rx * Math.cos(angle),
+      center[1] + ry * Math.sin(angle),
+    ),
+    center,
+    element.angle,
+  );
+};
 
 /** whether the arc leaves some of its ellipse out, making it a wedge */
 export const isPartialEllipseArc = (
