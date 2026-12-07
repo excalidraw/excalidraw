@@ -411,6 +411,7 @@ function CommandPaletteInner({
         actionManager.actions.minimap,
         actionManager.actions.objectsSnapMode,
         actionManager.actions.showHints,
+        actionManager.actions.showCollaboratorCursors,
         actionManager.actions.toggleShortcuts,
         actionManager.actions.selectAll,
         actionManager.actions.toggleElementLock,
