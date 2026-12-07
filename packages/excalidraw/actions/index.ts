@@ -70,6 +70,12 @@ export {
 export { actionFlipHorizontal, actionFlipVertical } from "./actionFlip";
 
 export {
+  actionTextToUpperCase,
+  actionTextToLowerCase,
+  actionTextToTitleCase,
+} from "./actionTextCase";
+
+export {
   actionCopy,
   actionCut,
   actionCopyAsPng,
