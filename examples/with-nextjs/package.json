@@ -3,12 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build:packages": "pnpm --dir ../../ build:packages",
-    "build:workspace": "pnpm build:packages && pnpm copy:assets",
+    "build:packages": "node init && pnpm --dir ../../ build:packages",
+    "build:workspace": "node init && pnpm build:packages && pnpm copy:assets",
     "copy:assets": "cp -r ../../packages/excalidraw/dist/prod/fonts ./public",
-    "dev": "pnpm build:workspace && next dev -p 3005",
-    "build": "pnpm build:workspace && next build",
-    "start": "next start -p 3006",
+    "dev": "node init && pnpm build:workspace && next dev -p 3005",
+    "build": "node init && pnpm build:workspace && next build",
+    "start": "node init && next start -p 3006",
     "lint": "next lint"
   },
   "dependencies": {

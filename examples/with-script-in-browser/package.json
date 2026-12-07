@@ -14,10 +14,10 @@
     "vite": "5.4.21"
   },
   "scripts": {
-    "start": "vite",
-    "build": "vite build",
+    "start": "node init && vite",
+    "build": "node init && vite build",
     "preview": "vite preview --port 5002",
-    "build:preview": "pnpm build && pnpm preview",
-    "build:packages": "pnpm --dir ../../ build:packages"
+    "build:preview": "node init && pnpm build && pnpm preview",
+    "build:packages": "node init && pnpm --dir ../../ build:packages"
   }
 }
