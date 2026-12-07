@@ -40,6 +40,8 @@ import type {
 import { getSelectionStateForElements } from "../components/App.selection";
 import { getSelectedElements } from "../scene";
 
+import { frameToolIcon } from "../components/icons";
+
 import { register } from "./register";
 
 import type { ActionResult } from "./types";
@@ -59,6 +61,7 @@ const isSingleFrameSelected = (
 export const actionSelectAllElementsInFrame = register({
   name: "selectAllElementsInFrame",
   label: "labels.selectAllElementsInFrame",
+  icon: frameToolIcon,
   trackEvent: { category: "canvas" },
   perform: (elements, appState, _, app) => {
     const selectedElement =
@@ -96,6 +99,7 @@ export const actionSelectAllElementsInFrame = register({
 export const actionRemoveAllElementsFromFrame = register({
   name: "removeAllElementsFromFrame",
   label: "labels.removeAllElementsFromFrame",
+  icon: frameToolIcon,
   trackEvent: { category: "history" },
   perform: (elements, appState, _, app) => {
     const selectedElement =
