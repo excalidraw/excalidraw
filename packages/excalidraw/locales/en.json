@@ -120,6 +120,7 @@
     "minimap": "Minimap",
     "zoom": "Zoom",
     "addToLibrary": "Add to library",
+    "addSelectionToLibrary": "Add selection to library",
     "removeFromLibrary": "Remove from library",
     "libraryLoadingMessage": "Loading library…",
     "libraries": "Browse libraries",
@@ -186,6 +187,7 @@
     "zoomToFitViewport": "Zoom to fit in viewport",
     "zoomToFitSelection": "Zoom to fit selection",
     "zoomToFit": "Zoom to fit all elements",
+    "zoomToFitEnlarge": "Zoom to fit all elements (enlarge)",
     "installPWA": "Install Excalidraw locally (PWA)",
     "autoResize": "Enable text auto-resizing",
     "toggleAutoResize": "Toggle text auto-resizing",
@@ -539,6 +541,7 @@
     "header": "Export image",
     "label": {
       "withBackground": "Background",
+      "yourDisplay": "your display",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
       "embedScene": "Embed scene",
@@ -546,7 +549,8 @@
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
+      "scaleMatchesDisplay": "Matches your display scaling ({{percent}}%), so it looks like your canvas at 100% zoom."
     },
     "title": {
       "exportToPng": "Export to PNG",
@@ -749,9 +753,19 @@
       "old": "old"
     },
     "sceneFonts": "In this scene",
+    "favoriteFonts": "Favorites",
     "availableFonts": "Available fonts",
+    "loadMore": "Browse more fonts",
+    "loadingMore": "Loading…",
+    "searchForMore": "Use search for more",
+    "addToFavorites": "Drag to favorite",
+    "removeFromFavorites": "Remove favorite",
+    "searchResults": "Search results",
+    "moreResults": "+{{count}} more, keep typing to narrow",
+    "didYouMean": "Did you mean…",
     "empty": "No fonts found",
-    "topPicksTip": "Tip: drag any font onto your top picks to pin it",
+    "searching": "Searching…",
+    "topPicksTip": "Drag a font to pin",
     "resetTopPicks": "Reset to default top picks"
   },
   "userList": {

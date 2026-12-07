@@ -13,6 +13,7 @@ execFileSync('holm',['app','identity','generate',out],{stdio:'inherit'});
 await cp(path.join(repo,'LICENSE'),path.join(out,'web','EXCALIDRAW-LICENSE.txt'));
 const notes=['Excalidraw — original work by Excalidraw and contributors. Community-maintained Holm adapter; not Excalidraw+.','https://github.com/excalidraw/excalidraw','See EXCALIDRAW-LICENSE.txt. Font metadata and notices:'];
 for(const d of await readdir(path.join(repo,'packages/excalidraw/fonts'),{withFileTypes:true}))if(d.isDirectory()){try{const text=await readFile(path.join(repo,'packages/excalidraw/fonts',d.name,'index.ts'),'utf8');for(const m of text.matchAll(/\/\*[\s\S]*?\*\//g))if(/license|copyright/i.test(m[0]))notes.push(d.name+'\n'+m[0]);}catch(e){if(e.code!=='ENOENT')throw e;}}
+await cp(path.join(repo,'packages/sloppy/LICENSE'),path.join(out,'web','SLOPPY-LICENSE.txt'));
 await writeFile(path.join(out,'web/NOTICES.txt'),notes.join('\n\n'));
 await addSocialCard(path.join(out,'web'),process.env.HOLM_PUBLIC_ORIGIN);
 const webRoot=path.join(out,'web');

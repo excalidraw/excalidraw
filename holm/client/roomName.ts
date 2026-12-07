@@ -1,6 +1,6 @@
 // Fetch per room entry: a prior tab, account or bfcache entry is not proof of
 // the current identity. Only a positively identified guest may persist an alias.
-export async function roomNameSuggestion(guestName: string | null, signal: AbortSignal) {
+export async function roomNameSuggestion(guestName: string | null, signal: AbortSignal, randomName: () => Promise<string>) {
   let identity: "guest" | "member" | "unknown" = "unknown";
   let name = "";
   try {
@@ -22,6 +22,6 @@ export async function roomNameSuggestion(guestName: string | null, signal: Abort
   }
   signal.throwIfAborted();
   if (identity !== "member" && typeof guestName === "string") name = guestName;
-  if (!name.trim()) name = (await import("@excalidraw/random-username")).getRandomUsername();
+  if (!name.trim()) name = await randomName();
   return { name, confirm: identity === "member", persist: identity === "guest" };
 }

@@ -4,11 +4,11 @@ Run [Excalidraw](https://github.com/excalidraw/excalidraw) on your own Holm node
 
 ## Self-hosting on Holm
 
-From the repository root, use Yarn Classic 1.22.22, Node.js with Fetch and Web Crypto (tested with Node 26), and the Holm CLI:
+From the repository root, use the pnpm version pinned in `package.json`, Node.js 22.13 or later, and the Holm CLI:
 
 ```sh
-yarn install --frozen-lockfile
-yarn build:holm
+pnpm install --frozen-lockfile
+pnpm build:holm
 holm app validate dist/holm --spec-v1
 ```
 
@@ -41,7 +41,7 @@ An installation holds **32 rooms and read-only snapshots combined**, with up to 
 
 ## Development and verification
 
-The [build script](build.mjs) and [Vite config](vite.config.mts) package the upstream editor with the Holm [client](client/) and [API](api/). From the repository root, run `yarn test:holm` for the adapter’s Node tests. To preview the built editor without a node:
+The [build script](build.mjs) and [Vite config](vite.config.mts) package the upstream editor with the Holm [client](client/) and [API](api/). From the repository root, run `pnpm test:holm` for the adapter’s Node tests. To preview the built editor without a node:
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/holm/web

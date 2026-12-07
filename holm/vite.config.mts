@@ -5,7 +5,7 @@ import {licenseNotices} from './licenses.mjs';
 import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
 const here=path.dirname(fileURLToPath(import.meta.url));const repo=path.dirname(here);
-const aliases=['common','element','math','utils','fractional-indexing','laser-pointer'].map(n=>({find:`@excalidraw/${n}`,replacement:path.join(repo,'packages',n,'src')}));
+const aliases=['common','element','history','sloppy','math','utils','fractional-indexing','laser-pointer'].map(n=>({find:`@excalidraw/${n}`,replacement:path.join(repo,'packages',n,'src')}));
 export default defineConfig({root:path.join(here,'web'),envDir:false,publicDir:false,plugins:[{
  name:'holm-providers',enforce:'pre',resolveId(id,importer){
   if(importer?.endsWith('/excalidraw-app/data/firebase.ts')&&id==='./firebaseSDK')return path.join(here,'client/storage.js');

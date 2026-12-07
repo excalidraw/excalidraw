@@ -7,6 +7,8 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
+import type { RoughCanvas } from "@excalidraw/sloppy";
+
 import { isRenderThrottlingEnabled } from "../../reactUtils";
 import { renderStaticScene, cancelStaticSceneThrottle } from "../../renderer/staticScene";
 import { hasActiveRemoteInk, visibleRemoteInk } from "../../renderer/remoteInk";
@@ -16,7 +18,6 @@ import type {
   StaticCanvasRenderConfig,
 } from "../../scene/types";
 import type { AppState, StaticCanvasAppState } from "../../types";
-import type { RoughCanvas } from "roughjs/bin/canvas";
 
 type StaticCanvasProps = {
   canvas: HTMLCanvasElement;

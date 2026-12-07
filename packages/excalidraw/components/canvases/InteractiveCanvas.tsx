@@ -7,14 +7,6 @@ import {
 } from "@excalidraw/common";
 
 import type {
-  InteractiveCanvasRenderConfig,
-  InteractiveSceneRenderAnimationState,
-  InteractiveSceneRenderConfig,
-  RenderableElementsMap,
-  RenderInteractiveSceneCallback,
-} from "@excalidraw/excalidraw/scene/types";
-
-import type {
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
@@ -25,6 +17,14 @@ import { renderInteractiveScene } from "../../renderer/interactiveScene";
 
 import { RemoteCursorPlayback } from '../../renderer/remoteCursorPlayback';
 import { AnimationController } from "../../renderer/animation";
+
+import type {
+  InteractiveCanvasRenderConfig,
+  InteractiveSceneRenderAnimationState,
+  InteractiveSceneRenderConfig,
+  RenderableElementsMap,
+  RenderInteractiveSceneCallback,
+} from "../../scene/types";
 
 import type {
   AppClassProperties,
