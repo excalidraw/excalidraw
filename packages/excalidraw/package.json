@@ -119,7 +119,7 @@
   "homepage": "https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw",
   "scripts": {
     "gen:types": "rimraf types && tsc",
-    "build:esm": "rimraf dist && node ../../scripts/buildPackage.js && pnpm gen:types",
+    "build:esm": "node init && rimraf dist && node ../../scripts/buildPackage.js && pnpm gen:types",
     "prepublishOnly": "node ../../scripts/ensure-pnpm-publish.js"
   },
   "peerDependencies": {

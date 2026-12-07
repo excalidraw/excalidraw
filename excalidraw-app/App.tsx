@@ -1328,8 +1328,22 @@ const ExcalidrawWrapper = () => {
 const ExcalidrawApp = () => {
   const isCloudExportWindow =
     window.location.pathname === APP_ROUTES.excalidrawPlusExport;
+  const isTopLevelWindow = window.self === window.top;
+  const hasRedirectedTo404 = useRef(false);
+
+  useEffect(() => {
+    if (
+      isCloudExportWindow &&
+      isTopLevelWindow &&
+      !hasRedirectedTo404.current
+    ) {
+      hasRedirectedTo404.current = true;
+      window.location.replace("/404");
+    }
+  }, [isCloudExportWindow, isTopLevelWindow, hasRedirectedTo404]);
+
   if (isCloudExportWindow) {
-    return <ExcalidrawPlusIframeExport />;
+    return isTopLevelWindow ? null : <ExcalidrawPlusIframeExport />;
   }
 
   return (
