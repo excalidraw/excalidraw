@@ -169,6 +169,7 @@
       "breakPolygon": "Break polygon",
       "convertToPolygon": "Convert to polygon"
     },
+    "convertToPieSlice": "Convert to pie slice",
     "elementLock": {
       "lock": "Lock",
       "unlock": "Unlock",

@@ -249,6 +249,48 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         },
         "viewMode": false,
       },
+      {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M12 12v-8a8 8 0 1 1 -8 8z"
+            />
+          </g>
+        </svg>,
+        "keywords": [
+          "arc",
+          "wedge",
+          "sector",
+          "chart",
+          "partial",
+          "circle",
+          "ellipse",
+        ],
+        "label": "labels.convertToPieSlice",
+        "name": "convertToPieSlice",
+        "perform": [Function],
+        "predicate": [Function],
+        "trackEvent": {
+          "category": "element",
+        },
+        "viewMode": false,
+      },
       "separator",
       {
         "icon": <svg
@@ -5261,6 +5303,48 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         },
         "viewMode": false,
       },
+      {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M12 12v-8a8 8 0 1 1 -8 8z"
+            />
+          </g>
+        </svg>,
+        "keywords": [
+          "arc",
+          "wedge",
+          "sector",
+          "chart",
+          "partial",
+          "circle",
+          "ellipse",
+        ],
+        "label": "labels.convertToPieSlice",
+        "name": "convertToPieSlice",
+        "perform": [Function],
+        "predicate": [Function],
+        "trackEvent": {
+          "category": "element",
+        },
+        "viewMode": false,
+      },
       "separator",
       {
         "icon": <svg
@@ -6635,6 +6719,48 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "predicate": [Function],
         "trackEvent": {
           "category": "menu",
+        },
+        "viewMode": false,
+      },
+      {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M12 12v-8a8 8 0 1 1 -8 8z"
+            />
+          </g>
+        </svg>,
+        "keywords": [
+          "arc",
+          "wedge",
+          "sector",
+          "chart",
+          "partial",
+          "circle",
+          "ellipse",
+        ],
+        "label": "labels.convertToPieSlice",
+        "name": "convertToPieSlice",
+        "perform": [Function],
+        "predicate": [Function],
+        "trackEvent": {
+          "category": "element",
         },
         "viewMode": false,
       },
@@ -8847,6 +8973,48 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
         "viewMode": false,
       },
+      {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M12 12v-8a8 8 0 1 1 -8 8z"
+            />
+          </g>
+        </svg>,
+        "keywords": [
+          "arc",
+          "wedge",
+          "sector",
+          "chart",
+          "partial",
+          "circle",
+          "ellipse",
+        ],
+        "label": "labels.convertToPieSlice",
+        "name": "convertToPieSlice",
+        "perform": [Function],
+        "predicate": [Function],
+        "trackEvent": {
+          "category": "element",
+        },
+        "viewMode": false,
+      },
       "separator",
       {
         "icon": <svg
@@ -9991,6 +10159,48 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "predicate": [Function],
         "trackEvent": {
           "category": "menu",
+        },
+        "viewMode": false,
+      },
+      {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M12 12v-8a8 8 0 1 1 -8 8z"
+            />
+          </g>
+        </svg>,
+        "keywords": [
+          "arc",
+          "wedge",
+          "sector",
+          "chart",
+          "partial",
+          "circle",
+          "ellipse",
+        ],
+        "label": "labels.convertToPieSlice",
+        "name": "convertToPieSlice",
+        "perform": [Function],
+        "predicate": [Function],
+        "trackEvent": {
+          "category": "element",
         },
         "viewMode": false,
       },
