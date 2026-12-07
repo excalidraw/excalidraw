@@ -22,6 +22,24 @@ const laserPointerCursorDataURL_darkMode = `data:${
   `${laserPointerCursorSVG_tag}${laserPointerCursorBackgroundSVG}${laserPointerCursorIconSVG}</svg>`,
 )}`;
 
+// Custom high-contrast crosshair for the Draw (freedraw) tool so it does not
+// fall back to OS-native `crosshair` (which can render with a white fill or
+// thin outline that blends into a white canvas, especially with tablet pens).
+const createFreedrawCursorDataURL = (theme: AppState["theme"]) => {
+  const isDarkTheme = theme === THEME.DARK;
+  const strokeColor = isDarkTheme ? "#fff" : "#1b1b1f";
+  const outlineColor = isDarkTheme ? "#1b1b1f" : "#fff";
+
+  return `data:${MIME_TYPES.svg},${encodeURIComponent(
+    `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg"><path stroke="${outlineColor}" stroke-width="4" stroke-linecap="butt" d="M12 3v18M3 12h18"/><path stroke="${strokeColor}" stroke-width="2" stroke-linecap="butt" d="M12 4v16M4 12h16"/></svg>`,
+  )}`;
+};
+
+const freedrawCursorDataURL_lightMode = createFreedrawCursorDataURL(
+  THEME.LIGHT,
+);
+const freedrawCursorDataURL_darkMode = createFreedrawCursorDataURL(THEME.DARK);
+
 const createBucketFillCursorDataURL = (color: string) => {
   const paths = bucketFillIconSvgPaths
     .map(
@@ -103,7 +121,8 @@ export class AppCursor {
     const theme =
       activeTool.type === "eraser" ||
       activeTool.type === "laser" ||
-      activeTool.type === "bucketfill"
+      activeTool.type === "bucketfill" ||
+      activeTool.type === "freedraw"
         ? this.app.state.theme
         : undefined;
 
@@ -130,6 +149,12 @@ export class AppCursor {
       this.set(CURSOR_TYPE.GRAB);
     } else if (isEraserActive({ activeTool })) {
       this.applyEraser();
+    } else if (activeTool.type === "freedraw") {
+      const url =
+        theme === THEME.DARK
+          ? freedrawCursorDataURL_darkMode
+          : freedrawCursorDataURL_lightMode;
+      this.set(`url(${url}) 12 12, ${CURSOR_TYPE.CROSSHAIR}`);
     } else if (activeTool.type === "autoshape") {
       this.set(CURSOR_TYPE.CROSSHAIR);
     } else if (activeTool.type === "bucketfill") {

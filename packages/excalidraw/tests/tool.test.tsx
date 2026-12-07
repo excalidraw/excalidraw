@@ -1,7 +1,13 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { CURSOR_TYPE, resolvablePromise } from "@excalidraw/common";
+import {
+  CURSOR_TYPE,
+  KEYS,
+  POINTER_BUTTON,
+  THEME,
+  resolvablePromise,
+} from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
@@ -10,7 +16,7 @@ import { findShapeByKey } from "../components/Tools";
 import { updateActiveTool } from "../appState";
 
 import { API } from "./helpers/api";
-import { Pointer } from "./helpers/ui";
+import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { act, fireEvent, render } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 
@@ -383,5 +389,176 @@ describe("toolbar", () => {
     expect(badge("text")).toBe("T");
     expect(badge("stickynote")).toBe("N");
     expect(badge("eraser")).toBe("E");
+  });
+});
+
+describe("freedraw (Draw) tool cursor", () => {
+  const h = window.h;
+  const mouse = new Pointer("mouse");
+  const pen = new Pointer("pen");
+
+  beforeEach(async () => {
+    mouse.reset();
+    pen.reset();
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("uses a high-contrast custom crosshair SVG cursor in light mode instead of raw OS crosshair", () => {
+    UI.clickTool("freedraw");
+
+    const cursor = GlobalTestState.interactiveCanvas.style.cursor;
+    expect(cursor).toMatch(/^url\(data:image\/svg\+xml,/);
+    expect(cursor).toMatch(/\) 12 12, crosshair$/);
+    expect(cursor).not.toBe(CURSOR_TYPE.CROSSHAIR);
+
+    const decodedSVG = decodeURIComponent(cursor);
+    expect(decodedSVG).toContain('stroke="#fff"');
+    expect(decodedSVG).toContain('stroke="#1b1b1f"');
+    // Outer contrast halo must be drawn underneath the dark foreground stroke
+    expect(decodedSVG.indexOf('stroke="#fff"')).toBeLessThan(
+      decodedSVG.indexOf('stroke="#1b1b1f"'),
+    );
+  });
+
+  it("updates to an inverted high-contrast SVG crosshair cursor in dark mode", () => {
+    UI.clickTool("freedraw");
+    const lightCursor = GlobalTestState.interactiveCanvas.style.cursor;
+
+    act(() => {
+      API.setAppState({ theme: THEME.DARK });
+    });
+
+    const darkCursor = GlobalTestState.interactiveCanvas.style.cursor;
+    expect(darkCursor).not.toBe(lightCursor);
+    expect(darkCursor).toMatch(/^url\(data:image\/svg\+xml,/);
+    expect(darkCursor).toMatch(/\) 12 12, crosshair$/);
+
+    const decodedSVG = decodeURIComponent(darkCursor);
+    expect(decodedSVG.indexOf('stroke="#1b1b1f"')).toBeLessThan(
+      decodedSVG.indexOf('stroke="#fff"'),
+    );
+  });
+
+  it("preserves the visible Draw cursor and drawing behavior with simulated pen input", () => {
+    const drawButton = GlobalTestState.renderResult.getByToolName("freedraw");
+    fireEvent.pointerDown(drawButton, { pointerType: "pen" });
+    fireEvent.click(drawButton);
+
+    expect(h.state.activeTool.type).toBe("freedraw");
+    expect(h.state.penMode).toBe(true);
+
+    const expectedCursor = GlobalTestState.interactiveCanvas.style.cursor;
+    expect(expectedCursor).toMatch(/^url\(data:image\/svg\+xml,/);
+
+    pen.moveTo(20, 20);
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(expectedCursor);
+
+    pen.downAt(20, 20);
+    pen.moveTo(60, 60);
+    pen.upAt(60, 60);
+
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0].type).toBe("freedraw");
+    expect(h.state.activeTool.type).toBe("freedraw");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(expectedCursor);
+  });
+
+  it("does not reapply an unchanged freedraw cursor on pointer move (no flicker)", () => {
+    UI.clickTool("freedraw");
+    const cursorSetterSpy = vi.spyOn(
+      GlobalTestState.interactiveCanvas.style,
+      "cursor",
+      "set",
+    );
+
+    mouse.moveTo(40, 40);
+    mouse.moveTo(80, 80);
+    h.app.cursor.applyForTool();
+
+    expect(cursorSetterSpy).not.toHaveBeenCalled();
+  });
+
+  it("leaves other tools' cursors unaffected and clears on Escape", () => {
+    UI.clickTool("rectangle");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
+      CURSOR_TYPE.CROSSHAIR,
+    );
+
+    UI.clickTool("hand");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
+      CURSOR_TYPE.GRAB,
+    );
+
+    UI.clickTool("freedraw");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toMatch(
+      /^url\(data:image\/svg\+xml,/,
+    );
+
+    Keyboard.keyPress(KEYS.ESCAPE);
+    expect(h.state.activeTool.type).toBe("selection");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe("");
+  });
+
+  it("restores the freedraw cursor after using a stylus hardware eraser button", () => {
+    UI.clickTool("freedraw");
+    const freedrawCursor = GlobalTestState.interactiveCanvas.style.cursor;
+    expect(freedrawCursor).toMatch(/^url\(data:image\/svg\+xml,/);
+
+    fireEvent.pointerDown(GlobalTestState.interactiveCanvas, {
+      pointerType: "pen",
+      button: POINTER_BUTTON.ERASER,
+      clientX: 30,
+      clientY: 30,
+    });
+    expect(h.state.activeTool.type).toBe("eraser");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).not.toBe(
+      freedrawCursor,
+    );
+
+    fireEvent.pointerUp(window, {
+      pointerType: "pen",
+      button: POINTER_BUTTON.ERASER,
+      clientX: 30,
+      clientY: 30,
+    });
+    expect(h.state.activeTool.type).toBe("freedraw");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(freedrawCursor);
+  });
+
+  it("keeps view-mode grab cursor when theme changes while freedraw is active", () => {
+    UI.clickTool("freedraw");
+    act(() => {
+      API.setAppState({ viewModeEnabled: true });
+    });
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
+      CURSOR_TYPE.GRAB,
+    );
+
+    act(() => {
+      API.setAppState({ theme: THEME.DARK });
+    });
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
+      CURSOR_TYPE.GRAB,
+    );
+  });
+
+  it("applies the freedraw cursor when restored via initialData", async () => {
+    await render(
+      <Excalidraw
+        initialData={{
+          appState: {
+            activeTool: updateActiveTool(h.state, { type: "freedraw" }),
+          },
+        }}
+      />,
+    );
+    expect(h.state.activeTool.type).toBe("freedraw");
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toMatch(
+      /^url\(data:image\/svg\+xml,/,
+    );
   });
 });

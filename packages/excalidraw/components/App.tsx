@@ -4348,10 +4348,14 @@ class App extends React.Component<AppProps, AppState> {
       });
     }
     if (
-      this.state.activeTool.type === "eraser" &&
-      prevState.theme !== this.state.theme
+      (prevState.activeTool.type !== this.state.activeTool.type ||
+        ((this.state.activeTool.type === "eraser" ||
+          this.state.activeTool.type === "freedraw") &&
+          prevState.theme !== this.state.theme)) &&
+      !this.pan.isSpaceHeld() &&
+      !this.pan.isActive()
     ) {
-      this.cursor.applyForTool();
+      this.cursor.reset();
     }
     if (
       this.state.activeTool.type === "bucketfill" &&
