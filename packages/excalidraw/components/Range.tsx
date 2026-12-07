@@ -1,11 +1,11 @@
-import React from "react";
+import React, { useRef } from "react";
 
 import "./Range.scss";
 
 export type RangeProps = {
   label: React.ReactNode;
   value: number;
-  onChange: (value: number) => void;
+  onChange: (value: number, isFinal: boolean) => void;
   min?: number;
   max?: number;
   step?: number;
@@ -26,6 +26,16 @@ export const Range = ({
   testId,
 }: RangeProps) => {
   const progress = (value - min) / (max - min || 1);
+  const isDragging = useRef(false);
+  const lastDragValue = useRef<number | null>(null);
+
+  const finishDrag = () => {
+    if (isDragging.current && lastDragValue.current !== null) {
+      onChange(lastDragValue.current, true);
+    }
+    isDragging.current = false;
+    lastDragValue.current = null;
+  };
 
   return (
     <label className="control-label">
@@ -44,8 +54,17 @@ export const Range = ({
           min={min}
           max={max}
           step={step}
+          onPointerDown={() => {
+            isDragging.current = true;
+          }}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
           onChange={(event) => {
-            onChange(+event.target.value);
+            const nextValue = +event.target.value;
+            if (isDragging.current) {
+              lastDragValue.current = nextValue;
+            }
+            onChange(nextValue, !isDragging.current);
           }}
           value={value}
           className="range-input"
