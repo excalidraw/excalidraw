@@ -36,13 +36,8 @@ import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../tests/helpers/ui";
 import { getTextEditor, updateTextEditor } from "../tests/queries/dom";
-import {
-  GlobalTestState,
-  act,
-  render,
-  screen,
-  unmountComponent,
-} from "../tests/test-utils";
+import { act, render, screen, unmountComponent } from "../tests/test-utils";
+import { GlobalTestState } from "../tests/testState";
 import {
   fireEvent,
   waitFor,
@@ -1796,6 +1791,29 @@ describe("textWysiwyg", () => {
       // Clearing text to simulate height decrease
       expect(() => updateTextEditor(editor, "")).not.toThrow();
 
+      expect(diamond.height).toBe(70);
+    });
+
+    it("should shrink a bound-text container using a custom font", async () => {
+      API.setAppState({ currentItemFontFamily: "provider:Custom" });
+      const diamond = API.createElement({
+        type: "diamond",
+        x: 10,
+        y: 20,
+        width: 90,
+        height: 75,
+      });
+      API.setElements([diamond]);
+      API.setSelectedElements([diamond]);
+      Keyboard.keyPress(KEYS.ENTER);
+
+      const editor = await getTextEditor();
+      const value = new Array(1000).fill("1").join("\n");
+
+      fireEvent.input(editor, { target: { value } });
+      expect(diamond.height).toBe(50020);
+
+      updateTextEditor(editor, "");
       expect(diamond.height).toBe(70);
     });
 

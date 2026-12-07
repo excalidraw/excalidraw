@@ -111,6 +111,40 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.selectAllElementsInFrame",
         "name": "selectAllElementsInFrame",
         "perform": [Function],
@@ -120,6 +154,40 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.removeAllElementsFromFrame",
         "name": "removeAllElementsFromFrame",
         "perform": [Function],
@@ -179,7 +247,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -286,6 +354,32 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <React.Fragment>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"
+            />
+            <path
+              d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"
+            />
+          </React.Fragment>
+        </svg>,
         "keywords": [
           "text",
           "clipboard",
@@ -445,6 +539,52 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth="1.25"
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <path
+              d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <line
+              x1="3"
+              x2="3"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="12"
+              x2="12"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="21"
+              x2="21"
+              y1="6"
+              y2="19"
+            />
+          </g>
+        </svg>,
         "label": "labels.addToLibrary",
         "name": "addToLibrary",
         "perform": [Function],
@@ -4983,6 +5123,40 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.selectAllElementsInFrame",
         "name": "selectAllElementsInFrame",
         "perform": [Function],
@@ -4992,6 +5166,40 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.removeAllElementsFromFrame",
         "name": "removeAllElementsFromFrame",
         "perform": [Function],
@@ -5051,7 +5259,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -5158,6 +5366,32 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <React.Fragment>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"
+            />
+            <path
+              d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"
+            />
+          </React.Fragment>
+        </svg>,
         "keywords": [
           "text",
           "clipboard",
@@ -5317,6 +5551,52 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth="1.25"
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <path
+              d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <line
+              x1="3"
+              x2="3"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="12"
+              x2="12"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="21"
+              x2="21"
+              y1="6"
+              y2="19"
+            />
+          </g>
+        </svg>,
         "label": "labels.addToLibrary",
         "name": "addToLibrary",
         "perform": [Function],
@@ -6220,6 +6500,40 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.selectAllElementsInFrame",
         "name": "selectAllElementsInFrame",
         "perform": [Function],
@@ -6229,6 +6543,40 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.removeAllElementsFromFrame",
         "name": "removeAllElementsFromFrame",
         "perform": [Function],
@@ -6288,7 +6636,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -6395,6 +6743,32 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <React.Fragment>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"
+            />
+            <path
+              d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"
+            />
+          </React.Fragment>
+        </svg>,
         "keywords": [
           "text",
           "clipboard",
@@ -6554,6 +6928,52 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth="1.25"
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <path
+              d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <line
+              x1="3"
+              x2="3"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="12"
+              x2="12"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="21"
+              x2="21"
+              y1="6"
+              y2="19"
+            />
+          </g>
+        </svg>,
         "label": "labels.addToLibrary",
         "name": "addToLibrary",
         "perform": [Function],
@@ -7535,6 +7955,32 @@ exports[`contextMenu element > shows context menu for canvas > [end of test] app
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <React.Fragment>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"
+            />
+            <path
+              d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"
+            />
+          </React.Fragment>
+        </svg>,
         "keywords": [
           "text",
           "clipboard",
@@ -8263,6 +8709,40 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.selectAllElementsInFrame",
         "name": "selectAllElementsInFrame",
         "perform": [Function],
@@ -8272,6 +8752,40 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.removeAllElementsFromFrame",
         "name": "removeAllElementsFromFrame",
         "perform": [Function],
@@ -8331,7 +8845,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -8438,6 +8952,32 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <React.Fragment>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"
+            />
+            <path
+              d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"
+            />
+          </React.Fragment>
+        </svg>,
         "keywords": [
           "text",
           "clipboard",
@@ -8597,6 +9137,52 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth="1.25"
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <path
+              d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <line
+              x1="3"
+              x2="3"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="12"
+              x2="12"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="21"
+              x2="21"
+              y1="6"
+              y2="19"
+            />
+          </g>
+        </svg>,
         "label": "labels.addToLibrary",
         "name": "addToLibrary",
         "perform": [Function],
@@ -9270,6 +9856,40 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.selectAllElementsInFrame",
         "name": "selectAllElementsInFrame",
         "perform": [Function],
@@ -9279,6 +9899,40 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth={"1.50000"}
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M4 7l16 0"
+            />
+            <path
+              d="M4 17l16 0"
+            />
+            <path
+              d="M7 4l0 16"
+            />
+            <path
+              d="M17 4l0 16"
+            />
+          </g>
+        </svg>,
         "label": "labels.removeAllElementsFromFrame",
         "name": "removeAllElementsFromFrame",
         "perform": [Function],
@@ -9338,7 +9992,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         "trackEvent": {
           "category": "menu",
         },
-        "viewMode": true,
+        "viewMode": false,
       },
       "separator",
       {
@@ -9445,6 +10099,32 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <React.Fragment>
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"
+            />
+            <path
+              d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"
+            />
+          </React.Fragment>
+        </svg>,
         "keywords": [
           "text",
           "clipboard",
@@ -9604,6 +10284,52 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
       },
       "separator",
       {
+        "icon": <svg
+          aria-hidden="true"
+          className=""
+          fill="none"
+          focusable="false"
+          role="img"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <g
+            strokeWidth="1.25"
+          >
+            <path
+              d="M0 0h24v24H0z"
+              fill="none"
+              stroke="none"
+            />
+            <path
+              d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <path
+              d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"
+            />
+            <line
+              x1="3"
+              x2="3"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="12"
+              x2="12"
+              y1="6"
+              y2="19"
+            />
+            <line
+              x1="21"
+              x2="21"
+              y1="6"
+              y2="19"
+            />
+          </g>
+        </svg>,
         "label": "labels.addToLibrary",
         "name": "addToLibrary",
         "perform": [Function],

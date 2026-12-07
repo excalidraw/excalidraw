@@ -8,9 +8,9 @@ import { updateFrameMembershipOfSelectedElements } from "@excalidraw/element";
 
 import { distributeElements } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
-
 import { getSelectedElementsByGroup } from "@excalidraw/element";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -74,7 +74,9 @@ const distributeSelectedElements = (
 export const distributeHorizontally = register({
   name: "distributeHorizontally",
   label: "labels.distributeHorizontally",
+  icon: DistributeHorizontallyIcon,
   trackEvent: { category: "element" },
+  predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
     return {
       appState,
@@ -105,7 +107,9 @@ export const distributeHorizontally = register({
 export const distributeVertically = register({
   name: "distributeVertically",
   label: "labels.distributeVertically",
+  icon: DistributeVerticallyIcon,
   trackEvent: { category: "element" },
+  predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
     return {
       appState,
