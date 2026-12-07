@@ -6,6 +6,7 @@ import {
   createUserAgentDescriptor,
   deriveStylesPanelMode,
   type EditorInterface,
+  type StylesPanelMode,
 } from "@excalidraw/common";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
@@ -80,8 +81,18 @@ export const useAppProps = () => useContext(AppPropsContext);
 export const useEditorInterface = () =>
   useContext<EditorInterface>(EditorInterfaceContext);
 
-export const useStylesPanelMode = () =>
-  deriveStylesPanelMode(useEditorInterface());
+/**
+ * The mode the styles panel's controls render in, where it isn't the editor
+ * interface's: a host's `<StylesPanel />` is always the full panel.
+ */
+export const StylesPanelModeContext =
+  React.createContext<StylesPanelMode | null>(null);
+
+export const useStylesPanelMode = (): StylesPanelMode => {
+  const mode = useContext(StylesPanelModeContext);
+  const editorInterface = useEditorInterface();
+  return mode ?? deriveStylesPanelMode(editorInterface);
+};
 
 export const useExcalidrawContainer = () =>
   useContext(ExcalidrawContainerContext);
@@ -104,6 +115,7 @@ export const useExcalidrawActionManager = () =>
 export const useExcalidrawAPI = () => useContext(ExcalidrawAPIContext);
 
 EditorInterfaceContext.displayName = "EditorInterfaceContext";
+StylesPanelModeContext.displayName = "StylesPanelModeContext";
 ExcalidrawContainerContext.displayName = "ExcalidrawContainerContext";
 ExcalidrawElementsContext.displayName = "ExcalidrawElementsContext";
 ExcalidrawAppStateContext.displayName = "ExcalidrawAppStateContext";

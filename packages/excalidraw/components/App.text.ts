@@ -144,13 +144,13 @@ export class AppText {
 
   /**
    * The side panels, besides the sidebar, that a typed or pasted text is
-   * kept clear of: the stats panel, and the full styles panel (desktop),
-   * which shows next to a text while it's edited, and once it's pasted and
-   * selected.
+   * kept clear of: the stats panel, and the full styles panel (desktop,
+   * unless removed with `ui.disabled.stylesPanel`), which shows next to a
+   * text while it's edited, and once it's pasted and selected.
    */
   public getTextSidePanels = (): ViewportUIName[] =>
     this.dependencies.getStylesPanelMode() === "full" &&
-    this.app.isDefaultUIEnabled() &&
+    this.app.isUIControlEnabled("stylesPanel") &&
     !this.app.state.zenModeEnabled
       ? ["stats", "stylesPanel"]
       : ["stats"];

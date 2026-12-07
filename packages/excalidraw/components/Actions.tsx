@@ -740,12 +740,15 @@ export const MobileShapeActions = ({
   renderAction,
   app,
   setAppState,
+  stylesPanelUIEnabled,
 }: {
   appState: UIAppState;
   elementsMap: NonDeletedElementsMap | NonDeletedSceneElementsMap;
   renderAction: ActionManager["renderAction"];
   app: AppClassProperties;
   setAppState: React.Component<any, AppState>["setState"];
+  /** false leaves only undo and redo (see `ui.disabled.stylesPanel`) */
+  stylesPanelUIEnabled: boolean;
 }) => {
   const targetElements = getTargetElements(elementsMap, appState);
   const predicates = getShapeActionPredicates(
@@ -799,69 +802,73 @@ export const MobileShapeActions = ({
           flex: 1,
         }}
       >
-        {predicates.strokeColor && (
-          <div className={clsx("compact-action-item")}>
-            {renderAction("changeStrokeColor")}
-          </div>
-        )}
-        {/* Background Color (the bucket fill variant excludes `transparent`) */}
-        {predicates.backgroundColor && (
-          <div className="compact-action-item">
-            {renderAction(
-              appState.activeTool.type === "bucketfill"
-                ? "changeBucketFillBackgroundColor"
-                : "changeBackgroundColor",
-            )}
-          </div>
-        )}
-        <CombinedShapeProperties
-          appState={appState}
-          renderAction={renderAction}
-          setAppState={setAppState}
-          predicates={predicates}
-          container={container}
-        />
-        {/* Combined Arrow Properties */}
-        <CombinedArrowProperties
-          appState={appState}
-          renderAction={renderAction}
-          setAppState={setAppState}
-          targetElements={targetElements}
-          predicates={predicates}
-          container={container}
-          app={app}
-        />
-        {/* Linear Editor */}
-        <LinearEditorAction
-          renderAction={renderAction}
-          predicates={predicates}
-        />
-        {/* Text Properties */}
-        {predicates.text && (
+        {stylesPanelUIEnabled && (
           <>
-            <div className="compact-action-item">
-              {renderAction("changeFontFamily")}
-            </div>
-            <CombinedTextProperties
+            {predicates.strokeColor && (
+              <div className={clsx("compact-action-item")}>
+                {renderAction("changeStrokeColor")}
+              </div>
+            )}
+            {/* Background Color (the bucket fill variant excludes `transparent`) */}
+            {predicates.backgroundColor && (
+              <div className="compact-action-item">
+                {renderAction(
+                  appState.activeTool.type === "bucketfill"
+                    ? "changeBucketFillBackgroundColor"
+                    : "changeBackgroundColor",
+                )}
+              </div>
+            )}
+            <CombinedShapeProperties
               appState={appState}
               renderAction={renderAction}
               setAppState={setAppState}
               predicates={predicates}
               container={container}
             />
+            {/* Combined Arrow Properties */}
+            <CombinedArrowProperties
+              appState={appState}
+              renderAction={renderAction}
+              setAppState={setAppState}
+              targetElements={targetElements}
+              predicates={predicates}
+              container={container}
+              app={app}
+            />
+            {/* Linear Editor */}
+            <LinearEditorAction
+              renderAction={renderAction}
+              predicates={predicates}
+            />
+            {/* Text Properties */}
+            {predicates.text && (
+              <>
+                <div className="compact-action-item">
+                  {renderAction("changeFontFamily")}
+                </div>
+                <CombinedTextProperties
+                  appState={appState}
+                  renderAction={renderAction}
+                  setAppState={setAppState}
+                  predicates={predicates}
+                  container={container}
+                />
+              </>
+            )}
+
+            {/* Combined Other Actions */}
+            <CombinedExtraActions
+              appState={appState}
+              renderAction={renderAction}
+              predicates={predicates}
+              setAppState={setAppState}
+              container={container}
+              showDuplicate={!showDuplicateOutside}
+              showDelete={!showDeleteOutside}
+            />
           </>
         )}
-
-        {/* Combined Other Actions */}
-        <CombinedExtraActions
-          appState={appState}
-          renderAction={renderAction}
-          predicates={predicates}
-          setAppState={setAppState}
-          container={container}
-          showDuplicate={!showDuplicateOutside}
-          showDelete={!showDeleteOutside}
-        />
       </div>
       <div
         style={{
@@ -872,12 +879,12 @@ export const MobileShapeActions = ({
       >
         <div className="compact-action-item">{renderAction("undo")}</div>
         <div className="compact-action-item">{renderAction("redo")}</div>
-        {showDuplicateOutside && (
+        {stylesPanelUIEnabled && showDuplicateOutside && (
           <div className="compact-action-item">
             {renderAction("duplicateSelection")}
           </div>
         )}
-        {showDeleteOutside && (
+        {stylesPanelUIEnabled && showDeleteOutside && (
           <div className="compact-action-item">
             {renderAction("deleteSelectedElements")}
           </div>

@@ -528,6 +528,20 @@ export class AppViewport {
     );
   };
 
+  /**
+   * Whether room is kept for the surface while it's hidden (see
+   * `ViewportOffsetsOptions.reserve`): not on phones, where it never covers
+   * the canvas, nor for a styles panel removed with
+   * `ui.disabled.stylesPanel`.
+   */
+  private isReserved = (
+    name: keyof NonNullable<ViewportOffsetsOptions["reserve"]>,
+    opts: Pick<ViewportOffsetsOptions, "reserve"> | undefined,
+  ) =>
+    !!opts?.reserve?.[name] &&
+    this.app.editorInterface.formFactor !== "phone" &&
+    (name !== "stylesPanel" || this.app.isUIControlEnabled("stylesPanel"));
+
   private querySideUI = (container: HTMLElement, name: ViewportUIName) =>
     container.querySelector<HTMLElement>(
       `[data-viewport-ui="side"][data-viewport-ui-name="${name}"]`,
@@ -578,11 +592,7 @@ export class AppViewport {
         if (footprint.offset > 0) {
           this.uiLastMeasured.set(name, footprint);
         }
-      } else if (
-        name !== "stats" &&
-        opts?.reserve?.[name] &&
-        this.app.editorInterface.formFactor !== "phone"
-      ) {
+      } else if (name !== "stats" && this.isReserved(name, opts)) {
         footprint = this.getReservedSide(name);
       }
       if (footprint) {
@@ -684,12 +694,10 @@ export class AppViewport {
       }
     }
 
-    if (opts?.reserve && this.app.editorInterface.formFactor !== "phone") {
-      for (const name of ["stylesPanel", "sidebar"] as const) {
-        if (opts.reserve[name] && !renderedSurfaces.has(name)) {
-          const { side, offset } = this.getReservedSide(name);
-          measuredOffsets[side] = Math.max(measuredOffsets[side], offset);
-        }
+    for (const name of ["stylesPanel", "sidebar"] as const) {
+      if (this.isReserved(name, opts) && !renderedSurfaces.has(name)) {
+        const { side, offset } = this.getReservedSide(name);
+        measuredOffsets[side] = Math.max(measuredOffsets[side], offset);
       }
     }
 

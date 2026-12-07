@@ -75,10 +75,7 @@ import {
   toggleLinePolygonState,
 } from "@excalidraw/element";
 
-import {
-  deriveStylesPanelMode,
-  isFontMetadataAvailable,
-} from "@excalidraw/common";
+import { isFontMetadataAvailable } from "@excalidraw/common";
 
 import {
   CaptureUpdateAction,
@@ -109,6 +106,7 @@ import type {
 import type { ElementUpdate, Scene } from "@excalidraw/element";
 
 import { trackEvent } from "../analytics";
+import { useStylesPanelMode } from "../components/App.context";
 import { RadioSelection } from "../components/RadioSelection";
 import { IconButton } from "../components/IconButton";
 import { ColorPicker } from "../components/ColorPicker/ColorPicker";
@@ -188,8 +186,9 @@ import type { AppClassProperties, AppState, Primitive } from "../types";
 
 const FONT_SIZE_RELATIVE_INCREASE_STEP = 0.1;
 
-const getStylesPanelInfo = (app: AppClassProperties) => {
-  const stylesPanelMode = deriveStylesPanelMode(app.editorInterface);
+/** For panel components: the mode of the styles panel they render in. */
+const useStylesPanelInfo = () => {
+  const stylesPanelMode = useStylesPanelMode();
   return {
     stylesPanelMode,
     isCompact: stylesPanelMode !== "full",
@@ -415,7 +414,7 @@ export const actionChangeStrokeColor = register<
     };
   },
   PanelComponent: ({ elements, appState, updateData, app }) => {
-    const { stylesPanelMode } = getStylesPanelInfo(app);
+    const { stylesPanelMode } = useStylesPanelInfo();
     const target = resolveColorTarget(appState, elements, "strokeColor");
     // a note has no stroke: its "stroke" is the ink of its text and footer
     const label =
@@ -528,7 +527,7 @@ export const actionChangeBackgroundColor = register<
     };
   },
   PanelComponent: ({ elements, appState, updateData, app }) => {
-    const { stylesPanelMode } = getStylesPanelInfo(app);
+    const { stylesPanelMode } = useStylesPanelInfo();
     const target = resolveColorTarget(appState, elements, "backgroundColor");
     // while editing a note's label the picker shows and sets the note's fill
     const elementsMap = app.scene.getNonDeletedElementsMap();
@@ -583,7 +582,7 @@ export const actionChangeBucketFillBackgroundColor = register<
     };
   },
   PanelComponent: ({ elements, appState, updateData, app }) => {
-    const { stylesPanelMode } = getStylesPanelInfo(app);
+    const { stylesPanelMode } = useStylesPanelInfo();
 
     return (
       <>
@@ -1028,7 +1027,7 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
       );
     },
     PanelComponent: ({ elements, appState, updateData, app, data }) => {
-      const { isCompact } = getStylesPanelInfo(app);
+      const { isCompact } = useStylesPanelInfo();
 
       return (
         <fieldset>
@@ -1589,7 +1588,7 @@ export const actionChangeFontFamily = register<{
     const pendingRefreshRef = useRef(false);
     /** a hover preview is applied to the scene, and not taken back yet */
     const isPreviewAppliedRef = useRef(false);
-    const { stylesPanelMode } = getStylesPanelInfo(app);
+    const { stylesPanelMode, isCompact } = useStylesPanelInfo();
 
     const refreshCachedElements = useCallback(
       (activeHoveredFontFamily?: FontFamily | null) => {
@@ -1882,10 +1881,7 @@ export const actionChangeFontFamily = register<{
               setBatchedData(getResetData());
 
               // Refocus text editor when font picker closes if we were editing text
-              if (
-                getStylesPanelInfo(app).isCompact &&
-                app.state.editingTextElement
-              ) {
+              if (isCompact && app.state.editingTextElement) {
                 restoreCaretPosition(null, app.ownerDocument); // Just refocus without saved position
               }
             }
@@ -1933,7 +1929,7 @@ export const actionChangeTextAlign = register<TextAlign>({
   },
   PanelComponent: ({ elements, appState, updateData, app, data }) => {
     const elementsMap = app.scene.getNonDeletedElementsMap();
-    const { isCompact } = getStylesPanelInfo(app);
+    const { isCompact } = useStylesPanelInfo();
 
     return (
       <fieldset>
@@ -2034,7 +2030,7 @@ export const actionChangeVerticalAlign = register<VerticalAlign>({
     };
   },
   PanelComponent: ({ elements, appState, updateData, app, data }) => {
-    const { isCompact } = getStylesPanelInfo(app);
+    const { isCompact } = useStylesPanelInfo();
     return (
       <fieldset>
         <div className="buttonList">

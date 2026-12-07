@@ -878,6 +878,16 @@ export type UIConfig =
          * @default false
          */
         minimap?: boolean;
+        /**
+         * The styles panel (the properties and actions of the selected
+         * elements, or of the active drawing tool): the side panel, and on
+         * phones its controls in the bottom bar (undo and redo stay). The
+         * canvas no longer keeps room for it. Render your own with
+         * `<StylesPanel />`.
+         *
+         * @default false
+         */
+        stylesPanel?: boolean;
       };
     };
 
@@ -1666,7 +1676,8 @@ export type ViewportOffsetsOptions = {
    * they're hidden, so the resulting offsets don't shift when they
    * (dis)appear. Uses the surface's last-measured footprint, falling back
    * to an approximate default if it hasn't been rendered yet. Ignored on
-   * phones (where these surfaces never occlude the canvas).
+   * phones (where these surfaces never occlude the canvas), and for a styles
+   * panel removed with `ui.disabled.stylesPanel`.
    */
   reserve?: {
     /** styles panel (rendered when a tool or selection is active) */

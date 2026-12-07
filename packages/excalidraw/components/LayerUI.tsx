@@ -121,6 +121,7 @@ interface LayerUIProps {
   defaultUIEnabled: boolean;
   zoomUIEnabled: boolean;
   scrollBackToContentUIEnabled: boolean;
+  stylesPanelUIEnabled: boolean;
   isCollaborating: boolean;
   generateLinkForSelection?: AppProps["generateLinkForSelection"];
   currentUserControls?: ExcalidrawProps["currentUserControls"];
@@ -183,6 +184,7 @@ const LayerUI = ({
   defaultUIEnabled,
   zoomUIEnabled,
   scrollBackToContentUIEnabled,
+  stylesPanelUIEnabled,
   isCollaborating,
   generateLinkForSelection,
   currentUserControls,
@@ -368,8 +370,10 @@ const LayerUI = ({
    *   bottom-left  bottom-center  bottom-right
    */
   const renderUIRegions = () => {
-    const shouldRenderSelectedShapeActions =
+    const hasSelectedShapeActions =
       defaultUIEnabled && showSelectedShapeActions(appState, elements);
+    const shouldRenderSelectedShapeActions =
+      hasSelectedShapeActions && stylesPanelUIEnabled;
 
     const shouldShowStats =
       defaultUIEnabled &&
@@ -444,7 +448,7 @@ const LayerUI = ({
                   // drawing tool or elements are selected
                   ...(isCompactStylesPanel &&
                   !appState.viewModeEnabled &&
-                  shouldRenderSelectedShapeActions
+                  hasSelectedShapeActions
                     ? [
                         editorItem(
                           "pen-mode",
@@ -940,6 +944,7 @@ const LayerUI = ({
           renderWelcomeScreen={renderWelcomeScreen}
           defaultUIEnabled={defaultUIEnabled}
           scrollBackToContentUIEnabled={scrollBackToContentUIEnabled}
+          stylesPanelUIEnabled={stylesPanelUIEnabled}
         />
       )}
       {editorInterface.formFactor !== "phone" && (

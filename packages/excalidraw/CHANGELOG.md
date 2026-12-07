@@ -13,6 +13,17 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### `<StylesPanel />`: render the styles panel in your own layout (2026-12-07)
+
+- New `<StylesPanel />` component: the styles panel (the properties and actions of the selected elements, or of the active drawing tool) for a host to render where it wants, as a child of `<Excalidraw>`. With `container` it renders into that element outside the editor, bringing the editor's styles and theme along (`container={null}` renders nothing, for an element that isn't there yet); without it, in place, which must be inside the editor (e.g. in a `<Sidebar>`). It's always the full panel, whatever the editor's own would be (compact on tablets, a bottom bar on phones), fills the width it's given and scrolls within the height it's given. It renders nothing when there's nothing to style, so its container is then `:empty`.
+- New `ui={{ disabled: { stylesPanel: true } }}`: removes the editor's own styles panel, on phones its controls in the bottom bar (undo and redo stay). The canvas then no longer keeps room for it when fitting the viewport or placing text, and `reserve.stylesPanel` in viewport offsets is ignored.
+
+```tsx
+<Excalidraw ui={{ disabled: { stylesPanel: true } }}>
+  <StylesPanel container={panelElement} />
+</Excalidraw>
+```
+
 ### rough.js vendored as `@excalidraw/sloppy` (2026-12-03)
 
 Breaking for TypeScript users of `@excalidraw/element` who pass their own rough.js objects in. Rendering is unchanged.
