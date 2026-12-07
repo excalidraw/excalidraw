@@ -1,5 +1,7 @@
 import { createStore, del, entries, get, set } from "idb-keyval";
 
+import { getResultSkeletons } from "./types";
+
 import type { TTAChat, TTAChatSummary, TTAMessage, TTAStorage } from "./types";
 
 const isChat = (value: unknown): value is TTAChat =>
@@ -21,12 +23,13 @@ export const summarizeChat = ({
       message.role === "assistant" &&
       !message.superseded &&
       message.status.kind === "done" &&
-      message.result?.skeletons.length
+      getResultSkeletons(message.result).length
     ) {
+      const skeletons = getResultSkeletons(message.result);
       latest = {
         messageId: message.id,
-        elementCount: message.result.skeletons.length,
-        skeletons: message.result.skeletons,
+        elementCount: skeletons.length,
+        skeletons,
       };
     }
   }

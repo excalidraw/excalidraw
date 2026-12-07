@@ -2,8 +2,16 @@ import { isDevEnv, randomId } from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
+import { buildEditContext } from "../edit/editContext";
+
+import { applyEdit, revertEdit } from "../edit/sceneEdit";
+
 import { TTAChatWriter, chatFields } from "./chatWriter";
-import { TTA_MAX_DATA_CHARS, TTA_MAX_DATA_ITEMS } from "./types";
+import {
+  TTA_MAX_DATA_CHARS,
+  TTA_MAX_DATA_ITEMS,
+  getResultSkeletons,
+} from "./types";
 import { toCanvasContext } from "./context";
 import { errorFromException, ttaError } from "./errors";
 import {
@@ -21,17 +29,20 @@ import {
 } from "./draft";
 
 import type { AppClassProperties } from "../../types";
+import type { PatchOp } from "../edit/patch";
 import type {
   TTAAssistantMessage,
   TTAChat,
   TTAChatSummary,
   TTAData,
+  TTADrawingResult,
+  TTAEditContext,
   TTAError,
   TTAGenerateRequest,
   TTAMessage,
   TTAMeta,
+  TTAPatchResult,
   TTAQuota,
-  TTAResult,
   TTASkeleton,
   TTAStorage,
   TTATransport,
@@ -56,6 +67,12 @@ export type TTAState = {
   /** single-flight: at most one generation, in any chat */
   generation: { chatId: string; messageId: string } | null;
   quota: TTAQuota | null;
+  /**
+   * Follow-ups on a finished drawing may be answered with a patch
+   * (tta_next.md T7 step 3). A development switch for now: on in development
+   * builds, off elsewhere.
+   */
+  edits: boolean;
   composer: {
     text: string;
     images: readonly TTAComposerImage[];
@@ -111,7 +128,7 @@ export const getLatestResult = (chat: TTAChat) => {
     if (
       isVisibleAssistant(message) &&
       message.status.kind === "done" &&
-      message.result?.skeletons.length
+      getResultSkeletons(message.result).length
     ) {
       return message;
     }
@@ -123,8 +140,8 @@ export const getLatestResult = (chat: TTAChat) => {
 export const getChatPreview = (chat: TTAChatEntry) => {
   if (chat.messages) {
     const result = getLatestResult(chat as TTAChat);
-    return result?.result
-      ? { messageId: result.id, skeletons: result.result.skeletons }
+    return result
+      ? { messageId: result.id, skeletons: getResultSkeletons(result.result) }
       : null;
   }
   return chat.latest?.skeletons
@@ -246,6 +263,7 @@ export class TTAController {
     view: "chat",
     generation: null,
     quota: null,
+    edits: isDevEnv(),
     composer: {
       text: "",
       images: [],
@@ -620,6 +638,8 @@ export class TTAController {
 
   setView = (view: TTAState["view"]) => this.set({ view });
 
+  setEdits = (edits: boolean) => this.set({ edits });
+
   newChat = () => this.set({ activeChatId: null, view: "chat" });
 
   openChat = (chatId: string) => {
@@ -678,8 +698,12 @@ export class TTAController {
     for (const message of chat.messages) {
       if (message.role === "assistant") {
         messageIds.add(message.id);
-        for (const id of resultElementIds(message.result?.skeletons ?? [])) {
+        for (const id of resultElementIds(getResultSkeletons(message.result))) {
           ids.add(id);
+        }
+        // what an edit added is the drawing's too (tagged with its turn)
+        if (message.result?.kind === "patch" && !message.superseded) {
+          message.result.added.forEach((id) => ids.add(id));
         }
       }
     }
@@ -717,7 +741,7 @@ export class TTAController {
       for (const message of chat.messages) {
         if (
           isVisibleAssistant(message) &&
-          resultElementIds(message.result?.skeletons ?? []).some((id) =>
+          resultElementIds(getResultSkeletons(message.result)).some((id) =>
             orphanIds.has(id),
           )
         ) {
@@ -737,7 +761,7 @@ export class TTAController {
   private getUnfinishedBase(
     chatId: string,
     base: TTAAssistantMessage | null,
-  ): { previous: TTAResult | null } | undefined {
+  ): { previous: TTADrawingResult | null } | undefined {
     const messages = this.getLoadedChat(chatId)?.messages ?? [];
     let version = base;
     if (!version || version.status.kind === "done") {
@@ -752,7 +776,7 @@ export class TTAController {
           ? getLatestResultIn(messages.slice(0, index))
           : null;
     }
-    return { previous: version?.result ?? null };
+    return { previous: drawingOf(version) ?? null };
   }
 
   /** `base` and, with it, that drawing as it is on the canvas (§7.1) */
@@ -766,6 +790,18 @@ export class TTAController {
           ),
         }
       : {};
+  }
+
+  /**
+   * What a follow-up says about the drawing, so that the server may answer
+   * with a patch: only for a finished drawing that is on the canvas.
+   */
+  private getEditContext(drawing: ReturnType<TTAController["getDrawing"]>) {
+    return this.state.edits &&
+      drawing.base?.status.kind === "done" &&
+      drawing.members.length
+      ? buildEditContext(drawing.members, this.app.state.selectedElementIds)
+      : null;
   }
 
   /** a message's elements on the canvas (not duplicates of them) */
@@ -802,7 +838,7 @@ export class TTAController {
   /** click on a result: show it if it's on the canvas, otherwise insert it */
   showOrInsert = (messageId: string) => {
     const found = this.findAssistant(messageId);
-    if (!found?.message.result?.skeletons.length) {
+    if (!getResultSkeletons(found?.message.result).length) {
       return;
     }
     const tracked = this.getShownElements(messageId);
@@ -816,12 +852,13 @@ export class TTAController {
 
   insertCopy = (messageId: string) => {
     const found = this.findAssistant(messageId);
-    if (!found?.message.result?.skeletons.length) {
+    const skeletons = getResultSkeletons(found?.message.result);
+    if (!found || !skeletons.length) {
       return;
     }
     insertCopy(
       this.app,
-      found.message.result.skeletons,
+      skeletons,
       messageId,
       this.getDrawing(found.chat).members,
     );
@@ -830,10 +867,9 @@ export class TTAController {
   /** elements for dragging a result onto the canvas (untracked copy) */
   getDragElements = (messageId: string) => {
     const found = this.findAssistant(messageId);
-    return found?.message.result?.skeletons.length
-      ? skeletonsToElements(found.message.result.skeletons, {
-          regenerateIds: true,
-        })
+    const skeletons = getResultSkeletons(found?.message.result);
+    return skeletons.length
+      ? skeletonsToElements(skeletons, { regenerateIds: true })
       : [];
   };
 
@@ -899,16 +935,35 @@ export class TTAController {
 
     // what goes along with the next prompt: speech may refer to it
     const images = this.state.composer.images.length;
-    const data = this.state.composer.data.map(({ name, text }) => ({
-      ...(name ? { name } : {}),
-      chars: text.length,
-      preview: text.slice(0, 300),
-    }));
+    const data: { name?: string; chars: number; preview: string }[] =
+      this.state.composer.data.map(({ name, text }) => ({
+        ...(name ? { name } : {}),
+        chars: text.length,
+        preview: text.slice(0, 300),
+      }));
+    // what is written in the input goes with a spoken prompt as well
+    const written = this.getWrittenInput(
+      toMessageData(this.state.composer.data),
+    );
+    if (written) {
+      data.push({ chars: written.length, preview: written.slice(0, 300) });
+    }
+
+    // with these the gatekeeper also says which model the speech is for
+    const editing = chat ? this.getEditContext(this.getDrawing(chat)) : null;
 
     return {
       chatId: this.state.activeChatId ?? undefined,
       recentPrompts,
       canvasLabels,
+      ...(editing
+        ? {
+            canvasCounts: editing.edit.counts,
+            ...(editing.edit.selected
+              ? { selectedLabels: editing.edit.selected }
+              : {}),
+          }
+        : {}),
       ...(images || data.length
         ? {
             attached: {
@@ -1041,9 +1096,21 @@ export class TTAController {
       /** besides what is in the input (a replaced turn's own) */
       images?: string[];
       data?: TTAData[];
+      /** which model the prompt is for, when that is known already (voice:
+       * the gatekeeper's answer says) */
+      route?: TTAEditContext["route"];
     },
-  ): boolean =>
-    this.dispatchPrompt({
+  ): boolean => {
+    // an attachment being edited is in the input: it goes as it is now
+    if (this.state.composer.editing) {
+      this.finishDataEdit(true);
+    }
+    const chips = toMessageData(this.state.composer.data);
+    // what is written in the input goes along too, as attached text: it is
+    // what the speech is about ("make a table from this"), pasted or typed
+    const written = this.getWrittenInput(chips);
+    return this.dispatchPrompt({
+      route: opts?.route,
       text: prompt.trim(),
       displayText: opts?.displayText?.trim(),
       // what is attached in the input goes with whatever is sent next
@@ -1051,11 +1118,32 @@ export class TTAController {
         ...(opts?.images ?? []),
         ...this.state.composer.images.map((image) => image.dataURL),
       ],
-      data: [...(opts?.data ?? []), ...toMessageData(this.state.composer.data)],
+      data: [
+        ...(opts?.data ?? []),
+        ...chips,
+        ...(written ? [{ text: written }] : []),
+      ],
       webSearch: this.state.composer.webSearch,
-      clearComposer: "attached",
+      clearComposer: written ? "all" : "attached",
       inputSource: opts?.inputSource,
     });
+  };
+
+  /**
+   * The text in the input, when a prompt that isn't typed (a spoken one) can
+   * take it along as attached text: there is some, and it fits with what is
+   * attached already. Otherwise it stays in the input.
+   */
+  private getWrittenInput(attached: readonly TTAData[]) {
+    const text = this.state.composer.editing
+      ? ""
+      : this.state.composer.text.trim();
+    return text &&
+      attached.length < TTA_MAX_DATA_ITEMS &&
+      dataChars(attached) + text.length <= TTA_MAX_DATA_CHARS
+      ? text
+      : null;
+  }
 
   /**
    * Aborts any in-flight generation, waits for its draft/state cleanup, and
@@ -1129,8 +1217,10 @@ export class TTAController {
     webSearch,
     clearComposer,
     inputSource,
+    route,
   }: {
     inputSource?: TTAGenerateRequest["inputSource"];
+    route?: TTAEditContext["route"];
     text: string;
     displayText?: string;
     images: string[];
@@ -1169,6 +1259,7 @@ export class TTAController {
       .slice(-HISTORY_PROMPTS)
       .map((message) => ({ prompt: message.text }));
     const drawing = this.getDrawing(chat);
+    const editing = this.getEditContext(drawing);
     this.updateChat(chat.id, (c) => ({
       ...c,
       updatedAt: now(),
@@ -1191,6 +1282,9 @@ export class TTAController {
         userMessageId: user.id,
         messageId: assistant.id,
         ...this.getBaseContext(drawing),
+        ...(editing
+          ? { edit: { ...editing.edit, ...(route ? { route } : {}) } }
+          : {}),
         prompt: text,
         inputSource,
         ...(images.length ? { images } : {}),
@@ -1203,6 +1297,7 @@ export class TTAController {
         chatMeta: chat.meta,
       },
       drawing,
+      editing?.names,
     );
     return true;
   }
@@ -1328,7 +1423,14 @@ export class TTAController {
     // turning web search off and retrying
     const { webSearch } = this.state.composer;
     const { webSearch: _webSearch, ...prompt } = user;
+    // another attempt at an edit starts from the drawing as it was before it
+    if (message.result?.kind === "patch") {
+      revertEdit(this.app, message.result);
+    }
     const drawing = this.getDrawing(chat);
+    // the server draws a retry; with edits since the drawing it reads the
+    // canvas from this
+    const editing = this.getEditContext(drawing);
     this.updateChat(chat.id, (c) => ({
       ...c,
       updatedAt: now(),
@@ -1352,6 +1454,7 @@ export class TTAController {
         userMessageId: user.id,
         messageId: assistant.id,
         ...this.getBaseContext(drawing),
+        ...(editing ? { edit: editing.edit } : {}),
         prompt: user.text,
         ...(user.images ? { images: user.images } : {}),
         ...(user.data?.length ? { data: user.data } : {}),
@@ -1407,16 +1510,21 @@ export class TTAController {
         .slice(turnStart)
         .filter((message) => message.role === "unsent"),
     ];
-    const previous = getLatestResultIn(remaining);
-    const drawing = this.getDrawing(chat);
-    const draft = new CanvasDraft(this.app, previous?.id ?? randomId(), {
-      elements: drawing.members,
-      result: drawing.base?.result,
-    });
-    draft.commit(previous?.result?.skeletons ?? [], {
-      complete: true,
-      select: opts?.select === false ? "clear" : Boolean(previous),
-    });
+    if (found.message.result?.kind === "patch") {
+      // an edit: the drawing is as it was before it
+      revertEdit(this.app, found.message.result);
+    } else {
+      const previous = getLatestResultIn(remaining);
+      const drawing = this.getDrawing(chat);
+      const draft = new CanvasDraft(this.app, previous?.id ?? randomId(), {
+        elements: drawing.members,
+        result: drawingOf(drawing.base),
+      });
+      draft.commit(getResultSkeletons(previous?.result), {
+        complete: true,
+        select: opts?.select === false ? "clear" : Boolean(previous),
+      });
+    }
 
     if (!remaining.length && !opts?.keepChat) {
       this.deleteChat(chat.id);
@@ -1459,11 +1567,13 @@ export class TTAController {
     messageId: string,
     request: TTAGenerateRequest,
     drawing: ReturnType<TTAController["getDrawing"]>,
+    /** the names `request.edit.view` gave the drawing's elements */
+    names?: ReadonlyMap<string, string>,
   ) {
     const abort = new AbortController();
     const draft = new CanvasDraft(this.app, messageId, {
       elements: drawing.members,
-      result: drawing.base?.result,
+      result: drawingOf(drawing.base),
       unfinished: this.getUnfinishedBase(chatId, drawing.base),
     });
     const startedAt = now();
@@ -1485,6 +1595,8 @@ export class TTAController {
     this.persistNow(chatId);
 
     const current = new Map<string, TTASkeleton>();
+    /** the answer is an edit: carried out once the turn is done */
+    let patch: PatchOp[] | null = null;
     let outcome:
       | { kind: "done"; finishReason?: string | null; model?: string }
       | { kind: "error"; error: TTAError }
@@ -1574,6 +1686,9 @@ export class TTAController {
             onContent();
             break;
           }
+          case "patch":
+            patch = event.ops;
+            break;
           case "meta":
             this.applyMeta(chatId, messageId, event);
             break;
@@ -1614,8 +1729,32 @@ export class TTAController {
     // the user is looking at (and Delete armed on it) are only in the way
     const spoken = request.inputSource === "voice";
     let kept = false;
+    let edit: TTAPatchResult | null = null;
     try {
-      if (outcome?.kind === "done" && skeletons.length) {
+      if (outcome?.kind === "done" && patch) {
+        draft.revert();
+        edit = !patch.length
+          ? // the answer was that nothing needs changing: a turn, not a failure
+            { v: 2, kind: "patch", added: [], changed: 0, removed: 0 }
+          : names && drawing.base
+          ? applyEdit(this.app, {
+              ops: patch,
+              names,
+              members: drawing.members.map((element) => element.id),
+              messageId,
+              tag: drawing.base.id,
+            })
+          : null;
+        if (!edit) {
+          outcome = {
+            kind: "error",
+            error: ttaError(
+              "INVALID_OUTPUT",
+              "the edit could not be carried out on the drawing",
+            ),
+          };
+        }
+      } else if (outcome?.kind === "done" && skeletons.length) {
         kept = draft.commit(
           // the label isn't part of the result (not stored on the message)
           outcome.model && isDevEnv()
@@ -1645,9 +1784,11 @@ export class TTAController {
     const offset = draft.placedOffset;
     this.updateAssistant(chatId, messageId, (message) => ({
       ...message,
-      result: skeletons.length
-        ? { v: 1, kind: "generate", skeletons, ...(offset ? { offset } : {}) }
-        : undefined,
+      result:
+        edit ??
+        (skeletons.length
+          ? { v: 1, kind: "generate", skeletons, ...(offset ? { offset } : {}) }
+          : undefined),
       hadBaseline,
       kept: outcome?.kind === "done" ? undefined : kept,
       status: !outcome
@@ -1685,9 +1826,18 @@ export class TTAController {
 const getLatestResultIn = (messages: readonly TTAMessage[]) => {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
-    if (isVisibleAssistant(message) && message.result?.skeletons.length) {
+    if (
+      isVisibleAssistant(message) &&
+      getResultSkeletons(message.result).length
+    ) {
       return message;
     }
   }
   return null;
 };
+
+/** a message's result when it is a drawing (an edit isn't a version of one) */
+const drawingOf = (
+  message: TTAAssistantMessage | null | undefined,
+): TTADrawingResult | undefined =>
+  message?.result?.kind === "generate" ? message.result : undefined;

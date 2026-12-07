@@ -37,6 +37,13 @@ export type TTAVoiceDecision = {
    * finished that prompt and the speech are, read as one sentence, 0..1
    */
   sentenceReadiness?: number;
+  /**
+   * Which model the speech is for, should it be sent: the edit model (a
+   * patch) or the generator. Given when the request said what is on the
+   * canvas (`canvasCounts`); passed on with the prompt, so the server asks
+   * no router of its own.
+   */
+  route?: { route: "patch" | "generate"; generate: number };
   model?: string;
   latencyMs?: number;
 };
@@ -58,6 +65,16 @@ export type TTAVoiceGatekeeperInput = {
   recentPrompts: string[];
   /** the text in the active chat's drawing (labels of shapes, text elements) */
   canvasLabels: string[];
+  /** how much is in that drawing, and what of it is selected: with these the
+   * decision also says which model the speech is for (`route`) */
+  canvasCounts?: {
+    shapes: number;
+    arrows: number;
+    texts: number;
+    frames: number;
+    others: number;
+  };
+  selectedLabels?: string[];
   /** what goes along with the next prompt (images in the input, the start
    * of the data attached to the chat): the speech may refer to it */
   attached?: {

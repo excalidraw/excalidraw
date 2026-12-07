@@ -139,6 +139,18 @@ const Toolbar = ({
         </button>
       )}
       <div className="tta-toolbar__actions">
+        {isDevEnv() && (
+          // development only: send follow-ups as v1 (always drawn) or v2 (may
+          // come back as a patch), to compare the two on the same prompt
+          <button
+            type="button"
+            className={clsx("tta-dev-switch", { "is-on": state.edits })}
+            title="Development: follow-ups on a drawing may be answered with a patch (v2). Click to switch."
+            onClick={() => controller.setEdits(!state.edits)}
+          >
+            {state.edits ? "v2" : "v1"}
+          </button>
+        )}
         <IconButton
           icon={historyIcon}
           label={t("tta.chats")}

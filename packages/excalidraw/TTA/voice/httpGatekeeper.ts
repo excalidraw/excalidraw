@@ -86,6 +86,11 @@ export const fitGatekeeperInput = (
     DECIDE_LIMITS.canvasLabels,
     "first",
   )!,
+  selectedLabels: fitList(
+    input.selectedLabels,
+    DECIDE_LIMITS.canvasLabels,
+    "first",
+  ),
   audioWavBase64:
     input.audioWavBase64 &&
     input.audioWavBase64.length <= DECIDE_LIMITS.audioWavBase64

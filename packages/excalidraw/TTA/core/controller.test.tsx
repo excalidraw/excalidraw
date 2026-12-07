@@ -303,23 +303,292 @@ describe("TTAController", () => {
     });
   });
 
-  it("a spoken prompt takes the images waiting in the input, and leaves the draft", async () => {
+  it("a spoken prompt takes what is waiting in the input: its images, and its text as attached text", async () => {
     const { controller, requests } = await setup();
-    controller.setComposerText("a draft");
+    controller.setComposerText(" Repository,LOC\nOSS,263457 ");
     controller.addComposerImages([{ id: "i1", dataURL: "data:image/1" }], 4);
+    // the gatekeeper is told, so "this" in the speech has something to mean
+    expect(controller.getVoiceContext().attached).toEqual({
+      images: 1,
+      data: [{ chars: 25, preview: "Repository,LOC\nOSS,263457" }],
+    });
 
     expect(
-      controller.sendPrompt("turn this into a diagram", {
+      controller.sendPrompt("make a table from this", {
         inputSource: "voice",
       }),
     ).toBe(true);
     expect(requests[0]).toMatchObject({
-      prompt: "turn this into a diagram",
+      prompt: "make a table from this",
       images: ["data:image/1"],
+      data: [{ text: "Repository,LOC\nOSS,263457" }],
     });
     expect(controller.getSnapshot().composer).toMatchObject({
-      text: "a draft",
+      text: "",
       images: [],
+    });
+    expect(controller.getActiveChat()!.messages[0]).toMatchObject({
+      text: "make a table from this",
+      data: [{ text: "Repository,LOC\nOSS,263457" }],
+    });
+  });
+
+  it("text that doesn't fit with what is attached already stays in the input", async () => {
+    const { controller, requests } = await setup();
+    for (const name of ["a", "b", "c", "d"]) {
+      controller.addData("x", name);
+    }
+    controller.setComposerText("one more");
+    controller.sendPrompt("draw these", { inputSource: "voice" });
+    expect(requests[0].data).toHaveLength(4);
+    expect(controller.getSnapshot().composer.text).toBe("one more");
+  });
+
+  describe("a follow-up answered with a patch", () => {
+    /** a finished drawing: "API" and "Queue", connected */
+    const drawn = async () => {
+      const ctx = await setup();
+      ctx.controller.setEdits(true);
+      ctx.send("draw");
+      ctx.push(
+        {
+          type: "upsert",
+          skeletons: [
+            rect("api", { label: { text: "API" } }),
+            rect("queue", { x: 240, label: { text: "Queue" } }),
+            {
+              type: "arrow",
+              id: "link",
+              x: 100,
+              y: 30,
+              start: { id: "api" },
+              end: { id: "queue" },
+            } as TTASkeleton,
+          ],
+        },
+        { type: "done" },
+      );
+      await ctx.settled();
+      return ctx;
+    };
+
+    it("says what is on the canvas, edits it in one undo step, and undoing the turn puts it back", async () => {
+      const { controller, requests, push, send, settled } = await drawn();
+      // the finished drawing is selected as a whole: that isn't a selection
+      // to tell the server about
+      expect(Object.keys(h.state.selectedElementIds)).toHaveLength(3);
+      send("x");
+      expect(requests[1].edit).toMatchObject({ labels: ["API", "Queue"] });
+      expect(requests[1].edit!.selected).toBeUndefined();
+      push({ type: "done" });
+      await settled();
+      controller.undoTurn(getLatestAssistant(controller.getActiveChat())!.id);
+      requests.splice(1);
+
+      API.setSelectedElements([el("queue")!]);
+      const undoBefore = API.getUndoStack().length;
+      send("make this red and add a cache next to the API");
+      const { edit } = requests[1];
+      expect(edit).toMatchObject({
+        counts: { shapes: 2, arrows: 1, texts: 0, frames: 0, others: 0 },
+        labels: ["API", "Queue"],
+        selected: ["Queue"],
+      });
+      expect(edit!.view).toContain('<R id="queue" selected="true"');
+      push(
+        { type: "start", turn: 2 },
+        {
+          type: "patch",
+          ops: [
+            { op: "set", refs: ["queue"], attrs: { fill: "#ffc9c9" } },
+            {
+              op: "add",
+              where: { near: "api", side: "below" },
+              nodes: [
+                {
+                  tag: "R",
+                  attrs: { id: "cache" },
+                  children: [
+                    { tag: "B", attrs: { text: "Cache" }, children: [] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        { type: "done" },
+      );
+      await settled();
+
+      expect(el("queue")!.backgroundColor).toBe("#ffc9c9");
+      const chat = controller.getActiveChat()!;
+      const turn = chat.messages[3];
+      expect(turn).toMatchObject({
+        role: "assistant",
+        status: { kind: "done" },
+        result: { v: 2, kind: "patch", changed: 1, removed: 0 },
+      });
+      const { added } = (turn as { result: { added: string[] } }).result;
+      const cache = el(added[0])!;
+      // below the API, and the drawing's from now on: tagged with its turn
+      expect(cache.y).toBeGreaterThan(el("api")!.y + el("api")!.height);
+      expect(cache.customData?.[TTA_GENERATION_KEY]).toBe(chat.messages[1].id);
+      expect(API.getUndoStack().length).toBe(undoBefore + 1);
+      expect(() =>
+        validateFractionalIndices(h.app.scene.getElementsIncludingDeleted(), {
+          shouldThrow: true,
+          includeBoundTextValidation: true,
+          ignoreLogs: true,
+        }),
+      ).not.toThrow();
+
+      // the next request builds on the same drawing turn, and reads the edit
+      send("and make the cache green");
+      expect(requests[2].base).toBe(chat.messages[1].id);
+      expect(requests[2].edit!.view).toContain('<B text="Cache" />');
+      push({
+        type: "error",
+        error: { code: "PROVIDER", message: "x", retryable: true },
+      });
+      await settled();
+      controller.undoTurn(getLatestAssistant(controller.getActiveChat())!.id);
+
+      controller.undoTurn(turn.id);
+      expect(el("queue")!.backgroundColor).toBe("transparent");
+      expect(el(added[0])).toBeUndefined();
+      expect(controller.getActiveChat()!.messages).toHaveLength(2);
+    });
+
+    it("a retry starts from the drawing as it was before the edit", async () => {
+      const { controller, requests, push, send, settled } = await drawn();
+      send("make the queue red");
+      push(
+        {
+          type: "patch",
+          ops: [{ op: "set", refs: ["queue"], attrs: { fill: "#ffc9c9" } }],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(el("queue")!.backgroundColor).toBe("#ffc9c9");
+
+      controller.retry(getLatestAssistant(controller.getActiveChat())!.id);
+      expect(el("queue")!.backgroundColor).toBe("transparent");
+      expect(requests[2].retry?.reason).toBe("user_not_happy");
+      expect(requests[2].edit!.view).not.toContain("#ffc9c9");
+      push({ type: "done" });
+      await settled();
+    });
+
+    it("changes what is written in a table cell through the cell", async () => {
+      const ctx = await setup();
+      ctx.controller.setEdits(true);
+      // two rows of two cells, each with its text standing in it (as tables are drawn)
+      const cell = (id: string, x: number, y: number, text: string) => [
+        rect(id, { x, y, width: 120, height: 40 }),
+        {
+          type: "text",
+          id: `${id}-text`,
+          x: x + 10,
+          y: y + 10,
+          text,
+        } as TTASkeleton,
+      ];
+      ctx.send("draw a table");
+      ctx.push(
+        {
+          type: "upsert",
+          skeletons: [
+            ...cell("a", 0, 0, "Name"),
+            ...cell("b", 120, 0, "Status"),
+            ...cell("c", 0, 40, "Edits"),
+            ...cell("d", 120, 40, "Done"),
+          ],
+        },
+        { type: "done" },
+      );
+      await ctx.settled();
+
+      ctx.send("set the second column in the code font and say Shipped");
+      const { view } = ctx.requests[1].edit!;
+      expect(view).toContain('<R id="c2-2"');
+      expect(view).toContain('<B text="Done" />');
+      expect(view).not.toContain("<T ");
+      ctx.push(
+        {
+          type: "patch",
+          ops: [
+            { op: "set", refs: ["c1-2", "c2-2"], attrs: { family: "code" } },
+            { op: "set", refs: ["c2-2"], attrs: { text: "Shipped" } },
+          ],
+        },
+        { type: "done" },
+      );
+      await ctx.settled();
+      expect(getLatestAssistant(ctx.controller.getActiveChat())).toMatchObject({
+        status: { kind: "done" },
+      });
+      expect(el("b-text")).toMatchObject({ fontFamily: 8, text: "Status" });
+      expect(el("d-text")).toMatchObject({ fontFamily: 8, text: "Shipped" });
+      expect(el("a-text")).toMatchObject({ fontFamily: 5 });
+    });
+
+    it("an answer that asks for what is there already is a turn that changed nothing", async () => {
+      const { controller, push, send, settled } = await drawn();
+      const undoBefore = API.getUndoStack().length;
+      send("the queue should have no fill");
+      push(
+        {
+          type: "patch",
+          ops: [{ op: "set", refs: ["queue"], attrs: { fill: "" } }],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(getLatestAssistant(controller.getActiveChat())).toMatchObject({
+        status: { kind: "done" },
+        result: { v: 2, kind: "patch", added: [], changed: 0, removed: 0 },
+      });
+      expect(API.getUndoStack().length).toBe(undoBefore);
+    });
+
+    it("an empty patch is a turn that changed nothing, not a failure", async () => {
+      const { controller, push, send, settled } = await drawn();
+      const undoBefore = API.getUndoStack().length;
+      send("keep it as it is");
+      push({ type: "patch", ops: [] }, { type: "done" });
+      await settled();
+      expect(getLatestAssistant(controller.getActiveChat())).toMatchObject({
+        status: { kind: "done" },
+        result: { v: 2, kind: "patch", added: [], changed: 0, removed: 0 },
+      });
+      expect(API.getUndoStack().length).toBe(undoBefore);
+    });
+
+    it("a patch that can't be carried out fails the turn and leaves the canvas alone", async () => {
+      const { controller, push, send, settled } = await drawn();
+      const undoBefore = API.getUndoStack().length;
+      send("make the database red");
+      push(
+        {
+          type: "patch",
+          ops: [{ op: "set", refs: ["database"], attrs: { fill: "#ffc9c9" } }],
+        },
+        { type: "done" },
+      );
+      await settled();
+      expect(getLatestAssistant(controller.getActiveChat())).toMatchObject({
+        status: { kind: "error", error: { code: "INVALID_OUTPUT" } },
+        result: undefined,
+      });
+      expect(API.getUndoStack().length).toBe(undoBefore);
+    });
+
+    it("sends no edit context when edits are off", async () => {
+      const { controller, requests, send } = await drawn();
+      controller.setEdits(false);
+      send("make the queue red");
+      expect(requests[1].edit).toBeUndefined();
     });
   });
 

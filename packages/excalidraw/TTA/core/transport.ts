@@ -2,8 +2,10 @@ import { extractRateLimitHeaders, iterateSSEJSONChunks } from "../../data/sse";
 
 import { errorFromException, errorFromHttpStatus, ttaError } from "./errors";
 
+import type { PatchOp } from "../edit/patch";
 import type {
   TTACanvasElement,
+  TTAEditContext,
   TTAErrorCode,
   TTAGenerateRequest,
   TTASkeleton,
@@ -19,6 +21,7 @@ type WireEvent =
   | { type: "remove"; ids: string[] }
   | { type: "shift"; dx: number; dy: number }
   | { type: "order"; ids: string[] }
+  | { type: "patch"; ops: PatchOp[] }
   | { type: "done"; finishReason?: string | null; model?: string }
   | {
       type: "error";
@@ -28,7 +31,8 @@ type WireEvent =
 /** the generate request body (tta_bible.md §7.3) */
 export type TTAStreamPayload = {
   inputSource?: TTAGenerateRequest["inputSource"];
-  v: 1;
+  /** 2: the request carries `edit`, and the answer may be a patch */
+  v: 1 | 2;
   chatId: string;
   userMessageId: string;
   messageId: string;
@@ -37,6 +41,7 @@ export type TTAStreamPayload = {
   data?: TTAGenerateRequest["data"];
   base?: string;
   canvas?: { elements: TTACanvasElement[] };
+  edit?: TTAEditContext;
   history?: { prompt: string }[];
   retry?: TTAGenerateRequest["retry"];
   webSearch: boolean;
@@ -140,7 +145,7 @@ export const createTTATransport = (
           Accept: "text/event-stream",
         },
         payload: {
-          v: 1,
+          v: request.edit ? 2 : 1,
           chatId: request.chatId,
           userMessageId: request.userMessageId,
           messageId: request.messageId,
@@ -150,6 +155,7 @@ export const createTTATransport = (
           ...(request.data?.length ? { data: request.data } : {}),
           ...(request.base ? { base: request.base } : {}),
           ...(request.canvas ? { canvas: request.canvas } : {}),
+          ...(request.edit ? { edit: request.edit } : {}),
           ...(request.history.length ? { history: request.history } : {}),
           ...(request.retry ? { retry: request.retry } : {}),
           webSearch: Boolean(request.webSearch),
@@ -228,6 +234,11 @@ export const createTTATransport = (
           case "order":
             if (Array.isArray(event.ids)) {
               yield { type: "order", ids: event.ids };
+            }
+            break;
+          case "patch":
+            if (Array.isArray(event.ops)) {
+              yield { type: "patch", ops: event.ops };
             }
             break;
           case "done":

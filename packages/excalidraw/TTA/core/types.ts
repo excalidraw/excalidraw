@@ -1,4 +1,7 @@
 import type { ExcalidrawElementSkeleton } from "@excalidraw/element";
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+import type { PatchOp } from "../edit/patch";
 
 export type TTASkeleton = ExcalidrawElementSkeleton;
 
@@ -78,7 +81,7 @@ export type TTAAssistantStatus =
 
 /** A generation's result, versioned so the persisted shape can evolve
  * (v2 edit results are diffs, not drawings — tta_bible.md D20). */
-export type TTAResult = {
+export type TTADrawingResult = {
   v: 1;
   kind: "generate";
   /** element ids derive from these (`resultElementIds`), so they also define
@@ -87,6 +90,52 @@ export type TTAResult = {
   /** translation from the skeletons' model coordinates to where the result
    * was placed on the canvas (D19) */
   offset?: { dx: number; dy: number };
+};
+
+/**
+ * An edit of the drawing that is there (tta_next.md T7): the server answered
+ * with a patch and the client carried it out. Not a version of the drawing:
+ * the drawing turn before it stays the one a follow-up builds on, and what
+ * the patch added is tagged with that turn.
+ */
+export type TTAPatchResult = {
+  v: 2;
+  kind: "patch";
+  /** ids of the elements the patch added: they belong to the chat's drawing */
+  added: string[];
+  /** how many elements it changed and removed */
+  changed?: number;
+  removed?: number;
+  /** what it changed or removed, as it was: undoing the turn puts it back.
+   * Kept with the chat in this browser only */
+  before?: ExcalidrawElement[];
+  /** operations that couldn't be carried out */
+  errors?: string[];
+};
+
+export type TTAResult = TTADrawingResult | TTAPatchResult;
+
+/** a result's drawing, when it is one */
+export const getResultSkeletons = (
+  result: TTAResult | undefined,
+): TTASkeleton[] => (result?.kind === "generate" ? result.skeletons : []);
+
+/** What a follow-up says about the drawing it is asked on (see
+ * `buildEditContext`). With it the server may answer with a patch. */
+export type TTAEditContext = {
+  /** the drawing as the edit model reads it */
+  view: string;
+  counts: {
+    shapes: number;
+    arrows: number;
+    texts: number;
+    frames: number;
+    others: number;
+  };
+  labels: string[];
+  selected?: string[];
+  /** which model the request is for, when voice's gatekeeper said so */
+  route?: "patch" | "generate";
 };
 
 export type TTAAssistantMessage = {
@@ -185,6 +234,9 @@ export type TTAGenerateRequest = {
   /** that drawing as it is on the canvas — sent with `base`, so the server
    * can rebuild context when its own copy is gone */
   canvas?: { elements: TTACanvasElement[] };
+  /** sent with a finished drawing on the canvas: the server may then answer
+   * with a patch (`patch` event) instead of drawing */
+  edit?: TTAEditContext;
   prompt: string;
   images?: string[];
   /** text attached to the prompt */
@@ -224,6 +276,9 @@ export type TTAStreamEvent =
   /** the result's elements in their final order (= z-order), when it differs
    * from the order in which they first arrived */
   | { type: "order"; ids: string[] }
+  /** the answer is an edit of the drawing that is there: operations on the
+   * elements the request's view named, to carry out when the turn is done */
+  | { type: "patch"; ops: PatchOp[] }
   | { type: "meta"; chat?: TTAMeta; message?: TTAMeta }
   | { type: "quota"; quota: TTAQuota }
   | {

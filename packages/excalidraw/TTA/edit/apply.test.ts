@@ -1,0 +1,681 @@
+import { describe, expect, it } from "vitest";
+
+import { skeletonsToElements } from "../core/convert";
+
+import { applyPatch } from "./apply";
+import canvases from "./fixtures/canvases.json";
+import patches from "./fixtures/patches.json";
+import { overlaps } from "./geometry";
+import { buildView } from "./view";
+
+import type { Patch } from "./patch";
+import type { TTASkeleton } from "../core/types";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type El = any;
+
+/**
+ * This file and the fixtures mirror the server repo's eval harness
+ * (`apps/tta-eval/src/variants/patch/apply.test.ts`), where the canvases are
+ * written as EXML and the patches are parsed. After changing a test there,
+ * run it with `TTA_CLIENT_FIXTURES=<this directory>/fixtures` and copy the
+ * test over.
+ */
+const fixture = (name: string) =>
+  skeletonsToElements(
+    (canvases as unknown as Record<string, TTASkeleton[]>)[name],
+  ) as El[];
+
+// elements as the tests read them: any property of any element type
+const apply = (...args: Parameters<typeof applyPatch>) =>
+  applyPatch(...args) as Omit<ReturnType<typeof applyPatch>, "elements"> & {
+    elements: El[];
+  };
+
+const parsePatch = (xml: string): Patch => {
+  const patch = (patches as unknown as Record<string, Patch>)[xml];
+  if (!patch) {
+    throw new Error(`no parsed patch for ${xml}: regenerate the fixtures`);
+  }
+  return structuredClone(patch);
+};
+
+const run = (patchXml: string, elements = fixture("architecture")) => {
+  const view = buildView(elements);
+  const result = apply(elements, parsePatch(patchXml), view.ids);
+  const get = (name: string) =>
+    result.elements.find(
+      (element: El) => element.id === (view.ids.get(name) ?? `p-${name}`),
+    ) as El;
+  const label = (name: string) =>
+    result.elements.find(
+      (element: El) => element.containerId === get(name)?.id,
+    ) as El;
+  return { view, result, get, label, before: elements };
+};
+
+const shapes = (elements: El[]) =>
+  elements.filter((element) =>
+    ["rectangle", "ellipse", "diamond"].includes(element.type),
+  );
+const box = (element: El) => ({
+  x: element.x,
+  y: element.y,
+  w: element.width,
+  h: element.height,
+});
+
+describe("the view", () => {
+  it("names elements by their labels and shows them where they are", () => {
+    const { view } = run(`<P v="2.0"/>`);
+    expect(view.exml).toContain(
+      `<E id="orders-database" rel="520,300" w="160" h="80" fill="#e9ecef" stroke="#343a40"><B text="Orders database" /></E>`,
+    );
+    expect(view.exml).toContain(
+      `<A id="a1" from="#web-client" to="#api-gateway" />`,
+    );
+    // a text is as wide as it measures, which the test environment decides
+    expect(view.exml).toMatch(
+      /<T id="order-processing" rel="\d+,-60" size="36" align="center" text="Order processing" \/>/,
+    );
+  });
+});
+
+describe("applyPatch", () => {
+  it("restyles and touches nothing else", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Set ref="#orders-database" fill="#ffc9c9" stroke="#e03131" /></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(get("orders-database")).toMatchObject({
+      backgroundColor: "#ffc9c9",
+      strokeColor: "#e03131",
+    });
+    expect(result.changed).toEqual(["db"]);
+    expect(result.added).toEqual([]);
+    expect(result.removed).toEqual([]);
+  });
+
+  it("renames a label and deletes a shape with its arrows", () => {
+    const { result, get, label, before } = run(
+      `<P v="2.0"><Set ref="#api-gateway" text="Edge proxy" /><Del ref="#legacy-billing" /></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(label("api-gateway").text).toBe("Edge proxy");
+    expect(get("legacy-billing")).toBeUndefined();
+    // the box, its label, and the two arrows that ended on it
+    expect(result.removed).toHaveLength(4);
+    expect(result.elements).toHaveLength(before.length - 4);
+    // nothing still points at what is gone
+    const ids = new Set(result.elements.map((element: El) => element.id));
+    for (const element of result.elements) {
+      for (const bound of element.boundElements ?? []) {
+        expect(ids.has(bound.id)).toBe(true);
+      }
+    }
+  });
+
+  it("adds a shape next to another, in free space, looking like its neighbour, and connects it", () => {
+    const { result, get, label } = run(
+      `<P v="2.0"><Add><R id="cache" near="#orders-api"><B text="Cache" /></R><A from="#orders-api" to="#cache" /></Add></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const cache = get("cache");
+    const api = get("orders-api");
+    expect(cache).toMatchObject({
+      width: 160,
+      height: 60,
+      backgroundColor: api.backgroundColor,
+    });
+    expect(label("cache").text).toBe("Cache");
+    for (const other of shapes(result.elements)) {
+      if (other !== cache) {
+        expect(overlaps(box(cache), box(other))).toBe(false);
+      }
+    }
+    const arrow = result.elements.find(
+      (element: El) =>
+        element.type === "arrow" && element.endBinding?.elementId === cache.id,
+    );
+    expect(arrow.startBinding.elementId).toBe(api.id);
+    expect(cache.boundElements).toContainEqual({ id: arrow.id, type: "arrow" });
+    // all four sides of the api are taken: the corner below the queue is free
+    expect(cache).toMatchObject({ x: 760, y: 180 });
+    // nothing that was there moved, the api only gained an arrow
+    expect(result.changed).toEqual(["api"]);
+  });
+
+  it("makes room on the side asked for and takes the bound arrows along", () => {
+    const { result, get, before } = run(
+      `<P v="2.0"><Add><R id="cache" near="#orders-api" side="below"><B text="Cache" /></R></Add></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const legacyBefore = before.find((element: El) => element.id === "legacy");
+    expect(get("cache")).toMatchObject({ x: 520, y: 180 });
+    expect(get("legacy-billing").y).toBeGreaterThan(legacyBefore.y);
+    // the arrow from the gateway to the legacy box still ends on it
+    const arrow = result.elements.find((element: El) => element.id === "a5");
+    const tip = {
+      x: arrow.x + arrow.points.at(-1)[0],
+      y: arrow.y + arrow.points.at(-1)[1],
+    };
+    const legacy = get("legacy-billing");
+    expect(tip.y).toBeGreaterThan(legacy.y - 10);
+    expect(tip.y).toBeLessThan(legacy.y + legacy.height + 10);
+  });
+
+  it("puts a shape between two others and rewires the arrow", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Add><R id="limiter" between="#api-gateway #orders-api"><B text="Rate limiter" /></R></Add><Set ref="#a4" to="#limiter" /><Add><A from="#limiter" to="#orders-api" /></Add></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const limiter = get("limiter");
+    const gateway = get("api-gateway");
+    const api = get("orders-api");
+    expect(limiter.x).toBeGreaterThan(gateway.x + gateway.width);
+    expect(api.x).toBeGreaterThan(limiter.x + limiter.width);
+    const a4 = result.elements.find((element: El) => element.id === "a4");
+    expect(a4.endBinding.elementId).toBe(limiter.id);
+    expect(api.boundElements.some((bound: El) => bound.id === "a4")).toBe(
+      false,
+    );
+  });
+
+  it("moves, duplicates, aligns and swaps", () => {
+    const { result, get, before } = run(
+      `<P v="2.0"><Move ref="#email-provider" dy="40" /><Dup ref="#web-client" id="web2" /><Do op="swap" ref="#auth-service #orders-api" /><Do op="align-top" ref="#web-client #api-gateway" /></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const original = (id: string) =>
+      before.find((element: El) => element.id === id);
+    expect(get("email-provider").y).toBe(original("mail").y + 40);
+    expect(get("web2")).toMatchObject({
+      width: 160,
+      backgroundColor: "#a5d8ff",
+    });
+    expect(get("auth-service").y).toBe(original("api").y);
+    expect(get("orders-api").y).toBe(original("auth").y);
+    expect(get("api-gateway").y).toBe(get("web-client").y);
+  });
+
+  it("says what it couldn't do and does the rest", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Set ref="#nope" fill="#fff" /><Set ref="#orders-api" fill="#fff" wobble="3" /></P>`,
+    );
+    expect(result.errors).toEqual([
+      "<Set>: nothing is called #nope",
+      "<Set>: can't set wobble on #orders-api",
+    ]);
+    expect(get("orders-api").backgroundColor).toBe("#fff");
+  });
+
+  it("wraps elements in a new frame, and unframes keeping the children", () => {
+    const wrapped = run(
+      `<P v="2.0"><Add><F id="clients" name="Clients" around="#web-client #mobile-app" /></Add></P>`,
+    );
+    expect(wrapped.result.errors).toEqual([]);
+    const frame = wrapped.get("clients");
+    expect(frame).toMatchObject({ type: "frame", name: "Clients" });
+    for (const name of ["web-client", "mobile-app"]) {
+      const child = wrapped.get(name);
+      expect(child.frameId).toBe(frame.id);
+      expect(wrapped.label(name).frameId).toBe(frame.id);
+      expect(child.x).toBeGreaterThan(frame.x);
+      expect(child.y + child.height).toBeLessThan(frame.y + frame.height);
+    }
+    // an arrow that leaves the frame isn't in it
+    expect(wrapped.get("a1").frameId).toBe(null);
+    expect(wrapped.get("api-gateway").frameId).toBe(null);
+
+    const cards = fixture("cards");
+    const unframed = run(
+      `<P v="2.0"><Del ref="#q3-roadmap" keep="children" /></P>`,
+      cards,
+    );
+    expect(unframed.result.errors).toEqual([]);
+    expect(unframed.get("q3-roadmap")).toBeUndefined();
+    const research = cards.find((element: El) => element.id === "card-1");
+    expect(unframed.get("research")).toMatchObject({
+      frameId: null,
+      x: research.x,
+      y: research.y,
+    });
+    expect(shapes(unframed.result.elements)).toHaveLength(5);
+  });
+
+  it("reorders a row: the same places, another order", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Move ref="#build" before="#research" /></P>`,
+      fixture("cards"),
+    );
+    expect(result.errors).toEqual([]);
+    expect(
+      ["build", "research", "design", "launch"].map((name) => get(name).x),
+    ).toEqual([24, 248, 472, 696]);
+    expect(
+      new Set(
+        ["build", "research", "design", "launch"].map((name) => get(name).y),
+      ),
+    ).toEqual(new Set([24]));
+  });
+
+  it("puts a copy at the end of its row, and the frame grows to hold it", () => {
+    const { result, get, label, before } = run(
+      `<P v="2.0"><Dup ref="#research" id="extra" /><Set ref="#extra" text="Review" /></P>`,
+      fixture("cards"),
+    );
+    expect(result.errors).toEqual([]);
+    const frame = get("q3-roadmap");
+    expect(get("extra")).toMatchObject({
+      x: 920,
+      y: 24,
+      frameId: frame.id,
+      width: 200,
+    });
+    expect(label("extra").text).toBe("Review");
+    expect(label("research").text).toBe("Research");
+    expect(frame.width).toBe(920 + 200 + 24);
+    expect(frame.height).toBe(188);
+    // the heading above the frame and the legend below it stay where they are
+    const heading = (elements: El[]) =>
+      elements.find((element) => element.id === get("roadmap").id);
+    expect(heading(result.elements)).toMatchObject({
+      x: heading(before).x,
+      y: -70,
+    });
+    expect(get("owner-product")).toMatchObject({ x: 0, y: 240 });
+  });
+
+  it("content added to a container goes on the way the container runs", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Add in="#q3-roadmap"><R id="test"><B text="Test" /></R><R id="review"><B text="Review" /></R></Add></P>`,
+      fixture("cards"),
+    );
+    expect(result.errors).toEqual([]);
+    // a row of cards: two more at its end, and the legend below the frame stays
+    expect(get("test")).toMatchObject({ x: 920, y: 24 });
+    expect(get("review")).toMatchObject({ x: 1144, y: 24 });
+    expect(get("q3-roadmap").height).toBe(188);
+    expect(get("owner-product")).toMatchObject({ x: 0, y: 240 });
+  });
+
+  it("a slide that grows pushes its whole row of the grid, and nothing beside it", () => {
+    const slides = fixture("slides");
+    const { result, get } = run(
+      `<P v="2.0"><Add in="#f1"><R id="chart" w="300" h="220"><B text="Chart" /></R></Add></P>`,
+      slides,
+    );
+    expect(result.errors).toEqual([]);
+    const first = get("f1");
+    expect(get("chart").frameId).toBe(first.id);
+    expect(first.height).toBeGreaterThan(270);
+    const grownBy = first.height - 270;
+    for (const [name, x, y] of [
+      ["f2", 520, 0],
+      ["f3", 1040, 0],
+      ["f4", 0, 310 + grownBy],
+      ["f5", 520, 310 + grownBy],
+      ["f6", 1040, 310 + grownBy],
+    ] as const) {
+      expect(get(name)).toMatchObject({ x, y, width: 480, height: 270 });
+    }
+    // what is in a pushed slide moves with it
+    expect(get("market").y).toBe(322 + grownBy);
+  });
+
+  it("replaces a shape where it is, with its arrows", () => {
+    const { result, get, label, before } = run(
+      `<P v="2.0"><Rep ref="#legacy-billing"><D id="billing" fill="#ffc9c9"><B text="Billing v2" /></D></Rep></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const old = before.find((element: El) => element.id === "legacy");
+    const billing = get("billing");
+    expect(billing).toMatchObject({
+      type: "diamond",
+      backgroundColor: "#ffc9c9",
+    });
+    expect(label("billing").originalText).toBe("Billing v2");
+    expect(billing.x + billing.width / 2).toBeCloseTo(old.x + old.width / 2);
+    expect(billing.y + billing.height / 2).toBeCloseTo(old.y + old.height / 2);
+    expect(result.elements.some((element: El) => element.id === "legacy")).toBe(
+      false,
+    );
+    expect(get("a5").endBinding.elementId).toBe(billing.id);
+    expect(get("a9").startBinding.elementId).toBe(billing.id);
+    // the old shape and its label
+    expect(result.removed).toHaveLength(2);
+    expect(result.removed).toContain("legacy");
+  });
+
+  it("inserts into a flowchart and leaves the notes beside it alone", () => {
+    const flow = fixture("flow-and-notes");
+    const { result, get, before } = run(
+      `<P v="2.0"><Add><R id="reserve" between="#receive-order #in-stock"><B text="Reserve stock" /></R><A from="#reserve" to="#in-stock" /></Add><Set ref="#a1" to="#reserve" /></P>`,
+      flow,
+    );
+    expect(result.errors).toEqual([]);
+    const was = (id: string) => before.find((element: El) => element.id === id);
+    const pushed = get("in-stock").y - was("stock").y;
+    expect(pushed).toBeGreaterThan(0);
+    expect(get("ship").y - was("ship").y).toBe(pushed);
+    expect(get("send-receipt").y - was("receipt").y).toBe(pushed);
+    expect(get("receive-order").y).toBe(0);
+    for (const [name, id] of [
+      ["check-with-the", "note-warehouse"],
+      ["refund-policy-14", "note-refund"],
+    ]) {
+      expect(get(name)).toMatchObject({ x: was(id).x, y: was(id).y });
+    }
+    const reserve = get("reserve");
+    expect(reserve.y).toBeGreaterThan(get("receive-order").y + 60);
+    expect(reserve.y + reserve.height).toBeLessThan(get("in-stock").y);
+    expect(get("a1").endBinding.elementId).toBe(reserve.id);
+    const all = shapes(result.elements).map(box);
+    expect(
+      all.some((a, i) => all.some((b, j) => i < j && overlaps(a, b))),
+    ).toBe(false);
+  });
+
+  it("adds after an element the way its row runs, pushing the rest of the row", () => {
+    const { result, get, before } = run(
+      `<P v="2.0"><Add><R id="audit" after="#event-queue"><B text="Audit log" /></R></Add></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const was = (id: string) => before.find((element: El) => element.id === id);
+    expect(get("audit")).toMatchObject({ x: 1000, y: 90 });
+    expect(get("fulfilment-worker").x).toBe(was("worker").x + 240);
+    expect(get("orders-api").x).toBe(was("api").x);
+  });
+
+  it("puts a new step into the connection it is placed in, said or not", () => {
+    const arrows = (elements: El[]) =>
+      elements
+        .filter((element) => element.type === "arrow")
+        .map(
+          (arrow) =>
+            `${arrow.startBinding?.elementId} > ${arrow.endBinding?.elementId}`,
+        )
+        .sort();
+    const expected = [
+      "p-notify > receipt",
+      "receive > stock",
+      "ship > p-notify",
+      "stock > ship",
+    ];
+    // only the place
+    const implied = run(
+      `<P v="2.0"><Add><R id="notify" after="#ship"><B text="Notify customer" /></R></Add></P>`,
+      fixture("flow-and-notes"),
+    );
+    expect(implied.result.errors).toEqual([]);
+    expect(arrows(implied.result.elements)).toEqual(expected);
+    // the rewiring spelled out as well: the same, no arrow twice
+    const spelled = run(
+      `<P v="2.0"><Add><R id="notify" between="#ship #send-receipt"><B text="Notify customer" /></R><A from="#notify" to="#send-receipt" /></Add><Set ref="#a3" to="#notify" /></P>`,
+      fixture("flow-and-notes"),
+    );
+    expect(spelled.result.errors).toEqual([]);
+    expect(arrows(spelled.result.elements)).toEqual(expected);
+    // or by two new arrows and deleting the old one
+    const replaced = run(
+      `<P v="2.0"><Add><R id="notify" after="#ship"><B text="Notify customer" /></R><A from="#ship" to="#notify" /><A from="#notify" to="#send-receipt" /></Add><Del ref="#a3" /></P>`,
+      fixture("flow-and-notes"),
+    );
+    expect(replaced.result.errors).toEqual([]);
+    expect(arrows(replaced.result.elements)).toEqual(expected);
+  });
+
+  it("finishes a connection the patch wired only one half of", () => {
+    // in after ship: what went from ship to the receipt goes on from the new step
+    const into = run(
+      `<P v="2.0"><Add><R id="notify" after="#ship"><B text="Notify" /></R><A from="#ship" to="#notify" /></Add></P>`,
+      fixture("flow-and-notes"),
+    );
+    const links = (elements: El[]) =>
+      elements
+        .filter((element) => element.type === "arrow")
+        .map(
+          (arrow) =>
+            `${arrow.startBinding?.elementId}>${arrow.endBinding?.elementId}`,
+        );
+    expect(into.result.errors).toEqual([]);
+    expect(links(into.result.elements)).toEqual(
+      expect.arrayContaining(["ship>p-notify", "p-notify>receipt"]),
+    );
+    expect(links(into.result.elements)).not.toContain("ship>receipt");
+
+    // and on from the new step: what came from ship ends there
+    const onwards = run(
+      `<P v="2.0"><Add><R id="notify" after="#ship"><B text="Notify" /></R><A from="#notify" to="#send-receipt" /></Add></P>`,
+      fixture("flow-and-notes"),
+    );
+    expect(links(onwards.result.elements)).toEqual(
+      expect.arrayContaining(["ship>p-notify", "p-notify>receipt"]),
+    );
+    expect(links(onwards.result.elements)).not.toContain("ship>receipt");
+  });
+
+  it("takes what can only mean one thing: a side as the attribute, a move to coordinates, a value each", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Add><R id="sms" below="#fulfilment-worker"><B text="SMS" /></R></Add><Move ref="#web-client" rel="40,400" /><Set ref="#auth-service #orders-api" fill="#ffc9c9 #a5d8ff" /></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(get("sms").y).toBeGreaterThan(get("fulfilment-worker").y + 60);
+    expect(Math.abs(get("sms").x - get("fulfilment-worker").x)).toBeLessThan(1);
+    expect(get("web-client")).toMatchObject({ x: 40, y: 400 });
+    expect(get("auth-service").backgroundColor).toBe("#ffc9c9");
+    expect(get("orders-api").backgroundColor).toBe("#a5d8ff");
+  });
+
+  it("a replacement that names no label keeps the one there was", () => {
+    const { result, label } = run(
+      `<P v="2.0"><Rep ref="#legacy-billing"><D id="b" /></Rep></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    expect(label("b").originalText).toBe("Legacy billing");
+  });
+
+  it("changes a copy in the same operation", () => {
+    for (const patch of [
+      `<Dup ref="#launch" id="retro" fill="#d0bfff" text="Retro" />`,
+      `<Dup ref="#launch" id="retro" fill="#d0bfff"><B text="Retro" /></Dup>`,
+    ]) {
+      const { result, get, label } = run(
+        `<P v="2.0">${patch}</P>`,
+        fixture("cards"),
+      );
+      expect(result.errors).toEqual([]);
+      expect(get("retro").backgroundColor).toBe("#d0bfff");
+      expect(label("retro").text).toBe("Retro");
+      expect(get("launch").backgroundColor).toBe("#ffc9c9");
+      expect(label("launch").text).toBe("Launch");
+    }
+  });
+
+  it("a shape that is made wider pushes its neighbours along", () => {
+    const { result, get, before } = run(
+      `<P v="2.0"><Set ref="#api-gateway" w="320" /></P>`,
+    );
+    expect(result.errors).toEqual([]);
+    const was = (id: string) => before.find((element: El) => element.id === id);
+    expect(get("api-gateway")).toMatchObject({
+      x: was("gateway").x,
+      width: 320,
+    });
+    // the row it is in moves by what it grew; what is left of it stays
+    for (const id of ["api", "queue", "worker"]) {
+      expect(result.elements.find((element: El) => element.id === id).x).toBe(
+        was(id).x + 160,
+      );
+    }
+    expect(get("web-client").x).toBe(was("web").x);
+    const all = shapes(result.elements).map(box);
+    expect(
+      all.some((a, i) => all.some((b, j) => i < j && overlaps(a, b))),
+    ).toBe(false);
+  });
+
+  it("lays a tidy tree out again around what a patch adds to it", () => {
+    const { result, get, label, before } = run(
+      `<P v="2.0"><Add near="#cfo" side="below"><R id="controller"><B text="Controller" /></R><R id="treasurer"><B text="Treasurer" /></R><A from="#cfo" to="#controller" /><A from="#cfo" to="#treasurer" /></Add></P>`,
+      fixture("orgchart"),
+    );
+    expect(result.errors).toEqual([]);
+    const middle = (name: string) => get(name).x + get(name).width / 2;
+    // on the reports' line, in order, and spaced like the reports that were there
+    const row = [
+      "engineering-manager",
+      "design-lead",
+      "controller",
+      "treasurer",
+    ].map(get);
+    expect(new Set(row.map((element) => element.y))).toEqual(new Set([320]));
+    expect(
+      row.slice(1).map((element, i) => element.x - (row[i].x + row[i].width)),
+    ).toEqual([60, 60, 60]);
+    // parents over the middle of their children, the managers' line where it was
+    expect(middle("cfo")).toBeCloseTo(
+      (middle("controller") + middle("treasurer")) / 2,
+    );
+    expect(middle("cto")).toBeCloseTo(
+      (middle("engineering-manager") + middle("design-lead")) / 2,
+    );
+    expect(middle("ceo")).toBeCloseTo((middle("cto") + middle("coo")) / 2);
+    expect(new Set(["cto", "cfo", "coo"].map((name) => get(name).y))).toEqual(
+      new Set([180]),
+    );
+    // the new boxes look like the reports, and their lines like the chart's lines
+    const report = before.find((element: El) => element.id === "eng");
+    expect(get("controller")).toMatchObject({
+      backgroundColor: report.backgroundColor,
+      strokeColor: report.strokeColor,
+      width: report.width,
+    });
+    expect(label("controller").fontSize).toBe(
+      before.find((element: El) => element.containerId === "eng").fontSize,
+    );
+    const lines = result.elements.filter(
+      (element: El) =>
+        element.type === "arrow" &&
+        element.endBinding?.elementId === "p-controller",
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ endArrowhead: null, elbowed: true });
+    // out of the manager's bottom edge, into the report's top edge
+    expect(lines[0].startBinding.fixedPoint[1]).toBe(1);
+    expect(lines[0].endBinding.fixedPoint[1]).toBe(0);
+    const all = shapes(result.elements).map(box);
+    expect(
+      all.some((a, i) => all.some((b, j) => i < j && overlaps(a, b))),
+    ).toBe(false);
+  });
+
+  it("reads a table off the canvas: a cell is named by its row and column, and what is written in it is its label", () => {
+    const { exml, ids } = buildView(fixture("pricing-table"));
+    expect(exml).toContain(
+      `<R id="c1-2" rel="208,8" w="220" h="44" fill="#f1f5f9" stroke="#cbd5e1"><B text="Free" /></R>`,
+    );
+    expect(exml).toMatch(/<R id="c3-3" [^>]*><B text="Unlimited" \/><\/R>/);
+    // the texts aren't listed again
+    expect(exml).not.toContain('<T id="team"');
+    expect(ids.has("team")).toBe(false);
+    // boxes that only stand in a row aren't a table
+    expect(buildView(fixture("architecture")).exml).not.toMatch(
+      /id="c\d+-\d+"/,
+    );
+    expect(buildView(fixture("cards")).exml).not.toMatch(/id="c\d+-\d+"/);
+  });
+
+  it("changes what is written in a table cell through the cell", () => {
+    const { result, get } = run(
+      `<P v="2.0"><Set ref="#c1-3 #c3-3" family="code" align="right" /><Set ref="#c2-3" text="$12" /><Set ref="#c1-2"><B stroke="#e03131" /></Set><Del ref="#c4-3" /></P>`,
+      fixture("pricing-table"),
+    );
+    expect(result.errors).toEqual([]);
+    // as typed: a text that no longer fits its cell's width is wrapped
+    const written = (text: string) =>
+      result.elements.find(
+        (element) => (element.originalText ?? element.text) === text,
+      );
+    expect(written("Team")).toMatchObject({
+      fontFamily: 8,
+      textAlign: "right",
+      containerId: null,
+    });
+    expect(written("Unlimited")).toMatchObject({ fontFamily: 8 });
+    expect(written("$12")).toBeDefined();
+    expect(written("$9")).toBeUndefined();
+    expect(written("Free")).toMatchObject({ strokeColor: "#e03131" });
+    // a deleted cell takes its text along, and the cells keep their places
+    expect(get("c4-3")).toBeUndefined();
+    expect(written("One business day")).toBeUndefined();
+    expect(get("c1-3")).toMatchObject({ x: 428, y: 8 });
+    expect(buildView(result.elements).exml).toMatch(
+      /<R id="c1-3" [^>]*><B text="Team" family="code" align="right" \/><\/R>/,
+    );
+  });
+
+  it("sets fonts and arrowheads, and shows them where they aren't the default", () => {
+    const { result, get, label } = run(
+      `<P v="2.0"><Set ref="#web-client" family="serif" /><Set ref="#mobile-app"><B family="lilita" /></Set><Set ref="#a1" startArrowhead="dot" endArrowhead="none" /><Set ref="#a2" family="code" /></P>`,
+    );
+    expect(label("web-client").fontFamily).toBe(6);
+    expect(label("mobile-app").fontFamily).toBe(7);
+    expect(get("a1")).toMatchObject({
+      startArrowhead: "circle",
+      endArrowhead: null,
+    });
+    expect(buildView(result.elements).exml).toContain(
+      `<A id="a1" from="#web-client" to="#api-gateway" startArrowhead="dot" endArrowhead="none" />`,
+    );
+    expect(result.errors).toEqual([`<Set>: can't set family="code" on #a2`]);
+  });
+
+  it("rounds and sharpens corners, and shows which a shape has", () => {
+    const chart = run(
+      `<P v="2.0"><Set ref="#ceo #cto" corner="sharp" /></P>`,
+      fixture("orgchart"),
+    );
+    expect(chart.view.exml).toMatch(/<R id="ceo"[^>]* corner="round"/);
+    expect(chart.result.errors).toEqual([]);
+    expect(chart.get("ceo").roundness).toBeNull();
+    expect(chart.get("cfo").roundness).not.toBeNull();
+    expect(buildView(chart.result.elements).exml).not.toMatch(
+      /<R id="ceo"[^>]* corner=/,
+    );
+
+    const { result, get } = run(
+      `<P v="2.0"><Set ref="#web-client" corner="round" /><Add><D id="check" near="#api-gateway" corner="round"><B text="Ok?" /></D></Add><Set ref="#a1" corner="round" /></P>`,
+    );
+    expect(get("web-client").roundness).toEqual({ type: 3 });
+    expect(get("check").roundness).toEqual({ type: 2 });
+    expect(result.errors).toEqual([
+      "<Set>: only a shape has corners, #a1 is none",
+    ]);
+  });
+
+  it("leaves a tree alone that the user has rearranged, and a recolour moves nothing", () => {
+    const dragged = `<P v="2.0"><Move ref="#cfo" dy="50" /></P>`;
+    const chart = fixture("orgchart");
+    const moved = apply(
+      chart,
+      parsePatch(dragged),
+      buildView(chart).ids,
+    ).elements;
+    // (the CFO was dragged out of its line: no longer laid out as a tree, so a new report is
+    // placed next to it like anything else)
+    const { result, get } = run(
+      `<P v="2.0"><Add><R id="controller" near="#cfo" side="below"><B text="Controller" /></R><A from="#cfo" to="#controller" /></Add></P>`,
+      moved as El[],
+    );
+    expect(result.errors).toEqual([]);
+    expect(get("ceo")).toMatchObject({ x: 420, y: 40 });
+    expect(get("cto")).toMatchObject({ x: 160, y: 180 });
+
+    const recoloured = run(
+      `<P v="2.0"><Set ref="#coo" fill="#ffec99" /></P>`,
+      fixture("orgchart"),
+    );
+    expect(recoloured.result.changed).toEqual(["coo"]);
+  });
+});

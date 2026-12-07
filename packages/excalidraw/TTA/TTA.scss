@@ -270,6 +270,25 @@
     margin-left: auto;
   }
 
+  // development only (see the toolbar)
+  .tta-dev-switch {
+    align-self: center;
+    margin-right: 0.25rem;
+    padding: 0 0.375rem;
+    border: 1px dashed var(--color-gray-40, #adb5bd);
+    border-radius: 0.25rem;
+    background: none;
+    color: var(--color-gray-60, #868e96);
+    font: 600 0.6875rem/1.25rem monospace;
+    cursor: pointer;
+
+    &.is-on {
+      border-style: solid;
+      color: var(--color-primary);
+      border-color: var(--color-primary);
+    }
+  }
+
   // --------------------------------------------------------------- empty state
 
   .tta-empty {

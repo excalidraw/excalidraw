@@ -26,7 +26,7 @@ import {
 } from "./convert";
 
 import type { AppClassProperties } from "../../types";
-import type { TTAResult, TTASkeleton } from "./types";
+import type { TTADrawingResult, TTASkeleton } from "./types";
 
 const RENDER_THROTTLE_MS = 300;
 const FOLLOW_THROTTLE_MS = 700;
@@ -34,7 +34,7 @@ const FOLLOW_THROTTLE_MS = 700;
 const WHEEL_GESTURE_GAP_MS = 150;
 
 /** new instance with a version strictly above `over` (store + collab) */
-const bump = <T extends ExcalidrawElement>(
+export const bump = <T extends ExcalidrawElement>(
   element: T,
   over: ExcalidrawElement | undefined,
   updates?: Partial<ExcalidrawElement>,
@@ -55,7 +55,7 @@ const bump = <T extends ExcalidrawElement>(
  * below the rest), and only the block gets new fractional indices: the array
  * handed to `updateScene` is always valid.
  */
-const withBlock = (
+export const withBlock = (
   scene: readonly ExcalidrawElement[],
   owned: ReadonlySet<string>,
   block: ExcalidrawElement[],
@@ -372,13 +372,13 @@ export class CanvasDraft {
     baseline: {
       elements: readonly ExcalidrawElement[];
       /** the result the baseline shows (its model frame → the offset) */
-      result?: TTAResult;
+      result?: TTADrawingResult;
       /**
        * The baseline shows an attempt that never finished (stopped, failed).
        * `previous`: the result of the last finished version before it, or
        * `null` when the drawing never had one.
        */
-      unfinished?: { previous: TTAResult | null };
+      unfinished?: { previous: TTADrawingResult | null };
     } | null,
   ) {
     app.interactiveCanvas?.addEventListener("pointerdown", this.takeCamera);
@@ -400,7 +400,7 @@ export class CanvasDraft {
    * The last finished version where the drawing is now. Only what is still
    * part of the drawing: an element the user deleted since doesn't come back.
    */
-  private placePrevious(previous: TTAResult | null) {
+  private placePrevious(previous: TTADrawingResult | null) {
     const { dx, dy } = this.offsetFromBase() ??
       previous?.offset ?? { dx: 0, dy: 0 };
     const elements = translate(
@@ -417,7 +417,7 @@ export class CanvasDraft {
     );
   }
 
-  private readonly baseResult: TTAResult | null;
+  private readonly baseResult: TTADrawingResult | null;
 
   get hasBaseline() {
     return this.baseline.size > 0;
@@ -568,12 +568,15 @@ export class CanvasDraft {
     // result replaces the drawing, which then hides it while streaming. Of an
     // unfinished attempt nothing stays: what it added is hidden, what it
     // changed shows the last finished version.
+    /** hidden while the result streams: nothing hidden stays selected */
+    const hidden = new Set<string>();
     for (const [id, base] of this.baseline) {
       if (!nextIds.has(id)) {
         const current = sceneById.get(id);
         const previous = this.previous?.get(id);
         if (this.placement === "replace" || (this.previous && !previous)) {
           this.overridden.add(id);
+          hidden.add(id);
           block.push(
             bump(current ?? base, current, {
               isDeleted: true,
@@ -607,6 +610,7 @@ export class CanvasDraft {
         new Set([...this.baseline.keys(), ...this.rendered, ...nextIds]),
         block,
       ),
+      appState: hidden.size ? this.deselected(hidden) : undefined,
       captureUpdate: CaptureUpdateAction.NEVER,
     });
     this.rendered = nextIds;

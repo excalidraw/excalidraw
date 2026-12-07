@@ -1,0 +1,996 @@
+{
+  "<P v=\"2.0\"/>": {
+    "handover": null,
+    "ops": [],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#orders-database\" fill=\"#ffc9c9\" stroke=\"#e03131\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["orders-database"],
+        "attrs": {
+          "fill": "#ffc9c9",
+          "stroke": "#e03131"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#api-gateway\" text=\"Edge proxy\" /><Del ref=\"#legacy-billing\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["api-gateway"],
+        "attrs": {
+          "text": "Edge proxy"
+        }
+      },
+      {
+        "op": "del",
+        "refs": ["legacy-billing"],
+        "keepChildren": false
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"cache\" near=\"#orders-api\"><B text=\"Cache\" /></R><A from=\"#orders-api\" to=\"#cache\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "cache",
+              "near": "#orders-api"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Cache"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#orders-api",
+              "to": "#cache"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"cache\" near=\"#orders-api\" side=\"below\"><B text=\"Cache\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "cache",
+              "near": "#orders-api",
+              "side": "below"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Cache"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"limiter\" between=\"#api-gateway #orders-api\"><B text=\"Rate limiter\" /></R></Add><Set ref=\"#a4\" to=\"#limiter\" /><Add><A from=\"#limiter\" to=\"#orders-api\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "limiter",
+              "between": "#api-gateway #orders-api"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Rate limiter"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "set",
+        "refs": ["a4"],
+        "attrs": {
+          "to": "#limiter"
+        }
+      },
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#limiter",
+              "to": "#orders-api"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Move ref=\"#email-provider\" dy=\"40\" /><Dup ref=\"#web-client\" id=\"web2\" /><Do op=\"swap\" ref=\"#auth-service #orders-api\" /><Do op=\"align-top\" ref=\"#web-client #api-gateway\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "move",
+        "refs": ["email-provider"],
+        "where": {
+          "dy": 40
+        }
+      },
+      {
+        "op": "dup",
+        "ref": "web-client",
+        "id": "web2",
+        "where": {},
+        "attrs": {}
+      },
+      {
+        "op": "do",
+        "action": "swap",
+        "refs": ["auth-service", "orders-api"]
+      },
+      {
+        "op": "do",
+        "action": "align-top",
+        "refs": ["web-client", "api-gateway"]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#nope\" fill=\"#fff\" /><Set ref=\"#orders-api\" fill=\"#fff\" wobble=\"3\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["nope"],
+        "attrs": {
+          "fill": "#fff"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["orders-api"],
+        "attrs": {
+          "fill": "#fff",
+          "wobble": "3"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><F id=\"clients\" name=\"Clients\" around=\"#web-client #mobile-app\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "F",
+            "attrs": {
+              "id": "clients",
+              "name": "Clients",
+              "around": "#web-client #mobile-app"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Del ref=\"#q3-roadmap\" keep=\"children\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "del",
+        "refs": ["q3-roadmap"],
+        "keepChildren": true
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Move ref=\"#build\" before=\"#research\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "move",
+        "refs": ["build"],
+        "where": {
+          "before": "research"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Dup ref=\"#research\" id=\"extra\" /><Set ref=\"#extra\" text=\"Review\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "dup",
+        "ref": "research",
+        "id": "extra",
+        "where": {},
+        "attrs": {}
+      },
+      {
+        "op": "set",
+        "refs": ["extra"],
+        "attrs": {
+          "text": "Review"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add in=\"#q3-roadmap\"><R id=\"test\"><B text=\"Test\" /></R><R id=\"review\"><B text=\"Review\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {
+          "in": "q3-roadmap"
+        },
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "test"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Test"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "review"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Review"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add in=\"#f1\"><R id=\"chart\" w=\"300\" h=\"220\"><B text=\"Chart\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {
+          "in": "f1"
+        },
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "chart",
+              "w": "300",
+              "h": "220"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Chart"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Rep ref=\"#legacy-billing\"><D id=\"billing\" fill=\"#ffc9c9\"><B text=\"Billing v2\" /></D></Rep></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "rep",
+        "ref": "legacy-billing",
+        "nodes": [
+          {
+            "tag": "D",
+            "attrs": {
+              "id": "billing",
+              "fill": "#ffc9c9"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Billing v2"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"reserve\" between=\"#receive-order #in-stock\"><B text=\"Reserve stock\" /></R><A from=\"#reserve\" to=\"#in-stock\" /></Add><Set ref=\"#a1\" to=\"#reserve\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "reserve",
+              "between": "#receive-order #in-stock"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Reserve stock"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#reserve",
+              "to": "#in-stock"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "op": "set",
+        "refs": ["a1"],
+        "attrs": {
+          "to": "#reserve"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"audit\" after=\"#event-queue\"><B text=\"Audit log\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "audit",
+              "after": "#event-queue"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Audit log"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"notify\" after=\"#ship\"><B text=\"Notify customer\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "notify",
+              "after": "#ship"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Notify customer"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"notify\" between=\"#ship #send-receipt\"><B text=\"Notify customer\" /></R><A from=\"#notify\" to=\"#send-receipt\" /></Add><Set ref=\"#a3\" to=\"#notify\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "notify",
+              "between": "#ship #send-receipt"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Notify customer"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#notify",
+              "to": "#send-receipt"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "op": "set",
+        "refs": ["a3"],
+        "attrs": {
+          "to": "#notify"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"notify\" after=\"#ship\"><B text=\"Notify customer\" /></R><A from=\"#ship\" to=\"#notify\" /><A from=\"#notify\" to=\"#send-receipt\" /></Add><Del ref=\"#a3\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "notify",
+              "after": "#ship"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Notify customer"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#ship",
+              "to": "#notify"
+            },
+            "children": []
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#notify",
+              "to": "#send-receipt"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "op": "del",
+        "refs": ["a3"],
+        "keepChildren": false
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"notify\" after=\"#ship\"><B text=\"Notify\" /></R><A from=\"#ship\" to=\"#notify\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "notify",
+              "after": "#ship"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Notify"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#ship",
+              "to": "#notify"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"notify\" after=\"#ship\"><B text=\"Notify\" /></R><A from=\"#notify\" to=\"#send-receipt\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "notify",
+              "after": "#ship"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Notify"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#notify",
+              "to": "#send-receipt"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"sms\" below=\"#fulfilment-worker\"><B text=\"SMS\" /></R></Add><Move ref=\"#web-client\" rel=\"40,400\" /><Set ref=\"#auth-service #orders-api\" fill=\"#ffc9c9 #a5d8ff\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "sms",
+              "below": "#fulfilment-worker"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "SMS"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "move",
+        "refs": ["web-client"],
+        "where": {
+          "at": {
+            "x": 40,
+            "y": 400
+          }
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["auth-service", "orders-api"],
+        "attrs": {
+          "fill": "#ffc9c9 #a5d8ff"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Rep ref=\"#legacy-billing\"><D id=\"b\" /></Rep></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "rep",
+        "ref": "legacy-billing",
+        "nodes": [
+          {
+            "tag": "D",
+            "attrs": {
+              "id": "b"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Dup ref=\"#launch\" id=\"retro\" fill=\"#d0bfff\" text=\"Retro\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "dup",
+        "ref": "launch",
+        "id": "retro",
+        "where": {},
+        "attrs": {
+          "fill": "#d0bfff",
+          "text": "Retro"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Dup ref=\"#launch\" id=\"retro\" fill=\"#d0bfff\"><B text=\"Retro\" /></Dup></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "dup",
+        "ref": "launch",
+        "id": "retro",
+        "where": {},
+        "attrs": {
+          "fill": "#d0bfff"
+        },
+        "label": {
+          "text": "Retro"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#api-gateway\" w=\"320\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["api-gateway"],
+        "attrs": {
+          "w": "320"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add near=\"#cfo\" side=\"below\"><R id=\"controller\"><B text=\"Controller\" /></R><R id=\"treasurer\"><B text=\"Treasurer\" /></R><A from=\"#cfo\" to=\"#controller\" /><A from=\"#cfo\" to=\"#treasurer\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {
+          "near": "cfo",
+          "side": "below"
+        },
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "controller"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Controller"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "treasurer"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Treasurer"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#cfo",
+              "to": "#controller"
+            },
+            "children": []
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#cfo",
+              "to": "#treasurer"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#c1-3 #c3-3\" family=\"code\" align=\"right\" /><Set ref=\"#c2-3\" text=\"$12\" /><Set ref=\"#c1-2\"><B stroke=\"#e03131\" /></Set><Del ref=\"#c4-3\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["c1-3", "c3-3"],
+        "attrs": {
+          "family": "code",
+          "align": "right"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["c2-3"],
+        "attrs": {
+          "text": "$12"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["c1-2"],
+        "attrs": {},
+        "label": {
+          "stroke": "#e03131"
+        }
+      },
+      {
+        "op": "del",
+        "refs": ["c4-3"],
+        "keepChildren": false
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#web-client\" family=\"serif\" /><Set ref=\"#mobile-app\"><B family=\"lilita\" /></Set><Set ref=\"#a1\" startArrowhead=\"dot\" endArrowhead=\"none\" /><Set ref=\"#a2\" family=\"code\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["web-client"],
+        "attrs": {
+          "family": "serif"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["mobile-app"],
+        "attrs": {},
+        "label": {
+          "family": "lilita"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["a1"],
+        "attrs": {
+          "startArrowhead": "dot",
+          "endArrowhead": "none"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["a2"],
+        "attrs": {
+          "family": "code"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#ceo #cto\" corner=\"sharp\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["ceo", "cto"],
+        "attrs": {
+          "corner": "sharp"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#web-client\" corner=\"round\" /><Add><D id=\"check\" near=\"#api-gateway\" corner=\"round\"><B text=\"Ok?\" /></D></Add><Set ref=\"#a1\" corner=\"round\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["web-client"],
+        "attrs": {
+          "corner": "round"
+        }
+      },
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "D",
+            "attrs": {
+              "id": "check",
+              "near": "#api-gateway",
+              "corner": "round"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Ok?"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "set",
+        "refs": ["a1"],
+        "attrs": {
+          "corner": "round"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Move ref=\"#cfo\" dy=\"50\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "move",
+        "refs": ["cfo"],
+        "where": {
+          "dy": 50
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><R id=\"controller\" near=\"#cfo\" side=\"below\"><B text=\"Controller\" /></R><A from=\"#cfo\" to=\"#controller\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "controller",
+              "near": "#cfo",
+              "side": "below"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Controller"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "tag": "A",
+            "attrs": {
+              "from": "#cfo",
+              "to": "#controller"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#coo\" fill=\"#ffec99\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["coo"],
+        "attrs": {
+          "fill": "#ffec99"
+        }
+      }
+    ],
+    "errors": []
+  }
+}

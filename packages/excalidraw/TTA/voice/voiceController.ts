@@ -1238,8 +1238,14 @@ export class TTAVoiceController {
     const abort = new AbortController();
     this.evalAbort = abort;
 
-    const { chatId, recentPrompts, canvasLabels, attached } =
-      this.tta.getVoiceContext();
+    const {
+      chatId,
+      recentPrompts,
+      canvasLabels,
+      canvasCounts,
+      selectedLabels,
+      attached,
+    } = this.tta.getVoiceContext();
     const continuable = inflight
       ? null
       : this.awaitingRest ?? this.getContinuable();
@@ -1271,6 +1277,8 @@ export class TTAVoiceController {
               },
           recentPrompts,
           canvasLabels,
+          ...(canvasCounts ? { canvasCounts } : {}),
+          ...(selectedLabels ? { selectedLabels } : {}),
           ...(attached ? { attached } : {}),
           ...(this.config.includeAudioInGatekeeper
             ? { audioWavBase64: this.audio?.getRecentWavBase64() }
@@ -1521,6 +1529,8 @@ export class TTAVoiceController {
           const sent = this.tta.sendPrompt(prompt, {
             ...(displayText ? { displayText } : {}),
             inputSource: "voice",
+            // the decision said which model this is for
+            ...(decision.route ? { route: decision.route.route } : {}),
           });
           if (!sent) {
             // the speech stays where it is: behind the generation that got

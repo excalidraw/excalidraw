@@ -16,6 +16,7 @@ import {
 import { serializeLibraryAsJSON } from "../../data/json";
 import { useI18n } from "../../i18n";
 import { getErrorCopyKey } from "../core/errors";
+import { getResultSkeletons } from "../core/types";
 
 import { IconButton, formatDuration, formatElapsed, useNow } from "./common";
 import { Thumb } from "./Thumb";
@@ -36,7 +37,7 @@ const StreamingCard = ({
   if (message.status.kind !== "streaming") {
     return null;
   }
-  const count = message.result?.skeletons.length ?? 0;
+  const count = getResultSkeletons(message.result).length;
   return (
     <div className="tta-card tta-card--streaming">
       <div className="tta-progress" />
@@ -96,10 +97,13 @@ export const ResultCard = ({
     return <StreamingCard message={message} turnSlug={turnSlug} />;
   }
 
-  const hasResult = Boolean(message.result?.skeletons.length);
+  const skeletons = getResultSkeletons(message.result);
+  const hasResult = Boolean(skeletons.length);
+  // an edit of the drawing that is there: nothing of its own to show or insert
+  const edit = message.result?.kind === "patch" ? message.result : null;
   const failed = status.kind === "error";
   const stopped = status.kind === "stopped";
-  const count = message.result?.skeletons.length ?? 0;
+  const count = skeletons.length;
   const canGenerate = !isBusy && !isQuotaExhausted;
   // e.g. an image-only turn a host restored without its images
   const canRetry = controller.canRetry(message.id);
@@ -115,7 +119,13 @@ export const ResultCard = ({
       <>
         <span className="tta-status-icon is-ok">{checkIcon}</span>
         <span>
-          {count
+          {edit
+            ? `${t(
+                edit.changed === 0 && edit.removed === 0 && !edit.added.length
+                  ? "tta.result.noChange"
+                  : "tta.result.edited",
+              )} · ${formatDuration(status.elapsedMs)}`
+            : count
             ? `${t("tta.result.elements", { count })} · ${formatDuration(
                 status.elapsedMs,
               )}`
@@ -152,7 +162,9 @@ export const ResultCard = ({
   }
 
   const note =
-    status.kind === "done" && status.warning
+    status.kind === "done" && edit?.errors?.length
+      ? t("tta.result.editedPartly")
+      : status.kind === "done" && status.warning
       ? t("tta.result.truncated")
       : (failed || stopped) && message.kept
       ? message.hadBaseline
@@ -205,7 +217,7 @@ export const ResultCard = ({
         >
           <Thumb
             cacheKey={message.id}
-            skeletons={message.result!.skeletons}
+            skeletons={skeletons}
             maxHeight={132}
             className={clsx({ "is-partial": failed || stopped })}
           />
