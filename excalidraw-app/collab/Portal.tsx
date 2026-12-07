@@ -46,11 +46,15 @@ class Portal {
         trackEvent("share", "room joined");
       }
     });
-    this.socket.on("new-user", async (_socketId: string) => {
+    this.socket.on("new-user", async (socketId?: string) => {
       this.broadcastScene(
         WS_SUBTYPES.INIT,
         this.collab.getSceneElementsIncludingDeleted(),
         /* syncAll */ true,
+        // Only the new user needs the scene. Sent to the room, every member's
+        // answer reaches every other member, who has to decrypt it to find
+        // out it isn't meant for them.
+        socketId,
       );
     });
     this.socket.on("room-user-change", (clients: SocketId[]) => {
@@ -143,6 +147,11 @@ class Portal {
     updateType: WS_SUBTYPES.INIT | WS_SUBTYPES.UPDATE,
     elements: readonly OrderedExcalidrawElement[],
     syncAll: boolean,
+    /**
+     * The socket to send to, instead of the room. A server puts every socket
+     * in a room of its own, named by the socket's id.
+     */
+    recipient?: string,
   ) => {
     if (updateType === WS_SUBTYPES.INIT && !syncAll) {
       throw new Error("syncAll must be true when sending SCENE.INIT");
@@ -170,16 +179,19 @@ class Portal {
       },
     };
 
-    for (const syncableElement of syncableElements) {
-      this.broadcastedElementVersions.set(
-        syncableElement.id,
-        syncableElement.version,
-      );
+    // what one member got says nothing about what the room has
+    if (!recipient) {
+      for (const syncableElement of syncableElements) {
+        this.broadcastedElementVersions.set(
+          syncableElement.id,
+          syncableElement.version,
+        );
+      }
     }
 
     this.queueFileUpload();
 
-    await this._broadcastSocketData(data as SocketUpdateData);
+    await this._broadcastSocketData(data as SocketUpdateData, false, recipient);
   };
 
   broadcastIdleChange = (userState: UserIdleState) => {
