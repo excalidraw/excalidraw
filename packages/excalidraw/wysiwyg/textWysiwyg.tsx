@@ -1226,6 +1226,7 @@ export const textWysiwyg = ({
     app.cursor.reset();
     // remove events to ensure they don't late-fire
     editable.onblur = null;
+    editable.onfocus = null;
     editable.oninput = null;
     editable.onkeydown = null;
 
@@ -1251,31 +1252,44 @@ export const textWysiwyg = ({
     editable.remove();
   };
 
+  const isShapeActionsOrPropertiesTarget = (
+    target: EventTarget | null | undefined,
+    { includeZoomActions = false }: { includeZoomActions?: boolean } = {},
+  ) => {
+    if (
+      !(
+        target instanceof ownerWindow.HTMLElement ||
+        target instanceof ownerWindow.SVGElement
+      )
+    ) {
+      return false;
+    }
+
+    const actionsMenuSelector = includeZoomActions
+      ? `.${CLASSES.SHAPE_ACTIONS_MENU}, .${CLASSES.ZOOM_ACTIONS}, .compact-shape-actions-island, .mobile-shape-actions`
+      : `.${CLASSES.SHAPE_ACTIONS_MENU}, .compact-shape-actions-island, .mobile-shape-actions`;
+
+    return (
+      (!!target.closest(actionsMenuSelector) && !isWritableElement(target)) ||
+      !!target.closest(".properties-trigger, .properties-content")
+    );
+  };
+
   const bindBlurEvent = (event?: MouseEvent) => {
     ownerWindow.removeEventListener("pointerup", bindBlurEvent);
+    ownerWindow.removeEventListener("blur", onWindowBlur);
     // Deferred so that the pointerdown that initiates the wysiwyg doesn't
     // trigger the blur on ensuing pointerup.
     // Also to handle cases such as picking a color which would trigger a blur
     // in that same tick.
-    const target = event?.target;
-
-    const isPropertiesTrigger =
-      target instanceof ownerWindow.HTMLElement &&
-      target.classList.contains("properties-trigger");
-    const isPropertiesContent =
-      (target instanceof ownerWindow.HTMLElement ||
-        target instanceof ownerWindow.SVGElement) &&
-      !!(target as Element).closest(".properties-content");
-    const inShapeActionsMenu =
-      (target instanceof ownerWindow.HTMLElement ||
-        target instanceof ownerWindow.SVGElement) &&
-      (!!(target as Element).closest(`.${CLASSES.SHAPE_ACTIONS_MENU}`) ||
-        !!(target as Element).closest(".compact-shape-actions-island"));
+    const shouldKeepSubmitDisabled = isShapeActionsOrPropertiesTarget(
+      event?.target,
+    );
 
     ownerWindow.setTimeout(() => {
       // If we interacted within shape actions menu or its popovers/triggers,
       // keep submit disabled and don't steal focus back to textarea.
-      if (inShapeActionsMenu || isPropertiesTrigger || isPropertiesContent) {
+      if (shouldKeepSubmitDisabled) {
         return;
       }
 
@@ -1370,24 +1384,8 @@ export const textWysiwyg = ({
       return;
     }
 
-    const isPropertiesTrigger =
-      target instanceof ownerWindow.HTMLElement &&
-      target.classList.contains("properties-trigger");
-    const isPropertiesContent =
-      (target instanceof ownerWindow.HTMLElement ||
-        target instanceof ownerWindow.SVGElement) &&
-      !!(target as Element).closest(".properties-content");
-
     if (
-      ((event.target instanceof ownerWindow.HTMLElement ||
-        event.target instanceof ownerWindow.SVGElement) &&
-        (event.target.closest(
-          `.${CLASSES.SHAPE_ACTIONS_MENU}, .${CLASSES.ZOOM_ACTIONS}`,
-        ) ||
-          event.target.closest(".compact-shape-actions-island")) &&
-        !isWritableElement(event.target)) ||
-      isPropertiesTrigger ||
-      isPropertiesContent
+      isShapeActionsOrPropertiesTarget(target, { includeZoomActions: true })
     ) {
       temporarilyDisableSubmit();
     } else if (
@@ -1518,6 +1516,11 @@ export const textWysiwyg = ({
     ownerWindow.addEventListener("resize", updateWysiwygStyle);
   }
 
+  editable.onfocus = () => {
+    if (!isDestroyed) {
+      editable.onblur = handleBlur;
+    }
+  };
   editable.onpointerdown = (event) => event.stopPropagation();
   // (the cursor the canvas will have once the pointer leaves the editor)
   editable.addEventListener("pointermove", (event) =>
