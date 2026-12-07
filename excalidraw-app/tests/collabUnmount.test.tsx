@@ -4,6 +4,7 @@ import { act, render, waitFor } from "@excalidraw/excalidraw/tests/test-utils";
 import { vi } from "vitest";
 
 import ExcalidrawApp from "../App";
+import { INITIAL_SCENE_UPDATE_TIMEOUT } from "../app_constants";
 
 const mocks = vi.hoisted(() => {
   const handlers = new Map<string, Set<(...args: any[]) => void>>();
@@ -120,6 +121,30 @@ describe("collaboration when unmounted", () => {
 
     expect(saves).toEqual([{ roomId: ROOM.roomId, ids: ["local"] }]);
     expect(mocks.socket.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't set up a room it was still joining", async () => {
+    const { unmount } = await render(<ExcalidrawApp />);
+    const { collab } = window;
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      // nobody answers: the room would be set up after a timeout
+      act(() => {
+        collab.startCollaboration(ROOM);
+      });
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(mocks.connect).toHaveBeenCalledTimes(1);
+
+      unmount();
+      await act(() =>
+        vi.advanceTimersByTimeAsync(INITIAL_SCENE_UPDATE_TIMEOUT + 1000),
+      );
+
+      expect(collab.portal.socketInitialized).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("doesn't connect anymore", async () => {

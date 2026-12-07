@@ -306,6 +306,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     // in the room and keep applying what it receives (a hot reload mounts a
     // new instance, which joins the room again).
     this.mounted = false;
+    window.clearTimeout(this.socketInitializationTimer!);
     this.pointerBatcher.reset();
     this.queueBroadcastAllElements.cancel();
     this.loadImageFiles.cancel();
@@ -442,7 +443,6 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private destroySocketClient = (opts?: { isUnload: boolean }) => {
     window.clearTimeout(this.resyncTimer!);
-    window.clearTimeout(this.socketInitializationTimer!);
     this.lastBroadcastedOrReceivedSceneVersion = -1;
     this.portal.close();
     this.fileManager.reset();
