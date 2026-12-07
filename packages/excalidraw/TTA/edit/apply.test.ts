@@ -977,6 +977,61 @@ describe("applyPatch", () => {
     });
   });
 
+  describe("a shape put around what is there", () => {
+    const ALL =
+      "#research #pricing #onboarding #support #billing #mobile #search #sharing #export";
+
+    it("holds it with room to spare, behind it, and moves nothing", () => {
+      const before = fixture("sticky-grid");
+      // (as the model wrote it for "wrap everything in a rectangle")
+      const { result, get } = run(
+        `<P v="2.0"><Add><R id="wrapper" around="${ALL}" /></Add><Do op="back" ref="#wrapper" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      expect(box(get("wrapper"))).toEqual({
+        x: -24,
+        y: -24,
+        w: 520 + 48,
+        h: 400 + 48,
+      });
+      expect(get("wrapper").backgroundColor).toBe("transparent");
+      expect(result.elements[0].id).toBe(get("wrapper").id);
+      for (const note of shapes(before)) {
+        expect(
+          box(
+            get(note.id) ?? result.elements.find((e: El) => e.id === note.id),
+          ),
+        ).toEqual(box(note));
+      }
+      expect(result.added).toEqual([get("wrapper").id]);
+    });
+
+    it("can be an ellipse, a part of the drawing, with a fill and a name", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Add><E id="core" around="#billing #mobile" fill="#d0ebff"><B text="Core" /></E></Add></P>`,
+        fixture("sticky-grid"),
+      );
+      expect(result.errors).toEqual([]);
+      const core = get("core");
+      expect(core.type).toBe("ellipse");
+      expect(core.backgroundColor).toBe("#d0ebff");
+      // the two notes are inside it, and drawn over it
+      for (const name of ["billing", "mobile"]) {
+        const note = get(name);
+        expect(core.x).toBeLessThan(note.x);
+        expect(core.x + core.width).toBeGreaterThan(note.x + note.width);
+        expect(core.y).toBeLessThan(note.y);
+        expect(core.y + core.height).toBeGreaterThan(note.y + note.height);
+        expect(result.elements.indexOf(core)).toBeLessThan(
+          result.elements.indexOf(note),
+        );
+      }
+      const label = result.elements.find((e: El) => e.containerId === core.id);
+      expect(label).toMatchObject({ text: "Core", verticalAlign: "top" });
+    });
+  });
+
   describe("a shape that grows, in a diagram", () => {
     const LONG =
       "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting";

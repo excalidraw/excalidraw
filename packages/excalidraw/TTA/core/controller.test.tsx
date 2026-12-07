@@ -623,10 +623,11 @@ describe("TTAController", () => {
       expect(controller.getVoiceContext().lastResult).toBeUndefined();
     });
 
-    it("a patch that can't be carried out fails the turn and leaves the canvas alone", async () => {
-      const { controller, push, send, settled } = await drawn();
+    it("a patch that can't be carried out leaves the canvas alone, and the request is drawn instead", async () => {
+      const { controller, requests, push, send, settled } = await drawn();
       const undoBefore = API.getUndoStack().length;
       send("make the database red");
+      const sent = requests.length;
       push(
         {
           type: "patch",
@@ -634,12 +635,28 @@ describe("TTAController", () => {
         },
         { type: "done" },
       );
-      await settled();
-      expect(getLatestAssistant(controller.getActiveChat())).toMatchObject({
-        status: { kind: "error", error: { code: "INVALID_OUTPUT" } },
-        result: undefined,
-      });
+      // the same request goes out again, as an attempt the server draws
+      await waitFor(() => expect(requests).toHaveLength(sent + 1));
       expect(API.getUndoStack().length).toBe(undoBefore);
+      const chat = controller.getActiveChat()!;
+      const failed = chat.messages.find(
+        (message) =>
+          message.role === "assistant" && message.status.kind === "error",
+      )!;
+      expect(failed).toMatchObject({
+        superseded: true,
+        status: { error: { code: "INVALID_OUTPUT" } },
+      });
+      expect(requests).toHaveLength(sent + 1);
+      expect(requests.at(-1)).toMatchObject({
+        prompt: "make the database red",
+        retry: { reason: "generation_error", replaces: failed.id },
+      });
+      expect(getLatestAssistant(chat)).toMatchObject({
+        status: { kind: "streaming" },
+      });
+      push({ type: "done" });
+      await settled();
     });
 
     it("sends no edit context when edits are off", async () => {

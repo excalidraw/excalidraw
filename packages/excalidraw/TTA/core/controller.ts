@@ -1620,6 +1620,8 @@ export class TTAController {
     const current = new Map<string, TTASkeleton>();
     /** the answer is an edit: carried out once the turn is done */
     let patch: PatchOp[] | null = null;
+    /** the edit couldn't be carried out at all */
+    let editFailed = false;
     let outcome:
       | { kind: "done"; finishReason?: string | null; model?: string }
       | { kind: "error"; error: TTAError }
@@ -1769,6 +1771,7 @@ export class TTAController {
             })
           : null;
         if (!edit) {
+          editFailed = true;
           outcome = {
             kind: "error",
             error: ttaError(
@@ -1828,6 +1831,12 @@ export class TTAController {
       this.set({ generation: null });
     }
     resolveDone();
+    // An edit is the fast way to answer, not the only one: what couldn't be
+    // carried out as one is drawn instead (the server draws every retry), so
+    // a request doesn't end where the patch language does.
+    if (editFailed) {
+      this.retry(messageId);
+    }
   }
 
   /** idempotent — safe under StrictMode's mount → unmount → mount (chats

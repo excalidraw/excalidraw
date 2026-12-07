@@ -1473,14 +1473,26 @@ export const applyPatch = (
     const { where: own, attrs } = splitWhere(node, errors);
     const where = Object.keys(own).length ? own : opWhere;
     const context = `<${node.tag}${attrs.id ? ` id="${attrs.id}"` : ""}>`;
+    const type = node.tag === "T" ? "text" : SHAPES[node.tag];
+    // `around`: a shape that holds what is there already (a box around a group of things)
+    const held =
+      where.around && type !== "text" && !replaces
+        ? where.around
+            .map((ref) => resolve(ref, context))
+            .filter((element): element is El => !!element)
+        : null;
+    if (held && !held.length) {
+      return undefined;
+    }
     const found = replaces
       ? { anchor: replaces }
+      : held
+      ? { anchor: held[0] }
       : placementFor(DEFAULT_SIZE, where, context);
     if (!found) {
       return undefined;
     }
     const { anchor } = found;
-    const type = node.tag === "T" ? "text" : SHAPES[node.tag];
     const frameId =
       anchor.type === "frame" ? anchor.id : anchor.frameId ?? null;
     let element: El;
@@ -1531,16 +1543,23 @@ export const applyPatch = (
         replaces ??
         nearest(others.filter((candidate) => candidate.type === type)) ??
         (isShape(anchor) ? anchor : nearest(others));
+      const around = held && boxAround(held, type);
       [element] = convert([
         {
           type,
           id: newId(attrs.id, node.tag.toLowerCase()),
-          x: 0,
-          y: 0,
-          width: Number(attrs.w) || template?.width || DEFAULT_SIZE.w,
-          height: Number(attrs.h) || template?.height || DEFAULT_SIZE.h,
+          x: around?.x ?? 0,
+          y: around?.y ?? 0,
+          width:
+            around?.w ?? (Number(attrs.w) || template?.width || DEFAULT_SIZE.w),
+          height:
+            around?.h ??
+            (Number(attrs.h) || template?.height || DEFAULT_SIZE.h),
+          // what it holds shows through, unless it is given a fill
           backgroundColor:
-            attrs.fill || template?.backgroundColor || "transparent",
+            attrs.fill ||
+            (held ? "transparent" : template?.backgroundColor) ||
+            "transparent",
           strokeColor: attrs.stroke || template?.strokeColor || DEFAULT_STROKE,
           strokeStyle: attrs.strokeStyle || template?.strokeStyle || "solid",
           fillStyle: attrs.fillStyle || template?.fillStyle || "solid",
@@ -1554,7 +1573,15 @@ export const applyPatch = (
           frameId,
         },
       ]);
-      elements.push(element);
+      if (held) {
+        // behind what it holds
+        const first = Math.min(
+          ...held.flatMap(members).map((member) => elements.indexOf(member)),
+        );
+        elements.splice(first, 0, element);
+      } else {
+        elements.push(element);
+      }
       rebuild();
       const label = node.children.find((child) => child.tag === "B");
       // a replacement that says nothing about the label keeps the one there was
@@ -1569,11 +1596,21 @@ export const applyPatch = (
           size: label?.attrs.size ?? String(templateLabel?.fontSize ?? ""),
           family: String(templateLabel?.fontFamily ?? ""),
         });
+        if (held) {
+          // at its top edge, clear of what it holds as far as it can be
+          const own = labelOf(element);
+          mutate(own, { verticalAlign: "top" });
+          redraw(own, element);
+        }
       }
     }
     added.add(element.id);
     if (attrs.id) {
       ids.set(attrs.id, element.id);
+    }
+    if (held) {
+      lastAdded = element;
+      return element;
     }
     if (type !== "text" && !attrs.fill && !attrs.stroke && !replaces) {
       unstyled.add(element.id);
@@ -1611,6 +1648,35 @@ export const applyPatch = (
     }
     lastAdded = element;
     return element;
+  };
+
+  /**
+   * The box of a shape that holds `targets`, with room around them: for a rectangle their
+   * bounds and a padding; an ellipse or a diamond has to be that much bigger to hold a
+   * rectangle of that size.
+   */
+  const boxAround = (targets: El[], type: string): Omit<Box, "id"> => {
+    const boxes = targets.flatMap(members).map(boxOf);
+    const left = Math.min(...boxes.map((box) => box.x));
+    const top = Math.min(...boxes.map((box) => box.y));
+    const inner = {
+      w:
+        Math.max(...boxes.map((box) => box.x + box.w)) -
+        left +
+        2 * FRAME_PADDING,
+      h:
+        Math.max(...boxes.map((box) => box.y + box.h)) -
+        top +
+        2 * FRAME_PADDING,
+    };
+    const scale = type === "ellipse" ? Math.SQRT2 : type === "diamond" ? 2 : 1;
+    const [w, h] = [inner.w * scale, inner.h * scale];
+    return {
+      x: left - FRAME_PADDING - (w - inner.w) / 2,
+      y: top - FRAME_PADDING - (h - inner.h) / 2,
+      w,
+      h,
+    };
   };
 
   /**

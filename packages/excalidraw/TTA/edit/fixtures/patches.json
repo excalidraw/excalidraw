@@ -1190,6 +1190,60 @@
     ],
     "errors": []
   },
+  "<P v=\"2.0\"><Add><R id=\"wrapper\" around=\"#research #pricing #onboarding #support #billing #mobile #search #sharing #export\" /></Add><Do op=\"back\" ref=\"#wrapper\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "wrapper",
+              "around": "#research #pricing #onboarding #support #billing #mobile #search #sharing #export"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "op": "do",
+        "action": "back",
+        "refs": ["wrapper"]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><E id=\"core\" around=\"#billing #mobile\" fill=\"#d0ebff\"><B text=\"Core\" /></E></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "E",
+            "attrs": {
+              "id": "core",
+              "around": "#billing #mobile",
+              "fill": "#d0ebff"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Core"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
   "<P v=\"2.0\"><Set ref=\"#api-gateway\" text=\"Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting\" /></P>": {
     "handover": null,
     "ops": [
