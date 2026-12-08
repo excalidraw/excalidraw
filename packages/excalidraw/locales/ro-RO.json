@@ -170,6 +170,7 @@
       "breakPolygon": "Întrerupere poligon",
       "convertToPolygon": "Convertire în poligon"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Blocare",
       "unlock": "Deblocare",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Unghi",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Forme",
     "height": "Înălțime",
     "scene": "Scenă",
