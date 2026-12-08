@@ -170,6 +170,7 @@
       "breakPolygon": "",
       "convertToPolygon": ""
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "අගුලු දමන්න",
       "unlock": "අගුලු ඉවත් කරන්න",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "කෝණය",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "",
     "height": "උස",
     "scene": "දර්ශනය",
