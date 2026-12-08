@@ -170,6 +170,7 @@
       "breakPolygon": "Розімкнути багатокутник",
       "convertToPolygon": "Перетворити на багатокутник"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Блокувати",
       "unlock": "Розблокувати",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Кут",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Форми",
     "height": "Висота",
     "scene": "Сцена",
