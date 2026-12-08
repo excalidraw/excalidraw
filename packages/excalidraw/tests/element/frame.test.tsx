@@ -1279,6 +1279,68 @@ describe("adding elements to frames", () => {
       expect(h.state.editingGroupId).toBeNull();
     });
 
+    it("should remove bound text from the edited group with its container when dragged into a frame", () => {
+      const containerFrame = API.createElement({
+        type: "frame",
+        x: 300,
+        y: 0,
+        width: 200,
+        height: 200,
+      });
+      const rectA = API.createElement({
+        type: "rectangle",
+        x: 20,
+        y: 20,
+        width: 50,
+        height: 50,
+        groupIds: ["g1"],
+      });
+      const rectB = API.createElement({
+        type: "rectangle",
+        x: 20,
+        y: 100,
+        width: 50,
+        height: 50,
+        groupIds: ["g1"],
+      });
+      const container = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 80,
+        height: 60,
+        groupIds: ["g1"],
+        boundElements: [{ id: "bound-label", type: "text" }],
+      });
+      const label = API.createElement({
+        id: "bound-label",
+        type: "text",
+        x: 110,
+        y: 120,
+        text: "Label",
+        containerId: container.id,
+        groupIds: ["g1"],
+      });
+
+      API.setElements([rectA, rectB, container, label, containerFrame]);
+      API.setSelectedElements([container], "g1");
+
+      expect(API.getSelectedElements().map((element) => element.id)).toEqual([
+        container.id,
+      ]);
+
+      mouse.downAt(container.x + 5, container.y + 5);
+      mouse.moveTo(350, 50);
+      mouse.upAt(350, 50);
+
+      expect(container.frameId).toBe(containerFrame.id);
+      expect(container.groupIds).toEqual([]);
+      expect(label.groupIds).toEqual(container.groupIds);
+      expect(label.containerId).toBe(container.id);
+      expect(rectA.groupIds).toEqual(["g1"]);
+      expect(rectB.groupIds).toEqual(["g1"]);
+    });
+
     it("should remove a group member from its group when dragging it from outside into a frame while editing group", () => {
       const containerFrame = API.createElement({
         type: "frame",

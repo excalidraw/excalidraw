@@ -1141,7 +1141,10 @@ export class AppSelectionTool {
   handleSelectionDragOnPointerUp = (childEvent: PointerEvent) => {
     const sceneCoords = viewportCoordsToSceneCoords(childEvent, this.app.state);
     // update the relationships between selected elements and frames
-    const selectedElements = this.app.scene.getSelectedElements(this.app.state);
+    const selectedElements = this.app.scene.getSelectedElements({
+      ...this.app.state,
+      includeBoundTextElement: true,
+    });
     const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords(sceneCoords, {
       currentFrameId: getCommonFrameId(selectedElements),
       excludeElementIds: this.app.state.selectedElementIds,
