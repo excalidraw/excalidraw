@@ -47,7 +47,10 @@ import {
   normalizeEllipseArc,
 } from "@excalidraw/element";
 import { normalizeFixedPoint } from "@excalidraw/element";
-import { restoreSplitPoints } from "@excalidraw/element";
+import {
+  restoreSplitPoints,
+  splitPointsFromIndices,
+} from "@excalidraw/element";
 import {
   updateElbowArrowPoints,
   validateElbowPoints,
@@ -161,6 +164,21 @@ const handleOversizedLinearElements = <T extends ExcalidrawLinearElement>(
     isDeleted: true,
   };
 };
+
+/**
+ * Moves splits resolved against the points before normalisation onto the
+ * normalised points: the stored anchors are in the old coordinates, where
+ * they could match a different point once everything is shifted.
+ */
+const anchorSplitPointsOnNormalizedPoints = (
+  splitPoints: ExcalidrawLinearElement["splitPoints"],
+  normalizedPoints: readonly LocalPoint[],
+): ExcalidrawLinearElement["splitPoints"] =>
+  splitPoints &&
+  splitPointsFromIndices(
+    normalizedPoints,
+    splitPoints.map(({ index }) => index),
+  );
 
 const restoreLinearElementPoints = (
   points: unknown,
@@ -673,6 +691,10 @@ export const restoreElement = (
         element.width,
         element.height,
       );
+      let splitPoints = restoreSplitPoints(
+        points,
+        (element as ExcalidrawLinearElement).splitPoints,
+      );
 
       if (points[0][0] !== 0 || points[0][1] !== 0) {
         ({ points, x, y } =
@@ -682,6 +704,7 @@ export const restoreElement = (
             x: x ?? 0,
             y: y ?? 0,
           } as ExcalidrawLinearElement));
+        splitPoints = anchorSplitPointsOnNormalizedPoints(splitPoints, points);
       }
 
       const restoredLine = restoreElementWithProperties(element, {
@@ -693,10 +716,7 @@ export const restoreElement = (
         points,
         x,
         y,
-        splitPoints: restoreSplitPoints(
-          points,
-          (element as ExcalidrawLinearElement).splitPoints,
-        ),
+        splitPoints,
         ...(isLineElement(element)
           ? {
               polygon: isValidPolygon(points)
@@ -774,10 +794,14 @@ export const restoreElement = (
             ),
           });
 
+      const normalized =
+        LinearElementEditor.getNormalizeElementPointsAndCoords(restoredElement);
       const normalizedRestoredElement = {
         ...restoredElement,
-        ...LinearElementEditor.getNormalizeElementPointsAndCoords(
-          restoredElement,
+        ...normalized,
+        splitPoints: anchorSplitPointsOnNormalizedPoints(
+          restoredElement.splitPoints,
+          normalized.points,
         ),
       };
 
