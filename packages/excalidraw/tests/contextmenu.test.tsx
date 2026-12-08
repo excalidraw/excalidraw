@@ -636,7 +636,7 @@ describe("contextMenu on touch devices", () => {
   const touch = new Pointer("touch");
 
   it("opens on a long-press", () => {
-    touch.down(10, 10);
+    touch.downAt(10, 10);
     expect(UI.queryContextMenu()).toBeNull();
 
     act(() => {
@@ -645,9 +645,55 @@ describe("contextMenu on touch devices", () => {
     expect(UI.queryContextMenu()).not.toBeNull();
   });
 
+  describe("keeps the selection when the long-press ends", () => {
+    const longPressAt = (x: number, y: number) => {
+      touch.downAt(x, y);
+      act(() => {
+        vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+      });
+      touch.upAt();
+    };
+
+    it("inside the selected element's box, off the element itself", () => {
+      const rectangle = API.createElement({
+        type: "rectangle",
+        width: 100,
+        height: 100,
+      });
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
+
+      longPressAt(50, 50);
+
+      expect(API.getSelectedElements()).toEqual([rectangle]);
+      expect(
+        queryByTestId(UI.queryContextMenu()!, "deleteSelectedElements"),
+      ).not.toBeNull();
+    });
+
+    it("on one of the selected elements", () => {
+      const rectangles = [0, 200].map((x) =>
+        API.createElement({
+          type: "rectangle",
+          x,
+          width: 100,
+          height: 100,
+          backgroundColor: "red",
+          fillStyle: "solid",
+        }),
+      );
+      API.setElements(rectangles);
+      API.setSelectedElements(rectangles);
+
+      longPressAt(250, 50);
+
+      expect(API.getSelectedElements()).toEqual(rectangles);
+    });
+  });
+
   it("doesn't open when the touch is released before the long-press", () => {
-    touch.down(10, 10);
-    touch.up(10, 10);
+    touch.downAt(10, 10);
+    touch.upAt();
 
     act(() => {
       vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
