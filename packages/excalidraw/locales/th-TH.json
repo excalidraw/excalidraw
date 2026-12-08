@@ -170,6 +170,7 @@
       "breakPolygon": "ยกเลิกรูปหลายเหลี่ยม",
       "convertToPolygon": "แปลงเป็นรูปหลายเหลี่ยม"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "ล็อก",
       "unlock": "ปลดล็อก",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "องศา",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "รูปร่าง",
     "height": "ความสูง",
     "scene": "ฉาก",
