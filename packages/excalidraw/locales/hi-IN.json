@@ -170,6 +170,7 @@
       "breakPolygon": "बहुभुज तोड़ें",
       "convertToPolygon": "बहुभुज में कनवर्ट करें"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "ताले में रखें",
       "unlock": "ताला खोलें",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "कोण",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "आकृतियाँ",
     "height": "ऊंचाई",
     "scene": "दृश्य",
