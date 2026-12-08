@@ -127,6 +127,13 @@ const StatsDragInput = <
     }
     stateRef.current.updatePending = false;
 
+    // an emptied field keeps its value: Number("") is 0, which would move the
+    // element to 0, shrink it to 1px or reset its angle
+    if (!updatedValue.trim()) {
+      setInputValue(value.toString());
+      return;
+    }
+
     const parsed = Number(updatedValue);
     // Number.isFinite also rejects "Infinity"/"1e999", which `isNaN` lets
     // through — non-finite values corrupt element geometry (NaN/Infinity

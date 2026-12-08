@@ -259,6 +259,42 @@ describe("stats for a generic element", () => {
     }
   });
 
+  it("should keep the value when a field is emptied and Enter is pressed", () => {
+    const rectangle = h.elements[0];
+    const getInput = (label: string) =>
+      UI.queryStatsProperty(label)?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+
+    UI.updateInput(getInput("A"), "30");
+    const before = {
+      x: rectangle.x,
+      y: rectangle.y,
+      width: rectangle.width,
+      height: rectangle.height,
+      angle: rectangle.angle,
+    };
+
+    for (const label of ["X", "Y", "W", "H", "A"]) {
+      for (const empty of ["", "   "]) {
+        const input = getInput(label);
+        const shown = input.value;
+        act(() => {
+          input.focus();
+          fireEvent.change(input, { target: { value: empty } });
+          fireEvent.keyDown(input, { key: "Enter" });
+        });
+        expect(getInput(label).value).toBe(shown);
+      }
+    }
+
+    expect(rectangle.x).toBe(before.x);
+    expect(rectangle.y).toBe(before.y);
+    expect(rectangle.width).toBe(before.width);
+    expect(rectangle.height).toBe(before.height);
+    expect(rectangle.angle).toBe(before.angle);
+  });
+
   it("should update input x and y when angle is changed", () => {
     const rectangle = h.elements[0];
     const [cx, cy] = [
