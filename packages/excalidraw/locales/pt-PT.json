@@ -170,6 +170,7 @@
       "breakPolygon": "Separar polígono",
       "convertToPolygon": "Converter em polígono"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Bloquear",
       "unlock": "Desbloquear",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Ângulo",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formas",
     "height": "Altura",
     "scene": "Cena",
