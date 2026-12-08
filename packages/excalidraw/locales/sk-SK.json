@@ -170,6 +170,7 @@
       "breakPolygon": "Rozdeliť polygón",
       "convertToPolygon": "Zmeniť na polygón"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Zamknúť",
       "unlock": "Odomknúť",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Uhol",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Tvary",
     "height": "Výška",
     "scene": "Scéna",
