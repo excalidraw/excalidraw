@@ -126,6 +126,7 @@
     "libraries": "ライブラリを参照する",
     "loadingScene": "シーンを読み込み中…",
     "loadScene": "ファイルからシーンを開く",
+    "arrange": "",
     "align": "配置",
     "alignTop": "上揃え",
     "alignBottom": "下揃え",
