@@ -182,6 +182,9 @@ export const renderRemoteCursors = ({
 
     if (!isOutOfBounds && username) {
       context.font = "600 12px sans-serif"; // font has to be set before context.measureText()
+      // the box below grows rightwards from offsetX, so anchor the text's left
+      // edge there; the default "start" draws leftwards in RTL documents
+      context.textAlign = "left";
 
       const offsetX = (isSpeaking ? x + 0 : x) + width / 2;
       const offsetY = (isSpeaking ? y + 0 : y) + height + 2;
