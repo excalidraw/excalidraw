@@ -1,7 +1,12 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { KEYS, STROKE_WIDTH, reseed } from "@excalidraw/common";
+import {
+  KEYS,
+  STROKE_WIDTH,
+  TOUCH_CTX_MENU_TIMEOUT,
+  reseed,
+} from "@excalidraw/common";
 
 import { setDateTimeForTests } from "@excalidraw/common";
 
@@ -12,6 +17,7 @@ import * as StaticScene from "../renderer/staticScene";
 import { API } from "./helpers/api";
 import { UI, Pointer, Keyboard } from "./helpers/ui";
 import {
+  act,
   render,
   fireEvent,
   mockBoundingClientRect,
@@ -614,5 +620,38 @@ describe("contextMenu element", () => {
       expect.objectContaining({ id: rectangle1.id }),
       expect.objectContaining({ id: rectangle2.id }),
     ]);
+  });
+});
+
+describe("contextMenu on touch devices", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const touch = new Pointer("touch");
+
+  it("opens on a long-press", () => {
+    touch.down(10, 10);
+    expect(UI.queryContextMenu()).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+    });
+    expect(UI.queryContextMenu()).not.toBeNull();
+  });
+
+  it("doesn't open when the touch is released before the long-press", () => {
+    touch.down(10, 10);
+    touch.up(10, 10);
+
+    act(() => {
+      vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+    });
+    expect(UI.queryContextMenu()).toBeNull();
   });
 });
