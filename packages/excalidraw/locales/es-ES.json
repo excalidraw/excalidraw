@@ -126,6 +126,7 @@
     "libraries": "Explorar bibliotecas",
     "loadingScene": "Cargando escena…",
     "loadScene": "Cargar escena desde archivo",
+    "arrange": "",
     "align": "Alinear",
     "alignTop": "Alineación superior",
     "alignBottom": "Alineación inferior",
