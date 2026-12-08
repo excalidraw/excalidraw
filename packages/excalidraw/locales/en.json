@@ -126,6 +126,7 @@
     "libraries": "Browse libraries",
     "loadingScene": "Loading scene…",
     "loadScene": "Load scene from file",
+    "arrange": "Arrange",
     "align": "Align",
     "alignTop": "Align top",
     "alignBottom": "Align bottom",

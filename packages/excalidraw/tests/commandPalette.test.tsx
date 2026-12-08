@@ -236,6 +236,24 @@ describe("command palette", () => {
     }
   });
 
+  it("offers binding a text rather than wrapping it when its container is selected too", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const text = API.createElement({ type: "text", text: "hello" });
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.setElements([text, rectangle]);
+    API.setSelectedElements([text, rectangle]);
+
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toContain("Bind text to the container"),
+    );
+    expect(getCommandNames()).not.toContain("Wrap text in a container");
+  });
+
   describe("open", () => {
     beforeEach(async () => {
       fileOpen.mockReset();

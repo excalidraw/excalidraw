@@ -2618,3 +2618,91 @@ export const DragDropIcon = createIcon(
   </g>,
   tablerIconProps,
 );
+
+// tabler-icons: clipboard
+export const pasteIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" />
+    <path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: stack-2
+export const arrangeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M12 4l-8 4l8 4l8 -4l-8 -4" />
+    <path d="M4 12l8 4l8 -4" />
+    <path d="M4 16l8 4l8 -4" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: arrow-bar-to-right
+export const arrowBindingIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M14 12l-10 0" />
+    <path d="M14 12l-4 4" />
+    <path d="M14 12l-4 -4" />
+    <path d="M20 4l0 16" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: git-commit
+export const midpointSnappingIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+    <path d="M12 3l0 6" />
+    <path d="M12 15l0 6" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: square-letter-t
+export const textInContainerIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14" />
+    <path d="M10 8h4" />
+    <path d="M12 8v8" />
+  </g>,
+  tablerIconProps,
+);
+
+// textInContainerIcon with the text moved out of the container
+export const unbindTextIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 0 -2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2" />
+    <path d="M15 15h6" />
+    <path d="M18 15v6" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: text-resize
+export const textAutoResizeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M5 7v10" />
+    <path d="M7 5h10" />
+    <path d="M7 19h10" />
+    <path d="M19 7v10" />
+    <path d="M10 10h4" />
+    <path d="M12 14v-4" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: copy-plus
+export const duplicateSelectionIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" />
+    <path d="M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
+    <path d="M11 14h6" />
+    <path d="M14 11v6" />
+  </g>,
+  tablerIconProps,
+);
