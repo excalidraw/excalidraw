@@ -126,6 +126,7 @@
     "libraries": "라이브러리 찾기",
     "loadingScene": "화면 불러오는 중…",
     "loadScene": "파일에서 화면 불러오기",
+    "arrange": "",
     "align": "정렬",
     "alignTop": "상단 정렬",
     "alignBottom": "하단 정렬",
