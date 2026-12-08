@@ -630,7 +630,7 @@ function CommandPaletteInner({
 
       setAllCommands(allCommands);
     }
-  }, [stableDeps, app, actionManager, setAllCommands, setAppState]);
+  }, [stableDeps, app, actionManager, setAllCommands, setAppState, editorId]);
 
   // looked up by id so that commands whose label flips with state
   // (e.g. "Dark mode" ↔ "Light mode") stay the last used one
