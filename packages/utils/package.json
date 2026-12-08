@@ -86,6 +86,6 @@
   "scripts": {
     "gen:types": "rimraf types && tsc",
     "build:esm": "rimraf dist && node ../../scripts/buildUtils.js && pnpm gen:types && node ../../scripts/finalizeUtilsTypes.js",
-    "prepublishOnly": "node ../../scripts/ensure-pnpm-publish.js"
+    "prepublishOnly": "node ../../scripts/ensure-pnpm-publish.js && node ../../scripts/ensure-utils-fonts.js"
   }
 }
