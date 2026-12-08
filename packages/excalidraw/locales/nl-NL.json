@@ -170,6 +170,7 @@
       "breakPolygon": "Breek veelhoek",
       "convertToPolygon": "Veranderen naar veelhoek"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Vergrendelen",
       "unlock": "Ontgrendelen",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Hoek",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Vormen",
     "height": "Hoogte",
     "scene": "Scene",
