@@ -170,6 +170,7 @@
       "breakPolygon": "Opdel polygon",
       "convertToPolygon": "Konvertér til polygon"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Lås",
       "unlock": "Lås op",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Vinkel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Figurer",
     "height": "Højde",
     "scene": "Scene",
