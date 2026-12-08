@@ -7810,7 +7810,7 @@ class App extends React.Component<AppProps, AppState> {
       this.ellipseArc.handleSidePointerDown(
         selectedElements,
         pointerDownState.origin,
-        event.pointerType,
+        event,
       )
     ) {
       return;
@@ -10321,7 +10321,7 @@ class App extends React.Component<AppProps, AppState> {
           // reset once the tool revert has settled
           () => {
             this.cursor.reset();
-            this.cursor.refreshHover();
+            this.cursor.refreshHover(childEvent);
           },
         );
       } else {
@@ -10330,7 +10330,7 @@ class App extends React.Component<AppProps, AppState> {
             newElement: null,
             suggestedBinding: null,
           },
-          () => this.cursor.refreshHover(),
+          () => this.cursor.refreshHover(childEvent),
         );
       }
     });

@@ -3,10 +3,6 @@ import { getEllipseArc, isEllipseArcElement } from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { Radians } from "@excalidraw/math";
-import type {
-  ExcalidrawEllipseElement,
-  NonDeletedExcalidrawElement,
-} from "@excalidraw/element/types";
 
 import { arcSweepIcon } from "../components/icons";
 
@@ -18,23 +14,25 @@ import type { AppClassProperties, AppState } from "../types";
 // well apart to be dragged
 const PIE_SLICE_SWEEP = (0.35 * Math.PI * 2) as Radians;
 
-const isWholeEllipse = (
-  element: NonDeletedExcalidrawElement,
-): element is NonDeletedExcalidrawElement & ExcalidrawEllipseElement =>
-  element.type === "ellipse" &&
-  !isEllipseArcElement(element) &&
-  !element.locked;
-
-/** the selected ellipses, if they're all that's selected, and all whole */
-const getSelectedWholeEllipses = (
+/**
+ * The selected ellipse, if it's all that's selected (with its label, if it
+ * has one), and whole.
+ */
+const getSelectedWholeEllipse = (
   appState: Readonly<Pick<AppState, "selectedElementIds">>,
   app: AppClassProperties,
 ) => {
   const selectedElements = app.scene.getSelectedElements({
     selectedElementIds: appState.selectedElementIds,
   });
+  const [element] = selectedElements;
 
-  return selectedElements.every(isWholeEllipse) ? selectedElements : [];
+  return selectedElements.length === 1 &&
+    element.type === "ellipse" &&
+    !isEllipseArcElement(element) &&
+    !element.locked
+    ? element
+    : null;
 };
 
 export const actionConvertToPieSlice = register({
@@ -45,19 +43,21 @@ export const actionConvertToPieSlice = register({
   trackEvent: { category: "element" },
   keywords: ["arc", "wedge", "sector", "chart", "partial", "circle", "ellipse"],
   predicate: (elements, appState, _, app) =>
-    getSelectedWholeEllipses(appState, app).length > 0,
+    !!getSelectedWholeEllipse(appState, app),
   perform(elements, appState, _, app) {
-    for (const ellipse of getSelectedWholeEllipses(appState, app)) {
-      app.ellipseArc.setArc(
-        ellipse,
-        {
-          // (a whole ellipse may have one from when it was a slice before)
-          start: getEllipseArc(ellipse).start,
-          sweep: PIE_SLICE_SWEEP,
-        },
-        new Map(),
-      );
+    const ellipse = getSelectedWholeEllipse(appState, app);
+    if (!ellipse) {
+      return false;
     }
+    app.ellipseArc.setArc(
+      ellipse,
+      {
+        // (a whole ellipse may have one from when it was a slice before)
+        start: getEllipseArc(ellipse).start,
+        sweep: PIE_SLICE_SWEEP,
+      },
+      new Map(),
+    );
 
     return { captureUpdate: CaptureUpdateAction.IMMEDIATELY };
   },

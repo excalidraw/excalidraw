@@ -241,8 +241,13 @@ export class AppEllipseArc {
   public handleSidePointerDown = (
     selectedElements: readonly NonDeleted<ExcalidrawElement>[],
     origin: Readonly<{ x: number; y: number }>,
-    pointerType: PointerType,
+    pointerDownEvent: Readonly<{
+      clientX: number;
+      clientY: number;
+      pointerType: PointerType;
+    }>,
   ): boolean => {
+    const { pointerType } = pointerDownEvent;
     const hit = this.getSideAt(selectedElements, origin, pointerType);
     if (!hit) {
       return false;
@@ -268,8 +273,13 @@ export class AppEllipseArc {
     // around the centre, for it to tell a full turn from none.
     let turned = 0;
     let lastAngle = getEllipseArcAngleAt(element, origin);
+    // (where the pointer was last, for when it's gone without an event to
+    // say where: a press that's cancelled)
+    let lastPointer: Readonly<{ clientX: number; clientY: number }> =
+      pointerDownEvent;
 
     const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
+      lastPointer = event;
       const latestElement = app.scene
         .getNonDeletedElementsMap()
         .get(element.id);
@@ -343,17 +353,29 @@ export class AppEllipseArc {
       );
     }, app.ownerWindow);
 
-    const onPointerUp = withBatchedUpdates(() => {
+    const onPointerUp = withBatchedUpdates((event?: PointerEvent) => {
       app.host.setPointerUp(null);
       app.ownerWindow.removeEventListener(EVENT.POINTER_MOVE, onPointerMove);
       app.ownerWindow.removeEventListener(EVENT.POINTER_UP, onPointerUp);
       onPointerMove.flush();
 
-      // (The cursor stays as it is. The pointer's next move sets the one for
-      // what's under it, which is the side still, as a rule: the default one
-      // would only flash in between.)
       this.draggedSide = null;
-      app.setState({ cursorButton: "up" });
+      const { clientX, clientY } = event ?? lastPointer;
+      app.setState(
+        { cursorButton: "up" },
+        // The cursor for what's under the pointer now, as its next move would
+        // set it, and by the same rules: the side's still, as a rule, or the
+        // ellipse's, a handle's, another element's, or none. Once the button
+        // is up, which the pointer is told to be along with it. (It's the
+        // drag's until then, rather than the default one for a flash.)
+        () => {
+          app.cursor.reset();
+          app.cursor.refreshHover({ pointerType, clientX, clientY });
+        },
+      );
+      // (collaborators are told the button is up here, as after any drag:
+      // the hover above is a mouse's only)
+      app.savePointer(clientX, clientY, "up");
       app.syncActionResult({ captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     });
 

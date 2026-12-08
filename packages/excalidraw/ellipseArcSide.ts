@@ -20,8 +20,10 @@ import { getRotateCursor } from "./components/App.cursor";
 // How far from the centre a side is dragged from, at least: the wedge's two
 // sides meet there, and a small move is a large turn.
 const SIDE_INNER_MARGIN = 4;
-// how far apart the sides are at the ellipse, at least, to be told apart
+// how far apart the sides are, at least, to be told apart: at the ellipse, on
+// screen, or else by the angle between them
 const SIDES_APART_DISTANCE = 24;
+const SIDES_APART_ANGLE = Math.PI / 6;
 
 const RESIZE_CURSORS = ["ew", "nwse", "ns", "nesw"];
 
@@ -46,14 +48,29 @@ const getEllipseArcSides = (element: ExcalidrawEllipseArcElement) => ({
  * Whether the wedge's sides are too close to each other, on screen, for the
  * pointer to be on the one and not the other: those of a thin wedge, or of
  * one that's nearly the whole ellipse. Only its end is dragged then.
+ *
+ * (All along, that is, with a small angle between them. A small pie's sides
+ * are as close at the ellipse, but they're only as long as they're apart.)
  */
 const areEllipseArcSidesClose = (
   element: ExcalidrawEllipseArcElement,
   zoomValue: number,
 ) => {
-  const { start, end } = getEllipseArcSides(element);
+  const { center, start, end } = getEllipseArcSides(element);
+  // (the angle as it's seen, which isn't the sweep's on a flat ellipse)
+  const angle = Math.abs(
+    Math.atan2(
+      (start[0] - center[0]) * (end[1] - center[1]) -
+        (start[1] - center[1]) * (end[0] - center[0]),
+      (start[0] - center[0]) * (end[0] - center[0]) +
+        (start[1] - center[1]) * (end[1] - center[1]),
+    ),
+  );
 
-  return pointDistance(start, end) * zoomValue < SIDES_APART_DISTANCE;
+  return (
+    angle < SIDES_APART_ANGLE &&
+    pointDistance(start, end) * zoomValue < SIDES_APART_DISTANCE
+  );
 };
 
 /**
@@ -81,14 +98,12 @@ export const getEllipseArcSideAt = (
   const { center, start, end } = getEllipseArcSides(element);
   const distanceTo = (sideEnd: GlobalPoint) => {
     const length = pointDistance(center, sideEnd);
-    if (!length) {
+    // (none of a side that's that short, of a wedge that's small on screen:
+    // what's hit of it would reach the centre otherwise)
+    const from = (SIDE_INNER_MARGIN / zoomValue + hitDistance) / length;
+    if (!length || from >= 1) {
       return Infinity;
     }
-    // (a third of a side that's short on screen, at most)
-    const from = Math.min(
-      (SIDE_INNER_MARGIN / zoomValue + hitDistance) / length,
-      1 / 3,
-    );
 
     return distanceToLineSegment(
       pointFrom<GlobalPoint>(point.x, point.y),

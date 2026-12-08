@@ -1,3 +1,5 @@
+import { vi } from "vitest";
+
 import { arrayToMap } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
 import {
@@ -22,7 +24,7 @@ import { getEllipseArcSweepLabelPosition } from "../renderer/renderEllipseArc";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
-import { act, GlobalTestState, render } from "./test-utils";
+import { act, fireEvent, GlobalTestState, render } from "./test-utils";
 
 const { h } = window;
 
@@ -134,6 +136,8 @@ describe("ellipse arcs in the editor", () => {
     mouse.moveTo(150, 150);
     expect(arc().sweep).toBe(Math.PI * 2);
     mouse.upAt(150, 150);
+    // (in the whole ellipse now, which is moved from there)
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe("move");
 
     // (the drag is one change to undo)
     Keyboard.undo();
@@ -260,6 +264,163 @@ describe("ellipse arcs in the editor", () => {
     // with the pointer on its side still, as the cursor has it
     expect(cursor).not.toBe("");
     expect(style.cursor).toBe(cursor);
+  });
+
+  it("moves a small wedge from its centre, where its sides meet", () => {
+    // (the smaller one's sides are as close as a thin wedge's)
+    for (const size of [40, 26]) {
+      const wedge = API.createElement({
+        type: "ellipse",
+        width: size,
+        height: size,
+        arc: { start: 0 as Radians, sweep: 2.2 as Radians },
+      });
+      API.setElements([wedge]);
+      API.setSelectedElements([wedge]);
+      const mouse = new Pointer("mouse");
+
+      mouse.downAt(size / 2, size / 2);
+      mouse.moveTo(size / 2 - 10, size / 2 + 30);
+      mouse.upAt();
+
+      expect(h.elements[0]).toEqual(expect.objectContaining({ x: -10, y: 30 }));
+      expect((h.elements[0] as ExcalidrawEllipseElement).arc!.sweep).toBe(2.2);
+    }
+  });
+
+  it("turns a wedge by the side it starts at once its sides are told apart", () => {
+    // 9% of an 80px circle: not a thin wedge any more, which all of is
+    // dragged as the side it ends at, but with its sides still close
+    const wedge = API.createElement({
+      type: "ellipse",
+      width: 80,
+      height: 80,
+      arc: { start: 0 as Radians, sweep: (0.09 * Math.PI * 2) as Radians },
+    });
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    mouse.downAt(70, 40);
+    mouse.moveTo(70, 28);
+    mouse.upAt();
+
+    expect(h.elements[0]).toEqual(expect.objectContaining({ x: 0, y: 0 }));
+    const { arc } = h.elements[0] as ExcalidrawEllipseElement;
+    expect(arc!.start).toBeGreaterThan(Math.PI);
+    expect(arc!.sweep).toBeCloseTo(0.09 * Math.PI * 2);
+  });
+
+  it("goes by the angle a flat wedge's sides are seen at", () => {
+    // 36° of a flat ellipse, around 3 o'clock, where that's under 5° to see:
+    // a thin wedge, all of which is dragged as the side it ends at
+    const wedge = API.createElement({
+      type: "ellipse",
+      width: 320,
+      height: 40,
+      arc: {
+        start: (-Math.PI / 10) as Radians,
+        sweep: (Math.PI / 5) as Radians,
+      },
+    });
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    // (right by its centre, where there'd be none of a wider wedge's sides)
+    mouse.downAt(162, 20);
+    mouse.moveTo(200, 30);
+    mouse.upAt();
+
+    expect(h.elements[0]).toEqual(expect.objectContaining({ x: 0, y: 0 }));
+    expect(
+      (h.elements[0] as ExcalidrawEllipseElement).arc!.sweep,
+    ).toBeGreaterThan(Math.PI / 4);
+  });
+
+  it("tells collaborators that a pen dragging a side is up again", () => {
+    const wedge = quarter(0);
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const savePointer = vi.spyOn(h.app, "savePointer");
+    const pen = new Pointer("pen");
+
+    pen.downAt(150, 100);
+    pen.moveTo(100, 160);
+    pen.upAt(100, 160);
+
+    expect((h.elements[0] as ExcalidrawEllipseElement).arc!.start).toBeCloseTo(
+      Math.PI / 2,
+    );
+    expect(savePointer.mock.lastCall![2]).toBe("up");
+
+    // as when the press is cancelled, with no word of where the pen was
+    pen.downAt(100, 150);
+    fireEvent.pointerCancel(GlobalTestState.interactiveCanvas);
+    expect(savePointer.mock.lastCall).toEqual([100, 150, "up"]);
+  });
+
+  it("leaves the mouse where it is when a side is tapped", () => {
+    const wedge = quarter(0);
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const savePointer = vi.spyOn(h.app, "savePointer");
+
+    new Pointer("mouse").moveTo(640, 480);
+    const finger = new Pointer("touch");
+    finger.downAt(150, 100);
+    finger.upAt(150, 100);
+
+    // (collaborators aren't told of the mouse again, at where it last was)
+    expect(savePointer.mock.lastCall).toEqual([150, 100, "up"]);
+  });
+
+  it("leaves a finger where it was when a side is clicked", () => {
+    const wedge = quarter(0);
+    API.setElements([wedge]);
+    API.setSelectedElements([wedge]);
+    const savePointer = vi.spyOn(h.app, "savePointer");
+
+    // the mouse rests on the side the wedge starts at, as a finger drags the
+    // other one. Then it's clicked, having not moved
+    const mouse = new Pointer("mouse", 1);
+    mouse.moveTo(150, 100);
+    const finger = new Pointer("touch", 3);
+    finger.downAt(100, 150);
+    finger.moveTo(60, 150);
+    finger.upAt();
+    mouse.downAt();
+    mouse.upAt();
+
+    // (the hover that follows is the mouse's, where the mouse is)
+    expect(savePointer.mock.lastCall).toEqual([150, 100, "up"]);
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toContain("url(");
+  });
+
+  it("shows the cursor for what a side is released over", () => {
+    const wedge = quarter(0);
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 100,
+      width: 100,
+      height: 100,
+      backgroundColor: "red",
+      fillStyle: "solid",
+    });
+    API.setElements([wedge, rectangle]);
+    API.setSelectedElements([wedge]);
+    const mouse = new Pointer("mouse");
+
+    const savePointer = vi.spyOn(h.app, "savePointer");
+
+    mouse.downAt(150, 100);
+    mouse.moveTo(350, 150);
+    mouse.upAt(350, 150);
+
+    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe("move");
+    // (and collaborators are told the button is up, with nothing after that)
+    expect(savePointer.mock.lastCall![2]).toBe("up");
   });
 
   it("doesn't move a selected wedge from anywhere along its sides", () => {

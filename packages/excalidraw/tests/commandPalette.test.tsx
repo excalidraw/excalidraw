@@ -211,7 +211,7 @@ describe("command palette", () => {
     }
   });
 
-  it("cuts whole ellipses down to pie slices", async () => {
+  it("cuts a whole ellipse down to a pie slice", async () => {
     await render(
       <Excalidraw handleKeyboardGlobally={true}>
         <CommandPalette />

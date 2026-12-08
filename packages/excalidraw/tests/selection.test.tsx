@@ -1846,7 +1846,9 @@ describe("select single element on the scene", () => {
     fireEvent.click(tool);
     // click on a line on the arrow
     fireEvent.pointerDown(canvas, { clientX: 40, clientY: 40 });
-    fireEvent.pointerUp(canvas);
+    // (up where it went down, as a click is: the hover that follows the
+    // release is at that place)
+    fireEvent.pointerUp(canvas, { clientX: 40, clientY: 40 });
 
     expect(renderInteractiveScene).toHaveBeenCalledTimes(11);
     expect(renderStaticScene).toHaveBeenCalledTimes(9);
@@ -1891,7 +1893,9 @@ describe("select single element on the scene", () => {
     fireEvent.click(tool);
     // click on a line on the arrow
     fireEvent.pointerDown(canvas, { clientX: 40, clientY: 40 });
-    fireEvent.pointerUp(canvas);
+    // (up where it went down, as a click is: the hover that follows the
+    // release is at that place)
+    fireEvent.pointerUp(canvas, { clientX: 40, clientY: 40 });
 
     expect(renderInteractiveScene).toHaveBeenCalledTimes(11);
     expect(renderStaticScene).toHaveBeenCalledTimes(9);

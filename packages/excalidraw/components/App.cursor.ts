@@ -190,16 +190,28 @@ export class AppCursor {
    * what hovering means without the pointer moving (e.g. the tool reverting
    * to selection after an element is created). Mouse only: touch and pen
    * have no resting hover to restore.
+   *
+   * @param release the event that a gesture has just ended with, if that's
+   * what the hover is refreshed after: it says which pointer it is, and
+   * where. The last pointer to have moved is gone by otherwise, which may be
+   * another one (a mouse from before a tap, or a finger from before a click)
+   * at another place.
    */
-  refreshHover = () => {
-    const lastEvent =
-      this.app.lastPointerMoveEvent ?? this.app.lastPointerUpEvent;
+  refreshHover = (
+    release?: Readonly<{
+      pointerType?: string;
+      clientX: number;
+      clientY: number;
+    }>,
+  ) => {
+    const pointer =
+      release ?? this.app.lastPointerMoveEvent ?? this.app.lastPointerUpEvent;
 
-    if (!lastEvent || !this.canvas) {
+    if (!pointer || !this.canvas) {
       return;
     }
 
-    const pointerType = (lastEvent as PointerEvent).pointerType;
+    const { pointerType } = pointer as PointerEvent;
     if (pointerType && pointerType !== "mouse") {
       return;
     }
@@ -215,8 +227,10 @@ export class AppCursor {
       new EventConstructor("pointermove", {
         bubbles: true,
         cancelable: true,
-        clientX: lastEvent.clientX,
-        clientY: lastEvent.clientY,
+        clientX: pointer.clientX,
+        clientY: pointer.clientY,
+        // (what's hit of the selection's handles depends on it)
+        pointerType: "mouse",
         altKey: modifiers.alt,
         shiftKey: modifiers.shift,
         [KEYS.CTRL_OR_CMD]: modifiers.ctrlOrCmd,
