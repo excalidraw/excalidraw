@@ -170,6 +170,7 @@
       "breakPolygon": "ポリゴンを分割",
       "convertToPolygon": "ポリゴンに変換"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "ロック",
       "unlock": "ロック解除",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "角度",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "図形",
     "height": "高さ",
     "scene": "シーン",
