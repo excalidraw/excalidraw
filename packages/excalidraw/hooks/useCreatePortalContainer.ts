@@ -17,7 +17,8 @@ export const useCreatePortalContainer = (opts?: {
   const editorInterface = useEditorInterface();
   const { theme } = useUIAppState();
 
-  const { container: excalidrawContainer } = useExcalidrawContainer();
+  const { container: excalidrawContainer, id: excalidrawId } =
+    useExcalidrawContainer();
 
   useLayoutEffect(() => {
     if (div) {
@@ -42,6 +43,9 @@ export const useCreatePortalContainer = (opts?: {
     }
 
     const div = ownerDocument.createElement("div");
+    if (excalidrawId) {
+      div.dataset.excalidrawId = excalidrawId;
+    }
 
     container.appendChild(div);
 
@@ -65,7 +69,7 @@ export const useCreatePortalContainer = (opts?: {
       div.removeEventListener(EVENT.DROP, onFileDrag);
       container.removeChild(div);
     };
-  }, [excalidrawContainer, opts?.parentSelector]);
+  }, [excalidrawContainer, excalidrawId, opts?.parentSelector]);
 
   return div;
 };
