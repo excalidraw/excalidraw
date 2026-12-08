@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, memo } from "react";
 import { STATS_PANELS } from "@excalidraw/common";
 import { getCommonBounds } from "@excalidraw/element";
 import { getUncroppedWidthAndHeight } from "@excalidraw/element";
-import { isImageElement } from "@excalidraw/element";
+import { isEllipseArcElement, isImageElement } from "@excalidraw/element";
 
 import { frameAndChildrenSelectedTogether } from "@excalidraw/element";
 
@@ -24,6 +24,7 @@ import { Island } from "../Island";
 import { CloseIcon } from "../icons";
 
 import Angle from "./Angle";
+import Arc from "./Arc";
 import CanvasGrid from "./CanvasGrid";
 import Collapsible from "./Collapsible";
 import Dimension from "./Dimension";
@@ -348,6 +349,25 @@ export const StatsInner = memo(
                           appState={appState}
                         />
                       </StatsRow>
+                      {singleElement.type === "ellipse" && (
+                        <StatsRow columns={2}>
+                          <Arc
+                            property="arcSweep"
+                            element={singleElement}
+                            scene={scene}
+                            appState={appState}
+                          />
+                          {/* the start shows nothing on a whole ellipse */}
+                          {isEllipseArcElement(singleElement) && (
+                            <Arc
+                              property="arcStart"
+                              element={singleElement}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          )}
+                        </StatsRow>
+                      )}
                       <StatsRow>
                         <FontSize
                           property="fontSize"

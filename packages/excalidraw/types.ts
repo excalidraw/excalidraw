@@ -1325,6 +1325,7 @@ export type AppClassProperties = {
   text: App["text"];
   textTool: App["textTool"];
   cursor: App["cursor"];
+  ellipseArc: App["ellipseArc"];
   bucketFill: App["bucketFill"];
   duplicate: App["duplicate"];
   toolDrag: App["toolDrag"];

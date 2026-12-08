@@ -130,6 +130,7 @@ import {
   isMagicFrameElement,
   isTextBindableContainer,
   isElbowArrow,
+  isEllipseArcElement,
   isBindableElement,
   isTextElement,
   isStickyNoteElement,
@@ -350,6 +351,7 @@ import { AppTextTool } from "./App.textTool";
 import { AppBucketFill } from "./App.bucketFill";
 import { AppToolDrag, TOOL_DRAG_PREVIEW_OPACITY } from "./App.toolDrag";
 import { AppCursor } from "./App.cursor";
+import { AppEllipseArc } from "./App.ellipseArc";
 import { AppDrawShape } from "./App.drawshape";
 import { AppContextMenu } from "./App.contextMenu";
 import { AppDuplicate } from "./App.duplicate";
@@ -579,6 +581,7 @@ class App extends React.Component<AppProps, AppState> {
   public toolDrag: AppToolDrag = new AppToolDrag(this);
   public flowchart: AppFlowchart = new AppFlowchart(this);
   public cursor: AppCursor = new AppCursor(this);
+  public ellipseArc: AppEllipseArc = new AppEllipseArc(this);
   public arrowText: AppArrowText = new AppArrowText(this);
   public pan: AppPan = new AppPan(this, {
     getPointerCount: () => gesture.pointers.size,
@@ -6030,9 +6033,24 @@ class App extends React.Component<AppProps, AppState> {
       this.state.selectedElementIds[element.id] &&
       hasBoundingBox([element], this.state, this.editorInterface)
     ) {
-      // if hitting the bounding box, return early
-      // but if not, we should check for other cases as well (e.g. frame name)
-      if (
+      // An ellipse's wedge is hit on the wedge only (filled or not): its box
+      // is the whole ellipse's, which the other wedges of a pie share.
+      if (isEllipseArcElement(element)) {
+        if (
+          hitElementItself({
+            point: pointFrom(x, y),
+            element,
+            threshold: this.getElementHitThreshold(element),
+            elementsMap: this.scene.getNonDeletedElementsMap(),
+            overrideShouldTestInside: true,
+          })
+        ) {
+          return true;
+        }
+        // (its label, which can reach outside of it, is checked below)
+      } else if (
+        // if hitting the bounding box, return early
+        // but if not, we should check for other cases as well (e.g. frame name)
         hitElementBoundingBox(
           pointFrom(x, y),
           element,
@@ -6798,7 +6816,8 @@ class App extends React.Component<AppProps, AppState> {
       !this.state.newElement &&
       !this.state.selectionElement &&
       !this.state.selectedElementsAreBeingDragged &&
-      !this.state.multiElement
+      !this.state.multiElement &&
+      !this.ellipseArc.draggedSide
     ) {
       if (isOverScrollBar) {
         this.cursor.set(CURSOR_TYPE.AUTO);
@@ -7121,6 +7140,16 @@ class App extends React.Component<AppProps, AppState> {
       this.text.isHittingTextAutoResizeHandle(selectedElements, scenePointer)
     ) {
       this.cursor.set(CURSOR_TYPE.POINTER);
+      return;
+    }
+
+    const ellipseArcSideCursor = this.ellipseArc.getSideCursorAt(
+      selectedElements,
+      scenePointer,
+      event.pointerType,
+    );
+    if (ellipseArcSideCursor) {
+      this.cursor.set(ellipseArcSideCursor);
       return;
     }
 
@@ -7705,6 +7734,16 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (this.handleDraggingScrollBar(event, pointerDownState)) {
+      return;
+    }
+
+    if (
+      this.ellipseArc.handleSidePointerDown(
+        selectedElements,
+        pointerDownState.origin,
+        event,
+      )
+    ) {
       return;
     }
 
@@ -10182,7 +10221,7 @@ class App extends React.Component<AppProps, AppState> {
           // reset once the tool revert has settled
           () => {
             this.cursor.reset();
-            this.cursor.refreshHover();
+            this.cursor.refreshHover(childEvent);
           },
         );
       } else {
@@ -10191,7 +10230,7 @@ class App extends React.Component<AppProps, AppState> {
             newElement: null,
             suggestedBinding: null,
           },
-          () => this.cursor.refreshHover(),
+          () => this.cursor.refreshHover(childEvent),
         );
       }
     });

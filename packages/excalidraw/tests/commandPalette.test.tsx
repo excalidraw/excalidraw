@@ -8,6 +8,11 @@ import {
   THEME,
 } from "@excalidraw/common";
 
+import { DEFAULT_ELLIPSE_ARC_START } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
+
+import type { ExcalidrawEllipseElement } from "@excalidraw/element/types";
+
 import { CommandPalette, Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -204,6 +209,46 @@ describe("command palette", () => {
         API.setAppState({ openDialog: null });
       });
     }
+  });
+
+  it("cuts a whole ellipse down to a pie slice", async () => {
+    await render(
+      <Excalidraw handleKeyboardGlobally={true}>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const ellipse = API.createElement({ type: "ellipse" });
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.updateScene({
+      elements: [ellipse, rectangle],
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    const label = "Convert to pie slice";
+
+    // only with nothing else selected
+    API.setSelectedElements([ellipse, rectangle]);
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandItem("Duplicate")).toBeDefined());
+    expect(getCommandItem(label)).toBeUndefined();
+
+    act(() => API.setSelectedElements([ellipse]));
+    await runCommand(label);
+    const arc = () => (h.elements[0] as ExcalidrawEllipseElement).arc;
+    await waitFor(() =>
+      expect(arc()).toEqual({
+        start: DEFAULT_ELLIPSE_ARC_START,
+        sweep: 0.35 * Math.PI * 2,
+      }),
+    );
+
+    // and for what isn't one already
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandItem("Duplicate")).toBeDefined());
+    expect(getCommandItem(label)).toBeUndefined();
+
+    act(() => API.setAppState({ openDialog: null }));
+    Keyboard.undo();
+    expect(arc()).toBe(null);
   });
 
   it("lists only read-only selection commands in view mode", async () => {

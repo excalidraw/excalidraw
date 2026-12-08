@@ -92,6 +92,7 @@ exports[`Test dragCreate > add element to the scene when pointer dragging long e
 exports[`Test dragCreate > add element to the scene when pointer dragging long enough > ellipse 4`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "transparent",
   "boundElements": null,
   "created": 1,

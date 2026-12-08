@@ -28,6 +28,7 @@ import type {
 } from "@excalidraw/math";
 
 import { isPathALoop } from "./utils";
+import { ellipseArcIncludesAngle } from "./ellipseArc";
 import {
   doBoundsIntersect,
   elementCenterPoint,
@@ -41,6 +42,7 @@ import {
   hasBoundTextElement,
   isBindableElement,
   isBoundToContainer,
+  isEllipseArcElement,
   isFrameLikeElement,
   isFreeDrawElement,
   isIframeLikeElement,
@@ -50,6 +52,7 @@ import {
 } from "./typeChecks";
 import {
   deconstructDiamondElement,
+  deconstructEllipseArcElement,
   deconstructLinearOrFreeDrawElement,
   deconstructRectanguloidElement,
 } from "./utils";
@@ -70,6 +73,7 @@ import type {
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
   ExcalidrawElement,
+  ExcalidrawEllipseArcElement,
   ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
@@ -116,6 +120,10 @@ export type HitTestArgs = {
 
 let cachedPoint: GlobalPoint | null = null;
 let cachedElement: WeakRef<ExcalidrawElement> | null = null;
+// The ellipse's arc the result was cached for. Elements are mutated in
+// place, which the version check below can't see (it compares the element
+// with itself), and a changed arc changes what is hit at a point.
+let cachedArc: ExcalidrawEllipseElement["arc"] | undefined;
 let cachedThreshold: number = Infinity;
 let cachedHit: boolean = false;
 let cachedOverrideShouldTestInside = false;
@@ -160,7 +168,8 @@ export const hitElementItself = ({
       derefElement &&
       derefElement.id === element.id &&
       derefElement.version === element.version &&
-      derefElement.versionNonce === element.versionNonce
+      derefElement.versionNonce === element.versionNonce &&
+      cachedArc === (element.type === "ellipse" ? element.arc : undefined)
     ) {
       return cachedHit;
     }
@@ -220,6 +229,7 @@ export const hitElementItself = ({
   // Cache end result
   cachedPoint = point;
   cachedElement = new WeakRef(element);
+  cachedArc = element.type === "ellipse" ? element.arc : undefined;
   cachedThreshold = threshold;
   cachedOverrideShouldTestInside = overrideShouldTestInside;
   cachedFrameNameBound = frameNameBound;
@@ -652,12 +662,15 @@ export const intersectElementWithLineSegment = (
         onlyFirst,
       );
     case "ellipse":
-      return intersectEllipseWithLineSegment(
-        element,
-        elementsMap,
-        line,
-        offset,
-      );
+      return isEllipseArcElement(element)
+        ? intersectEllipseArcWithLineSegment(
+            element,
+            elementsMap,
+            line,
+            offset,
+            onlyFirst,
+          )
+        : intersectEllipseWithLineSegment(element, elementsMap, line, offset);
     case "line":
     case "freedraw":
     case "arrow":
@@ -894,6 +907,56 @@ const intersectDiamondWithLineSegment = (
 };
 
 /**
+ * Where a line segment crosses the outline of an ellipse's wedge: its two
+ * edges, and the ellipse where the arc runs. (Not the arc's curves from
+ * `deconstructEllipseArcElement()`: a segment through the joint of two of
+ * them, as one towards the centre often is, can miss both.)
+ */
+const intersectEllipseArcWithLineSegment = (
+  element: ExcalidrawEllipseArcElement,
+  elementsMap: ElementsMap,
+  l: LineSegment<GlobalPoint>,
+  offset: number = 0,
+  onlyFirst = false,
+): GlobalPoint[] => {
+  const center = elementCenterPoint(element, elementsMap);
+  const rotatedIntersector = lineSegment(
+    pointRotateRads(l[0], center, -element.angle as Radians),
+    pointRotateRads(l[1], center, -element.angle as Radians),
+  );
+
+  const [edges] = deconstructEllipseArcElement(element, offset);
+  const intersections: GlobalPoint[] = [];
+
+  lineIntersections(
+    edges,
+    rotatedIntersector,
+    intersections,
+    center,
+    element.angle,
+    onlyFirst,
+  );
+
+  if (onlyFirst && intersections.length > 0) {
+    return intersections;
+  }
+
+  const rx = element.width / 2 + offset;
+  const ry = element.height / 2 + offset;
+  for (const p of ellipseSegmentInterceptPoints(
+    ellipse(center, rx, ry),
+    rotatedIntersector,
+  )) {
+    const angle = Math.atan2((p[1] - center[1]) / ry, (p[0] - center[0]) / rx);
+    if (ellipseArcIncludesAngle(element.arc, angle)) {
+      intersections.push(pointRotateRads(p, center, element.angle));
+    }
+  }
+
+  return intersections;
+};
+
+/**
  *
  * @param element
  * @param a
@@ -950,6 +1013,19 @@ export const isPointInElement = (
   ) {
     // There isn't any "inside" for a non-looping path
     return false;
+  }
+
+  if (isEllipseArcElement(element)) {
+    // Not by counting crossings as below: the ray used there runs from the
+    // centre, where the wedge's edges meet.
+    const center = elementCenterPoint(element, elementsMap);
+    const [px, py] = pointRotateRads(point, center, -element.angle as Radians);
+    const x = (px - center[0]) / (element.width / 2);
+    const y = (py - center[1]) / (element.height / 2);
+    return (
+      x * x + y * y <= 1 &&
+      ellipseArcIncludesAngle(element.arc, Math.atan2(y, x), 0)
+    );
   }
 
   if (isFreeDrawElement(element)) {
