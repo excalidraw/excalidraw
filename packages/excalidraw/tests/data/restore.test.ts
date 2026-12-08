@@ -3,6 +3,7 @@ import { vi } from "vitest";
 
 import {
   COLOR_PALETTE,
+  DEFAULT_ELEMENT_PROPS,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_SIDEBAR,
@@ -1717,4 +1718,45 @@ describe("restoreLibraryItems creation timestamps", () => {
       }
     },
   );
+});
+
+describe("restoring colors", () => {
+  const restoreColors = (strokeColor: unknown, backgroundColor: unknown) => {
+    const rectangle = {
+      ...API.createElement({ type: "rectangle" }),
+      strokeColor,
+      backgroundColor,
+    } as unknown as ExcalidrawElement;
+    const [restored] = restore.restoreElements([rectangle], null);
+    return [restored.strokeColor, restored.backgroundColor];
+  };
+
+  // #3602
+  it("should replace invalid colors with the defaults", () => {
+    expect(restoreColors("#71ba0", "not-a-color")).toEqual([
+      DEFAULT_ELEMENT_PROPS.strokeColor,
+      DEFAULT_ELEMENT_PROPS.backgroundColor,
+    ]);
+    expect(restoreColors(5, null)).toEqual([
+      DEFAULT_ELEMENT_PROPS.strokeColor,
+      DEFAULT_ELEMENT_PROPS.backgroundColor,
+    ]);
+  });
+
+  it("should keep valid colors as they are", () => {
+    for (const color of [
+      "#e03131",
+      "#f00",
+      "#ff000080",
+      "red",
+      "rgb(255, 0, 0)",
+      "transparent",
+    ]) {
+      expect(restoreColors(color, color)).toEqual([color, color]);
+    }
+  });
+
+  it("should add the missing # to hex colors", () => {
+    expect(restoreColors("e03131", "a5d8ff")).toEqual(["#e03131", "#a5d8ff"]);
+  });
 });
