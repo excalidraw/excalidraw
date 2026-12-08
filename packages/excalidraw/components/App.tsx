@@ -2381,6 +2381,7 @@ class App extends React.Component<AppProps, AppState> {
           ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
+        data-excalidraw-id={this.id}
         onDrop={this.isFileDropEnabled() ? this.handleAppOnDrop : undefined}
         tabIndex={0}
         onKeyDown={
@@ -3219,6 +3220,10 @@ class App extends React.Component<AppProps, AppState> {
   // `ActionManager.handleKeyDown` gates); the rest of the keyboard handling
   // stays disabled while non-interactive
   private handleNavigationModeKeyDown = (event: KeyboardEvent) => {
+    if (this.isKeyDownFromAnotherEditor(event)) {
+      return;
+    }
+
     if (this.maybeHandlePageScrollKeyDown(event)) {
       // the editor consumes the input — the page must not scroll along
       event.preventDefault();
@@ -3257,6 +3262,10 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private preventBrowserZoomKeyDown = (event: KeyboardEvent) => {
+    if (this.isKeyDownFromAnotherEditor(event)) {
+      return;
+    }
+
     if (
       event[KEYS.CTRL_OR_CMD] &&
       (event.code === CODES.EQUAL ||
@@ -5070,8 +5079,33 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   // Input handling
+  /**
+   * In `handleKeyboardGlobally` mode the editor's keydown listeners are
+   * attached to the owner document, so a key press inside another editor on
+   * the same page would reach us too. Ignore keydowns that belong to a
+   * different editor — i.e. whose target is inside another editor's
+   * container or one of its portals (both carry that editor's
+   * `data-excalidraw-id`). Keydowns from outside every editor have no such
+   * ancestor and are still handled, as before.
+   */
+  private isKeyDownFromAnotherEditor = (
+    event: KeyboardEvent | React.KeyboardEvent,
+  ): boolean => {
+    const target = event.target as Element | null;
+    const editorRoot =
+      target && typeof target.closest === "function"
+        ? target.closest("[data-excalidraw-id]")
+        : null;
+    const editorId = editorRoot?.getAttribute("data-excalidraw-id");
+    return editorId != null && editorId !== this.id;
+  };
+
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
+      if (this.isKeyDownFromAnotherEditor(event)) {
+        return;
+      }
+
       if (!this.isInteractionEnabled()) {
         return;
       }

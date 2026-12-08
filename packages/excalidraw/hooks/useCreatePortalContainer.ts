@@ -17,7 +17,8 @@ export const useCreatePortalContainer = (opts?: {
   const editorInterface = useEditorInterface();
   const { theme } = useUIAppState();
 
-  const { container: excalidrawContainer } = useExcalidrawContainer();
+  const { container: excalidrawContainer, id: excalidrawId } =
+    useExcalidrawContainer();
 
   useLayoutEffect(() => {
     if (div) {
@@ -43,6 +44,13 @@ export const useCreatePortalContainer = (opts?: {
 
     const div = ownerDocument.createElement("div");
 
+    // mark the portal as part of this editor, so that document-level
+    // listeners (e.g. global keyboard shortcuts) can tell it apart from
+    // another editor's portals on the same page
+    if (excalidrawId) {
+      div.setAttribute("data-excalidraw-id", excalidrawId);
+    }
+
     container.appendChild(div);
 
     // outside the editor container (whose own listeners cover it), so don't
@@ -65,7 +73,7 @@ export const useCreatePortalContainer = (opts?: {
       div.removeEventListener(EVENT.DROP, onFileDrag);
       container.removeChild(div);
     };
-  }, [excalidrawContainer, opts?.parentSelector]);
+  }, [excalidrawContainer, excalidrawId, opts?.parentSelector]);
 
   return div;
 };
