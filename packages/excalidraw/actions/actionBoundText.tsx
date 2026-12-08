@@ -57,6 +57,12 @@ import type { Radians } from "@excalidraw/math";
 import { getDefaultAppState } from "../appState";
 import { getSelectionStateForElements } from "../components/App.selection";
 
+import {
+  bindTextIcon,
+  unbindTextIcon,
+  wrapTextInContainerIcon,
+} from "../components/icons";
+
 import { register } from "./register";
 
 import type { ActionResult } from "./types";
@@ -109,6 +115,7 @@ export const unbindTextFromContainer = (
 export const actionUnbindText = register({
   name: "unbindText",
   label: "labels.unbindText",
+  icon: unbindTextIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
@@ -145,6 +152,7 @@ export const actionUnbindText = register({
 export const actionBindText = register({
   name: "bindText",
   label: "labels.bindText",
+  icon: bindTextIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
@@ -314,6 +322,7 @@ export const pushContainerBelowText = (
 export const actionWrapTextInContainer = register({
   name: "wrapTextInContainer",
   label: "labels.createContainerFromText",
+  icon: wrapTextInContainerIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);

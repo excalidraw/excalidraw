@@ -436,7 +436,7 @@ import NewElementCanvas from "./canvases/NewElementCanvas";
 import { isPointHittingLink } from "./hyperlink/helpers";
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
-import { MagicIcon, copyIcon, fullscreenIcon } from "./icons";
+import { MagicIcon, arrangeIcon, copyIcon, fullscreenIcon } from "./icons";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import { findShapeByKey, TOGGLE_TOOLS } from "./Tools";
@@ -11318,6 +11318,7 @@ class App extends React.Component<AppProps, AppState> {
       {
         name: "arrange",
         label: "labels.arrange",
+        icon: arrangeIcon,
         items: [
           ...zIndexActions,
           CONTEXT_MENU_SEPARATOR,

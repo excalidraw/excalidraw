@@ -21,6 +21,7 @@ export type ContextMenuSubmenu = {
   /** identifies the submenu (used as its `data-testid`) */
   name: string;
   label: TranslationKeys;
+  icon?: React.ReactNode;
   items: ContextMenuItems;
 };
 
@@ -92,7 +93,8 @@ export const ContextMenu = React.memo(
     };
 
     const renderItems = (items: ContextMenuItems) => {
-      // reserve the checkmark column only in menus that have checkable items
+      // reserve the (trailing) checkmark column only in menus that have
+      // checkable items
       const isCheckable = items.some(
         (item) =>
           item &&
@@ -114,7 +116,7 @@ export const ContextMenu = React.memo(
             <DropdownMenu.Sub key={item.name}>
               <DropdownMenu.Sub.Trigger
                 data-testid={item.name}
-                icon={isCheckable ? emptyIcon : undefined}
+                icon={item.icon ? <>{item.icon}</> : emptyIcon}
               >
                 {t(item.label)}
               </DropdownMenu.Sub.Trigger>
@@ -126,6 +128,10 @@ export const ContextMenu = React.memo(
         }
 
         const actionName = item.name;
+        const icon =
+          typeof item.icon === "function"
+            ? item.icon(appState, elements)
+            : item.icon;
         let label = "";
         if (item.label) {
           if (typeof item.label === "function") {
@@ -150,7 +156,8 @@ export const ContextMenu = React.memo(
                 ? "context-menu-item--dangerous"
                 : undefined
             }
-            icon={
+            icon={icon ? <>{icon}</> : emptyIcon}
+            badge={
               isCheckable
                 ? item.checked?.(appState)
                   ? checkIcon

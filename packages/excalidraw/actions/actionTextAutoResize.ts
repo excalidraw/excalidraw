@@ -26,6 +26,8 @@ import type {
 
 import { getSelectedElements } from "../scene";
 
+import { textAutoResizeIcon } from "../components/icons";
+
 import { register } from "./register";
 
 import type { AppClassProperties, AppState } from "../types";
@@ -122,7 +124,7 @@ export const isTextAutoResizeShortcut = (
 export const actionTextAutoResize = register({
   name: "autoResize",
   label: "labels.autoResize",
-  icon: null,
+  icon: textAutoResizeIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _: unknown) => {
     const selectedElements = getSelectedElements(elements, appState);

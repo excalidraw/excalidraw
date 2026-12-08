@@ -38,6 +38,23 @@
         font-size: 0.75rem;
       }
 
+      // the icons come in different stroke weights, even them out
+      &__icon svg[stroke-width="2"] {
+        stroke-width: 1.5;
+      }
+
+      // the checkmark column, at the very end of the item
+      &__badge {
+        order: 1;
+        margin-inline-start: 0.75rem;
+
+        // no shortcut to push it to the end
+        &:last-child {
+          margin-inline-start: auto;
+          padding-inline-start: 0.75rem;
+        }
+      }
+
       // highlight the item the menu itself considers active (hovered or
       // navigated to by keyboard), so there's only ever one per menu
       &:hover {
