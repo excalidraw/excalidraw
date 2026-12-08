@@ -253,6 +253,12 @@ import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import {
   actionAddToLibrary,
+  actionAlignBottom,
+  actionAlignHorizontallyCentered,
+  actionAlignLeft,
+  actionAlignRight,
+  actionAlignTop,
+  actionAlignVerticallyCentered,
   actionBringForward,
   actionBringToFront,
   actionCopy,
@@ -285,6 +291,8 @@ import {
   actionToggleArrowBinding,
   actionToggleMidpointSnapping,
   actionToggleCropEditor,
+  distributeHorizontally,
+  distributeVertically,
 } from "../actions";
 import { actionWrapTextInContainer } from "../actions/actionBoundText";
 import { actionPaste } from "../actions/actionClipboard";
@@ -11274,7 +11282,6 @@ class App extends React.Component<AppProps, AppState> {
     const zIndexActions: ContextMenuItems =
       this.editorInterface.formFactor === "desktop"
         ? [
-            CONTEXT_MENU_SEPARATOR,
             actionSendBackward,
             actionBringForward,
             actionSendToBack,
@@ -11307,10 +11314,28 @@ class App extends React.Component<AppProps, AppState> {
       actionUngroup,
       CONTEXT_MENU_SEPARATOR,
       actionAddToLibrary,
-      ...zIndexActions,
       CONTEXT_MENU_SEPARATOR,
-      actionFlipHorizontal,
-      actionFlipVertical,
+      {
+        name: "arrange",
+        label: "labels.arrange",
+        items: [
+          ...zIndexActions,
+          CONTEXT_MENU_SEPARATOR,
+          actionAlignLeft,
+          actionAlignHorizontallyCentered,
+          actionAlignRight,
+          CONTEXT_MENU_SEPARATOR,
+          actionAlignTop,
+          actionAlignVerticallyCentered,
+          actionAlignBottom,
+          CONTEXT_MENU_SEPARATOR,
+          distributeHorizontally,
+          distributeVertically,
+          CONTEXT_MENU_SEPARATOR,
+          actionFlipHorizontal,
+          actionFlipVertical,
+        ],
+      },
       CONTEXT_MENU_SEPARATOR,
       actionToggleLinearEditor,
       CONTEXT_MENU_SEPARATOR,

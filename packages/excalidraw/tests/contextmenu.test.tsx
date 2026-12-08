@@ -19,6 +19,7 @@ import {
   screen,
   queryByText,
   queryAllByText,
+  queryByTestId,
   waitFor,
   togglePopover,
   unmountComponent,
@@ -100,7 +101,7 @@ describe("contextMenu element", () => {
     expect(contextMenu).not.toBeNull();
     expectedShortcutNames.forEach((shortcutName) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${shortcutName}"]`),
+        contextMenu?.querySelector(`[data-testid="${shortcutName}"]`),
       ).not.toBeNull();
     });
   });
@@ -117,8 +118,8 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const contextMenuOptions =
-      contextMenu?.querySelectorAll(".context-menu li");
-    const expectedContextMenuItems: ActionName[] = [
+      contextMenu?.querySelectorAll('[role="menuitem"]');
+    const expectedContextMenuItems: (ActionName | "arrange")[] = [
       "cut",
       "copy",
       "paste",
@@ -127,12 +128,7 @@ describe("contextMenu element", () => {
       "pasteStyles",
       "deleteSelectedElements",
       "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
-      "sendToBack",
-      "bringToFront",
+      "arrange",
       "duplicateSelection",
       "hyperlink",
       "copyElementLink",
@@ -143,7 +139,7 @@ describe("contextMenu element", () => {
     expect(contextMenuOptions?.length).toBe(expectedContextMenuItems.length);
     expectedContextMenuItems.forEach((item) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${item}"]`),
+        contextMenu?.querySelector(`[data-testid="${item}"]`),
       ).not.toBeNull();
     });
   });
@@ -211,8 +207,8 @@ describe("contextMenu element", () => {
 
     const contextMenu = UI.queryContextMenu();
     const contextMenuOptions =
-      contextMenu?.querySelectorAll(".context-menu li");
-    const expectedShortcutNames: ShortcutName[] = [
+      contextMenu?.querySelectorAll('[role="menuitem"]');
+    const expectedShortcutNames: (ShortcutName | "arrange")[] = [
       "cut",
       "copy",
       "paste",
@@ -222,12 +218,7 @@ describe("contextMenu element", () => {
       "deleteSelectedElements",
       "group",
       "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
-      "sendToBack",
-      "bringToFront",
+      "arrange",
       "duplicateSelection",
       "toggleElementLock",
     ];
@@ -236,7 +227,7 @@ describe("contextMenu element", () => {
     expect(contextMenuOptions?.length).toBe(expectedShortcutNames.length);
     expectedShortcutNames.forEach((shortcutName) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${shortcutName}"]`),
+        contextMenu?.querySelector(`[data-testid="${shortcutName}"]`),
       ).not.toBeNull();
     });
   });
@@ -268,8 +259,8 @@ describe("contextMenu element", () => {
 
     const contextMenu = UI.queryContextMenu();
     const contextMenuOptions =
-      contextMenu?.querySelectorAll(".context-menu li");
-    const expectedContextMenuItems: ActionName[] = [
+      contextMenu?.querySelectorAll('[role="menuitem"]');
+    const expectedContextMenuItems: (ActionName | "arrange")[] = [
       "cut",
       "copy",
       "paste",
@@ -280,12 +271,7 @@ describe("contextMenu element", () => {
       "copyElementLink",
       "ungroup",
       "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
-      "sendToBack",
-      "bringToFront",
+      "arrange",
       "duplicateSelection",
       "toggleElementLock",
     ];
@@ -294,7 +280,7 @@ describe("contextMenu element", () => {
     expect(contextMenuOptions?.length).toBe(expectedContextMenuItems.length);
     expectedContextMenuItems.forEach((item) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${item}"]`),
+        contextMenu?.querySelector(`[data-testid="${item}"]`),
       ).not.toBeNull();
     });
   });
@@ -472,6 +458,7 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
+    fireEvent.click(queryByTestId(contextMenu!, "arrange")!);
     fireEvent.click(queryByText(contextMenu!, "Send backward")!);
     expect(elementsBefore[0].id).toEqual(h.elements[1].id);
     expect(elementsBefore[1].id).toEqual(h.elements[0].id);
@@ -494,6 +481,7 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
+    fireEvent.click(queryByTestId(contextMenu!, "arrange")!);
     fireEvent.click(queryByText(contextMenu!, "Bring forward")!);
     expect(elementsBefore[0].id).toEqual(h.elements[1].id);
     expect(elementsBefore[1].id).toEqual(h.elements[0].id);
@@ -516,6 +504,7 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
+    fireEvent.click(queryByTestId(contextMenu!, "arrange")!);
     fireEvent.click(queryByText(contextMenu!, "Send to back")!);
     expect(elementsBefore[1].id).toEqual(h.elements[0].id);
   });
@@ -537,6 +526,7 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
+    fireEvent.click(queryByTestId(contextMenu!, "arrange")!);
     fireEvent.click(queryByText(contextMenu!, "Bring to front")!);
     expect(elementsBefore[0].id).toEqual(h.elements[1].id);
   });

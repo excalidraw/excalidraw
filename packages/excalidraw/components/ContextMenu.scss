@@ -1,76 +1,68 @@
-@use "../css/variables.module" as *;
-
 .excalidraw {
-  .context-menu-popover {
+  .context-menu-container {
+    // remove this div from box layout
+    display: contents;
+  }
+
+  .context-menu-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  // the menu itself is a dropdown menu, see DropdownMenu.scss
+  .dropdown-menu.context-menu {
     z-index: var(--zIndex-ui-context-menu);
-  }
-
-  .context-menu {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    list-style: none;
+    max-width: calc(100vw - 1rem);
     user-select: none;
-    margin: 0;
-    padding: 0.375rem;
-    border-radius: var(--border-radius-lg);
-    background-color: var(--island-bg-color);
-    box-shadow: var(--shadow-island);
-    cursor: default;
 
-    @at-root .excalidraw.theme--dark#{&} {
-      box-shadow: var(--shadow-island), 0 0 0 1px rgba(0, 0, 0, 0.15);
-    }
-  }
-
-  .context-menu-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    column-gap: 2rem;
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 11rem;
-    height: 1.75rem;
-    margin: 0;
-    padding: 0 0.5rem;
-    text-align: start;
-    border: none;
-    border-radius: var(--border-radius-md);
-    background-color: transparent;
-    color: var(--color-on-surface);
-    white-space: nowrap;
-    font-family: inherit;
-    font-size: 0.8125rem;
-
-    &:hover {
-      background-color: var(--button-hover-bg);
+    .dropdown-menu {
+      max-width: inherit;
     }
 
-    &:active {
-      box-shadow: 0 0 0 1px var(--color-brand-active);
+    .dropdown-menu-container {
+      max-height: calc(100svh - 1rem);
     }
 
-    &:focus {
-      z-index: 1;
+    .dropdown-menu-item {
+      height: 1.75rem;
+      font-size: 0.8125rem;
+
+      &__text {
+        width: auto;
+      }
+
+      &__shortcut {
+        padding-inline-start: 1.5rem;
+        font-size: 0.75rem;
+      }
+
+      // highlight the item the menu itself considers active (hovered or
+      // navigated to by keyboard), so there's only ever one per menu
+      &:hover {
+        background-color: transparent;
+      }
+
+      &[data-highlighted],
+      &[data-state="open"] {
+        background-color: var(--button-hover-bg);
+      }
     }
 
-    &.checkmark::before {
-      content: "";
-      position: absolute;
-      inset-inline-start: 0.5rem;
-      width: 0.875rem;
-      height: 0.875rem;
-      background-color: currentColor;
-      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E")
-        center / contain no-repeat;
+    .dropdown-menu__submenu-trigger-icon {
+      // keep the chevron out of the shortcut column's way
+      margin-inline-end: -0.25rem;
     }
 
-    &.dangerous {
+    .context-menu-item--dangerous {
       color: var(--color-danger-darkest);
 
-      &:hover {
+      .dropdown-menu-item__shortcut {
+        color: var(--color-on-surface);
+      }
+
+      &[data-highlighted] {
         background-color: var(--color-danger-background);
       }
 
@@ -81,7 +73,7 @@
       @at-root .excalidraw.theme--dark#{&} {
         color: var(--color-danger);
 
-        &:hover {
+        &[data-highlighted] {
           background-color: var(--color-danger-dark);
         }
 
@@ -90,36 +82,10 @@
         }
       }
     }
-  }
 
-  .context-menu-item__shortcut {
-    margin-inline-start: auto;
-    color: var(--color-on-surface);
-    opacity: 0.5;
-    font-family: inherit;
-    font-size: 0.75rem;
-  }
-
-  // gutter for the checkmarks, only in menus that have checkable items
-  .context-menu--checkable .context-menu-item {
-    padding-inline-start: 1.75rem;
-  }
-
-  .context-menu-item-separator {
-    height: 1px;
-    margin: 0.1875rem -0.375rem;
-    border: none;
-    background-color: var(--default-border-color);
-  }
-
-  @include isMobile {
-    .context-menu-item {
+    &.dropdown-menu--mobile .dropdown-menu-item {
       height: 2.25rem;
       font-size: 0.875rem;
-    }
-
-    .context-menu-item__shortcut {
-      display: none;
     }
   }
 }
