@@ -62,11 +62,11 @@ describe("shortcuts", () => {
       expect(editorB).not.toBeNull();
     });
 
-    const [editorAContainer] = container.querySelectorAll<HTMLDivElement>(
-      ".excalidraw-container",
+    const [editorARoot] = container.querySelectorAll<HTMLDivElement>(
+      "[data-excalidraw-id]",
     );
 
-    fireEvent.keyDown(editorAContainer, {
+    fireEvent.keyDown(editorARoot, {
       key: KEYS.DELETE,
       ctrlKey: true,
     });
@@ -79,7 +79,7 @@ describe("shortcuts", () => {
       ".excalidraw-modal-container",
     )!;
     expect(modalRoot.dataset.excalidrawId).toBe(
-      editorAContainer.dataset.excalidrawId,
+      editorARoot.dataset.excalidrawId,
     );
 
     // A portal belongs to its editor even though it is mounted under body.
