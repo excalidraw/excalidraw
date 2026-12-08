@@ -20,7 +20,6 @@ import {
   shiftSplitPointsOnDelete,
   shiftSplitPointsOnDuplicate,
   shiftSplitPointsOnInsert,
-  splitPointsFromIndices,
   toggleSplitPoint,
 } from "@excalidraw/element/splitPoints";
 import {
@@ -38,6 +37,7 @@ import {
   getResizedElementAbsoluteCoords,
 } from "@excalidraw/element/bounds";
 import { transformElements } from "@excalidraw/element/resizeElements";
+import { convertToExcalidrawElements } from "@excalidraw/element/transform";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -48,12 +48,12 @@ import type {
   ExcalidrawLineElement,
   ExcalidrawLinearElement,
   NonDeleted,
-  SplitPoint,
 } from "@excalidraw/element/types";
 
 import { Excalidraw, exportScene } from "../../index";
 import { actionDeleteSelected, actionDuplicateSelection } from "../../actions";
 import { actionChangeRoundness } from "../../actions/actionProperties";
+import { restoreElements } from "../../data/restore";
 import { API } from "../helpers/api";
 import { Keyboard, Pointer } from "../helpers/ui";
 import { act, render, unmountComponent } from "../test-utils";
@@ -76,22 +76,6 @@ const basePoints = () => [
   pointFrom<LocalPoint>(100, 100),
   pointFrom<LocalPoint>(200, 0),
 ];
-
-/** the splits of an element or of an update, by the index they mark */
-const splitIndices = <T extends readonly SplitPoint[] | null | undefined>(
-  splitPoints: T,
-) =>
-  (splitPoints == null
-    ? splitPoints
-    : splitPoints.map(({ index }) => index)) as T extends readonly SplitPoint[]
-    ? number[]
-    : T;
-
-/** the split points marking `indices`, as they are stored on the element */
-const splitPointsAt = (
-  element: NonDeleted<ExcalidrawLinearElement>,
-  indices: readonly number[],
-) => splitPointsFromIndices(element.points, indices);
 
 type SplitOverrides<T> = Omit<Partial<T>, "splitPoints"> & {
   splitPoints?: readonly number[] | null;
@@ -167,13 +151,9 @@ describe("arrow and line split points", () => {
     });
 
     it("toggles a split on a curved or sharp line", () => {
-      expect(splitIndices(toggleSplitPoint(createLine(), 1))).toEqual([1]);
-      expect(
-        splitIndices(toggleSplitPoint(createLine({ splitPoints: [1] }), 1)),
-      ).toBe(null);
-      expect(
-        splitIndices(toggleSplitPoint(createLine({ roundness: null }), 1)),
-      ).toEqual([1]);
+      expect(toggleSplitPoint(createLine(), 1)).toEqual([1]);
+      expect(toggleSplitPoint(createLine({ splitPoints: [1] }), 1)).toBe(null);
+      expect(toggleSplitPoint(createLine({ roundness: null }), 1)).toEqual([1]);
     });
 
     it("breaks a round element's curve at its splits and a sharp one's everywhere else", () => {
@@ -222,19 +202,17 @@ describe("arrow and line split points", () => {
     it("toggles a split on and off", () => {
       const arrow = createArrow();
 
-      expect(splitIndices(toggleSplitPoint(arrow, 1))).toEqual([1]);
-      expect(
-        splitIndices(toggleSplitPoint(createArrow({ splitPoints: [1] }), 1)),
-      ).toBe(null);
+      expect(toggleSplitPoint(arrow, 1)).toEqual([1]);
+      expect(toggleSplitPoint(createArrow({ splitPoints: [1] }), 1)).toBe(null);
     });
 
     it("refuses to split endpoints or out-of-range indices", () => {
       const arrow = createArrow();
 
-      expect(splitIndices(toggleSplitPoint(arrow, 0))).toBeUndefined();
-      expect(splitIndices(toggleSplitPoint(arrow, 2))).toBeUndefined();
-      expect(splitIndices(toggleSplitPoint(arrow, -1))).toBeUndefined();
-      expect(splitIndices(toggleSplitPoint(arrow, 7))).toBeUndefined();
+      expect(toggleSplitPoint(arrow, 0)).toBeUndefined();
+      expect(toggleSplitPoint(arrow, 2)).toBeUndefined();
+      expect(toggleSplitPoint(arrow, -1)).toBeUndefined();
+      expect(toggleSplitPoint(arrow, 7)).toBeUndefined();
     });
 
     it("keeps split indices sorted and deduplicated", () => {
@@ -249,7 +227,7 @@ describe("arrow and line split points", () => {
         splitPoints: [3, 3],
       });
 
-      expect(splitIndices(toggleSplitPoint(arrow, 1))).toEqual([1, 3]);
+      expect(toggleSplitPoint(arrow, 1)).toEqual([1, 3]);
     });
 
     it("ignores stale indices when reading splits", () => {
@@ -272,9 +250,9 @@ describe("arrow and line split points", () => {
         splitPoints: [1, 3],
       });
 
-      expect(splitIndices(shiftSplitPointsOnInsert(arrow, 2))).toEqual([1, 4]);
-      expect(splitIndices(shiftSplitPointsOnInsert(arrow, 1))).toEqual([2, 4]);
-      expect(splitIndices(shiftSplitPointsOnInsert(arrow, 4))).toEqual([1, 3]);
+      expect(shiftSplitPointsOnInsert(arrow, 2)).toEqual([1, 4]);
+      expect(shiftSplitPointsOnInsert(arrow, 1)).toEqual([2, 4]);
+      expect(shiftSplitPointsOnInsert(arrow, 4)).toEqual([1, 3]);
     });
 
     it("shifts split indices when points are deleted", () => {
@@ -290,13 +268,11 @@ describe("arrow and line split points", () => {
       });
 
       // deleting an unrelated earlier point shifts the later splits
-      expect(splitIndices(shiftSplitPointsOnDelete(arrow, [2]))).toEqual([
-        1, 2,
-      ]);
+      expect(shiftSplitPointsOnDelete(arrow, [2])).toEqual([1, 2]);
       // deleting a split point drops that split
-      expect(splitIndices(shiftSplitPointsOnDelete(arrow, [1]))).toEqual([2]);
+      expect(shiftSplitPointsOnDelete(arrow, [1])).toEqual([2]);
       // splits that would land on an endpoint are dropped
-      expect(splitIndices(shiftSplitPointsOnDelete(arrow, [0]))).toEqual([2]);
+      expect(shiftSplitPointsOnDelete(arrow, [0])).toEqual([2]);
     });
 
     it("shifts split indices when points are duplicated", () => {
@@ -312,24 +288,14 @@ describe("arrow and line split points", () => {
       });
 
       // a copy lands after point 1, pushing the split one along
-      expect(splitIndices(shiftSplitPointsOnDuplicate(arrow, [1]))).toEqual([
-        4,
-      ]);
+      expect(shiftSplitPointsOnDuplicate(arrow, [1])).toEqual([4]);
       // copies after two earlier points push it two along
-      expect(splitIndices(shiftSplitPointsOnDuplicate(arrow, [0, 2]))).toEqual([
-        5,
-      ]);
+      expect(shiftSplitPointsOnDuplicate(arrow, [0, 2])).toEqual([5]);
       // duplicating the split point itself keeps the split on the original
-      expect(splitIndices(shiftSplitPointsOnDuplicate(arrow, [3]))).toEqual([
-        3,
-      ]);
+      expect(shiftSplitPointsOnDuplicate(arrow, [3])).toEqual([3]);
       // later points don't affect it
-      expect(splitIndices(shiftSplitPointsOnDuplicate(arrow, [4]))).toEqual([
-        3,
-      ]);
-      expect(
-        splitIndices(shiftSplitPointsOnDuplicate(arrow, [])),
-      ).toBeUndefined();
+      expect(shiftSplitPointsOnDuplicate(arrow, [4])).toEqual([3]);
+      expect(shiftSplitPointsOnDuplicate(arrow, [])).toBeUndefined();
     });
 
     it("remaps split indices while the element is sharp", () => {
@@ -348,39 +314,12 @@ describe("arrow and line split points", () => {
       });
 
       expect(getSplitPoints(sharp)).toEqual([3]);
-      expect(splitIndices(shiftSplitPointsOnInsert(sharp, 2))).toEqual([4]);
-      expect(splitIndices(shiftSplitPointsOnDuplicate(sharp, [1]))).toEqual([
-        4,
-      ]);
-      expect(splitIndices(shiftSplitPointsOnDelete(sharp, [1]))).toEqual([2]);
+      expect(shiftSplitPointsOnInsert(sharp, 2)).toEqual([4]);
+      expect(shiftSplitPointsOnDuplicate(sharp, [1])).toEqual([4]);
+      expect(shiftSplitPointsOnDelete(sharp, [1])).toEqual([2]);
     });
 
-    it("re-anchors a split recorded against another revision of the points", () => {
-      // the split marks the point at (100, 0), which sat at index 3 while an
-      // extra point was in front of it
-      const inserted = createArrow({
-        points: [
-          pointFrom<LocalPoint>(0, 0),
-          pointFrom<LocalPoint>(25, 25),
-          pointFrom<LocalPoint>(50, 50),
-          pointFrom<LocalPoint>(100, 0),
-          pointFrom<LocalPoint>(150, 50),
-          pointFrom<LocalPoint>(200, 0),
-        ],
-        splitPoints: [3],
-      });
-      const withoutInsertedPoint = {
-        ...inserted,
-        points: inserted.points.filter((_, index) => index !== 1),
-      };
-
-      expect(getSplitPoints(withoutInsertedPoint)).toEqual([2]);
-      expect(withoutInsertedPoint.points[2]).toEqual(inserted.points[3]);
-    });
-
-    it("keeps the recorded indices when the points moved instead", () => {
-      // scaling moves every point, so the coordinates the splits were
-      // anchored on are gone - but nothing was reindexed either
+    it("keeps the indices when the points move", () => {
       const arrow = createArrow({
         points: [
           pointFrom<LocalPoint>(0, 0),
@@ -392,25 +331,61 @@ describe("arrow and line split points", () => {
         splitPoints: [3],
       });
 
-      expect(
-        getSplitPoints({
-          ...arrow,
-          points: arrow.points.map((p) =>
-            pointFrom<LocalPoint>(p[0] * 2, p[1] * 2),
-          ),
-        }),
-      ).toEqual([3]);
+      mutateElement(arrow, arrayToMap([arrow]), {
+        points: arrow.points.map((p) =>
+          pointFrom<LocalPoint>(p[0] * 2, p[1] * 2),
+        ),
+      });
+
+      expect(arrow.splitPoints).toEqual([3]);
+      expect(getSplitPoints(arrow)).toEqual([3]);
     });
 
-    it("moves the anchors along with the points they mark", () => {
+    it("reports a points update which would move a split onto another point", () => {
+      const arrow = createArrow({
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(50, 50),
+          pointFrom<LocalPoint>(100, 0),
+          pointFrom<LocalPoint>(150, 50),
+          pointFrom<LocalPoint>(200, 0),
+        ],
+        splitPoints: [3],
+      });
+
+      // a point inserted in front of the split, without shifting it
+      expect(() =>
+        mutateElement(arrow, arrayToMap([arrow]), {
+          points: [
+            arrow.points[0],
+            pointFrom<LocalPoint>(25, 25),
+            ...arrow.points.slice(1),
+          ],
+        }),
+      ).toThrow(/without updating its split points/);
+
+      // ...but not when the splits are passed along
+      expect(() =>
+        mutateElement(arrow, arrayToMap([arrow]), {
+          points: [
+            arrow.points[0],
+            pointFrom<LocalPoint>(25, 25),
+            ...arrow.points.slice(1),
+          ],
+          splitPoints: [4],
+        }),
+      ).not.toThrow();
+    });
+
+    it("doesn't report points appended after the splits", () => {
       const arrow = createArrow({ splitPoints: [1] });
-      const nextPoints = arrow.points.map((p) =>
-        pointFrom<LocalPoint>(p[0] * 2, p[1] * 2),
-      );
 
-      mutateElement(arrow, arrayToMap([arrow]), { points: nextPoints });
-
-      expect(arrow.splitPoints).toEqual([{ point: nextPoints[1], index: 1 }]);
+      expect(() =>
+        mutateElement(arrow, arrayToMap([arrow]), {
+          points: [...arrow.points, pointFrom<LocalPoint>(300, 100)],
+        }),
+      ).not.toThrow();
+      expect(getSplitPoints(arrow)).toEqual([1]);
     });
 
     it("groups points into overlapping runs", () => {
@@ -838,7 +813,7 @@ describe("arrow and line split points", () => {
       const updated = h.elements[0] as ExcalidrawArrowElement;
 
       expect(updated.points).toHaveLength(6);
-      expect(splitIndices(updated.splitPoints)).toEqual([4]);
+      expect(updated.splitPoints).toEqual([4]);
       // the corner is still on the very same point, not its neighbour
       expect(updated.points[4]).toEqual(splitPointBefore);
     });
@@ -856,7 +831,7 @@ describe("arrow and line split points", () => {
 
       expect(updated.points).toHaveLength(6);
       // the curved point stays on the point it marked
-      expect(splitIndices(updated.splitPoints)).toEqual([4]);
+      expect(updated.splitPoints).toEqual([4]);
       expect(updated.points[4]).toEqual(splitPointBefore);
     });
 
@@ -871,7 +846,60 @@ describe("arrow and line split points", () => {
       const updated = h.elements[0] as ExcalidrawArrowElement;
 
       expect(updated.points).toHaveLength(6);
-      expect(splitIndices(updated.splitPoints)).toEqual([3]);
+      expect(updated.splitPoints).toEqual([3]);
+    });
+  });
+
+  describe("appending points", () => {
+    beforeEach(async () => {
+      unmountComponent();
+      localStorage.clear();
+      reseed(7);
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+    });
+
+    it("keeps the splits when a point is appended (as alt+click does)", () => {
+      // appending a point before the first one renormalizes every point
+      const line = createLine({ splitPoints: [1] });
+      API.setElements([line]);
+
+      act(() => {
+        LinearElementEditor.addPoints(
+          h.elements[0] as NonDeleted<ExcalidrawLinearElement>,
+          h.app.scene,
+          [pointFrom<LocalPoint>(-50, 50)],
+        );
+      });
+
+      const updated = h.elements[0] as NonDeleted<ExcalidrawLinearElement>;
+
+      expect(updated.points).toHaveLength(4);
+      expect(updated.splitPoints).toEqual([1]);
+    });
+
+    it("drops stale indices instead of turning them valid", () => {
+      // a hand-built element, bypassing the sanitizing constructors
+      API.setElements([{ ...createArrow(), splitPoints: [1, 4] }]);
+
+      for (const point of [
+        pointFrom<LocalPoint>(300, 100),
+        pointFrom<LocalPoint>(400, 0),
+        pointFrom<LocalPoint>(500, 100),
+      ]) {
+        act(() => {
+          LinearElementEditor.addPoints(
+            h.elements[0] as NonDeleted<ExcalidrawLinearElement>,
+            h.app.scene,
+            [point],
+          );
+        });
+      }
+
+      const updated = h.elements[0] as NonDeleted<ExcalidrawLinearElement>;
+
+      expect(updated.points).toHaveLength(6);
+      expect(updated.splitPoints).toEqual([1]);
+      expect(getSplitPoints(updated)).toEqual([1]);
     });
   });
 
@@ -902,22 +930,17 @@ describe("arrow and line split points", () => {
       return h.elements[0] as NonDeleted<ExcalidrawLinearElement>;
     };
 
-    const expectAnchoredOn = (
+    const expectSplitsOn = (
       element: NonDeleted<ExcalidrawLinearElement>,
       indices: readonly number[],
     ) => {
-      expect(splitIndices(element.splitPoints)).toEqual(indices);
+      expect(element.splitPoints).toEqual(indices);
       expect(getSplitPoints(element)).toEqual(indices);
-      // the anchors have to live in the same (renormalised) coordinate space
-      // as the points they mark
-      element.splitPoints!.forEach(({ index, point }) => {
-        expect(point).toEqual(element.points[index]);
-      });
     };
 
     it("keeps the split on its point when the first point is deleted", () => {
-      // after the deletion the points are renormalised, which moves the old
-      // anchor of the split point (20, 0) onto another corner
+      // after the deletion the points are renormalised, which moves the
+      // split point (20, 0) to where another corner used to be
       const arrow = createArrow({
         points: [
           pointFrom<LocalPoint>(0, 0),
@@ -937,7 +960,7 @@ describe("arrow and line split points", () => {
         pointFrom<LocalPoint>(20, 0),
         pointFrom<LocalPoint>(30, -10),
       ]);
-      expectAnchoredOn(updated, [1]);
+      expectSplitsOn(updated, [1]);
     });
 
     it("keeps the split on its point when a polygon's end point is deleted", () => {
@@ -963,7 +986,7 @@ describe("arrow and line split points", () => {
         pointFrom<LocalPoint>(10, -10),
         pointFrom<LocalPoint>(0, 0),
       ]);
-      expectAnchoredOn(updated, [2]);
+      expectSplitsOn(updated, [2]);
     });
 
     it("clears the hovered point when the point below a split is deleted", () => {
@@ -996,8 +1019,107 @@ describe("arrow and line split points", () => {
       });
 
       const updated = h.elements[0] as NonDeleted<ExcalidrawLinearElement>;
-      expectAnchoredOn(updated, [1]);
+      expectSplitsOn(updated, [1]);
       expect(h.state.selectedLinearElement?.hoverPointIndex).toBe(-1);
+    });
+
+    describe("polygon seam", () => {
+      // P0 (0, 0), P1 (40, 0), P2 (40, 30), P3 (20, 50), P4 (0, 30), P0
+      const createPolygon = () =>
+        createLine({
+          polygon: true,
+          points: [
+            pointFrom<LocalPoint>(0, 0),
+            pointFrom<LocalPoint>(40, 0),
+            pointFrom<LocalPoint>(40, 30),
+            pointFrom<LocalPoint>(20, 50),
+            pointFrom<LocalPoint>(0, 30),
+            pointFrom<LocalPoint>(0, 0),
+          ],
+          splitPoints: [1, 2, 4],
+        });
+
+      const deleteSelectedPoints = (selectedPointsIndices: number[]) => {
+        act(() => {
+          h.setState({
+            selectedLinearElement: {
+              ...new LinearElementEditor(
+                h.elements[0] as NonDeleted<ExcalidrawLinearElement>,
+                arrayToMap(h.elements),
+                true,
+              ),
+              selectedPointsIndices,
+            },
+          });
+        });
+        act(() => {
+          h.app.actionManager.executeAction(actionDeleteSelected);
+        });
+
+        return h.elements[0] as NonDeleted<ExcalidrawLineElement>;
+      };
+
+      it("closes the loop on the next point when the box-selected seam is deleted", () => {
+        const line = createPolygon();
+        API.setElements([line]);
+        API.setSelectedElements([line]);
+
+        const updated = deleteSelectedPoints([0, 5]);
+
+        // P1, P2, P3, P4, P1 renormalised around P1
+        expect(updated.polygon).toBe(true);
+        expect([updated.x, updated.y]).toEqual([40, 0]);
+        expect(updated.points).toEqual([
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(0, 30),
+          pointFrom<LocalPoint>(-20, 50),
+          pointFrom<LocalPoint>(-40, 30),
+          pointFrom<LocalPoint>(0, 0),
+        ]);
+        // the split on P1 is dropped as P1 is the new seam, which can't be
+        // split, the splits on P2 and P4 stay on them
+        expectSplitsOn(updated, [1, 3]);
+        expect(h.state.selectedLinearElement?.selectedPointsIndices).toEqual([
+          0,
+        ]);
+      });
+
+      it("deletes the start point alone (the seam selected after a deletion)", () => {
+        const line = createPolygon();
+        API.setElements([line]);
+        API.setSelectedElements([line]);
+
+        deleteSelectedPoints([0, 5]);
+        const updated = deleteSelectedPoints([0]);
+
+        // P2, P3, P4, P2 renormalised around P2
+        expect(updated.polygon).toBe(true);
+        expect([updated.x, updated.y]).toEqual([40, 30]);
+        expect(updated.points).toEqual([
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(-20, 20),
+          pointFrom<LocalPoint>(-40, 0),
+          pointFrom<LocalPoint>(0, 0),
+        ]);
+        expectSplitsOn(updated, [2]);
+      });
+
+      it("keeps the splits on their points when the start point and an interior point are deleted", () => {
+        const updated = deletePoints(
+          createPolygon(),
+          [0, 3],
+        ) as NonDeleted<ExcalidrawLineElement>;
+
+        // P1, P2, P4, P1 renormalised around P1
+        expect(updated.polygon).toBe(true);
+        expect(updated.points).toEqual([
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(0, 30),
+          pointFrom<LocalPoint>(-40, 30),
+          pointFrom<LocalPoint>(0, 0),
+        ]);
+        expectSplitsOn(updated, [1, 2]);
+      });
     });
   });
 
@@ -1058,7 +1180,7 @@ describe("arrow and line split points", () => {
 
       const updated = h.elements[0] as ExcalidrawLineElement;
 
-      expect(splitIndices(updated.splitPoints)).toEqual([2]);
+      expect(updated.splitPoints).toEqual([2]);
       worldPoints(updated as NonDeleted<ExcalidrawLineElement>).forEach(
         (point, index) => {
           expect(point[0]).toBeCloseTo(before[index][0]);
@@ -1085,7 +1207,7 @@ describe("arrow and line split points", () => {
       const updated = h.elements[0] as NonDeleted<ExcalidrawLineElement>;
 
       expect(updated.points).toHaveLength(4);
-      expect(splitIndices(updated.splitPoints)).toEqual([1]);
+      expect(updated.splitPoints).toEqual([1]);
       // the deleted point's neighbours must not drift: the compensation has to
       // compare the old points against the new ones under their own splits
       worldPoints(updated).forEach((point, index) => {
@@ -1099,16 +1221,12 @@ describe("arrow and line split points", () => {
       API.setElements([line]);
 
       act(() => {
-        LinearElementEditor.updateSplitPoints(
-          line,
-          h.app.scene,
-          splitPointsAt(line, [1]),
-        );
+        LinearElementEditor.updateSplitPoints(line, h.app.scene, [1]);
       });
 
       const updated = h.elements[0] as ExcalidrawLineElement;
 
-      expect(splitIndices(updated.splitPoints)).toEqual([1]);
+      expect(updated.splitPoints).toEqual([1]);
       expect(updated.x).toBe(line.x);
       expect(updated.y).toBe(line.y);
     });
@@ -1246,14 +1364,14 @@ describe("arrow and line split points", () => {
 
       // point 1 is at (200, 200) in scene coords
       mouse.doubleClickAt(200, 200);
-      expect(
-        splitIndices((h.elements[0] as ExcalidrawArrowElement).splitPoints),
-      ).toEqual([1]);
+      expect((h.elements[0] as ExcalidrawArrowElement).splitPoints).toEqual([
+        1,
+      ]);
 
       mouse.doubleClickAt(200, 200);
-      expect(
-        splitIndices((h.elements[0] as ExcalidrawArrowElement).splitPoints),
-      ).toEqual(null);
+      expect((h.elements[0] as ExcalidrawArrowElement).splitPoints).toEqual(
+        null,
+      );
     });
 
     it("toggles a split on the line point under the cursor", () => {
@@ -1261,14 +1379,12 @@ describe("arrow and line split points", () => {
       edit(line);
 
       mouse.doubleClickAt(200, 200);
-      expect(
-        splitIndices((h.elements[0] as ExcalidrawLineElement).splitPoints),
-      ).toEqual([1]);
+      expect((h.elements[0] as ExcalidrawLineElement).splitPoints).toEqual([1]);
 
       mouse.doubleClickAt(200, 200);
-      expect(
-        splitIndices((h.elements[0] as ExcalidrawLineElement).splitPoints),
-      ).toEqual(null);
+      expect((h.elements[0] as ExcalidrawLineElement).splitPoints).toEqual(
+        null,
+      );
     });
 
     it("makes a sharp arrow's point curved", () => {
@@ -1277,12 +1393,12 @@ describe("arrow and line split points", () => {
 
       mouse.doubleClickAt(200, 200);
       const splitArrow = h.elements[0] as ExcalidrawArrowElement;
-      expect(splitIndices(splitArrow.splitPoints)).toEqual([1]);
+      expect(splitArrow.splitPoints).toEqual([1]);
       expect(hasCurvedSegments(splitArrow)).toBe(true);
 
       mouse.doubleClickAt(200, 200);
       const unsplitArrow = h.elements[0] as ExcalidrawArrowElement;
-      expect(splitIndices(unsplitArrow.splitPoints)).toEqual(null);
+      expect(unsplitArrow.splitPoints).toEqual(null);
       expect(hasCurvedSegments(unsplitArrow)).toBe(false);
     });
 
@@ -1307,14 +1423,14 @@ describe("arrow and line split points", () => {
       const sharp = h.elements[0] as ExcalidrawArrowElement;
       expect(sharp.roundness).toBe(null);
       // the sharp corner became the only curved point
-      expect(splitIndices(sharp.splitPoints)).toEqual([2]);
+      expect(sharp.splitPoints).toEqual([2]);
       expect(getCurveBreaks(sharp)).toEqual([1, 3]);
 
       act(() => {
         h.app.actionManager.executeAction(actionChangeRoundness, "ui", "round");
       });
       const round = h.elements[0] as ExcalidrawArrowElement;
-      expect(splitIndices(round.splitPoints)).toEqual([2]);
+      expect(round.splitPoints).toEqual([2]);
       expect(getCurveBreaks(round)).toEqual([2]);
     });
 
@@ -1323,9 +1439,9 @@ describe("arrow and line split points", () => {
       edit(arrow);
 
       mouse.doubleClickAt(100, 100);
-      expect(
-        splitIndices((h.elements[0] as ExcalidrawArrowElement).splitPoints),
-      ).toEqual(null);
+      expect((h.elements[0] as ExcalidrawArrowElement).splitPoints).toEqual(
+        null,
+      );
     });
 
     it("does not split outside the editor", () => {
@@ -1338,24 +1454,22 @@ describe("arrow and line split points", () => {
 
         mouse.doubleClickAt(200, 200);
         expect(
-          splitIndices(
-            (h.elements[0] as NonDeleted<ExcalidrawLinearElement>).splitPoints,
-          ),
+          (h.elements[0] as NonDeleted<ExcalidrawLinearElement>).splitPoints,
         ).toEqual(null);
       }
     });
   });
-  describe("points updated independently of the splits", () => {
+  describe("history", () => {
     beforeEach(async () => {
       unmountComponent();
       localStorage.clear();
       reseed(7);
     });
 
-    it("keeps a split on its own point when an unrelated insertion is undone", async () => {
-      // `points` and `splitPoints` are captured as independent property
-      // deltas, so undoing a change that only touched the points hands the
-      // splits an array they were never recorded against
+    it("restores the splits recorded with the points when a points change is undone", async () => {
+      // the insertion only changes the points, but the splits are indices
+      // into them: undoing it has to restore the splits of that revision too,
+      // rather than pair the old points with splits made against the new ones
       const arrow = createArrow({
         points: [
           pointFrom<LocalPoint>(0, 0),
@@ -1373,8 +1487,6 @@ describe("arrow and line split points", () => {
         />,
       );
 
-      const marked = arrow.points[2];
-
       // insert a point after the second one, and commit it to history
       API.updateScene({
         elements: [
@@ -1389,17 +1501,13 @@ describe("arrow and line split points", () => {
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       });
 
-      // ...then split the marked point, without capturing it
+      // ...then split the fourth point without capturing it (as a remote
+      // update would)
       const inserted = h.elements[0] as NonDeleted<ExcalidrawArrowElement>;
-
-      expect(inserted.points[3]).toEqual(marked);
+      const marked = inserted.points[3];
 
       API.updateScene({
-        elements: [
-          newElementWith(inserted, {
-            splitPoints: splitPointsAt(inserted, [3]),
-          }),
-        ],
+        elements: [newElementWith(inserted, { splitPoints: [3] })],
         captureUpdate: CaptureUpdateAction.NEVER,
       });
 
@@ -1408,10 +1516,227 @@ describe("arrow and line split points", () => {
       const undone = h.elements[0] as NonDeleted<ExcalidrawArrowElement>;
 
       expect(undone.points).toEqual(arrow.points);
-      // the corner has to follow its own point back to index 2, rather than
-      // stay on index 3 and silently mark its neighbour
-      expect(getSplitPoints(undone)).toEqual([2]);
-      expect(undone.points[2]).toEqual(marked);
+      // index 3 would now mark the point after the split one
+      expect(undone.splitPoints).toBe(null);
+
+      Keyboard.redo();
+
+      const redone = h.elements[0] as NonDeleted<ExcalidrawArrowElement>;
+
+      expect(redone.points).toEqual(inserted.points);
+      expect(redone.splitPoints).toEqual([3]);
+      expect(redone.points[3]).toEqual(marked);
+    });
+  });
+
+  describe("restoring", () => {
+    it.each([
+      ["line", () => createLine({ x: 100, y: 100 })],
+      ["arrow", () => createArrow({ x: 100, y: 100 })],
+    ] as const)(
+      "keeps the splits on their points when normalizing a %s",
+      (_, create) => {
+        const [restored] = restoreElements(
+          [
+            {
+              ...create(),
+              points: [
+                pointFrom<LocalPoint>(10, 10),
+                pointFrom<LocalPoint>(20, 0),
+                pointFrom<LocalPoint>(25, 5),
+                pointFrom<LocalPoint>(30, 10),
+                pointFrom<LocalPoint>(40, 0),
+              ],
+              splitPoints: [1],
+            },
+          ],
+          null,
+        ) as NonDeleted<ExcalidrawLinearElement>[];
+
+        expect(restored.x).toBe(110);
+        expect(restored.y).toBe(110);
+        expect(restored.points[1]).toEqual(pointFrom<LocalPoint>(10, -10));
+        expect(restored.splitPoints).toEqual([1]);
+      },
+    );
+
+    describe.each([
+      ["line", createLine],
+      ["arrow", createArrow],
+    ] as const)("with invalid %s points", (_, create) => {
+      const restoreWithPoints = (
+        points: readonly unknown[],
+        splitPoints: readonly number[],
+      ) =>
+        restoreElements(
+          [
+            {
+              ...create(),
+              points,
+              splitPoints,
+            } as unknown as ExcalidrawLinearElement,
+          ],
+          null,
+        )[0] as NonDeleted<ExcalidrawLinearElement>;
+
+      it("keeps a split on its point when an earlier point is dropped", () => {
+        const restored = restoreWithPoints(
+          [
+            [0, 0],
+            [NaN, 5],
+            [10, 10],
+            [20, 0],
+            [30, 10],
+          ],
+          [2],
+        );
+
+        expect(restored.points).toEqual([
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(10, 10),
+          pointFrom<LocalPoint>(20, 0),
+          pointFrom<LocalPoint>(30, 10),
+        ]);
+        expect(restored.splitPoints).toEqual([1]);
+      });
+
+      it("drops a split on a dropped point", () => {
+        const restored = restoreWithPoints(
+          [
+            [0, 0],
+            [10, 10],
+            [NaN, 5],
+            [20, 0],
+            [30, 10],
+          ],
+          [2],
+        );
+
+        expect(restored.points).toEqual([
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(10, 10),
+          pointFrom<LocalPoint>(20, 0),
+          pointFrom<LocalPoint>(30, 10),
+        ]);
+        expect(restored.splitPoints).toBe(null);
+      });
+
+      it("drops a split whose point becomes an endpoint", () => {
+        const restored = restoreWithPoints(
+          [
+            [null, 0],
+            [10, 10],
+            [20, 0],
+            [30, 10],
+          ],
+          [1],
+        );
+
+        expect(restored.points).toEqual([
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(10, -10),
+          pointFrom<LocalPoint>(20, 0),
+        ]);
+        expect(restored.splitPoints).toBe(null);
+      });
+    });
+
+    it("keeps valid interior indices only, sorted and deduplicated", () => {
+      const [restored] = restoreElements(
+        [
+          {
+            ...createArrow({
+              points: [
+                pointFrom<LocalPoint>(0, 0),
+                pointFrom<LocalPoint>(50, 50),
+                pointFrom<LocalPoint>(100, 0),
+                pointFrom<LocalPoint>(150, 50),
+                pointFrom<LocalPoint>(200, 0),
+              ],
+            }),
+            splitPoints: [3, 0, 4, 7, 2.5, "2", null, 1, 3],
+          } as unknown as ExcalidrawArrowElement,
+        ],
+        null,
+      ) as NonDeleted<ExcalidrawLinearElement>[];
+
+      expect(restored.splitPoints).toEqual([1, 3]);
+    });
+
+    it("reads splits stored as `{ index, point }` objects by their index", () => {
+      const [restored] = restoreElements(
+        [
+          {
+            ...createArrow({
+              points: [
+                pointFrom<LocalPoint>(0, 0),
+                pointFrom<LocalPoint>(50, 50),
+                pointFrom<LocalPoint>(100, 0),
+                pointFrom<LocalPoint>(150, 50),
+                pointFrom<LocalPoint>(200, 0),
+              ],
+            }),
+            splitPoints: [
+              { index: 1, point: [50, 50] },
+              { index: 3, point: [999, 999] },
+            ],
+          } as unknown as ExcalidrawArrowElement,
+        ],
+        null,
+      ) as NonDeleted<ExcalidrawLinearElement>[];
+
+      expect(restored.splitPoints).toEqual([1, 3]);
+    });
+  });
+
+  describe("creating from the programmatic API", () => {
+    const convertArrow = (splitPoints: unknown) =>
+      convertToExcalidrawElements([
+        {
+          type: "arrow",
+          x: 0,
+          y: 0,
+          points: basePoints(),
+          splitPoints: splitPoints as ExcalidrawArrowElement["splitPoints"],
+        },
+      ])[0] as NonDeleted<ExcalidrawArrowElement>;
+
+    it("keeps valid interior indices only", () => {
+      const [line] = convertToExcalidrawElements([
+        { type: "line", x: 0, y: 0, points: basePoints(), splitPoints: [4, 1] },
+      ]) as NonDeleted<ExcalidrawLinearElement>[];
+
+      expect(line.splitPoints).toEqual([1]);
+      expect(convertArrow([1, 4, 0]).splitPoints).toEqual([1]);
+    });
+
+    it("drops splits which aren't an array", () => {
+      const arrow = convertArrow("14");
+
+      expect(arrow.splitPoints).toBe(null);
+      expect(getSplitPoints(arrow)).toEqual([]);
+      expect(() => API.setElements([arrow])).not.toThrow();
+    });
+
+    it("doesn't turn dropped indices valid when points are appended", async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.updateScene({ elements: [convertArrow([1, 4])] });
+
+      for (const point of [
+        pointFrom<LocalPoint>(300, 100),
+        pointFrom<LocalPoint>(400, 0),
+        pointFrom<LocalPoint>(500, 100),
+      ]) {
+        act(() => {
+          LinearElementEditor.addPoints(
+            h.elements[0] as NonDeleted<ExcalidrawLinearElement>,
+            h.app.scene,
+            [point],
+          );
+        });
+      }
+
+      expect(getSplitPoints(h.elements[0])).toEqual([1]);
     });
   });
 });

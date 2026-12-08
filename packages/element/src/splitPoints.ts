@@ -1,4 +1,4 @@
-import { pointFrom, pointsEqual } from "@excalidraw/math";
+import { isTestEnv } from "@excalidraw/common";
 
 import type { LocalPoint } from "@excalidraw/math";
 
@@ -11,11 +11,7 @@ import type {
 
 import { isElbowArrow, isLinearElement } from "./typeChecks";
 
-import type {
-  ExcalidrawElement,
-  ExcalidrawLinearElement,
-  SplitPoint,
-} from "./types";
+import type { ExcalidrawElement, ExcalidrawLinearElement } from "./types";
 
 /**
  * Split points flip the transition at a point of an arrow or line to the
@@ -31,13 +27,21 @@ import type {
  * Only interior points (i.e. neither the first nor the last one) can be split,
  * and only on non-elbow arrows and lines.
  *
- * A split records the marked point's local coordinates next to its index,
- * because `points` and `splitPoints` are independent properties which can be
- * updated on their own: an undo, a remote update or a restored file can bring
- * back a `points` array that a stored index was never recorded against. The
- * coordinates are what a split is anchored to — the same way an elbow arrow's
- * `fixedSegments` are anchored to their `start`/`end` coordinates — so a stale
- * index is re-anchored on read instead of silently marking another corner.
+ * A split is just the index of the point it marks, which only means something
+ * against the `points` revision it was recorded with. So the two properties
+ * are kept in lockstep rather than reconciled after the fact:
+ *
+ * - code changing which point sits at which index (inserting, deleting or
+ *   duplicating points) updates the splits along with the points, see the
+ *   `shiftSplitPointsOn*` helpers, and `mutateElement` reports a points
+ *   update which would leave a split on another point
+ * - history records `points` and `splitPoints` together whenever either one
+ *   changes, so undo and redo always restore a matching pair
+ * - remote updates replace whole elements, and restore only drops indices
+ *   which aren't valid
+ *
+ * Indices which aren't interior points of the current `points` are ignored on
+ * read.
  */
 
 export const canSplitPoints = <T extends ExcalidrawElement>(
@@ -46,125 +50,39 @@ export const canSplitPoints = <T extends ExcalidrawElement>(
   isLinearElement(element) && !isElbowArrow(element);
 
 const isInteriorPointIndex = (
-  points: readonly LocalPoint[],
-  index: number,
-): boolean => Number.isInteger(index) && index > 0 && index < points.length - 1;
+  pointsLength: number,
+  index: unknown,
+): index is number =>
+  Number.isInteger(index) &&
+  (index as number) > 0 &&
+  (index as number) < pointsLength - 1;
 
 export const isValidSplitPointIndex = (
   element: ExcalidrawLinearElement,
   index: number,
-) => isInteriorPointIndex(element.points, index);
+) => isInteriorPointIndex(element.points.length, index);
 
 /**
- * The interior point of `points` sharing `point`'s coordinates and sitting
- * closest to `preferredIndex` (duplicated points can share coordinates), or
- * `-1` when the marked point is not part of `points` at all.
+ * The interior indices of a `pointsLength` long element among `indices`,
+ * sorted and deduplicated, or `null` when none is left.
  */
-const findAnchoredPointIndex = (
-  points: readonly LocalPoint[],
-  point: LocalPoint,
-  preferredIndex: number,
-): number => {
-  let found = -1;
-
-  for (let index = 1; index < points.length - 1; index++) {
-    if (
-      pointsEqual(points[index], point) &&
-      (found === -1 ||
-        Math.abs(index - preferredIndex) < Math.abs(found - preferredIndex))
-    ) {
-      found = index;
-    }
-  }
-
-  return found;
-};
-
-/**
- * Resolves stored splits against `points`, which may well be a different
- * revision of the array they were recorded against.
- */
-const resolveSplitPointIndices = (
-  points: readonly LocalPoint[],
-  splitPoints: readonly SplitPoint[],
-): readonly number[] => {
-  const anchored = splitPoints.map(({ point, index }) =>
-    isInteriorPointIndex(points, index) && pointsEqual(points[index], point)
-      ? index
-      : findAnchoredPointIndex(points, point, index),
-  );
-
-  // a marked point that is nowhere to be found means the points were moved
-  // (a resize, a point drag, ...) rather than reindexed, in which case the
-  // stored indices are the better reference — and resolving some splits
-  // against the points and the rest against the indices would pair up two
-  // revisions of the element
-  return anchored.includes(-1)
-    ? splitPoints
-        .map(({ index }) => index)
-        .filter((index) => isInteriorPointIndex(points, index))
-    : anchored;
-};
-
 const normalizeSplitPoints = (
-  splitPoints: readonly SplitPoint[],
+  indices: readonly unknown[],
   pointsLength: number,
 ): ExcalidrawLinearElement["splitPoints"] => {
-  const byIndex = new Map<number, SplitPoint>();
-
-  for (const splitPoint of splitPoints) {
-    if (
-      Number.isInteger(splitPoint.index) &&
-      splitPoint.index > 0 &&
-      splitPoint.index < pointsLength - 1
-    ) {
-      byIndex.set(splitPoint.index, splitPoint);
-    }
-  }
-
-  const normalized = Array.from(byIndex.values()).sort(
-    (a, b) => a.index - b.index,
-  );
+  const normalized = Array.from(
+    new Set(
+      indices.filter((index): index is number =>
+        isInteriorPointIndex(pointsLength, index),
+      ),
+    ),
+  ).sort((a, b) => a - b);
 
   return normalized.length ? normalized : null;
 };
 
 /**
- * Anchors split indices on the points they mark.
- */
-export const splitPointsFromIndices = (
-  points: readonly LocalPoint[],
-  indices: readonly number[],
-): ExcalidrawLinearElement["splitPoints"] =>
-  normalizeSplitPoints(
-    indices
-      .filter((index) => isInteriorPointIndex(points, index))
-      .map((index) => ({ point: points[index], index })),
-    points.length,
-  );
-
-/**
- * Splits resolved against `points` and re-anchored on the points they ended
- * up marking.
- */
-const anchorSplitPointsOn = (
-  points: readonly LocalPoint[],
-  splitPoints: readonly SplitPoint[],
-): ExcalidrawLinearElement["splitPoints"] =>
-  splitPointsFromIndices(points, resolveSplitPointIndices(points, splitPoints));
-
-/**
- * The element's splits, resolved against its current points.
- */
-const getStoredSplitPoints = (
-  element: ExcalidrawElement,
-): readonly SplitPoint[] =>
-  canSplitPoints(element) && element.splitPoints?.length
-    ? anchorSplitPointsOn(element.points, element.splitPoints) ?? []
-    : [];
-
-/**
- * Split indices resolved against an explicit `points` array, for the callers
+ * The element's splits which are valid on `points`, for the callers
  * measuring points the element does not carry (yet).
  */
 export const getSplitPointsFor = (
@@ -172,9 +90,7 @@ export const getSplitPointsFor = (
   points: readonly LocalPoint[],
 ): readonly number[] =>
   canSplitPoints(element) && element.splitPoints?.length
-    ? (anchorSplitPointsOn(points, element.splitPoints) ?? []).map(
-        ({ index }) => index,
-      )
+    ? normalizeSplitPoints(element.splitPoints, points.length) ?? []
     : [];
 
 export const getSplitPoints = (element: ExcalidrawElement): readonly number[] =>
@@ -195,9 +111,9 @@ export const hasCurvedSegments = (
   (!!element.roundness || getSplitPointsFor(element, points).length > 0);
 
 /**
- * The indices at which the drawn curve breaks into separate curves, resolved
- * against `points`: the splits of a round element, and every interior point
- * but the splits of a sharp one.
+ * The indices at which the drawn curve breaks into separate curves: the
+ * splits of a round element, and every interior point but the splits of a
+ * sharp one.
  */
 export const getCurveBreaksFor = (
   element: ExcalidrawElement,
@@ -223,88 +139,57 @@ export const getCurveBreaksFor = (
 export const getCurveBreaks = (element: ExcalidrawLinearElement) =>
   getCurveBreaksFor(element, element.points);
 
-const splitPointsEqual = (
-  a: ExcalidrawLinearElement["splitPoints"],
-  b: ExcalidrawLinearElement["splitPoints"],
-): boolean =>
-  a === b ||
-  (!!a &&
-    !!b &&
-    a.length === b.length &&
-    a.every(
-      (splitPoint, idx) =>
-        splitPoint.index === b[idx].index &&
-        splitPoint.point[0] === b[idx].point[0] &&
-        splitPoint.point[1] === b[idx].point[1],
-    ));
-
 /**
- * Re-anchors the stored splits on `nextPoints`, or `undefined` when there is
- * nothing to re-anchor (so the caller can skip the mutation).
- *
- * Only same length updates are handled here: those move the points without
- * changing which point sits at which index (a drag, a resize, a flip, ...).
- * A caller changing the topology owns the split update itself, and anything
- * that bypasses `mutateElement` altogether — history, remote updates — is
- * caught by the anchors on read.
+ * Reports a `points` update which changes the number of points without
+ * updating the splits, unless every split point is still the very same point
+ * tuple at the same index (as when points are only appended, or removed after
+ * the last split). Such an update has most likely shifted a split onto
+ * another point: the caller has to pass the shifted `splitPoints` along.
  */
-export const reanchorSplitPoints = (
+export const validateSplitPointsOnPointsUpdate = (
   element: ExcalidrawElement,
   nextPoints: readonly LocalPoint[],
-): ExcalidrawLinearElement["splitPoints"] | undefined => {
+) => {
   if (
     !canSplitPoints(element) ||
     !element.splitPoints?.length ||
-    nextPoints.length !== element.points.length
+    nextPoints.length === element.points.length ||
+    element.splitPoints.every(
+      (index) => nextPoints[index] === element.points[index],
+    )
   ) {
-    return undefined;
+    return;
   }
 
-  const next = normalizeSplitPoints(
-    getStoredSplitPoints(element).map(({ index }) => ({
-      point: nextPoints[index],
-      index,
-    })),
-    nextPoints.length,
-  );
+  const message = `Element "${element.id}" changed its number of points without updating its split points`;
 
-  return splitPointsEqual(element.splitPoints, next) ? undefined : next;
+  if (isTestEnv()) {
+    throw new Error(message);
+  }
+
+  console.error(message);
 };
 
 /**
- * Rebuilds the splits of an untrusted element (a restored file, the
- * programmatic API), accepting both anchored splits and bare point indices.
+ * Sanitizes untrusted splits against `points`: those of a restored element,
+ * and those passed to `newLinearElement`/`newArrowElement` (e.g. from
+ * `convertToExcalidrawElements` skeletons).
  */
 export const restoreSplitPoints = (
   points: readonly LocalPoint[],
   splitPoints: unknown,
-): ExcalidrawLinearElement["splitPoints"] => {
-  if (!Array.isArray(splitPoints)) {
-    return null;
-  }
-
-  const anchored: SplitPoint[] = [];
-
-  for (const splitPoint of splitPoints) {
-    if (isInteriorPointIndex(points, splitPoint)) {
-      anchored.push({ point: points[splitPoint], index: splitPoint });
-    } else if (
-      splitPoint &&
-      typeof splitPoint === "object" &&
-      Number.isInteger(splitPoint.index) &&
-      Array.isArray(splitPoint.point) &&
-      splitPoint.point.length === 2 &&
-      splitPoint.point.every((coord: unknown) => Number.isFinite(coord))
-    ) {
-      anchored.push({
-        point: pointFrom<LocalPoint>(splitPoint.point[0], splitPoint.point[1]),
-        index: splitPoint.index,
-      });
-    }
-  }
-
-  return anchorSplitPointsOn(points, anchored);
-};
+): ExcalidrawLinearElement["splitPoints"] =>
+  Array.isArray(splitPoints)
+    ? normalizeSplitPoints(
+        splitPoints.map((splitPoint) =>
+          // splits used to be stored as `{ index, point }` objects
+          splitPoint && typeof splitPoint === "object"
+            ? (splitPoint as { index?: unknown }).index
+            : splitPoint,
+        ),
+        points.length,
+      )
+    : null;
 
 /**
  * Returns the next `splitPoints` value with `index` toggled, or `undefined` if
@@ -318,39 +203,33 @@ export const toggleSplitPoint = (
     return undefined;
   }
 
-  const current = getStoredSplitPoints(element).map(
-    (splitPoint) => splitPoint.index,
-  );
+  const current = getSplitPoints(element);
 
-  return splitPointsFromIndices(
-    element.points,
+  return normalizeSplitPoints(
     current.includes(index)
       ? current.filter((idx) => idx !== index)
       : [...current, index],
+    element.points.length,
   );
 };
 
 /**
  * Keeps splits on the same points after `count` points have been inserted at
- * `insertIndex`. Only the indices shift; the marked points stay where they
- * are.
+ * `insertIndex`.
  */
 export const shiftSplitPointsOnInsert = (
   element: ExcalidrawElement,
   insertIndex: number,
   count = 1,
 ): ExcalidrawLinearElement["splitPoints"] | undefined => {
-  const current = getStoredSplitPoints(element);
+  const current = getSplitPoints(element);
 
   if (!current.length) {
     return undefined;
   }
 
   return normalizeSplitPoints(
-    current.map(({ point, index }) => ({
-      point,
-      index: index >= insertIndex ? index + count : index,
-    })),
+    current.map((index) => (index >= insertIndex ? index + count : index)),
     (element as ExcalidrawLinearElement).points.length + count,
   );
 };
@@ -364,7 +243,7 @@ export const shiftSplitPointsOnDuplicate = (
   element: ExcalidrawElement,
   duplicatedIndices: readonly number[],
 ): ExcalidrawLinearElement["splitPoints"] | undefined => {
-  const current = getStoredSplitPoints(element);
+  const current = getSplitPoints(element);
 
   if (!current.length || !duplicatedIndices.length) {
     return undefined;
@@ -373,10 +252,10 @@ export const shiftSplitPointsOnDuplicate = (
   const duplicated = Array.from(new Set(duplicatedIndices));
 
   return normalizeSplitPoints(
-    current.map(({ point, index }) => ({
-      point,
-      index: index + duplicated.filter((dupIndex) => dupIndex < index).length,
-    })),
+    current.map(
+      (index) =>
+        index + duplicated.filter((dupIndex) => dupIndex < index).length,
+    ),
     (element as ExcalidrawLinearElement).points.length + duplicated.length,
   );
 };
@@ -389,7 +268,7 @@ export const shiftSplitPointsOnDelete = (
   element: ExcalidrawElement,
   deletedIndices: readonly number[],
 ): ExcalidrawLinearElement["splitPoints"] | undefined => {
-  const current = getStoredSplitPoints(element);
+  const current = getSplitPoints(element);
 
   if (!current.length) {
     return undefined;
@@ -399,11 +278,11 @@ export const shiftSplitPointsOnDelete = (
 
   return normalizeSplitPoints(
     current
-      .filter(({ index }) => !deleted.includes(index))
-      .map(({ point, index }) => ({
-        point,
-        index: index - deleted.filter((delIndex) => delIndex < index).length,
-      })),
+      .filter((index) => !deleted.includes(index))
+      .map(
+        (index) =>
+          index - deleted.filter((delIndex) => delIndex < index).length,
+      ),
     (element as ExcalidrawLinearElement).points.length - deleted.length,
   );
 };

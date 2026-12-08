@@ -50,6 +50,7 @@ import {
   getSelectedGroupIds,
   getSplitPoints,
   isSelectedViaGroup,
+  isSplitPoint,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
 
@@ -195,14 +196,23 @@ const renderLinearElementPointHighlight = (
     hoverPointIndex,
     elementsMap,
   );
-  highlightPoint(point, context, appState);
+  highlightPoint(
+    point,
+    context,
+    appState,
+    isSplitPoint(element, hoverPointIndex),
+  );
 };
 
-/** draws the point marker in scene coordinates */
+/**
+ * draws the point marker in scene coordinates, square around a split point's
+ * square handle
+ */
 const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
   point: Point,
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
+  isSquare = false,
 ) => {
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
@@ -212,7 +222,9 @@ const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
     appState.theme,
   );
 
-  fillCircle(
+  const draw = isSquare ? fillSquare : fillCircle;
+
+  draw(
     context,
     point[0],
     point[1],

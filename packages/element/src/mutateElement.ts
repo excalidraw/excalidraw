@@ -12,7 +12,7 @@ import { ShapeCache } from "./shape";
 
 import { updateElbowArrowPoints } from "./elbowArrow";
 
-import { reanchorSplitPoints } from "./splitPoints";
+import { validateSplitPointsOnPointsUpdate } from "./splitPoints";
 
 import { isElbowArrow } from "./typeChecks";
 
@@ -81,13 +81,7 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     updates = { ...getSizeFromPoints(points), ...updates };
 
     if (typeof splitPoints === "undefined") {
-      const reanchored = reanchorSplitPoints(element, points);
-
-      if (typeof reanchored !== "undefined") {
-        updates = { ...updates, splitPoints: reanchored } as ElementUpdate<
-          typeof element
-        >;
-      }
+      validateSplitPointsOnPointsUpdate(element, points);
     }
   }
 

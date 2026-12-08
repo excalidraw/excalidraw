@@ -416,7 +416,16 @@ export type ExcalidrawLinearElement = _ExcalidrawElementBase &
     endBinding: FixedPointBinding | null;
     startArrowhead: Arrowhead | null;
     endArrowhead: Arrowhead | null;
-    splitPoints: readonly SplitPoint[] | null;
+    /**
+     * Sorted indices of the interior `points` whose transition is flipped to
+     * the opposite of the element's edge style (see `splitPoints.ts`).
+     *
+     * The indices are only meaningful against the `points` revision they
+     * were recorded with, so the two always change together: code changing
+     * which point sits at which index updates both, and history records both
+     * whenever either changes.
+     */
+    splitPoints: readonly number[] | null;
   }>;
 
 export type ExcalidrawLineElement = ExcalidrawLinearElement &
@@ -428,19 +437,6 @@ export type ExcalidrawLineElement = ExcalidrawLinearElement &
 export type FixedSegment = {
   start: LocalPoint;
   end: LocalPoint;
-  index: Index;
-};
-
-/**
- * Marks the point at `index` as a corner, breaking the curve there.
- *
- * `point` is the local position of the marked point, which is what the split
- * is really anchored to: `points` and `splitPoints` are independent
- * properties, so an undo, a remote update or a restore can hand us an `index`
- * recorded against a different revision of `points`.
- */
-export type SplitPoint = {
-  point: LocalPoint;
   index: Index;
 };
 

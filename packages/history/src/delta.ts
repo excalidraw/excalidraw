@@ -26,6 +26,7 @@ import {
   orderByFractionalIndex,
   syncMovedIndices,
   Scene,
+  canSplitPoints,
 } from "@excalidraw/element";
 
 import type {
@@ -811,7 +812,13 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
           prevElement,
           nextElement,
           ElementsDelta.stripIrrelevantProps,
-          ElementsDelta.postProcess,
+          (deleted, inserted) =>
+            ElementsDelta.postProcess(
+              deleted,
+              inserted,
+              prevElement,
+              nextElement,
+            ),
         );
 
         if (
@@ -1784,6 +1791,8 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
   private static postProcess(
     deleted: ElementPartial,
     inserted: ElementPartial,
+    prevElement: OrderedExcalidrawElement,
+    nextElement: OrderedExcalidrawElement,
   ): [ElementPartial, ElementPartial] {
     try {
       Delta.diffArrays(deleted, inserted, "boundElements", (x) => x.id);
@@ -1809,6 +1818,24 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
         // delete the points from delta if there is no difference, otherwise leave them as they were captured due to consistency
         Reflect.deleteProperty(deleted, "points");
         Reflect.deleteProperty(inserted, "points");
+      }
+
+      // split points are indices into `points`, so applying either one on its
+      // own could pair it with a revision of the other it was never recorded
+      // against (e.g. undoing a point insertion after a remote split toggle)
+      if (
+        canSplitPoints(prevElement) &&
+        canSplitPoints(nextElement) &&
+        ("points" in inserted || "splitPoints" in inserted)
+      ) {
+        Object.assign(deleted, {
+          points: prevElement.points,
+          splitPoints: prevElement.splitPoints,
+        });
+        Object.assign(inserted, {
+          points: nextElement.points,
+          splitPoints: nextElement.splitPoints,
+        });
       }
     } catch (e) {
       // if postprocessing fails, it does not make sense to bubble up, but let's make sure we know about it

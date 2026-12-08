@@ -992,15 +992,16 @@ const getArrowheadSizeBeyondLastSegment = (
   // don't take up more than half of the last two segments
   const maxSize = (length + prevLength) / 2;
   // the end of curved arrows bends away from a longer arrowhead, and its
-  // direction is too unreliable for a wider one. A sharp arrow's end only
-  // curves when the point next to it is a split (curved) point
+  // direction is too unreliable for a wider one. A split on the point next
+  // to the end flips it: a round arrow's end is straight there, a sharp
+  // arrow's end curves
   const isCurved =
     !isElbowArrow(element) &&
-    (!!element.roundness ||
+    !!element.roundness !==
       isSplitPoint(
         element,
         position === "start" ? 1 : element.points.length - 2,
-      ));
+      );
   const marker =
     position === "start" ? element.startArrowhead : element.endArrowhead;
 

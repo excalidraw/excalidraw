@@ -47,10 +47,7 @@ import {
   normalizeEllipseArc,
 } from "@excalidraw/element";
 import { normalizeFixedPoint } from "@excalidraw/element";
-import {
-  restoreSplitPoints,
-  splitPointsFromIndices,
-} from "@excalidraw/element";
+import { restoreSplitPoints } from "@excalidraw/element";
 import {
   updateElbowArrowPoints,
   validateElbowPoints,
@@ -166,43 +163,56 @@ const handleOversizedLinearElements = <T extends ExcalidrawLinearElement>(
 };
 
 /**
- * Moves splits resolved against the points before normalisation onto the
- * normalised points: the stored anchors are in the old coordinates, where
- * they could match a different point once everything is shifted.
+ * Restores the valid points, and the splits along with them: splits are
+ * indices into the stored points, so they're moved onto the restored index of
+ * their point, and dropped with it if it was invalid.
  */
-const anchorSplitPointsOnNormalizedPoints = (
-  splitPoints: ExcalidrawLinearElement["splitPoints"],
-  normalizedPoints: readonly LocalPoint[],
-): ExcalidrawLinearElement["splitPoints"] =>
-  splitPoints &&
-  splitPointsFromIndices(
-    normalizedPoints,
-    splitPoints.map(({ index }) => index),
-  );
-
 const restoreLinearElementPoints = (
   points: unknown,
   width: unknown,
   height: unknown,
-): LocalPoint[] => {
-  const restoredPoints = Array.isArray(points)
-    ? points.reduce<LocalPoint[]>((acc, point) => {
-        if (isValidPoint(point)) {
-          acc.push(pointFrom<LocalPoint>(point[0], point[1]));
-        }
-        return acc;
-      }, [])
-    : [];
+  splitPoints: unknown,
+): {
+  points: LocalPoint[];
+  splitPoints: ExcalidrawLinearElement["splitPoints"];
+} => {
+  const restoredPoints: LocalPoint[] = [];
+  // the restored index of every stored point, `undefined` if it was dropped
+  const restoredIndices: (number | undefined)[] = [];
 
-  return restoredPoints.length < 2
-    ? [
+  if (Array.isArray(points)) {
+    points.forEach((point) => {
+      if (isValidPoint(point)) {
+        restoredIndices.push(restoredPoints.length);
+        restoredPoints.push(pointFrom<LocalPoint>(point[0], point[1]));
+      } else {
+        restoredIndices.push(undefined);
+      }
+    });
+  }
+
+  if (!Array.isArray(points) || restoredPoints.length < 2) {
+    return {
+      points: [
         pointFrom<LocalPoint>(0, 0),
         pointFrom<LocalPoint>(
           isFiniteNumber(width) ? width : 0,
           isFiniteNumber(height) ? height : 0,
         ),
-      ]
-    : restoredPoints;
+      ],
+      splitPoints: null,
+    };
+  }
+
+  return {
+    points: restoredPoints,
+    splitPoints: restoreSplitPoints(
+      restoredPoints,
+      restoreSplitPoints(points, splitPoints)?.map(
+        (index) => restoredIndices[index],
+      ),
+    ),
+  };
 };
 
 const restoreFreedrawPoints = (
@@ -686,13 +696,10 @@ export const restoreElement = (
       const endArrowhead = normalizeArrowhead(element.endArrowhead);
       let x = element.x;
       let y = element.y;
-      let points = restoreLinearElementPoints(
+      let { points, splitPoints } = restoreLinearElementPoints(
         element.points,
         element.width,
         element.height,
-      );
-      let splitPoints = restoreSplitPoints(
-        points,
         (element as ExcalidrawLinearElement).splitPoints,
       );
 
@@ -704,7 +711,6 @@ export const restoreElement = (
             x: x ?? 0,
             y: y ?? 0,
           } as ExcalidrawLinearElement));
-        splitPoints = anchorSplitPointsOnNormalizedPoints(splitPoints, points);
       }
 
       const restoredLine = restoreElementWithProperties(element, {
@@ -736,10 +742,11 @@ export const restoreElement = (
           : normalizeArrowhead(element.endArrowhead);
       const x = element.x as number | undefined;
       const y = element.y as number | undefined;
-      const points = restoreLinearElementPoints(
+      const { points, splitPoints } = restoreLinearElementPoints(
         element.points,
         element.width,
         element.height,
+        (element as ExcalidrawLinearElement).splitPoints,
       );
       const elementWithRestoredPoints = {
         ...element,
@@ -788,20 +795,13 @@ export const restoreElement = (
           })
         : restoreElementWithProperties(element as ExcalidrawArrowElement, {
             ...base,
-            splitPoints: restoreSplitPoints(
-              points,
-              (element as ExcalidrawLinearElement).splitPoints,
-            ),
+            splitPoints,
           });
 
-      const normalized =
-        LinearElementEditor.getNormalizeElementPointsAndCoords(restoredElement);
       const normalizedRestoredElement = {
         ...restoredElement,
-        ...normalized,
-        splitPoints: anchorSplitPointsOnNormalizedPoints(
-          restoredElement.splitPoints,
-          normalized.points,
+        ...LinearElementEditor.getNormalizeElementPointsAndCoords(
+          restoredElement,
         ),
       };
 

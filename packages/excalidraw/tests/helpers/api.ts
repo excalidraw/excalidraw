@@ -51,7 +51,6 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawStickyNoteElement,
   FixedSegment,
-  SplitPoint,
   NonDeleted,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
@@ -247,9 +246,8 @@ export class API {
       : never;
     elbowed?: boolean;
     fixedSegments?: FixedSegment[] | null;
-    // both anchored splits and bare point indices, for convenience
     splitPoints?: T extends "arrow" | "line"
-      ? readonly (number | SplitPoint)[] | null
+      ? ExcalidrawLinearElement["splitPoints"]
       : never;
   }): NonDeleted<
     T extends "arrow" | "line"

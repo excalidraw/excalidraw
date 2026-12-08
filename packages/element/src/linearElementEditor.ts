@@ -63,11 +63,11 @@ import { mutateElement } from "./mutateElement";
 import { handleBindTextResize } from "./textElement";
 import { getBoundTextElement } from "./boundText";
 import {
+  getSplitPoints,
   hasCurvedSegments,
   shiftSplitPointsOnDelete,
   shiftSplitPointsOnDuplicate,
   shiftSplitPointsOnInsert,
-  splitPointsFromIndices,
 } from "./splitPoints";
 import { isArrowElement, isBindingElement, isElbowArrow } from "./typeChecks";
 
@@ -1675,20 +1675,31 @@ export class LinearElementEditor {
       app.state.selectedLinearElement?.lastUncommittedPoint ===
         element.points[element.points.length - 1];
 
-    const nextPoints = element.points.filter((_, idx) => {
-      return !pointIndices.includes(idx);
-    });
-
-    const splitPoints = shiftSplitPointsOnDelete(element, pointIndices);
-
     const isPolygon = isLineElement(element) && element.polygon;
 
-    // keep polygon intact if deleting start/end point or uncommitted point
-    if (
+    // a polygon's end point duplicates its start point, so deleting the start
+    // point (along with the end point or not) keeps the end point to close the
+    // loop on the new start point
+    const deletedIndices =
+      isPolygon && pointIndices.includes(0)
+        ? pointIndices.filter((idx) => idx !== element.points.length - 1)
+        : pointIndices;
+
+    const nextPoints = element.points.filter((_, idx) => {
+      return !deletedIndices.includes(idx);
+    });
+
+    const splitPoints = shiftSplitPointsOnDelete(element, deletedIndices);
+
+    if (isPolygon && deletedIndices.includes(0)) {
+      nextPoints[nextPoints.length - 1] = pointFrom(
+        nextPoints[0][0],
+        nextPoints[0][1],
+      );
+    } else if (
+      // keep polygon intact if deleting end point or uncommitted point
       isPolygon &&
-      (isUncommittedPoint ||
-        pointIndices.includes(0) ||
-        pointIndices.includes(element.points.length - 1))
+      (isUncommittedPoint || pointIndices.includes(element.points.length - 1))
     ) {
       nextPoints[0] = pointFrom(
         nextPoints[nextPoints.length - 1][0],
@@ -1708,17 +1719,7 @@ export class LinearElementEditor {
       normalizedPoints,
       offsetX,
       offsetY,
-      splitPoints !== undefined
-        ? {
-            // the shifted anchors are still in the coordinate space of the
-            // points before normalization, so re-anchor the shifted indices
-            // on the normalized points
-            splitPoints: splitPointsFromIndices(
-              normalizedPoints,
-              splitPoints?.map(({ index }) => index) ?? [],
-            ),
-          }
-        : undefined,
+      splitPoints !== undefined ? { splitPoints } : undefined,
     );
   }
 
@@ -1728,6 +1729,7 @@ export class LinearElementEditor {
     addedPoints: LocalPoint[],
   ) {
     const nextPoints = [...element.points, ...addedPoints];
+    const splitPoints = getSplitPoints(element);
 
     if (isLineElement(element) && element.polygon) {
       nextPoints[0] = pointFrom(
@@ -1748,6 +1750,10 @@ export class LinearElementEditor {
       normalizedPoints,
       offsetX,
       offsetY,
+      // appending leaves every existing point at its index, but normalizing
+      // creates new point tuples, so pass the splits along explicitly (only
+      // the valid ones, as appended points would turn stale indices valid)
+      { splitPoints: splitPoints.length ? splitPoints : null },
     );
   }
 

@@ -361,6 +361,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 "105.58874",
               ],
             ],
+            "splitPoints": null,
             "startBinding": {
               "elementId": "id0",
               "fixedPoint": [
@@ -393,6 +394,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 0,
               ],
             ],
+            "splitPoints": null,
             "startBinding": {
               "elementId": "id0",
               "fixedPoint": [
@@ -457,6 +459,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 "112.79549",
               ],
             ],
+            "splitPoints": null,
             "startBinding": null,
             "version": 21,
             "width": "94.00000",
@@ -475,6 +478,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 "105.58874",
               ],
             ],
+            "splitPoints": null,
             "startBinding": {
               "elementId": "id0",
               "fixedPoint": [
@@ -952,6 +956,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 "-0.01000",
               ],
             ],
+            "splitPoints": null,
             "startBinding": {
               "elementId": "id0",
               "fixedPoint": [
@@ -984,6 +989,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 0,
               ],
             ],
+            "splitPoints": null,
             "startBinding": {
               "elementId": "id0",
               "fixedPoint": [
@@ -1040,6 +1046,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 0,
               ],
             ],
+            "splitPoints": null,
             "startBinding": null,
             "version": 24,
             "width": 100,
@@ -1058,6 +1065,7 @@ exports[`history > multiplayer undo/redo > conflicts in arrows and their bindabl
                 "-0.01000",
               ],
             ],
+            "splitPoints": null,
             "startBinding": {
               "elementId": "id0",
               "fixedPoint": [
@@ -11188,6 +11196,7 @@ exports[`history > multiplayer undo/redo > should override remotely added points
                 20,
               ],
             ],
+            "splitPoints": null,
             "version": 10,
             "width": 30,
           },
@@ -11203,6 +11212,7 @@ exports[`history > multiplayer undo/redo > should override remotely added points
                 10,
               ],
             ],
+            "splitPoints": null,
             "version": 9,
             "width": 10,
           },
@@ -24023,6 +24033,7 @@ exports[`history > singleplayer undo/redo > should support linear element creati
                 0,
               ],
             ],
+            "splitPoints": null,
             "version": 11,
             "width": 20,
           },
@@ -24037,6 +24048,7 @@ exports[`history > singleplayer undo/redo > should support linear element creati
                 10,
               ],
             ],
+            "splitPoints": null,
             "version": 10,
             "width": 10,
           },
@@ -24097,6 +24109,7 @@ exports[`history > singleplayer undo/redo > should support linear element creati
                 20,
               ],
             ],
+            "splitPoints": null,
             "version": 12,
           },
           "inserted": {
@@ -24115,6 +24128,7 @@ exports[`history > singleplayer undo/redo > should support linear element creati
                 0,
               ],
             ],
+            "splitPoints": null,
             "version": 11,
           },
         },
