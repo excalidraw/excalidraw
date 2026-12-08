@@ -52,7 +52,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { Excalidraw, exportScene } from "../../index";
-import { actionDuplicateSelection } from "../../actions";
+import { actionDeleteSelected, actionDuplicateSelection } from "../../actions";
 import { actionChangeRoundness } from "../../actions/actionProperties";
 import { API } from "../helpers/api";
 import { Keyboard, Pointer } from "../helpers/ui";
@@ -964,6 +964,40 @@ describe("arrow and line split points", () => {
         pointFrom<LocalPoint>(0, 0),
       ]);
       expectAnchoredOn(updated, [2]);
+    });
+
+    it("clears the hovered point when the point below a split is deleted", () => {
+      // the split shifts down into the hovered (deleted) point's index, so a
+      // stale hover would highlight the split point with a round knob
+      const arrow = createArrow({
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(10, 10),
+          pointFrom<LocalPoint>(20, 0),
+          pointFrom<LocalPoint>(30, 10),
+          pointFrom<LocalPoint>(40, 0),
+        ],
+        splitPoints: [2],
+      });
+      API.setElements([arrow]);
+      API.setSelectedElements([arrow]);
+      act(() => {
+        h.setState({
+          selectedLinearElement: {
+            ...new LinearElementEditor(arrow, arrayToMap(h.elements), true),
+            selectedPointsIndices: [1],
+            hoverPointIndex: 1,
+          },
+        });
+      });
+
+      act(() => {
+        h.app.actionManager.executeAction(actionDeleteSelected);
+      });
+
+      const updated = h.elements[0] as NonDeleted<ExcalidrawLinearElement>;
+      expectAnchoredOn(updated, [1]);
+      expect(h.state.selectedLinearElement?.hoverPointIndex).toBe(-1);
     });
   });
 

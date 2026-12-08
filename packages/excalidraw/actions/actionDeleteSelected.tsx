@@ -273,6 +273,9 @@ export const actionDeleteSelected = register<{
               selectedPointsIndices?.[0] > 0
                 ? [selectedPointsIndices[0] - 1]
                 : [0],
+            // the points after the deleted ones shift down, so the hovered
+            // index would point at another point until the next pointer move
+            hoverPointIndex: -1,
           },
         },
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
