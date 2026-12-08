@@ -789,6 +789,17 @@ const escapeSpecialCharacters = (string: string) => {
   return string.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 };
 
+/**
+ * Strips accents for matching ("café" -> "cafe"), one character at a time so
+ * that indices in the folded string stay valid in the original text. Letters
+ * that don't fold to a single character (ß, æ) are left as they are.
+ */
+const foldForSearch = (string: string) =>
+  Array.from(string, (char) => {
+    const folded = char.normalize("NFD").replace(/\p{M}/gu, "");
+    return folded.length === char.length ? folded : char;
+  }).join("");
+
 const handleSearch = debounce(
   (
     searchQuery: SearchQuery,
@@ -814,13 +825,18 @@ const handleSearch = debounce(
 
     const textMatches: SearchMatchItem[] = [];
 
-    const regex = new RegExp(escapeSpecialCharacters(searchQuery), "gi");
+    const regex = new RegExp(
+      escapeSpecialCharacters(foldForSearch(searchQuery)),
+      "gi",
+    );
 
     for (const textEl of texts) {
       let match = null;
       const text = textEl.originalText;
 
-      while ((match = regex.exec(text)) !== null) {
+      const foldedText = foldForSearch(text);
+
+      while ((match = regex.exec(foldedText)) !== null) {
         const preview = getMatchPreview(text, match.index, searchQuery);
         const matchedLines = getMatchedLines(
           textEl,
@@ -847,7 +863,9 @@ const handleSearch = debounce(
       let match = null;
       const name = frame.name ?? getDefaultFrameName(frame);
 
-      while ((match = regex.exec(name)) !== null) {
+      const foldedName = foldForSearch(name);
+
+      while ((match = regex.exec(foldedName)) !== null) {
         const preview = getMatchPreview(name, match.index, searchQuery);
         const matchedLines = getMatchInFrame(
           frame,

@@ -194,4 +194,43 @@ describe("search", () => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
   });
+
+  it("should match regardless of accents", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const cafe = API.createElement({ type: "text", text: "Meet at the café" });
+    const resume = API.createElement({ type: "text", text: "naïve résumé" });
+    const plain = API.createElement({ type: "text", text: "cafe menu" });
+    API.setElements([cafe, resume, plain]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    const searchInput = await querySearchInput();
+
+    // unaccented query finds accented and unaccented text
+    updateTextEditor(searchInput, "cafe");
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(2);
+    });
+    expect(
+      h.app.state.searchMatches?.matches.map((match) => match.id).sort(),
+    ).toEqual([cafe.id, plain.id].sort());
+
+    updateTextEditor(searchInput, "naive resume");
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(1);
+    });
+    expect(h.app.state.searchMatches?.matches[0].id).toBe(resume.id);
+
+    // accented query finds unaccented text too
+    updateTextEditor(searchInput, "CAFÉ");
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(2);
+    });
+    expect(
+      h.app.state.searchMatches?.matches.map((match) => match.id).sort(),
+    ).toEqual([cafe.id, plain.id].sort());
+  });
 });
