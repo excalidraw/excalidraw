@@ -170,6 +170,7 @@
       "breakPolygon": "شکستن چندضلعی",
       "convertToPolygon": "تبدیل به چندضلعی"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "قفل",
       "unlock": "باز کردن",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "زاویه",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "اشکال",
     "height": "ارتفاع",
     "scene": "صحنه",
