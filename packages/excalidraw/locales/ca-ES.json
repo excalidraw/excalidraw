@@ -126,6 +126,7 @@
     "libraries": "Explora les biblioteques",
     "loadingScene": "S'està carregant l'escena…",
     "loadScene": "Carrega una escena des d'un fitxer",
+    "arrange": "",
     "align": "Alinea",
     "alignTop": "Alinea a la part superior",
     "alignBottom": "Alinea a la part inferior",
