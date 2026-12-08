@@ -7672,6 +7672,57 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    // the same for any other element being drawn while it's still too small
+    // to have been drawn on purpose: it was started by the first finger of a
+    // pinch (#5176). Larger ones are kept, as before
+    if (
+      event.pointerType === "touch" &&
+      this.state.newElement &&
+      !this.state.multiElement &&
+      Math.max(
+        Math.abs(this.state.newElement.width),
+        Math.abs(this.state.newElement.height),
+      ) *
+        this.state.zoom.value <
+        DRAGGING_THRESHOLD * 2
+    ) {
+      const element = this.state.newElement;
+      const boundToIds = new Set(
+        isBindingElement(element)
+          ? [element.startBinding?.elementId, element.endBinding?.elementId]
+          : [],
+      );
+      this.updateScene({
+        elements: this.scene
+          .getElementsIncludingDeleted()
+          .filter((el) => el.id !== element.id)
+          .map((el) =>
+            boundToIds.has(el.id) && el.boundElements
+              ? newElementWith(el, {
+                  boundElements: el.boundElements.filter(
+                    ({ id }) => id !== element.id,
+                  ),
+                })
+              : el,
+          ),
+        appState: {
+          newElement: null,
+          editingTextElement: null,
+          suggestedBinding: null,
+          selectedElementIds: makeNextSelectedElementIds(
+            Object.fromEntries(
+              Object.entries(this.state.selectedElementIds).filter(
+                ([id]) => id !== element.id,
+              ),
+            ),
+            this.state,
+          ),
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      return;
+    }
+
     // remove any active selection when we start to interact with canvas
     // (mainly, we care about removing selection outside the component which
     //  would prevent our copy handling otherwise)
