@@ -1278,11 +1278,14 @@ export const encodeSvgBase64Payload = ({
 // getCanvasSize / getExportSize
 // ---------------------------------------------------------------------------
 
-// calculate smallest area to fit the contents in
+// calculate smallest area to fit the contents in (an ellipse's wedge by the
+// wedge, not the rest of its ellipse's box, which is empty)
 const getCanvasSize = (
   elements: readonly NonDeletedExcalidrawElement[],
 ): [x: number, y: number, width: number, height: number] => {
-  const [minX, minY, maxX, maxY] = getCommonBounds(elements);
+  const [minX, minY, maxX, maxY] = getCommonBounds(elements, undefined, {
+    byVisiblePart: true,
+  });
   const width = distance(minX, maxX);
   const height = distance(minY, maxY);
 
