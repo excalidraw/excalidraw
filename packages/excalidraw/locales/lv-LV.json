@@ -170,6 +170,7 @@
       "breakPolygon": "",
       "convertToPolygon": ""
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Fiksēt",
       "unlock": "Atbrīvot",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Leņķis",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "",
     "height": "Augstums",
     "scene": "Aina",
