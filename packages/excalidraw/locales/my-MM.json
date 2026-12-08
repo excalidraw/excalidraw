@@ -170,6 +170,7 @@
       "breakPolygon": "",
       "convertToPolygon": ""
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "",
       "unlock": "",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "ထောင့်",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "",
     "height": "အမြင့်",
     "scene": "မြင်ကွင်း",
