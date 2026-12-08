@@ -3,18 +3,20 @@ import { act, fireEvent, queryByTestId } from "@testing-library/react";
 import React from "react";
 import { vi } from "vitest";
 
-import { setDateTimeForTests, reseed } from "@excalidraw/common";
+import { KEYS, setDateTimeForTests, reseed } from "@excalidraw/common";
 
 import { isInGroup } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
 
-import type { Degrees } from "@excalidraw/math";
+import type { Degrees, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
+  ExcalidrawImageElement,
   ExcalidrawLinearElement,
   ExcalidrawTextElement,
+  ImageCrop,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
@@ -923,5 +925,300 @@ describe("frame resizing behavior", () => {
     expect(h.elements.find((el) => el.id === outsideRect.id)?.frameId).toBe(
       null,
     );
+  });
+});
+
+describe("image cropping position stats", () => {
+  const getSceneImage = (id: string) =>
+    h.elements.find((el) => el.id === id) as ExcalidrawImageElement;
+
+  const getCropInput = (label: "X" | "Y") => {
+    const input = UI.queryStatsProperty(label)?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    expect(input).not.toBeNull();
+    return input;
+  };
+
+  const commitByEnter = (input: HTMLInputElement, value: string | number) => {
+    act(() => {
+      input.focus();
+      fireEvent.change(input, { target: { value: String(value) } });
+      fireEvent.keyDown(input, { key: KEYS.ENTER });
+    });
+  };
+
+  const setupCroppedImage = ({
+    crop,
+    scale = [1, 1],
+    width = 200,
+    height = 100,
+    angle = 0,
+  }: {
+    crop: ImageCrop;
+    scale?: [number, number];
+    width?: number;
+    height?: number;
+    angle?: number;
+  }) => {
+    const image: ExcalidrawImageElement = {
+      ...API.createElement({
+        type: "image",
+        x: 100,
+        y: 100,
+        width,
+        height,
+        angle: angle as Radians,
+        scale,
+      }),
+      crop,
+    };
+
+    API.setElements([image]);
+    API.setAppState({
+      selectedElementIds: {
+        [image.id]: true,
+      },
+      croppingElementId: image.id,
+    });
+
+    elementStats = stats?.querySelector("#elementStats");
+    expect(elementStats).not.toBeNull();
+    return image.id;
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    renderStaticScene.mockClear();
+    reseed(7);
+    setDateTimeForTests("201933152653");
+
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+    API.setElements([]);
+
+    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
+      button: 2,
+      clientX: 1,
+      clientY: 1,
+    });
+    const contextMenu = UI.queryContextMenu();
+    fireEvent.click(queryByTestId(contextMenu!, "stats")!);
+    stats = UI.queryStats();
+  });
+
+  beforeAll(() => {
+    mockBoundingClientRect();
+  });
+
+  afterAll(() => {
+    restoreOriginalGetBoundingClientRect();
+  });
+
+  it("updates crop.y accurately for vertically flipped images via Enter", () => {
+    const imageId = setupCroppedImage({
+      crop: {
+        x: 0,
+        y: 30,
+        width: 200,
+        height: 100,
+        naturalWidth: 400,
+        naturalHeight: 200,
+      },
+      scale: [1, -1],
+    });
+
+    const inputY = getCropInput("Y");
+    expect(inputY.value).toBe("70");
+
+    commitByEnter(inputY, 0);
+    expect(getSceneImage(imageId).crop?.y).toBe(100);
+    expect(getCropInput("Y").value).toBe("0");
+
+    commitByEnter(getCropInput("Y"), 25);
+    expect(getSceneImage(imageId).crop?.y).toBe(75);
+    expect(getCropInput("Y").value).toBe("25");
+
+    commitByEnter(getCropInput("Y"), 100);
+    expect(getSceneImage(imageId).crop?.y).toBe(0);
+    expect(getCropInput("Y").value).toBe("100");
+  });
+
+  it("scales numeric Crop Y inversely on resized vertically flipped images", () => {
+    const imageId = setupCroppedImage({
+      width: 100,
+      height: 50,
+      crop: {
+        x: 0,
+        y: 30,
+        width: 200,
+        height: 100,
+        naturalWidth: 400,
+        naturalHeight: 200,
+      },
+      scale: [1, -1],
+    });
+
+    const inputY = getCropInput("Y");
+    expect(inputY.value).toBe("35");
+
+    UI.updateInput(inputY, 15);
+    expect(getSceneImage(imageId).crop?.y).toBe(70);
+    expect(getCropInput("Y").value).toBe("15");
+  });
+
+  it("maintains consistent visual X and Y semantics when flipped on both axes", () => {
+    const imageId = setupCroppedImage({
+      crop: {
+        x: 40,
+        y: 20,
+        width: 200,
+        height: 100,
+        naturalWidth: 400,
+        naturalHeight: 200,
+      },
+      scale: [-1, -1],
+    });
+
+    expect(getCropInput("X").value).toBe("160");
+    expect(getCropInput("Y").value).toBe("80");
+
+    UI.updateInput(getCropInput("X"), 25);
+    expect(getSceneImage(imageId).crop?.x).toBe(175);
+    expect(getSceneImage(imageId).crop?.y).toBe(20);
+    expect(getCropInput("X").value).toBe("25");
+
+    UI.updateInput(getCropInput("Y"), 25);
+    expect(getSceneImage(imageId).crop?.y).toBe(75);
+    expect(getSceneImage(imageId).crop?.x).toBe(175);
+    expect(getCropInput("Y").value).toBe("25");
+  });
+
+  it.each([
+    {
+      label: "unscaled",
+      width: 200,
+      height: 100,
+      initialY: 0,
+      expectedInitialValue: "0",
+      inputValue: 30,
+      expectedCropY: 30,
+    },
+    {
+      label: "resized",
+      width: 100,
+      height: 50,
+      initialY: 30,
+      expectedInitialValue: "15",
+      inputValue: 20,
+      expectedCropY: 40,
+    },
+  ])(
+    "preserves unflipped Crop Y behavior ($label)",
+    ({
+      width,
+      height,
+      initialY,
+      expectedInitialValue,
+      inputValue,
+      expectedCropY,
+    }) => {
+      const imageId = setupCroppedImage({
+        width,
+        height,
+        crop: {
+          x: 0,
+          y: initialY,
+          width: 200,
+          height: 100,
+          naturalWidth: 400,
+          naturalHeight: 200,
+        },
+        scale: [1, 1],
+      });
+
+      const inputY = getCropInput("Y");
+      expect(inputY.value).toBe(expectedInitialValue);
+
+      UI.updateInput(inputY, inputValue);
+      expect(getSceneImage(imageId).crop?.y).toBe(expectedCropY);
+      expect(getCropInput("Y").value).toBe(String(inputValue));
+    },
+  );
+
+  it("keeps horizontal flip on X without affecting vertical Crop Y input", () => {
+    const imageId = setupCroppedImage({
+      crop: {
+        x: 40,
+        y: 20,
+        width: 200,
+        height: 100,
+        naturalWidth: 400,
+        naturalHeight: 200,
+      },
+      scale: [-1, 1],
+    });
+
+    expect(getCropInput("X").value).toBe("160");
+    expect(getCropInput("Y").value).toBe("20");
+
+    UI.updateInput(getCropInput("X"), 25);
+    expect(getSceneImage(imageId).crop?.x).toBe(175);
+    expect(getSceneImage(imageId).crop?.y).toBe(20);
+    expect(getCropInput("X").value).toBe("25");
+
+    UI.updateInput(getCropInput("Y"), 35);
+    expect(getSceneImage(imageId).crop?.y).toBe(35);
+    expect(getSceneImage(imageId).crop?.x).toBe(175);
+    expect(getCropInput("Y").value).toBe("35");
+  });
+
+  it("clamps negative and oversized numeric Y values for vertically flipped images", () => {
+    const imageId = setupCroppedImage({
+      crop: {
+        x: 0,
+        y: 50,
+        width: 200,
+        height: 100,
+        naturalWidth: 400,
+        naturalHeight: 200,
+      },
+      scale: [1, -1],
+    });
+
+    expect(getCropInput("Y").value).toBe("50");
+
+    UI.updateInput(getCropInput("Y"), -20);
+    expect(getSceneImage(imageId).crop?.y).toBe(100);
+    expect(getCropInput("Y").value).toBe("0");
+
+    UI.updateInput(getCropInput("Y"), 250);
+    expect(getSceneImage(imageId).crop?.y).toBe(0);
+    expect(getCropInput("Y").value).toBe("100");
+  });
+
+  it("commits rotated vertically flipped Crop Y via both Enter and blur", () => {
+    const imageId = setupCroppedImage({
+      angle: Math.PI / 4,
+      crop: {
+        x: 0,
+        y: 30,
+        width: 200,
+        height: 100,
+        naturalWidth: 400,
+        naturalHeight: 200,
+      },
+      scale: [1, -1],
+    });
+
+    expect(getCropInput("Y").value).toBe("70");
+
+    commitByEnter(getCropInput("Y"), 25);
+    expect(getSceneImage(imageId).crop?.y).toBe(75);
+    expect(getCropInput("Y").value).toBe("25");
+
+    UI.updateInput(getCropInput("Y"), 10);
+    expect(getSceneImage(imageId).crop?.y).toBe(90);
+    expect(getCropInput("Y").value).toBe("10");
   });
 });
