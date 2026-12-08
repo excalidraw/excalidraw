@@ -126,6 +126,7 @@
     "libraries": "Procházet knihovny",
     "loadingScene": "Načítání scény…",
     "loadScene": "Načíst scénu ze souboru",
+    "arrange": "",
     "align": "Zarovnání",
     "alignTop": "Zarovnat nahoru",
     "alignBottom": "Zarovnat dolů",
