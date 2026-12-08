@@ -66,10 +66,37 @@ describe("shortcuts", () => {
       "[data-excalidraw-id]",
     );
 
+    const editorRoots = container.querySelectorAll<HTMLDivElement>(
+      "[data-excalidraw-id]",
+    );
+    expect(editorRoots).toHaveLength(2);
+    expect(editorRoots[0].dataset.excalidrawId).not.toBe(
+      editorRoots[1].dataset.excalidrawId,
+    );
+
+    let eventPathIds: string[] = [];
+    const capturePath = (event: KeyboardEvent) => {
+      eventPathIds = event
+        .composedPath()
+        .filter(
+          (target): target is HTMLElement =>
+            !!target &&
+            typeof target === "object" &&
+            "nodeType" in target &&
+            target.nodeType === 1 &&
+            (target as HTMLElement).hasAttribute("data-excalidraw-id"),
+        )
+        .map((target) => target.getAttribute("data-excalidraw-id")!);
+    };
+    document.addEventListener("keydown", capturePath, true);
+
     fireEvent.keyDown(editorARoot, {
       key: KEYS.DELETE,
       ctrlKey: true,
     });
+
+    document.removeEventListener("keydown", capturePath, true);
+    expect(eventPathIds).toContain(editorARoot.dataset.excalidrawId);
 
     await waitFor(() => {
       expect(document.querySelectorAll(".confirm-dialog")).toHaveLength(1);
