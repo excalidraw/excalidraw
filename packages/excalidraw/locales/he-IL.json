@@ -170,6 +170,7 @@
       "breakPolygon": "שבירת מצולע",
       "convertToPolygon": "המרה למצולע"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "נעילה",
       "unlock": "ביטול נעילה",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "זווית",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "צורות",
     "height": "גובה",
     "scene": "תצוגה",
