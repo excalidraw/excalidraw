@@ -967,23 +967,33 @@ export const actionChangeStrokeStyle = register<
   ),
 });
 
-export const actionChangeOpacity = register<ExcalidrawElement["opacity"]>({
+export const actionChangeOpacity = register<
+  | ExcalidrawElement["opacity"]
+  | {
+      value: ExcalidrawElement["opacity"];
+      captureUpdate: CaptureUpdateActionType;
+    }
+>({
   name: "changeOpacity",
   label: "labels.opacity",
   trackEvent: false,
-  perform: (elements, appState, value) => {
+  perform: (elements, appState, value = appState.currentItemOpacity) => {
+    const opacity = typeof value === "number" ? value : value.value;
     return {
       elements: changeProperty(
         elements,
         appState,
         (el) =>
           newElementWith(el, {
-            opacity: value,
+            opacity,
           }),
         true,
       ),
-      appState: { ...appState, currentItemOpacity: value },
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      appState: { ...appState, currentItemOpacity: opacity },
+      captureUpdate:
+        typeof value === "number"
+          ? CaptureUpdateAction.IMMEDIATELY
+          : value.captureUpdate,
     };
   },
   PanelComponent: ({ elements, appState, app, updateData }) => {
@@ -1000,7 +1010,14 @@ export const actionChangeOpacity = register<ExcalidrawElement["opacity"]>({
         label={t("labels.opacity")}
         value={opacity ?? appState.currentItemOpacity}
         hasCommonValue={opacity !== null}
-        onChange={updateData}
+        onChange={(value, isFinal) =>
+          updateData({
+            value,
+            captureUpdate: isFinal
+              ? CaptureUpdateAction.IMMEDIATELY
+              : CaptureUpdateAction.EVENTUALLY,
+          })
+        }
         min={0}
         max={100}
         step={10}

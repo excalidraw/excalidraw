@@ -91,6 +91,29 @@ describe("actionStyles", () => {
     expect(firstRect.opacity).toBe(60);
   });
 
+  it("undoes an opacity drag in one step", () => {
+    UI.clickTool("rectangle");
+    mouse.down(10, 10);
+    mouse.up(100, 100);
+
+    const slider = screen.getByTestId("opacity");
+    fireEvent.pointerDown(slider);
+    fireEvent.change(slider, { target: { value: "70" } });
+    fireEvent.change(slider, { target: { value: "40" } });
+    fireEvent.pointerUp(slider);
+
+    expect(API.getSelectedElement().opacity).toBe(40);
+    Keyboard.undo();
+    expect(API.getSelectedElement().opacity).toBe(100);
+    Keyboard.redo();
+    expect(API.getSelectedElement().opacity).toBe(40);
+
+    // A keyboard-driven change is its own undo step.
+    fireEvent.change(slider, { target: { value: "50" } });
+    Keyboard.undo();
+    expect(API.getSelectedElement().opacity).toBe(40);
+  });
+
   it("should show and apply roughness for sticky notes", async () => {
     const stickyNote = API.createElement({
       type: "stickynote",
