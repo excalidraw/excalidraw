@@ -1244,6 +1244,90 @@
     ],
     "errors": []
   },
+  "<P v=\"2.0\"><Add><R id=\"extra\" near=\"#billing\" side=\"right\" tilt=\"12\"><B text=\"Extra\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "extra",
+              "near": "#billing",
+              "side": "right",
+              "tilt": "12"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Extra"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add in=\"#q3-roadmap\"><R id=\"test\" after=\"#build\" text=\"Test\"><B text=\"Test\" /></R></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {
+          "in": "q3-roadmap"
+        },
+        "nodes": [
+          {
+            "tag": "R",
+            "attrs": {
+              "id": "test",
+              "after": "#build",
+              "text": "Test"
+            },
+            "children": [
+              {
+                "tag": "B",
+                "attrs": {
+                  "text": "Test"
+                },
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Add><T id=\"note\" near=\"#billing\" side=\"below\" align=\"center\" text=\"Centred\" /></Add></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "add",
+        "where": {},
+        "nodes": [
+          {
+            "tag": "T",
+            "attrs": {
+              "id": "note",
+              "near": "#billing",
+              "side": "below",
+              "align": "center",
+              "text": "Centred"
+            },
+            "children": []
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
   "<P v=\"2.0\"><Set ref=\"#api-gateway\" text=\"Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting\" /></P>": {
     "handover": null,
     "ops": [

@@ -1032,6 +1032,39 @@ describe("applyPatch", () => {
     });
   });
 
+  describe("what a patch says and the applier doesn't do", () => {
+    it("is said, not dropped", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Add><R id="extra" near="#billing" side="right" tilt="12"><B text="Extra" /></R></Add></P>`,
+        fixture("sticky-grid"),
+      );
+      // the rest of it is carried out, and the turn says that a part wasn't
+      expect(get("extra")).toBeDefined();
+      expect(result.errors).toEqual([
+        `<R id="extra">: tilt="12" wasn't carried out`,
+      ]);
+    });
+
+    it("is nothing, for what is said twice or holds anyway", () => {
+      // the text on the shape as well as in its label; a frame named along with a neighbour in it
+      const { result, get } = run(
+        `<P v="2.0"><Add in="#q3-roadmap"><R id="test" after="#build" text="Test"><B text="Test" /></R></Add></P>`,
+        fixture("cards"),
+      );
+      expect(result.errors).toEqual([]);
+      expect(get("test").frameId).toBe(get("q3-roadmap").id);
+    });
+
+    it("gives a new text the alignment it was written with", () => {
+      const { result, get } = run(
+        `<P v="2.0"><Add><T id="note" near="#billing" side="below" align="center" text="Centred" /></Add></P>`,
+        fixture("sticky-grid"),
+      );
+      expect(result.errors).toEqual([]);
+      expect(get("note").textAlign).toBe("center");
+    });
+  });
+
   describe("a shape that grows, in a diagram", () => {
     const LONG =
       "Talk to the five customers who churned last quarter and write up what they said about onboarding, pricing and support before the planning meeting";

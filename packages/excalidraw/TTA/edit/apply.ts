@@ -164,6 +164,45 @@ export const applyPatch = (
   /** boxes a tree layout placed: the room they need is the tree's business */
   const laidOut = new Set<string>();
 
+  /**
+   * What an operation was given, with a note of what of it was read. Whatever is still unread
+   * when the operation is done wasn't carried out, and is said so (`reportUnread`): a patch
+   * mustn't come out as something else than it says without a word.
+   */
+  let given: { context: string; object: object; read: Set<string> }[] = [];
+  const noting = <T extends object>(object: T, context: string): T => {
+    const read = new Set<string>();
+    given.push({ context, object, read });
+    return new Proxy(object, {
+      get(target, key, receiver) {
+        if (typeof key === "string") {
+          read.add(key);
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  };
+  const reportUnread = () => {
+    for (const { context, object, read } of given) {
+      for (const [key, value] of Object.entries(object)) {
+        if (!read.has(key) && value !== undefined && value !== "") {
+          errors.push(
+            `${context}: ${key}="${
+              typeof value === "object" ? JSON.stringify(value) : value
+            }" wasn't carried out`,
+          );
+        }
+      }
+    }
+    given = [];
+  };
+  /** a node's place and its other attributes, each noted */
+  const split = (node: PatchNode) => {
+    const { where, attrs } = splitWhere(node, errors);
+    const context = `<${node.tag}${attrs.id ? ` id="${attrs.id}"` : ""}>`;
+    return { where: noting(where, context), attrs: noting(attrs, context) };
+  };
+
   /** after elements were added or removed */
   const rebuild = () => {
     scene = new Scene(elements, { skipValidation: true });
@@ -1398,7 +1437,8 @@ export const applyPatch = (
     return arrow;
   };
 
-  const addArrow = (node: PatchNode) => {
+  const addArrow = (written: PatchNode) => {
+    const node = { ...written, attrs: noting(written.attrs, "<A>") };
     const from = resolve(parseRef(node.attrs.from), "<A from>");
     const to = resolve(parseRef(node.attrs.to), "<A to>");
     if (!from || !to) {
@@ -1470,10 +1510,14 @@ export const applyPatch = (
     opWhere: Where,
     replaces?: El,
   ): El | undefined => {
-    const { where: own, attrs } = splitWhere(node, errors);
-    const where = Object.keys(own).length ? own : opWhere;
+    const { where: own, attrs } = split(node);
+    // the node's own place, with what the `<Add>` says for all its nodes
+    const where = noting({ ...opWhere, ...own }, `<${node.tag}>`);
     const context = `<${node.tag}${attrs.id ? ` id="${attrs.id}"` : ""}>`;
     const type = node.tag === "T" ? "text" : SHAPES[node.tag];
+    // coordinates are for reading (a new element is placed by relation), and a label's text
+    // may be written on the shape as well as in its `<B>`
+    void [attrs.rel, attrs.text];
     // `around`: a shape that holds what is there already (a box around a group of things)
     const held =
       where.around && type !== "text" && !replaces
@@ -1515,6 +1559,9 @@ export const applyPatch = (
           fontSize: fontSize(attrs.size ?? "") ?? sibling?.fontSize ?? 20,
           fontFamily: FAMILIES[attrs.family] ?? sibling?.fontFamily ?? 5,
           strokeColor: attrs.stroke || sibling?.strokeColor || DEFAULT_STROKE,
+          ...(TEXT_ALIGNS.includes(attrs.align)
+            ? { textAlign: attrs.align }
+            : {}),
           frameId,
         },
       ]);
@@ -1643,6 +1690,11 @@ export const applyPatch = (
     if (placed) {
       moveTo(element, placed.placement);
     }
+    // (`in` said along with another relation holds when the element is in that frame)
+    const frame = where.in ? byId(ids.get(where.in) ?? where.in) : undefined;
+    if (where.in && (element.frameId ?? null) !== (frame?.id ?? null)) {
+      errors.push(`${context}: in="${where.in}" wasn't carried out`);
+    }
     if (neighbours) {
       inserted.push({ element, neighbours });
     }
@@ -1684,8 +1736,9 @@ export const applyPatch = (
    * placed like a shape. A frame written with content is a drawing, not a patch.
    */
   const addFrame = (node: PatchNode, opWhere: Where) => {
-    const { where: own, attrs } = splitWhere(node, errors);
-    const where = Object.keys(own).length ? own : opWhere;
+    const { where: own, attrs } = split(node);
+    // the node's own place, with what the `<Add>` says for all its nodes
+    const where = noting({ ...opWhere, ...own }, `<${node.tag}>`);
     const context = `<F${attrs.id ? ` id="${attrs.id}"` : ""}>`;
     if (node.children.length) {
       errors.push(`${context}: a new frame with content needs the generator`);
@@ -2341,7 +2394,11 @@ export const applyPatch = (
     shiftAll(shifts);
   };
 
-  for (const op of patch.ops) {
+  for (const written of patch.ops) {
+    const op =
+      "where" in written
+        ? { ...written, where: noting(written.where, `<${written.op}>`) }
+        : written;
     switch (op.op) {
       case "set":
         set(op);
@@ -2377,6 +2434,7 @@ export const applyPatch = (
         replace(op);
         break;
     }
+    reportUnread();
     growFrames();
   }
   spliceAll();
