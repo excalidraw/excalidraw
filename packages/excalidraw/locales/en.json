@@ -179,6 +179,7 @@
     },
     "statusPublished": "Published",
     "sidebarLock": "Keep sidebar open",
+    "sidebarPromoTrial": "14 days of\nfree trial",
     "selectAllElementsInFrame": "Select all elements in frame",
     "removeAllElementsFromFrame": "Remove all elements from frame",
     "eyeDropper": "Pick color from canvas",
@@ -747,7 +748,9 @@
     "rateLimit": {
       "messageLimit": "You've hit your AI limit on the free plan. Try out Excalidraw+ for more or come back tomorrow.",
       "generalRateLimit": "Hold your horses, you're too fast for us! Please wait a moment before trying again.",
-      "messageLimitInputPlaceholder": "You've reached your message limit"
+      "messageLimitInputPlaceholder": "You've reached your message limit",
+      "tooManyRequests": "Too many requests today, please try again tomorrow!",
+      "upgradeForMoreRequests": "You can also try {{plusLink}} to get more requests."
     },
     "upsellBtnLabel": "Upgrade to Plus"
   },
