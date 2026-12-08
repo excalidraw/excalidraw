@@ -24,6 +24,7 @@ import { decodeSvgBase64Payload } from "./encode";
 import { base64ToString, stringToBase64, toByteString } from "./encode";
 import { isValidExcalidrawData, isValidLibrary } from "./validate";
 import {
+  bumpElementVersions,
   restoreAppState,
   restoreElements,
   restoreLibraryItems,
@@ -164,10 +165,16 @@ export const loadSceneOrLibraryFromBlob = async (
       throw error;
     }
     if (isValidExcalidrawData(data)) {
-      const elements = restoreElements(data.elements, localElements, {
-        repairBindings: true,
-        deleteInvisibleElements: true,
-      });
+      // bump the loaded elements above their local copies (e.g. when
+      // reopening an earlier save of the scene), otherwise the store and
+      // collab ignore them because their versions didn't go up
+      const elements = bumpElementVersions(
+        restoreElements(data.elements, localElements, {
+          repairBindings: true,
+          deleteInvisibleElements: true,
+        }),
+        localElements,
+      );
       return {
         type: MIME_TYPES.excalidraw,
         data: {
