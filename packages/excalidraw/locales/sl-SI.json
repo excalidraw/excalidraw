@@ -170,6 +170,7 @@
       "breakPolygon": "Prekini poligon",
       "convertToPolygon": "Pretvori v poligon"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Zakleni",
       "unlock": "Odkleni",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Kot",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Oblike",
     "height": "Višina",
     "scene": "Scena",
