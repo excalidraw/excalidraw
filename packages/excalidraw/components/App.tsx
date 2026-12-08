@@ -3238,10 +3238,20 @@ class App extends React.Component<AppProps, AppState> {
         (target as HTMLElement).hasAttribute("data-excalidraw-id"),
     );
 
-    return (
-      !!eventEditor &&
-      eventEditor.getAttribute("data-excalidraw-id") !== this.id
-    );
+    const eventEditorId = eventEditor?.getAttribute("data-excalidraw-id");
+    const shouldIgnore = !!eventEditor && eventEditorId !== this.id;
+
+    // Temporary diagnostics for the multi-editor global keyboard regression.
+    if (event.key === KEYS.DELETE && event[KEYS.CTRL_OR_CMD]) {
+      console.info("[Excalidraw global keyboard ownership]", {
+        instanceId: this.id,
+        eventEditorId,
+        shouldIgnore,
+        eventTarget: event.target,
+      });
+    }
+
+    return shouldIgnore;
   };
 
   // handles only the navigation keyboard: page-scroll keys and
