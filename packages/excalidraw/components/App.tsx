@@ -3238,20 +3238,10 @@ class App extends React.Component<AppProps, AppState> {
         (target as HTMLElement).hasAttribute("data-excalidraw-id"),
     );
 
-    const eventEditorId = eventEditor?.getAttribute("data-excalidraw-id");
-    const shouldIgnore = !!eventEditor && eventEditorId !== this.id;
-
-    // Temporary diagnostics for the multi-editor global keyboard regression.
-    if (event.key === KEYS.DELETE && event[KEYS.CTRL_OR_CMD]) {
-      console.info("[Excalidraw global keyboard ownership]", {
-        instanceId: this.id,
-        eventEditorId,
-        shouldIgnore,
-        eventTarget: event.target,
-      });
-    }
-
-    return shouldIgnore;
+    return (
+      !!eventEditor &&
+      eventEditor.getAttribute("data-excalidraw-id") !== this.id
+    );
   };
 
   // handles only the navigation keyboard: page-scroll keys and
@@ -5605,7 +5595,10 @@ class App extends React.Component<AppProps, AppState> {
         event[KEYS.CTRL_OR_CMD] &&
         (event.key === KEYS.BACKSPACE || event.key === KEYS.DELETE)
       ) {
-        this.updateEditorAtom(activeConfirmDialogAtom, "clearCanvas");
+        this.updateEditorAtom(activeConfirmDialogAtom, {
+          type: "clearCanvas",
+          editorId: this.id,
+        });
       }
 
       // eye dropper
