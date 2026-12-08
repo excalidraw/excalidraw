@@ -65,7 +65,11 @@ export const ContextMenu = React.memo(
         className="context-menu-popover"
       >
         <ul
-          className="context-menu"
+          className={clsx("context-menu", {
+            "context-menu--checkable": filteredItems.some(
+              (item) => item !== CONTEXT_MENU_SEPARATOR && item.checked,
+            ),
+          })}
           onContextMenu={(event) => event.preventDefault()}
         >
           {filteredItems.map((item, idx) => {
