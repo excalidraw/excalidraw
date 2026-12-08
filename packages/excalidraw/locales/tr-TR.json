@@ -170,6 +170,7 @@
       "breakPolygon": "Çokgeni kır",
       "convertToPolygon": "Çokgene dönüştür"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Kilitle",
       "unlock": "Kilidi Kaldır",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Açı",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Şekiller",
     "height": "Yükseklik",
     "scene": "Sahne",
