@@ -93,14 +93,14 @@ export const ContextMenu = React.memo(
     };
 
     const renderItems = (items: ContextMenuItems) => {
-      // reserve the (trailing) checkmark column only in menus that have
-      // checkable items
-      const isCheckable = items.some(
+      // reserve the (trailing) checkmark column only in menus where some
+      // item is checked
+      const hasCheckedItems = items.some(
         (item) =>
           item &&
           item !== CONTEXT_MENU_SEPARATOR &&
           !isSubmenu(item) &&
-          item.checked,
+          item.checked?.(appState),
       );
 
       return items.map((item, idx) => {
@@ -158,7 +158,7 @@ export const ContextMenu = React.memo(
             }
             icon={icon ? <>{icon}</> : emptyIcon}
             badge={
-              isCheckable
+              hasCheckedItems
                 ? item.checked?.(appState)
                   ? checkIcon
                   : emptyIcon
