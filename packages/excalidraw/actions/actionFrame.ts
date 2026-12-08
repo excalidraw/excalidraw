@@ -342,6 +342,7 @@ export const wrapInFrame = (
 
 export const actionWrapSelectionInFrame = register({
   name: "wrapSelectionInFrame",
+  icon: frameToolIcon,
   label: (elements, appState, app) =>
     getFrameToUnwrap(
       app.scene.getSelectedElements(appState),

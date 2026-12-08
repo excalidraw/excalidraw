@@ -254,6 +254,12 @@ import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import {
   actionAddToLibrary,
+  actionAlignBottom,
+  actionAlignHorizontallyCentered,
+  actionAlignLeft,
+  actionAlignRight,
+  actionAlignTop,
+  actionAlignVerticallyCentered,
   actionBringForward,
   actionBringToFront,
   actionCopy,
@@ -287,6 +293,8 @@ import {
   actionToggleMidpointSnapping,
   actionConvertToPieSlice,
   actionToggleCropEditor,
+  distributeHorizontally,
+  distributeVertically,
 } from "../actions";
 import { actionWrapTextInContainer } from "../actions/actionBoundText";
 import { actionPaste } from "../actions/actionClipboard";
@@ -431,7 +439,7 @@ import NewElementCanvas from "./canvases/NewElementCanvas";
 import { isPointHittingLink } from "./hyperlink/helpers";
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
-import { MagicIcon, copyIcon, fullscreenIcon } from "./icons";
+import { MagicIcon, arrangeIcon, copyIcon, fullscreenIcon } from "./icons";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
 import { findShapeByKey, TOGGLE_TOOLS } from "./Tools";
@@ -11314,7 +11322,6 @@ class App extends React.Component<AppProps, AppState> {
     const zIndexActions: ContextMenuItems =
       this.editorInterface.formFactor === "desktop"
         ? [
-            CONTEXT_MENU_SEPARATOR,
             actionSendBackward,
             actionBringForward,
             actionSendToBack,
@@ -11348,10 +11355,29 @@ class App extends React.Component<AppProps, AppState> {
       actionUngroup,
       CONTEXT_MENU_SEPARATOR,
       actionAddToLibrary,
-      ...zIndexActions,
       CONTEXT_MENU_SEPARATOR,
-      actionFlipHorizontal,
-      actionFlipVertical,
+      {
+        name: "arrange",
+        label: "labels.arrange",
+        icon: arrangeIcon,
+        items: [
+          ...zIndexActions,
+          CONTEXT_MENU_SEPARATOR,
+          actionAlignLeft,
+          actionAlignHorizontallyCentered,
+          actionAlignRight,
+          CONTEXT_MENU_SEPARATOR,
+          actionAlignTop,
+          actionAlignVerticallyCentered,
+          actionAlignBottom,
+          CONTEXT_MENU_SEPARATOR,
+          distributeHorizontally,
+          distributeVertically,
+          CONTEXT_MENU_SEPARATOR,
+          actionFlipHorizontal,
+          actionFlipVertical,
+        ],
+      },
       CONTEXT_MENU_SEPARATOR,
       actionToggleLinearEditor,
       CONTEXT_MENU_SEPARATOR,

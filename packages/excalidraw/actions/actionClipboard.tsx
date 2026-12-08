@@ -19,6 +19,7 @@ import {
   cutIcon,
   pngIcon,
   svgIcon,
+  pasteIcon,
 } from "../components/icons";
 import { exportCanvas, prepareElementsForExport } from "../data/index";
 import { t } from "../i18n";
@@ -61,6 +62,7 @@ export const actionCopy = register<ClipboardEvent | null>({
 export const actionPaste = register({
   name: "paste",
   label: "labels.paste",
+  icon: pasteIcon,
   trackEvent: { category: "element" },
   perform: async (elements, appState, data, app) => {
     let types;

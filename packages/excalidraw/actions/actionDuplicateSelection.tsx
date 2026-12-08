@@ -24,7 +24,7 @@ import {
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { IconButton } from "../components/IconButton";
-import { DuplicateIcon } from "../components/icons";
+import { DuplicateIcon, duplicateSelectionIcon } from "../components/icons";
 
 import { t } from "../i18n";
 import { isSomeElementSelected } from "../scene";
@@ -39,7 +39,7 @@ import { register } from "./register";
 export const actionDuplicateSelection = register({
   name: "duplicateSelection",
   label: "labels.duplicateSelection",
-  icon: DuplicateIcon,
+  icon: duplicateSelectionIcon,
   trackEvent: { category: "element" },
   perform: (elements, appState, formData, app) => {
     if (appState.selectedElementsAreBeingDragged) {
