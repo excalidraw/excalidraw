@@ -170,6 +170,7 @@
       "breakPolygon": "Polygon auftrennen",
       "convertToPolygon": "In Polygon umwandeln"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Sperren",
       "unlock": "Entsperren",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Winkel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formen",
     "height": "Höhe",
     "scene": "Zeichnung",
