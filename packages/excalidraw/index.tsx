@@ -20,6 +20,7 @@ import {
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
 import { Region } from "./components/regions/Region";
+import { StylesPanel } from "./components/StylesPanel";
 import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
@@ -500,6 +501,8 @@ export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";
 export { Footer };
 export { Region };
+export { StylesPanel };
+export type { StylesPanelProps } from "./components/StylesPanel";
 export type {
   RegionArea,
   RegionItemCollapse,

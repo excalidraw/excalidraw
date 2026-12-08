@@ -42,6 +42,7 @@ type MobileMenuProps = {
   renderWelcomeScreen: boolean;
   defaultUIEnabled: boolean;
   scrollBackToContentUIEnabled: boolean;
+  stylesPanelUIEnabled: boolean;
   app: AppClassProperties;
 };
 
@@ -56,6 +57,7 @@ export const MobileMenu = ({
   renderWelcomeScreen,
   defaultUIEnabled,
   scrollBackToContentUIEnabled,
+  stylesPanelUIEnabled,
   app,
   onPenModeToggle,
 }: MobileMenuProps) => {
@@ -186,6 +188,7 @@ export const MobileMenu = ({
             renderAction={actionManager.renderAction}
             app={app}
             setAppState={setAppState}
+            stylesPanelUIEnabled={stylesPanelUIEnabled}
           />
 
           <Island className="App-toolbar">

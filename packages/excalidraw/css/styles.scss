@@ -804,6 +804,19 @@ body.excalidraw-cursor-resize * {
     min-height: 0;
   }
 
+  // a host's `<StylesPanel />`: fills the width it's given, and scrolls
+  // within the height it's given
+  .excalidraw-styles-panel {
+    width: 100%;
+    max-width: none;
+    max-height: 100%;
+
+    // (the built-in panel's keeps clear of the bottom bar)
+    .selected-shape-actions {
+      margin-bottom: 0;
+    }
+  }
+
   .dropdown-select {
     height: 1.5rem;
     padding: 0;

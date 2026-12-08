@@ -2378,6 +2378,9 @@ class App extends React.Component<AppProps, AppState> {
                             scrollBackToContentUIEnabled={this.isUIControlEnabled(
                               "scrollBackToContent",
                             )}
+                            stylesPanelUIEnabled={this.isUIControlEnabled(
+                              "stylesPanel",
+                            )}
                             files={this.files}
                             setAppState={this.setAppState}
                             actionManager={this.actionManager}
