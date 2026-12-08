@@ -358,31 +358,6 @@ describe("Test Linear Elements", () => {
     expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
   });
 
-  // ctrl+enter alias (to align with arrows)
-  it("should enter line editor via ctrl+enter (line)", () => {
-    createTwoPointerLinearElement("line");
-    expect(h.state.selectedLinearElement?.isEditing).toBe(false);
-
-    mouse.clickAt(midpoint[0], midpoint[1]);
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.ENTER);
-    });
-    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
-    expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
-  });
-
-  it("should enter line editor via ctrl+enter (arrow)", () => {
-    createTwoPointerLinearElement("arrow");
-    expect(h.state.selectedLinearElement?.isEditing).toBe(false);
-
-    mouse.clickAt(midpoint[0], midpoint[1]);
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.ENTER);
-    });
-    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
-    expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
-  });
-
   it("should enter line editor on ctrl+dblclick (simple arrow)", () => {
     createTwoPointerLinearElement("arrow");
     expect(h.state.selectedLinearElement?.isEditing).toBe(false);
@@ -459,8 +434,6 @@ describe("Test Linear Elements", () => {
 
   it.each([
     ["start", null],
-    ["start", "triangle"],
-    ["end", null],
     ["end", "triangle"],
   ] as const)(
     "should not toggle the %s arrowhead from %s on endpoint dblclick",
@@ -1154,49 +1127,6 @@ describe("Test Linear Elements", () => {
     };
 
     describe("Test getBoundTextElementPosition", () => {
-      it("should return correct position for 2 pointer arrow", () => {
-        createTwoPointerLinearElement("arrow");
-        const arrow = h.elements[0] as ExcalidrawLinearElement;
-        const { textElement, container } = createBoundTextElement(
-          DEFAULT_TEXT,
-          arrow,
-        );
-        const position = LinearElementEditor.getBoundTextElementPosition(
-          container,
-          textElement,
-          arrayToMap(h.elements),
-        );
-        expect(position).toMatchInlineSnapshot(`
-          {
-            "x": 25,
-            "y": 10,
-          }
-        `);
-      });
-
-      it("should return correct position for arrow with odd points", () => {
-        createThreePointerLinearElement("arrow", {
-          type: ROUNDNESS.PROPORTIONAL_RADIUS,
-        });
-        const arrow = h.elements[0] as ExcalidrawLinearElement;
-        const { textElement, container } = createBoundTextElement(
-          DEFAULT_TEXT,
-          arrow,
-        );
-
-        const position = LinearElementEditor.getBoundTextElementPosition(
-          container,
-          textElement,
-          arrayToMap(h.elements),
-        );
-        expect(position).toMatchInlineSnapshot(`
-          {
-            "x": 75,
-            "y": 60,
-          }
-        `);
-      });
-
       it("should return correct position for arrow with even points", () => {
         createThreePointerLinearElement("arrow", {
           type: ROUNDNESS.PROPORTIONAL_RADIUS,

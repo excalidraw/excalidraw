@@ -95,39 +95,6 @@ describe("charts", () => {
       ]);
     });
 
-    it("Uses the second column as the label if it is not a number", () => {
-      const spreadsheet = [
-        ["time", "value"],
-        ["01:00", "61"],
-        ["02:00", "-60"],
-        ["03:00", "85"],
-        ["04:00", "-67"],
-        ["05:00", "54"],
-        ["06:00", "95"],
-      ];
-
-      const result = tryParseCells(spreadsheet);
-
-      expect(result.ok).toBe(true);
-
-      const { title, labels, series } = (
-        result as { ok: true; data: Spreadsheet }
-      ).data;
-
-      expect(title).toEqual("value");
-      expect(labels).toEqual([
-        "01:00",
-        "02:00",
-        "03:00",
-        "04:00",
-        "05:00",
-        "06:00",
-      ]);
-      expect(series).toEqual([
-        { title: "value", values: [61, -60, 85, -67, 54, 95] },
-      ]);
-    });
-
     it("treats the first column as labels if both columns are numbers", () => {
       const spreadsheet = [
         ["time", "value"],

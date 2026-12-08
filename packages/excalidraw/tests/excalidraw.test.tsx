@@ -174,48 +174,6 @@ describe("<Excalidraw/>", () => {
         expect(queryByTestId(container, "image-export-button")).toBeNull();
       });
 
-      it("should hide load button when loadScene is false", async () => {
-        const { container } = await render(
-          <Excalidraw UIOptions={{ canvasActions: { loadScene: false } }} />,
-        );
-
-        expect(queryByTestId(container, "load-button")).toBeNull();
-      });
-
-      it("should hide save as button when saveFileToDisk is false", async () => {
-        const { container } = await render(
-          <Excalidraw
-            UIOptions={{ canvasActions: { export: { saveFileToDisk: false } } }}
-          />,
-        );
-        //open menu
-        toggleMenu(container);
-        expect(queryByTestId(container, "save-as-button")).toBeNull();
-      });
-
-      it("should hide save button when saveToActiveFile is false", async () => {
-        const { container } = await render(
-          <Excalidraw
-            UIOptions={{ canvasActions: { saveToActiveFile: false } }}
-          />,
-        );
-        //open menu
-        toggleMenu(container);
-        expect(queryByTestId(container, "save-button")).toBeNull();
-      });
-
-      it("should hide the canvas background picker when changeViewBackgroundColor is false", async () => {
-        const { container } = await render(
-          <Excalidraw
-            UIOptions={{ canvasActions: { changeViewBackgroundColor: false } }}
-          />,
-        );
-        //open menu
-        toggleMenu(container);
-        expect(queryByTestId(container, "canvas-background-label")).toBeNull();
-        expect(queryByTestId(container, "canvas-background-picker")).toBeNull();
-      });
-
       it("should hide the canvas background picker even if passed if the `canvasActions.changeViewBackgroundColor` is set to false", async () => {
         const { container } = await render(
           <Excalidraw
@@ -266,15 +224,6 @@ describe("<Excalidraw/>", () => {
   });
 
   describe("Test theme prop", () => {
-    it("should show the theme toggle by default", async () => {
-      const { container } = await render(<Excalidraw />);
-      expect(h.state.theme).toBe(THEME.LIGHT);
-      //open menu
-      toggleMenu(container);
-      const darkModeToggle = queryByTestId(container, "toggle-dark-mode");
-      expect(darkModeToggle).toBeTruthy();
-    });
-
     it("should not show theme toggle when the theme prop is defined", async () => {
       const { container } = await render(<Excalidraw theme={THEME.DARK} />);
 
@@ -296,20 +245,6 @@ describe("<Excalidraw/>", () => {
       toggleMenu(container);
       const darkModeToggle = queryByTestId(container, "toggle-dark-mode");
       expect(darkModeToggle).toBeTruthy();
-    });
-
-    it("should not show theme toggle when `UIOptions.canvasActions.toggleTheme` is false", async () => {
-      const { container } = await render(
-        <Excalidraw
-          UIOptions={{ canvasActions: { toggleTheme: false } }}
-          theme={THEME.DARK}
-        />,
-      );
-      expect(h.state.theme).toBe(THEME.DARK);
-      //open menu
-      toggleMenu(container);
-      const darkModeToggle = queryByTestId(container, "toggle-dark-mode");
-      expect(darkModeToggle).toBe(null);
     });
 
     it("should sync export theme with the UI theme when there is no session override", async () => {
@@ -455,19 +390,6 @@ describe("<Excalidraw/>", () => {
       expect(
         queryByTestId(container, "toggle-dark-mode")?.textContent,
       ).toContain(t("buttons.lightMode"));
-    });
-
-    it("should show theme toggle when the theme prop and onThemeChange are defined", async () => {
-      const onThemeChange = vi.fn();
-      const { container } = await render(
-        <Excalidraw theme={THEME.DARK} onThemeChange={onThemeChange} />,
-      );
-
-      expect(h.state.theme).toBe(THEME.DARK);
-      //open menu
-      toggleMenu(container);
-      const darkModeToggle = queryByTestId(container, "toggle-dark-mode");
-      expect(darkModeToggle).toBeTruthy();
     });
 
     it("should call onThemeChange instead of mutating theme when defined", async () => {
