@@ -126,6 +126,7 @@
     "libraries": "Gennemse biblioteker",
     "loadingScene": "Indlæser scene…",
     "loadScene": "Indlæs scene fra fil",
+    "arrange": "",
     "align": "Justér",
     "alignTop": "Justér øverst",
     "alignBottom": "Justér nederst",
