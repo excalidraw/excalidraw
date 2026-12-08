@@ -170,6 +170,7 @@
       "breakPolygon": "解除多边形",
       "convertToPolygon": "转换为多边形"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "锁定",
       "unlock": "解除锁定",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "角度",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "形状",
     "height": "高度",
     "scene": "画布",
