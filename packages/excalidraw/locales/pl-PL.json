@@ -170,6 +170,7 @@
       "breakPolygon": "Przerwij wielokąt",
       "convertToPolygon": "Przekształć w wielokąt"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Zablokuj",
       "unlock": "Odblokuj",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Kąt",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Kształty",
     "height": "Wysokość",
     "scene": "Scena",
