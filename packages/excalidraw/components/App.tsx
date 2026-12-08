@@ -3229,14 +3229,16 @@ class App extends React.Component<AppProps, AppState> {
     // Avoid instanceof checks here: keyboard events can cross browsing
     // contexts, and DOM elements from another realm won't pass this window's
     // HTMLElement check. Use the composed path to preserve portal ownership.
-    const eventEditor = event.composedPath().find(
-      (target): target is HTMLElement =>
-        !!target &&
-        typeof target === "object" &&
-        "nodeType" in target &&
-        target.nodeType === 1 &&
-        (target as HTMLElement).hasAttribute("data-excalidraw-id"),
-    );
+    const eventEditor = event
+      .composedPath()
+      .find(
+        (target): target is HTMLElement =>
+          !!target &&
+          typeof target === "object" &&
+          "nodeType" in target &&
+          target.nodeType === 1 &&
+          (target as HTMLElement).hasAttribute("data-excalidraw-id"),
+      );
 
     return (
       !!eventEditor &&
@@ -5112,8 +5114,7 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
-      const nativeEvent =
-        "nativeEvent" in event ? event.nativeEvent : event;
+      const nativeEvent = "nativeEvent" in event ? event.nativeEvent : event;
       if (this.shouldIgnoreGlobalKeyboardEvent(nativeEvent)) {
         return;
       }

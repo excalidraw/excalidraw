@@ -8,9 +8,10 @@ import {
 } from "./App.context";
 import ConfirmDialog from "./ConfirmDialog";
 
-export const activeConfirmDialogAtom = atom<
-  { type: "clearCanvas"; editorId: string } | null
->(null);
+export const activeConfirmDialogAtom = atom<{
+  type: "clearCanvas";
+  editorId: string;
+} | null>(null);
 
 export const ActiveConfirmDialog = () => {
   const [activeConfirmDialog, setActiveConfirmDialog] = useAtom(

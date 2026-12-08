@@ -4,11 +4,11 @@ import { KEYS } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
-import type { ExcalidrawImperativeAPI } from "../types";
-
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { fireEvent, render, waitFor } from "./test-utils";
+
+import type { ExcalidrawImperativeAPI } from "../types";
 
 describe("shortcuts", () => {
   it("Clear canvas shortcut should display confirm dialog", async () => {
@@ -110,9 +110,8 @@ describe("shortcuts", () => {
     );
 
     // A portal belongs to its editor even though it is mounted under body.
-    const modalContent = modalRoot.querySelector<HTMLDivElement>(
-      ".Modal__content",
-    )!;
+    const modalContent =
+      modalRoot.querySelector<HTMLDivElement>(".Modal__content")!;
     fireEvent.keyDown(modalContent, { key: "r" });
 
     await waitFor(() => {
