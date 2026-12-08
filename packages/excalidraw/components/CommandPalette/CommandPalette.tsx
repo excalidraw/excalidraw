@@ -57,7 +57,7 @@ import {
 import { TOOLS, getToolLetter } from "../Tools";
 import { canChangeBackgroundColor, canChangeStrokeColor } from "../Actions";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
+import { requestConfirmDialog } from "../confirmDialogRequests";
 import { useStable } from "../../hooks/useStable";
 
 import { Ellipsify } from "../Ellipsify";
@@ -456,7 +456,7 @@ function CommandPaletteInner({
           keywords: ["delete", "destroy"],
           viewMode: false,
           perform: () => {
-            editorJotaiStore.set(activeConfirmDialogAtom, "clearCanvas");
+            requestConfirmDialog(editorJotaiStore, app.id, "clearCanvas");
           },
         },
         {

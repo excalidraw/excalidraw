@@ -4,6 +4,7 @@ import type { RenderEnvironment } from "@excalidraw/element";
 
 import { editorJotaiStore } from "../editor-jotai";
 
+import { releaseConfirmDialogRequest } from "./confirmDialogRequests";
 import { activeEyeDropperAtom, type EyeDropperProperties } from "./EyeDropper";
 import {
   hideHyperlinkToolip,
@@ -96,6 +97,10 @@ export class AppHost {
       editorJotaiStore.set(activeEyeDropperAtom, null);
     }
     this.ownedEyeDropper = null;
+
+    // a confirmation this editor asked for. Keyed by its id (read now: the
+    // host is created before the id is assigned), so siblings' are kept.
+    releaseConfirmDialogRequest(editorJotaiStore, this.app.id);
   }
 
   /**

@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { useSetAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
-import { Dialog } from "./Dialog";
+import { Dialog, restoreFocusAfterDialog } from "./Dialog";
 import DialogActionButton from "./DialogActionButton";
 import { isLibraryMenuOpenAtom } from "./libraryMenuAtoms";
 import {
@@ -46,7 +46,9 @@ const ConfirmDialog = (props: Props) => {
       <div className="confirm-dialog-buttons">
         <DialogActionButton
           label={cancelText}
-          onClick={() => {
+          onClick={(event) => {
+            // read before the dialog unmounts
+            const closingModal = event.currentTarget.closest(".Modal");
             setAppState({ openMenu: null });
             setIsLibraryMenuOpen(false);
             // flush any pending updates synchronously,
@@ -57,12 +59,14 @@ const ConfirmDialog = (props: Props) => {
               onCancel();
             });
 
-            container?.focus();
+            restoreFocusAfterDialog({ returnTo: container, closingModal });
           }}
         />
         <DialogActionButton
           label={confirmText}
-          onClick={() => {
+          onClick={(event) => {
+            // read before the dialog unmounts
+            const closingModal = event.currentTarget.closest(".Modal");
             setAppState({ openMenu: null });
             setIsLibraryMenuOpen(false);
             // flush any pending updates synchronously,
@@ -73,7 +77,7 @@ const ConfirmDialog = (props: Props) => {
               onConfirm();
             });
 
-            container?.focus();
+            restoreFocusAfterDialog({ returnTo: container, closingModal });
           }}
           actionType="danger"
         />
