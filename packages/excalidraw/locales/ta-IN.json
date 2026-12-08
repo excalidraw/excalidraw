@@ -170,6 +170,7 @@
       "breakPolygon": "",
       "convertToPolygon": ""
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "பூட்டு",
       "unlock": "பூட்டவிழ்",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "கோணம்",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "வடிவங்கள்",
     "height": "உயரம்",
     "scene": "காட்சி",
