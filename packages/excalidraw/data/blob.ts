@@ -14,7 +14,7 @@ import { supported as nativeFileSystemSupported } from "browser-fs-access";
 import type { ValueOf } from "@excalidraw/common/utility-types";
 import type { ExcalidrawElement, FileId } from "@excalidraw/element/types";
 
-import { cleanAppStateForExport } from "../appState";
+import { clearAppStateForExport } from "../appState";
 
 import { CanvasError, ImageSceneDataError } from "../errors";
 import { getScrollToContentState } from "../scene";
@@ -176,7 +176,7 @@ export const loadSceneOrLibraryFromBlob = async (
             {
               theme: localAppState?.theme,
               fileHandle: fileHandle || blob.handle || null,
-              ...cleanAppStateForExport(data.appState || {}),
+              ...clearAppStateForExport(data.appState || {}),
               ...(localAppState
                 ? getScrollToContentState(elements, localAppState)
                 : {}),
