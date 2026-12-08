@@ -20,7 +20,9 @@ type ToolOption = {
   type: string;
   icon: React.ReactNode;
   title: string;
+  tooltip?: string;
   fillable?: boolean;
+  activateAs?: "freedraw";
 };
 
 type ToolPopoverProps = {
@@ -71,9 +73,9 @@ export const ToolPopover = ({
           icon={displayedOption.icon}
           checked={isActive}
           disabled={options.every((option) =>
-            isToolButtonDisabled(app, option.type),
+            isToolButtonDisabled(app, option.activateAs ?? option.type),
           )}
-          title={capitalizeString(displayedOption.title)}
+          title={displayedOption.tooltip ?? capitalizeString(displayedOption.title)}
           aria-label={capitalizeString(displayedOption.title)}
           data-testid={dataTestId}
           onSelect={() => {
@@ -88,21 +90,23 @@ export const ToolPopover = ({
         sideOffset={SIDE_OFFSET}
         collisionBoundary={container ?? undefined}
       >
-        {options.map(({ type, icon, title, fillable }) => (
+        {options.map(({ type, icon, tooltip, fillable, activateAs }) => (
           <IconButton
             className={clsx({ fillable })}
             key={type}
             type="toggle"
             icon={icon}
             checked={currentType === type}
-            disabled={isToolButtonDisabled(app, type)}
-            title={capitalizeString(type)}
+            disabled={isToolButtonDisabled(app, activateAs ?? type)}
+            title={tooltip ?? capitalizeString(type)}
             aria-label={capitalizeString(type)}
             data-testid={`toolbar-${type}`}
             onSelect={() => {
-              if (app.state.activeTool.type !== type) {
+              if (currentType !== type) {
                 trackEvent("toolbar", type, "ui");
-                app.setActiveTool({ type: type as any });
+                if (!activateAs) {
+                  app.setActiveTool({ type: type as any });
+                }
                 onToolChange?.(type);
               }
             }}
