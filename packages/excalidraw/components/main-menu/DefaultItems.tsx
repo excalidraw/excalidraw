@@ -33,6 +33,7 @@ import {
   useExcalidrawSetAppState,
   useExcalidrawActionManager,
   useExcalidrawElements,
+  useExcalidrawContainer,
   useAppProps,
   useApp,
 } from "../App.context";
@@ -213,6 +214,7 @@ Help.displayName = "Help";
 
 export const ClearCanvas = () => {
   const { t } = useI18n();
+  const { id: editorId } = useExcalidrawContainer();
 
   const setActiveConfirmDialog = useSetAtom(activeConfirmDialogAtom);
   const actionManager = useExcalidrawActionManager();
@@ -224,7 +226,9 @@ export const ClearCanvas = () => {
   return (
     <DropdownMenuItem
       icon={TrashIcon}
-      onSelect={() => setActiveConfirmDialog("clearCanvas")}
+      onSelect={() =>
+        setActiveConfirmDialog({ type: "clearCanvas", editorId: editorId! })
+      }
       data-testid="clear-canvas-button"
       aria-label={t("buttons.clearReset")}
     >
