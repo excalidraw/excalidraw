@@ -875,6 +875,98 @@ describe("arrow and line split points", () => {
     });
   });
 
+  describe("deleting points", () => {
+    beforeEach(async () => {
+      unmountComponent();
+      localStorage.clear();
+      reseed(7);
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      h.state.width = 1000;
+      h.state.height = 1000;
+    });
+
+    const deletePoints = (
+      element: NonDeleted<ExcalidrawLinearElement>,
+      pointIndices: readonly number[],
+    ) => {
+      API.setElements([element]);
+      API.setSelectedElements([element]);
+      act(() => {
+        LinearElementEditor.deletePoints(
+          h.elements[0] as NonDeleted<ExcalidrawLinearElement>,
+          h.app,
+          pointIndices,
+        );
+      });
+
+      return h.elements[0] as NonDeleted<ExcalidrawLinearElement>;
+    };
+
+    const expectAnchoredOn = (
+      element: NonDeleted<ExcalidrawLinearElement>,
+      indices: readonly number[],
+    ) => {
+      expect(splitIndices(element.splitPoints)).toEqual(indices);
+      expect(getSplitPoints(element)).toEqual(indices);
+      // the anchors have to live in the same (renormalised) coordinate space
+      // as the points they mark
+      element.splitPoints!.forEach(({ index, point }) => {
+        expect(point).toEqual(element.points[index]);
+      });
+    };
+
+    it("keeps the split on its point when the first point is deleted", () => {
+      // after the deletion the points are renormalised, which moves the old
+      // anchor of the split point (20, 0) onto another corner
+      const arrow = createArrow({
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(10, 10),
+          pointFrom<LocalPoint>(20, 0),
+          pointFrom<LocalPoint>(30, 10),
+          pointFrom<LocalPoint>(40, 0),
+        ],
+        splitPoints: [2],
+      });
+
+      const updated = deletePoints(arrow, [0]);
+
+      expect(updated.points).toEqual([
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(10, -10),
+        pointFrom<LocalPoint>(20, 0),
+        pointFrom<LocalPoint>(30, -10),
+      ]);
+      expectAnchoredOn(updated, [1]);
+    });
+
+    it("keeps the split on its point when a polygon's end point is deleted", () => {
+      // deleting the end point closes the polygon on the new last point and
+      // renormalises the points around it
+      const line = createLine({
+        polygon: true,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(30, 10),
+          pointFrom<LocalPoint>(20, 0),
+          pointFrom<LocalPoint>(10, 10),
+          pointFrom<LocalPoint>(0, 0),
+        ],
+        splitPoints: [2],
+      });
+
+      const updated = deletePoints(line, [4]);
+
+      expect(updated.points).toEqual([
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(20, 0),
+        pointFrom<LocalPoint>(10, -10),
+        pointFrom<LocalPoint>(0, 0),
+      ]);
+      expectAnchoredOn(updated, [2]);
+    });
+  });
+
   describe("rotated elements", () => {
     beforeEach(async () => {
       unmountComponent();

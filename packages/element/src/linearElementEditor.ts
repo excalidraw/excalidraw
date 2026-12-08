@@ -67,6 +67,7 @@ import {
   shiftSplitPointsOnDelete,
   shiftSplitPointsOnDuplicate,
   shiftSplitPointsOnInsert,
+  splitPointsFromIndices,
 } from "./splitPoints";
 import { isArrowElement, isBindingElement, isElbowArrow } from "./typeChecks";
 
@@ -1707,7 +1708,17 @@ export class LinearElementEditor {
       normalizedPoints,
       offsetX,
       offsetY,
-      splitPoints !== undefined ? { splitPoints } : undefined,
+      splitPoints !== undefined
+        ? {
+            // the shifted anchors are still in the coordinate space of the
+            // points before normalization, so re-anchor the shifted indices
+            // on the normalized points
+            splitPoints: splitPointsFromIndices(
+              normalizedPoints,
+              splitPoints?.map(({ index }) => index) ?? [],
+            ),
+          }
+        : undefined,
     );
   }
 
