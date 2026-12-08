@@ -170,6 +170,7 @@
       "breakPolygon": "فك المضلع",
       "convertToPolygon": "تحويل إلى مضلع"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "قفل",
       "unlock": "فتح",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "الزاوية",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "الأشكال",
     "height": "الارتفاع",
     "scene": "المشهد",
