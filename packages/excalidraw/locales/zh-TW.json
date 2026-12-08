@@ -126,6 +126,7 @@
     "libraries": "瀏覽資料庫",
     "loadingScene": "場景讀取中…",
     "loadScene": "從檔案載入場景",
+    "arrange": "",
     "align": "對齊",
     "alignTop": "對齊頂部",
     "alignBottom": "對齊底部",
