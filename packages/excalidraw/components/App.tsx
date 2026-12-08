@@ -2381,6 +2381,7 @@ class App extends React.Component<AppProps, AppState> {
           ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
+        data-excalidraw-id={this.id}
         onDrop={this.isFileDropEnabled() ? this.handleAppOnDrop : undefined}
         tabIndex={0}
         onKeyDown={
@@ -3214,11 +3215,34 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /**
+   * In global mode, document listeners also receive key presses originating
+   * in sibling editors. Portal roots carry the same editor id as their owner,
+   * so dialogs and popovers are treated as part of that editor as well.
+   * Key presses outside every editor intentionally remain global.
+   */
+  private shouldIgnoreGlobalKeyboardEvent = (event: KeyboardEvent) => {
+    if (!this.props.handleKeyboardGlobally) {
+      return false;
+    }
+
+    const eventEditor = event.composedPath().find(
+      (target): target is HTMLElement =>
+        target instanceof this.ownerWindow.HTMLElement &&
+        target.hasAttribute("data-excalidraw-id"),
+    );
+
+    return !!eventEditor && eventEditor.dataset.excalidrawId !== this.id;
+  };
+
   // handles only the navigation keyboard: page-scroll keys and
   // `navigation`-flagged action shortcuts (canvas zoom & zoom-to-fit — see
   // `ActionManager.handleKeyDown` gates); the rest of the keyboard handling
   // stays disabled while non-interactive
   private handleNavigationModeKeyDown = (event: KeyboardEvent) => {
+    if (this.shouldIgnoreGlobalKeyboardEvent(event)) {
+      return;
+    }
     if (this.maybeHandlePageScrollKeyDown(event)) {
       // the editor consumes the input — the page must not scroll along
       event.preventDefault();
@@ -3257,6 +3281,9 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private preventBrowserZoomKeyDown = (event: KeyboardEvent) => {
+    if (this.shouldIgnoreGlobalKeyboardEvent(event)) {
+      return;
+    }
     if (
       event[KEYS.CTRL_OR_CMD] &&
       (event.code === CODES.EQUAL ||
@@ -5073,6 +5100,12 @@ class App extends React.Component<AppProps, AppState> {
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
       if (!this.isInteractionEnabled()) {
+        return;
+      }
+
+      const nativeEvent =
+        "nativeEvent" in event ? event.nativeEvent : event;
+      if (this.shouldIgnoreGlobalKeyboardEvent(nativeEvent)) {
         return;
       }
 
