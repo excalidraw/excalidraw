@@ -712,6 +712,8 @@
     "inputPlaceholder": "Start typing your diagram idea here... ({{shortcut}} for new line)",
     "inputPlaceholderWithMessages": "Continue refining your diagram...",
     "generating": "Generating...",
+    "send": "Send",
+    "stopGenerating": "Stop generating",
     "rateLimitRemaining": "{{count}} requests left today",
     "role": {
       "user": "You",
