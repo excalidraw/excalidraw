@@ -1012,6 +1012,33 @@ describe("restoreElements", () => {
     expect(restoredLine_1.y).toBe(lineElement_1.y + offsetY);
   });
 
+  it("should reset non-finite positions, sizes and angles", () => {
+    const rectangle: any = API.createElement({
+      type: "rectangle",
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+    });
+    rectangle.width = Infinity;
+    rectangle.y = NaN;
+    rectangle.angle = -Infinity;
+    const arrow: any = API.createElement({ type: "arrow" });
+    arrow.x = Infinity;
+
+    const [restoredRectangle, restoredArrow] = restore.restoreElements(
+      [rectangle, arrow],
+      null,
+    );
+
+    expect(restoredRectangle.x).toBe(10);
+    expect(restoredRectangle.y).toBe(0);
+    expect(restoredRectangle.width).toBe(0);
+    expect(restoredRectangle.height).toBe(50);
+    expect(restoredRectangle.angle).toBe(0);
+    expect(restoredArrow.x).toBe(0);
+  });
+
   it("should restore correctly with rectangle, ellipse and diamond elements", () => {
     const types = ["rectangle", "ellipse", "diamond"];
 
