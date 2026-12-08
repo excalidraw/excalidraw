@@ -170,6 +170,7 @@
       "breakPolygon": "Rozpojit mnohoúhelník",
       "convertToPolygon": "Převést na mnohoúhelník"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Uzamknout",
       "unlock": "Odemknout",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Úhel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Tvary",
     "height": "Výška",
     "scene": "Scéna",
