@@ -48,20 +48,48 @@ export const TTDDialog = (
 
 TTDDialog.WelcomeMessage = TTDWelcomeMessage;
 
+/** waits before each retry of a lazy chunk that failed to load */
+const CHUNK_LOAD_RETRY_DELAYS = [500, 1500];
+
+/**
+ * Re-runs `load` while it fails to load a lazy chunk (e.g. a network blip).
+ * Browsers no longer cache a failed dynamic import (Chrome 156+, Firefox,
+ * Safari), so a retry fetches the chunk again. Older browsers fail every
+ * retry straight away, and a chunk a deploy removed keeps failing: both end
+ * up asking for a reload. Offline, we fail right away instead and retry once
+ * the browser is back online.
+ */
+const retryChunkLoad = async <T,>(load: () => Promise<T>): Promise<T> => {
+  for (const delay of CHUNK_LOAD_RETRY_DELAYS) {
+    try {
+      return await load();
+    } catch (error) {
+      if (!isModuleLoadError(error) || !navigator.onLine) {
+        throw error;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return load();
+};
+
 const loadMermaidToExcalidrawLib = (
   onChunkLoadError: (api: MermaidToExcalidrawLibProps["api"]) => void,
 ): MermaidToExcalidrawLibProps["api"] => {
-  const api: MermaidToExcalidrawLibProps["api"] = import(
-    "@excalidraw/mermaid-to-excalidraw"
+  const api: MermaidToExcalidrawLibProps["api"] = retryChunkLoad(
+    () => import("@excalidraw/mermaid-to-excalidraw"),
   ).then((lib) => ({
     // Pele lazy-loads a chunk per diagram type, which can fail to load
-    // (e.g. offline) even though the lib itself loaded fine
+    // (e.g. offline) even though the lib itself loaded fine. Both the lib and
+    // Pele import such a chunk again on each call, so the parse is retried
     parseMermaidToExcalidraw: async (
       definition,
       config = MERMAID_TO_EXCALIDRAW_CONFIG,
     ) => {
       try {
-        return await lib.parseMermaidToExcalidraw(definition, config);
+        return await retryChunkLoad(() =>
+          lib.parseMermaidToExcalidraw(definition, config),
+        );
       } catch (error) {
         if (isModuleLoadError(error)) {
           onChunkLoadError(api);
@@ -106,7 +134,8 @@ const TTDDialogBase = withInternalFallback(
         api: loadMermaidToExcalidrawLib((api) => setLoadError(api)),
       }));
 
-    // `api` (or one of the chunks it lazy-loads) failed to load
+    // `api` (or one of the chunks it lazy-loads) failed to load, after the
+    // retries if online
     const setLoadError = useCallback(
       (api: MermaidToExcalidrawLibProps["api"]) => {
         const reloadRequired = navigator.onLine;
