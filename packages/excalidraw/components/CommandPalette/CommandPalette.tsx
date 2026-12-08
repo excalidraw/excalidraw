@@ -35,6 +35,7 @@ import {
   useApp,
   useAppProps,
   useExcalidrawActionManager,
+  useExcalidrawContainer,
   useExcalidrawSetAppState,
 } from "../App.context";
 import { Dialog } from "../Dialog";
@@ -220,6 +221,7 @@ function CommandPaletteInner({
   customCommandPaletteItems,
 }: CommandPaletteProps) {
   const app = useApp();
+  const { id: editorId } = useExcalidrawContainer();
   const uiAppState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
   const appProps = useAppProps();
@@ -456,7 +458,10 @@ function CommandPaletteInner({
           keywords: ["delete", "destroy"],
           viewMode: false,
           perform: () => {
-            editorJotaiStore.set(activeConfirmDialogAtom, "clearCanvas");
+            editorJotaiStore.set(activeConfirmDialogAtom, {
+              type: "clearCanvas",
+              editorId: editorId!,
+            });
           },
         },
         {
@@ -682,7 +687,7 @@ function CommandPaletteInner({
 
       setAllCommands(allCommands);
     }
-  }, [stableDeps, app, actionManager, setAllCommands, setAppState]);
+  }, [stableDeps, app, actionManager, setAllCommands, setAppState, editorId]);
 
   const [commandSearch, setCommandSearch] = useState("");
   const lastCommandSearchRef = useRef(commandSearch);
