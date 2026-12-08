@@ -217,6 +217,24 @@ describe("stats for a generic element", () => {
     });
   });
 
+  it("should give every property input an accessible name", () => {
+    const expectedNames: Record<string, string> = {
+      X: t("stats.xPosition"),
+      Y: t("stats.yPosition"),
+      W: t("stats.width"),
+      H: t("stats.height"),
+      A: t("stats.angle"),
+    };
+
+    Object.entries(expectedNames).forEach(([label, name]) => {
+      const input = UI.queryStatsProperty(label)?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+      expect(input).not.toBeNull();
+      expect(input.getAttribute("aria-label")).toBe(name);
+    });
+  });
+
   it("should be able to edit all properties for a general element", () => {
     const rectangle = h.elements[0];
     const initialX = rectangle.x;
@@ -753,6 +771,7 @@ describe("stats for a non-generic element", () => {
       ".drag-input",
     ) as HTMLInputElement;
     expect(input).toBeDefined();
+    expect(input.getAttribute("aria-label")).toBe(t("labels.fontSize"));
     expect(input.value).toBe(text.fontSize.toString());
     UI.updateInput(input, "36");
     expect(text.fontSize).toBe(36);
