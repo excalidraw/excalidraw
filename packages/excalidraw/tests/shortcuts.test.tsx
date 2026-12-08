@@ -65,8 +65,11 @@ describe("shortcuts", () => {
     const [editorAContainer] = container.querySelectorAll<HTMLDivElement>(
       ".excalidraw-container",
     );
+    const editorARoot = editorAContainer.querySelector(
+      "[data-excalidraw-id]",
+    )!;
 
-    fireEvent.keyDown(editorAContainer, {
+    fireEvent.keyDown(editorARoot, {
       key: KEYS.DELETE,
       ctrlKey: true,
     });
