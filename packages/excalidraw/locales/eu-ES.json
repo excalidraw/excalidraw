@@ -170,6 +170,7 @@
       "breakPolygon": "Ireki poligonoa",
       "convertToPolygon": "Bihurtu poligono"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Blokeatu",
       "unlock": "Desblokeatu",
@@ -570,6 +571,10 @@
   },
   "stats": {
     "angle": "Angelua",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formak",
     "height": "Altuera",
     "scene": "Eszena",
