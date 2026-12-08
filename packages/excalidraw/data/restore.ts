@@ -1005,6 +1005,8 @@ export const restoreElements = <T extends ExcalidrawElement>(
         refreshDimensions?: boolean;
         repairBindings?: boolean;
         deleteInvisibleElements?: boolean;
+        /** keep `version` / `versionNonce` when fixing invalid indices */
+        preserveVersions?: boolean;
       }
     | undefined,
 ): CombineBrandsIfNeeded<T, OrderedExcalidrawElement> => {
@@ -1060,6 +1062,7 @@ export const restoreElements = <T extends ExcalidrawElement>(
 
       return elements;
     }, [] as ExcalidrawElement[]),
+    { preserveVersions: opts?.preserveVersions },
   );
 
   if (!opts?.repairBindings) {
@@ -1434,7 +1437,9 @@ export const restoreAppState = (
 
 const restoreLibraryItem = (libraryItem: LibraryItem): LibraryItem | null => {
   const elements = getNonDeletedElements(
-    restoreElements(libraryItem.elements, null),
+    // keep versions stable, so that importing the same library again is
+    // recognized as a duplicate (`mergeLibraryItems` compares `versionNonce`)
+    restoreElements(libraryItem.elements, null, { preserveVersions: true }),
   );
   return elements.length ? { ...libraryItem, elements } : null;
 };
