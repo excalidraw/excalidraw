@@ -1316,6 +1316,17 @@ export class AppSelectionTool {
     pointerDownState: PointerDownState,
     elementsMap: NonDeletedSceneElementsMap,
   ): boolean => {
+    // a touch long-press opened the context menu for the current selection
+    // and the finger then lifted without dragging: that is not a click, so
+    // keep the selection the menu acts on
+    if (
+      pointerDownState.longPress.openedContextMenu &&
+      !pointerDownState.drag.hasOccurred &&
+      !pointerDownState.boxSelection.hasOccurred
+    ) {
+      return false;
+    }
+
     const hitElement = pointerDownState.hit.element;
 
     // alt-click: select the element below the selected one
