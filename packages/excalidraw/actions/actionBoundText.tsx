@@ -57,11 +57,7 @@ import type { Radians } from "@excalidraw/math";
 import { getDefaultAppState } from "../appState";
 import { getSelectionStateForElements } from "../components/App.selection";
 
-import {
-  bindTextIcon,
-  unbindTextIcon,
-  wrapTextInContainerIcon,
-} from "../components/icons";
+import { textInContainerIcon, unbindTextIcon } from "../components/icons";
 
 import { register } from "./register";
 
@@ -149,38 +145,40 @@ export const actionUnbindText = register({
   },
 });
 
+/** whether the selection is a text and a (label-less) container to bind it to */
+const canBindSelectedText = (appState: AppState, app: AppClassProperties) => {
+  const selectedElements = app.scene.getSelectedElements(appState);
+
+  if (selectedElements.length === 2) {
+    const textElement =
+      isTextElement(selectedElements[0]) || isTextElement(selectedElements[1]);
+
+    let bindingContainer;
+    if (isTextBindableContainer(selectedElements[0])) {
+      bindingContainer = selectedElements[0];
+    } else if (isTextBindableContainer(selectedElements[1])) {
+      bindingContainer = selectedElements[1];
+    }
+    if (
+      textElement &&
+      bindingContainer &&
+      getBoundTextElement(
+        bindingContainer,
+        app.scene.getNonDeletedElementsMap(),
+      ) === null
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const actionBindText = register({
   name: "bindText",
   label: "labels.bindText",
-  icon: bindTextIcon,
+  icon: textInContainerIcon,
   trackEvent: { category: "element" },
-  predicate: (elements, appState, _, app) => {
-    const selectedElements = app.scene.getSelectedElements(appState);
-
-    if (selectedElements.length === 2) {
-      const textElement =
-        isTextElement(selectedElements[0]) ||
-        isTextElement(selectedElements[1]);
-
-      let bindingContainer;
-      if (isTextBindableContainer(selectedElements[0])) {
-        bindingContainer = selectedElements[0];
-      } else if (isTextBindableContainer(selectedElements[1])) {
-        bindingContainer = selectedElements[1];
-      }
-      if (
-        textElement &&
-        bindingContainer &&
-        getBoundTextElement(
-          bindingContainer,
-          app.scene.getNonDeletedElementsMap(),
-        ) === null
-      ) {
-        return true;
-      }
-    }
-    return false;
-  },
+  predicate: (elements, appState, _, app) => canBindSelectedText(appState, app),
   perform: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
 
@@ -322,14 +320,19 @@ export const pushContainerBelowText = (
 export const actionWrapTextInContainer = register({
   name: "wrapTextInContainer",
   label: "labels.createContainerFromText",
-  icon: wrapTextInContainerIcon,
+  icon: textInContainerIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
     const someTextElements = selectedElements.some(
       (el) => isTextElement(el) && !isBoundToContainer(el),
     );
-    return selectedElements.length > 0 && someTextElements;
+    return (
+      selectedElements.length > 0 &&
+      someTextElements &&
+      // the selected container is the one to put the text in
+      !canBindSelectedText(appState, app)
+    );
   },
   perform: (elements, appState, _, app) =>
     wrapTextsInContainers(

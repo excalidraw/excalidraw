@@ -2659,33 +2659,22 @@ export const midpointSnappingIcon = createIcon(
   tablerIconProps,
 );
 
-// tabler-icons: paperclip
-export const bindTextIcon = createIcon(
-  <g strokeWidth="1.5">
-    <path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5" />
-  </g>,
-  tablerIconProps,
-);
-
-// tabler-icons: unlink
-export const unbindTextIcon = createIcon(
-  <g strokeWidth="1.5">
-    <path d="M17 22v-2" />
-    <path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464" />
-    <path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463" />
-    <path d="M20 17h2" />
-    <path d="M2 7h2" />
-    <path d="M7 2v2" />
-  </g>,
-  tablerIconProps,
-);
-
 // tabler-icons: square-letter-t
-export const wrapTextInContainerIcon = createIcon(
+export const textInContainerIcon = createIcon(
   <g strokeWidth="1.5">
     <path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14" />
     <path d="M10 8h4" />
     <path d="M12 8v8" />
+  </g>,
+  tablerIconProps,
+);
+
+// textInContainerIcon with the text moved out of the container
+export const unbindTextIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 0 -2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2" />
+    <path d="M15 15h6" />
+    <path d="M18 15v6" />
   </g>,
   tablerIconProps,
 );
