@@ -572,9 +572,9 @@
   "stats": {
     "angle": "Unghi",
     "arcSweep": "",
-    "arcStart": "",
-    "arcShowInDegrees": "",
-    "arcShowInPercent": "",
+    "arcStart": "Pornire",
+    "arcShowInDegrees": "{{property}} (dă clic pentru grade)",
+    "arcShowInPercent": "{{property}} (dă clic pentru procente)",
     "shapes": "Forme",
     "height": "Înălțime",
     "scene": "Scenă",
