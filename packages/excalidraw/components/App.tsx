@@ -3989,6 +3989,19 @@ class App extends React.Component<AppProps, AppState> {
       ),
     );
 
+    // the offsets convert pointer to scene coordinates in every mode, and the
+    // page scrolls over the editor the most while it's non-interactive
+    if (this.props.detectScroll) {
+      this.onRemoveEventListenersEmitter.once(
+        addEventListener(
+          getNearestScrollableContainer(this.excalidrawContainerRef.current!),
+          EVENT.SCROLL,
+          this.onScroll,
+          { passive: false },
+        ),
+      );
+    }
+
     if (!this.isInteractionEnabled()) {
       // NOTE by not attaching the wheel/touch/gesture listeners below (which
       // preventDefault), the browser default behavior — such as scrolling the
@@ -4180,17 +4193,6 @@ class App extends React.Component<AppProps, AppState> {
         { passive: false },
       ),
     );
-
-    if (this.props.detectScroll) {
-      this.onRemoveEventListenersEmitter.once(
-        addEventListener(
-          getNearestScrollableContainer(this.excalidrawContainerRef.current!),
-          EVENT.SCROLL,
-          this.onScroll,
-          { passive: false },
-        ),
-      );
-    }
   }
 
   getSnapshotBeforeUpdate(prevProps: AppProps, prevState: AppState) {
