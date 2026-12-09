@@ -226,14 +226,17 @@ export const hitElementItself = ({
 
   const result = hitElement || hitFrameName;
 
-  // Cache end result
-  cachedPoint = point;
-  cachedElement = new WeakRef(element);
-  cachedArc = element.type === "ellipse" ? element.arc : undefined;
-  cachedThreshold = threshold;
-  cachedOverrideShouldTestInside = overrideShouldTestInside;
-  cachedFrameNameBound = frameNameBound;
-  cachedHit = result;
+  // Cache end result (skipped for container-bound labels, whose cache entry
+  // is never read above and would otherwise evict a sibling element's entry)
+  if (!isBoundToContainer(element)) {
+    cachedPoint = point;
+    cachedElement = new WeakRef(element);
+    cachedArc = element.type === "ellipse" ? element.arc : undefined;
+    cachedThreshold = threshold;
+    cachedOverrideShouldTestInside = overrideShouldTestInside;
+    cachedFrameNameBound = frameNameBound;
+    cachedHit = result;
+  }
 
   return result;
 };
@@ -272,25 +275,32 @@ export const hitElementBoundingBoxOnly = (
 ) =>
   !hitElementItself(hitArgs) &&
   // bound text is considered part of the element (even if it's outside the bounding box)
-  !hitElementBoundText(hitArgs.point, hitArgs.element, elementsMap) &&
+  !hitElementBoundText(
+    hitArgs.point,
+    hitArgs.element,
+    elementsMap,
+    hitArgs.threshold,
+  ) &&
   hitElementBoundingBox(hitArgs.point, hitArgs.element, elementsMap);
 
 export const hitElementBoundText = (
   point: GlobalPoint,
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
+  threshold = 0,
 ): boolean => {
   const boundTextElementCandidate = getBoundTextElement(element, elementsMap);
 
   if (!boundTextElementCandidate) {
     return false;
   }
-  const boundTextElement = getTextElementWithAccuratePosition(
-    boundTextElementCandidate,
-    elementsMap,
-  );
 
-  return isPointInElement(point, boundTextElement, elementsMap);
+  return hitElementItself({
+    point,
+    element: boundTextElementCandidate,
+    threshold,
+    elementsMap,
+  });
 };
 
 // Frame children are clipped to their enclosing frame, so a point outside
