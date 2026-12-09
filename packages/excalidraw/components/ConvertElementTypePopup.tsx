@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 
 import {
   bumpVersion,
@@ -227,50 +227,7 @@ const Panel = ({
         )
       : false;
 
-  const [panelPosition, setPanelPosition] = useState({ x: 0, y: 0 });
-  const positionRef = useRef("");
   const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const elements = [...genericElements, ...linearElements].sort((a, b) =>
-      a.id.localeCompare(b.id),
-    );
-    const newPositionRef = `
-      ${app.state.scrollX}${app.state.scrollY}${app.state.offsetTop}${
-      app.state.offsetLeft
-    }${app.state.zoom.value}${elements.map((el) => el.id).join(",")}`;
-
-    if (newPositionRef === positionRef.current) {
-      return;
-    }
-
-    positionRef.current = newPositionRef;
-
-    let bottomLeft;
-
-    if (elements.length === 1) {
-      const [x1, , , y2, cx, cy] = getElementAbsoluteCoords(
-        elements[0],
-        app.scene.getNonDeletedElementsMap(),
-      );
-      bottomLeft = pointRotateRads(
-        pointFrom(x1, y2),
-        pointFrom(cx, cy),
-        elements[0].angle,
-      );
-    } else {
-      const { minX, maxY } = getCommonBoundingBox(elements);
-      bottomLeft = pointFrom(minX, maxY);
-    }
-
-    const { x, y } = sceneCoordsToViewportCoords(
-      { sceneX: bottomLeft[0], sceneY: bottomLeft[1] },
-      app.state,
-    );
-
-    setPanelPosition({ x, y });
-  }, [genericElements, linearElements, app.scene, app.state]);
-
   useEffect(() => {
     for (const linearElement of linearElements) {
       const cacheKey = toCacheKey(
@@ -314,6 +271,33 @@ const Panel = ({
           ["ellipse", EllipseIcon],
         ]
       : [];
+
+  const convertibleElements = [...genericElements, ...linearElements];
+  if (convertibleElements.length === 0) {
+    return null;
+  }
+
+  let bottomLeft;
+
+  if (convertibleElements.length === 1) {
+    const [x1, , , y2, cx, cy] = getElementAbsoluteCoords(
+      convertibleElements[0],
+      app.scene.getNonDeletedElementsMap(),
+    );
+    bottomLeft = pointRotateRads(
+      pointFrom(x1, y2),
+      pointFrom(cx, cy),
+      convertibleElements[0].angle,
+    );
+  } else {
+    const { minX, maxY } = getCommonBoundingBox(convertibleElements);
+    bottomLeft = pointFrom(minX, maxY);
+  }
+
+  const panelPosition = sceneCoordsToViewportCoords(
+    { sceneX: bottomLeft[0], sceneY: bottomLeft[1] },
+    app.state,
+  );
 
   return (
     <div
