@@ -1018,6 +1018,33 @@ describe("interaction={{ enabled: { links } }}", () => {
     expect(h.state.selectedElementIds).toEqual({});
   });
 
+  it("{enabled: {navigation, interactiveContent}}: tapping a linked element opens the link", async () => {
+    await render(
+      <Excalidraw
+        interaction={{
+          enabled: { navigation: true, interactiveContent: true },
+        }}
+        onLinkOpen={onLinkOpen}
+      />,
+    );
+    const linkedRect = addRect("https://excalidraw.com");
+
+    // a tap has no hover: no pointermove precedes the pointerdown
+    const touch = new Pointer("touch");
+    touch.clientX = 80;
+    touch.clientY = 65;
+    touch.down();
+    touch.up();
+
+    expect(onLinkOpenSpy).toHaveBeenCalledTimes(1);
+    expect(onLinkOpenSpy.mock.calls[0][0]).toMatchObject({
+      id: linkedRect.id,
+      link: "https://excalidraw.com",
+    });
+    // touch is detected while non-interactive too
+    expect(h.app.editorInterface.isTouchScreen).toBe(true);
+  });
+
   it("{enabled: {links: true}}: clicking an element without a link does nothing", async () => {
     await render(
       <Excalidraw

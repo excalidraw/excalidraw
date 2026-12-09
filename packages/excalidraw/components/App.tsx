@@ -2338,6 +2338,7 @@ class App extends React.Component<AppProps, AppState> {
           ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
+        onPointerDownCapture={this.detectTouchScreen}
         onDrop={this.isFileDropEnabled() ? this.handleAppOnDrop : undefined}
         tabIndex={0}
         onKeyDown={
@@ -3642,6 +3643,24 @@ class App extends React.Component<AppProps, AppState> {
       this.props.UIOptions.getFormFactor?.(editorWidth, editorHeight) ??
       getFormFactor(editorWidth, editorHeight)
     );
+  };
+
+  /**
+   * Latches `editorInterface.isTouchScreen` on the first touch/pen press
+   * anywhere in the editor (canvas or UI, interactive or not), ahead of the
+   * press' own handlers.
+   */
+  private detectTouchScreen = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (
+      !this.editorInterface.isTouchScreen &&
+      (event.pointerType === "touch" || event.pointerType === "pen")
+    ) {
+      this.editorInterface = updateObject(this.editorInterface, {
+        isTouchScreen: true,
+      });
+      // `editorInterface` reaches the UI through context
+      this.triggerRender();
+    }
   };
 
   public refreshEditorInterface = () => {
@@ -7617,15 +7636,6 @@ class App extends React.Component<AppProps, AppState> {
           penDetected: true,
           currentItemStrokeVariability: "variable",
         };
-      });
-    }
-
-    if (
-      !this.editorInterface.isTouchScreen &&
-      ["pen", "touch"].includes(event.pointerType)
-    ) {
-      this.editorInterface = updateObject(this.editorInterface, {
-        isTouchScreen: true,
       });
     }
 
