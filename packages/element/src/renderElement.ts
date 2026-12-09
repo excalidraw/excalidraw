@@ -348,13 +348,22 @@ const getPlaceholderImg = (src: string, env: RenderEnvironment) => {
   return img;
 };
 
+/**
+ * The fill behind an image that isn't loaded, already the theme's color (not
+ * passed through the dark mode filter).
+ */
+export const IMAGE_PLACEHOLDER_COLOR = {
+  [THEME.LIGHT]: "#E7E7E7",
+  [THEME.DARK]: "#2E2E2E",
+} as const;
+
 const drawImagePlaceholder = (
   element: ExcalidrawImageElement,
   context: CanvasRenderingContext2D,
   theme: StaticCanvasRenderConfig["theme"],
   env: RenderEnvironment,
 ) => {
-  context.fillStyle = theme === THEME.DARK ? "#2E2E2E" : "#E7E7E7";
+  context.fillStyle = IMAGE_PLACEHOLDER_COLOR[theme];
   context.fillRect(0, 0, element.width, element.height);
 
   const imageMinWidthOrHeight = Math.min(element.width, element.height);
