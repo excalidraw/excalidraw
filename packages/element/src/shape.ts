@@ -1322,7 +1322,12 @@ const getVariableWidthFreedrawOutline = (
     ? element.points
     : element.points.length
     ? element.points.map(
-        ([x, y], i) => [x, y, element.pressures[i]] as [number, number, number],
+        // PointerEvent.pressure is specified in [0, 1], but some pen
+        // digitizers report more (seen up to ~5.4). The easing below turns
+        // pressure above ~2.9 into a zero or negative width, so the stroke
+        // vanishes. Clamp so out-of-range input draws at full pressure.
+        ([x, y], i) =>
+          [x, y, Math.min(1, element.pressures[i])] as [number, number, number],
       )
     : [[0, 0, 0.5]];
 
