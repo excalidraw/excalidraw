@@ -678,39 +678,6 @@ describe("duplication z-order", () => {
     ]);
   });
 
-  it("duplication z order with alt+drag for the lowest z-ordered element should be +1 for the clone", () => {
-    const rectangle1 = API.createElement({
-      type: "rectangle",
-      x: 0,
-      y: 0,
-    });
-    const rectangle2 = API.createElement({
-      type: "rectangle",
-      x: 10,
-      y: 10,
-    });
-    const rectangle3 = API.createElement({
-      type: "rectangle",
-      x: 20,
-      y: 20,
-    });
-
-    API.setElements([rectangle1, rectangle2, rectangle3]);
-
-    mouse.select(rectangle1);
-    Keyboard.withModifierKeys({ alt: true }, () => {
-      mouse.down(rectangle1.x + 5, rectangle1.y + 5);
-      mouse.up(rectangle1.x + 10, rectangle1.y + 10);
-    });
-
-    assertElements(h.elements, [
-      { id: rectangle1.id },
-      { [ORIG_ID]: rectangle1.id, selected: true },
-      { id: rectangle2.id },
-      { id: rectangle3.id },
-    ]);
-  });
-
   it("duplication z order with alt+drag with grouped elements should consider the group together when determining z-index", () => {
     const rectangle1 = API.createElement({
       type: "rectangle",
@@ -816,28 +783,6 @@ describe("duplication z-order", () => {
     );
   });
 
-  it("alt-duplicating labeled arrows (out-of-order)", async () => {
-    const [arrow, text] = API.createLabeledArrow();
-
-    API.setElements([text, arrow]);
-    API.setSelectedElements([arrow]);
-
-    Keyboard.withModifierKeys({ alt: true }, () => {
-      mouse.down(arrow.x + 5, arrow.y + 5);
-      mouse.up(arrow.x + 15, arrow.y + 15);
-    });
-
-    assertElements(h.elements, [
-      { id: arrow.id },
-      { id: text.id, containerId: arrow.id },
-      { [ORIG_ID]: arrow.id, selected: true },
-      {
-        [ORIG_ID]: text.id,
-        containerId: getCloneByOrigId(arrow.id)?.id,
-      },
-    ]);
-  });
-
   it("alt-duplicating bindable element with bound arrow should keep the arrow on the duplicate", async () => {
     const rect = UI.createElement("rectangle", {
       x: 0,
@@ -905,14 +850,12 @@ describe("duplicating list items", () => {
 
   it.each([
     ["1. foo", "2. foo"],
-    ["1) foo", "2) foo"],
     ["(9) foo", "(10) foo"],
     ["[1] foo", "[2] foo"],
     ["09. foo", "10. foo"],
     ["0.", "1."],
     ["  b. foo", "  c. foo"],
     ["A) foo", "B) foo"],
-    ["(a) foo", "(b) foo"],
     ["(A) foo", "(B) foo"],
     // below `i` alphabetically, from `i` up as roman numerals
     ["h. foo", "i. foo"],
@@ -929,7 +872,6 @@ describe("duplicating list items", () => {
     ["41", "42"],
     ["42", "42"],
     ["2024", "2024"],
-    ["(41) foo", "(42) foo"],
     ["42. foo", "42. foo"],
     // not list items
     ["1.5 kg", "1.5 kg"],

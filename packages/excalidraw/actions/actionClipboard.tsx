@@ -13,7 +13,14 @@ import {
   probablySupportsClipboardWriteText,
   readSystemClipboard,
 } from "../clipboard";
-import { DuplicateIcon, cutIcon, pngIcon, svgIcon } from "../components/icons";
+import {
+  DuplicateIcon,
+  copyIcon,
+  cutIcon,
+  pngIcon,
+  svgIcon,
+  pasteIcon,
+} from "../components/icons";
 import { exportCanvas, prepareElementsForExport } from "../data/index";
 import { t } from "../i18n";
 
@@ -55,6 +62,7 @@ export const actionCopy = register<ClipboardEvent | null>({
 export const actionPaste = register({
   name: "paste",
   label: "labels.paste",
+  icon: pasteIcon,
   trackEvent: { category: "element" },
   perform: async (elements, appState, data, app) => {
     let types;
@@ -262,6 +270,7 @@ export const actionCopyAsPng = register({
 export const copyText = register({
   name: "copyText",
   label: "labels.copyText",
+  icon: copyIcon,
   trackEvent: { category: "element" },
   perform: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements({

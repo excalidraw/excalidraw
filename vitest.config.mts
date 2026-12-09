@@ -1,6 +1,7 @@
 import path from "path";
+import { fileURLToPath } from "url";
 
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -10,12 +11,16 @@ export default defineConfig({
   },
   //@ts-ignore
   test: {
+    // git worktrees created inside this checkout have their own test runs
+    exclude: [...configDefaults.exclude, "worktree-*/**"],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
     // we need to run them in parallel
     sequence: {
       hooks: "parallel",
     },
-    setupFiles: ["./setupTests.ts"],
+    // absolute: vitest resolves a relative path next to the root dir, so a
+    // worktree nested in another checkout would load that one's setupTests.ts
+    setupFiles: [fileURLToPath(new URL("./setupTests.ts", import.meta.url))],
     globals: true,
     environment: "jsdom",
     // don't list skipped tests in the failure tree — keeps output readable

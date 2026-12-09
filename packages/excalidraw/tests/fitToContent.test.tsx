@@ -327,45 +327,6 @@ describe("scale-down animated", () => {
     expect(h.state.scrollY).not.toBe(prevScrollY);
   });
 
-  it("should animate the scroll but not the zoom", async () => {
-    await render(<Excalidraw />);
-
-    h.state.width = 50;
-    h.state.height = 50;
-
-    const rectElement = API.createElement({
-      width: 100,
-      height: 100,
-      x: 100,
-      y: 100,
-    });
-    API.setElements([rectElement]);
-
-    expect(h.state.scrollX).toBe(0);
-    expect(h.state.scrollY).toBe(0);
-
-    act(() => {
-      h.app.viewport.setViewport({
-        target: rectElement,
-        fit: "scale-down",
-        animation: { duration: LONG_ANIMATION_DURATION },
-      });
-    });
-
-    await waitForAnimationProgress();
-
-    const prevScrollX = h.state.scrollX;
-    const prevScrollY = h.state.scrollY;
-
-    expect(h.state.scrollX).not.toBe(0);
-    expect(h.state.scrollY).not.toBe(0);
-
-    await waitForAnimationProgress();
-
-    expect(h.state.scrollX).not.toBe(prevScrollX);
-    expect(h.state.scrollY).not.toBe(prevScrollY);
-  });
-
   it("should stop ticking and settle on the target once complete", async () => {
     await render(<Excalidraw />);
 

@@ -179,69 +179,209 @@ export function ellipseWithParams(
   };
 }
 
-export function arc(
+export interface EllipseArcResult {
+  /** the points of the arc, from its start to its end */
+  estimatedPoints: Point[];
+  opset: OpSet;
+  ellipseParams: EllipseParams;
+}
+
+// Each part of an ellipse arc draws its random numbers from its own stream,
+// so that changing the sweep extends the shape rather than re-rolling it.
+const ARC_STREAM = { stroke: 0, overlayStroke: 1, edges: 2, fill: 3 };
+
+/**
+ * The outline of a wedge of an ellipse: the arc starting at `start` and
+ * running over `sweep` (clockwise on screen, 0 = 3 o'clock), and the two
+ * lines joining its ends to the centre. Angles are the ellipse's parametric
+ * ones (as in `CanvasRenderingContext2D.ellipse`), in radians.
+ *
+ * The arc is sampled as densely as `ellipse()` samples the whole ellipse and
+ * roughened the same way, but unlike it starts and ends exactly where asked
+ * (the start only with `preserveVertices`), so that it meets the two lines.
+ */
+export function ellipseArc(
   x: number,
   y: number,
   width: number,
   height: number,
   start: number,
-  stop: number,
-  closed: boolean,
-  roughClosure: boolean,
+  sweep: number,
+  o: ResolvedOptions,
+): EllipseArcResult {
+  [start, sweep] = normalizeArc(start, sweep);
+
+  const stroke = withStream(o, ARC_STREAM.stroke);
+  const ellipseParams = generateEllipseParams(width, height, stroke);
+  const { rx, ry } = ellipseParams;
+
+  const { ops, points } = _ellipseArc(
+    x,
+    y,
+    ellipseParams,
+    start,
+    sweep,
+    1,
+    stroke,
+  );
+
+  if (!o.disableMultiStroke && o.roughness !== 0) {
+    const overlay = withStream(o, ARC_STREAM.overlayStroke);
+    ops.push(
+      ..._ellipseArc(x, y, ellipseParams, start, sweep, 1.5, overlay).ops,
+    );
+  }
+
+  const edges = withStream(o, ARC_STREAM.edges);
+  // identical strokes on top of each other only make the line heavier
+  edges.disableMultiStroke = o.disableMultiStroke || o.roughness === 0;
+  const end = start + sweep;
+  ops.push(
+    ..._doubleLine(
+      x,
+      y,
+      x + rx * Math.cos(start),
+      y + ry * Math.sin(start),
+      edges,
+    ),
+    ..._doubleLine(x + rx * Math.cos(end), y + ry * Math.sin(end), x, y, edges),
+  );
+
+  return {
+    estimatedPoints: points,
+    opset: { type: "path", ops },
+    ellipseParams,
+  };
+}
+
+/** the fill of the wedge `ellipseArc()` outlines */
+export function ellipseArcFill(
+  x: number,
+  y: number,
+  start: number,
+  sweep: number,
+  arc: EllipseArcResult,
   o: ResolvedOptions,
 ): OpSet {
-  const cx = x;
-  const cy = y;
-  let rx = Math.abs(width / 2);
-  let ry = Math.abs(height / 2);
-  rx += _offsetOpt(rx * 0.01, o);
-  ry += _offsetOpt(ry * 0.01, o);
-  let strt = start;
-  let stp = stop;
-  while (strt < 0) {
-    strt += Math.PI * 2;
-    stp += Math.PI * 2;
+  const fill = withStream(o, ARC_STREAM.fill);
+
+  if (o.fillStyle === "solid") {
+    [start, sweep] = normalizeArc(start, sweep);
+    // as for the ellipse, the fill gets a roughened shape of its own
+    const { ops } = _ellipseArc(x, y, arc.ellipseParams, start, sweep, 1, fill);
+    return { type: "fillPath", ops: [...ops, { op: "lineTo", data: [x, y] }] };
   }
-  if (stp - strt > Math.PI * 2) {
-    strt = 0;
-    stp = Math.PI * 2;
+  return patternFillPolygons([[...arc.estimatedPoints, [x, y]]], fill);
+}
+
+/** a sweep running backwards is turned around; one past a full turn is cut */
+function normalizeArc(start: number, sweep: number): [number, number] {
+  if (sweep < 0) {
+    start += sweep;
+    sweep = -sweep;
   }
-  const ellipseInc = (Math.PI * 2) / o.curveStepCount;
-  const arcInc = Math.min(ellipseInc / 2, (stp - strt) / 2);
-  const ops = _arc(arcInc, cx, cy, rx, ry, strt, stp, 1, o);
-  if (!o.disableMultiStroke) {
-    const o2 = _arc(arcInc, cx, cy, rx, ry, strt, stp, 1.5, o);
-    ops.push(...o2);
+  return [start, Math.min(sweep, Math.PI * 2)];
+}
+
+/**
+ * The options with a random number stream of their own, derived from the
+ * seed. (Seeds next to each other start their streams almost in step, hence
+ * the mixing.)
+ */
+function withStream(o: ResolvedOptions, stream: number): ResolvedOptions {
+  let seed = o.seed;
+  if (seed) {
+    seed = Math.imul(seed ^ Math.imul(stream + 1, 0x9e3779b1), 0x85ebca6b);
+    // odd, as the generator loses its low bits to an even seed
+    seed = ((seed ^ (seed >>> 15)) >>> 1) | 1;
   }
-  if (closed) {
-    if (roughClosure) {
-      ops.push(
-        ..._doubleLine(
-          cx,
-          cy,
-          cx + rx * Math.cos(strt),
-          cy + ry * Math.sin(strt),
-          o,
-        ),
-        ..._doubleLine(
-          cx,
-          cy,
-          cx + rx * Math.cos(stp),
-          cy + ry * Math.sin(stp),
-          o,
-        ),
-      );
-    } else {
-      ops.push(
-        { op: "lineTo", data: [cx, cy] },
-        {
-          op: "lineTo",
-          data: [cx + rx * Math.cos(strt), cy + ry * Math.sin(strt)],
-        },
-      );
-    }
+  return { ...o, seed, randomizer: new Random(seed || 0) };
+}
+
+/**
+ * An arc of an ellipse as a curve, and the points on it the curve runs
+ * through (its two ends among them).
+ *
+ * The points are a step apart, counted from the start, and go on beyond the
+ * end, where the curve through them is cut. A longer sweep then draws more of
+ * what is the same curve: nothing of it moves, however little the sweep grows
+ * by, and however short the arc, it's a piece of a curve of a usual length.
+ */
+function _ellipseArc(
+  cx: number,
+  cy: number,
+  { rx, ry, increment }: EllipseParams,
+  start: number,
+  sweep: number,
+  offset: number,
+  o: ResolvedOptions,
+): { ops: Op[]; points: Point[] } {
+  // as `_computeEllipsePoints()` steps around the whole ellipse
+  const step = o.roughness === 0 ? increment / 4 : increment;
+  // the whole steps the arc takes, and how much of another one
+  let steps = Math.floor(sweep / step);
+  let rest = sweep / step - steps;
+  if (rest < 1e-9 && steps > 0) {
+    steps -= 1;
+    rest = 1;
   }
-  return { type: "path", ops };
+
+  // a point a number of steps from the start, off the ellipse by so much
+  const point = (index: number, [dx, dy]: Point = [0, 0]): Point => [
+    dx + cx + rx * Math.cos(start + index * step),
+    dy + cy + ry * Math.sin(start + index * step),
+  ];
+  const roughen = (): Point => [_offsetOpt(offset, o), _offsetOpt(offset, o)];
+
+  // The points get their random numbers in order, for a longer sweep to
+  // leave those of the points there are alone.
+  const points: Point[] = [
+    point(-1, roughen()),
+    point(0, o.preserveVertices ? undefined : roughen()),
+  ];
+  for (let i = 1; i <= steps; i++) {
+    const [dx, dy] = roughen();
+    // The arc ends on the ellipse: a point is the further off it the further
+    // it is from the end, up to a step away. One the end has just passed is
+    // on the ellipse still, as it was when it was beyond the end.
+    const settled = Math.min(1, sweep / step - i);
+    points.push(point(i, [dx * settled, dy * settled]));
+  }
+  points.push(point(steps + 1), point(steps + 2));
+
+  const ops = _curve(points, null, o);
+
+  // cut the curve between the last two points where the sweep ends
+  const [fromX, fromY] = points[steps + 1];
+  const last = ops[ops.length - 1].data;
+  const mix = (a: number, b: number) => a + (b - a) * rest;
+  const cut = [0, 1].map((axis) => {
+    const from = axis === 0 ? fromX : fromY;
+    const [handle1, handle2, to] = [last[axis], last[axis + 2], last[axis + 4]];
+    const a = mix(from, handle1);
+    const b = mix(handle1, handle2);
+    const c = mix(handle2, to);
+    return [a, mix(a, b), mix(mix(a, b), mix(b, c))];
+  });
+  // The cut is next to where the arc ends on the ellipse, and at it as the
+  // sweep passes a point: move it there, for the arc to meet its edge.
+  const end: Point = [
+    cx + rx * Math.cos(start + sweep),
+    cy + ry * Math.sin(start + sweep),
+  ];
+  ops[ops.length - 1] = {
+    op: "bcurveTo",
+    data: [
+      cut[0][0],
+      cut[1][0],
+      cut[0][1] + end[0] - cut[0][2],
+      cut[1][1] + end[1] - cut[1][2],
+      end[0],
+      end[1],
+    ],
+  };
+
+  return { ops, points: [...points.slice(1, steps + 2), end] };
 }
 
 export function svgPath(path: string, o: ResolvedOptions): OpSet {
@@ -314,41 +454,6 @@ export function patternFillPolygons(
   o: ResolvedOptions,
 ): OpSet {
   return getFiller(o, helper).fillPolygons(polygonList, o);
-}
-
-export function patternFillArc(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  start: number,
-  stop: number,
-  o: ResolvedOptions,
-): OpSet {
-  const cx = x;
-  const cy = y;
-  let rx = Math.abs(width / 2);
-  let ry = Math.abs(height / 2);
-  rx += _offsetOpt(rx * 0.01, o);
-  ry += _offsetOpt(ry * 0.01, o);
-  let strt = start;
-  let stp = stop;
-  while (strt < 0) {
-    strt += Math.PI * 2;
-    stp += Math.PI * 2;
-  }
-  if (stp - strt > Math.PI * 2) {
-    strt = 0;
-    stp = Math.PI * 2;
-  }
-  const increment = (stp - strt) / o.curveStepCount;
-  const points: Point[] = [];
-  for (let angle = strt; angle <= stp; angle = angle + increment) {
-    points.push([cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)]);
-  }
-  points.push([cx + rx * Math.cos(stp), cy + ry * Math.sin(stp)]);
-  points.push([cx, cy]);
-  return patternFillPolygons([points], o);
 }
 
 export function randOffset(x: number, o: ResolvedOptions): number {
@@ -664,34 +769,6 @@ function _computeEllipsePoints(
   }
 
   return [allPoints, corePoints];
-}
-
-function _arc(
-  increment: number,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  strt: number,
-  stp: number,
-  offset: number,
-  o: ResolvedOptions,
-) {
-  const radOffset = strt + _offsetOpt(0.1, o);
-  const points: Point[] = [];
-  points.push([
-    _offsetOpt(offset, o) + cx + 0.9 * rx * Math.cos(radOffset - increment),
-    _offsetOpt(offset, o) + cy + 0.9 * ry * Math.sin(radOffset - increment),
-  ]);
-  for (let angle = radOffset; angle <= stp; angle = angle + increment) {
-    points.push([
-      _offsetOpt(offset, o) + cx + rx * Math.cos(angle),
-      _offsetOpt(offset, o) + cy + ry * Math.sin(angle),
-    ]);
-  }
-  points.push([cx + rx * Math.cos(stp), cy + ry * Math.sin(stp)]);
-  points.push([cx + rx * Math.cos(stp), cy + ry * Math.sin(stp)]);
-  return _curve(points, null, o);
 }
 
 function _bezierTo(

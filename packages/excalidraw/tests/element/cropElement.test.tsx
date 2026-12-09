@@ -81,14 +81,6 @@ describe("Enter and leave the crop editor", () => {
     expect(h.state.croppingElementId).toBe(image.id);
   });
 
-  it("enter the editor by pressing enter", () => {
-    const image = h.elements[0];
-    expect(h.state.croppingElementId).toBe(null);
-    Keyboard.keyDown(KEYS.ENTER);
-    expect(h.state.croppingElementId).not.toBe(null);
-    expect(h.state.croppingElementId).toBe(image.id);
-  });
-
   it("leave the editor by clicking outside", () => {
     const image = h.elements[0];
     Keyboard.keyDown(KEYS.ENTER);

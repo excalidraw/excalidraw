@@ -45,6 +45,7 @@ import { elementWithCanvasCache } from "./renderCache";
 import {
   canBecomePolygon,
   isElbowArrow,
+  isEllipseArcElement,
   isEmbeddableElement,
   isIframeElement,
   isIframeLikeElement,
@@ -937,13 +938,26 @@ const _generateElementShape = (
       return shape;
     }
     case "ellipse": {
-      const shape: ElementShapes[typeof element.type] = generator.ellipse(
-        element.width / 2,
-        element.height / 2,
-        element.width,
-        element.height,
-        generateRoughOptions(element, false, isDarkMode),
-      );
+      const options = generateRoughOptions(element, false, isDarkMode);
+      const shape: ElementShapes[typeof element.type] = isEllipseArcElement(
+        element,
+      )
+        ? generator.ellipseArc(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            element.arc.start,
+            element.arc.sweep,
+            options,
+          )
+        : generator.ellipse(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            options,
+          );
       return shape;
     }
     case "line":

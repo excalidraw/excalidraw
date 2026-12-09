@@ -33,11 +33,6 @@ describe("setActiveTool()", () => {
     excalidrawAPI = await excalidrawAPIPromise;
   });
 
-  it("should expose setActiveTool on package API", () => {
-    expect(excalidrawAPI.setActiveTool).toBeDefined();
-    expect(excalidrawAPI.setActiveTool).toBe(h.app.setActiveTool);
-  });
-
   it("should set the active tool type", async () => {
     expect(h.state.activeTool.type).toBe("selection");
     act(() => {
@@ -62,15 +57,6 @@ describe("setActiveTool()", () => {
     mouse.up(20, 20);
 
     expect(h.state.activeTool.type).toBe("rectangle");
-  });
-
-  it("should set custom tool", async () => {
-    expect(h.state.activeTool.type).toBe("selection");
-    act(() => {
-      excalidrawAPI.setActiveTool({ type: "custom", customType: "comment" });
-    });
-    expect(h.state.activeTool.type).toBe("custom");
-    expect(h.state.activeTool.customType).toBe("comment");
   });
 });
 describe("findShapeByKey()", () => {

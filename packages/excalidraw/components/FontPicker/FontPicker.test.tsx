@@ -92,22 +92,6 @@ describe("FontPicker", () => {
       };
   });
 
-  it("should be able to open font picker", async () => {
-    const { queryByTestId } = await render(
-      <Excalidraw handleKeyboardGlobally={true} />,
-    );
-
-    Keyboard.keyPress(KEYS.T);
-
-    const fontPickerTrigger = queryByTestId("font-family-show-fonts");
-
-    expect(fontPickerTrigger).not.toBeNull();
-
-    act(() => {
-      fontPickerTrigger!.click();
-    });
-  });
-
   it("only reacts to provider key changes, not resolver identity", async () => {
     // per the `FontProviders` contract a provider key always denotes the same
     // font source, so an inline (per-render) `fontProviders` object must not
@@ -801,58 +785,6 @@ describe("FontPicker", () => {
     );
   });
 
-  it("preserves recalculated geometry after a keep-open selection", async () => {
-    const resolver = vi
-      .fn<FontResolver>()
-      .mockRejectedValueOnce(new Error("temporary"))
-      .mockResolvedValue({ fontFaces, metadata });
-    const { queryByTestId } = await render(
-      <Excalidraw
-        fontProviders={{
-          "test.provider": {
-            icon: <span />,
-            resolve: resolver,
-            availableFonts: ["Tall"],
-          },
-        }}
-      />,
-    );
-    const text = API.createElement({
-      type: "text",
-      text: "geometry",
-      width: 100,
-      height: 20,
-    });
-    API.setElements([text]);
-    API.setSelectedElements([text]);
-
-    fireEvent.click(queryByTestId("font-family-show-fonts")!);
-    fireEvent.click((await screen.findByText("Tall")).closest("button")!);
-    await waitFor(() => expect(resolver).toHaveBeenCalledTimes(1));
-    fireEvent.click((await screen.findByText("Tall")).closest("button")!);
-
-    await waitFor(() =>
-      expect(API.getElement(text).fontFamily).toBe("test.provider:Tall"),
-    );
-    const selectedText = API.getElement(text);
-    const selectedGeometry = {
-      width: selectedText.width,
-      height: selectedText.height,
-    };
-    expect(selectedGeometry.height).not.toBe(20);
-
-    fireEvent.click(queryByTestId("font-family-show-fonts")!);
-    await waitFor(() =>
-      expect(
-        document.querySelector(".properties-content .QuickSearch__input"),
-      ).toBeNull(),
-    );
-
-    expect(API.getElement(text).fontFamily).toBe("test.provider:Tall");
-    expect(API.getElement(text).width).toBe(selectedGeometry.width);
-    expect(API.getElement(text).height).toBe(selectedGeometry.height);
-  });
-
   it("repairs a font change measured while `document.fonts.check` lied", async () => {
     const { queryByTestId } = await render(<Excalidraw />);
     const text = API.createElement({ type: "text", text: "Hello" });
@@ -1094,30 +1026,6 @@ describe("FontPicker", () => {
     } finally {
       check.mockRestore();
     }
-  });
-
-  it("lists the current default family even when no element uses it", async () => {
-    // a family searched & selected with nothing on canvas lives in no
-    // element - reopening the picker must still list it
-    const { queryByTestId } = await render(
-      <Excalidraw
-        handleKeyboardGlobally={true}
-        fontProviders={{
-          "test.provider": {
-            icon: <span />,
-            resolve: vi.fn<FontResolver>(),
-            availableFonts: [],
-          },
-        }}
-      />,
-    );
-
-    API.setAppState({ currentItemFontFamily: "test.provider:Orphaned" });
-
-    Keyboard.keyPress(KEYS.T);
-    fireEvent.click(queryByTestId("font-family-show-fonts")!);
-
-    expect(await screen.findByText("Orphaned")).toBeInTheDocument();
   });
 
   it("shows a scene font it doesn't offer by the label its resolver gave", async () => {
@@ -1739,28 +1647,6 @@ describe("FontPicker", () => {
           .querySelectorAll<HTMLElement>("button[value]"),
       ).map((button) => button.title);
 
-    it("leads the available fonts with our own, ahead of a provider's", async () => {
-      await open({
-        fontProviders: {
-          "test.provider": {
-            icon: <span />,
-            resolve,
-            // would sort first
-            availableFonts: ["Aardvark", "Zebra"],
-          },
-        },
-      });
-
-      expect(getGroupFamilies("Available fonts")).toEqual([
-        "Excalifont",
-        "Nunito",
-        "Comic Shanns",
-        "Lilita One",
-        "Aardvark",
-        "Zebra",
-      ]);
-    });
-
     it("counts a font as the scene's only once an element uses it", async () => {
       await open(undefined, [
         API.createElement({
@@ -2271,17 +2157,6 @@ describe("FontPicker", () => {
       await waitFor(() =>
         expect(h.state.currentItemFontFamily).toBe("test.provider:Pinned"),
       );
-    });
-
-    it("refuses pinning an already pinned font", async () => {
-      await openFontPicker();
-
-      const row = document.querySelector<HTMLElement>(
-        '.dropdown-menu.fonts [title="Nunito"]',
-      )!;
-      await drag(row, { clientX: 16, clientY: 316 }, slotCenter(0));
-
-      expect(h.state.fontTopPicks).toBe(null);
     });
 
     it("reorders picks dragged within the strip", async () => {

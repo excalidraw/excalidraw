@@ -88,6 +88,7 @@ export const getElementsWithinSelection = <T extends ExcalidrawElement>(
     type: boxSelectionMode,
     shouldIgnoreElementFromSelection,
     excludeElementsInFrames,
+    byVisiblePart: true,
   });
 };
 
