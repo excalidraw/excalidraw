@@ -1862,6 +1862,30 @@ describe("Test Linear Elements", () => {
         expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
       });
 
+      it("edits the arrow's label on autoshape double-click over a filled element below", () => {
+        const { arrow, label } = createArrowWithTallLabel();
+        // Large enough that its center (105, 80) is outside the arrow label,
+        // so falling through to the occluder wouldn't accidentally land on the label
+        const largeOccluder = API.createElement({
+          type: "rectangle",
+          x: 30,
+          y: 5,
+          width: 150,
+          height: 150,
+          backgroundColor: "#ff0000",
+          fillStyle: "solid",
+        });
+        API.setElements([largeOccluder, arrow, label]);
+
+        act(() => {
+          h.app.setActiveTool({ type: "autoshape" });
+        });
+        mouse.reset();
+        mouse.doubleClickAt(labelOnlyPoint[0], labelOnlyPoint[1]);
+
+        expect(h.state.editingTextElement?.id).toBe(label.id);
+      });
+
       it("keeps hover grab and click-to-edit consistent near an arrow label's edge", () => {
         const label = {
           ...API.createElement({
