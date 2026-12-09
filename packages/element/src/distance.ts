@@ -17,6 +17,7 @@ import {
 } from "./utils";
 
 import { elementCenterPoint } from "./bounds";
+import { getTextElementWithAccuratePosition } from "./textElement";
 import { isEllipseArcElement } from "./typeChecks";
 
 import type {
@@ -35,11 +36,16 @@ export const distanceToElement = (
   p: GlobalPoint,
 ): number => {
   switch (element.type) {
+    case "text":
+      return distanceToRectanguloidElement(
+        getTextElementWithAccuratePosition(element, elementsMap),
+        elementsMap,
+        p,
+      );
     case "selection":
     case "rectangle":
     case "stickynote":
     case "image":
-    case "text":
     case "iframe":
     case "embeddable":
     case "frame":

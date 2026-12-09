@@ -176,6 +176,7 @@ export class AppArrowText {
         pointFrom(x, y),
         element,
         this.app.scene.getNonDeletedElementsMap(),
+        this.app.getElementHitThreshold(element) / 2,
       )
     ) {
       return false;

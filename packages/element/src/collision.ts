@@ -205,15 +205,6 @@ export const hitElementItself = ({
     return false;
   }
 
-  // an arrow label's stored coords can be stale. The bounds test above
-  // already accounts for it (getElementBounds derives the position
-  // internally), but the precise test below reads the element coords
-  // directly, so substitute them. Done after the early bail so the common
-  // miss path stays allocation-free.
-  if (isTextElement(element)) {
-    element = getTextElementWithAccuratePosition(element, elementsMap);
-  }
-
   // Do the precise (and relatively costly) hit test
   const hitElement = (
     overrideShouldTestInside ? true : shouldTestInside(element)
@@ -226,14 +217,17 @@ export const hitElementItself = ({
 
   const result = hitElement || hitFrameName;
 
-  // Cache end result
-  cachedPoint = point;
-  cachedElement = new WeakRef(element);
-  cachedArc = element.type === "ellipse" ? element.arc : undefined;
-  cachedThreshold = threshold;
-  cachedOverrideShouldTestInside = overrideShouldTestInside;
-  cachedFrameNameBound = frameNameBound;
-  cachedHit = result;
+  // Cache end result (skipped for container-bound labels, whose cache entry
+  // is never read above and would otherwise evict a sibling element's entry)
+  if (!isBoundToContainer(element)) {
+    cachedPoint = point;
+    cachedElement = new WeakRef(element);
+    cachedArc = element.type === "ellipse" ? element.arc : undefined;
+    cachedThreshold = threshold;
+    cachedOverrideShouldTestInside = overrideShouldTestInside;
+    cachedFrameNameBound = frameNameBound;
+    cachedHit = result;
+  }
 
   return result;
 };
@@ -272,25 +266,32 @@ export const hitElementBoundingBoxOnly = (
 ) =>
   !hitElementItself(hitArgs) &&
   // bound text is considered part of the element (even if it's outside the bounding box)
-  !hitElementBoundText(hitArgs.point, hitArgs.element, elementsMap) &&
+  !hitElementBoundText(
+    hitArgs.point,
+    hitArgs.element,
+    elementsMap,
+    hitArgs.threshold,
+  ) &&
   hitElementBoundingBox(hitArgs.point, hitArgs.element, elementsMap);
 
 export const hitElementBoundText = (
   point: GlobalPoint,
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
+  threshold = 0,
 ): boolean => {
   const boundTextElementCandidate = getBoundTextElement(element, elementsMap);
 
   if (!boundTextElementCandidate) {
     return false;
   }
-  const boundTextElement = getTextElementWithAccuratePosition(
-    boundTextElementCandidate,
-    elementsMap,
-  );
 
-  return isPointInElement(point, boundTextElement, elementsMap);
+  return hitElementItself({
+    point,
+    element: boundTextElementCandidate,
+    threshold,
+    elementsMap,
+  });
 };
 
 // Frame children are clipped to their enclosing frame, so a point outside
@@ -637,10 +638,17 @@ export const intersectElementWithLineSegment = (
 
   // Do the actual intersection test against the element's shape
   switch (element.type) {
+    case "text":
+      return intersectRectanguloidWithLineSegment(
+        getTextElementWithAccuratePosition(element, elementsMap),
+        elementsMap,
+        line,
+        offset,
+        onlyFirst,
+      );
     case "rectangle":
     case "stickynote":
     case "image":
-    case "text":
     case "iframe":
     case "embeddable":
     case "frame":
