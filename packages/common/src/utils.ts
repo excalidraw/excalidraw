@@ -295,13 +295,13 @@ export const removeSelection = () => {
 
 export const distance = (x: number, y: number) => Math.abs(x - y);
 
-export const isFullScreen = () =>
-  document.fullscreenElement?.nodeName === "HTML";
+export const isFullScreen = (doc: Document = document) =>
+  doc.fullscreenElement?.nodeName === "HTML";
 
-export const allowFullScreen = () =>
-  document.documentElement.requestFullscreen();
+export const allowFullScreen = (doc: Document = document) =>
+  doc.documentElement.requestFullscreen();
 
-export const exitFullScreen = () => document.exitFullscreen();
+export const exitFullScreen = (doc: Document = document) => doc.exitFullscreen();
 
 export const viewportCoordsToSceneCoords = (
   { clientX, clientY }: { clientX: number; clientY: number },

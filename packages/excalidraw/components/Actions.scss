@@ -1,7 +1,8 @@
 @use "../css/variables.module" as *;
 
 .zoom-actions,
-.undo-redo-buttons {
+.undo-redo-buttons,
+.fullscreen-button-container {
   background-color: var(--color-surface-low);
   border-radius: var(--border-radius-lg);
   box-shadow: 0 0 0 1px var(--color-surface-lowest);
@@ -14,7 +15,8 @@
 
 .zoom-button,
 .undo-redo-buttons button,
-.minimap-toggle-button {
+.minimap-toggle-button,
+.fullscreen-button {
   border-radius: 0 !important;
   font-size: 0.875rem !important;
   width: var(--lg-button-size);
@@ -164,6 +166,24 @@
 .minimap-toggle-button {
   @include toolbarButtonColorStates;
 
+  &,
+  .ToolIcon__icon {
+    border-radius: var(--border-radius-lg) !important;
+  }
+}
+
+.fullscreen-button-container {
+  display: flex;
+  align-items: center;
+  margin-top: auto;
+  margin-bottom: auto;
+
+  &:not(:first-child) {
+    margin-inline-start: 0.6em;
+  }
+}
+
+.fullscreen-button {
   &,
   .ToolIcon__icon {
     border-radius: var(--border-radius-lg) !important;

@@ -20,6 +20,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import {
   actionShortcuts,
+  actionToggleFullScreen,
   actionToggleMinimap,
   actionToggleStats,
 } from "../actions";
@@ -267,6 +268,9 @@ const LayerUI = ({
   };
 
   const minimapUIEnabled = actionManager.isActionEnabled(actionToggleMinimap);
+  const fullScreenUIEnabled = actionManager.isActionEnabled(
+    actionToggleFullScreen,
+  );
 
   // editor items of the regions, laid out (and collapsed) together with
   // host `<Region.Item>`s — see `RegionItemSpec.order` for their positions.
@@ -648,6 +652,18 @@ const LayerUI = ({
                                 zenModeEnabled={appState.zenModeEnabled}
                               />
                             )}
+                          {defaultUIEnabled && fullScreenUIEnabled && (
+                            <div
+                              className={clsx(
+                                "fullscreen-button-container zen-mode-transition",
+                                {
+                                  "transition-bottom": appState.zenModeEnabled,
+                                },
+                              )}
+                            >
+                              {actionManager.renderAction("toggleFullScreen")}
+                            </div>
+                          )}
                           {defaultUIEnabled && !appState.viewModeEnabled && (
                             <UndoRedoActions
                               renderAction={actionManager.renderAction}
