@@ -52,6 +52,19 @@ describe("search", () => {
     expect(searchInput.matches(":focus")).toBe(true);
   });
 
+  it("should not toggle search on cmd+f when a dialog is open", async () => {
+    API.setAppState({
+      openDialog: { name: "help" },
+    });
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    expect(h.app.state.openDialog?.name).toBe("help");
+    expect(h.app.state.openSidebar).toBeNull();
+  });
+
   it("should refocus search input with cmd+f when search sidebar is still open", async () => {
     Keyboard.withModifierKeys({ ctrl: true }, () => {
       Keyboard.keyPress(KEYS.F);
