@@ -958,8 +958,8 @@ describe("interaction={{ enabled: { links } }}", () => {
     return rect;
   };
 
-  // for mouse, the link-mode pointerup relies on `hitLinkElement` being set
-  // during a preceding pointermove, so hover first
+  // the link-mode pointerup relies on `hitLinkElement` being set during a
+  // preceding pointermove (on non-touchscreen devices), so hover first
   const clickElementCenter = () => {
     mouse.reset();
     mouse.moveTo(80, 65);
