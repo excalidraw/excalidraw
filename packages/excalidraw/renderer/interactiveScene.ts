@@ -48,7 +48,9 @@ import {
   getActiveTextElement,
   getElementsInGroup,
   getSelectedGroupIds,
+  getSplitPoints,
   isSelectedViaGroup,
+  isSplitPoint,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
 
@@ -103,6 +105,7 @@ import {
 import {
   bootstrapCanvas,
   fillCircle,
+  fillSquare,
   getNormalizedCanvasDimensions,
   strokeRectWithRotation_simple,
   snapScrollToDevicePixels,
@@ -193,14 +196,23 @@ const renderLinearElementPointHighlight = (
     hoverPointIndex,
     elementsMap,
   );
-  highlightPoint(point, context, appState);
+  highlightPoint(
+    point,
+    context,
+    appState,
+    isSplitPoint(element, hoverPointIndex),
+  );
 };
 
-/** draws the point marker in scene coordinates */
+/**
+ * draws the point marker in scene coordinates, square around a split point's
+ * square handle
+ */
 const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
   point: Point,
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
+  isSquare = false,
 ) => {
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
@@ -210,7 +222,9 @@ const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
     appState.theme,
   );
 
-  fillCircle(
+  const draw = isSquare ? fillSquare : fillCircle;
+
+  draw(
     context,
     point[0],
     point[1],
@@ -229,6 +243,7 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
   isSelected: boolean,
   isPhantomPoint: boolean,
   isOverlappingPoint: boolean,
+  isSplitPoint = false,
 ) => {
   context.strokeStyle = getThemedColor("#5e5ad8", appState.theme);
   context.setLineDash([]);
@@ -248,7 +263,9 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
     );
   }
 
-  fillCircle(
+  const draw = isSplitPoint ? fillSquare : fillCircle;
+
+  draw(
     context,
     point[0],
     point[1],
@@ -1105,6 +1122,7 @@ const renderLinearPointHandles = (
 
   const _isElbowArrow = isElbowArrow(element);
   const _isLineElement = isLineElement(element);
+  const splitPoints = getSplitPoints(element);
 
   points.forEach((point, idx) => {
     if (_isElbowArrow && idx !== 0 && idx !== points.length - 1) {
@@ -1145,6 +1163,7 @@ const renderLinearPointHandles = (
       isSelected,
       false,
       isOverlappingPoint,
+      splitPoints.includes(idx),
     );
   });
 

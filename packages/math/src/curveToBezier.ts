@@ -7,13 +7,23 @@ function clone(p: Point): Point {
   return [...p] as Point;
 }
 
-export function curveToBezier(pointsIn: Point[], curveTightness = 0): Point[] {
+/**
+ * @param throughEveryPoint a curve of exactly three points comes out as a
+ * single bezier that only bends towards the middle one, unlike the curve
+ * drawn for them (and unlike any longer curve). Pass `true` for the curve
+ * through all three.
+ */
+export function curveToBezier(
+  pointsIn: Point[],
+  curveTightness = 0,
+  throughEveryPoint = false,
+): Point[] {
   const len = pointsIn.length;
   if (len < 3) {
     throw new Error("A curve must have at least three points.");
   }
   const out: Point[] = [];
-  if (len === 3) {
+  if (len === 3 && !throughEveryPoint) {
     out.push(
       clone(pointsIn[0]),
       clone(pointsIn[1]),

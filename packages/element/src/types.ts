@@ -416,6 +416,16 @@ export type ExcalidrawLinearElement = _ExcalidrawElementBase &
     endBinding: FixedPointBinding | null;
     startArrowhead: Arrowhead | null;
     endArrowhead: Arrowhead | null;
+    /**
+     * Sorted indices of the interior `points` whose transition is flipped to
+     * the opposite of the element's edge style (see `splitPoints.ts`).
+     *
+     * The indices are only meaningful against the `points` revision they
+     * were recorded with, so the two always change together: code changing
+     * which point sits at which index updates both, and history records both
+     * whenever either changes.
+     */
+    splitPoints: readonly number[] | null;
   }>;
 
 export type ExcalidrawLineElement = ExcalidrawLinearElement &
@@ -440,6 +450,7 @@ export type ExcalidrawElbowArrowElement = Merge<
   ExcalidrawArrowElement,
   {
     elbowed: true;
+    splitPoints: null;
     fixedSegments: readonly FixedSegment[] | null;
     startBinding: FixedPointBinding | null;
     endBinding: FixedPointBinding | null;

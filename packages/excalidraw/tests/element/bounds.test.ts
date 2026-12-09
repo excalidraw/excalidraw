@@ -376,4 +376,61 @@ describe("getArrowheadPoints()", () => {
       pointDistance(pointFrom(tipX, tipY), pointFrom(backX, backY)),
     ).toBeCloseTo(lastSegmentLength);
   });
+
+  it("grows arrowheads past the last segment only where a split leaves it straight", () => {
+    // the same last two segments, with a point before them to split at
+    const points = [
+      pointFrom<LocalPoint>(-20, -20),
+      prevSegment[0],
+      prevSegment[1],
+      tip,
+    ];
+    const getTriangleLength = (
+      position: "start" | "end",
+      roundness: ExcalidrawLinearElement["roundness"],
+      splitPoint: number,
+    ) => {
+      // the start arrowhead sits on the same short segment, drawn backwards
+      const arrow = API.createElement({
+        type: "arrow",
+        points: position === "end" ? points : [...points].reverse(),
+        splitPoints: [splitPoint],
+        startArrowhead: position === "start" ? "triangle" : null,
+        endArrowhead: position === "end" ? "triangle" : null,
+        roundness,
+        roughness: 0,
+        strokeWidth: 2,
+      });
+      const [, tipY, , y1, , y2] = getArrowheadPoints(
+        arrow,
+        ShapeCache.generateElementShape(arrow, null),
+        position,
+        "triangle",
+      )!;
+
+      // the last segment points down
+      return tipY - (y1 + y2) / 2;
+    };
+    const round = { type: ROUNDNESS.PROPORTIONAL_RADIUS };
+
+    for (const [position, nextToTip, awayFromTip] of [
+      ["end", 2, 1],
+      ["start", 1, 2],
+    ] as const) {
+      // a round arrow split next to the tip ends in a straight segment
+      expect(getTriangleLength(position, round, nextToTip)).toBeGreaterThan(
+        lastSegmentLength,
+      );
+      expect(
+        getTriangleLength(position, round, awayFromTip),
+      ).toBeLessThanOrEqual(lastSegmentLength / 2);
+      // a sharp arrow split next to the tip ends in a curve
+      expect(getTriangleLength(position, null, nextToTip)).toBeLessThanOrEqual(
+        lastSegmentLength / 2,
+      );
+      expect(getTriangleLength(position, null, awayFromTip)).toBeGreaterThan(
+        lastSegmentLength,
+      );
+    }
+  });
 });

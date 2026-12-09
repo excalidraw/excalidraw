@@ -62,6 +62,13 @@ import { headingIsHorizontal, vectorToHeading } from "./heading";
 import { mutateElement } from "./mutateElement";
 import { handleBindTextResize } from "./textElement";
 import { getBoundTextElement } from "./boundText";
+import {
+  getSplitPoints,
+  hasCurvedSegments,
+  shiftSplitPointsOnDelete,
+  shiftSplitPointsOnDuplicate,
+  shiftSplitPointsOnInsert,
+} from "./splitPoints";
 import { isArrowElement, isBindingElement, isElbowArrow } from "./typeChecks";
 
 import { ShapeCache, toggleLinePolygonState } from "./shape";
@@ -1003,7 +1010,7 @@ export class LinearElementEditor {
     }
 
     let distance = pointDistance(startPoint, endPoint);
-    if (element.points.length > 2 && element.roundness) {
+    if (element.points.length > 2 && hasCurvedSegments(element)) {
       const [lines, curves] = deconstructLinearOrFreeDrawElement(
         element,
         elementsMap,
@@ -1619,7 +1626,19 @@ export class LinearElementEditor {
       return acc;
     }, []);
 
-    scene.mutateElement(element, { points: nextPoints });
+    const splitPoints = shiftSplitPointsOnDuplicate(
+      element,
+      selectedPointsIndices,
+    );
+
+    LinearElementEditor._updatePoints(
+      element,
+      scene,
+      nextPoints,
+      0,
+      0,
+      splitPoints !== undefined ? { splitPoints } : undefined,
+    );
 
     // temp hack to ensure the line doesn't move when adding point to the end,
     // potentially expanding the bounding box
@@ -1656,18 +1675,31 @@ export class LinearElementEditor {
       app.state.selectedLinearElement?.lastUncommittedPoint ===
         element.points[element.points.length - 1];
 
-    const nextPoints = element.points.filter((_, idx) => {
-      return !pointIndices.includes(idx);
-    });
-
     const isPolygon = isLineElement(element) && element.polygon;
 
-    // keep polygon intact if deleting start/end point or uncommitted point
-    if (
+    // a polygon's end point duplicates its start point, so deleting the start
+    // point (along with the end point or not) keeps the end point to close the
+    // loop on the new start point
+    const deletedIndices =
+      isPolygon && pointIndices.includes(0)
+        ? pointIndices.filter((idx) => idx !== element.points.length - 1)
+        : pointIndices;
+
+    const nextPoints = element.points.filter((_, idx) => {
+      return !deletedIndices.includes(idx);
+    });
+
+    const splitPoints = shiftSplitPointsOnDelete(element, deletedIndices);
+
+    if (isPolygon && deletedIndices.includes(0)) {
+      nextPoints[nextPoints.length - 1] = pointFrom(
+        nextPoints[0][0],
+        nextPoints[0][1],
+      );
+    } else if (
+      // keep polygon intact if deleting end point or uncommitted point
       isPolygon &&
-      (isUncommittedPoint ||
-        pointIndices.includes(0) ||
-        pointIndices.includes(element.points.length - 1))
+      (isUncommittedPoint || pointIndices.includes(element.points.length - 1))
     ) {
       nextPoints[0] = pointFrom(
         nextPoints[nextPoints.length - 1][0],
@@ -1687,6 +1719,7 @@ export class LinearElementEditor {
       normalizedPoints,
       offsetX,
       offsetY,
+      splitPoints !== undefined ? { splitPoints } : undefined,
     );
   }
 
@@ -1696,6 +1729,7 @@ export class LinearElementEditor {
     addedPoints: LocalPoint[],
   ) {
     const nextPoints = [...element.points, ...addedPoints];
+    const splitPoints = getSplitPoints(element);
 
     if (isLineElement(element) && element.polygon) {
       nextPoints[0] = pointFrom(
@@ -1716,6 +1750,10 @@ export class LinearElementEditor {
       normalizedPoints,
       offsetX,
       offsetY,
+      // appending leaves every existing point at its index, but normalizing
+      // creates new point tuples, so pass the splits along explicitly (only
+      // the valid ones, as appended points would turn stale indices valid)
+      { splitPoints: splitPoints.length ? splitPoints : null },
     );
   }
 
@@ -1892,7 +1930,19 @@ export class LinearElementEditor {
       ...element.points.slice(segmentMidpoint.index!),
     ];
 
-    scene.mutateElement(element, { points });
+    const splitPoints = shiftSplitPointsOnInsert(
+      element,
+      segmentMidpoint.index!,
+    );
+
+    LinearElementEditor._updatePoints(
+      element,
+      scene,
+      points,
+      0,
+      0,
+      splitPoints !== undefined ? { splitPoints } : undefined,
+    );
 
     ret.pointerDownState = {
       ...linearElementEditor.initialState,
@@ -1915,6 +1965,7 @@ export class LinearElementEditor {
     otherUpdates?: {
       startBinding?: FixedPointBinding | null;
       endBinding?: FixedPointBinding | null;
+      splitPoints?: ExcalidrawLinearElement["splitPoints"];
     },
     options?: {
       isDragging?: boolean;
@@ -1950,19 +2001,22 @@ export class LinearElementEditor {
         endInside: options?.endInside,
       });
     } else {
-      // TODO do we need to get precise coords here just to calc centers?
-      const nextCoords = getElementPointsCoords(element, nextPoints);
-      const prevCoords = getElementPointsCoords(element, element.points);
-      const nextCenterX = (nextCoords[0] + nextCoords[2]) / 2;
-      const nextCenterY = (nextCoords[1] + nextCoords[3]) / 2;
-      const prevCenterX = (prevCoords[0] + prevCoords[2]) / 2;
-      const prevCenterY = (prevCoords[1] + prevCoords[3]) / 2;
-      const dX = prevCenterX - nextCenterX;
-      const dY = prevCenterY - nextCenterY;
-      const rotatedOffset = pointRotateRads(
-        pointFrom(offsetX, offsetY),
-        pointFrom(dX, dY),
-        element.angle,
+      // both sides of the change have to be measured from matching
+      // `points`/`splitPoints` pairs, or the compensation is computed off
+      // geometry the element never had
+      const nextSplitPoints =
+        otherUpdates?.splitPoints !== undefined
+          ? otherUpdates.splitPoints
+          : element.splitPoints;
+      const rotatedOffset = getOriginOffsetForBoundsChange(
+        element,
+        getElementPointsCoords(element, element.points),
+        getElementPointsCoords(
+          { ...element, splitPoints: nextSplitPoints },
+          nextPoints,
+        ),
+        offsetX,
+        offsetY,
       );
       scene.mutateElement(element, {
         ...otherUpdates,
@@ -1971,6 +2025,16 @@ export class LinearElementEditor {
         y: element.y + rotatedOffset[1],
       });
     }
+  }
+
+  static updateSplitPoints(
+    element: NonDeleted<ExcalidrawLinearElement>,
+    scene: Scene,
+    splitPoints: ExcalidrawLinearElement["splitPoints"],
+  ) {
+    LinearElementEditor._updatePoints(element, scene, element.points, 0, 0, {
+      splitPoints,
+    });
   }
 
   private static _getShiftLockedDelta(
@@ -2967,3 +3031,22 @@ const pathSegmentPointAtLength = (
   isCurve(segment)
     ? curvePointAtLength(segment, fraction, segmentLength)
     : lineSegmentPointAt(segment, fraction);
+
+const getOriginOffsetForBoundsChange = (
+  element: ExcalidrawLinearElement,
+  prevCoords: Bounds,
+  nextCoords: Bounds,
+  offsetX = 0,
+  offsetY = 0,
+) => {
+  const dX =
+    (prevCoords[0] + prevCoords[2] - nextCoords[0] - nextCoords[2]) / 2;
+  const dY =
+    (prevCoords[1] + prevCoords[3] - nextCoords[1] - nextCoords[3]) / 2;
+
+  return pointRotateRads(
+    pointFrom(offsetX, offsetY),
+    pointFrom(dX, dY),
+    element.angle,
+  );
+};

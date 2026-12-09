@@ -91,7 +91,25 @@ export function rectangle(
   return polygon(points, o);
 }
 
-export function curve(points: Point[], o: ResolvedOptions): OpSet {
+/**
+ * Not in roughjs 4.6.4: `points` may also be several groups of points, drawn
+ * as one continuous stroke. Each group is a curve of its own (a group of two
+ * points a straight line, drawn like `line()`), and consecutive groups share a
+ * point — the last of one is the first of the next — where they meet in a
+ * corner. Unlike any other point of a curve, that shared point is never
+ * offset, so that every stroke pass and the fill go through it.
+ */
+export function curve(points: Point[] | Point[][], o: ResolvedOptions): OpSet {
+  if (isPointGroups(points)) {
+    const groups = points.filter((group) => group.length > 1);
+
+    if (groups.length !== 1) {
+      return curveGroups(groups, o);
+    }
+
+    points = groups[0];
+  }
+
   let o1 = _curveWithOffset(points, 1 * (1 + o.roughness * 0.2), o);
   if (!o.disableMultiStroke) {
     const o2 = _curveWithOffset(
@@ -102,6 +120,54 @@ export function curve(points: Point[], o: ResolvedOptions): OpSet {
     o1 = o1.concat(o2);
   }
   return { type: "path", ops: o1 };
+}
+
+export const isPointGroups = (
+  points: Point[] | Point[][],
+): points is Point[][] => Array.isArray(points[0]?.[0]);
+
+function curveGroups(groups: Point[][], o: ResolvedOptions): OpSet {
+  const strokePass = (
+    passOptions: ResolvedOptions,
+    offset: number,
+    overlay: boolean,
+  ) =>
+    groups.flatMap((group, idx) => {
+      const pinStart = idx > 0;
+      const pinEnd = idx < groups.length - 1;
+      const ops =
+        group.length === 2
+          ? _line(
+              group[0][0],
+              group[0][1],
+              group[1][0],
+              group[1][1],
+              passOptions,
+              true,
+              overlay,
+              pinStart || passOptions.preserveVertices,
+              pinEnd || passOptions.preserveVertices,
+            )
+          : _curveWithOffset(group, offset, passOptions, pinStart, pinEnd);
+
+      // a group carries on from where the previous one ended
+      return idx === 0 ? ops : ops.filter((op) => op.op !== "move");
+    });
+
+  const ops = strokePass(o, 1 * (1 + o.roughness * 0.2), false);
+
+  return {
+    type: "path",
+    ops: o.disableMultiStroke
+      ? ops
+      : ops.concat(
+          strokePass(
+            cloneOptionsAlterSeed(o),
+            1.5 * (1 + o.roughness * 0.22),
+            true,
+          ),
+        ),
+  };
 }
 
 export interface EllipseResult {
@@ -540,6 +606,8 @@ function _line(
   o: ResolvedOptions,
   move: boolean,
   overlay: boolean,
+  preserveStart = o.preserveVertices,
+  preserveEnd = o.preserveVertices,
 ): Op[] {
   const lengthSq = Math.pow(x1 - x2, 2) + Math.pow(y1 - y2, 2);
   const length = Math.sqrt(lengthSq);
@@ -565,22 +633,21 @@ function _line(
   const ops: Op[] = [];
   const randomHalf = () => _offsetOpt(halfOffset, o, roughnessGain);
   const randomFull = () => _offsetOpt(offset, o, roughnessGain);
-  const preserveVertices = o.preserveVertices;
   if (move) {
     if (overlay) {
       ops.push({
         op: "move",
         data: [
-          x1 + (preserveVertices ? 0 : randomHalf()),
-          y1 + (preserveVertices ? 0 : randomHalf()),
+          x1 + (preserveStart ? 0 : randomHalf()),
+          y1 + (preserveStart ? 0 : randomHalf()),
         ],
       });
     } else {
       ops.push({
         op: "move",
         data: [
-          x1 + (preserveVertices ? 0 : _offsetOpt(offset, o, roughnessGain)),
-          y1 + (preserveVertices ? 0 : _offsetOpt(offset, o, roughnessGain)),
+          x1 + (preserveStart ? 0 : _offsetOpt(offset, o, roughnessGain)),
+          y1 + (preserveStart ? 0 : _offsetOpt(offset, o, roughnessGain)),
         ],
       });
     }
@@ -593,8 +660,8 @@ function _line(
         midDispY + y1 + (y2 - y1) * divergePoint + randomHalf(),
         midDispX + x1 + 2 * (x2 - x1) * divergePoint + randomHalf(),
         midDispY + y1 + 2 * (y2 - y1) * divergePoint + randomHalf(),
-        x2 + (preserveVertices ? 0 : randomHalf()),
-        y2 + (preserveVertices ? 0 : randomHalf()),
+        x2 + (preserveEnd ? 0 : randomHalf()),
+        y2 + (preserveEnd ? 0 : randomHalf()),
       ],
     });
   } else {
@@ -605,8 +672,8 @@ function _line(
         midDispY + y1 + (y2 - y1) * divergePoint + randomFull(),
         midDispX + x1 + 2 * (x2 - x1) * divergePoint + randomFull(),
         midDispY + y1 + 2 * (y2 - y1) * divergePoint + randomFull(),
-        x2 + (preserveVertices ? 0 : randomFull()),
-        y2 + (preserveVertices ? 0 : randomFull()),
+        x2 + (preserveEnd ? 0 : randomFull()),
+        y2 + (preserveEnd ? 0 : randomFull()),
       ],
     });
   }
@@ -617,26 +684,19 @@ function _curveWithOffset(
   points: Point[],
   offset: number,
   o: ResolvedOptions,
+  preserveStart = false,
+  preserveEnd = false,
 ): Op[] {
+  const offsetPoint = ([x, y]: Point, preserve: boolean): Point =>
+    preserve ? [x, y] : [x + _offsetOpt(offset, o), y + _offsetOpt(offset, o)];
   const ps: Point[] = [];
-  ps.push([
-    points[0][0] + _offsetOpt(offset, o),
-    points[0][1] + _offsetOpt(offset, o),
-  ]);
-  ps.push([
-    points[0][0] + _offsetOpt(offset, o),
-    points[0][1] + _offsetOpt(offset, o),
-  ]);
+  ps.push(offsetPoint(points[0], preserveStart));
+  ps.push(offsetPoint(points[0], preserveStart));
   for (let i = 1; i < points.length; i++) {
-    ps.push([
-      points[i][0] + _offsetOpt(offset, o),
-      points[i][1] + _offsetOpt(offset, o),
-    ]);
-    if (i === points.length - 1) {
-      ps.push([
-        points[i][0] + _offsetOpt(offset, o),
-        points[i][1] + _offsetOpt(offset, o),
-      ]);
+    const isLast = i === points.length - 1;
+    ps.push(offsetPoint(points[i], isLast && preserveEnd));
+    if (isLast) {
+      ps.push(offsetPoint(points[i], preserveEnd));
     }
   }
   return _curve(ps, null, o);

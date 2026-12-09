@@ -31,6 +31,7 @@ import {
   normalizeStickyNoteStrokeColor,
 } from "./stickyNote";
 import { normalizeEllipseArc } from "./ellipseArc";
+import { restoreSplitPoints } from "./splitPoints";
 import { getBoundTextMaxWidth } from "./textElement";
 import { normalizeText, measureText } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
@@ -637,16 +638,19 @@ export const newLinearElement = (
     type: ExcalidrawLinearElement["type"];
     points?: ExcalidrawLinearElement["points"];
     polygon?: ExcalidrawLineElement["polygon"];
+    splitPoints?: ExcalidrawLinearElement["splitPoints"];
   } & ElementConstructorOpts,
 ): NonDeleted<ExcalidrawLinearElement> => {
+  const points = opts.points || [];
   const element = {
     ..._newElementBase<ExcalidrawLinearElement>(opts.type, opts),
-    points: opts.points || [],
+    points,
 
     startBinding: null,
     endBinding: null,
     startArrowhead: null,
     endArrowhead: null,
+    splitPoints: restoreSplitPoints(points, opts.splitPoints),
   };
 
   if (isLineElement(element)) {
@@ -669,6 +673,7 @@ export const newArrowElement = <T extends boolean>(
     points?: ExcalidrawArrowElement["points"];
     elbowed?: T;
     fixedSegments?: ExcalidrawElbowArrowElement["fixedSegments"] | null;
+    splitPoints?: ExcalidrawLinearElement["splitPoints"];
   } & ElementConstructorOpts,
 ): T extends true
   ? NonDeleted<ExcalidrawElbowArrowElement>
@@ -682,20 +687,24 @@ export const newArrowElement = <T extends boolean>(
       startArrowhead: opts.startArrowhead || null,
       endArrowhead: opts.endArrowhead || null,
       elbowed: true,
+      splitPoints: null,
       fixedSegments: opts.fixedSegments || [],
       startIsSpecial: false,
       endIsSpecial: false,
     } as NonDeleted<ExcalidrawElbowArrowElement>;
   }
 
+  const points = opts.points || [];
+
   return {
     ..._newElementBase<ExcalidrawArrowElement>(opts.type, opts),
-    points: opts.points || [],
+    points,
     startBinding: null,
     endBinding: null,
     startArrowhead: opts.startArrowhead || null,
     endArrowhead: opts.endArrowhead || null,
     elbowed: false,
+    splitPoints: restoreSplitPoints(points, opts.splitPoints),
   } as T extends true
     ? NonDeleted<ExcalidrawElbowArrowElement>
     : NonDeleted<ExcalidrawArrowElement>;

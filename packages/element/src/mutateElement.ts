@@ -12,6 +12,8 @@ import { ShapeCache } from "./shape";
 
 import { updateElbowArrowPoints } from "./elbowArrow";
 
+import { validateSplitPointsOnPointsUpdate } from "./splitPoints";
+
 import { isElbowArrow } from "./typeChecks";
 
 import type {
@@ -53,7 +55,7 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
 
   // casting to any because can't use `in` operator
   // (see https://github.com/microsoft/TypeScript/issues/21732)
-  const { points, fixedSegments, fileId, arc } = updates as any;
+  const { points, fixedSegments, fileId, arc, splitPoints } = updates as any;
 
   if (
     isElbowArrow(element) &&
@@ -77,6 +79,10 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     };
   } else if (typeof points !== "undefined") {
     updates = { ...getSizeFromPoints(points), ...updates };
+
+    if (typeof splitPoints === "undefined") {
+      validateSplitPointsOnPointsUpdate(element, points);
+    }
   }
 
   for (const key in updates) {
@@ -137,7 +143,8 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     typeof updates.width !== "undefined" ||
     typeof fileId != "undefined" ||
     typeof points !== "undefined" ||
-    typeof arc !== "undefined"
+    typeof arc !== "undefined" ||
+    typeof splitPoints !== "undefined"
   ) {
     ShapeCache.delete(element);
   }
