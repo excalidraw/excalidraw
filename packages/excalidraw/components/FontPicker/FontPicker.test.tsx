@@ -2372,4 +2372,28 @@ describe("FontPicker", () => {
       await waitFor(() => expect(getResetLink()).toBe(null));
     });
   });
+
+  it("exposes the popup and its open state on the trigger button", async () => {
+    const { queryByTestId } = await render(
+      <Excalidraw handleKeyboardGlobally={true} />,
+    );
+    Keyboard.keyPress(KEYS.T);
+
+    const trigger = queryByTestId("font-family-show-fonts")!;
+    expect(trigger.tagName).toBe("BUTTON");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    // the popup attributes live on the button, not on a wrapping element
+    expect(trigger.parentElement).not.toHaveAttribute("aria-haspopup");
+
+    fireEvent.click(trigger);
+    await screen.findByText("Excalifont");
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(trigger);
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute("aria-expanded", "false"),
+    );
+    expect(screen.queryByText("Excalifont")).toBeNull();
+  });
 });
