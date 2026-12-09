@@ -205,15 +205,6 @@ export const hitElementItself = ({
     return false;
   }
 
-  // an arrow label's stored coords can be stale. The bounds test above
-  // already accounts for it (getElementBounds derives the position
-  // internally), but the precise test below reads the element coords
-  // directly, so substitute them. Done after the early bail so the common
-  // miss path stays allocation-free.
-  if (isTextElement(element)) {
-    element = getTextElementWithAccuratePosition(element, elementsMap);
-  }
-
   // Do the precise (and relatively costly) hit test
   const hitElement = (
     overrideShouldTestInside ? true : shouldTestInside(element)
@@ -647,10 +638,17 @@ export const intersectElementWithLineSegment = (
 
   // Do the actual intersection test against the element's shape
   switch (element.type) {
+    case "text":
+      return intersectRectanguloidWithLineSegment(
+        getTextElementWithAccuratePosition(element, elementsMap),
+        elementsMap,
+        line,
+        offset,
+        onlyFirst,
+      );
     case "rectangle":
     case "stickynote":
     case "image":
-    case "text":
     case "iframe":
     case "embeddable":
     case "frame":
