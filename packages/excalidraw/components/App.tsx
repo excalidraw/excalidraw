@@ -45,6 +45,7 @@ import {
   normalizeLink,
   toValidURL,
   getGridPoint,
+  getLatinKeyFromCode,
   debounce,
   distance,
   getFontString,
@@ -5065,11 +5066,17 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
-      // normalize `event.key` when CapsLock is pressed #2372
+      // normalize `event.key` when CapsLock is pressed #2372, and use the
+      // Latin letter at the same position on non-Latin layouts (Russian,
+      // Greek, …) so letter shortcuts work there too #9928
+      const latinKey = isInputLike(event.target)
+        ? null
+        : getLatinKeyFromCode(event);
 
       if (
         "Proxy" in this.ownerWindow &&
-        ((!event.shiftKey && /^[A-Z]$/.test(event.key)) ||
+        (latinKey ||
+          (!event.shiftKey && /^[A-Z]$/.test(event.key)) ||
           (event.shiftKey && /^[a-z]$/.test(event.key)))
       ) {
         event = new Proxy(event, {
@@ -5079,13 +5086,15 @@ class App extends React.Component<AppProps, AppState> {
               // fix for Proxies hijacking `this`
               return value.bind(ev);
             }
-            return prop === "key"
-              ? // CapsLock inverts capitalization based on ShiftKey, so invert
-                // it back
-                event.shiftKey
-                ? ev.key.toUpperCase()
-                : ev.key.toLowerCase()
-              : value;
+            if (prop !== "key") {
+              return value;
+            }
+            if (latinKey) {
+              return latinKey;
+            }
+            // CapsLock inverts capitalization based on ShiftKey, so invert
+            // it back
+            return event.shiftKey ? ev.key.toUpperCase() : ev.key.toLowerCase();
           },
         });
       }
