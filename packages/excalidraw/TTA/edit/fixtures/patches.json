@@ -1340,5 +1340,131 @@
       }
     ],
     "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#r7\" w=\"96\" h=\"104\" strokeWidth=\"2\" corner=\"sharp\" /><Set ref=\"#t1\" size=\"xl\" /><Set ref=\"#north-pole\" size=\"sm\" family=\"code\" /><Move ref=\"#r7\" dx=\"-14\" dy=\"-4\" /><Move ref=\"#t1\" dx=\"-6\" dy=\"-4\" /><Move ref=\"#north-pole\" dx=\"-12\" dy=\"2\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["r7"],
+        "attrs": {
+          "w": "96",
+          "h": "104",
+          "strokeWidth": "2",
+          "corner": "sharp"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["t1"],
+        "attrs": {
+          "size": "xl"
+        }
+      },
+      {
+        "op": "set",
+        "refs": ["north-pole"],
+        "attrs": {
+          "size": "sm",
+          "family": "code"
+        }
+      },
+      {
+        "op": "move",
+        "refs": ["r7"],
+        "where": {
+          "dx": -14,
+          "dy": -4
+        }
+      },
+      {
+        "op": "move",
+        "refs": ["t1"],
+        "where": {
+          "dx": -6,
+          "dy": -4
+        }
+      },
+      {
+        "op": "move",
+        "refs": ["north-pole"],
+        "where": {
+          "dx": -12,
+          "dy": 2
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#backlog\" text=\"Backlog for the next two quarters\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["backlog"],
+        "attrs": {
+          "text": "Backlog for the next two quarters"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#north-pole\" stroke=\"#1971c2\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["north-pole"],
+        "attrs": {
+          "stroke": "#1971c2"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Dup ref=\"#review\" id=\"test\" text=\"Test\" after=\"#review\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "dup",
+        "ref": "review",
+        "id": "test",
+        "where": {
+          "after": "review"
+        },
+        "attrs": {
+          "text": "Test"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#review\" rel=\"16,130\" x=\"\" fill=\"#ffec99\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["review"],
+        "attrs": {
+          "rel": "16,130",
+          "x": "",
+          "fill": "#ffec99"
+        }
+      }
+    ],
+    "errors": []
+  },
+  "<P v=\"2.0\"><Set ref=\"#r1\" w=\"640\" /></P>": {
+    "handover": null,
+    "ops": [
+      {
+        "op": "set",
+        "refs": ["r1"],
+        "attrs": {
+          "w": "640"
+        }
+      }
+    ],
+    "errors": []
   }
 }

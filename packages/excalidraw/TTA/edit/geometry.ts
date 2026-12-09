@@ -19,6 +19,8 @@ export type Placement = {
 const DEFAULT_GAP = 40;
 /** How far apart, in gaps, two boxes can be and still be neighbours in a row or column. */
 const LINE_REACH = 2.5;
+/** How far a box may begin before another ends and still come after it. */
+const AFTER_TOLERANCE = 0.5;
 /** Without a side given, the order in which free sides are tried. */
 const SIDE_ORDER: readonly Side[] = ["right", "below", "left", "above"];
 
@@ -114,6 +116,31 @@ export const gapsAround = (anchor: Box, boxes: readonly Box[]): Gaps => {
   };
 };
 
+/**
+ * The distance from a box to what comes after it on one side: the nearest of the boxes level
+ * with it that begin where it ends, or further on. Undefined when nothing does.
+ */
+export const gapBeyond = (
+  anchor: Omit<Box, "id">,
+  side: "right" | "below",
+  boxes: readonly Box[],
+): number | undefined => {
+  const [along, size, across, extent] =
+    side === "right"
+      ? (["x", "w", "y", "h"] as const)
+      : (["y", "h", "x", "w"] as const);
+  const end = anchor[along] + anchor[size];
+  const distances = boxes
+    .filter(
+      (box) =>
+        box[across] < anchor[across] + anchor[extent] &&
+        anchor[across] < box[across] + box[extent] &&
+        box[along] >= end - AFTER_TOLERANCE,
+    )
+    .map((box) => Math.max(0, box[along] - end));
+  return distances.length ? Math.round(Math.min(...distances)) : undefined;
+};
+
 const gapFor = (side: Side, gaps: Gaps) =>
   side === "right" || side === "left" ? gaps.x : gaps.y;
 
@@ -203,8 +230,8 @@ export const lineThrough = (
 /**
  * Pushes what is in the way of `inserted` towards `side`, by one common amount, so the pushed
  * elements keep their arrangement. An element is pushed when the inserted box or an already
- * pushed element would come closer to it than `clearance`, or when it is in one row (or column)
- * with a pushed element: a row moves whole. Elements that are merely further along in that
+ * pushed element would come closer to it than `clearance` the way the push goes, or when it is
+ * in one row (or column) with a pushed element: a row moves whole. Elements that are merely further along in that
  * direction but not in the way stay, however wide the canvas is.
  */
 export const makeRoom = (
@@ -215,7 +242,15 @@ export const makeRoom = (
 ): Map<string, Shift> => {
   const direction = DIRECTION[side];
   const clearance = gap / 2;
-  const hit = obstacles.filter((box) => overlaps(inserted, box, clearance));
+  // in the way: in the path of the push, and closer than the clearance along it. What stands
+  // beside the path isn't, however close (a wide gap would otherwise reach around corners).
+  const sideways = side === "right" || side === "left";
+  const inTheWay = (a: Omit<Box, "id">, b: Omit<Box, "id">) =>
+    overlaps(a, b, clearance) &&
+    (sideways
+      ? a.y < b.y + b.h && b.y < a.y + a.h
+      : a.x < b.x + b.w && b.x < a.x + a.w);
+  const hit = obstacles.filter((box) => inTheWay(inserted, box));
   if (!hit.length) {
     return new Map();
   }
@@ -244,7 +279,7 @@ export const makeRoom = (
       }
       for (const mover of pushed.values()) {
         if (
-          overlaps(shifted(mover, direction, amount), box, clearance) ||
+          inTheWay(shifted(mover, direction, amount), box) ||
           inOneLine(mover, box, side, gap)
         ) {
           pushed.set(box.id, box);

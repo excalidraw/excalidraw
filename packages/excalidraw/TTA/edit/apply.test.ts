@@ -1090,4 +1090,133 @@ describe("applyPatch", () => {
       }
     });
   });
+
+  describe("a shape that stands in another", () => {
+    const moved = (
+      before: El[],
+      after: El[],
+      view: { ids: Map<string, string> },
+    ) => {
+      const names = new Map([...view.ids].map(([name, id]) => [id, name]));
+      return before
+        .filter((was) => {
+          const now = after.find((element: El) => element.id === was.id);
+          return (
+            !was.containerId && (!now || now.x !== was.x || now.y !== was.y)
+          );
+        })
+        .map((was) => names.get(was.id))
+        .sort();
+    };
+
+    it("grows where it is: the card it stands in is not in its way", () => {
+      const before = fixture("postcard");
+      // (as the model wrote it for "make the top right icon look better and make sure the text
+      // fits in it": the stamp, and the two texts in it)
+      const { result, get, view } = run(
+        `<P v="2.0"><Set ref="#r7" w="96" h="104" strokeWidth="2" corner="sharp" /><Set ref="#t1" size="xl" /><Set ref="#north-pole" size="sm" family="code" /><Move ref="#r7" dx="-14" dy="-4" /><Move ref="#t1" dx="-6" dy="-4" /><Move ref="#north-pole" dx="-12" dy="2" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      // nothing else moved but the lines of the heading the stamp now reaches down to
+      expect(
+        moved(before, result.elements, view).filter(
+          (name) =>
+            ![
+              "r7",
+              "t1",
+              "north-pole",
+              "merry-christmas",
+              "a-happy-new",
+            ].includes(name!),
+        ),
+      ).toEqual([]);
+      const was = (name: string) =>
+        before.find((element: El) => element.id === view.ids.get(name));
+      expect(get("merry-christmas").x).toBe(was("merry-christmas").x);
+      expect(box(get("r1"))).toEqual(box(was("r1")));
+    });
+
+    it("grows to hold a text in it that got longer, with room to read it", () => {
+      const before = fixture("panels");
+      // (the model can't measure a text: that it fits is the applier's to see to)
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#backlog" text="Backlog for the next two quarters" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      const [panel, text] = [get("r1"), get("backlog")];
+      // (it grows from where it starts: it wasn't in the middle of the panel)
+      expect(text.x).toBe(
+        before.find((element: El) => element.id === text.id).x,
+      );
+      expect(text.width).toBeGreaterThan(240);
+      // as much room as the cards kept at that edge
+      expect(panel.x + panel.width - (text.x + text.width)).toBe(16);
+      // the panel beside it made room, with what stands in it
+      expect(get("r2").x).toBeGreaterThan(panel.x + panel.width);
+      expect(get("build").x - get("r2").x).toBe(16);
+      // a text the patch only recolours is left where it is, however close to the edge
+      const stamp = fixture("postcard");
+      const recoloured = run(
+        `<P v="2.0"><Set ref="#north-pole" stroke="#1971c2" /></P>`,
+        stamp,
+      );
+      expect(recoloured.result.changed).toHaveLength(1);
+    });
+
+    it("grows to hold what is put in it, and the panel beside it with it", () => {
+      const before = fixture("panels");
+      // (as the model wrote it for "add a card Test to Backlog, under Review")
+      const { result, get } = run(
+        `<P v="2.0"><Dup ref="#review" id="test" text="Test" after="#review" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      const [panel, card] = [get("r1"), get("test")];
+      expect(card.y).toBeGreaterThan(get("review").y + get("review").height);
+      // with the room the cards kept at the panel's bottom edge before
+      expect(panel.y + panel.height - (card.y + card.height)).toBe(32);
+      expect(get("r2").height).toBe(panel.height);
+      expect(get("build").y).toBe(56);
+    });
+
+    it("takes a place written on a <Set> as a move there, and an empty attribute as nothing", () => {
+      const before = fixture("panels");
+      // (as the model wrote it: `rel` as the view shows it, and `x=""`)
+      const { result, get } = run(
+        `<P v="2.0"><Set ref="#review" rel="16,130" x="" fill="#ffec99" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      expect(get("review")).toMatchObject({
+        x: 16,
+        y: 130,
+        backgroundColor: "#ffec99",
+      });
+    });
+
+    it("goes where what it stands in is pushed, and stays when that grows", () => {
+      const before = fixture("panels");
+      // (the first panel made wider by more than a panel is wide)
+      const { result, get, view, label } = run(
+        `<P v="2.0"><Set ref="#r1" w="640" /></P>`,
+        before,
+      );
+      expect(result.errors).toEqual([]);
+      // the panel beside it moved whole: its heading, its rule, its card
+      expect(moved(before, result.elements, view)).toEqual([
+        "build",
+        "doing",
+        "l1",
+        "r2",
+      ]);
+      const was = (name: string) =>
+        before.find((element: El) => element.id === view.ids.get(name));
+      for (const name of ["r2", "doing", "l1", "build"]) {
+        expect([name, get(name).x - was(name).x]).toEqual([name, 400]);
+      }
+      expect(label("build").x).toBeGreaterThan(get("build").x);
+    });
+  });
 });

@@ -16,11 +16,13 @@ import {
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import {
+  gapBeyond,
   gapsAround,
   isTidyTree,
   layoutTree,
   lineThrough,
   makeRoom,
+  overlaps,
   placeBetween,
   placeNear,
   readCellTexts,
@@ -51,6 +53,12 @@ const DEFAULT_SIZE: Size = { w: 160, h: 60 };
 const DEFAULT_FRAME_SIZE: Size = { w: 480, h: 270 };
 /** between a frame's edge and what is in it, when a frame is made or grows */
 const FRAME_PADDING = 24;
+/** how far off the middle of a shape a text may stand and be in the middle of it */
+const CENTRE_TOLERANCE = 2;
+/** a text closer to the edge of the shape it stands in than this, and the shape grows */
+const HOLD_EDGE = 4;
+/** between a shape's edge and what stands in it, at least, when the shape grows to hold it */
+const HOLD_PADDING = 8;
 /** closer to a frame's edge than this, and the frame grows */
 const FRAME_EDGE = 8;
 const SHAPES: Record<string, string> = {
@@ -110,6 +118,8 @@ const isLinear = (element: El) =>
   element.type === "arrow" || element.type === "line";
 /** how far two sizes may differ and be the same */
 const SIZE_TOLERANCE = 0.5;
+/** how far a thing may reach over the edge of the shape it stands in */
+const HOLD_TOLERANCE = 1;
 /** a text in a cell keeps at least this much width, however narrow the cell is made */
 const MIN_TEXT_WIDTH = 20;
 const isLabel = (element: El) =>
@@ -123,6 +133,28 @@ const boxOf = (element: El): Box => ({
   w: element.width,
   h: element.height,
 });
+/** where an element really is: a line or an arrow by its points, anything else by its box */
+const extentOf = (element: El): Omit<Box, "id"> => {
+  if (!isLinear(element) || !element.points?.length) {
+    return boxOf(element);
+  }
+  const xs = element.points.map((point: number[]) => point[0]);
+  const ys = element.points.map((point: number[]) => point[1]);
+  return {
+    x: element.x + Math.min(...xs),
+    y: element.y + Math.min(...ys),
+    w: Math.max(...xs) - Math.min(...xs),
+    h: Math.max(...ys) - Math.min(...ys),
+  };
+};
+/**
+ * What comes after an edge, the way a push goes. A shape that grows pushes that; what began
+ * before its edge stood beside it or on it, and stays.
+ */
+const after = (boxes: readonly Box[], side: "right" | "below", edge: number) =>
+  boxes.filter(
+    (box) => box[side === "right" ? "x" : "y"] >= edge - SIZE_TOLERANCE,
+  );
 const centre = (element: El) => ({
   x: element.x + element.width / 2,
   y: element.y + element.height / 2,
@@ -290,11 +322,105 @@ export const applyPatch = (
     return [...own, ...children.filter((child) => !own.includes(child))];
   };
 
-  const shiftAll = (shifts: ReadonlyMap<string, Shift>) => {
+  /**
+   * Shapes stand in shapes: a card with its picture and its lines of text, a panel with its
+   * boxes. Read off the canvas as it was before the patch, as rows and tables are: what lay
+   * wholly within a shape and in front of it stood in it (a note that grows over the one below
+   * doesn't come to hold it). A frame's content is its own, by `frameId`. What an element
+   * stands in is not in its way when it grows, and what stands in it goes where it is pushed.
+   */
+  const stoodIn = (() => {
+    const extents = elements.map(extentOf);
+    const holders = new Map<string, Set<string>>();
+    elements.forEach((outer, behind) => {
+      if (!isShape(outer)) {
+        return;
+      }
+      const box = extents[behind];
+      elements.forEach((inner, index) => {
+        const within = extents[index];
+        if (
+          behind < index &&
+          !isLabel(inner) &&
+          inner.type !== "frame" &&
+          (outer.frameId ?? null) === (inner.frameId ?? null) &&
+          box.x - HOLD_TOLERANCE <= within.x &&
+          box.y - HOLD_TOLERANCE <= within.y &&
+          within.x + within.w <= box.x + box.w + HOLD_TOLERANCE &&
+          within.y + within.h <= box.y + box.h + HOLD_TOLERANCE
+        ) {
+          holders.set(
+            inner.id,
+            (holders.get(inner.id) ?? new Set()).add(outer.id),
+          );
+        }
+      });
+    });
+    return holders;
+  })();
+  /**
+   * Texts that stood in the middle of a shape, sideways (a caption under the picture on a
+   * stamp), with the shape: the innermost they stood in. See `recentre`.
+   */
+  const centredTexts = new Map<string, string>(
+    elements.flatMap((element) => {
+      if (element.type !== "text" || element.containerId) {
+        return [];
+      }
+      const [innermost] = [...(stoodIn.get(element.id) ?? [])]
+        .map(byId)
+        .sort((a, b) => a.width * a.height - b.width * b.height);
+      return innermost &&
+        Math.abs(centre(element).x - centre(innermost).x) <= CENTRE_TOLERANCE
+        ? [[element.id, innermost.id] as const]
+        : [];
+    }),
+  );
+  /** the shapes an element stands in */
+  const holdersOf = (element: El): El[] =>
+    [...(stoodIn.get(element.id) ?? [])].map(byId).filter(Boolean);
+  /** what stands in a shape (and hasn't been taken out of it since) */
+  const contentsOf = (element: El): El[] =>
+    elements.filter(
+      (other) =>
+        stoodIn.get(other.id)?.has(element.id) &&
+        overlaps(extentOf(other), boxOf(element)),
+    );
+
+  /** a new element stands in what the one it is put beside stands in */
+  const standWith = (element: El, beside: El) => {
+    const holders = stoodIn.get(beside.id);
+    if (element.id === beside.id) {
+      return;
+    }
+    if (holders) {
+      stoodIn.set(element.id, new Set(holders));
+    } else {
+      stoodIn.delete(element.id);
+    }
+  };
+
+  /**
+   * Moves elements, each with what moves with it (`members`) and what stands in it
+   * (`contentsOf`): a card that is pushed takes its picture and its text along. Not what the
+   * patch moves by name (`alone`): where that goes is said, and so is where its content goes.
+   */
+  const shiftAll = (
+    shifts: ReadonlyMap<string, Shift>,
+    alone: readonly El[] = [],
+  ) => {
     const moved: El[] = [];
-    for (const [id, { dx, dy }] of shifts) {
+    // (read before anything moves: a push can be further than the shape is wide)
+    const carried = [...shifts].flatMap(([id, shift]) => {
       const element = byId(id);
-      if (!element || (!dx && !dy)) {
+      const content =
+        element && !alone.includes(element) ? contentsOf(element) : [];
+      return [element, ...content.filter((inner) => !shifts.has(inner.id))]
+        .filter(Boolean)
+        .map((mover) => [mover, shift] as const);
+    });
+    for (const [element, { dx, dy }] of carried) {
+      if (!dx && !dy) {
         continue;
       }
       for (const member of members(element)) {
@@ -311,19 +437,30 @@ export const applyPatch = (
     }
   };
 
-  /** what a new element next to `anchor` must not land on */
-  const obstaclesFor = (anchor: El, except: readonly El[] = []): Box[] =>
-    elements
+  /**
+   * What a new element next to `anchor` must not land on, and what `anchor` pushes when it
+   * grows. Not what it stands in (a frame, a shape: see `stoodIn`), nor what stands in it.
+   */
+  const obstaclesFor = (anchor: El, except: readonly El[] = []): Box[] => {
+    const own = new Set(
+      [anchor, ...except].flatMap((element) => [
+        ...holdersOf(element),
+        ...contentsOf(element),
+      ]),
+    );
+    return elements
       .filter(
         (element) =>
           !isLabel(element) &&
           !isLinear(element) &&
           !except.includes(element) &&
+          !own.has(element) &&
           (element.frameId ?? null) === (anchor.frameId ?? null) &&
           // not the frame the anchor sits in
           element.id !== anchor.frameId,
       )
       .map(boxOf);
+  };
 
   /**
    * The row or column an element is in (its siblings level with it, see `lineThrough`), and
@@ -473,6 +610,7 @@ export const applyPatch = (
           { dx: placement.x - element.x, dy: placement.y - element.y },
         ],
       ]),
+      [element],
     );
   };
 
@@ -557,6 +695,179 @@ export const applyPatch = (
       // (what moved was outside every frame, or in this one's own: nothing more to grow)
       touched.clear();
     }
+  };
+
+  /**
+   * A text that stood in the middle of a shape is in the middle of it again when the patch
+   * changed how wide either is: as a label is. How wide a text comes out isn't the model's to
+   * know, so where it wrote the text to go, sideways, was a guess at this.
+   */
+  const recentre = () => {
+    const before = new Map<string, El>(
+      input.map((element) => [element.id, element as El]),
+    );
+    const wider = (element: El) =>
+      Math.abs(element.width - (before.get(element.id)?.width ?? NaN)) >
+      SIZE_TOLERANCE;
+    for (const [id, holderId] of centredTexts) {
+      const [text, holder] = [byId(id), byId(holderId)];
+      const middle = text && centre(text);
+      if (
+        !text ||
+        !holder ||
+        !(wider(text) || wider(holder)) ||
+        // taken out of the shape
+        middle!.y < holder.y ||
+        middle!.y > holder.y + holder.height ||
+        middle!.x < holder.x ||
+        middle!.x > holder.x + holder.width
+      ) {
+        continue;
+      }
+      const x = holder.x + (holder.width - text.width) / 2;
+      if (Math.abs(x - text.x) > SIZE_TOLERANCE) {
+        mutate(text, { x });
+      }
+    }
+  };
+
+  /**
+   * A shape grows to hold what stands in it, as a frame does: a text in it that got bigger, a
+   * card put in after the others. Where the patch brought one of them over the edge (a text:
+   * within `HOLD_EDGE` of it); then with the room its content kept at that edge before the patch,
+   * `HOLD_PADDING` at least. (The model can't measure a text: that it fits is seen to here.)
+   * Not for what the patch took out of it by name. Says whether any shape grew: what is then
+   * in its way is `settleLines`'.
+   */
+  const growHolders = () => {
+    const before = new Map<string, El>(
+      input.map((element) => [element.id, element as El]),
+    );
+    const held = new Map<string, El[]>();
+    for (const element of elements) {
+      for (const id of stoodIn.get(element.id) ?? []) {
+        held.set(id, [...(held.get(id) ?? []), element]);
+      }
+    }
+    // the innermost first: a card grows, then the panel it stands in
+    const holders = [...held.keys()]
+      .map(byId)
+      .filter(
+        (holder): holder is El =>
+          !!holder && !laidOut.has(holder.id) && !tableCells.has(holder.id),
+      )
+      .sort((a, b) => a.width * a.height - b.width * b.height);
+    let grew = false;
+    for (const holder of holders) {
+      const box = boxOf(holder);
+      const inside = (element: El) => {
+        const middle = centre(element);
+        return (
+          box.x <= middle.x &&
+          middle.x <= box.x + box.w &&
+          box.y <= middle.y &&
+          middle.y <= box.y + box.h
+        );
+      };
+      const content = held
+        .get(holder.id)!
+        .filter(
+          (element) =>
+            // (moved by name, or left behind by a shape that was: where it is now counts)
+            inside(element) ||
+            !(movedOnPurpose.has(element.id) || movedOnPurpose.has(holder.id)),
+        )
+        .map((element) => {
+          const then = before.get(element.id);
+          const same =
+            then &&
+            (["x", "y", "width", "height"] as const).every(
+              (key) => Math.abs(element[key] - then[key]) <= SIZE_TOLERANCE,
+            );
+          // a text the patch sized or placed keeps clear of the edge (it is to be read);
+          // what the patch left alone is where the user had it, however close
+          return {
+            ...extentOf(element),
+            edge:
+              element.type === "text" && !same ? HOLD_EDGE : -HOLD_TOLERANCE,
+          };
+        });
+      // the room the shape's content kept at each edge, before the patch
+      const old = before.get(holder.id);
+      const was = old
+        ? input
+            .filter((element) => stoodIn.get(element.id)?.has(holder.id))
+            .map((element) => extentOf(element as El))
+        : [];
+      const room = (kept: (inner: Omit<Box, "id">, outer: El) => number) =>
+        Math.max(
+          HOLD_PADDING,
+          Math.min(...was.map((inner) => kept(inner, old))),
+        );
+      const pad = was.length
+        ? {
+            left: room((inner, outer) => inner.x - outer.x),
+            top: room((inner, outer) => inner.y - outer.y),
+            right: room(
+              (inner, outer) => outer.x + outer.width - (inner.x + inner.w),
+            ),
+            bottom: room(
+              (inner, outer) => outer.y + outer.height - (inner.y + inner.h),
+            ),
+          }
+        : {
+            left: HOLD_PADDING,
+            top: HOLD_PADDING,
+            right: HOLD_PADDING,
+            bottom: HOLD_PADDING,
+          };
+      const left = Math.min(
+        box.x,
+        ...content
+          .filter((inner) => inner.x - box.x < inner.edge)
+          .map((inner) => inner.x - pad.left),
+      );
+      const top = Math.min(
+        box.y,
+        ...content
+          .filter((inner) => inner.y - box.y < inner.edge)
+          .map((inner) => inner.y - pad.top),
+      );
+      const right = Math.max(
+        box.x + box.w,
+        ...content
+          .filter((inner) => box.x + box.w - (inner.x + inner.w) < inner.edge)
+          .map((inner) => inner.x + inner.w + pad.right),
+      );
+      const bottom = Math.max(
+        box.y + box.h,
+        ...content
+          .filter((inner) => box.y + box.h - (inner.y + inner.h) < inner.edge)
+          .map((inner) => inner.y + inner.h + pad.bottom),
+      );
+      if (
+        left === box.x &&
+        top === box.y &&
+        right === box.x + box.w &&
+        bottom === box.y + box.h
+      ) {
+        continue;
+      }
+      mutate(holder, {
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+      });
+      const label = labelOf(holder);
+      if (label) {
+        redraw(label, holder);
+      } else {
+        updateBoundElements(holder, scene);
+      }
+      grew = true;
+    }
+    return grew;
   };
 
   // ---- trees ------------------------------------------------------------------------------
@@ -1168,21 +1479,24 @@ export const applyPatch = (
           Math.max(
             ...boxes.map((box) => box[along] + box[axis === "h" ? "w" : "h"]),
           ) - start;
-        // the gap the line kept to what comes after it, before the patch
+        // the gap the line kept to what comes after it, before the patch; where nothing
+        // comes after it, there is nothing to push
         const members = new Set(line.map(({ id }) => id));
-        const beyond = siblings
-          .filter(
-            (box) =>
-              !members.has(box.id) &&
-              box[along] < start + span &&
-              start < box[along] + box[axis === "h" ? "w" : "h"] &&
-              box[across] >= ended - SIZE_TOLERANCE,
-          )
-          .map((box) => box[across] - ended);
-        const gap = beyond.length
-          ? Math.round(Math.min(...beyond))
-          : gapsAround(boxOf(old), siblings)[across];
-        const obstacles = obstaclesFor(element, grown);
+        const gap = gapBeyond(
+          axis === "h"
+            ? { x: start, w: span, y: ended, h: 0 }
+            : { y: start, h: span, x: ended, w: 0 },
+          axis === "h" ? "below" : "right",
+          siblings.filter((box) => !members.has(box.id)),
+        );
+        if (gap === undefined) {
+          continue;
+        }
+        const obstacles = after(
+          obstaclesFor(element, grown),
+          axis === "h" ? "below" : "right",
+          ended,
+        );
         shiftAll(
           axis === "h"
             ? makeRoom(
@@ -1659,6 +1973,7 @@ export const applyPatch = (
       lastAdded = element;
       return element;
     }
+    standWith(element, anchor);
     if (type !== "text" && !attrs.fill && !attrs.stroke && !replaces) {
       unstyled.add(element.id);
     }
@@ -1920,23 +2235,26 @@ export const applyPatch = (
           const grewBy = size - (key === "w" ? was.w : was.h);
           // (a table's cell takes its column or row along: `settleTables`)
           if (grewBy > 0 && !isLinear(element) && !tableCells.has(element.id)) {
-            const obstacles = obstaclesFor(element, [element]);
-            const gaps = gapsAround(was, obstacles);
-            shiftAll(
-              key === "w"
-                ? makeRoom(
-                    { ...was, x: was.x + was.w, w: grewBy },
-                    "right",
-                    obstacles,
-                    gaps.x,
-                  )
-                : makeRoom(
-                    { ...was, y: was.y + was.h, h: grewBy },
-                    "below",
-                    obstacles,
-                    gaps.y,
-                  ),
+            const side = key === "w" ? "right" : "below";
+            const obstacles = after(
+              obstaclesFor(element, [element]),
+              side,
+              key === "w" ? was.x + was.w : was.y + was.h,
             );
+            // with the gap it kept to what comes after it; nothing there, nothing to push
+            const gap = gapBeyond(was, side, obstacles);
+            if (gap !== undefined) {
+              shiftAll(
+                makeRoom(
+                  key === "w"
+                    ? { ...was, x: was.x + was.w, w: grewBy }
+                    : { ...was, y: was.y + was.h, h: grewBy },
+                  side,
+                  obstacles,
+                  gap,
+                ),
+              );
+            }
           }
           const label = labelOf(element);
           if (label) {
@@ -1997,7 +2315,20 @@ export const applyPatch = (
           } else if (target) {
             errors.push(`<Set>: #${ref} has no other end to keep`);
           }
-        } else {
+        } else if (key === "rel") {
+          // coordinates read off the drawing and written back: a move there, as on a `<Move>`
+          const [x, y] = value.split(",").map(Number);
+          if (value.trim() && Number.isFinite(x) && Number.isFinite(y)) {
+            movedOnPurpose.add(element.id);
+            shiftAll(
+              new Map([[element.id, { dx: x - element.x, dy: y - element.y }]]),
+              [element],
+            );
+          } else if (value.trim()) {
+            errors.push(`<Set>: rel="${value}" is not a place`);
+          }
+        } else if (value.trim()) {
+          // (an attribute with nothing in it says nothing)
           errors.push(`<Set>: can't set ${key} on #${ref}`);
         }
       }
@@ -2077,10 +2408,12 @@ export const applyPatch = (
               { dx: where.at.x - element.x, dy: where.at.y - element.y },
             ],
           ]),
+          [element],
         );
       } else if (where.dx !== undefined || where.dy !== undefined) {
         shiftAll(
           new Map([[element.id, { dx: where.dx ?? 0, dy: where.dy ?? 0 }]]),
+          [element],
         );
       } else if (where.near || where.between) {
         const found = placementFor(
@@ -2090,6 +2423,7 @@ export const applyPatch = (
           [element],
         );
         if (found) {
+          standWith(element, found.anchor);
           moveTo(element, found.placement);
         }
       } else if (where.before || where.after) {
@@ -2107,6 +2441,7 @@ export const applyPatch = (
             [element],
           );
           if (found) {
+            standWith(element, found.anchor);
             moveTo(element, found.placement);
           }
           continue;
@@ -2148,6 +2483,7 @@ export const applyPatch = (
           mutate(member, { frameId: frame.id });
         }
         if (found) {
+          standWith(element, found.anchor);
           moveTo(element, found.placement);
         }
       } else {
@@ -2234,6 +2570,7 @@ export const applyPatch = (
       added.add(copy.id);
     }
     const copy = copies.get(original.id)!;
+    standWith(copy, original);
     elements.push(...copies.values());
     if (op.id) {
       ids.set(op.id, copy.id);
@@ -2253,6 +2590,7 @@ export const applyPatch = (
       [copy],
     );
     if (found) {
+      standWith(copy, found.anchor);
       moveTo(copy, found.placement);
     }
     // a copy can be changed in the same breath
@@ -2440,7 +2778,14 @@ export const applyPatch = (
   spliceAll();
   relayoutTrees();
   settleTables();
+  // a shape that grew to hold its content pushes, and what is pushed can stick out of the
+  // shape it stands in, which then grows
+  recentre();
+  growHolders();
   settleLines();
+  for (let round = 0; round < 3 && growHolders(); round++) {
+    settleLines();
+  }
   return {
     elements: [
       ...scene.getNonDeletedElements(),
