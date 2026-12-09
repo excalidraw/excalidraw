@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { useStableCallback } from "../hooks/useStableCallback";
-import { useI18n } from "../i18n";
+import { t } from "../i18n";
 
 import { CloseIcon } from "./icons";
 import { IconButton } from "./IconButton";
@@ -47,7 +47,6 @@ const ToastComponent = ({
   timerKey?: unknown;
   style?: CSSProperties;
 }) => {
-  const { t } = useI18n();
   const timerRef = useRef<number>(0);
   const shouldAutoClose = duration !== Infinity;
   // the host's onClose is likely a new function each render: the timer's
