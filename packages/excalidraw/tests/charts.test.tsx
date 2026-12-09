@@ -56,6 +56,26 @@ Political Instinct\t3\t9`,
     });
   });
 
+  it("uses numeric CSV headers as series names when the top-left cell is empty", () => {
+    const result = tryParseSpreadsheet(
+      `,2024,2025
+North,12,18
+South,9,15`,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: null,
+        labels: ["North", "South"],
+        series: [
+          { title: "2024", values: [12, 9] },
+          { title: "2025", values: [18, 15] },
+        ],
+      },
+    });
+  });
+
   it("parses 2-row multi-series TSV without transposing", () => {
     const result = tryParseSpreadsheet(
       `Physical Strength\t10\t2
