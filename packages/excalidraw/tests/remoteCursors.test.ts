@@ -178,6 +178,56 @@ describe("RemoteCursorTimeline", () => {
     },
   );
 
+  describe("with updates arriving 10ms after a frame", () => {
+    const FRAME = 1000 / 60;
+    const LATENCY = 3 * FRAME + 10;
+
+    /**
+     * Two moves an update, sent with the second one. Frames are drawn at
+     * 60 fps while `isDrawing(now)`.
+     */
+    const run = (isDrawing: (now: number) => boolean, duration: number) => {
+      const timeline = new RemoteCursorTimeline("samples");
+      for (let frame = 0; frame * FRAME < duration; frame++) {
+        const now = frame * FRAME;
+        if (isDrawing(now)) {
+          timeline.frame(now);
+        }
+        const sentAt = now + 10 - LATENCY;
+        if (sentAt >= FRAME && frame % 2 === 1) {
+          timeline.push(
+            {
+              pointer: { x: sentAt, y: 0, tool: "pointer" },
+              button: "up",
+              samples: [
+                { t: sentAt - FRAME, x: sentAt - FRAME, y: 0 },
+                { t: sentAt, x: sentAt, y: 0 },
+              ],
+            },
+            now + 10,
+          );
+        }
+      }
+      return timeline;
+    };
+
+    it("adds no more delay than the frames it draws need", () => {
+      const drawn = run(() => true, 2000);
+      const notDrawn = run(() => false, 2000);
+      // an update is first drawn a frame after the last one that needed the
+      // update before it: the 10ms in between need no covering
+      expect(notDrawn.playbackDelay - drawn.playbackDelay).toBeCloseTo(10, 1);
+      expect(drawn.playbackDelay).toBeGreaterThan(2 * FRAME - 10);
+    });
+
+    it("goes by when updates arrive once frames stop being drawn", () => {
+      // e.g. the tab got hidden
+      const stopped = run((now) => now < 1000, 4000);
+      const notDrawn = run(() => false, 4000);
+      expect(stopped.playbackDelay).toBeCloseTo(notDrawn.playbackDelay, 1);
+    });
+  });
+
   it("moves smoothly at the pace scene changes are sent at", () => {
     const timeline = new RemoteCursorTimeline("samples");
     const speed = 0.5; // px per ms
@@ -648,7 +698,7 @@ describe("RemoteCursorTimeline with a button held", () => {
 
     // hovering, the cursor plays smoothly a little behind
     const hoveringBehind = hovering.map(behind).sort((a, b) => a - b);
-    expect(hoveringBehind[hoveringBehind.length >> 1]).toBeGreaterThan(10);
+    expect(hoveringBehind[hoveringBehind.length >> 1]).toBeGreaterThan(5);
     // dragging, it is where the last update put it, or catching up with
     // updates that arrived together
     expect(dragging.length).toBeGreaterThan(30);
@@ -734,8 +784,10 @@ describe("RemoteCursorTimeline with a button held", () => {
       const step = hovering[i].x - hovering[i - 1].x;
       expect(step).toBeGreaterThan(FRAME_DISTANCE * 0.4);
       expect(step).toBeLessThan(FRAME_DISTANCE * 1.6);
-      expect(hovering[i].shown - hovering[i].x).toBeGreaterThan(5);
     }
+    // behind the newest update, save for a late one it carries on through
+    const behind = hovering.filter((f) => f.shown - f.x > 5);
+    expect(behind.length / hovering.length).toBeGreaterThan(0.8);
   });
 
   it("keeps laser strokes smooth", () => {

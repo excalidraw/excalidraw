@@ -1,11 +1,11 @@
 import {
   CaptureUpdateAction,
-  COLLAB_UPDATE_INTERVAL,
   PointerBatcher,
   getSceneVersion,
   restoreElements,
   zoomToFitBounds,
   reconcileElements,
+  throttleCollabUpdate,
 } from "@excalidraw/excalidraw";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { APP_NAME, cloneJSON, EVENT, toBrandedType } from "@excalidraw/common";
@@ -1144,12 +1144,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
    * pointer that made them: collaborators get a cursor and what it drags or
    * draws at the same time.
    */
-  private queueSceneUpdate = throttle(
+  private queueSceneUpdate = throttleCollabUpdate(
     (elements: readonly OrderedExcalidrawElement[]) => {
       this.pointerBatcher.flush();
       this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
     },
-    COLLAB_UPDATE_INTERVAL,
   );
 
   syncElements = (elements: readonly OrderedExcalidrawElement[]) => {

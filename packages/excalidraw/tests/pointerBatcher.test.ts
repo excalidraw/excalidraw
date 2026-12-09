@@ -2,8 +2,15 @@ import {
   COLLAB_UPDATE_INTERVAL,
   POINTER_STOP_DELAY,
   PointerBatcher,
+  throttleCollabUpdate,
   type PointerBatch,
 } from "../pointerBatcher";
+
+/**
+ * Time between frames on a 60 Hz screen, which is never quite even: two of
+ * them add up to a little under or over the update interval.
+ */
+const FRAME_GAPS = [16, 16, 17, 18];
 
 const at = (x: number, y = 0, tool: "pointer" | "laser" = "pointer") => ({
   x,
@@ -13,6 +20,8 @@ const at = (x: number, y = 0, tool: "pointer" | "laser" = "pointer") => ({
 
 describe("PointerBatcher", () => {
   let sent: PointerBatch[] = [];
+  /** when each batch was sent, on the batcher's clock */
+  let sentAt: number[] = [];
   let batcher: PointerBatcher;
 
   // fake timers also drive the batcher's clock, so timer callbacks see the
@@ -22,8 +31,12 @@ describe("PointerBatcher", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     sent = [];
+    sentAt = [];
     batcher = new PointerBatcher(
-      (batch) => sent.push(batch),
+      (batch) => {
+        sent.push(batch);
+        sentAt.push(1000 + performance.now());
+      },
       () => 1000 + performance.now(),
     );
   });
@@ -205,34 +218,143 @@ describe("PointerBatcher", () => {
     expect(sent.every((batch) => batch.button === "down")).toBe(true);
   });
 
-  it("sends what's pending at once on flush(), keeping the pace after", () => {
+  it("ends a batch on the pointer move that comes around the interval", () => {
+    batcher.push(at(0), "up");
+    for (let i = 1; i <= 30; i++) {
+      advance(FRAME_GAPS[(i - 1) % FRAME_GAPS.length]);
+      batcher.push(at(i * 10), "up");
+    }
+
+    // two moves a batch, which leaves with the second one: no move waits
+    // for the batch after
+    expect(sent).toHaveLength(16);
+    for (let i = 1; i < sent.length; i++) {
+      const { samples } = sent[i];
+      expect(samples).toHaveLength(2);
+      expect(samples[1].t).toBe(Math.round(sentAt[i]));
+    }
+  });
+
+  it("sends a batch no move came to end, a little past the interval", () => {
     batcher.push(at(0), "up");
     advance(16);
     batcher.push(at(5), "up");
+    expect(sent).toHaveLength(1);
+
+    advance(COLLAB_UPDATE_INTERVAL - 16);
+    expect(sent).toHaveLength(1);
+    advance(POINTER_STOP_DELAY - (COLLAB_UPDATE_INTERVAL - 16) - 1);
+    // sent before the pointer counts as stopped
+    expect(sent).toHaveLength(2);
+    expect(sent[1].samples).toEqual([{ t: 1016, x: 5, y: 0 }]);
+  });
+
+  it("sends what's pending at once on flush()", () => {
+    batcher.push(at(0), "up");
     advance(16);
-    batcher.push(at(9), "up");
+    batcher.push(at(5), "up");
     expect(sent).toHaveLength(1);
 
     // e.g. a scene update made by this pointer is being sent
     batcher.flush();
     expect(sent).toHaveLength(2);
-    expect(sent[1].samples).toEqual([
-      { t: 1016, x: 5, y: 0 },
-      { t: 1032, x: 9, y: 0 },
-    ]);
-
-    // the next batch waits a whole interval from there
-    advance(16);
-    batcher.push(at(12), "up");
-    advance(COLLAB_UPDATE_INTERVAL - 16 - 1);
-    expect(sent).toHaveLength(2);
-    advance(1);
-    expect(sent).toHaveLength(3);
-    expect(sent[2].samples).toEqual([{ t: 1048, x: 12, y: 0 }]);
+    expect(sent[1].samples).toEqual([{ t: 1016, x: 5, y: 0 }]);
 
     // nothing pending: nothing to send
     batcher.flush();
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("leaves with the host's updates while they keep coming", () => {
+    // a drag: the scene change a pointer move makes is ready a little after
+    // the move, and is sent every other frame
+    const flushedAt: number[] = [];
+    batcher.push(at(0), "down");
+    advance(3);
+    batcher.flush();
+    for (let i = 1; i <= 30; i++) {
+      advance(1000 / 60 - 3);
+      batcher.push(at(i * 10), "down");
+      advance(3);
+      if (i % 2 === 0) {
+        const count = sent.length;
+        batcher.flush();
+        // the batch waited for it, with both moves
+        expect(sent).toHaveLength(count + 1);
+        expect(sent[count].samples).toHaveLength(2);
+        expect(sent[count].pointer.x).toBe(i * 10);
+        flushedAt.push(sent.length);
+      }
+    }
+    // nothing was sent in between
+    expect(flushedAt).toEqual(flushedAt.map((_, i) => i + 2));
+
+    // the host stops (the drag ended, the pointer moves on): the batch
+    // doesn't wait for long, and soon batches end on a move again
+    const count = sent.length;
+    const stoppedAt = sentAt[count - 1];
+    for (let i = 31; i <= 42; i++) {
+      advance(1000 / 60);
+      batcher.push(at(i * 10), "down");
+    }
+    expect(sentAt[count] - stoppedAt).toBeGreaterThan(COLLAB_UPDATE_INTERVAL);
+    expect(sentAt[count] - stoppedAt).toBeLessThan(COLLAB_UPDATE_INTERVAL + 10);
+    for (const i of [sent.length - 2, sent.length - 1]) {
+      const { samples } = sent[i];
+      expect(i).toBeGreaterThan(count);
+      expect(samples[samples.length - 1].t).toBe(Math.round(sentAt[i]));
+    }
+    for (let i = count + 1; i < sent.length; i++) {
+      expect(sentAt[i] - sentAt[i - 1]).toBeLessThan(
+        COLLAB_UPDATE_INTERVAL + 10,
+      );
+    }
+  });
+
+  it("keeps a pointer and the scene change it makes together", () => {
+    const log: string[] = [];
+    batcher = new PointerBatcher(
+      (batch) => log.push(`pointer ${batch.pointer.x}`),
+      () => 1000 + performance.now(),
+    );
+    const sendScene = throttleCollabUpdate((x: number) => {
+      batcher.flush();
+      log.push(`scene ${x}`);
+    });
+
+    batcher.push(at(0), "down");
+    for (let i = 1; i <= 20; i++) {
+      advance(1000 / 60 - 3);
+      batcher.push(at(i * 10), "down");
+      // what the pointer drags follows it a little later
+      advance(3);
+      sendScene(i * 10);
+    }
+    advance(30);
+
+    const scenes = log.filter((entry) => entry.startsWith("scene"));
+    // every other frame, and the last one
+    expect(scenes).toHaveLength(11);
+    expect(scenes[scenes.length - 1]).toBe("scene 200");
+    // each right after the pointer that made it, and no pointer in between
+    expect(log).toEqual([
+      "pointer 0",
+      ...scenes.flatMap((scene) => [scene.replace("scene", "pointer"), scene]),
+    ]);
+  });
+
+  it("sends the first move after the host's update without waiting", () => {
+    batcher.push(at(0), "up");
+    advance(500);
+    // e.g. a scene change made with the keyboard
+    batcher.flush();
+    const count = sent.length;
+
+    advance(5);
+    batcher.push(at(10), "up");
+    advance(1);
+    expect(sent).toHaveLength(count + 1);
+    expect(sent[count].pointer.x).toBe(10);
   });
 
   describe("when the thread is too busy to run timers on time", () => {
@@ -289,15 +411,12 @@ describe("PointerBatcher", () => {
     batcher.push(at(0), "up");
     advance(16);
     batcher.push(at(4), "up");
-    advance(16);
-    batcher.push(at(8), "up");
     batcher.stop();
 
     expect(sent).toHaveLength(2);
     expect(sent[1].samples).toEqual([
       { t: 1016, x: 4, y: 0 },
-      { t: 1032, x: 8, y: 0 },
-      { t: 1033, x: 8, y: 0 },
+      { t: 1017, x: 4, y: 0 },
     ]);
 
     // nothing left for the timers to send
@@ -317,5 +436,100 @@ describe("PointerBatcher", () => {
     advance(COLLAB_UPDATE_INTERVAL);
 
     expect(sent).toHaveLength(1);
+  });
+
+  it("doesn't wait for the host's updates after a reset", () => {
+    batcher.push(at(0), "down");
+    batcher.flush();
+    batcher.reset();
+
+    // another room, where nothing is dragged
+    batcher.push(at(0), "up");
+    advance(16);
+    batcher.push(at(10), "up");
+    advance(16);
+    batcher.push(at(20), "up");
+    expect(sent).toHaveLength(3);
+    expect(sent[2].pointer.x).toBe(20);
+  });
+});
+
+describe("throttleCollabUpdate", () => {
+  const advance = (ms: number) => vi.advanceTimersByTime(ms);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends the first call at once, then the newest one an interval later", () => {
+    const sent: number[] = [];
+    const send = throttleCollabUpdate((value: number) => sent.push(value));
+
+    send(1);
+    expect(sent).toEqual([1]);
+
+    advance(10);
+    send(2);
+    advance(10);
+    send(3);
+    advance(COLLAB_UPDATE_INTERVAL - 20);
+    expect(sent).toEqual([1]);
+    // no call came to send it: it waits a little longer for one
+    advance(10);
+    expect(sent).toEqual([1, 3]);
+
+    // nothing waiting, nothing sent
+    advance(200);
+    expect(sent).toEqual([1, 3]);
+  });
+
+  it("sends a change made around the interval as it's made", () => {
+    const sent: { value: number; at: number }[] = [];
+    const send = throttleCollabUpdate((value: number) =>
+      sent.push({ value, at: performance.now() }),
+    );
+
+    // one change a frame
+    const madeAt: number[] = [];
+    for (let i = 0; i <= 30; i++) {
+      madeAt.push(performance.now());
+      send(i);
+      advance(FRAME_GAPS[i % FRAME_GAPS.length]);
+    }
+
+    // every other one, none of them waiting for a timer
+    expect(sent.map(({ value }) => value)).toEqual(
+      Array.from({ length: 16 }, (_, i) => i * 2),
+    );
+    for (const { value, at } of sent) {
+      expect(at).toBe(madeAt[value]);
+    }
+  });
+
+  it("sends what's waiting on flush(), and drops it on cancel()", () => {
+    const sent: number[] = [];
+    const send = throttleCollabUpdate((value: number) => sent.push(value));
+
+    send(1);
+    send(2);
+    send.flush();
+    expect(sent).toEqual([1, 2]);
+    send.flush();
+    expect(sent).toEqual([1, 2]);
+
+    // right after one was sent: the next waits
+    send(3);
+    expect(sent).toEqual([1, 2]);
+    send.cancel();
+    send.flush();
+    advance(200);
+    expect(sent).toEqual([1, 2]);
+
+    send(4);
+    expect(sent).toEqual([1, 2, 4]);
   });
 });

@@ -119,6 +119,12 @@ const MAX_CLOCK_DRIFT = 0.0005;
  */
 const REQUIRED_DELAY_WINDOW = 1500;
 /**
+ * Frames further apart than this aren't being drawn steadily (the tab is
+ * hidden, or the thread is busy): the delay an update needed is then taken
+ * as of its arrival, not as of the last frame.
+ */
+const MAX_FRAME_GAP = 50;
+/**
  * A sender whose moving pointer arrives this often on average sends it at
  * `COLLAB_UPDATE_INTERVAL`, along with the scene changes it makes. Older
  * clients send it every 50 ms, apart from what it moves.
@@ -400,15 +406,21 @@ export class RemoteCursorTimeline {
     this.measuredAt = now;
 
     // While the pointer keeps moving, the playhead must still be short of
-    // the previous newest sample when this update arrives. How far the
+    // the previous newest sample until this update is there. How far the
     // sender's clock had run past that sample is the delay that was needed
-    // (update interval + network jitter).
+    // (update interval + network jitter). The playhead only moves when a
+    // frame is drawn, so that's as of the last frame: the next one has this
+    // update to go on.
     if (prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
+      const neededAt =
+        this.lastFrameTime !== null && now - this.lastFrameTime <= MAX_FRAME_GAP
+          ? Math.min(this.lastFrameTime, now)
+          : now;
       this.recentRequired.push({
         at: now,
         // more than playback ever waits is no use
         delay: Math.min(
-          now + this.clockOffset - prevNewest.t,
+          neededAt + this.clockOffset - prevNewest.t,
           MAX_PLAYBACK_DELAY,
         ),
       });

@@ -10,11 +10,24 @@ export type PointerBatch = Required<CollaboratorPointerUpdate>;
 /**
  * How often a collaborator's changes are sent, in ms: their moving pointer,
  * and the scene changes they make while dragging or drawing. Both go at the
- * same pace, so a cursor and what it moves arrive together. Hosts throttle
- * their scene updates to it, and flush the `PointerBatcher` when they send
- * one.
+ * same pace, so a cursor and what it moves arrive together. Hosts send their
+ * scene updates through `throttleCollabUpdate()`, and flush the
+ * `PointerBatcher` when they send one.
  */
 export const COLLAB_UPDATE_INTERVAL = 33;
+/**
+ * An update is due this much short of the interval. What it carries changes
+ * once a frame, give or take (the pointer moves, a dragged shape follows),
+ * and two frames at 60 Hz are 33.3 ms: the change made then is sent at once.
+ * A timer set right on the interval would run just before that change, and
+ * send the update without it.
+ */
+const UPDATE_EARLY = 4;
+/**
+ * How long past the interval an update waits for a change to leave with,
+ * before it's sent as it is: half a frame.
+ */
+const UPDATE_LATE = 8;
 /**
  * No pointer move for this long means the pointer stopped. Telling
  * receivers right away lets them stop the cursor instead of predicting
@@ -62,7 +75,9 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  * - when the pointer stops, its last position is sent again with a fresh
  *   timestamp, so receivers know it's resting there
  * - `flush()` sends what's pending at once: call it when sending a scene
- *   update, so the pointer that made the change arrives with it
+ *   update, so the pointer that made the change arrives with it. While scene
+ *   updates keep coming, batches wait for them instead of leaving on their
+ *   own
  *
  * Call `stop()` when the tab gets hidden and `reset()` when leaving the room.
  */
@@ -77,6 +92,8 @@ export class PointerBatcher {
     tool: string;
   } | null = null;
   private lastFlushTime = -Infinity;
+  /** when the host last called `flush()` */
+  private lastHostFlushTime = -Infinity;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   /** when `stopTimer` is meant to run */
@@ -111,7 +128,7 @@ export class PointerBatcher {
 
     if (stateChanged && this.samples.length) {
       // samples in one batch share a button, tool and look
-      this.flush();
+      this.sendBatch();
     }
 
     const last = this.samples[this.samples.length - 1] ?? this.lastSent?.sample;
@@ -145,18 +162,38 @@ export class PointerBatcher {
       this.samples.push({ t, x, y });
     }
 
-    if (stateChanged || now - this.lastFlushTime >= COLLAB_UPDATE_INTERVAL) {
-      this.flush();
+    // A batch ends on the sample closest to the interval, and leaves with it.
+    // Not while the host keeps flushing though: the scene change this sample
+    // makes isn't ready yet, and the batch waits to leave with it.
+    const sinceFlush = now - this.lastFlushTime;
+    const hostPaced =
+      now - this.lastHostFlushTime < COLLAB_UPDATE_INTERVAL + UPDATE_LATE;
+    if (
+      stateChanged ||
+      (!hostPaced && sinceFlush >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY)
+    ) {
+      this.sendBatch();
     } else if (this.timer === null) {
+      // in case nothing ends it: the pointer slowed down or stopped, or the
+      // host sent its last update
       this.timer = setTimeout(
-        this.flush,
-        COLLAB_UPDATE_INTERVAL - (now - this.lastFlushTime),
+        this.sendBatch,
+        Math.max(0, COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceFlush),
       );
     }
   }
 
-  /** Sends what was recorded since the last batch, if anything. */
+  /**
+   * Sends what was recorded since the last batch, if anything. For the host
+   * to call when it sends a scene update: the pointer that made the change
+   * then arrives with it.
+   */
   flush = () => {
+    this.lastHostFlushTime = Math.round(this.now());
+    this.sendBatch();
+  };
+
+  private sendBatch = () => {
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -188,7 +225,7 @@ export class PointerBatcher {
     this.clearStopTimer();
     this.markStopped();
     // nothing to mark (already stopped): still send what's pending
-    this.flush();
+    this.sendBatch();
   }
 
   private clearStopTimer() {
@@ -228,7 +265,7 @@ export class PointerBatcher {
       x: last.x,
       y: last.y,
     });
-    this.flush();
+    this.sendBatch();
   }
 
   /** Drops what wasn't sent yet and forgets the pointer, without sending. */
@@ -244,5 +281,61 @@ export class PointerBatcher {
     this.pointer = null;
     this.lastSent = null;
     this.lastFlushTime = -Infinity;
+    this.lastHostFlushTime = -Infinity;
   }
 }
+
+/**
+ * Throttles `send` to the pace collab updates go at: it runs with the newest
+ * arguments, once per `COLLAB_UPDATE_INTERVAL`. For what a host sends itself,
+ * scene updates above all.
+ *
+ * Unlike a plain throttle, a call coming around the interval sends at once.
+ * While dragging or drawing the scene changes once a frame, and the change
+ * made as the interval ends leaves with the update, not with the next one.
+ *
+ * `flush()` sends what's waiting right away, `cancel()` drops it.
+ */
+export const throttleCollabUpdate = <Args extends unknown[]>(
+  send: (...args: Args) => void,
+  now: () => number = () => performance.now(),
+) => {
+  let lastSendTime = -Infinity;
+  let pending: Args | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const flush = () => {
+    clearTimer();
+    if (pending) {
+      const args = pending;
+      pending = null;
+      lastSendTime = now();
+      send(...args);
+    }
+  };
+  const throttled = (...args: Args) => {
+    pending = args;
+    const sinceSend = now() - lastSendTime;
+    if (sinceSend >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY) {
+      flush();
+    } else if (timer === null) {
+      // in case no call comes to send it
+      timer = setTimeout(
+        flush,
+        COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceSend,
+      );
+    }
+  };
+  throttled.flush = flush;
+  throttled.cancel = () => {
+    clearTimer();
+    pending = null;
+  };
+  return throttled;
+};

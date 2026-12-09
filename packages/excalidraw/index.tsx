@@ -540,7 +540,11 @@ export type {
 
 export { zoomToFitBounds, DEFAULT_OVERSCROLL } from "./viewport";
 
-export { COLLAB_UPDATE_INTERVAL, PointerBatcher } from "./pointerBatcher";
+export {
+  COLLAB_UPDATE_INTERVAL,
+  PointerBatcher,
+  throttleCollabUpdate,
+} from "./pointerBatcher";
 export type { PointerBatch } from "./pointerBatcher";
 
 export type {
