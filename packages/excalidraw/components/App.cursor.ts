@@ -1,4 +1,5 @@
 import { CURSOR_TYPE, KEYS, MIME_TYPES, THEME } from "@excalidraw/common";
+import { radiansToDegrees, type Radians } from "@excalidraw/math";
 
 import { isHandToolActive, isEraserActive } from "../appState";
 
@@ -33,6 +34,29 @@ const createBucketFillCursorDataURL = (color: string) => {
   return `data:${MIME_TYPES.svg},${encodeURIComponent(
     `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round"><g stroke="#fff" fill="#fff" stroke-width="5">${paths}</g><g stroke="#1b1b1f" stroke-width="1.25">${paths}</g></svg>`,
   )}`;
+};
+
+const rotateCursorPath =
+  "M4.1 14.1A8 8 0 0 1 19.9 14.1M21.1 9.8L19.9 14.1L15.7 12.4M2.9 9.8L4.1 14.1L8.3 12.4";
+
+// how finely the rotate cursor is turned, in degrees
+const ROTATE_CURSOR_STEP = 5;
+
+/**
+ * An arrow both ways around, for what's turned by dragging it (CSS has no
+ * such cursor). Its outline has it show on light and dark canvases alike.
+ *
+ * @param angle the way to what's dragged from what it turns around, clockwise
+ * from straight up: the arrow bends around the latter
+ */
+export const getRotateCursor = (angle: Radians) => {
+  const degrees =
+    Math.round(radiansToDegrees(angle) / ROTATE_CURSOR_STEP) *
+    ROTATE_CURSOR_STEP;
+
+  return `url("data:${MIME_TYPES.svg},${encodeURIComponent(
+    `<svg viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(${degrees} 12 12) translate(0 1)"><path stroke="#fff" stroke-width="4" d="${rotateCursorPath}"/><path stroke="#1b1b1f" stroke-width="1.6" d="${rotateCursorPath}"/></g></svg>`,
+  )}") 12 12, ${CURSOR_TYPE.GRAB}`;
 };
 
 /**
@@ -166,16 +190,28 @@ export class AppCursor {
    * what hovering means without the pointer moving (e.g. the tool reverting
    * to selection after an element is created). Mouse only: touch and pen
    * have no resting hover to restore.
+   *
+   * @param release the event that a gesture has just ended with, if that's
+   * what the hover is refreshed after: it says which pointer it is, and
+   * where. The last pointer to have moved is gone by otherwise, which may be
+   * another one (a mouse from before a tap, or a finger from before a click)
+   * at another place.
    */
-  refreshHover = () => {
-    const lastEvent =
-      this.app.lastPointerMoveEvent ?? this.app.lastPointerUpEvent;
+  refreshHover = (
+    release?: Readonly<{
+      pointerType?: string;
+      clientX: number;
+      clientY: number;
+    }>,
+  ) => {
+    const pointer =
+      release ?? this.app.lastPointerMoveEvent ?? this.app.lastPointerUpEvent;
 
-    if (!lastEvent || !this.canvas) {
+    if (!pointer || !this.canvas) {
       return;
     }
 
-    const pointerType = (lastEvent as PointerEvent).pointerType;
+    const { pointerType } = pointer as PointerEvent;
     if (pointerType && pointerType !== "mouse") {
       return;
     }
@@ -191,8 +227,10 @@ export class AppCursor {
       new EventConstructor("pointermove", {
         bubbles: true,
         cancelable: true,
-        clientX: lastEvent.clientX,
-        clientY: lastEvent.clientY,
+        clientX: pointer.clientX,
+        clientY: pointer.clientY,
+        // (what's hit of the selection's handles depends on it)
+        pointerType: "mouse",
         altKey: modifiers.alt,
         shiftKey: modifiers.shift,
         [KEYS.CTRL_OR_CMD]: modifiers.ctrlOrCmd,

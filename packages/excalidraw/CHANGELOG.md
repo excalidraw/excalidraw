@@ -13,6 +13,18 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Ellipse arcs: an ellipse can be cut down to a wedge (2026-12-03)
+
+- `ellipse` elements have a new `arc: { start, sweep } | null` property. With an arc, only the wedge between the ellipse's centre and that arc is drawn: `start` is where the arc begins, clockwise from 3 o'clock, and `sweep` how far it runs, both in radians and as the ellipse's parametric angles (as in `CanvasRenderingContext2D.ellipse`). `null` is the whole ellipse. The element's `x`, `y`, `width` and `height` stay those of the whole ellipse, so the wedges of one pie share a box.
+- A `sweep` of 2π draws the whole ellipse as well. Such an arc is kept only to remember a `start` other than the default, 12 o'clock (`DEFAULT_ELLIPSE_ARC_START`, 3π/2); with the default start it's normalized to `null`.
+- A wedge is hit, erased, box-selected, lassoed and bound to by arrows along what's drawn of it. Its bounds are still the whole ellipse's, so its selection box, alignment and snapping go by those; while a wedge is selected on its own, the rest of its ellipse shows as a dashed outline. Its label is outside of the ellipse, next to the middle of the arc, and stays upright.
+- "Convert to pie slice" in the context menu and the command palette cuts a selected ellipse down to 35%. While a wedge is selected on its own, dragging the side it ends at sets its sweep, and dragging the side it starts at turns it around its ellipse.
+- The properties panel (stats) shows a "Sweep" for a selected ellipse and, once it's cut down, a "Start" next to it, both in percent of the whole ellipse and clockwise, the start from 12 o'clock: the next wedge of a pie starts at the previous one's start plus sweep. Clicking either one's icon switches both to degrees.
+- Duplicating a wedge selected on its own (<kbd>Ctrl/Cmd</kbd>+<kbd>D</kbd>) makes the pie's next slice: the copy stays in place and starts where the wedge ends.
+- `convertToExcalidrawElements()` takes an ellipse's `arc`.
+- TypeScript: `ExcalidrawEllipseElement` requires `arc`; `newElement()` takes it for ellipses and defaults to `null`. Restoring fills it in for existing data. New `EllipseArc` and `ExcalidrawEllipseArcElement` types, and `isEllipseArcElement()`, `isPartialEllipseArc()`, `normalizeEllipseArc()`, `flipEllipseArc()` and `ellipseArcIncludesAngle()` in `@excalidraw/element`.
+- `@excalidraw/sloppy`: new `ellipseArc(x, y, width, height, start, sweep, options)` on the generator, canvas and SVG. It replaces rough.js's `arc()`, which is removed.
+
 ### rough.js vendored as `@excalidraw/sloppy` (2026-12-03)
 
 Breaking for TypeScript users of `@excalidraw/element` who pass their own rough.js objects in. Rendering is unchanged.

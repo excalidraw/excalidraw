@@ -1,6 +1,6 @@
 import { degreesToRadians, radiansToDegrees } from "@excalidraw/math";
 
-import { getBoundTextElement } from "@excalidraw/element";
+import { getBoundTextElement, updateBoundTextAngle } from "@excalidraw/element";
 import { isArrowElement } from "@excalidraw/element";
 
 import { isInGroup } from "@excalidraw/element";
@@ -11,6 +11,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { angleIcon } from "../icons";
 
 import DragInput from "./DragInput";
@@ -59,7 +60,7 @@ const handleDegreeChange: DragInputCallbackType<
 
       const boundTextElement = getBoundTextElement(element, elementsMap);
       if (boundTextElement && !isArrowElement(element)) {
-        scene.mutateElement(boundTextElement, { angle: nextAngle });
+        updateBoundTextAngle(element, boundTextElement, scene);
       }
     }
 
@@ -93,7 +94,7 @@ const handleDegreeChange: DragInputCallbackType<
 
     const boundTextElement = getBoundTextElement(latestElement, elementsMap);
     if (boundTextElement && !isArrowElement(latestElement)) {
-      scene.mutateElement(boundTextElement, { angle: nextAngle });
+      updateBoundTextAngle(latestElement, boundTextElement, scene);
     }
   }
   scene.triggerUpdate();
@@ -121,6 +122,7 @@ const MultiAngle = ({
     <DragInput
       label="A"
       icon={angleIcon}
+      tooltip={t("stats.angle")}
       value={value}
       elements={elements}
       dragInputCallback={handleDegreeChange}

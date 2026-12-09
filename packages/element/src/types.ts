@@ -124,8 +124,35 @@ export type ExcalidrawDiamondElement = _ExcalidrawElementBase & {
   type: "diamond";
 };
 
-export type ExcalidrawEllipseElement = _ExcalidrawElementBase & {
-  type: "ellipse";
+/**
+ * The part of an ellipse that is drawn: the wedge between its centre and the
+ * arc. The angles are the ellipse's parametric ones (as in
+ * `CanvasRenderingContext2D.ellipse`), so a wedge keeps its share of the
+ * ellipse's area whatever the ellipse's proportions.
+ */
+export type EllipseArc = Readonly<{
+  /** where the arc starts, clockwise from 3 o'clock, in [0, 2π) */
+  start: Radians;
+  /**
+   * How far it runs from there, clockwise, in (0, 2π]. At 2π the whole
+   * ellipse is drawn; the arc is then only kept for its start.
+   */
+  sweep: Radians;
+}>;
+
+export type ExcalidrawEllipseElement = _ExcalidrawElementBase &
+  Readonly<{
+    type: "ellipse";
+    /**
+     * `null` for the whole ellipse (an arc from 12 o'clock all around). The
+     * element's box (x, y, width, height) is the whole ellipse's either way.
+     */
+    arc: EllipseArc | null;
+  }>;
+
+/** an ellipse of which only a wedge is drawn: its arc sweeps less than 2π */
+export type ExcalidrawEllipseArcElement = ExcalidrawEllipseElement & {
+  arc: EllipseArc;
 };
 
 export type ExcalidrawEmbeddableElement = _ExcalidrawElementBase &
