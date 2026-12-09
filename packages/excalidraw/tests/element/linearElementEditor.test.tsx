@@ -2049,6 +2049,31 @@ describe("Test Linear Elements", () => {
           (h.elements[1] as ExcalidrawTextElementWithContainer).labelPosition,
         ).toBe(0.5);
       });
+
+      it("duplicates the arrow instead of sliding its label on Alt-drag from the label", () => {
+        const { arrow, label } = createArrowWithTallLabel();
+        API.setElements([arrow, label]);
+
+        mouse.reset();
+        mouse.clickAt(p1[0], p1[1]);
+        expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+
+        Keyboard.withModifierKeys({ alt: true }, () => {
+          mouse.downAt(labelOnlyPoint[0], labelOnlyPoint[1]);
+          mouse.moveTo(labelOnlyPoint[0] + 40, labelOnlyPoint[1]);
+          mouse.up(labelOnlyPoint[0] + 40, labelOnlyPoint[1]);
+        });
+
+        expect(h.elements.filter((el) => el.type === "arrow")).toHaveLength(2);
+        expect(h.elements.filter((el) => el.type === "text")).toHaveLength(2);
+        expect(
+          (
+            h.elements.find(
+              (el) => el.id === label.id,
+            ) as ExcalidrawTextElementWithContainer
+          ).labelPosition,
+        ).toBe(0.5);
+      });
     });
   });
 
