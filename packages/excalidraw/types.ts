@@ -130,6 +130,11 @@ export type {
 
 export type { App };
 
+export type {
+  CollaboratorPointerSample,
+  CollaboratorPointerUpdate,
+} from "./remoteCursors";
+
 export type SocketId = string & { _brand: "SocketId" };
 
 export type Collaborator = Readonly<{
@@ -1347,6 +1352,7 @@ export type AppClassProperties = {
   onStateChange: App["onStateChange"];
 
   lastPointerMoveCoords: App["lastPointerMoveCoords"];
+  remoteCursors: App["remoteCursors"];
   lastPointerMoveEvent: App["lastPointerMoveEvent"];
   bindModeHandler: App["bindModeHandler"];
 
@@ -1532,6 +1538,17 @@ export interface ExcalidrawImperativeAPI {
   setActiveTool: InstanceType<typeof App>["setActiveTool"];
   setCursor: InstanceType<typeof App>["cursor"]["set"];
   resetCursor: InstanceType<typeof App>["cursor"]["reset"];
+  /**
+   * Moves a collaborator's cursor. Prefer this over setting
+   * `Collaborator.pointer` via `updateScene()`: it doesn't re-render the
+   * editor, and when `samples` are passed, the cursor smoothly replays the
+   * exact path the remote pointer took.
+   *
+   * The collaborator must also be present in `appState.collaborators`.
+   */
+  updateCollaboratorPointer: InstanceType<
+    typeof App
+  >["updateCollaboratorPointer"];
   toggleSidebar: InstanceType<typeof App>["toggleSidebar"];
   getEditorInterface: () => EditorInterface;
   /**

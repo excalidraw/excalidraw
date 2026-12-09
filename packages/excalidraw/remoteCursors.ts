@@ -1,0 +1,806 @@
+import { clamp } from "@excalidraw/math";
+
+import type { CollaboratorPointer, Collaborator, SocketId } from "./types";
+
+/**
+ * A recorded pointer position, timestamped with the sender's clock (ms).
+ * The sender's clock only has to be monotonic; it is never compared to the
+ * local clock directly.
+ */
+export type CollaboratorPointerSample = {
+  t: number;
+  x: number;
+  y: number;
+};
+
+export type CollaboratorPointerUpdate = {
+  /** latest pointer position */
+  pointer: CollaboratorPointer;
+  button: "up" | "down";
+  /**
+   * The path the pointer took since the previous update, oldest first, in
+   * scene coordinates, ending at `pointer`. Every sample in one update shares
+   * `button` and `pointer.tool`.
+   *
+   * When omitted, `pointer` is treated as a single sample taken when the
+   * update arrived.
+   */
+  samples?: readonly CollaboratorPointerSample[];
+};
+
+export type RemoteCursorState = {
+  x: number;
+  y: number;
+  button: "up" | "down";
+  tool: CollaboratorPointer["tool"];
+  renderCursor: boolean;
+  laserColor: string | undefined;
+};
+
+/** A recorded point that the playhead has just passed. */
+export type RemotePointerPlaybackPoint = {
+  x: number;
+  y: number;
+  button: "up" | "down";
+  tool: CollaboratorPointer["tool"];
+};
+
+type TimelineSample = RemotePointerPlaybackPoint & {
+  t: number;
+  /**
+   * Inserted to hold the pointer at rest until it starts moving again.
+   * Not a recorded point.
+   */
+  synthetic?: true;
+};
+
+// all durations below are in ms
+
+/** Shortest delay kept behind the newest sample. */
+const MIN_PLAYBACK_DELAY = 30;
+/** Longest delay kept behind the newest sample. */
+const MAX_PLAYBACK_DELAY = 400;
+/** Headroom added on top of the measured update interval and jitter. */
+const PLAYBACK_DELAY_MARGIN = 12;
+/**
+ * How long past the newest sample the cursor may keep moving on its own,
+ * when an update is later than playback allowed for. Bridges the gap
+ * instead of stalling. Kept short: the further ahead, the more a guess shows.
+ */
+const PREDICTION_HORIZON = 30;
+/** Time constant for predicted motion slowing down. */
+const PREDICTION_DAMPING = 40;
+/**
+ * Furthest the cursor may get ahead of the newest sample, in screen pixels,
+ * so fast moves can't fling it past where the pointer stopped.
+ */
+const MAX_PREDICTION_DISTANCE = 10;
+/**
+ * Samples further apart than this are too sparse to tell where the pointer
+ * is heading.
+ */
+const MAX_PREDICTION_SAMPLE_GAP = 50;
+/**
+ * When no update follows (a sender that doesn't mark stops), predicted
+ * motion is undone over this long, so the cursor still ends exactly on the
+ * newest sample.
+ */
+const PREDICTION_FADE = 120;
+/** Time constant for blending a mispredicted cursor onto the real path. */
+const CORRECTION_TIME = 60;
+/**
+ * A gap between two samples longer than this means the pointer was resting:
+ * it stays at the older sample until shortly before the newer one.
+ */
+const REST_GAP = 64;
+/** How long the pointer takes to leave its resting position. */
+const REST_DEPARTURE = 16;
+/** Jump instead of catching up when the playhead is this far off. */
+const SNAP_DISTANCE = 600;
+/** Time constant for easing a lagging playhead toward its target. */
+const CATCH_UP_TIME = 250;
+/** Time constant for easing a leading playhead back to its target. */
+const SLOW_DOWN_TIME = 100;
+/**
+ * An update this far off the sender's clock as known so far comes from a
+ * different clock (the sender reloaded, say), not from a slow network.
+ */
+const CLOCK_RESET_DISTANCE = 2000;
+/**
+ * How fast the sender's clock and the local one are assumed to drift apart
+ * at most, in ms per ms. Well above what real clocks do.
+ */
+const MAX_CLOCK_DRIFT = 0.0005;
+
+/**
+ * Plays back one collaborator's pointer slightly in the past so every
+ * recorded point can be interpolated, however irregularly the updates
+ * arrive. The cursor always comes to rest exactly on the newest sample.
+ */
+export class RemoteCursorTimeline {
+  private samples: TimelineSample[] = [];
+  /** sender clock minus local clock, as seen by the fastest update */
+  private clockOffset: number | null = null;
+  /** local time `clockOffset` was last measured at */
+  private measuredAt = 0;
+  /** how far behind the newest sample playback has to stay to not stall */
+  private requiredDelay: number;
+  /** sender-clock time being displayed */
+  private playhead: number | null = null;
+  private lastFrameTime: number | null = null;
+  /** whether the cursor had come to rest on the last frame */
+  private wasResting = true;
+  /**
+   * Added to the playback position so the cursor never jumps when an update
+   * shows a prediction was off. Decays to zero.
+   */
+  private correction = { x: 0, y: 0 };
+  /** recorded samples up to this time were handed to the playback listener */
+  private playedUntil = -Infinity;
+
+  /** canvas zoom of the last frame, to measure prediction in screen pixels */
+  private zoom = 1;
+  private renderCursor = true;
+  public laserColor: string | undefined = undefined;
+
+  constructor(
+    /**
+     * `samples`: updates carry the sender's own timestamps.
+     * `legacy`: updates carry a single position, stamped on arrival.
+     */
+    public readonly source: "samples" | "legacy",
+  ) {
+    // a typical starting point until the real cadence has been measured
+    this.requiredDelay = source === "samples" ? 100 : 50;
+  }
+
+  /**
+   * Updates without their own timestamps carry too little timing to predict
+   * from reliably, and senders that don't mark stops would overshoot every
+   * stop.
+   */
+  private get predicts() {
+    return this.source === "samples";
+  }
+
+  get playbackDelay() {
+    // Prediction only bridges late updates, playback never relies on it:
+    // starting closer to the sender would mean guessing on every update,
+    // and fast moves overshoot or lag behind the guess
+    return clamp(
+      this.requiredDelay + PLAYBACK_DELAY_MARGIN,
+      MIN_PLAYBACK_DELAY,
+      MAX_PLAYBACK_DELAY,
+    );
+  }
+
+  push(update: CollaboratorPointerUpdate, now: number) {
+    const { pointer, button } = update;
+    this.renderCursor = pointer.renderCursor !== false;
+    this.laserColor = pointer.laserColor;
+
+    const incoming: CollaboratorPointerSample[] =
+      this.source === "samples" && update.samples?.length
+        ? [...update.samples]
+        : [{ t: now, x: pointer.x, y: pointer.y }];
+
+    const last = incoming[incoming.length - 1];
+    if (last.x !== pointer.x || last.y !== pointer.y) {
+      incoming.push({ t: last.t, x: pointer.x, y: pointer.y });
+    }
+
+    if (
+      this.clockOffset !== null &&
+      Math.abs(last.t - now - this.clockOffset) > CLOCK_RESET_DISTANCE
+    ) {
+      // The sender's clock restarted (it reloaded and kept its id, say).
+      // What was recorded on the old clock can't be ordered against this,
+      // and would otherwise make every new sample look out of date.
+      this.reset();
+    }
+
+    const shownBefore =
+      this.playhead !== null && this.samples.length
+        ? this.positionAt(this.playhead)
+        : null;
+
+    const prevNewest = this.newest;
+    const prevNewestTime = prevNewest?.t ?? -Infinity;
+    for (const sample of incoming) {
+      this.append(sample, button, pointer.tool);
+    }
+
+    const newest = this.newest;
+    if (!newest || newest.t <= prevNewestTime) {
+      // stale or duplicate update
+      return;
+    }
+
+    // Frames prune played samples, but frames stop when nothing renders
+    // (e.g. a background tab). Playback snaps past anything this old anyway.
+    const horizon = newest.t - (MAX_PLAYBACK_DELAY + SNAP_DISTANCE);
+    while (this.samples.length > 3 && this.samples[1].t < horizon) {
+      this.samples.shift();
+    }
+
+    const firstNew = incoming.find((sample) => sample.t > prevNewestTime)!;
+    this.measure(
+      prevNewest && { ...prevNewest, t: prevNewestTime },
+      firstNew.t,
+      newest.t,
+      now,
+    );
+
+    // new data can move the cursor's position (e.g. a prediction turned out
+    // wrong): blend toward it instead of jumping
+    if (shownBefore && this.playhead !== null) {
+      const shownAfter = this.positionAt(this.playhead);
+      this.correction.x += shownBefore.x - shownAfter.x;
+      this.correction.y += shownBefore.y - shownAfter.y;
+    } else {
+      this.correction = { x: 0, y: 0 };
+    }
+  }
+
+  private get newest(): TimelineSample | undefined {
+    return this.samples[this.samples.length - 1];
+  }
+
+  /** Forgets the path and the sender's clock. The measured cadence stays. */
+  private reset() {
+    this.samples = [];
+    this.clockOffset = null;
+    this.playhead = null;
+    this.lastFrameTime = null;
+    this.wasResting = true;
+    this.correction = { x: 0, y: 0 };
+    this.playedUntil = -Infinity;
+  }
+
+  private append(
+    { t, x, y }: CollaboratorPointerSample,
+    button: TimelineSample["button"],
+    tool: TimelineSample["tool"],
+  ) {
+    const prev = this.newest;
+
+    if (prev) {
+      // out-of-order samples are dropped, the path only moves forward
+      if (t <= prev.t) {
+        if (
+          t === prev.t &&
+          (prev.x !== x || prev.y !== y || prev.button !== button)
+        ) {
+          // same instant, newer position: keep the latest
+          Object.assign(prev, { x, y, button, tool });
+          delete prev.synthetic;
+        }
+        return;
+      }
+
+      if (t - prev.t > REST_GAP) {
+        // the pointer did not move during the gap, so hold it at rest
+        this.samples.push({
+          ...prev,
+          t: t - REST_DEPARTURE,
+          synthetic: true,
+        });
+      }
+    }
+
+    this.samples.push({ t, x, y, button, tool });
+  }
+
+  private measure(
+    prevNewest: TimelineSample | undefined,
+    firstNewTime: number,
+    newestTime: number,
+    now: number,
+  ) {
+    const offset = newestTime - now;
+
+    if (this.clockOffset === null) {
+      this.clockOffset = offset;
+      this.playhead = null;
+    } else {
+      // The fastest update defines the clock offset. Two clocks drift apart
+      // over time though, so a past fastest update is let go of slowly:
+      // held on to, it would make a sender whose clock runs slower look
+      // later and later.
+      this.clockOffset = Math.max(
+        offset,
+        this.clockOffset - (now - this.measuredAt) * MAX_CLOCK_DRIFT,
+      );
+    }
+    this.measuredAt = now;
+
+    // While the pointer keeps moving, the playhead must still be short of
+    // the previous newest sample when this update arrives. How far the
+    // sender's clock had run past that sample is the delay that was needed
+    // (update interval + network jitter).
+    if (prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
+      // more than playback ever waits is no use, and would take long to
+      // shrink back from
+      const required = Math.min(
+        now + this.clockOffset - prevNewest.t,
+        MAX_PLAYBACK_DELAY,
+      );
+      // grow at once so the cursor doesn't stall again, shrink slowly
+      this.requiredDelay =
+        required > this.requiredDelay
+          ? required
+          : this.requiredDelay + (required - this.requiredDelay) * 0.02;
+    }
+  }
+
+  /**
+   * Advances the playhead to `now` (local clock) and returns the cursor to
+   * display, plus whether it is still moving. Recorded samples the playhead
+   * passes go to `onPlayback`, in order.
+   */
+  frame(
+    now: number,
+    onPlayback?: (points: RemotePointerPlaybackPoint[]) => void,
+    zoom = 1,
+  ): { cursor: RemoteCursorState | null; moving: boolean } {
+    this.zoom = zoom;
+    const newest = this.newest;
+    if (!newest || this.clockOffset === null) {
+      return { cursor: null, moving: false };
+    }
+
+    const target = now + this.clockOffset - this.playbackDelay;
+    const deltaTime =
+      this.lastFrameTime === null ? 0 : clamp(now - this.lastFrameTime, 0, 100);
+
+    if (this.playhead === null) {
+      this.playhead = target;
+    } else if (this.lastFrameTime !== null && !this.wasResting) {
+      const distance = target - this.playhead;
+      if (Math.abs(distance) > SNAP_DISTANCE) {
+        this.playhead = target;
+        this.correction = { x: 0, y: 0 };
+      } else {
+        // run slightly faster or slower until the playhead is on target
+        // ahead of target eats into the headroom, so ease back sooner
+        const rate = clamp(
+          1 + distance / (distance < 0 ? SLOW_DOWN_TIME : CATCH_UP_TIME),
+          0.25,
+          2,
+        );
+        this.playhead += deltaTime * rate;
+      }
+    } else if (target > this.playhead) {
+      // the pointer was resting, nothing visible happens while it waits
+      this.playhead = target;
+    }
+    this.lastFrameTime = now;
+
+    const playhead = this.playhead;
+    const restsAt =
+      newest.t + (this.endMotion() ? PREDICTION_HORIZON + PREDICTION_FADE : 0);
+    this.wasResting = playhead >= restsAt;
+
+    const decay = Math.exp(-deltaTime / CORRECTION_TIME);
+    this.correction.x *= decay;
+    this.correction.y *= decay;
+    const correcting =
+      Math.abs(this.correction.x) > 0.01 || Math.abs(this.correction.y) > 0.01;
+    if (!correcting) {
+      this.correction = { x: 0, y: 0 };
+    }
+
+    if (onPlayback) {
+      const points: RemotePointerPlaybackPoint[] = [];
+      for (const sample of this.samples) {
+        if (sample.t > playhead) {
+          break;
+        }
+        if (sample.t > this.playedUntil && !sample.synthetic) {
+          points.push({
+            x: sample.x,
+            y: sample.y,
+            button: sample.button,
+            tool: sample.tool,
+          });
+        }
+      }
+      if (points.length) {
+        onPlayback(points);
+      }
+    }
+    this.playedUntil = Math.max(this.playedUntil, Math.min(playhead, newest.t));
+
+    // drop samples the interpolation no longer needs (it reads one before
+    // the current segment)
+    while (this.samples.length > 3 && this.samples[2].t <= playhead) {
+      this.samples.shift();
+    }
+
+    const position = this.positionAt(playhead);
+    return {
+      cursor: {
+        ...position,
+        x: position.x + this.correction.x,
+        y: position.y + this.correction.y,
+        renderCursor: this.renderCursor,
+        laserColor: this.laserColor,
+      },
+      moving: playhead < restsAt || correcting,
+    };
+  }
+
+  /**
+   * How the pointer was moving at the newest sample, or `null` when it came
+   * to rest there (or there's too little to go on).
+   *
+   * - `direction`: unit vector of the latest movement
+   * - `speed`: per ms, along `direction`
+   * - `deceleration`: per ms², how fast `speed` was dropping (0 when it
+   *   wasn't), so a pointer that is braking is predicted to stop
+   * - `confidence`: 0..1, lower on sharp turns or with nothing to compare to
+   */
+  private endMotion(): {
+    direction: readonly [number, number];
+    speed: number;
+    deceleration: number;
+    confidence: number;
+  } | null {
+    if (!this.predicts) {
+      return null;
+    }
+    const n = this.samples.length;
+    const last = this.samples[n - 1];
+    const prev = this.samples[n - 2];
+    if (
+      !prev ||
+      last.synthetic ||
+      prev.synthetic ||
+      last.t - prev.t > MAX_PREDICTION_SAMPLE_GAP ||
+      // a repeated position is the sender saying the pointer stopped
+      (prev.x === last.x && prev.y === last.y)
+    ) {
+      return null;
+    }
+
+    const duration = last.t - prev.t;
+    const dx = last.x - prev.x;
+    const dy = last.y - prev.y;
+    const length = Math.hypot(dx, dy);
+    const speed = length / duration;
+    const direction = [dx / length, dy / length] as const;
+
+    const before = this.samples[n - 3];
+    if (
+      !before ||
+      before.synthetic ||
+      prev.t - before.t > MAX_PREDICTION_SAMPLE_GAP
+    ) {
+      // just started moving: it may as well stop right away
+      return { direction, speed, deceleration: 0, confidence: 0.5 };
+    }
+
+    const prevDuration = prev.t - before.t;
+    const pdx = prev.x - before.x;
+    const pdy = prev.y - before.y;
+    const prevLength = Math.hypot(pdx, pdy);
+    const prevSpeed = prevLength / prevDuration;
+    // how well the latest movement continues the one before
+    const cos =
+      prevLength > 0 ? (dx * pdx + dy * pdy) / (length * prevLength) : 1;
+    const deceleration = Math.max(
+      0,
+      (prevSpeed - speed) / ((duration + prevDuration) / 2),
+    );
+
+    return {
+      direction,
+      speed,
+      deceleration,
+      confidence: Math.max(0, cos) ** 2,
+    };
+  }
+
+  /**
+   * Tangent at the end of the newest segment, matching the predicted motion
+   * past it so the cursor doesn't slow down and speed up at every sample.
+   */
+  private endTangent(
+    duration: number,
+    from: TimelineSample,
+    to: TimelineSample,
+  ): readonly [number, number] {
+    const motion = this.endMotion();
+    if (!motion) {
+      return [0, 0];
+    }
+    const length = Math.min(
+      motion.speed * motion.confidence * duration,
+      1.5 * Math.hypot(to.x - from.x, to.y - from.y),
+    );
+    return [motion.direction[0] * length, motion.direction[1] * length];
+  }
+
+  /** Where the pointer is predicted to be `elapsed` ms after the newest sample. */
+  private predictedOffset(elapsed: number): readonly [number, number] {
+    const motion = this.endMotion();
+    if (!motion || elapsed <= 0) {
+      return [0, 0];
+    }
+    const { speed, deceleration, confidence, direction } = motion;
+    const e = Math.min(elapsed, PREDICTION_HORIZON);
+
+    // keeps moving while slowing down...
+    let distance =
+      speed * PREDICTION_DAMPING * (1 - Math.exp(-e / PREDICTION_DAMPING));
+    if (deceleration > 0) {
+      // ...and if it was braking, stops where the braking would stop it
+      const stopsAfter = speed / deceleration;
+      const braking = Math.min(e, stopsAfter);
+      distance = Math.min(
+        distance,
+        speed * braking - (deceleration * braking * braking) / 2,
+      );
+    }
+    distance = Math.min(distance, MAX_PREDICTION_DISTANCE / this.zoom);
+    distance *= confidence;
+
+    if (elapsed > PREDICTION_HORIZON) {
+      // nothing came: ease back onto the newest sample
+      const f = clamp(
+        1 - (elapsed - PREDICTION_HORIZON) / PREDICTION_FADE,
+        0,
+        1,
+      );
+      distance *= f * f * (3 - 2 * f);
+    }
+    return [direction[0] * distance, direction[1] * distance];
+  }
+
+  private positionAt(time: number): RemotePointerPlaybackPoint {
+    const samples = this.samples;
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+
+    if (time <= first.t) {
+      return pick(first);
+    }
+    if (time >= last.t) {
+      // past the newest sample: carry on the way the pointer was going,
+      // or stay exactly where it stopped
+      const [dx, dy] = this.predictedOffset(time - last.t);
+      return { ...pick(last), x: last.x + dx, y: last.y + dy };
+    }
+
+    let i = samples.length - 2;
+    while (i > 0 && samples[i].t > time) {
+      i--;
+    }
+
+    const p1 = samples[i];
+    const p2 = samples[i + 1];
+    const p0 = samples[i - 1];
+    const p3 = samples[i + 2];
+
+    const duration = p2.t - p1.t;
+    const u = (time - p1.t) / duration;
+
+    // velocities at both ends of the segment, from the neighboring samples.
+    // A resting pointer (synthetic anchor) or a path that ends here has none.
+    const [v1x, v1y] =
+      p0 && !p1.synthetic
+        ? velocity(p0, p2, duration, p1, p2)
+        : ([0, 0] as const);
+    const [v2x, v2y] = p3
+      ? velocity(p1, p3, duration, p1, p2)
+      : this.endTangent(duration, p1, p2);
+
+    // cubic Hermite interpolation
+    const u2 = u * u;
+    const u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1;
+    const h10 = u3 - 2 * u2 + u;
+    const h01 = -2 * u3 + 3 * u2;
+    const h11 = u3 - u2;
+
+    return {
+      x: h00 * p1.x + h10 * v1x + h01 * p2.x + h11 * v2x,
+      y: h00 * p1.y + h10 * v1y + h01 * p2.y + h11 * v2y,
+      button: p1.button,
+      tool: p1.tool,
+    };
+  }
+}
+
+const pick = ({
+  x,
+  y,
+  button,
+  tool,
+}: TimelineSample): RemotePointerPlaybackPoint => ({ x, y, button, tool });
+
+/**
+ * Tangent for a Hermite segment from `from` to `to`, estimated from the
+ * samples around it and scaled to the segment's duration. Capped so sharp
+ * turns don't overshoot.
+ */
+const velocity = (
+  before: TimelineSample,
+  after: TimelineSample,
+  segmentDuration: number,
+  from: TimelineSample,
+  to: TimelineSample,
+): readonly [number, number] => {
+  const scale = segmentDuration / (after.t - before.t);
+  let tx = (after.x - before.x) * scale;
+  let ty = (after.y - before.y) * scale;
+
+  const length = Math.hypot(tx, ty);
+  const maxLength = 1.5 * Math.hypot(to.x - from.x, to.y - from.y);
+  if (length > maxLength) {
+    const k = length > 0 ? maxLength / length : 0;
+    tx *= k;
+    ty *= k;
+  }
+  return [tx, ty];
+};
+
+/**
+ * Remote cursors of all collaborators. Rendering pulls positions per frame
+ * so pointer updates never re-render React.
+ */
+export class RemoteCursors {
+  private timelines = new Map<SocketId, RemoteCursorTimeline>();
+  /**
+   * Collaborators whose pointer comes through `update()`. A pointer set on
+   * their `Collaborator` is not played back.
+   */
+  private direct = new Set<SocketId>();
+  /** last pointer seen per collaborator on the legacy `collaborators` path */
+  private legacyPointers = new Map<
+    SocketId,
+    { pointer: CollaboratorPointer; button: Collaborator["button"] }
+  >();
+  private listeners = new Set<() => void>();
+
+  constructor(
+    private readonly onPlayback?: (
+      socketId: SocketId,
+      points: RemotePointerPlaybackPoint[],
+    ) => void,
+  ) {}
+
+  /** Adds pointer movement received from a collaborator. */
+  update = (
+    socketId: SocketId,
+    update: CollaboratorPointerUpdate,
+    now = performance.now(),
+  ) => {
+    // without the sender's timestamps (an older client, say) there is no
+    // telling how the pointer was moving, so nothing to predict from
+    const source = update.samples?.length ? "samples" : "legacy";
+    let timeline = this.timelines.get(socketId);
+    if (!timeline || timeline.source !== source) {
+      timeline = new RemoteCursorTimeline(source);
+      this.timelines.set(socketId, timeline);
+    }
+    this.direct.add(socketId);
+    this.legacyPointers.delete(socketId);
+    timeline.push(update, now);
+    this.notify();
+  };
+
+  /**
+   * Keeps cursors in sync with `appState.collaborators`: drops cursors of
+   * collaborators who left, and plays back pointers set directly on a
+   * collaborator (`Collaborator.pointer`).
+   */
+  syncCollaborators(
+    collaborators: ReadonlyMap<SocketId, Collaborator>,
+    now = performance.now(),
+  ) {
+    let changed = false;
+
+    for (const socketId of this.timelines.keys()) {
+      if (!collaborators.has(socketId)) {
+        this.timelines.delete(socketId);
+        this.legacyPointers.delete(socketId);
+        this.direct.delete(socketId);
+        changed = true;
+      }
+    }
+
+    for (const [socketId, collaborator] of collaborators) {
+      if (this.direct.has(socketId)) {
+        continue;
+      }
+      const timeline = this.timelines.get(socketId);
+
+      const { pointer, button } = collaborator;
+      if (!pointer) {
+        if (timeline) {
+          this.timelines.delete(socketId);
+          this.legacyPointers.delete(socketId);
+          changed = true;
+        }
+        continue;
+      }
+
+      const prev = this.legacyPointers.get(socketId);
+      if (
+        prev &&
+        prev.button === button &&
+        prev.pointer.x === pointer.x &&
+        prev.pointer.y === pointer.y &&
+        prev.pointer.tool === pointer.tool &&
+        prev.pointer.renderCursor === pointer.renderCursor &&
+        prev.pointer.laserColor === pointer.laserColor
+      ) {
+        continue;
+      }
+      // a copy: a host may keep one pointer object per collaborator and
+      // change it in place
+      this.legacyPointers.set(socketId, { pointer: { ...pointer }, button });
+
+      let legacy = timeline;
+      if (!legacy) {
+        legacy = new RemoteCursorTimeline("legacy");
+        this.timelines.set(socketId, legacy);
+      }
+      legacy.push({ pointer, button: button ?? "up" }, now);
+      changed = true;
+    }
+
+    if (changed) {
+      this.notify();
+    }
+  }
+
+  /**
+   * Advances every cursor to `now`. `moving` tells the renderer whether to
+   * keep requesting frames.
+   */
+  frame(now = performance.now(), zoom = 1) {
+    const cursors = new Map<SocketId, RemoteCursorState>();
+    let moving = false;
+
+    for (const [socketId, timeline] of this.timelines) {
+      const result = timeline.frame(
+        now,
+        this.onPlayback && ((points) => this.onPlayback!(socketId, points)),
+        zoom,
+      );
+      if (result.cursor) {
+        cursors.set(socketId, result.cursor);
+      }
+      moving ||= result.moving;
+    }
+
+    return { cursors, moving };
+  }
+
+  getLaserColor(socketId: SocketId) {
+    return this.timelines.get(socketId)?.laserColor;
+  }
+
+  /** Called whenever new movement arrives that should start rendering. */
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  destroy() {
+    this.listeners.clear();
+    this.timelines.clear();
+    this.legacyPointers.clear();
+    this.direct.clear();
+  }
+
+  private notify() {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}

@@ -128,6 +128,12 @@ Breaking. `exportToCanvas`, `exportToBlob` and `exportToSvg` (in both `@excalidr
 
 ## Excalidraw API
 
+### `updateCollaboratorPointer`: smooth remote cursors without re-rendering (2026-12-06) [#12878](https://github.com/excalidraw/excalidraw/pull/12878)
+
+- New `excalidrawAPI.updateCollaboratorPointer(socketId, { pointer, button, samples? })` moves a collaborator's cursor without re-rendering the editor. `samples` is the path the pointer took since the previous update, oldest first, as `{ t, x, y }` in scene coordinates, with `t` in ms on the sender's own clock: the cursor then replays that path a moment behind the sender, however irregularly the updates arrive, and comes to rest exactly on the last position. The collaborator must also be in `appState.collaborators`. New types: `CollaboratorPointerSample`, `CollaboratorPointerUpdate`.
+- New `PointerBatcher` export for the sending side. `new PointerBatcher((batch) => send(batch))`, fed with `batcher.push(pointer, button)` from `onPointerUpdate`, records the local pointer and calls back with a batch every 50 ms while it moves (about 20 a second), each shaped as `updateCollaboratorPointer` takes it. The first move after a pause and every change of button, tool, `renderCursor` or `laserColor` are sent at once, and a stop is marked by sending the last position once more. Call `batcher.stop()` when the tab gets hidden, and `batcher.reset()` when leaving the room. New type: `PointerBatch`.
+- Pointers set on collaborators (`Collaborator.pointer`, via `updateScene({ collaborators })`) keep working, and are now interpolated between updates too. The cursor and a collaborator's laser trail are drawn as the pointer is played back, so they follow an update by a few tens of ms rather than jumping to it.
+
 ### `setViewport` stops following a collaborator (2026-09-26) [#12184](https://github.com/excalidraw/excalidraw/pull/12184)
 
 - `setViewport` now asks to stop following a collaborator whenever it navigates (`onUserFollow` with `action: "UNFOLLOW"`, if `userToFollow` is set), as a user's pan or zoom does. `setViewport(null)` (clearing a lock) and a target that doesn't resolve don't navigate, and leave following alone.

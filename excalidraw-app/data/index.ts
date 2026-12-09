@@ -72,6 +72,11 @@ export type SocketUpdateDataSource = {
       button: "down" | "up";
       selectedElementIds: AppState["selectedElementIds"];
       username: string;
+      /**
+       * The path since the previous update as `[t, x, y]`, `t` being the
+       * sender's clock in ms. Ends at `pointer`. Missing from older clients.
+       */
+      samples?: [t: number, x: number, y: number][];
     };
   };
   USER_VISIBLE_SCENE_BOUNDS: {

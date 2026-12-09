@@ -27,6 +27,8 @@ class Portal {
   roomId: string | null = null;
   roomKey: string | null = null;
   broadcastedElementVersions: Map<string, number> = new Map();
+  /** the previous pointer update, once it's sent or failed to be */
+  private pointerBroadcast: Promise<unknown> = Promise.resolve();
 
   constructor(collab: TCollabClass) {
     this.collab = collab;
@@ -84,15 +86,24 @@ class Portal {
     data: SocketUpdateData,
     volatile: boolean = false,
     roomId?: string,
+    /** the connection `data` was made for */
+    socket: Socket | null = this.socket,
   ) {
-    if (this.isOpen()) {
+    if (socket && socket === this.socket && this.isOpen()) {
+      const recipient = roomId ?? this.roomId;
       const json = JSON.stringify(data);
       const encoded = new TextEncoder().encode(json);
       const { encryptedBuffer, iv } = await encryptData(this.roomKey!, encoded);
 
-      this.socket?.emit(
+      // The room may have been left while encrypting, and another one joined:
+      // what was made for one room is never sent to the next.
+      if (socket !== this.socket) {
+        return;
+      }
+
+      socket.emit(
         volatile ? WS_EVENTS.SERVER_VOLATILE : WS_EVENTS.SERVER,
-        roomId ?? this.roomId,
+        recipient,
         encryptedBuffer,
         iv,
       );
@@ -200,6 +211,7 @@ class Portal {
   broadcastMouseLocation = (payload: {
     pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
     button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
+    samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
   }) => {
     if (this.socket?.id) {
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
@@ -208,16 +220,30 @@ class Portal {
           socketId: this.socket.id as SocketId,
           pointer: payload.pointer,
           button: payload.button || "up",
+          // older clients overwrite these with whatever we send (even
+          // `undefined`), so they ride along on every update
           selectedElementIds:
             this.collab.excalidrawAPI.getAppState().selectedElementIds,
           username: this.collab.state.username,
+          samples: payload.samples,
         },
       };
 
-      return this._broadcastSocketData(
-        data as SocketUpdateData,
-        true, // volatile
+      // Encrypting takes a varying amount of time, and two updates can be
+      // sent together (the path up to a click, then the click): wait for
+      // the previous one so they leave in order.
+      const { socket } = this;
+      const sent = this.pointerBroadcast.then(() =>
+        this._broadcastSocketData(
+          data as SocketUpdateData,
+          true, // volatile
+          undefined,
+          // not the connection of a room joined while this one waited
+          socket,
+        ),
       );
+      this.pointerBroadcast = sent.catch(() => {});
+      return sent;
     }
   };
 
