@@ -6514,7 +6514,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /**
-   * On touchscreens (where no hover precedes the tap) re-derives
+   * For touch & pen (where no hover precedes the tap) re-derives
    * `hitLinkElement`, then opens the hit element link, if any.
    * Returns whether a link click was handled.
    */
@@ -6522,7 +6522,9 @@ class App extends React.Component<AppProps, AppState> {
     event: React.PointerEvent<HTMLCanvasElement>,
     scenePointer: { x: number; y: number },
   ): boolean => {
-    if (this.editorInterface.isTouchScreen) {
+    // keyed off the event rather than `editorInterface.isTouchScreen`, which
+    // the non-interactive pointerdown never sets
+    if (event.pointerType === "touch" || event.pointerType === "pen") {
       const hitElement = this.getElementAtPosition(
         scenePointer.x,
         scenePointer.y,
