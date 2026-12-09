@@ -374,8 +374,8 @@ describe("props.onDuplicate vetoing duplicates", () => {
     });
   });
 
-  describe("all, by returning false", () => {
-    const onDuplicate = vi.fn((() => false) as OnDuplicate);
+  describe("all, by omitting them", () => {
+    const onDuplicate = vi.fn(vetoDuplicatesOf("rectangle1", "rectangle2"));
 
     beforeEach(async () => {
       onDuplicate.mockClear();

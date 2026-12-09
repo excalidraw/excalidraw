@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { Excalidraw, Footer, MainMenu } from "../index";
 import { actionExportWithDarkMode } from "../actions/actionExport";
 
+import { API } from "./helpers/api";
 import { act, fireEvent, toggleMenu, render, waitFor } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 
@@ -405,6 +406,44 @@ describe("<Excalidraw/>", () => {
       expect(onThemeChange).toHaveBeenCalledWith(THEME.DARK);
       expect(h.state.theme).toBe(THEME.LIGHT);
     });
+  });
+
+  // after the <MainMenu/> snapshot: every render shifts the `useId` values in it
+  describe("Test UIOptions save actions", () => {
+    it.each([true, false])(
+      "should offer saving to a file in the save dialog only when `export.saveFileToDisk` is true (%s)",
+      async (saveFileToDisk) => {
+        await render(
+          <Excalidraw
+            UIOptions={{ canvasActions: { export: { saveFileToDisk } } }}
+          />,
+        );
+        API.setAppState({ openDialog: { name: "jsonExport" } });
+
+        expect(document.querySelector(".ExportDialog--json")).not.toBeNull();
+        expect(
+          !!document.querySelector(
+            `[aria-label="${t("exportDialog.disk_button")}"]`,
+          ),
+        ).toBe(saveFileToDisk);
+      },
+    );
+
+    it.each([true, false])(
+      "should show the save button in the main menu only when `saveToActiveFile` is true (%s)",
+      async (saveToActiveFile) => {
+        const { container } = await render(
+          <Excalidraw UIOptions={{ canvasActions: { saveToActiveFile } }} />,
+        );
+        // the button is only offered for a scene opened from a file
+        API.setAppState({ fileHandle: {} as FileSystemFileHandle });
+
+        toggleMenu(container);
+        expect(!!queryByTestId(container, "save-button")).toBe(
+          saveToActiveFile,
+        );
+      },
+    );
   });
 
   it("should apply a custom class name to the editor root", async () => {
