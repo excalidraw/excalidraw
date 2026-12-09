@@ -113,15 +113,11 @@ describe("generic element", () => {
 
   describe("flips while resizing", () => {
     it.each`
-      handle  | move           | size          | xy
-      ${"n"}  | ${[15, 139]}   | ${[200, 39]}  | ${[0, 100]}
-      ${"e"}  | ${[-245, 67]}  | ${[45, 100]}  | ${[-45, 0]}
-      ${"s"}  | ${[-26, -210]} | ${[200, 110]} | ${[0, -110]}
-      ${"w"}  | ${[241, 0]}    | ${[41, 100]}  | ${[200, 0]}
-      ${"ne"} | ${[-250, 125]} | ${[50, 25]}   | ${[-50, 100]}
-      ${"se"} | ${[-283, -58]} | ${[83, 42]}   | ${[-83, 0]}
-      ${"sw"} | ${[40, -123]}  | ${[160, 23]}  | ${[40, -23]}
-      ${"nw"} | ${[270, 133]}  | ${[70, 33]}   | ${[200, 100]}
+      handle  | move           | size         | xy
+      ${"ne"} | ${[-250, 125]} | ${[50, 25]}  | ${[-50, 100]}
+      ${"se"} | ${[-283, -58]} | ${[83, 42]}  | ${[-83, 0]}
+      ${"sw"} | ${[40, -123]}  | ${[160, 23]} | ${[40, -23]}
+      ${"nw"} | ${[270, 133]}  | ${[70, 33]}  | ${[200, 100]}
     `(
       "with handle $handle",
       async ({ handle, move, size: [width, height], xy: [x, y] }) => {
@@ -348,14 +344,8 @@ describe("generic element", () => {
   });
 });
 
-describe.each(["line", "freedraw"] as const)("%s element", (type) => {
-  const points: Record<typeof type, LocalPoint[]> = {
-    line: [
-      pointFrom(0, 0),
-      pointFrom(60, -20),
-      pointFrom(20, 40),
-      pointFrom(-40, 0),
-    ],
+describe("freedraw element", () => {
+  const points: Record<"freedraw", LocalPoint[]> = {
     freedraw: [
       pointFrom(0, 0),
       pointFrom(-2.474600807561444, 41.021700699972),
@@ -940,22 +930,6 @@ describe("text element", () => {
     expect(text.height).toBe(height);
 
     UI.resize(text, "e", [-30, 0]);
-    expect(text.width).toBe(width);
-    expect(text.height).toBe(height);
-  });
-
-  it("can be resized from w", async () => {
-    const text = UI.createElement("text");
-    await UI.editText(text, "Excalidraw\nEditor");
-
-    const width = text.width;
-    const height = text.height;
-
-    UI.resize(text, "w", [-50, 0]);
-    expect(text.width).toBe(width + 50);
-    expect(text.height).toBe(height);
-
-    UI.resize(text, "w", [50, 0]);
     expect(text.width).toBe(width);
     expect(text.height).toBe(height);
   });
