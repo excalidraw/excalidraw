@@ -193,25 +193,34 @@ export const frameClip = (
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState,
 ) => {
-  context.translate(frame.x + appState.scrollX, frame.y + appState.scrollY);
+  const x = frame.x + appState.scrollX;
+  const y = frame.y + appState.scrollY;
   context.beginPath();
   if (context.roundRect) {
     context.roundRect(
-      0,
-      0,
+      x,
+      y,
       frame.width,
       frame.height,
       FRAME_STYLE.radius / appState.zoom.value,
     );
   } else {
-    context.rect(0, 0, frame.width, frame.height);
+    context.rect(x, y, frame.width, frame.height);
   }
   context.clip();
-  context.translate(
-    -(frame.x + appState.scrollX),
-    -(frame.y + appState.scrollY),
-  );
 };
+
+/** Whether two frame clips cut out the same area. */
+const isSameFrameClip = (
+  a: ExcalidrawFrameLikeElement,
+  b: ExcalidrawFrameLikeElement,
+) =>
+  a === b ||
+  (a.id === b.id &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height);
 
 type LinkIconCanvasCacheType = "regularLink" | "elementLink";
 
@@ -427,21 +436,22 @@ const _renderStaticScene = ({
       allElementsMap,
     );
 
-  const clipElementToFrame = (
+  /** The frame (at its rendered position) to clip the element to, if any. */
+  const getElementFrameClip = (
     element: NonDeletedExcalidrawElement,
     renderState: ElementRenderState,
-  ) => {
+  ): ExcalidrawFrameLikeElement | null => {
     if (
       !(element.frameId || appState.frameToHighlight?.id) ||
       !appState.frameRendering.enabled ||
       !appState.frameRendering.clip ||
       !isFrameClippable(element, elementsMap)
     ) {
-      return;
+      return null;
     }
     const targetFrame = getTargetFrame(element, elementsMap, appState);
     if (!targetFrame) {
-      return;
+      return null;
     }
     const frameState = getRenderState(targetFrame);
     const frame = getRenderElementWithPositionOverride(
@@ -461,6 +471,27 @@ const _renderStaticScene = ({
         inFrameGroupsMap,
       )
     ) {
+      return frame;
+    }
+    return null;
+  };
+
+  // A frame's children are next to each other in the z-order, so consecutive
+  // elements clipped to the same frame share one clip: clipping, and
+  // restoring the clip away, for each element costs more than drawing it.
+  // Each element's own state is saved and restored by `renderElement`.
+  let activeFrameClip: ExcalidrawFrameLikeElement | null = null;
+  const setFrameClip = (frame: ExcalidrawFrameLikeElement | null) => {
+    if (activeFrameClip && frame && isSameFrameClip(activeFrameClip, frame)) {
+      return;
+    }
+    if (activeFrameClip) {
+      context.restore();
+      activeFrameClip = null;
+    }
+    if (frame) {
+      context.save();
+      activeFrameClip = frame;
       frameClip(frame, context, renderConfig, appState);
     }
   };
@@ -482,33 +513,37 @@ const _renderStaticScene = ({
         const boundTextElement = getBoundTextElement(element, elementsMap);
 
         const renderState = getRenderState(element);
-        withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
+        setFrameClip(getElementFrameClip(element, renderState));
+        renderElement(
+          element,
+          elementsMap,
+          allElementsMap,
+          rc,
+          context,
+          renderConfig,
+          appState,
+          renderState,
+        );
+
+        if (boundTextElement) {
           renderElement(
-            element,
+            boundTextElement,
             elementsMap,
             allElementsMap,
             rc,
             context,
             renderConfig,
             appState,
-            renderState,
           );
+        }
 
-          if (boundTextElement) {
-            renderElement(
-              boundTextElement,
-              elementsMap,
-              allElementsMap,
-              rc,
-              context,
-              renderConfig,
-              appState,
-            );
-          }
-        });
-
-        if (!isExporting && renderConfig.renderLinks !== false) {
+        if (
+          element.link &&
+          !isExporting &&
+          renderConfig.renderLinks !== false
+        ) {
+          // the link icon isn't clipped to the frame
+          setFrameClip(null);
           renderLinkIcon(
             element,
             context,
@@ -523,6 +558,7 @@ const _renderStaticScene = ({
         logElementRenderError(error, element);
       }
     });
+  setFrameClip(null);
 
   // render embeddables on top
   visibleElements
@@ -531,7 +567,10 @@ const _renderStaticScene = ({
       try {
         const renderState = getRenderState(element);
         withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
+          const frame = getElementFrameClip(element, renderState);
+          if (frame) {
+            frameClip(frame, context, renderConfig, appState);
+          }
           renderElement(
             element,
             elementsMap,

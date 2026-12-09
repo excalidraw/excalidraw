@@ -1079,7 +1079,12 @@ describe("render override geometry", () => {
     });
     const { draw, context } = setup([rect, frame]);
     const clip = vi.spyOn(context, "clip");
-    const translate = vi.spyOn(context, "translate");
+    // the frame's clip is a rounded rect, or a rect where the canvas has no
+    // `roundRect` (the canvas mock hasn't, unless something polyfilled it)
+    const roundRect = context.roundRect
+      ? vi.spyOn(context as Required<CanvasRenderingContext2D>, "roundRect")
+      : null;
+    const rectPath = vi.spyOn(context, "rect");
     draw(
       new Map([
         [rect.id, { offset: { x: -60, y: 0 } }],
@@ -1087,7 +1092,11 @@ describe("render override geometry", () => {
       ]),
     );
     expect(clip).toHaveBeenCalled();
-    expect(translate).toHaveBeenCalledWith(110, 100);
+    expect(
+      [...(roundRect?.mock.calls ?? []), ...rectPath.mock.calls].map((args) =>
+        args.slice(0, 4),
+      ),
+    ).toContainEqual([110, 100, 200, 200]);
   });
 
   it("multiplies overridden frame and child opacities", () => {
