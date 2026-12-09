@@ -1041,6 +1041,8 @@ describe("interaction={{ enabled: { links } }}", () => {
       id: linkedRect.id,
       link: "https://excalidraw.com",
     });
+    // touch is detected while non-interactive too
+    expect(h.app.editorInterface.isTouchScreen).toBe(true);
   });
 
   it("{enabled: {links: true}}: clicking an element without a link does nothing", async () => {
