@@ -1358,6 +1358,7 @@ export type AppClassProperties = {
   isInteractionEnabled: App["isInteractionEnabled"];
   isNavigationEnabled: App["isNavigationEnabled"];
   isUIControlEnabled: App["isUIControlEnabled"];
+  isDefaultUIEnabled: App["isDefaultUIEnabled"];
 };
 
 export type PointerDownState = Readonly<{

@@ -6,6 +6,7 @@ import { AI_SIDEBAR_TAB, DEFAULT_SIDEBAR, isDevEnv } from "@excalidraw/common";
 import { useApp, useEditorInterface } from "../components/App.context";
 import { DefaultSidebar } from "../components/DefaultSidebar";
 import { MagicIcon } from "../components/icons";
+import { Region } from "../components/regions/Region";
 import { Sidebar } from "../components/Sidebar/Sidebar";
 import { useTunnels } from "../context/tunnels";
 import { useUIAppState } from "../context/ui-appState";
@@ -107,8 +108,7 @@ const TTAInner = ({
 }: TTAProps) => {
   const app = useApp();
   const editorInterface = useEditorInterface();
-  const { TTATriggerTunnel, TTAVoiceOverlayTunnel, DefaultSidebarTabsTunnel } =
-    useTunnels();
+  const { TTAVoiceOverlayTunnel, DefaultSidebarTabsTunnel } = useTunnels();
   const [controller] = useState(
     () => new TTAController(app, transport, storage),
   );
@@ -176,13 +176,18 @@ const TTAInner = ({
     return null;
   }
 
-  // tunneled content renders at the tunnel's exit, so everything it needs is
-  // passed as props (React context from here wouldn't reach it)
+  // tunneled content and region items render at the exit, so everything they
+  // need is passed as props (React context from here wouldn't reach it)
   return (
     <>
-      <TTATriggerTunnel.In>
-        <TTAPill controller={controller} />
-      </TTATriggerTunnel.In>
+      {app.isDefaultUIEnabled() && (
+        // before the help button (order 100)
+        <Region area="bottom-right">
+          <Region.Item order={90}>
+            <TTAPill controller={controller} />
+          </Region.Item>
+        </Region>
+      )}
       <DefaultSidebar.TabTriggers>{TAB_TRIGGER}</DefaultSidebar.TabTriggers>
       <DefaultSidebarTabsTunnel.In>
         <Sidebar.Tab tab={AI_SIDEBAR_TAB} className="tta-tab">
