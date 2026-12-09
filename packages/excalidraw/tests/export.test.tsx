@@ -1,5 +1,9 @@
 import React from "react";
 
+import tEXt from "png-chunk-text";
+import encodePng from "png-chunks-encode";
+import decodePng from "png-chunks-extract";
+
 import { MIME_TYPES, SVG_NS } from "@excalidraw/common";
 
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
@@ -11,8 +15,9 @@ import {
 } from "../appState";
 import * as clipboardModule from "../clipboard";
 import { exportCanvas, prepareElementsForExport } from "../data";
+import { blobToArrayBuffer } from "../data/arrayBuffer";
 import { getDataURL } from "../data/blob";
-import { encodePngMetadata } from "../data/image";
+import { encodePngMetadata, decodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
 import { Excalidraw } from "../index";
@@ -50,10 +55,7 @@ const testElements = [
 Object.defineProperty(window, "TextDecoder", {
   value: class TextDecoder {
     decode(ab: ArrayBuffer) {
-      return new Uint8Array(ab).reduce(
-        (acc, c) => acc + String.fromCharCode(c),
-        "",
-      );
+      return Buffer.from(ab).toString("utf8");
     }
   },
 });
@@ -76,6 +78,59 @@ describe("export", () => {
         expect.objectContaining({ type: "text", text: "😀" }),
       ]);
     });
+  });
+
+  it("embeds scene metadata in an iTXt chunk", async () => {
+    const pngBlob = await API.loadFile("./fixtures/smiley.png");
+    const metadata = JSON.stringify({
+      type: "excalidraw",
+      version: 2,
+      elements: [],
+    });
+
+    const pngBlobEmbedded = await encodePngMetadata({
+      blob: pngBlob,
+      metadata,
+    });
+    const chunks = decodePng(
+      new Uint8Array(await blobToArrayBuffer(pngBlobEmbedded)),
+    );
+
+    expect(chunks.some((chunk) => chunk.name === "iTXt")).toBe(true);
+    expect(chunks.some((chunk) => chunk.name === "tEXt")).toBe(false);
+  });
+
+  it("round-trips metadata containing non-latin1 characters", async () => {
+    const pngBlob = await API.loadFile("./fixtures/smiley.png");
+    const metadata = JSON.stringify({
+      type: "excalidraw",
+      version: 2,
+      elements: [{ type: "text", text: "Zażółć gęślą jaźń 😀" }],
+    });
+
+    const pngBlobEmbedded = await encodePngMetadata({
+      blob: pngBlob,
+      metadata,
+    });
+
+    await expect(decodePngMetadata(pngBlobEmbedded)).resolves.toEqual(metadata);
+  });
+
+  it("still decodes legacy tEXt metadata", async () => {
+    const pngBlob = await API.loadFile("./fixtures/smiley.png");
+    const metadata = JSON.stringify({
+      type: "excalidraw",
+      version: 2,
+      elements: [],
+    });
+    const chunks = decodePng(new Uint8Array(await blobToArrayBuffer(pngBlob)));
+    chunks.splice(-1, 0, tEXt.encode(MIME_TYPES.excalidraw, metadata));
+
+    const legacyPngBlob = new Blob([encodePng(chunks)], {
+      type: MIME_TYPES.png,
+    });
+
+    await expect(decodePngMetadata(legacyPngBlob)).resolves.toEqual(metadata);
   });
 
   it("test encoding/decoding scene for SVG export", async () => {
