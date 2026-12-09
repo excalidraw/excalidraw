@@ -93,6 +93,33 @@ export const isInputLike = (
   );
 };
 
+// Controls whose native Enter/Space activation the editor's keyboard
+// shortcuts must not hijack. Form inputs are excluded: `isInputLike` covers them.
+const ACTIVATABLE_CONTROL_SELECTOR = [
+  "button",
+  "a[href]",
+  "summary",
+  '[role="button"]',
+  '[role="link"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="tab"]',
+  '[role="switch"]',
+].join(", ");
+
+export const isActivatableControl = (
+  target: Element | EventTarget | null,
+): target is HTMLElement => {
+  const targetWindow = getTargetWindow(target);
+  return (
+    !!targetWindow &&
+    target instanceof targetWindow.HTMLElement &&
+    !!target.closest(ACTIVATABLE_CONTROL_SELECTOR)
+  );
+};
+
 export const isInteractive = (target: Element | EventTarget | null) => {
   const targetWindow = getTargetWindow(target);
   return (
