@@ -170,7 +170,8 @@ export const exportCanvas = async (
       const svg = await svgPromise.then(serializeSvg);
       try {
         await copyTextToSystemClipboard(svg);
-      } catch (e) {
+      } catch (error: any) {
+        console.warn(error);
         throw new Error(t("errors.copyToSystemClipboardFailed"));
       }
       return;
@@ -209,17 +210,19 @@ export const exportCanvas = async (
       fileHandle,
     });
   } else if (type === "clipboard") {
+    const blob = canvasToBlob(tempCanvas);
+    // Avoid unhandled rejection if clipboard write fails before blob settles
+    blob.catch(() => {});
     try {
-      const blob = canvasToBlob(tempCanvas);
       await copyBlobToClipboardAsPng(blob);
     } catch (error: any) {
       console.warn(error);
-      if (error.name === "CANVAS_POSSIBLY_TOO_BIG") {
+      if (error?.name === "CANVAS_POSSIBLY_TOO_BIG") {
         throw new Error(t("canvasError.canvasTooBig"));
       }
       // TypeError *probably* suggests ClipboardItem not defined, which
       // people on Firefox can enable through a flag, so let's tell them.
-      if (isFirefox && error.name === "TypeError") {
+      if (isFirefox && error?.name === "TypeError") {
         throw new Error(
           `${t("alerts.couldNotCopyToClipboard")}\n\n${t(
             "hints.firefox_clipboard_write",
