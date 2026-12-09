@@ -10,6 +10,11 @@ export type PointerBatch = Required<CollaboratorPointerUpdate>;
 /** How often a moving pointer is broadcast. */
 export const POINTER_FLUSH_INTERVAL = 50;
 /**
+ * How often it is broadcast while a button is held (and until it next comes
+ * to rest): about once a frame, as often as the scene changes it makes.
+ */
+export const HELD_POINTER_FLUSH_INTERVAL = 16;
+/**
  * No pointer move for this long means the pointer stopped. Telling
  * receivers right away lets them stop the cursor instead of predicting
  * where it goes next.
@@ -55,6 +60,11 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  *   hasn't moved
  * - when the pointer stops, its last position is sent again with a fresh
  *   timestamp, so receivers know it's resting there
+ * - while a button is held, and until the pointer next comes to rest, it is
+ *   sent about once a frame: what it drags or draws changes the scene, and
+ *   scene changes are sent right away, so receivers can keep the cursor on
+ *   what it moves. Not while drawing with the laser, which changes nothing
+ *   on the scene.
  *
  * Call `stop()` when the tab gets hidden and `reset()` when leaving the room.
  */
@@ -74,6 +84,11 @@ export class PointerBatcher {
   /** when `stopTimer` is meant to run */
   private stopDue = 0;
   private stopped = true;
+  /**
+   * A button was held since the pointer last came to rest, other than to
+   * draw with the laser
+   */
+  private held = false;
 
   /**
    * @param send called with each batch to broadcast
@@ -115,6 +130,9 @@ export class PointerBatcher {
     this.lastPointer = pointer;
     this.button = button;
     this.stopped = false;
+    if (button === "down") {
+      this.held = pointer.tool !== "laser";
+    }
     this.armStopTimer(POINTER_STOP_DELAY, true);
 
     // never reuse a timestamp the receiver has already seen
@@ -137,12 +155,15 @@ export class PointerBatcher {
       this.samples.push({ t, x, y });
     }
 
-    if (stateChanged || now - this.lastFlushTime >= POINTER_FLUSH_INTERVAL) {
+    const interval = this.held
+      ? HELD_POINTER_FLUSH_INTERVAL
+      : POINTER_FLUSH_INTERVAL;
+    if (stateChanged || now - this.lastFlushTime >= interval) {
       this.flush();
     } else if (this.timer === null) {
       this.timer = setTimeout(
         this.flush,
-        POINTER_FLUSH_INTERVAL - (now - this.lastFlushTime),
+        interval - (now - this.lastFlushTime),
       );
     }
   }
@@ -212,6 +233,7 @@ export class PointerBatcher {
       return;
     }
     this.stopped = true;
+    this.held = false;
     // the pointer is still where it was: receivers bring the cursor to rest
     // there instead of carrying it on
     this.pointer = this.pointer ?? this.lastPointer;
@@ -231,6 +253,7 @@ export class PointerBatcher {
     }
     this.clearStopTimer();
     this.stopped = true;
+    this.held = false;
     this.lastPointer = null;
     this.samples = [];
     this.pointer = null;

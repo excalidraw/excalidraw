@@ -111,11 +111,32 @@ const CLOCK_RESET_DISTANCE = 2000;
  * at most, in ms per ms. Well above what real clocks do.
  */
 const MAX_CLOCK_DRIFT = 0.0005;
+/**
+ * Updates of a held pointer this close together come from a sender that
+ * sends it as it moves, not in batches.
+ */
+const HELD_UPDATE_INTERVAL = 40;
+/**
+ * A held pointer this little ahead is shown at once: updates that arrive
+ * together.
+ */
+const HELD_SNAP_TIME = 34;
+/**
+ * Time constant for catching up with a held pointer further ahead (playback
+ * was behind it when the button went down).
+ */
+const HELD_CATCH_UP_TIME = 40;
+/** Fastest the playhead runs while catching up with a held pointer. */
+const HELD_MAX_RATE = 4;
 
 /**
  * Plays back one collaborator's pointer slightly in the past so every
  * recorded point can be interpolated, however irregularly the updates
  * arrive. The cursor always comes to rest exactly on the newest sample.
+ *
+ * Except while the collaborator holds a button down, e.g. to drag or draw
+ * something: what they move is shown as soon as it arrives, so their cursor
+ * is too, or it would trail behind it.
  */
 export class RemoteCursorTimeline {
   private samples: TimelineSample[] = [];
@@ -137,6 +158,13 @@ export class RemoteCursorTimeline {
   private correction = { x: 0, y: 0 };
   /** recorded samples up to this time were handed to the playback listener */
   private playedUntil = -Infinity;
+  /**
+   * The newest sample is shown as soon as it arrives, instead of after the
+   * playback delay. From when a button is held, as long as the sender sends
+   * the pointer as it moves, until the cursor comes to rest with the button
+   * up: the delay is only built up again where nothing moves.
+   */
+  private live = false;
 
   /** canvas zoom of the last frame, to measure prediction in screen pixels */
   private zoom = 1;
@@ -223,10 +251,24 @@ export class RemoteCursorTimeline {
       this.samples.shift();
     }
 
-    const firstNew = incoming.find((sample) => sample.t > prevNewestTime)!;
+    const fresh = incoming.filter((sample) => sample.t > prevNewestTime);
+    if (button === "down") {
+      // A held pointer goes live once it arrives sample by sample, about
+      // once a frame. A sender that batches it (an older client) would
+      // make a live cursor move in steps.
+      const held = pointer.tool !== "laser";
+      this.live =
+        held &&
+        fresh.length === 1 &&
+        (this.live ||
+          (prevNewest?.button === "down" &&
+            prevNewest.tool !== "laser" &&
+            newest.t - prevNewestTime <= HELD_UPDATE_INTERVAL));
+    }
+
     this.measure(
       prevNewest && { ...prevNewest, t: prevNewestTime },
-      firstNew.t,
+      fresh[0].t,
       newest.t,
       now,
     );
@@ -255,6 +297,7 @@ export class RemoteCursorTimeline {
     this.wasResting = true;
     this.correction = { x: 0, y: 0 };
     this.playedUntil = -Infinity;
+    this.live = false;
   }
 
   private append(
@@ -317,8 +360,9 @@ export class RemoteCursorTimeline {
     // While the pointer keeps moving, the playhead must still be short of
     // the previous newest sample when this update arrives. How far the
     // sender's clock had run past that sample is the delay that was needed
-    // (update interval + network jitter).
-    if (prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
+    // (update interval + network jitter). Not measured while live: a held
+    // pointer is sent more often than a moving one.
+    if (!this.live && prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
       // more than playback ever waits is no use, and would take long to
       // shrink back from
       const required = Math.min(
@@ -354,7 +398,19 @@ export class RemoteCursorTimeline {
       this.lastFrameTime === null ? 0 : clamp(now - this.lastFrameTime, 0, 100);
 
     if (this.playhead === null) {
-      this.playhead = target;
+      this.playhead = this.live ? newest.t : target;
+    } else if (this.live) {
+      // What a held pointer moves is shown as soon as it arrives: show the
+      // pointer as soon as it arrives too. Further behind, run fast to catch
+      // up instead of jumping. Never past the newest sample: what it moves
+      // doesn't guess ahead either.
+      const distance = newest.t - this.playhead;
+      if (distance <= HELD_SNAP_TIME) {
+        this.playhead = Math.max(this.playhead, newest.t);
+      } else {
+        const rate = clamp(1 + distance / HELD_CATCH_UP_TIME, 1, HELD_MAX_RATE);
+        this.playhead = Math.min(newest.t, this.playhead + deltaTime * rate);
+      }
     } else if (this.lastFrameTime !== null && !this.wasResting) {
       const distance = target - this.playhead;
       if (Math.abs(distance) > SNAP_DISTANCE) {
@@ -380,6 +436,11 @@ export class RemoteCursorTimeline {
     const restsAt =
       newest.t + (this.endMotion() ? PREDICTION_HORIZON + PREDICTION_FADE : 0);
     this.wasResting = playhead >= restsAt;
+    if (this.live && this.wasResting && newest.button === "up") {
+      // Back to playing behind the sender. The playhead waits for that
+      // delay to build up while the cursor rests, where it doesn't show.
+      this.live = false;
+    }
 
     const decay = Math.exp(-deltaTime / CORRECTION_TIME);
     this.correction.x *= decay;

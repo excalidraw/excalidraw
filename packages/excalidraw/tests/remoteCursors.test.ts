@@ -1,3 +1,4 @@
+import { PointerBatcher, type PointerBatch } from "../pointerBatcher";
 import {
   RemoteCursors,
   RemoteCursorTimeline,
@@ -527,6 +528,246 @@ describe("RemoteCursorTimeline", () => {
 
     expect(timeline.playbackDelay).toBeLessThan(300);
   });
+});
+
+describe("RemoteCursorTimeline with a button held", () => {
+  type Move = {
+    x: number;
+    button: "up" | "down";
+    tool?: "pointer" | "laser";
+  } | null;
+
+  /**
+   * Records a pointer with the real batcher, moving at 60 Hz along `script`
+   * (`null`: no move), and delivers what it sends `latency(i)` ms later.
+   */
+  const record = (
+    script: (t: number) => Move,
+    duration: number,
+    latency: (i: number) => number = (i) => 40 + ((i * 7919 + 13) % 997) / 50,
+  ) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const sent: { at: number; batch: PointerBatch }[] = [];
+    try {
+      const batcher = new PointerBatcher(
+        (batch) => sent.push({ at: performance.now(), batch }),
+        () => 100_000 + performance.now(),
+      );
+      for (let t = 0; t <= duration; t += 1000 / 60) {
+        const move = script(t);
+        if (move) {
+          batcher.push(
+            { x: move.x, y: 0, tool: move.tool ?? "pointer" },
+            move.button,
+          );
+        }
+        vi.advanceTimersByTime(1000 / 60);
+      }
+      vi.advanceTimersByTime(500);
+    } finally {
+      vi.useRealTimers();
+    }
+    return sent
+      .map(({ at, batch }, i) => ({ arrival: at + latency(i), batch }))
+      .sort((a, b) => a.arrival - b.arrival);
+  };
+
+  /**
+   * Plays the updates at 60 fps. `shown` is where the newest update
+   * received puts the pointer, i.e. what a scene change sent along with it
+   * shows.
+   */
+  const playBatches = (
+    timeline: RemoteCursorTimeline,
+    updates: ReturnType<typeof record>,
+    until: number,
+  ) => {
+    const frames: { time: number; x: number; shown: number }[] = [];
+    let next = 0;
+    let shown = 0;
+    for (let now = updates[0].arrival; now <= until; now += 1000 / 60) {
+      while (next < updates.length && updates[next].arrival <= now) {
+        const { batch } = updates[next++];
+        timeline.push(batch, now);
+        shown = batch.pointer.x;
+      }
+      const { cursor } = timeline.frame(now);
+      if (cursor) {
+        frames.push({ time: now, x: cursor.x, shown });
+      }
+    }
+    return frames;
+  };
+
+  const SPEED = 0.5; // px per ms
+  const FRAME_DISTANCE = (1000 / 60) * SPEED;
+
+  it("keeps a dragging cursor on what it drags", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    // hovers for a second, then drags for a second
+    const updates = record(
+      (t) => ({ x: t * SPEED, button: t < 1000 ? "up" : "down" }),
+      2000,
+    );
+    const frames = playBatches(timeline, updates, 2100);
+
+    const hovering = frames.filter((f) => f.time > 500 && f.time < 1000);
+    const dragging = frames.filter((f) => f.time > 1250 && f.time < 2000);
+    const behind = (f: typeof frames[number]) => f.shown - f.x;
+
+    // hovering, the cursor plays smoothly a little behind
+    const hoveringBehind = hovering.map(behind).sort((a, b) => a - b);
+    expect(hoveringBehind[hoveringBehind.length >> 1]).toBeGreaterThan(10);
+    // dragging, it is where the last update put it, or catching up with
+    // updates that arrived together
+    expect(dragging.length).toBeGreaterThan(30);
+    const on = dragging.filter((frame) => Math.abs(behind(frame)) < 0.5);
+    expect(on.length / dragging.length).toBeGreaterThan(0.9);
+    for (const frame of dragging) {
+      expect(Math.abs(behind(frame))).toBeLessThan(FRAME_DISTANCE);
+    }
+  });
+
+  it("catches up quickly when a button is pressed, never going back", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const updates = record(
+      (t) => ({ x: t * SPEED, button: t < 1000 ? "up" : "down" }),
+      1600,
+    );
+    const frames = playBatches(timeline, updates, 1700);
+    const pressedAt = updates.find((u) => u.batch.button === "down")!.arrival;
+
+    const around = frames.filter(
+      (f) => f.time > pressedAt - 200 && f.time < pressedAt + 300,
+    );
+    for (let i = 1; i < around.length; i++) {
+      const step = around[i].x - around[i - 1].x;
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(FRAME_DISTANCE * 4.5);
+    }
+    const caughtUp = frames.find(
+      (f) => f.time > pressedAt && Math.abs(f.shown - f.x) < 0.5,
+    )!;
+    expect(caughtUp.time - pressedAt).toBeLessThan(150);
+  });
+
+  it("plays smoothly behind again once the cursor rests after a release", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const updates = record((t) => {
+      if (t < 800) {
+        // dragging
+        return { x: t * SPEED, button: "down" };
+      }
+      if (t < 1100) {
+        // released, still moving
+        return { x: t * SPEED, button: "up" };
+      }
+      if (t < 1500) {
+        // resting
+        return null;
+      }
+      // hovering
+      return { x: 1100 * SPEED + (t - 1500) * SPEED, button: "up" };
+    }, 3000);
+    const frames = playBatches(timeline, updates, 3100);
+
+    for (let i = 1; i < frames.length; i++) {
+      // never goes back
+      expect(frames[i].x).toBeGreaterThanOrEqual(frames[i - 1].x);
+    }
+    const hovering = frames.filter((f) => f.time > 2000 && f.time < 2900);
+    expect(hovering.length).toBeGreaterThan(40);
+    for (let i = 1; i < hovering.length; i++) {
+      const step = hovering[i].x - hovering[i - 1].x;
+      expect(step).toBeGreaterThan(FRAME_DISTANCE * 0.4);
+      expect(step).toBeLessThan(FRAME_DISTANCE * 1.6);
+      expect(hovering[i].shown - hovering[i].x).toBeGreaterThan(5);
+    }
+  });
+
+  it("doesn't lower the delay it keeps for a moving pointer", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    playBatches(
+      timeline,
+      record((t) => ({ x: t * SPEED, button: "up" }), 1500),
+      1600,
+    );
+    const hovering = timeline.playbackDelay;
+    playBatches(
+      timeline,
+      record((t) => ({ x: 750 + t * SPEED, button: "down" }), 1500).map(
+        (update) => ({ ...update, arrival: update.arrival + 2000 }),
+      ),
+      3600,
+    );
+    expect(timeline.playbackDelay).toBeGreaterThan(hovering - 3);
+  });
+
+  it("keeps laser strokes smooth", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const updates = record(
+      (t) => ({ x: t * SPEED, button: "down", tool: "laser" }),
+      2000,
+    );
+    const frames = playBatches(timeline, updates, 2100).filter(
+      (f) => f.time > 600 && f.time < 1900,
+    );
+    for (let i = 1; i < frames.length; i++) {
+      const step = frames[i].x - frames[i - 1].x;
+      expect(step).toBeGreaterThan(FRAME_DISTANCE * 0.4);
+      expect(step).toBeLessThan(FRAME_DISTANCE * 1.6);
+    }
+  });
+
+  it.each([
+    ["", false],
+    // its first batch after the press can hold a single sample, like a
+    // sender that sends it as it moves
+    [", starting with a single sample", true],
+  ])(
+    "keeps a held pointer smooth from a sender that batches it%s",
+    (_, sparseStart) => {
+      // an older client, which batches the pointer whatever the button
+      const timeline = new RemoteCursorTimeline("samples");
+      const latency = (i: number) => 40 + ((i * 7919 + 13) % 997) / 50;
+      const updates = simulateSender({
+        path: (t) => ({ x: t * SPEED, y: 0 }),
+        start: sparseStart ? 50 : 0,
+        end: 3000,
+        latency: (i) => latency(i + 2),
+      });
+      if (sparseStart) {
+        updates.unshift(
+          { arrival: latency(0), samples: [{ t: 100_000, x: 0, y: 0 }] },
+          {
+            arrival: 20 + latency(1),
+            samples: [{ t: 100_020, x: 20 * SPEED, y: 0 }],
+          },
+        );
+      }
+      const frames: { time: number; x: number }[] = [];
+      let next = 0;
+      for (let now = updates[0].arrival; now <= 3000; now += 1000 / 60) {
+        while (next < updates.length && updates[next].arrival <= now) {
+          const { samples } = updates[next++];
+          const last = samples[samples.length - 1];
+          timeline.push(
+            { pointer: pointerAt(last.x, last.y), button: "down", samples },
+            now,
+          );
+        }
+        const { cursor } = timeline.frame(now);
+        if (cursor && now > 1000) {
+          frames.push({ time: now, x: cursor.x });
+        }
+      }
+      for (let i = 1; i < frames.length; i++) {
+        const step = frames[i].x - frames[i - 1].x;
+        expect(step).toBeGreaterThan(FRAME_DISTANCE * 0.4);
+        expect(step).toBeLessThan(FRAME_DISTANCE * 1.6);
+      }
+    },
+  );
 });
 
 describe("RemoteCursors", () => {

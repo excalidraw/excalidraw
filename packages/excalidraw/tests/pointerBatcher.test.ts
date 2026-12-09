@@ -195,6 +195,37 @@ describe("PointerBatcher", () => {
     expect(sent).toHaveLength(count);
   });
 
+  it("sends a held pointer about once a frame, until it comes to rest", () => {
+    // 60 Hz moves: 300ms dragging, 200ms released and still moving
+    batcher.push(at(0), "down");
+    for (let i = 1; i <= 30; i++) {
+      advance(1000 / 60);
+      batcher.push(at(i * 10), i <= 18 ? "down" : "up");
+    }
+    const moves = sent.length;
+    // every move went out as it happened
+    expect(moves).toBe(31);
+    expect(sent.every((batch) => batch.samples.length === 1)).toBe(true);
+
+    // it came to rest: moving it is batched again
+    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    sent = [];
+    for (let i = 1; i <= 30; i++) {
+      advance(1000 / 60);
+      batcher.push(at(300 + i * 10), "up");
+    }
+    expect(sent.length).toBeLessThanOrEqual(11);
+  });
+
+  it("batches laser strokes, which move nothing on the scene", () => {
+    batcher.push(at(0, 0, "laser"), "down");
+    for (let i = 1; i <= 30; i++) {
+      advance(1000 / 60);
+      batcher.push(at(i * 10, 0, "laser"), "down");
+    }
+    expect(sent.length).toBeLessThanOrEqual(11);
+  });
+
   describe("when the thread is too busy to run timers on time", () => {
     let clock = 0;
 
