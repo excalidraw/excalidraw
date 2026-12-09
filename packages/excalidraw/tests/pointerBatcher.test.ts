@@ -1,5 +1,5 @@
 import {
-  POINTER_FLUSH_INTERVAL,
+  COLLAB_UPDATE_INTERVAL,
   POINTER_STOP_DELAY,
   PointerBatcher,
   type PointerBatch,
@@ -46,10 +46,10 @@ describe("PointerBatcher", () => {
       advance(1000 / 60);
       batcher.push(at(i * 10), "up");
     }
-    advance(POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY);
 
-    // ~12 messages in 550ms instead of ~33 at 60 Hz
-    expect(sent.length).toBeLessThanOrEqual(12);
+    // ~18 messages in ~540ms instead of ~32 at 60 Hz
+    expect(sent.length).toBeLessThanOrEqual(18);
     const samples = sent.flatMap((batch) => batch.samples);
     // every move is kept, plus the stop
     expect(samples).toHaveLength(32);
@@ -70,7 +70,7 @@ describe("PointerBatcher", () => {
     batcher.push(at(2), "up");
     advance(4);
     batcher.push(at(3), "up");
-    advance(POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY);
 
     expect(sent.flatMap((batch) => batch.samples)).toEqual([
       { t: 1000, x: 0, y: 0 },
@@ -88,7 +88,7 @@ describe("PointerBatcher", () => {
       advance(7);
       batcher.push(at(i * 7), "up");
     }
-    advance(POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY);
 
     const samples = sent.flatMap((batch) => batch.samples).slice(0, -1);
     // 1px per ms, so x always matches its timestamp
@@ -123,7 +123,7 @@ describe("PointerBatcher", () => {
   it("sends a cursor hidden in place right away", () => {
     batcher.push(at(5), "up");
     // long enough for the stop to be marked: the pointer rests
-    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY + COLLAB_UPDATE_INTERVAL);
     sent = [];
 
     batcher.push({ ...at(5), renderCursor: false }, "up");
@@ -139,7 +139,7 @@ describe("PointerBatcher", () => {
 
   it("sends a laser recolored in place right away", () => {
     batcher.push({ ...at(5, 0, "laser"), laserColor: "red" }, "up");
-    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY + COLLAB_UPDATE_INTERVAL);
     sent = [];
 
     batcher.push({ ...at(5, 0, "laser"), laserColor: "blue" }, "up");
@@ -166,11 +166,11 @@ describe("PointerBatcher", () => {
 
   it("doesn't send a resting pointer again when nothing changed", () => {
     batcher.push({ ...at(5), renderCursor: false, laserColor: "red" }, "up");
-    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY + COLLAB_UPDATE_INTERVAL);
     sent = [];
 
     batcher.push({ ...at(5), renderCursor: false, laserColor: "red" }, "up");
-    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
+    advance(POINTER_STOP_DELAY + COLLAB_UPDATE_INTERVAL);
 
     expect(sent).toHaveLength(0);
   });
@@ -195,35 +195,44 @@ describe("PointerBatcher", () => {
     expect(sent).toHaveLength(count);
   });
 
-  it("sends a held pointer about once a frame, until it comes to rest", () => {
-    // 60 Hz moves: 300ms dragging, 200ms released and still moving
+  it("batches a held pointer like a moving one", () => {
     batcher.push(at(0), "down");
     for (let i = 1; i <= 30; i++) {
       advance(1000 / 60);
-      batcher.push(at(i * 10), i <= 18 ? "down" : "up");
+      batcher.push(at(i * 10), "down");
     }
-    const moves = sent.length;
-    // every move went out as it happened
-    expect(moves).toBe(31);
-    expect(sent.every((batch) => batch.samples.length === 1)).toBe(true);
-
-    // it came to rest: moving it is batched again
-    advance(POINTER_STOP_DELAY + POINTER_FLUSH_INTERVAL);
-    sent = [];
-    for (let i = 1; i <= 30; i++) {
-      advance(1000 / 60);
-      batcher.push(at(300 + i * 10), "up");
-    }
-    expect(sent.length).toBeLessThanOrEqual(11);
+    expect(sent.length).toBeLessThanOrEqual(17);
+    expect(sent.every((batch) => batch.button === "down")).toBe(true);
   });
 
-  it("batches laser strokes, which move nothing on the scene", () => {
-    batcher.push(at(0, 0, "laser"), "down");
-    for (let i = 1; i <= 30; i++) {
-      advance(1000 / 60);
-      batcher.push(at(i * 10, 0, "laser"), "down");
-    }
-    expect(sent.length).toBeLessThanOrEqual(11);
+  it("sends what's pending at once on flush(), keeping the pace after", () => {
+    batcher.push(at(0), "up");
+    advance(16);
+    batcher.push(at(5), "up");
+    advance(16);
+    batcher.push(at(9), "up");
+    expect(sent).toHaveLength(1);
+
+    // e.g. a scene update made by this pointer is being sent
+    batcher.flush();
+    expect(sent).toHaveLength(2);
+    expect(sent[1].samples).toEqual([
+      { t: 1016, x: 5, y: 0 },
+      { t: 1032, x: 9, y: 0 },
+    ]);
+
+    // the next batch waits a whole interval from there
+    advance(16);
+    batcher.push(at(12), "up");
+    advance(COLLAB_UPDATE_INTERVAL - 16 - 1);
+    expect(sent).toHaveLength(2);
+    advance(1);
+    expect(sent).toHaveLength(3);
+    expect(sent[2].samples).toEqual([{ t: 1048, x: 12, y: 0 }]);
+
+    // nothing pending: nothing to send
+    batcher.flush();
+    expect(sent).toHaveLength(3);
   });
 
   describe("when the thread is too busy to run timers on time", () => {
@@ -278,17 +287,17 @@ describe("PointerBatcher", () => {
 
   it("sends pending samples and the stop at once on stop()", () => {
     batcher.push(at(0), "up");
-    advance(20);
+    advance(16);
     batcher.push(at(4), "up");
-    advance(20);
+    advance(16);
     batcher.push(at(8), "up");
     batcher.stop();
 
     expect(sent).toHaveLength(2);
     expect(sent[1].samples).toEqual([
-      { t: 1020, x: 4, y: 0 },
-      { t: 1040, x: 8, y: 0 },
-      { t: 1041, x: 8, y: 0 },
+      { t: 1016, x: 4, y: 0 },
+      { t: 1032, x: 8, y: 0 },
+      { t: 1033, x: 8, y: 0 },
     ]);
 
     // nothing left for the timers to send
@@ -305,7 +314,7 @@ describe("PointerBatcher", () => {
     advance(20);
     batcher.push(at(10), "up");
     batcher.reset();
-    advance(POINTER_FLUSH_INTERVAL);
+    advance(COLLAB_UPDATE_INTERVAL);
 
     expect(sent).toHaveLength(1);
   });

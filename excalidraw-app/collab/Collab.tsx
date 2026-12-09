@@ -1,5 +1,6 @@
 import {
   CaptureUpdateAction,
+  COLLAB_UPDATE_INTERVAL,
   PointerBatcher,
   getSceneVersion,
   restoreElements,
@@ -307,6 +308,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     // new instance, which joins the room again).
     this.mounted = false;
     window.clearTimeout(this.socketInitializationTimer!);
+    // a change waiting for its turn still goes to the room it was made in
+    this.queueSceneUpdate.flush();
     this.pointerBatcher.reset();
     this.queueBroadcastAllElements.cancel();
     this.loadImageFiles.cancel();
@@ -322,6 +325,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private onUnload = () => {
+    this.queueSceneUpdate.flush();
     this.destroySocketClient({ isUnload: true });
   };
 
@@ -393,6 +397,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   stopCollaboration = (keepRemoteState = true) => {
+    // a change waiting for its turn still goes to the room it was made in
+    this.queueSceneUpdate.flush();
     this.pointerBatcher.reset();
     this.queueBroadcastAllElements.cancel();
     this.queueSaveToFirebase.cancel();
@@ -1124,11 +1130,27 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       getSceneVersion(elements) >
       this.getLastBroadcastedOrReceivedSceneVersion()
     ) {
-      this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
+      // only the send waits for its turn, the version it covers is recorded
+      // now. It sends the newest elements, and only the ones changed since
+      // they were last sent: nothing changed in between is lost.
+      this.queueSceneUpdate(elements);
       this.lastBroadcastedOrReceivedSceneVersion = getSceneVersion(elements);
       this.queueBroadcastAllElements();
     }
   };
+
+  /**
+   * Scene changes go out at the pace pointer batches do, together with the
+   * pointer that made them: collaborators get a cursor and what it drags or
+   * draws at the same time.
+   */
+  private queueSceneUpdate = throttle(
+    (elements: readonly OrderedExcalidrawElement[]) => {
+      this.pointerBatcher.flush();
+      this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
+    },
+    COLLAB_UPDATE_INTERVAL,
+  );
 
   syncElements = (elements: readonly OrderedExcalidrawElement[]) => {
     this.broadcastElements(elements);

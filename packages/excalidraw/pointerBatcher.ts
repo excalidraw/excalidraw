@@ -7,13 +7,14 @@ import type { CollaboratorPointer } from "./types";
 /** A pointer update that always carries the path it covers. */
 export type PointerBatch = Required<CollaboratorPointerUpdate>;
 
-/** How often a moving pointer is broadcast. */
-export const POINTER_FLUSH_INTERVAL = 50;
 /**
- * How often it is broadcast while a button is held (and until it next comes
- * to rest): about once a frame, as often as the scene changes it makes.
+ * How often a collaborator's changes are sent, in ms: their moving pointer,
+ * and the scene changes they make while dragging or drawing. Both go at the
+ * same pace, so a cursor and what it moves arrive together. Hosts throttle
+ * their scene updates to it, and flush the `PointerBatcher` when they send
+ * one.
  */
-export const HELD_POINTER_FLUSH_INTERVAL = 16;
+export const COLLAB_UPDATE_INTERVAL = 33;
 /**
  * No pointer move for this long means the pointer stopped. Telling
  * receivers right away lets them stop the cursor instead of predicting
@@ -38,7 +39,7 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Records the local pointer at full resolution and hands it over in batches,
- * so a moving pointer costs ~20 messages per second while receivers can still
+ * so a moving pointer costs ~30 messages per second while receivers can still
  * replay its exact path.
  *
  * Feed it from `onPointerUpdate`, send each batch to the collaborators, and
@@ -60,11 +61,8 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  *   hasn't moved
  * - when the pointer stops, its last position is sent again with a fresh
  *   timestamp, so receivers know it's resting there
- * - while a button is held, and until the pointer next comes to rest, it is
- *   sent about once a frame: what it drags or draws changes the scene, and
- *   scene changes are sent right away, so receivers can keep the cursor on
- *   what it moves. Not while drawing with the laser, which changes nothing
- *   on the scene.
+ * - `flush()` sends what's pending at once: call it when sending a scene
+ *   update, so the pointer that made the change arrives with it
  *
  * Call `stop()` when the tab gets hidden and `reset()` when leaving the room.
  */
@@ -84,11 +82,6 @@ export class PointerBatcher {
   /** when `stopTimer` is meant to run */
   private stopDue = 0;
   private stopped = true;
-  /**
-   * A button was held since the pointer last came to rest, other than to
-   * draw with the laser
-   */
-  private held = false;
 
   /**
    * @param send called with each batch to broadcast
@@ -130,9 +123,6 @@ export class PointerBatcher {
     this.lastPointer = pointer;
     this.button = button;
     this.stopped = false;
-    if (button === "down") {
-      this.held = pointer.tool !== "laser";
-    }
     this.armStopTimer(POINTER_STOP_DELAY, true);
 
     // never reuse a timestamp the receiver has already seen
@@ -155,15 +145,12 @@ export class PointerBatcher {
       this.samples.push({ t, x, y });
     }
 
-    const interval = this.held
-      ? HELD_POINTER_FLUSH_INTERVAL
-      : POINTER_FLUSH_INTERVAL;
-    if (stateChanged || now - this.lastFlushTime >= interval) {
+    if (stateChanged || now - this.lastFlushTime >= COLLAB_UPDATE_INTERVAL) {
       this.flush();
     } else if (this.timer === null) {
       this.timer = setTimeout(
         this.flush,
-        interval - (now - this.lastFlushTime),
+        COLLAB_UPDATE_INTERVAL - (now - this.lastFlushTime),
       );
     }
   }
@@ -233,7 +220,6 @@ export class PointerBatcher {
       return;
     }
     this.stopped = true;
-    this.held = false;
     // the pointer is still where it was: receivers bring the cursor to rest
     // there instead of carrying it on
     this.pointer = this.pointer ?? this.lastPointer;
@@ -253,7 +239,6 @@ export class PointerBatcher {
     }
     this.clearStopTimer();
     this.stopped = true;
-    this.held = false;
     this.lastPointer = null;
     this.samples = [];
     this.pointer = null;

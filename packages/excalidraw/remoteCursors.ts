@@ -1,5 +1,7 @@
 import { clamp } from "@excalidraw/math";
 
+import { COLLAB_UPDATE_INTERVAL } from "./pointerBatcher";
+
 import type { CollaboratorPointer, Collaborator, SocketId } from "./types";
 
 /**
@@ -112,15 +114,37 @@ const CLOCK_RESET_DISTANCE = 2000;
  */
 const MAX_CLOCK_DRIFT = 0.0005;
 /**
- * Updates of a held pointer this close together come from a sender that
- * sends it as it moves, not in batches.
+ * The delay playback keeps is the longest one updates needed this recently:
+ * one late update slows the cursor down for no longer than this.
  */
-const HELD_UPDATE_INTERVAL = 40;
+const REQUIRED_DELAY_WINDOW = 1500;
 /**
- * A held pointer this little ahead is shown at once: updates that arrive
- * together.
+ * A sender whose moving pointer arrives this often on average sends it at
+ * `COLLAB_UPDATE_INTERVAL`, along with the scene changes it makes. Older
+ * clients send it every 50 ms, apart from what it moves.
  */
-const HELD_SNAP_TIME = 34;
+const SCENE_PACED_INTERVAL = COLLAB_UPDATE_INTERVAL * 1.25;
+/**
+ * How much each update counts toward the sender's average pace. Single
+ * intervals vary by a frame either way, the samples batched together are
+ * whole frames apart.
+ */
+const UPDATE_INTERVAL_SMOOTHING = 0.25;
+/**
+ * Longest interval between two updates that still tells the sender's pace:
+ * longer, the pointer paused in between.
+ */
+const MAX_UPDATE_INTERVAL = 100;
+/**
+ * Updates without timestamps are stamped on arrival, which tells too little
+ * about their jitter to play them back any closer.
+ */
+const MIN_LEGACY_REQUIRED_DELAY = 50;
+/**
+ * A held pointer this little ahead is shown at once: an update, or two
+ * that arrive together.
+ */
+const HELD_SNAP_TIME = COLLAB_UPDATE_INTERVAL * 2;
 /**
  * Time constant for catching up with a held pointer further ahead (playback
  * was behind it when the button went down).
@@ -146,6 +170,8 @@ export class RemoteCursorTimeline {
   private measuredAt = 0;
   /** how far behind the newest sample playback has to stay to not stall */
   private requiredDelay: number;
+  /** what updates needed lately, local time first, oldest first */
+  private recentRequired: { at: number; delay: number }[] = [];
   /** sender-clock time being displayed */
   private playhead: number | null = null;
   private lastFrameTime: number | null = null;
@@ -161,10 +187,13 @@ export class RemoteCursorTimeline {
   /**
    * The newest sample is shown as soon as it arrives, instead of after the
    * playback delay. From when a button is held, as long as the sender sends
-   * the pointer as it moves, until the cursor comes to rest with the button
-   * up: the delay is only built up again where nothing moves.
+   * the pointer along with the scene changes it makes, until the cursor
+   * comes to rest with the button up: the delay is only built up again where
+   * nothing moves.
    */
   private live = false;
+  /** how often the sender's moving pointer arrives, on average, in ms */
+  private updateInterval: number | null = null;
 
   /** canvas zoom of the last frame, to measure prediction in screen pixels */
   private zoom = 1;
@@ -179,7 +208,10 @@ export class RemoteCursorTimeline {
     public readonly source: "samples" | "legacy",
   ) {
     // a typical starting point until the real cadence has been measured
-    this.requiredDelay = source === "samples" ? 100 : 50;
+    this.requiredDelay =
+      source === "samples"
+        ? COLLAB_UPDATE_INTERVAL * 2
+        : MIN_LEGACY_REQUIRED_DELAY;
   }
 
   /**
@@ -251,24 +283,33 @@ export class RemoteCursorTimeline {
       this.samples.shift();
     }
 
-    const fresh = incoming.filter((sample) => sample.t > prevNewestTime);
+    if (
+      this.source === "samples" &&
+      prevNewest?.button === button &&
+      newest.t - prevNewestTime <= MAX_UPDATE_INTERVAL
+    ) {
+      // a moving pointer, sent at the sender's own pace (button and tool
+      // changes go out at once, off pace)
+      const interval = newest.t - prevNewestTime;
+      this.updateInterval =
+        this.updateInterval === null
+          ? interval
+          : this.updateInterval +
+            (interval - this.updateInterval) * UPDATE_INTERVAL_SMOOTHING;
+    }
     if (button === "down") {
-      // A held pointer goes live once it arrives sample by sample, about
-      // once a frame. A sender that batches it (an older client) would
-      // make a live cursor move in steps.
-      const held = pointer.tool !== "laser";
+      // A laser stroke moves nothing on the scene: keep it smooth. So does
+      // an older client: what its pointer moves arrives at another pace, and
+      // a live cursor would move in steps.
       this.live =
-        held &&
-        fresh.length === 1 &&
-        (this.live ||
-          (prevNewest?.button === "down" &&
-            prevNewest.tool !== "laser" &&
-            newest.t - prevNewestTime <= HELD_UPDATE_INTERVAL));
+        pointer.tool !== "laser" &&
+        this.updateInterval !== null &&
+        this.updateInterval <= SCENE_PACED_INTERVAL;
     }
 
     this.measure(
       prevNewest && { ...prevNewest, t: prevNewestTime },
-      fresh[0].t,
+      incoming.find((sample) => sample.t > prevNewestTime)!.t,
       newest.t,
       now,
     );
@@ -298,6 +339,7 @@ export class RemoteCursorTimeline {
     this.correction = { x: 0, y: 0 };
     this.playedUntil = -Infinity;
     this.live = false;
+    this.recentRequired = [];
   }
 
   private append(
@@ -360,20 +402,31 @@ export class RemoteCursorTimeline {
     // While the pointer keeps moving, the playhead must still be short of
     // the previous newest sample when this update arrives. How far the
     // sender's clock had run past that sample is the delay that was needed
-    // (update interval + network jitter). Not measured while live: a held
-    // pointer is sent more often than a moving one.
-    if (!this.live && prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
-      // more than playback ever waits is no use, and would take long to
-      // shrink back from
-      const required = Math.min(
-        now + this.clockOffset - prevNewest.t,
-        MAX_PLAYBACK_DELAY,
+    // (update interval + network jitter).
+    if (prevNewest && firstNewTime - prevNewest.t <= REST_GAP) {
+      this.recentRequired.push({
+        at: now,
+        // more than playback ever waits is no use
+        delay: Math.min(
+          now + this.clockOffset - prevNewest.t,
+          MAX_PLAYBACK_DELAY,
+        ),
+      });
+    }
+    while (
+      this.recentRequired.length > 1 &&
+      now - this.recentRequired[0].at > REQUIRED_DELAY_WINDOW
+    ) {
+      this.recentRequired.shift();
+    }
+    // the longest recent need: grows at once so the cursor doesn't stall
+    // again, and lets go of a late update once it's out of the window. With
+    // nothing measured since (the pointer rested), the last need still holds.
+    if (this.recentRequired.length) {
+      this.requiredDelay = Math.max(
+        this.source === "legacy" ? MIN_LEGACY_REQUIRED_DELAY : 0,
+        ...this.recentRequired.map(({ delay }) => delay),
       );
-      // grow at once so the cursor doesn't stall again, shrink slowly
-      this.requiredDelay =
-        required > this.requiredDelay
-          ? required
-          : this.requiredDelay + (required - this.requiredDelay) * 0.02;
     }
   }
 
