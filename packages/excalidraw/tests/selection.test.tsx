@@ -3,12 +3,13 @@ import { vi } from "vitest";
 
 import { KEYS, ROUNDNESS, arrayToMap, reseed } from "@excalidraw/common";
 import {
-  CaptureUpdateAction,
   getElementBounds,
   getElementLineSegments,
   getElementsWithinSelection,
 } from "@excalidraw/element";
 import { pointFrom, pointRotateRads, type LocalPoint } from "@excalidraw/math";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { TOOLS } from "../components/Tools";
 
@@ -23,13 +24,13 @@ import {
   act,
   render,
   fireEvent,
-  GlobalTestState,
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
   assertSelectedElements,
   unmountComponent,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 unmountComponent();
 
@@ -1845,7 +1846,9 @@ describe("select single element on the scene", () => {
     fireEvent.click(tool);
     // click on a line on the arrow
     fireEvent.pointerDown(canvas, { clientX: 40, clientY: 40 });
-    fireEvent.pointerUp(canvas);
+    // (up where it went down, as a click is: the hover that follows the
+    // release is at that place)
+    fireEvent.pointerUp(canvas, { clientX: 40, clientY: 40 });
 
     expect(renderInteractiveScene).toHaveBeenCalledTimes(11);
     expect(renderStaticScene).toHaveBeenCalledTimes(9);
@@ -1890,7 +1893,9 @@ describe("select single element on the scene", () => {
     fireEvent.click(tool);
     // click on a line on the arrow
     fireEvent.pointerDown(canvas, { clientX: 40, clientY: 40 });
-    fireEvent.pointerUp(canvas);
+    // (up where it went down, as a click is: the hover that follows the
+    // release is at that place)
+    fireEvent.pointerUp(canvas, { clientX: 40, clientY: 40 });
 
     expect(renderInteractiveScene).toHaveBeenCalledTimes(11);
     expect(renderStaticScene).toHaveBeenCalledTimes(9);

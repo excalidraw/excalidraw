@@ -6,23 +6,18 @@ import {
   DRAGGING_THRESHOLD,
 } from "@excalidraw/common";
 
-import type {
-  AppState,
-  NormalizedZoomValue,
-  NullableGridSize,
-  PointerDownState,
-} from "@excalidraw/excalidraw/types";
-
-import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+import type { NormalizedZoomValue, NullableGridSize } from "@excalidraw/common";
 
 import {
+  getFrameArrowIdsToReattach,
   getSimultaneouslyUpdatedElementIds,
+  moveFrameArrows,
   unbindBindingElement,
   updateBoundElements,
 } from "./binding";
 import { getCommonBounds } from "./bounds";
 import { getPerfectElementSize } from "./sizeHelpers";
-import { getBoundTextElement } from "./textElement";
+import { getBoundTextElement } from "./boundText";
 import { getMinTextElementWidth } from "./textMeasurements";
 import {
   isArrowElement,
@@ -32,13 +27,17 @@ import {
   isTextElement,
 } from "./typeChecks";
 
+import type { NonDeletedExcalidrawElement } from "./types";
+
 import type { RenderEnvironment } from "./renderEnvironment";
 import type { Scene } from "./Scene";
 
 import type { ExcalidrawElement, ExcalidrawTextElement } from "./types";
+import type { ElementsState } from "./types";
+import type { OriginalElementsMap } from "./types";
 
 export const dragSelectedElements = (
-  pointerDownState: PointerDownState,
+  pointerDownState: { originalElements: OriginalElementsMap },
   _selectedElements: NonDeletedExcalidrawElement[],
   offset: { x: number; y: number },
   scene: Scene,
@@ -116,8 +115,13 @@ export const dragSelectedElements = (
   const elementsToUpdateIds = getSimultaneouslyUpdatedElementIds(
     elementsToUpdateArray,
   );
+  const frameArrowIds = getFrameArrowIdsToReattach(elementsToUpdateArray);
 
   elementsToUpdate.forEach((element) => {
+    if (frameArrowIds.has(element.id)) {
+      // moved with their frame once the rest has (below)
+      return;
+    }
     if (!isArrowElement(element)) {
       updateElementCoords(pointerDownState, element, scene, adjustedOffset);
 
@@ -169,6 +173,11 @@ export const dragSelectedElements = (
       }
     }
   });
+
+  moveFrameArrows(frameArrowIds, adjustedOffset, scene, {
+    originalElements: pointerDownState.originalElements,
+    renderEnvironment,
+  });
 };
 
 const calculateOffset = (
@@ -203,7 +212,7 @@ const calculateOffset = (
 };
 
 const updateElementCoords = (
-  pointerDownState: PointerDownState,
+  pointerDownState: { originalElements: OriginalElementsMap },
   element: ExcalidrawElement,
   scene: Scene,
   dragOffset: { x: number; y: number },
@@ -317,7 +326,7 @@ export const dragNewElement = ({
   informMutation = true,
 }: {
   newElement: NonDeletedExcalidrawElement;
-  elementType: AppState["activeTool"]["type"];
+  elementType: ElementsState["activeTool"]["type"];
   originX: number;
   originY: number;
   x: number;

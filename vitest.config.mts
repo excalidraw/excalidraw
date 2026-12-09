@@ -1,85 +1,26 @@
 import path from "path";
+import { fileURLToPath } from "url";
 
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
-    alias: [
-      {
-        find: /^@excalidraw\/common$/,
-        replacement: path.resolve(__dirname, "./packages/common/src/index.ts"),
-      },
-      {
-        find: /^@excalidraw\/common\/(.*?)/,
-        replacement: path.resolve(__dirname, "./packages/common/src/$1"),
-      },
-      {
-        find: /^@excalidraw\/element$/,
-        replacement: path.resolve(__dirname, "./packages/element/src/index.ts"),
-      },
-      {
-        find: /^@excalidraw\/element\/(.*?)/,
-        replacement: path.resolve(__dirname, "./packages/element/src/$1"),
-      },
-      {
-        find: /^@excalidraw\/excalidraw$/,
-        replacement: path.resolve(__dirname, "./packages/excalidraw/index.tsx"),
-      },
-      {
-        find: /^@excalidraw\/excalidraw\/(.*?)/,
-        replacement: path.resolve(__dirname, "./packages/excalidraw/$1"),
-      },
-      {
-        find: /^@excalidraw\/math$/,
-        replacement: path.resolve(__dirname, "./packages/math/src/index.ts"),
-      },
-      {
-        find: /^@excalidraw\/math\/(.*?)/,
-        replacement: path.resolve(__dirname, "./packages/math/src/$1"),
-      },
-      {
-        find: /^@excalidraw\/utils$/,
-        replacement: path.resolve(__dirname, "./packages/utils/src/index.ts"),
-      },
-      {
-        find: /^@excalidraw\/utils\/(.*?)/,
-        replacement: path.resolve(__dirname, "./packages/utils/src/$1"),
-      },
-      {
-        find: /^@excalidraw\/fractional-indexing$/,
-        replacement: path.resolve(
-          __dirname,
-          "./packages/fractional-indexing/src/index.ts",
-        ),
-      },
-      {
-        find: /^@excalidraw\/fractional-indexing\/(.*?)/,
-        replacement: path.resolve(
-          __dirname,
-          "./packages/fractional-indexing/src/$1",
-        ),
-      },
-      {
-        find: /^@excalidraw\/laser-pointer$/,
-        replacement: path.resolve(
-          __dirname,
-          "./packages/laser-pointer/src/index.ts",
-        ),
-      },
-      {
-        find: /^@excalidraw\/laser-pointer\/(.*?)/,
-        replacement: path.resolve(__dirname, "./packages/laser-pointer/src/$1"),
-      },
-    ],
+    // resolve workspace packages (linked through node_modules) to their
+    // sources: see the "excalidraw-source" condition in their `exports`
+    conditions: ["excalidraw-source"],
   },
   //@ts-ignore
   test: {
+    // git worktrees created inside this checkout have their own test runs
+    exclude: [...configDefaults.exclude, "worktree-*/**"],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
     // we need to run them in parallel
     sequence: {
       hooks: "parallel",
     },
-    setupFiles: ["./setupTests.ts"],
+    // absolute: vitest resolves a relative path next to the root dir, so a
+    // worktree nested in another checkout would load that one's setupTests.ts
+    setupFiles: [fileURLToPath(new URL("./setupTests.ts", import.meta.url))],
     globals: true,
     environment: "jsdom",
     // don't list skipped tests in the failure tree — keeps output readable

@@ -1,5 +1,8 @@
-import { queryByLabelText, queryByText, queryByTestId } from "@testing-library/react";
-import React from "react";
+import {
+  queryByLabelText,
+  queryByText,
+  queryByTestId,
+} from "@testing-library/react";
 import { useMemo } from "react";
 
 import { THEME } from "@excalidraw/common";
@@ -8,14 +11,8 @@ import { t } from "../i18n";
 import { Excalidraw, Footer, MainMenu } from "../index";
 import { actionExportWithDarkMode } from "../actions/actionExport";
 
-import {
-  act,
-  fireEvent,
-  GlobalTestState,
-  toggleMenu,
-  render,
-  waitFor,
-} from "./test-utils";
+import { act, fireEvent, toggleMenu, render, waitFor } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -89,7 +86,10 @@ describe("<Excalidraw/>", () => {
         </Footer>
       </Excalidraw>,
     ));
-    expect(container.querySelector(".footer-center")).toMatchInlineSnapshot(
+    const footerCenter = container.querySelector(".footer-center");
+    expect(footerCenter?.parentElement).toHaveClass("exc-region-bottom-center");
+    expect(footerCenter?.closest("footer.exc-region-bottom")).not.toBe(null);
+    expect(footerCenter).toMatchInlineSnapshot(
       `
       <div
         class="footer-center zen-mode-transition"
@@ -513,7 +513,9 @@ describe("<Excalidraw/>", () => {
       });
 
       await waitFor(() => {
-        expect(queryByLabelText(container, t("buttons.fullScreen"))).toBeTruthy();
+        expect(
+          queryByLabelText(container, t("buttons.fullScreen")),
+        ).toBeTruthy();
       });
     });
 
@@ -538,6 +540,18 @@ describe("<Excalidraw/>", () => {
         };
         h.app.refresh();
       });
+
+      expect(queryByLabelText(container, t("buttons.fullScreen"))).toBeNull();
+    });
+
+    it("should hide fullscreen button on desktop", async () => {
+      const { container } = await render(
+        <Excalidraw
+          UIOptions={{
+            canvasActions: { toggleFullScreen: true },
+          }}
+        />,
+      );
 
       expect(queryByLabelText(container, t("buttons.fullScreen"))).toBeNull();
     });

@@ -8,18 +8,18 @@ import React, {
 
 import {
   applyDarkModeFilter,
-  DEFAULT_IMAGE_OPTIONS,
-  DEFAULT_UI_OPTIONS,
   getStrokeWidthByKey,
   isShallowEqual,
 } from "@excalidraw/common";
 
-import App, {
+import App from "./components/App";
+import {
   ExcalidrawAPIContext,
   ExcalidrawAPISetContext,
-} from "./components/App";
+} from "./components/App.context";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
+import { Region } from "./components/regions/Region";
 import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
@@ -35,11 +35,14 @@ import "./css/app.scss";
 import "./css/styles.scss";
 import "./fonts/fonts.css";
 
+import { DEFAULT_IMAGE_OPTIONS, DEFAULT_UI_OPTIONS } from "./appState";
+
 import type {
   AppProps,
   AppState,
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
+  UIConfig,
 } from "./types";
 
 polyfill();
@@ -113,6 +116,9 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     renderEmbeddable,
     aiEnabled,
     showDeprecatedFonts,
+    fontProviders,
+    fontPickerTip,
+    fontFavorites,
     renderScrollbars,
     viewportStatusFrame,
     currentUserControls,
@@ -256,6 +262,9 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           renderEmbeddable={renderEmbeddable}
           aiEnabled={aiEnabled !== false}
           showDeprecatedFonts={showDeprecatedFonts}
+          fontProviders={fontProviders}
+          fontPickerTip={fontPickerTip}
+          fontFavorites={fontFavorites}
           renderScrollbars={renderScrollbars}
           viewportStatusFrame={viewportStatusFrame}
           currentUserControls={currentUserControls}
@@ -266,6 +275,22 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
       </InitializeApp>
     </EditorJotaiProvider>
   );
+};
+
+/** Same form (`enabled` or `disabled`), with the same controls in it. */
+const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
+  const getControls = (config: UIConfig) =>
+    ("enabled" in config ? config.enabled : config.disabled) as
+      | Record<string, boolean | undefined>
+      | undefined;
+  if ("enabled" in prev !== "enabled" in next) {
+    return false;
+  }
+  const prevControls = getControls(prev) ?? {};
+  const nextControls = getControls(next) ?? {};
+  return [
+    ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
+  ].every((control) => !!prevControls[control] === !!nextControls[control]);
 };
 
 const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
@@ -339,9 +364,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
       prevUI !== null &&
       typeof nextUI === "object" &&
       nextUI !== null &&
-      !!prevUI.enabled?.zoom === !!nextUI.enabled?.zoom &&
-      !!prevUI.enabled?.scrollBackToContent ===
-        !!nextUI.enabled?.scrollBackToContent);
+      isUIConfigSame(prevUI, nextUI));
 
   if (!isUISame) {
     return false;
@@ -460,13 +483,28 @@ export {
   bumpVersion,
 } from "@excalidraw/element";
 
-export { CaptureUpdateAction } from "@excalidraw/element";
+// the history classes the editor's props and API take or hand out
+// (`onIncrement`, `applyDeltas`), so hosts don't need their own dependency on
+// `@excalidraw/history`
+export {
+  CaptureUpdateAction,
+  StoreIncrement,
+  DurableIncrement,
+  EphemeralIncrement,
+  StoreDelta,
+} from "@excalidraw/history";
 
 export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";
 export { Footer };
+export { Region };
+export type {
+  RegionArea,
+  RegionItemCollapse,
+  RegionItemRenderState,
+} from "./components/regions/RegionRegistry";
 export { MainMenu };
 export { Ellipsify } from "./components/Ellipsify";
 export {
@@ -474,7 +512,7 @@ export {
   useStylesPanelMode,
   useExcalidrawAPI,
   ExcalidrawAPIContext,
-} from "./components/App";
+} from "./components/App.context";
 
 export { WelcomeScreen };
 export { LiveCollaborationTrigger };
@@ -502,6 +540,32 @@ export type {
 
 export { zoomToFitBounds, DEFAULT_OVERSCROLL } from "./viewport";
 
+export type {
+  FontKind,
+  FontProvider,
+  FontProviders,
+  FontSearchResult,
+  ProvidedFont,
+} from "./types";
+export type { CustomFontFamily, FontFamily } from "@excalidraw/common";
+export {
+  isCustomFontFamily,
+  isBuiltInFontFamily,
+  isProviderQualifiedFontFamily,
+} from "@excalidraw/common";
+export {
+  GOOGLE_FONT_PROVIDER_KEY,
+  isValidFontProviderKey,
+} from "./fonts/providerKey";
+export type {
+  FontDefinition,
+  FontRegistrationResult,
+  FontResolutionStatus,
+  FontResolver,
+  FontResolvers,
+  ExcalidrawFontFaceDescriptor,
+} from "./fonts";
+
 export {
   getCommonBounds,
   getVisibleSceneBounds,
@@ -515,6 +579,7 @@ export { getDataURL } from "./data/blob";
 export { isElementLink } from "@excalidraw/element";
 
 export { Fonts } from "./fonts/Fonts";
+export { registerFontResolvers } from "./fonts/resolvers";
 
 export { setCustomTextMetricsProvider } from "@excalidraw/element";
 export type { RenderEnvironment } from "@excalidraw/element";

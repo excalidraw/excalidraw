@@ -33,7 +33,7 @@ import {
   isTextElement,
 } from "@excalidraw/element";
 
-import { getContainingFrame } from "@excalidraw/element";
+import { getContainingFrame, isFrameClippable } from "@excalidraw/element";
 
 import { getCornerRadius, isPathALoop } from "@excalidraw/element";
 
@@ -52,10 +52,12 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
+import type { Drawable } from "@excalidraw/sloppy";
+
+import type { RoughSVG } from "@excalidraw/sloppy";
+
 import type { RenderableElementsMap, SVGRenderConfig } from "../scene/types";
 import type { AppState, BinaryFiles } from "../types";
-import type { Drawable } from "roughjs/bin/core";
-import type { RoughSVG } from "roughjs/bin/svg";
 
 const roughSVGDrawWithPrecision = (
   rsvg: RoughSVG,
@@ -80,7 +82,11 @@ const maybeWrapNodesInFrameClipPath = (
   frameRendering: AppState["frameRendering"],
   elementsMap: RenderableElementsMap,
 ) => {
-  if (!frameRendering.enabled || !frameRendering.clip) {
+  if (
+    !frameRendering.enabled ||
+    !frameRendering.clip ||
+    !isFrameClippable(element, elementsMap)
+  ) {
     return null;
   }
   const frame = getContainingFrame(element, elementsMap);

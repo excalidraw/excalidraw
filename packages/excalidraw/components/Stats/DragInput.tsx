@@ -5,7 +5,7 @@ import { EVENT, KEYS, cloneJSON } from "@excalidraw/common";
 
 import { deepCopyElement } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type {
   ElementsMap,
@@ -15,8 +15,9 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
-import { useApp, useExcalidrawSetAppState } from "../App";
+import { useApp, useExcalidrawSetAppState } from "../App.context";
 import { InlineIcon } from "../InlineIcon";
+import { hideTooltip, showTooltip } from "../Tooltip";
 
 import { SMALLEST_DELTA } from "./utils";
 
@@ -68,6 +69,14 @@ interface StatsDragInputProps<
   /** how many px you need to drag to get 1 unit change */
   sensitivity?: number;
   dragFinishedCallback?: DragFinishedCallbackType;
+  /** shown right after the value, i.e. "%". Not part of the input's value. */
+  unit?: string;
+  /** the value an emptied input stands for when confirmed (0 by default) */
+  emptyValue?: number;
+  /** called when the label (or icon) is clicked, rather than dragged */
+  onLabelClick?: () => void;
+  /** shown when the label (or icon) is hovered */
+  tooltip?: string;
 }
 
 const StatsDragInput = <
@@ -84,6 +93,10 @@ const StatsDragInput = <
   property,
   scene,
   appState,
+  unit,
+  emptyValue = 0,
+  onLabelClick,
+  tooltip,
   sensitivity = 1,
   dragFinishedCallback,
 }: StatsDragInputProps<T, E>) => {
@@ -127,7 +140,7 @@ const StatsDragInput = <
     }
     stateRef.current.updatePending = false;
 
-    const parsed = Number(updatedValue);
+    const parsed = updatedValue.trim() ? Number(updatedValue) : emptyValue;
     // Number.isFinite also rejects "Infinity"/"1e999", which `isNaN` lets
     // through — non-finite values corrupt element geometry (NaN/Infinity
     // don't survive the JSON round-trip on save)
@@ -238,6 +251,7 @@ const StatsDragInput = <
         className="drag-input-label"
         ref={labelRef}
         onPointerDown={(event) => {
+          hideTooltip();
           if (inputRef.current && editable) {
             ownerDocument.body.classList.add("excalidraw-cursor-resize");
 
@@ -266,6 +280,7 @@ const StatsDragInput = <
 
             let accumulatedChange = 0;
             let stepChange = 0;
+            let dragged = false;
 
             const onPointerMove = (event: PointerEvent) => {
               if (
@@ -284,6 +299,7 @@ const StatsDragInput = <
                       Math.floor(Math.abs(stepChange) / sensitivity);
 
                     accumulatedChange += stepChange;
+                    dragged = true;
 
                     dragInputCallback({
                       accumulatedChange,
@@ -343,6 +359,10 @@ const StatsDragInput = <
                 onPointerUp,
                 false,
               );
+
+              if (!dragged) {
+                onLabelClick?.();
+              }
             };
 
             callbacksRef.current.onPointerMove = onPointerMove;
@@ -356,54 +376,69 @@ const StatsDragInput = <
             ownerWindow.addEventListener(EVENT.POINTER_UP, onPointerUp, false);
           }
         }}
-        onPointerEnter={() => {
+        onPointerEnter={(event) => {
           if (labelRef.current) {
             labelRef.current.style.cursor = "ew-resize";
           }
+          // (not while a button is down: on the way back from a drag)
+          if (tooltip && !event.buttons) {
+            showTooltip(event.currentTarget, tooltip, { delay: true });
+          }
         }}
+        onPointerLeave={hideTooltip}
       >
         {icon ? <InlineIcon icon={icon} /> : label}
       </div>
-      <input
-        className="drag-input"
-        autoComplete="off"
-        spellCheck="false"
-        onKeyDown={(event) => {
-          if (editable) {
-            const eventTarget = event.currentTarget;
-            if (
-              eventTarget instanceof ownerWindow.HTMLInputElement &&
-              event.key === KEYS.ENTER
-            ) {
-              handleInputValue(eventTarget.value, elements, appState);
-              app.focusContainer();
+      <div className="drag-input-field">
+        <input
+          className="drag-input"
+          autoComplete="off"
+          spellCheck="false"
+          onKeyDown={(event) => {
+            if (editable) {
+              const eventTarget = event.currentTarget;
+              if (
+                eventTarget instanceof ownerWindow.HTMLInputElement &&
+                event.key === KEYS.ENTER
+              ) {
+                handleInputValue(eventTarget.value, elements, appState);
+                app.focusContainer();
+              }
             }
-          }
-        }}
-        ref={inputRef}
-        value={inputValue}
-        onChange={(event) => {
-          stateRef.current.updatePending = true;
-          setInputValue(event.target.value);
-        }}
-        onFocus={(event) => {
-          event.target.select();
-          stateRef.current.originalElements = elements;
-          stateRef.current.originalAppState = cloneJSON(appState);
-        }}
-        onBlur={(event) => {
-          if (!inputValue) {
-            setInputValue(value.toString());
-          } else if (editable) {
-            handleInputValue(
-              event.target.value,
-              stateRef.current.originalElements,
-              stateRef.current.originalAppState,
-            );
-          }
-        }}
-        disabled={!editable}
-      />
+          }}
+          ref={inputRef}
+          value={inputValue}
+          onChange={(event) => {
+            stateRef.current.updatePending = true;
+            setInputValue(event.target.value);
+          }}
+          onFocus={(event) => {
+            event.target.select();
+            stateRef.current.originalElements = elements;
+            stateRef.current.originalAppState = cloneJSON(appState);
+          }}
+          onBlur={(event) => {
+            if (!inputValue) {
+              setInputValue(value.toString());
+            } else if (editable) {
+              handleInputValue(
+                event.target.value,
+                stateRef.current.originalElements,
+                stateRef.current.originalAppState,
+              );
+            }
+          }}
+          disabled={!editable}
+        />
+        {unit && value !== "Mixed" && (
+          // laid over the input: the (hidden) value pushes the unit past the
+          // input's own text
+          <div className="drag-input-unit" aria-hidden="true">
+            <span>{inputValue}</span>
+            {unit}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

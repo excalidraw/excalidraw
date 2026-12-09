@@ -15,7 +15,7 @@ import { getNonDeletedElements } from "@excalidraw/element";
 import { newElementWith } from "@excalidraw/element";
 import { getCommonBounds } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { Bounds } from "@excalidraw/common";
 
@@ -104,7 +104,7 @@ export const actionClearCanvas = register({
         newElementWith(element, { isDeleted: true }),
       ),
       appState: {
-        ...getDefaultAppState(),
+        ...getDefaultAppState(app.ownerWindow),
         files: {},
         theme: appState.theme,
         penMode: appState.penMode,
@@ -130,6 +130,22 @@ export const actionClearCanvas = register({
   },
 });
 
+/**
+ * The viewport point (client coords, see `ZoomOptions`) a zoom keeps in place.
+ * Defaults to the canvas center.
+ */
+type ZoomAnchor = { viewportX: number; viewportY: number };
+
+const getZoomAnchor = (
+  /** the action's formData */
+  anchor: unknown,
+  appState: AppState,
+): ZoomAnchor =>
+  (anchor as ZoomAnchor | null | undefined) ?? {
+    viewportX: appState.width / 2 + appState.offsetLeft,
+    viewportY: appState.height / 2 + appState.offsetTop,
+  };
+
 export const actionZoomIn = register({
   name: "zoomIn",
   label: "buttons.zoomIn",
@@ -138,14 +154,13 @@ export const actionZoomIn = register({
   icon: ZoomInIcon,
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
-  perform: (_elements, appState, _, app) => {
+  perform: (_elements, appState, anchor, app) => {
     app.requestUnfollow();
     const nextState = {
       ...appState,
       ...getViewportForZoomWithScrollConstraints(
         {
-          viewportX: appState.width / 2 + appState.offsetLeft,
-          viewportY: appState.height / 2 + appState.offsetTop,
+          ...getZoomAnchor(anchor, appState),
           nextZoom: getNormalizedZoom(appState.zoom.value + ZOOM_STEP),
         },
         appState,
@@ -192,14 +207,13 @@ export const actionZoomOut = register({
   navigation: true,
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
-  perform: (_elements, appState, _, app) => {
+  perform: (_elements, appState, anchor, app) => {
     app.requestUnfollow();
     const nextState = {
       ...appState,
       ...getViewportForZoomWithScrollConstraints(
         {
-          viewportX: appState.width / 2 + appState.offsetLeft,
-          viewportY: appState.height / 2 + appState.offsetTop,
+          ...getZoomAnchor(anchor, appState),
           nextZoom: getNormalizedZoom(appState.zoom.value - ZOOM_STEP),
         },
         appState,
@@ -246,7 +260,7 @@ export const actionResetZoom = register({
   navigation: true,
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
-  perform: (_elements, appState, _, app) => {
+  perform: (_elements, appState, anchor, app) => {
     app.requestUnfollow();
     // reset to 100%, unless a zoom lock floors the zoom higher — then reset to
     // the locked minimum zoom (the lock's resting zoom level)
@@ -257,8 +271,7 @@ export const actionResetZoom = register({
       ...appState,
       ...getViewportForZoomWithScrollConstraints(
         {
-          viewportX: appState.width / 2 + appState.offsetLeft,
-          viewportY: appState.height / 2 + appState.offsetTop,
+          ...getZoomAnchor(anchor, appState),
           nextZoom: getNormalizedZoom(nextZoom),
         },
         appState,
@@ -302,14 +315,14 @@ export const actionToggleFullScreen = register({
   icon: fullscreenIcon,
   viewMode: true,
   trackEvent: { category: "canvas" },
-  perform: async (_elements, appState) => {
+  perform: async (_elements, appState, _formData, app) => {
     try {
-      if (isFullScreen()) {
-        await exitFullScreen();
+      if (isFullScreen(app.ownerDocument)) {
+        await exitFullScreen(app.ownerDocument);
       } else {
-        await allowFullScreen();
+        await allowFullScreen(app.ownerDocument);
       }
-    } catch (error) {
+    } catch {
       // noop
     }
 
@@ -321,14 +334,10 @@ export const actionToggleFullScreen = register({
     };
   },
   PanelComponent: ({ updateData }) => (
-    <Tooltip
-      label={t("buttons.fullScreen")}
-      className="fullscreen-button-wrapper"
-      delay
-    >
+    <Tooltip label={t("buttons.fullScreen")} delay>
       <IconButton
         type="button"
-        className="fullscreen-button zoom-button"
+        className="fullscreen-button"
         icon={fullscreenIcon}
         aria-label={t("buttons.fullScreen")}
         onClick={() => {

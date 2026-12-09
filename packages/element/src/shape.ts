@@ -1,15 +1,5 @@
-import { pointsOnBezierCurves, simplify } from "points-on-curve";
 import { getStroke, getStrokePoints } from "perfect-freehand";
 import { LaserPointer } from "@excalidraw/laser-pointer";
-
-import {
-  type GeometricShape,
-  getClosedCurveShape,
-  getCurveShape,
-  getEllipseShape,
-  getFreedrawShape,
-  getPolygonShape,
-} from "@excalidraw/utils/shape";
 
 import {
   pointFrom,
@@ -17,6 +7,8 @@ import {
   type LocalPoint,
   pointRotateRads,
   polygonFromPoints,
+  pointsOnBezierCurves,
+  simplify,
 } from "@excalidraw/math";
 import {
   ROUGHNESS,
@@ -29,27 +21,31 @@ import {
   DEFAULT_STROKE_STREAMLINE,
 } from "@excalidraw/common";
 
-import { RoughGenerator } from "roughjs/bin/generator";
+import { RoughGenerator } from "@excalidraw/sloppy";
 
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
 
-import type {
-  AppState,
-  EmbedsValidationStatus,
-} from "@excalidraw/excalidraw/types";
-import type {
-  ElementShape,
-  ElementShapes,
-  SVGPathString,
-} from "@excalidraw/excalidraw/scene/types";
+import type { Drawable, Options } from "@excalidraw/sloppy";
 
-import { elementWithCanvasCache } from "./renderElement";
+import type { RoughPoint } from "@excalidraw/sloppy";
+
+import {
+  type GeometricShape,
+  getClosedCurveShape,
+  getCurveShape,
+  getEllipseShape,
+  getFreedrawShape,
+  getPolygonShape,
+} from "./geometricShapes";
+
+import { elementWithCanvasCache } from "./renderCache";
 
 import {
   canBecomePolygon,
   isElbowArrow,
+  isEllipseArcElement,
   isEmbeddableElement,
   isIframeElement,
   isIframeLikeElement,
@@ -81,14 +77,19 @@ import type {
   Arrowhead,
 } from "./types";
 
-import type { Drawable, Options } from "roughjs/bin/core";
-import type { Point as RoughPoint } from "roughjs/bin/geometry";
+import type {
+  EmbedsValidationStatus,
+  ElementShape,
+  ElementShapes,
+  SVGPathString,
+} from "./types";
+import type { ElementsState } from "./types";
 
 export class ShapeCache {
   private static rg = new RoughGenerator();
   private static cache = new WeakMap<
     ExcalidrawElement,
-    { shape: ElementShape; theme: AppState["theme"] }
+    { shape: ElementShape; theme: ElementsState["theme"] }
   >();
 
   /**
@@ -97,7 +98,7 @@ export class ShapeCache {
    */
   public static get = <T extends ExcalidrawElement>(
     element: T,
-    theme: AppState["theme"] | null,
+    theme: ElementsState["theme"] | null,
   ) => {
     const cached = ShapeCache.cache.get(element);
     if (cached && (theme === null || cached.theme === theme)) {
@@ -127,9 +128,9 @@ export class ShapeCache {
     element: T,
     renderConfig: {
       isExporting: boolean;
-      canvasBackgroundColor: AppState["viewBackgroundColor"];
+      canvasBackgroundColor: ElementsState["viewBackgroundColor"];
       embedsValidationStatus: EmbedsValidationStatus;
-      theme: AppState["theme"];
+      theme: ElementsState["theme"];
     } | null,
   ) => {
     // when exporting, always regenerated to guarantee the latest shape
@@ -838,7 +839,7 @@ const _generateElementShape = (
     isExporting: boolean;
     canvasBackgroundColor: string;
     embedsValidationStatus: EmbedsValidationStatus | null;
-    theme?: AppState["theme"];
+    theme?: ElementsState["theme"];
   },
 ): ElementShape => {
   const isDarkMode = theme === THEME.DARK;
@@ -937,13 +938,26 @@ const _generateElementShape = (
       return shape;
     }
     case "ellipse": {
-      const shape: ElementShapes[typeof element.type] = generator.ellipse(
-        element.width / 2,
-        element.height / 2,
-        element.width,
-        element.height,
-        generateRoughOptions(element, false, isDarkMode),
-      );
+      const options = generateRoughOptions(element, false, isDarkMode);
+      const shape: ElementShapes[typeof element.type] = isEllipseArcElement(
+        element,
+      )
+        ? generator.ellipseArc(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            element.arc.start,
+            element.arc.sweep,
+            options,
+          )
+        : generator.ellipse(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            options,
+          );
       return shape;
     }
     case "line":

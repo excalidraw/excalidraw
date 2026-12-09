@@ -1,10 +1,13 @@
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
+
+import { arrowBindingIcon } from "../components/icons";
 
 import { register } from "./register";
 
 export const actionToggleArrowBinding = register({
   name: "arrowBinding",
   label: "labels.arrowBinding",
+  icon: arrowBindingIcon,
   viewMode: false,
   trackEvent: {
     category: "canvas",

@@ -38,9 +38,7 @@ import { syncMovedIndices } from "@excalidraw/element";
 
 import { newElement } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
-
-import type { Scene } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type {
   ExcalidrawElement,
@@ -59,20 +57,28 @@ import type { Radians } from "@excalidraw/math";
 import { getDefaultAppState } from "../appState";
 import { getSelectionStateForElements } from "../components/App.selection";
 
+import { textInContainerIcon, unbindTextIcon } from "../components/icons";
+
 import { register } from "./register";
 
 import type { ActionResult } from "./types";
 import type { AppClassProperties, AppState } from "../types";
 
 /**
- * Frees the container's text as it rendered: wrapped the same, at a fixed
- * width.
+ * Frees the container's text as it rendered (wrapped the same, at a fixed
+ * width), the container going back to the height it had without it.
  */
 export const unbindTextFromContainer = (
   container: ExcalidrawElement,
   boundTextElement: ExcalidrawTextElementWithContainer,
-  scene: Scene,
+  app: AppClassProperties,
 ) => {
+  const { scene } = app;
+  const originalContainerHeight = getOriginalContainerHeightFromCache(
+    container.id,
+  );
+  resetOriginalContainerCache(container.id);
+
   const { x, y } = computeBoundTextPosition(
     container,
     boundTextElement,
@@ -91,11 +97,21 @@ export const unbindTextFromContainer = (
       (ele) => ele.id !== boundTextElement.id,
     ),
   });
+
+  if (isStickyNoteElement(container)) {
+    // an empty note sits at its base height; bound arrows follow
+    updateStickyNoteLayout(container, scene, {
+      renderEnvironment: app.renderEnvironment,
+    });
+  } else if (originalContainerHeight) {
+    scene.mutateElement(container, { height: originalContainerHeight });
+  }
 };
 
 export const actionUnbindText = register({
   name: "unbindText",
   label: "labels.unbindText",
+  icon: unbindTextIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
@@ -110,23 +126,7 @@ export const actionUnbindText = register({
       const boundTextElement = getBoundTextElement(element, elementsMap);
       if (boundTextElement) {
         freedTextElements.push(boundTextElement);
-        const originalContainerHeight = getOriginalContainerHeightFromCache(
-          element.id,
-        );
-        resetOriginalContainerCache(element.id);
-        unbindTextFromContainer(element, boundTextElement, app.scene);
-        if (isStickyNoteElement(element)) {
-          // an empty note sits at its base height; bound arrows follow
-          updateStickyNoteLayout(element, app.scene, {
-            renderEnvironment: app.renderEnvironment,
-          });
-        } else {
-          app.scene.mutateElement(element, {
-            height: originalContainerHeight
-              ? originalContainerHeight
-              : element.height,
-          });
-        }
+        unbindTextFromContainer(element, boundTextElement, app);
       }
     });
     return {
@@ -145,37 +145,42 @@ export const actionUnbindText = register({
   },
 });
 
+/** whether the selection is a text and a (label-less) container to bind it to */
+const canBindSelectedText = (
+  selectedElements: readonly NonDeletedExcalidrawElement[],
+  app: AppClassProperties,
+) => {
+  if (selectedElements.length === 2) {
+    const textElement =
+      isTextElement(selectedElements[0]) || isTextElement(selectedElements[1]);
+
+    let bindingContainer;
+    if (isTextBindableContainer(selectedElements[0])) {
+      bindingContainer = selectedElements[0];
+    } else if (isTextBindableContainer(selectedElements[1])) {
+      bindingContainer = selectedElements[1];
+    }
+    if (
+      textElement &&
+      bindingContainer &&
+      getBoundTextElement(
+        bindingContainer,
+        app.scene.getNonDeletedElementsMap(),
+      ) === null
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const actionBindText = register({
   name: "bindText",
   label: "labels.bindText",
+  icon: textInContainerIcon,
   trackEvent: { category: "element" },
-  predicate: (elements, appState, _, app) => {
-    const selectedElements = app.scene.getSelectedElements(appState);
-
-    if (selectedElements.length === 2) {
-      const textElement =
-        isTextElement(selectedElements[0]) ||
-        isTextElement(selectedElements[1]);
-
-      let bindingContainer;
-      if (isTextBindableContainer(selectedElements[0])) {
-        bindingContainer = selectedElements[0];
-      } else if (isTextBindableContainer(selectedElements[1])) {
-        bindingContainer = selectedElements[1];
-      }
-      if (
-        textElement &&
-        bindingContainer &&
-        getBoundTextElement(
-          bindingContainer,
-          app.scene.getNonDeletedElementsMap(),
-        ) === null
-      ) {
-        return true;
-      }
-    }
-    return false;
-  },
+  predicate: (elements, appState, _, app) =>
+    canBindSelectedText(app.scene.getSelectedElements(appState), app),
   perform: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
 
@@ -274,7 +279,7 @@ export const bindTextToContainer = (
   };
 };
 
-const pushTextAboveContainer = (
+export const pushTextAboveContainer = (
   elements: readonly ExcalidrawElement[],
   container: ExcalidrawElement,
   textElement: ExcalidrawTextElement,
@@ -317,13 +322,17 @@ export const pushContainerBelowText = (
 export const actionWrapTextInContainer = register({
   name: "wrapTextInContainer",
   label: "labels.createContainerFromText",
+  icon: textInContainerIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements(appState);
-    const someTextElements = selectedElements.some(
-      (el) => isTextElement(el) && !isBoundToContainer(el),
+    return (
+      selectedElements.some(
+        (el) => isTextElement(el) && !isBoundToContainer(el),
+      ) &&
+      // the selected container is the one to put the text in
+      !canBindSelectedText(selectedElements, app)
     );
-    return selectedElements.length > 0 && someTextElements;
   },
   perform: (elements, appState, _, app) =>
     wrapTextsInContainers(

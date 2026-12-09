@@ -6,12 +6,6 @@ import {
   segmentsIntersectAt,
 } from "@excalidraw/math";
 
-import type {
-  AppClassProperties,
-  AppState,
-  StaticCanvasAppState,
-} from "@excalidraw/excalidraw/types";
-
 import type { ReadonlySetLike } from "@excalidraw/common/utility-types";
 
 import {
@@ -30,26 +24,32 @@ import {
   elementsOverlappingBBox,
 } from "./bounds";
 import { mutateElement } from "./mutateElement";
-import { getBoundTextElement, getContainerElement } from "./textElement";
+import { getBoundTextElement, getContainerElement } from "./boundText";
 import { syncMovedIndices } from "./fractionalIndex";
+import { LinearElementEditor } from "./linearElementEditor";
 import {
+  isArrowElement,
   isFrameElement,
   isFrameLikeElement,
   isTextElement,
 } from "./typeChecks";
 
-import { getNonDeletedElements } from ".";
+import { getNonDeletedElements } from "./sceneElements";
 
-import type { ExcalidrawElementsIncludingDeleted } from "./Scene";
+import { getFrameChildren } from "./frameChildren";
+
+import type { ExcalidrawElementsIncludingDeleted, Scene } from "./Scene";
 
 import type {
   ElementsMap,
   ElementsMapOrArray,
+  ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawFrameLikeElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
 } from "./types";
+import type { ElementsState } from "./types";
 
 // --------------------------- Frame State ------------------------------------
 export const bindElementsToFramesAfterDuplication = (
@@ -265,19 +265,6 @@ export const groupByFrameLikes = (elements: readonly ExcalidrawElement[]) => {
   return frameElementsMap;
 };
 
-export const getFrameChildren = (
-  allElements: ElementsMapOrArray,
-  frameId: string,
-) => {
-  const frameChildren: ExcalidrawElement[] = [];
-  for (const element of allElements.values()) {
-    if (element.frameId === frameId) {
-      frameChildren.push(element);
-    }
-  }
-  return frameChildren;
-};
-
 export const getFrameLikeElements = (
   allElements: ExcalidrawElementsIncludingDeleted,
 ): ExcalidrawFrameLikeElement[] => {
@@ -309,7 +296,10 @@ export const getRootElements = <T extends ExcalidrawElement>(
 export const getElementsInResizingFrame = (
   allElements: ExcalidrawElementsIncludingDeleted,
   frame: ExcalidrawFrameLikeElement,
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    "selectedGroupIds" | "selectedElementIds" | "editingGroupId"
+  >,
   elementsMap: ElementsMap,
 ): ExcalidrawElement[] => {
   const prevElementsInFrame = getFrameChildren(allElements, frame.id);
@@ -470,6 +460,24 @@ export const getContainingFrame = (
     null) as null | ExcalidrawFrameLikeElement;
 };
 
+/**
+ * Whether frames clip the element to their bounds (as their child, or when
+ * dragged into them). Arrows (with their labels) aren't, so that they can
+ * connect elements across and out of frames.
+ */
+export const isFrameClippable = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+) => {
+  if (isArrowElement(element)) {
+    return false;
+  }
+  if (isTextElement(element) && element.containerId) {
+    return !isArrowElement(elementsMap.get(element.containerId));
+  }
+  return true;
+};
+
 // --------------------------- Frame Operations -------------------------------
 
 /** */
@@ -553,7 +561,9 @@ export const getFrameChildrenInsertionIndex = (
 
     if (element.id === frameId) {
       return index;
-    } else if (element.frameId === frameId) {
+    } else if (element.frameId === frameId && !element.isDeleted) {
+      // deleted children keep their frameId (and index), but don't count:
+      // they'd place the new ones as high as they were
       return index + 1;
     }
   }
@@ -698,6 +708,70 @@ export const removeElementsFromFrame = (
   }
 };
 
+/**
+ * Whether one of the arrow's ends is in the frame: bound to an element in it,
+ * or, unbound, inside it. An arrow belongs to a frame only while one is.
+ */
+export const isArrowEndInFrame = (
+  arrow: ExcalidrawArrowElement,
+  frame: ExcalidrawFrameLikeElement,
+  elementsMap: ElementsMap,
+) => {
+  const [x1, y1, x2, y2] = getElementAbsoluteCoords(frame, elementsMap);
+  return [arrow.startBinding, arrow.endBinding].some((binding, index) =>
+    binding
+      ? elementsMap.get(binding.elementId)?.frameId === frame.id
+      : isPointWithinBounds(
+          pointFrom(x1, y1),
+          LinearElementEditor.getPointAtIndexGlobalCoordinates(
+            arrow,
+            index ? -1 : 0,
+            elementsMap,
+          ),
+          pointFrom(x2, y2),
+        ),
+  );
+};
+
+/**
+ * Takes the arrows among `elements`, and those bound to them, that have no end
+ * in their frame (see `isArrowEndInFrame()`) out of it. Call it once their ends
+ * (and the elements they're bound to) may have left it. Arrows in groups are
+ * left to their group.
+ */
+export const removeArrowsWithoutEndInFrame = (
+  elements: Iterable<ExcalidrawElement>,
+  elementsMap: ElementsMap,
+) => {
+  const arrows = new Set<ExcalidrawArrowElement>();
+  for (const element of elements) {
+    if (isArrowElement(element)) {
+      arrows.add(element);
+    }
+    for (const { id, type } of element.boundElements ?? []) {
+      const arrow = type === "arrow" ? elementsMap.get(id) : undefined;
+      if (isArrowElement(arrow)) {
+        arrows.add(arrow);
+      }
+    }
+  }
+
+  const arrowsToRemove = [];
+  for (const arrow of arrows) {
+    const frame = arrow.frameId ? elementsMap.get(arrow.frameId) : undefined;
+    if (
+      !arrow.isDeleted &&
+      !arrow.groupIds.length &&
+      frame &&
+      isFrameLikeElement(frame) &&
+      !isArrowEndInFrame(arrow, frame, elementsMap)
+    ) {
+      arrowsToRemove.push(arrow);
+    }
+  }
+  removeElementsFromFrame(arrowsToRemove, elementsMap);
+};
+
 export const removeAllElementsFromFrame = <T extends ExcalidrawElement>(
   allElements: readonly T[],
   frame: ExcalidrawFrameLikeElement,
@@ -712,11 +786,13 @@ export const replaceAllElementsInFrame = <T extends ExcalidrawElement>(
   nextElementsInFrame: ExcalidrawElement[],
   frame: ExcalidrawFrameLikeElement,
 ): T[] => {
-  return addElementsToFrame(
+  const nextElements = addElementsToFrame(
     removeAllElementsFromFrame(allElements, frame),
     nextElementsInFrame,
     frame,
   ).slice();
+  removeArrowsWithoutEndInFrame(nextElementsInFrame, arrayToMap(nextElements));
+  return nextElements;
 };
 
 /** does not mutate elements, but returns new ones */
@@ -724,8 +800,14 @@ export const updateFrameMembershipOfSelectedElements = <
   T extends ElementsMapOrArray,
 >(
   allElements: T,
-  appState: AppState,
-  app: AppClassProperties,
+  appState: Pick<
+    ElementsState,
+    | "selectedElementIds"
+    | "selectedElementsAreBeingDragged"
+    | "frameToHighlight"
+    | "editingGroupId"
+  >,
+  app: { scene: Pick<Scene, "getSelectedElements"> },
 ) => {
   const selectedElements = app.scene.getSelectedElements({
     selectedElementIds: appState.selectedElementIds,
@@ -816,7 +898,12 @@ export const omitGroupsContainingFrameLikes = (
 export const getTargetFrame = (
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
-  appState: StaticCanvasAppState,
+  appState: Pick<
+    ElementsState,
+    | "selectedElementIds"
+    | "selectedElementsAreBeingDragged"
+    | "frameToHighlight"
+  >,
 ) => {
   const _element = isTextElement(element)
     ? getContainerElement(element, elementsMap) || element
@@ -843,7 +930,13 @@ export const getTargetFrame = (
 export const isElementInFrame = (
   element: ExcalidrawElement,
   allElementsMap: ElementsMap,
-  appState: StaticCanvasAppState,
+  appState: Pick<
+    ElementsState,
+    | "selectedElementIds"
+    | "selectedElementsAreBeingDragged"
+    | "frameToHighlight"
+    | "editingGroupId"
+  >,
   opts?: {
     targetFrame?: ExcalidrawFrameLikeElement;
     checkedGroups?: Map<string, boolean>;
@@ -937,11 +1030,22 @@ export const isElementInFrame = (
 export const shouldApplyFrameClip = (
   element: ExcalidrawElement,
   frame: ExcalidrawFrameLikeElement,
-  appState: StaticCanvasAppState,
+  appState: Pick<
+    ElementsState,
+    | "selectedElementIds"
+    | "selectedElementsAreBeingDragged"
+    | "frameToHighlight"
+    | "editingGroupId"
+    | "frameRendering"
+  >,
   elementsMap: ElementsMap,
   checkedGroups?: Map<string, boolean>,
 ) => {
-  if (!appState.frameRendering || !appState.frameRendering.clip) {
+  if (
+    !appState.frameRendering ||
+    !appState.frameRendering.clip ||
+    !isFrameClippable(element, elementsMap)
+  ) {
     return false;
   }
 
@@ -1015,16 +1119,25 @@ export const getElementsOverlappingFrame = <T extends ExcalidrawElement>(
   frame: ExcalidrawFrameLikeElement,
   elementsMap: ElementsMap,
 ) => {
-  return elements.filter(
-    (el) =>
+  const frameBounds = getElementBounds(frame, elementsMap);
+
+  return elements.filter((el) => {
+    const container =
+      isTextElement(el) && el.containerId
+        ? elementsMap.get(el.containerId)
+        : null;
+    // an arrow's label is placed, and thus shown, with its arrow
+    const target = isArrowElement(container) ? container : el;
+
+    return (
       // exclude elements which are overlapping, but are in a different frame,
-      // and thus invisible in target frame
-      (!el.frameId || el.frameId === frame.id) &&
-      doBoundsIntersect(
-        getElementBounds(el, elementsMap),
-        getElementBounds(frame, elementsMap),
-      ),
-  );
+      // and thus invisible in target frame (unless not clipped by theirs)
+      (!target.frameId ||
+        target.frameId === frame.id ||
+        !isFrameClippable(target, elementsMap)) &&
+      doBoundsIntersect(getElementBounds(target, elementsMap), frameBounds)
+    );
+  });
 };
 
 export const frameAndChildrenSelectedTogether = (

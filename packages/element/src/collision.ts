@@ -27,9 +27,8 @@ import type {
   Radians,
 } from "@excalidraw/math";
 
-import type { AppState, FrameNameBounds } from "@excalidraw/excalidraw/types";
-
 import { isPathALoop } from "./utils";
+import { ellipseArcIncludesAngle } from "./ellipseArc";
 import {
   doBoundsIntersect,
   elementCenterPoint,
@@ -43,6 +42,7 @@ import {
   hasBoundTextElement,
   isBindableElement,
   isBoundToContainer,
+  isEllipseArcElement,
   isFrameLikeElement,
   isFreeDrawElement,
   isIframeLikeElement,
@@ -52,14 +52,13 @@ import {
 } from "./typeChecks";
 import {
   deconstructDiamondElement,
+  deconstructEllipseArcElement,
   deconstructLinearOrFreeDrawElement,
   deconstructRectanguloidElement,
 } from "./utils";
 
-import {
-  getBoundTextElement,
-  getTextElementWithAccuratePosition,
-} from "./textElement";
+import { getTextElementWithAccuratePosition } from "./textElement";
+import { getBoundTextElement } from "./boundText";
 
 import { distanceToElement } from "./distance";
 
@@ -74,15 +73,19 @@ import type {
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
   ExcalidrawElement,
+  ExcalidrawEllipseArcElement,
   ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
+  FixedPointBinding,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
   Ordered,
 } from "./types";
+import type { FrameNameBounds } from "./types";
+import type { ElementsState } from "./types";
 
 export const shouldTestInside = (element: ExcalidrawElement) => {
   if (element.type === "arrow") {
@@ -117,6 +120,10 @@ export type HitTestArgs = {
 
 let cachedPoint: GlobalPoint | null = null;
 let cachedElement: WeakRef<ExcalidrawElement> | null = null;
+// The ellipse's arc the result was cached for. Elements are mutated in
+// place, which the version check below can't see (it compares the element
+// with itself), and a changed arc changes what is hit at a point.
+let cachedArc: ExcalidrawEllipseElement["arc"] | undefined;
 let cachedThreshold: number = Infinity;
 let cachedHit: boolean = false;
 let cachedOverrideShouldTestInside = false;
@@ -161,7 +168,8 @@ export const hitElementItself = ({
       derefElement &&
       derefElement.id === element.id &&
       derefElement.version === element.version &&
-      derefElement.versionNonce === element.versionNonce
+      derefElement.versionNonce === element.versionNonce &&
+      cachedArc === (element.type === "ellipse" ? element.arc : undefined)
     ) {
       return cachedHit;
     }
@@ -221,6 +229,7 @@ export const hitElementItself = ({
   // Cache end result
   cachedPoint = point;
   cachedElement = new WeakRef(element);
+  cachedArc = element.type === "ellipse" ? element.arc : undefined;
   cachedThreshold = threshold;
   cachedOverrideShouldTestInside = overrideShouldTestInside;
   cachedFrameNameBound = frameNameBound;
@@ -345,7 +354,7 @@ export const isPointInBindingArea = (
   point: GlobalPoint,
   element: NonDeleted<ExcalidrawBindableElement>,
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ) => {
   const maxDistance = maxBindingDistance_simple(zoom);
   return (
@@ -383,7 +392,7 @@ const getBindingCandidates = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): BindingCandidate[] => {
   const maxDistance = maxBindingDistance_simple(zoom);
   const candidates: BindingCandidate[] = [];
@@ -444,6 +453,96 @@ const getBindingCandidates = (
 };
 
 /**
+ * Whether `point` is inside the bindable element and not clipped away by the
+ * frame enclosing it.
+ */
+export const isPointInsideBindable = (
+  point: Readonly<GlobalPoint>,
+  element: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+) =>
+  !isPointClippedByEnclosingFrame(element, point, elementsMap) &&
+  isPointInElement(point, element, elementsMap);
+
+/**
+ * All bindable non-frame elements containing `point`, front to back. Unlike
+ * `getBindingCandidates`, it does not stop at opaque non-frame shapes so
+ * enclosing containers behind a filled child are included too.
+ */
+const getEnclosingBindableElements = (
+  point: Readonly<GlobalPoint>,
+  elements: readonly Ordered<NonDeletedExcalidrawElement>[],
+  elementsMap: NonDeletedSceneElementsMap,
+): ExcalidrawBindableElement[] => {
+  const enclosing: ExcalidrawBindableElement[] = [];
+  let occludingFrameId: ExcalidrawElement["id"] | null = null;
+  for (let index = elements.length - 1; index >= 0; --index) {
+    const element = elements[index];
+    if (occludingFrameId && element.frameId !== occludingFrameId) {
+      continue;
+    }
+    if (!isBindableElement(element)) {
+      continue;
+    }
+    if (isFrameLikeElement(element)) {
+      if (
+        isOpaqueForBinding(element) &&
+        isPointInElement(point, element, elementsMap)
+      ) {
+        occludingFrameId = element.id;
+      }
+      continue;
+    }
+    if (!element.locked && isPointInsideBindable(point, element, elementsMap)) {
+      enclosing.push(element);
+    }
+  }
+  return enclosing;
+};
+
+/**
+ * The shapes enclosing an elbow arrow endpoint at the start of a creation or
+ * endpoint drag gesture, which stay eligible for inside-binding until the
+ * gesture finishes. `null` when no shape encloses it.
+ *
+ * Only the shape the gesture starts in and the shapes enclosing it count, not
+ * shapes that merely overlap it, e.g. hidden behind it or touching it. That is
+ * the endpoint's bound shape, or for an unbound endpoint the shape the binding
+ * hit test picks there. An orbiting end sits in its shape's binding gap,
+ * outside the shape, so that shape itself doesn't count.
+ */
+export const getElbowDragEnclosingIds = (
+  point: Readonly<GlobalPoint>,
+  draggedBinding: FixedPointBinding | null,
+  elements: readonly Ordered<NonDeletedExcalidrawElement>[],
+  elementsMap: NonDeletedSceneElementsMap,
+  zoom: ElementsState["zoom"],
+): readonly ExcalidrawBindableElement["id"][] | null => {
+  const candidates = getEnclosingBindableElements(point, elements, elementsMap);
+  // PERF: Skip the hit test below when nothing encloses the point (e.g. a
+  // gesture starting on empty canvas)
+  if (candidates.length === 0) {
+    return null;
+  }
+  const startElement = draggedBinding
+    ? elementsMap.get(draggedBinding.elementId)
+    : getHoveredElementForBinding(point, elements, elementsMap, zoom);
+  if (!startElement || !isBindableElement(startElement)) {
+    return null;
+  }
+  const enclosing = candidates.filter((element) =>
+    element.id === startElement.id
+      ? draggedBinding?.mode !== "orbit"
+      : isBindableElementInsideOtherBindable(
+          startElement,
+          element,
+          elementsMap,
+        ),
+  );
+  return enclosing.length > 0 ? enclosing.map((element) => element.id) : null;
+};
+
+/**
  * All elements an arrow endpoint at the point could bind to. Always includes
  * the result of `getHoveredElementForBinding` for the same arguments.
  */
@@ -451,7 +550,7 @@ export const getAllHoveredElementAtPoint = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): NonDeleted<ExcalidrawBindableElement>[] =>
   getBindingCandidates(point, elements, elementsMap, zoom).map(
     ({ element }) => element,
@@ -461,7 +560,7 @@ export const getHoveredElementForBinding = (
   point: Readonly<GlobalPoint>,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ): NonDeleted<ExcalidrawBindableElement> | null => {
   const candidates = getBindingCandidates(point, elements, elementsMap, zoom);
 
@@ -563,12 +662,15 @@ export const intersectElementWithLineSegment = (
         onlyFirst,
       );
     case "ellipse":
-      return intersectEllipseWithLineSegment(
-        element,
-        elementsMap,
-        line,
-        offset,
-      );
+      return isEllipseArcElement(element)
+        ? intersectEllipseArcWithLineSegment(
+            element,
+            elementsMap,
+            line,
+            offset,
+            onlyFirst,
+          )
+        : intersectEllipseWithLineSegment(element, elementsMap, line, offset);
     case "line":
     case "freedraw":
     case "arrow":
@@ -805,6 +907,56 @@ const intersectDiamondWithLineSegment = (
 };
 
 /**
+ * Where a line segment crosses the outline of an ellipse's wedge: its two
+ * edges, and the ellipse where the arc runs. (Not the arc's curves from
+ * `deconstructEllipseArcElement()`: a segment through the joint of two of
+ * them, as one towards the centre often is, can miss both.)
+ */
+const intersectEllipseArcWithLineSegment = (
+  element: ExcalidrawEllipseArcElement,
+  elementsMap: ElementsMap,
+  l: LineSegment<GlobalPoint>,
+  offset: number = 0,
+  onlyFirst = false,
+): GlobalPoint[] => {
+  const center = elementCenterPoint(element, elementsMap);
+  const rotatedIntersector = lineSegment(
+    pointRotateRads(l[0], center, -element.angle as Radians),
+    pointRotateRads(l[1], center, -element.angle as Radians),
+  );
+
+  const [edges] = deconstructEllipseArcElement(element, offset);
+  const intersections: GlobalPoint[] = [];
+
+  lineIntersections(
+    edges,
+    rotatedIntersector,
+    intersections,
+    center,
+    element.angle,
+    onlyFirst,
+  );
+
+  if (onlyFirst && intersections.length > 0) {
+    return intersections;
+  }
+
+  const rx = element.width / 2 + offset;
+  const ry = element.height / 2 + offset;
+  for (const p of ellipseSegmentInterceptPoints(
+    ellipse(center, rx, ry),
+    rotatedIntersector,
+  )) {
+    const angle = Math.atan2((p[1] - center[1]) / ry, (p[0] - center[0]) / rx);
+    if (ellipseArcIncludesAngle(element.arc, angle)) {
+      intersections.push(pointRotateRads(p, center, element.angle));
+    }
+  }
+
+  return intersections;
+};
+
+/**
  *
  * @param element
  * @param a
@@ -861,6 +1013,19 @@ export const isPointInElement = (
   ) {
     // There isn't any "inside" for a non-looping path
     return false;
+  }
+
+  if (isEllipseArcElement(element)) {
+    // Not by counting crossings as below: the ray used there runs from the
+    // centre, where the wedge's edges meet.
+    const center = elementCenterPoint(element, elementsMap);
+    const [px, py] = pointRotateRads(point, center, -element.angle as Radians);
+    const x = (px - center[0]) / (element.width / 2);
+    const y = (py - center[1]) / (element.height / 2);
+    return (
+      x * x + y * y <= 1 &&
+      ellipseArcIncludesAngle(element.arc, Math.atan2(y, x), 0)
+    );
   }
 
   if (isFreeDrawElement(element)) {

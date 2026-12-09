@@ -9,17 +9,23 @@
   --userlist-hint-heading-color: var(--color-gray-80);
   --userlist-hint-text-color: var(--color-gray-60);
   --userlist-collaborators-border-color: var(--color-gray-20);
+  --userlist-pill-border-color: var(--color-gray-20);
 
   &.theme--dark {
     --userlist-hint-bg-color: var(--color-gray-90);
     --userlist-hint-heading-color: var(--color-gray-30);
     --userlist-hint-text-color: var(--color-gray-40);
     --userlist-collaborators-border-color: var(--color-gray-80);
+    --userlist-pill-border-color: transparent;
   }
 
   .UserList__wrapper {
     display: flex;
     width: 100%;
+    // as tall as the buttons it shares a row with — the list's padding makes
+    // it taller than them on smaller screens (it overflows, centered), and
+    // the row would grow, nudging the buttons, when the list appears
+    height: var(--lg-button-size);
     justify-content: flex-end;
     align-items: center;
     pointer-events: none !important;
@@ -88,7 +94,7 @@
     padding: 0 0.25rem 0 0;
     border-radius: 1.25rem;
     background-color: var(--color-surface-low);
-    border: 1px solid var(--color-gray-20);
+    border: 1px solid var(--userlist-pill-border-color);
     cursor: pointer;
     pointer-events: var(--ui-pointerEvents);
 

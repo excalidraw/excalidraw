@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { useApp } from "../App";
+import { useApp } from "../App.context";
 import { Button } from "../Button";
 import Spinner from "../Spinner";
 import { t } from "../../i18n";
@@ -47,7 +47,7 @@ export const TTDDialogOutput = ({
   const errorMessage = parseError
     ? hideErrorDetails
       ? t("chat.errors.mermaidParseError")
-      : formatMermaidParseErrorMessage(parseError.message, sourceText)
+      : formatMermaidParseErrorMessage(parseError.message)
     : null;
   const syntaxGuidance =
     parseError && !hideErrorDetails
