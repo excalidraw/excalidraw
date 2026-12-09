@@ -212,6 +212,61 @@ describe("hitElementItself cache", () => {
     distanceSpy.mockRestore();
   });
 
+  it("invalidates cache when the element is mutated in place", () => {
+    const element = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      backgroundColor: "#ffffff",
+    });
+    const elementsMap = arrayToMap([element]);
+    const point = pointFrom<GlobalPoint>(50, 50);
+
+    expect(
+      hitElementItself({ point, element, threshold: 1, elementsMap }),
+    ).toBe(true);
+
+    mutateElement(element, elementsMap, { x: 1000 });
+
+    expect(
+      hitElementItself({ point, element, threshold: 1, elementsMap }),
+    ).toBe(false);
+  });
+
+  it("does not reuse cache for another element with the same id and version", () => {
+    const element = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      backgroundColor: "#ffffff",
+    });
+    const point = pointFrom<GlobalPoint>(50, 50);
+
+    expect(
+      hitElementItself({
+        point,
+        element,
+        threshold: 1,
+        elementsMap: arrayToMap([element]),
+      }),
+    ).toBe(true);
+
+    const other = { ...element, x: 1000 };
+
+    expect(
+      hitElementItself({
+        point,
+        element: other,
+        threshold: 1,
+        elementsMap: arrayToMap([other]),
+      }),
+    ).toBe(false);
+  });
+
   it("override does not affect caching", () => {
     const element = API.createElement({
       type: "rectangle",
