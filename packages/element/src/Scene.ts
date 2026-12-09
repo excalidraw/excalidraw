@@ -178,7 +178,7 @@ export class Scene {
   }
 
   getSelectedElements(opts: {
-    // NOTE can be ommitted by making Scene constructor require App instance
+    // NOTE can be omitted by making Scene constructor require App instance
     selectedElementIds: ElementsState["selectedElementIds"];
     /**
      * for specific cases where you need to use elements not from current
