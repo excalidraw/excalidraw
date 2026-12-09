@@ -49,6 +49,7 @@ import {
   distance,
   getFontString,
   getNearestScrollableContainer,
+  isActivatableControl,
   isInputLike,
   isToolIcon,
   isWritableElement,
@@ -5088,6 +5089,15 @@ class App extends React.Component<AppProps, AppState> {
               : value;
           },
         });
+      }
+
+      // Enter/Space on a focused button belongs to the button: let the browser
+      // activate it instead of starting text editing or space-panning (#12963)
+      if (
+        (event.key === KEYS.ENTER || event.key === KEYS.SPACE) &&
+        isActivatableControl(event.target)
+      ) {
+        return;
       }
 
       if (!isInputLike(event.target)) {
