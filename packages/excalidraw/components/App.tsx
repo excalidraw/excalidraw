@@ -5939,20 +5939,24 @@ class App extends React.Component<AppProps, AppState> {
       }
       const elementWithHighestZIndex =
         allHitElements[allHitElements.length - 1];
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const point = pointFrom<GlobalPoint>(x, y);
 
       // If we're hitting element with highest z-index only on its bounding box
       // while also hitting other element figure, the latter should be considered.
-      return hitElementItself({
-        point: pointFrom(x, y),
-        element: elementWithHighestZIndex,
-        // when overlapping, we would like to be more precise
-        // this also avoids the need to update past tests
-        threshold: this.getElementHitThreshold(elementWithHighestZIndex) / 2,
-        elementsMap: this.scene.getNonDeletedElementsMap(),
-        frameNameBound: isFrameLikeElement(elementWithHighestZIndex)
-          ? this.frameNameBoundsCache.get(elementWithHighestZIndex)
-          : null,
-      })
+      // Bound text (e.g. an arrow label) counts as hitting the element itself.
+      return hitElementBoundText(point, elementWithHighestZIndex, elementsMap) ||
+        hitElementItself({
+          point,
+          element: elementWithHighestZIndex,
+          // when overlapping, we would like to be more precise
+          // this also avoids the need to update past tests
+          threshold: this.getElementHitThreshold(elementWithHighestZIndex) / 2,
+          elementsMap,
+          frameNameBound: isFrameLikeElement(elementWithHighestZIndex)
+            ? this.frameNameBoundsCache.get(elementWithHighestZIndex)
+            : null,
+        })
         ? elementWithHighestZIndex
         : allHitElements[allHitElements.length - 2];
     }

@@ -1851,6 +1851,17 @@ describe("Test Linear Elements", () => {
         ).toBeCloseTo(0.75);
       });
 
+      it("selects the arrow when clicking its label over a filled element below", () => {
+        const { arrow, label } = createArrowWithTallLabel();
+        API.setElements([createOccluder(), arrow, label]);
+
+        mouse.reset();
+        mouse.clickAt(labelOnlyPoint[0], labelOnlyPoint[1]);
+
+        expect(h.state.selectedElementIds).toEqual({ [arrow.id]: true });
+        expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+      });
+
       it("does not grab the label when it is covered by an element above the arrow", () => {
         const { arrow, label } = createArrowWithTallLabel();
         API.setElements([arrow, label, createOccluder()]);
