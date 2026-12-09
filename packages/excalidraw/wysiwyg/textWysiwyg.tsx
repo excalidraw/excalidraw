@@ -1,4 +1,10 @@
 import {
+  handleListEnter,
+  parseListLine,
+  toggleChecklistLine,
+} from "./textListUtils";
+
+import {
   CODES,
   KEYS,
   CLASSES,
@@ -999,6 +1005,24 @@ export const textWysiwyg = ({
       event.preventDefault();
       handleSubmit();
       app.actionManager.executeAction(actionSaveFileToDisk, "keyboard");
+    } else if (
+      event.key.toLowerCase() === "x" &&
+      event[KEYS.CTRL_OR_CMD] &&
+      event.shiftKey
+    ) {
+      event.preventDefault();
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+      const { selectionStart, selectionEnd, value } = editable;
+      const lineIndex = value.slice(0, selectionStart).split("\n").length - 1;
+      const updatedValue = toggleChecklistLine(value, lineIndex);
+      if (updatedValue !== value) {
+        editable.value = updatedValue;
+        editable.selectionStart = selectionStart;
+        editable.selectionEnd = selectionEnd;
+        editable.dispatchEvent(new Event("input"));
+      }
     } else if (event.key === KEYS.ENTER && event[KEYS.CTRL_OR_CMD]) {
       event.preventDefault();
       if (event.isComposing || event.keyCode === 229) {
@@ -1006,6 +1030,22 @@ export const textWysiwyg = ({
       }
       submittedViaKeyboard = true;
       handleSubmit();
+    } else if (event.key === KEYS.ENTER && !event.shiftKey) {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+      const result = handleListEnter(
+        editable.value,
+        editable.selectionStart,
+        editable.selectionEnd,
+      );
+      if (result) {
+        event.preventDefault();
+        editable.value = result.value;
+        editable.selectionStart = result.selectionStart;
+        editable.selectionEnd = result.selectionEnd;
+        editable.dispatchEvent(new Event("input"));
+      }
     } else if (
       event.key === KEYS.TAB ||
       (event[KEYS.CTRL_OR_CMD] &&
@@ -1229,6 +1269,7 @@ export const textWysiwyg = ({
     editable.onblur = null;
     editable.oninput = null;
     editable.onkeydown = null;
+    editable.onclick = null;
 
     if (observer) {
       observer.disconnect();
@@ -1520,6 +1561,37 @@ export const textWysiwyg = ({
   }
 
   editable.onpointerdown = (event) => event.stopPropagation();
+  editable.onclick = (event) => {
+    if (event.detail !== 1) {
+      return;
+    }
+    const { selectionStart, selectionEnd, value } = editable;
+    if (selectionStart !== selectionEnd) {
+      return;
+    }
+    const lineStart = value.lastIndexOf("\n", selectionStart - 1) + 1;
+    const lineEndIdx = value.indexOf("\n", selectionStart);
+    const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
+    const line = value.slice(lineStart, lineEnd);
+    const parsed = parseListLine(line);
+    if (!parsed || parsed.kind !== "checklist") {
+      return;
+    }
+    const col = selectionStart - lineStart;
+    if (
+      col >= parsed.indent.length &&
+      col <= parsed.indent.length + parsed.marker.length - 1
+    ) {
+      const lineIndex = value.slice(0, selectionStart).split("\n").length - 1;
+      const updatedValue = toggleChecklistLine(value, lineIndex);
+      if (updatedValue !== value) {
+        editable.value = updatedValue;
+        editable.selectionStart = selectionStart;
+        editable.selectionEnd = selectionEnd;
+        editable.dispatchEvent(new Event("input"));
+      }
+    }
+  };
   // (the cursor the canvas will have once the pointer leaves the editor)
   editable.addEventListener("pointermove", (event) =>
     app.text.primeCursorAroundEditedText(
