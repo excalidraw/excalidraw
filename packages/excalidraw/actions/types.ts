@@ -142,6 +142,7 @@ export type ActionName =
   | "copyElementLink"
   | "linkToElement"
   | "cropEditor"
+  | "changeAltText"
   | "wrapSelectionInFrame"
   | "toggleWrap"
   | "toggleShapeSwitch"

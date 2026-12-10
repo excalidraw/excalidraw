@@ -698,6 +698,14 @@ const renderElementToSvg = (
         }
 
         g.appendChild(use);
+        if (element.altText?.trim()) {
+          // the image's accessible name, for screen readers (and a tooltip)
+          g.setAttribute("role", "img");
+          g.setAttribute("aria-label", element.altText);
+          const title = svgRoot.ownerDocument.createElementNS(SVG_NS, "title");
+          title.textContent = element.altText;
+          g.prepend(title);
+        }
         g.setAttribute(
           "transform",
           `translate(${offsetX - normalizedCropX} ${

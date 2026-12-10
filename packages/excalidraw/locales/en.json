@@ -1,5 +1,8 @@
 {
   "labels": {
+    "altText": "Alt text",
+    "altTextPlaceholder": "Describe this image…",
+    "altTextHint": "Read out by screen readers in exported SVGs",
     "signUp": "Sign up",
     "signIn": "Sign in",
     "upgrade": "Upgrade",
