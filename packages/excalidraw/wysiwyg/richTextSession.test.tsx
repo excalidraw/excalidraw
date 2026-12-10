@@ -210,6 +210,32 @@ describe("RichTextSession", () => {
     expect(session.text).toBe("a        b\ncd");
     expect(session.textStyles).toEqual([{ start: 11, end: 13, bold: true }]);
   });
+
+  it("removes keys from all of the text and the typing style", () => {
+    const { session, commits, select } = createSession("abcd", [
+      { start: 0, end: 2, color: "#f00", bold: true },
+      { start: 2, end: 4, color: "#00f" },
+    ]);
+    select(4);
+    session.applyStylePatch({ color: "#0f0", italic: true });
+
+    session.removeStyleKeys(["color"]);
+    expect(session.textStyles).toEqual([{ start: 0, end: 2, bold: true }]);
+    expect(session.typingStyle).toEqual({ italic: true });
+    expect(commits.at(-1)).toEqual(["abcd", session.textStyles]);
+
+    // nothing left to remove: no commit
+    const count = commits.length;
+    session.removeStyleKeys(["color"]);
+    expect(commits.length).toBe(count);
+  });
+
+  it("never makes an unstyled text styled by removing keys", () => {
+    const { session, commits } = createSession("abc");
+    session.removeStyleKeys(["color", "highlight"]);
+    expect(session.styled).toBe(false);
+    expect(commits).toEqual([]);
+  });
 });
 
 // -----------------------------------------------------------------------------

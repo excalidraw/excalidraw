@@ -148,6 +148,16 @@
       background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==");
     }
 
+    // more than one color (a text's ranges): no single swatch
+    &.is-mixed {
+      background-image: conic-gradient(
+        #e03131 0 25%,
+        #ffd43b 0 50%,
+        #2f9e44 0 75%,
+        #1971c2 0
+      );
+    }
+
     &--no-focus-visible {
       border: 0;
       &::after {

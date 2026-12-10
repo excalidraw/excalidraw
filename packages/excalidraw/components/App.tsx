@@ -253,6 +253,7 @@ import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { actionFinalize, actionToggleLinearEditor } from "../actions";
 import { createRedoAction, createUndoAction } from "../actions/actionHistory";
+import { getRangeColorStripUpdate } from "../actions/textColor";
 import { hasStylableTextTarget } from "../actions/textStyleState";
 import { ActionManager } from "../actions/manager";
 import { actions } from "../actions/register";
@@ -3054,16 +3055,17 @@ class App extends React.Component<AppProps, AppState> {
               .map((element) => element.id),
           );
           this.updateScene({
-            elements: this.scene
-              .getElementsIncludingDeleted()
-              .map((el) =>
-                targetIds.has(el.id)
-                  ? newElementWith(
-                      el,
-                      getColorUpdate(el, property, color, elementsMap),
-                    )
-                  : el,
-              ),
+            elements: this.scene.getElementsIncludingDeleted().map((el) =>
+              targetIds.has(el.id)
+                ? newElementWith(el, {
+                    ...getColorUpdate(el, property, color, elementsMap),
+                    // the whole text's color wins over its ranges' (I8)
+                    ...(property === "strokeColor"
+                      ? getRangeColorStripUpdate(el)
+                      : {}),
+                  })
+                : el,
+            ),
             captureUpdate: CaptureUpdateAction.IMMEDIATELY,
           });
         }

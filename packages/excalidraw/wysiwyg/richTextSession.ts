@@ -272,6 +272,46 @@ export class RichTextSession {
   }
 
   /**
+   * Removes `keys` from all of the text and from the typing style: a change
+   * to the whole element the ranges give way to, such as its color (I8).
+   * Commits when the text's styles changed. (Removing never makes unstyled
+   * text styled.)
+   */
+  removeStyleKeys(keys: readonly (keyof TextRunStyle)[]) {
+    this.opts.pull?.();
+    const patch: TextStylePatch = {};
+    for (const key of keys) {
+      patch[key] = null;
+    }
+    if (this.typingStyle) {
+      this.typingStyle = applyTextStylePatch(this.typingStyle, patch);
+    }
+    const next = setRangeStyle(
+      this.textStyles,
+      this.text,
+      0,
+      this.text.length,
+      patch,
+    );
+    if (next !== this.textStyles) {
+      this.textStyles = next;
+      this.commit();
+    }
+    this.publish();
+  }
+
+  /**
+   * Whether part of the text is selected: not a collapsed caret, and not all
+   * of it (which the editor selects when it opens).
+   */
+  hasPartialSelection() {
+    this.opts.pull?.();
+    const start = Math.min(this.selection.start, this.selection.end);
+    const end = Math.max(this.selection.start, this.selection.end);
+    return start !== end && !(start === 0 && end === this.text.length);
+  }
+
+  /**
    * Marks the session styled, NFC-normalizing its text (I4) as an edit.
    * Returns whether that changed the text.
    */

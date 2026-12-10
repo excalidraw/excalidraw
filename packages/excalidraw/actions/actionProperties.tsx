@@ -178,10 +178,20 @@ import {
 
 import { getShortcutKey } from "../shortcut";
 
+import { textEditorStyleStateAtom, useAtomValue } from "../editor-jotai";
+
 import {
   getColorTargetAppStateUpdates,
   resolveColorTarget,
 } from "./colorTargets";
+import {
+  getRangeColorSession,
+  getRangeColorStripUpdate,
+  getTextInkPickerValue,
+  stripRangeColorsOfRecoloredTexts,
+  toRangeColor,
+} from "./textColor";
+import { getTextStyleToolbarState } from "./textStyleState";
 import { register } from "./register";
 
 import type { AppClassProperties, AppState, Primitive } from "../types";
@@ -376,7 +386,7 @@ export const actionChangeStrokeColor = register<
   name: "changeStrokeColor",
   label: "labels.stroke",
   trackEvent: false,
-  perform: (elements, appState, value) => {
+  perform: (actionElements, appState, value, app) => {
     const { color, ...appStateUpdates } = value ?? {};
     if (color === undefined) {
       return {
@@ -384,6 +394,25 @@ export const actionChangeStrokeColor = register<
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
       };
     }
+
+    // editing with a selection: the pick colors that range (§10), through
+    // the editor's session, which submit records as one undo step with the
+    // typing (D13)
+    const rangeSession = getRangeColorSession(app);
+    if (rangeSession) {
+      rangeSession.applyStylePatch({ color: toRangeColor(color) });
+      return false;
+    }
+
+    // the whole element's color wins over its ranges' (I8). While editing,
+    // the session drops them first, or its next write would bring them back
+    // (and the scene is then newer than `elements`)
+    const session = app.text.textEditorSession;
+    session?.removeStyleKeys(["color"]);
+    const elements = session
+      ? app.scene.getElementsIncludingDeleted()
+      : actionElements;
+
     // resolved from the state the action runs against — never from the
     // render-time closure of the memoized picker (see `resolveColorTarget`)
     const target = resolveColorTarget(appState, elements, "strokeColor");
@@ -392,19 +421,25 @@ export const actionChangeStrokeColor = register<
     return {
       // a note and its label share one ink: coloring the label while editing
       // it (no selection) colors the note too — the footer paints with it
-      elements: syncStickyNoteInk(
-        changeProperty(
-          elements,
-          appState,
-          (el) =>
-            hasStrokeColor(el.type)
-              ? newElementWith(
-                  el,
-                  getColorUpdate(el, "strokeColor", color, elementsMap),
-                )
-              : el,
-          true,
+      elements: stripRangeColorsOfRecoloredTexts(
+        syncStickyNoteInk(
+          changeProperty(
+            elements,
+            appState,
+            (el) =>
+              hasStrokeColor(el.type)
+                ? newElementWith(el, {
+                    ...getColorUpdate(el, "strokeColor", color, elementsMap),
+                    // (even when it has the color already: an eyedropper
+                    // preview sets it before the pick)
+                    ...getRangeColorStripUpdate(el),
+                  })
+                : el,
+            true,
+          ),
+          elementsMap,
         ),
+        // (a note's label that took the note's ink)
         elementsMap,
       ),
       appState: {
@@ -421,6 +456,21 @@ export const actionChangeStrokeColor = register<
     // a note has no stroke: its "stroke" is the ink of its text and footer
     const label =
       target.kind === "sticky" ? t("labels.textColor") : t("labels.stroke");
+    // (the editor's selection, which the panel isn't re-rendered for)
+    const editorStyleState = useAtomValue(textEditorStyleStateAtom);
+    // range colors: the ink the texts show, or mixed
+    const ink = getTextInkPickerValue(
+      getTextStyleToolbarState(app, editorStyleState),
+      getFormValue(
+        elements,
+        app,
+        (element) => element.strokeColor,
+        true,
+        (hasSelection) => (!hasSelection ? target.currentValue : null),
+      ),
+      elements,
+      appState,
+    );
 
     return (
       <>
@@ -432,13 +482,8 @@ export const actionChangeStrokeColor = register<
           excludedColors={target.excludedColors}
           type="elementStroke"
           label={label}
-          color={getFormValue(
-            elements,
-            app,
-            (element) => element.strokeColor,
-            true,
-            (hasSelection) => (!hasSelection ? target.currentValue : null),
-          )}
+          color={ink.color}
+          mixed={ink.mixed}
           onChange={(color) => updateData({ color })}
           elements={elements}
           appState={appState}
