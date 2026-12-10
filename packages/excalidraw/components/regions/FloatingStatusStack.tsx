@@ -17,7 +17,8 @@ const BOTTOM_VAR = "--exc-status-bottom";
  * bottom entry lines up with the footer controls.
  *
  * Both are decided from the footer rows' widths and the stack's content
- * width, neither of which depends on where the stack is.
+ * width, neither of which depends on where the stack is. A bottom-docked
+ * toolbar occupies the band's center, so then the stack is always above it.
  */
 export const FloatingStatusStack = ({
   children,
@@ -65,7 +66,12 @@ export const FloatingStatusStack = ({
     }
     const bandBox = band.getBoundingClientRect();
 
-    if (box.width - 2 * inset >= needed) {
+    // a bottom-docked toolbar takes the band's center: always above it
+    const isBandCenterTaken = !!regions.querySelector(
+      ".exc-region-bottom-toolbar",
+    );
+
+    if (!isBandCenterTaken && box.width - 2 * inset >= needed) {
       // in the footer band: the bottom-most entry is centered on the band
       // like the footer controls (bottoms aligned if it's taller), so it
       // has the same distance from the editor edge as they do

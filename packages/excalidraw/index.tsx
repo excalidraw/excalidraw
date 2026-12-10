@@ -138,6 +138,11 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     tools: {
       image: props.UIOptions?.tools?.image ?? true,
     },
+    toolbar: {
+      movable:
+        props.UIOptions?.toolbar?.movable ??
+        DEFAULT_UI_OPTIONS.toolbar!.movable,
+    },
   };
 
   if (canvasActions?.export) {
@@ -385,6 +390,13 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   const isUIOptionsSame = prevUIOptionsKeys.every((key) => {
     if (key === "getFormFactor") {
       return true;
+    }
+    if (key === "toolbar") {
+      // usually passed inline, i.e. a new object on every render
+      return (
+        (prevUIOptions.toolbar?.movable ?? true) ===
+        (nextUIOptions.toolbar?.movable ?? true)
+      );
     }
     if (key === "canvasActions") {
       const canvasOptionKeys = Object.keys(

@@ -282,6 +282,12 @@ export type {
 export type InputDevice = "auto" | "mouse" | "trackpad";
 
 /**
+ * The editor edge the main (desktop/tablet) toolbar is docked to. Physical
+ * sides — not flipped in RTL.
+ */
+export type ToolbarPosition = "top" | "bottom" | "left" | "right";
+
+/**
  * A box, in scene coordinates, that pan & zoom are constrained to.
  *
  * This is a private type. For public API, only use specific properties,
@@ -446,6 +452,12 @@ export interface AppState extends ElementsState {
   } | null;
   zenModeEnabled: boolean;
   minimapEnabled: boolean;
+  /**
+   * The edge the main toolbar is docked to. Ignored (the toolbar stays at
+   * the top) when the host sets `UIOptions.toolbar.movable` to `false`, and
+   * on phones, which have their own toolbar.
+   */
+  toolbarPosition: ToolbarPosition;
   gridStep: number;
 
   fileHandle: FileSystemFileHandle | null;
@@ -1268,6 +1280,16 @@ export type UIOptions = Partial<{
   tools: {
     image: boolean;
   };
+  toolbar: {
+    /**
+     * Whether users can move the main toolbar to another edge of the editor.
+     * When `false`, the toolbar stays at the top regardless of
+     * `appState.toolbarPosition`.
+     *
+     * @default true
+     */
+    movable?: boolean;
+  };
   /**
    * Optionally control the editor form factor and desktop UI mode from the host app.
    * If not provided, we will take care of it internally.
@@ -1376,6 +1398,7 @@ export type AppClassProperties = {
   isInteractionEnabled: App["isInteractionEnabled"];
   isNavigationEnabled: App["isNavigationEnabled"];
   isUIControlEnabled: App["isUIControlEnabled"];
+  isDefaultUIEnabled: App["isDefaultUIEnabled"];
 };
 
 export type PointerDownState = Readonly<{

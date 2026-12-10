@@ -21,6 +21,13 @@
       align-self: center;
       background-color: var(--default-border-color);
     }
+
+    // docked to the left/right edge: one column of tools
+    &--vertical .App-toolbar__divider {
+      width: 1.5rem;
+      height: 1px;
+      justify-self: center;
+    }
   }
 
   .App-toolbar__extra-tools-trigger {

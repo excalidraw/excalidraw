@@ -54,8 +54,18 @@ import type {
   AppClassProperties,
   AppProps,
   AppState,
+  ToolbarPosition,
   UIAppState,
+  ViewportUIDock,
 } from "../types";
+
+const VIEWPORT_UI_DOCK: Record<ToolbarPosition, ViewportUIDock> = {
+  top: "top",
+  bottom: "bottom",
+  // which side is resolved from where it's rendered (see `ViewportUIDock`)
+  left: "side",
+  right: "side",
+};
 
 const ExtraToolsDropdown = ({
   app,
@@ -263,6 +273,7 @@ export const Toolbar = ({
   onLockToggle,
   heading,
   foldedCount = 0,
+  position = "top",
 }: {
   app: AppClassProperties;
   appState: UIAppState;
@@ -273,9 +284,14 @@ export const Toolbar = ({
   heading: React.ReactNode;
   /** how many tools to move into the extra-tools dropdown (see `useToolbarFolding`) */
   foldedCount?: number;
+  /** the edge the toolbar is docked to (vertical on the left/right) */
+  position?: ToolbarPosition;
 }) => {
   const editorInterface = useEditorInterface();
   const isCompactStylesPanel = useStylesPanelMode() === "compact";
+
+  const isVertical = position === "left" || position === "right";
+  const ToolStack = isVertical ? Stack.Col : Stack.Row;
 
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
@@ -289,8 +305,9 @@ export const Toolbar = ({
       className={clsx("App-toolbar", {
         "zen-mode": appState.zenModeEnabled,
         "App-toolbar--compact": isCompactStylesPanel,
+        "App-toolbar--vertical": isVertical,
       })}
-      data-viewport-ui="top"
+      data-viewport-ui={VIEWPORT_UI_DOCK[position]}
     >
       <HintViewer
         appState={appState}
@@ -299,7 +316,10 @@ export const Toolbar = ({
         app={app}
       />
       {heading}
-      <Stack.Row gap={isCompactStylesPanel ? 0.5 : 1}>
+      <ToolStack
+        gap={isCompactStylesPanel ? 0.5 : 1}
+        className="App-toolbar__tools"
+      >
         {/* in compact UI the pen mode button is rendered as a separate
             floating button below the compact actions menu */}
         {!isCompactStylesPanel && (
@@ -322,7 +342,11 @@ export const Toolbar = ({
 
             <div
               className="App-toolbar__divider"
-              style={{ marginRight: "0.25rem" }}
+              style={
+                isVertical
+                  ? { marginBottom: "0.25rem" }
+                  : { marginRight: "0.25rem" }
+              }
             />
           </>
         )}
@@ -352,7 +376,9 @@ export const Toolbar = ({
 
         <div
           className="App-toolbar__divider"
-          style={{ marginLeft: "0.25rem" }}
+          style={
+            isVertical ? { marginTop: "0.25rem" } : { marginLeft: "0.25rem" }
+          }
         />
 
         <ExtraToolsDropdown
@@ -362,7 +388,7 @@ export const Toolbar = ({
           UIOptions={UIOptions}
           foldedTools={foldedTools}
         />
-      </Stack.Row>
+      </ToolStack>
     </Island>
   );
 };

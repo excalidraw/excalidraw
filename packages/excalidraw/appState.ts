@@ -21,8 +21,16 @@ import type {
   AppState,
   InputDevice,
   NormalizedZoomValue,
+  ToolbarPosition,
   ToolType,
 } from "./types";
+
+export const TOOLBAR_POSITIONS: readonly ToolbarPosition[] = [
+  "top",
+  "bottom",
+  "left",
+  "right",
+];
 
 const MIN_DYNAMIC_EXPORT_SCALE = EXPORT_SCALES[0];
 const MAX_DYNAMIC_EXPORT_SCALE = EXPORT_SCALES[EXPORT_SCALES.length - 1];
@@ -145,6 +153,7 @@ export const getDefaultAppState = (
     isRotating: false,
     lastPointerDownWith: "mouse",
     minimapEnabled: false,
+    toolbarPosition: "top",
     multiElement: null,
     name: null,
     contextMenu: null,
@@ -300,6 +309,7 @@ const APP_STATE_STORAGE_CONF = (<
   isRotating: { browser: false, export: false, server: false },
   lastPointerDownWith: { browser: true, export: false, server: false },
   minimapEnabled: { browser: true, export: false, server: false },
+  toolbarPosition: { browser: true, export: false, server: false },
   multiElement: { browser: false, export: false, server: false },
   name: { browser: true, export: false, server: false },
   offsetLeft: { browser: false, export: false, server: false },
@@ -417,6 +427,16 @@ export const resolveInputDevice = (
 ): Exclude<InputDevice, "auto"> =>
   inputDevice === "auto" ? "trackpad" : inputDevice;
 
+/**
+ * Where the main (desktop/tablet) toolbar is rendered: the user's
+ * `toolbarPosition`, unless the host doesn't let users move the toolbar.
+ */
+export const getEffectiveToolbarPosition = (
+  appState: Pick<AppState, "toolbarPosition">,
+  UIOptions: Pick<AppProps["UIOptions"], "toolbar">,
+): ToolbarPosition =>
+  UIOptions.toolbar?.movable === false ? "top" : appState.toolbarPosition;
+
 export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
   canvasActions: {
     changeViewBackgroundColor: true,
@@ -429,6 +449,9 @@ export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
   },
   tools: {
     image: true,
+  },
+  toolbar: {
+    movable: true,
   },
 };
 

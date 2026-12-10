@@ -611,4 +611,37 @@ describe("command palette", () => {
       );
     });
   });
+
+  it("moves the toolbar to another edge", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    await openCommandPalette();
+    // no command for the edge it's already docked to
+    expect(getCommandNames()).toEqual(
+      expect.arrayContaining([
+        "Move toolbar to bottom",
+        "Move toolbar to left",
+        "Move toolbar to right",
+      ]),
+    );
+    expect(getCommandNames()).not.toContain("Move toolbar to top");
+
+    await runCommand("Move toolbar to left");
+    expect(h.state.toolbarPosition).toBe("left");
+  });
+
+  it("has no toolbar commands when the host doesn't let users move it", async () => {
+    await render(
+      <Excalidraw UIOptions={{ toolbar: { movable: false } }}>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    await openCommandPalette();
+    expect(
+      getCommandNames().filter((name) => name?.startsWith("Move toolbar")),
+    ).toEqual([]);
+  });
 });
