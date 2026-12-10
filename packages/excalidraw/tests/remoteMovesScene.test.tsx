@@ -56,7 +56,11 @@ describe("updateScene with animateMoves", () => {
     expect(h.elements[0].x).toBe(50);
     expect(onChange.mock.lastCall![0][0].x).toBe(50);
     // and it is drawn from where it was
-    expect(h.app.remoteMoves.offsets(before).get(element.id)).toEqual({
+    expect(
+      h.app.remoteMoves
+        .offsets(before, h.app.scene.getNonDeletedElementsMap())
+        .get(element.id),
+    ).toEqual({
       x: -40,
       y: 0,
     });
@@ -66,7 +70,12 @@ describe("updateScene with animateMoves", () => {
       h.app.remoteMoves,
     );
     // until it got there, when drawing it again and again stops
-    expect(h.app.remoteMoves.offsets(performance.now() + 1000).size).toBe(0);
+    expect(
+      h.app.remoteMoves.offsets(
+        performance.now() + 1000,
+        h.app.scene.getNonDeletedElementsMap(),
+      ).size,
+    ).toBe(0);
     await waitFor(() =>
       expect(h.app.remoteMoves.isMoving(performance.now())).toBe(false),
     );
@@ -87,7 +96,12 @@ describe("updateScene with animateMoves", () => {
     );
 
     expect(h.elements[0].x).toBe(50);
-    expect(h.app.remoteMoves.offsets(performance.now()).size).toBe(0);
+    expect(
+      h.app.remoteMoves.offsets(
+        performance.now(),
+        h.app.scene.getNonDeletedElementsMap(),
+      ).size,
+    ).toBe(0);
   });
 
   it("shows where it is an element that is on its way when the scene is reset", async () => {
@@ -100,10 +114,16 @@ describe("updateScene with animateMoves", () => {
         animateMoves: true,
       }),
     );
-    expect(h.app.remoteMoves.offsets(before).size).toBe(1);
+    expect(
+      h.app.remoteMoves.offsets(before, h.app.scene.getNonDeletedElementsMap())
+        .size,
+    ).toBe(1);
 
     act(() => h.app.api.resetScene());
 
-    expect(h.app.remoteMoves.offsets(before).size).toBe(0);
+    expect(
+      h.app.remoteMoves.offsets(before, h.app.scene.getNonDeletedElementsMap())
+        .size,
+    ).toBe(0);
   });
 });

@@ -133,11 +133,17 @@ const NO_OFFSETS: ElementRenderOffsets = new Map();
 export class RemoteMoves {
   private entries = new Map<
     ExcalidrawElement["id"],
-    { glide: Glide; pace: UpdatePace; movedAt: number }
+    {
+      glide: Glide;
+      pace: UpdatePace;
+      movedAt: number;
+      /** where the element is, and its version there */
+      x: number;
+      y: number;
+      version: number;
+    }
   >();
   private listeners = new Set<() => void>();
-  /** the offsets of the frame drawn last: several canvases ask for them */
-  private frame: { now: number; offsets: ElementRenderOffsets } | null = null;
 
   /**
    * Starts gliding the elements that only moved between what the scene has
@@ -176,7 +182,6 @@ export class RemoteMoves {
     if (!moved.length) {
       return null;
     }
-    this.frame = null;
     if (moved.length > MAX_GLIDING_ELEMENTS) {
       this.entries.clear();
       this.notify();
@@ -187,48 +192,76 @@ export class RemoteMoves {
     for (const [element, dx, dy] of moved) {
       let entry = this.entries.get(element.id);
       if (!entry) {
-        entry = { glide: new Glide(), pace: new UpdatePace(), movedAt: now };
+        entry = {
+          glide: new Glide(),
+          pace: new UpdatePace(),
+          movedAt: now,
+          x: element.x,
+          y: element.y,
+          version: element.version,
+        };
         this.entries.set(element.id, entry);
       }
       const duration = entry.pace.next(now);
       entry.glide.follow(dx, dy, now, duration);
       entry.movedAt = now;
+      entry.x = element.x;
+      entry.y = element.y;
+      entry.version = element.version;
       durations.set(element.id, duration);
     }
     this.notify();
     return durations;
   }
 
-  /** How far from where they are the gliding elements are shown at `now`. */
-  offsets(now: number): ElementRenderOffsets {
-    if (this.frame?.now === now) {
-      return this.frame.offsets;
-    }
+  /**
+   * How far from where `elements` has them the gliding elements are shown at
+   * `now`.
+   *
+   * What is drawn can be from before the step an element glides for: the
+   * scene has the step at once, what React renders of it a moment later, and a
+   * frame can come in between. Either way the element is shown at the same
+   * place, on its way to where the step has it.
+   */
+  offsets(now: number, elements: ElementsMap): ElementRenderOffsets {
     let offsets: Map<ExcalidrawElement["id"], { x: number; y: number }> | null =
       null;
     for (const [id, entry] of this.entries) {
-      if (entry.glide.isMoving(now)) {
-        offsets ??= new Map();
-        offsets.set(id, entry.glide.offsetAt(now));
-      } else if (now - entry.movedAt > MAX_UPDATE_GAP) {
+      if (!entry.glide.isMoving(now) && now - entry.movedAt > MAX_UPDATE_GAP) {
         // the move is over, and so is what was known of its pace
         this.entries.delete(id);
+        continue;
+      }
+      const element = elements.get(id);
+      // one that changed since the step is shown as it is
+      if (!element || element.version > entry.version) {
+        continue;
+      }
+      const left = entry.glide.offsetAt(now);
+      const x = entry.x + left.x - element.x;
+      const y = entry.y + left.y - element.y;
+      if (x !== 0 || y !== 0) {
+        offsets ??= new Map();
+        offsets.set(id, { x, y });
       }
     }
-    this.frame = { now, offsets: offsets ?? NO_OFFSETS };
-    return this.frame.offsets;
+    return offsets ?? NO_OFFSETS;
   }
 
   /** Whether anything is still gliding at `now`. */
   isMoving(now: number) {
-    return this.offsets(now).size > 0;
+    for (const entry of this.entries.values()) {
+      if (entry.glide.isMoving(now)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Shows everything where it is. */
   reset() {
     if (this.entries.size) {
       this.entries.clear();
-      this.frame = null;
       this.notify();
     }
   }

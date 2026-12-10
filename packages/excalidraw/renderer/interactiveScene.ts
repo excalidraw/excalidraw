@@ -1909,7 +1909,10 @@ const _renderInteractiveScene = ({
 
       const selections: ElementSelectionBorder[] = [];
       // an outline goes with its element while that glides
-      const glides = app.remoteMoves.offsets(frameTime(canvas.ownerDocument));
+      const glides = app.remoteMoves.offsets(
+        frameTime(canvas.ownerDocument),
+        elementsMap,
+      );
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];

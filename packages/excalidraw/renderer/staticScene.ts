@@ -348,9 +348,11 @@ const _renderStaticScene = ({
   }
 
   // What glides is drawn where it is in this frame. Asked for here and not
-  // by the caller: a throttled draw runs a frame after it was asked for.
+  // by the caller: a throttled draw runs a frame after it was asked for. And
+  // for the elements drawn here, which can be from before the newest step.
   const glides = givenRenderConfig.elementGlides?.offsets(
     frameTime(canvas.ownerDocument),
+    elementsMap,
   );
   const renderConfig = glides?.size
     ? {
