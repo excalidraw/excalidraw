@@ -24,4 +24,6 @@ export interface ExcalidrawElementWithCanvas {
   canvasOffsetY: number;
   imageCrop: ExcalidrawImageElement["crop"] | null;
   containingFrameOpacity: number;
+  /** see StaticCanvasRenderConfig["locale"] */
+  locale: string | undefined;
 }

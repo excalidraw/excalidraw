@@ -37,6 +37,7 @@ import { actionCopyStyles, actionPasteStyles } from "../actions/actionStyles";
 import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { editorJotaiStore } from "../editor-jotai";
+import { defaultLang, languages, setLanguage } from "../i18n";
 import { Excalidraw } from "../index";
 import { exportScene } from "../scene/export";
 
@@ -1174,6 +1175,42 @@ describe("sticky notes", () => {
         expect.any(Number),
         expect.any(Number),
       );
+    });
+
+    it("exports the date in the editor's language", async () => {
+      const elements = [
+        API.createElement({
+          type: "stickynote",
+          width: DEFAULT_STICKY_NOTE_SIZE,
+          height: DEFAULT_STICKY_NOTE_SIZE,
+          created: new Date(2025, 11, 31, 12).getTime(),
+        }),
+      ];
+      const spanish = languages.find((lang) => lang.code === "es-ES")!;
+
+      await act(() => setLanguage(spanish));
+      try {
+        const svg = await exportScene({
+          type: "svg",
+          data: { elements, files: {} },
+          config: { canvasBackgroundColor: false },
+        });
+        expect(
+          [...svg.querySelectorAll("text")].map((text) => text.textContent),
+        ).toEqual(["31 dic 2025"]);
+
+        const canvas = await exportScene({
+          type: "canvas",
+          data: { elements, files: {} },
+        });
+        expect(canvas.getContext("2d")?.fillText).toHaveBeenCalledWith(
+          "31 dic 2025",
+          expect.any(Number),
+          expect.any(Number),
+        );
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
     });
   });
 });

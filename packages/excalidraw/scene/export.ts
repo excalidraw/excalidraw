@@ -65,6 +65,7 @@ import { restoreAppState, restoreElements } from "../data/restore";
 import { encodePngMetadata } from "../data/image";
 
 import { Fonts, getExportFontResolvers } from "../fonts";
+import { getLanguage } from "../i18n";
 
 import { renderStaticScene } from "../renderer/staticScene";
 import { renderSceneToSvg } from "../renderer/staticSvgScene";
@@ -977,6 +978,8 @@ const exportToCanvas = async ({
       elementsPendingErasure: new Set(),
       pendingFlowchartNodes: null,
       theme,
+      // match the editor's canvas (English when no editor set a language)
+      locale: getLanguage().code,
     },
   });
 
@@ -1235,6 +1238,7 @@ const exportToSvg = async ({
         : new Map(),
       reuseImages: config?.reuseImages ?? true,
       theme,
+      locale: getLanguage().code,
     },
   );
 

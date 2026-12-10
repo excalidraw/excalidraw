@@ -2567,6 +2567,7 @@ class App extends React.Component<AppProps, AppState> {
                               pendingFlowchartNodes:
                                 this.flowchart.pendingNodes,
                               theme: this.state.theme,
+                              locale: getLanguage().code,
                               isFontBlocked: this.fonts.isFontBlocked,
                               ...this.getRenderOverrideConfig(),
                             }}
@@ -2593,6 +2594,7 @@ class App extends React.Component<AppProps, AppState> {
                                   this.elementsPendingErasure,
                                 pendingFlowchartNodes: null,
                                 theme: this.state.theme,
+                                locale: getLanguage().code,
                                 ...this.getRenderOverrideConfig(),
                               }}
                               // a tool dragged out of the toolbar previews

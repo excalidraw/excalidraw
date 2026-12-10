@@ -323,6 +323,7 @@ const generateElementCanvas = (
     containingFrameOpacity:
       getContainingFrame(element, elementsMap)?.opacity || 100,
     imageCrop: isImageElement(element) ? element.crop : null,
+    locale: renderConfig.locale,
   };
 };
 
@@ -465,7 +466,11 @@ const drawElementOnCanvas = (
         // the label is absolute, so this cached canvas only goes stale at a
         // year boundary — and is regenerated on the next zoom, theme or
         // element change anyway
-        const footer = getStickyNoteFooter(element);
+        const footer = getStickyNoteFooter(
+          element,
+          undefined,
+          renderConfig.locale,
+        );
         if (footer) {
           context.font = `${STICKY_NOTE_FOOTER.fontSize}px ${STICKY_NOTE_FOOTER.fontFamily}`;
           context.textAlign = "right";
@@ -731,7 +736,10 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.deviceScale !== renderConfig.scale ||
     prevElementWithCanvas.environment !== renderEnvironment ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
-    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity
+    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    // the sticky note footer is the only locale-dependent painting
+    (element.type === "stickynote" &&
+      prevElementWithCanvas.locale !== renderConfig.locale)
   ) {
     const elementWithCanvas = generateElementCanvas(
       element,
