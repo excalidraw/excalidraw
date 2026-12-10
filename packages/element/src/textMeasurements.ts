@@ -153,6 +153,12 @@ export const bumpTextMetricsEpoch = () => {
 };
 
 export interface TextMetricsProvider {
+  /**
+   * `fontString` is a CSS font shorthand. Styled (rich) text is measured per
+   * run, so besides `getFontString`'s `"20px <family>"` it can carry a style
+   * and weight, e.g. `"italic bold 20px <family>"`. SVG export measures
+   * styled text too, so a server-side provider sees these strings.
+   */
   getLineWidth(text: string, fontString: FontString): number;
 }
 
