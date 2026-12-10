@@ -272,11 +272,14 @@ const isColorPickerPopup = (
 ): popup is ColorPickerType =>
   popup === "elementStroke" ||
   popup === "elementBackground" ||
-  popup === "canvasBackground";
+  popup === "canvasBackground" ||
+  popup === "textHighlight";
 
 const getTriggerTitle = (type: ColorPickerType) =>
   type === "elementStroke"
     ? t("labels.showStroke")
+    : type === "textHighlight"
+    ? t("labels.textHighlight")
     : t("labels.showBackground");
 
 const ColorPickerTrigger = ({

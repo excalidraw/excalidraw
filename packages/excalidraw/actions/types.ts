@@ -128,6 +128,7 @@ export type ActionName =
   | "toggleTextItalic"
   | "toggleTextUnderline"
   | "toggleTextStrikethrough"
+  | "changeTextHighlight"
   | "unbindText"
   | "hyperlink"
   | "bindText"

@@ -103,4 +103,5 @@ export {
   actionToggleTextItalic,
   actionToggleTextUnderline,
   actionToggleTextStrikethrough,
+  actionChangeTextHighlight,
 } from "./actionTextStyles";

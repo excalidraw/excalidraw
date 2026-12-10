@@ -153,6 +153,7 @@
     "textItalic": "Italic",
     "textUnderline": "Underline",
     "textStrikethrough": "Strikethrough",
+    "textHighlight": "Highlight",
     "textStyle": "Text style",
     "mixedValue": "Mixed",
     "textStyleRtlUnsupported": "Text styles aren't available for text with right-to-left characters",

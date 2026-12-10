@@ -1,15 +1,24 @@
 import {
+  COLOR_PALETTE,
+  DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX,
+  DEFAULT_ELEMENT_BACKGROUND_COLOR_PALETTE,
   KEYS,
   deriveStylesPanelMode,
+  isTransparent,
   isWritableElement,
   matchKey,
 } from "@excalidraw/common";
+import { CaptureUpdateAction } from "@excalidraw/history";
+
+import type { ColorTuple } from "@excalidraw/common";
 
 import type { TextStyleToggleKey } from "@excalidraw/element";
 
+import { ColorPicker } from "../components/ColorPicker/ColorPicker";
 import { TextStyleToggles } from "../components/TextStyleToggles";
 import {
   TextBoldIcon,
+  TextHighlightIcon,
   TextItalicIcon,
   TextStrikethroughIcon,
   TextUnderlineIcon,
@@ -20,6 +29,8 @@ import {
   withCaretPositionPreservation,
 } from "../hooks/useTextEditorFocus";
 
+import { t } from "../i18n";
+
 import { register } from "./register";
 import {
   getTextStyleToolbarState,
@@ -27,7 +38,7 @@ import {
 } from "./textStyleState";
 import { applyTextStyleAction } from "./textStyles";
 
-import type { AppClassProperties } from "../types";
+import type { AppClassProperties, AppState } from "../types";
 import type { Action, ActionName, PanelComponentProps } from "./types";
 
 /**
@@ -170,3 +181,98 @@ export const getTextStyleShortcutAction = (
       app,
     ),
   ) ?? null;
+
+// -----------------------------------------------------------------------------
+// highlight (Tier 2)
+// -----------------------------------------------------------------------------
+
+/**
+ * The highlight picker's fixed top picks: none, then light shades (the
+ * background picker's), yellow first. Not customizable, so
+ * `appState.colorTopPicks` doesn't change.
+ */
+export const TEXT_HIGHLIGHT_PICKS = [
+  COLOR_PALETTE.transparent,
+  COLOR_PALETTE.yellow[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+  COLOR_PALETTE.green[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+  COLOR_PALETTE.blue[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+  COLOR_PALETTE.red[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+] as ColorTuple;
+
+/**
+ * The text highlight picker (§10): the selection's highlight while editing,
+ * else the selected texts' (a "mixed" swatch when they differ, the
+ * transparent one without a highlight). Hidden without a text to style, and
+ * on text with RTL characters, which can't show it.
+ */
+const TextHighlightPanel = ({
+  elements,
+  appState,
+  updateData,
+  app,
+}: PanelComponentProps) => {
+  const editorStyleState = useAtomValue(textEditorStyleStateAtom);
+  const state = getTextStyleToolbarState(app, editorStyleState);
+  if (!state || state.rtl) {
+    return null;
+  }
+  const stylesPanelMode = deriveStylesPanelMode(app.editorInterface);
+  const label = t("labels.textHighlight");
+  const { highlight } = state;
+
+  const picker = (
+    <ColorPicker
+      type="textHighlight"
+      label={label}
+      color={
+        highlight.mixed ? null : highlight.value ?? COLOR_PALETTE.transparent
+      }
+      mixed={highlight.mixed}
+      topPicks={TEXT_HIGHLIGHT_PICKS}
+      palette={DEFAULT_ELEMENT_BACKGROUND_COLOR_PALETTE}
+      onChange={(color) => updateData({ color })}
+      elements={elements}
+      appState={appState}
+      updateData={updateData}
+    />
+  );
+
+  return stylesPanelMode === "full" ? (
+    <div>
+      <h3 aria-hidden="true">{label}</h3>
+      {picker}
+    </div>
+  ) : (
+    <div className="compact-action-item">{picker}</div>
+  );
+};
+
+/**
+ * Highlights text (§10): over the selection while editing (the caret's
+ * typing style when it's collapsed), else over all of every selected text
+ * and label. `color` null or transparent removes the highlight; without
+ * `color` it's an appState-only update (the picker's popup).
+ */
+export const actionChangeTextHighlight = register<
+  Partial<AppState> & { color?: string | null }
+>({
+  name: "changeTextHighlight",
+  label: "labels.textHighlight",
+  icon: TextHighlightIcon,
+  trackEvent: false,
+  predicate: (elements, appState) => hasStylableTextTarget(appState, elements),
+  perform: (elements, appState, value, app) => {
+    const { color, ...appStateUpdates } = value ?? {};
+    if (color === undefined) {
+      return {
+        appState: { ...appState, ...appStateUpdates },
+        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+      };
+    }
+    const highlight = color && !isTransparent(color) ? color : null;
+    return applyTextStyleAction(elements, appState, app, () => ({
+      highlight,
+    }));
+  },
+  PanelComponent: TextHighlightPanel,
+});
