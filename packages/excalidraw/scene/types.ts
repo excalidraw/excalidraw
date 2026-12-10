@@ -55,6 +55,8 @@ export type SVGRenderConfig = {
    */
   reuseImages: boolean;
   theme: AppState["theme"];
+  /** see StaticCanvasRenderConfig["locale"] */
+  locale?: string;
 };
 
 export type InteractiveCanvasRenderConfig = {

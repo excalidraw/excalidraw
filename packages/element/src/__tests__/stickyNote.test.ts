@@ -1082,6 +1082,66 @@ describe("sticky note creation date", () => {
     ).toBeNull();
   });
 
+  it("formats the date in the given locale", () => {
+    expect(
+      getStickyNoteDateLabel(at(2025, 11, 31), {
+        now: NOW,
+        short: true,
+        locale: "es-ES",
+      }),
+    ).toBe("31 dic");
+    expect(
+      getStickyNoteDateLabel(at(2025, 11, 31), { now: NOW, locale: "es-ES" }),
+    ).toBe("31 dic 2025");
+    expect(
+      getStickyNoteDateLabel(at(2026, 8, 7), { now: NOW, locale: "de-DE" }),
+    ).toBe(
+      new Intl.DateTimeFormat("de-DE", {
+        day: "numeric",
+        month: "short",
+      }).format(at(2026, 8, 7)),
+    );
+  });
+
+  it("keeps the fixed English label for English and unusable locales", () => {
+    for (const locale of ["en", "en-US", "", "not a locale!"]) {
+      expect(
+        getStickyNoteDateLabel(at(2025, 11, 31), { now: NOW, locale }),
+      ).toBe("31 Dec 2025");
+    }
+  });
+
+  it("needs a wider note for a year in a longer localized label", () => {
+    const created = at(2025, 11, 31);
+    const footer = (width: number) =>
+      getStickyNoteFooter(
+        { created, width, height: DEFAULT_STICKY_NOTE_SIZE },
+        NOW,
+        "pt-BR",
+      )?.text;
+    const longLabel = getStickyNoteDateLabel(created, {
+      now: NOW,
+      locale: "pt-BR",
+    })!;
+    const shortLabel = getStickyNoteDateLabel(created, {
+      now: NOW,
+      locale: "pt-BR",
+      short: true,
+    });
+    const yearWidth =
+      STICKY_NOTE_PADDING * 2 +
+      STICKY_NOTE_FOOTER.minBodyWidthForYear *
+        (longLabel.length / "30 May 2026".length);
+
+    expect(longLabel.length).toBeGreaterThan("30 May 2026".length);
+    expect(footer(Math.ceil(yearWidth))).toBe(longLabel);
+    expect(footer(Math.floor(yearWidth) - 1)).toBe(shortLabel);
+    // the English bucket would have kept the year here
+    expect(
+      footer(STICKY_NOTE_PADDING * 2 + STICKY_NOTE_FOOTER.minBodyWidthForYear),
+    ).toBe(shortLabel);
+  });
+
   it("reserves the footer below the label body", () => {
     const { scene, stickyId, textId } = createStickyWithText("A");
     const sticky = getSticky(scene, stickyId);

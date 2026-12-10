@@ -818,6 +818,11 @@ export type StaticCanvasRenderConfig = {
   elementsPendingErasure: ElementsPendingErasure;
   pendingFlowchartNodes: PendingExcalidrawElements | null;
   theme: ElementsState["theme"];
+  /**
+   * BCP 47 tag locale-dependent painting (the sticky note date) is formatted
+   * for — the editor's language. Fixed English when omitted.
+   */
+  locale?: string;
   elementRenderOverrides?: ElementRenderOverrides;
   /**
    * editor only: text in a family this returns true for is left undrawn,

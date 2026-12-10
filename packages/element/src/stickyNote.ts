@@ -439,16 +439,52 @@ const MONTHS = [
   "Dec",
 ];
 
+/** what the year bucket (`STICKY_NOTE_FOOTER.minBodyWidthForYear`) is sized for */
+const WORST_CASE_ENGLISH_LABEL = "30 May 2026";
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat | null>();
+
+/**
+ * `null` when the runtime can't format for `locale` (an invalid tag, or no
+ * `Intl`) — the caller then falls back to the fixed English label.
+ */
+const getDateFormatter = (locale: string, withYear: boolean) => {
+  const key = `${locale}|${withYear}`;
+  let formatter = dateFormatters.get(key);
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+        ...(withYear ? { year: "numeric" } : {}),
+      });
+    } catch {
+      formatter = null;
+    }
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+};
+
+/** English keeps the fixed "7 Sep" form (Intl's `en` would give "Sep 7") */
+const isEnglishLocale = (locale: string) =>
+  locale.toLowerCase().split(/[-_]/)[0] === "en";
+
 /**
  * The creation-date label: absolute, so painting needs no clock and exports
  * don't go stale, and short ("7 Sep") while the year is the current one.
  * `null` when the note has no usable timestamp (files restored without one).
- * Fixed English in the viewer's local time zone — the element package has no
- * locale, and the footer is chosen by width bucket rather than measured.
+ * In the viewer's local time zone. Formatted for `locale` (a BCP 47 tag, such
+ * as the editor's language) when given; fixed English ("7 Sep") otherwise, as
+ * the element package has no locale of its own.
  */
 export const getStickyNoteDateLabel = (
   created: ExcalidrawStickyNoteElement["created"],
-  { short = false, now = Date.now() }: { short?: boolean; now?: number } = {},
+  {
+    short = false,
+    now = Date.now(),
+    locale,
+  }: { short?: boolean; now?: number; locale?: string } = {},
 ): string | null => {
   if (created === null || !Number.isFinite(created)) {
     return null;
@@ -457,11 +493,18 @@ export const getStickyNoteDateLabel = (
   if (Number.isNaN(date.getTime())) {
     return null;
   }
+  const withYear = !short && date.getFullYear() !== new Date(now).getFullYear();
+
+  const formatter =
+    locale && !isEnglishLocale(locale)
+      ? getDateFormatter(locale, withYear)
+      : null;
+  if (formatter) {
+    return formatter.format(date);
+  }
+
   const label = `${date.getDate()} ${MONTHS[date.getMonth()]}`;
-  const year = date.getFullYear();
-  return short || year === new Date(now).getFullYear()
-    ? label
-    : `${label} ${year}`;
+  return withYear ? `${label} ${date.getFullYear()}` : label;
 };
 
 /**
@@ -469,10 +512,15 @@ export const getStickyNoteDateLabel = (
  * canvas and SVG renderers, which take the font and opacity from
  * `STICKY_NOTE_FOOTER`. `null` for the 0×0 creation draft and anything under
  * the data floor, where the band would overlap the top padding.
+ *
+ * The label is never measured: the year is shown once the body is wide enough
+ * for the worst English case, scaled by how much longer the localized label
+ * is ("30 de mai. de 2026" needs more room than "30 May 2026").
  */
 export const getStickyNoteFooter = (
   element: Pick<ExcalidrawStickyNoteElement, "created" | "width" | "height">,
   now = Date.now(),
+  locale?: string,
 ) => {
   if (
     element.width < STICKY_NOTE_MIN_SIZE ||
@@ -480,12 +528,17 @@ export const getStickyNoteFooter = (
   ) {
     return null;
   }
-  const text = getStickyNoteDateLabel(element.created, {
-    short:
-      element.width - STICKY_NOTE_PADDING * 2 <
-      STICKY_NOTE_FOOTER.minBodyWidthForYear,
-    now,
-  });
+  const longText = getStickyNoteDateLabel(element.created, { now, locale });
+  if (!longText) {
+    return null;
+  }
+  const minBodyWidthForYear =
+    STICKY_NOTE_FOOTER.minBodyWidthForYear *
+    Math.max(1, longText.length / WORST_CASE_ENGLISH_LABEL.length);
+  const text =
+    element.width - STICKY_NOTE_PADDING * 2 < minBodyWidthForYear
+      ? getStickyNoteDateLabel(element.created, { short: true, now, locale })
+      : longText;
   if (!text) {
     return null;
   }

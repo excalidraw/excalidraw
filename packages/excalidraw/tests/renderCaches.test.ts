@@ -2,7 +2,7 @@
 
 import { RoughCanvas } from "roughjs/bin/canvas";
 
-import { newElement } from "@excalidraw/element";
+import { newElement, newStickyNoteElement } from "@excalidraw/element";
 
 import { vi } from "vitest";
 
@@ -71,10 +71,12 @@ const makeConfig = (
     scale,
     renderEnvironment,
     canvas = makeScene(),
+    locale,
   }: {
     scale: number;
     renderEnvironment: RenderEnvironment;
     canvas?: HTMLCanvasElement;
+    locale?: string;
   },
 ): StaticSceneRenderConfig => {
   const elementsMap = new Map(
@@ -101,9 +103,17 @@ const makeConfig = (
       pendingFlowchartNodes: null,
       theme: appState.theme,
       renderEnvironment,
+      locale,
     },
   };
 };
+
+const getFillTextStrings = (canvas: HTMLCanvasElement) =>
+  (
+    canvas.getContext("2d") as unknown as {
+      fillText: { mock: { calls: unknown[][] } };
+    }
+  ).fillText.mock.calls.map((args) => args[0]);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -180,6 +190,66 @@ describe("element canvas cache", () => {
     );
     expect(a.canvases).toHaveLength(2);
     expect(b.canvases).toHaveLength(1);
+  });
+
+  it("regenerates a sticky note when the locale changes", () => {
+    const { env, canvases } = makeEnv();
+    const created = new Date(2025, 11, 31, 12).getTime();
+    const sticky = {
+      ...newStickyNoteElement({
+        type: "stickynote",
+        x: 0,
+        y: 0,
+        width: 250,
+        height: 250,
+      }),
+      created,
+    } as NonDeletedExcalidrawElement;
+    const elements = [sticky];
+
+    renderStaticScene(
+      makeConfig(elements, { scale: 1, renderEnvironment: env }),
+    );
+    expect(canvases).toHaveLength(1);
+    expect(getFillTextStrings(canvases[0])).toEqual(["31 Dec 2025"]);
+
+    // the editor's language changed: the cached footer is in the old one
+    renderStaticScene(
+      makeConfig(elements, {
+        scale: 1,
+        renderEnvironment: env,
+        locale: "es-ES",
+      }),
+    );
+    expect(canvases).toHaveLength(2);
+    expect(getFillTextStrings(canvases[1])).toEqual(["31 dic 2025"]);
+
+    // same locale: reused
+    renderStaticScene(
+      makeConfig(elements, {
+        scale: 1,
+        renderEnvironment: env,
+        locale: "es-ES",
+      }),
+    );
+    expect(canvases).toHaveLength(2);
+  });
+
+  it("doesn't regenerate other elements when the locale changes", () => {
+    const { env, canvases } = makeEnv();
+    const elements = [rect()];
+
+    renderStaticScene(
+      makeConfig(elements, { scale: 1, renderEnvironment: env }),
+    );
+    renderStaticScene(
+      makeConfig(elements, {
+        scale: 1,
+        renderEnvironment: env,
+        locale: "es-ES",
+      }),
+    );
+    expect(canvases).toHaveLength(1);
   });
 });
 
