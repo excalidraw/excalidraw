@@ -237,7 +237,10 @@
     "multipleResults": "results",
     "placeholder": "Find text on canvas...",
     "frames": "Frames",
-    "texts": "Texts"
+    "texts": "Texts",
+    "replacePlaceholder": "Replace with...",
+    "replace": "Replace",
+    "replaceAll": "Replace all"
   },
   "buttons": {
     "clearReset": "Reset the canvas",
