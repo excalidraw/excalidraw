@@ -64,6 +64,7 @@ import type {
   Arrowhead,
   ElementsMap,
   ExcalidrawBindableElement,
+  ExcalidrawElement,
   FixedPointBinding,
   FixedSegment,
   NonDeletedExcalidrawElement,
@@ -314,6 +315,7 @@ const handleSegmentRelease = (
     {
       x,
       y,
+      groupIds: arrow.groupIds,
       startBinding,
       endBinding,
       startArrowhead: null,
@@ -1019,6 +1021,7 @@ export const updateElbowArrowPoints = (
     {
       x: arrow.x,
       y: arrow.y,
+      groupIds: arrow.groupIds,
       startBinding,
       endBinding,
       startArrowhead: arrow.startArrowhead,
@@ -1181,6 +1184,7 @@ const getElbowArrowData = (
   arrow: {
     x: number;
     y: number;
+    groupIds: ExcalidrawElement["groupIds"];
     startBinding: FixedPointBinding | null;
     endBinding: FixedPointBinding | null;
     startArrowhead: Arrowhead | null;
@@ -1239,6 +1243,7 @@ const getElbowArrowData = (
         elementsMap,
         (elements ??= Array.from(elementsMap.values())),
         zoom,
+        arrow,
       ) || null;
     hoveredStartElement = startInside
       ? null
@@ -2462,8 +2467,11 @@ const getHoveredElement = (
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   zoom: ElementsState["zoom"],
+  arrow: Pick<ExcalidrawElement, "groupIds">,
 ) => {
-  return getHoveredElementForBinding(origPoint, elements, elementsMap, zoom);
+  return getHoveredElementForBinding(origPoint, elements, elementsMap, zoom, {
+    arrow,
+  });
 };
 
 const gridAddressesEqual = (a: GridAddress, b: GridAddress): boolean =>

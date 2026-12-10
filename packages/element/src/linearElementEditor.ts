@@ -1279,6 +1279,7 @@ export class LinearElementEditor {
         scene.getNonDeletedElements(),
         elementsMap,
         app.state.zoom,
+        element,
       );
     }
 

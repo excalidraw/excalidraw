@@ -329,7 +329,7 @@ const bindingStrategyForElbowArrowEndpointDragging = (
         elements,
         elementsMap,
         appState.zoom,
-        { insideBinding: !!opts?.altKey },
+        { insideBinding: !!opts?.altKey, arrow },
       )
     : null;
 
@@ -422,7 +422,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
     elementsMap,
   );
   // Alt (the "skip" bind mode) binds inside
-  const hitTestOptions = { insideBinding: globalBindMode === "skip" };
+  const hitTestOptions = { insideBinding: globalBindMode === "skip", arrow };
   const hit = getHoveredElementForBinding(
     point,
     elements,
@@ -584,7 +584,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
 
   const isMultiPoint = arrow.points.length > 2;
   // Alt (the "skip" bind mode) binds inside
-  const hitTestOptions = { insideBinding: globalBindMode === "skip" };
+  const hitTestOptions = { insideBinding: globalBindMode === "skip", arrow };
   const hit = getHoveredElementForBinding(
     point,
     elements,
@@ -853,7 +853,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     elements,
     elementsMap,
     appState.zoom,
-    { insideBinding: !!opts?.altKey },
+    { insideBinding: !!opts?.altKey, arrow },
   );
   const pointInElement =
     hit &&
@@ -1078,8 +1078,11 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   };
 };
 
-const bindInsideIfOnlyInside = (strategy: BindingStrategy): BindingStrategy =>
-  strategy.mode === "orbit" && isBindableOnlyInside(strategy.element)
+const bindInsideIfOnlyInside = (
+  strategy: BindingStrategy,
+  arrow: ExcalidrawArrowElement,
+): BindingStrategy =>
+  strategy.mode === "orbit" && isBindableOnlyInside(strategy.element, arrow)
     ? { ...strategy, mode: "inside" }
     : strategy;
 
@@ -1170,8 +1173,8 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
     // Its nested shape and multi-point cases orbit the hit or start element,
     // but those bound only inside can't be orbited
     return {
-      start: bindInsideIfOnlyInside(start),
-      end: bindInsideIfOnlyInside(end),
+      start: bindInsideIfOnlyInside(start, arrow),
+      end: bindInsideIfOnlyInside(end, arrow),
     };
   }
 
@@ -2001,7 +2004,8 @@ const updateArrowBindings = (
         // an element bound only inside stays bound, as with Alt held
         {
           altKey:
-            binding.mode === "inside" && isBindableOnlyInside(bindableElement),
+            binding.mode === "inside" &&
+            isBindableOnlyInside(bindableElement, latestElement),
         },
       );
     if (

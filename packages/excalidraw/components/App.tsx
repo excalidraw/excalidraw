@@ -1095,6 +1095,10 @@ class App extends React.Component<AppProps, AppState> {
         "Missing last pointer move coords when changing bind skip mode for arrow start",
       );
       const elementsMap = this.scene.getNonDeletedElementsMap();
+      const element = LinearElementEditor.getElement(
+        this.state.selectedLinearElement.elementId,
+        elementsMap,
+      );
       const hoveredElement = getHoveredElementForBinding(
         pointFrom<GlobalPoint>(
           this.lastPointerMoveCoords.x,
@@ -1104,11 +1108,7 @@ class App extends React.Component<AppProps, AppState> {
         elementsMap,
         this.state.zoom,
         // Alt is held, which binds inside
-        { insideBinding: true },
-      );
-      const element = LinearElementEditor.getElement(
-        this.state.selectedLinearElement.elementId,
-        elementsMap,
+        { insideBinding: true, arrow: element },
       );
 
       if (
@@ -1239,6 +1239,7 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         this.scene.getNonDeletedElementsMap(),
         this.state.zoom,
+        { arrow },
       );
 
       if (hoveredElement && this.state.bindMode !== "skip") {
@@ -5620,6 +5621,7 @@ class App extends React.Component<AppProps, AppState> {
               this.scene.getNonDeletedElements(),
               this.scene.getNonDeletedElementsMap(),
               this.state.zoom,
+              { arrow: element },
             );
 
             this.handleDelayedBindModeChange(element, hoveredElement);
@@ -7126,6 +7128,7 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getNonDeletedElements(),
             elementsMap,
             this.state.zoom,
+            { arrow: multiElement },
           );
 
           if (getFeatureFlag("COMPLEX_BINDINGS")) {
@@ -8703,6 +8706,7 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getNonDeletedElements(),
             elementsMap,
             this.state.zoom,
+            element,
           )
         : null;
 
@@ -9197,6 +9201,7 @@ class App extends React.Component<AppProps, AppState> {
               this.scene.getNonDeletedElements(),
               elementsMap,
               this.state.zoom,
+              { arrow: element },
             );
 
             this.handleDelayedBindModeChange(element, hoveredElement);

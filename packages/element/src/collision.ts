@@ -384,11 +384,15 @@ export const isOpaqueForBinding = (element: ExcalidrawElement) =>
   (hasBackground(element.type) && !isTransparent(element.backgroundColor));
 
 /**
- * Whether arrows bind to the element only inside it, when the inside binding
- * mode (Alt) is on, and never orbit it: true for grouped elements
+ * Whether the arrow binds to the element only inside it, when the inside
+ * binding mode (Alt) is on, and never orbits it: true for grouped elements,
+ * unless the arrow is in the element's (innermost) group too
  */
-export const isBindableOnlyInside = (element: ExcalidrawElement) =>
-  element.groupIds.length > 0;
+export const isBindableOnlyInside = (
+  element: ExcalidrawElement,
+  arrow: Pick<ExcalidrawElement, "groupIds"> | null | undefined,
+) =>
+  element.groupIds.length > 0 && !arrow?.groupIds.includes(element.groupIds[0]);
 
 export type BindingHitTestOptions = {
   /**
@@ -397,6 +401,8 @@ export type BindingHitTestOptions = {
    * inside them
    */
   insideBinding?: boolean;
+  /** The arrow to bind, if it exists yet: it binds to its group's elements */
+  arrow?: Pick<ExcalidrawElement, "groupIds"> | null;
 };
 
 /**
@@ -460,7 +466,7 @@ const getBindingCandidates = (
     if (distance > -maxDistance) {
       if (
         !element.locked &&
-        (!isBindableOnlyInside(element) ||
+        (!isBindableOnlyInside(element, opts?.arrow) ||
           (!!opts?.insideBinding && distance > 0))
       ) {
         candidates.push({ element, distance });
@@ -540,6 +546,7 @@ export const getElbowDragEnclosingIds = (
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
   zoom: ElementsState["zoom"],
+  arrow: Pick<ExcalidrawElement, "groupIds">,
 ): readonly ExcalidrawBindableElement["id"][] | null => {
   const candidates = getEnclosingBindableElements(point, elements, elementsMap);
   // PERF: Skip the hit test below when nothing encloses the point (e.g. a
@@ -549,7 +556,9 @@ export const getElbowDragEnclosingIds = (
   }
   const startElement = draggedBinding
     ? elementsMap.get(draggedBinding.elementId)
-    : getHoveredElementForBinding(point, elements, elementsMap, zoom);
+    : getHoveredElementForBinding(point, elements, elementsMap, zoom, {
+        arrow,
+      });
   if (!startElement || !isBindableElement(startElement)) {
     return null;
   }

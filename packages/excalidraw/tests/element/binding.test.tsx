@@ -485,6 +485,68 @@ describe("binding for simple arrows", () => {
 
       expect(arrow.endBinding).toBe(null);
     });
+
+    describe("arrows in the group", () => {
+      // arrow from (50, 50) to (250, 250), selected alone in its group
+      const addArrow = (groupIds: string[]) => {
+        const arrow = API.createElement({
+          id: "arrow",
+          type: "arrow",
+          x: 50,
+          y: 50,
+          width: 200,
+          height: 200,
+          points: [pointFrom(0, 0), pointFrom(200, 200)],
+          groupIds,
+        });
+        API.setElements([...h.elements, arrow]);
+        API.setSelectedElements([arrow], groupIds[0]);
+        mouse.reset();
+        // select the arrow alone, inside its group
+        mouse.clickAt(150, 150);
+
+        return arrow as ExcalidrawArrowElement;
+      };
+
+      const dragEnd = (to: [number, number]) => {
+        mouse.downAt(250, 250);
+        mouse.moveTo(to[0] - 10, to[1] - 10);
+        mouse.moveTo(...to);
+        mouse.up();
+
+        return h.elements.find(
+          (el) => el.id === "arrow",
+        ) as ExcalidrawArrowElement;
+      };
+
+      it("orbit binds an arrow in the group to the group's elements", () => {
+        addArrow(["group"]);
+        expect(h.state.selectedLinearElement?.elementId).toBe("arrow");
+
+        // within binding distance of the outline
+        const arrow = dragEnd([350, 295]);
+
+        expect(arrow.endBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+      });
+
+      it("binds an arrow in an outer group only inside to elements of a nested group", () => {
+        API.updateElement(h.elements.find((el) => el.id === "grouped")!, {
+          groupIds: ["group", "outer"],
+        });
+        addArrow(["outer"]);
+        expect(h.state.selectedLinearElement?.elementId).toBe("arrow");
+
+        const arrow = dragEnd([350, 295]);
+
+        expect(arrow.endBinding).toBe(null);
+        // the end was dragged there, unbound
+        expect([
+          arrow.x + arrow.points[1][0],
+          arrow.y + arrow.points[1][1],
+        ]).toEqual([350, 295]);
+      });
+    });
   });
 
   describe("binding at an ellipse's center", () => {
