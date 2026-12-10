@@ -1,6 +1,6 @@
 import { applyDarkModeFilter, TEXT_RENDERING } from "@excalidraw/common";
 
-import { getLineDecorationRects } from "./decorations";
+import { getLineDecorationRects, getLineHighlightRects } from "./decorations";
 import { getLineX } from "./layout";
 import { getMaxFontScale } from "./styles";
 
@@ -73,8 +73,9 @@ export const getLineGlyphPieces = (
 
 /**
  * Draws a styled text element from its layout, in the element's own
- * coordinates (as the plain text path does): glyph runs, then underlines and
- * strikethroughs as rectangles.
+ * coordinates (as the plain text path does): highlights behind everything,
+ * then per line the glyph runs, then underlines and strikethroughs as
+ * rectangles.
  */
 export const drawRichTextOnCanvas = (
   context: CanvasRenderingContext2D,
@@ -85,6 +86,16 @@ export const drawRichTextOnCanvas = (
   context.textAlign = "left";
   context.textBaseline = "alphabetic";
   context.textRendering = TEXT_RENDERING;
+
+  // every line's highlights first: a content area can be taller than its
+  // line, and would otherwise cover the descenders of the line above
+  for (const line of layout.lines) {
+    const lineX = getLineX(line, element.textAlign, element.width);
+    for (const rect of getLineHighlightRects(line, lineX, element.fontFamily)) {
+      context.fillStyle = applyDarkModeFilter(rect.color, isDarkMode);
+      context.fillRect(rect.x, rect.y, rect.width, rect.height);
+    }
+  }
 
   for (const line of layout.lines) {
     const lineX = getLineX(line, element.textAlign, element.width);

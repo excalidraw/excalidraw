@@ -4,6 +4,7 @@ import {
   arrayToMap,
   FONT_FAMILY,
   getFontFamilyString,
+  getFontMetadata,
   getFontString,
   getLineHeight,
   getRunFontString,
@@ -35,6 +36,7 @@ import {
 } from "@excalidraw/element/textMeasurements";
 
 import type {
+  ExcalidrawElement,
   ExcalidrawTextElement,
   NonDeleted,
   NonDeletedSceneElementsMap,
@@ -42,6 +44,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { getDefaultAppState } from "../../appState";
+import { API } from "../helpers/api";
 
 import type { AppState, StaticCanvasAppState } from "../../types";
 import type {
@@ -109,9 +112,11 @@ const createRecorder = () => {
 const renderText = (
   element: ExcalidrawTextElement,
   config: Partial<StaticCanvasRenderConfig> = {},
+  /** the rest of the scene (a label's container) */
+  others: readonly ExcalidrawElement[] = [],
 ) => {
   const { context, calls } = createRecorder();
-  const elementsMap = arrayToMap([element]);
+  const elementsMap = arrayToMap([element, ...others]);
   renderElement(
     element as NonDeleted<ExcalidrawTextElement>,
     elementsMap as unknown as RenderableElementsMap,
@@ -136,6 +141,16 @@ const renderText = (
 };
 
 const BOLD_BBB: TextStyles = [{ start: 4, end: 7, bold: true }];
+
+/** the content area of a run of `size`: ascender above the baseline, descender below */
+const contentArea = (size: number) => {
+  const { unitsPerEm, ascender, descender } =
+    getFontMetadata(fontFamily).metrics;
+  return {
+    top: -(ascender / unitsPerEm) * size,
+    height: ((ascender - descender) / unitsPerEm) * size,
+  };
+};
 
 describe("rendering styled text on canvas", () => {
   it("still draws unstyled text with one fillText per line", () => {
@@ -280,6 +295,150 @@ describe("rendering styled text on canvas", () => {
         .filter((call) => call.method === "fillRect")
         .map((call) => call.args[2]),
     ).toEqual([30, 30]);
+  });
+});
+
+describe("highlights on canvas", () => {
+  const YELLOW = "#ffec99";
+
+  it("fills each highlighted run's content area, before the glyphs", () => {
+    const element = createText("aaa bbb ccc", [
+      { start: 4, end: 7, highlight: YELLOW },
+    ]);
+    const calls = renderText(element);
+    const area = contentArea(fontSize);
+
+    expect(calls.map((call) => call.method)).toEqual(["fillRect", "fillText"]);
+    expect(calls[0].args).toEqual([40, baseline + area.top, 30, area.height]);
+    expect(calls[0].fill).toBe(YELLOW);
+    // paint-only: the glyphs stay one piece
+    expect(calls[1].args).toEqual(["aaa bbb ccc", 0, baseline]);
+  });
+
+  it("measures the highlight by the run's own width", () => {
+    const element = createText("aaa bbb ccc", [
+      { start: 4, end: 7, bold: true, highlight: YELLOW },
+    ]);
+    const rects = renderText(element).filter(
+      (call) => call.method === "fillRect",
+    );
+    expect(rects.map((call) => [call.args[0], call.args[2]])).toEqual([
+      [40, 45],
+    ]);
+  });
+
+  it("joins neighbouring runs with the same highlight, and splits on a change", () => {
+    const element = createText("aaa bbb ccc", [
+      { start: 0, end: 4, highlight: YELLOW },
+      { start: 4, end: 7, highlight: YELLOW, bold: true },
+      { start: 7, end: 11, highlight: "#b2f2bb" },
+    ]);
+    const rects = renderText(element).filter(
+      (call) => call.method === "fillRect",
+    );
+    expect(
+      rects.map((call) => [call.args[0], call.args[2], call.fill]),
+    ).toEqual([
+      [0, 85, YELLOW],
+      [85, 40, "#b2f2bb"],
+    ]);
+  });
+
+  it("draws every line's highlights before any glyph", () => {
+    const element = createText("aaa\nbbb", [
+      { start: 0, end: 7, highlight: YELLOW },
+    ]);
+    const calls = renderText(element);
+    expect(calls.map((call) => call.method)).toEqual([
+      "fillRect",
+      "fillRect",
+      "fillText",
+      "fillText",
+    ]);
+    expect(calls[1].args[1]).toBe(
+      baseline + lineHeightPx + contentArea(fontSize).top,
+    );
+  });
+
+  it("never highlights the whitespace hanging at a wrap", () => {
+    const element = createText("aaa bbb", [
+      { start: 0, end: 7, highlight: YELLOW },
+    ]);
+    const rects = renderText({ ...element, text: "aaa\nbbb" }).filter(
+      (call) => call.method === "fillRect",
+    );
+    expect(rects.map((call) => [call.args[0], call.args[2]])).toEqual([
+      [0, 30],
+      [0, 30],
+    ]);
+  });
+
+  it("follows the line's alignment", () => {
+    const element = createText(
+      "abc",
+      [{ start: 1, end: 2, highlight: YELLOW }],
+      { textAlign: "right", width: 100 },
+    );
+    const [rect] = renderText(element).filter(
+      (call) => call.method === "fillRect",
+    );
+    expect(rect.args[0]).toBe(70 + 10);
+  });
+
+  it("filters run and highlight colors in dark mode", () => {
+    const element = createText("abc", [
+      { start: 0, end: 1, color: "#e03131" },
+      { start: 1, end: 3, highlight: YELLOW },
+    ]);
+    const calls = renderText(element, { theme: THEME.DARK });
+    expect(calls.find((call) => call.method === "fillRect")!.fill).toBe(
+      applyDarkModeFilter(YELLOW),
+    );
+    const fillTexts = calls.filter((call) => call.method === "fillText");
+    expect(fillTexts.map((call) => [call.args[0], call.fill])).toEqual([
+      ["a", applyDarkModeFilter("#e03131")],
+      ["bc", applyDarkModeFilter(element.strokeColor)],
+    ]);
+  });
+
+  it("renders a highlight on a container's label", () => {
+    const container = API.createElement({
+      type: "rectangle",
+      width: 200,
+      height: 60,
+      boundElements: [{ type: "text", id: "label" }],
+    });
+    const label = createText("abc", [{ start: 0, end: 3, highlight: YELLOW }], {
+      id: "label",
+      containerId: container.id,
+      textAlign: "center",
+      width: 30,
+    });
+    const rects = renderText(label, {}, [container]).filter(
+      (call) => call.method === "fillRect",
+    );
+    expect(rects.map((call) => [call.args[2], call.fill])).toEqual([
+      [30, YELLOW],
+    ]);
+  });
+
+  it("renders a highlight on a sticky note's label", () => {
+    const note = API.createElement({
+      type: "stickynote",
+      boundElements: [{ type: "text", id: "note-label" }],
+    });
+    const label = createText("abc", [{ start: 0, end: 3, highlight: YELLOW }], {
+      id: "note-label",
+      containerId: note.id,
+      textAlign: "center",
+      width: 30,
+    });
+    const rects = renderText(label, {}, [note]).filter(
+      (call) => call.method === "fillRect",
+    );
+    expect(rects.map((call) => [call.args[2], call.fill])).toEqual([
+      [30, YELLOW],
+    ]);
   });
 });
 

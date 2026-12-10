@@ -2,6 +2,7 @@ import {
   applyDarkModeFilter,
   FONT_FAMILY,
   getFontFamilyString,
+  getFontMetadata,
   getLineHeight,
   getVerticalOffset,
   THEME,
@@ -23,6 +24,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { exportScene } from "../../scene/export";
+import { API } from "../helpers/api";
 
 const fontFamily = FONT_FAMILY.Excalifont;
 const fontSize = 20;
@@ -71,11 +73,12 @@ const createText = (
 const exportSvg = (
   element: NonDeletedExcalidrawElement,
   theme: "light" | "dark" = THEME.LIGHT,
+  others: readonly NonDeletedExcalidrawElement[] = [],
 ) =>
   exportScene({
     type: "svg",
     data: {
-      elements: [element],
+      elements: [...others, element],
       appState: { viewBackgroundColor: "#ffffff" },
       files: {},
     },
@@ -200,5 +203,107 @@ describe("styled text in SVG export", () => {
       "fé",
     ]);
     expect(tspans[0].getAttribute("font-weight")).toBe("bold");
+  });
+
+  describe("highlights", () => {
+    const YELLOW = "#ffec99";
+    const { unitsPerEm, ascender, descender } =
+      getFontMetadata(fontFamily).metrics;
+    const ascent = (ascender / unitsPerEm) * fontSize;
+    const contentHeight = ((ascender - descender) / unitsPerEm) * fontSize;
+
+    it("puts a rect over the content area before the text", async () => {
+      const svg = await exportSvg(
+        createText("aaa bbb ccc", [{ start: 4, end: 7, highlight: YELLOW }]),
+      );
+      const group = getTextGroup(svg);
+      expect([...group.children].map((child) => child.tagName)).toEqual([
+        "rect",
+        "text",
+      ]);
+      const rect = group.children[0];
+      expect(
+        ["x", "y", "width", "height", "fill"].map((name) =>
+          rect.getAttribute(name),
+        ),
+      ).toEqual([
+        "40",
+        `${baseline - ascent}`,
+        "30",
+        `${contentHeight}`,
+        YELLOW,
+      ]);
+      // a paint-only key: no tspan split, no fill on the text
+      expect(group.querySelectorAll("tspan")).toHaveLength(1);
+    });
+
+    it("puts every line's highlights before any text", async () => {
+      const svg = await exportSvg(
+        createText("aaa\nbbb", [{ start: 0, end: 7, highlight: YELLOW }]),
+      );
+      expect(
+        [...getTextGroup(svg).children].map((child) => child.tagName),
+      ).toEqual(["rect", "rect", "text", "text"]);
+    });
+
+    it("filters run and highlight colors in dark mode", async () => {
+      const svg = await exportSvg(
+        createText("abc", [
+          { start: 0, end: 1, color: "#1971c2" },
+          { start: 1, end: 3, highlight: YELLOW },
+        ]),
+        THEME.DARK,
+      );
+      const group = getTextGroup(svg);
+      expect(group.querySelector("rect")!.getAttribute("fill")).toBe(
+        applyDarkModeFilter(YELLOW),
+      );
+      expect(group.querySelector("tspan")!.getAttribute("fill")).toBe(
+        applyDarkModeFilter("#1971c2"),
+      );
+    });
+
+    it("renders a highlight on a container's label", async () => {
+      const container = API.createElement({
+        type: "rectangle",
+        width: 200,
+        height: 60,
+        boundElements: [{ type: "text", id: "styled-text" }],
+      });
+      const svg = await exportSvg(
+        createText("abc", [{ start: 0, end: 3, highlight: YELLOW }], {
+          containerId: container.id,
+          textAlign: "center",
+          width: 30,
+        }),
+        THEME.LIGHT,
+        [container as NonDeletedExcalidrawElement],
+      );
+      const group = getTextGroup(svg);
+      expect(group.firstElementChild!.tagName).toBe("rect");
+      expect(group.firstElementChild!.getAttribute("fill")).toBe(YELLOW);
+    });
+
+    it("renders a highlight on a sticky note's label", async () => {
+      const note = API.createElement({
+        type: "stickynote",
+        boundElements: [{ type: "text", id: "styled-text" }],
+        created: null,
+      });
+      const svg = await exportSvg(
+        createText("abc", [{ start: 0, end: 3, highlight: YELLOW }], {
+          containerId: note.id,
+          textAlign: "center",
+          width: 30,
+        }),
+        THEME.LIGHT,
+        [note as NonDeletedExcalidrawElement],
+      );
+      const group = [...svg.querySelectorAll("text")]
+        .map((text) => text.parentElement!)
+        .find((parent) => parent.getAttribute("data-id") === "styled-text")!;
+      expect(group.firstElementChild!.tagName).toBe("rect");
+      expect(group.firstElementChild!.getAttribute("fill")).toBe(YELLOW);
+    });
   });
 });

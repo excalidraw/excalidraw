@@ -7,6 +7,7 @@ import {
 import {
   getLineDecorationRects,
   getLineGlyphPieces,
+  getLineHighlightRects,
   getLineX,
   getRichTextRunInk,
 } from "@excalidraw/element";
@@ -17,9 +18,9 @@ import type { ExcalidrawTextElement } from "@excalidraw/element/types";
 import type { SVGRenderConfig } from "../scene/types";
 
 /**
- * Appends a styled text element to `node` (its transformed `<g>`): per line,
- * one `<text>` with a `<tspan>` per glyph piece, then the underline and
- * strikethrough rects. Each tspan has an explicit x, pinning it to our
+ * Appends a styled text element to `node` (its transformed `<g>`): the
+ * highlight rects of every line, then per line one `<text>` with a `<tspan>`
+ * per glyph piece, then the underline and strikethrough rects. Each tspan has an explicit x, pinning it to our
  * measurement, so the rects stay aligned even when the viewer's metrics
  * differ. Bold and italic are synthesized by the viewer, as the built-in
  * faces are single regular faces.
@@ -33,6 +34,23 @@ export const appendRichTextToSvg = (
   const doc = node.ownerDocument;
   const isDarkMode = renderConfig.theme === THEME.DARK;
   const baseFill = applyDarkModeFilter(element.strokeColor, isDarkMode);
+
+  // every line's highlights first, behind all the text (as on the canvas)
+  for (const line of layout.lines) {
+    const lineX = getLineX(line, element.textAlign, element.width);
+    for (const rect of getLineHighlightRects(line, lineX, element.fontFamily)) {
+      const highlight = doc.createElementNS(SVG_NS, "rect");
+      highlight.setAttribute("x", `${rect.x}`);
+      highlight.setAttribute("y", `${rect.y}`);
+      highlight.setAttribute("width", `${rect.width}`);
+      highlight.setAttribute("height", `${rect.height}`);
+      highlight.setAttribute(
+        "fill",
+        applyDarkModeFilter(rect.color, isDarkMode),
+      );
+      node.appendChild(highlight);
+    }
+  }
 
   for (const line of layout.lines) {
     const lineX = getLineX(line, element.textAlign, element.width);
