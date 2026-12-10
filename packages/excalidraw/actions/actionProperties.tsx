@@ -277,7 +277,8 @@ export const getFormValue = function <T extends Primitive>(
   return ret;
 };
 
-const offsetElementAfterFontResize = (
+/** keeps a free text's anchor (per its alignment) when its size changes */
+export const offsetElementAfterFontResize = (
   prevElement: ExcalidrawTextElement,
   nextElement: ExcalidrawTextElement,
   scene: Scene,
