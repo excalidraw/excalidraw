@@ -8,6 +8,7 @@ import {
 import {
   charWidth,
   hasTextStyles,
+  newElementWith,
   setCustomTextMetricsProvider,
 } from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
@@ -427,6 +428,36 @@ describe("rich text session in the text editor", () => {
 
     Keyboard.undo();
     expect(hasTextStyles(getElement(element.id).textStyles)).toBe(false);
+  });
+
+  it("re-keys styles a collaborator added while an unstyled text is edited", async () => {
+    const { element, editor } = await edit("hello world");
+    typeAt(editor, 11, "X");
+    // the draft no longer follows the scene; a remote copy styles "world"
+    act(() => {
+      API.updateScene({
+        elements: [
+          newElementWith(getElement(element.id), {
+            textStyles: [{ start: 6, end: 11, bold: true }],
+          }),
+        ],
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+    });
+    expect(getSession().styled).toBe(false);
+
+    typeAt(editor, 0, "Y");
+    expect(getElement(element.id)).toMatchObject({
+      originalText: "Yhello worldX",
+      textStyles: [{ start: 7, end: 12, bold: true }],
+    });
+    Keyboard.exitTextEditor(editor);
+    expect(getElement(element.id)).toMatchObject({
+      originalText: "Yhello worldX",
+      textStyles: [{ start: 7, end: 12, bold: true }],
+      // measured with the bold
+      width: 8 * 10 + 5 * 15,
+    });
   });
 
   it("never writes the key for text edited without styles", async () => {

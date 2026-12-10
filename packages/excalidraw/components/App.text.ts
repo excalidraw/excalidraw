@@ -40,6 +40,7 @@ import {
   getLineHeightInPx,
   getResizeOffsetXY,
   getStickyNoteLayout,
+  hasTextStyles,
   hitElementBoundText,
   hitElementItself,
   isArrowElement,
@@ -54,6 +55,7 @@ import {
   newElementWith,
   newTextElement,
   refreshTextDimensions,
+  remapTextStyles,
   textStylesUpdate,
   transformElements,
   updateBoundElements,
@@ -256,6 +258,20 @@ export class AppText {
         return;
       }
 
+      // A session that never had styles writes no styles, but the element
+      // may have gained some meanwhile (a collaborator styled it after the
+      // draft stopped following the scene): re-key those to the new text
+      // (I9), rather than leave them on the wrong characters.
+      const textStyles =
+        nextTextStyles === undefined &&
+        hasTextStyles(latestTextElement.textStyles)
+          ? remapTextStyles(
+              latestTextElement.textStyles,
+              latestTextElement.originalText,
+              nextOriginalText,
+            )
+          : nextTextStyles;
+
       const container = getContainerElement(latestTextElement, elementsMap);
       const stickyContainer =
         container && isStickyNoteElement(container) ? container : null;
@@ -263,7 +279,7 @@ export class AppText {
       const stickyLayout = stickyContainer
         ? getStickyNoteLayout(stickyContainer, latestTextElement, {
             originalText: nextOriginalText,
-            textStyles: nextTextStyles,
+            textStyles,
             renderEnvironment: this.app.renderEnvironment,
           })
         : null;
@@ -287,9 +303,7 @@ export class AppText {
           if (_element.id === latestTextElement.id && isTextElement(_element)) {
             return newElementWith(_element, {
               originalText: nextOriginalText,
-              ...(nextTextStyles !== undefined
-                ? textStylesUpdate(nextTextStyles)
-                : {}),
+              ...(textStyles !== undefined ? textStylesUpdate(textStyles) : {}),
               isDeleted: isDeleted ?? _element.isDeleted,
               ...(stickyLayout?.text ??
                 // returns (wrapped) text and new dimensions
@@ -300,7 +314,7 @@ export class AppText {
                   nextOriginalText,
                   maxWidth,
                   this.app.renderEnvironment,
-                  nextTextStyles,
+                  textStyles,
                 )),
             });
           }

@@ -39,6 +39,7 @@ export * from "./richText/decorations";
 export * from "./richText/draw";
 export * from "./richText/graphemes";
 export * from "./richText/layout";
+export * from "./richText/remap";
 export * from "./richText/styles";
 export * from "./richText/textEdit";
 export * from "./richText/types";
