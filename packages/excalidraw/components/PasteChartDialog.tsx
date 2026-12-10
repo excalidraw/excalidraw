@@ -17,6 +17,7 @@ import { exportScene } from "../scene/export";
 import { useUIAppState } from "../context/ui-appState";
 
 import { useApp } from "./App.context";
+import { CheckboxItem } from "./CheckboxItem";
 import { Dialog } from "./Dialog";
 
 import "./PasteChartDialog.scss";
@@ -49,6 +50,7 @@ const ChartPreviewBtn = (props: {
   onClick: OnInsertChart;
   /** the type of the chart being edited */
   isCurrent?: boolean;
+  showValues?: boolean;
 }) => {
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [chartElements, setChartElements] = useState<ChartElements | null>(
@@ -70,6 +72,7 @@ const ChartPreviewBtn = (props: {
       0,
       props.colorSeed,
       renderEnvironment,
+      { showValues: props.showValues },
     );
     if (!elements) {
       setChartElements(null);
@@ -106,6 +109,7 @@ const ChartPreviewBtn = (props: {
     props.spreadsheet,
     props.chartType,
     props.colorSeed,
+    props.showValues,
     theme,
     renderEnvironment,
   ]);
@@ -203,7 +207,12 @@ export const PasteChartDialog = ({
   data: Spreadsheet;
   rawText: string;
   /** an existing chart to redraw, instead of inserting a new one */
-  editing?: { groupId: string; chartType: ChartType; colorSeed: number };
+  editing?: {
+    groupId: string;
+    chartType: ChartType;
+    colorSeed: number;
+    showValues?: boolean;
+  };
   onClose: () => void;
 }) => {
   const { onInsertElements, replaceChart, focusContainer, renderEnvironment } =
@@ -211,6 +220,7 @@ export const PasteChartDialog = ({
   const [colorSeed, setColorSeed] = useState(
     () => editing?.colorSeed ?? Math.random(),
   );
+  const [showValues, setShowValues] = useState(!!editing?.showValues);
   // the table being edited, and the last version of it that could be charted
   const [text, setText] = useState(rawText);
   const [chartable, setChartable] = useState({ text: rawText, data });
@@ -238,6 +248,7 @@ export const PasteChartDialog = ({
       rawText: editing ? chartable.text : rawText,
       chartType,
       colorSeed,
+      ...(showValues && { showValues }),
     };
     if (editing) {
       replaceChart(editing.groupId, elements, chartData);
@@ -312,6 +323,13 @@ export const PasteChartDialog = ({
           </div>
         </div>
       )}
+      <CheckboxItem
+        className="PasteChartDialog__showValues"
+        checked={showValues}
+        onChange={setShowValues}
+      >
+        {t("labels.chartShowValues")}
+      </CheckboxItem>
       <div className={"container"}>
         {(["bar", "line", "radar"] as const).map((chartType) => {
           if (!isSpreadsheetValidForChartType(spreadsheet, chartType)) {
@@ -326,6 +344,7 @@ export const PasteChartDialog = ({
               colorSeed={colorSeed}
               onClick={handleChartClick}
               isCurrent={editing?.chartType === chartType}
+              showValues={showValues}
             />
           );
         })}

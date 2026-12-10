@@ -14,6 +14,7 @@
     "chartType_plaintext": "Plain text",
     "editChart": "Edit chart",
     "editChartData": "Edit chart data",
+    "chartShowValues": "Show values on bars and points",
     "chartData": "Chart data",
     "chartDataHint": "Edit the table, then pick a chart type to redraw the chart. Use tabs or commas between columns.",
     "chartDataInvalid": "This table can't be charted yet: it needs a column of labels and at least one column of numbers, with the same number of columns in every row.",

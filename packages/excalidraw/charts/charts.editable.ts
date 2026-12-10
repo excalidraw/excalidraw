@@ -27,6 +27,8 @@ export type ChartData = {
   rawText: string;
   chartType: ChartType;
   colorSeed: number;
+  /** values written above bars and points (missing in older charts) */
+  showValues?: boolean;
 };
 
 const CHART_DATA_KEY = "chart";

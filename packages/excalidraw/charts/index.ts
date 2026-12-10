@@ -11,13 +11,14 @@ import {
 } from "./charts.parse";
 import { renderRadarChart } from "./charts.radar";
 
-import type { ChartElements, Spreadsheet } from "./charts.types";
+import type { ChartElements, ChartOptions, Spreadsheet } from "./charts.types";
 
 export {
   type ParseSpreadsheetResult,
   type Spreadsheet,
   type SpreadsheetSeries,
   type ChartElements,
+  type ChartOptions,
 } from "./charts.types";
 
 export { isSpreadsheetValidForChartType } from "./charts.helpers";
@@ -37,12 +38,27 @@ export const renderSpreadsheet = (
   y: number,
   colorSeed?: number,
   renderEnvironment?: RenderEnvironment,
+  options?: ChartOptions,
 ): ChartElements | null => {
   if (chartType === "line") {
-    return renderLineChart(spreadsheet, x, y, colorSeed, renderEnvironment);
+    return renderLineChart(
+      spreadsheet,
+      x,
+      y,
+      colorSeed,
+      renderEnvironment,
+      options,
+    );
   }
   if (chartType === "radar") {
     return renderRadarChart(spreadsheet, x, y, colorSeed, renderEnvironment);
   }
-  return renderBarChart(spreadsheet, x, y, colorSeed, renderEnvironment);
+  return renderBarChart(
+    spreadsheet,
+    x,
+    y,
+    colorSeed,
+    renderEnvironment,
+    options,
+  );
 };

@@ -57,6 +57,7 @@ import {
   RADAR_PADDING,
   RADAR_SINGLE_SERIES_LOG_SCALE_THRESHOLD,
   BAR_HEIGHT,
+  VALUE_LABEL_GAP,
   commonProps,
   type CartesianChartLayout,
   type CartesianChartType,
@@ -950,4 +951,40 @@ export const chartBaseElements = (
     ),
     ...chartLines(spreadsheet, x, y, backgroundColor, layout),
   ];
+};
+
+/** a value as shown on a chart: whole numbers as is, others to 2 decimals */
+export const formatChartValue = (value: number) =>
+  Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+
+/**
+ * A small label showing a data value, centred on `centerX`: just above
+ * `edgeY` (the top of a bar or point), or just below it with `below` (the
+ * bottom of a point that another series' point sits above).
+ */
+export const createValueLabel = (
+  value: number,
+  centerX: number,
+  edgeY: number,
+  renderEnvironment?: RenderEnvironment,
+  below = false,
+) => {
+  const fontFamily = commonProps.fontFamily;
+  const label = newTextElement({
+    ...commonProps,
+    text: formatChartValue(value),
+    x: centerX,
+    y: edgeY,
+    fontFamily,
+    fontSize: FONT_SIZES.sm,
+    lineHeight: getLineHeight(fontFamily),
+    textAlign: "center",
+    verticalAlign: "top",
+    renderEnvironment,
+  });
+  return {
+    ...label,
+    x: centerX - label.width / 2,
+    y: below ? edgeY + VALUE_LABEL_GAP : edgeY - label.height - VALUE_LABEL_GAP,
+  };
 };

@@ -420,7 +420,12 @@ export interface AppState extends ElementsState {
         data: Spreadsheet;
         rawText: string;
         /** set when editing an existing chart instead of pasting a new one */
-        editing?: { groupId: string; chartType: ChartType; colorSeed: number };
+        editing?: {
+          groupId: string;
+          chartType: ChartType;
+          colorSeed: number;
+          showValues?: boolean;
+        };
       };
   /**
    * Reflects user preference for whether the default sidebar should be docked.

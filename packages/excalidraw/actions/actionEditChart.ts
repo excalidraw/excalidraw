@@ -48,6 +48,7 @@ export const actionEditChart = register({
             groupId: chart.groupId,
             chartType: chart.data.chartType,
             colorSeed: chart.data.colorSeed,
+            showValues: chart.data.showValues,
           },
         },
       },
