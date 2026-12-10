@@ -144,12 +144,12 @@ describe("collab frames", () => {
   });
 
   it("stop being read once they hold more text than allowed", () => {
-    // 20 MB of text in 20 kB
-    const frame = encodeMessages(["0".repeat(20_000_000)]);
-    expect(frame.length).toBeLessThan(100_000);
+    // 2 MB of text in a few kB
+    const frame = encodeMessages(["0".repeat(2_000_000)]);
+    expect(frame.length).toBeLessThan(10_000);
 
     const parse = vi.spyOn(JSON, "parse");
-    expect(() => decodeMessages(frame, 100_000)).toThrow(
+    expect(() => decodeMessages(frame, 10_000)).toThrow(
       "A collab frame is too long",
     );
     expect(parse).not.toHaveBeenCalled();
