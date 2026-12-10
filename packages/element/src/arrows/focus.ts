@@ -251,6 +251,7 @@ export const handleFocusPointDrag = (
     scene.getNonDeletedElements(),
     elementsMap,
     appState.zoom,
+    { insideBinding: switchToInsideBinding },
   );
 
   // Hovering a bindable element

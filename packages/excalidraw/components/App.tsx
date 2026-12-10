@@ -1103,6 +1103,8 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         elementsMap,
         this.state.zoom,
+        // Alt is held, which binds inside
+        { insideBinding: true },
       );
       const element = LinearElementEditor.getElement(
         this.state.selectedLinearElement.elementId,
@@ -6991,6 +6993,7 @@ class App extends React.Component<AppProps, AppState> {
           this.scene.getNonDeletedElements(),
           elementsMap,
           this.state.zoom,
+          { insideBinding: event.altKey },
         );
         if (hoveredElement) {
           // An elbow arrow started here with Alt held binds inside, where
@@ -7159,6 +7162,7 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         this.scene.getNonDeletedElementsMap(),
         this.state.zoom,
+        { insideBinding: event.altKey },
       );
       const elementsMap = this.scene.getNonDeletedElementsMap();
       if (hit && !isPointInElement(scenePointer, hit, elementsMap)) {
@@ -8656,6 +8660,7 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getNonDeletedElements(),
             elementsMap,
             this.state.zoom,
+            { insideBinding: event.altKey },
           )
         : null;
 

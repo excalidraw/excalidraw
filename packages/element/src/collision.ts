@@ -384,9 +384,26 @@ export const isOpaqueForBinding = (element: ExcalidrawElement) =>
   (hasBackground(element.type) && !isTransparent(element.backgroundColor));
 
 /**
+ * Whether arrows bind to the element only inside it, when the inside binding
+ * mode (Alt) is on, and never orbit it: true for grouped elements
+ */
+export const isBindableOnlyInside = (element: ExcalidrawElement) =>
+  element.groupIds.length > 0;
+
+export type BindingHitTestOptions = {
+  /**
+   * The endpoint binds inside (Alt is held), so the elements bound only
+   * inside (see `isBindableOnlyInside`) are hit too, when the point is
+   * inside them
+   */
+  insideBinding?: boolean;
+};
+
+/**
  * Bindable elements within binding distance of the point, front to back.
  * Stops at the first opaque element containing the point, since it hides
- * everything behind it. Locked elements can't be bound to, but still hide
+ * everything behind it. Locked elements can't be bound to, and elements bound
+ * only inside can't be bound to without `insideBinding`, but both still hide
  * what is behind them.
  */
 const getBindingCandidates = (
@@ -394,6 +411,7 @@ const getBindingCandidates = (
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
   zoom: ElementsState["zoom"],
+  opts?: BindingHitTestOptions,
 ): BindingCandidate[] => {
   const maxDistance = maxBindingDistance_simple(zoom);
   const candidates: BindingCandidate[] = [];
@@ -440,7 +458,11 @@ const getBindingCandidates = (
     );
 
     if (distance > -maxDistance) {
-      if (!element.locked) {
+      if (
+        !element.locked &&
+        (!isBindableOnlyInside(element) ||
+          (!!opts?.insideBinding && distance > 0))
+      ) {
         candidates.push({ element, distance });
       }
 
@@ -552,8 +574,9 @@ export const getAllHoveredElementAtPoint = (
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
   zoom: ElementsState["zoom"],
+  opts?: BindingHitTestOptions,
 ): NonDeleted<ExcalidrawBindableElement>[] =>
-  getBindingCandidates(point, elements, elementsMap, zoom).map(
+  getBindingCandidates(point, elements, elementsMap, zoom, opts).map(
     ({ element }) => element,
   );
 
@@ -562,8 +585,15 @@ export const getHoveredElementForBinding = (
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   elementsMap: NonDeletedSceneElementsMap,
   zoom: ElementsState["zoom"],
+  opts?: BindingHitTestOptions,
 ): NonDeleted<ExcalidrawBindableElement> | null => {
-  const candidates = getBindingCandidates(point, elements, elementsMap, zoom);
+  const candidates = getBindingCandidates(
+    point,
+    elements,
+    elementsMap,
+    zoom,
+    opts,
+  );
 
   if (candidates.length === 0) {
     return null;

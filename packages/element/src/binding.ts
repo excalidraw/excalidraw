@@ -37,6 +37,7 @@ import {
   hitElementItself,
   intersectElementWithLineSegment,
   isBindableElementInsideOtherBindable,
+  isBindableOnlyInside,
   isPointInBindingArea,
   isPointInElement,
   isPointInsideBindable,
@@ -328,6 +329,7 @@ const bindingStrategyForElbowArrowEndpointDragging = (
         elements,
         elementsMap,
         appState.zoom,
+        { insideBinding: !!opts?.altKey },
       )
     : null;
 
@@ -419,11 +421,14 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
     draggingPoints.get(startDragged ? startIdx : endIdx)!.point,
     elementsMap,
   );
+  // Alt (the "skip" bind mode) binds inside
+  const hitTestOptions = { insideBinding: globalBindMode === "skip" };
   const hit = getHoveredElementForBinding(
     point,
     elements,
     elementsMap,
     appState.zoom,
+    hitTestOptions,
   );
 
   // With new arrows this handles the binding at arrow creation
@@ -474,6 +479,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
         elements,
         elementsMap,
         appState.zoom,
+        hitTestOptions,
       );
 
       if (allHits.find((el) => el.id === startBinding.elementId)) {
@@ -577,11 +583,23 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   let other: BindingStrategy = { mode: undefined };
 
   const isMultiPoint = arrow.points.length > 2;
-  const hit = getHoveredElementForBinding(point, elements, elementsMap, zoom);
+  // Alt (the "skip" bind mode) binds inside
+  const hitTestOptions = { insideBinding: globalBindMode === "skip" };
+  const hit = getHoveredElementForBinding(
+    point,
+    elements,
+    elementsMap,
+    zoom,
+    hitTestOptions,
+  );
   const isOverlapping = oppositeBinding
-    ? getAllHoveredElementAtPoint(point, elements, elementsMap, zoom).some(
-        (el) => el.id === oppositeBinding.elementId,
-      )
+    ? getAllHoveredElementAtPoint(
+        point,
+        elements,
+        elementsMap,
+        zoom,
+        hitTestOptions,
+      ).some((el) => el.id === oppositeBinding.elementId)
     : false;
   const oppositeElement = oppositeBinding
     ? (elementsMap.get(
@@ -835,6 +853,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     elements,
     elementsMap,
     appState.zoom,
+    { insideBinding: !!opts?.altKey },
   );
   const pointInElement =
     hit &&
@@ -1059,6 +1078,11 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   };
 };
 
+const bindInsideIfOnlyInside = (strategy: BindingStrategy): BindingStrategy =>
+  strategy.mode === "orbit" && isBindableOnlyInside(strategy.element)
+    ? { ...strategy, mode: "inside" }
+    : strategy;
+
 const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
   draggingPoints: PointsPositionUpdates,
@@ -1143,7 +1167,12 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
       opts?.shiftKey,
     );
 
-    return { start, end };
+    // Its nested shape and multi-point cases orbit the hit or start element,
+    // but those bound only inside can't be orbited
+    return {
+      start: bindInsideIfOnlyInside(start),
+      end: bindInsideIfOnlyInside(end),
+    };
   }
 
   // Only the start point is dragged
@@ -1969,6 +1998,11 @@ const updateArrowBindings = (
         elementsMap,
         scene.getNonDeletedElements(),
         appState,
+        // an element bound only inside stays bound, as with Alt held
+        {
+          altKey:
+            binding.mode === "inside" && isBindableOnlyInside(bindableElement),
+        },
       );
     if (
       strategy[strategyName] &&

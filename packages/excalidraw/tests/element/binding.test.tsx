@@ -339,6 +339,154 @@ describe("binding for simple arrows", () => {
     });
   });
 
+  describe("binding to grouped elements", () => {
+    // grouped rects x:300..400 and x:450..550, y:300..400
+    beforeEach(async () => {
+      mouse.reset();
+      await act(() => setLanguage(defaultLang));
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+      API.setElements([
+        API.createElement({
+          id: "grouped",
+          type: "rectangle",
+          x: 300,
+          y: 300,
+          width: 100,
+          height: 100,
+          groupIds: ["group"],
+        }),
+        API.createElement({
+          id: "sibling",
+          type: "rectangle",
+          x: 450,
+          y: 300,
+          width: 100,
+          height: 100,
+          groupIds: ["group"],
+        }),
+      ]);
+    });
+
+    const drawArrow = (
+      start: [number, number],
+      end: [number, number],
+      { alt = false, elbow = false } = {},
+    ) => {
+      UI.clickTool("arrow");
+      if (elbow) {
+        UI.clickOnTestId("elbow-arrow");
+      }
+      mouse.reset();
+      Keyboard.withModifierKeys({ alt }, () => {
+        mouse.downAt(...start);
+        mouse.moveTo(end[0] - 10, end[1] - 10);
+        mouse.moveTo(...end);
+        mouse.up();
+      });
+
+      return h.elements[h.elements.length - 1] as ExcalidrawArrowElement;
+    };
+
+    it("doesn't bind an arrow ending on or next to a grouped element", () => {
+      expect(drawArrow([50, 50], [350, 350]).endBinding).toBe(null);
+      // within binding distance of the outline
+      expect(drawArrow([50, 50], [350, 295]).endBinding).toBe(null);
+    });
+
+    it("doesn't bind an arrow starting on a grouped element", () => {
+      expect(drawArrow([350, 350], [50, 50]).startBinding).toBe(null);
+    });
+
+    it("binds an arrow ending on a grouped element inside with Alt held", () => {
+      const arrow = drawArrow([50, 50], [350, 350], { alt: true });
+
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      expect(arrow.endBinding?.mode).toBe("inside");
+    });
+
+    it("binds an arrow starting on a grouped element inside with Alt held", () => {
+      const arrow = drawArrow([350, 350], [50, 50], { alt: true });
+
+      expect(arrow.startBinding?.elementId).toBe("grouped");
+      expect(arrow.startBinding?.mode).toBe("inside");
+    });
+
+    it("doesn't bind an arrow ending next to a grouped element with Alt held", () => {
+      expect(drawArrow([50, 50], [350, 295], { alt: true }).endBinding).toBe(
+        null,
+      );
+    });
+
+    it("binds an arrow between grouped elements inside with Alt held", () => {
+      const arrow = drawArrow([350, 350], [500, 350], { alt: true });
+
+      expect(arrow.startBinding?.elementId).toBe("grouped");
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe("sibling");
+      expect(arrow.endBinding?.mode).toBe("inside");
+    });
+
+    it("binds an elbow arrow to a grouped element only inside with Alt held", () => {
+      const unbound = drawArrow([50, 50], [350, 350], { elbow: true });
+      expect(unbound.elbowed).toBe(true);
+      expect(unbound.endBinding).toBe(null);
+
+      const bound = drawArrow([50, 50], [350, 350], {
+        alt: true,
+        elbow: true,
+      });
+      expect(bound.endBinding?.elementId).toBe("grouped");
+      expect(bound.endBinding?.mode).toBe("inside");
+    });
+
+    it("doesn't bind to an element behind a filled grouped element", () => {
+      API.setElements([
+        API.createElement({
+          id: "behind",
+          type: "rectangle",
+          x: 200,
+          y: 200,
+          width: 400,
+          height: 400,
+        }),
+        API.createElement({
+          id: "grouped",
+          type: "rectangle",
+          x: 300,
+          y: 300,
+          width: 100,
+          height: 100,
+          backgroundColor: "red",
+          fillStyle: "solid",
+          groupIds: ["group"],
+        }),
+      ]);
+
+      expect(drawArrow([50, 50], [350, 350]).endBinding).toBe(null);
+      // still binds to the element behind next to the grouped one
+      expect(drawArrow([50, 50], [250, 250]).endBinding?.elementId).toBe(
+        "behind",
+      );
+    });
+
+    it("unbinds an arrow end dragged onto a grouped element without Alt", () => {
+      const arrow = drawArrow([50, 50], [350, 350], { alt: true });
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+
+      // drag the bound end within the grouped element
+      UI.clickTool("selection");
+      mouse.reset();
+      mouse.clickAt(200, 200);
+      mouse.downAt(350, 350);
+      mouse.moveTo(360, 360);
+      mouse.moveTo(370, 370);
+      mouse.up();
+
+      expect(arrow.endBinding).toBe(null);
+    });
+  });
+
   describe("binding at an ellipse's center", () => {
     beforeEach(async () => {
       mouse.reset();
