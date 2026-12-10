@@ -31,7 +31,8 @@ export type PointerBatchDelivery = {
  * scene updates through `throttleCollabUpdate()`, and flush the
  * `PointerBatcher` when they send one.
  */
-export const COLLAB_UPDATE_INTERVAL = 33;
+// TEST ONLY, not for merging: 20 updates a second instead of 30
+export const COLLAB_UPDATE_INTERVAL = 50;
 /**
  * An update is due this much short of the interval. What it carries changes
  * once a frame, give or take (the pointer moves, a dragged shape follows),
