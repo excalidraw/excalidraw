@@ -26,6 +26,7 @@ export {
   getChartData,
   getSelectedChart,
   replaceChartElements,
+  chartTableToTSV,
   tagChartElements,
 } from "./charts.editable";
 export { tryParseCells, tryParseNumber, tryParseSpreadsheet };

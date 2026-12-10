@@ -15,6 +15,8 @@ import {
   syncInvalidIndices,
 } from "@excalidraw/element";
 
+import { splitSpreadsheetText } from "./charts.parse";
+
 import type {
   ChartType,
   ExcalidrawElement,
@@ -40,6 +42,16 @@ export const getChartData = (element: ExcalidrawElement): ChartData | null => {
     ? data
     : null;
 };
+
+/**
+ * A chart's table as tab-separated text, with every cell (headers included)
+ * as it was typed. Spreadsheets split it into cells when pasted, and pasting
+ * it onto the canvas makes the same chart.
+ */
+export const chartTableToTSV = (rawText: string) =>
+  splitSpreadsheetText(rawText)
+    .map((row) => row.map((cell) => cell.replace(/[\t\r\n]+/g, " ")).join("\t"))
+    .join("\n");
 
 /** puts a freshly rendered chart in its own group and stores its data */
 export const tagChartElements = <T extends ExcalidrawElement>(

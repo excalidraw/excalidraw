@@ -14,6 +14,7 @@
     "chartType_plaintext": "Plain text",
     "editChart": "Edit chart",
     "editChartData": "Edit chart data",
+    "copyChartData": "Copy chart data as table",
     "chartData": "Chart data",
     "chartDataHint": "Edit the table, then pick a chart type to redraw the chart. Use tabs or commas between columns.",
     "chartDataInvalid": "This table can't be charted yet: it needs a column of labels and at least one column of numbers, with the same number of columns in every row.",
@@ -598,6 +599,7 @@
   "toast": {
     "addedToLibrary": "Added to library",
     "copyStyles": "Copied styles.",
+    "copyChartData": "Copied the chart's table. Paste it into a spreadsheet.",
     "copyToClipboard": "Copied to clipboard.",
     "copyToClipboardAsPng": "Copied {{exportSelection}} to clipboard as PNG\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "Copied {{exportSelection}} to clipboard as SVG\n({{exportColorScheme}})",
