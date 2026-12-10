@@ -1,23 +1,33 @@
 import { mutateElement, newElementWith } from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
-import { API } from "@excalidraw/excalidraw/tests/helpers/api";
 import { deflateRaw } from "pako";
 import { vi } from "vitest";
 
 import type { LocalPoint } from "@excalidraw/math";
-import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type {
+  ExcalidrawElement,
+  OrderedExcalidrawElement,
+} from "@excalidraw/element/types";
 
+import { getDefaultAppState } from "../appState";
 import {
+  ElementRequests,
   LegacyPeers,
+  MessageOutbox,
   SentElements,
+  ToldSelection,
   applyElementPatch,
   decodeMessages,
   encodeMessages,
   isElementPatch,
   mergeByIndex,
-} from "../collab/messageFormat";
+  resolveElementPatches,
+} from "../collabMessageFormat";
 
-import type { ElementPatch } from "../collab/messageFormat";
+import { API } from "./helpers/api";
+
+import type { ElementPatch } from "../collabMessageFormat";
+import type { AppState } from "../types";
 
 /** what a collaborator gets of something sent: it went through JSON */
 const received = <T>(sent: T): T => JSON.parse(JSON.stringify(sent));
@@ -736,5 +746,251 @@ describe("members that only read the first format", () => {
 
     peers.update(["me"], []);
     expect(peers.present).toBe(false);
+  });
+});
+
+describe("messages sent from one task", () => {
+  it("leave as one frame, after the task", async () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("pointer", true);
+    outbox.push("scene");
+    expect(send).not.toHaveBeenCalled();
+
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(["pointer", "scene"], false);
+  });
+
+  it("may be dropped on the way only when each of them may", async () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("pointer", true);
+    outbox.push("idle", true);
+    await Promise.resolve();
+    expect(send).toHaveBeenLastCalledWith(["pointer", "idle"], true);
+
+    outbox.push("scene");
+    await Promise.resolve();
+    expect(send).toHaveBeenLastCalledWith(["scene"], false);
+  });
+
+  it("leave in a frame of their own when sent from the next task", async () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("first");
+    await Promise.resolve();
+    outbox.push("second");
+    await Promise.resolve();
+
+    expect(send.mock.calls).toEqual([
+      [["first"], false],
+      [["second"], false],
+    ]);
+  });
+
+  it("are told what sending their frame came to", async () => {
+    const outbox = new MessageOutbox<string>(async () => "sent");
+
+    const first = outbox.push("pointer", true);
+    const second = outbox.push("scene");
+
+    await expect(first).resolves.toBe("sent");
+    await expect(second).resolves.toBe("sent");
+  });
+
+  it("don't leave once the room they were for is left", async () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("for the room that is left");
+    outbox.clear();
+    await Promise.resolve();
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("of the next room leave in their own turn", async () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("for the room that is left");
+    outbox.clear();
+    const sent = outbox.push("for the next room");
+    await sent;
+
+    expect(send.mock.calls).toEqual([[["for the next room"], false]]);
+  });
+});
+
+describe("what changes make of the elements here", () => {
+  const appState = getDefaultAppState() as AppState;
+  const ordered = (element: ExcalidrawElement) =>
+    element as OrderedExcalidrawElement;
+  const here = (...elements: ExcalidrawElement[]) =>
+    new Map(elements.map((element) => [element.id, ordered(element)]));
+
+  /** what a sender who sent `before` sends once it's `after` */
+  const changeOf = (before: ExcalidrawElement, after: ExcalidrawElement) => {
+    const sent = new SentElements();
+    sent.prepare([before], { patch: true });
+    return received(sent.prepare([after], { patch: true }).patches);
+  };
+
+  it("is the elements as their sender has them", () => {
+    const element = rectangle();
+    const moved = newElementWith(element, { x: 40 });
+
+    const { elements, missing } = resolveElementPatches(
+      changeOf(element, moved),
+      here(received(element)),
+      appState,
+    );
+
+    expect(elements).toEqual([received(moved)]);
+    expect(missing).toEqual([]);
+  });
+
+  it("lists an element that isn't here to ask for", () => {
+    const element = rectangle();
+
+    const { elements, missing } = resolveElementPatches(
+      changeOf(element, newElementWith(element, { x: 40 })),
+      here(),
+      appState,
+    );
+
+    expect(elements).toEqual([]);
+    expect(missing).toEqual([element.id]);
+  });
+
+  it("lists an element that is here in an older revision to ask for", () => {
+    const element = rectangle();
+    const moved = newElementWith(element, { x: 40 });
+    const movedAgain = newElementWith(moved, { x: 80 });
+
+    const { elements, missing } = resolveElementPatches(
+      changeOf(moved, movedAgain),
+      here(received(element)),
+      appState,
+    );
+
+    expect(elements).toEqual([]);
+    expect(missing).toEqual([element.id]);
+  });
+
+  it("doesn't ask for an element that is newer here", () => {
+    const element = rectangle();
+    const moved = newElementWith(element, { x: 40 });
+    const newerHere = newElementWith(newElementWith(element, { y: 5 }), {
+      y: 10,
+    });
+
+    const { elements, missing } = resolveElementPatches(
+      changeOf(element, moved),
+      here(newerHere),
+      appState,
+    );
+
+    expect(elements).toEqual([]);
+    expect(missing).toEqual([]);
+  });
+
+  it("doesn't ask for the element this user is resizing", () => {
+    const element = rectangle();
+    const resizedHere = newElementWith(element, { width: 300 });
+    const changedThere = newElementWith(newElementWith(element, { x: 40 }), {
+      x: 80,
+    });
+
+    const { missing } = resolveElementPatches(
+      changeOf(newElementWith(element, { x: 40 }), changedThere),
+      here(resizedHere),
+      { ...appState, resizingElement: resizedHere as never },
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  it("leaves out what doesn't have the shape of a change", () => {
+    const element = rectangle();
+
+    const { elements, missing } = resolveElementPatches(
+      [null, "x", [element.id], { id: element.id }],
+      here(element),
+      appState,
+    );
+
+    expect(elements).toEqual([]);
+    expect(missing).toEqual([]);
+  });
+});
+
+describe("asking for elements", () => {
+  it("asks for each once while it's on its way", () => {
+    const requests = new ElementRequests();
+
+    expect(requests.take(["a", "b"], 1000)).toEqual(["a", "b"]);
+    expect(requests.take(["a", "b", "c"], 1500)).toEqual(["c"]);
+    expect(requests.take(["a"], 2000)).toEqual([]);
+  });
+
+  it("asks again for one that didn't come within a second", () => {
+    const requests = new ElementRequests();
+    requests.take(["a"], 1000);
+
+    expect(requests.take(["a"], 2001)).toEqual(["a"]);
+    // and waits for that one as long
+    expect(requests.take(["a"], 3000)).toEqual([]);
+  });
+
+  it("asks again in the next room", () => {
+    const requests = new ElementRequests();
+    requests.take(["a"], 1000);
+
+    requests.clear();
+    expect(requests.take(["a"], 1001)).toEqual(["a"]);
+  });
+});
+
+describe("the selection a pointer update tells", () => {
+  const selection = { a: true } as const;
+
+  it("is told first, and then not while it stays the same", () => {
+    const told = new ToldSelection();
+
+    expect(told.shouldTell(selection, 1000)).toBe(true);
+    expect(told.shouldTell(selection, 1033)).toBe(false);
+    expect(told.shouldTell(selection, 1999)).toBe(false);
+  });
+
+  it("is told when it's another one", () => {
+    const told = new ToldSelection();
+    told.shouldTell(selection, 1000);
+
+    expect(told.shouldTell({ a: true, b: true }, 1033)).toBe(true);
+    // even with the same elements in it: the editor makes another object of
+    // a selection only when it changes
+    expect(told.shouldTell({ a: true, b: true }, 1066)).toBe(true);
+  });
+
+  it("is told again every second, in case that update was lost", () => {
+    const told = new ToldSelection();
+    told.shouldTell(selection, 1000);
+
+    expect(told.shouldTell(selection, 2000)).toBe(true);
+    expect(told.shouldTell(selection, 2999)).toBe(false);
+    expect(told.shouldTell(selection, 3000)).toBe(true);
+  });
+
+  it("is told again once someone wasn't told", () => {
+    const told = new ToldSelection();
+    told.shouldTell(selection, 1000);
+
+    told.reset();
+    expect(told.shouldTell(selection, 1033)).toBe(true);
   });
 });

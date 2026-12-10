@@ -17,8 +17,8 @@ export const WS_EVENTS = {
   SERVER_VOLATILE: "server-volatile-broadcast",
   SERVER: "server-broadcast",
   CLIENT: "client-broadcast",
-  // the same four in the second message format (collab/messageFormat.ts),
-  // on a server that relays it
+  // the same four in the second message format (`collabMessageFormat.ts` in
+  // the editor), on a server that relays it
   JOIN_ROOM_V2: "join-room-v2",
   SERVER_VOLATILE_V2: "server-volatile-broadcast-v2",
   SERVER_V2: "server-broadcast-v2",

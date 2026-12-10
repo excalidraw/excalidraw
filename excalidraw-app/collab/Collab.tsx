@@ -1,7 +1,10 @@
 import {
   CaptureUpdateAction,
   PointerBatcher,
+  decodeMessages,
   getSceneVersion,
+  mergeByIndex,
+  resolveElementPatches,
   restoreElements,
   zoomToFitBounds,
   reconcileElements,
@@ -94,12 +97,6 @@ import { resetBrowserStateVersions } from "../data/tabSync";
 import { getSyncableElements } from "../data/syncable";
 
 import { collabErrorIndicatorAtom } from "./CollabError";
-import {
-  applyElementPatch,
-  decodeMessages,
-  isElementPatch,
-  mergeByIndex,
-} from "./messageFormat";
 import Portal from "./Portal";
 
 import type { SocketUpdateDataSource } from "../data";
@@ -524,7 +521,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   };
 
-  /** The messages of a frame in the second format: `messageFormat.ts`. */
+  /** The messages of a frame in the second format. */
   private decryptFrame = async (
     message: ArrayBuffer,
     decryptionKey: string,
@@ -996,33 +993,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     patches: readonly unknown[],
     sender: SocketId | undefined,
   ) => {
-    const appState = this.excalidrawAPI.getAppState();
-    const localElements =
-      this.excalidrawAPI.getSceneElementsMapIncludingDeleted();
-    const elements: OrderedExcalidrawElement[] = [];
-    const missing: ExcalidrawElement["id"][] = [];
-
-    for (const patch of patches) {
-      if (!isElementPatch(patch)) {
-        continue;
-      }
-      const [id, , , changes] = patch;
-      const local = localElements.get(id);
-      const element = applyElementPatch(local, patch);
-      if (element) {
-        elements.push(element);
-      } else if (
-        !local ||
-        // the element would lose to the one here anyway
-        !shouldDiscardRemoteElement(
-          appState,
-          local,
-          changes as RemoteExcalidrawElement,
-        )
-      ) {
-        missing.push(id);
-      }
-    }
+    const { elements, missing } = resolveElementPatches(
+      patches,
+      this.excalidrawAPI.getSceneElementsMapIncludingDeleted(),
+      this.excalidrawAPI.getAppState(),
+    );
 
     if (missing.length && sender) {
       this.portal.requestElements(missing, sender);

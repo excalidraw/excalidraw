@@ -1,4 +1,13 @@
-import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import {
+  CaptureUpdateAction,
+  COLLAB_PROTOCOL,
+  ElementRequests,
+  LegacyPeers,
+  MessageOutbox,
+  SentElements,
+  ToldSelection,
+  encodeMessages,
+} from "@excalidraw/excalidraw";
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { encryptData } from "@excalidraw/excalidraw/data/encryption";
 import { newElementWith } from "@excalidraw/element";
@@ -10,7 +19,6 @@ import type {
   OrderedExcalidrawElement,
 } from "@excalidraw/element/types";
 import type {
-  AppState,
   OnUserFollowedPayload,
   SocketId,
 } from "@excalidraw/excalidraw/types";
@@ -19,28 +27,12 @@ import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
 import { isSyncableElement } from "../data/syncable";
 
-import {
-  COLLAB_PROTOCOL,
-  LegacyPeers,
-  SentElements,
-  encodeMessages,
-} from "./messageFormat";
 import { paceReconnects } from "./reconnectPacing";
 
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
 import type { TCollabClass } from "./Collab";
 import type { Socket } from "socket.io-client";
 import type { SyncableExcalidrawElement } from "../data/syncable";
-
-/**
- * How often a pointer update repeats the selection when it didn't change:
- * pointer updates may be dropped on their way, the one with a new selection
- * among them.
- */
-const SELECTION_REPEAT_INTERVAL = 1000;
-
-/** How long to wait for an element that was asked for before asking again. */
-const ELEMENTS_REQUEST_INTERVAL = 1000;
 
 class Portal {
   collab: TCollabClass;
@@ -51,24 +43,25 @@ class Portal {
   broadcastedElementVersions: Map<string, number> = new Map();
   /**
    * The newest message format the server relays that this client knows: the
-   * second one (see `messageFormat.ts`) once the server said so. A server
-   * that says nothing relays the first one only.
+   * second one (`collabMessageFormat.ts` in the editor) once the server said
+   * so. A server that says nothing relays the first one only.
    */
   protocol: 1 | typeof COLLAB_PROTOCOL = 1;
   /** the members of the room that need every message in the first format */
   private legacyPeers = new LegacyPeers();
   /** what the room has of the elements sent to it in the second format */
   private sentElements = new SentElements();
-  /** the selection the room was last sent in the second format, and when */
-  private sentSelection: {
-    ids: AppState["selectedElementIds"];
-    at: number;
-  } | null = null;
-  /** when each element was last asked for */
-  private requestedElements = new Map<ExcalidrawElement["id"], number>();
+  /** the selection the room was last sent in the second format */
+  private toldSelection = new ToldSelection();
+  /** the elements asked for a moment ago */
+  private elementRequests = new ElementRequests();
   /** messages in the second format that leave together, as one frame */
-  private outbox: { data: SocketUpdateData; volatile: boolean }[] = [];
-  private outboxSent: Promise<unknown> = Promise.resolve();
+  private outbox = new MessageOutbox<SocketUpdateData>((messages, volatile) => {
+    const { socket } = this;
+    if (socket && this.roomId) {
+      return this.sendFrame(messages, volatile, this.roomId, socket);
+    }
+  });
   /** the previous frame, once it's sent or failed to be */
   private frameBroadcast: Promise<unknown> = Promise.resolve();
   /** the previous pointer update, once it's sent or failed to be */
@@ -111,7 +104,7 @@ class Portal {
         // the new user has no revisions to apply changes to, and wasn't told
         // the selection: both go whole next
         this.sentElements.clear();
-        this.sentSelection = null;
+        this.toldSelection.reset();
       }
       this.broadcastScene(
         WS_SUBTYPES.INIT,
@@ -158,9 +151,9 @@ class Portal {
   private resetMessageFormat() {
     this.legacyPeers.reset();
     this.sentElements.clear();
-    this.sentSelection = null;
-    this.requestedElements.clear();
-    this.outbox = [];
+    this.toldSelection.reset();
+    this.elementRequests.clear();
+    this.outbox.clear();
   }
 
   isOpen() {
@@ -219,29 +212,7 @@ class Portal {
     if (recipient) {
       return this.sendFrame([data], volatile, recipient, socket);
     }
-    this.outbox.push({ data, volatile });
-    if (this.outbox.length === 1) {
-      this.outboxSent = Promise.resolve().then(() => {
-        // the room was left meanwhile, and the outbox emptied with it: what
-        // is in it now is for the next room
-        if (socket !== this.socket) {
-          return;
-        }
-        const messages = this.outbox;
-        this.outbox = [];
-        if (!messages.length) {
-          return;
-        }
-        return this.sendFrame(
-          messages.map((message) => message.data),
-          // a frame matters as much as the message in it that matters most
-          messages.every((message) => message.volatile),
-          this.roomId!,
-          socket,
-        );
-      });
-    }
-    return this.outboxSent;
+    return this.outbox.push(data, volatile);
   }
 
   private sendFrame(
@@ -438,18 +409,9 @@ class Portal {
     ids: readonly ExcalidrawElement["id"][],
     sender: SocketId,
   ) => {
-    const now = Date.now();
-    for (const [id, at] of this.requestedElements) {
-      if (now - at > ELEMENTS_REQUEST_INTERVAL) {
-        this.requestedElements.delete(id);
-      }
-    }
-    const missing = ids.filter((id) => !this.requestedElements.has(id));
+    const missing = this.elementRequests.take(ids);
     if (!missing.length) {
       return;
-    }
-    for (const id of missing) {
-      this.requestedElements.set(id, now);
     }
     const data: SocketUpdateDataSource["ELEMENTS_REQUEST"] = {
       type: WS_SUBTYPES.ELEMENTS_REQUEST,
@@ -541,15 +503,7 @@ class Portal {
         // In the second format, the selection only when it changed, and now
         // and then in case that update was lost: the others keep the one
         // they were told.
-        const now = Date.now();
-        const told = this.sentSelection;
-        const tellSelection =
-          !told ||
-          told.ids !== selectedElementIds ||
-          now - told.at >= SELECTION_REPEAT_INTERVAL;
-        if (tellSelection) {
-          this.sentSelection = { ids: selectedElementIds, at: now };
-        }
+        const tellSelection = this.toldSelection.shouldTell(selectedElementIds);
         const compactData: SocketUpdateDataSource["MOUSE_LOCATION"] =
           tellSelection ? data : { type: data.type, payload: withoutSelection };
         sentCompact = this.sendCompact(

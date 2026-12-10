@@ -1,6 +1,14 @@
 import { Inflate, deflateRaw } from "pako";
 
-import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type {
+  ExcalidrawElement,
+  OrderedExcalidrawElement,
+} from "@excalidraw/element/types";
+
+import { shouldDiscardRemoteElement } from "./data/reconcile";
+
+import type { RemoteExcalidrawElement } from "./data/reconcile";
+import type { AppState } from "./types";
 
 /**
  * The second format collaborators exchange messages in. It carries the same
@@ -9,10 +17,13 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
  * - several messages share one frame, compressed unless it's a short one
  * - a scene update carries what changed in an element since the revision the
  *   room has (`ElementPatch`), not the element
+ * - a pointer update carries the selection only when it changed
  *
- * A collab server relays it only between the members that joined a room for
- * it, and only when it says it does (see `Portal`). Members that didn't get
- * every message again in the first format, which every client reads.
+ * What a message is and how it travels is the host's: this is what the hosts
+ * share, so that they send and read the format by the same rules. A host
+ * sends it only between the members of a room that read it, through a server
+ * that relays it. Members that don't get every message again in the first
+ * format, which every client reads (see `LegacyPeers`).
  */
 export const COLLAB_PROTOCOL = 2;
 
@@ -103,6 +114,58 @@ export const decodeMessages = (
   return messages;
 };
 
+/**
+ * The messages a host sends to its room from one task, to send them as one
+ * frame: a pointer and the scene change it made arrive together, in one
+ * message instead of two.
+ */
+export class MessageOutbox<T> {
+  private messages: { message: T; volatile: boolean }[] = [];
+  private sent: Promise<unknown> = Promise.resolve();
+  /** which room the messages are for: `clear` starts the next one */
+  private room = 0;
+
+  /**
+   * `send` gets the messages of a frame, and whether the frame may be
+   * dropped on its way: it matters as much as the message in it that matters
+   * most.
+   */
+  constructor(
+    private readonly send: (messages: T[], volatile: boolean) => unknown,
+  ) {}
+
+  /** Resolves with what `send` returned for the frame the message left in. */
+  push(message: T, volatile: boolean = false) {
+    this.messages.push({ message, volatile });
+    if (this.messages.length === 1) {
+      const { room } = this;
+      this.sent = Promise.resolve().then(() => {
+        // the room was left meanwhile, and the outbox emptied with it: what
+        // is in it now is for the next room, and leaves in its own turn
+        if (room !== this.room) {
+          return;
+        }
+        const messages = this.messages;
+        this.messages = [];
+        if (!messages.length) {
+          return;
+        }
+        return this.send(
+          messages.map(({ message }) => message),
+          messages.every((queued) => queued.volatile),
+        );
+      });
+    }
+    return this.sent;
+  }
+
+  /** Drops what didn't leave yet: the room it was for is left. */
+  clear() {
+    this.messages = [];
+    this.room++;
+  }
+}
+
 // -----------------------------------------------------------------------------
 // element patches
 // -----------------------------------------------------------------------------
@@ -112,8 +175,8 @@ export const decodeMessages = (
  * `fromVersionNonce` name: the properties with another value, and the items
  * added to the end of the ones that only grew (a line being drawn).
  *
- * It only makes sense to someone who has that revision. Who doesn't asks for
- * the element (`WS_SUBTYPES.ELEMENTS_REQUEST`).
+ * It only makes sense to someone who has that revision. Who doesn't asks the
+ * sender for the element (see `resolveElementPatches`).
  */
 export type ElementPatch = [
   id: ExcalidrawElement["id"],
@@ -349,6 +412,76 @@ export const applyElementPatch = <T extends ExcalidrawElement>(
 };
 
 /**
+ * The elements `patches` make of the ones here (`localElements`), and the
+ * ids of the elements to ask the sender of the patches for: the ones a patch
+ * couldn't be applied to, because the element isn't here in the revision it
+ * was made from. Not asked for is an element that would lose to the one here
+ * anyway.
+ */
+export const resolveElementPatches = <T extends OrderedExcalidrawElement>(
+  patches: readonly unknown[],
+  localElements: { get(id: ExcalidrawElement["id"]): T | undefined },
+  appState: AppState,
+) => {
+  const elements: T[] = [];
+  const missing: ExcalidrawElement["id"][] = [];
+
+  for (const patch of patches) {
+    if (!isElementPatch(patch)) {
+      continue;
+    }
+    const [id, , , changes] = patch;
+    const local = localElements.get(id);
+    const element = applyElementPatch(local, patch);
+    if (element) {
+      elements.push(element);
+    } else if (
+      !local ||
+      !shouldDiscardRemoteElement(
+        appState,
+        local,
+        changes as RemoteExcalidrawElement,
+      )
+    ) {
+      missing.push(id);
+    }
+  }
+
+  return { elements, missing };
+};
+
+/** How long to wait for an element that was asked for before asking again. */
+const ELEMENTS_REQUEST_INTERVAL = 1000;
+
+/**
+ * The elements asked for a moment ago. The patches of an element keep
+ * arriving while the element that was asked for is on its way: it's asked
+ * for once.
+ */
+export class ElementRequests {
+  /** when each element was last asked for */
+  private askedAt = new Map<ExcalidrawElement["id"], number>();
+
+  /** The ones of `ids` to ask for now, taken as asked for. */
+  take(ids: readonly ExcalidrawElement["id"][], now = Date.now()) {
+    for (const [id, at] of this.askedAt) {
+      if (now - at > ELEMENTS_REQUEST_INTERVAL) {
+        this.askedAt.delete(id);
+      }
+    }
+    const missing = ids.filter((id) => !this.askedAt.has(id));
+    for (const id of missing) {
+      this.askedAt.set(id, now);
+    }
+    return missing;
+  }
+
+  clear() {
+    this.askedAt.clear();
+  }
+}
+
+/**
  * The elements of an update that came whole and the ones its patches made,
  * as one list in the order the sender has them in. Each of the two is in
  * that order, and `index` says where an element is among the others. In a
@@ -374,6 +507,47 @@ export const mergeByIndex = <T extends Pick<ExcalidrawElement, "index">>(
   }
   return merged.concat(whole.slice(nextWhole), patched.slice(nextPatched));
 };
+
+// -----------------------------------------------------------------------------
+// the selection
+// -----------------------------------------------------------------------------
+
+/**
+ * How often a pointer update repeats the selection when it didn't change:
+ * pointer updates may be dropped on their way, the one with a new selection
+ * among them.
+ */
+const SELECTION_REPEAT_INTERVAL = 1000;
+
+/**
+ * The selection the room was last told with a pointer update. In the second
+ * format an update carries it only when it changed, and now and then in case
+ * that update was lost: the others keep the one they were told.
+ */
+export class ToldSelection {
+  private told: {
+    selection: AppState["selectedElementIds"];
+    at: number;
+  } | null = null;
+
+  /** Whether to tell the room `selection` now. Taken as told when so. */
+  shouldTell(selection: AppState["selectedElementIds"], now = Date.now()) {
+    const { told } = this;
+    const tell =
+      !told ||
+      told.selection !== selection ||
+      now - told.at >= SELECTION_REPEAT_INTERVAL;
+    if (tell) {
+      this.told = { selection, at: now };
+    }
+    return tell;
+  }
+
+  /** The room has to be told again: someone in it wasn't. */
+  reset() {
+    this.told = null;
+  }
+}
 
 // -----------------------------------------------------------------------------
 // who reads what

@@ -12,17 +12,17 @@ import { act, render, waitFor } from "@excalidraw/excalidraw/tests/test-utils";
 import { vi } from "vitest";
 
 import { UserIdleState } from "@excalidraw/common";
+import {
+  SentElements,
+  decodeMessages,
+  encodeMessages,
+} from "@excalidraw/excalidraw";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { SocketId } from "@excalidraw/excalidraw/types";
 
 import ExcalidrawApp from "../App";
 import { WS_EVENTS, WS_SUBTYPES } from "../app_constants";
-import {
-  SentElements,
-  decodeMessages,
-  encodeMessages,
-} from "../collab/messageFormat";
 
 const { h } = window;
 
