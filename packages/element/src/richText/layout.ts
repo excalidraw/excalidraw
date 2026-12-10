@@ -496,6 +496,15 @@ export const getLineX = (
 // 5.7 drop-in helpers
 // -----------------------------------------------------------------------------
 
+/**
+ * What the drop-in helpers read of an element, so that they also serve
+ * elements still being built (`newTextElement`) or resized (`{...el, fontSize}`).
+ */
+export type TextLayoutElement = Pick<
+  ExcalidrawTextElement,
+  "fontSize" | "fontFamily" | "lineHeight"
+>;
+
 /** whether `source` with `styles` takes the styled path (I2) */
 const isStyledSource = (
   source: string,
@@ -505,7 +514,7 @@ const isStyledSource = (
 
 /** unstyled: exactly `wrapText(source, getFontString(el), maxWidth, env)` */
 export const wrapTextElement = (
-  el: ExcalidrawTextElement,
+  el: TextLayoutElement,
   source: string,
   textStyles: TextStyles | null | undefined,
   maxWidth: number,
@@ -524,7 +533,7 @@ export const wrapTextElement = (
  * `text` is the wrapped text, `source` the text it was wrapped from.
  */
 export const measureTextElement = (
-  el: ExcalidrawTextElement,
+  el: TextLayoutElement,
   text: string,
   source: string,
   textStyles: TextStyles | null | undefined,

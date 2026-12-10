@@ -80,7 +80,7 @@ import {
   syncMovedIndices,
 } from "@excalidraw/element";
 
-import { refreshTextDimensions } from "@excalidraw/element";
+import { hasTextStyles, refreshTextDimensions } from "@excalidraw/element";
 
 import { getNormalizedDimensions } from "@excalidraw/element";
 
@@ -1094,6 +1094,9 @@ export const restoreElements = <T extends ExcalidrawElement>(
           element,
           getContainerElement(element, restoredElementsMap),
           restoredElementsMap,
+          // styles are over `originalText`, so a styled text is laid out
+          // from it (an unstyled one keeps the old default, its `text`)
+          hasTextStyles(element.textStyles) ? element.originalText : undefined,
         ),
       );
     }

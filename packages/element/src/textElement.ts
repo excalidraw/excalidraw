@@ -7,7 +7,6 @@ import {
   STICKY_NOTE_PADDING,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
-  getFontString,
   isProdEnv,
   invariant,
 } from "@excalidraw/common";
@@ -30,11 +29,10 @@ import {
   updateOriginalContainerCache,
 } from "./containerCache";
 import { LinearElementEditor } from "./linearElementEditor";
+import { measureTextElement, wrapTextElement } from "./richText/layout";
 import { getPositionAfterHeightChange } from "./sizeHelpers";
 
 import { updateStickyNoteLayout } from "./stickyNote";
-import { measureText } from "./textMeasurements";
-import { wrapText } from "./textWrapping";
 
 import {
   isBoundToContainer,
@@ -116,18 +114,20 @@ export const redrawTextBoundingBox = (
     maxWidth = container
       ? getBoundTextMaxWidth(container, textElement)
       : textElement.width;
-    boundTextUpdates.text = wrapText(
+    boundTextUpdates.text = wrapTextElement(
+      textElement,
       textElement.originalText,
-      getFontString(textElement),
+      textElement.textStyles,
       maxWidth,
       renderEnvironment,
     );
   }
 
-  const metrics = measureText(
+  const metrics = measureTextElement(
+    textElement,
     boundTextUpdates.text,
-    getFontString(textElement),
-    textElement.lineHeight,
+    textElement.originalText,
+    textElement.textStyles,
     renderEnvironment,
   );
 
@@ -223,17 +223,19 @@ export const handleBindTextResize = (
       (transformHandleType !== "n" && transformHandleType !== "s")
     ) {
       if (text) {
-        text = wrapText(
+        text = wrapTextElement(
+          textElement,
           textElement.originalText,
-          getFontString(textElement),
+          textElement.textStyles,
           maxWidth,
           renderEnvironment,
         );
       }
-      const metrics = measureText(
+      const metrics = measureTextElement(
+        textElement,
         text,
-        getFontString(textElement),
-        textElement.lineHeight,
+        textElement.originalText,
+        textElement.textStyles,
         renderEnvironment,
       );
       nextHeight = metrics.height;

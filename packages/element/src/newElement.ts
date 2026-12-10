@@ -10,7 +10,6 @@ import {
   VERTICAL_ALIGN,
   randomInteger,
   randomId,
-  getFontString,
   getUpdatedTimestamp,
   getLineHeight,
 } from "@excalidraw/common";
@@ -26,14 +25,15 @@ import {
   getResizedElementAbsoluteCoords,
 } from "./bounds";
 import { newElementWith } from "./mutateElement";
+import { measureTextElement, wrapTextElement } from "./richText/layout";
+import { normalizeTextStyles } from "./richText/styles";
 import {
   normalizeStickyNoteBackgroundColor,
   normalizeStickyNoteStrokeColor,
 } from "./stickyNote";
 import { normalizeEllipseArc } from "./ellipseArc";
 import { getBoundTextMaxWidth } from "./textElement";
-import { normalizeText, measureText } from "./textMeasurements";
-import { wrapText } from "./textWrapping";
+import { normalizeText } from "./textMeasurements";
 
 import { isLineElement } from "./typeChecks";
 
@@ -61,6 +61,7 @@ import type {
   ExcalidrawElbowArrowElement,
   ExcalidrawLineElement,
   ExcalidrawStickyNoteElement,
+  TextStyles,
 } from "./types";
 
 export type ElementConstructorOpts = MarkOptional<
@@ -359,6 +360,8 @@ export const newTextElement = (
     autoResize?: ExcalidrawTextElement["autoResize"];
     labelPosition?: ExcalidrawTextElement["labelPosition"];
     baseFontSize?: ExcalidrawTextElement["baseFontSize"];
+    /** range styles over the final `originalText`; normalized here */
+    textStyles?: TextStyles | null;
     renderEnvironment?: RenderEnvironment;
   } & ElementConstructorOpts,
 ): NonDeleted<ExcalidrawTextElement> => {
@@ -366,10 +369,15 @@ export const newTextElement = (
   const fontSize = opts.fontSize || DEFAULT_FONT_SIZE;
   const lineHeight = opts.lineHeight || getLineHeight(fontFamily);
   const text = normalizeText(opts.text);
-  const metrics = measureText(
+  const originalText = opts.originalText ?? text;
+  const textStyles = opts.textStyles
+    ? normalizeTextStyles(opts.textStyles, originalText)
+    : null;
+  const metrics = measureTextElement(
+    { fontFamily, fontSize, lineHeight },
     text,
-    getFontString({ fontFamily, fontSize }),
-    lineHeight,
+    originalText,
+    textStyles,
     opts.renderEnvironment,
   );
   const textAlign = opts.textAlign || DEFAULT_TEXT_ALIGN;
@@ -392,10 +400,12 @@ export const newTextElement = (
     width: metrics.width,
     height: metrics.height,
     containerId: opts.containerId || null,
-    originalText: opts.originalText ?? text,
+    originalText,
     autoResize: opts.autoResize ?? true,
     lineHeight,
     labelPosition: opts.labelPosition ?? null,
+    // absent, not null, when unstyled (I6)
+    ...(textStyles ? { textStyles } : {}),
   };
 
   const textElement: NonDeleted<ExcalidrawTextElement> = newElementWith(
@@ -413,16 +423,21 @@ const getAdjustedDimensions = (
   /** the width the text is to take regardless of its content */
   nextFixedWidth?: number,
   renderEnvironment?: RenderEnvironment,
+  /** the text `nextText` was wrapped from (`originalText`) */
+  nextSource?: string,
+  /** the styles over `nextSource` */
+  nextStyles?: TextStyles | null,
 ): {
   x: number;
   y: number;
   width: number;
   height: number;
 } => {
-  let { width: nextWidth, height: nextHeight } = measureText(
+  let { width: nextWidth, height: nextHeight } = measureTextElement(
+    element,
     nextText,
-    getFontString(element),
-    element.lineHeight,
+    nextSource ?? nextText,
+    nextSource !== undefined ? nextStyles : undefined,
     renderEnvironment,
   );
 
@@ -442,10 +457,11 @@ const getAdjustedDimensions = (
     !element.containerId &&
     element.autoResize
   ) {
-    const prevMetrics = measureText(
+    const prevMetrics = measureTextElement(
+      element,
       element.text,
-      getFontString(element),
-      element.lineHeight,
+      element.originalText,
+      element.textStyles,
       renderEnvironment,
     );
     const offsets = getTextElementPositionOffsets(element, {
@@ -562,22 +578,35 @@ export const refreshTextDimensions = (
    */
   maxWidth?: number,
   renderEnvironment?: RenderEnvironment,
+  /** the styles over `text` (the text is wrapped from) */
+  textStyles: TextStyles | null | undefined = textElement.textStyles,
 ) => {
   if (textElement.isDeleted) {
     return;
   }
+  const source = text;
   if (
     maxWidth !== undefined &&
     !container &&
     textElement.autoResize &&
     textElement.width <= maxWidth
   ) {
-    const font = getFontString(textElement);
     if (
-      measureText(text, font, textElement.lineHeight, renderEnvironment).width >
-      maxWidth
+      measureTextElement(
+        textElement,
+        source,
+        source,
+        textStyles,
+        renderEnvironment,
+      ).width > maxWidth
     ) {
-      const wrappedText = wrapText(text, font, maxWidth, renderEnvironment);
+      const wrappedText = wrapTextElement(
+        textElement,
+        source,
+        textStyles,
+        maxWidth,
+        renderEnvironment,
+      );
       return {
         text: wrappedText,
         autoResize: false,
@@ -587,14 +616,17 @@ export const refreshTextDimensions = (
           wrappedText,
           maxWidth,
           renderEnvironment,
+          source,
+          textStyles,
         ),
       };
     }
   }
   if (container || !textElement.autoResize) {
-    text = wrapText(
-      text,
-      getFontString(textElement),
+    text = wrapTextElement(
+      textElement,
+      source,
+      textStyles,
       container
         ? getBoundTextMaxWidth(container, textElement)
         : textElement.width,
@@ -607,6 +639,8 @@ export const refreshTextDimensions = (
     text,
     undefined,
     renderEnvironment,
+    source,
+    textStyles,
   );
   return { text, ...dimensions };
 };

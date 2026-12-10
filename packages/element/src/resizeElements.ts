@@ -33,6 +33,7 @@ import {
   getElementBounds,
 } from "./bounds";
 import { LinearElementEditor } from "./linearElementEditor";
+import { measureTextElement, wrapTextElement } from "./richText/layout";
 import {
   handleBindTextResize,
   getBoundTextMaxWidth,
@@ -47,11 +48,9 @@ import {
 } from "./boundText";
 import {
   getMinTextElementWidth,
-  measureText,
   getApproxMinLineWidth,
   getApproxMinLineHeight,
 } from "./textMeasurements";
-import { wrapText } from "./textWrapping";
 import { flipEllipseArc } from "./ellipseArc";
 
 import {
@@ -393,16 +392,18 @@ export const resizeSingleTextElement = (
 
     const newWidth = Math.max(minWidth, nextWidth);
 
-    const text = wrapText(
+    const text = wrapTextElement(
+      element,
       element.originalText,
-      getFontString(element),
+      element.textStyles,
       Math.abs(newWidth),
       renderEnvironment,
     );
-    const metrics = measureText(
+    const metrics = measureTextElement(
+      element,
       text,
-      getFontString(element),
-      element.lineHeight,
+      element.originalText,
+      element.textStyles,
       renderEnvironment,
     );
 

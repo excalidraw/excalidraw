@@ -12,7 +12,6 @@ import {
   STICKY_NOTE_MIN_FONT_SIZE,
   STICKY_NOTE_PADDING,
   STICKY_NOTE_SHADOW_OFFSET,
-  getFontString,
   getLineHeight,
   isTransparent,
   seededRandom,
@@ -22,11 +21,10 @@ import { clamp } from "@excalidraw/math";
 
 import { updateBoundElements } from "./binding";
 import { newElementWith } from "./mutateElement";
+import { measureTextElement, wrapTextElement } from "./richText/layout";
 import { getPositionAfterHeightChange } from "./sizeHelpers";
 import { computeBoundTextPosition } from "./textElement";
 import { getBoundTextElement } from "./boundText";
-import { measureText } from "./textMeasurements";
-import { wrapText } from "./textWrapping";
 import { isStickyNoteElement, isTextElement } from "./typeChecks";
 
 import type { RenderEnvironment } from "./renderEnvironment";
@@ -40,6 +38,7 @@ import type {
   ExcalidrawTextElement,
   ExcalidrawTextElementWithContainer,
   NonDeletedExcalidrawElement,
+  TextStyles,
 } from "./types";
 
 export type StickyNoteRenderPoint = {
@@ -531,6 +530,8 @@ export type StickyNoteLayoutAnchor = VerticalResizeAnchor;
 export type StickyNoteLayoutOpts = {
   /** unwrapped text to lay out; defaults to the label's `originalText` */
   originalText?: string;
+  /** the range styles over `originalText`; defaults to the label's */
+  textStyles?: TextStyles | null;
   /**
    * absolute base-height intent — the gesture-start value to preserve, or the
    * height a resize asked for. Omitted = keep the note's live `baseHeight`
@@ -708,14 +709,28 @@ export const getStickyNoteLayout = (
   const maxWidth = Math.max(baseWidth - STICKY_NOTE_PADDING * 2, 1);
   const maxHeight = Math.max(baseHeight - STICKY_NOTE_BODY_INSET_Y, 0);
   const { fontFamily, lineHeight } = textElement;
+  const textStyles =
+    opts.textStyles === undefined ? textElement.textStyles : opts.textStyles;
 
   const fit = (fontSize: number): FontFit => {
-    const font = getFontString({ fontFamily, fontSize });
-    const text = wrapText(originalText, font, maxWidth, renderEnvironment);
+    const sized = { fontFamily, fontSize, lineHeight };
+    const text = wrapTextElement(
+      sized,
+      originalText,
+      textStyles,
+      maxWidth,
+      renderEnvironment,
+    );
     return {
       text,
       fontSize,
-      ...measureText(text, font, lineHeight, renderEnvironment),
+      ...measureTextElement(
+        sized,
+        text,
+        originalText,
+        textStyles,
+        renderEnvironment,
+      ),
     };
   };
 
@@ -724,10 +739,11 @@ export const getStickyNoteLayout = (
     ? {
         text: "",
         fontSize: baseFontSize,
-        ...measureText(
+        ...measureTextElement(
+          { fontFamily, fontSize: baseFontSize, lineHeight },
           "",
-          getFontString({ fontFamily, fontSize: baseFontSize }),
-          lineHeight,
+          originalText,
+          textStyles,
           renderEnvironment,
         ),
       }
@@ -881,6 +897,7 @@ const STICKY_NOTE_LAYOUT_INPUTS = {
   container: ["x", "y", "width", "baseHeight", "angle"],
   text: [
     "originalText",
+    "textStyles",
     "baseFontSize",
     "fontFamily",
     "lineHeight",
