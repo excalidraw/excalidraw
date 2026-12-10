@@ -1,0 +1,892 @@
+# Rich text for Excalidraw text elements: design
+
+Branch `feat/rich-text` (fork, no upstream sync). Commands: `corepack yarn test:typecheck`, `corepack yarn test:update`, single file `corepack yarn vitest run <path> [-t name] [-u]`.
+
+## 1. Scores
+
+Every score is out of 10 and higher is better. For "Impl. risk", 10 means low risk.
+
+| Design | Correctness | Unstyled safety | Editor/canvas fidelity | Impl. risk | Testability | Explainability | Total |
+|---|---|---|---|---|---|---|---|
+| D1 Minimal diff, early returns | 7 | 9 | 5 | 7 | 7 | 8 | **43** |
+| D2 Shared layout engine | 8 | 9 | 9 | 6 | 8 | 7 | **47** |
+| D3 Robustness first | 8 | 9 | 7 | 4 | 9 | 5 | **42** |
+
+**Verdict: D2 is the base.** It puts every geometric decision in one pure engine. Canvas, SVG, dimensions and the editor all read from it, so the editor cannot wrap differently from the canvas. D1 contributes the call-site discipline: early-return drop-in helpers, so the unstyled path keeps its literal old calls. D1 also contributes the CSS strut and baseline proof, and the textarea-default test setup. D3 contributes four things:
+- the single-writer editor session, which makes mid-edit styling one undo step;
+- a dev/test invariant that catches any code that changes `originalText` without remapping styles;
+- the NFC rule for styled text;
+- the fuzz test of range operations against a per-character reference model, plus the MutationObserver reconcile safety net.
+
+Rejected:
+- D1's "a div pretending to be a textarea" shim. It lies to the type system, and `instanceof HTMLTextAreaElement` checks still break.
+- D1's reliance on browser `pre-wrap` matching `wrapText`.
+- D2's per-line "tokenize without NFC" flag. It can break a line inside a grapheme.
+- D2's `font-size:0` spans for dropped whitespace. They make odd caret targets.
+- D3's text-hash staleness key. It adds complexity that a fork with no foreign writers doesn't need.
+- D3's absolutely positioned visual lines. They lose native up/down caret movement and need a hand-written arrow-key engine.
+
+### Claims checked against the code where the designs disagree
+
+| Claim | Verdict |
+|---|---|
+| "A soft-wrapped line never starts with whitespace", so `text` can be aligned back to `originalText` (D1, D2, D3) | **True.** `wrapLine` always appends whitespace tokens (`if (isWhitespace \|\| testLineWidth <= maxWidth)`, textWrapping.ts:534). A soft break only happens on a non-whitespace token. |
+| Offsets are exact only for NFC input | **True.** `parseTokens` runs `line.normalize("NFC")` (textWrapping.ts:389), and token lengths drive `tokenOffset`. Lines that fit (465-473) are not normalized. |
+| Width is measured at exactly 10 call sites in the wrapper | **True:** lines 465, 517, 518, 530, 562, 630, 636, 690, 707 and 710. Each has a known source start offset in scope. |
+| `measureText` gets the size via `parseFloat(font)` | **True** (textMeasurements.ts:29). D3's plan to change `getFontString` itself would need that fix. D2's separate `getRunFontString` avoids it. **D2 wins.** |
+| The restore generic forces every text key into `extra` | **True.** `K extends Pick<T, keyof Omit<Required<T>, keyof ExcalidrawElement>>` (restore.ts:494). So restore must pass `textStyles` and then `delete` it when it is undefined, or snapshots churn. |
+| Indent/outdent dispatch a synthetic `input` | **True** (textWysiwyg.tsx:1023). So the per-line style edits must be applied to the model before that dispatch. The diff then sees no change. |
+| Excalidraw-element paste dispatches `input` | **True** (textWysiwyg.tsx:870). |
+| D1 gates RTL with `isRTL(originalText)` | **Insufficient.** `isRTL` only checks the first directional character (common/utils.ts:402-409). Use `hasRTLChars` (common/utils.ts:416). |
+| `mutateElement` clears the bitmap cache only for width/height/fileId/points | **True** (mutateElement.ts:~136-142). |
+| `newElementWith(el, {x: undefined})` changes nothing | **True** (mutateElement.ts:160-172). Clearing therefore needs `null`. |
+| Undo is disabled while editing | **True** (actionHistory.tsx:34). |
+| `getFormValue` swallows `false` | **True** (`if (!ret)`, actionProperties.tsx:254). |
+| An existing feature-flag mechanism exists | `FEATURE_FLAGS` exists (common/utils.ts:1226). A stored localStorage object without the new key would read `undefined`. That is one reason to use a small dedicated mode module instead (Decision D17). |
+| Excalidraw already has lists | **Yes, as plain-text markers:** `listMarker.ts` parses `1.`, `a)`, `(iv)` and renumbers on duplicate. Tier 5 builds on that. |
+
+---
+
+## 2. Principles
+
+1. **Styles are data.** They are an optional array of ranges over `originalText`. HTML is never stored.
+2. **Unstyled text never enters new code.** Every new branch is gated on `hasRenderableTextStyles(el)`. The unstyled path keeps the literal old calls. The proof is zero snapshot changes after every tier.
+3. **One layout engine.** Wrapping, dimensions, canvas, SVG, caret math and the Tier 4 editor DOM all come from `packages/element/src/richText/`.
+4. **The editor follows the layout; the browser never wraps.** The Tier 4 editor renders one block per layout line.
+5. **One writer while editing.** The editor session owns `{text, textStyles, selection, typingStyle}`. The textarea and the contentEditable only report edits to it.
+6. **Fail plain, never garbage.** Bad offsets, misaligned text, non-NFC text and RTL text all render unstyled.
+
+---
+
+## 3. Data model
+
+### Types: packages/element/src/types.ts
+
+```ts
+/** Absent key = element default. Paint keys never affect layout. */
+export type TextRunStyle = Readonly<{
+  bold?: true;            // metric
+  italic?: true;          // metric
+  underline?: true;       // paint
+  strikethrough?: true;   // paint
+  color?: string;         // paint, overrides element.strokeColor
+  highlight?: string;     // paint, background behind the glyphs
+  fontScale?: number;     // metric (Tier 3), multiplier of element.fontSize, [0.25, 4], never 1
+  link?: string;          // paint (Tier 6), never inherited at its end
+}>;
+export type TextStyleRange = TextRunStyle & Readonly<{ start: number; end: number }>;
+export type TextStyles = readonly TextStyleRange[];
+/** null removes a key */
+export type TextStylePatch = { -readonly [K in keyof TextRunStyle]?: TextRunStyle[K] | null };
+
+// added to ExcalidrawTextElement (types.ts:252-290), after baseFontSize:
+/** Range styles over `originalText` (UTF-16, end-exclusive). Canonical form.
+ *  undefined | null | [] all mean "unstyled". Never written as [] or undefined. */
+textStyles?: TextStyles | null;
+```
+
+It is named `textStyles`, not `styles`, so it doesn't collide with the copy/paste-styles feature (actionStyles.ts).
+
+`packages/element/src/richText/types.ts`:
+```ts
+export type TextEdit = { start: number; end: number; insert: string }; // replaces prev[start,end)
+export type StyleToggleState = "on" | "off" | "mixed";
+export type StyleValueState<T> = { mixed: true } | { mixed: false; value: T | undefined };
+export type EditorSelection = { start: number; end: number; direction: "forward" | "backward" | "none" };
+```
+
+### Invariants
+
+- **I1, the single reader.** `hasTextStyles(el) = !!el.textStyles?.length`. Never use `'textStyles' in el`, because undo can leave an own `textStyles: undefined` via delta.ts:1791 `newElementWith(..., true)`.
+- **I2, the render gate.** `hasRenderableTextStyles(el) = hasTextStyles(el) && !hasRTLChars(el.originalText) && isNFC(el.originalText)`. Every layout and render branch uses this. Styles that fail the gate stay stored but are ignored (they render plain).
+- **I3, canonical form.** Every writer emits it and `normalizeTextStyles` produces it:
+  1. `0 <= start < end <= originalText.length`.
+  2. Ranges are sorted and disjoint. Gaps mean the default style.
+  3. Every range has at least one key. Booleans are only `true`. `fontScale !== 1`.
+  4. Touching ranges never have identical styles; they would be merged.
+  5. Every boundary is a grapheme boundary (snapped forward).
+  6. Unknown keys are preserved and count for equality.
+- **I4, NFC.** A text with styles has an NFC `originalText`. The editor session NFC-normalizes when it is styled and not composing.
+- **I5, immutability.** Range arrays are never mutated. An operation returns the same reference when nothing changed, so `delta.ts`'s one-level compare doesn't report spurious edits.
+- **I6, absence.** Unstyled text never gets the key. `newTextElement`, restore and the editor commit use conditional spreads. A styled text that loses every range gets `textStyles: null`.
+- **I7, one family.** Styles never change `fontFamily`. So `Fonts` loading and subsetting (Fonts.ts:1026-1066) and `isFontBlocked(element.fontFamily)` (renderElement.ts:1044) stay correct.
+- **I8, whole-element color wins.** Setting the element's stroke color strips `color` from all ranges.
+- **I9, writers re-key** (dev and test assert). If `originalText` changes on a styled element and `textStyles` is not in the same update, the styles must still be valid. The check is `next.startsWith(prev.slice(0, maxRangeEnd))`. This is cheap and allows the legitimate cases, such as undo of typing at the end. Otherwise call `console.error` in dev, and throw in the test env. It lives in `mutateElement` and `newElementWith`.
+
+---
+
+## 4. Range operations: packages/element/src/richText/styles.ts (pure, no DOM)
+
+```ts
+export const hasTextStyles: (s: TextStyles | null | undefined) => s is TextStyles;
+export const hasRenderableTextStyles: (el: ExcalidrawTextElement) => boolean;
+export const normalizeTextStyles: (raw: readonly unknown[], text: string, prev?: TextStyles | null) => TextStyles | null;
+export const getStyleAt: (s: TextStyles | null | undefined, offset: number) => TextRunStyle; // style of char [offset]
+export const getInsertStyle: (s, prevText: string, edit: TextEdit) => TextRunStyle;
+export const applyTextEdit: (s, prevText: string, nextText: string, edit: TextEdit, insertStyle: TextRunStyle) => TextStyles | null;
+export const setRangeStyle: (s, text: string, start: number, end: number, patch: TextStylePatch) => TextStyles | null;
+export const getToggleState: (s, text, start, end, key: "bold"|"italic"|"underline"|"strikethrough") => StyleToggleState;
+export const getValueState: <K extends "color"|"highlight"|"fontScale"|"link">(s, text, start, end, key: K) => StyleValueState<TextRunStyle[K]>;
+export const sliceTextStyles: (s, start: number, end: number) => TextStyles | null;     // rebased to 0
+export const concatTextStyles: (a, aLength: number, b) => TextStyles | null;
+export const getMaxFontScale: (s) => number;                                              // 1 when unstyled
+export const textStylesUpdate: (s: TextStyles | null) => { textStyles: TextStyles | null }; // [] -> null
+```
+
+`packages/element/src/richText/textEdit.ts`:
+```ts
+export const diffText: (prev: string, next: string, caret?: number) => TextEdit | null;
+export const applyEditToText: (text: string, e: TextEdit) => string;
+export const mapOffsetThroughEdit: (offset: number, e: TextEdit, bias: "before" | "after") => number;
+```
+
+`packages/element/src/richText/graphemes.ts`:
+```ts
+export const getGraphemeBoundaries: (text: string) => readonly number[]; // Intl.Segmenter, else code points; memo last string
+export const snapToGrapheme: (text: string, offset: number, dir: "forward" | "backward") => number;
+```
+
+### Algorithms
+
+**normalizeTextStyles: a boundary sweep.**
+1. Sanitize. Keep only objects with finite `start` and `end`, `Math.trunc` them, clamp them to `[0, len]`, and drop `start >= end`.
+2. Type-check the known keys. Booleans must be `=== true`. Colors must be non-empty strings of 64 characters or fewer. `fontScale` must be finite; clamp it to `[0.25, 4]`, round it to 1e-3, and drop it if it is 1. `link` must be a string that survives `normalizeLink` (common/url.ts:5). Unknown keys are kept.
+3. Collect the boundaries `{0, len, every start and end}`. Snap each one forward to a grapheme boundary, then sort and dedupe.
+4. For each elementary segment `[b_i, b_i+1)`, the style is `Object.assign({}, ...covering ranges in array order)`. Later ranges win per key.
+5. Drop segments with no style. Merge contiguous segments with shallow-equal styles.
+6. If the result deep-equals `prev`, return `prev` (same reference). Return `null` if empty.
+
+The cost is O(boundaries × ranges), which is fine for the sizes involved.
+
+**applyTextEdit (shift, clip and split).** Let `d = insert.length - (end - start)`. For each range r:
+- If `r.end <= start`, keep it.
+- If `r.start >= end`, shift it by `d`. (When `start === end === r.start`, the range is shifted, so text inserted at a range's start does not join it unless `insertStyle` says so.)
+- Otherwise, emit the piece before the edit, `[r.start, start)` if non-empty, and the piece after it, `[end + d, r.end + d)` if `r.end > end`. A range straddling a caret insert splits here.
+
+Then add `{start, start + insert.length, ...insertStyle}` if the insert is non-empty and `insertStyle` is non-empty. Finally run `normalizeTextStyles(…, nextText, prev)`, which merges the split pieces back when the inserted style matches.
+
+**getInsertStyle (inheritance, as in Google Docs and Word):**
+- On a replacement (`end > start`), use the style of the first replaced character.
+- Otherwise, if `start > 0` and `prev[start-1] !== "\n"`, use the style of the character before.
+- Otherwise, if `prev[start]` exists, use the style of the character after.
+- Otherwise use `{}`.
+- Remove `link` unless `getStyleAt(start)` has the same link. Links are non-inclusive at their end.
+
+The session's `typingStyle`, when set, overrides all of this.
+
+**diffText (prefix and suffix diff, with the caret breaking ties):**
+```
+if prev === next → null
+minLen = min(prev.length, next.length)
+s = commonSuffix(prev, next) capped at minLen
+if caret given: s = min(s, next.length - clamp(caret, 0, next.length))
+p = min(commonPrefix(prev, next), minLen - s)
+if p > 0 && isHighSurrogate(next[p-1]) → p--      // never split a pair
+return { start: p, end: prev.length - s, insert: next.slice(p, next.length - s) }
+```
+Example: `"aa"` → `"aaa"` with the caret at 1 gives `{0,0,"a"}`. With the caret at 3 it gives `{2,2,"a"}`. With a wrong hint the edit is still valid; only the attribution of which style goes where can differ.
+
+**getToggleState** looks at the characters in `[start, end)`, ignoring `"\n"`. All of them having the key gives "on", none gives "off", and anything else gives "mixed". A collapsed or all-`"\n"` range uses `getInsertStyle(s, text, {start, end: start, insert: ""})`.
+
+---
+
+## 5. Layout engine: packages/element/src/richText/layout.ts
+
+### 5.1 Font strings: packages/common/src/utils.ts
+
+```ts
+export const getRunFontString = ({ fontSize, fontFamily, bold, italic }:
+  { fontSize: number; fontFamily: FontFamily; bold?: boolean; italic?: boolean }): FontString =>
+  `${italic ? "italic " : ""}${bold ? "bold " : ""}${fontSize}px ${getFontFamilyString({ fontFamily })}` as FontString;
+```
+With no flags its output is byte-equal to `getFontString`, which is left unchanged. A styled font string never reaches `measureText`: the engine always passes sizes explicitly.
+
+### 5.2 Measurer seam: packages/element/src/textWrapping.ts
+
+```ts
+export type LineMeasurer = {
+  /** width of `text`, which equals source.slice(start, start + text.length) */
+  width(text: string, start: number): number;
+  /** width of one code point at source offset `start` (fast path) */
+  char(ch: string, start: number): number;
+};
+const mw = (m: LineMeasurer | undefined, t: string, start: number, font: FontString, env?: RenderEnvironment) =>
+  m ? m.width(t, start) : getLineWidth(t, font, env);
+const mc = (m: LineMeasurer | undefined, c: string, start: number, font: FontString, env?: RenderEnvironment) =>
+  m ? m.char(c, start) : charWidth.calculate(c, font, env);
+```
+
+- `getWrappedTextLines(text, font, maxWidth, env?, measurer?: LineMeasurer)` adds an optional trailing parameter. `wrapLine`, `wrapWord` and `trimLine` take it too.
+- Each of the 10 measurement sites becomes `mw`/`mc` with its start offset:
+  - 465: `offset`
+  - 517 and 518: `tokenStart`, and `currentLine ? currentLineStart : tokenStart`
+  - 530: the same
+  - 562: `trailingLine.start`
+  - 630: `charStart`
+  - 636: `currentLineStart`
+  - 690 and 707: `start`
+  - 710: `start + trimmedLine.length`
+- When `measurer` is undefined, the literal old call runs. `wrapText` is unchanged.
+- Export `getHardLineBreaks` (it is private today) for the `maxWidth === null` case.
+
+### 5.3 Styled measurer
+
+```ts
+export const createStyledMeasurer = (source: string, styles: TextStyles,
+  base: { fontSize: number; fontFamily: FontFamily }, env?: RenderEnvironment): LineMeasurer
+```
+
+It precomputes **metric segments**: maximal source spans that share the same `getRunFontString({fontSize: base.fontSize * (fontScale ?? 1), fontFamily, bold, italic})`.
+- `width(t, start)` sums `getLineWidth(source.slice(a, b), segFont, env)` over the segments that intersect `[start, start + t.length)`. In dev it asserts `t === source.slice(...)`.
+- `char(c, start)` is `charWidth.calculate(c, fontAt(start), env)`. The cache is keyed by FontString, so each variant caches separately.
+
+Paint keys never split a segment. A color-only text therefore measures exactly like an unstyled one, and so does the DOM, which shapes across spans that differ only in color.
+
+### 5.4 Breaking lines (the write path)
+
+```ts
+export const breakRichTextLines = (source: string, styles: TextStyles, base, maxWidth: number | null, env?) =>
+  maxWidth === null ? getHardLineBreaks(source)
+    : getWrappedTextLines(source, getFontString(base), maxWidth, env, createStyledMeasurer(source, styles, base, env));
+```
+Because of I4 the source is NFC, so `parseTokens`' normalize is a no-op and every line text is an exact source slice.
+
+### 5.5 Aligning stored `text` back to `originalText` (the render path)
+
+Renderers only see `element.text`. They have no container and no elements map, so they cannot re-wrap.
+
+```ts
+export type AlignedLine = { start: number; end: number; hangEnd: number; hardBreak: boolean };
+export const alignWrappedText = (source: string, wrapped: string): AlignedLine[] | null
+```
+```
+c = 0; out = []
+for each (L, i) of wrapped.split("\n"):
+  if !source.startsWith(L, c) → return null
+  start = c; end = c + L.length; c = end
+  while c < source.length && source[c] !== "\n" && /\s/.test(source[c]) → c++   // dropped by trimLineEndAtSoftBreak / trimLine
+  hangEnd = c
+  hardBreak = source[c] === "\n"; if hardBreak → c++
+  out.push({start, end, hangEnd, hardBreak})
+  if i is last: return c >= source.length || /^\s*$/.test(source.slice(c)) ? out : null
+```
+This is sound because a soft-continuation line never starts with whitespace (verified, §1). An indented hard line keeps its leading spaces, because whitespace is skipped only before the `"\n"` is consumed. On `null` (stale text or non-NFC) the caller renders plain and logs a dev warning.
+
+### 5.6 Positioning: runs, line heights, baselines
+
+```ts
+export type RichTextRun = { start: number; end: number; text: string; style: TextRunStyle;
+  font: FontString; fontSize: number; x: number; width: number; hang: boolean };
+export type RichTextLine = AlignedLine & { top: number; height: number; baseline: number;
+  fontSize: number; width: number; runs: RichTextRun[] };
+export type RichTextLayout = { lines: RichTextLine[]; width: number; height: number;
+  maxFontSize: number; hasItalic: boolean };
+
+export const positionRichTextLines = (source: string, lines: AlignedLine[], styles: TextStyles | null,
+  base: { fontSize: number; fontFamily: FontFamily; lineHeight: ExcalidrawTextElement["lineHeight"] },
+  env?: RenderEnvironment): RichTextLayout;
+export const getLineX = (line: RichTextLine, textAlign: TextAlign, boxWidth: number) =>
+  textAlign === "center" ? (boxWidth - line.width) / 2 : textAlign === "right" ? boxWidth - line.width : 0;
+```
+
+**Splitting runs per wrapped line.** `sliceRuns(styles, line.start, line.hangEnd)` cuts the styles at the line bounds. Unstyled gaps become `{}` runs. Runs past `line.end` are marked `hang` (whitespace dropped at the wrap: measured, never drawn or decorated). Consecutive runs with the same font form a metric segment.
+
+**Widths.**
+- A segment's width is `getLineWidth(segText, font)`.
+- A paint run at offset k..k2 inside a segment has `x = segX + getLineWidth(segText.slice(0,k), font)` and `width = prefix(k2) − prefix(k)`. That keeps kerning across color boundaries.
+- `line.width` is the sum of the non-hang segment widths.
+- An empty line has width `getLineWidth(" ", lineFont)`, matching `measureText`'s `x || " "` (textMeasurements.ts:27).
+
+**Baseline math for mixed sizes (the CSS inline model).** Take a family with ascender `a` and descender `d` (negative) in em, and a unitless line height `L`. A run of size `s` has an inline box of height `s·L`, centred on its content area. Then:
+- the extent above the baseline is `s·a + (s·L − s·(a−d))/2 = s·(L + a + d)/2`;
+- the extent below it is `s·(L − a − d)/2`.
+
+Both are linear in `s`, so **the largest run on a line sets the whole line box.**
+- `S = max(element.fontSize, max run fontSize over [start, hangEnd))`. For an empty line, also count the style of its terminating `"\n"`. `element.fontSize` is the CSS "strut": smaller runs never shrink a line.
+- `height = S · lineHeight`, the same as `getLineHeightInPx(S, lineHeight)`.
+- `baseline = top + getVerticalOffset(fontFamily, S, height)` (font-metadata.ts:197). That expression expands to exactly `S·(L + a + d)/2`.
+
+**Bit-identity guard.** If every line has `S === element.fontSize`, then `top = index * baseLineHeightPx` and `height = lineCount * baseLineHeightPx`. Multiplication, not a running sum, makes the heights bit-identical to `getTextHeight`. Otherwise tops are accumulated. `width = max(line.width)`.
+
+### 5.7 Drop-in helpers (the only things existing call sites see)
+
+```ts
+/** unstyled: exactly wrapText(source, getFontString(el), maxWidth, env) */
+export const wrapTextElement = (el: ExcalidrawTextElement, source: string,
+  textStyles: TextStyles | null | undefined, maxWidth: number, env?: RenderEnvironment): string;
+/** unstyled: exactly measureText(text, getFontString(el), el.lineHeight, env) */
+export const measureTextElement = (el: ExcalidrawTextElement, text: string, source: string,
+  textStyles: TextStyles | null | undefined, env?: RenderEnvironment): { width: number; height: number };
+/** cached, for renderers / editor / hit-testing; null unless hasRenderableTextStyles and aligned */
+export const getTextElementLayout = (el: ExcalidrawTextElement, env?: RenderEnvironment): RichTextLayout | null;
+/** like getTextElementLayout but also for unstyled LTR text (Tier 4 editor) */
+export const computeTextElementLayout = (el: ExcalidrawTextElement, env?: RenderEnvironment): RichTextLayout | null;
+```
+
+"Styled" means `hasTextStyles(styles) && !hasRTLChars(source) && isNFC(source)`. The styled branch of `measureTextElement` aligns, then positions. If alignment fails it falls back to `measureText`.
+
+The cache is a `WeakMap<ExcalidrawTextElement, { deps: unknown[]; layout }>`. The deps are `[text, originalText, textStyles ref, fontSize, fontFamily, lineHeight, env, textMetricsEpoch]`, compared on every call because `scene.mutateElement` mutates in place. `textMetricsEpoch` is a counter in textMeasurements.ts, bumped by `setCustomTextMetricsProvider` and `Fonts.onLoaded`.
+
+### 5.8 Call sites switched to the helpers
+
+Only the argument plumbing changes; the control flow is untouched.
+
+| File | Change |
+|---|---|
+| newElement.ts `refreshTextDimensions` (541) | New trailing param `textStyles: TextStyles \| null \| undefined = textElement.textStyles`. Its two `wrapText` calls and one `measureText` call become the helpers, with `source = text`. |
+| newElement.ts `getAdjustedDimensions` (398) | New optional trailing `nextSource?`, `nextStyles?`. The next-text measure uses them. The previous-text measure (~430) uses `(el.text, el.originalText, el.textStyles)`. |
+| newElement.ts `newTextElement` (338) | Gets `opts.textStyles?`. Normalize against the final originalText, measure with the helper, and add the key only via `...(s ? { textStyles: s } : {})`. |
+| textElement.ts `redrawTextBoundingBox` (101/109) and `handleBindTextResize` (205/212) | Use the helpers with `el.originalText, el.textStyles`. |
+| stickyNote.ts `fit()` (711-719) and the blank measure (~726) | Use the helpers with `{...textElement, fontSize}`. `StickyNoteLayoutOpts` gets `textStyles?`. Add `"textStyles"` to `STICKY_NOTE_LAYOUT_INPUTS.text` (881). |
+| resizeElements.ts:389-399 and actionTextAutoResize.ts:76-77 | Use the helpers. |
+| restore.ts refreshDimensions (1091) | Pass `hasTextStyles(el.textStyles) ? el.originalText : undefined` as `text`. |
+
+These callers are left single-font and documented, because they only run on new or unstyled text or are approximations: ConvertElementTypePopup.tsx:381, App.clipboard.ts:501, embeddable.ts:465, and the textWysiwyg container paste pre-width (902-911, which already uses the wrong font today).
+
+---
+
+## 6. Canvas rendering: packages/element/src/renderElement.ts
+
+In the text branch (661-715), inside `withSavedContext`:
+```ts
+const layout = getTextElementLayout(element, renderConfig.renderEnvironment);
+if (layout) {
+  drawRichTextOnCanvas(context, element, layout, renderConfig.theme === THEME.DARK);
+} else {
+  /* existing block, byte-for-byte */
+}
+```
+The RTL attach/detach code sits outside and stays as is. RTL text never takes the rich branch (I2).
+
+`drawRichTextOnCanvas` lives in `richText/draw.ts`. It sets `textAlign = "left"`, `textBaseline = "alphabetic"` and `textRendering = TEXT_RENDERING`. Then for each line, with `lx = getLineX(line, element.textAlign, element.width)`:
+1. **Highlights.** For each non-hang run with a highlight, `fillRect(lx + x, baseline − asc·fs, w, (asc + |desc|)·fs)`. This is the CSS content area, the same thing a span background paints. Adjacent runs with the same color and size are merged so there are no seams.
+2. **Glyphs.** `context.font = run.font`, `fillStyle = applyDarkModeFilter(run.style.color ?? element.strokeColor, dark)`, then `fillText(run.text, lx + run.x, line.baseline)`.
+3. **Decorations.** The constants live in `richText/decorations.ts` and are shared with SVG: thickness `t = max(1, fs/16)`, underline at `baseline + 0.12·fs`, strikethrough at `baseline − 0.28·fs`. Each is a `fillRect` in the run's ink color. Adjacent runs with the same color and size are merged.
+
+Other canvas changes:
+- **Padding** (`getCanvasPadding`, 107-112). For styled text: `layout.maxFontSize/2 + (layout.hasItalic ? 0.25·layout.maxFontSize : 0)`. Unstyled text keeps `fontSize/2`.
+- **Cache** (mutateElement.ts:136-142). Add `|| typeof (updates as any).textStyles !== "undefined"` so an in-place style-only mutation clears the bitmap.
+- **Fonts.onLoaded** (Fonts.ts:475). Add `charWidth.clearCacheForFamily(getFontFamilyString(element))`, which drops every FontString ending in `px <family>`, then `bumpTextMetricsEpoch()`.
+- **Dev check.** In dev and test, call `console.error` if `|layout.height − element.height| > 0.5` for autoResize text, or if `layout` was built from a `text` that doesn't align. It does not throw, to avoid false failures from arithmetic resize rounding.
+
+Export (`isExporting`, drawElement case text ~1181) calls the same function, so canvas export comes free.
+
+## 7. SVG export: packages/excalidraw/renderer/staticSvgScene.ts (782-850)
+
+`const layout = getTextElementLayout(element, renderConfig.renderEnvironment)`. When it is null, the existing loop runs unchanged, so the export snapshots don't churn. Otherwise call `appendRichTextToSvg(node, element, layout, renderConfig)`, a new function in `renderer/richTextSvg.ts`, inside the same `<g>`. Per line it emits:
+1. Highlight `<rect>`s with the same geometry as the canvas.
+2. `<text x=lx y=baseline font-family=getFontFamilyString(el) font-size="{el.fontSize}px" fill=base text-anchor="start" style="white-space: pre;" direction="ltr" dominant-baseline="alphabetic">`.
+3. Inside the `<text>`, one `<tspan x="{lx + run.x}">` per non-hang run. A tspan gets only the attributes that differ from the base: `font-weight="bold"`, `font-style="italic"`, `font-size`, `fill`. The explicit x pins each run to our measurement, so the rects stay aligned even if the viewer's metrics differ.
+4. Underline and strike `<rect>`s after the text. `text-decoration` is not used, because its position would come from viewer metrics.
+
+Font inlining is unchanged: same families, same characters, and bold and italic are synthesized by the viewer, because the built-ins are single regular faces (ExcalidrawFontFace.ts:27). SVG export now measures text, so a server `TextMetricsProvider` receives `"italic bold 20px …"`. Document that on `TextMetricsProvider` (textMeasurements.ts:141).
+
+---
+
+## 8. Persistence and other writers
+
+**restore.ts, text case (589-639).**
+- Pass `textStyles: restoreTextStyles((element as any).textStyles, element.originalText || text)` in `extra`. The generic forces the key.
+- Right after the call, if the value is undefined, `delete (element as Mutable<…>).textStyles`. Without this, restore.test.ts.snap gains an own undefined key.
+- `restoreTextStyles` returns undefined for a non-array, otherwise `normalizeTextStyles` (sanitizes and clamps, keeps unknown keys, returns undefined if empty).
+- In the `deleteInvisibleElements` branch (635), set `textStyles: null` if the key was present.
+
+**Other paths:**
+- Serialization (json.ts:52), clipboard element JSON (clipboard.ts:143), duplicate (duplicate.ts:627 deep copy), collab and history all carry the field with no change. Collab is whole-element last-writer-wins: a concurrent style edit and text edit on one element loses one side.
+- listMarker.ts `setText` (207): `edit = diffText(prev, next)`, then `applyTextEdit` with `getInsertStyle`. Pass the result in the same `scene.mutateElement` call, and into `refreshTextDimensions` as the new last argument.
+- App.clipboard.ts: plain or shift paste creates unstyled text, which is correct. When splitting an existing styled element per line (`layoutTextLines`, 710-760), use `sliceTextStyles` by originalText offsets.
+- transform.ts skeleton (754-773): pass `skeleton.textStyles` to `newTextElement`. If `normalizeText` changed the text (tabs), remap through `diffText`.
+- actionStyles.ts paste-styles: when it sets `strokeColor` on a styled text, strip range colors (I8).
+- `FONT_PREVIEW_TEXT_KEYS` (actionProperties.tsx:1186): add `"textStyles"` so a family hover preview restores it.
+
+---
+
+## 9. Editing, Tiers 1-3 (textarea stays)
+
+### 9.1 The session: packages/excalidraw/wysiwyg/richTextSession.ts
+
+```ts
+export type TextEditorStyleState = { elementId: string; bold: StyleToggleState; italic: StyleToggleState;
+  underline: StyleToggleState; strikethrough: StyleToggleState; color: StyleValueState<string>;
+  highlight: StyleValueState<string>; fontScale: StyleValueState<number>; rtl: boolean };
+
+export class RichTextSession {
+  constructor(opts: { elementId: string; text: string; textStyles: TextStyles | null | undefined;
+    commit: (text: string, textStyles: TextStyles | null | undefined) => void;   // -> onChange
+    publish: (s: TextEditorStyleState) => void });                               // -> jotai atom
+  text: string; textStyles: TextStyles | null; selection: EditorSelection;
+  typingStyle: TextRunStyle | null; styled: boolean;   // styled = had ranges or typingStyle this session
+  /** textarea/oninput: returns the value to write back when NFC/normalizeText changed it */
+  syncFromValue(value: string, caret: number, isComposing: boolean): { value: string; caret: number } | null;
+  applyEdit(edit: TextEdit, insertStyle?: TextRunStyle): void;  // programmatic edits (indent, paste)
+  applyStylePatch(patch: TextStylePatch): void;                 // range -> setRangeStyle; collapsed -> typingStyle
+  setSelection(sel: EditorSelection): void;                     // clears typingStyle unless at lastEditCaret
+  adoptFromScene(el: ExcalidrawTextElement): void;              // followsScene / action adoption
+  getStyleState(): TextEditorStyleState;
+}
+```
+
+**commit contract.** `textStyles` is `undefined` when the session never had styles. That is the unstyled path: the key is never written.
+
+**`syncFromValue`:**
+1. `v = normalizeText(value)`. If `styled && !isComposing`, also `v = v.normalize("NFC")`.
+2. `edit = diffText(this.text, v, caret)`.
+3. `this.textStyles = applyTextEdit(…, this.typingStyle ?? getInsertStyle(…))`.
+4. `this.text = v`, then commit.
+
+NFC folds into the same diff, so no offset map is needed. A combining mark typed after a base character just shows up as a one-character replacement.
+
+### 9.2 Wiring in textWysiwyg.tsx
+
+- New optional parameter `onSession?: (s: RichTextSession | null) => void`. `AppText` stores the session as `app.text.textEditorSession`, next to `textWysiwygSubmitHandler` (App.text.ts:115), and sets it to null in cleanup. `textWysiwyg` keeps returning `SubmitHandler`, so the callers at App.text.ts:122, App.tsx:3378 and App.selection.ts:653 are untouched.
+- Signature changes:
+  - `onChange?: (nextOriginalText: string, nextTextStyles?: TextStyles | null) => void` (322)
+  - `onSubmit` data gains `nextTextStyles?` (323)
+  - App.text.ts `updateElement(nextOriginalText, isDeleted, nextTextStyles?)` (229). It passes `textStyles` into the `getStickyNoteLayout` opts and as the new trailing argument of `refreshTextDimensions`, and spreads `...(nextTextStyles !== undefined ? textStylesUpdate(nextTextStyles) : {})` into `newElementWith`.
+- `oninput` (930): replace the `normalizeText` block with `const fix = session.syncFromValue(editable.value, editable.selectionEnd, (e as InputEvent).isComposing)`. If `fix` is set, write the value and caret back, as today. `session.commit` calls `onChange`.
+- Indent and outdent (1030-1120): compute the per-line `TextEdit`s in **descending offset order** and call `session.applyEdit` for each before the synthetic `input` at 1023. The diff then sees `prev === next`.
+- Excalidraw-element paste (860-870): insert the source elements' `originalText`, not `getTextFromElements`' wrapped `text`. The diff handles it.
+- `scene.onUpdate` (1419): while `followsScene`, call `session.adoptFromScene(latest)`, which takes both the text and the styles.
+- Selection tracking: listen to `select`, `keyup`, `pointerup`, and `selectionchange` on both the element and the owner document. Then `session.setSelection({ editable.selectionStart, selectionEnd, selectionDirection })` and publish, rAF-throttled.
+- Caret geometry for styled text: `getCaretViewportBounds` (695) and `getCaretIndexFromInitialSceneCoords` (633) early-return to the pure hit-test (§12.6) when `getTextElementLayout(latest)` is non-null. They are exact for bold and italic, and approximate in the textarea, which can't display them.
+
+**Tier 1-3 limitation.** The textarea cannot show styles, and the edited element is hidden from the static canvas (Renderer.ts:259-267). Styles appear on submit. Tier 4 fixes this.
+
+### 9.3 History
+
+Style actions applied **while editing** go through the session, which writes via `onChange` → `updateElement` with no capture, and the action's `perform` returns `false`. Submit's `store.scheduleCapture()` (App.text.ts:393) then records the text and styles as **one** undo step.
+
+Outside editing, actions return `CaptureUpdateAction.IMMEDIATELY`.
+
+In textarea mode, native Cmd+Z undoes text, not styles. The diff remap keeps the offsets valid. Tier 4 adds a real editor undo stack.
+
+---
+
+## 10. Actions and UI
+
+**Shared helper**, in the new file `packages/excalidraw/actions/textStyles.ts`:
+```ts
+export const applyTextStyleAction = (elements: readonly ExcalidrawElement[], appState: AppState,
+  app: AppClassProperties, makePatch: (state: TextEditorStyleState | null, targets: ExcalidrawTextElement[]) => TextStylePatch
+): ActionResult
+```
+- **Editing.** `session.applyStylePatch(makePatch(session.getStyleState(), [latest]))`, then `return false`. It never reads the stale `appState.editingTextElement`.
+- **Not editing.** Use `changeProperty(elements, appState, cb, /*includeBoundText*/ true)` (actionProperties.tsx:198) and set the patch over `[0, originalText.length)` of every selected text and label whose originalText has no RTL characters. If the text isn't NFC, normalize it first (an edit through `diffText`).
+- Then `newElementWith(el, textStylesUpdate(next))`. If the patch touches a metric key (bold, italic, fontScale), follow `changeFontSize`'s pattern: `redrawTextBoundingBox(newEl, container, app.scene, app.renderEnvironment)`, then `offsetElementAfterFontResize` for free autoResize text, then `updateBoundElements`.
+- Return `{ elements, appState: { ...appState }, captureUpdate: IMMEDIATELY }`. The spread keeps `editingTextElement` re-pointed (App.tsx:3200).
+
+**Actions.** New file `actions/actionTextStyles.tsx`, re-exported from `actions/index.ts`. The names go into `ActionName` (types.ts:47-147).
+- `toggleTextBold`, `toggleTextItalic`, `toggleTextUnderline`, `toggleTextStrikethrough`. The patch is `{[k]: state === "on" ? null : true}`, so mixed or off turns it on.
+- Tier 2: `changeTextHighlight`, with payload `Partial<AppState> & {color?: string | null}`. `color === undefined` means an appState-only update with EVENTUALLY, copying `actionChangeStrokeColor` (370).
+- Range text color is an early branch in `actionChangeStrokeColor.perform`. Editing with a non-collapsed selection and `color !== undefined` → patch `{color}`. Everything else keeps today's behaviour, plus stripping range colors (I8).
+- Tier 3: an early branch in `changeFontSize` (299). See §11.
+
+**Tri-state.** The new `actions/textStyleState.ts` exports `getTextStyleToolbarState(app): TextEditorStyleState | null`. While editing it reads the atom. Otherwise it reduces over the selected texts and labels. It does **not** use `getFormValue`, which swallows `false` and reads a stale element.
+
+**Re-render.** `textEditorStyleStateAtom = atom<TextEditorStyleState | null>(null)` in `editor-jotai.ts`, written with `editorJotaiStore.set`. Panels read it with `useAtomValue` and check that `state.elementId === app.state.editingTextElement?.id`. LayerUI's memo (LayerUI.tsx:760) would otherwise never re-render on caret moves.
+
+**Panel.**
+- A new `components/TextStyleToggles.tsx`: four buttons with `aria-pressed="true" | "false" | "mixed"` and an `.is-mixed` class. `RadioSelection` has no mixed state.
+- Render it through the PanelComponent of `toggleTextBold` (`renderAction("toggleTextBold")`) inside `predicates.text` in `SelectedShapeActions` (Actions.tsx:190-196), `CombinedTextProperties` (487-490) and `MobileShapeActions` (~840).
+- Wrap the callbacks in `withCaretPositionPreservation`.
+- Disable the toggles when `state.rtl` is set, with the tooltip `labels.textStyleRtlUnsupported`.
+- It stays inside `.properties-content` and the shape-actions menu, so blur protection (textWysiwyg.tsx:1262-1278, 1373-1392) already applies.
+
+**Highlight picker (Tier 2).** Add `"textHighlight"` to:
+- `ColorPickerType` (colorPickerUtils.ts:104)
+- `AppState['openPopup']` (types.ts:493)
+- `isColorPickerPopup` (ColorPicker.tsx:259)
+
+Use fixed `topPicks` with no `customizableTopPicks`, so `colorTopPicks` and the appState snapshots don't change. Add a `mixed` prop to ColorPicker that draws a "mixed" swatch, because `null` currently draws the transparent slash.
+
+**Shortcuts.**
+- In the editor (`editable.onkeydown`, 948, next to the font-size branches at 985-988): `else if (actionToggleTextBold.keyTest(event)) { event.preventDefault(); app.actionManager.executeAction(actionToggleTextBold, "keyboard"); }`. Do the same for I and U, and for Cmd+Shift+X (strikethrough, editor only). `preventDefault` is mandatory: contentEditable has native bold, and browsers bind Ctrl+B/I/U.
+- `keyTest` is `event[KEYS.CTRL_OR_CMD] && !event.shiftKey && !event.altKey && matchKey(event, KEYS.B) && hasStylableTextTarget(appState, elements)`.
+- Add `U: "u"` to `KEYS` and B/I/U to `KeyCodeMap` (common/keys.ts:31).
+- On the canvas, the keyTests require a selected text or label. There is no canvas strikethrough shortcut, because `actionCut` (actionClipboard.tsx:127) ignores Shift and `manager.tsx:116` cancels when two actions match.
+- Guard the eyedropper (App.tsx:5613) with `!event[KEYS.CTRL_OR_CMD]`.
+- Docs: `actions/shortcuts.ts`, plus `<Shortcut>` rows in HelpDialog.tsx (~516).
+
+**i18n** (`locales/en.json` labels): `textBold`, `textItalic`, `textUnderline`, `textStrikethrough`, `textHighlight`, `mixedValue`, `textStyleRtlUnsupported`. Never reuse `labels.bold` (the stroke width) or `labels.textColor` (sticky ink).
+
+**Icons:** tabler-style bold, italic, underline, strikethrough and highlight icons in `icons.tsx` via `createIcon(<g strokeWidth="1.25">…</g>, modifiedTablerIconProps)`.
+
+---
+
+## 11. Tier 3: per-range font size
+
+- **Storage** is a relative `fontScale`, so corner resize (resizeElements.ts:299, ~352, ~1536), the sticky auto-fit (stickyNote.ts:711), the element-level size picker and history all scale ranges for free. The effective size is `element.fontSize × fontScale`. The UI shows `(getBaseFontSize(el) ?? el.fontSize) × fontScale`, so a sticky label's ranges are picked against the user's ceiling.
+- **Setting a size.** In `changeFontSize` (actionProperties.tsx:299), editing with a non-collapsed selection → `session.applyStylePatch({ fontScale: clamp(picked / base, 0.25, 4) })`, with null when the result is 1. The increase/decrease shortcuts step the range's effective size to the next or previous preset. A collapsed caret, or not editing, keeps today's behaviour.
+- **Display.** `getValueState(fontScale)`. Mixed shows no active preset, which is `RadioSelection`'s null behaviour.
+- **Layout** is already in §5.6. Containers grow through `metrics.height` (`computeContainerDimensionForBoundText`). The sticky fit stays monotonic in `element.fontSize`.
+- **Deliberately left single-size, with a comment:**
+  - the arrow-label minimum in `getBoundTextMaxWidth` (textElement.ts:561)
+  - `getStickyNoteMinSize` (stickyNote.ts:505)
+  - `getApproxMinLineHeight`
+  - `detectLineHeight` (it only runs when `lineHeight` is missing, never for our data)
+
+  These are lower bounds; larger runs only grow the box.
+- **Textarea fallback.** It can't show varying line heights. Tier 3 is fully usable with Tier 4.
+
+---
+
+## 12. Tier 4: our own contentEditable (textarea behind a mode)
+
+### 12.1 Surface adapter (step A: refactor, no behaviour change)
+
+`wysiwyg/surfaces/types.ts`:
+```ts
+export interface TextEditorSurface {
+  readonly kind: "textarea" | "rich";
+  readonly el: HTMLElement;                         // focus root, class excalidraw-wysiwyg, data-type=wysiwyg
+  getValue(): string;
+  setValue(text: string, sel?: EditorSelection): void;
+  getSelection(): EditorSelection;
+  setSelection(start: number, end: number, dir?: EditorSelection["direction"]): void;
+  selectAll(): void;
+  focus(opts?: FocusOptions): void;                 // rich: also restores the saved selection
+  contains(node: Node | null): boolean;
+  getContentHeight(): number;                       // textarea: scrollHeight; rich: layout.height
+  applyBaseStyle(style: Partial<CSSStyleDeclaration>): void;
+  render(el: ExcalidrawTextElement, layout: RichTextLayout | null): void; // textarea: no-op
+  destroy(): void;
+}
+export const registerSurface / getTextEditorSurface: (el: Element | null) => TextEditorSurface | null; // WeakMap
+```
+
+`TextareaSurface` wraps today's textarea. These consumers move to it:
+- textWysiwyg.tsx:1315: `instanceof HTMLTextAreaElement` becomes `!!getTextEditorSurface(target.closest(".excalidraw-wysiwyg"))`
+- textWysiwyg.tsx:1329: `target === editable` becomes `surface.contains(target)`
+- App.wheel.ts:31: add `closest(".excalidraw-wysiwyg")`
+- hooks/useTextEditorFocus.ts:10-45 and 96-110, ColorPicker.tsx:187, and FontPickerList.tsx:530, which also switches to `ownerDocument`
+- styles.scss:146: `> textarea` becomes `> .excalidraw-wysiwyg`
+
+The test helpers stay textarea-based.
+
+**Mode.** `wysiwyg/textEditorMode.ts` exports `getTextEditorMode(): "textarea" | "rich"` and `setTextEditorMode()`, also exported from the package.
+- `setupTests.ts` sets `"textarea"`, so all 178 `getTextEditor` and 125 `updateTextEditor` call sites stay green.
+- The rich test files set `"rich"`.
+- The excalidraw-app default flips to `"rich"` only after the parity checklist in §15 passes. `?textEditor=textarea` forces the fallback.
+- Capability check: if `!("onbeforeinput" in div)`, use the textarea.
+- Auto-fallback: more than 3 reconcile repairs, or a thrown handler, in a session switches the *next* session to the textarea. The model is always committed, so nothing is lost.
+
+### 12.2 DOM: a pure projection of the scene element's layout
+
+The editor builds its DOM from `computeTextElementLayout(latest)`, the same engine the canvas uses. Unstyled text gets one run per line.
+
+```html
+<div class="excalidraw-wysiwyg excalidraw-wysiwyg--rich" contenteditable="true" data-type="wysiwyg"
+     role="textbox" aria-multiline="true" spellcheck="true"
+     style="font:<getFontString(el)>; color; white-space:pre; width:Wpx; height:Hpx; transform…">
+  <div class="rt-line" data-start="0" data-end="6" data-hang-end="7" data-hard="0"
+       style="height:Hpx; line-height:Hpx; font-size:Spx; padding-left:<getLineX>px; text-align:left">
+    <span data-start="0" style="line-height:<el.lineHeight>; font-weight:bold">Hello </span>
+    <span data-start="6" class="rt-hang" style="line-height:<el.lineHeight>"> </span>
+  </div>
+  <div class="rt-line" data-start="8" data-end="8" data-hang-end="8" data-hard="1"
+       style="…"><br data-rt-sentinel></div>
+</div>
+```
+
+- The line div is the strut: font-size is `S`, and line-height is `H` px. The browser centres the content area in it, which is the same as `getVerticalOffset(family, S, H)`.
+- Spans use the unitless `lineHeight`, so their boxes, being linear in size, fit inside the strut. The baseline therefore equals the canvas baseline.
+- `padding-left` reproduces the canvas alignment. `white-space: pre` means the browser never wraps.
+- Hard `"\n"` characters are not in the DOM; `data-hard` implies them.
+- Whitespace dropped at a soft break lives in a normal-size `.rt-hang` span. The caret can sit after it, as in a textarea. It gets no highlight or decoration.
+- Spans carry `font-weight`, `font-style`, `font-size: el.fontSize × scale px`, `color`, `background-color` (which paints the content area, like the canvas highlight rect), `text-decoration-line`, `text-decoration-thickness: max(1px, .0625em)` and `text-underline-offset: .12em`.
+- RTL text (`hasRTLChars`) renders one plain span per line with `unicode-bidi: plaintext`, and the toolbar is disabled.
+- `updateWysiwygStyle` keeps placement exactly as it is (`getEditorPlacement`, transform, coordinates, container growth, x/y write-back). For the rich surface it sets the root height to `element.height`, with no ×1.05.
+
+### 12.3 Rendering loop
+
+`beforeinput` → `session.applyEdit` → `commit` → `onChange` → `updateElement`. That function writes the new `text`, width and height through the styled helpers, and `replaceAllElements` fires `scene.onUpdate`. The handler then runs `updateWysiwygStyle()` and `surface.render(latest, computeTextElementLayout(latest))`, and restores the DOM selection from `session.selection`.
+
+Rendering is keyed per line: a line div is replaced only when its signature (`start|end|hangEnd|hard|S|H|x|runs`) changes. After rendering, `observer.takeRecords()` discards our own mutations. Nothing is rendered while composing.
+
+### 12.4 DOM ↔ offset mapping: surfaces/domOffsets.ts
+
+```ts
+export const domToOffset = (root: HTMLElement, node: Node, nodeOffset: number): number;
+export const offsetToDom = (root: HTMLElement, offset: number, affinity: "upstream" | "downstream"): { node: Node; offset: number };
+export const readDomText = (root: HTMLElement): string;
+```
+
+- **domToOffset.** For a Text node inside a `span[data-start]`, the offset is `+span.dataset.start + nodeOffset`. For an element container, sum the text lengths of the children before `nodeOffset`, starting from `line.dataset.start`. The sentinel `<br>` counts as 0. A position on the root at child i is the start of line i, or `text.length` at the end. Unknown nodes clamp to the nearest `.rt-line`.
+- **offsetToDom.** Find the line with `start <= o <= hangEnd`. At a soft-break boundary (`o === line.hangEnd === next.start`), downstream means the next line's start and upstream means this line's end. Otherwise take the span with `start <= o <= start + len`, and the text node within it.
+- **readDomText.** Concatenate the text of each line's spans. Between lines, add `"\n"` if `data-hard="1"`, else nothing. Block nodes the browser inserted on its own count as extra hard lines.
+- **Invariant.** After every render and reconcile, `readDomText(root) === session.text`. On failure: dev throws; production re-renders fully from the model and increments the repair counter.
+
+### 12.5 Input
+
+**`beforeinput`.** When it is cancelable and not composing, always call `preventDefault`, then:
+
+| inputType | model edit |
+|---|---|
+| `insertText`, `insertReplacementText` | `e.data` or `dataTransfer` text/plain, `normalizeText`, then NFC. The range comes from `getTargetRanges()[0]` mapped with `domToOffset` when present, else `session.selection`. |
+| `insertLineBreak`, `insertParagraph` | `"\n"` |
+| `deleteContentBackward/Forward`, `deleteWord*`, `deleteSoftLine*`, `deleteHardLine*`, `deleteByCut` | `getTargetRanges()` when non-empty, because it encodes platform rules. Fallback: the previous or next grapheme (graphemes.ts), a word via `Intl.Segmenter` granularity "word", the layout line start or end, or the previous `"\n"`. |
+| `insertFromPaste`, `insertFromDrop`, `deleteByDrag` | prevented; the paste handler does the work; drag is disabled |
+| `historyUndo`, `historyRedo` | the editor undo stack |
+| `formatBold`, `formatItalic`, `formatUnderline` (iOS menu) | `executeAction(toggle…)` |
+| `insertCompositionText`, `deleteCompositionText` | **not** cancelled |
+| anything else | prevented |
+
+Each edit runs `session.applyEdit(edit)` (inherit or typing style) and pushes undo. Nothing is dispatched as an `input` event; the session commits directly.
+
+**Composition (IME).**
+- `compositionstart`: set `composing = true`, freeze `compositionStyle = typingStyle ?? getInsertStyle(…)`, and remember the line being composed.
+- While composing, there are no renders, no `setSelection` and no session commits. Scene updates only restyle (transform and theme).
+- `compositionend`: reconcile once. Safari may fire `input` after `compositionend`; reconcile is idempotent, so the second diff is empty.
+- A blur during composition also reconciles.
+
+**Reconcile, the safety net.** A `MutationObserver` watches the root for childList, characterData and subtree changes. Foreign mutations (autocorrect, spellcheck, extensions, and Android's non-cancelable `beforeinput`) schedule a microtask, unless composing. The microtask does `diffText(session.text, readDomText(root), domToOffset(selection.focus))`, then `applyEdit` with the frozen or inherited style, then render, then restore the selection. `data-gramm="false"` stops Grammarly.
+
+**Undo.** An editor-local stack of `{text, textStyles, selBefore, selAfter}`, capped at 200.
+- Consecutive `insertText` coalesces when there is no caret jump, under 1 s idle, and no whitespace after a word.
+- A new entry starts on: delete vs insert, paste, a style patch, or `compositionend`.
+- Cmd+Z, Cmd+Shift+Z and Ctrl+Y in keydown, plus `beforeinput` `history*`, restore a snapshot and commit it.
+- App history stays disabled while editing and still captures once on submit.
+
+**Paste, copy and cut.** Always `preventDefault`.
+- Excalidraw clipboard: insert the source elements' `originalText`.
+- `text/plain`: `normalizeText`, NFC, then insert with the insertion style.
+- Copy and cut write `text/plain` of the model slice. Tier 6 adds the private MIME and HTML.
+
+**Selection.**
+- `selectionchange` on `ownerDocument`, filtered by `root.contains`, and ignored while rendering or composing, updates `session.selection` and the atom.
+- `focus()` is `el.focus({preventScroll:true})` followed by `setBaseAndExtent` from the model. A contentEditable does not keep its selection the way a textarea does.
+- Arrows, Home/End, word moves, click, drag and double-click stay native. The lines are normal-flow blocks, so vertical movement works.
+
+### 12.6 Hit-testing: packages/element/src/richText/hitTest.ts (pure, used in both modes)
+
+```ts
+export const getOffsetAtPoint = (layout: RichTextLayout, textAlign: TextAlign, boxWidth: number,
+  x: number, y: number, env?: RenderEnvironment): { offset: number; affinity: "upstream" | "downstream" };
+export const getCaretRect = (layout: RichTextLayout, textAlign: TextAlign, boxWidth: number,
+  offset: number, affinity: "upstream" | "downstream", env?: RenderEnvironment): { x: number; top: number; height: number; baseline: number };
+export const getSelectionRects = (layout, textAlign, boxWidth, start: number, end: number, env?) => { x: number; y: number; width: number; height: number }[];
+```
+
+- **Finding the line.** Pick the line whose `[top, top + height)` contains y.
+- **Finding the offset.** Binary-search the grapheme boundaries using prefix widths within each metric segment.
+- **Where it is used.** Click-to-caret (`getCaretIndexFromInitialSceneCoords`, 633, called after un-rotating the click) and `getCaretViewportBounds` (695).
+
+### 12.7 Pointer and CSS
+
+- styles.scss: `.excalidraw-textEditorContainer > .excalidraw-wysiwyg { pointer-events: auto }`, plus `.rt-line` and `.rt-hang` rules.
+- `textPropertiesUpdated` (372): compare the `textStyles` reference too, so `originalContainerCache` updates when sizes change.
+
+---
+
+## 13. Tier 5: lists, and Tier 6: links and paste
+
+**Tier 5, lists.** Markers stay plain text in `originalText`. Unstyled rendering is unchanged, and old clients and search still work.
+- Export a `getListItemMarker`-based helper from listMarker.ts.
+- In the editor (both surfaces), on Enter inside a list item, insert `"\n" + nextMarker(prev)` through `session.applyEdit`, using `renumberListMarker`'s logic. Enter on an empty item removes the marker. Recognize bullets `- ` and `• ` in the editor only.
+- New actions `toggleBulletList` and `toggleNumberedList` add or remove markers on each selected hard line, as per-line `TextEdit`s in descending order. Styles shift automatically.
+- Tab and Shift+Tab already indent by 4 spaces (1030-1120).
+- **No hanging indent in v1.** It needs a per-line wrap width in the wrapper and would change unstyled list rendering (Decision D14).
+
+**Tier 6, links and rich paste.**
+- `link` per range is a paint key. When the range has no explicit `color`, it renders with a link color and an underline.
+- Canvas: Cmd/Ctrl+click on a text element, with the pointer un-rotated into element space, then `getOffsetAtPoint`, then `getStyleAt(offset).link`, then the existing link-open path after `normalizeLink` (common/url.ts:5). Hover shows the URL in a tooltip.
+- SVG: wrap the run's `<tspan>` in `<a href>` inside `<text>`. The whole-element `<a>` (staticSvgScene.ts:136) stays.
+- Editor: a "link" action prompts for a URL over the selection. The value goes through `normalizeLink` and must survive `toValidURL`.
+- Copy writes `application/vnd.excalidraw.richtext+json` = `{text, textStyles: sliceTextStyles}`, plus a `text/html` generated from the ranges (escaped, `<b>`/`<i>`/`<u>`/`<s>`/`<span style>`/`<a>`).
+- Paste prefers the private MIME, then HTML, then plain text. The HTML is parsed, *before* `parseHTMLTree` flattens it (clipboard.ts:213), into `{text, ranges}`: `b`/`strong`, `i`/`em`, `u`, `s`/`del`/`strike`, `a[href]`, and `span[style]` with font-weight ≥ 600, italic, text-decoration, color and background-color. `br` and block elements become `"\n"`. HTML is never stored.
+- Shift+paste strips styles (the TODO at App.clipboard.ts:197).
+
+---
+
+## 14. Commit plan
+
+Each commit must pass `corepack yarn test:typecheck` and `corepack yarn test:update` with **no `.snap` diff** unless the commit says otherwise. Push after each tier.
+
+### Tier 1: foundation plus bold, italic, underline, strikethrough
+1. `feat(element): TextRunStyle types and optional textStyles field`. Types only.
+2. `feat(element): grapheme helpers and pure text-style range ops`. Adds styles.ts, textEdit.ts and graphemes.ts, plus tests and the fuzz test.
+3. `feat(common): getRunFontString`. Adds the function and a test that it equals `getFontString` with no flags.
+4. `refactor(element): optional LineMeasurer seam in text wrapping`. No behaviour change. Adds the parity tests.
+5. `feat(element): styled measurer, line alignment and rich text layout`. Adds layout.ts and tests with a weight-aware custom provider.
+6. `feat(element): route text layout chokepoints through styled helpers`. Covers newElement, textElement, stickyNote (plus the inputs key), resizeElements, actionTextAutoResize and restore refreshDimensions.
+7. `feat(element): draw styled text runs on canvas`. Bold and italic glyphs plus underline and strike; padding; the `mutateElement` cache key; `Fonts.onLoaded` family clear and epoch.
+8. `feat(excalidraw): styled text in SVG export`. Adds richTextSvg.ts and one new snapshot.
+9. `feat(excalidraw): restore and sanitize textStyles`. Also `newTextElement` opts and the `API.createElement` `textStyles` param (tests/helpers/api.ts:342).
+10. `feat(element): remap text styles on list-marker renumbering and assert writers re-key`. Adds the I9 invariant.
+11. `feat(excalidraw): rich text session in the textarea editor`. Covers onChange/onSubmit/updateElement, the oninput diff, indent/outdent edits, paste originalText, `followsScene` adoption, and selection tracking.
+12. `feat(excalidraw): text style toggle actions`. `applyTextStyleAction`, the four toggles and the tri-state helper.
+13. `feat(excalidraw): text style toggles in the properties panel`. Atom, TextStyleToggles, icons, i18n, three layouts.
+14. `feat(excalidraw): Cmd+B/I/U and Cmd+Shift+X formatting shortcuts`. Keys, editor keydown, canvas keyTests, the eyedropper guard, help dialog, shortcuts.ts.
+
+### Tier 2: color and highlight
+1. `feat(element): draw range colors and highlights on canvas and SVG`.
+2. `feat(excalidraw): range text color via the stroke color picker; whole-element color clears range colors`. Includes the paste-styles strip.
+3. `feat(excalidraw): text highlight color picker`. New ColorPicker type, openPopup, the mixed swatch.
+
+### Tier 3: per-range font size
+1. `feat(element): per-line heights and baselines for scaled runs`. Accumulated tops and tests.
+2. `feat(element): canvas padding from max run size`.
+3. `feat(excalidraw): range font size from the size picker and shortcuts`. Includes the display/mixed state and `FONT_PREVIEW_TEXT_KEYS`.
+
+### Tier 4: contentEditable editor
+1. `refactor(excalidraw): text editor surface adapter (textarea)`. No behaviour change. Moves external consumers and CSS.
+2. `feat(excalidraw): text editor mode switch`. setupTests pins the textarea.
+3. `feat(element): pure rich text hit-testing`. Also used by the caret functions for styled text.
+4. `feat(excalidraw): rich surface rendering and DOM offset mapping`. Behind the mode.
+5. `feat(excalidraw): beforeinput editing pipeline for the rich surface`.
+6. `feat(excalidraw): IME composition and DOM reconcile safety net`.
+7. `feat(excalidraw): editor undo stack`.
+8. `feat(excalidraw): plain-text paste, copy and cut in the rich surface`.
+9. `feat(excalidraw): rich surface pointer/wheel integration and auto-fallback`.
+10. `feat(excalidraw-app): enable the rich text editor by default`. Only after the §15 checklist.
+
+### Tier 5: lists
+1. `feat(excalidraw): continue and end list items on Enter`.
+2. `feat(excalidraw): toggle bullet and numbered lists`.
+
+### Tier 6: links and paste
+1. `feat(element): per-range links in layout, canvas and SVG`.
+2. `feat(excalidraw): link action and Cmd-click to open`.
+3. `feat(excalidraw): rich copy (private MIME and HTML) and HTML paste to ranges`.
+
+---
+
+## 15. Test plan
+
+**Gate, every tier.** `corepack yarn test:update` must leave no `.snap` change except the new styled snapshots. The files that would show churn are history.test.tsx.snap, restore.test.ts.snap, transform.test.ts.snap, and export.test.ts.snap / export.test.tsx.snap. Also assert `"textStyles" in el === false` for elements created, restored, edited and undone without styling.
+
+**Width tests need a custom provider.** In vitest, width is chars × 10 whatever the font (textMeasurements.ts:169). Every width test installs `setCustomTextMetricsProvider({ getLineWidth: (t, f) => t.length * 10 * (/bold/.test(f) ? 1.5 : 1) * (parseFloat(/(\d+(\.\d+)?)px/.exec(f)![1]) / 20) })`. Otherwise bold tests pass vacuously.
+
+**Tier 1**
+- `richText/styles.test.ts`:
+  - A seeded fuzz of 10,000 random `applyTextEdit` / `setRangeStyle` / `normalize` sequences over text containing ZWJ emoji, combining marks, CJK and `\n`. Each result is checked against a per-character style array, and canonical form I3 is asserted. Normalize must be idempotent and return the same reference on a no-op.
+  - Inheritance cases: insert at a range's start, middle and end; after `\n`; replacement; link not extended.
+- `textEdit.test.ts`: `applyEditToText(prev, diffText(prev, next, hint)) === next` for random edits and random (including wrong) hints. With the correct caret the true edit is recovered.
+- `textWrapping.test.ts`:
+  - The existing cases are unchanged.
+  - A measurer that delegates to the plain functions deep-equals the old output.
+  - `"aaa bbb ccc"` with `bbb` bold wraps earlier than unbolded.
+  - `alignWrappedText` round-trips `getWrappedTextLines` on random NFC text and widths (soft breaks with dropped spaces, trimmed trailing spaces, `wrapWord` splits, empty lines, indented hard lines) and returns null on corrupted text.
+- `layout.test.ts`: a color- or underline-only element gives width and height `===` `measureText`'s; center and right x; an empty line measures `" "`.
+- Render (vitest-canvas-mock):
+  - The unstyled assertion `fillText("hello", 0, y)` still holds (hostAbstraction.test.tsx:414, stickyNotes.test.tsx:1172).
+  - A styled element produces per-run `fillText` with a `bold` font string at the expected x, and a `fillRect` for the underline.
+  - `scene.mutateElement(text, {textStyles})` removes the bitmap cache entry.
+- SVG: one new snapshot with tspans and rects.
+- Restore: garbage input (a string, NaN, start > end, out of range, an object color, unknown keys) is sanitized; an unstyled element gets no key; `deleteInvisibleElements` clears the styles.
+- Invariant I9: `newElementWith(styled, {originalText: "x" + text})` throws in the test env. The listMarker `"9. foo"` → `"10. foo"` duplicate shifts the ranges by 1.
+- Editor (textarea, existing harness):
+  - `setSelectionRange(2, 5)` plus Cmd+B, then submit, gives `[2,5)` bold.
+  - Typing at 5 extends the bold; typing at 1 does not.
+  - A collapsed Cmd+B then typing `xy` makes only `xy` bold; moving the caret clears it.
+  - Tab indent shifts a line-2 range by 4.
+  - Paste of Excalidraw elements inserts `originalText`.
+  - Type, bold, type, submit is one history entry, and undo restores both text and styles.
+- Actions and UI:
+  - Canvas Cmd+B on a selected text bolds `[0, len)` with IMMEDIATELY; undo restores the old state.
+  - Two texts, one bold, show `aria-pressed="mixed"`.
+  - Bolding a bound label grows its container.
+  - Bolding a sticky label refits the note.
+  - Cmd+I with nothing selected still opens the eyedropper, and with text selected it does not.
+
+**Tier 2**
+- Range color via the stroke picker while editing; whole-element color strips range colors.
+- Highlight rect geometry equals the content area.
+- Dark mode filters run and highlight colors (canvas and SVG).
+
+**Tier 3**
+- A `fontScale` 2 run doubles only its line's height. The baseline equals `getVerticalOffset(family, 2·fs, 2·fs·L)`.
+- A 0.5 scale doesn't shrink the line (the strut).
+- Corner resize keeps the ratios.
+- The sticky fit shrinks proportionally.
+- A label container grows.
+- The picker shows the mixed state.
+
+**Tier 4** (jsdom, mode `"rich"`, own files)
+- `domToOffset`/`offsetToDom` round-trip every offset of a soft-wrapped multi-line layout, including hang spans and empty-line sentinels.
+- Dispatching `new InputEvent("beforeinput", {inputType, data, cancelable: true})` for each type updates the model, and the DOM text equals the model text. (Check that jsdom 22 exposes `inputType`; add a test shim if not.) `getTargetRanges` is stubbed.
+- Composition: `compositionstart`, then text nodes mutated by hand, then `compositionend` gives exactly one edit, with no render in between.
+- A foreign text-node mutation is reconciled.
+- A forced desync triggers a repair, and after 3 the next session falls back to the textarea.
+- Undo coalescing.
+- Surface adapter: `useTextEditorFocus` save/restore works on both surfaces.
+
+**Tier 4 manual parity checklist** (Playwright screenshots plus by hand, recorded in the PR). This is also the **Lexical gate** (§16).
+- Browsers: macOS Chrome, Safari and Firefox; iOS Safari; Android Chrome with Gboard.
+- Input: typing, backspace across styles, Japanese, Pinyin and Korean IME, autocorrect, spellcheck replace, dictation, paste, undo/redo.
+- Views: zoom at 10%, 100% and 1000%; rotated text; all three alignments; sticky notes; arrow labels; dark mode.
+- Pixel overlay of the editor DOM against the canvas render of the same element: zero line-break differences, and at most about 1px of glyph drift.
+
+**Tiers 5 and 6**
+- Enter continues `1.` → `2.` and ends on an empty item.
+- The toggle-list action shifts the ranges.
+- Link SVG has `<a>` inside `<text>`.
+- Cmd-click on a link run opens it, and plain click does not.
+- HTML paste of `<b>a</b>c<span style="color:red">d</span>` gives the expected ranges.
+- Copy then paste between elements preserves the styles.
+
+---
+
+## 16. When to switch to Lexical
+
+We build our own editor first. Switch Tier 4's *surface only* to Lexical if, **after one time-boxed fix pass of about 2 days**, any of these still happens in the §15 checklist:
+- text is lost or duplicated during IME, autocorrect or Gboard input;
+- the caret jumps in ordinary typing;
+- repair-counter hits happen in normal use;
+- iOS or Android backspace and selection is broken.
+
+What survives a switch: the data model, the range operations, the session, the layout engine, the canvas and SVG renderers, the actions, and all Tier 1-3 work. Lexical would feed edits into `RichTextSession`.
+
+What we lose: Lexical owns its DOM and lets the browser wrap, so editor-vs-canvas wrap agreement becomes best-effort again (D1's risk). The mitigation would be a dev check comparing the DOM line count (`Range.getClientRects`) with the layout's line count.
+
+---
+
+## 17. Decisions log
+
+| # | Decision | Alternatives | Why (plain language) |
+|---|---|---|---|
+| D1 | Styles are a sorted list of `{start, end, ...style}` over `originalText`, stored on the element | HTML or Markdown in the text; a tree of nodes | Plain data is safe to save, diff and validate. `originalText` is already the source of truth; `text` is just a cached layout. |
+| D2 | The field is optional and absent for unstyled text; clearing writes `null` | Always present as `[]` | Old files, snapshots and exports stay byte-identical. The codebase's update helpers ignore `undefined`, so `null` is the only way to clear. |
+| D3 | Named `textStyles` | `styles` | "Copy/paste styles" already exists, and the name would confuse readers. |
+| D4 | Font size per range is a multiplier (`fontScale`), not pixels | Absolute px | Resize, sticky auto-fit and the size picker all scale `fontSize`. A multiplier follows for free; pixels would need fixing in five places. |
+| D5 | Base design is the shared layout engine (D2) | Minimal diff (D1); robustness-first (D3) | One function decides where every character goes, so the canvas, SVG and editor cannot disagree, and you only have to explain one algorithm. |
+| D6 | Existing call sites get drop-in helpers that call the literal old function for unstyled text | Refactor every caller onto a new dispatcher | Proves "no styles = no change" by construction; reviewers see one-line diffs. |
+| D7 | Wrapping reuses `getWrappedTextLines` through an optional measurer | Write a second wrapper | One wrapping algorithm means one set of edge cases. The measurer only changes *how wide* a piece of text is. |
+| D8 | Only bold, italic and size split measurement; color, underline, highlight and link don't | Split at every style change | The browser shapes across color-only spans, so this keeps kerning identical, and a color-only text measures exactly like plain text. |
+| D9 | Line height comes from the largest run on the line, with the base size as a minimum ("strut") | Uniform line height; the sum of runs | This is exactly what CSS does. The math (§5.6) shows the biggest run sets both the top and the bottom, so the editor and the canvas agree. |
+| D10 | Renderers recover offsets by aligning `text` to `originalText`; on failure, draw plain | Re-wrap at render time; store the offsets | Renderers don't have the container. A soft line never starts with a space, so a greedy walk is exact. Failure is visible but harmless. |
+| D11 | Styled text must be NFC; the session normalizes it, and the diff absorbs the change | Track offset maps through normalization (D3); tokenize without NFC (D2) | The wrapper's offsets are only correct for NFC. Normalizing then diffing needs no special code; tokenizing without NFC can break inside a letter. |
+| D12 | RTL-containing text: styles are kept but not shown, and the toolbar is disabled | Bidi reordering per run | Canvas `fillText` per run has no bidi, so a correct implementation is a project of its own. Honest and safe. Uses `hasRTLChars`, not `isRTL` (which only checks the first letter). |
+| D13 | While editing, the session is the single writer, and style actions return `false` (no mid-edit history entry) | Actions write the element with IMMEDIATELY (as font size does) | Avoids history entries holding half-typed text and avoids two writers racing. Type, bold and submit is one undo step. |
+| D14 | Lists stay as plain-text markers; no hanging indent | A list data model with indents | Works with the existing `listMarker.ts`, old clients and search. A hanging indent would change unstyled rendering. |
+| D15 | The Tier 4 editor renders one block per layout line; the browser never wraps | Let the browser wrap with `pre-wrap` (D1); absolutely positioned lines (D3) | The browser and canvas can disagree on a wrap by one word. Normal-flow blocks keep native arrow keys and selection, which absolute positioning breaks. |
+| D16 | Every edit goes through `beforeinput` and the model; IME is left alone until it ends; a MutationObserver reconciles anything else | Let the DOM be the source of truth | A model you can unit-test in jsdom, and a safety net for the mobile keyboards that ignore `preventDefault`. |
+| D17 | Editor mode is a small module (`setTextEditorMode`); tests pin the textarea | `FEATURE_FLAGS` in localStorage | About 300 existing test call sites drive a textarea. A stored flags object without the new key would read `undefined`. |
+| D18 | Highlight and decorations are drawn as rectangles from shared constants | SVG `text-decoration`, canvas built-ins | The canvas has no underline, and SVG viewers place underlines differently. Rectangles make canvas and SVG identical. The editor's CSS is within about 1px. |
+| D19 | Restore fully normalizes styles and keeps unknown keys | Leave raw data alone (D3) | Our own writers already produce canonical data, so this only fixes foreign or garbage data. Unknown keys follow the restore.ts:303 forward-compatibility rule. |
+| D20 | No content hash ties styles to their text | D3's `textKey` | There are no foreign writers in this fork. Clamping, the alignment fallback and the I9 test-time assert catch our own bugs with less to explain. |
+| D21 | `getRunFontString` is new; `getFontString` is untouched | Add weight/style to `getFontString` and fix `parseFloat` | `measureText` parses the size with `parseFloat(font)`, so changing the shared builder risks NaN heights everywhere. |
+
+---
+
+## 18. Things that will bite
+
+- **Stale bitmap.** A style-only `mutateElement` won't redraw without the new cache condition (mutateElement.ts:136).
+- **Stale `editingTextElement`.** It is only refreshed by `syncActionResult` (App.tsx:3200). Always read `app.scene.getElement(id)` or the session.
+- **`getFormValue`'s `if (!ret)`** (actionProperties.tsx:254) drops `false`. Never use it for toggles.
+- **Restore's generic** forces the `textStyles` key into `extra`. Forget the `delete` and restore.test.ts.snap churns.
+- **`charWidth`** is keyed by FontString and `charCodeAt(0)`. `Fonts.onLoaded` cleared only the base font; without `clearCacheForFamily`, bold runs keep fallback widths after a font loads.
+- **Canvas padding.** The base `fontSize/2` clips bigger runs and italic overhang in the editor but not in exports. That inconsistency is easy to miss.
+- **Shortcut collisions.** Cmd+Shift+X vs `actionCut` (manager.tsx:116 cancels both). Cmd+I falls through to the eyedropper (App.tsx:5613). Browser Ctrl+B/I/U need `preventDefault`.
+- **The ColorPicker `type`** doubles as the `openPopup` key. Reusing `"elementBackground"` for highlight would fight with the background picker.
+- **Blur.** Any toolbar outside `.properties-content` or the shape-actions menu submits the editor on click.
+- **Test blindness.** Widths are chars × 10, and jsdom has no layout. Geometry is verified only through the pure layout and hit-test modules plus the manual checklist.
+- **Collab.** Whole-element last-writer-wins means a concurrent bold and typing on the same element lose one side. This is documented and not fixed.
+- **Synthetic bold and italic.** Every built-in face is regular-only, so appearance varies by browser and SVG viewer. The explicit tspan x limits drift.
+- **Copying and searching.** These use `text` or `originalText` with no styles, which is fine until Tier 6.
+
+---
+
+## 19. Implementation notes
+
+Deviations from this design found while building, with reasons. Newest last.
