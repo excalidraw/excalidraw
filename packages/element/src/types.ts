@@ -292,6 +292,40 @@ export type NonDeleted<TElement extends ExcalidrawElement> = TElement & {
 
 export type NonDeletedExcalidrawElement = NonDeleted<ExcalidrawElement>;
 
+/**
+ * Style of a run of text inside a text element. An absent key means the
+ * element default. Paint keys never affect layout; metric keys do.
+ */
+export type TextRunStyle = Readonly<{
+  /** metric */
+  bold?: true;
+  /** metric */
+  italic?: true;
+  /** paint */
+  underline?: true;
+  /** paint */
+  strikethrough?: true;
+  /** paint, overrides element.strokeColor */
+  color?: string;
+  /** paint, background behind the glyphs */
+  highlight?: string;
+  /** metric, multiplier of element.fontSize, in [0.25, 4], never 1 */
+  fontScale?: number;
+  /** paint, never inherited at its end */
+  link?: string;
+}>;
+
+/** A style over `originalText[start, end)` (UTF-16 offsets, end-exclusive). */
+export type TextStyleRange = TextRunStyle &
+  Readonly<{ start: number; end: number }>;
+
+export type TextStyles = readonly TextStyleRange[];
+
+/** A change to a run style. `null` removes a key. */
+export type TextStylePatch = {
+  -readonly [K in keyof TextRunStyle]?: TextRunStyle[K] | null;
+};
+
 export type ExcalidrawTextElement = _ExcalidrawElementBase &
   Readonly<{
     type: "text";
@@ -306,6 +340,12 @@ export type ExcalidrawTextElement = _ExcalidrawElementBase &
      * the container decides its meaning.
      */
     baseFontSize: number | null;
+    /**
+     * Range styles over `originalText` (UTF-16, end-exclusive), in canonical
+     * form. `undefined`, `null` and `[]` all mean "unstyled". Unstyled text
+     * never has the key; a styled text that loses every range gets `null`.
+     */
+    textStyles?: TextStyles | null;
     text: string;
     textAlign: TextAlign;
     verticalAlign: VerticalAlign;
