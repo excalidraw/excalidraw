@@ -22,6 +22,8 @@ describe("PointerBatcher", () => {
   let sent: PointerBatch[] = [];
   /** when each batch was sent, on the batcher's clock */
   let sentAt: number[] = [];
+  /** whether each batch may be dropped on the way */
+  let volatile: boolean[] = [];
   let batcher: PointerBatcher;
 
   // fake timers also drive the batcher's clock, so timer callbacks see the
@@ -32,10 +34,12 @@ describe("PointerBatcher", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     sent = [];
     sentAt = [];
+    volatile = [];
     batcher = new PointerBatcher(
-      (batch) => {
+      (batch, delivery) => {
         sent.push(batch);
         sentAt.push(1000 + performance.now());
+        volatile.push(delivery.volatile);
       },
       () => 1000 + performance.now(),
     );
@@ -451,6 +455,79 @@ describe("PointerBatcher", () => {
     batcher.push(at(20), "up");
     expect(sent).toHaveLength(3);
     expect(sent[2].pointer.x).toBe(20);
+  });
+
+  describe("tells how a batch may travel", () => {
+    it("a moving pointer's may be dropped on the way", () => {
+      batcher.push(at(0), "up");
+      for (let i = 1; i <= 8; i++) {
+        advance(FRAME_GAPS[(i - 1) % FRAME_GAPS.length]);
+        batcher.push(at(i * 10), "up");
+      }
+
+      expect(sent.length).toBeGreaterThan(3);
+      // the first one says the pointer is there, and what it holds
+      expect(volatile).toEqual([false, ...sent.slice(1).map(() => true)]);
+    });
+
+    it("a button or tool change has to arrive, the movement before it doesn't", () => {
+      batcher.push(at(0), "up");
+      advance(20);
+      batcher.push(at(5), "up");
+      advance(20);
+      batcher.push(at(9), "down");
+      advance(20);
+      batcher.push(at(12), "down");
+      advance(1);
+      batcher.push(at(12, 0, "laser"), "down");
+
+      expect(sent.map(({ pointer, button }) => [pointer.x, button])).toEqual([
+        [0, "up"],
+        [5, "up"],
+        [9, "down"],
+        [12, "down"],
+        [12, "down"],
+      ]);
+      expect(sent[4].pointer.tool).toBe("laser");
+      expect(volatile).toEqual([false, true, false, true, false]);
+    });
+
+    it("the pointer coming to rest has to arrive", () => {
+      batcher.push(at(0), "up");
+      advance(20);
+      batcher.push(at(7), "up");
+      advance(POINTER_STOP_DELAY);
+
+      // the move, then the stop
+      expect(sent.slice(1).map(({ samples }) => samples.length)).toEqual([
+        1, 1,
+      ]);
+      expect(volatile).toEqual([false, true, false]);
+    });
+
+    it("what the host flushes has to arrive: it goes with a scene update", () => {
+      batcher.push(at(0), "up");
+      advance(30);
+      batcher.push(at(5), "up");
+      advance(16);
+      batcher.push(at(9), "up");
+      batcher.flush();
+
+      expect(sent.map(({ pointer }) => pointer.x)).toEqual([0, 5, 9]);
+      expect(volatile).toEqual([false, true, false]);
+    });
+
+    it("what stop() sends has to arrive", () => {
+      batcher.push(at(0), "up");
+      advance(30);
+      batcher.push(at(5), "up");
+      advance(16);
+      batcher.push(at(9), "up");
+      batcher.stop();
+
+      expect(sent.map(({ pointer }) => pointer.x)).toEqual([0, 5, 9]);
+      expect(volatile).toEqual([false, true, false]);
+    });
   });
 });
 

@@ -1088,14 +1088,17 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private pointerBatcher = new PointerBatcher(
-    ({ pointer, button, samples }) => {
+    ({ pointer, button, samples }, { volatile }) => {
       if (this.portal.socket) {
-        this.portal.broadcastMouseLocation({
-          pointer,
-          button,
-          // sent as `[t, x, y]` to keep the messages small
-          samples: samples.map(({ t, x, y }) => [t, x, y]),
-        });
+        this.portal.broadcastMouseLocation(
+          {
+            pointer,
+            button,
+            // sent as `[t, x, y]` to keep the messages small
+            samples: samples.map(({ t, x, y }) => [t, x, y]),
+          },
+          volatile,
+        );
       }
     },
   );

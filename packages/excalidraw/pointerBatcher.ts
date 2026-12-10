@@ -7,6 +7,23 @@ import type { CollaboratorPointer } from "./types";
 /** A pointer update that always carries the path it covers. */
 export type PointerBatch = Required<CollaboratorPointerUpdate>;
 
+/** How a batch may travel. */
+export type PointerBatchDelivery = {
+  /**
+   * Whether the batch may be dropped on the way when the connection is busy
+   * (socket.io's volatile messages, say), as a moving pointer's can be: the
+   * next batch makes up for it.
+   *
+   * False for a batch that has to arrive:
+   * - a button or tool change, and the pointer coming to rest: no batch
+   *   follows to make up for them
+   * - one the host flushed to go with a scene update. A server that drops
+   *   what it can't send at once drops what comes right behind another
+   *   message, which is nearly every pointer sent with a scene update.
+   */
+  volatile: boolean;
+};
+
 /**
  * How often a collaborator's changes are sent, in ms: their moving pointer,
  * and the scene changes they make while dragging or drawing. Both go at the
@@ -78,6 +95,9 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  *   update, so the pointer that made the change arrives with it. While scene
  *   updates keep coming, batches wait for them instead of leaving on their
  *   own
+ * - `send` is also told whether a batch may be dropped on the way
+ *   (`volatile`): plain movement may, the batches above that carry more than
+ *   that have to arrive
  *
  * Call `stop()` when the tab gets hidden and `reset()` when leaving the room.
  */
@@ -101,12 +121,15 @@ export class PointerBatcher {
   private stopped = true;
 
   /**
-   * @param send called with each batch to broadcast
+   * @param send called with each batch to broadcast, and how it may travel
    * @param now clock the samples are stamped with, in ms. It only has to be
    * monotonic: receivers never compare it to their own clock directly.
    */
   constructor(
-    private readonly send: (batch: PointerBatch) => void,
+    private readonly send: (
+      batch: PointerBatch,
+      delivery: PointerBatchDelivery,
+    ) => void,
     private readonly now: () => number = () => performance.now(),
   ) {}
 
@@ -128,7 +151,7 @@ export class PointerBatcher {
 
     if (stateChanged && this.samples.length) {
       // samples in one batch share a button, tool and look
-      this.sendBatch();
+      this.sendMovement();
     }
 
     const last = this.samples[this.samples.length - 1] ?? this.lastSent?.sample;
@@ -168,16 +191,19 @@ export class PointerBatcher {
     const sinceFlush = now - this.lastFlushTime;
     const hostPaced =
       now - this.lastHostFlushTime < COLLAB_UPDATE_INTERVAL + UPDATE_LATE;
-    if (
-      stateChanged ||
-      (!hostPaced && sinceFlush >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY)
+    if (stateChanged) {
+      // nothing follows to say the button or tool changed, if this is lost
+      this.sendBatch({ volatile: false });
+    } else if (
+      !hostPaced &&
+      sinceFlush >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY
     ) {
-      this.sendBatch();
+      this.sendMovement();
     } else if (this.timer === null) {
       // in case nothing ends it: the pointer slowed down or stopped, or the
       // host sent its last update
       this.timer = setTimeout(
-        this.sendBatch,
+        this.sendMovement,
         Math.max(0, COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceFlush),
       );
     }
@@ -190,10 +216,17 @@ export class PointerBatcher {
    */
   flush = () => {
     this.lastHostFlushTime = Math.round(this.now());
-    this.sendBatch();
+    // has to arrive like the scene update does, or the cursor isn't on what
+    // it moves
+    this.sendBatch({ volatile: false });
   };
 
-  private sendBatch = () => {
+  /** Sends a batch of plain movement: the next one makes up for it if lost. */
+  private sendMovement = () => {
+    this.sendBatch({ volatile: true });
+  };
+
+  private sendBatch(delivery: PointerBatchDelivery) {
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -204,17 +237,20 @@ export class PointerBatcher {
     }
 
     const last = samples[samples.length - 1];
-    this.send({
-      pointer: { ...pointer, x: last.x, y: last.y },
-      button: this.button,
-      samples,
-    });
+    this.send(
+      {
+        pointer: { ...pointer, x: last.x, y: last.y },
+        button: this.button,
+        samples,
+      },
+      delivery,
+    );
 
     this.lastSent = { sample: last, button: this.button, tool: pointer.tool };
     this.samples = [];
     this.pointer = null;
     this.lastFlushTime = Math.round(this.now());
-  };
+  }
 
   /**
    * Sends everything now and marks the pointer as stopped, for when timers
@@ -224,8 +260,9 @@ export class PointerBatcher {
   stop() {
     this.clearStopTimer();
     this.markStopped();
-    // nothing to mark (already stopped): still send what's pending
-    this.sendBatch();
+    // nothing to mark (already stopped): still send what's pending. Nothing
+    // may follow for a while.
+    this.sendBatch({ volatile: false });
   }
 
   private clearStopTimer() {
@@ -265,7 +302,8 @@ export class PointerBatcher {
       x: last.x,
       y: last.y,
     });
-    this.sendBatch();
+    // where the cursor rests: nothing follows to put it there
+    this.sendBatch({ volatile: false });
   }
 
   /** Drops what wasn't sent yet and forgets the pointer, without sending. */
