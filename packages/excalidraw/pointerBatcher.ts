@@ -31,7 +31,15 @@ export type PointerBatchDelivery = {
  * scene updates through `throttleCollabUpdate()`, and flush the
  * `PointerBatcher` when they send one.
  */
-export const COLLAB_UPDATE_INTERVAL = 33;
+// TEST ONLY, not for merging: 24 updates a second instead of 30
+export const COLLAB_UPDATE_INTERVAL = 1000 / 24;
+/**
+ * TEST ONLY: the longest two updates are apart on a 60 Hz screen. What an
+ * update carries changes once a frame, so 24 a second means two and three
+ * frames apart in turn.
+ */
+export const MAX_UPDATE_GAP =
+  Math.ceil((COLLAB_UPDATE_INTERVAL * 60) / 1000) * (1000 / 60);
 /**
  * An update is due this much short of the interval. What it carries changes
  * once a frame, give or take (the pointer moves, a dragged shape follows),
@@ -45,6 +53,16 @@ const UPDATE_EARLY = 4;
  * before it's sent as it is: half a frame.
  */
 const UPDATE_LATE = 8;
+/**
+ * TEST ONLY: when the update after the one sent at `time` is due. Updates
+ * keep to a schedule instead of counting from the last one sent, so the pace
+ * holds on average where they can only leave on a frame. A new schedule
+ * starts when this one wasn't kept: after a pause, or an update sent early.
+ */
+const nextDue = (due: number, time: number) =>
+  time < due - UPDATE_EARLY - 1 || time > due + COLLAB_UPDATE_INTERVAL
+    ? time + COLLAB_UPDATE_INTERVAL
+    : due + COLLAB_UPDATE_INTERVAL;
 /**
  * No pointer move for this long means the pointer stopped. Telling
  * receivers right away lets them stop the cursor instead of predicting
@@ -111,7 +129,8 @@ export class PointerBatcher {
     button: string;
     tool: string;
   } | null = null;
-  private lastFlushTime = -Infinity;
+  /** when the next batch is due */
+  private due = -Infinity;
   /** when the host last called `flush()` */
   private lastHostFlushTime = -Infinity;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -188,23 +207,22 @@ export class PointerBatcher {
     // A batch ends on the sample closest to the interval, and leaves with it.
     // Not while the host keeps flushing though: the scene change this sample
     // makes isn't ready yet, and the batch waits to leave with it.
-    const sinceFlush = now - this.lastFlushTime;
     const hostPaced =
-      now - this.lastHostFlushTime < COLLAB_UPDATE_INTERVAL + UPDATE_LATE;
+      now - this.lastHostFlushTime < MAX_UPDATE_GAP + UPDATE_LATE;
     if (stateChanged) {
       // nothing follows to say the button or tool changed, if this is lost
       this.sendBatch({ volatile: false });
-    } else if (
-      !hostPaced &&
-      sinceFlush >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY
-    ) {
+    } else if (!hostPaced && now >= this.due - UPDATE_EARLY) {
       this.sendMovement();
     } else if (this.timer === null) {
-      // in case nothing ends it: the pointer slowed down or stopped, or the
-      // host sent its last update
+      // in case nothing ends it: the host sent its last update, or the
+      // pointer slowed down or stopped
+      const latest = hostPaced
+        ? this.lastHostFlushTime + MAX_UPDATE_GAP
+        : this.due + MAX_UPDATE_GAP - COLLAB_UPDATE_INTERVAL;
       this.timer = setTimeout(
         this.sendMovement,
-        Math.max(0, COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceFlush),
+        Math.max(0, latest + UPDATE_LATE - now),
       );
     }
   }
@@ -249,7 +267,7 @@ export class PointerBatcher {
     this.lastSent = { sample: last, button: this.button, tool: pointer.tool };
     this.samples = [];
     this.pointer = null;
-    this.lastFlushTime = Math.round(this.now());
+    this.due = nextDue(this.due, Math.round(this.now()));
   }
 
   /**
@@ -318,7 +336,7 @@ export class PointerBatcher {
     this.samples = [];
     this.pointer = null;
     this.lastSent = null;
-    this.lastFlushTime = -Infinity;
+    this.due = -Infinity;
     this.lastHostFlushTime = -Infinity;
   }
 }
@@ -338,7 +356,7 @@ export const throttleCollabUpdate = <Args extends unknown[]>(
   send: (...args: Args) => void,
   now: () => number = () => performance.now(),
 ) => {
-  let lastSendTime = -Infinity;
+  let due = -Infinity;
   let pending: Args | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -353,20 +371,20 @@ export const throttleCollabUpdate = <Args extends unknown[]>(
     if (pending) {
       const args = pending;
       pending = null;
-      lastSendTime = now();
+      due = nextDue(due, now());
       send(...args);
     }
   };
   const throttled = (...args: Args) => {
     pending = args;
-    const sinceSend = now() - lastSendTime;
-    if (sinceSend >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY) {
+    const untilDue = due - now();
+    if (untilDue <= UPDATE_EARLY) {
       flush();
     } else if (timer === null) {
       // in case no call comes to send it
       timer = setTimeout(
         flush,
-        COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceSend,
+        untilDue + MAX_UPDATE_GAP - COLLAB_UPDATE_INTERVAL + UPDATE_LATE,
       );
     }
   };

@@ -1,6 +1,6 @@
 import { clamp } from "@excalidraw/math";
 
-import { COLLAB_UPDATE_INTERVAL } from "./pointerBatcher";
+import { COLLAB_UPDATE_INTERVAL, MAX_UPDATE_GAP } from "./pointerBatcher";
 
 import type { CollaboratorPointer, Collaborator, SocketId } from "./types";
 
@@ -150,7 +150,8 @@ const MIN_LEGACY_REQUIRED_DELAY = 50;
  * A held pointer this little ahead is shown at once: an update, or two
  * that arrive together.
  */
-const HELD_SNAP_TIME = COLLAB_UPDATE_INTERVAL * 2;
+// TEST ONLY: two updates are up to this far apart at 24 a second
+const HELD_SNAP_TIME = MAX_UPDATE_GAP * 2;
 /**
  * Time constant for catching up with a held pointer further ahead (playback
  * was behind it when the button went down).
