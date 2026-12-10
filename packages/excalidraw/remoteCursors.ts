@@ -129,7 +129,9 @@ const MAX_FRAME_GAP = 50;
  * `COLLAB_UPDATE_INTERVAL`, along with the scene changes it makes. Older
  * clients send it every 50 ms, apart from what it moves.
  */
-const SCENE_PACED_INTERVAL = COLLAB_UPDATE_INTERVAL * 1.25;
+// TEST ONLY, not for merging: no sender counts as paced, so a held cursor is
+// played back smoothly behind instead of being shown as it arrives
+const SCENE_PACED_INTERVAL = COLLAB_UPDATE_INTERVAL * 0;
 /**
  * How much each update counts toward the sender's average pace. Single
  * intervals vary by a frame either way, the samples batched together are
