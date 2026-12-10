@@ -30,20 +30,21 @@ import {
   redrawTextBoundingBox,
 } from "@excalidraw/element";
 
-import { wrapText } from "@excalidraw/element";
+import {
+  hasTextStyles,
+  measureTextElement,
+  wrapTextElement,
+} from "@excalidraw/element";
 
 import {
   assertNever,
   CLASSES,
-  getFontString,
   isProdEnv,
   mapFind,
   reduceToCommonValue,
   ROUNDNESS,
   sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
-
-import { measureText } from "@excalidraw/element";
 
 import { LinearElementEditor } from "@excalidraw/element";
 
@@ -379,17 +380,26 @@ export const adjustBoundTextSize = (
   const maxWidth = getBoundTextMaxWidth(container, boundText);
   const maxHeight = getBoundTextMaxHeight(container, boundText);
 
-  const wrappedText = wrapText(
-    boundText.text,
-    getFontString(boundText),
+  // styled labels are wrapped and measured from their source, with their
+  // styles (the helpers are the old single-font calls when unstyled)
+  const { textStyles } = boundText;
+  const source = hasTextStyles(textStyles)
+    ? boundText.originalText
+    : boundText.text;
+
+  const wrappedText = wrapTextElement(
+    boundText,
+    source,
+    textStyles,
     maxWidth,
     renderEnvironment,
   );
 
-  let metrics = measureText(
+  let metrics = measureTextElement(
+    boundText,
     wrappedText,
-    getFontString(boundText),
-    boundText.lineHeight,
+    source,
+    textStyles,
     renderEnvironment,
   );
 
@@ -403,10 +413,11 @@ export const adjustBoundTextSize = (
       ...boundText,
       fontSize: nextFontSize,
     };
-    metrics = measureText(
+    metrics = measureTextElement(
+      _updatedTextElement,
       boundText.text,
-      getFontString(_updatedTextElement),
-      boundText.lineHeight,
+      source,
+      textStyles,
       renderEnvironment,
     );
   }
