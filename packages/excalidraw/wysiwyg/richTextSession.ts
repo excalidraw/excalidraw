@@ -11,6 +11,7 @@ import {
   hasTextStyles,
   isNFC,
   mapOffsetThroughEdit,
+  normalizeStyledText,
   normalizeText,
   setRangeStyle,
 } from "@excalidraw/element";
@@ -320,10 +321,10 @@ export class RichTextSession {
 
   /** Takes the element's text and styles (a change from outside). */
   adoptFromScene(element: ExcalidrawTextElement) {
-    const text = normalizeText(element.originalText);
-    const textStyles = hasTextStyles(element.textStyles)
-      ? element.textStyles
-      : null;
+    // styled text normalized with its styles re-keyed (I4)
+    const { text, textStyles } = hasTextStyles(element.textStyles)
+      ? normalizeStyledText(element.originalText, element.textStyles)
+      : { text: normalizeText(element.originalText), textStyles: null };
     if (text === this.text && textStyles === this.textStyles) {
       return;
     }

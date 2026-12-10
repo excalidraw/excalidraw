@@ -242,6 +242,29 @@ describe("text style toggle actions", () => {
     });
   });
 
+  it("keeps the styles between non-NFC graphemes when normalizing", () => {
+    // "abc" is italic, between two decomposed "é"
+    const text = createText("x");
+    setScene([
+      {
+        ...text,
+        text: "e\u0301abce\u0301",
+        originalText: "e\u0301abce\u0301",
+        textStyles: [{ start: 2, end: 5, italic: true }],
+      },
+    ]);
+
+    API.executeAction(actionToggleTextBold);
+    expect(getElement(text.id)).toMatchObject({
+      originalText: "\u00e9abc\u00e9",
+      textStyles: [
+        { start: 0, end: 1, bold: true },
+        { start: 1, end: 4, bold: true, italic: true },
+        { start: 4, end: 5, bold: true },
+      ],
+    });
+  });
+
   it("never writes the key when a toggle changes nothing", () => {
     const text = createText("hello");
     setScene([]);

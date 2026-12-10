@@ -1,13 +1,11 @@
 import { hasRTLChars } from "@excalidraw/common";
 
 import {
-  applyTextEdit,
-  diffText,
-  getInsertStyle,
   hasTextStyles,
   isNFC,
   isTextElement,
   newElementWith,
+  normalizeStyledTextToNFC,
   redrawTextBoundingBox,
   setRangeStyle,
   textStylesUpdate,
@@ -78,17 +76,12 @@ const getStyledElementUpdate = (
     return { ...textStylesUpdate(next), textChanged: false };
   }
 
-  const nfc = originalText.normalize("NFC");
-  const edit = diffText(originalText, nfc);
-  const textStyles = edit
-    ? applyTextEdit(
-        element.textStyles,
-        originalText,
-        nfc,
-        edit,
-        getInsertStyle(element.textStyles, originalText, edit),
-      )
-    : element.textStyles;
+  // (one grapheme at a time: a single diff would flatten the styles
+  // between the first non-NFC grapheme and the last)
+  const { text: nfc, textStyles } = normalizeStyledTextToNFC(
+    originalText,
+    element.textStyles,
+  );
   return {
     ...textStylesUpdate(setRangeStyle(textStyles, nfc, 0, nfc.length, patch)),
     originalText: nfc,

@@ -44,7 +44,11 @@ import {
 import { getTextWidth } from "@excalidraw/element";
 import { getLineHeightInPx } from "@excalidraw/element";
 import { getLineWidth } from "@excalidraw/element";
-import { normalizeText } from "@excalidraw/element";
+import {
+  hasTextStyles,
+  normalizeStyledText,
+  normalizeText,
+} from "@excalidraw/element";
 import { wrapText } from "@excalidraw/element";
 import { getWrappedTextLines } from "@excalidraw/element";
 import {
@@ -645,7 +649,13 @@ export const textWysiwyg = ({
     overflowWrap: "break-word",
     boxSizing: "content-box",
   });
-  editable.value = element.originalText;
+  // styled text is edited in normalized form (line breaks, tabs, NFC: I4),
+  // with its styles re-keyed to it: the offsets of a restored or host-given
+  // element may be over text that isn't
+  const initialStyledText = hasTextStyles(element.textStyles)
+    ? normalizeStyledText(element.originalText, element.textStyles)
+    : null;
+  editable.value = initialStyledText?.text ?? element.originalText;
 
   const readSelection = (): EditorSelection => ({
     start: editable.selectionStart,
@@ -657,7 +667,9 @@ export const textWysiwyg = ({
   const session = new RichTextSession({
     elementId: element.id,
     text: editable.value,
-    textStyles: element.textStyles,
+    textStyles: initialStyledText
+      ? initialStyledText.textStyles
+      : element.textStyles,
     commit: (text, textStyles) => {
       // the text is the user's draft from now on (see the scene update
       // handler below)
@@ -1539,7 +1551,8 @@ export const textWysiwyg = ({
     if (followsScene && isTextElement(latestElement)) {
       // the text and its styles
       session.adoptFromScene(latestElement);
-      const nextValue = normalizeText(latestElement.originalText);
+      // (normalized, as the session took it)
+      const nextValue = session.text;
       if (nextValue !== editable.value) {
         const { selectionStart, selectionEnd } = editable;
         editable.value = nextValue;

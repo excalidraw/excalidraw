@@ -171,6 +171,53 @@ describe("restoring text elements with textStyles", () => {
     expect(restoreText(element).textStyles).toEqual(element.textStyles);
   });
 
+  it("normalizes styled text (I4), keeping the styles on their characters", () => {
+    /** stored as given, as a foreign file or a host could */
+    const raw = (text: string, textStyles: TextStyles) => ({
+      ...API.createElement({ type: "text", text: "x" }),
+      text,
+      originalText: text,
+      textStyles,
+    });
+
+    // "cd" is bold
+    expect(
+      restoreText(raw("ab\r\ncd", [{ start: 4, end: 6, bold: true }])),
+    ).toMatchObject({
+      text: "ab\ncd",
+      originalText: "ab\ncd",
+      textStyles: [{ start: 3, end: 5, bold: true }],
+    });
+    // "bc" is bold
+    expect(
+      restoreText(raw("a\tbc", [{ start: 2, end: 4, bold: true }])),
+    ).toMatchObject({
+      text: "a        bc",
+      originalText: "a        bc",
+      textStyles: [{ start: 9, end: 11, bold: true }],
+    });
+    // "abc" is italic, between two decomposed "é"
+    const decomposed = "e\u0301abce\u0301";
+    expect(
+      restoreText(raw(decomposed, [{ start: 2, end: 5, italic: true }])),
+    ).toMatchObject({
+      text: "\u00e9abc\u00e9",
+      originalText: "\u00e9abc\u00e9",
+      textStyles: [{ start: 1, end: 4, italic: true }],
+    });
+  });
+
+  it("leaves unstyled text as it is", () => {
+    const restored = restoreText({
+      ...API.createElement({ type: "text", text: "x" }),
+      text: "a\tb\r\ne\u0301",
+      originalText: "a\tb\r\ne\u0301",
+    });
+    expect(restored.originalText).toBe("a\tb\r\ne\u0301");
+    expect(restored.text).toBe("a\tb\r\ne\u0301");
+    expect("textStyles" in restored).toBe(false);
+  });
+
   it("clears the styles of text deleteInvisibleElements deletes", () => {
     const element = {
       ...API.createElement({ type: "text", text: "abc" }),

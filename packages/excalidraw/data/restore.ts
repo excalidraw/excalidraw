@@ -82,6 +82,8 @@ import {
 
 import {
   hasTextStyles,
+  normalizeStyledText,
+  normalizeText,
   normalizeTextStyles,
   refreshTextDimensions,
 } from "@excalidraw/element";
@@ -630,15 +632,25 @@ export const restoreElement = (
       const lineHeight =
         element.lineHeight ||
         restoreLineHeight({ ...element, fontSize, fontFamily, text });
-      const originalText = element.originalText || text;
-      const textStyles = restoreTextStyles(
+      const rawOriginalText = element.originalText || text;
+      const restoredTextStyles = restoreTextStyles(
         (element as { textStyles?: unknown }).textStyles,
-        originalText,
+        rawOriginalText,
       );
+      // styled text is kept in the form the editor and the wrapper work in
+      // (line breaks, tabs, NFC: I4), its styles re-keyed one replacement
+      // at a time; unstyled text is left as it is
+      const styledText = restoredTextStyles
+        ? normalizeStyledText(rawOriginalText, restoredTextStyles)
+        : null;
+      const originalText = styledText?.text ?? rawOriginalText;
+      const textStyles = styledText
+        ? styledText.textStyles ?? undefined
+        : restoredTextStyles;
       element = restoreElementWithProperties(element, {
         fontSize,
         fontFamily,
-        text,
+        text: styledText ? normalizeText(text).normalize("NFC") : text,
         textAlign: element.textAlign || DEFAULT_TEXT_ALIGN,
         verticalAlign: element.verticalAlign || DEFAULT_VERTICAL_ALIGN,
         containerId: element.containerId ?? null,

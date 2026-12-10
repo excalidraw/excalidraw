@@ -200,6 +200,15 @@ describe("RichTextSession", () => {
     expect(session.text).toBe("abcd");
     expect(session.textStyles).toEqual(styles);
     expect(session.styled).toBe(true);
+
+    // a text that isn't normalized: its styles re-keyed with it ("cd")
+    session.adoptFromScene({
+      ...API.createElement({ type: "text", text: "x" }),
+      originalText: "a\tb\r\ncd",
+      textStyles: [{ start: 5, end: 7, bold: true }],
+    } as ExcalidrawTextElement);
+    expect(session.text).toBe("a        b\ncd");
+    expect(session.textStyles).toEqual([{ start: 11, end: 13, bold: true }]);
   });
 });
 
@@ -459,6 +468,39 @@ describe("rich text session in the text editor", () => {
       width: 8 * 10 + 5 * 15,
     });
   });
+
+  it.each([
+    // [stored text, its styled part, edited text, its styled part]
+    // (an X typed after the styled part's last character extends it)
+    ["ab\r\ncd", 4, 6, "ab\ncdX", [3, 6]],
+    ["a\tbc", 2, 4, "a        bcX", [9, 12]],
+    ["e\u0301abce\u0301", 2, 5, "\u00e9abc\u00e9X", [1, 4]],
+  ] as const)(
+    "re-keys the styles of text that isn't normalized (%j) when editing",
+    async (stored, start, end, edited, [nextStart, nextEnd]) => {
+      // as a host could give it: not through restore
+      const element = {
+        ...API.createElement({ type: "text", text: "x", fontSize, fontFamily }),
+        text: stored,
+        originalText: stored,
+        textStyles: [{ start, end, italic: true }],
+      } as NonDeleted<ExcalidrawTextElement>;
+      API.updateScene({
+        elements: [element],
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+      API.setSelectedElements([element]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+
+      typeAt(editor, editor.value.length, "X");
+      Keyboard.exitTextEditor(editor);
+      expect(getElement(element.id)).toMatchObject({
+        originalText: edited,
+        textStyles: [{ start: nextStart, end: nextEnd, italic: true }],
+      });
+    },
+  );
 
   it("never writes the key for text edited without styles", async () => {
     const { element, editor } = await edit("abc");
