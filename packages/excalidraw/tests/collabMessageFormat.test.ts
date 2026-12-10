@@ -824,6 +824,45 @@ describe("messages sent from one task", () => {
 
     expect(send.mock.calls).toEqual([[["for the next room"], false]]);
   });
+
+  it("leave at once when they can't wait for the task to end", async () => {
+    const send = vi.fn(() => "sent");
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("a pointer", true);
+    outbox.push("an element");
+
+    expect(outbox.flush()).toBe("sent");
+    expect(send.mock.calls).toEqual([[["a pointer", "an element"], false]]);
+
+    // and not once more when the task ends
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("have nothing to send at once when none waits", () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    expect(outbox.flush()).toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("pushed after the ones sent at once leave in a frame of their own", async () => {
+    const send = vi.fn();
+    const outbox = new MessageOutbox<string>(send);
+
+    outbox.push("before");
+    outbox.flush();
+    await outbox.push("after", true);
+    await outbox.push("in the next task");
+
+    expect(send.mock.calls).toEqual([
+      [["before"], false],
+      [["after"], true],
+      [["in the next task"], false],
+    ]);
+  });
 });
 
 describe("what changes make of the elements here", () => {

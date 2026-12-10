@@ -121,7 +121,8 @@ export const decodeMessages = (
  */
 export class MessageOutbox<T> {
   private messages: { message: T; volatile: boolean }[] = [];
-  private sent: Promise<unknown> = Promise.resolve();
+  /** the frame the messages leave in, once the task ends */
+  private sent: Promise<unknown> | null = null;
   /** which room the messages are for: `clear` starts the next one */
   private room = 0;
 
@@ -137,32 +138,49 @@ export class MessageOutbox<T> {
   /** Resolves with what `send` returned for the frame the message left in. */
   push(message: T, volatile: boolean = false) {
     this.messages.push({ message, volatile });
-    if (this.messages.length === 1) {
+    if (!this.sent) {
       const { room } = this;
-      this.sent = Promise.resolve().then(() => {
+      const sent = Promise.resolve().then(() => {
         // the room was left meanwhile, and the outbox emptied with it: what
         // is in it now is for the next room, and leaves in its own turn
         if (room !== this.room) {
           return;
         }
-        const messages = this.messages;
-        this.messages = [];
-        if (!messages.length) {
-          return;
-        }
-        return this.send(
-          messages.map(({ message }) => message),
-          messages.every((queued) => queued.volatile),
-        );
+        this.sent = null;
+        return this.sendWaiting();
       });
+      this.sent = sent;
     }
     return this.sent;
+  }
+
+  /**
+   * Sends what waits now, not once the task ends: it has to leave before
+   * something the task still does, as leaving the room. Returns what `send`
+   * returned: the promises `push` gave for these messages resolve with
+   * nothing.
+   */
+  flush() {
+    return this.sendWaiting();
   }
 
   /** Drops what didn't leave yet: the room it was for is left. */
   clear() {
     this.messages = [];
+    this.sent = null;
     this.room++;
+  }
+
+  private sendWaiting() {
+    const messages = this.messages;
+    this.messages = [];
+    if (!messages.length) {
+      return;
+    }
+    return this.send(
+      messages.map(({ message }) => message),
+      messages.every((queued) => queued.volatile),
+    );
   }
 }
 
