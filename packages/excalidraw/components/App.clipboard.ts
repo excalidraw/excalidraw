@@ -22,9 +22,11 @@ import {
   makeNextSelectedElementIds,
   maybeParseEmbedSrc,
   measureText,
+  measureTextElement,
   newElementWith,
   newTextElement,
   normalizeText,
+  sliceTextStyles,
   wrapText,
 } from "@excalidraw/element";
 
@@ -721,13 +723,22 @@ export class AppClipboard {
     const anchorRatios = getTextAnchorRatios(element);
     const anchorX = element.x + element.width * anchorRatios.x;
     let currentY = element.y;
-    return lines.map(({ originalText, text }) => {
-      const { width, height } = measureText(
-        text,
-        fontString,
-        lineHeight,
-        this.app.renderEnvironment,
+    return lines.map(({ originalText, text, start }) => {
+      // a styled text's lines keep their part of its styles
+      const textStyles = sliceTextStyles(
+        element.textStyles,
+        start,
+        start + originalText.length,
       );
+      const { width, height } = textStyles
+        ? measureTextElement(
+            element,
+            text,
+            originalText,
+            textStyles,
+            this.app.renderEnvironment,
+          )
+        : measureText(text, fontString, lineHeight, this.app.renderEnvironment);
       // moved down by the gaps, a line may've left the frame: each is in
       // the one at its center, as a pasted text is
       const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({
@@ -756,6 +767,7 @@ export class AppClipboard {
         groupIds: element.groupIds,
         frameId: topLayerFrame ? topLayerFrame.id : null,
         locked: element.locked,
+        textStyles,
         renderEnvironment: this.app.renderEnvironment,
       });
       currentY += height + lineGap;
@@ -849,14 +861,24 @@ const getTextLines = (element: ExcalidrawTextElement) => {
     text.replace(/\s/g, "").normalize("NFC").length;
   const rows = element.text.split("\n");
   let rowIndex = 0;
+  // where the line starts in `originalText`
+  let start = 0;
   return element.originalText.split("\n").flatMap((line) => {
+    const lineStart = start;
+    start += line.length + 1;
     const length = getLength(line);
     let text = rows[rowIndex++] ?? "";
     while (rowIndex < rows.length && getLength(text) < length) {
       text += `\n${rows[rowIndex++]}`;
     }
     return length
-      ? [{ originalText: line.trimEnd(), text: text.trimEnd() }]
+      ? [
+          {
+            originalText: line.trimEnd(),
+            text: text.trimEnd(),
+            start: lineStart,
+          },
+        ]
       : [];
   });
 };

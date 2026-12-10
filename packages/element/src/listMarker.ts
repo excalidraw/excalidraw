@@ -1,13 +1,24 @@
 import { arrayToMap } from "@excalidraw/common";
 
 import { refreshTextDimensions } from "./newElement";
+import {
+  applyTextEdit,
+  getInsertStyle,
+  hasTextStyles,
+  textStylesUpdate,
+} from "./richText/styles";
+import { diffText } from "./richText/textEdit";
 import { redrawTextBoundingBox } from "./textElement";
 import { getBoundTextElement, getContainerElement } from "./boundText";
 import { isBoundToContainer, isTextElement } from "./typeChecks";
 
 import type { RenderEnvironment } from "./renderEnvironment";
 import type { Scene } from "./Scene";
-import type { ExcalidrawElement, ExcalidrawTextElement } from "./types";
+import type {
+  ExcalidrawElement,
+  ExcalidrawTextElement,
+  TextStyles,
+} from "./types";
 
 /**
  * A list marker a text starts with: `1.`, `1)`, `(1)`, `[1]`, `a.`, `a)`,
@@ -201,6 +212,30 @@ export type ListMarkerAdvance = {
   prevContainerSize: { width: number; height: number } | null;
 };
 
+/**
+ * The element's styles re-keyed to `originalText` (the renumbered marker
+ * takes the style of the one it replaces). `undefined` when unstyled.
+ */
+const remapTextStyles = (
+  element: ExcalidrawTextElement,
+  originalText: string,
+): TextStyles | null | undefined => {
+  if (!hasTextStyles(element.textStyles)) {
+    return undefined;
+  }
+  const edit = diffText(element.originalText, originalText);
+  if (!edit) {
+    return element.textStyles;
+  }
+  return applyTextEdit(
+    element.textStyles,
+    element.originalText,
+    originalText,
+    edit,
+    getInsertStyle(element.textStyles, element.originalText, edit),
+  );
+};
+
 const setText = (
   element: ExcalidrawTextElement,
   container: ExcalidrawElement | null,
@@ -208,13 +243,18 @@ const setText = (
   scene: Scene,
   renderEnvironment: RenderEnvironment | undefined,
 ) => {
+  const textStyles = remapTextStyles(element, originalText);
+  // (the key only for styled text: unstyled text never gets it)
+  const stylesUpdate =
+    textStyles === undefined ? {} : textStylesUpdate(textStyles);
   if (container) {
-    scene.mutateElement(element, { originalText });
+    scene.mutateElement(element, { originalText, ...stylesUpdate });
     // re-wraps the label, and grows the container if need be
     redrawTextBoundingBox(element, container, scene, renderEnvironment);
   } else {
     scene.mutateElement(element, {
       originalText,
+      ...stylesUpdate,
       // re-wraps the text, and keeps it anchored as per its alignment
       ...refreshTextDimensions(
         element,
@@ -223,6 +263,7 @@ const setText = (
         originalText,
         undefined,
         renderEnvironment,
+        textStyles,
       ),
     });
   }

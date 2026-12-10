@@ -1209,6 +1209,7 @@ const FONT_PREVIEW_TEXT_KEYS = [
   "text",
   "fontSize",
   "baseFontSize",
+  "textStyles",
   ...FONT_PREVIEW_GEOMETRY_KEYS,
 ] as const;
 

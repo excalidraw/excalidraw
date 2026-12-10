@@ -60,6 +60,12 @@ import {
   newStickyNoteElement,
   normalizeStickyNoteGeometry,
 } from "./newElement";
+import {
+  applyTextEdit,
+  getInsertStyle,
+  hasTextStyles,
+} from "./richText/styles";
+import { applyEditToText } from "./richText/textEdit";
 import { normalizeStickyNoteStrokeColor } from "./stickyNote";
 import { measureText, normalizeText } from "./textMeasurements";
 import {
@@ -85,6 +91,7 @@ import { Scene } from "./Scene";
 
 import type { RenderEnvironment } from "./renderEnvironment";
 
+import type { TextEdit } from "./richText/types";
 import type {
   Arrowhead,
   ElementsMap,
@@ -108,6 +115,7 @@ import type {
   Ordered,
   PointsPositionUpdates,
   TextAlign,
+  TextStyles,
   VerticalAlign,
   ExcalidrawStickyNoteElement,
 } from "./types";
@@ -705,6 +713,39 @@ const clampLabelPositionOffEnds = (
   return min < max ? clamp(labelPosition, min, max) : 0.5;
 };
 
+/**
+ * Re-keys styles over `text` to `normalizeText(text)`, one replaced tab or
+ * line break at a time (from the end, so earlier offsets stay put): each
+ * replacement takes the style of what it replaces.
+ */
+const remapTextStylesThroughNormalize = (
+  text: string,
+  textStyles: TextStyles,
+): TextStyles | null => {
+  const edits: TextEdit[] = [];
+  for (const match of text.matchAll(/\r\n|\r|\t/g)) {
+    edits.push({
+      start: match.index!,
+      end: match.index! + match[0].length,
+      insert: match[0] === "\t" ? "        " : "\n",
+    });
+  }
+  let styles: TextStyles | null = textStyles;
+  let current = text;
+  for (const edit of edits.reverse()) {
+    const next = applyEditToText(current, edit);
+    styles = applyTextEdit(
+      styles,
+      current,
+      next,
+      edit,
+      getInsertStyle(styles, current, edit),
+    );
+    current = next;
+  }
+  return styles;
+};
+
 export const convertToExcalidrawElements = (
   elementsSkeleton: ExcalidrawElementSkeleton[] | null,
   opts?: { regenerateIds?: boolean; renderEnvironment?: RenderEnvironment },
@@ -797,6 +838,17 @@ export const convertToExcalidrawElements = (
           fontFamily,
           fontSize,
           ...element,
+          // styles over `text`, which normalizing may have changed (tabs)
+          ...(element.originalText === undefined &&
+          hasTextStyles(element.textStyles) &&
+          normalizedText !== text
+            ? {
+                textStyles: remapTextStylesThroughNormalize(
+                  text,
+                  element.textStyles,
+                ),
+              }
+            : null),
           renderEnvironment: opts?.renderEnvironment,
         });
         break;

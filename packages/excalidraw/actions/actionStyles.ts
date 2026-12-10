@@ -8,7 +8,13 @@ import {
   arrayToMap,
 } from "@excalidraw/common";
 
-import { newElementWith, syncStickyNoteInk } from "@excalidraw/element";
+import {
+  hasTextStyles,
+  newElementWith,
+  setRangeStyle,
+  syncStickyNoteInk,
+  textStylesUpdate,
+} from "@excalidraw/element";
 
 import {
   normalizeStickyNote,
@@ -134,6 +140,27 @@ export const actionPasteStyles = register({
                   : getDefaultRoundnessTypeForElement(element)
                 : null,
             });
+
+            if (
+              isTextElement(newElement) &&
+              hasTextStyles(newElement.textStyles) &&
+              elementStylesToCopyFrom.strokeColor !== undefined
+            ) {
+              // the whole text's color wins over its ranges' (I8)
+              const textStyles = setRangeStyle(
+                newElement.textStyles,
+                newElement.originalText,
+                0,
+                newElement.originalText.length,
+                { color: null },
+              );
+              if (textStyles !== newElement.textStyles) {
+                newElement = newElementWith(
+                  newElement,
+                  textStylesUpdate(textStyles),
+                );
+              }
+            }
 
             if (isTextElement(newElement)) {
               const sourceText =

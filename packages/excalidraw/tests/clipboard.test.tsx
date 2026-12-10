@@ -303,6 +303,40 @@ describe("paste multiline text", () => {
     }
   });
 
+  it("should split a styled text's styles along with its lines", async () => {
+    // weight-aware, so the lines are measured with their bold runs
+    setCustomTextMetricsProvider({
+      getLineWidth: (text, font) =>
+        text.length * 10 * (/bold/.test(font) ? 1.5 : 1),
+    });
+    try {
+      const { texts } = await pasteAndSplit("aaa\n\nbbb ccc", (pasted) => {
+        act(() => {
+          h.app.scene.mutateElement(pasted, {
+            textStyles: [
+              { start: 0, end: 2, bold: true },
+              { start: 9, end: 12, italic: true },
+            ],
+          });
+        });
+      });
+      expect(texts.map((text) => text.originalText)).toEqual([
+        "aaa",
+        "bbb ccc",
+      ]);
+      expect(texts[0].textStyles).toEqual([{ start: 0, end: 2, bold: true }]);
+      expect(texts[0].width).toBe(2 * 15 + 10);
+      expect(texts[1].textStyles).toEqual([{ start: 4, end: 7, italic: true }]);
+    } finally {
+      setCustomTextMetricsProvider(undefined);
+    }
+  });
+
+  it("should split an unstyled text into lines without styles", async () => {
+    const { texts } = await pasteAndSplit("aaa\nbbb");
+    expect(texts.every((text) => !("textStyles" in text))).toBe(true);
+  });
+
   it("should take a split line that's left the frame out of it", async () => {
     const frame = API.createElement({
       type: "frame",
