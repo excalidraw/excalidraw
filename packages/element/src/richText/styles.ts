@@ -317,6 +317,8 @@ export const getStyleAt = (
  * The style text inserted by `edit` inherits, as in Google Docs and Word: a
  * replacement takes the first replaced character's style; an insert takes
  * the style of the character before, or of the one after at a line start.
+ * On the empty last line (after a final "\n") it takes the "\n"'s style,
+ * which is also the style the layout sizes that line with.
  * Links are non-inclusive at their end.
  */
 export const getInsertStyle = (
@@ -332,6 +334,9 @@ export const getInsertStyle = (
     style = getStyleAt(s, start - 1);
   } else if (start < prevText.length) {
     style = getStyleAt(s, start);
+  } else if (start > 0) {
+    // the empty last line: the "\n" before it, as `positionRichTextLines`
+    style = getStyleAt(s, start - 1);
   } else {
     style = EMPTY_STYLE;
   }

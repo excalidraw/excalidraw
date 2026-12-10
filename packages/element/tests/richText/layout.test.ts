@@ -18,7 +18,11 @@ import {
   positionRichTextLines,
   wrapTextElement,
 } from "../../src/richText/layout";
-import { normalizeTextStyles } from "../../src/richText/styles";
+import {
+  applyTextEdit,
+  getInsertStyle,
+  normalizeTextStyles,
+} from "../../src/richText/styles";
 import {
   charWidth,
   getTextMetricsEpoch,
@@ -314,6 +318,29 @@ describe("positionRichTextLines", () => {
     ]);
     expect(layout.lines[1].width).toBe(10);
     expect(layout.lines[1].runs).toEqual([]);
+  });
+
+  it("sizes the empty last line with the style typing there gets", () => {
+    for (const styles of [
+      [{ start: 0, end: 4, bold: true }],
+      [{ start: 0, end: 4, fontScale: 2 }],
+    ] as TextStyles[]) {
+      const before = layoutOf("abc\n", "abc\n", styles);
+      const edit = { start: 4, end: 4, insert: "d" };
+      const after = applyTextEdit(
+        styles,
+        "abc\n",
+        "abc\nd",
+        edit,
+        getInsertStyle(styles, "abc\n", edit),
+      )!;
+      const typed = layoutOf("abc\nd", "abc\nd", after);
+      // the line keeps its font: same height, and "d" is as wide as the
+      // empty line's measured space
+      expect(typed.lines[1].height).toBe(before.lines[1].height);
+      expect(typed.height).toBe(before.height);
+      expect(typed.lines[1].width).toBe(before.lines[1].width);
+    }
   });
 
   it("uses uniform tops and heights, bit-identical to getTextHeight", () => {

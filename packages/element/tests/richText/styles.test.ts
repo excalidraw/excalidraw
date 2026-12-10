@@ -125,6 +125,8 @@ const refInsertStyle = (chars: Style[], text: string, edit: TextEdit) => {
     style = chars[start - 1];
   } else if (start < text.length) {
     style = chars[start];
+  } else if (start > 0) {
+    style = chars[start - 1];
   } else {
     style = {};
   }
@@ -387,10 +389,37 @@ describe("text style range operations", () => {
       expect(type(first, "ab", 0, "x")).toEqual([
         { start: 0, end: 3, italic: true },
       ]);
-      // after the last "\n", with nothing after it
+      // after the last "\n", with nothing after it: unstyled "\n"
       expect(
         getInsertStyle(s, "cd\n", { start: 3, end: 3, insert: "x" }),
       ).toEqual({});
+    });
+
+    it("takes the final newline's style on the empty last line", () => {
+      // bold, then Enter at the end: the "\n" inherits bold, and so does
+      // what's typed on the new line (as the layout sizes that line)
+      const typed = type([{ start: 0, end: 3, bold: true }], "abc", 3, "\n")!;
+      expect(typed).toEqual([{ start: 0, end: 4, bold: true }]);
+      expect(
+        getInsertStyle(typed, "abc\n", { start: 4, end: 4, insert: "d" }),
+      ).toEqual({ bold: true });
+      expect(getToggleState(typed, "abc\n", 4, 4, "bold")).toBe("on");
+      expect(type(typed, "abc\n", 4, "d")).toEqual([
+        { start: 0, end: 5, bold: true },
+      ]);
+
+      const scaled: TextStyles = [{ start: 0, end: 4, fontScale: 2 }];
+      expect(getValueState(scaled, "abc\n", 4, 4, "fontScale")).toEqual({
+        mixed: false,
+        value: 2,
+      });
+      // a link still doesn't carry past its end
+      const linked: TextStyles = [
+        { start: 0, end: 4, bold: true, link: "https://a.example" },
+      ];
+      expect(
+        getInsertStyle(linked, "abc\n", { start: 4, end: 4, insert: "d" }),
+      ).toEqual({ bold: true });
     });
 
     it("takes the first replaced character's style on a replacement", () => {
