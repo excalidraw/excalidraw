@@ -1,0 +1,446 @@
+import { Inflate, deflateRaw } from "pako";
+
+import type { ExcalidrawElement } from "@excalidraw/element/types";
+
+/**
+ * The second format collaborators exchange messages in. It carries the same
+ * messages as the first one, in fewer bytes:
+ *
+ * - several messages share one frame, compressed unless it's a short one
+ * - a scene update carries what changed in an element since the revision the
+ *   room has (`ElementPatch`), not the element
+ *
+ * A collab server relays it only between the members that joined a room for
+ * it, and only when it says it does (see `Portal`). Members that didn't get
+ * every message again in the first format, which every client reads.
+ */
+export const COLLAB_PROTOCOL = 2;
+
+// -----------------------------------------------------------------------------
+// frames
+// -----------------------------------------------------------------------------
+
+/** the frame's first byte says how the messages after it are written */
+const FRAME_JSON = 0;
+const FRAME_DEFLATED_JSON = 1;
+
+/**
+ * Below this many bytes compressing saves next to nothing. Past it, text that
+ * doesn't compress comes out a few bytes longer at worst.
+ */
+const COMPRESS_FROM_BYTES = 256;
+
+/**
+ * From this many bytes on, compress faster rather than smaller: it takes half
+ * the time for about a tenth more bytes, and the time is the sender's frame.
+ */
+const COMPRESS_FAST_FROM_BYTES = 32 * 1024;
+
+/** Messages to send together, as one frame. */
+export const encodeMessages = (
+  messages: readonly unknown[],
+): Uint8Array<ArrayBuffer> => {
+  const json = new TextEncoder().encode(JSON.stringify(messages));
+  const compress = json.length >= COMPRESS_FROM_BYTES;
+  const body = compress
+    ? deflateRaw(json, {
+        level: json.length >= COMPRESS_FAST_FROM_BYTES ? 1 : 6,
+      })
+    : json;
+
+  const frame = new Uint8Array(1 + body.length);
+  frame[0] = compress ? FRAME_DEFLATED_JSON : FRAME_JSON;
+  frame.set(body, 1);
+  return frame;
+};
+
+/**
+ * How long the text of a frame may be: a few kB of compressed zeros would
+ * otherwise take all the memory a tab has. Many times the scene a server lets
+ * through as one message of the first format.
+ */
+const MAX_FRAME_LENGTH = 64 * 1024 * 1024;
+
+/** The text `deflated` holds, unless it's longer than `maxLength`. */
+const inflateText = (deflated: Uint8Array, maxLength: number) => {
+  const inflator = new Inflate({ raw: true, to: "string" });
+  let text = "";
+  // given a part at a time
+  inflator.onData = (part) => {
+    text += part;
+    if (text.length > maxLength) {
+      throw new Error("A collab frame is too long");
+    }
+  };
+  inflator.push(deflated, true);
+  if (inflator.err) {
+    throw new Error(`A collab frame can't be read: ${inflator.msg}`);
+  }
+  return text;
+};
+
+/** The messages of a frame, in the order they were sent. */
+export const decodeMessages = (
+  frame: Uint8Array,
+  maxLength = MAX_FRAME_LENGTH,
+): unknown[] => {
+  const body = frame.subarray(1);
+  let json: string;
+  switch (frame[0]) {
+    case FRAME_JSON:
+      json = new TextDecoder("utf-8").decode(body);
+      break;
+    case FRAME_DEFLATED_JSON:
+      json = inflateText(body, maxLength);
+      break;
+    default:
+      throw new Error(`Unknown collab frame format: ${frame[0]}`);
+  }
+  const messages = JSON.parse(json);
+  if (!Array.isArray(messages)) {
+    throw new Error("A collab frame holds a list of messages");
+  }
+  return messages;
+};
+
+// -----------------------------------------------------------------------------
+// element patches
+// -----------------------------------------------------------------------------
+
+/**
+ * What changed in an element since the revision `fromVersion` and
+ * `fromVersionNonce` name: the properties with another value, and the items
+ * added to the end of the ones that only grew (a line being drawn).
+ *
+ * It only makes sense to someone who has that revision. Who doesn't asks for
+ * the element (`WS_SUBTYPES.ELEMENTS_REQUEST`).
+ */
+export type ElementPatch = [
+  id: ExcalidrawElement["id"],
+  fromVersion: number,
+  fromVersionNonce: number,
+  changes: Record<string, unknown>,
+  appended?: Record<string, unknown[]>,
+];
+
+/** The properties that grow at their end while an element is drawn. */
+const APPENDED_PROPERTIES = new Set(["points", "pressures"]);
+
+/**
+ * How long a revision that was sent is kept: an element is sent many times
+ * in a row while it's dragged or drawn, then not for a long while.
+ */
+const SENT_REVISION_LIFETIME = 10_000;
+
+/** A revision of an element, as it was sent. */
+type SentRevision = {
+  version: number;
+  versionNonce: number;
+  /** when it was sent */
+  at: number;
+  /** its numbers, strings and booleans */
+  plain: Record<string, unknown>;
+  /**
+   * Its arrays and objects, as JSON: the element is changed in place, so
+   * what they held when it was sent can't be read from it later. And what is
+   * null, which stands where one of them could.
+   */
+  json: Record<string, string>;
+};
+
+const revisionOf = (element: ExcalidrawElement, at: number): SentRevision => {
+  const plain: Record<string, unknown> = {};
+  const json: Record<string, string> = {};
+  for (const [key, value] of Object.entries(element)) {
+    if (typeof value === "object") {
+      json[key] = JSON.stringify(value);
+    } else if (value !== undefined) {
+      plain[key] = value;
+    }
+  }
+  return {
+    version: element.version,
+    versionNonce: element.versionNonce,
+    at,
+    plain,
+    json,
+  };
+};
+
+/**
+ * The items `after` has past the end of `before`, both arrays as JSON, or
+ * null when `after` isn't `before` with more items.
+ */
+const appendedItems = (before: string, after: string): unknown[] | null => {
+  // `[a,b]` grew into `[a,b,c]`: the same up to the closing bracket, then a
+  // comma. That is never so for an array that was empty, or that got shorter.
+  const kept = before.length - 1;
+  if (after[kept] === "," && after.startsWith(before.slice(0, kept))) {
+    return JSON.parse(`[${after.slice(kept + 1)}`);
+  }
+  return null;
+};
+
+/** What makes `before` into `after`, or null when a patch can't say it. */
+const patchBetween = (
+  before: SentRevision,
+  after: SentRevision,
+  element: ExcalidrawElement,
+): ElementPatch | null => {
+  if (
+    before.plain.type !== after.plain.type ||
+    // nothing changed: someone asked for the element again
+    (before.version === after.version &&
+      before.versionNonce === after.versionNonce)
+  ) {
+    return null;
+  }
+  // a property that's gone has no value to send
+  for (const key of [
+    ...Object.keys(before.plain),
+    ...Object.keys(before.json),
+  ]) {
+    if (!(key in after.plain) && !(key in after.json)) {
+      return null;
+    }
+  }
+
+  const changes: Record<string, unknown> = {};
+  let appended: Record<string, unknown[]> | undefined;
+
+  for (const [key, value] of Object.entries(after.plain)) {
+    if (!(key in before.plain) || before.plain[key] !== value) {
+      changes[key] = value;
+    }
+  }
+  for (const [key, value] of Object.entries(after.json)) {
+    const previous = before.json[key];
+    if (previous === value) {
+      continue;
+    }
+    const items =
+      previous !== undefined && APPENDED_PROPERTIES.has(key)
+        ? appendedItems(previous, value)
+        : null;
+    if (items) {
+      appended ??= {};
+      appended[key] = items;
+    } else {
+      changes[key] = (element as Record<string, unknown>)[key];
+    }
+  }
+
+  const patch: ElementPatch = [
+    element.id,
+    before.version,
+    before.versionNonce,
+    changes,
+  ];
+  if (appended) {
+    patch.push(appended);
+  }
+  return patch;
+};
+
+/**
+ * The revisions of the elements this client last sent to its room, to send
+ * what changed since instead of the elements.
+ *
+ * Only a revision every member has can be patched: forget an element when
+ * someone else changed it (`forget`), and all of them when a member joins
+ * (`clear`).
+ */
+export class SentElements {
+  private revisions = new Map<ExcalidrawElement["id"], SentRevision>();
+
+  /**
+   * Splits the elements of a scene update into the ones to send whole and the
+   * patches for the others, and takes all of them as sent.
+   *
+   * Without `patch` every element goes whole, as in the full scene the room
+   * gets now and then.
+   */
+  prepare<T extends ExcalidrawElement>(
+    elements: readonly T[],
+    { patch, now = Date.now() }: { patch: boolean; now?: number },
+  ) {
+    const whole: T[] = [];
+    const patches: ElementPatch[] = [];
+
+    // an element left alone goes whole the next time it changes: what was
+    // sent of it isn't kept for the whole scene
+    for (const [id, { at }] of this.revisions) {
+      if (now - at > SENT_REVISION_LIFETIME) {
+        this.revisions.delete(id);
+      }
+    }
+
+    for (const element of elements) {
+      const sent = this.revisions.get(element.id);
+      if (!patch) {
+        whole.push(element);
+        // only for elements changing right now: a patch for one of them is
+        // coming next, and this is the revision it has to start from
+        if (sent) {
+          this.revisions.set(element.id, revisionOf(element, now));
+        }
+        continue;
+      }
+      const revision = revisionOf(element, now);
+      const elementPatch = sent && patchBetween(sent, revision, element);
+      if (elementPatch) {
+        patches.push(elementPatch);
+      } else {
+        whole.push(element);
+      }
+      this.revisions.set(element.id, revision);
+    }
+
+    return { elements: whole, patches };
+  }
+
+  /** The room may have another revision of the element by now. */
+  forget(id: ExcalidrawElement["id"]) {
+    this.revisions.delete(id);
+  }
+
+  clear() {
+    this.revisions.clear();
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const isElementPatch = (value: unknown): value is ElementPatch =>
+  Array.isArray(value) &&
+  typeof value[0] === "string" &&
+  typeof value[1] === "number" &&
+  typeof value[2] === "number" &&
+  isRecord(value[3]) &&
+  (value[4] === undefined ||
+    (isRecord(value[4]) && Object.values(value[4]).every(Array.isArray)));
+
+/**
+ * The element a patch makes of `local`, or null when `local` isn't the
+ * revision the patch was made from.
+ */
+export const applyElementPatch = <T extends ExcalidrawElement>(
+  local: T | undefined,
+  [, fromVersion, fromVersionNonce, changes, appended]: ElementPatch,
+): T | null => {
+  if (
+    !local ||
+    local.version !== fromVersion ||
+    local.versionNonce !== fromVersionNonce
+  ) {
+    return null;
+  }
+  const element: Record<string, unknown> = {
+    ...local,
+    ...changes,
+    id: local.id,
+  };
+  for (const [key, items] of Object.entries(appended ?? {})) {
+    const existing = (local as Record<string, unknown>)[key];
+    element[key] = [...(Array.isArray(existing) ? existing : []), ...items];
+  }
+  return element as T;
+};
+
+/**
+ * The elements of an update that came whole and the ones its patches made,
+ * as one list in the order the sender has them in. Each of the two is in
+ * that order, and `index` says where an element is among the others. In a
+ * list out of that order, elements read as moved among the others: they'd be
+ * given another index here, and with it a revision the room doesn't have.
+ */
+export const mergeByIndex = <T extends Pick<ExcalidrawElement, "index">>(
+  whole: readonly T[],
+  patched: readonly T[],
+): T[] => {
+  const merged: T[] = [];
+  let nextWhole = 0;
+  let nextPatched = 0;
+  while (nextWhole < whole.length && nextPatched < patched.length) {
+    const wholeIndex = whole[nextWhole]?.index;
+    const patchedIndex = patched[nextPatched]?.index;
+    // without an index to go by, the ones that came whole are first
+    if (!wholeIndex || !patchedIndex || wholeIndex <= patchedIndex) {
+      merged.push(whole[nextWhole++]);
+    } else {
+      merged.push(patched[nextPatched++]);
+    }
+  }
+  return merged.concat(whole.slice(nextWhole), patched.slice(nextPatched));
+};
+
+// -----------------------------------------------------------------------------
+// who reads what
+// -----------------------------------------------------------------------------
+
+/**
+ * How long a list of the room's members can be on its way: the server asks
+ * its other processes for it, and a member that joined meanwhile is missing.
+ */
+const MEMBER_LIST_DELAY = 10_000;
+
+/**
+ * The members of the room that only read the first format. While there are
+ * any, or while that isn't known, every message is also sent in that format.
+ */
+export class LegacyPeers {
+  /** not before the server listed them: until then there may be some */
+  private listed = false;
+  /** by socket id: when they joined, or null once a list had them */
+  private peers = new Map<string, number | null>();
+
+  get present() {
+    return !this.listed || this.peers.size > 0;
+  }
+
+  has(socketId: string) {
+    return this.peers.has(socketId);
+  }
+
+  /** A member that only reads the first format joined. */
+  joined(socketId: string, now = Date.now()) {
+    this.peers.set(socketId, now);
+  }
+
+  /**
+   * The server listed the room's members, and with `legacy` which of them
+   * only read the first format. A list without it comes from a server
+   * process that doesn't relay the second format, and tells nothing: the
+   * members on it only read the first one, and were told of as they joined.
+   */
+  update(
+    members: readonly string[],
+    legacy: readonly string[] | undefined,
+    now = Date.now(),
+  ) {
+    if (!Array.isArray(legacy)) {
+      return;
+    }
+    const peers = new Map<string, number | null>();
+    for (const socketId of legacy) {
+      peers.set(socketId, null);
+    }
+    for (const [socketId, joinedAt] of this.peers) {
+      if (
+        joinedAt !== null &&
+        !members.includes(socketId) &&
+        now - joinedAt < MEMBER_LIST_DELAY
+      ) {
+        peers.set(socketId, joinedAt);
+      }
+    }
+    this.peers = peers;
+    this.listed = true;
+  }
+
+  reset() {
+    this.listed = false;
+    this.peers.clear();
+  }
+}

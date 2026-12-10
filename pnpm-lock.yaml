@@ -262,6 +262,9 @@ importers:
       nanoid:
         specifier: 3.3.8
         version: 3.3.8
+      pako:
+        specifier: 2.0.3
+        version: 2.0.3
       react:
         specifier: 19.0.0
         version: 19.0.0
@@ -278,6 +281,9 @@ importers:
         specifier: 3.2.2
         version: 3.2.2(vite@5.4.21(@types/node@22.13.10)(sass@1.85.1)(terser@5.39.0))
     devDependencies:
+      '@types/pako':
+        specifier: 2.0.3
+        version: 2.0.3
       cross-env:
         specifier: 7.0.3
         version: 7.0.3

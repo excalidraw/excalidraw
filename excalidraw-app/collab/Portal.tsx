@@ -5,8 +5,12 @@ import { newElementWith } from "@excalidraw/element";
 import throttle from "lodash.throttle";
 
 import type { UserIdleState } from "@excalidraw/common";
-import type { OrderedExcalidrawElement } from "@excalidraw/element/types";
 import type {
+  ExcalidrawElement,
+  OrderedExcalidrawElement,
+} from "@excalidraw/element/types";
+import type {
+  AppState,
   OnUserFollowedPayload,
   SocketId,
 } from "@excalidraw/excalidraw/types";
@@ -15,12 +19,28 @@ import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
 import { isSyncableElement } from "../data/syncable";
 
+import {
+  COLLAB_PROTOCOL,
+  LegacyPeers,
+  SentElements,
+  encodeMessages,
+} from "./messageFormat";
 import { paceReconnects } from "./reconnectPacing";
 
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
 import type { TCollabClass } from "./Collab";
 import type { Socket } from "socket.io-client";
 import type { SyncableExcalidrawElement } from "../data/syncable";
+
+/**
+ * How often a pointer update repeats the selection when it didn't change:
+ * pointer updates may be dropped on their way, the one with a new selection
+ * among them.
+ */
+const SELECTION_REPEAT_INTERVAL = 1000;
+
+/** How long to wait for an element that was asked for before asking again. */
+const ELEMENTS_REQUEST_INTERVAL = 1000;
 
 class Portal {
   collab: TCollabClass;
@@ -29,6 +49,28 @@ class Portal {
   roomId: string | null = null;
   roomKey: string | null = null;
   broadcastedElementVersions: Map<string, number> = new Map();
+  /**
+   * The newest message format the server relays that this client knows: the
+   * second one (see `messageFormat.ts`) once the server said so. A server
+   * that says nothing relays the first one only.
+   */
+  protocol: 1 | typeof COLLAB_PROTOCOL = 1;
+  /** the members of the room that need every message in the first format */
+  private legacyPeers = new LegacyPeers();
+  /** what the room has of the elements sent to it in the second format */
+  private sentElements = new SentElements();
+  /** the selection the room was last sent in the second format, and when */
+  private sentSelection: {
+    ids: AppState["selectedElementIds"];
+    at: number;
+  } | null = null;
+  /** when each element was last asked for */
+  private requestedElements = new Map<ExcalidrawElement["id"], number>();
+  /** messages in the second format that leave together, as one frame */
+  private outbox: { data: SocketUpdateData; volatile: boolean }[] = [];
+  private outboxSent: Promise<unknown> = Promise.resolve();
+  /** the previous frame, once it's sent or failed to be */
+  private frameBroadcast: Promise<unknown> = Promise.resolve();
   /** the previous pointer update, once it's sent or failed to be */
   private pointerBroadcast: Promise<unknown> = Promise.resolve();
   private stopPacingReconnects: (() => void) | null = null;
@@ -43,13 +85,34 @@ class Portal {
     this.roomKey = key;
 
     // Initialize socket listeners
-    this.socket.on("init-room", () => {
+    this.socket.on("init-room", (server?: { protocol?: number }) => {
       if (this.socket) {
-        this.socket.emit("join-room", this.roomId);
+        // said again by the server a connection comes back to, which may be
+        // another one
+        this.protocol =
+          (server?.protocol ?? 1) >= COLLAB_PROTOCOL ? COLLAB_PROTOCOL : 1;
+        this.resetMessageFormat();
+        this.socket.emit(
+          this.protocol === COLLAB_PROTOCOL
+            ? WS_EVENTS.JOIN_ROOM_V2
+            : WS_EVENTS.JOIN_ROOM,
+          this.roomId,
+        );
         trackEvent("share", "room joined");
       }
     });
-    this.socket.on("new-user", async (socketId?: string) => {
+    this.socket.on("new-user", async (socketId?: string, protocol?: number) => {
+      const readsCompact =
+        this.protocol === COLLAB_PROTOCOL && (protocol ?? 1) >= COLLAB_PROTOCOL;
+      if (this.protocol === COLLAB_PROTOCOL) {
+        if (socketId && !readsCompact) {
+          this.legacyPeers.joined(socketId);
+        }
+        // the new user has no revisions to apply changes to, and wasn't told
+        // the selection: both go whole next
+        this.sentElements.clear();
+        this.sentSelection = null;
+      }
       this.broadcastScene(
         WS_SUBTYPES.INIT,
         this.collab.getSceneElementsIncludingDeleted(),
@@ -58,11 +121,16 @@ class Portal {
         // answer reaches every other member, who has to decrypt it to find
         // out it isn't meant for them.
         socketId,
+        readsCompact,
       );
     });
-    this.socket.on("room-user-change", (clients: SocketId[]) => {
-      this.collab.setCollaborators(clients);
-    });
+    this.socket.on(
+      "room-user-change",
+      (clients: SocketId[], formats?: { legacy?: SocketId[] }) => {
+        this.legacyPeers.update(clients, formats?.legacy);
+        this.collab.setCollaborators(clients);
+      },
+    );
 
     this.stopPacingReconnects = paceReconnects(socket);
 
@@ -82,6 +150,17 @@ class Portal {
     this.roomKey = null;
     this.socketInitialized = false;
     this.broadcastedElementVersions = new Map();
+    this.protocol = 1;
+    this.resetMessageFormat();
+  }
+
+  /** Forgets what was told to a room, or through a server, that is left. */
+  private resetMessageFormat() {
+    this.legacyPeers.reset();
+    this.sentElements.clear();
+    this.sentSelection = null;
+    this.requestedElements.clear();
+    this.outbox = [];
   }
 
   isOpen() {
@@ -119,6 +198,88 @@ class Portal {
         iv,
       );
     }
+  }
+
+  /**
+   * Sends a message in the second format: to the members of the room that
+   * read it, or to `recipient`.
+   *
+   * What is sent to the room from one task leaves as one frame: a pointer and
+   * the scene change it made arrive together, in one message instead of two.
+   */
+  private sendCompact(
+    data: SocketUpdateData,
+    volatile: boolean = false,
+    recipient?: string,
+  ) {
+    const { socket } = this;
+    if (!socket || !this.isOpen()) {
+      return Promise.resolve();
+    }
+    if (recipient) {
+      return this.sendFrame([data], volatile, recipient, socket);
+    }
+    this.outbox.push({ data, volatile });
+    if (this.outbox.length === 1) {
+      this.outboxSent = Promise.resolve().then(() => {
+        // the room was left meanwhile, and the outbox emptied with it: what
+        // is in it now is for the next room
+        if (socket !== this.socket) {
+          return;
+        }
+        const messages = this.outbox;
+        this.outbox = [];
+        if (!messages.length) {
+          return;
+        }
+        return this.sendFrame(
+          messages.map((message) => message.data),
+          // a frame matters as much as the message in it that matters most
+          messages.every((message) => message.volatile),
+          this.roomId!,
+          socket,
+        );
+      });
+    }
+    return this.outboxSent;
+  }
+
+  private sendFrame(
+    messages: SocketUpdateData[],
+    volatile: boolean,
+    recipient: string,
+    /** the connection the messages were made for */
+    socket: Socket,
+  ) {
+    // written now: the elements in it change in place
+    const frame = encodeMessages(messages);
+    const { roomKey } = this;
+
+    // Encrypting takes a varying amount of time: frames leave in the order
+    // they were made in.
+    const sent = this.frameBroadcast.then(async () => {
+      if (socket !== this.socket || !roomKey) {
+        return;
+      }
+      const { encryptedBuffer, iv } = await encryptData(roomKey, frame);
+      // The room may have been left while encrypting, and another one joined:
+      // what was made for one room is never sent to the next.
+      if (socket !== this.socket) {
+        return;
+      }
+      // in one buffer: each one is a frame of its own on the wire
+      const message = new Uint8Array(iv.length + encryptedBuffer.byteLength);
+      message.set(iv);
+      message.set(new Uint8Array(encryptedBuffer), iv.length);
+
+      socket.emit(
+        volatile ? WS_EVENTS.SERVER_VOLATILE_V2 : WS_EVENTS.SERVER_V2,
+        recipient,
+        message.buffer,
+      );
+    });
+    this.frameBroadcast = sent.catch(() => {});
+    return sent;
   }
 
   queueFileUpload = throttle(async () => {
@@ -168,6 +329,8 @@ class Portal {
      * in a room of its own, named by the socket's id.
      */
     recipient?: string,
+    /** whether `recipient` reads the second message format */
+    recipientReadsCompact: boolean = false,
   ) => {
     if (updateType === WS_SUBTYPES.INIT && !syncAll) {
       throw new Error("syncAll must be true when sending SCENE.INIT");
@@ -207,8 +370,122 @@ class Portal {
 
     this.queueFileUpload();
 
-    await this._broadcastSocketData(data as SocketUpdateData, false, recipient);
+    if (this.protocol !== COLLAB_PROTOCOL) {
+      await this._broadcastSocketData(
+        data as SocketUpdateData,
+        false,
+        recipient,
+      );
+      return;
+    }
+
+    if (recipient) {
+      await (recipientReadsCompact
+        ? this.sendCompact(data as SocketUpdateData, false, recipient)
+        : this._broadcastSocketData(
+            data as SocketUpdateData,
+            false,
+            recipient,
+          ));
+      return;
+    }
+
+    // to the room: what changed in the elements it has for those who can
+    // apply that, the elements for the others
+    const compact = this.sentElements.prepare(syncableElements, {
+      patch: !syncAll,
+    });
+    const sent: Promise<unknown>[] = [];
+    if (compact.patches.length) {
+      const compactData: SocketUpdateDataSource["SCENE_UPDATE"] = {
+        type: WS_SUBTYPES.UPDATE,
+        payload: {
+          elements: compact.elements,
+          patches: compact.patches,
+          // who to ask for an element a patch can't be applied to
+          socketId: this.socket?.id as SocketId,
+        },
+      };
+      sent.push(this.sendCompact(compactData as SocketUpdateData));
+    } else if (compact.elements.length) {
+      sent.push(this.sendCompact(data as SocketUpdateData));
+    }
+    if (this.legacyPeers.present) {
+      sent.push(this._broadcastSocketData(data as SocketUpdateData));
+    }
+    await Promise.all(sent);
   };
+
+  /**
+   * The room has these revisions: another member sent them to it. They
+   * aren't sent to it again, and the next change to one of them is sent as
+   * the element, not as what changed since the revision this client sent.
+   */
+  receivedElements = (
+    elements: Iterable<Pick<ExcalidrawElement, "id" | "version">>,
+  ) => {
+    for (const { id, version } of elements) {
+      this.sentElements.forget(id);
+      this.broadcastedElementVersions.set(id, version);
+    }
+  };
+
+  /**
+   * Asks `sender` for elements it sent changes of that couldn't be applied:
+   * they aren't here in the revision the changes were made from.
+   */
+  requestElements = (
+    ids: readonly ExcalidrawElement["id"][],
+    sender: SocketId,
+  ) => {
+    const now = Date.now();
+    for (const [id, at] of this.requestedElements) {
+      if (now - at > ELEMENTS_REQUEST_INTERVAL) {
+        this.requestedElements.delete(id);
+      }
+    }
+    const missing = ids.filter((id) => !this.requestedElements.has(id));
+    if (!missing.length) {
+      return;
+    }
+    for (const id of missing) {
+      this.requestedElements.set(id, now);
+    }
+    const data: SocketUpdateDataSource["ELEMENTS_REQUEST"] = {
+      type: WS_SUBTYPES.ELEMENTS_REQUEST,
+      payload: { ids: missing },
+    };
+    return this.sendCompact(data as SocketUpdateData, false, sender);
+  };
+
+  /** Sends elements a member asked for to the room again, whole. */
+  resendElements = (ids: readonly ExcalidrawElement["id"][]) => {
+    for (const id of ids) {
+      // not as what changed since a revision the one who asks doesn't have
+      this.sentElements.forget(id);
+      this.broadcastedElementVersions.delete(id);
+    }
+    // what the room wasn't sent yet: now the elements asked for, too
+    return this.broadcastScene(
+      WS_SUBTYPES.UPDATE,
+      this.collab.getSceneElementsIncludingDeleted(),
+      false,
+    );
+  };
+
+  /**
+   * Sends a message to the room: in the second format to the members that
+   * read it, and as it is to the others.
+   */
+  private broadcastToRoom(data: SocketUpdateData, volatile: boolean) {
+    if (this.protocol !== COLLAB_PROTOCOL) {
+      return this._broadcastSocketData(data, volatile);
+    }
+    const sent = this.sendCompact(data, volatile);
+    return this.legacyPeers.present
+      ? Promise.all([sent, this._broadcastSocketData(data, volatile)])
+      : sent;
+  }
 
   broadcastIdleChange = (userState: UserIdleState) => {
     if (this.socket?.id) {
@@ -220,7 +497,7 @@ class Portal {
           username: this.collab.state.username,
         },
       };
-      return this._broadcastSocketData(
+      return this.broadcastToRoom(
         data as SocketUpdateData,
         true, // volatile
       );
@@ -233,20 +510,48 @@ class Portal {
     samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
   }) => {
     if (this.socket?.id) {
+      const { selectedElementIds } = this.collab.excalidrawAPI.getAppState();
+      const withoutSelection = {
+        socketId: this.socket.id as SocketId,
+        pointer: payload.pointer,
+        button: payload.button || "up",
+        username: this.collab.state.username,
+        samples: payload.samples,
+      };
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
         type: WS_SUBTYPES.MOUSE_LOCATION,
         payload: {
-          socketId: this.socket.id as SocketId,
-          pointer: payload.pointer,
-          button: payload.button || "up",
+          ...withoutSelection,
           // older clients overwrite these with whatever we send (even
           // `undefined`), so they ride along on every update
-          selectedElementIds:
-            this.collab.excalidrawAPI.getAppState().selectedElementIds,
-          username: this.collab.state.username,
-          samples: payload.samples,
+          selectedElementIds,
         },
       };
+
+      let sentCompact: Promise<unknown> | null = null;
+      if (this.protocol === COLLAB_PROTOCOL) {
+        // In the second format, the selection only when it changed, and now
+        // and then in case that update was lost: the others keep the one
+        // they were told.
+        const now = Date.now();
+        const told = this.sentSelection;
+        const tellSelection =
+          !told ||
+          told.ids !== selectedElementIds ||
+          now - told.at >= SELECTION_REPEAT_INTERVAL;
+        if (tellSelection) {
+          this.sentSelection = { ids: selectedElementIds, at: now };
+        }
+        const compactData: SocketUpdateDataSource["MOUSE_LOCATION"] =
+          tellSelection ? data : { type: data.type, payload: withoutSelection };
+        sentCompact = this.sendCompact(
+          compactData as SocketUpdateData,
+          true, // volatile
+        );
+        if (!this.legacyPeers.present) {
+          return sentCompact;
+        }
+      }
 
       // Encrypting takes a varying amount of time, and two updates can be
       // sent together (the path up to a click, then the click): wait for
@@ -262,7 +567,7 @@ class Portal {
         ),
       );
       this.pointerBroadcast = sent.catch(() => {});
-      return sent;
+      return sentCompact ? Promise.all([sentCompact, sent]) : sent;
     }
   };
 
