@@ -49,6 +49,7 @@ import {
   isEmbeddableElement,
   isIframeElement,
   isIframeLikeElement,
+  isImageElement,
   isLinearElement,
 } from "./typeChecks";
 import { getCornerRadius, isPathALoop } from "./utils";
@@ -85,6 +86,54 @@ import type {
 } from "./types";
 import type { ElementsState } from "./types";
 
+/** Where an element is and which revision it is: nothing about its looks. */
+const PLACEMENT_KEYS = new Set<string>([
+  "x",
+  "y",
+  "version",
+  "versionNonce",
+  "updated",
+  "index",
+]);
+
+/**
+ * Whether two objects for the same element differ in nothing that shows in
+ * what's cached for them: shapes and bitmaps are relative to the element's
+ * own position.
+ */
+const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
+  const propsA = a as Record<string, unknown>;
+  const propsB = b as Record<string, unknown>;
+  for (const key of Object.keys(propsB)) {
+    if (PLACEMENT_KEYS.has(key)) {
+      continue;
+    }
+    const valueA = propsA[key];
+    const valueB = propsB[key];
+    if (valueA === valueB) {
+      continue;
+    }
+    if (
+      valueA === null ||
+      valueB === null ||
+      typeof valueA !== "object" ||
+      typeof valueB !== "object" ||
+      // points, bindings, group ids...: plain data, compared by content
+      JSON.stringify(valueA) !== JSON.stringify(valueB)
+    ) {
+      return false;
+    }
+  }
+  // a property only `a` has: an element that went through JSON has none for
+  // what isn't set
+  for (const key of Object.keys(propsA)) {
+    if (!(key in propsB) && propsA[key] !== undefined) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export class ShapeCache {
   private static rg = new RoughGenerator();
   private static cache = new WeakMap<
@@ -112,6 +161,33 @@ export class ShapeCache {
   public static delete = (element: ExcalidrawElement) => {
     ShapeCache.cache.delete(element);
     elementWithCanvasCache.delete(element);
+  };
+
+  /**
+   * Hands what's cached for `from` over to `to`, another object for the same
+   * element, when both are drawn the same: `to` only is somewhere else, or
+   * another revision. An element replaced by a moved copy of itself (e.g. one
+   * a collaborator drags) then keeps its shape and its bitmap, instead of
+   * generating both again every time it moves.
+   */
+  public static inherit = (from: ExcalidrawElement, to: ExcalidrawElement) => {
+    const shape = ShapeCache.cache.get(from);
+    const withCanvas = elementWithCanvasCache.get(from);
+    if (from === to || (!shape && !withCanvas) || !isDrawnTheSame(from, to)) {
+      return;
+    }
+    if (shape && !ShapeCache.cache.has(to)) {
+      ShapeCache.cache.set(to, shape);
+    }
+    if (withCanvas && !elementWithCanvasCache.has(to)) {
+      // the bitmap is never drawn to again, so both can refer to it
+      elementWithCanvasCache.set(to, {
+        ...withCanvas,
+        element: to,
+        // the renderer goes by the crop object, and `to` has its own
+        imageCrop: isImageElement(to) ? to.crop : null,
+      });
+    }
   };
 
   public static destroy = () => {

@@ -28,6 +28,8 @@ import { getSelectedElements } from "./selection";
 
 import { mutateElement, type ElementUpdate } from "./mutateElement";
 
+import { ShapeCache } from "./shape";
+
 import { isNonDeletedElement } from "./sceneElements";
 
 import type {
@@ -285,6 +287,14 @@ export class Scene {
     }
 
     this.elements = syncInvalidIndices(_nextElements);
+    // an element replaced by another object (a remote update, a restored
+    // delta) keeps what's cached for it when it's still drawn the same
+    for (const element of this.elements) {
+      const prevElement = this.elementsMap.get(element.id);
+      if (prevElement && prevElement !== element) {
+        ShapeCache.inherit(prevElement, element);
+      }
+    }
     this.elementsMap.clear();
     this.elements.forEach((element) => {
       if (isFrameLikeElement(element)) {
