@@ -136,6 +136,20 @@ export const setCustomTextMetricsProvider = (
   provider: TextMetricsProvider | undefined,
 ) => {
   customTextMetricsProvider = provider;
+  bumpTextMetricsEpoch();
+};
+
+let textMetricsEpoch = 0;
+
+/**
+ * A counter that changes whenever measured widths may have changed (a new
+ * metrics provider, a font that finished loading). Caches of laid-out text
+ * (the rich text layout) keep it in their keys.
+ */
+export const getTextMetricsEpoch = () => textMetricsEpoch;
+
+export const bumpTextMetricsEpoch = () => {
+  textMetricsEpoch++;
 };
 
 export interface TextMetricsProvider {

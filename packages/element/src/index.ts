@@ -36,6 +36,7 @@ export * from "./mutateElement";
 export * from "./newElement";
 export * from "./positionElementsOnGrid";
 export * from "./richText/graphemes";
+export * from "./richText/layout";
 export * from "./richText/styles";
 export * from "./richText/textEdit";
 export * from "./richText/types";
