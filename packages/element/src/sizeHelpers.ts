@@ -1,6 +1,5 @@
 import { SHIFT_LOCKING_ANGLE } from "@excalidraw/common";
 import {
-  normalizeRadians,
   radiansBetweenAngles,
   radiansDifference,
   type Radians,
@@ -104,6 +103,20 @@ export const getPerfectElementSize = (
   return { width, height };
 };
 
+/**
+ * Signed difference from `b` to `a`, in (-PI, PI]: positive when `a` is
+ * clockwise of `b` (screen coordinates), also across the 0/2PI wraparound.
+ */
+const getSignedRadiansDifference = (a: number, b: number) => {
+  let difference = (a - b) % (2 * Math.PI);
+  if (difference > Math.PI) {
+    difference -= 2 * Math.PI;
+  } else if (difference <= -Math.PI) {
+    difference += 2 * Math.PI;
+  }
+  return difference;
+};
+
 export const getLockedLinearCursorAlignSize = (
   originX: number,
   originY: number,
@@ -131,14 +144,19 @@ export const getLockedLinearCursorAlignSize = (
         (lower + SHIFT_LOCKING_ANGLE) as Radians,
       )
     ) {
+      const customAngleDifference = radiansDifference(
+        angle,
+        customAngle as Radians,
+      );
+      // keep the custom angle only if the pointer is closer to it than to
+      // the nearest locking angle, or a line that's almost straight could
+      // never be snapped straight (#10575)
       if (
-        radiansDifference(angle, customAngle as Radians) <
-        SHIFT_LOCKING_ANGLE / 6
+        customAngleDifference < SHIFT_LOCKING_ANGLE / 6 &&
+        customAngleDifference < radiansDifference(angle, lockedAngle)
       ) {
         lockedAngle = customAngle as Radians;
-      } else if (
-        normalizeRadians(angle) > normalizeRadians(customAngle as Radians)
-      ) {
+      } else if (getSignedRadiansDifference(angle, customAngle) > 0) {
         lockedAngle = (lower + SHIFT_LOCKING_ANGLE) as Radians;
       } else {
         lockedAngle = lower;
