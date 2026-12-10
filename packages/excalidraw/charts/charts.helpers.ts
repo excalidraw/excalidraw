@@ -61,6 +61,7 @@ import {
   type CartesianChartLayout,
   type CartesianChartType,
 } from "./charts.constants";
+import { formatAxisValue } from "./charts.format";
 
 import type {
   ChartElements,
@@ -824,7 +825,7 @@ const chartYLabels = (
     ...commonProps,
     x: x - layout.gap,
     y: y - layout.gap,
-    text: "0",
+    text: formatAxisValue(0, spreadsheet.format),
     textAlign: "right",
     renderEnvironment,
   });
@@ -834,7 +835,7 @@ const chartYLabels = (
     ...commonProps,
     x: x - layout.gap,
     y: y - layout.chartHeight - minYLabel.height / 2,
-    text: maxValue.toLocaleString(),
+    text: formatAxisValue(maxValue, spreadsheet.format),
     textAlign: "right",
     renderEnvironment,
   });
