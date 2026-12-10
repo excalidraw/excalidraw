@@ -545,7 +545,7 @@ export {
   PointerBatcher,
   throttleCollabUpdate,
 } from "./pointerBatcher";
-export type { PointerBatch } from "./pointerBatcher";
+export type { PointerBatch, PointerBatchDelivery } from "./pointerBatcher";
 
 export type {
   FontKind,

@@ -504,11 +504,19 @@ class Portal {
     }
   };
 
-  broadcastMouseLocation = (payload: {
-    pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
-    button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
-    samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
-  }) => {
+  broadcastMouseLocation = (
+    payload: {
+      pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
+      button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
+      samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
+    },
+    /**
+     * Whether the server may drop the update when it can't send it at once.
+     * It does that to one that comes right behind another message: an update
+     * that goes with a scene update has to be sent as one that must arrive.
+     */
+    volatile: boolean = true,
+  ) => {
     if (this.socket?.id) {
       const { selectedElementIds } = this.collab.excalidrawAPI.getAppState();
       const withoutSelection = {
@@ -560,7 +568,7 @@ class Portal {
       const sent = this.pointerBroadcast.then(() =>
         this._broadcastSocketData(
           data as SocketUpdateData,
-          true, // volatile
+          volatile,
           undefined,
           // not the connection of a room joined while this one waited
           socket,
