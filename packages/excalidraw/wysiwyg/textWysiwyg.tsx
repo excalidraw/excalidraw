@@ -22,7 +22,6 @@ import {
 } from "@excalidraw/math";
 
 import {
-  getTextFromElements,
   originalContainerCache,
   updateBoundElements,
   updateOriginalContainerCache,
@@ -55,12 +54,14 @@ import {
   isTextElement,
 } from "@excalidraw/element";
 
+import type { EditorSelection } from "@excalidraw/element";
 import type {
   ExcalidrawLinearElement,
   ExcalidrawTextElementWithContainer,
   ExcalidrawTextElement,
   NonDeleted,
   ExcalidrawTextContainer,
+  TextStyles,
 } from "@excalidraw/element/types";
 
 import { actionSaveFileToDisk, actionSaveToActiveFile } from "../actions";
@@ -83,6 +84,10 @@ import {
   actionZoomIn,
   actionZoomOut,
 } from "../actions/actionCanvas";
+
+import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
+
+import { RichTextSession } from "./richTextSession";
 
 import type { ParsedDataTranferList } from "../clipboard";
 
@@ -313,6 +318,7 @@ export const textWysiwyg = ({
   autoSelect = true,
   initialCaretSceneCoords = null,
   initialSelection = null,
+  onSession,
 }: {
   /**
    * textWysiwyg only deals with `originalText`
@@ -320,8 +326,16 @@ export const textWysiwyg = ({
    * Note: `text`, which can be wrapped and therefore different from `originalText`,
    *       is derived from `originalText`
    */
-  onChange?: (nextOriginalText: string) => void;
-  onSubmit: (data: { viaKeyboard: boolean; nextOriginalText: string }) => void;
+  onChange?: (
+    nextOriginalText: string,
+    /** `undefined` while the text is unstyled: the key isn't written (I6) */
+    nextTextStyles?: TextStyles | null,
+  ) => void;
+  onSubmit: (data: {
+    viaKeyboard: boolean;
+    nextOriginalText: string;
+    nextTextStyles?: TextStyles | null;
+  }) => void;
   getViewportCoords: (x: number, y: number) => [number, number];
   element: ExcalidrawTextElement;
   canvas: HTMLCanvasElement;
@@ -331,6 +345,8 @@ export const textWysiwyg = ({
   initialCaretSceneCoords?: { x: number; y: number } | null;
   /** range of `originalText` to select (takes precedence over the caret) */
   initialSelection?: { start: number; end: number } | null;
+  /** the editing session (the text's single writer), and `null` once done */
+  onSession?: (session: RichTextSession | null) => void;
 }): SubmitHandler => {
   const ownerDocument = excalidrawContainer?.ownerDocument ?? document;
   const ownerWindow = ownerDocument.defaultView ?? window;
@@ -629,6 +645,49 @@ export const textWysiwyg = ({
     boxSizing: "content-box",
   });
   editable.value = element.originalText;
+
+  const readSelection = (): EditorSelection => ({
+    start: editable.selectionStart,
+    end: editable.selectionEnd,
+    direction: editable.selectionDirection ?? "none",
+  });
+
+  // the single writer of the text and its styles while editing (§9.1)
+  const session = new RichTextSession({
+    elementId: element.id,
+    text: editable.value,
+    textStyles: element.textStyles,
+    commit: (text, textStyles) => {
+      // the text is the user's draft from now on (see the scene update
+      // handler below)
+      followsScene = false;
+      onChange?.(text, textStyles);
+    },
+    publish: (state) => editorJotaiStore.set(textEditorStyleStateAtom, state),
+    pull: () => syncSessionFromEditor(),
+    writeBack: (value, selection) => {
+      editable.value = value;
+      editable.setSelectionRange(
+        selection.start,
+        selection.end,
+        selection.direction,
+      );
+    },
+  });
+
+  /**
+   * Brings the session up to date with the editor: a value set without an
+   * input event (a test, a browser quirk), and the selection.
+   */
+  const syncSessionFromEditor = ({ silent = false } = {}) => {
+    if (!session.isSyncedWith(editable.value)) {
+      session.syncFromValue(editable.value, editable.selectionEnd, false, {
+        silent,
+      });
+    }
+    session.setSelection(readSelection());
+  };
+
   updateWysiwygStyle();
 
   const getCaretIndexFromInitialSceneCoords = () => {
@@ -856,7 +915,11 @@ export const textWysiwyg = ({
           const parsed = await parseClipboard(dataList);
 
           if (parsed.elements) {
-            const text = getTextFromElements(parsed.elements);
+            // the texts as they were typed: the editor wraps them itself
+            const text = parsed.elements
+              .filter(isTextElement)
+              .map((element) => element.originalText ?? element.text)
+              .join("\n\n");
             if (text) {
               const { selectionStart, selectionEnd, value } = editable;
 
@@ -928,18 +991,16 @@ export const textWysiwyg = ({
       }
     };
 
-    editable.oninput = () => {
+    editable.oninput = (event) => {
       followsScene = false;
-      const normalized = normalizeText(editable.value);
-      if (editable.value !== normalized) {
-        const selectionStart = editable.selectionStart;
-        editable.value = normalized;
-        // put the cursor at some position close to where it was before
-        // normalization (otherwise it'll end up at the end of the text)
-        editable.selectionStart = selectionStart;
-        editable.selectionEnd = selectionStart;
-      }
-      onChange(editable.value);
+      // diffs the value against the session's text, re-keys the styles and
+      // commits (onChange). A value normalizing changed (tabs, line breaks,
+      // NFC) is written back, with the caret where it was in it.
+      session.syncFromValue(
+        editable.value,
+        editable.selectionEnd,
+        !!(event as InputEvent).isComposing,
+      );
       // once the update, and any scroll it made (see
       // AppText.handleTextWysiwyg), is in the app's state
       queueMicrotask(followCaretFromUnderPanels);
@@ -1029,15 +1090,23 @@ export const textWysiwyg = ({
   const TAB = " ".repeat(TAB_SIZE);
   const RE_LEADING_TAB = new RegExp(`^ {1,${TAB_SIZE}}`);
   const indent = () => {
+    syncSessionFromEditor();
     const { selectionStart, selectionEnd } = editable;
     const linesStartIndices = getSelectedLinesStartIndices();
 
     let value = editable.value;
+    // (in descending order, so each edit's offsets hold)
     linesStartIndices.forEach((startIndex: number) => {
       const startValue = value.slice(0, startIndex);
       const endValue = value.slice(startIndex);
 
       value = `${startValue}${TAB}${endValue}`;
+      // the session takes the edits first: the input that follows then
+      // finds nothing left to diff. The indent is unstyled.
+      session.applyEdit(
+        { start: startIndex, end: startIndex, insert: TAB },
+        {},
+      );
     });
 
     editable.value = value;
@@ -1047,6 +1116,7 @@ export const textWysiwyg = ({
   };
 
   const outdent = () => {
+    syncSessionFromEditor();
     const { selectionStart, selectionEnd } = editable;
     const linesStartIndices = getSelectedLinesStartIndices();
     const removedTabs: number[] = [];
@@ -1064,6 +1134,11 @@ export const textWysiwyg = ({
         // Delete a tab from the line
         value = `${startValue}${endValue}`;
         removedTabs.push(startIndex);
+        session.applyEdit({
+          start: startIndex,
+          end: startIndex + tabMatch[0].length,
+          insert: "",
+        });
       }
     });
 
@@ -1137,6 +1212,9 @@ export const textWysiwyg = ({
     }
 
     isDestroyed = true;
+    // what's in the editor, even if it never reported it (onSubmit writes
+    // it), before cleanup takes the style state down
+    syncSessionFromEditor({ silent: true });
     // cleanup must be run before onSubmit otherwise when app blurs the wysiwyg
     // it'd get stuck in an infinite loop of blur→onSubmit after we re-focus the
     // wysiwyg on update
@@ -1160,7 +1238,7 @@ export const textWysiwyg = ({
         : null;
 
     if (updateElement && container) {
-      if (editable.value.trim()) {
+      if (session.text.trim()) {
         const boundTextElementId = getBoundTextElementId(container);
         if (!boundTextElementId || boundTextElementId !== element.id) {
           app.scene.mutateElement(container, {
@@ -1194,7 +1272,8 @@ export const textWysiwyg = ({
 
     onSubmit({
       viaKeyboard: submittedViaKeyboard,
-      nextOriginalText: editable.value,
+      nextOriginalText: session.text,
+      nextTextStyles: session.styled ? session.textStyles : undefined,
     });
   };
 
@@ -1229,6 +1308,21 @@ export const textWysiwyg = ({
     editable.onblur = null;
     editable.oninput = null;
     editable.onkeydown = null;
+    editable.removeEventListener("compositionend", onCompositionEnd);
+    for (const type of SELECTION_EVENTS) {
+      editable.removeEventListener(type, scheduleSelectionSync);
+    }
+    ownerDocument.removeEventListener("selectionchange", scheduleSelectionSync);
+    if (selectionSyncFrame !== null) {
+      ownerWindow.cancelAnimationFrame(selectionSyncFrame);
+      selectionSyncFrame = null;
+    }
+    if (
+      editorJotaiStore.get(textEditorStyleStateAtom)?.elementId === element.id
+    ) {
+      editorJotaiStore.set(textEditorStyleStateAtom, null);
+    }
+    onSession?.(null);
 
     if (observer) {
       observer.disconnect();
@@ -1436,6 +1530,8 @@ export const textWysiwyg = ({
     // update) is taken. Setting the value fires no input event: nothing is
     // written back.
     if (followsScene && isTextElement(latestElement)) {
+      // the text and its styles
+      session.adoptFromScene(latestElement);
       const nextValue = normalizeText(latestElement.originalText);
       if (nextValue !== editable.value) {
         const { selectionStart, selectionEnd } = editable;
@@ -1491,6 +1587,31 @@ export const textWysiwyg = ({
   editorBox?.addEventListener("scroll", onEditorBoxScroll);
 
   // ---------------------------------------------------------------------------
+  // the session's selection (and so the style controls) follows the editor's
+
+  const SELECTION_EVENTS = ["select", "keyup", "pointerup"] as const;
+  let selectionSyncFrame: number | null = null;
+  const scheduleSelectionSync = () => {
+    if (selectionSyncFrame !== null) {
+      return;
+    }
+    selectionSyncFrame = ownerWindow.requestAnimationFrame(() => {
+      selectionSyncFrame = null;
+      if (!isDestroyed) {
+        session.setSelection(readSelection());
+      }
+    });
+  };
+
+  // a composition's input is left out of NFC (I4) until it ends: the last
+  // input event of a composition comes before its end
+  const onCompositionEnd = () => {
+    if (!isDestroyed && !session.isSyncedWith(editable.value)) {
+      session.syncFromValue(editable.value, editable.selectionEnd, false);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
 
   let isDestroyed = false;
   // Whether the editor takes the scene's text when it changes from outside
@@ -1535,7 +1656,14 @@ export const textWysiwyg = ({
     });
   });
   ownerWindow.addEventListener("beforeunload", handleSubmit);
+  editable.addEventListener("compositionend", onCompositionEnd);
+  for (const type of SELECTION_EVENTS) {
+    editable.addEventListener(type, scheduleSelectionSync);
+  }
+  ownerDocument.addEventListener("selectionchange", scheduleSelectionSync);
   editorBox!.appendChild(editable);
+
+  onSession?.(session);
 
   return handleSubmit;
 };

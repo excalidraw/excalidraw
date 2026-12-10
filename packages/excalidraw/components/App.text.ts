@@ -54,6 +54,7 @@ import {
   newElementWith,
   newTextElement,
   refreshTextDimensions,
+  textStylesUpdate,
   transformElements,
   updateBoundElements,
 } from "@excalidraw/element";
@@ -65,6 +66,7 @@ import type {
   ExcalidrawTextElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
+  TextStyles,
 } from "@excalidraw/element/types";
 
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
@@ -76,6 +78,8 @@ import {
 } from "../textAutoResizeHandle";
 import { scrollBoundsIntoView } from "../viewport";
 import { textWysiwyg } from "../wysiwyg/textWysiwyg";
+
+import type { RichTextSession } from "../wysiwyg/richTextSession";
 
 import type App from "./App";
 import type { AppState, Offsets, ViewportUIName } from "../types";
@@ -116,12 +120,19 @@ export class AppText {
   public textWysiwygSubmitHandler: ReturnType<typeof textWysiwyg> | null = null;
 
   /**
+   * The open editor's session: the single writer of the text and its styles
+   * while it's edited. Style actions go through it.
+   */
+  public textEditorSession: RichTextSession | null = null;
+
+  /**
    * Tears down an open text editor with the app: its listeners on the window
    * would otherwise outlive it.
    */
   public destroy = () => {
     this.textWysiwygSubmitHandler?.();
     this.textWysiwygSubmitHandler = null;
+    this.textEditorSession = null;
   };
   private getTextCreationGridPoint = (x: number, y: number) => {
     const effectiveGridSize = this.app.getEffectiveGridSize();
@@ -227,7 +238,12 @@ export class AppText {
   ) {
     const elementsMap = this.app.scene.getElementsMapIncludingDeleted();
 
-    const updateElement = (nextOriginalText: string, isDeleted: boolean) => {
+    const updateElement = (
+      nextOriginalText: string,
+      isDeleted: boolean,
+      /** `undefined`: the text was never styled, the key isn't written */
+      nextTextStyles?: TextStyles | null,
+    ) => {
       const latestTextElement =
         this.app.scene.getElement<ExcalidrawTextElement>(element.id);
 
@@ -247,6 +263,7 @@ export class AppText {
       const stickyLayout = stickyContainer
         ? getStickyNoteLayout(stickyContainer, latestTextElement, {
             originalText: nextOriginalText,
+            textStyles: nextTextStyles,
             renderEnvironment: this.app.renderEnvironment,
           })
         : null;
@@ -270,6 +287,9 @@ export class AppText {
           if (_element.id === latestTextElement.id && isTextElement(_element)) {
             return newElementWith(_element, {
               originalText: nextOriginalText,
+              ...(nextTextStyles !== undefined
+                ? textStylesUpdate(nextTextStyles)
+                : {}),
               isDeleted: isDeleted ?? _element.isDeleted,
               ...(stickyLayout?.text ??
                 // returns (wrapped) text and new dimensions
@@ -280,6 +300,7 @@ export class AppText {
                   nextOriginalText,
                   maxWidth,
                   this.app.renderEnvironment,
+                  nextTextStyles,
                 )),
             });
           }
@@ -326,6 +347,26 @@ export class AppText {
       }
     };
 
+    // style actions while editing write through here too, without a capture:
+    // the submit's capture makes typing and styling one undo step (§9.3)
+    const onChangeBatched = withBatchedUpdates(
+      ({
+        nextOriginalText,
+        nextTextStyles,
+      }: {
+        nextOriginalText: string;
+        nextTextStyles?: TextStyles | null;
+      }) => {
+        updateElement(nextOriginalText, false, nextTextStyles);
+        if (isNonDeletedElement(element)) {
+          updateBoundElements(element, this.app.scene, {
+            renderEnvironment: this.app.renderEnvironment,
+          });
+        }
+      },
+    );
+    let ownSession: RichTextSession | null = null;
+
     this.textWysiwygSubmitHandler = textWysiwyg({
       canvas: this.app.canvas,
       getViewportCoords: (x, y) => {
@@ -341,19 +382,14 @@ export class AppText {
           viewportY - this.app.state.offsetTop,
         ];
       },
-      onChange: withBatchedUpdates((nextOriginalText) => {
-        updateElement(nextOriginalText, false);
-        if (isNonDeletedElement(element)) {
-          updateBoundElements(element, this.app.scene, {
-            renderEnvironment: this.app.renderEnvironment,
-          });
-        }
-      }),
-      onSubmit: withBatchedUpdates(({ viaKeyboard, nextOriginalText }) => {
+      onChange: (nextOriginalText, nextTextStyles) =>
+        onChangeBatched({ nextOriginalText, nextTextStyles }),
+      onSubmit: withBatchedUpdates((submitted) => {
+        const { viaKeyboard, nextOriginalText } = submitted;
         this.textWysiwygSubmitHandler = null;
 
         const isDeleted = !nextOriginalText.trim();
-        updateElement(nextOriginalText, isDeleted);
+        updateElement(nextOriginalText, isDeleted, submitted.nextTextStyles);
 
         // keyboard-submit keeps focus on the edited object. For bound text, keep
         // the container selected even if the text becomes empty and is deleted.
@@ -420,6 +456,15 @@ export class AppText {
 
         this.app.focusContainer();
       }),
+      onSession: (session) => {
+        if (session) {
+          ownSession = session;
+          this.textEditorSession = session;
+        } else if (this.textEditorSession === ownSession) {
+          // (not another editor's, opened since)
+          this.textEditorSession = null;
+        }
+      },
       element,
       excalidrawContainer: this.dependencies.getContainer(),
       app: this.app,

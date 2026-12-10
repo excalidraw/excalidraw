@@ -166,6 +166,15 @@ const applyPatch = (style: object, patch: TextStylePatch): MutableStyle => {
   return next;
 };
 
+/**
+ * `style` with `patch` applied (`null` removes a key) and sanitized like a
+ * stored range: e.g. a caret's typing style.
+ */
+export const applyTextStylePatch = (
+  style: TextRunStyle,
+  patch: TextStylePatch,
+): TextRunStyle => sanitizeStyle(applyPatch(style, patch)) as TextRunStyle;
+
 // -----------------------------------------------------------------------------
 // normalize
 // -----------------------------------------------------------------------------

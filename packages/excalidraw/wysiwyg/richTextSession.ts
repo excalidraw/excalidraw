@@ -1,0 +1,381 @@
+import { hasRTLChars } from "@excalidraw/common";
+
+import {
+  applyEditToText,
+  applyTextEdit,
+  applyTextStylePatch,
+  diffText,
+  getInsertStyle,
+  getToggleState,
+  getValueState,
+  hasTextStyles,
+  isNFC,
+  mapOffsetThroughEdit,
+  normalizeText,
+  setRangeStyle,
+} from "@excalidraw/element";
+
+import type {
+  EditorSelection,
+  StyleToggleState,
+  StyleValueState,
+  TextEdit,
+  TextStyleToggleKey,
+  TextStyleValueKey,
+} from "@excalidraw/element";
+
+import type {
+  ExcalidrawTextElement,
+  TextRunStyle,
+  TextStylePatch,
+  TextStyles,
+} from "@excalidraw/element/types";
+
+/** What the text style controls show for the text being edited. */
+export type TextEditorStyleState = {
+  elementId: string;
+  bold: StyleToggleState;
+  italic: StyleToggleState;
+  underline: StyleToggleState;
+  strikethrough: StyleToggleState;
+  color: StyleValueState<string>;
+  highlight: StyleValueState<string>;
+  fontScale: StyleValueState<number>;
+  /** styles can't be shown on text with RTL characters (I2) */
+  rtl: boolean;
+};
+
+type RichTextSessionOpts = {
+  elementId: string;
+  text: string;
+  textStyles: TextStyles | null | undefined;
+  /**
+   * Writes the text to the element. `textStyles` is `undefined` when the
+   * session never had styles: the key is then never written (I6).
+   */
+  commit: (text: string, textStyles: TextStyles | null | undefined) => void;
+  /** -> `textEditorStyleStateAtom` */
+  publish: (state: TextEditorStyleState) => void;
+  /**
+   * Brings the session up to date with the editor (its value and selection)
+   * before the session is read or styled from outside, e.g. by an action.
+   */
+  pull?: () => void;
+  /** puts a text the session changed itself (NFC) back into the editor */
+  writeBack?: (value: string, selection: EditorSelection) => void;
+};
+
+const TOGGLE_KEYS: readonly TextStyleToggleKey[] = [
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+];
+
+const isEmptyStyle = (style: TextRunStyle) => Object.keys(style).length === 0;
+
+const clampSelection = (
+  selection: EditorSelection,
+  length: number,
+): EditorSelection => ({
+  start: Math.max(0, Math.min(selection.start, length)),
+  end: Math.max(0, Math.min(selection.end, length)),
+  direction: selection.direction,
+});
+
+const valueStatesEqual = <T>(a: StyleValueState<T>, b: StyleValueState<T>) =>
+  a.mixed === b.mixed &&
+  (a.mixed || (b as { value: T }).value === (a as { value: T }).value);
+
+const styleStatesEqual = (
+  a: TextEditorStyleState | null,
+  b: TextEditorStyleState,
+) =>
+  !!a &&
+  a.elementId === b.elementId &&
+  a.rtl === b.rtl &&
+  TOGGLE_KEYS.every((key) => a[key] === b[key]) &&
+  valueStatesEqual(a.color, b.color) &&
+  valueStatesEqual(a.highlight, b.highlight) &&
+  valueStatesEqual(a.fontScale, b.fontScale);
+
+/**
+ * The single writer of a text while it's edited (§9.1): it owns the text,
+ * its styles, the selection and the caret's typing style. The editor only
+ * reports edits to it, and style actions go through it, so that typing and
+ * styling while editing end up as one change to the element (and one undo
+ * step, captured on submit).
+ */
+export class RichTextSession {
+  readonly elementId: string;
+  text: string;
+  textStyles: TextStyles | null;
+  selection: EditorSelection;
+  /** the style typing at a collapsed caret gets, overriding inheritance */
+  typingStyle: TextRunStyle | null = null;
+  /** had ranges, or a typing style, this session */
+  styled: boolean;
+
+  /** where the last edit (or typing style) left the caret */
+  private lastEditCaret: number | null = null;
+  private lastPublished: TextEditorStyleState | null = null;
+  private readonly opts: RichTextSessionOpts;
+
+  constructor(opts: RichTextSessionOpts) {
+    this.opts = opts;
+    this.elementId = opts.elementId;
+    this.text = opts.text;
+    this.textStyles = hasTextStyles(opts.textStyles) ? opts.textStyles : null;
+    this.styled = !!this.textStyles;
+    this.selection = {
+      start: opts.text.length,
+      end: opts.text.length,
+      direction: "none",
+    };
+  }
+
+  /** the text an editor value stands for */
+  private normalizeValue(value: string, isComposing: boolean) {
+    const text = normalizeText(value);
+    // styled text is NFC (I4); a composition is left alone until it ends
+    return this.styled && !isComposing ? text.normalize("NFC") : text;
+  }
+
+  /** whether the editor's `value` is the session's text already */
+  isSyncedWith(value: string) {
+    return this.normalizeValue(value, false) === this.text;
+  }
+
+  /** replaces the text, re-keying the styles (no commit) */
+  private replaceText(next: string, caret: number) {
+    const edit = diffText(this.text, next, caret);
+    if (!edit) {
+      return;
+    }
+    // a typing style is for typing where it was set
+    if (this.typingStyle && edit.start !== this.lastEditCaret) {
+      this.typingStyle = null;
+    }
+    if (this.styled) {
+      this.textStyles = applyTextEdit(
+        this.textStyles,
+        this.text,
+        next,
+        edit,
+        this.typingStyle ?? getInsertStyle(this.textStyles, this.text, edit),
+      );
+    }
+    this.text = next;
+  }
+
+  /**
+   * The editor's value changed (input): takes the edit, re-keys the styles
+   * and commits. Returns the value and caret to write back into the editor
+   * when normalizing changed the value (tabs, line breaks, NFC).
+   */
+  syncFromValue(
+    value: string,
+    caret: number,
+    isComposing: boolean,
+    { silent = false }: { silent?: boolean } = {},
+  ): { value: string; caret: number } | null {
+    const next = this.normalizeValue(value, isComposing);
+    const nextCaret =
+      next === value
+        ? caret
+        : Math.min(
+            this.normalizeValue(value.slice(0, caret), isComposing).length,
+            next.length,
+          );
+    this.replaceText(next, nextCaret);
+    this.selection = { start: nextCaret, end: nextCaret, direction: "none" };
+    this.lastEditCaret = nextCaret;
+    const fix = next === value ? null : { value: next, caret: nextCaret };
+    if (fix) {
+      this.opts.writeBack?.(fix.value, this.selection);
+    }
+    if (!silent) {
+      this.commit();
+    }
+    this.publish();
+    return fix;
+  }
+
+  /**
+   * A programmatic edit of the text (indent, outdent), made to the editor's
+   * value too, which reports it after: the diff then finds nothing left to
+   * do. Doesn't commit — the editor's input does.
+   */
+  applyEdit(edit: TextEdit, insertStyle?: TextRunStyle) {
+    const next = applyEditToText(this.text, edit);
+    if (this.styled) {
+      this.textStyles = applyTextEdit(
+        this.textStyles,
+        this.text,
+        next,
+        edit,
+        insertStyle ??
+          this.typingStyle ??
+          getInsertStyle(this.textStyles, this.text, edit),
+      );
+    }
+    this.text = next;
+    this.selection = {
+      start: mapOffsetThroughEdit(this.selection.start, edit, "after"),
+      end: mapOffsetThroughEdit(this.selection.end, edit, "after"),
+      direction: this.selection.direction,
+    };
+  }
+
+  /**
+   * Styles the selection, or, at a collapsed caret, sets the typing style.
+   * Commits when the text's styles changed.
+   */
+  applyStylePatch(patch: TextStylePatch) {
+    this.opts.pull?.();
+    const start = Math.min(this.selection.start, this.selection.end);
+    const end = Math.max(this.selection.start, this.selection.end);
+
+    if (start === end) {
+      const base =
+        this.typingStyle ??
+        getInsertStyle(this.textStyles, this.text, {
+          start,
+          end: start,
+          insert: "",
+        });
+      this.typingStyle = applyTextStylePatch(base, patch);
+      this.lastEditCaret = start;
+      if (!this.styled && !isEmptyStyle(this.typingStyle)) {
+        this.becomeStyled();
+      }
+      this.publish();
+      return;
+    }
+
+    const next = setRangeStyle(this.textStyles, this.text, start, end, patch);
+    if (next === this.textStyles) {
+      return;
+    }
+    if (!this.styled && hasTextStyles(next)) {
+      // (normalizing may move the offsets: style what's selected after it)
+      if (this.becomeStyled()) {
+        this.applyStylePatch(patch);
+        return;
+      }
+    }
+    this.textStyles = next;
+    this.typingStyle = null;
+    this.commit();
+    this.publish();
+  }
+
+  /**
+   * Marks the session styled, NFC-normalizing its text (I4) as an edit.
+   * Returns whether that changed the text.
+   */
+  private becomeStyled() {
+    this.styled = true;
+    if (isNFC(this.text)) {
+      return false;
+    }
+    const next = this.text.normalize("NFC");
+    const edit = diffText(this.text, next);
+    if (edit) {
+      this.textStyles = applyTextEdit(
+        this.textStyles,
+        this.text,
+        next,
+        edit,
+        getInsertStyle(this.textStyles, this.text, edit),
+      );
+      this.selection = {
+        start: mapOffsetThroughEdit(this.selection.start, edit, "after"),
+        end: mapOffsetThroughEdit(this.selection.end, edit, "after"),
+        direction: this.selection.direction,
+      };
+      if (this.typingStyle) {
+        this.lastEditCaret = this.selection.end;
+      }
+    }
+    this.text = next;
+    this.opts.writeBack?.(next, this.selection);
+    return true;
+  }
+
+  /** The selection moved: the typing style only stays where it was set. */
+  setSelection(selection: EditorSelection) {
+    this.selection = clampSelection(selection, this.text.length);
+    if (
+      this.typingStyle &&
+      !(
+        this.selection.start === this.selection.end &&
+        this.selection.end === this.lastEditCaret
+      )
+    ) {
+      this.typingStyle = null;
+    }
+    this.publish();
+  }
+
+  /** Takes the element's text and styles (a change from outside). */
+  adoptFromScene(element: ExcalidrawTextElement) {
+    const text = normalizeText(element.originalText);
+    const textStyles = hasTextStyles(element.textStyles)
+      ? element.textStyles
+      : null;
+    if (text === this.text && textStyles === this.textStyles) {
+      return;
+    }
+    this.text = text;
+    this.textStyles = textStyles;
+    this.styled = this.styled || !!textStyles;
+    this.typingStyle = null;
+    this.selection = clampSelection(this.selection, text.length);
+    this.publish();
+  }
+
+  getStyleState(): TextEditorStyleState {
+    this.opts.pull?.();
+    return this.computeStyleState();
+  }
+
+  private computeStyleState(): TextEditorStyleState {
+    const start = Math.min(this.selection.start, this.selection.end);
+    const end = Math.max(this.selection.start, this.selection.end);
+    const typingStyle = start === end ? this.typingStyle : null;
+    const toggle = (key: TextStyleToggleKey): StyleToggleState =>
+      typingStyle
+        ? typingStyle[key]
+          ? "on"
+          : "off"
+        : getToggleState(this.textStyles, this.text, start, end, key);
+    const value = <K extends TextStyleValueKey>(key: K) =>
+      typingStyle
+        ? { mixed: false as const, value: typingStyle[key] }
+        : getValueState(this.textStyles, this.text, start, end, key);
+    return {
+      elementId: this.elementId,
+      bold: toggle("bold"),
+      italic: toggle("italic"),
+      underline: toggle("underline"),
+      strikethrough: toggle("strikethrough"),
+      color: value("color"),
+      highlight: value("highlight"),
+      fontScale: value("fontScale"),
+      rtl: hasRTLChars(this.text),
+    };
+  }
+
+  private commit() {
+    this.opts.commit(this.text, this.styled ? this.textStyles : undefined);
+  }
+
+  private publish() {
+    const state = this.computeStyleState();
+    if (!styleStatesEqual(this.lastPublished, state)) {
+      this.lastPublished = state;
+      this.opts.publish(state);
+    }
+  }
+}
