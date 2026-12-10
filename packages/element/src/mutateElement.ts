@@ -137,7 +137,9 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     typeof updates.width !== "undefined" ||
     typeof fileId != "undefined" ||
     typeof points !== "undefined" ||
-    typeof arc !== "undefined"
+    typeof arc !== "undefined" ||
+    // a style-only change redraws without a size change
+    typeof (updates as any).textStyles !== "undefined"
   ) {
     ShapeCache.delete(element);
   }

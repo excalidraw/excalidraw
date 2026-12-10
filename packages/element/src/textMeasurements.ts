@@ -280,10 +280,25 @@ export const charWidth = (() => {
     delete cachedCharWidth[font];
   };
 
+  /**
+   * Drops every size, weight and style of one family (every font string
+   * ending in `px <fontFamilyString>`), as bold and italic runs cache under
+   * their own font strings.
+   */
+  const clearCacheForFamily = (fontFamilyString: string) => {
+    const suffix = `px ${fontFamilyString}`;
+    for (const font of Object.keys(cachedCharWidth) as FontString[]) {
+      if (font.endsWith(suffix)) {
+        delete cachedCharWidth[font];
+      }
+    }
+  };
+
   return {
     calculate,
     getCache,
     clearCache,
+    clearCacheForFamily,
   };
 })();
 
