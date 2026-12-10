@@ -890,3 +890,9 @@ What we lose: Lexical owns its DOM and lets the browser wrap, so editor-vs-canva
 ## 19. Implementation notes
 
 Deviations from this design found while building, with reasons. Newest last.
+
+- 2026-12-10, Tier 1 commit 2 (`diffText`): besides never ending the prefix on a high surrogate, it also never starts the suffix on a low surrogate. The §4 pseudocode only guarded the prefix, so two different emoji sharing a low surrogate (e.g. U+1F600 vs U+1FA00) produced an edit that split a pair.
+- 2026-12-10, Tier 1 commit 2 (`diffText` without a caret): the suffix is taken first, so an ambiguous edit with no caret lands at its earliest position (`"aa"` → `"aaa"` gives `{0,0,"a"}`). Callers should always pass the caret.
+- 2026-12-10, Tier 1 commit 2 (`hasTextStyles`): takes the styles array (`hasTextStyles(el.textStyles)`), as in the §4 signature, not the element as I1 phrases it.
+- 2026-12-10, Tier 1 commit 2 (`getMaxFontScale`): never returns less than 1, matching the strut rule (D9): a line is never shorter than the base size, so a text that is entirely at 0.5 still reports 1.
+- 2026-12-10, Tier 1 commit 2 (`normalizeTextStyles` links): the stored value is `normalizeLink`'s output; a link that normalizes to `""` or `"about:blank"` is dropped. Keys named `__proto__` are skipped so restored JSON can't change a range's prototype.
