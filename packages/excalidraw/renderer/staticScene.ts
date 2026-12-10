@@ -47,6 +47,8 @@ import {
   getElementLinkImg,
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
+import { frameTime } from "../remoteMoves";
+import { addElementRenderOffsets } from "../renderOverrides";
 
 import {
   bootstrapCanvas,
@@ -339,11 +341,26 @@ const _renderStaticScene = ({
   visibleElements,
   scale,
   appState: unsnappedAppState,
-  renderConfig,
+  renderConfig: givenRenderConfig,
 }: StaticSceneRenderConfig) => {
   if (canvas === null) {
     return;
   }
+
+  // What glides is drawn where it is in this frame. Asked for here and not
+  // by the caller: a throttled draw runs a frame after it was asked for.
+  const glides = givenRenderConfig.elementGlides?.offsets(
+    frameTime(canvas.ownerDocument),
+  );
+  const renderConfig = glides?.size
+    ? {
+        ...givenRenderConfig,
+        elementRenderOverrides: addElementRenderOffsets(
+          givenRenderConfig.elementRenderOverrides,
+          glides,
+        ),
+      }
+    : givenRenderConfig;
 
   const { renderGrid = true, isExporting } = renderConfig;
   // export draws vectors, not cached bitmaps — nothing to keep on the grid

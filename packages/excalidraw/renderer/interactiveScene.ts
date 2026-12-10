@@ -95,6 +95,7 @@ import {
 } from "../scene/scrollbars";
 
 import { getClientColor, renderRemoteCursors } from "../clients";
+import { frameTime } from "../remoteMoves";
 import {
   getTextAutoResizeHandle,
   getTextBoxPadding,
@@ -1907,6 +1908,8 @@ const _renderInteractiveScene = ({
       const locallySelectedIds = arrayToMap(selectedElements);
 
       const selections: ElementSelectionBorder[] = [];
+      // an outline goes with its element while that glides
+      const glides = app.remoteMoves.offsets(frameTime(canvas.ownerDocument));
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];
@@ -1945,11 +1948,18 @@ const _renderInteractiveScene = ({
         }
 
         if (selectionColors.length) {
-          const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
-            element,
-            elementsMap,
-            true,
-          );
+          const coords = getElementAbsoluteCoords(element, elementsMap, true);
+          const glide = glides.get(element.id);
+          const [x1, y1, x2, y2, cx, cy] = glide
+            ? [
+                coords[0] + glide.x,
+                coords[1] + glide.y,
+                coords[2] + glide.x,
+                coords[3] + glide.y,
+                coords[4] + glide.x,
+                coords[5] + glide.y,
+              ]
+            : coords;
           selections.push({
             angle: element.angle,
             x1,
@@ -2160,17 +2170,20 @@ const _renderInteractiveScene = ({
 
   context.restore();
 
+  const now = frameTime(canvas.ownerDocument);
   const remoteCursorsMoving = renderRemoteCursors({
     context,
     remoteCursors: app.remoteCursors,
     appState,
     normalizedWidth,
     normalizedHeight,
+    now,
   });
   nextAnimationState = {
     ...nextAnimationState,
     bindingHighlight: nextAnimationState?.bindingHighlight,
     remoteCursors: remoteCursorsMoving || undefined,
+    remoteMoves: app.remoteMoves.isMoving(now) || undefined,
   };
 
   // Paint scrollbars

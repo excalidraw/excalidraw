@@ -10,11 +10,15 @@ import type {
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
+import { frameTime } from "../../remoteMoves";
+import { AnimationController } from "../../renderer/animation";
 import { renderStaticScene } from "../../renderer/staticScene";
 
+import type { RemoteMoves } from "../../remoteMoves";
 import type {
   RenderableElementsMap,
   StaticCanvasRenderConfig,
+  StaticSceneRenderConfig,
 } from "../../scene/types";
 import type { AppState, StaticCanvasAppState } from "../../types";
 
@@ -29,11 +33,64 @@ type StaticCanvasProps = {
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
+  remoteMoves: RemoteMoves;
+};
+
+/**
+ * Draws the scene on every frame for as long as elements glide: they move
+ * without React re-rendering.
+ */
+const startGlideLoop = (
+  animationKey: symbol,
+  rendererParams: React.RefObject<StaticSceneRenderConfig | null>,
+  remoteMoves: RemoteMoves,
+) => {
+  const canvas = rendererParams.current?.canvas;
+  if (!canvas || AnimationController.running(animationKey)) {
+    return;
+  }
+  const ownerDocument = canvas.ownerDocument;
+  AnimationController.start<{ gliding: true }>(
+    animationKey,
+    ({ state }) => {
+      if (!state) {
+        // the first call comes at once, outside a frame
+        return { gliding: true };
+      }
+      if (!rendererParams.current) {
+        return undefined;
+      }
+      renderStaticScene(rendererParams.current, false);
+      // the frame that shows everything where it is, is the last one
+      return remoteMoves.isMoving(frameTime(ownerDocument)) ? state : undefined;
+    },
+    ownerDocument.defaultView ?? window,
+  );
 };
 
 const StaticCanvas = (props: StaticCanvasProps) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isComponentMounted = useRef(false);
+  const rendererParams = useRef(null as StaticSceneRenderConfig | null);
+  // unique per mounted instance, so editors don't share the animation slot
+  const animationKeyRef = useRef<symbol | null>(null);
+  if (animationKeyRef.current === null) {
+    animationKeyRef.current = Symbol("staticSceneGlides");
+  }
+  const animationKey = animationKeyRef.current;
+
+  useEffect(() => {
+    return () => {
+      AnimationController.cancel(animationKey);
+    };
+  }, [animationKey]);
+
+  const { remoteMoves } = props;
+  useEffect(() => {
+    return remoteMoves.subscribe(() => {
+      startGlideLoop(animationKey, rendererParams, remoteMoves);
+    });
+  }, [remoteMoves, animationKey]);
 
   useEffect(() => {
     props.canvas.style.width = `${props.appState.width}px`;
@@ -57,19 +114,21 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       canvas.classList.add("excalidraw__canvas", "static");
     }
 
-    renderStaticScene(
-      {
-        canvas,
-        rc: props.rc,
-        scale: props.scale,
-        elementsMap: props.elementsMap,
-        allElementsMap: props.allElementsMap,
-        visibleElements: props.visibleElements,
-        appState: props.appState,
-        renderConfig: props.renderConfig,
-      },
-      isRenderThrottlingEnabled(),
-    );
+    rendererParams.current = {
+      canvas,
+      rc: props.rc,
+      scale: props.scale,
+      elementsMap: props.elementsMap,
+      allElementsMap: props.allElementsMap,
+      visibleElements: props.visibleElements,
+      appState: props.appState,
+      renderConfig: props.renderConfig,
+    };
+    if (AnimationController.running(animationKey)) {
+      // elements are gliding: the next frame draws this
+      return;
+    }
+    renderStaticScene(rendererParams.current, isRenderThrottlingEnabled());
   });
 
   return <div className="excalidraw__canvas-wrapper" ref={wrapperRef} />;

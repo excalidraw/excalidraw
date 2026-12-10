@@ -65,17 +65,17 @@ export const renderRemoteCursors = ({
   appState,
   normalizedWidth,
   normalizedHeight,
+  now = performance.now(),
 }: {
   context: CanvasRenderingContext2D;
   remoteCursors: RemoteCursors;
   appState: InteractiveCanvasAppState;
   normalizedWidth: number;
   normalizedHeight: number;
+  /** the time of the frame being drawn */
+  now?: number;
 }): boolean => {
-  const { cursors, moving } = remoteCursors.frame(
-    performance.now(),
-    appState.zoom.value,
-  );
+  const { cursors, moving } = remoteCursors.frame(now, appState.zoom.value);
 
   for (const [socketId, cursor] of cursors) {
     const collaborator = appState.collaborators.get(socketId);

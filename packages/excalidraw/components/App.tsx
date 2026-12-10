@@ -325,6 +325,7 @@ import {
 import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
+import { RemoteMoves } from "../remoteMoves";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { LassoTrail } from "../lasso";
@@ -639,6 +640,8 @@ class App extends React.Component<AppProps, AppState> {
   remoteCursors = new RemoteCursors((socketId, points) =>
     this.laserTrails.addCollabPoints(socketId, points),
   );
+  /** elements shown gliding to where a collaborator moved them */
+  remoteMoves = new RemoteMoves();
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
   cursorHints = new CursorHints(this);
@@ -686,6 +689,7 @@ class App extends React.Component<AppProps, AppState> {
 
   private getRenderOverrideConfig = () => ({
     elementRenderOverrides: this.elementRenderOverrides,
+    elementGlides: this.remoteMoves,
   });
 
   private getElementRenderState = (
@@ -2551,6 +2555,7 @@ class App extends React.Component<AppProps, AppState> {
                             }
                             scale={this.ownerWindow.devicePixelRatio}
                             appState={this.state}
+                            remoteMoves={this.remoteMoves}
                             renderConfig={{
                               imageCache: this.imageCache,
                               isExporting: false,
@@ -3479,6 +3484,7 @@ class App extends React.Component<AppProps, AppState> {
     (opts?: { resetLoadingState: boolean }) => {
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
+      this.remoteMoves.reset();
       this.scene.replaceAllElements([]);
       this.setState((state) => ({
         ...getDefaultAppState(this.ownerWindow),
@@ -3891,6 +3897,7 @@ class App extends React.Component<AppProps, AppState> {
     this.library.destroy();
     this.laserTrails.stop();
     this.remoteCursors.destroy();
+    this.remoteMoves.reset();
     this.drawShape.stop();
     this.toolDrag.cancel();
     this.eraserTrail.stop();
@@ -4892,6 +4899,18 @@ class App extends React.Component<AppProps, AppState> {
        * @default CaptureUpdateAction.EVENTUALLY
        */
       captureUpdate?: SceneData["captureUpdate"];
+      /**
+       * Shows elements that only moved gliding to where they are now, instead
+       * of jumping there. For moves that come in steps, as a collaborator's
+       * drag does: the steps then show as one move. Only how they are drawn
+       * changes, the scene has them where they are right away.
+       *
+       * A collaborator's cursor that drags them glides along, when its
+       * pointer comes through `updateCollaboratorPointer()`.
+       *
+       * @default false
+       */
+      animateMoves?: boolean;
     }) => {
       const { elements, appState, captureUpdate } = sceneData;
       // collaborators are part of the app state, and some hosts pass them
@@ -4921,6 +4940,27 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (elements) {
+        const glides = sceneData.animateMoves
+          ? this.remoteMoves.update(
+              this.scene.getElementsMapIncludingDeleted(),
+              elements,
+            )
+          : null;
+        if (glides) {
+          // a collaborator who has one of them selected is who moves them
+          for (const [socketId, collaborator] of this.state.collaborators) {
+            const selected = collaborator.selectedElementIds;
+            if (!selected) {
+              continue;
+            }
+            for (const [id, duration] of glides) {
+              if (selected[id]) {
+                this.remoteCursors.glideHeld(socketId, duration);
+                break;
+              }
+            }
+          }
+        }
         this.scene.replaceAllElements(elements);
       }
 

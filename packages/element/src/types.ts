@@ -847,6 +847,11 @@ export type StaticCanvasRenderConfig = {
   theme: ElementsState["theme"];
   elementRenderOverrides?: ElementRenderOverrides;
   /**
+   * editor only: elements shown on the way to where they are. Asked for the
+   * frame being drawn, and added to the offsets of `elementRenderOverrides`.
+   */
+  elementGlides?: { offsets(now: number): ElementRenderOffsets };
+  /**
    * editor only: text in a family this returns true for is left undrawn,
    * rather than drawn in the fallback font - see `AppFonts.isFontBlocked`
    */

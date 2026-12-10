@@ -699,6 +699,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
                   decryptedData.payload.elements,
                 ),
               ),
+              // what a collaborator drags comes in steps
+              { animateMoves: true },
             );
             break;
           case WS_SUBTYPES.MOUSE_LOCATION: {
@@ -957,10 +959,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private handleRemoteSceneUpdate = (
     elements: ReconciledExcalidrawElement[],
+    { animateMoves = false }: { animateMoves?: boolean } = {},
   ) => {
     this.excalidrawAPI.updateScene({
       elements,
       captureUpdate: CaptureUpdateAction.NEVER,
+      animateMoves,
     });
 
     this.loadImageFiles();
