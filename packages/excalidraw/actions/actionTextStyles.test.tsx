@@ -4,6 +4,7 @@ import {
   DEFAULT_STICKY_NOTE_SIZE,
   FONT_FAMILY,
   KEYS,
+  deriveStylesPanelMode,
   getFontString,
   getRunFontString,
 } from "@excalidraw/common";
@@ -31,7 +32,7 @@ import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
 import { Keyboard } from "../tests/helpers/ui";
 import { getTextEditor } from "../tests/queries/dom";
-import { act, fireEvent, render } from "../tests/test-utils";
+import { act, fireEvent, render, waitFor } from "../tests/test-utils";
 
 import {
   actionToggleTextBold,
@@ -438,6 +439,42 @@ describe("text style toggle actions", () => {
       ]);
       expect(getToggle("bold").getAttribute("aria-pressed")).toBe("true");
       Keyboard.exitTextEditor(editor);
+    });
+
+    it("gives the focus back to the editor after a toggle at a collapsed caret", async () => {
+      expect(deriveStylesPanelMode(h.app.editorInterface)).toBe("full");
+      const text = createText("abc");
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      editor.focus();
+      editor.setSelectionRange(3, 3);
+
+      // a click as a browser makes it: the button takes the focus
+      // (the editor listens for presses from the frame after it opens)
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+      const bold = getToggle("bold");
+      fireEvent.pointerDown(bold);
+      bold.focus();
+      fireEvent.pointerUp(bold);
+      fireEvent.click(bold);
+      expect(h.app.text.textEditorSession!.typingStyle).toEqual({ bold: true });
+
+      await waitFor(() => expect(document.activeElement).toBe(editor));
+      expect(editor.selectionStart).toBe(3);
+      expect(editor.selectionEnd).toBe(3);
+      // keys go to the editor, not to the canvas's shortcuts
+      fireEvent.keyDown(document.activeElement!, { key: KEYS.R });
+      expect(h.state.activeTool.type).toBe("selection");
+
+      editor.value = "abcd";
+      editor.setSelectionRange(4, 4);
+      fireEvent.input(editor);
+      Keyboard.exitTextEditor(editor);
+      expect(getElement(text.id)).toMatchObject({
+        originalText: "abcd",
+        textStyles: [{ start: 3, end: 4, bold: true }],
+      });
     });
   });
 

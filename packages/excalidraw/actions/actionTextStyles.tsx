@@ -15,7 +15,10 @@ import {
   TextUnderlineIcon,
 } from "../components/icons";
 import { textEditorStyleStateAtom, useAtomValue } from "../editor-jotai";
-import { withCaretPositionPreservation } from "../hooks/useTextEditorFocus";
+import {
+  restoreCaretPosition,
+  withCaretPositionPreservation,
+} from "../hooks/useTextEditorFocus";
 
 import { register } from "./register";
 import {
@@ -76,18 +79,27 @@ const TextStylePanel = ({ appState, app, data }: PanelComponentProps) => {
     return null;
   }
   const isCompact = deriveStylesPanelMode(app.editorInterface) !== "full";
+  const isEditingText = !!appState.editingTextElement;
 
   return (
     <TextStyleToggles
       state={state}
-      onToggle={(key) =>
+      onToggle={(key) => {
         withCaretPositionPreservation(
           () => app.actionManager.executeAction(TEXT_STYLE_ACTIONS[key], "ui"),
           isCompact,
-          !!appState.editingTextElement,
+          isEditingText,
           data?.onPreventClose,
-        )
-      }
+          app.ownerDocument,
+        );
+        // The full panel counts on the scene update a style change makes to
+        // refocus the editor, but at a collapsed caret the toggle only sets
+        // the typing style (no update): the focus would stay on the button,
+        // and the next keys would run canvas shortcuts. Give it back here.
+        if (!isCompact && isEditingText) {
+          restoreCaretPosition(null, app.ownerDocument);
+        }
+      }}
     />
   );
 };
