@@ -11,6 +11,8 @@
     "chartType_bar": "Bar chart",
     "chartType_line": "Line chart",
     "chartType_radar": "Radar chart",
+    "chartType_pie": "Pie chart",
+    "chartType_donut": "Donut chart",
     "chartType_plaintext": "Plain text",
     "editChart": "Edit chart",
     "editChartData": "Edit chart data",

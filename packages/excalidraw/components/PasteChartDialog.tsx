@@ -37,6 +37,10 @@ const getChartTypeLabel = (chartType: ChartType) => {
       return t("labels.chartType_line");
     case "radar":
       return t("labels.chartType_radar");
+    case "pie":
+      return t("labels.chartType_pie");
+    case "donut":
+      return t("labels.chartType_donut");
     default:
       return chartType;
   }
@@ -313,22 +317,24 @@ export const PasteChartDialog = ({
         </div>
       )}
       <div className={"container"}>
-        {(["bar", "line", "radar"] as const).map((chartType) => {
-          if (!isSpreadsheetValidForChartType(spreadsheet, chartType)) {
-            return null;
-          }
+        {(["bar", "line", "radar", "pie", "donut"] as const).map(
+          (chartType) => {
+            if (!isSpreadsheetValidForChartType(spreadsheet, chartType)) {
+              return null;
+            }
 
-          return (
-            <ChartPreviewBtn
-              key={chartType}
-              chartType={chartType}
-              spreadsheet={spreadsheet}
-              colorSeed={colorSeed}
-              onClick={handleChartClick}
-              isCurrent={editing?.chartType === chartType}
-            />
-          );
-        })}
+            return (
+              <ChartPreviewBtn
+                key={chartType}
+                chartType={chartType}
+                spreadsheet={spreadsheet}
+                colorSeed={colorSeed}
+                onClick={handleChartClick}
+                isCurrent={editing?.chartType === chartType}
+              />
+            );
+          },
+        )}
         {rawText && !editing && (
           <PlainTextPreviewBtn
             rawText={rawText}
