@@ -554,7 +554,7 @@ class Portal {
           tellSelection ? data : { type: data.type, payload: withoutSelection };
         sentCompact = this.sendCompact(
           compactData as SocketUpdateData,
-          true, // volatile
+          volatile,
         );
         if (!this.legacyPeers.present) {
           return sentCompact;

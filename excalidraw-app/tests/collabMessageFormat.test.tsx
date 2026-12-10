@@ -247,12 +247,15 @@ const pointerUpdate = (
   },
 });
 
-const sendPointer = (x: number) =>
-  window.collab.portal.broadcastMouseLocation({
-    pointer: { x, y: 0, tool: "pointer" },
-    button: "up",
-    samples: [[1000 + x, x, 0]],
-  });
+const sendPointer = (x: number, volatile?: boolean) =>
+  window.collab.portal.broadcastMouseLocation(
+    {
+      pointer: { x, y: 0, tool: "pointer" },
+      button: "up",
+      samples: [[1000 + x, x, 0]],
+    },
+    volatile,
+  );
 
 /**
  * Lets time pass at once. The clock keeps running: stopped, the timers that
@@ -446,6 +449,19 @@ describe("collaboration message formats", () => {
       ]);
     });
 
+    it("sends a pointer that has to arrive as a message that isn't dropped", async () => {
+      await joinRoom();
+      mocks.emitted.length = 0;
+
+      await sendPointer(5, false);
+
+      const sent = await takeSent();
+      expect(sent.map(({ event, to }) => [event, to])).toEqual([
+        [WS_EVENTS.SERVER_V2, ROOM.roomId],
+      ]);
+      expect(sent[0].messages[0].payload.pointer.x).toBe(5);
+    });
+
     it("sends messages made one after another in that order", async () => {
       await joinRoom();
       mocks.emitted.length = 0;
@@ -573,6 +589,19 @@ describe("collaboration message formats", () => {
       // older clients take the selection from every update
       expect(first.messages[0].payload.selectedElementIds).toEqual({});
       expect("selectedElementIds" in second.messages[0].payload).toBe(false);
+    });
+
+    it("sends a pointer that has to arrive in both as one that isn't dropped", async () => {
+      await joinRoom({ legacy: [OTHER] });
+      mocks.emitted.length = 0;
+
+      await sendPointer(1, false);
+
+      const sent = await takeSent();
+      expect(sent.map(({ event, to }) => [event, to]).sort()).toEqual([
+        [WS_EVENTS.SERVER, ROOM.roomId],
+        [WS_EVENTS.SERVER_V2, ROOM.roomId],
+      ]);
     });
 
     it.each([
@@ -1142,33 +1171,49 @@ describe("collaboration message formats", () => {
       expect(await takeSent()).toEqual([]);
     });
 
-    it("sends an element that was asked for whole, even when it changed since", async () => {
-      await joinRoom();
-      const element = rectangle("mine");
-      await change([element]);
-      const patched = await change([newElementWith(element, { x: 50 })]);
-      expect(patched[0].messages[0].payload.patches).toHaveLength(1);
+    it.each([
+      ["and wasn't sent yet", false],
+      // the editor drew in between, which sends the change on its own
+      ["and that is being sent", true],
+    ])(
+      "sends an element that was asked for whole, even when it changed since %s",
+      async (_, redrawn) => {
+        await joinRoom();
+        const element = rectangle("mine");
+        await change([element]);
+        const patched = await change([newElementWith(element, { x: 50 })]);
+        expect(patched[0].messages[0].payload.patches).toHaveLength(1);
 
-      // changed, and not sent yet
-      mutateElement(h.elements[0], h.app.scene.getNonDeletedElementsMap(), {
-        x: 70,
-      });
-      await receive({
-        type: WS_SUBTYPES.ELEMENTS_REQUEST,
-        payload: { ids: ["mine"] },
-      });
-      await untilSent();
+        mutateElement(h.elements[0], h.app.scene.getNonDeletedElementsMap(), {
+          x: 70,
+        });
+        if (redrawn) {
+          await act(async () => {
+            h.app.setState({});
+          });
+        }
+        await receive({
+          type: WS_SUBTYPES.ELEMENTS_REQUEST,
+          payload: { ids: ["mine"] },
+        });
 
-      // as what changed, it would be asked for again
-      expect(await takeSent()).toEqual([
-        {
-          event: WS_EVENTS.SERVER_V2,
-          to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate(h.elements)))],
-        },
-      ]);
-      expect(h.elements[0].x).toBe(70);
-    });
+        // As what changed, it would be asked for again: whatever left before
+        // it, the element follows whole.
+        const sent: Sent[] = [];
+        await waitFor(async () => {
+          sent.push(...(await takeSent()));
+          expect(sent[sent.length - 1]).toEqual({
+            event: WS_EVENTS.SERVER_V2,
+            to: ROOM.roomId,
+            messages: [JSON.parse(JSON.stringify(sceneUpdate(h.elements)))],
+          });
+        });
+        expect(h.elements[0].x).toBe(70);
+        // and nothing after it
+        await settle();
+        expect(await takeSent()).toEqual([]);
+      },
+    );
 
     it("keeps a collaborator's selection until they tell another", async () => {
       await joinRoom();
