@@ -56,6 +56,10 @@ export type ShortcutName =
       | "alignRight"
       | "distributeHorizontally"
       | "distributeVertically"
+      | "toggleTextBold"
+      | "toggleTextItalic"
+      | "toggleTextUnderline"
+      | "toggleTextStrikethrough"
     >
   | "saveScene"
   | "imageExport"
@@ -128,6 +132,10 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   wrapSelectionInFrame: [],
   toggleWrap: [getShortcutKey("W")],
   autoResize: [getShortcutKey("Alt+W")],
+  toggleTextBold: [getShortcutKey("CtrlOrCmd+B")],
+  toggleTextItalic: [getShortcutKey("CtrlOrCmd+I")],
+  toggleTextUnderline: [getShortcutKey("CtrlOrCmd+U")],
+  toggleTextStrikethrough: [getShortcutKey("CtrlOrCmd+Shift+X")],
   toolLock: [getShortcutKey("Q")],
 };
 

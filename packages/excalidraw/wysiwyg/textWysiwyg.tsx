@@ -79,6 +79,7 @@ import {
   actionDecreaseFontSize,
   actionIncreaseFontSize,
 } from "../actions/actionProperties";
+import { getTextStyleShortcutAction } from "../actions/actionTextStyles";
 import {
   actionResetZoom,
   actionZoomIn,
@@ -1008,7 +1009,13 @@ export const textWysiwyg = ({
   }
 
   editable.onkeydown = (event) => {
-    if (!event.shiftKey && actionZoomIn.keyTest(event)) {
+    const textStyleAction = getTextStyleShortcutAction(event, app);
+    if (textStyleAction) {
+      // mandatory: browsers bind Ctrl+B/I/U, and a contentEditable bolds
+      // natively
+      event.preventDefault();
+      app.actionManager.executeAction(textStyleAction, "keyboard");
+    } else if (!event.shiftKey && actionZoomIn.keyTest(event)) {
       event.preventDefault();
       app.actionManager.executeAction(
         actionZoomIn,

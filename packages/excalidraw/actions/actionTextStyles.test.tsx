@@ -25,6 +25,8 @@ import type {
   TextStyles,
 } from "@excalidraw/element/types";
 
+import { activeEyeDropperAtom } from "../components/EyeDropper";
+import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
 import { Keyboard } from "../tests/helpers/ui";
@@ -34,6 +36,7 @@ import { act, fireEvent, render } from "../tests/test-utils";
 import {
   actionToggleTextBold,
   actionToggleTextItalic,
+  actionToggleTextStrikethrough,
   actionToggleTextUnderline,
 } from "./actionTextStyles";
 import {
@@ -435,6 +438,155 @@ describe("text style toggle actions", () => {
       ]);
       expect(getToggle("bold").getAttribute("aria-pressed")).toBe("true");
       Keyboard.exitTextEditor(editor);
+    });
+  });
+
+  describe("shortcuts", () => {
+    const withCtrl = (key: string, shift = false) =>
+      Keyboard.withModifierKeys({ ctrl: true, shift }, () => {
+        Keyboard.keyPress(key);
+      });
+
+    it("Cmd+B bolds all of a selected text on the canvas, as one undo step", () => {
+      const text = createText("hello");
+      setScene([text]);
+      const undoSteps = h.history.undoStack.length;
+
+      withCtrl(KEYS.B);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 5, bold: true },
+      ]);
+      expect(h.history.undoStack.length).toBe(undoSteps + 1);
+
+      Keyboard.undo();
+      expect(hasTextStyles(getElement(text.id).textStyles)).toBe(false);
+    });
+
+    it("Cmd+U and Cmd+I style a selected container's label", () => {
+      const container = API.createElement({
+        type: "rectangle",
+        width: 200,
+        height: 100,
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        text: "abc",
+        fontSize,
+        fontFamily,
+        containerId: container.id,
+      });
+      setScene([container, label], [container]);
+
+      withCtrl(KEYS.U);
+      withCtrl(KEYS.I);
+      expect(getElement(label.id).textStyles).toEqual([
+        { start: 0, end: 3, underline: true, italic: true },
+      ]);
+      expect(editorJotaiStore.get(activeEyeDropperAtom)).toBe(null);
+    });
+
+    it("leaves Cmd+B, I and U alone without a text to style", () => {
+      const rectangle = API.createElement({ type: "rectangle" });
+      setScene([rectangle]);
+      withCtrl(KEYS.B);
+      withCtrl(KEYS.U);
+      expect("textStyles" in getElement(rectangle.id)).toBe(false);
+      expect(h.history.undoStack.length).toBe(1);
+    });
+
+    it("Cmd+I with nothing selected still opens the eye dropper", () => {
+      setScene([createText("hello")], []);
+      withCtrl(KEYS.I);
+      expect(editorJotaiStore.get(activeEyeDropperAtom)).not.toBe(null);
+    });
+
+    it("Cmd+I with a text selected italicizes it instead of opening the eye dropper", () => {
+      const text = createText("hello");
+      setScene([text]);
+      withCtrl(KEYS.I);
+      expect(editorJotaiStore.get(activeEyeDropperAtom)).toBe(null);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 5, italic: true },
+      ]);
+    });
+
+    it("Cmd+Shift+X on the canvas stays cut, not strikethrough", () => {
+      const text = createText("hello");
+      setScene([text]);
+      const event = new KeyboardEvent("keydown", {
+        key: "x",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(
+        actionToggleTextStrikethrough.keyTest!(
+          event,
+          h.state,
+          h.elements,
+          h.app,
+        ),
+      ).toBe(false);
+      withCtrl(KEYS.X, true);
+      expect("textStyles" in getElement(text.id)).toBe(false);
+    });
+
+    it("Cmd+B in the editor bolds only the selection, and prevents the browser's", async () => {
+      const text = createText("hello world");
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      const undoSteps = h.history.undoStack.length;
+
+      editor.setSelectionRange(2, 5);
+      expect(fireEvent.keyDown(editor, { key: KEYS.B, ctrlKey: true })).toBe(
+        false,
+      );
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 2, end: 5, bold: true },
+      ]);
+      expect(h.history.undoStack.length).toBe(undoSteps);
+
+      editor.setSelectionRange(0, 11);
+      expect(
+        fireEvent.keyDown(editor, {
+          key: KEYS.X,
+          ctrlKey: true,
+          shiftKey: true,
+        }),
+      ).toBe(false);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 2, strikethrough: true },
+        { start: 2, end: 5, bold: true, strikethrough: true },
+        { start: 5, end: 11, strikethrough: true },
+      ]);
+
+      Keyboard.exitTextEditor(editor);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 2, strikethrough: true },
+        { start: 2, end: 5, bold: true, strikethrough: true },
+        { start: 5, end: 11, strikethrough: true },
+      ]);
+      expect(h.history.undoStack.length).toBe(undoSteps + 1);
+    });
+
+    it("a collapsed Cmd+I in the editor italicizes what's typed next", async () => {
+      const text = createText("ab");
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+
+      editor.setSelectionRange(2, 2);
+      fireEvent.keyDown(editor, { key: KEYS.I, ctrlKey: true });
+      expect(editorJotaiStore.get(activeEyeDropperAtom)).toBe(null);
+      editor.value = "abcd";
+      editor.setSelectionRange(4, 4);
+      fireEvent.input(editor);
+      Keyboard.exitTextEditor(editor);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 2, end: 4, italic: true },
+      ]);
     });
   });
 });

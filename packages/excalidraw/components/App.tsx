@@ -253,6 +253,7 @@ import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { actionFinalize, actionToggleLinearEditor } from "../actions";
 import { createRedoAction, createUndoAction } from "../actions/actionHistory";
+import { hasStylableTextTarget } from "../actions/textStyleState";
 import { ActionManager } from "../actions/manager";
 import { actions } from "../actions/register";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
@@ -5635,7 +5636,16 @@ class App extends React.Component<AppProps, AppState> {
       const isPickingStroke =
         lowerCased === KEYS.S && event.shiftKey && !event[KEYS.CTRL_OR_CMD];
       const isPickingBackground =
-        event.key === KEYS.I || (lowerCased === KEYS.G && event.shiftKey);
+        (event.key === KEYS.I &&
+          // (Cmd/Ctrl+I italicizes a selected text instead)
+          !(
+            event[KEYS.CTRL_OR_CMD] &&
+            hasStylableTextTarget(
+              this.state,
+              this.scene.getElementsIncludingDeleted(),
+            )
+          )) ||
+        (lowerCased === KEYS.G && event.shiftKey);
 
       if (isPickingStroke || isPickingBackground) {
         this.openEyeDropper({

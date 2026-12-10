@@ -17,14 +17,17 @@ export const CODES = {
   QUOTE: "Quote",
   ZERO: "Digit0",
   SLASH: "Slash",
+  B: "KeyB",
   C: "KeyC",
   D: "KeyD",
   H: "KeyH",
+  I: "KeyI",
   V: "KeyV",
   Z: "KeyZ",
   Y: "KeyY",
   R: "KeyR",
   S: "KeyS",
+  U: "KeyU",
   W: "KeyW",
 } as const;
 
@@ -69,6 +72,7 @@ export const KEYS = {
   R: "r",
   S: "s",
   T: "t",
+  U: "u",
   V: "v",
   X: "x",
   Y: "y",
@@ -95,6 +99,9 @@ export const KeyCodeMap = new Map<ValueOf<typeof KEYS>, ValueOf<typeof CODES>>([
   [KEYS.Z, CODES.Z],
   [KEYS.Y, CODES.Y],
   [KEYS.W, CODES.W],
+  [KEYS.B, CODES.B],
+  [KEYS.I, CODES.I],
+  [KEYS.U, CODES.U],
 ]);
 
 export const isLatinChar = (key: string) => /^[a-z]$/.test(key.toLowerCase());
