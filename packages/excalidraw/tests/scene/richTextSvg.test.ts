@@ -181,10 +181,24 @@ describe("styled text in SVG export", () => {
   });
 
   it("exports text that fails the render gate as before", async () => {
+    // (RTL: restore can't bring it through the gate, as it does non-NFC)
+    const svg = await exportSvg(
+      createText("שלום", [{ start: 0, end: 2, bold: true }]),
+    );
+    expect(svg.querySelector("tspan")).toBeNull();
+    expect(svg.querySelector("text")!.textContent).toBe("שלום");
+  });
+
+  it("exports styled text that isn't NFC normalized, with its styles", async () => {
+    // restore NFC-normalizes styled text (I4), re-keying its styles
     const svg = await exportSvg(
       createText("café", [{ start: 0, end: 2, bold: true }]),
     );
-    expect(svg.querySelector("tspan")).toBeNull();
-    expect(svg.querySelector("text")!.textContent).toBe("café");
+    const tspans = svg.querySelectorAll("tspan");
+    expect(Array.from(tspans, (tspan) => tspan.textContent)).toEqual([
+      "ca",
+      "fé",
+    ]);
+    expect(tspans[0].getAttribute("font-weight")).toBe("bold");
   });
 });
