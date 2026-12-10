@@ -1793,6 +1793,41 @@ export const TextAlignRightIcon = createIcon(
   tablerIconProps,
 );
 
+// tabler-icons: bold, italic, underline and strikethrough (24px paths,
+// scaled to the 20px grid, so a 1.5 stroke draws at 1.25)
+export const TextBoldIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M7 5h6a3.5 3.5 0 0 1 0 7h-6z" />
+    <path d="M13 12h1a3.5 3.5 0 0 1 0 7h-7v-7" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+export const TextItalicIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M11 5l6 0" />
+    <path d="M7 19l6 0" />
+    <path d="M14 5l-4 14" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+export const TextUnderlineIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M7 5v5a5 5 0 0 0 10 0v-5" />
+    <path d="M5 19h14" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+export const TextStrikethroughIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M5 12l14 0" />
+    <path d="M16 6.5a4 2 0 0 0 -4 -1.5h-1a3.5 3.5 0 0 0 0 7h2a3.5 3.5 0 0 1 0 7h-1.5a4 2 0 0 1 -4 -1.5" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
 // tabler-icons: layout-align-top
 export const TextAlignTopIcon = React.memo(({ theme }: { theme: Theme }) =>
   createIcon(

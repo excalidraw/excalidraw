@@ -29,7 +29,7 @@ import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
 import { Keyboard } from "../tests/helpers/ui";
 import { getTextEditor } from "../tests/queries/dom";
-import { act, render } from "../tests/test-utils";
+import { act, fireEvent, render } from "../tests/test-utils";
 
 import {
   actionToggleTextBold,
@@ -339,5 +339,102 @@ describe("text style toggle actions", () => {
       height: expected.text!.height,
     });
     expect(getElement(note.id).height).toBe(expected.container.height);
+  });
+
+  describe("in the properties panel", () => {
+    const getToggle = (key: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `[data-testid="textStyle-${key}"]`,
+      )!;
+
+    it("shows a style some selected texts have as mixed, and turns it on", () => {
+      const bold = createText("abc", {
+        textStyles: [{ start: 0, end: 3, bold: true }],
+      });
+      const plain = createText("xyz", { x: 100 });
+      setScene([bold, plain]);
+
+      expect(getToggle("bold").getAttribute("aria-pressed")).toBe("mixed");
+      expect(getToggle("bold").classList.contains("is-mixed")).toBe(true);
+      expect(getToggle("italic").getAttribute("aria-pressed")).toBe("false");
+
+      fireEvent.click(getToggle("bold"));
+      expect(getElement(plain.id).textStyles).toEqual([
+        { start: 0, end: 3, bold: true },
+      ]);
+      expect(getToggle("bold").getAttribute("aria-pressed")).toBe("true");
+      expect(getToggle("bold").classList.contains("active")).toBe(true);
+
+      fireEvent.click(getToggle("strikethrough"));
+      expect(getElement(bold.id).textStyles).toEqual([
+        { start: 0, end: 3, bold: true, strikethrough: true },
+      ]);
+    });
+
+    it("shows the toggles for a container's label", () => {
+      const container = API.createElement({
+        type: "rectangle",
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        text: "abc",
+        containerId: container.id,
+      });
+      setScene([container, label], [container]);
+      expect(getToggle("underline").getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("hides the toggles without a text to style", () => {
+      setScene([API.createElement({ type: "rectangle" })]);
+      expect(getToggle("bold")).toBe(null);
+    });
+
+    it("disables the toggles on text with RTL characters", () => {
+      setScene([createText("שלום")]);
+      expect(getToggle("bold").disabled).toBe(true);
+      expect(getToggle("bold").title).toBe(
+        "Text styles aren't available for text with right-to-left characters",
+      );
+    });
+
+    it("follows the editor's selection while editing", async () => {
+      const text = createText("hello world", {
+        textStyles: [{ start: 0, end: 5, italic: true }],
+      });
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+
+      act(() => {
+        editor.setSelectionRange(0, 5);
+        h.app.text.textEditorSession!.setSelection({
+          start: 0,
+          end: 5,
+          direction: "none",
+        });
+      });
+      expect(getToggle("italic").getAttribute("aria-pressed")).toBe("true");
+
+      act(() => {
+        editor.setSelectionRange(3, 8);
+        h.app.text.textEditorSession!.setSelection({
+          start: 3,
+          end: 8,
+          direction: "none",
+        });
+      });
+      expect(getToggle("italic").getAttribute("aria-pressed")).toBe("mixed");
+
+      fireEvent.click(getToggle("bold"));
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 3, italic: true },
+        { start: 3, end: 5, italic: true, bold: true },
+        { start: 5, end: 8, bold: true },
+      ]);
+      expect(getToggle("bold").getAttribute("aria-pressed")).toBe("true");
+      Keyboard.exitTextEditor(editor);
+    });
   });
 });
