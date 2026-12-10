@@ -420,9 +420,40 @@ export type WrappedTextLine = {
 };
 
 /**
+ * Measures the pieces of one source text for the wrapper, e.g. with a
+ * different font per styled run. Every piece is a slice of that source, and
+ * `start` is where it begins in it.
+ */
+export type LineMeasurer = {
+  /** width of `text`, which equals `source.slice(start, start + text.length)` */
+  width(text: string, start: number): number;
+  /** width of one code point at source offset `start` (fast path) */
+  char(ch: string, start: number): number;
+};
+
+/** a line's width: the measurer's if given, else the literal old call */
+const measureWidth = (
+  measurer: LineMeasurer | undefined,
+  text: string,
+  start: number,
+  font: FontString,
+  env?: RenderEnvironment,
+) => (measurer ? measurer.width(text, start) : getLineWidth(text, font, env));
+
+/** a code point's width: the measurer's if given, else the literal old call */
+const measureChar = (
+  measurer: LineMeasurer | undefined,
+  char: string,
+  start: number,
+  font: FontString,
+  env?: RenderEnvironment,
+) =>
+  measurer ? measurer.char(char, start) : charWidth.calculate(char, font, env);
+
+/**
  * Splits only on existing hard line breaks and preserves original offsets.
  */
-const getHardLineBreaks = (text: string): WrappedTextLine[] => {
+export const getHardLineBreaks = (text: string): WrappedTextLine[] => {
   let offset = 0;
 
   return text.split("\n").map((line) => {
@@ -450,6 +481,11 @@ export const getWrappedTextLines = (
   font: FontString,
   maxWidth: number,
   env?: RenderEnvironment,
+  /**
+   * Measures by source offset instead of `font` (rich text). The source must
+   * then be NFC, so that tokens are exact slices of it.
+   */
+  measurer?: LineMeasurer,
 ): WrappedTextLine[] => {
   // if maxWidth is not finite or NaN which can happen in case of bugs in
   // computation, we need to make sure we don't continue as we'll end up
@@ -462,7 +498,13 @@ export const getWrappedTextLines = (
   let offset = 0;
 
   for (const originalLine of text.split("\n")) {
-    const originalLineWidth = getLineWidth(originalLine, font, env);
+    const originalLineWidth = measureWidth(
+      measurer,
+      originalLine,
+      offset,
+      font,
+      env,
+    );
 
     if (originalLineWidth <= maxWidth) {
       lines.push({
@@ -471,7 +513,9 @@ export const getWrappedTextLines = (
         end: offset + originalLine.length,
       });
     } else {
-      lines.push(...wrapLine(originalLine, font, maxWidth, offset, env));
+      lines.push(
+        ...wrapLine(originalLine, font, maxWidth, offset, env, measurer),
+      );
     }
 
     offset += originalLine.length + 1;
@@ -492,6 +536,7 @@ const wrapLine = (
   maxWidth: number,
   lineStart: number,
   env?: RenderEnvironment,
+  measurer?: LineMeasurer,
 ): WrappedTextLine[] => {
   const lines: WrappedTextLine[] = [];
   const tokens = parseTokens(line);
@@ -513,9 +558,10 @@ const wrapLine = (
     const isWhitespace = /\s/.test(token);
 
     // cache single codepoint whitespace, CJK or emoji width calc. as kerning should not apply here
+    const testLineStart = currentLine ? currentLineStart : tokenStart;
     let testLineWidth = isSingleCharacter(token)
-      ? currentLineWidth + charWidth.calculate(token, font, env)
-      : getLineWidth(testLine, font, env);
+      ? currentLineWidth + measureChar(measurer, token, tokenStart, font, env)
+      : measureWidth(measurer, testLine, testLineStart, font, env);
 
     // ...except where it does: a single letter kerns with its neighbours
     // (i.e. "A V A"), which the sum above leaves out. So before the line
@@ -527,7 +573,13 @@ const wrapLine = (
       testLineWidth > maxWidth &&
       isSingleCharacter(token)
     ) {
-      testLineWidth = getLineWidth(testLine, font, env);
+      testLineWidth = measureWidth(
+        measurer,
+        testLine,
+        testLineStart,
+        font,
+        env,
+      );
     }
 
     // build up the current line, skipping length check for possibly trailing whitespaces
@@ -545,7 +597,14 @@ const wrapLine = (
 
     // current line is empty => just the token (word) is longer than `maxWidth` and needs to be wrapped
     if (!currentLine) {
-      const wrappedWord = wrapWord(token, font, maxWidth, tokenStart, env);
+      const wrappedWord = wrapWord(
+        token,
+        font,
+        maxWidth,
+        tokenStart,
+        env,
+        measurer,
+      );
       const trailingLine = wrappedWord[wrappedWord.length - 1] ?? {
         text: "",
         start: tokenStart,
@@ -559,7 +618,13 @@ const wrapLine = (
       currentLine = trailingLine.text;
       currentLineStart = trailingLine.start;
       currentLineEnd = trailingLine.end;
-      currentLineWidth = getLineWidth(trailingLine.text, font, env);
+      currentLineWidth = measureWidth(
+        measurer,
+        trailingLine.text,
+        trailingLine.start,
+        font,
+        env,
+      );
       tokenOffset = tokenEnd;
       tokenIndex++;
     } else {
@@ -585,6 +650,7 @@ const wrapLine = (
       font,
       maxWidth,
       env,
+      measurer,
     );
     lines.push(trailingLine);
   }
@@ -601,6 +667,7 @@ const wrapWord = (
   maxWidth: number,
   wordStart: number,
   env?: RenderEnvironment,
+  measurer?: LineMeasurer,
 ): WrappedTextLine[] => {
   // multi-codepoint emojis are already broken apart and shouldn't be broken further
   if (getEmojiRegex().test(word)) {
@@ -627,13 +694,19 @@ const wrapWord = (
   for (const char of chars) {
     const charStart = offset;
     const charEnd = charStart + char.length;
-    const _charWidth = charWidth.calculate(char, font, env);
+    const _charWidth = measureChar(measurer, char, charStart, font, env);
     let testLineWidth = currentLineWidth + _charWidth;
 
     // the sum leaves out the kerning between the letters, so before the word
     // breaks here, measure the line as a whole (see `wrapLine`)
     if (currentLine && testLineWidth > maxWidth) {
-      testLineWidth = getLineWidth(currentLine + char, font, env);
+      testLineWidth = measureWidth(
+        measurer,
+        currentLine + char,
+        currentLineStart,
+        font,
+        env,
+      );
     }
 
     if (testLineWidth <= maxWidth) {
@@ -686,8 +759,10 @@ const trimLine = (
   font: FontString,
   maxWidth: number,
   env?: RenderEnvironment,
+  measurer?: LineMeasurer,
 ): WrappedTextLine => {
-  const shouldTrimWhitespaces = getLineWidth(line, font, env) > maxWidth;
+  const shouldTrimWhitespaces =
+    measureWidth(measurer, line, start, font, env) > maxWidth;
 
   if (!shouldTrimWhitespaces) {
     return {
@@ -704,10 +779,16 @@ const trimLine = (
   let trimmedLine = line.slice(0, splitIndex);
   const whitespaces = line.slice(splitIndex);
 
-  let trimmedLineWidth = getLineWidth(trimmedLine, font, env);
+  let trimmedLineWidth = measureWidth(measurer, trimmedLine, start, font, env);
 
   for (const whitespace of Array.from(whitespaces)) {
-    const _charWidth = charWidth.calculate(whitespace, font, env);
+    const _charWidth = measureChar(
+      measurer,
+      whitespace,
+      start + trimmedLine.length,
+      font,
+      env,
+    );
     const testLineWidth = trimmedLineWidth + _charWidth;
 
     if (testLineWidth > maxWidth) {
