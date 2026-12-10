@@ -1092,6 +1092,68 @@ describe("stats for multiple elements", () => {
     const newGroupHeight = y2 - y1;
     expect(newGroupHeight).toBeCloseTo(500, 4);
   });
+
+  it("should round typed decimal width and height consistently for groups and single shapes", () => {
+    const groupRect1 = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      groupIds: ["group1"],
+    });
+    const groupRect2 = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 0,
+      width: 100,
+      height: 100,
+      groupIds: ["group1"],
+    });
+    const singleRect = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+
+    API.setElements([groupRect1, groupRect2, singleRect]);
+    API.setAppState({
+      selectedElementIds: {
+        [groupRect1.id]: true,
+        [groupRect2.id]: true,
+        [singleRect.id]: true,
+      },
+      selectedGroupIds: {
+        group1: true,
+      },
+    });
+
+    const width = UI.queryStatsProperty("W")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    const height = UI.queryStatsProperty("H")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+    expect(width.value).toBe("200");
+    expect(height.value).toBe("100");
+
+    UI.updateInput(width, "400.6");
+
+    let [x1, y1, x2, y2] = getCommonBounds([groupRect1, groupRect2]);
+    expect(x2 - x1).toBe(401);
+    expect(singleRect.width).toBe(401);
+    expect(width.value).toBe("401");
+
+    UI.updateInput(height, "200.6");
+
+    [x1, y1, x2, y2] = getCommonBounds([groupRect1, groupRect2]);
+    expect(y2 - y1).toBe(201);
+    expect(singleRect.height).toBe(201);
+    expect(height.value).toBe("201");
+  });
 });
 
 describe("frame resizing behavior", () => {
