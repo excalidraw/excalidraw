@@ -1,0 +1,602 @@
+import { hasRTLChars, normalizeLink } from "@excalidraw/common";
+
+import { snapToGrapheme } from "./graphemes";
+
+import type {
+  ExcalidrawTextElement,
+  TextRunStyle,
+  TextStylePatch,
+  TextStyleRange,
+  TextStyles,
+} from "../types";
+import type { StyleToggleState, StyleValueState, TextEdit } from "./types";
+
+type MutableStyle = Record<string, unknown>;
+
+export type TextStyleToggleKey =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "strikethrough";
+
+export type TextStyleValueKey = "color" | "highlight" | "fontScale" | "link";
+
+const BOOLEAN_KEYS: ReadonlySet<string> = new Set<TextStyleToggleKey>([
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+]);
+
+const COLOR_KEYS: ReadonlySet<string> = new Set(["color", "highlight"]);
+
+export const MIN_FONT_SCALE = 0.25;
+export const MAX_FONT_SCALE = 4;
+const MAX_COLOR_LENGTH = 64;
+
+const EMPTY_STYLE: TextRunStyle = Object.freeze({});
+
+// -----------------------------------------------------------------------------
+// predicates
+// -----------------------------------------------------------------------------
+
+/** The single "is styled" check (I1). Never use `"textStyles" in el`. */
+export const hasTextStyles = (
+  s: TextStyles | null | undefined,
+): s is TextStyles => !!s?.length;
+
+export const isNFC = (text: string) => text === text.normalize("NFC");
+
+/**
+ * The render gate (I2). Styles that fail it stay stored but render plain:
+ * RTL text has no per-run bidi, and the wrapper's offsets are only exact for
+ * NFC text.
+ */
+export const hasRenderableTextStyles = (el: ExcalidrawTextElement): boolean =>
+  hasTextStyles(el.textStyles) &&
+  !hasRTLChars(el.originalText) &&
+  isNFC(el.originalText);
+
+// -----------------------------------------------------------------------------
+// style objects
+// -----------------------------------------------------------------------------
+
+/** a range's style without `start`/`end` */
+const getRunStyle = (range: TextStyleRange): TextRunStyle => {
+  const { start, end, ...style } = range;
+  return style;
+};
+
+const styleKeys = (style: object) =>
+  Object.keys(style).filter((key) => key !== "start" && key !== "end");
+
+const isEmptyStyle = (style: object) => styleKeys(style).length === 0;
+
+/** shallow equality ignoring `start`/`end`; unknown keys count */
+const stylesEqual = (a: object, b: object): boolean => {
+  const aKeys = styleKeys(a);
+  const bKeys = styleKeys(b);
+  if (aKeys.length !== bKeys.length) {
+    return false;
+  }
+  for (const key of aKeys) {
+    if (
+      !Object.prototype.hasOwnProperty.call(b, key) ||
+      (a as MutableStyle)[key] !== (b as MutableStyle)[key]
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const rangesEqual = (a: TextStyles, b: TextStyles): boolean =>
+  a.length === b.length &&
+  a.every(
+    (range, i) =>
+      range.start === b[i].start &&
+      range.end === b[i].end &&
+      stylesEqual(range, b[i]),
+  );
+
+/** `undefined` means "drop the key" */
+const sanitizeStyleValue = (key: string, value: unknown): unknown => {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (BOOLEAN_KEYS.has(key)) {
+    return value === true ? true : undefined;
+  }
+  if (COLOR_KEYS.has(key)) {
+    return typeof value === "string" &&
+      value.length > 0 &&
+      value.length <= MAX_COLOR_LENGTH
+      ? value
+      : undefined;
+  }
+  if (key === "fontScale") {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return undefined;
+    }
+    const scale =
+      Math.round(
+        Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, value)) * 1000,
+      ) / 1000;
+    return scale === 1 ? undefined : scale;
+  }
+  if (key === "link") {
+    if (typeof value !== "string") {
+      return undefined;
+    }
+    const link = normalizeLink(value);
+    return link && link !== "about:blank" ? link : undefined;
+  }
+  // unknown keys are kept as is (forward compatibility)
+  return value;
+};
+
+/** a sanitized copy of a style object's keys, without `start`/`end` */
+const sanitizeStyle = (raw: object): MutableStyle => {
+  const style: MutableStyle = {};
+  for (const key of styleKeys(raw)) {
+    if (key === "__proto__") {
+      continue;
+    }
+    const value = sanitizeStyleValue(key, (raw as MutableStyle)[key]);
+    if (value !== undefined) {
+      style[key] = value;
+    }
+  }
+  return style;
+};
+
+const applyPatch = (style: object, patch: TextStylePatch): MutableStyle => {
+  const next: MutableStyle = { ...style };
+  for (const key of Object.keys(patch)) {
+    if (key === "start" || key === "end" || key === "__proto__") {
+      continue;
+    }
+    const value = (patch as MutableStyle)[key];
+    if (value === null || value === undefined) {
+      delete next[key];
+    } else {
+      next[key] = value;
+    }
+  }
+  return next;
+};
+
+// -----------------------------------------------------------------------------
+// normalize
+// -----------------------------------------------------------------------------
+
+/** index of the first boundary >= value */
+const lowerBound = (sorted: readonly number[], value: number) => {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] < value) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+};
+
+/**
+ * Brings any input to canonical form (I3) by a boundary sweep: sanitize,
+ * snap boundaries forward to graphemes, resolve overlaps (later ranges win
+ * per key), drop empty segments and merge equal neighbours. Returns `prev`
+ * when the result deep-equals it (I5), and `null` when nothing is left.
+ */
+export const normalizeTextStyles = (
+  raw: readonly unknown[],
+  text: string,
+  prev?: TextStyles | null,
+): TextStyles | null => {
+  const len = text.length;
+  const items: { start: number; end: number; style: MutableStyle }[] = [];
+
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item !== "object" || item === null || Array.isArray(item)) {
+        continue;
+      }
+      const { start: rawStart, end: rawEnd } = item as MutableStyle;
+      if (
+        typeof rawStart !== "number" ||
+        typeof rawEnd !== "number" ||
+        !Number.isFinite(rawStart) ||
+        !Number.isFinite(rawEnd)
+      ) {
+        continue;
+      }
+      const clampedStart = Math.min(len, Math.max(0, Math.trunc(rawStart)));
+      const clampedEnd = Math.min(len, Math.max(0, Math.trunc(rawEnd)));
+      if (clampedStart >= clampedEnd) {
+        continue;
+      }
+      const style = sanitizeStyle(item);
+      if (isEmptyStyle(style)) {
+        continue;
+      }
+      const start = snapToGrapheme(text, clampedStart, "forward");
+      const end = snapToGrapheme(text, clampedEnd, "forward");
+      if (start >= end) {
+        continue;
+      }
+      items.push({ start, end, style });
+    }
+  }
+
+  const result: TextStyleRange[] = [];
+
+  if (items.length) {
+    const boundarySet = new Set<number>([0, len]);
+    for (const { start, end } of items) {
+      boundarySet.add(start);
+      boundarySet.add(end);
+    }
+    const boundaries = [...boundarySet].sort((a, b) => a - b);
+    const segments: (MutableStyle | undefined)[] = new Array(
+      boundaries.length - 1,
+    );
+    // array order: later ranges win per key
+    for (const { start, end, style } of items) {
+      const to = lowerBound(boundaries, end);
+      for (let i = lowerBound(boundaries, start); i < to; i++) {
+        segments[i] = Object.assign(segments[i] ?? {}, style);
+      }
+    }
+
+    for (let i = 0; i < segments.length; i++) {
+      const style = segments[i];
+      if (!style || isEmptyStyle(style)) {
+        continue;
+      }
+      const last = result[result.length - 1];
+      if (last && last.end === boundaries[i] && stylesEqual(last, style)) {
+        result[result.length - 1] = { ...last, end: boundaries[i + 1] };
+      } else {
+        result.push({ ...style, start: boundaries[i], end: boundaries[i + 1] });
+      }
+    }
+  }
+
+  if (!result.length) {
+    return null;
+  }
+  return prev && rangesEqual(prev, result) ? prev : result;
+};
+
+// -----------------------------------------------------------------------------
+// queries
+// -----------------------------------------------------------------------------
+
+/** index of the range containing `offset`, or -1 */
+const findRangeIndex = (s: TextStyles, offset: number): number => {
+  let lo = 0;
+  let hi = s.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (s[mid].end <= offset) {
+      lo = mid + 1;
+    } else if (s[mid].start > offset) {
+      hi = mid - 1;
+    } else {
+      return mid;
+    }
+  }
+  return -1;
+};
+
+/** The style of the character at `offset`. */
+export const getStyleAt = (
+  s: TextStyles | null | undefined,
+  offset: number,
+): TextRunStyle => {
+  if (!hasTextStyles(s)) {
+    return EMPTY_STYLE;
+  }
+  const index = findRangeIndex(s, offset);
+  return index === -1 ? EMPTY_STYLE : getRunStyle(s[index]);
+};
+
+/**
+ * The style text inserted by `edit` inherits, as in Google Docs and Word: a
+ * replacement takes the first replaced character's style; an insert takes
+ * the style of the character before, or of the one after at a line start.
+ * Links are non-inclusive at their end.
+ */
+export const getInsertStyle = (
+  s: TextStyles | null | undefined,
+  prevText: string,
+  edit: TextEdit,
+): TextRunStyle => {
+  const { start, end } = edit;
+  let style: TextRunStyle;
+  if (end > start) {
+    style = getStyleAt(s, start);
+  } else if (start > 0 && prevText[start - 1] !== "\n") {
+    style = getStyleAt(s, start - 1);
+  } else if (start < prevText.length) {
+    style = getStyleAt(s, start);
+  } else {
+    style = EMPTY_STYLE;
+  }
+  if (style.link !== undefined && getStyleAt(s, start).link !== style.link) {
+    const { link, ...rest } = style;
+    return rest;
+  }
+  return style;
+};
+
+/** Calls `cb` for each maximal piece of `[start, end)` with one style. */
+const forEachStyledPiece = (
+  s: TextStyles | null | undefined,
+  start: number,
+  end: number,
+  cb: (pieceStart: number, pieceEnd: number, style: TextRunStyle) => void,
+) => {
+  let offset = start;
+  const ranges = s ?? [];
+  let i = 0;
+  while (i < ranges.length && ranges[i].end <= start) {
+    i++;
+  }
+  while (offset < end) {
+    const range = ranges[i];
+    if (!range || range.start >= end) {
+      cb(offset, end, EMPTY_STYLE);
+      return;
+    }
+    if (range.start > offset) {
+      cb(offset, range.start, EMPTY_STYLE);
+      offset = range.start;
+    }
+    const pieceEnd = Math.min(end, range.end);
+    cb(offset, pieceEnd, getRunStyle(range));
+    offset = pieceEnd;
+    i++;
+  }
+};
+
+/** whether `text[from, to)` has a character other than "\n" */
+const hasNonNewline = (text: string, from: number, to: number) => {
+  for (let i = from; i < to; i++) {
+    if (text[i] !== "\n") {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * The values of `key` over the characters of `[start, end)`, ignoring "\n".
+ * `null` when there is no such character.
+ */
+const collectValues = <K extends keyof TextRunStyle>(
+  s: TextStyles | null | undefined,
+  text: string,
+  start: number,
+  end: number,
+  key: K,
+): Set<TextRunStyle[K]> | null => {
+  const from = Math.max(0, Math.min(start, end));
+  const to = Math.min(text.length, Math.max(start, end));
+  const values = new Set<TextRunStyle[K]>();
+  let any = false;
+  forEachStyledPiece(s, from, to, (pieceStart, pieceEnd, style) => {
+    if (hasNonNewline(text, pieceStart, pieceEnd)) {
+      any = true;
+      values.add(style[key]);
+    }
+  });
+  return any ? values : null;
+};
+
+/**
+ * "on" if every character of `[start, end)` other than "\n" has `key`, "off"
+ * if none has, else "mixed". A collapsed or all-"\n" range reports the style
+ * text typed there would get.
+ */
+export const getToggleState = (
+  s: TextStyles | null | undefined,
+  text: string,
+  start: number,
+  end: number,
+  key: TextStyleToggleKey,
+): StyleToggleState => {
+  const values = collectValues(s, text, start, end, key);
+  if (!values) {
+    const from = Math.min(start, end);
+    return getInsertStyle(s, text, { start: from, end: from, insert: "" })[key]
+      ? "on"
+      : "off";
+  }
+  if (values.size > 1) {
+    return "mixed";
+  }
+  return values.has(true) ? "on" : "off";
+};
+
+/** Like `getToggleState`, for valued keys. `value: undefined` = default. */
+export const getValueState = <K extends TextStyleValueKey>(
+  s: TextStyles | null | undefined,
+  text: string,
+  start: number,
+  end: number,
+  key: K,
+): StyleValueState<TextRunStyle[K]> => {
+  const values = collectValues(s, text, start, end, key);
+  if (!values) {
+    const from = Math.min(start, end);
+    return {
+      mixed: false,
+      value: getInsertStyle(s, text, { start: from, end: from, insert: "" })[
+        key
+      ],
+    };
+  }
+  if (values.size > 1) {
+    return { mixed: true };
+  }
+  return { mixed: false, value: values.values().next().value };
+};
+
+/** The largest `fontScale` of any run, and never less than 1 (the strut). */
+export const getMaxFontScale = (s: TextStyles | null | undefined): number => {
+  let max = 1;
+  for (const range of s ?? []) {
+    if (range.fontScale !== undefined && range.fontScale > max) {
+      max = range.fontScale;
+    }
+  }
+  return max;
+};
+
+// -----------------------------------------------------------------------------
+// operations (all pure; same reference when nothing changed)
+// -----------------------------------------------------------------------------
+
+/**
+ * Re-keys the ranges after `edit` turned `prevText` into `nextText`: ranges
+ * before it stay, ranges after it shift, ranges across it are clipped (and
+ * split by a caret insert). The inserted text gets `insertStyle`.
+ */
+export const applyTextEdit = (
+  s: TextStyles | null | undefined,
+  prevText: string,
+  nextText: string,
+  edit: TextEdit,
+  insertStyle: TextRunStyle,
+): TextStyles | null => {
+  const { start, end, insert } = edit;
+  const delta = insert.length - (end - start);
+  const pieces: object[] = [];
+
+  for (const range of s ?? []) {
+    if (range.end <= start) {
+      pieces.push(range);
+    } else if (range.start >= end) {
+      pieces.push({
+        ...range,
+        start: range.start + delta,
+        end: range.end + delta,
+      });
+    } else {
+      if (range.start < start) {
+        pieces.push({ ...range, end: start });
+      }
+      if (range.end > end) {
+        pieces.push({ ...range, start: end + delta, end: range.end + delta });
+      }
+    }
+  }
+
+  if (insert.length && !isEmptyStyle(insertStyle)) {
+    pieces.push({ ...insertStyle, start, end: start + insert.length });
+  }
+
+  return normalizeTextStyles(pieces, nextText, s);
+};
+
+/**
+ * Applies `patch` to `[start, end)`: a value sets the key, `null` removes
+ * it. Characters outside the span keep their style.
+ */
+export const setRangeStyle = (
+  s: TextStyles | null | undefined,
+  text: string,
+  start: number,
+  end: number,
+  patch: TextStylePatch,
+): TextStyles | null => {
+  const from = Math.max(0, Math.min(start, end));
+  const to = Math.min(text.length, Math.max(start, end));
+  if (from >= to) {
+    return normalizeTextStyles(s ?? [], text, s);
+  }
+  const pieces: object[] = [];
+  for (const range of s ?? []) {
+    if (range.end <= from || range.start >= to) {
+      pieces.push(range);
+      continue;
+    }
+    if (range.start < from) {
+      pieces.push({ ...range, end: from });
+    }
+    if (range.end > to) {
+      pieces.push({ ...range, start: to });
+    }
+  }
+  forEachStyledPiece(s, from, to, (pieceStart, pieceEnd, style) => {
+    pieces.push({
+      ...applyPatch(style, patch),
+      start: pieceStart,
+      end: pieceEnd,
+    });
+  });
+  return normalizeTextStyles(pieces, text, s);
+};
+
+/** The ranges of `[start, end)`, rebased to 0. */
+export const sliceTextStyles = (
+  s: TextStyles | null | undefined,
+  start: number,
+  end: number,
+): TextStyles | null => {
+  const result: TextStyleRange[] = [];
+  for (const range of s ?? []) {
+    const from = Math.max(range.start, start);
+    const to = Math.min(range.end, end);
+    if (from < to) {
+      result.push({ ...range, start: from - start, end: to - start });
+    }
+  }
+  if (s && start === 0 && rangesEqual(s, result)) {
+    return s;
+  }
+  return result.length ? result : null;
+};
+
+/**
+ * The styles of the text `a`'s text + `b`'s text, where `a`'s text is
+ * `aLength` long. Equal runs touching at the seam merge.
+ */
+export const concatTextStyles = (
+  a: TextStyles | null | undefined,
+  aLength: number,
+  b: TextStyles | null | undefined,
+): TextStyles | null => {
+  const result: TextStyleRange[] = [];
+  for (const range of a ?? []) {
+    const end = Math.min(range.end, aLength);
+    if (range.start < end) {
+      result.push(end === range.end ? range : { ...range, end });
+    }
+  }
+  for (const range of b ?? []) {
+    const shifted = {
+      ...range,
+      start: range.start + aLength,
+      end: range.end + aLength,
+    };
+    const last = result[result.length - 1];
+    if (last && last.end === shifted.start && stylesEqual(last, shifted)) {
+      result[result.length - 1] = { ...last, end: shifted.end };
+    } else {
+      result.push(shifted);
+    }
+  }
+  return result.length ? result : null;
+};
+
+/** The element update for `s`: `[]` and `undefined` are written as `null`. */
+export const textStylesUpdate = (
+  s: TextStyles | null | undefined,
+): { textStyles: TextStyles | null } => ({
+  textStyles: hasTextStyles(s) ? s : null,
+});

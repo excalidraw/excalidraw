@@ -1,0 +1,678 @@
+import { getGraphemeBoundaries } from "../../src/richText/graphemes";
+import {
+  applyTextEdit,
+  concatTextStyles,
+  getInsertStyle,
+  getMaxFontScale,
+  getStyleAt,
+  getToggleState,
+  getValueState,
+  hasRenderableTextStyles,
+  hasTextStyles,
+  normalizeTextStyles,
+  setRangeStyle,
+  sliceTextStyles,
+  textStylesUpdate,
+} from "../../src/richText/styles";
+import { applyEditToText } from "../../src/richText/textEdit";
+
+import { codePointBoundaries, createRandom } from "./random";
+
+import type { Random } from "./random";
+import type {
+  ExcalidrawTextElement,
+  TextRunStyle,
+  TextStylePatch,
+  TextStyles,
+} from "../../src/types";
+import type { TextEdit } from "../../src/richText/types";
+
+type Style = Record<string, unknown>;
+
+const styleOf = (range: object): Style => {
+  const { start, end, ...style } = range as Style;
+  return style;
+};
+
+const sameStyle = (a: Style, b: Style) => {
+  const aKeys = Object.keys(a);
+  return (
+    aKeys.length === Object.keys(b).length &&
+    aKeys.every((key) => key in b && a[key] === b[key])
+  );
+};
+
+/** per-code-unit styles of `s` over a text of `length` */
+const expand = (s: TextStyles | null, length: number): Style[] => {
+  const chars: Style[] = Array.from({ length }, () => ({}));
+  for (const range of s ?? []) {
+    for (let i = range.start; i < range.end; i++) {
+      chars[i] = styleOf(range);
+    }
+  }
+  return chars;
+};
+
+/** asserts canonical form (I3) */
+const assertCanonical = (s: TextStyles | null, text: string) => {
+  if (s === null) {
+    return;
+  }
+  expect(s.length).toBeGreaterThan(0);
+  const graphemes = new Set(getGraphemeBoundaries(text));
+  let prevEnd = -1;
+  let prevStyle: Style | null = null;
+  for (const range of s) {
+    expect(range.start).toBeGreaterThanOrEqual(0);
+    expect(range.start).toBeLessThan(range.end);
+    expect(range.end).toBeLessThanOrEqual(text.length);
+    expect(range.start).toBeGreaterThanOrEqual(prevEnd);
+    expect(graphemes.has(range.start)).toBe(true);
+    expect(graphemes.has(range.end)).toBe(true);
+    const style = styleOf(range);
+    expect(Object.keys(style).length).toBeGreaterThan(0);
+    for (const key of ["bold", "italic", "underline", "strikethrough"]) {
+      if (key in style) {
+        expect(style[key]).toBe(true);
+      }
+    }
+    expect(style.fontScale).not.toBe(1);
+    if (prevStyle && prevEnd === range.start) {
+      expect(sameStyle(prevStyle, style)).toBe(false);
+    }
+    prevEnd = range.end;
+    prevStyle = style;
+  }
+};
+
+// -----------------------------------------------------------------------------
+// the per-character reference model
+// -----------------------------------------------------------------------------
+
+/** the reference's own idea of a valid style: what the fuzz writes, minus
+ *  the values that mean "default" */
+const refClean = (style: Style): Style => {
+  const out: Style = {};
+  for (const [key, value] of Object.entries(style)) {
+    if (value === null || value === undefined || value === false) {
+      continue;
+    }
+    if (key === "fontScale" && value === 1) {
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+};
+
+/** a grapheme cluster takes the style of its first code unit */
+const refSnap = (chars: Style[], text: string) => {
+  const boundaries = getGraphemeBoundaries(text);
+  for (let b = 0; b < boundaries.length - 1; b++) {
+    for (let i = boundaries[b] + 1; i < boundaries[b + 1]; i++) {
+      chars[i] = chars[boundaries[b]];
+    }
+  }
+  return chars;
+};
+
+const refInsertStyle = (chars: Style[], text: string, edit: TextEdit) => {
+  const { start, end } = edit;
+  let style: Style;
+  if (end > start) {
+    style = chars[start];
+  } else if (start > 0 && text[start - 1] !== "\n") {
+    style = chars[start - 1];
+  } else if (start < text.length) {
+    style = chars[start];
+  } else {
+    style = {};
+  }
+  if ("link" in style && chars[start]?.link !== style.link) {
+    const { link, ...rest } = style;
+    return rest;
+  }
+  return style;
+};
+
+// -----------------------------------------------------------------------------
+// random input
+// -----------------------------------------------------------------------------
+
+const PIECES = [
+  "a",
+  "b",
+  "c",
+  " ",
+  "\n",
+  "\n",
+  "é", // precomposed
+  "é", // combining mark
+  "́", // a lone combining mark joins whatever is before it
+  "中",
+  "文",
+  "\u{1F44D}\u{1F3FD}", // emoji with skin tone modifier
+  "\u{1F468}‍\u{1F469}‍\u{1F467}", // ZWJ sequence
+  "‍",
+  "\u{1F1EF}\u{1F1F5}", // flag
+];
+
+const randomText = (random: Random, maxPieces: number) => {
+  let text = "";
+  for (let n = random.int(0, maxPieces); n > 0; n--) {
+    text += random.pick(PIECES);
+  }
+  return text;
+};
+
+const randomSpan = (random: Random, text: string): [number, number] => {
+  const boundaries = codePointBoundaries(text);
+  const a = random.pick(boundaries);
+  const b = random.pick(boundaries);
+  return [Math.min(a, b), Math.max(a, b)];
+};
+
+const COLORS = ["#e03131", "#1971c2", "#2f9e44"];
+const LINKS = ["https://a.example", "https://b.example"];
+
+const randomPatch = (random: Random): TextStylePatch => {
+  const patch: Record<string, unknown> = {};
+  for (let n = random.int(1, 3); n > 0; n--) {
+    const key = random.pick([
+      "bold",
+      "italic",
+      "underline",
+      "strikethrough",
+      "color",
+      "highlight",
+      "fontScale",
+      "link",
+      "custom",
+    ]);
+    if (random.next() < 0.3) {
+      patch[key] = null;
+      continue;
+    }
+    switch (key) {
+      case "color":
+      case "highlight":
+        patch[key] = random.pick(COLORS);
+        break;
+      case "fontScale":
+        patch[key] = random.pick([0.5, 1, 2]);
+        break;
+      case "link":
+        patch[key] = random.pick(LINKS);
+        break;
+      case "custom":
+        patch[key] = random.pick(["x", "y"]);
+        break;
+      default:
+        patch[key] = true;
+    }
+  }
+  return patch as TextStylePatch;
+};
+
+const randomStyle = (random: Random): TextRunStyle =>
+  refClean(randomPatch(random) as Style) as TextRunStyle;
+
+// -----------------------------------------------------------------------------
+
+describe("text style range operations", () => {
+  it("match a per-character reference model (seeded fuzz)", () => {
+    const random = createRandom(0x5eed);
+    let text = "";
+    let styles: TextStyles | null = null;
+    let model: Style[] = [];
+
+    const check = () => {
+      assertCanonical(styles, text);
+      const actual = expand(styles, text.length);
+      for (let i = 0; i < text.length; i++) {
+        if (!sameStyle(actual[i], model[i])) {
+          throw new Error(
+            `style mismatch at ${i} in ${JSON.stringify(text)}: ` +
+              `${JSON.stringify(actual[i])} vs ${JSON.stringify(model[i])}`,
+          );
+        }
+      }
+    };
+
+    for (let step = 0; step < 10_000; step++) {
+      if (text.length > 60) {
+        // keep the text short so the per-char checks stay fast
+        const edit = { start: 0, end: text.length, insert: "" };
+        styles = applyTextEdit(styles, text, "", edit, {});
+        text = "";
+        model = [];
+        check();
+      }
+      const op = random.next();
+
+      if (op < 0.45) {
+        // text edit, usually with the inherited style
+        const [start, end] = randomSpan(random, text);
+        const insert = randomText(random, 3);
+        const edit = { start, end, insert };
+        const next = applyEditToText(text, edit);
+
+        const inherited = getInsertStyle(styles, text, edit);
+        const refInherited = refInsertStyle(model, text, edit);
+        expect(sameStyle(inherited as Style, refInherited)).toBe(true);
+
+        const insertStyle =
+          random.next() < 0.7 ? inherited : randomStyle(random);
+        styles = applyTextEdit(styles, text, next, edit, insertStyle);
+
+        const inserted = Array.from(
+          { length: insert.length },
+          () => insertStyle as Style,
+        );
+        model = refSnap(
+          [...model.slice(0, start), ...inserted, ...model.slice(end)],
+          next,
+        );
+        text = next;
+      } else if (op < 0.85) {
+        const [start, end] = randomSpan(random, text);
+        const patch = randomPatch(random);
+        styles = setRangeStyle(styles, text, start, end, patch);
+        model = model.map((style, i) =>
+          i >= start && i < end ? refClean({ ...style, ...patch }) : style,
+        );
+        model = refSnap(model, text);
+      } else {
+        // normalize: a no-op on canonical input, and equal for any
+        // equivalent representation (per-character pieces, shuffled)
+        expect(normalizeTextStyles(styles ?? [], text, styles)).toBe(styles);
+        const pieces = model
+          .map((style, i) => ({ ...style, start: i, end: i + 1 }))
+          .filter((piece) => Object.keys(piece).length > 2);
+        for (let i = pieces.length - 1; i > 0; i--) {
+          const j = random.int(0, i);
+          [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+        }
+        const renormalized = normalizeTextStyles(pieces, text);
+        expect(renormalized).toEqual(styles);
+        expect(
+          normalizeTextStyles(renormalized ?? [], text, renormalized),
+        ).toBe(renormalized);
+      }
+
+      check();
+
+      // queries against the model
+      if (step % 10 === 0 && text.length) {
+        const offset = random.int(0, text.length - 1);
+        expect(
+          sameStyle(getStyleAt(styles, offset) as Style, model[offset]),
+        ).toBe(true);
+        const [start, end] = randomSpan(random, text);
+        const chars: Style[] = [];
+        for (let i = start; i < end; i++) {
+          if (text[i] !== "\n") {
+            chars.push(model[i]);
+          }
+        }
+        if (chars.length) {
+          const bolds = new Set(chars.map((style) => style.bold === true));
+          expect(getToggleState(styles, text, start, end, "bold")).toBe(
+            bolds.size > 1 ? "mixed" : bolds.has(true) ? "on" : "off",
+          );
+          const colors = new Set(chars.map((style) => style.color));
+          expect(getValueState(styles, text, start, end, "color")).toEqual(
+            colors.size > 1
+              ? { mixed: true }
+              : { mixed: false, value: colors.values().next().value },
+          );
+        }
+        // slicing at a cut and concatenating again is lossless
+        const cut = random.pick([...getGraphemeBoundaries(text)]);
+        expect(
+          concatTextStyles(
+            sliceTextStyles(styles, 0, cut),
+            cut,
+            sliceTextStyles(styles, cut, text.length),
+          ),
+        ).toEqual(styles);
+      }
+    }
+  });
+
+  describe("inheritance", () => {
+    const text = "hello world";
+    const bold: TextStyles = [{ start: 6, end: 11, bold: true }];
+
+    const type = (s: TextStyles, prev: string, at: number, insert: string) => {
+      const edit = { start: at, end: at, insert };
+      return applyTextEdit(
+        s,
+        prev,
+        applyEditToText(prev, edit),
+        edit,
+        getInsertStyle(s, prev, edit),
+      );
+    };
+
+    it("does not extend a range when typing at its start", () => {
+      expect(
+        getInsertStyle(bold, text, { start: 6, end: 6, insert: "x" }),
+      ).toEqual({});
+      expect(type(bold, text, 6, "x")).toEqual([
+        { start: 7, end: 12, bold: true },
+      ]);
+    });
+
+    it("extends a range when typing in its middle or at its end", () => {
+      expect(type(bold, text, 8, "x")).toEqual([
+        { start: 6, end: 12, bold: true },
+      ]);
+      expect(type(bold, text, 11, "xy")).toEqual([
+        { start: 6, end: 13, bold: true },
+      ]);
+    });
+
+    it("takes the next character's style at a line start", () => {
+      const lines = "ab\ncd";
+      const s: TextStyles = [{ start: 3, end: 5, italic: true }];
+      expect(
+        getInsertStyle(s, lines, { start: 3, end: 3, insert: "x" }),
+      ).toEqual({ italic: true });
+      expect(type(s, lines, 3, "x")).toEqual([
+        { start: 3, end: 6, italic: true },
+      ]);
+      // at the very start of the text, too
+      const first: TextStyles = [{ start: 0, end: 2, italic: true }];
+      expect(type(first, "ab", 0, "x")).toEqual([
+        { start: 0, end: 3, italic: true },
+      ]);
+      // after the last "\n", with nothing after it
+      expect(
+        getInsertStyle(s, "cd\n", { start: 3, end: 3, insert: "x" }),
+      ).toEqual({});
+    });
+
+    it("takes the first replaced character's style on a replacement", () => {
+      expect(
+        getInsertStyle(bold, text, { start: 6, end: 8, insert: "W" }),
+      ).toEqual({ bold: true });
+      expect(
+        getInsertStyle(bold, text, { start: 4, end: 8, insert: "W" }),
+      ).toEqual({});
+    });
+
+    it("does not extend a link at its end", () => {
+      const linked: TextStyles = [
+        { start: 0, end: 5, bold: true, link: "https://a.example" },
+      ];
+      expect(
+        getInsertStyle(linked, text, { start: 5, end: 5, insert: "x" }),
+      ).toEqual({ bold: true });
+      expect(
+        getInsertStyle(linked, text, { start: 3, end: 3, insert: "x" }),
+      ).toEqual({ bold: true, link: "https://a.example" });
+    });
+
+    it("splits a range around a caret insert with another style", () => {
+      const edit = { start: 8, end: 8, insert: "x" };
+      expect(
+        applyTextEdit(bold, text, applyEditToText(text, edit), edit, {}),
+      ).toEqual([
+        { start: 6, end: 8, bold: true },
+        { start: 9, end: 12, bold: true },
+      ]);
+    });
+
+    it("returns the same reference when an edit leaves the ranges alone", () => {
+      const edit = { start: 0, end: 0, insert: "" };
+      expect(applyTextEdit(bold, text, text, edit, {})).toBe(bold);
+      const after = { start: 11, end: 11, insert: "!" };
+      expect(applyTextEdit(bold, text, `${text}!`, after, {})).toBe(bold);
+    });
+  });
+
+  describe("normalizeTextStyles", () => {
+    const text = "hello world";
+
+    it("sanitizes garbage", () => {
+      expect(normalizeTextStyles("bold" as any, text)).toBe(null);
+      expect(
+        normalizeTextStyles(
+          [
+            "bold",
+            null,
+            [1, 2],
+            { start: NaN, end: 3, bold: true },
+            { start: 5, end: 2, bold: true },
+            { start: "0", end: 3, bold: true },
+            { start: 0, end: 3, color: { r: 1 } },
+            { start: 0, end: 3, bold: "yes", italic: false },
+          ],
+          text,
+        ),
+      ).toBe(null);
+    });
+
+    it("clamps, truncates and type-checks", () => {
+      expect(
+        normalizeTextStyles(
+          [
+            { start: -4, end: 2.7, bold: true },
+            { start: 9.2, end: 400, color: "#f00", highlight: "" },
+            { start: 4, end: 6, fontScale: 10 },
+            { start: 6, end: 7, fontScale: 0.12345 },
+            { start: 7, end: 8, fontScale: 1.0004 },
+          ],
+          text,
+        ),
+      ).toEqual([
+        { start: 0, end: 2, bold: true },
+        { start: 4, end: 6, fontScale: 4 },
+        { start: 6, end: 7, fontScale: 0.25 },
+        { start: 9, end: 11, color: "#f00" },
+      ]);
+      expect(
+        normalizeTextStyles(
+          [{ start: 0, end: 2, color: "x".repeat(65) }],
+          text,
+        ),
+      ).toBe(null);
+    });
+
+    it("keeps safe links and drops unsafe ones", () => {
+      expect(
+        normalizeTextStyles(
+          [
+            { start: 0, end: 2, link: " https://a.example " },
+            // eslint-disable-next-line no-script-url
+            { start: 3, end: 5, link: "javascript:alert(1)" },
+          ],
+          text,
+        ),
+      ).toEqual([{ start: 0, end: 2, link: "https://a.example" }]);
+    });
+
+    it("keeps unknown keys and counts them for equality", () => {
+      expect(
+        normalizeTextStyles(
+          [
+            { start: 0, end: 2, bold: true, future: 1 },
+            { start: 2, end: 4, bold: true },
+          ],
+          text,
+        ),
+      ).toEqual([
+        { start: 0, end: 2, bold: true, future: 1 },
+        { start: 2, end: 4, bold: true },
+      ]);
+    });
+
+    it("ignores __proto__ keys", () => {
+      const raw = JSON.parse(
+        '[{"start":0,"end":2,"bold":true,"__proto__":{"polluted":true}}]',
+      );
+      const result = normalizeTextStyles(raw, text)!;
+      expect(result).toEqual([{ start: 0, end: 2, bold: true }]);
+      expect(Object.getPrototypeOf(result[0])).toBe(Object.prototype);
+      expect(({} as any).polluted).toBe(undefined);
+    });
+
+    it("resolves overlaps (later wins per key) and merges equal neighbours", () => {
+      expect(
+        normalizeTextStyles(
+          [
+            { start: 0, end: 6, bold: true, color: "#f00" },
+            { start: 3, end: 9, color: "#00f" },
+            { start: 9, end: 11, color: "#00f" },
+          ],
+          text,
+        ),
+      ).toEqual([
+        { start: 0, end: 3, bold: true, color: "#f00" },
+        { start: 3, end: 6, bold: true, color: "#00f" },
+        { start: 6, end: 11, color: "#00f" },
+      ]);
+    });
+
+    it("snaps boundaries forward to graphemes", () => {
+      const family = "\u{1F468}‍\u{1F469}‍\u{1F467}";
+      const emoji = `a${family}b`;
+      expect(
+        normalizeTextStyles(
+          [
+            { start: 0, end: 2, bold: true },
+            { start: 3, end: emoji.length, italic: true },
+          ],
+          emoji,
+        ),
+      ).toEqual([
+        { start: 0, end: 1 + family.length, bold: true },
+        { start: 1 + family.length, end: emoji.length, italic: true },
+      ]);
+    });
+
+    it("returns prev when equal, null when empty", () => {
+      const prev: TextStyles = [{ start: 0, end: 2, bold: true }];
+      expect(
+        normalizeTextStyles([{ bold: true, end: 2, start: 0 }], text, prev),
+      ).toBe(prev);
+      expect(normalizeTextStyles([], text, prev)).toBe(null);
+      expect(normalizeTextStyles([], text, [])).toBe(null);
+    });
+  });
+
+  describe("setRangeStyle", () => {
+    const text = "hello world";
+
+    it("sets and removes keys over a span", () => {
+      const bold = setRangeStyle(null, text, 0, 5, { bold: true });
+      expect(bold).toEqual([{ start: 0, end: 5, bold: true }]);
+      const mixed = setRangeStyle(bold, text, 3, 8, { italic: true });
+      expect(mixed).toEqual([
+        { start: 0, end: 3, bold: true },
+        { start: 3, end: 5, bold: true, italic: true },
+        { start: 5, end: 8, italic: true },
+      ]);
+      expect(
+        setRangeStyle(mixed, text, 0, 11, { bold: null, italic: null }),
+      ).toBe(null);
+      expect(setRangeStyle(bold, text, 0, 5, { fontScale: 1 })).toBe(bold);
+    });
+
+    it("returns the same reference when nothing changes", () => {
+      const bold: TextStyles = [{ start: 0, end: 5, bold: true }];
+      expect(setRangeStyle(bold, text, 1, 4, { bold: true })).toBe(bold);
+      expect(setRangeStyle(bold, text, 6, 9, { bold: null })).toBe(bold);
+      expect(setRangeStyle(bold, text, 3, 3, { italic: true })).toBe(bold);
+    });
+  });
+
+  describe("queries", () => {
+    const text = "ab\ncd";
+
+    it("ignores line breaks in toggle and value states", () => {
+      const s: TextStyles = [
+        { start: 0, end: 2, bold: true, color: "#f00" },
+        { start: 3, end: 5, bold: true, color: "#f00" },
+      ];
+      expect(getToggleState(s, text, 0, 5, "bold")).toBe("on");
+      expect(getValueState(s, text, 0, 5, "color")).toEqual({
+        mixed: false,
+        value: "#f00",
+      });
+      expect(getToggleState(s, text, 1, 4, "italic")).toBe("off");
+      expect(getToggleState(s, "abcd", 1, 4, "bold")).toBe("mixed");
+      expect(getValueState(s, "abcd", 1, 4, "color")).toEqual({ mixed: true });
+    });
+
+    it("reports the insert style for a collapsed or all-newline range", () => {
+      const s: TextStyles = [{ start: 0, end: 2, bold: true }];
+      expect(getToggleState(s, text, 2, 2, "bold")).toBe("on");
+      expect(getToggleState(s, text, 2, 3, "bold")).toBe("on");
+      expect(getToggleState(s, text, 3, 3, "bold")).toBe("off");
+      expect(getValueState(s, text, 3, 3, "color")).toEqual({
+        mixed: false,
+        value: undefined,
+      });
+    });
+
+    it("finds the max font scale with a floor of 1", () => {
+      expect(getMaxFontScale(null)).toBe(1);
+      expect(getMaxFontScale([{ start: 0, end: 1, fontScale: 0.5 }])).toBe(1);
+      expect(
+        getMaxFontScale([
+          { start: 0, end: 1, fontScale: 2 },
+          { start: 1, end: 2, fontScale: 3 },
+        ]),
+      ).toBe(3);
+    });
+
+    it("slices and concatenates", () => {
+      const s: TextStyles = [
+        { start: 0, end: 3, bold: true },
+        { start: 3, end: 5, italic: true },
+      ];
+      expect(sliceTextStyles(s, 0, 5)).toBe(s);
+      expect(sliceTextStyles(s, 2, 4)).toEqual([
+        { start: 0, end: 1, bold: true },
+        { start: 1, end: 2, italic: true },
+      ]);
+      expect(sliceTextStyles(s, 5, 9)).toBe(null);
+      expect(
+        concatTextStyles([{ start: 0, end: 2, bold: true }], 2, [
+          { start: 0, end: 1, bold: true },
+        ]),
+      ).toEqual([{ start: 0, end: 3, bold: true }]);
+      expect(concatTextStyles(null, 4, null)).toBe(null);
+    });
+  });
+
+  describe("element helpers", () => {
+    const styled = (originalText: string, textStyles: TextStyles | null) =>
+      ({ originalText, textStyles } as ExcalidrawTextElement);
+
+    it("hasTextStyles treats undefined, null and [] as unstyled", () => {
+      expect(hasTextStyles(undefined)).toBe(false);
+      expect(hasTextStyles(null)).toBe(false);
+      expect(hasTextStyles([])).toBe(false);
+      expect(hasTextStyles([{ start: 0, end: 1, bold: true }])).toBe(true);
+    });
+
+    it("hasRenderableTextStyles rejects RTL and non-NFC text", () => {
+      const s: TextStyles = [{ start: 0, end: 1, bold: true }];
+      expect(hasRenderableTextStyles(styled("abc", s))).toBe(true);
+      expect(hasRenderableTextStyles(styled("abc", null))).toBe(false);
+      expect(hasRenderableTextStyles(styled("ab א", s))).toBe(false);
+      expect(hasRenderableTextStyles(styled("é", s))).toBe(false);
+      expect(hasRenderableTextStyles(styled("é", s))).toBe(true);
+    });
+
+    it("textStylesUpdate writes null for empty styles", () => {
+      expect(textStylesUpdate([])).toEqual({ textStyles: null });
+      expect(textStylesUpdate(null)).toEqual({ textStyles: null });
+      const s: TextStyles = [{ start: 0, end: 1, bold: true }];
+      expect(textStylesUpdate(s).textStyles).toBe(s);
+    });
+  });
+});
