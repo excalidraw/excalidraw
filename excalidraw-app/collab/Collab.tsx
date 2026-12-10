@@ -531,6 +531,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     return decrypted;
   };
 
+  /**
+   * Resolves once the messages that arrived until now are read. What a
+   * server tells itself, as that someone joined, isn't decrypted and would
+   * otherwise be handled before a message that came ahead of it.
+   */
+  whenReceivedIsRead = (): Promise<void> => this.decryptQueue.then(() => {});
+
   private fallbackInitializationHandler: null | (() => any) = null;
 
   startCollaboration = async (
@@ -784,6 +791,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
                 userState,
                 username,
               });
+            }
+            break;
+          }
+
+          case WS_SUBTYPES.JOIN_ANSWERED: {
+            const socketId = decryptedData.payload?.socketId;
+            if (typeof socketId === "string") {
+              this.portal.joinAnswers.answered(socketId);
             }
             break;
           }

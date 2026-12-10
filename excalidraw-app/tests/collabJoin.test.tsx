@@ -9,6 +9,7 @@ import { vi } from "vitest";
 
 import ExcalidrawApp from "../App";
 import { WS_EVENTS, WS_SUBTYPES } from "../app_constants";
+import { JOIN_ANSWER_STEP } from "../collab/joinAnswers";
 
 const { h } = window;
 
@@ -29,7 +30,11 @@ const mocks = vi.hoisted(() => {
       handlers.delete(event);
     },
     emit: (...args: any[]) => {
-      emitted.push(args);
+      // without what a server may drop (the idle state, the pointer): when
+      // that is sent has nothing to do with a join
+      if (args[0] !== "server-volatile-broadcast") {
+        emitted.push(args);
+      }
     },
     // the reconnect pacing sets these
     io: {
@@ -66,7 +71,12 @@ const ROOM = { roomId: "room", roomKey: "sTdLvMC_M3V8_vGa3UVRDg" };
 const rectangle = (id: string) =>
   API.createElement({ type: "rectangle", id, width: 100, height: 100 });
 
-const joinRoom = async () => {
+const joinRoom = async ({
+  members = ["me"],
+}: {
+  /** the room as the server lists it once this client joined */
+  members?: string[];
+} = {}) => {
   await render(<ExcalidrawApp />);
 
   act(() => {
@@ -77,15 +87,16 @@ const joinRoom = async () => {
   });
   await act(async () => {
     mocks.trigger("first-in-room");
+    mocks.trigger("room-user-change", members);
   });
   await waitFor(() => {
     expect(window.collab.portal.socketInitialized).toBe(true);
   });
 };
 
-/** the scene messages sent since the last call, decrypted */
-const sentScenes = async () => {
-  const scenes = await Promise.all(
+/** the messages sent since the last call, decrypted, in the order sent */
+const sentMessages = async () => {
+  const messages = await Promise.all(
     mocks.emitted
       .filter(([event]) => event === WS_EVENTS.SERVER)
       .map(async ([, to, encrypted, iv]) => {
@@ -94,16 +105,40 @@ const sentScenes = async () => {
             await decryptData(iv, encrypted, ROOM.roomKey),
           ),
         );
-        return {
-          to,
-          type,
-          ids: payload.elements.map((element: { id: string }) => element.id),
-        };
+        return type === WS_SUBTYPES.JOIN_ANSWERED
+          ? { to, type, socketId: payload.socketId }
+          : {
+              to,
+              type,
+              ids: payload.elements.map(
+                (element: { id: string }) => element.id,
+              ),
+            };
       }),
   );
   mocks.emitted.length = 0;
-  return scenes;
+  return messages;
 };
+
+/** the scene messages sent since the last call */
+const sentScenes = async () =>
+  (await sentMessages()).filter(
+    (message) => message.type !== WS_SUBTYPES.JOIN_ANSWERED,
+  );
+
+/** a message from another member of the room */
+const receive = async (message: object) => {
+  const { encryptedBuffer, iv } = await encryptData(
+    ROOM.roomKey,
+    JSON.stringify(message),
+  );
+  await act(async () => {
+    mocks.trigger("client-broadcast", encryptedBuffer, iv);
+  });
+};
+
+const wait = (ms: number) =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
 describe("collaboration when someone joins", () => {
   beforeEach(() => {
@@ -125,8 +160,9 @@ describe("collaboration when someone joins", () => {
     await act(async () => {
       mocks.trigger("new-user", "joiner");
     });
+    // what tells the room, then the scene
     await waitFor(() => {
-      expect(mocks.emitted.length).toBeGreaterThan(0);
+      expect(mocks.emitted.length).toBe(2);
     });
 
     expect(await sentScenes()).toEqual([
@@ -139,15 +175,9 @@ describe("collaboration when someone joins", () => {
 
     // a collaborator's element: never sent to the room from here
     const [theirs] = syncInvalidIndices([rectangle("theirs")]);
-    const { encryptedBuffer, iv } = await encryptData(
-      ROOM.roomKey,
-      JSON.stringify({
-        type: WS_SUBTYPES.UPDATE,
-        payload: { elements: [theirs] },
-      }),
-    );
-    await act(async () => {
-      mocks.trigger("client-broadcast", encryptedBuffer, iv);
+    await receive({
+      type: WS_SUBTYPES.UPDATE,
+      payload: { elements: [theirs] },
     });
     await waitFor(() => {
       expect(h.elements.map((element) => element.id)).toEqual(["theirs"]);
@@ -158,7 +188,7 @@ describe("collaboration when someone joins", () => {
       mocks.trigger("new-user", "joiner");
     });
     await waitFor(() => {
-      expect(mocks.emitted.length).toBeGreaterThan(0);
+      expect(mocks.emitted.length).toBe(2);
     });
     expect(await sentScenes()).toEqual([
       { to: "joiner", type: WS_SUBTYPES.INIT, ids: ["theirs"] },
@@ -184,8 +214,190 @@ describe("collaboration when someone joins", () => {
       expect(mocks.emitted.length).toBeGreaterThan(0);
     });
 
-    expect(await sentScenes()).toEqual([
+    // and doesn't tell who it's for: it can't
+    expect(await sentMessages()).toEqual([
       { to: ROOM.roomId, type: WS_SUBTYPES.INIT, ids: ["mine"] },
     ]);
+  });
+});
+
+describe("collaboration when someone joins a room of several members", () => {
+  beforeEach(() => {
+    mocks.handlers.clear();
+    mocks.emitted.length = 0;
+  });
+
+  it("tells the room that it sends the scene, before it does", async () => {
+    await joinRoom();
+
+    await act(async () => {
+      mocks.trigger("new-user", "joiner");
+    });
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+
+    expect(await sentMessages()).toEqual([
+      { to: ROOM.roomId, type: WS_SUBTYPES.JOIN_ANSWERED, socketId: "joiner" },
+      { to: "joiner", type: WS_SUBTYPES.INIT, ids: [] },
+    ]);
+  });
+
+  it("sends the scene at once when the others joined after it", async () => {
+    await joinRoom();
+    await act(async () => {
+      mocks.trigger("new-user", "second");
+      mocks.trigger("room-user-change", ["second", "me"]);
+    });
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+    mocks.emitted.length = 0;
+
+    await act(async () => {
+      mocks.trigger("new-user", "joiner");
+    });
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+
+    expect(await sentScenes()).toEqual([
+      { to: "joiner", type: WS_SUBTYPES.INIT, ids: [] },
+    ]);
+  });
+
+  it("waits for a member that was there before it, and sends the scene when that one doesn't", async () => {
+    await joinRoom({ members: ["older", "me"] });
+
+    await act(async () => {
+      mocks.trigger("new-user", "joiner");
+    });
+    await wait(JOIN_ANSWER_STEP / 2);
+    expect(mocks.emitted).toEqual([]);
+
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+    expect(await sentMessages()).toEqual([
+      { to: ROOM.roomId, type: WS_SUBTYPES.JOIN_ANSWERED, socketId: "joiner" },
+      { to: "joiner", type: WS_SUBTYPES.INIT, ids: [] },
+    ]);
+  });
+
+  it("doesn't send the scene when a member before it says it did", async () => {
+    await joinRoom({ members: ["older", "me"] });
+
+    await act(async () => {
+      mocks.trigger("new-user", "joiner");
+    });
+    await receive({
+      type: WS_SUBTYPES.JOIN_ANSWERED,
+      payload: { socketId: "joiner" },
+    });
+    await wait(JOIN_ANSWER_STEP * 1.5);
+
+    expect(mocks.emitted).toEqual([]);
+  });
+
+  it("doesn't send the scene to a user that said it has it", async () => {
+    await joinRoom();
+
+    // a member whose connection came back says so before it joins
+    await receive({
+      type: WS_SUBTYPES.JOIN_ANSWERED,
+      payload: { socketId: "back again" },
+    });
+    await act(async () => {
+      mocks.trigger("new-user", "back again");
+    });
+    await wait(JOIN_ANSWER_STEP / 2);
+
+    expect(mocks.emitted).toEqual([]);
+  });
+
+  it("ignores an answer that names no user", async () => {
+    await joinRoom({ members: ["older", "me"] });
+
+    await act(async () => {
+      mocks.trigger("new-user", "joiner");
+    });
+    await receive({ type: WS_SUBTYPES.JOIN_ANSWERED });
+    await receive({ type: WS_SUBTYPES.JOIN_ANSWERED, payload: {} });
+
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+  });
+});
+
+describe("collaboration when this client joins", () => {
+  beforeEach(() => {
+    mocks.handlers.clear();
+    mocks.emitted.length = 0;
+  });
+
+  it("joins at once the first time, and tells the room nothing", async () => {
+    await render(<ExcalidrawApp />);
+    act(() => {
+      window.collab.startCollaboration(ROOM);
+    });
+    await waitFor(() => {
+      expect(mocks.handlers.has("init-room")).toBe(true);
+    });
+
+    act(() => {
+      mocks.trigger("init-room");
+    });
+
+    expect(mocks.emitted).toEqual([["join-room", ROOM.roomId]]);
+  });
+
+  it("tells the room it has the scene when its connection comes back, before it joins", async () => {
+    await joinRoom();
+
+    await act(async () => {
+      mocks.trigger("init-room");
+    });
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+
+    expect(mocks.emitted.map(([event]) => event)).toEqual([
+      WS_EVENTS.SERVER,
+      "join-room",
+    ]);
+    expect(mocks.emitted[1]).toEqual(["join-room", ROOM.roomId]);
+    expect(await sentMessages()).toEqual([
+      { to: ROOM.roomId, type: WS_SUBTYPES.JOIN_ANSWERED, socketId: "me" },
+    ]);
+  });
+
+  it("is the newest member of the room once its connection came back", async () => {
+    await joinRoom();
+    // someone joined after this client, and was sent the scene by it
+    await act(async () => {
+      mocks.trigger("new-user", "other");
+      mocks.trigger("room-user-change", ["me", "other"]);
+    });
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+    mocks.emitted.length = 0;
+
+    await act(async () => {
+      mocks.trigger("init-room");
+    });
+    await waitFor(() => {
+      expect(mocks.emitted.length).toBe(2);
+    });
+    mocks.emitted.length = 0;
+    // that one was in the room before this connection
+    await act(async () => {
+      mocks.trigger("room-user-change", ["other", "me"]);
+      mocks.trigger("new-user", "joiner");
+    });
+    await wait(JOIN_ANSWER_STEP / 2);
+
+    expect(mocks.emitted).toEqual([]);
   });
 });

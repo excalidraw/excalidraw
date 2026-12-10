@@ -26,6 +26,8 @@ export enum WS_SUBTYPES {
   MOUSE_LOCATION = "MOUSE_LOCATION",
   IDLE_STATUS = "IDLE_STATUS",
   USER_VISIBLE_SCENE_BOUNDS = "USER_VISIBLE_SCENE_BOUNDS",
+  /** a user that joined is sent the scene, or has it (see `JoinAnswers`) */
+  JOIN_ANSWERED = "JOIN_ANSWERED",
 }
 
 export const FIREBASE_STORAGE_PREFIXES = {
