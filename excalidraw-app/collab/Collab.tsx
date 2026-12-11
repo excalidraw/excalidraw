@@ -296,19 +296,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.onOfflineStatusChange.cancel();
     window.removeEventListener(EVENT.BEFORE_UNLOAD, this.beforeUnload);
     window.removeEventListener(EVENT.UNLOAD, this.onUnload);
-    document.removeEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
-    document.removeEventListener(
-      EVENT.VISIBILITY_CHANGE,
-      this.onVisibilityChange,
-    );
-    if (this.activeIntervalId) {
-      window.clearInterval(this.activeIntervalId);
-      this.activeIntervalId = null;
-    }
-    if (this.idleTimeoutId) {
-      window.clearTimeout(this.idleTimeoutId);
-      this.idleTimeoutId = null;
-    }
+    this.cleanupIdleDetector();
     this.onUmmount?.();
 
     // Nothing else disconnects this instance: left connected, it would stay
@@ -461,6 +449,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.portal.close();
     this.fileManager.reset();
     this.followedBy = new Set();
+    this.cleanupIdleDetector();
     if (!opts?.isUnload) {
       this.setIsCollaborating(false);
       this.setActiveRoomLink(null);
@@ -1195,6 +1184,22 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private initializeIdleDetector = () => {
     document.addEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
     document.addEventListener(EVENT.VISIBILITY_CHANGE, this.onVisibilityChange);
+  };
+
+  private cleanupIdleDetector = () => {
+    document.removeEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
+    document.removeEventListener(
+      EVENT.VISIBILITY_CHANGE,
+      this.onVisibilityChange,
+    );
+    if (this.activeIntervalId) {
+      window.clearInterval(this.activeIntervalId);
+      this.activeIntervalId = null;
+    }
+    if (this.idleTimeoutId) {
+      window.clearTimeout(this.idleTimeoutId);
+      this.idleTimeoutId = null;
+    }
   };
 
   setCollaborators(sockets: SocketId[]) {
