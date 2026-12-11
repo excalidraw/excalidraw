@@ -219,7 +219,15 @@ const initializeScene = async (opts: {
   collabAPI: CollabAPI | null;
   excalidrawAPI: ExcalidrawImperativeAPI;
 }): Promise<
-  { scene: ExcalidrawInitialDataState | null } & (
+  {
+    scene: ExcalidrawInitialDataState | null;
+    /**
+     * The share link couldn't be imported (the user has been alerted).
+     * `scene` is then only the locally stored scene for the initial load;
+     * an already loaded scene must be kept as is.
+     */
+    importFailed?: true;
+  } & (
     | { isExternalScene: true; id: string; key: string }
     | { isExternalScene: false; id?: null; key?: null }
   )
@@ -265,21 +273,40 @@ const initializeScene = async (opts: {
           jsonBackendMatch[2],
         );
 
-        scene = {
-          elements: bumpElementVersions(
-            restoreElements(imported.elements, null, {
-              repairBindings: true,
-              deleteInvisibleElements: true,
-            }),
-            localDataState?.elements,
-          ),
-          appState: restoreAppState(
-            imported.appState,
-            // local appState when importing from backend to ensure we restore
-            // localStorage user settings which we do not persist on server.
-            localDataState?.appState,
-          ),
-        };
+        if (!imported) {
+          window.history.replaceState({}, APP_NAME, window.location.origin);
+          return { scene, isExternalScene: false, importFailed: true };
+        }
+
+        try {
+          const restoredElements = restoreElements(imported.elements, null, {
+            repairBindings: true,
+            deleteInvisibleElements: true,
+          });
+          // restoreElements() drops elements it can't restore, so a scene
+          // whose elements all failed to restore would otherwise import as
+          // an empty canvas
+          if (imported.elements?.length && !restoredElements.length) {
+            throw new Error("None of the shared scene's elements restored");
+          }
+          scene = {
+            elements: bumpElementVersions(
+              restoredElements,
+              localDataState?.elements,
+            ),
+            appState: restoreAppState(
+              imported.appState,
+              // local appState when importing from backend to ensure we restore
+              // localStorage user settings which we do not persist on server.
+              localDataState?.appState,
+            ),
+          };
+        } catch (error) {
+          window.alert(t("alerts.importBackendFailed"));
+          console.error(error);
+          window.history.replaceState({}, APP_NAME, window.location.origin);
+          return { scene, isExternalScene: false, importFailed: true };
+        }
       }
       scene.scrollToContent = true;
       if (!roomLinkData) {
@@ -580,18 +607,29 @@ const ExcalidrawWrapper = () => {
         }
         excalidrawAPI.updateScene({ appState: { isLoading: true } });
 
-        initializeScene({ collabAPI, excalidrawAPI }).then((data) => {
-          loadImages(data);
-          if (data.scene) {
-            excalidrawAPI.updateScene({
-              elements: restoreElements(data.scene.elements, null, {
-                repairBindings: true,
-              }),
-              appState: restoreAppState(data.scene.appState, null),
-              captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-            });
-          }
-        });
+        initializeScene({ collabAPI, excalidrawAPI })
+          .then((data) => {
+            if (data.importFailed) {
+              // keep the live scene, which may hold edits not yet persisted to
+              // localStorage, rather than restoring the fallback `data.scene`
+              excalidrawAPI.updateScene({ appState: { isLoading: false } });
+              return;
+            }
+            loadImages(data);
+            if (data.scene) {
+              excalidrawAPI.updateScene({
+                elements: restoreElements(data.scene.elements, null, {
+                  repairBindings: true,
+                }),
+                appState: restoreAppState(data.scene.appState, null),
+                captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+              });
+            }
+          })
+          .catch((error) => {
+            console.error(error);
+            excalidrawAPI.updateScene({ appState: { isLoading: false } });
+          });
       }
     };
 

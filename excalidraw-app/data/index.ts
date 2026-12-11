@@ -176,19 +176,41 @@ const legacy_decodeFromBackend = async ({
   };
 };
 
+// Restoration tolerates missing properties and drops unknown element types,
+// but every element must at least be an object with a type and an id.
+const isUsableElement = (element: unknown) =>
+  !!element &&
+  typeof element === "object" &&
+  !Array.isArray(element) &&
+  typeof (element as { type?: unknown }).type === "string" &&
+  typeof (element as { id?: unknown }).id === "string";
+
+const isUsableScene = (data: ImportedDataState) =>
+  Array.isArray(data.elements) &&
+  data.elements.every(isUsableElement) &&
+  (data.appState == null ||
+    (typeof data.appState === "object" && !Array.isArray(data.appState)));
+
+/**
+ * Fetches, decrypts and decodes a scene shared via a `#json=` link.
+ *
+ * Returns `null` (after alerting the user) if the scene can't be fetched,
+ * decrypted or decoded, or doesn't decode to a usable scene, so that callers
+ * keep the current scene rather than replacing it.
+ */
 export const importFromBackend = async (
   id: string,
   decryptionKey: string,
-): Promise<ImportedDataState> => {
+): Promise<ImportedDataState | null> => {
   try {
     const response = await fetch(`${BACKEND_V2_GET}${id}`);
 
     if (!response.ok) {
-      window.alert(t("alerts.importBackendFailed"));
-      return {};
+      throw new Error(`Unexpected response status: ${response.status}`);
     }
     const buffer = await response.arrayBuffer();
 
+    let data: ImportedDataState;
     try {
       const { data: decodedBuffer } = await decompressData(
         new Uint8Array(buffer),
@@ -196,25 +218,31 @@ export const importFromBackend = async (
           decryptionKey,
         },
       );
-      const data: ImportedDataState = JSON.parse(
+      const decoded: ImportedDataState = JSON.parse(
         new TextDecoder().decode(decodedBuffer),
       );
 
-      return {
-        elements: data.elements || null,
-        appState: data.appState || null,
+      data = {
+        elements: decoded.elements || null,
+        appState: decoded.appState || null,
       };
     } catch (error: any) {
       console.warn(
         "error when decoding shareLink data using the new format:",
         error,
       );
-      return legacy_decodeFromBackend({ buffer, decryptionKey });
+      // awaited so that a rejection is handled below
+      data = await legacy_decodeFromBackend({ buffer, decryptionKey });
     }
+
+    if (!isUsableScene(data)) {
+      throw new Error("Shared scene data is not a valid scene");
+    }
+    return data;
   } catch (error: any) {
     window.alert(t("alerts.importBackendFailed"));
     console.error(error);
-    return {};
+    return null;
   }
 };
 

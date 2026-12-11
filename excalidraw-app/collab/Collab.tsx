@@ -219,6 +219,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private onUmmount: (() => void) | null = null;
   /** an unmounted instance must not connect: nothing would disconnect it */
   private mounted = false;
+  private collabAPI: CollabAPI | null = null;
 
   componentDidMount() {
     this.mounted = true;
@@ -259,6 +260,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       setUserToFollow: this.setUserToFollow,
     };
 
+    this.collabAPI = collabAPI;
     appJotaiStore.set(collabAPIAtom, collabAPI);
 
     if (isTestEnv() || isDevEnv()) {
@@ -313,6 +315,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     // save what changed since the last save while the room is still known
     this.queueSaveToFirebase.flush();
     this.destroySocketClient({ isUnload: true });
+
+    // don't leave this instance's API in the shared store, where whatever
+    // mounts next would take it for a live one
+    if (appJotaiStore.get(collabAPIAtom) === this.collabAPI) {
+      appJotaiStore.set(collabAPIAtom, null);
+    }
+    this.collabAPI = null;
   }
 
   isCollaborating = () => appJotaiStore.get(isCollaboratingAtom)!;
