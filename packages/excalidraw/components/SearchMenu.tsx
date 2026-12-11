@@ -639,6 +639,8 @@ const getMatchedLines = (
   );
 
   const lines = normalizedText.split("\n");
+  // lines as drawn (without the padding added above), for alignment
+  const renderedLines = textElement.text.split("\n");
 
   const lineIndexRanges = [];
   let currentIndex = 0;
@@ -698,9 +700,10 @@ const getMatchedLines = (
         offset.width = 0;
       }
 
-      if (textElement.textAlign !== "left" && lineIndexRange.line.length > 0) {
+      const renderedLine = renderedLines[lineIndexRange.lineNumber] ?? "";
+      if (textElement.textAlign !== "left" && renderedLine.length > 0) {
         const lineLength = measureText(
-          lineIndexRange.line,
+          renderedLine,
           getFontString(textElement),
           textElement.lineHeight,
           renderEnvironment,
