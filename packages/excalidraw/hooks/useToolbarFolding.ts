@@ -1,37 +1,35 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import type { ToolbarToolType } from "../components/Tools";
-
 /**
- * Toolbar tools that may fold into the extra-tools dropdown when the toolbar
- * doesn't fit its column, in folding order (first folds first). Hand and
- * selection never fold.
+ * Listed in toolbar order, which the extra-tools menu also follows.
+ * Lower priorities fold first. Hand and selection never fold.
  */
-export const TOOLBAR_FOLD_ORDER: readonly Extract<
-  ToolbarToolType,
-  | "eraser"
-  | "stickynote"
-  | "text"
-  | "freedraw"
-  | "line"
-  | "arrow"
-  | "ellipse"
-  | "diamond"
-  | "rectangle"
->[] = [
-  "eraser",
-  "stickynote",
-  "text",
-  "freedraw",
-  "line",
-  "arrow",
-  "ellipse",
-  "diamond",
-  "rectangle",
-];
+const TOOLBAR_PRIORITIES = {
+  rectangle: 4,
+  diamond: 0,
+  ellipse: 2,
+  arrow: 4,
+  line: 1,
+  freedraw: 3,
+  text: 4,
+  stickynote: 2,
+  eraser: 3,
+};
 
-export type FoldableToolType = typeof TOOLBAR_FOLD_ORDER[number];
+export type FoldableToolType = keyof typeof TOOLBAR_PRIORITIES;
+
+const FOLDABLE_TOOLS = Object.keys(TOOLBAR_PRIORITIES) as FoldableToolType[];
+
+// For equal priorities, fold from the end of the toolbar first.
+const TOOLBAR_FOLD_ORDER = [...FOLDABLE_TOOLS]
+  .reverse()
+  .sort((a, b) => TOOLBAR_PRIORITIES[a] - TOOLBAR_PRIORITIES[b]);
+
+export const getFoldedTools = (count: number) => {
+  const folded = new Set(TOOLBAR_FOLD_ORDER.slice(0, count));
+  return FOLDABLE_TOOLS.filter((type) => folded.has(type));
+};
 
 /** sub-pixel slack, so rounding can't flip a tool in and out */
 const TOLERANCE_PX = 0.5;

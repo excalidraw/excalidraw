@@ -1,11 +1,12 @@
 import React from "react";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 import { CURSOR_TYPE, resolvablePromise } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
 import { findShapeByKey } from "../components/Tools";
+import * as toolbarFolding from "../hooks/useToolbarFolding";
 
 import { updateActiveTool } from "../appState";
 
@@ -343,6 +344,27 @@ describe("toolbar", () => {
     fireEvent.click(
       document.querySelector(".App-toolbar__extra-tools-trigger")!,
     );
+
+  it("keeps Draw, Text and Eraser visible when three tools fold", async () => {
+    const folding = vi
+      .spyOn(toolbarFolding, "useToolbarFolding")
+      .mockReturnValue(3);
+    onTestFinished(() => folding.mockRestore());
+    const { container } = await render(<Excalidraw />);
+
+    for (const type of ["freedraw", "text", "eraser"]) {
+      expect(queryTool(type)).not.toBeNull();
+    }
+    for (const type of ["diamond", "line", "stickynote"]) {
+      expect(queryTool(type)).toBeNull();
+    }
+
+    openExtraTools();
+    fireEvent.click(queryTool("line")!);
+    expect(
+      container.querySelector(".App-toolbar__extra-tools-trigger"),
+    ).toHaveClass("App-toolbar__extra-tools-trigger--selected");
+  });
 
   it("keeps the image tool in the extra-tools menu", async () => {
     await render(<Excalidraw />);
