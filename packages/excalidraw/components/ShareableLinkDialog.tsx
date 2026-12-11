@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import { copyTextToSystemClipboard } from "../clipboard";
 import { useCopyStatus } from "../hooks/useCopiedIndicator";
@@ -24,8 +24,6 @@ export const ShareableLinkDialog = ({
   setErrorMessage,
 }: ShareableLinkDialogProps) => {
   const { t } = useI18n();
-  const [, setJustCopied] = useState(false);
-  const timerRef = useRef<number>(0);
   const ref = useRef<HTMLInputElement>(null);
 
   const copyRoomLink = async () => {
@@ -34,16 +32,6 @@ export const ShareableLinkDialog = ({
     } catch (e) {
       setErrorMessage(t("errors.copyToSystemClipboardFailed"));
     }
-    setJustCopied(true);
-
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current);
-    }
-
-    timerRef.current = window.setTimeout(() => {
-      setJustCopied(false);
-    }, 3000);
-
     ref.current?.select();
   };
   const { onCopy, copyStatus } = useCopyStatus();
@@ -59,6 +47,7 @@ export const ShareableLinkDialog = ({
             fullWidth
             value={link}
             selectOnRender
+            onCopy={onCopy}
           />
           <FilledButton
             size="large"
