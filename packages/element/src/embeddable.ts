@@ -13,11 +13,12 @@ import { isIframeElement } from "./typeChecks";
 
 import type { RenderEnvironment } from "./renderEnvironment";
 import type {
+  EmbeddableValidator,
+  EmbeddableValidatorRule,
   ExcalidrawIframeLikeElement,
   IframeData,
   NonDeletedExcalidrawElement,
 } from "./types";
-import type { EmbeddableValidator } from "./types";
 
 type IframeDataWithSandbox = MarkRequired<IframeData, "sandbox">;
 
@@ -155,6 +156,14 @@ const ALLOWED_DOMAINS = new Set([
   "forms.microsoft.com",
   "instagram.com",
 ]);
+
+/**
+ * Built-in default hostnames allowed for web embeds when `validateEmbeddable`
+ * is omitted (or used with `includeDefaults: true`).
+ */
+export const DEFAULT_ALLOWED_EMBED_DOMAINS: readonly string[] = Object.freeze(
+  Array.from(ALLOWED_DOMAINS),
+);
 
 const ALLOW_SAME_ORIGIN = new Set([
   "youtube.com",
@@ -470,37 +479,91 @@ export const createPlaceholderEmbeddableLabel = (
   });
 };
 
+const INVALID_HOSTNAME_CHARS_RE = /[\s/\\?#@:]/;
+
+const isValidWildcardHostname = (hostname: string): boolean => {
+  if (!hostname.startsWith("*.")) {
+    return false;
+  }
+  const rest = hostname.slice(2);
+  if (!rest || rest.includes("*")) {
+    return false;
+  }
+  return rest.split(".").filter(Boolean).length >= 2;
+};
+
+const parseSafeEmbedURL = (url: string): URL | null => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    // Reject embedded credentials (e.g. https://trusted.com@evil.com)
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    if (!parsed.hostname) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
 const matchHostname = (
   url: string,
   /** using a Set assumes it already contains normalized bare domains */
   allowedHostnames: Set<string> | string,
 ): string | null => {
-  try {
-    const { hostname } = new URL(url);
+  const parsed = parseSafeEmbedURL(url);
+  if (!parsed) {
+    return null;
+  }
 
-    const bareDomain = hostname.replace(/^www\./, "");
+  const bareDomain = parsed.hostname.replace(/^www\./, "");
 
-    if (allowedHostnames instanceof Set) {
-      if (ALLOWED_DOMAINS.has(bareDomain)) {
-        return bareDomain;
-      }
+  if (allowedHostnames instanceof Set) {
+    if (allowedHostnames.has(bareDomain)) {
+      return bareDomain;
+    }
 
-      const bareDomainWithFirstSubdomainWildcarded = bareDomain.replace(
-        /^([^.]+)/,
-        "*",
-      );
-      if (ALLOWED_DOMAINS.has(bareDomainWithFirstSubdomainWildcarded)) {
-        return bareDomainWithFirstSubdomainWildcarded;
-      }
+    const bareDomainWithFirstSubdomainWildcarded = bareDomain.replace(
+      /^([^.]+)/,
+      "*",
+    );
+    if (allowedHostnames.has(bareDomainWithFirstSubdomainWildcarded)) {
+      return bareDomainWithFirstSubdomainWildcarded;
+    }
+    return null;
+  }
+
+  const bareAllowedHostname = allowedHostnames
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "");
+  if (
+    !bareAllowedHostname ||
+    INVALID_HOSTNAME_CHARS_RE.test(bareAllowedHostname)
+  ) {
+    return null;
+  }
+
+  if (bareAllowedHostname.includes("*")) {
+    if (!isValidWildcardHostname(bareAllowedHostname)) {
       return null;
     }
+    const bareDomainWithFirstSubdomainWildcarded = bareDomain.replace(
+      /^([^.]+)/,
+      "*",
+    );
+    return bareDomainWithFirstSubdomainWildcarded === bareAllowedHostname
+      ? bareAllowedHostname
+      : null;
+  }
 
-    const bareAllowedHostname = allowedHostnames.replace(/^www\./, "");
-    if (bareDomain === bareAllowedHostname) {
-      return bareAllowedHostname;
-    }
-  } catch (error) {
-    // ignore
+  if (bareDomain === bareAllowedHostname) {
+    return bareAllowedHostname;
   }
   return null;
 };
@@ -533,6 +596,26 @@ export const maybeParseEmbedSrc = (str: string): string => {
   return str;
 };
 
+const isRuleArray = (
+  validator: EmbeddableValidator,
+): validator is readonly EmbeddableValidatorRule[] => Array.isArray(validator);
+
+const matchRules = (
+  url: string,
+  rules: readonly EmbeddableValidatorRule[],
+): boolean => {
+  for (const rule of rules) {
+    if (rule instanceof RegExp) {
+      if (url.search(rule) !== -1) {
+        return true;
+      }
+    } else if (typeof rule === "string" && matchHostname(url, rule)) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const embeddableURLValidator = (
   url: string | null | undefined,
   validateEmbeddable: EmbeddableValidator | undefined,
@@ -540,9 +623,13 @@ export const embeddableURLValidator = (
   if (!url) {
     return false;
   }
+  const normalizedUrl = url.trim();
+  if (!parseSafeEmbedURL(normalizedUrl)) {
+    return false;
+  }
   if (validateEmbeddable != null) {
     if (typeof validateEmbeddable === "function") {
-      const ret = validateEmbeddable(url);
+      const ret = validateEmbeddable(normalizedUrl);
       // if return value is undefined, leave validation to default
       if (typeof ret === "boolean") {
         return ret;
@@ -550,20 +637,21 @@ export const embeddableURLValidator = (
     } else if (typeof validateEmbeddable === "boolean") {
       return validateEmbeddable;
     } else if (validateEmbeddable instanceof RegExp) {
-      return validateEmbeddable.test(url);
-    } else if (Array.isArray(validateEmbeddable)) {
-      for (const domain of validateEmbeddable) {
-        if (domain instanceof RegExp) {
-          if (url.match(domain)) {
-            return true;
-          }
-        } else if (matchHostname(url, domain)) {
-          return true;
-        }
+      return normalizedUrl.search(validateEmbeddable) !== -1;
+    } else if (isRuleArray(validateEmbeddable)) {
+      return matchRules(normalizedUrl, validateEmbeddable);
+    } else if (typeof validateEmbeddable === "object") {
+      if (
+        Array.isArray(validateEmbeddable.allow) &&
+        matchRules(normalizedUrl, validateEmbeddable.allow)
+      ) {
+        return true;
       }
-      return false;
+      if (validateEmbeddable.includeDefaults === false) {
+        return false;
+      }
     }
   }
 
-  return !!matchHostname(url, ALLOWED_DOMAINS);
+  return !!matchHostname(normalizedUrl, ALLOWED_DOMAINS);
 };

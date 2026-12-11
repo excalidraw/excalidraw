@@ -58,6 +58,8 @@ import type { ActiveTool } from "@excalidraw/element/types";
 import type {
   ElementsState,
   EmbeddableValidator,
+  EmbeddableValidatorOptions,
+  EmbeddableValidatorRule,
   GenerateLinkForSelection,
   ImageCache,
   OriginalElementsMap,
@@ -104,6 +106,12 @@ export type {
 export type { ElementsState };
 
 export type { ActiveTool };
+
+export type {
+  EmbeddableValidator,
+  EmbeddableValidatorOptions,
+  EmbeddableValidatorRule,
+};
 
 export type {
   DataURL,
@@ -1321,6 +1329,7 @@ export type AppClassProperties = {
   setActiveTool: App["setActiveTool"];
   setOpenDialog: App["setOpenDialog"];
   insertEmbeddableElement: App["insertEmbeddableElement"];
+  getValidateEmbeddable: App["getValidateEmbeddable"];
   onMagicframeToolSelect: App["onMagicframeToolSelect"];
   getName: App["getName"];
   dismissLinearEditor: App["dismissLinearEditor"];
@@ -1589,6 +1598,15 @@ export interface ExcalidrawImperativeAPI {
   ) => UnsubscribeCallback;
   onStateChange: InstanceType<typeof App>["onStateChange"];
   onEvent: InstanceType<typeof App>["onEvent"];
+  /**
+   * Dynamically updates the embeddable URL validator at runtime (accepts
+   * hostnames, RegExps, `{ allow, includeDefaults }`, a predicate, or
+   * `boolean`; pass `undefined` to revert to `props.validateEmbeddable`).
+   * Existing embeddable elements on the canvas are re-validated immediately.
+   */
+  setValidateEmbeddable: InstanceType<typeof App>["setValidateEmbeddable"];
+  /** Returns the currently active embeddable URL validator. */
+  getValidateEmbeddable: InstanceType<typeof App>["getValidateEmbeddable"];
 }
 
 export type FrameNameBoundsCache = {
