@@ -441,8 +441,10 @@ export class RemoteCursorTimeline {
     } else if (this.live) {
       // What a held pointer moves is shown as soon as it arrives: show the
       // pointer as soon as it arrives too. Further behind, run fast to catch
-      // up instead of jumping. Never past the newest sample: what it moves
-      // doesn't guess ahead either.
+      // up instead of jumping, but not through a pause: there's nothing to
+      // play while the pointer stayed put. Never past the newest sample:
+      // what it moves doesn't guess ahead either.
+      this.playhead = this.skipPauses(this.playhead);
       const distance = newest.t - this.playhead;
       if (distance <= HELD_SNAP_TIME) {
         this.playhead = Math.max(this.playhead, newest.t);
@@ -659,6 +661,32 @@ export class RemoteCursorTimeline {
       distance *= f * f * (3 - 2 * f);
     }
     return [direction[0] * distance, direction[1] * distance];
+  }
+
+  /**
+   * `time`, or past any stretch from there where the pointer stayed put: a
+   * pause in the recorded path (held at rest, or marked as a stop). Told by
+   * the samples alone, so also when no frame was drawn while it lasted.
+   */
+  private skipPauses(time: number) {
+    const samples = this.samples;
+    if (samples.length && time < samples[0].t) {
+      // Older ones were dropped while no frame was drawn: the cursor shows
+      // the oldest sample kept already.
+      time = samples[0].t;
+    }
+    for (let i = 0; i < samples.length - 1; i++) {
+      const from = samples[i];
+      const to = samples[i + 1];
+      if (to.t <= time) {
+        continue;
+      }
+      if (from.t > time || from.x !== to.x || from.y !== to.y) {
+        break;
+      }
+      time = to.t;
+    }
+    return time;
   }
 
   private positionAt(time: number): RemotePointerPlaybackPoint {

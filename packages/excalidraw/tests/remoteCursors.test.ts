@@ -673,6 +673,8 @@ describe("RemoteCursorTimeline with a button held", () => {
     timeline: RemoteCursorTimeline,
     updates: ReturnType<typeof record>,
     until: number,
+    /** whether a frame is drawn at `now` (one isn't in a hidden tab, say) */
+    drawsFrame: (now: number) => boolean = () => true,
   ) => {
     const frames: { time: number; x: number; shown: number }[] = [];
     let next = 0;
@@ -682,6 +684,9 @@ describe("RemoteCursorTimeline with a button held", () => {
         const { batch } = updates[next++];
         timeline.push(batch, now);
         shown = batch.pointer.x;
+      }
+      if (!drawsFrame(now)) {
+        continue;
       }
       const { cursor } = timeline.frame(now);
       if (cursor) {
@@ -741,6 +746,43 @@ describe("RemoteCursorTimeline with a button held", () => {
       expect(Math.abs(frame.shown - frame.x)).toBeLessThan(FRAME_DISTANCE);
     }
   });
+
+  it.each([
+    ["", () => true, false],
+    // from before the stop arrives until after the drag resumed
+    [
+      ", with no frame drawn while it's held still",
+      (now: number) => now <= 1550 || now >= 11_600,
+      false,
+    ],
+    [", with no stop marked", () => true, true],
+  ] as const)(
+    "stays on what it drags when the drag resumes after a long pause%s",
+    (_, drawsFrame, dropStops) => {
+      const timeline = new RemoteCursorTimeline("samples");
+      // held still for 10s, then dragged on from there
+      let updates = record((t) => {
+        if (t >= 1500 && t < 11500) {
+          return null;
+        }
+        const moved = t < 1500 ? t : t - 10_000;
+        return { x: moved * SPEED, button: t < 1000 ? "up" : "down" };
+      }, 13_000);
+      if (dropStops) {
+        updates = updates.filter(({ batch }) => {
+          const t = batch.samples[0].t - 100_000;
+          return t < 1500 || t >= 11500;
+        });
+      }
+      const resumed = playBatches(timeline, updates, 13_100, drawsFrame).filter(
+        (f) => f.time > 11_600 && f.time < 13_000,
+      );
+      expect(resumed.length).toBeGreaterThan(60);
+      for (const frame of resumed) {
+        expect(Math.abs(frame.shown - frame.x)).toBeLessThan(FRAME_DISTANCE);
+      }
+    },
+  );
 
   it("catches up quickly when a button is pressed, never going back", () => {
     const timeline = new RemoteCursorTimeline("samples");
