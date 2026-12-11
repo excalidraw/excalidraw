@@ -1,0 +1,108 @@
+.excalidraw {
+  .context-menu-container {
+    // remove this div from box layout
+    display: contents;
+  }
+
+  .context-menu-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  // the menu itself is a dropdown menu, see DropdownMenu.scss
+  .dropdown-menu.context-menu {
+    z-index: var(--zIndex-ui-context-menu);
+    max-width: calc(100vw - 1rem);
+    user-select: none;
+
+    .dropdown-menu {
+      max-width: inherit;
+    }
+
+    .dropdown-menu-container {
+      max-height: calc(100svh - 1rem);
+    }
+
+    .dropdown-menu-item {
+      height: 1.75rem;
+      font-size: 0.8125rem;
+
+      &__text {
+        width: auto;
+      }
+
+      &__shortcut {
+        padding-inline-start: 1.5rem;
+        font-size: 0.75rem;
+      }
+
+      // the icons come in different stroke weights, even them out
+      &__icon svg[stroke-width="2"] {
+        stroke-width: 1.5;
+      }
+
+      // the checkmark column, at the very end of the item
+      &__badge {
+        order: 1;
+        margin-inline-start: 0.75rem;
+
+        // no shortcut to push it to the end
+        &:last-child {
+          margin-inline-start: auto;
+          padding-inline-start: 0.75rem;
+        }
+      }
+
+      // highlight the item the menu itself considers active (hovered or
+      // navigated to by keyboard), so there's only ever one per menu
+      &:hover {
+        background-color: transparent;
+      }
+
+      &[data-highlighted],
+      &[data-state="open"] {
+        background-color: var(--button-hover-bg);
+      }
+    }
+
+    .dropdown-menu__submenu-trigger-icon {
+      // keep the chevron out of the shortcut column's way
+      margin-inline-end: -0.25rem;
+    }
+
+    .context-menu-item--dangerous {
+      color: var(--color-danger-darkest);
+
+      .dropdown-menu-item__shortcut {
+        color: var(--color-on-surface);
+      }
+
+      &[data-highlighted] {
+        background-color: var(--color-danger-background);
+      }
+
+      &:active {
+        box-shadow: 0 0 0 1px var(--color-danger-darkest);
+      }
+
+      @at-root .excalidraw.theme--dark#{&} {
+        color: var(--color-danger);
+
+        &[data-highlighted] {
+          background-color: var(--color-danger-dark);
+        }
+
+        &:active {
+          box-shadow: 0 0 0 1px var(--color-danger);
+        }
+      }
+    }
+
+    &.dropdown-menu--mobile .dropdown-menu-item {
+      height: 2.25rem;
+      font-size: 0.875rem;
+    }
+  }
+}

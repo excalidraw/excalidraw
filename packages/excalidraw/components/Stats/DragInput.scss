@@ -1,0 +1,87 @@
+.excalidraw {
+  .drag-input-container {
+    display: flex;
+    width: 100%;
+    border-radius: var(--border-radius-lg);
+
+    &:focus-within {
+      box-shadow: 0 0 0 1px var(--color-primary-darkest);
+      border-radius: var(--border-radius-md);
+      background: transparent;
+    }
+  }
+
+  .disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .drag-input-label {
+    flex-shrink: 0;
+    border: 0;
+    padding: 0 0.5rem 0 0.25rem;
+    min-width: 1rem;
+    width: 1.5rem;
+    height: 2rem;
+    box-sizing: content-box;
+    color: var(--popup-text-color);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .drag-input-field {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  // the value's unit, laid over the input right after its text
+  .drag-input-unit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: 100%;
+    height: 2rem;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+    user-select: none;
+    // as the input's, for the unit to land where its text ends
+    padding-left: 0.25rem;
+    font-size: 0.875rem;
+    letter-spacing: 0.4px;
+    color: var(--color-gray-50);
+
+    span {
+      visibility: hidden;
+    }
+  }
+
+  .drag-input {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    font-size: 0.875rem;
+    font-family: inherit;
+    background-color: transparent;
+    color: var(--text-primary-color);
+    border: 0;
+    outline: none;
+    height: 2rem;
+    letter-spacing: 0.4px;
+
+    padding: 0.5rem;
+    padding-left: 0.25rem;
+    appearance: none;
+
+    &:focus-visible {
+      box-shadow: none;
+    }
+  }
+}

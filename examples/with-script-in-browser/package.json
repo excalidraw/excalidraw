@@ -1,0 +1,23 @@
+{
+  "name": "with-script-in-browser",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@excalidraw/excalidraw": "workspace:*",
+    "browser-fs-access": "0.38.0",
+    "nanoid": "3.3.8",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "vite": "5.4.21"
+  },
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5002",
+    "build:preview": "pnpm build && pnpm preview",
+    "build:packages": "pnpm --dir ../../ build:packages"
+  }
+}
