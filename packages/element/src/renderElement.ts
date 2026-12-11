@@ -321,7 +321,7 @@ const generateElementCanvas = (
     canvasOffsetX,
     canvasOffsetY,
     containingFrameOpacity:
-      getContainingFrame(element, elementsMap)?.opacity || 100,
+      getContainingFrame(element, elementsMap)?.opacity ?? 100,
     imageCrop: isImageElement(element) ? element.crop : null,
   };
 };
@@ -722,7 +722,7 @@ const generateElementWithCanvas = (
   const imageCrop = isImageElement(element) ? element.crop : null;
 
   const containingFrameOpacity =
-    getContainingFrame(element, elementsMap)?.opacity || 100;
+    getContainingFrame(element, elementsMap)?.opacity ?? 100;
 
   if (
     !prevElementWithCanvas ||
