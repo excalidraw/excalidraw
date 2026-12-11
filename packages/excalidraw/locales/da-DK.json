@@ -291,6 +291,7 @@
     "cannotExportEmptyCanvas": "Et tomt lærred kan ikke eksporteres.",
     "couldNotCopyToClipboard": "Der kunne ikke kopieres til udklipsholderen.",
     "decryptFailed": "Dataene kunne ikke dekrypteres.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Overførslen er sikret med end-to-end-kryptering, så hverken Excalidraws server eller tredjeparter kan læse indholdet.",
     "loadSceneOverridePrompt": "Hvis du indlæser en ekstern tegning, erstattes dit nuværende indhold. Vil du fortsætte?",
     "collabStopOverridePrompt": "Hvis du stopper sessionen, overskrives din tidligere, lokalt gemte tegning. Er du sikker?\n\n(Hvis du vil beholde din lokale tegning, så luk bare browserfanen i stedet.)",
