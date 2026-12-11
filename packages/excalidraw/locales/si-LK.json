@@ -291,6 +291,7 @@
     "cannotExportEmptyCanvas": "හිස් කැන්වසයක් නිර්යාත කළ නොහැක",
     "couldNotCopyToClipboard": "ක්ලිප්බෝඩ් එකට පිටපත් කළ නොහැක",
     "decryptFailed": "විකේතනය අසාර්ථකයි",
+    "collabNewerVersion": "",
     "uploadedSecurly": "ආරක්ෂිතව උඩුගත කරන ලදි",
     "loadSceneOverridePrompt": "දර්ශනය පූරණය කිරීම ආවරණය ගැන ඇඟවීම",
     "collabStopOverridePrompt": "සහයෝගිතාව නැවැත්වීම ආවරණය ගැන ඇඟවීම",
