@@ -124,6 +124,50 @@ const findPartsForData = (data: any, parts: string[]) => {
   return data;
 };
 
+const pluralRulesCache = new Map<string, Intl.PluralRules | null>();
+
+/**
+ * Returns the CLDR plural category (e.g. "one", "few", "other") for `count`
+ * in the given language, or `null` if the language isn't supported by Intl.
+ */
+const getPluralCategory = (langCode: string, count: number) => {
+  let rules = pluralRulesCache.get(langCode);
+  if (rules === undefined) {
+    try {
+      rules = new Intl.PluralRules(langCode);
+    } catch {
+      rules = null;
+    }
+    pluralRulesCache.set(langCode, rules);
+  }
+  return rules ? rules.select(count) : null;
+};
+
+/**
+ * Looks up `parts` in `data`. When `count` is a number, the plural variant
+ * (`key_<category>`, following i18next naming) is tried first, using the
+ * plural rules of `langCode`, before falling back to the plain key.
+ */
+const findTranslation = (
+  data: any,
+  langCode: string,
+  parts: string[],
+  count: unknown,
+) => {
+  if (typeof count === "number") {
+    const category = getPluralCategory(langCode, count);
+    if (category) {
+      const pluralParts = [...parts];
+      pluralParts[pluralParts.length - 1] += `_${category}`;
+      const translation = findPartsForData(data, pluralParts);
+      if (translation !== undefined) {
+        return translation;
+      }
+    }
+  }
+  return findPartsForData(data, parts);
+};
+
 export const t = (
   path: NestedKeyOf<typeof fallbackLangData>,
   replacement?: { [key: string]: string | number } | null,
@@ -137,9 +181,10 @@ export const t = (
   }
 
   const parts = path.split(".");
+  const count = replacement?.count;
   let translation =
-    findPartsForData(currentLangData, parts) ||
-    findPartsForData(fallbackLangData, parts) ||
+    findTranslation(currentLangData, currentLang.code, parts, count) ||
+    findTranslation(fallbackLangData, defaultLang.code, parts, count) ||
     fallback;
   if (translation === undefined) {
     const errorMessage = `Can't find translation for ${path}`;
