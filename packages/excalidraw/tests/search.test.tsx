@@ -17,7 +17,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { updateTextEditor } from "./queries/dom";
-import { act, render, waitFor } from "./test-utils";
+import { act, fireEvent, render, screen, waitFor } from "./test-utils";
 
 const { h } = window;
 
@@ -179,5 +179,44 @@ describe("search", () => {
     await waitFor(() => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
+  });
+
+  it("should give the next and previous result buttons accessible names", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    // three matches, because with only two, "next" and "previous"
+    // always land on the same match and a label swap would go unnoticed
+    API.setElements([
+      API.createElement({ type: "text", text: "test one" }),
+      API.createElement({ type: "text", text: "test two" }),
+      API.createElement({ type: "text", text: "test three" }),
+    ]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+
+    updateTextEditor(searchInput, "test");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(3);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+    });
+
+    // getByRole matches a button by its accessible name (the name a screen
+    // reader announces), so these two queries fail when a button has none
+    const nextButton = screen.getByRole("button", { name: "Next result" });
+    const previousButton = screen.getByRole("button", {
+      name: "Previous result",
+    });
+
+    fireEvent.click(nextButton);
+    expect(h.app.state.searchMatches?.matches[1].focus).toBe(true);
+
+    fireEvent.click(previousButton);
+    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
   });
 });
