@@ -92,6 +92,31 @@ export const renderRemoteCursors = ({
     x -= appState.offsetLeft;
     y -= appState.offsetTop;
 
+    if (cursor.selectionBoxOrigin) {
+      // their box selection, from where it started to the cursor
+      const origin = sceneCoordsToViewportCoords(
+        {
+          sceneX: cursor.selectionBoxOrigin.x,
+          sceneY: cursor.selectionBoxOrigin.y,
+        },
+        appState,
+      );
+      const left = Math.min(origin.x - appState.offsetLeft, x);
+      const top = Math.min(origin.y - appState.offsetTop, y);
+      const boxWidth = Math.abs(origin.x - appState.offsetLeft - x);
+      const boxHeight = Math.abs(origin.y - appState.offsetTop - y);
+      const color = getClientColor(socketId, collaborator);
+      context.save();
+      context.fillStyle = color;
+      context.globalAlpha = 0.15;
+      context.fillRect(left, top, boxWidth, boxHeight);
+      context.globalAlpha = 1;
+      context.strokeStyle = color;
+      context.lineWidth = 1;
+      context.strokeRect(left + 0.5, top + 0.5, boxWidth, boxHeight);
+      context.restore();
+    }
+
     const width = 11;
     const height = 14;
 

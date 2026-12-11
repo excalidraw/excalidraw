@@ -327,7 +327,7 @@ import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
-import { LassoTrail } from "../lasso";
+import { CollabLassoTrails, LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
 import { getShortcutKey } from "../shortcut";
 
@@ -636,11 +636,24 @@ class App extends React.Component<AppProps, AppState> {
 
   drawShape = new AppDrawShape(this);
   laserTrails = new LaserTrails(this);
-  remoteCursors = new RemoteCursors((socketId, points) =>
-    this.laserTrails.addCollabPoints(socketId, points),
-  );
+  collabLassoTrails = new CollabLassoTrails(this);
+  remoteCursors = new RemoteCursors((socketId, points) => {
+    this.laserTrails.addCollabPoints(socketId, points);
+    this.collabLassoTrails.addCollabPoints(socketId, points);
+  });
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
+  /**
+   * Where the box selection being dragged started: collaborators draw it from
+   * there to the pointer.
+   */
+  private selectionBoxOrigin: { x: number; y: number } | null = null;
+  /** what `savePointer` was last given: to tell it again once it says more */
+  private lastSavedPointer: {
+    x: number;
+    y: number;
+    button: "up" | "down";
+  } | null = null;
   cursorHints = new CursorHints(this);
 
   onChangeEmitter = new Emitter<
@@ -2430,6 +2443,7 @@ class App extends React.Component<AppProps, AppState> {
                             trails={[
                               this.laserTrails,
                               this.lassoTrail,
+                              this.collabLassoTrails,
                               this.eraserTrail,
                               this.drawShape.trail,
                             ]}
@@ -4932,6 +4946,7 @@ class App extends React.Component<AppProps, AppState> {
       if (collaborators) {
         this.remoteCursors.syncCollaborators(collaborators);
         this.laserTrails.syncCollaborators(collaborators);
+        this.collabLassoTrails.syncCollaborators(collaborators);
         this.setState({ collaborators });
       }
     },
@@ -9268,9 +9283,21 @@ class App extends React.Component<AppProps, AppState> {
             { type: "lasso", fromSelection: true },
             { keepSelection: event.shiftKey },
           );
-          this.lassoTrail.startPath(
-            pointerDownState.origin.x,
-            pointerDownState.origin.y,
+          // the box goes: collaborators are told of the lasso alone
+          this.selectionBoxOrigin = null;
+          // a lasso started as the button went down (Ctrl+Alt on an element)
+          // goes on from there
+          if (!this.lassoTrail.hasCurrentTrail) {
+            this.lassoTrail.startPath(
+              pointerDownState.origin.x,
+              pointerDownState.origin.y,
+              event.shiftKey,
+            );
+          }
+          // reaching the pointer now, as collaborators draw it
+          this.lassoTrail.addPointToPath(
+            pointerCoords.x,
+            pointerCoords.y,
             event.shiftKey,
           );
           this.setAppState({
@@ -9287,6 +9314,8 @@ class App extends React.Component<AppProps, AppState> {
           pointerDownState.lastCoords.y = pointerCoords.y;
           this.maybeDragNewGenericElement(pointerDownState, event);
           this.lassoTrail.endPath();
+          // the lasso went after the move told it: collaborators drop it now
+          this.rebroadcastPointer();
         } else {
           this.lassoTrail.addPointToPath(
             pointerCoords.x,
@@ -11014,6 +11043,15 @@ class App extends React.Component<AppProps, AppState> {
         renderEnvironment: this.renderEnvironment,
         informMutation: false,
       });
+      if (
+        this.selectionBoxOrigin !== pointerDownState.origin &&
+        (selectionElement.width || selectionElement.height)
+      ) {
+        // the box shows from now on: collaborators are told at once, not
+        // with the next move
+        this.selectionBoxOrigin = pointerDownState.origin;
+        this.rebroadcastPointer();
+      }
       return;
     }
 
@@ -11128,9 +11166,11 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       return;
     }
-    if (!x || !y) {
+    // 0 is a coordinate too: the pointer let go on the viewport's edge
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
       return;
     }
+    this.lastSavedPointer = { x, y, button };
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       { clientX: x, clientY: y },
       this.state,
@@ -11146,11 +11186,38 @@ class App extends React.Component<AppProps, AppState> {
       tool: this.state.activeTool.type === "laser" ? "laser" : "pointer",
     };
 
+    const lassoOrigin = this.lassoTrail.origin;
+    if (button === "down" && this.lassoTrail.hasCurrentTrail && lassoOrigin) {
+      pointer.lassoOrigin = { ...lassoOrigin };
+    }
+
+    const box = this.state.selectionElement;
+    if (
+      button === "down" &&
+      box &&
+      (box.width || box.height) &&
+      this.selectionBoxOrigin
+    ) {
+      pointer.selectionBoxOrigin = { ...this.selectionBoxOrigin };
+    }
+
     this.props.onPointerUpdate?.({
       pointer,
       button,
       pointersMap: gesture.pointers,
     });
+  };
+
+  /**
+   * Tells the pointer again, as last saved: a selection it draws started
+   * after the move saved it (the pointer is saved first), and collaborators
+   * would otherwise wait for the next move to see it.
+   */
+  public rebroadcastPointer = () => {
+    if (this.lastSavedPointer) {
+      const { x, y, button } = this.lastSavedPointer;
+      this.savePointer(x, y, button);
+    }
   };
 
   public resetShouldCacheIgnoreZoomDebounced = debounce(() => {

@@ -610,6 +610,94 @@ describe("RemoteCursorTimeline", () => {
 
     expect(timeline.playbackDelay).toBeLessThan(300);
   });
+
+  it("hands a lasso to playback with the points it was drawn through", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const lasso = (x: number, t: number) => ({
+      pointer: { ...pointerAt(x, 0), lassoOrigin: { x: 0, y: 0 } },
+      button: "down" as const,
+      samples: [{ t, x, y: 0 }],
+    });
+    timeline.push(lasso(0, 100_000), 1000);
+    timeline.push(lasso(10, 100_016), 1016);
+    timeline.push(
+      {
+        pointer: pointerAt(20, 0),
+        button: "up",
+        samples: [{ t: 100_032, x: 20, y: 0 }],
+      },
+      1032,
+    );
+
+    const played: RemotePointerPlaybackPoint[] = [];
+    timeline.frame(2000, (points) => played.push(...points));
+
+    expect(played.map(({ x, lassoOrigin }) => [x, lassoOrigin])).toEqual([
+      [0, { x: 0, y: 0 }],
+      [10, { x: 0, y: 0 }],
+      [20, undefined],
+    ]);
+  });
+
+  it("plays a box selection back with the cursor that drags it", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const origin = { x: 0, y: 0 };
+    const updates = [
+      // resting, then dragging a box selection, then letting go
+      {
+        arrival: 1000,
+        update: {
+          pointer: pointerAt(0, 0),
+          button: "up" as const,
+          samples: [{ t: 100_000, x: 0, y: 0 }],
+        },
+      },
+      {
+        arrival: 1250,
+        update: {
+          pointer: { ...pointerAt(20, 0), selectionBoxOrigin: origin },
+          button: "down" as const,
+          samples: [
+            { t: 100_200, x: 10, y: 0 },
+            { t: 100_216, x: 20, y: 0 },
+          ],
+        },
+      },
+      {
+        arrival: 1450,
+        update: {
+          pointer: pointerAt(20, 0),
+          button: "up" as const,
+          samples: [{ t: 100_400, x: 20, y: 0 }],
+        },
+      },
+    ];
+
+    const frames: { x: number; button: string; origin: unknown }[] = [];
+    let next = 0;
+    for (let now = 1000; now <= 1800; now += 1000 / 60) {
+      while (next < updates.length && updates[next].arrival <= now) {
+        timeline.push(updates[next++].update, now);
+      }
+      const { cursor } = timeline.frame(now);
+      frames.push({
+        x: cursor!.x,
+        button: cursor!.button,
+        origin: cursor!.selectionBoxOrigin,
+      });
+    }
+
+    const boxed = frames.filter((frame) => frame.origin);
+    expect(boxed.length).toBeGreaterThan(5);
+    for (const frame of boxed) {
+      // only once the cursor plays back the drag, never before or after it
+      expect(frame).toMatchObject({ button: "down", origin });
+      expect(frame.x).toBeGreaterThanOrEqual(10);
+    }
+    expect(frames[0].origin).toBeUndefined();
+    expect(frames[frames.length - 1]).toMatchObject({ x: 20, button: "up" });
+    expect(frames[frames.length - 1].origin).toBeUndefined();
+  });
 });
 
 describe("RemoteCursorTimeline with a button held", () => {
@@ -941,6 +1029,29 @@ describe("RemoteCursors", () => {
       10,
     );
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays back a box selection set on a collaborator's pointer", () => {
+    const cursors = new RemoteCursors();
+    const box = { ...pointerAt(10, 20), selectionBoxOrigin: { x: 0, y: 0 } };
+
+    cursors.syncCollaborators(
+      new Map([[alice, { pointer: box, button: "down" }]]),
+      0,
+    );
+    expect(cursors.frame(1000).cursors.get(alice)?.selectionBoxOrigin).toEqual({
+      x: 0,
+      y: 0,
+    });
+
+    // let go where it was: only the box changes
+    cursors.syncCollaborators(
+      new Map([[alice, { pointer: pointerAt(10, 20), button: "down" }]]),
+      2000,
+    );
+    expect(
+      cursors.frame(3000).cursors.get(alice)?.selectionBoxOrigin,
+    ).toBeUndefined();
   });
 
   it("follows a pointer that the host changes in place", () => {
