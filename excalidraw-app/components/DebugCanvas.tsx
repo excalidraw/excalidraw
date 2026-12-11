@@ -12,8 +12,8 @@ import { arrayToMap, throttleRAF } from "@excalidraw/common";
 import { useCallback } from "react";
 
 import {
-  debugGetBindingShapeGeometry,
   getBindingShape,
+  getBindingShapeOutline,
   getGlobalFixedPointForBindableElement,
   isArrowElement,
   isBindableElement,
@@ -301,44 +301,13 @@ const renderBindings = (
 };
 
 // TEMP(debug): what arrows outside each group bind to (see `BindingShape`):
-// blue the outline, green the kernel (where orbit focus is clamped to), and
-// magenta the convex hull, solid with the dashed line arrows end on if the
-// group has no kernel (when it's bound to by its hull), else dotted (unused)
+// the outline of its elements together
 const renderGroupBindingShapes = (
   context: CanvasRenderingContext2D,
   elements: readonly OrderedExcalidrawElement[],
   zoom: number,
 ) => {
   const elementsMap = arrayToMap(elements);
-  const strokePolygon = (
-    points: readonly GlobalPoint[],
-    color: string,
-    { dash = [] as number[], fill = false, width = 2 } = {},
-  ) => {
-    if (points.length < 3) {
-      return;
-    }
-    context.save();
-    context.beginPath();
-    points.forEach(([x, y], i) =>
-      i === 0
-        ? context.moveTo(x * zoom, y * zoom)
-        : context.lineTo(x * zoom, y * zoom),
-    );
-    context.closePath();
-    if (fill) {
-      context.globalAlpha = 0.2;
-      context.fillStyle = color;
-      context.fill();
-      context.globalAlpha = 1;
-    }
-    context.setLineDash(dash);
-    context.lineWidth = width;
-    context.strokeStyle = color;
-    context.stroke();
-    context.restore();
-  };
-
   const seen = new Set<string>();
   for (const element of elements) {
     if (element.isDeleted || !isBindableElement(element)) {
@@ -356,21 +325,11 @@ const renderGroupBindingShapes = (
       if (shape.members.length < 2) {
         return;
       }
-      const { outline, kernel, hull, hullWithGap } =
-        debugGetBindingShapeGeometry(shape, elementsMap);
-
-      if (kernel) {
-        strokePolygon(kernel, "#2f9e44", { fill: true, width: 1 });
-        strokePolygon(hull, "#e64980", { dash: [2, 4], width: 1 });
-      } else {
-        strokePolygon(hull, "#e64980");
-        strokePolygon(hullWithGap, "#e64980", { dash: [6, 4], width: 1 });
-      }
       context.save();
       context.lineWidth = 2;
       context.strokeStyle = "#1971c2";
       context.beginPath();
-      for (const [a, b] of outline) {
+      for (const [a, b] of getBindingShapeOutline(shape, elementsMap)) {
         context.moveTo(a[0] * zoom, a[1] * zoom);
         context.lineTo(b[0] * zoom, b[1] * zoom);
       }

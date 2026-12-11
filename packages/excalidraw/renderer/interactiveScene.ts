@@ -1349,8 +1349,8 @@ const renderFocusPointIndicator = ({
     return;
   }
 
-  // (where the arrow aims, which, orbiting a group or concave shape, may not
-  // be where its fixed point is: see `getBindingFocusPoint`)
+  // (where the arrow aims, which, orbiting a concave element, may not be
+  // where its fixed point is: see `getBindingFocusPoint`)
   const focusPoint = getBindingFocusPoint(
     arrow,
     binding,

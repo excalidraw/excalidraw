@@ -391,12 +391,11 @@ type BindingShapeGeometry = {
   /** the outline of all of the elements together, in pieces */
   outline: LineSegment<GlobalPoint>[];
   /**
-   * where all of the outline can be seen from (a convex polygon), or null if
-   * from nowhere (e.g. elements apart from each other)
+   * where all of the outline of one element can be seen from (a convex
+   * polygon), or null if from nowhere, or for a group, which arrows aim at
+   * where they're pointed (see `clampFocusPointToBindingShape`)
    */
   kernel: GlobalPoint[] | null;
-  /** the convex hull of the elements */
-  hull: GlobalPoint[];
 };
 
 const computeGeometry = (
@@ -413,7 +412,6 @@ const computeGeometry = (
       convex: true,
       outline: edgesOf(polygon),
       kernel: polygon,
-      hull: polygon,
     };
   }
 
@@ -421,7 +419,7 @@ const computeGeometry = (
   const polygonBounds = polygons.map(getPolygonBounds);
   const outline: LineSegment<GlobalPoint>[] = [];
   // the edges with some of the outline on them: the kernel is on their inner
-  // side (as with any polygon's, which the elements' outline is, together)
+  // side (as with any polygon's)
   const kernelEdges: LineSegment<GlobalPoint>[] = [];
 
   polygons.forEach((polygon, index) => {
@@ -448,6 +446,10 @@ const computeGeometry = (
     }
   });
 
+  if (polygons.length > 1) {
+    return { convex: false, outline, kernel: null };
+  }
+
   const points = polygons.flat();
   const [minX, minY, maxX, maxY] = getPolygonBounds(points);
   let kernel: GlobalPoint[] = [
@@ -470,7 +472,6 @@ const computeGeometry = (
       kernel.length >= 3 && polygonArea(kernel) >= MIN_KERNEL_AREA
         ? kernel
         : null,
-    hull: convexHull(points),
   };
 };
 
@@ -700,67 +701,18 @@ export const isCenteredBindingShape = (
 // where arrows meet the outline
 
 /**
- * Pushes a convex polygon's outline out by `distance` (with its corners cut
- * off where they'd be round)
- */
-const growConvexPolygon = (
-  polygon: readonly GlobalPoint[],
-  distance: number,
-) => {
-  if (distance <= 0 || polygon.length < 3) {
-    return [...polygon];
-  }
-  const grown: GlobalPoint[] = [];
-  polygon.forEach((point, i) => {
-    for (const [a, b] of [
-      [polygon[(i - 1 + polygon.length) % polygon.length], point],
-      [point, polygon[(i + 1) % polygon.length]],
-    ]) {
-      const length = pointDistance(a, b) || 1;
-      // (outwards: away from the inner side, see `polygonSignedArea`)
-      grown.push(
-        pointFrom<GlobalPoint>(
-          point[0] + ((b[1] - a[1]) / length) * distance,
-          point[1] - ((b[0] - a[0]) / length) * distance,
-        ),
-      );
-    }
-  });
-  return convexHull(grown);
-};
-
-/**
  * Where the segment crosses the shape's outline, or, `offset` off it, its
  * elements' outlines pushed out by that much (`"gap"`: by their binding gap),
  * where none of the others are.
- *
- * With `orHull`, a shape no point sees all of the outline of (see
- * `clampFocusPointToBindingShape`) is crossed where its convex hull is: that's
- * where simple arrows end on it, as there they could only end on its outline
- * by jumping between its elements.
  */
 export const intersectBindingShapeWithLineSegment = (
   shape: BindingShape,
   elementsMap: ElementsMap,
   segment: LineSegment<GlobalPoint>,
   offset: number | "gap" = 0,
-  orHull = false,
 ): GlobalPoint[] => {
   const offsetFor = (member: ExcalidrawBindableElement) =>
     offset === "gap" ? getBindingGap(member) : offset;
-
-  if (orHull) {
-    const { geometry, dx, dy } = getGeometry(shape, elementsMap);
-    if (!geometry.kernel) {
-      const hull = growConvexPolygon(
-        geometry.hull.map((point) => translate(point, dx, dy)),
-        Math.max(...shape.members.map(offsetFor)),
-      );
-      return edgesOf(hull)
-        .map((edge) => lineSegmentIntersectionPoints(edge, segment))
-        .filter((point): point is GlobalPoint => point !== null);
-    }
-  }
 
   if (shape.members.length === 1) {
     return intersectElementWithLineSegment(
@@ -818,13 +770,15 @@ const withoutDuplicates = (points: GlobalPoint[]) =>
 
 /**
  * Where a simple arrow orbiting the shape aims for the point to aim at: the
- * point, unless the shape has outline some points don't see (it's concave,
- * or a group), when the closest point that sees all of it (its kernel). That
- * way, wherever the arrow comes from, it ends on the outline it meets first
- * without jumping between parts of the outline.
+ * point, unless the shape is one concave element, when the closest point
+ * that sees all of its outline (its kernel). That way, wherever the arrow
+ * comes from, it ends on the outline it meets first without jumping between
+ * parts of the outline.
  *
- * A shape no point sees all of the outline of is bound to by its convex hull
- * instead (see `intersectBindingShapeWithLineSegment`), which all points do.
+ * A group keeps the point, so that arrows end next to where they're pointed
+ * at, on the outline of its elements together that they meet first; they
+ * switch from one part of it to another where one hides another. So does an
+ * element no point sees all of the outline of.
  */
 export const clampFocusPointToBindingShape = (
   shape: BindingShape,
@@ -832,7 +786,7 @@ export const clampFocusPointToBindingShape = (
   point: GlobalPoint,
 ): GlobalPoint => {
   if (
-    shape.members.length === 1 &&
+    shape.members.length > 1 ||
     getOutline(shape.members[0], elementsMap).convex
   ) {
     return point;
@@ -1039,21 +993,4 @@ export const snapToBindingShapeOutline = (
     : HEADING_RIGHT;
 
   return outermostCrossing(heading) ?? outermostCrossing(otherHeading) ?? null;
-};
-
-// TEMP(debug): the shape's geometry for the visual debugger, where it is now
-export const debugGetBindingShapeGeometry = (
-  shape: BindingShape,
-  elementsMap: ElementsMap,
-) => {
-  const { geometry, dx, dy } = getGeometry(shape, elementsMap);
-  const move = (point: GlobalPoint) => translate(point, dx, dy);
-  const hull = geometry.hull.map(move);
-  return {
-    outline: geometry.outline.map(([a, b]) => lineSegment(move(a), move(b))),
-    kernel: geometry.kernel?.map(move) ?? null,
-    hull,
-    /** where simple arrows end on it, if it has no kernel */
-    hullWithGap: growConvexPolygon(hull, getBindingShapeGap(shape)),
-  };
 };

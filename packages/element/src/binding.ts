@@ -1489,7 +1489,6 @@ export const getBoundEndExtension = (
       elementsMap,
       extension,
       "gap",
-      true,
     ).sort((a, b) => pointDistanceSq(a, end) - pointDistanceSq(b, end))[0] ??
     null
   );
@@ -2443,7 +2442,6 @@ export const bindPointToSnapToElementOutline = (
             elementsMap,
             intersector,
             "gap",
-            true,
           ).sort(
             (g, h) =>
               pointDistanceSq(g, adjacentPoint) -
@@ -2610,7 +2608,6 @@ const snapBoundPointToGrid = (
       elementsMap,
       intersector,
       "gap",
-      true,
     ).sort(
       (a, b) =>
         pointDistanceSq(a, outlinePoint) - pointDistanceSq(b, outlinePoint),
@@ -2630,7 +2627,6 @@ const snapBoundPointToGrid = (
     elementsMap,
     intersector,
     "gap",
-    true,
   ).sort(
     (a, b) =>
       pointDistanceSq(a, outlinePoint) - pointDistanceSq(b, outlinePoint),
@@ -2649,9 +2645,8 @@ const bindingShapeArea = (shape: BindingShape, elementsMap: ElementsMap) => {
 
 /**
  * Where an arrow end bound by the binding aims: its focus point, or, for an
- * end orbiting a shape with outline some points don't see (it's concave, or
- * a group), the closest point that sees all of it (see
- * `clampFocusPointToBindingShape`)
+ * end orbiting a concave element, the closest point that sees all of its
+ * outline (see `clampFocusPointToBindingShape`)
  */
 export const getBindingFocusPoint = (
   arrow: Pick<ExcalidrawElement, "groupIds">,
@@ -2694,8 +2689,8 @@ export const updateBoundPoint = (
     return null;
   }
 
-  // (an orbiting end aims for where all of the shape's outline is in view
-  // from, so that it doesn't jump between parts of it)
+  // (an end orbiting a concave element aims for where all of its outline is
+  // in view from, if anywhere, so that it doesn't jump between parts of it)
   const focusPoint = getBindingFocusPoint(
     arrow,
     binding,
@@ -2749,7 +2744,6 @@ export const updateBoundPoint = (
       elementsMap,
       intersector,
       "gap",
-      true,
     ).sort(
       (a, b) => pointDistanceSq(a, focusPoint) - pointDistanceSq(b, focusPoint),
     )[0];
@@ -2760,7 +2754,6 @@ export const updateBoundPoint = (
       elementsMap,
       intersector,
       "gap",
-      true,
     ).sort(
       (a, b) =>
         pointDistanceSq(a, otherFocusPointOrArrowPoint) -

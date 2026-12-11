@@ -102,26 +102,18 @@ describe("binding shapes", () => {
     expect(crossings.map(([x]) => Math.round(x))).toEqual([300, 500]);
   });
 
-  it("keep focus points where all of their outline is in view", () => {
+  it("keep the focus points of groups where they are", () => {
+    // though from the bar's end, not all of the L's outline is in view
     const { shape, elementsMap } = lShape();
 
-    const clamped = clampFocusPointToBindingShape(
-      shape,
-      elementsMap,
-      pointFrom(480, 325),
-    );
-    expect(clamped[0]).toBeCloseTo(350);
-    expect(clamped[1]).toBeCloseTo(325);
-
-    // in view of all of it already
     expect(
-      clampFocusPointToBindingShape(shape, elementsMap, pointFrom(320, 330)),
-    ).toEqual(pointFrom(320, 330));
+      clampFocusPointToBindingShape(shape, elementsMap, pointFrom(480, 325)),
+    ).toEqual(pointFrom(480, 325));
   });
 
-  it("keep the kernel when moved", () => {
+  it("keep the outline when moved", () => {
     const { shape, elementsMap } = lShape();
-    clampFocusPointToBindingShape(shape, elementsMap, pointFrom(480, 325));
+    getBindingShapeOutline(shape, elementsMap);
 
     for (const member of shape.members) {
       mutateElement(member, elementsMap, {
@@ -129,39 +121,41 @@ describe("binding shapes", () => {
         y: member.y + 50,
       });
     }
-    const clamped = clampFocusPointToBindingShape(
+    const crossings = intersectBindingShapeWithLineSegment(
       shape,
       elementsMap,
-      pointFrom(580, 375),
-    );
-    expect(clamped[0]).toBeCloseTo(450);
-    expect(clamped[1]).toBeCloseTo(375);
+      lineSegment(pointFrom<GlobalPoint>(0, 375), pointFrom(700, 375)),
+    ).sort((a, b) => a[0] - b[0]);
+
+    expect(crossings.map(([x]) => Math.round(x))).toEqual([400, 600]);
   });
 
-  it("are crossed on their hull when no point sees all of their outline", () => {
+  it("are crossed on their outline when no point sees all of it", () => {
     // apart from each other
     const { shape, elementsMap } = shapeOf([
       rect("a", 300, 300, 100, 100),
       rect("b", 450, 300, 100, 100),
     ]);
-    const segment = lineSegment(
-      pointFrom<GlobalPoint>(425, 0),
-      pointFrom(425, 350),
-    );
 
+    // not where the space between them is
     expect(
-      intersectBindingShapeWithLineSegment(shape, elementsMap, segment),
+      intersectBindingShapeWithLineSegment(
+        shape,
+        elementsMap,
+        lineSegment(pointFrom<GlobalPoint>(425, 0), pointFrom(425, 350)),
+      ),
     ).toEqual([]);
-    const [crossing] = intersectBindingShapeWithLineSegment(
-      shape,
-      elementsMap,
-      segment,
-      0,
-      true,
-    );
-    expect(crossing[0]).toBeCloseTo(425);
-    expect(crossing[1]).toBeCloseTo(300);
-    // focus points stay where they are: arrows end on the hull
+    // but on each of them
+    expect(
+      intersectBindingShapeWithLineSegment(
+        shape,
+        elementsMap,
+        lineSegment(pointFrom<GlobalPoint>(250, 350), pointFrom(600, 350)),
+      )
+        .map(([x]) => Math.round(x))
+        .sort((a, b) => a - b),
+    ).toEqual([300, 400, 450, 550]);
+    // focus points stay where they are
     expect(
       clampFocusPointToBindingShape(shape, elementsMap, pointFrom(320, 330)),
     ).toEqual(pointFrom(320, 330));
@@ -231,5 +225,16 @@ describe("binding shapes", () => {
     // (the quarter opposite the missing one sees all of it)
     expect(clamped[0]).toBeCloseTo(60);
     expect(clamped[1]).toBeCloseTo(100);
+
+    // and when moved
+    const [wedge] = shape.members;
+    mutateElement(wedge, elementsMap, { x: wedge.x + 100, y: wedge.y + 50 });
+    const moved = clampFocusPointToBindingShape(
+      shape,
+      elementsMap,
+      pointFrom(160, 220),
+    );
+    expect(moved[0]).toBeCloseTo(160);
+    expect(moved[1]).toBeCloseTo(150);
   });
 });
