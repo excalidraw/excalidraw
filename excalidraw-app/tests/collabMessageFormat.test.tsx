@@ -23,6 +23,7 @@ import type { SocketId } from "@excalidraw/excalidraw/types";
 
 import ExcalidrawApp from "../App";
 import { WS_EVENTS, WS_SUBTYPES } from "../app_constants";
+import { JOIN_ANSWER_STEP } from "../collab/joinAnswers";
 
 const { h } = window;
 
@@ -101,10 +102,13 @@ const rectangle = (id: string) =>
 const joinRoom = async ({
   protocol = 2,
   legacy = [],
+  members = [ME, OTHER],
 }: {
   protocol?: number | null;
   /** null for a server that doesn't say, false for no list at all */
   legacy?: SocketId[] | null | false;
+  /** the room as the server lists it */
+  members?: SocketId[];
 } = {}) => {
   await render(<ExcalidrawApp />);
 
@@ -125,11 +129,25 @@ const joinRoom = async ({
     await act(async () => {
       mocks.trigger(
         "room-user-change",
-        [ME, OTHER],
+        members,
         ...(legacy ? [{ legacy }] : []),
       );
     });
   }
+};
+
+/**
+ * The connection comes back: the server greets it, with what `server` says it
+ * relays, and this client joins the room again.
+ */
+const comeBack = async (...server: unknown[]) => {
+  mocks.emitted.length = 0;
+  await act(async () => {
+    mocks.trigger("init-room", ...server);
+  });
+  await waitFor(() => {
+    expect(joinEvents()).toHaveLength(1);
+  });
 };
 
 type Sent = { event: string; to: string; messages: any[] };
@@ -346,9 +364,7 @@ describe("collaboration message formats", () => {
       mocks.emitted.length = 0;
 
       // the connection came back, to a server that says nothing
-      await act(async () => {
-        mocks.trigger("init-room");
-      });
+      await comeBack();
       expect(joinEvents()).toEqual([[WS_EVENTS.JOIN_ROOM, ROOM.roomId]]);
       mocks.emitted.length = 0;
 
@@ -721,9 +737,7 @@ describe("collaboration message formats", () => {
       expect(patched[0].messages[0].payload.patches).toHaveLength(1);
 
       // what was sent meanwhile is lost, and who is in the room isn't known
-      await act(async () => {
-        mocks.trigger("init-room", { protocol: 2 });
-      });
+      await comeBack({ protocol: 2 });
       expect(joinEvents()).toEqual([[WS_EVENTS.JOIN_ROOM_V2, ROOM.roomId]]);
       mocks.emitted.length = 0;
 
@@ -756,8 +770,8 @@ describe("collaboration message formats", () => {
       const before = await takeSent();
       expect("selectedElementIds" in before[1].messages[0].payload).toBe(false);
 
+      await comeBack({ protocol: 2 });
       await act(async () => {
-        mocks.trigger("init-room", { protocol: 2 });
         mocks.trigger("room-user-change", [ME, OTHER], { legacy: [] });
       });
       mocks.emitted.length = 0;
@@ -766,11 +780,39 @@ describe("collaboration message formats", () => {
       const [{ messages }] = await takeSent();
       expect(messages[0].payload.selectedElementIds).toEqual({});
     });
+
+    it("says that it has the scene in the first format, before it joins: every member reads that", async () => {
+      await joinRoom();
+
+      await comeBack({ protocol: 2 });
+
+      expect(
+        mocks.emitted
+          .map(([event]) => event)
+          .filter(
+            (event) =>
+              event.startsWith("join-room") ||
+              event === WS_EVENTS.SERVER ||
+              event === WS_EVENTS.SERVER_V2,
+          ),
+      ).toEqual([WS_EVENTS.SERVER, WS_EVENTS.JOIN_ROOM_V2]);
+      expect(
+        (await takeSent()).filter(({ event }) => event === WS_EVENTS.SERVER),
+      ).toEqual([
+        {
+          event: WS_EVENTS.SERVER,
+          to: ROOM.roomId,
+          messages: [
+            { type: WS_SUBTYPES.JOIN_ANSWERED, payload: { socketId: ME } },
+          ],
+        },
+      ]);
+    });
   });
 
   describe("when someone joins", () => {
     it("sends the scene in the second format to who reads it", async () => {
-      await joinRoom();
+      await joinRoom({ members: [ME] });
       const element = rectangle("mine");
       await change([element]);
 
@@ -778,8 +820,20 @@ describe("collaboration message formats", () => {
         mocks.trigger("new-user", "joiner", 2);
       });
       await untilSent();
+      await settle();
 
       expect(await takeSent()).toEqual([
+        // the room is told first, in the format its members read
+        {
+          event: WS_EVENTS.SERVER_V2,
+          to: ROOM.roomId,
+          messages: [
+            {
+              type: WS_SUBTYPES.JOIN_ANSWERED,
+              payload: { socketId: "joiner" },
+            },
+          ],
+        },
         {
           event: WS_EVENTS.SERVER_V2,
           to: "joiner",
@@ -798,7 +852,7 @@ describe("collaboration message formats", () => {
     });
 
     it("sends the scene in the first format to who doesn't", async () => {
-      await joinRoom();
+      await joinRoom({ members: [ME] });
       const element = rectangle("mine");
       await change([element]);
 
@@ -806,8 +860,29 @@ describe("collaboration message formats", () => {
         mocks.trigger("new-user", "joiner");
       });
       await untilSent();
+      await settle();
 
-      expect(await takeSent()).toEqual([
+      const answer = await takeSent();
+      // the room is told first, in both formats: someone in it reads only
+      // the first one now
+      expect(
+        answer
+          .slice(0, 2)
+          .map(({ event, to, messages }) => [event, to, messages])
+          .sort(),
+      ).toEqual(
+        [WS_EVENTS.SERVER, WS_EVENTS.SERVER_V2].map((event) => [
+          event,
+          ROOM.roomId,
+          [
+            {
+              type: WS_SUBTYPES.JOIN_ANSWERED,
+              payload: { socketId: "joiner" },
+            },
+          ],
+        ]),
+      );
+      expect(answer.slice(2)).toEqual([
         {
           event: WS_EVENTS.SERVER,
           to: "joiner",
@@ -830,7 +905,7 @@ describe("collaboration message formats", () => {
     });
 
     it("sends elements whole again: they don't have them yet", async () => {
-      await joinRoom();
+      await joinRoom({ members: [ME] });
       const element = rectangle("mine");
       await change([element]);
       const moved = newElementWith(element, { x: 50 });
@@ -841,6 +916,7 @@ describe("collaboration message formats", () => {
         mocks.trigger("new-user", "joiner", 2);
       });
       await untilSent();
+      await settle();
       await takeSent();
 
       const movedAgain = newElementWith(moved, { x: 60 });
@@ -854,7 +930,7 @@ describe("collaboration message formats", () => {
     });
 
     it("tells the selection again: they weren't told it", async () => {
-      await joinRoom();
+      await joinRoom({ members: [ME] });
       mocks.emitted.length = 0;
 
       await sendPointer(1);
@@ -871,6 +947,54 @@ describe("collaboration message formats", () => {
       await sendPointer(3);
       const [{ messages }] = await takeSent();
       expect(messages[0].payload.selectedElementIds).toEqual({});
+    });
+
+    it("doesn't send the scene when a member before it says, in the second format, that it did", async () => {
+      // the other member was in the room before this client
+      await joinRoom();
+      mocks.emitted.length = 0;
+
+      await act(async () => {
+        mocks.trigger("new-user", "joiner", 2);
+      });
+      await receive({
+        type: WS_SUBTYPES.JOIN_ANSWERED,
+        payload: { socketId: "joiner" },
+      });
+      await act(async () => {
+        await new Promise((resolve) =>
+          setTimeout(resolve, JOIN_ANSWER_STEP + 150),
+        );
+      });
+
+      expect((await takeSent()).filter(({ to }) => to === "joiner")).toEqual(
+        [],
+      );
+    });
+
+    it("sends the scene after a member before it that doesn't", async () => {
+      await joinRoom();
+      const element = rectangle("mine");
+      await change([element]);
+
+      await act(async () => {
+        mocks.trigger("new-user", "joiner", 2);
+      });
+      await settle();
+      expect((await takeSent()).filter(({ to }) => to === "joiner")).toEqual(
+        [],
+      );
+
+      await act(async () => {
+        await new Promise((resolve) =>
+          setTimeout(resolve, JOIN_ANSWER_STEP + 150),
+        );
+      });
+      expect(
+        (await takeSent())
+          .filter(({ to }) => to === "joiner")
+          .map(({ event, messages }) => [event, messages[0].type]),
+      ).toEqual([[WS_EVENTS.SERVER_V2, WS_SUBTYPES.INIT]]);
     });
   });
 

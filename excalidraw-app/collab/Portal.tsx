@@ -27,6 +27,7 @@ import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
 import { isSyncableElement } from "../data/syncable";
 
+import { JoinAnswers } from "./joinAnswers";
 import { paceReconnects } from "./reconnectPacing";
 
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
@@ -64,6 +65,8 @@ class Portal {
   });
   /** the previous frame, once it's sent or failed to be */
   private frameBroadcast: Promise<unknown> = Promise.resolve();
+  /** whose turn it is to send the scene to a user that joins */
+  joinAnswers = new JoinAnswers();
   /** the previous pointer update, once it's sent or failed to be */
   private pointerBroadcast: Promise<unknown> = Promise.resolve();
   private stopPacingReconnects: (() => void) | null = null;
@@ -79,22 +82,38 @@ class Portal {
 
     // Initialize socket listeners
     this.socket.on("init-room", (server?: { protocol?: number }) => {
-      if (this.socket) {
-        // said again by the server a connection comes back to, which may be
-        // another one
-        this.protocol =
-          (server?.protocol ?? 1) >= COLLAB_PROTOCOL ? COLLAB_PROTOCOL : 1;
-        this.resetMessageFormat();
-        this.socket.emit(
-          this.protocol === COLLAB_PROTOCOL
-            ? WS_EVENTS.JOIN_ROOM_V2
-            : WS_EVENTS.JOIN_ROOM,
-          this.roomId,
-        );
-        trackEvent("share", "room joined");
+      if (!this.socket) {
+        return;
+      }
+      // said again by the server a connection comes back to, which may be
+      // another one
+      this.protocol =
+        (server?.protocol ?? 1) >= COLLAB_PROTOCOL ? COLLAB_PROTOCOL : 1;
+      this.resetMessageFormat();
+      // the connection is the newest member of the room it joins
+      this.joinAnswers.reset();
+      const join = () => {
+        if (socket === this.socket) {
+          socket.emit(
+            this.protocol === COLLAB_PROTOCOL
+              ? WS_EVENTS.JOIN_ROOM_V2
+              : WS_EVENTS.JOIN_ROOM,
+            this.roomId,
+          );
+          trackEvent("share", "room joined");
+        }
+      };
+      if (this.isOpen() && socket.id) {
+        // The connection came back, and the scene is here already: told to
+        // the room before it hears of the join, so that nobody sends it.
+        this.broadcastJoinAnswered(socket.id, { joined: false })
+          .catch(() => {})
+          .then(join);
+      } else {
+        join();
       }
     });
-    this.socket.on("new-user", async (socketId?: string, protocol?: number) => {
+    this.socket.on("new-user", (socketId?: string, protocol?: number) => {
       const readsCompact =
         this.protocol === COLLAB_PROTOCOL && (protocol ?? 1) >= COLLAB_PROTOCOL;
       if (this.protocol === COLLAB_PROTOCOL) {
@@ -106,21 +125,31 @@ class Portal {
         this.sentElements.clear();
         this.toldSelection.reset();
       }
-      this.broadcastScene(
-        WS_SUBTYPES.INIT,
-        this.collab.getSceneElementsIncludingDeleted(),
-        /* syncAll */ true,
-        // Only the new user needs the scene. Sent to the room, every member's
-        // answer reaches every other member, who has to decrypt it to find
-        // out it isn't meant for them.
-        socketId,
-        readsCompact,
-      );
+      if (!socketId || !socket.id) {
+        // A server that doesn't say who joined. Every member sends the scene
+        // to the room: none can tell the others who it's for.
+        this.broadcastScene(
+          WS_SUBTYPES.INIT,
+          this.collab.getSceneElementsIncludingDeleted(),
+          /* syncAll */ true,
+        );
+        return;
+      }
+      // After what arrived before the news of the join: a user that has the
+      // scene says so just ahead of joining.
+      this.collab.whenReceivedIsRead().then(() => {
+        if (socket === this.socket && socket.id) {
+          this.joinAnswers.joined(socketId, socket.id, () =>
+            this.answerJoin(socketId, readsCompact, socket),
+          );
+        }
+      });
     });
     this.socket.on(
       "room-user-change",
       (clients: SocketId[], formats?: { legacy?: SocketId[] }) => {
         this.legacyPeers.update(clients, formats?.legacy);
+        this.joinAnswers.listed(clients);
         this.collab.setCollaborators(clients);
       },
     );
@@ -145,6 +174,7 @@ class Portal {
     this.broadcastedElementVersions = new Map();
     this.protocol = 1;
     this.resetMessageFormat();
+    this.joinAnswers.reset();
   }
 
   /** Forgets what was told to a room, or through a server, that is left. */
@@ -436,6 +466,36 @@ class Portal {
   };
 
   /**
+   * Sends the scene to a user that joined, when it's this member's turn (see
+   * `JoinAnswers`).
+   */
+  private answerJoin = async (
+    socketId: string,
+    /** whether that user reads the second message format */
+    readsCompact: boolean,
+    /** the connection that heard of the join */
+    socket: Socket,
+  ) => {
+    // Told first. It's small, so it reaches the other members before their
+    // turn comes, also when the scene takes long to send.
+    await this.broadcastJoinAnswered(socketId).catch(() => {});
+    // the room may have been left meanwhile
+    if (socket !== this.socket) {
+      return;
+    }
+    await this.broadcastScene(
+      WS_SUBTYPES.INIT,
+      this.collab.getSceneElementsIncludingDeleted(),
+      /* syncAll */ true,
+      // Only the new user needs the scene. Sent to the room, it reaches
+      // every other member, who has to decrypt it to find out it isn't meant
+      // for them.
+      socketId,
+      readsCompact,
+    );
+  };
+
+  /**
    * Sends a message to the room: in the second format to the members that
    * read it, and as it is to the others.
    */
@@ -448,6 +508,32 @@ class Portal {
       ? Promise.all([sent, this._broadcastSocketData(data, volatile)])
       : sent;
   }
+
+  /**
+   * Tells the room that a user who joined is sent the scene by this member,
+   * or is this member and has it already: nobody else sends it.
+   */
+  private broadcastJoinAnswered = (
+    socketId: string,
+    {
+      joined = true,
+    }: {
+      /**
+       * Whether this connection joined the room. Before it did, a server
+       * doesn't know which format it's sent in: only what is sent in the
+       * first one reaches every member.
+       */
+      joined?: boolean;
+    } = {},
+  ) => {
+    const data: SocketUpdateDataSource["JOIN_ANSWERED"] = {
+      type: WS_SUBTYPES.JOIN_ANSWERED,
+      payload: { socketId: socketId as SocketId },
+    };
+    return joined
+      ? this.broadcastToRoom(data as SocketUpdateData, false)
+      : this._broadcastSocketData(data as SocketUpdateData);
+  };
 
   broadcastIdleChange = (userState: UserIdleState) => {
     if (this.socket?.id) {

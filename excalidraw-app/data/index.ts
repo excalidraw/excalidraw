@@ -113,6 +113,17 @@ export type SocketUpdateDataSource = {
       ids: readonly ExcalidrawElement["id"][];
     };
   };
+  /**
+   * The user with `socketId` joined and is sent the scene by the sender, or
+   * is the sender and has the scene already: nobody else sends it. Older
+   * clients don't send it, and ignore it.
+   */
+  JOIN_ANSWERED: {
+    type: WS_SUBTYPES.JOIN_ANSWERED;
+    payload: {
+      socketId: SocketId;
+    };
+  };
 };
 
 export type SocketUpdateDataIncoming =

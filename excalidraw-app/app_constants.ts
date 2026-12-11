@@ -36,6 +36,8 @@ export enum WS_SUBTYPES {
   USER_VISIBLE_SCENE_BOUNDS = "USER_VISIBLE_SCENE_BOUNDS",
   /** second message format only */
   ELEMENTS_REQUEST = "ELEMENTS_REQUEST",
+  /** a user that joined is sent the scene, or has it (see `JoinAnswers`) */
+  JOIN_ANSWERED = "JOIN_ANSWERED",
 }
 
 export const FIREBASE_STORAGE_PREFIXES = {
