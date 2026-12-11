@@ -643,6 +643,17 @@ class App extends React.Component<AppProps, AppState> {
   });
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
+  /**
+   * Where the box selection being dragged started: collaborators draw it from
+   * there to the pointer.
+   */
+  private selectionBoxOrigin: { x: number; y: number } | null = null;
+  /** what `savePointer` was last given: to tell it again once it says more */
+  private lastSavedPointer: {
+    x: number;
+    y: number;
+    button: "up" | "down";
+  } | null = null;
   cursorHints = new CursorHints(this);
 
   onChangeEmitter = new Emitter<
@@ -9272,9 +9283,21 @@ class App extends React.Component<AppProps, AppState> {
             { type: "lasso", fromSelection: true },
             { keepSelection: event.shiftKey },
           );
-          this.lassoTrail.startPath(
-            pointerDownState.origin.x,
-            pointerDownState.origin.y,
+          // the box goes: collaborators are told of the lasso alone
+          this.selectionBoxOrigin = null;
+          // a lasso started as the button went down (Ctrl+Alt on an element)
+          // goes on from there
+          if (!this.lassoTrail.hasCurrentTrail) {
+            this.lassoTrail.startPath(
+              pointerDownState.origin.x,
+              pointerDownState.origin.y,
+              event.shiftKey,
+            );
+          }
+          // reaching the pointer now, as collaborators draw it
+          this.lassoTrail.addPointToPath(
+            pointerCoords.x,
+            pointerCoords.y,
             event.shiftKey,
           );
           this.setAppState({
@@ -9291,6 +9314,8 @@ class App extends React.Component<AppProps, AppState> {
           pointerDownState.lastCoords.y = pointerCoords.y;
           this.maybeDragNewGenericElement(pointerDownState, event);
           this.lassoTrail.endPath();
+          // the lasso went after the move told it: collaborators drop it now
+          this.rebroadcastPointer();
         } else {
           this.lassoTrail.addPointToPath(
             pointerCoords.x,
@@ -11018,6 +11043,15 @@ class App extends React.Component<AppProps, AppState> {
         renderEnvironment: this.renderEnvironment,
         informMutation: false,
       });
+      if (
+        this.selectionBoxOrigin !== pointerDownState.origin &&
+        (selectionElement.width || selectionElement.height)
+      ) {
+        // the box shows from now on: collaborators are told at once, not
+        // with the next move
+        this.selectionBoxOrigin = pointerDownState.origin;
+        this.rebroadcastPointer();
+      }
       return;
     }
 
@@ -11132,9 +11166,11 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       return;
     }
-    if (!x || !y) {
+    // 0 is a coordinate too: the pointer let go on the viewport's edge
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
       return;
     }
+    this.lastSavedPointer = { x, y, button };
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
       { clientX: x, clientY: y },
       this.state,
@@ -11150,25 +11186,19 @@ class App extends React.Component<AppProps, AppState> {
       tool: this.state.activeTool.type === "laser" ? "laser" : "pointer",
     };
 
-    if (button === "down" && this.lassoTrail.hasCurrentTrail) {
-      pointer.lasso = true;
+    const lassoOrigin = this.lassoTrail.origin;
+    if (button === "down" && this.lassoTrail.hasCurrentTrail && lassoOrigin) {
+      pointer.lassoOrigin = { ...lassoOrigin };
     }
 
     const box = this.state.selectionElement;
-    if (button === "down" && box && (box.width || box.height)) {
-      // The box stretches from where it started to the pointer. It may lag a
-      // move behind (it's dragged after this), but the corner it started at
-      // stays: the one further from the pointer.
-      pointer.selectionBoxOrigin = {
-        x:
-          Math.abs(sceneX - box.x) > Math.abs(sceneX - (box.x + box.width))
-            ? box.x
-            : box.x + box.width,
-        y:
-          Math.abs(sceneY - box.y) > Math.abs(sceneY - (box.y + box.height))
-            ? box.y
-            : box.y + box.height,
-      };
+    if (
+      button === "down" &&
+      box &&
+      (box.width || box.height) &&
+      this.selectionBoxOrigin
+    ) {
+      pointer.selectionBoxOrigin = { ...this.selectionBoxOrigin };
     }
 
     this.props.onPointerUpdate?.({
@@ -11176,6 +11206,18 @@ class App extends React.Component<AppProps, AppState> {
       button,
       pointersMap: gesture.pointers,
     });
+  };
+
+  /**
+   * Tells the pointer again, as last saved: a selection it draws started
+   * after the move saved it (the pointer is saved first), and collaborators
+   * would otherwise wait for the next move to see it.
+   */
+  public rebroadcastPointer = () => {
+    if (this.lastSavedPointer) {
+      const { x, y, button } = this.lastSavedPointer;
+      this.savePointer(x, y, button);
+    }
   };
 
   public resetShouldCacheIgnoreZoomDebounced = debounce(() => {

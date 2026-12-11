@@ -68,6 +68,8 @@ export class LassoTrail extends AnimatedTrail {
     null;
   private canvasTranslate: CanvasTranslate | null = null;
   private keepPreviousSelection: boolean = false;
+  /** where the lasso being drawn started, in scene coordinates */
+  origin: { x: number; y: number } | null = null;
 
   constructor(app: App) {
     super(app, {
@@ -83,6 +85,7 @@ export class LassoTrail extends AnimatedTrail {
     this.endPath();
 
     super.startPath(x, y);
+    this.origin = { x, y };
     this.intersectedElements.clear();
     this.enclosedElements.clear();
 
@@ -95,6 +98,8 @@ export class LassoTrail extends AnimatedTrail {
         selectedLinearElement: null,
       });
     }
+    // collaborators are told at once, not with the next move
+    this.app.rebroadcastPointer();
   }
 
   selectElementsFromIds = (ids: string[]) => {
@@ -207,6 +212,7 @@ export class LassoTrail extends AnimatedTrail {
   endPath(): void {
     super.endPath();
     super.clearTrails();
+    this.origin = null;
     this.intersectedElements.clear();
     this.enclosedElements.clear();
     this.elementsSegments = null;
@@ -220,6 +226,8 @@ export class LassoTrail extends AnimatedTrail {
  */
 export class CollabLassoTrails {
   private trails = new Map<SocketId, AnimatedTrail>();
+  /** where the lasso each collaborator draws started */
+  private origins = new Map<SocketId, { x: number; y: number }>();
   private container?: SVGSVGElement;
 
   constructor(private app: App) {}
@@ -233,15 +241,19 @@ export class CollabLassoTrails {
       trail.stop();
     }
     this.trails.clear();
+    this.origins.clear();
     this.container = undefined;
   }
 
-  /** Drops the trails of collaborators who left. */
+  /** Drops the trails of collaborators who left, or whose cursor went. */
   syncCollaborators(collaborators: App["state"]["collaborators"]) {
+    const gone = (socketId: SocketId) =>
+      !collaborators.has(socketId) || !this.app.remoteCursors.has(socketId);
     for (const [socketId, trail] of this.trails) {
-      if (!collaborators.has(socketId)) {
+      if (gone(socketId)) {
         trail.stop();
         this.trails.delete(socketId);
+        this.origins.delete(socketId);
       }
     }
   }
@@ -258,19 +270,32 @@ export class CollabLassoTrails {
       return;
     }
 
-    for (const { x, y, button, lasso } of points) {
+    for (const { x, y, button, lassoOrigin } of points) {
       const trail = this.trails.get(socketId);
-      if (button === "down" && lasso) {
+      if (button === "down" && lassoOrigin) {
         const drawing = trail ?? this.createTrail(socketId, container);
-        if (!drawing.hasCurrentTrail) {
-          drawing.startPath(x, y);
-        } else if (!drawing.hasLastPoint(x, y)) {
+        const origin = this.origins.get(socketId);
+        if (
+          !drawing.hasCurrentTrail ||
+          origin?.x !== lassoOrigin.x ||
+          origin?.y !== lassoOrigin.y
+        ) {
+          // Another lasso: the end of the one before may not have been played
+          // back (a cursor not drawn for a while drops what's old).
+          drawing.endPath();
+          drawing.clearTrails();
+          // from where it started, as one's own
+          drawing.startPath(lassoOrigin.x, lassoOrigin.y);
+          this.origins.set(socketId, lassoOrigin);
+        }
+        if (!drawing.hasLastPoint(x, y)) {
           drawing.addPointToPath(x, y);
         }
       } else if (trail?.hasCurrentTrail) {
         // let go: like one's own, the lasso is gone with the selection made
         trail.endPath();
         trail.clearTrails();
+        this.origins.delete(socketId);
       }
     }
   }

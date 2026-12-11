@@ -494,7 +494,7 @@ describe("PointerBatcher", () => {
 
     it.each([
       ["box", { selectionBoxOrigin: { x: 0, y: 0 } }],
-      ["lasso", { lasso: true }],
+      ["lasso", { lassoOrigin: { x: 0, y: 0 } }],
     ])(
       "a %s selection starting or ending has to arrive, at once",
       (_, selecting) => {
@@ -512,7 +512,7 @@ describe("PointerBatcher", () => {
         expect(
           sent.map(({ pointer }) => [
             pointer.x,
-            !!(pointer.selectionBoxOrigin || pointer.lasso),
+            !!(pointer.selectionBoxOrigin || pointer.lassoOrigin),
           ]),
         ).toEqual([
           [0, false],
@@ -524,6 +524,18 @@ describe("PointerBatcher", () => {
         expect(volatile).toEqual([false, true, false, true, false]);
       },
     );
+
+    it("a selection starting over elsewhere has to arrive, also where the pointer stays", () => {
+      batcher.push({ ...at(5), lassoOrigin: { x: 0, y: 0 } }, "down");
+      advance(20);
+      batcher.push({ ...at(5), lassoOrigin: { x: 5, y: 5 } }, "down");
+
+      expect(sent.map(({ pointer }) => pointer.lassoOrigin)).toEqual([
+        { x: 0, y: 0 },
+        { x: 5, y: 5 },
+      ]);
+      expect(volatile).toEqual([false, false]);
+    });
 
     it("the pointer coming to rest has to arrive", () => {
       batcher.push(at(0), "up");

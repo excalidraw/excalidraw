@@ -70,6 +70,9 @@ const MIN_SAMPLE_INTERVAL = 16;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+const isSameOrigin = (a?: { x: number; y: number }, b?: typeof a) =>
+  a?.x === b?.x && a?.y === b?.y;
+
 /**
  * Records the local pointer at full resolution and hands it over in batches,
  * so a moving pointer costs ~30 messages per second while receivers can still
@@ -153,9 +156,9 @@ export class PointerBatcher {
       // where the pointer is, so it has to count on its own
       (pointer.renderCursor !== false) !== (prev?.renderCursor !== false) ||
       pointer.laserColor !== prev?.laserColor ||
-      // a box or lasso selection starting or ending
-      !pointer.selectionBoxOrigin !== !prev?.selectionBoxOrigin ||
-      !pointer.lasso !== !prev?.lasso;
+      // a box or lasso selection starting, ending or starting over
+      !isSameOrigin(pointer.selectionBoxOrigin, prev?.selectionBoxOrigin) ||
+      !isSameOrigin(pointer.lassoOrigin, prev?.lassoOrigin);
 
     if (stateChanged && this.samples.length) {
       // samples in one batch share a button, tool and look

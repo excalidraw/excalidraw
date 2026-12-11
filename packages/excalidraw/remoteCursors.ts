@@ -55,8 +55,8 @@ export type RemotePointerPlaybackPoint = {
   tool: CollaboratorPointer["tool"];
   /** see `CollaboratorPointer["selectionBoxOrigin"]` */
   selectionBoxOrigin?: CollaboratorPointer["selectionBoxOrigin"];
-  /** see `CollaboratorPointer["lasso"]` */
-  lasso?: CollaboratorPointer["lasso"];
+  /** see `CollaboratorPointer["lassoOrigin"]` */
+  lassoOrigin?: CollaboratorPointer["lassoOrigin"];
 };
 
 /** What a recorded point says besides where the pointer is. */
@@ -272,7 +272,7 @@ export class RemoteCursorTimeline {
       button,
       tool: pointer.tool,
       selectionBoxOrigin: pointer.selectionBoxOrigin,
-      lasso: pointer.lasso,
+      lassoOrigin: pointer.lassoOrigin,
     };
     for (const sample of incoming) {
       this.append(sample, state);
@@ -755,14 +755,14 @@ const pick = ({
   button,
   tool,
   selectionBoxOrigin,
-  lasso,
+  lassoOrigin,
 }: TimelineSample): RemotePointerPlaybackPoint => ({
   x,
   y,
   button,
   tool,
   selectionBoxOrigin,
-  lasso,
+  lassoOrigin,
 });
 
 /**
@@ -883,7 +883,8 @@ export class RemoteCursors {
         prev.pointer.laserColor === pointer.laserColor &&
         prev.pointer.selectionBoxOrigin?.x === pointer.selectionBoxOrigin?.x &&
         prev.pointer.selectionBoxOrigin?.y === pointer.selectionBoxOrigin?.y &&
-        prev.pointer.lasso === pointer.lasso
+        prev.pointer.lassoOrigin?.x === pointer.lassoOrigin?.x &&
+        prev.pointer.lassoOrigin?.y === pointer.lassoOrigin?.y
       ) {
         continue;
       }
@@ -930,6 +931,11 @@ export class RemoteCursors {
 
   getLaserColor(socketId: SocketId) {
     return this.timelines.get(socketId)?.laserColor;
+  }
+
+  /** Whether the collaborator has a cursor to play back. */
+  has(socketId: SocketId) {
+    return this.timelines.has(socketId);
   }
 
   /** Called whenever new movement arrives that should start rendering. */

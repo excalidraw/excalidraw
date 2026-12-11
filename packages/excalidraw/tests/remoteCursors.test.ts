@@ -614,7 +614,7 @@ describe("RemoteCursorTimeline", () => {
   it("hands a lasso to playback with the points it was drawn through", () => {
     const timeline = new RemoteCursorTimeline("samples");
     const lasso = (x: number, t: number) => ({
-      pointer: { ...pointerAt(x, 0), lasso: true },
+      pointer: { ...pointerAt(x, 0), lassoOrigin: { x: 0, y: 0 } },
       button: "down" as const,
       samples: [{ t, x, y: 0 }],
     });
@@ -632,9 +632,9 @@ describe("RemoteCursorTimeline", () => {
     const played: RemotePointerPlaybackPoint[] = [];
     timeline.frame(2000, (points) => played.push(...points));
 
-    expect(played.map(({ x, lasso }) => [x, lasso])).toEqual([
-      [0, true],
-      [10, true],
+    expect(played.map(({ x, lassoOrigin }) => [x, lassoOrigin])).toEqual([
+      [0, { x: 0, y: 0 }],
+      [10, { x: 0, y: 0 }],
       [20, undefined],
     ]);
   });

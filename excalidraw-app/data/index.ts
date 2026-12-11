@@ -81,8 +81,8 @@ export type SocketUpdateDataSource = {
         tool: "pointer" | "laser";
         /** see `CollaboratorPointer["selectionBoxOrigin"]` */
         selectionBoxOrigin?: { x: number; y: number };
-        /** see `CollaboratorPointer["lasso"]` */
-        lasso?: boolean;
+        /** see `CollaboratorPointer["lassoOrigin"]` */
+        lassoOrigin?: { x: number; y: number };
       };
       button: "down" | "up";
       /** Missing in the second message format while it stays the same. */
