@@ -16,6 +16,7 @@ import {
   MessageOutbox,
   SentElements,
   ToldSelection,
+  UnknownFrameFormatError,
   applyElementPatch,
   decodeMessages,
   encodeMessages,
@@ -118,6 +119,8 @@ describe("collab frames", () => {
     const frame = encodeMessages(["message"]);
     frame[0] = 2;
 
+    // what a newer version sends: it's told from a frame that can't be read
+    expect(() => decodeMessages(frame)).toThrow(UnknownFrameFormatError);
     expect(() => decodeMessages(frame)).toThrow(
       "Unknown collab frame format: 2",
     );

@@ -9,6 +9,7 @@ import {
   zoomToFitBounds,
   reconcileElements,
   throttleCollabUpdate,
+  UnknownFrameFormatError,
 } from "@excalidraw/excalidraw";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { APP_NAME, cloneJSON, EVENT, toBrandedType } from "@excalidraw/common";
@@ -537,10 +538,31 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         new Uint8Array(decrypted),
       ) as ValueOf<SocketUpdateDataSource>[];
     } catch (error) {
+      if (error instanceof UnknownFrameFormatError) {
+        // A collaborator on a newer version. Not an alert: every frame they
+        // send would raise one.
+        this.askToReloadForNewerVersion();
+        return [];
+      }
       window.alert(t("alerts.decryptFailed"));
       console.error(error);
       return [];
     }
+  };
+
+  /** asked already: once until the page is reloaded is enough */
+  private askedToReload = false;
+
+  private askToReloadForNewerVersion = () => {
+    if (this.askedToReload) {
+      return;
+    }
+    this.askedToReload = true;
+    this.excalidrawAPI.setToast({
+      message: t("alerts.collabNewerVersion"),
+      closable: true,
+      duration: Infinity,
+    });
   };
 
   private decryptQueue: Promise<unknown> = Promise.resolve();

@@ -554,6 +554,7 @@ export {
   MessageOutbox,
   SentElements,
   ToldSelection,
+  UnknownFrameFormatError,
   decodeMessages,
   encodeMessages,
   mergeByIndex,

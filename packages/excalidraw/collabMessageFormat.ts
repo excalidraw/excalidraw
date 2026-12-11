@@ -31,7 +31,11 @@ export const COLLAB_PROTOCOL = 2;
 // frames
 // -----------------------------------------------------------------------------
 
-/** the frame's first byte says how the messages after it are written */
+/**
+ * The frame's first byte says how the messages after it are written. A new
+ * way of writing them takes a new value: clients that don't know it ask to be
+ * reloaded (`UnknownFrameFormatError`), the server needs no change.
+ */
 const FRAME_JSON = 0;
 const FRAME_DEFLATED_JSON = 1;
 
@@ -90,6 +94,18 @@ const inflateText = (deflated: Uint8Array, maxLength: number) => {
   return text;
 };
 
+/**
+ * A frame written in a way this version doesn't know. It decrypted, so a
+ * member of the room sent it: one on a newer version. Reloading updates this
+ * one.
+ */
+export class UnknownFrameFormatError extends Error {
+  constructor(public readonly format: number) {
+    super(`Unknown collab frame format: ${format}`);
+    this.name = "UnknownFrameFormatError";
+  }
+}
+
 /** The messages of a frame, in the order they were sent. */
 export const decodeMessages = (
   frame: Uint8Array,
@@ -105,7 +121,7 @@ export const decodeMessages = (
       json = inflateText(body, maxLength);
       break;
     default:
-      throw new Error(`Unknown collab frame format: ${frame[0]}`);
+      throw new UnknownFrameFormatError(frame[0]);
   }
   const messages = JSON.parse(json);
   if (!Array.isArray(messages)) {

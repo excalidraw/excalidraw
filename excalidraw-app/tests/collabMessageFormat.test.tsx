@@ -12,6 +12,7 @@ import { act, render, waitFor } from "@excalidraw/excalidraw/tests/test-utils";
 import { vi } from "vitest";
 
 import { UserIdleState } from "@excalidraw/common";
+import { t } from "@excalidraw/excalidraw/i18n";
 import {
   SentElements,
   decodeMessages,
@@ -1471,6 +1472,36 @@ describe("collaboration message formats", () => {
       expect(update.mock.calls.map(([, { pointer }]) => pointer.x)).toEqual([
         1, 2, 3,
       ]);
+    });
+
+    it("asks to reload once, without alerting, when frames come in a newer format", async () => {
+      await joinRoom();
+      const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+      const setToast = vi.spyOn(window.collab.excalidrawAPI, "setToast");
+      // written in a way this version doesn't know
+      const newerFrame = async () => {
+        const frame = encodeMessages([pointerUpdate(5)]);
+        frame[0] = 9;
+        const { encryptedBuffer, iv } = await encryptData(ROOM.roomKey, frame);
+        const message = new Uint8Array(iv.length + encryptedBuffer.byteLength);
+        message.set(iv);
+        message.set(new Uint8Array(encryptedBuffer), iv.length);
+        return message.buffer;
+      };
+
+      for (let i = 0; i < 3; i++) {
+        const message = await newerFrame();
+        await act(async () => {
+          mocks.trigger(WS_EVENTS.CLIENT_V2, message);
+        });
+      }
+
+      await waitFor(() => {
+        expect(h.state.toast?.message).toBe(t("alerts.collabNewerVersion"));
+      });
+      await settle();
+      expect(setToast).toHaveBeenCalledTimes(1);
+      expect(alert).not.toHaveBeenCalled();
     });
 
     it("says so when a frame can't be read", async () => {
