@@ -75,7 +75,13 @@ export type SocketUpdateDataSource = {
     type: WS_SUBTYPES.MOUSE_LOCATION;
     payload: {
       socketId: SocketId;
-      pointer: { x: number; y: number; tool: "pointer" | "laser" };
+      pointer: {
+        x: number;
+        y: number;
+        tool: "pointer" | "laser";
+        /** see `CollaboratorPointer["selectionBoxOrigin"]` */
+        selectionBoxOrigin?: { x: number; y: number };
+      };
       button: "down" | "up";
       /** Missing in the second message format while it stays the same. */
       selectedElementIds?: AppState["selectedElementIds"];

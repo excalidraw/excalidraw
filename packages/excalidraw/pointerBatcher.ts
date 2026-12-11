@@ -152,7 +152,9 @@ export class PointerBatcher {
       // hiding the cursor or recoloring the laser changes nothing about
       // where the pointer is, so it has to count on its own
       (pointer.renderCursor !== false) !== (prev?.renderCursor !== false) ||
-      pointer.laserColor !== prev?.laserColor;
+      pointer.laserColor !== prev?.laserColor ||
+      // a box selection starting or ending
+      !pointer.selectionBoxOrigin !== !prev?.selectionBoxOrigin;
 
     if (stateChanged && this.samples.length) {
       // samples in one batch share a button, tool and look

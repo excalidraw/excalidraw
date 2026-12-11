@@ -11146,6 +11146,23 @@ class App extends React.Component<AppProps, AppState> {
       tool: this.state.activeTool.type === "laser" ? "laser" : "pointer",
     };
 
+    const box = this.state.selectionElement;
+    if (button === "down" && box && (box.width || box.height)) {
+      // The box stretches from where it started to the pointer. It may lag a
+      // move behind (it's dragged after this), but the corner it started at
+      // stays: the one further from the pointer.
+      pointer.selectionBoxOrigin = {
+        x:
+          Math.abs(sceneX - box.x) > Math.abs(sceneX - (box.x + box.width))
+            ? box.x
+            : box.x + box.width,
+        y:
+          Math.abs(sceneY - box.y) > Math.abs(sceneY - (box.y + box.height))
+            ? box.y
+            : box.y + box.height,
+      };
+    }
+
     this.props.onPointerUpdate?.({
       pointer,
       button,

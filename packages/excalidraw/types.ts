@@ -176,6 +176,11 @@ export type CollaboratorPointer = {
    * @default string collaborator's cursor color
    */
   laserColor?: string;
+  /**
+   * Where the box selection the pointer is dragging started, in scene
+   * coordinates. Collaborators draw the box from there to the cursor.
+   */
+  selectionBoxOrigin?: { x: number; y: number };
 };
 
 export type SidebarName = string;
@@ -960,7 +965,7 @@ export interface ExcalidrawProps {
   onInitialize?: (api: ExcalidrawImperativeAPI) => void;
   isCollaborating?: boolean;
   onPointerUpdate?: (payload: {
-    pointer: { x: number; y: number; tool: "pointer" | "laser" };
+    pointer: CollaboratorPointer;
     button: "down" | "up";
     pointersMap: Gesture["pointers"];
   }) => void;

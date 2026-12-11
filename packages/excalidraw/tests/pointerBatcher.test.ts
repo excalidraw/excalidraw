@@ -492,6 +492,33 @@ describe("PointerBatcher", () => {
       expect(volatile).toEqual([false, true, false, true, false]);
     });
 
+    it("a box selection starting or ending has to arrive, at once", () => {
+      const box = (x: number) => ({
+        ...at(x),
+        selectionBoxOrigin: { x: 0, y: 0 },
+      });
+      batcher.push(at(0), "down");
+      advance(20);
+      batcher.push(at(5), "down");
+      advance(1);
+      batcher.push(box(9), "down");
+      advance(20);
+      batcher.push(box(12), "down");
+      advance(1);
+      batcher.push(at(12), "up");
+
+      expect(
+        sent.map(({ pointer }) => [pointer.x, !!pointer.selectionBoxOrigin]),
+      ).toEqual([
+        [0, false],
+        [5, false],
+        [9, true],
+        [12, true],
+        [12, false],
+      ]);
+      expect(volatile).toEqual([false, true, false, true, false]);
+    });
+
     it("the pointer coming to rest has to arrive", () => {
       batcher.push(at(0), "up");
       advance(20);

@@ -44,6 +44,7 @@ export type RemoteCursorState = {
   tool: CollaboratorPointer["tool"];
   renderCursor: boolean;
   laserColor: string | undefined;
+  selectionBoxOrigin?: CollaboratorPointer["selectionBoxOrigin"];
 };
 
 /** A recorded point that the playhead has just passed. */
@@ -52,6 +53,8 @@ export type RemotePointerPlaybackPoint = {
   y: number;
   button: "up" | "down";
   tool: CollaboratorPointer["tool"];
+  /** see `CollaboratorPointer["selectionBoxOrigin"]` */
+  selectionBoxOrigin?: CollaboratorPointer["selectionBoxOrigin"];
 };
 
 type TimelineSample = RemotePointerPlaybackPoint & {
@@ -260,7 +263,7 @@ export class RemoteCursorTimeline {
     const prevNewest = this.newest;
     const prevNewestTime = prevNewest?.t ?? -Infinity;
     for (const sample of incoming) {
-      this.append(sample, button, pointer.tool);
+      this.append(sample, button, pointer.tool, pointer.selectionBoxOrigin);
     }
 
     const newest = this.newest;
@@ -326,6 +329,7 @@ export class RemoteCursorTimeline {
     { t, x, y }: CollaboratorPointerSample,
     button: TimelineSample["button"],
     tool: TimelineSample["tool"],
+    selectionBoxOrigin: TimelineSample["selectionBoxOrigin"],
   ) {
     const prev = this.newest;
 
@@ -337,7 +341,7 @@ export class RemoteCursorTimeline {
           (prev.x !== x || prev.y !== y || prev.button !== button)
         ) {
           // same instant, newer position: keep the latest
-          Object.assign(prev, { x, y, button, tool });
+          Object.assign(prev, { x, y, button, tool, selectionBoxOrigin });
           delete prev.synthetic;
         }
         return;
@@ -353,7 +357,7 @@ export class RemoteCursorTimeline {
       }
     }
 
-    this.samples.push({ t, x, y, button, tool });
+    this.samples.push({ t, x, y, button, tool, selectionBoxOrigin });
   }
 
   private measure(
@@ -740,6 +744,7 @@ export class RemoteCursorTimeline {
       y: h00 * p1.y + h10 * v1y + h01 * p2.y + h11 * v2y,
       button: p1.button,
       tool: p1.tool,
+      selectionBoxOrigin: p1.selectionBoxOrigin,
     };
   }
 }
@@ -749,7 +754,14 @@ const pick = ({
   y,
   button,
   tool,
-}: TimelineSample): RemotePointerPlaybackPoint => ({ x, y, button, tool });
+  selectionBoxOrigin,
+}: TimelineSample): RemotePointerPlaybackPoint => ({
+  x,
+  y,
+  button,
+  tool,
+  selectionBoxOrigin,
+});
 
 /**
  * Tangent for a Hermite segment from `from` to `to`, estimated from the
@@ -866,7 +878,9 @@ export class RemoteCursors {
         prev.pointer.y === pointer.y &&
         prev.pointer.tool === pointer.tool &&
         prev.pointer.renderCursor === pointer.renderCursor &&
-        prev.pointer.laserColor === pointer.laserColor
+        prev.pointer.laserColor === pointer.laserColor &&
+        prev.pointer.selectionBoxOrigin?.x === pointer.selectionBoxOrigin?.x &&
+        prev.pointer.selectionBoxOrigin?.y === pointer.selectionBoxOrigin?.y
       ) {
         continue;
       }
