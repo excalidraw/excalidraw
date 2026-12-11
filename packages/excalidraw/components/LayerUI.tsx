@@ -149,6 +149,7 @@ const DefaultMainMenu: React.FC<{
       <MainMenu.Separator />
       <MainMenu.DefaultItems.ToggleTheme allowSystemTheme={false} />
       <MainMenu.DefaultItems.ChangeCanvasBackground />
+      <MainMenu.DefaultItems.ChangeGridStyle />
     </MainMenu>
   );
 };

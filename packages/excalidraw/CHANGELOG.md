@@ -13,6 +13,15 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Grid styles, grid darkness, a grid control, and snapping separate from showing the grid
+
+- The bottom-left zoom group has a grid split button between the zoom level and the minimap toggle: its grid icon shows or hides the grid (as <kbd>Ctrl/Cmd</kbd>+<kbd>'</kbd>), its caret opens the grid settings menu: the style (Lines, Dots, Ruled, Isometric: <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd>), "Snap to grid" (<kbd>Alt</kbd>+<kbd>G</kbd>), and steppers for the darkness (<kbd>Alt</kbd>+<kbd>J</kbd>/<kbd>K</kbd>), the size (<kbd>Alt</kbd>+<kbd>N</kbd>/<kbd>M</kbd>) and how often lines are bold (<kbd>Alt</kbd>+<kbd>,</kbd>/<kbd>.</kbd>). The settings are disabled while the grid is hidden. All are in the command palette and the help dialog too.
+- New app state: `gridStyle` (`"lines"` (default), `"dots"`, `"ruled"` or `"isometric"`), `gridDarkness` (0 to 100, default 20: the grid's previous colors) and `gridSnapEnabled` (default `true`), persisted like the other grid settings. Restoring fills in the defaults for older data and replaces invalid values.
+- `gridModeEnabled` (state and prop) still shows the grid; it now snaps only while `gridSnapEnabled` is on too. "Snap to grid" (main menu preferences, canvas context menu, command palette) is disabled while the grid is hidden. Turning object snapping on stops the grid from snapping instead of hiding it.
+- The isometric grid snaps to the vertices of its triangles (`gridSize`-long sides, one vertical, see `ISOMETRIC_COLUMN_WIDTH_RATIO`); elbow arrows keep to the square grid. The other styles snap to the square grid.
+- Actions get an optional `disabled(app)`: shown disabled in menus, left out of the command palette.
+- TypeScript: `getGridPoint()` from `@excalidraw/common` takes a `NullableSnapGrid` (`{ size, type: "square" | "isometric" } | null`) instead of a `NullableGridSize`, which is deprecated. New `getSnapGrid()`, `toSquareSnapGrid()` and `getSnapGridStep()` in `@excalidraw/common`.
+
 ### Ellipse arcs: an ellipse can be cut down to a wedge (2026-12-03)
 
 - `ellipse` elements have a new `arc: { start, sweep } | null` property. With an arc, only the wedge between the ellipse's centre and that arc is drawn: `start` is where the arc begins, clockwise from 3 o'clock, and `sweep` how far it runs, both in radians and as the ellipse's parametric angles (as in `CanvasRenderingContext2D.ellipse`). `null` is the whole ellipse. The element's `x`, `y`, `width` and `height` stay those of the whole ellipse, so the wedges of one pie share a box.

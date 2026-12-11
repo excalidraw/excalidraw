@@ -124,15 +124,20 @@ export class AppText {
     this.textWysiwygSubmitHandler = null;
   };
   private getTextCreationGridPoint = (x: number, y: number) => {
-    const effectiveGridSize = this.app.getEffectiveGridSize();
+    const grid = this.app.getEffectiveSnapGrid();
 
-    if (effectiveGridSize === null) {
+    if (grid === null) {
       return null;
     }
 
+    if (grid.type === "isometric") {
+      // no cells to take the corner of: the nearest vertex
+      const [gridX, gridY] = getGridPoint(x, y, grid);
+      return { x: gridX, y: gridY };
+    }
+
     const getTextCreationGridCoordinate = (coordinate: number) => {
-      const topLeftGridPoint =
-        Math.floor(coordinate / effectiveGridSize) * effectiveGridSize;
+      const topLeftGridPoint = Math.floor(coordinate / grid.size) * grid.size;
 
       return topLeftGridPoint;
     };
@@ -699,7 +704,7 @@ export class AppText {
     const originalElement = deepCopyElement(element);
     const originalElements = new Map([[element.id, originalElement]]);
     const getGridSize = (pointerEvent: PointerEvent) =>
-      pointerEvent[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize();
+      pointerEvent[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid();
     const [originInGridX, originInGridY] = getGridPoint(
       origin.x,
       origin.y,

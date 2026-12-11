@@ -3,6 +3,7 @@ import { CODES, KEYS } from "@excalidraw/common";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { magnetIcon } from "../components/icons";
+import { isGridModeEnabled } from "../snapping";
 
 import { register } from "./register";
 
@@ -15,12 +16,18 @@ export const actionToggleObjectsSnapMode = register({
     category: "canvas",
     predicate: (appState) => !appState.objectsSnapModeEnabled,
   },
-  perform(elements, appState) {
+  perform(elements, appState, _, app) {
+    const objectsSnapModeEnabled = !this.checked!(appState);
     return {
       appState: {
         ...appState,
-        objectsSnapModeEnabled: !this.checked!(appState),
-        gridModeEnabled: false,
+        objectsSnapModeEnabled,
+        // object snapping and a snapping grid exclude each other: the grid
+        // stops snapping, but stays shown
+        gridSnapEnabled:
+          objectsSnapModeEnabled && isGridModeEnabled(app)
+            ? false
+            : appState.gridSnapEnabled,
       },
       captureUpdate: CaptureUpdateAction.EVENTUALLY,
     };

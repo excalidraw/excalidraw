@@ -2,7 +2,7 @@
 
 exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu items if passed from host 1`] = `
 <div
-  aria-labelledby="radix-:r94:"
+  aria-labelledby="radix-:ra6:"
   aria-orientation="vertical"
   class="dropdown-menu main-menu"
   data-align="start"
@@ -12,7 +12,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
   data-state="open"
   data-testid="dropdown-menu"
   dir="ltr"
-  id="radix-:r95:"
+  id="radix-:ra7:"
   role="menu"
   style="outline: none; --radix-dropdown-menu-content-transform-origin: var(--radix-popper-transform-origin); --radix-dropdown-menu-content-available-width: var(--radix-popper-available-width); --radix-dropdown-menu-content-available-height: var(--radix-popper-available-height); --radix-dropdown-menu-trigger-width: var(--radix-popper-anchor-width); --radix-dropdown-menu-trigger-height: var(--radix-popper-anchor-height); animation: none;"
   tabindex="-1"
@@ -138,7 +138,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
 
 exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should render menu with default items when "UIOPtions" is "undefined" 1`] = `
 <div
-  aria-labelledby="radix-:r38:"
+  aria-labelledby="radix-:r3c:"
   aria-orientation="vertical"
   class="dropdown-menu main-menu"
   data-align="start"
@@ -148,7 +148,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
   data-state="open"
   data-testid="dropdown-menu"
   dir="ltr"
-  id="radix-:r39:"
+  id="radix-:r3d:"
   role="menu"
   style="outline: none; --radix-dropdown-menu-content-transform-origin: var(--radix-popper-transform-origin); --radix-dropdown-menu-content-available-width: var(--radix-popper-available-width); --radix-dropdown-menu-content-available-height: var(--radix-popper-available-height); --radix-dropdown-menu-trigger-width: var(--radix-popper-anchor-width); --radix-dropdown-menu-trigger-height: var(--radix-popper-anchor-height); animation: none;"
   tabindex="-1"
@@ -763,7 +763,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
             style="width: 1px; height: 1rem; margin: 0px auto;"
           />
           <button
-            aria-controls="radix-:r3k:"
+            aria-controls="radix-:r3o:"
             aria-expanded="false"
             aria-haspopup="dialog"
             aria-label="Canvas background"
@@ -779,6 +779,221 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
             />
           </button>
         </div>
+      </div>
+    </div>
+    <div
+      style="margin-top: 0.75rem;"
+    >
+      <div
+        data-testid="grid-style-label"
+        style="font-size: 0.875rem; margin-bottom: 0.25rem; margin-left: 0.5rem;"
+      >
+        Grid style
+      </div>
+      <div
+        aria-label="Grid style"
+        class="grid-style-picker"
+        data-testid="grid-style-picker"
+        role="radiogroup"
+      >
+        <button
+          aria-checked="true"
+          aria-label="Lines"
+          class="color-picker__button has-outline active"
+          data-testid="grid-style-lines"
+          disabled=""
+          role="radio"
+          style="--swatch-color: var(--island-bg-color);"
+          title="Lines — Alt+1"
+          type="button"
+        >
+          <div
+            class="color-picker__button-outline"
+          />
+          <span
+            aria-hidden="true"
+            class="grid-style-picker__icon"
+          >
+            <svg
+              aria-hidden="true"
+              class=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <g
+                stroke-width="1.5"
+              >
+                <path
+                  d="M0 0h24v24H0z"
+                  fill="none"
+                  stroke="none"
+                />
+                <path
+                  d="M3 6h18"
+                />
+                <path
+                  d="M3 12h18"
+                />
+                <path
+                  d="M3 18h18"
+                />
+                <path
+                  d="M6 3v18"
+                />
+                <path
+                  d="M12 3v18"
+                />
+                <path
+                  d="M18 3v18"
+                />
+              </g>
+            </svg>
+          </span>
+        </button>
+        <button
+          aria-checked="false"
+          aria-label="Dots"
+          class="color-picker__button has-outline"
+          data-testid="grid-style-dots"
+          disabled=""
+          role="radio"
+          style="--swatch-color: var(--island-bg-color);"
+          title="Dots — Alt+2"
+          type="button"
+        >
+          <div
+            class="color-picker__button-outline"
+          />
+          <span
+            aria-hidden="true"
+            class="grid-style-picker__icon"
+          >
+            <svg
+              aria-hidden="true"
+              class=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <g
+                stroke-width="2.5"
+              >
+                <path
+                  d="M0 0h24v24H0z"
+                  fill="none"
+                  stroke="none"
+                />
+                <path
+                  d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"
+                />
+              </g>
+            </svg>
+          </span>
+        </button>
+        <button
+          aria-checked="false"
+          aria-label="Ruled"
+          class="color-picker__button has-outline"
+          data-testid="grid-style-ruled"
+          disabled=""
+          role="radio"
+          style="--swatch-color: var(--island-bg-color);"
+          title="Ruled — Alt+3"
+          type="button"
+        >
+          <div
+            class="color-picker__button-outline"
+          />
+          <span
+            aria-hidden="true"
+            class="grid-style-picker__icon"
+          >
+            <svg
+              aria-hidden="true"
+              class=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <g
+                stroke-width="1.5"
+              >
+                <path
+                  d="M0 0h24v24H0z"
+                  fill="none"
+                  stroke="none"
+                />
+                <path
+                  d="M3 5h18M3 10h18M3 14h18M3 19h18"
+                />
+              </g>
+            </svg>
+          </span>
+        </button>
+        <button
+          aria-checked="false"
+          aria-label="Isometric"
+          class="color-picker__button has-outline"
+          data-testid="grid-style-isometric"
+          disabled=""
+          role="radio"
+          style="--swatch-color: var(--island-bg-color);"
+          title="Isometric — Alt+4"
+          type="button"
+        >
+          <div
+            class="color-picker__button-outline"
+          />
+          <span
+            aria-hidden="true"
+            class="grid-style-picker__icon"
+          >
+            <svg
+              aria-hidden="true"
+              class=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <g
+                stroke-width="1.5"
+              >
+                <path
+                  d="M0 0h24v24H0z"
+                  fill="none"
+                  stroke="none"
+                />
+                <path
+                  d="M12 3l8 15H4z"
+                />
+                <path
+                  d="M8 10.5h8M12 18l-4 -7.5M12 18l4 -7.5"
+                />
+              </g>
+            </svg>
+          </span>
+        </button>
       </div>
     </div>
   </div>

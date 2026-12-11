@@ -1,10 +1,4 @@
-import {
-  applyDarkModeFilter,
-  COLOR_WHITE,
-  FRAME_STYLE,
-  THEME,
-  throttleRAF,
-} from "@excalidraw/common";
+import { COLOR_WHITE, FRAME_STYLE, throttleRAF } from "@excalidraw/common";
 import { isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
 import { getBoundTextElement } from "@excalidraw/element";
@@ -48,6 +42,7 @@ import {
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
 
+import { renderBackgroundGrid } from "./grid";
 import {
   bootstrapCanvas,
   getNormalizedCanvasDimensions,
@@ -58,7 +53,7 @@ import type {
   StaticCanvasRenderConfig,
   StaticSceneRenderConfig,
 } from "../scene/types";
-import type { StaticCanvasAppState, Zoom } from "../types";
+import type { StaticCanvasAppState } from "../types";
 
 /**
  * A render failure is per-element on purpose, on export too: one bad element
@@ -77,114 +72,6 @@ const logElementRenderError = (
     element.width,
     element.height,
   );
-};
-
-const GridLineColor = {
-  [THEME.LIGHT]: {
-    bold: "#dddddd",
-    regular: "#e5e5e5",
-  },
-  [THEME.DARK]: {
-    bold: applyDarkModeFilter("#dddddd"),
-    regular: applyDarkModeFilter("#e5e5e5"),
-  },
-} as const;
-
-const strokeGrid = (
-  context: CanvasRenderingContext2D,
-  /** grid cell pixel size */
-  gridSize: number,
-  /** setting to 1 will disble bold lines */
-  gridStep: number,
-  scrollX: number,
-  scrollY: number,
-  zoom: Zoom,
-  theme: StaticCanvasRenderConfig["theme"],
-  width: number,
-  height: number,
-  scale: number,
-) => {
-  const offsetX = (scrollX % gridSize) - gridSize;
-  const offsetY = (scrollY % gridSize) - gridSize;
-
-  const actualGridSize = gridSize * zoom.value;
-
-  const spaceWidth = 1 / zoom.value;
-
-  // scene units → device pixels
-  const devicePixels = zoom.value * scale;
-
-  // A line at least a device pixel wide is drawn a whole number of device
-  // pixels wide and centered to cover them exactly — on the half pixel when
-  // the count is odd. Straddling a pixel boundary renders it as two lighter
-  // pixels, which is how the grid looked at every zoom but 100%. Thinner
-  // lines (zoomed far out) keep their sub-pixel width: their lightness is
-  // the point.
-  const snap = (position: number, maxWidthInCssPixels: number) => {
-    // a line is `min(1 / zoom, max)` scene units wide; computed straight in
-    // device pixels, so `(1 / zoom) × zoom` never lands just under 1
-    const widthInDevicePixels = Math.min(
-      scale,
-      maxWidthInCssPixels * devicePixels,
-    );
-    if (widthInDevicePixels < 1) {
-      return { position, lineWidth: widthInDevicePixels / devicePixels };
-    }
-    const wholeWidth = Math.round(widthInDevicePixels);
-    const center = wholeWidth % 2 ? 0.5 : 0;
-    return {
-      position:
-        (Math.round(position * devicePixels - center) + center) / devicePixels,
-      lineWidth: wholeWidth / devicePixels,
-    };
-  };
-
-  context.save();
-
-  // vertical lines
-  for (let x = offsetX; x < offsetX + width + gridSize * 2; x += gridSize) {
-    const isBold =
-      gridStep > 1 && Math.round(x - scrollX) % (gridStep * gridSize) === 0;
-    // don't render regular lines when zoomed out and they're barely visible
-    if (!isBold && actualGridSize < 10) {
-      continue;
-    }
-
-    const { position, lineWidth } = snap(x, isBold ? 4 : 1);
-    context.lineWidth = lineWidth;
-    const lineDash = [lineWidth * 3, spaceWidth + (lineWidth + spaceWidth)];
-
-    context.beginPath();
-    context.setLineDash(isBold ? [] : lineDash);
-    context.strokeStyle = isBold
-      ? GridLineColor[theme].bold
-      : GridLineColor[theme].regular;
-    context.moveTo(position, offsetY - gridSize);
-    context.lineTo(position, Math.ceil(offsetY + height + gridSize * 2));
-    context.stroke();
-  }
-
-  for (let y = offsetY; y < offsetY + height + gridSize * 2; y += gridSize) {
-    const isBold =
-      gridStep > 1 && Math.round(y - scrollY) % (gridStep * gridSize) === 0;
-    if (!isBold && actualGridSize < 10) {
-      continue;
-    }
-
-    const { position, lineWidth } = snap(y, isBold ? 4 : 1);
-    context.lineWidth = lineWidth;
-    const lineDash = [lineWidth * 3, spaceWidth + (lineWidth + spaceWidth)];
-
-    context.beginPath();
-    context.setLineDash(isBold ? [] : lineDash);
-    context.strokeStyle = isBold
-      ? GridLineColor[theme].bold
-      : GridLineColor[theme].regular;
-    context.moveTo(offsetX - gridSize, position);
-    context.lineTo(Math.ceil(offsetX + width + gridSize * 2), position);
-    context.stroke();
-  }
-  context.restore();
 };
 
 export const frameClip = (
@@ -371,18 +258,19 @@ const _renderStaticScene = ({
 
   // Grid
   if (renderGrid) {
-    strokeGrid(
-      context,
-      appState.gridSize,
-      appState.gridStep,
-      appState.scrollX,
-      appState.scrollY,
-      appState.zoom,
-      renderConfig.theme,
-      normalizedWidth / appState.zoom.value,
-      normalizedHeight / appState.zoom.value,
+    renderBackgroundGrid(context, {
+      gridSize: appState.gridSize,
+      gridStep: appState.gridStep,
+      gridStyle: appState.gridStyle,
+      gridDarkness: appState.gridDarkness,
+      scrollX: appState.scrollX,
+      scrollY: appState.scrollY,
+      zoom: appState.zoom,
+      theme: renderConfig.theme,
+      width: normalizedWidth / appState.zoom.value,
+      height: normalizedHeight / appState.zoom.value,
       scale,
-    );
+    });
   }
 
   if (renderConfig.clipToFrame) {

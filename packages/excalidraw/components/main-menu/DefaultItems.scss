@@ -19,3 +19,34 @@
     }
   }
 }
+
+// the grid style tiles: the canvas background's swatches (.color-picker__button)
+// with an icon in place of a color
+.excalidraw .grid-style-picker {
+  display: flex;
+  gap: 5px;
+  padding: 0.25rem 0.625rem;
+
+  .color-picker__button {
+    color: var(--text-primary-color);
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .grid-style-picker__icon {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+  }
+}

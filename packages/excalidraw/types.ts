@@ -34,6 +34,8 @@ import type {
   ArrowType,
   NormalizedZoomValue,
   NullableGridSize,
+  NullableSnapGrid,
+  SnapGrid,
   UnsubscribeCallback,
   Zoom,
 } from "@excalidraw/common";
@@ -124,6 +126,8 @@ export type {
   ArrowType,
   NormalizedZoomValue,
   NullableGridSize,
+  NullableSnapGrid,
+  SnapGrid,
   UnsubscribeCallback,
   Zoom,
 };
@@ -222,6 +226,8 @@ export type StaticCanvasAppState = Readonly<
     selectedElementsAreBeingDragged: AppState["selectedElementsAreBeingDragged"];
     gridSize: AppState["gridSize"];
     gridStep: AppState["gridStep"];
+    gridStyle: AppState["gridStyle"];
+    gridDarkness: AppState["gridDarkness"];
     frameRendering: AppState["frameRendering"];
     currentHoveredFontFamily: AppState["currentHoveredFontFamily"];
     hoveredElementIds: AppState["hoveredElementIds"];
@@ -244,6 +250,7 @@ export type InteractiveCanvasAppState = Readonly<
     isBindingEnabled: AppState["isBindingEnabled"];
     isMidpointSnappingEnabled: AppState["isMidpointSnappingEnabled"];
     gridModeEnabled: AppState["gridModeEnabled"];
+    gridSnapEnabled: AppState["gridSnapEnabled"];
     suggestedBinding: AppState["suggestedBinding"];
     textToolHover: AppState["textToolHover"];
     isRotating: AppState["isRotating"];
@@ -447,6 +454,8 @@ export interface AppState extends ElementsState {
   zenModeEnabled: boolean;
   minimapEnabled: boolean;
   gridStep: number;
+  /** see `DEFAULT_GRID_DARKNESS` */
+  gridDarkness: number;
 
   fileHandle: FileSystemFileHandle | null;
   collaborators: Map<SocketId, Collaborator>;
@@ -1350,7 +1359,7 @@ export type AppClassProperties = {
   wrap: App["wrap"];
   modifiers: App["modifiers"];
   isToolLocked: App["isToolLocked"];
-  getEffectiveGridSize: App["getEffectiveGridSize"];
+  getEffectiveSnapGrid: App["getEffectiveSnapGrid"];
   setPlugins: App["setPlugins"];
   plugins: App["plugins"];
   visibleElements: App["visibleElements"];

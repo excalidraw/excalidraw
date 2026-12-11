@@ -1,7 +1,7 @@
 import { pointDistance, pointFrom, type GlobalPoint } from "@excalidraw/math";
 import { invariant } from "@excalidraw/common";
 
-import type { NullableGridSize } from "@excalidraw/common";
+import type { NullableSnapGrid } from "@excalidraw/common";
 
 import {
   bindBindingElement,
@@ -218,7 +218,7 @@ export const handleFocusPointDrag = (
     ElementsState,
     "selectedLinearElement" | "isBindingEnabled" | "zoom"
   >,
-  gridSize: NullableGridSize,
+  grid: NullableSnapGrid,
   switchToInsideBinding: boolean,
 ) => {
   const arrow = LinearElementEditor.getElement(
@@ -311,7 +311,7 @@ export const handleFocusPointDrag = (
         elementsMap,
         point[0],
         point[1],
-        gridSize,
+        grid,
       ),
     });
     LinearElementEditor.movePoints(arrow, scene, pointUpdates);
