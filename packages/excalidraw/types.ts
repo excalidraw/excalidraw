@@ -24,6 +24,7 @@ import type {
   OrderedExcalidrawElement,
   ExcalidrawTextElement,
   StrokeVariability,
+  ChartType,
 } from "@excalidraw/element/types";
 
 import type { Merge, MaybePromise } from "@excalidraw/common/utility-types";
@@ -414,7 +415,13 @@ export interface AppState extends ElementsState {
     | { name: "commandPalette" }
     | { name: "settings" }
     | { name: "elementLinkSelector"; sourceElementId: ExcalidrawElement["id"] }
-    | { name: "charts"; data: Spreadsheet; rawText: string };
+    | {
+        name: "charts";
+        data: Spreadsheet;
+        rawText: string;
+        /** set when editing an existing chart instead of pasting a new one */
+        editing?: { groupId: string; chartType: ChartType; colorSeed: number };
+      };
   /**
    * Reflects user preference for whether the default sidebar should be docked.
    *
@@ -1311,6 +1318,7 @@ export type AppClassProperties = {
   clipboard: App["clipboard"];
   id: App["id"];
   onInsertElements: App["onInsertElements"];
+  replaceChart: App["replaceChart"];
   onExportImage: App["onExportImage"];
   viewport: App["viewport"];
   wheel: App["wheel"];

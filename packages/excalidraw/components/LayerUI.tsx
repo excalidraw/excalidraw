@@ -917,6 +917,7 @@ const LayerUI = ({
         <PasteChartDialog
           data={appState.openDialog.data}
           rawText={appState.openDialog.rawText}
+          editing={appState.openDialog.editing}
           onClose={() =>
             setAppState({
               openDialog: null,
