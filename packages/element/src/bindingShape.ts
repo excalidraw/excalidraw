@@ -100,11 +100,47 @@ export const getBindingGroupId = (
   return index > 0 ? groupIds[index - 1] : null;
 };
 
+/**
+ * The bindable elements of each group, back to front, which make up the
+ * group's `BindingShape`: for when many groups' shapes are needed at once,
+ * which collecting each from all the elements would make slow
+ */
+export type GroupMembersIndex = ReadonlyMap<
+  GroupId,
+  readonly NonDeleted<ExcalidrawBindableElement>[]
+>;
+
+/**
+ * The bindable elements of each group (see `GroupMembersIndex`). It holds the
+ * elements themselves: collect it again if elements may have been replaced.
+ */
+export const getGroupMembersIndex = (
+  elementsMap: ElementsMap,
+): GroupMembersIndex => {
+  const index = new Map<GroupId, NonDeleted<ExcalidrawBindableElement>[]>();
+  for (const element of elementsMap.values()) {
+    if (element.isDeleted || !isBindableElement(element)) {
+      continue;
+    }
+    for (const groupId of element.groupIds) {
+      const members = index.get(groupId);
+      if (members) {
+        members.push(element as NonDeleted<ExcalidrawBindableElement>);
+      } else {
+        index.set(groupId, [element as NonDeleted<ExcalidrawBindableElement>]);
+      }
+    }
+  }
+  return index;
+};
+
 /** What an arrow end bound to the element binds to: see `BindingShape` */
 export const getBindingShape = (
   boundElement: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
   arrow: ArrowGroups,
+  /** the groups' elements, if already collected from `elementsMap` */
+  groupMembers?: GroupMembersIndex,
 ): BindingShape => {
   const element = boundElement as NonDeleted<ExcalidrawBindableElement>;
   const groupId = getBindingGroupId(element, arrow);
@@ -112,14 +148,18 @@ export const getBindingShape = (
     return { element, groupId, members: [element] };
   }
 
-  const members: NonDeleted<ExcalidrawBindableElement>[] = [];
-  for (const candidate of elementsMap.values()) {
-    if (
-      !candidate.isDeleted &&
-      isBindableElement(candidate) &&
-      candidate.groupIds.includes(groupId)
-    ) {
-      members.push(candidate as NonDeleted<ExcalidrawBindableElement>);
+  let members: NonDeleted<ExcalidrawBindableElement>[] = [];
+  if (groupMembers) {
+    members = [...(groupMembers.get(groupId) ?? [])];
+  } else {
+    for (const candidate of elementsMap.values()) {
+      if (
+        !candidate.isDeleted &&
+        isBindableElement(candidate) &&
+        candidate.groupIds.includes(groupId)
+      ) {
+        members.push(candidate as NonDeleted<ExcalidrawBindableElement>);
+      }
     }
   }
   // (one not in the map yet, e.g. being created)

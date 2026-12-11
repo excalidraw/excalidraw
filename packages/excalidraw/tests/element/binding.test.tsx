@@ -667,6 +667,75 @@ describe("binding for simple arrows", () => {
       expect(isInGroup(after)).toBe(false);
     });
 
+    // an arrow from the right bound to (390, 350), which comes in the
+    // sibling's way: where it ends depends on where both elements are
+    const addArrowThroughSibling = () => {
+      const arrow = addArrowBoundToGroup();
+      h.scene.mutateElement(arrow, {
+        x: 800,
+        y: 350,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-400, 0)],
+      });
+      updateBoundElements(
+        h.elements.find(
+          (el) => el.id === "grouped",
+        ) as NonDeleted<ExcalidrawBindableElement>,
+        h.scene,
+      );
+      return arrow;
+    };
+
+    /** that the arrow ends where updating it from where the group is gives */
+    const expectUpToDate = (arrow: ExcalidrawArrowElement) => {
+      const end = getEnd(arrow);
+      updateBoundElements(
+        h.elements.find(
+          (el) => el.id === arrow.endBinding?.elementId,
+        ) as NonDeleted<ExcalidrawBindableElement>,
+        h.scene,
+      );
+      expect(pointDistance(getEnd(arrow), end)).toBeLessThan(0.01);
+    };
+
+    it("moves arrows bound to the group where a batch moving it leaves it", () => {
+      const arrow = addArrowThroughSibling();
+      const members = h.elements.filter((el) =>
+        el.groupIds.includes("group"),
+      ) as NonDeleted<ExcalidrawBindableElement>[];
+      expect(members.map((member) => member.id)).toEqual([
+        "grouped",
+        "sibling",
+      ]);
+
+      // the element it's bound by changing first, then last
+      for (const batch of [members, [...members].reverse()]) {
+        const before = getEnd(arrow);
+        for (const member of batch) {
+          h.scene.mutateElement(member, { x: member.x + 30, y: member.y + 10 });
+          updateBoundElements(member, h.scene, {
+            simultaneouslyUpdated: batch,
+          });
+        }
+        expect(pointDistance(before, getEnd(arrow))).toBeGreaterThan(5);
+        expectUpToDate(arrow);
+      }
+    });
+
+    it("moves arrows bound to the group with it when it's dragged", () => {
+      const arrow = addArrowThroughSibling();
+      const before = getEnd(arrow);
+
+      // by the grouped element's left side
+      mouse.reset();
+      mouse.downAt(300, 350);
+      mouse.moveTo(330, 360);
+      mouse.up();
+
+      expect(h.elements.find((el) => el.id === "sibling")!.x).toBe(480);
+      expect(pointDistance(before, getEnd(arrow))).toBeGreaterThan(5);
+      expectUpToDate(arrow);
+    });
+
     describe("an L-shaped group", () => {
       // an L: a bar x:300..500, y:300..350, and a post x:300..350,
       // y:300..500

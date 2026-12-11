@@ -50,6 +50,7 @@ import {
   getBindingShapeHeading,
   getBindingGroupId,
   getClosestPointOnBindingShapeOutline,
+  getGroupMembersIndex,
   intersectBindingShapeWithLineSegment,
   isCenteredBindingShape,
   isPointInBindingShape,
@@ -72,6 +73,7 @@ import {
   isBindableElement,
   isBoundToContainer,
   isElbowArrow,
+  isFrameLikeElement,
   isRectangularElement,
   isRectanguloidElement,
   isTextElement,
@@ -103,6 +105,7 @@ import type {
   ExcalidrawTextElement,
   FixedPoint,
   FixedPointBinding,
+  GroupId,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
@@ -110,7 +113,7 @@ import type {
   PointsPositionUpdates,
 } from "./types";
 import type { ElementsState } from "./types";
-import type { BindingShape } from "./bindingShape";
+import type { BindingShape, GroupMembersIndex } from "./bindingShape";
 
 export type BindingStrategy =
   // Create a new binding with this mode
@@ -1568,6 +1571,8 @@ export const flipBindingsToElement = (
 export const getArrowEndsBoundToShapeOf = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
+  /** the groups' elements, if already collected from `elementsMap` */
+  groupMembers?: GroupMembersIndex,
 ): Map<
   NonDeleted<ExcalidrawArrowElement>,
   ("startBinding" | "endBinding")[]
@@ -1603,14 +1608,12 @@ export const getArrowEndsBoundToShapeOf = (
 
   addEndsBoundTo(element);
   if (element.groupIds.length > 0) {
-    for (const other of elementsMap.values()) {
-      if (
-        other.id !== element.id &&
-        !other.isDeleted &&
-        isBindableElement(other) &&
-        other.boundElements?.length &&
-        other.groupIds.some((groupId) => element.groupIds.includes(groupId))
-      ) {
+    const index = groupMembers ?? getGroupMembersIndex(elementsMap);
+    const others = new Set(
+      element.groupIds.flatMap((groupId) => index.get(groupId) ?? []),
+    );
+    for (const other of others) {
+      if (other.id !== element.id && other.boundElements?.length) {
         addEndsBoundTo(other);
       }
     }
@@ -2016,13 +2019,64 @@ export const moveFrameArrows = (
   }
 };
 
+/**
+ * The order a batch of elements changed together (`simultaneouslyUpdated`)
+ * is updated in, for the arrows bound to a group as a whole (see
+ * `BindingShape`). Each of the group's elements in the batch changes them, but
+ * only the last leaves the group where the batch does, so they're updated with
+ * that one alone.
+ */
+type BatchGroups = {
+  /**
+   * the place in the batch of each element the update runs for: bindable,
+   * and not a frame, as rotating skips frames (an arrow bound to a group of a
+   * frame is then updated with the frame too, as for an element changed alone)
+   */
+  positions: ReadonlyMap<ExcalidrawElement["id"], number>;
+  /** the last of these places of an element of each group */
+  lastPositions: ReadonlyMap<GroupId, number>;
+  /** the groups' elements, as collected from the elements given */
+  members: { elementsMap: ElementsMap; index: GroupMembersIndex } | null;
+};
+
+// (see `simultaneouslyUpdatedElementIdsCache`)
+const batchGroupsCache = new WeakMap<
+  readonly ExcalidrawElement[],
+  BatchGroups
+>();
+
+const getBatchGroups = (
+  simultaneouslyUpdated: readonly ExcalidrawElement[],
+): BatchGroups => {
+  let batchGroups = batchGroupsCache.get(simultaneouslyUpdated);
+  if (!batchGroups) {
+    const positions = new Map<ExcalidrawElement["id"], number>();
+    const lastPositions = new Map<GroupId, number>();
+    simultaneouslyUpdated.forEach((element, position) => {
+      if (isBindableElement(element) && !isFrameLikeElement(element)) {
+        positions.set(element.id, position);
+        for (const groupId of element.groupIds) {
+          lastPositions.set(groupId, position);
+        }
+      }
+    });
+    batchGroups = { positions, lastPositions, members: null };
+    batchGroupsCache.set(simultaneouslyUpdated, batchGroups);
+  }
+  return batchGroups;
+};
+
 // Supports translating, rotating and scaling `changedElement` with bound
 // linear elements.
 export const updateBoundElements = (
   changedElement: NonDeletedExcalidrawElement,
   scene: Scene,
   options?: {
-    /** see `getSimultaneouslyUpdatedElementIds` for how to pass it */
+    /**
+     * see `getSimultaneouslyUpdatedElementIds` for how to pass it, and update
+     * its elements in its order: an arrow bound to a group as a whole is
+     * updated with the last of the group's elements in it (see `BatchGroups`)
+     */
     simultaneouslyUpdated?: readonly NonDeletedExcalidrawElement[];
     changedElements?: Map<string, ExcalidrawElement>;
     /** measures the labels of the arrows it updates (the host's, in the editor) */
@@ -2046,6 +2100,27 @@ export const updateBoundElements = (
     });
   }
 
+  const batchGroups =
+    simultaneouslyUpdated && changedElement.groupIds.length > 0
+      ? getBatchGroups(simultaneouslyUpdated)
+      : null;
+  const position = batchGroups?.positions.get(changedElement.id);
+  /** whether an element of the group changes later in the batch */
+  const changesLater = (groupId: GroupId) =>
+    position !== undefined &&
+    (batchGroups!.lastPositions.get(groupId) ?? -1) > position;
+  /**
+   * whether the arrow's end bound to the element is updated with an element
+   * changing later in the batch, as it's bound to a group as a whole
+   */
+  const isEndUpdatedLater = (
+    arrow: ExcalidrawArrowElement,
+    boundElement: ExcalidrawElement | undefined,
+  ) => {
+    const groupId = boundElement && getBindingGroupId(boundElement, arrow);
+    return !!groupId && changesLater(groupId);
+  };
+
   const visitor = (element: ExcalidrawElement | undefined) => {
     // SAFETY: This should never happen, but log it just in case
     if (element && !isNonDeletedElement(element)) {
@@ -2068,6 +2143,10 @@ export const updateBoundElements = (
       return;
     }
 
+    if (isEndUpdatedLater(element, changedElement)) {
+      return;
+    }
+
     updateBoundArrow(element, scene, elementsMap, options?.renderEnvironment);
   };
 
@@ -2075,14 +2154,31 @@ export const updateBoundElements = (
 
   // The arrows bound to a group it's in as a whole, by its other elements,
   // whose outline it's a part of (see `BindingShape`)
-  if (changedElement.groupIds.length > 0) {
-    for (const arrow of getArrowEndsBoundToShapeOf(
+  if (
+    changedElement.groupIds.length > 0 &&
+    !changedElement.groupIds.every(changesLater)
+  ) {
+    // collected once for the batch, which may have many groups
+    if (batchGroups && batchGroups.members?.elementsMap !== elementsMap) {
+      batchGroups.members = {
+        elementsMap,
+        index: getGroupMembersIndex(elementsMap),
+      };
+    }
+    for (const [arrow, bindingProps] of getArrowEndsBoundToShapeOf(
       changedElement,
       elementsMap,
-    ).keys()) {
+      batchGroups?.members?.index,
+    )) {
       if (
         !doesNeedUpdate(arrow, changedElement) &&
-        !simultaneouslyUpdatedElementIds.has(arrow.id)
+        !simultaneouslyUpdatedElementIds.has(arrow.id) &&
+        !bindingProps.every((bindingProp) =>
+          isEndUpdatedLater(
+            arrow,
+            elementsMap.get(arrow[bindingProp]!.elementId),
+          ),
+        )
       ) {
         updateBoundArrow(arrow, scene, elementsMap, options?.renderEnvironment);
       }

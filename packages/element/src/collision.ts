@@ -69,6 +69,7 @@ import {
   getBindingGroupId,
   getBindingShape,
   getBindingShapeElementAt,
+  getGroupMembersIndex,
   intersectBindingShapeWithLineSegment,
   isCenteredBindingShape,
   isPointInBindingShape,
@@ -79,7 +80,7 @@ import { hasBackground } from "./comparisons";
 
 import { getFreedrawFillPolygon, getFreedrawMaxStrokeRadius } from "./shape";
 
-import type { BindingShape } from "./bindingShape";
+import type { BindingShape, GroupMembersIndex } from "./bindingShape";
 
 import type {
   ElementsMap,
@@ -440,6 +441,8 @@ const getBindingCandidates = (
   let occludingFrameId: ExcalidrawElement["id"] | null = null;
   // a group is tested whole, where its frontmost element is
   const testedGroupIds = new Set<GroupId>();
+  // the groups' elements, collected at the first group met, for all of them
+  let groupMembers: GroupMembersIndex | undefined;
   // We need to do hit testing from front (end of the array) to back (beginning of the array)
   // because array is ordered from lower z-index to highest and we want element z-index
   // with higher z-index
@@ -478,9 +481,15 @@ const getBindingCandidates = (
         continue;
       }
       testedGroupIds.add(groupId);
+      groupMembers ??= getGroupMembersIndex(elementsMap);
     }
 
-    const shape = getBindingShape(element, elementsMap, opts?.arrow);
+    const shape = getBindingShape(
+      element,
+      elementsMap,
+      opts?.arrow,
+      groupMembers,
+    );
     const distance = bindingShapeBorderDistanceIfClose(
       shape,
       point,
