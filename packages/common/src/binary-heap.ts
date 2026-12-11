@@ -4,19 +4,26 @@ export class BinaryHeap<T> {
   constructor(private scoreFunction: (node: T) => number) {}
 
   sinkDown(idx: number) {
+    if (idx === 0) {
+      return;
+    }
+
+    const startIdx = idx;
     const node = this.content[idx];
     const nodeScore = this.scoreFunction(node);
     while (idx > 0) {
-      const parentN = ((idx + 1) >> 1) - 1;
-      const parent = this.content[parentN];
+      const parentIdx = (idx - 1) >>> 1;
+      const parent = this.content[parentIdx];
       if (nodeScore < this.scoreFunction(parent)) {
         this.content[idx] = parent;
-        idx = parentN; // TODO: Optimize
+        idx = parentIdx;
       } else {
         break;
       }
     }
-    this.content[idx] = node;
+    if (idx !== startIdx) {
+      this.content[idx] = node;
+    }
   }
 
   bubbleUp(idx: number) {
