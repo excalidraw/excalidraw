@@ -430,7 +430,7 @@ export const DEFAULT_UI_OPTIONS = {
   tools: {
     image: true,
   },
-} satisfies AppProps["UIOptions"];
+};
 
 export const DEFAULT_IMAGE_OPTIONS: AppProps["imageOptions"] = {
   maxWidthOrHeight: 1440,
