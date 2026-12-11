@@ -1,28 +1,99 @@
 import { type ParseSpreadsheetResult } from "./charts.types";
 
+export type DecimalSeparator = "." | ",";
+
+const NUMBER_REGEX =
+  /^([-+]?)[$\u20AC\u00A3\u00A5\u20A9]?([-+]?)([\d.,]+)[%]?$/;
+
 /**
  * @private exported for testing
+ *
+ * With the default "." decimal separator, commas are thousands separators
+ * ("1,234.5"). With ",", dots are thousands separators and the comma is the
+ * decimal mark, as in many European locales ("1.234,5").
  */
-export const tryParseNumber = (s: string): number | null => {
-  const match =
-    /^([-+]?)[$\u20AC\u00A3\u00A5\u20A9]?([-+]?)([\d.,]+)[%]?$/.exec(s);
+export const tryParseNumber = (
+  s: string,
+  decimalSeparator: DecimalSeparator = ".",
+): number | null => {
+  const match = NUMBER_REGEX.exec(s);
   if (!match) {
     return null;
   }
-  return parseFloat(`${(match[1] || match[2]) + match[3]}`.replace(/,/g, ""));
+  let digits = match[3];
+  if (decimalSeparator === ",") {
+    if ((digits.match(/,/g) || []).length > 1) {
+      return null;
+    }
+    digits = digits.replace(/\./g, "").replace(",", ".");
+  } else {
+    digits = digits.replace(/,/g, "");
+  }
+  return parseFloat(`${match[1] || match[2]}${digits}`);
 };
 
-const isNumericColumn = (lines: string[][], columnIndex: number) =>
-  lines.slice(1).every((line) => tryParseNumber(line[columnIndex]) !== null);
+/**
+ * Decide whether pasted cells use a comma as the decimal mark.
+ *
+ * Only true when at least one value can only be read that way ("0,6",
+ * "9,25", "1.234,5") and no value is clearly written with a decimal dot
+ * ("0.5", "1,234.5"). Ambiguous values such as "1,234" keep the default
+ * reading, so existing pastes parse exactly as before.
+ */
+export const usesDecimalComma = (cells: string[][]): boolean => {
+  let sawDecimalComma = false;
+  for (const row of cells) {
+    for (const cell of row) {
+      const match = NUMBER_REGEX.exec(cell);
+      if (!match) {
+        continue;
+      }
+      const digits = match[3];
+      const lastComma = digits.lastIndexOf(",");
+      const lastDot = digits.lastIndexOf(".");
+      if (lastComma === -1) {
+        // "0.5" (not a thousands group of 3 digits) is a decimal dot
+        if (lastDot !== -1 && digits.length - lastDot - 1 !== 3) {
+          return false;
+        }
+        continue;
+      }
+      if (lastDot > lastComma) {
+        // "1,234.5": comma for thousands, dot for decimals
+        return false;
+      }
+      if (lastDot !== -1 || digits.length - lastComma - 1 !== 3) {
+        sawDecimalComma = true;
+      }
+    }
+  }
+  return sawDecimalComma;
+};
+
+const isNumericColumn = (
+  lines: string[][],
+  columnIndex: number,
+  decimalSeparator: DecimalSeparator = ".",
+) =>
+  lines
+    .slice(1)
+    .every(
+      (line) => tryParseNumber(line[columnIndex], decimalSeparator) !== null,
+    );
 
 /**
  * @private exported for testing
  */
-export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
+export const tryParseCells = (
+  cells: string[][],
+  decimalSeparator: DecimalSeparator = ".",
+): ParseSpreadsheetResult => {
+  const parseNumber = (value: string) =>
+    tryParseNumber(value, decimalSeparator);
   const numCols = cells[0].length;
 
   if (numCols > 2) {
-    const hasHeader = cells[0].every((cell) => tryParseNumber(cell) === null);
+    const hasHeader = cells[0].every((cell) => parseNumber(cell) === null);
     const rows = hasHeader ? cells.slice(1) : cells;
 
     if (rows.length < 1) {
@@ -30,7 +101,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
     }
 
     const invalidNumericColumn = rows.some((row) =>
-      row.slice(1).some((value) => tryParseNumber(value) === null),
+      row.slice(1).some((value) => parseNumber(value) === null),
     );
     if (invalidNumericColumn) {
       return { ok: false, reason: "Value is not numeric" };
@@ -44,7 +115,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
       const labels = hasHeader ? cells[0].slice(1).map((h) => h.trim()) : null;
       const series = rows.map((row) => ({
         title: row[0]?.trim() || null,
-        values: row.slice(1).map((v) => tryParseNumber(v)!),
+        values: row.slice(1).map((v) => parseNumber(v)!),
       }));
       const title =
         series.length === 1
@@ -63,7 +134,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
       const fallbackTitle = `Series ${valueColumnIndex}`;
       return {
         title: hasHeader ? seriesTitle.trim() || fallbackTitle : fallbackTitle,
-        values: rows.map((row) => tryParseNumber(row[valueColumnIndex])!),
+        values: rows.map((row) => parseNumber(row[valueColumnIndex])!),
       };
     });
 
@@ -78,14 +149,14 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
   }
 
   if (numCols === 1) {
-    if (!isNumericColumn(cells, 0)) {
+    if (!isNumericColumn(cells, 0, decimalSeparator)) {
       return { ok: false, reason: "Value is not numeric" };
     }
 
-    const hasHeader = tryParseNumber(cells[0][0]) === null;
+    const hasHeader = parseNumber(cells[0][0]) === null;
     const title = hasHeader ? cells[0][0] : null;
     const values = (hasHeader ? cells.slice(1) : cells).map((line) =>
-      tryParseNumber(line[0]),
+      parseNumber(line[0]),
     );
 
     if (values.length < 2) {
@@ -102,16 +173,14 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
     };
   }
 
-  const hasHeader = tryParseNumber(cells[0][1]) === null;
+  const hasHeader = parseNumber(cells[0][1]) === null;
   const rows = hasHeader ? cells.slice(1) : cells;
 
   if (rows.length < 2) {
     return { ok: false, reason: "Less than 2 rows" };
   }
 
-  const invalidNumericColumn = rows.some(
-    (row) => tryParseNumber(row[1]) === null,
-  );
+  const invalidNumericColumn = rows.some((row) => parseNumber(row[1]) === null);
   if (invalidNumericColumn) {
     return { ok: false, reason: "Value is not numeric" };
   }
@@ -123,7 +192,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
     data: {
       title,
       labels: rows.map((row) => row[0]),
-      series: [{ title, values: rows.map((row) => tryParseNumber(row[1])!) }],
+      series: [{ title, values: rows.map((row) => parseNumber(row[1])!) }],
     },
   };
 };
@@ -199,5 +268,10 @@ export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
     };
   }
 
-  return tryParseCells(lines);
+  // Comma-separated data can't contain unquoted decimal commas, so only
+  // tab- or semicolon-separated pastes can use a comma as the decimal mark.
+  const decimalSeparator: DecimalSeparator =
+    best.delimiter !== "," && usesDecimalComma(lines) ? "," : ".";
+
+  return tryParseCells(lines, decimalSeparator);
 };
