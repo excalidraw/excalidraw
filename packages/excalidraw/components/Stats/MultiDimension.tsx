@@ -55,6 +55,23 @@ interface MultiDimensionProps {
 
 const STEP_SIZE = 10;
 
+/**
+ * Clamp and snap/round the target dimension while preserving the untargeted axis.
+ */
+const getNextDimensionSize = (
+  rawValue: number,
+  isTargetProperty: boolean,
+  shouldChangeByStepSize: boolean,
+) => {
+  let nextSize = Math.max(0, rawValue);
+  if (isTargetProperty) {
+    nextSize = shouldChangeByStepSize
+      ? getStepSizedValue(nextSize, STEP_SIZE)
+      : Math.round(nextSize);
+  }
+  return Math.max(MIN_WIDTH_OR_HEIGHT, nextSize);
+};
+
 const getResizedUpdates = (
   anchorX: number,
   anchorY: number,
@@ -218,13 +235,15 @@ const handleDimensionChange: DragInputCallbackType<
         const initialWidth = x2 - x1;
         const initialHeight = y2 - y1;
         const aspectRatio = initialWidth / initialHeight;
-        const nextWidth = Math.max(
-          MIN_WIDTH_OR_HEIGHT,
-          property === "width" ? Math.max(0, nextValue) : initialWidth,
+        const nextWidth = getNextDimensionSize(
+          property === "width" ? nextValue : initialWidth,
+          property === "width",
+          shouldChangeByStepSize,
         );
-        const nextHeight = Math.max(
-          MIN_WIDTH_OR_HEIGHT,
-          property === "height" ? Math.max(0, nextValue) : initialHeight,
+        const nextHeight = getNextDimensionSize(
+          property === "height" ? nextValue : initialHeight,
+          property === "height",
+          shouldChangeByStepSize,
         );
 
         resizeGroup(
@@ -250,30 +269,16 @@ const handleDimensionChange: DragInputCallbackType<
           origElement &&
           isPropertyEditable(latestElement, property)
         ) {
-          let nextWidth =
-            property === "width" ? Math.max(0, nextValue) : latestElement.width;
-          if (property === "width") {
-            if (shouldChangeByStepSize) {
-              nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
-            } else {
-              nextWidth = Math.round(nextWidth);
-            }
-          }
-
-          let nextHeight =
-            property === "height"
-              ? Math.max(0, nextValue)
-              : latestElement.height;
-          if (property === "height") {
-            if (shouldChangeByStepSize) {
-              nextHeight = getStepSizedValue(nextHeight, STEP_SIZE);
-            } else {
-              nextHeight = Math.round(nextHeight);
-            }
-          }
-
-          nextWidth = Math.max(MIN_WIDTH_OR_HEIGHT, nextWidth);
-          nextHeight = Math.max(MIN_WIDTH_OR_HEIGHT, nextHeight);
+          const nextWidth = getNextDimensionSize(
+            property === "width" ? nextValue : latestElement.width,
+            property === "width",
+            shouldChangeByStepSize,
+          );
+          const nextHeight = getNextDimensionSize(
+            property === "height" ? nextValue : latestElement.height,
+            property === "height",
+            shouldChangeByStepSize,
+          );
 
           resizeSingleElement(
             nextWidth,
@@ -334,26 +339,16 @@ const handleDimensionChange: DragInputCallbackType<
       const initialWidth = x2 - x1;
       const initialHeight = y2 - y1;
       const aspectRatio = initialWidth / initialHeight;
-      let nextWidth = Math.max(0, initialWidth + changeInWidth);
-      if (property === "width") {
-        if (shouldChangeByStepSize) {
-          nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
-        } else {
-          nextWidth = Math.round(nextWidth);
-        }
-      }
-
-      let nextHeight = Math.max(0, initialHeight + changeInHeight);
-      if (property === "height") {
-        if (shouldChangeByStepSize) {
-          nextHeight = getStepSizedValue(nextHeight, STEP_SIZE);
-        } else {
-          nextHeight = Math.round(nextHeight);
-        }
-      }
-
-      nextWidth = Math.max(MIN_WIDTH_OR_HEIGHT, nextWidth);
-      nextHeight = Math.max(MIN_WIDTH_OR_HEIGHT, nextHeight);
+      const nextWidth = getNextDimensionSize(
+        initialWidth + changeInWidth,
+        property === "width",
+        shouldChangeByStepSize,
+      );
+      const nextHeight = getNextDimensionSize(
+        initialHeight + changeInHeight,
+        property === "height",
+        shouldChangeByStepSize,
+      );
 
       resizeGroup(
         nextWidth,
@@ -377,26 +372,16 @@ const handleDimensionChange: DragInputCallbackType<
         origElement &&
         isPropertyEditable(latestElement, property)
       ) {
-        let nextWidth = Math.max(0, origElement.width + changeInWidth);
-        if (property === "width") {
-          if (shouldChangeByStepSize) {
-            nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
-          } else {
-            nextWidth = Math.round(nextWidth);
-          }
-        }
-
-        let nextHeight = Math.max(0, origElement.height + changeInHeight);
-        if (property === "height") {
-          if (shouldChangeByStepSize) {
-            nextHeight = getStepSizedValue(nextHeight, STEP_SIZE);
-          } else {
-            nextHeight = Math.round(nextHeight);
-          }
-        }
-
-        nextWidth = Math.max(MIN_WIDTH_OR_HEIGHT, nextWidth);
-        nextHeight = Math.max(MIN_WIDTH_OR_HEIGHT, nextHeight);
+        const nextWidth = getNextDimensionSize(
+          origElement.width + changeInWidth,
+          property === "width",
+          shouldChangeByStepSize,
+        );
+        const nextHeight = getNextDimensionSize(
+          origElement.height + changeInHeight,
+          property === "height",
+          shouldChangeByStepSize,
+        );
 
         resizeSingleElement(
           nextWidth,
