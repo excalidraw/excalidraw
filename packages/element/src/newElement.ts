@@ -708,6 +708,7 @@ export const newImageElement = (
     fileId?: ExcalidrawImageElement["fileId"];
     scale?: ExcalidrawImageElement["scale"];
     crop?: ExcalidrawImageElement["crop"];
+    altText?: ExcalidrawImageElement["altText"];
   } & ElementConstructorOpts,
 ): NonDeleted<ExcalidrawImageElement> => {
   return {
@@ -719,5 +720,6 @@ export const newImageElement = (
     fileId: opts.fileId ?? null,
     scale: opts.scale ?? [1, 1],
     crop: opts.crop ?? null,
+    ...(opts.altText?.trim() ? { altText: opts.altText } : {}),
   };
 };

@@ -176,6 +176,7 @@ export const getShapeActionPredicates = (
     // the two flags below.
     link: singleSelected || isSingleElementBoundContainer,
     linkSingleOnly: singleSelected,
+    altText: singleSelected && isImageElement(targetElements[0]),
     cropEditor:
       !appState.croppingElementId &&
       singleSelected &&
