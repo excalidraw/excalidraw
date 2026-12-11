@@ -790,6 +790,27 @@ describe("RemoteCursorTimeline with a button held", () => {
     expect(behind.length / hovering.length).toBeGreaterThan(0.8);
   });
 
+  it("stops asking for frames once a sender goes silent mid-drag", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    // the sender's connection drops mid-drag: no stop is marked
+    const updates = record(
+      (t) => ({ x: t * SPEED, button: t < 1000 ? "up" : "down" }),
+      2000,
+    ).filter(({ batch }) => batch.samples.at(-1)!.t < 100_000 + 1500);
+
+    let next = 0;
+    let moving = true;
+    for (let now = updates[0].arrival; now <= 2000; now += 1000 / 60) {
+      while (next < updates.length && updates[next].arrival <= now) {
+        timeline.push(updates[next++].batch, now);
+      }
+      ({ moving } = timeline.frame(now));
+    }
+
+    expect(next).toBe(updates.length);
+    expect(moving).toBe(false);
+  });
+
   it("keeps laser strokes smooth", () => {
     const timeline = new RemoteCursorTimeline("samples");
     const updates = record(

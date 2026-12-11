@@ -552,7 +552,11 @@ export class RemoteCursorTimeline {
         renderCursor: this.renderCursor,
         laserColor: this.laserColor,
       },
-      moving: playhead < restsAt || correcting,
+      // A held pointer is never played past the newest sample: it moves
+      // again only once an update comes, which asks for a frame itself. A
+      // sender that goes silent mid-drag (its connection dropped) would
+      // otherwise keep frames coming for a stop that never arrives.
+      moving: playhead < (this.live ? newest.t : restsAt) || correcting,
     };
   }
 
