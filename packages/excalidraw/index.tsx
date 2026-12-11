@@ -12,6 +12,8 @@ import {
   isShallowEqual,
 } from "@excalidraw/common";
 
+import type { Merge } from "@excalidraw/common/utility-types";
+
 import App from "./components/App";
 import {
   ExcalidrawAPIContext,
@@ -36,8 +38,6 @@ import "./css/styles.scss";
 import "./fonts/fonts.css";
 
 import { DEFAULT_IMAGE_OPTIONS, DEFAULT_UI_OPTIONS } from "./appState";
-
-import type { Merge } from "@excalidraw/common/utility-types";
 
 import type {
   AppProps,
