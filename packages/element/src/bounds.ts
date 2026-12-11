@@ -808,6 +808,19 @@ export const getArrowheadSize = (arrowhead: Arrowhead): number => {
   }
 };
 
+/**
+ * Stroke width up to which arrowheads keep their base size: the widest stroke
+ * the style panel offers ("extra bold"), so arrows drawn in the editor look
+ * the same. Arrowheads on thicker strokes (from files, libraries or the API)
+ * grow along with the stroke, otherwise the line swallows them.
+ */
+export const ARROWHEAD_BASE_STROKE_WIDTH = 4;
+
+/** @returns how much larger than their base size the arrowheads are drawn */
+export const getArrowheadScale = (
+  element: Pick<ExcalidrawLinearElement, "strokeWidth">,
+): number => Math.max(1, element.strokeWidth / ARROWHEAD_BASE_STROKE_WIDTH);
+
 const ARROW_ARROWHEAD_ANGLE = 20;
 // scaled down `arrow` arrowheads open up to this angle so that they don't
 // collapse into the line, reaching it at ARROW_ARROWHEAD_WIDEST_SIZE
@@ -1119,7 +1132,8 @@ export const getArrowheadPoints = (
   const nx = (x2 - x1) / distance;
   const ny = (y2 - y1) / distance;
 
-  const size = getArrowheadSize(arrowhead);
+  const scale = getArrowheadScale(element);
+  const size = getArrowheadSize(arrowhead) * scale;
 
   let length = 0;
 
@@ -1163,7 +1177,9 @@ export const getArrowheadPoints = (
     return [tx, ty, diameter];
   }
 
-  const angle = getArrowheadAngle(arrowhead, minSize);
+  // the angle depends on how far the arrowhead is scaled down from its base
+  // size, not on how much it grew with the stroke
+  const angle = getArrowheadAngle(arrowhead, minSize / scale);
 
   if (
     arrowhead === "cardinality_many" ||
