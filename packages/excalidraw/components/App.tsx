@@ -5125,6 +5125,7 @@ class App extends React.Component<AppProps, AppState> {
           this.focusContainer();
           return;
         } else if (
+          this.isDefaultUIEnabled() &&
           event.key === KEYS.TAB &&
           (this.ownerDocument.activeElement ===
             this.excalidrawContainerRef?.current ||
