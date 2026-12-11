@@ -440,6 +440,36 @@ describe("collaboration message formats", () => {
       ]);
     });
 
+    it("marks the pointer that made a change as going with it", async () => {
+      await joinRoom();
+      const move = (x: number) =>
+        window.collab.onPointerUpdate({
+          pointer: { x, y: 0, tool: "pointer" },
+          button: "down",
+          pointersMap: new Map(),
+        });
+      move(10);
+      // until it counts as resting there, and that was sent
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await settle();
+      mocks.emitted.length = 0;
+
+      // movement on its own, then movement that changes the scene
+      move(20);
+      move(30);
+      const sent = await change([rectangle("mine")]);
+
+      const withChange = sent.find(({ messages }) =>
+        messages.some(({ type }) => type === WS_SUBTYPES.UPDATE),
+      );
+      expect(withChange?.event).toBe(WS_EVENTS.SERVER_V2);
+      expect(
+        withChange?.messages
+          .filter(({ type }) => type === WS_SUBTYPES.MOUSE_LOCATION)
+          .map(({ payload }) => [payload.pointer.x, payload.withScene]),
+      ).toContainEqual([30, true]);
+    });
+
     it("sends a pointer alone as a message that may be dropped", async () => {
       await joinRoom();
       mocks.emitted.length = 0;
