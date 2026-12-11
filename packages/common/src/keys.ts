@@ -100,6 +100,28 @@ export const KeyCodeMap = new Map<ValueOf<typeof KEYS>, ValueOf<typeof CODES>>([
 export const isLatinChar = (key: string) => /^[a-z]$/.test(key.toLowerCase());
 
 /**
+ * On non-Latin layouts (Russian, Greek, Hebrew, …) a letter key types a
+ * non-Latin character, so letter shortcuts like R (rectangle) or Ctrl+G
+ * (group) never match `event.key`.
+ *
+ * Returns the Latin letter at the same key position (from `event.code`, e.g.
+ * "KeyR" → "r", or "R" with Shift), or `null` when the key already types a
+ * Latin letter (so AZERTY/QWERTZ keep using the printed letter) or isn't a
+ * letter key.
+ */
+export const getLatinKeyFromCode = (event: {
+  key: string;
+  code: string;
+  shiftKey: boolean;
+}): string | null => {
+  const match = /^Key([A-Z])$/.exec(event.code);
+  if (!match || isLatinChar(event.key) || !/^\p{L}$/u.test(event.key)) {
+    return null;
+  }
+  return event.shiftKey ? match[1] : match[1].toLowerCase();
+};
+
+/**
  * Used to match key events for any keyboard layout, especially on Windows and Linux,
  * where non-latin character with modified (CMD) is not substituted with latin-based alternative.
  *
