@@ -785,7 +785,6 @@ export const actionChangeSloppiness = register<ExcalidrawElement["roughness"]>({
     return {
       elements: changeProperty(elements, appState, (el) =>
         newElementWith(el, {
-          seed: randomInteger(),
           roughness: value,
         }),
       ),
