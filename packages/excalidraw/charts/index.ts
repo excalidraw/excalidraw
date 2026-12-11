@@ -21,6 +21,14 @@ export {
 } from "./charts.types";
 
 export { isSpreadsheetValidForChartType } from "./charts.helpers";
+export {
+  type ChartData,
+  getChartData,
+  getSelectedChart,
+  replaceChartElements,
+  chartTableToTSV,
+  tagChartElements,
+} from "./charts.editable";
 export { tryParseCells, tryParseNumber, tryParseSpreadsheet };
 
 export const renderSpreadsheet = (

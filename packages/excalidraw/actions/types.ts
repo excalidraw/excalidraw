@@ -146,7 +146,9 @@ export type ActionName =
   | "toggleWrap"
   | "toggleShapeSwitch"
   | "togglePolygon"
-  | "convertToPieSlice";
+  | "convertToPieSlice"
+  | "editChart"
+  | "copyChartData";
 
 export type PanelComponentProps = {
   elements: readonly ExcalidrawElement[];
