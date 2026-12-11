@@ -37,6 +37,8 @@ import "./fonts/fonts.css";
 
 import { DEFAULT_IMAGE_OPTIONS, DEFAULT_UI_OPTIONS } from "./appState";
 
+import type { Merge } from "@excalidraw/common/utility-types";
+
 import type {
   AppProps,
   AppState,
@@ -67,7 +69,12 @@ export const ExcalidrawAPIProvider = ({
   );
 };
 
-const ExcalidrawBase = (props: ExcalidrawProps) => {
+type ExcalidrawBaseProps = Merge<
+  ExcalidrawProps,
+  { UIOptions: AppProps["UIOptions"] }
+>;
+
+const ExcalidrawBase = (props: ExcalidrawBaseProps) => {
   const {
     onExport,
     className,
@@ -123,35 +130,8 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     viewportStatusFrame,
     currentUserControls,
     imageOptions,
+    UIOptions,
   } = props;
-
-  const canvasActions = props.UIOptions?.canvasActions;
-
-  // FIXME normalize/set defaults in parent component so that the memo resolver
-  // compares the same values
-  const UIOptions: AppProps["UIOptions"] = {
-    ...props.UIOptions,
-    canvasActions: {
-      ...DEFAULT_UI_OPTIONS.canvasActions,
-      ...canvasActions,
-    },
-    tools: {
-      image: props.UIOptions?.tools?.image ?? true,
-    },
-  };
-
-  if (canvasActions?.export) {
-    UIOptions.canvasActions.export.saveFileToDisk =
-      canvasActions.export?.saveFileToDisk ??
-      DEFAULT_UI_OPTIONS.canvasActions.export.saveFileToDisk;
-  }
-
-  if (
-    UIOptions.canvasActions.toggleTheme === null &&
-    (theme == null || onThemeChange)
-  ) {
-    UIOptions.canvasActions.toggleTheme = true;
-  }
 
   const normalizedImageOptions: AppProps["imageOptions"] = {
     maxFileSizeBytes:
@@ -293,7 +273,10 @@ const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
   ].every((control) => !!prevControls[control] === !!nextControls[control]);
 };
 
-const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
+const areEqual = (
+  prevProps: ExcalidrawBaseProps,
+  nextProps: ExcalidrawBaseProps,
+) => {
   // short-circuit early
   if (prevProps.children !== nextProps.children) {
     return false;
@@ -301,7 +284,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
 
   const {
     initialData: prevInitialData,
-    UIOptions: prevUIOptions = {},
+    UIOptions: prevUIOptions,
     imageOptions: prevImageOptions,
     interaction: prevInteraction,
     ui: prevUI,
@@ -310,7 +293,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   } = prevProps;
   const {
     initialData: nextInitialData,
-    UIOptions: nextUIOptions = {},
+    UIOptions: nextUIOptions,
     imageOptions: nextImageOptions,
     interaction: nextInteraction,
     ui: nextUI,
@@ -370,44 +353,15 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
     return false;
   }
 
-  // comparing UIOptions
-  const prevUIOptionsKeys = Object.keys(prevUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
-  const nextUIOptionsKeys = Object.keys(nextUIOptions) as (keyof Partial<
-    typeof DEFAULT_UI_OPTIONS
-  >)[];
-
-  if (prevUIOptionsKeys.length !== nextUIOptionsKeys.length) {
-    return false;
-  }
-
-  const isUIOptionsSame = prevUIOptionsKeys.every((key) => {
-    if (key === "getFormFactor") {
-      return true;
-    }
-    if (key === "canvasActions") {
-      const canvasOptionKeys = Object.keys(
-        prevUIOptions.canvasActions!,
-      ) as (keyof Partial<typeof DEFAULT_UI_OPTIONS.canvasActions>)[];
-      return canvasOptionKeys.every((key) => {
-        if (
-          key === "export" &&
-          prevUIOptions?.canvasActions?.export &&
-          nextUIOptions?.canvasActions?.export
-        ) {
-          return (
-            prevUIOptions.canvasActions.export.saveFileToDisk ===
-            nextUIOptions.canvasActions.export.saveFileToDisk
-          );
-        }
-        return (
-          prevUIOptions?.canvasActions?.[key] ===
-          nextUIOptions?.canvasActions?.[key]
-        );
-      });
-    }
-    return prevUIOptions[key] === nextUIOptions[key];
+  const isUIOptionsSame = isShallowEqual(prevUIOptions, nextUIOptions, {
+    // Hosts may define this callback inline.
+    getFormFactor: (prev, next) => !!prev === !!next,
+    tools: (prev, next) => prev?.image === next?.image,
+    canvasActions: (prev, next) =>
+      isShallowEqual(prev, next, {
+        export: (prev, next) =>
+          prev === next || (!!prev && !!next && isShallowEqual(prev, next)),
+      }),
   });
 
   const isImageOptionsSame =
@@ -423,7 +377,36 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
   return isUIOptionsSame && isImageOptionsSame && isShallowEqual(prev, next);
 };
 
-export const Excalidraw = React.memo(ExcalidrawBase, areEqual);
+const MemoizedExcalidraw = React.memo(ExcalidrawBase, areEqual);
+
+export const Excalidraw = (props: ExcalidrawProps) => {
+  const { UIOptions, theme, onThemeChange } = props;
+  const canvasActions = {
+    ...DEFAULT_UI_OPTIONS.canvasActions,
+    ...UIOptions?.canvasActions,
+  };
+  const exportOptions =
+    canvasActions.export ?? DEFAULT_UI_OPTIONS.canvasActions.export;
+  const normalizedUIOptions: AppProps["UIOptions"] = {
+    ...UIOptions,
+    canvasActions: {
+      ...canvasActions,
+      toggleTheme:
+        canvasActions.toggleTheme ?? (theme == null || !!onThemeChange),
+      export: exportOptions && {
+        ...exportOptions,
+        saveFileToDisk:
+          exportOptions.saveFileToDisk ??
+          DEFAULT_UI_OPTIONS.canvasActions.export.saveFileToDisk,
+      },
+    },
+    tools: {
+      image: UIOptions?.tools?.image ?? DEFAULT_UI_OPTIONS.tools.image,
+    },
+  };
+
+  return <MemoizedExcalidraw {...props} UIOptions={normalizedUIOptions} />;
+};
 Excalidraw.displayName = "Excalidraw";
 
 export {

@@ -417,7 +417,7 @@ export const resolveInputDevice = (
 ): Exclude<InputDevice, "auto"> =>
   inputDevice === "auto" ? "trackpad" : inputDevice;
 
-export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
+export const DEFAULT_UI_OPTIONS = {
   canvasActions: {
     changeViewBackgroundColor: true,
     clearCanvas: true,
@@ -430,7 +430,7 @@ export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
   tools: {
     image: true,
   },
-};
+} satisfies AppProps["UIOptions"];
 
 export const DEFAULT_IMAGE_OPTIONS: AppProps["imageOptions"] = {
   maxWidthOrHeight: 1440,

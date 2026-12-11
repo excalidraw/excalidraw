@@ -138,6 +138,31 @@ describe("<Excalidraw/>", () => {
   });
 
   describe("Test UIOptions prop", () => {
+    it("updates canvas actions when an override is added to an empty config", async () => {
+      await render(<Excalidraw UIOptions={{ canvasActions: {} }} />);
+      expect(h.app.props.UIOptions.canvasActions.clearCanvas).toBe(true);
+
+      GlobalTestState.renderResult.rerender(
+        <Excalidraw UIOptions={{ canvasActions: { clearCanvas: false } }} />,
+      );
+      expect(h.app.props.UIOptions.canvasActions.clearCanvas).toBe(false);
+    });
+
+    it("reuses the normalized options when explicit defaults are supplied", async () => {
+      await render(<Excalidraw />);
+      const initialUIOptions = h.app.props.UIOptions;
+
+      GlobalTestState.renderResult.rerender(
+        <Excalidraw
+          UIOptions={{
+            canvasActions: { clearCanvas: true, export: {} },
+            tools: { image: true },
+          }}
+        />,
+      );
+      expect(h.app.props.UIOptions).toBe(initialUIOptions);
+    });
+
     describe("Test canvasActions", () => {
       it('should render menu with default items when "UIOPtions" is "undefined"', async () => {
         const { container } = await render(
