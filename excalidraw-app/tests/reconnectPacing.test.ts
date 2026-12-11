@@ -89,6 +89,22 @@ describe("collab reconnect pacing", () => {
     expect(socket.connect).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["is hidden again", () => setHidden(true)],
+    ["goes offline", () => setOnline(false)],
+  ])("lets a tab wait that %s before its prompt attempt", (_, change) => {
+    hidden = true;
+    const socket = createSocket({ active: true, connected: false });
+    stop = pace(socket);
+
+    // shown for a moment
+    setHidden(false);
+    change();
+    vi.advanceTimersByTime(PROMPT_RECONNECT_JITTER);
+
+    expect(socket.connect).not.toHaveBeenCalled();
+  });
+
   it("reconnects a shown tab when its network comes back", () => {
     online = false;
     const socket = createSocket({ active: true, connected: false });

@@ -39,19 +39,19 @@ export const paceReconnects = (socket: Socket) => {
     socket.io.reconnectionDelayMax(max);
   };
 
+  // shown, online, and waiting: also when the attempt comes, as the tab may
+  // have been hidden again or gone offline meanwhile
+  const canReconnectNow = () =>
+    !document.hidden && navigator.onLine && isWaitingForReconnect();
+
   const reconnectPromptly = () => {
-    if (
-      document.hidden ||
-      !navigator.onLine ||
-      !isWaitingForReconnect() ||
-      reconnectTimeoutId
-    ) {
+    if (!canReconnectNow() || reconnectTimeoutId) {
       return;
     }
 
     reconnectTimeoutId = window.setTimeout(() => {
       reconnectTimeoutId = null;
-      if (isWaitingForReconnect()) {
+      if (canReconnectNow()) {
         // drops the scheduled attempt and connects now
         socket.disconnect();
         socket.connect();
