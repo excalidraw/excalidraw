@@ -10,6 +10,8 @@ import {
   type CollaboratorPointerSample,
   type RemotePointerPlaybackPoint,
 } from "../remoteCursors";
+import { glideDuration } from "../remoteAnimation";
+import { Glide } from "../remoteMoves";
 
 import type { Collaborator, SocketId } from "../types";
 
@@ -929,6 +931,93 @@ describe("RemoteCursorTimeline with a button held", () => {
     // behind the newest update, save for a late one it carries on through
     const behind = hovering.filter((f) => f.shown - f.x > 5);
     expect(behind.length / hovering.length).toBeGreaterThan(0.8);
+  });
+
+  it("glides along with what it drags, when that is shown gliding", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const updates = record(
+      (t) => ({ x: t * SPEED, button: t < 500 ? "up" : "down" }),
+      2000,
+    );
+    const DURATION = glideDuration(COLLAB_UPDATE_INTERVAL);
+    // what the pointer drags: each update puts it where the pointer is, and
+    // it is shown gliding there
+    const dragged = new Glide();
+    let draggedAt = 0;
+
+    const frames: { time: number; x: number; dragged: number }[] = [];
+    let next = 0;
+    for (let now = updates[0].arrival; now <= 2100; now += 1000 / 60) {
+      while (next < updates.length && updates[next].arrival <= now) {
+        const { batch, arrival } = updates[next++];
+        timeline.push(batch, arrival);
+        if (batch.button === "down") {
+          dragged.follow(batch.pointer.x - draggedAt, 0, arrival, DURATION);
+          timeline.glideHeld(DURATION);
+        }
+        draggedAt = batch.pointer.x;
+      }
+      const { cursor } = timeline.frame(now);
+      frames.push({
+        time: now,
+        x: cursor!.x,
+        dragged: draggedAt + dragged.offsetAt(now).x,
+      });
+    }
+
+    const dragging = frames.filter((f) => f.time > 800 && f.time < 2000);
+    expect(dragging.length).toBeGreaterThan(60);
+    const steps = dragging.slice(1).map((f, i) => f.x - dragging[i].x);
+    // it moves in nearly every frame instead of once an update, never back
+    expect(
+      steps.filter((step) => step > FRAME_DISTANCE * 0.25).length /
+        steps.length,
+    ).toBeGreaterThan(0.9);
+    for (const step of steps) {
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(FRAME_DISTANCE * 2.5);
+    }
+    // and stays on what it drags
+    for (const frame of dragging) {
+      expect(Math.abs(frame.x - frame.dragged)).toBeLessThan(0.5);
+    }
+  });
+
+  it("jumps to what it drags again on the next press", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const updates = record((t) => {
+      if (t >= 1000 && t < 1300) {
+        // released, resting
+        return t < 1050 ? { x: 1000 * SPEED, button: "up" } : null;
+      }
+      return {
+        x: Math.min(t, 1000) * SPEED + Math.max(0, t - 1300) * SPEED,
+        button: t < 1000 || t >= 1300 ? "down" : "up",
+      };
+    }, 2000);
+    let next = 0;
+    const steps: number[] = [];
+    let last: number | null = null;
+    for (let now = updates[0].arrival; now <= 2100; now += 1000 / 60) {
+      while (next < updates.length && updates[next].arrival <= now) {
+        const { batch, arrival } = updates[next++];
+        timeline.push(batch, arrival);
+        if (batch.button === "down" && arrival < 1000) {
+          // only the first drag moves something that glides
+          timeline.glideHeld(glideDuration(COLLAB_UPDATE_INTERVAL));
+        }
+      }
+      const { cursor } = timeline.frame(now);
+      if (now > 1600 && now < 2000 && last !== null) {
+        steps.push(cursor!.x - last);
+      }
+      last = cursor!.x;
+    }
+    // the second drag: shown as it arrives, an update at a time
+    expect(steps.length).toBeGreaterThan(20);
+    expect(
+      steps.filter((step) => step < 0.5).length / steps.length,
+    ).toBeGreaterThan(0.35);
   });
 
   it("stops asking for frames once a sender goes silent mid-drag", () => {

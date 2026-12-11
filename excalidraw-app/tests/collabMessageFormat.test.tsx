@@ -1558,6 +1558,37 @@ describe("collaboration message formats", () => {
   });
 
   describe("what the room sent", () => {
+    it.each(["whole element", "patch"])(
+      "animates a move received as a %s while applying it immediately",
+      async (format) => {
+        const compact = format === "patch";
+        await joinRoom({ protocol: compact ? 2 : 1 });
+        const element = rectangle("theirs");
+        const receiveUpdate = compact ? receive : receiveInFirstFormat;
+        await receiveUpdate(sceneUpdate([element]));
+        await waitFor(() => expect(h.elements[0]?.id).toBe(element.id));
+
+        const moved = newElementWith(element, { x: element.x + 40 });
+        const before = h.app.ownerWindow.performance.now();
+        if (compact) {
+          const sender = new SentElements();
+          sender.prepare([element], { patch: true });
+          const { patches } = sender.prepare([moved], { patch: true });
+          await receive(sceneUpdate([], patches));
+        } else {
+          await receiveInFirstFormat(sceneUpdate([moved]));
+        }
+        await act(() => window.collab.whenReceivedIsRead());
+
+        expect(h.elements[0].x).toBe(moved.x);
+        const shown = h.app.remoteMoves.show(
+          before,
+          h.app.scene.getNonDeletedElementsMap(),
+        );
+        expect(shown.offsets.get(element.id)).toEqual({ x: -40, y: 0 });
+      },
+    );
+
     it.each([
       ["second", 2, WS_EVENTS.SERVER_V2, receive],
       ["first", null, WS_EVENTS.SERVER, receiveInFirstFormat],

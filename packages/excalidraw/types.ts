@@ -1364,6 +1364,7 @@ export type AppClassProperties = {
 
   lastPointerMoveCoords: App["lastPointerMoveCoords"];
   remoteCursors: App["remoteCursors"];
+  remoteMoves: App["remoteMoves"];
   lastPointerMoveEvent: App["lastPointerMoveEvent"];
   bindModeHandler: App["bindModeHandler"];
 

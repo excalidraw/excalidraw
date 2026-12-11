@@ -1,0 +1,536 @@
+import {
+  isBoundToContainer,
+  isDrawnTheSame,
+  isFreeDrawElement,
+  isLinearElement,
+  isTextElement,
+} from "@excalidraw/element";
+import { clamp, normalizeRadians, pointFrom } from "@excalidraw/math";
+
+import type { LocalPoint, Radians } from "@excalidraw/math";
+import type {
+  ElementRenderOffsets,
+  ElementsMap,
+  ExcalidrawElement,
+} from "@excalidraw/element/types";
+
+import { COLLAB_UPDATE_INTERVAL } from "./pointerBatcher";
+import {
+  MAX_GLIDING_ELEMENTS,
+  MAX_PACED_UPDATE_GAP,
+  MAX_RESHAPING_ELEMENTS,
+  MAX_RESHAPING_VALUES,
+  MIN_PACED_UPDATE_GAP,
+  REMOTE_PACE_SMOOTHING,
+  glideDuration,
+} from "./remoteAnimation";
+
+/**
+ * As `Glide`, for any number of values that change together: how far from
+ * where each is it is shown, shrinking to nothing over the glide's duration.
+ */
+export class ValuesGlide {
+  private from: number[] = [];
+  private start = 0;
+  private duration = 0;
+
+  /**
+   * How far from where they are the values are shown at `now`, or `null`
+   * when they are shown where they are.
+   */
+  leftAt(now: number): number[] | null {
+    const left =
+      this.duration > 0
+        ? clamp(1 - (now - this.start) / this.duration, 0, 1)
+        : 0;
+    return left ? this.from.map((value) => value * left) : null;
+  }
+
+  /**
+   * The values changed by `deltas` at `now`: they stay shown as they were
+   * shown, and take `duration` to get to where they are.
+   */
+  follow(deltas: readonly number[], now: number, duration: number) {
+    // other values than it had: nothing of the glide it was on carries over
+    const shown = this.from.length === deltas.length ? this.leftAt(now) : null;
+    this.from = deltas.map((delta, i) => (shown ? shown[i] : 0) - delta);
+    this.start = now;
+    this.duration = duration;
+  }
+
+  /** Whether any value is still shown away from where it is. */
+  isMoving(now: number) {
+    return now - this.start < this.duration && this.hasLeftFrom(0);
+  }
+
+  /**
+   * Whether the glide it is on, or was on last, is one of the values from
+   * `index` on.
+   */
+  hasLeftFrom(index: number) {
+    for (let i = index; i < this.from.length; i++) {
+      if (this.from[i] !== 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  stop() {
+    this.from = [];
+    this.duration = 0;
+  }
+}
+
+/**
+ * Shows something that moved in a step as gliding to where it is now: how far
+ * from there it is shown, shrinking to nothing over the glide's duration.
+ *
+ * A step that comes while it still glides adds to what is left, so steps that
+ * keep coming at an even pace show as one move at a constant speed.
+ */
+export class Glide {
+  private values = new ValuesGlide();
+
+  /** How far from where it is the thing is shown at `now`. */
+  offsetAt(now: number) {
+    const left = this.values.leftAt(now);
+    return left ? { x: left[0], y: left[1] } : { x: 0, y: 0 };
+  }
+
+  /**
+   * The thing moved by `dx`, `dy` at `now`: it stays shown where it was
+   * shown, and takes `duration` to get to where it is.
+   */
+  follow(dx: number, dy: number, now: number, duration: number) {
+    this.values.follow([dx, dy], now, duration);
+  }
+
+  /** Whether the thing is still shown away from where it is. */
+  isMoving(now: number) {
+    return this.values.isMoving(now);
+  }
+
+  stop() {
+    this.values.stop();
+  }
+}
+
+/** How often the steps of one move arrive, and how long to glide for each. */
+export class UpdatePace {
+  private interval: number | null = null;
+  private last = -Infinity;
+
+  /** Notes a step that arrived at `now`, and returns how long to glide. */
+  next(now: number) {
+    const gap = now - this.last;
+    if (gap >= MIN_PACED_UPDATE_GAP) {
+      this.last = now;
+      if (gap <= MAX_PACED_UPDATE_GAP) {
+        this.interval =
+          this.interval === null
+            ? gap
+            : this.interval + (gap - this.interval) * REMOTE_PACE_SMOOTHING;
+      }
+    }
+    return glideDuration(this.interval ?? COLLAB_UPDATE_INTERVAL);
+  }
+}
+
+/**
+ * The time of the frame being drawn. The same for everything drawn in one
+ * frame, so that what glides together is shown together.
+ */
+export const frameTime = (ownerDocument: Document) => {
+  const time = ownerDocument.timeline?.currentTime;
+  return typeof time === "number"
+    ? time
+    : ownerDocument.defaultView?.performance.now() ?? 0;
+};
+
+// What of an element glides, as numbers: where it is, then its size and
+// angle, then a text's font size or the points of a line (when those change).
+const X = 0;
+const Y = 1;
+/** the values from here on are of the element's shape, not its place */
+const SHAPE = 2;
+const ANGLE = 4;
+const OWN = 5;
+
+const hasPoints = (
+  element: ExcalidrawElement,
+): element is Extract<ExcalidrawElement, { points: readonly LocalPoint[] }> =>
+  isLinearElement(element) || isFreeDrawElement(element);
+
+const valuesOf = (element: ExcalidrawElement) => {
+  const values = [
+    element.x,
+    element.y,
+    element.width,
+    element.height,
+    element.angle,
+  ];
+  if (isTextElement(element)) {
+    values.push(element.fontSize);
+  } else if (hasPoints(element)) {
+    for (const [x, y] of element.points) {
+      values.push(x, y);
+    }
+  }
+  return values;
+};
+
+/** `element` as it is shown `left` away from its values */
+const shownAway = <T extends ExcalidrawElement>(
+  element: T,
+  left: readonly number[],
+): T => {
+  const values = valuesOf(element);
+  for (let i = 0; i < values.length; i++) {
+    values[i] += left[i] ?? 0;
+  }
+  const shown: Record<string, unknown> = {
+    ...element,
+    x: values[X],
+    y: values[Y],
+    width: values[2],
+    height: values[3],
+    angle: normalizeRadians(values[ANGLE] as Radians),
+  };
+  if (isTextElement(element)) {
+    shown.fontSize = values[OWN];
+  } else if (hasPoints(element)) {
+    shown.points = element.points.map((_, i) =>
+      pointFrom<LocalPoint>(values[OWN + 2 * i], values[OWN + 2 * i + 1]),
+    );
+  }
+  return shown as T;
+};
+
+/** the shorter way around from one angle to another */
+const turn = (angle: number) => {
+  const full = 2 * Math.PI;
+  return ((((angle + Math.PI) % full) + full) % full) - Math.PI;
+};
+
+/**
+ * By how much the values of `before` changed for it to become `after`, or
+ * `null` when it changed in a way that doesn't glide: anything else about how
+ * it is drawn (its colors, its text, how many points it has).
+ */
+const stepBetween = (before: ExcalidrawElement, after: ExcalidrawElement) => {
+  if (before.isDeleted || after.isDeleted || before.type !== after.type) {
+    return null;
+  }
+  const deltas = [
+    after.x - before.x,
+    after.y - before.y,
+    after.width - before.width,
+    after.height - before.height,
+    turn(after.angle - before.angle),
+  ];
+  if (isTextElement(after) && isTextElement(before)) {
+    deltas.push(after.fontSize - before.fontSize);
+  } else if (hasPoints(after) && hasPoints(before)) {
+    const from = before.points;
+    const to = after.points;
+    if (from.length !== to.length) {
+      return null;
+    }
+    // points that didn't move stay out of it: most lines only move
+    if (to.some(([x, y], i) => x !== from[i][0] || y !== from[i][1])) {
+      if (OWN + to.length * 2 > MAX_RESHAPING_VALUES) {
+        return null;
+      }
+      for (let i = 0; i < to.length; i++) {
+        deltas.push(to[i][0] - from[i][0], to[i][1] - from[i][1]);
+      }
+    }
+  }
+  // `before` with the values of `after`: are they drawn the same then?
+  const probe: Record<string, unknown> = {
+    ...before,
+    width: after.width,
+    height: after.height,
+    angle: after.angle,
+  };
+  if (isTextElement(after)) {
+    probe.fontSize = after.fontSize;
+  } else if (hasPoints(after)) {
+    probe.points = after.points;
+  }
+  return isDrawnTheSame(probe as unknown as ExcalidrawElement, after)
+    ? deltas
+    : null;
+};
+
+const isStill = (deltas: readonly number[]) =>
+  deltas.every((delta) => delta === 0);
+const isMoveOnly = (deltas: readonly number[]) =>
+  deltas.every((delta, i) => i < SHAPE || delta === 0);
+
+export type ShownElements = {
+  /** how far from where they are the elements that only moved are shown */
+  offsets: ElementRenderOffsets;
+  /**
+   * what is drawn in place of the elements that are changing in size, angle
+   * or shape
+   */
+  elements: ReadonlyMap<ExcalidrawElement["id"], ExcalidrawElement>;
+};
+
+const NOTHING_SHOWN: ShownElements = {
+  offsets: new Map(),
+  elements: new Map(),
+};
+
+/**
+ * What a collaborator moves, resizes or rotates arrives in steps, some 20 to
+ * 30 a second. This shows the elements gliding from step to step instead of
+ * jumping: each is drawn away from where the newest step has it, and as it was
+ * shown before the step, and gets there as the next step is due.
+ *
+ * Only how elements are drawn changes. The scene has them as they are from
+ * the start, so everything that reads it (saving, syncing, hit tests) is
+ * unaffected.
+ */
+export class RemoteMoves {
+  private entries = new Map<
+    ExcalidrawElement["id"],
+    {
+      glide: ValuesGlide;
+      pace: UpdatePace;
+      movedAt: number;
+      /** the element as of its newest step: what it glides to */
+      target: ExcalidrawElement;
+      /**
+       * what was drawn in its place for a frame: every canvas that draws
+       * the frame gets the same one
+       */
+      shown: { now: number; element: ExcalidrawElement } | null;
+    }
+  >();
+  private listeners = new Set<() => void>();
+
+  /**
+   * Starts gliding the elements that changed in where they are, their size,
+   * angle or points, and nothing else, between what the scene has (`prev`)
+   * and what is about to replace it (`next`).
+   *
+   * @returns how long each of them glides for, by id, or `null` when none
+   * does
+   */
+  update(
+    prev: ElementsMap,
+    next: readonly ExcalidrawElement[],
+    now: number,
+  ): ReadonlyMap<ExcalidrawElement["id"], number> | null {
+    type Step = { element: ExcalidrawElement; deltas: number[] };
+    const moved = new Map<ExcalidrawElement["id"], Step>();
+    const reshaped: Step[] = [];
+    for (const element of next) {
+      const before = prev.get(element.id);
+      if (!before || before === element) {
+        continue;
+      }
+      const deltas = stepBetween(before, element);
+      if (!deltas) {
+        // changed in some other way: shown as it is
+        this.entries.delete(element.id);
+      } else if (isStill(deltas)) {
+        // another version that is drawn the same: it glides on as it was
+        this.retarget(element);
+      } else if (isMoveOnly(deltas)) {
+        moved.set(element.id, { element, deltas });
+      } else {
+        reshaped.push({ element, deltas });
+      }
+    }
+
+    const steps: Step[] = [];
+    for (const step of moved.values()) {
+      const { element } = step;
+      if (!isBoundToContainer(element)) {
+        steps.push(step);
+      } else if (moved.has(element.containerId)) {
+        // a label that moves with its container is drawn where that is
+        this.retarget(element);
+      } else {
+        // one that moves in it (as the container is resized) glides itself
+        reshaped.push(step);
+      }
+    }
+    if (steps.length > MAX_GLIDING_ELEMENTS) {
+      if (this.entries.size) {
+        this.entries.clear();
+        this.notify();
+      }
+      return null;
+    }
+    if (reshaped.length > MAX_RESHAPING_ELEMENTS) {
+      for (const { element } of reshaped) {
+        this.entries.delete(element.id);
+      }
+    } else {
+      steps.push(...reshaped);
+    }
+    if (!steps.length) {
+      return null;
+    }
+
+    const durations = new Map<ExcalidrawElement["id"], number>();
+    for (const { element, deltas } of steps) {
+      let entry = this.entries.get(element.id);
+      if (!entry) {
+        entry = {
+          glide: new ValuesGlide(),
+          pace: new UpdatePace(),
+          movedAt: now,
+          target: element,
+          shown: null,
+        };
+        this.entries.set(element.id, entry);
+      }
+      const duration = entry.pace.next(now);
+      entry.glide.follow(deltas, now, duration);
+      entry.movedAt = now;
+      entry.target = element;
+      entry.shown = null;
+      durations.set(element.id, duration);
+    }
+    this.notify();
+    return durations;
+  }
+
+  private retarget(element: ExcalidrawElement) {
+    const entry = this.entries.get(element.id);
+    if (entry) {
+      entry.target = element;
+      entry.shown = null;
+    }
+  }
+
+  /**
+   * How the gliding elements are shown at `now`, for a draw of `elements`.
+   *
+   * What is drawn can be from before the step an element glides for: the
+   * scene has the step at once, what React renders of it a moment later, and a
+   * frame can come in between. Either way the element is shown the same, on
+   * its way to how the step has it.
+   */
+  show(now: number, elements: ElementsMap): ShownElements {
+    let offsets: Map<ExcalidrawElement["id"], { x: number; y: number }> | null =
+      null;
+    let reshaped: Map<ExcalidrawElement["id"], ExcalidrawElement> | null = null;
+    for (const [id, entry] of this.entries) {
+      const { glide, target } = entry;
+      if (!glide.isMoving(now) && now - entry.movedAt > MAX_PACED_UPDATE_GAP) {
+        // the move is over, and so is what was known of its pace
+        this.entries.delete(id);
+        continue;
+      }
+      const element = elements.get(id);
+      // one that changed since the step is shown as it is
+      if (!element || element.version > target.version) {
+        continue;
+      }
+      const left = glide.leftAt(now);
+      // a label's own offset counts for nothing: it is drawn where its
+      // container is
+      if (glide.hasLeftFrom(SHAPE) || isBoundToContainer(target)) {
+        if (left) {
+          reshaped ??= new Map();
+          if (entry.shown?.now !== now) {
+            entry.shown = { now, element: shownAway(target, left) };
+          }
+          reshaped.set(id, entry.shown.element);
+        } else if (element !== target) {
+          reshaped ??= new Map();
+          reshaped.set(id, target);
+        }
+      } else {
+        const x = target.x + (left ? left[X] : 0) - element.x;
+        const y = target.y + (left ? left[Y] : 0) - element.y;
+        if (x !== 0 || y !== 0) {
+          offsets ??= new Map();
+          offsets.set(id, { x, y });
+        }
+      }
+    }
+    return offsets || reshaped
+      ? {
+          offsets: offsets ?? NOTHING_SHOWN.offsets,
+          elements: reshaped ?? NOTHING_SHOWN.elements,
+        }
+      : NOTHING_SHOWN;
+  }
+
+  /** Whether anything is still gliding at `now`. */
+  isMoving(now: number) {
+    for (const entry of this.entries.values()) {
+      if (entry.glide.isMoving(now)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Shows everything as it is. */
+  reset() {
+    if (this.entries.size) {
+      this.entries.clear();
+      this.notify();
+    }
+  }
+
+  /** Called whenever elements start gliding, to start drawing them. */
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify() {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}
+
+const shownMaps = new WeakMap<
+  ElementsMap,
+  { copy: ElementsMap; replaced: Set<ExcalidrawElement["id"]> }
+>();
+
+/**
+ * `elements` with those in `shown` in place of the ones they are drawn for.
+ *
+ * It is asked for in every frame of a glide: the copy is made once for each
+ * `elements` (which is replaced, never changed, when the scene changes) and
+ * only what glides is put in and taken out again.
+ */
+export const withShownElements = <T extends ElementsMap>(
+  elements: T,
+  shown: ShownElements["elements"],
+): T => {
+  let cached = shownMaps.get(elements);
+  if (!cached) {
+    cached = { copy: new Map(elements), replaced: new Set() };
+    shownMaps.set(elements, cached);
+  }
+  const { copy, replaced } = cached;
+  for (const id of replaced) {
+    if (!shown.has(id)) {
+      copy.set(id, elements.get(id)!);
+      replaced.delete(id);
+    }
+  }
+  for (const [id, element] of shown) {
+    if (elements.has(id)) {
+      copy.set(id, element);
+      replaced.add(id);
+    }
+  }
+  return copy as T;
+};

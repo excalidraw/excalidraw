@@ -139,6 +139,12 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       startRenderLoop(animationKey, rendererParams, app.ownerWindow);
     });
   }, [app, animationKey]);
+  // so do the outlines of elements that glide
+  useEffect(() => {
+    return app.remoteMoves.subscribe(() => {
+      startRenderLoop(animationKey, rendererParams, app.ownerWindow);
+    });
+  }, [app, animationKey]);
 
   useEffect(() => {
     if (!isComponentMounted.current) {
