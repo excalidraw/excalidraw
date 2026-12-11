@@ -34,6 +34,11 @@ const mocks = vi.hoisted(() => {
       emit: (...args: any[]) => {
         emitted.push(args);
       },
+      io: {
+        reconnectionDelay: () => {},
+        randomizationFactor: () => {},
+        reconnectionDelayMax: () => {},
+      },
       listensTo: (event: string) => handlers.has(event),
       /** resolves once every handler is done with the event */
       trigger: (event: string, ...args: unknown[]) =>

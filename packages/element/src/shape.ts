@@ -19,6 +19,7 @@ import {
   LINE_POLYGON_POINT_MERGE_DISTANCE,
   applyDarkModeFilter,
   DEFAULT_STROKE_STREAMLINE,
+  isDeepEqual,
 } from "@excalidraw/common";
 
 import { RoughGenerator } from "@excalidraw/sloppy";
@@ -49,6 +50,7 @@ import {
   isEmbeddableElement,
   isIframeElement,
   isIframeLikeElement,
+  isImageElement,
   isLinearElement,
 } from "./typeChecks";
 import { getCornerRadius, isPathALoop } from "./utils";
@@ -85,6 +87,60 @@ import type {
 } from "./types";
 import type { ElementsState } from "./types";
 
+/**
+ * What doesn't show in what's cached for an element: where it is, which
+ * revision it is, and the host's own data. Nothing draws from `customData`
+ * into the cache (a host that animates elements by it does so with render
+ * overrides, applied when the cache is drawn): a property that does has to be
+ * compared.
+ */
+const NOT_DRAWN_KEYS = new Set<string>([
+  "x",
+  "y",
+  "version",
+  "versionNonce",
+  "updated",
+  "index",
+  "customData",
+]);
+
+/**
+ * Points, bindings, group ids... of a replacement never share objects with
+ * what it replaces: compared by content. An element that went through JSON
+ * has no key for what isn't set.
+ */
+const SAME_DATA = { ignoreUndefined: true } as const;
+
+/**
+ * Whether two objects for the same element differ in nothing that shows in
+ * what's cached for them: shapes and bitmaps are relative to the element's
+ * own position.
+ */
+const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
+  const propsA = a as Record<string, unknown>;
+  const propsB = b as Record<string, unknown>;
+  for (const key of Object.keys(propsB)) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !isDeepEqual(propsA[key], propsB[key], SAME_DATA)
+    ) {
+      return false;
+    }
+  }
+  // a property only `a` has: an element that went through JSON has none for
+  // what isn't set
+  for (const key of Object.keys(propsA)) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !(key in propsB) &&
+      propsA[key] !== undefined
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export class ShapeCache {
   private static rg = new RoughGenerator();
   private static cache = new WeakMap<
@@ -112,6 +168,33 @@ export class ShapeCache {
   public static delete = (element: ExcalidrawElement) => {
     ShapeCache.cache.delete(element);
     elementWithCanvasCache.delete(element);
+  };
+
+  /**
+   * Hands what's cached for `from` over to `to`, another object for the same
+   * element, when both are drawn the same: `to` only is somewhere else, or
+   * another revision. An element replaced by a moved copy of itself (e.g. one
+   * a collaborator drags) then keeps its shape and its bitmap, instead of
+   * generating both again every time it moves.
+   */
+  public static inherit = (from: ExcalidrawElement, to: ExcalidrawElement) => {
+    const shape = ShapeCache.cache.get(from);
+    const withCanvas = elementWithCanvasCache.get(from);
+    if (from === to || (!shape && !withCanvas) || !isDrawnTheSame(from, to)) {
+      return;
+    }
+    if (shape && !ShapeCache.cache.has(to)) {
+      ShapeCache.cache.set(to, shape);
+    }
+    if (withCanvas && !elementWithCanvasCache.has(to)) {
+      // the bitmap is never drawn to again, so both can refer to it
+      elementWithCanvasCache.set(to, {
+        ...withCanvas,
+        element: to,
+        // the renderer goes by the crop object, and `to` has its own
+        imageCrop: isImageElement(to) ? to.crop : null,
+      });
+    }
   };
 
   public static destroy = () => {

@@ -33,6 +33,12 @@ const mocks = vi.hoisted(() => {
     emit: (...args: any[]) => {
       emitted.push(args);
     },
+    // the reconnect pacing sets these
+    io: {
+      reconnectionDelay: () => {},
+      randomizationFactor: () => {},
+      reconnectionDelayMax: () => {},
+    },
   };
   return {
     socket,
@@ -81,7 +87,7 @@ const joinRoom = async () => {
 };
 
 /** a pointer update from the other collaborator, encrypted as on the wire */
-const pointerMessage = async (x: number, t: number) => {
+const pointerMessage = async (x: number, t: number, withScene?: boolean) => {
   const { encryptedBuffer, iv } = await encryptData(
     ROOM.roomKey,
     JSON.stringify({
@@ -93,6 +99,7 @@ const pointerMessage = async (x: number, t: number) => {
         selectedElementIds: {},
         username: "Other",
         samples: [[t, x, 0]],
+        withScene,
       },
     }),
   );
@@ -178,6 +185,76 @@ describe("collaboration pointers", () => {
     ).toEqual([1, 2]);
   });
 
+  it("sends a pointer that goes with a scene change as a message that must arrive", async () => {
+    await joinRoom();
+    const { collab } = window;
+    const move = (x: number) =>
+      collab.onPointerUpdate({
+        pointer: { x, y: 0, tool: "pointer" },
+        button: "down",
+        pointersMap: new Map(),
+      });
+
+    move(10);
+    // until it counts as resting there, and that was sent
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    mocks.emitted.length = 0;
+
+    // movement on its own: the server may drop it when it's busy
+    move(20);
+    // and movement that changes the scene: the server drops a message that
+    // comes right behind another one, and this one comes with a scene update
+    move(30);
+    API.updateScene({
+      elements: [
+        API.createElement({ type: "rectangle", id: "dragged", x: 30 }),
+      ],
+    });
+
+    // the pointer, the scene update, and the pointer coming to rest
+    await waitFor(() => {
+      expect(
+        mocks.emitted.filter(([event]) => event === WS_EVENTS.SERVER),
+      ).toHaveLength(3);
+    });
+    const sent = await Promise.all(
+      mocks.emitted
+        .filter(([event]) =>
+          [WS_EVENTS.SERVER, WS_EVENTS.SERVER_VOLATILE].includes(event),
+        )
+        .map(async ([event, , encrypted, iv]) => ({
+          event,
+          ...JSON.parse(
+            new TextDecoder().decode(
+              await decryptData(iv, encrypted, ROOM.roomKey),
+            ),
+          ),
+        })),
+    );
+
+    const pointers = sent.filter(
+      ({ type }) => type === WS_SUBTYPES.MOUSE_LOCATION,
+    );
+    expect(
+      pointers.map(({ event, payload }) => [
+        payload.pointer.x,
+        event,
+        payload.withScene,
+      ]),
+    ).toEqual([
+      [20, WS_EVENTS.SERVER_VOLATILE, false],
+      // marked: receivers keep the cursor on what it drags
+      [30, WS_EVENTS.SERVER, true],
+      // where it stopped: nothing follows to make up for that
+      [30, WS_EVENTS.SERVER, false],
+    ]);
+    expect(
+      sent
+        .filter(({ type }) => type === WS_SUBTYPES.UPDATE)
+        .map(({ event }) => event),
+    ).toEqual([WS_EVENTS.SERVER]);
+  });
+
   it("applies pointer updates in the order they arrived", async () => {
     await joinRoom();
     const update = vi.spyOn(
@@ -186,7 +263,7 @@ describe("collaboration pointers", () => {
     );
 
     const first = await pointerMessage(1, 1000);
-    const second = await pointerMessage(2, 1001);
+    const second = await pointerMessage(2, 1001, true);
     slowDownNext("decrypt");
     await act(async () => {
       mocks.trigger("client-broadcast", ...first);
@@ -196,8 +273,15 @@ describe("collaboration pointers", () => {
     await waitFor(() => {
       expect(update).toHaveBeenCalledTimes(2);
     });
-    expect(update.mock.calls.map(([, { pointer }]) => pointer.x)).toEqual([
-      1, 2,
+    expect(
+      update.mock.calls.map(([, { pointer, withScene }]) => [
+        pointer.x,
+        withScene,
+      ]),
+    ).toEqual([
+      [1, undefined],
+      // what tells it the pointer went with a scene update goes along
+      [2, true],
     ]);
   });
 });

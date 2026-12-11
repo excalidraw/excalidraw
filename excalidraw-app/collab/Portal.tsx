@@ -15,6 +15,9 @@ import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
 import { isSyncableElement } from "../data/syncable";
 
+import { JoinAnswers } from "./joinAnswers";
+import { paceReconnects } from "./reconnectPacing";
+
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
 import type { TCollabClass } from "./Collab";
 import type { Socket } from "socket.io-client";
@@ -27,8 +30,11 @@ class Portal {
   roomId: string | null = null;
   roomKey: string | null = null;
   broadcastedElementVersions: Map<string, number> = new Map();
+  /** whose turn it is to send the scene to a user that joins */
+  joinAnswers = new JoinAnswers();
   /** the previous pointer update, once it's sent or failed to be */
   private pointerBroadcast: Promise<unknown> = Promise.resolve();
+  private stopPacingReconnects: (() => void) | null = null;
 
   constructor(collab: TCollabClass) {
     this.collab = collab;
@@ -41,21 +47,54 @@ class Portal {
 
     // Initialize socket listeners
     this.socket.on("init-room", () => {
-      if (this.socket) {
-        this.socket.emit("join-room", this.roomId);
-        trackEvent("share", "room joined");
+      if (!this.socket) {
+        return;
+      }
+      // the connection is the newest member of the room it joins
+      this.joinAnswers.reset();
+      const join = () => {
+        if (socket === this.socket) {
+          socket.emit("join-room", this.roomId);
+          trackEvent("share", "room joined");
+        }
+      };
+      if (this.isOpen() && socket.id) {
+        // The connection came back, and the scene is here already: told to
+        // the room before it hears of the join, so that nobody sends it.
+        this.broadcastJoinAnswered(socket.id)
+          .catch(() => {})
+          .then(join);
+      } else {
+        join();
       }
     });
-    this.socket.on("new-user", async (_socketId: string) => {
-      this.broadcastScene(
-        WS_SUBTYPES.INIT,
-        this.collab.getSceneElementsIncludingDeleted(),
-        /* syncAll */ true,
-      );
+    this.socket.on("new-user", (socketId?: string) => {
+      if (!socketId || !socket.id) {
+        // A server that doesn't say who joined. Every member sends the scene
+        // to the room: none can tell the others who it's for.
+        this.broadcastScene(
+          WS_SUBTYPES.INIT,
+          this.collab.getSceneElementsIncludingDeleted(),
+          /* syncAll */ true,
+        );
+        return;
+      }
+      // After what arrived before the news of the join: a user that has the
+      // scene says so just ahead of joining.
+      this.collab.whenReceivedIsRead().then(() => {
+        if (socket === this.socket && socket.id) {
+          this.joinAnswers.joined(socketId, socket.id, () =>
+            this.answerJoin(socketId, socket),
+          );
+        }
+      });
     });
     this.socket.on("room-user-change", (clients: SocketId[]) => {
+      this.joinAnswers.listed(clients);
       this.collab.setCollaborators(clients);
     });
+
+    this.stopPacingReconnects = paceReconnects(socket);
 
     return socket;
   }
@@ -64,6 +103,8 @@ class Portal {
     if (!this.socket) {
       return;
     }
+    this.stopPacingReconnects?.();
+    this.stopPacingReconnects = null;
     this.queueFileUpload.flush();
     this.socket.close();
     this.socket = null;
@@ -71,6 +112,7 @@ class Portal {
     this.roomKey = null;
     this.socketInitialized = false;
     this.broadcastedElementVersions = new Map();
+    this.joinAnswers.reset();
   }
 
   isOpen() {
@@ -152,6 +194,11 @@ class Portal {
     updateType: WS_SUBTYPES.INIT | WS_SUBTYPES.UPDATE,
     elements: readonly OrderedExcalidrawElement[],
     syncAll: boolean,
+    /**
+     * The socket to send to, instead of the room. A server puts every socket
+     * in a room of its own, named by the socket's id.
+     */
+    recipient?: string,
   ) => {
     if (updateType === WS_SUBTYPES.INIT && !syncAll) {
       throw new Error("syncAll must be true when sending SCENE.INIT");
@@ -179,16 +226,58 @@ class Portal {
       },
     };
 
-    for (const syncableElement of syncableElements) {
-      this.broadcastedElementVersions.set(
-        syncableElement.id,
-        syncableElement.version,
-      );
+    // what one member got says nothing about what the room has
+    if (!recipient) {
+      for (const syncableElement of syncableElements) {
+        this.broadcastedElementVersions.set(
+          syncableElement.id,
+          syncableElement.version,
+        );
+      }
     }
 
     this.queueFileUpload();
 
-    await this._broadcastSocketData(data as SocketUpdateData);
+    await this._broadcastSocketData(data as SocketUpdateData, false, recipient);
+  };
+
+  /**
+   * Sends the scene to a user that joined, when it's this member's turn (see
+   * `JoinAnswers`).
+   */
+  private answerJoin = async (
+    socketId: string,
+    /** the connection that heard of the join */
+    socket: Socket,
+  ) => {
+    // Told first. It's small, so it reaches the other members before their
+    // turn comes, also when the scene takes long to send.
+    await this.broadcastJoinAnswered(socketId).catch(() => {});
+    // the room may have been left meanwhile
+    if (socket !== this.socket) {
+      return;
+    }
+    await this.broadcastScene(
+      WS_SUBTYPES.INIT,
+      this.collab.getSceneElementsIncludingDeleted(),
+      /* syncAll */ true,
+      // Only the new user needs the scene. Sent to the room, it reaches
+      // every other member, who has to decrypt it to find out it isn't meant
+      // for them.
+      socketId,
+    );
+  };
+
+  /**
+   * Tells the room that a user who joined is sent the scene by this member,
+   * or is this member and has it already: nobody else sends it.
+   */
+  private broadcastJoinAnswered = (socketId: string) => {
+    const data: SocketUpdateDataSource["JOIN_ANSWERED"] = {
+      type: WS_SUBTYPES.JOIN_ANSWERED,
+      payload: { socketId: socketId as SocketId },
+    };
+    return this._broadcastSocketData(data as SocketUpdateData);
   };
 
   broadcastIdleChange = (userState: UserIdleState) => {
@@ -208,11 +297,20 @@ class Portal {
     }
   };
 
-  broadcastMouseLocation = (payload: {
-    pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
-    button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
-    samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
-  }) => {
+  broadcastMouseLocation = (
+    payload: {
+      pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
+      button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
+      samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
+      withScene?: boolean;
+    },
+    /**
+     * Whether the server may drop the update when it can't send it at once.
+     * It does that to one that comes right behind another message: an update
+     * that goes with a scene update has to be sent as one that must arrive.
+     */
+    volatile: boolean = true,
+  ) => {
     if (this.socket?.id) {
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
         type: WS_SUBTYPES.MOUSE_LOCATION,
@@ -226,6 +324,7 @@ class Portal {
             this.collab.excalidrawAPI.getAppState().selectedElementIds,
           username: this.collab.state.username,
           samples: payload.samples,
+          withScene: payload.withScene,
         },
       };
 
@@ -236,7 +335,7 @@ class Portal {
       const sent = this.pointerBroadcast.then(() =>
         this._broadcastSocketData(
           data as SocketUpdateData,
-          true, // volatile
+          volatile,
           undefined,
           // not the connection of a room joined while this one waited
           socket,

@@ -77,6 +77,8 @@ export type SocketUpdateDataSource = {
        * sender's clock in ms. Ends at `pointer`. Missing from older clients.
        */
       samples?: [t: number, x: number, y: number][];
+      /** sent along with a scene update the pointer made */
+      withScene?: boolean;
     };
   };
   USER_VISIBLE_SCENE_BOUNDS: {
@@ -93,6 +95,17 @@ export type SocketUpdateDataSource = {
       socketId: SocketId;
       userState: UserIdleState;
       username: string;
+    };
+  };
+  /**
+   * The user with `socketId` joined and is sent the scene by the sender, or
+   * is the sender and has the scene already: nobody else sends it. Older
+   * clients don't send it, and ignore it.
+   */
+  JOIN_ANSWERED: {
+    type: WS_SUBTYPES.JOIN_ANSWERED;
+    payload: {
+      socketId: SocketId;
     };
   };
 };

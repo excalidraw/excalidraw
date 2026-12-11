@@ -4,11 +4,50 @@ import type {
 } from "./remoteCursors";
 import type { CollaboratorPointer } from "./types";
 
-/** A pointer update that always carries the path it covers. */
+/**
+ * A pointer update that always carries the path it covers, and says whether
+ * it goes with a scene update.
+ */
 export type PointerBatch = Required<CollaboratorPointerUpdate>;
 
-/** How often a moving pointer is broadcast. */
-export const POINTER_FLUSH_INTERVAL = 50;
+/** How a batch may travel. */
+export type PointerBatchDelivery = {
+  /**
+   * Whether the batch may be dropped on the way when the connection is busy
+   * (socket.io's volatile messages, say), as a moving pointer's can be: the
+   * next batch makes up for it.
+   *
+   * False for a batch that has to arrive:
+   * - a button or tool change, and the pointer coming to rest: no batch
+   *   follows to make up for them
+   * - one the host flushed to go with a scene update. A server that drops
+   *   what it can't send at once drops what comes right behind another
+   *   message, which is nearly every pointer sent with a scene update.
+   */
+  volatile: boolean;
+};
+
+/**
+ * How often a collaborator's changes are sent, in ms: their moving pointer,
+ * and the scene changes they make while dragging or drawing. Both go at the
+ * same pace, so a cursor and what it moves arrive together. Hosts send their
+ * scene updates through `throttleCollabUpdate()`, and flush the
+ * `PointerBatcher` when they send one.
+ */
+export const COLLAB_UPDATE_INTERVAL = 33;
+/**
+ * An update is due this much short of the interval. What it carries changes
+ * once a frame, give or take (the pointer moves, a dragged shape follows),
+ * and two frames at 60 Hz are 33.3 ms: the change made then is sent at once.
+ * A timer set right on the interval would run just before that change, and
+ * send the update without it.
+ */
+const UPDATE_EARLY = 4;
+/**
+ * How long past the interval an update waits for a change to leave with,
+ * before it's sent as it is: half a frame.
+ */
+const UPDATE_LATE = 8;
 /**
  * No pointer move for this long means the pointer stopped. Telling
  * receivers right away lets them stop the cursor instead of predicting
@@ -33,7 +72,7 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Records the local pointer at full resolution and hands it over in batches,
- * so a moving pointer costs ~20 messages per second while receivers can still
+ * so a moving pointer costs ~30 messages per second while receivers can still
  * replay its exact path.
  *
  * Feed it from `onPointerUpdate`, send each batch to the collaborators, and
@@ -55,6 +94,15 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  *   hasn't moved
  * - when the pointer stops, its last position is sent again with a fresh
  *   timestamp, so receivers know it's resting there
+ * - `flush()` sends what's pending at once: call it when sending a scene
+ *   update, so the pointer that made the change arrives with it. While scene
+ *   updates keep coming, batches wait for them instead of leaving on their
+ *   own. What it sends is marked `withScene`: receivers then show a held
+ *   cursor as soon as it arrives, so it stays on what it moves. Send the
+ *   mark along. Without it, they play the cursor back smoothly behind
+ * - `send` is also told whether a batch may be dropped on the way
+ *   (`volatile`): plain movement may, the batches above that carry more than
+ *   that have to arrive
  *
  * Call `stop()` when the tab gets hidden and `reset()` when leaving the room.
  */
@@ -69,6 +117,8 @@ export class PointerBatcher {
     tool: string;
   } | null = null;
   private lastFlushTime = -Infinity;
+  /** when the host last called `flush()` */
+  private lastHostFlushTime = -Infinity;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   /** when `stopTimer` is meant to run */
@@ -76,12 +126,15 @@ export class PointerBatcher {
   private stopped = true;
 
   /**
-   * @param send called with each batch to broadcast
+   * @param send called with each batch to broadcast, and how it may travel
    * @param now clock the samples are stamped with, in ms. It only has to be
    * monotonic: receivers never compare it to their own clock directly.
    */
   constructor(
-    private readonly send: (batch: PointerBatch) => void,
+    private readonly send: (
+      batch: PointerBatch,
+      delivery: PointerBatchDelivery,
+    ) => void,
     private readonly now: () => number = () => performance.now(),
   ) {}
 
@@ -103,7 +156,7 @@ export class PointerBatcher {
 
     if (stateChanged && this.samples.length) {
       // samples in one batch share a button, tool and look
-      this.flush();
+      this.sendMovement();
     }
 
     const last = this.samples[this.samples.length - 1] ?? this.lastSent?.sample;
@@ -137,18 +190,48 @@ export class PointerBatcher {
       this.samples.push({ t, x, y });
     }
 
-    if (stateChanged || now - this.lastFlushTime >= POINTER_FLUSH_INTERVAL) {
-      this.flush();
+    // A batch ends on the sample closest to the interval, and leaves with it.
+    // Not while the host keeps flushing though: the scene change this sample
+    // makes isn't ready yet, and the batch waits to leave with it.
+    const sinceFlush = now - this.lastFlushTime;
+    const hostPaced =
+      now - this.lastHostFlushTime < COLLAB_UPDATE_INTERVAL + UPDATE_LATE;
+    if (stateChanged) {
+      // nothing follows to say the button or tool changed, if this is lost
+      this.sendBatch({ volatile: false });
+    } else if (
+      !hostPaced &&
+      sinceFlush >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY
+    ) {
+      this.sendMovement();
     } else if (this.timer === null) {
+      // in case nothing ends it: the pointer slowed down or stopped, or the
+      // host sent its last update
       this.timer = setTimeout(
-        this.flush,
-        POINTER_FLUSH_INTERVAL - (now - this.lastFlushTime),
+        this.sendMovement,
+        Math.max(0, COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceFlush),
       );
     }
   }
 
-  /** Sends what was recorded since the last batch, if anything. */
+  /**
+   * Sends what was recorded since the last batch, if anything. For the host
+   * to call when it sends a scene update: the pointer that made the change
+   * then arrives with it.
+   */
   flush = () => {
+    this.lastHostFlushTime = Math.round(this.now());
+    // has to arrive like the scene update does, or the cursor isn't on what
+    // it moves
+    this.sendBatch({ volatile: false }, true);
+  };
+
+  /** Sends a batch of plain movement: the next one makes up for it if lost. */
+  private sendMovement = () => {
+    this.sendBatch({ volatile: true });
+  };
+
+  private sendBatch(delivery: PointerBatchDelivery, withScene = false) {
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -159,17 +242,21 @@ export class PointerBatcher {
     }
 
     const last = samples[samples.length - 1];
-    this.send({
-      pointer: { ...pointer, x: last.x, y: last.y },
-      button: this.button,
-      samples,
-    });
+    this.send(
+      {
+        pointer: { ...pointer, x: last.x, y: last.y },
+        button: this.button,
+        samples,
+        withScene,
+      },
+      delivery,
+    );
 
     this.lastSent = { sample: last, button: this.button, tool: pointer.tool };
     this.samples = [];
     this.pointer = null;
     this.lastFlushTime = Math.round(this.now());
-  };
+  }
 
   /**
    * Sends everything now and marks the pointer as stopped, for when timers
@@ -179,8 +266,9 @@ export class PointerBatcher {
   stop() {
     this.clearStopTimer();
     this.markStopped();
-    // nothing to mark (already stopped): still send what's pending
-    this.flush();
+    // nothing to mark (already stopped): still send what's pending. Nothing
+    // may follow for a while.
+    this.sendBatch({ volatile: false });
   }
 
   private clearStopTimer() {
@@ -220,7 +308,8 @@ export class PointerBatcher {
       x: last.x,
       y: last.y,
     });
-    this.flush();
+    // where the cursor rests: nothing follows to put it there
+    this.sendBatch({ volatile: false });
   }
 
   /** Drops what wasn't sent yet and forgets the pointer, without sending. */
@@ -236,5 +325,61 @@ export class PointerBatcher {
     this.pointer = null;
     this.lastSent = null;
     this.lastFlushTime = -Infinity;
+    this.lastHostFlushTime = -Infinity;
   }
 }
+
+/**
+ * Throttles `send` to the pace collab updates go at: it runs with the newest
+ * arguments, once per `COLLAB_UPDATE_INTERVAL`. For what a host sends itself,
+ * scene updates above all.
+ *
+ * Unlike a plain throttle, a call coming around the interval sends at once.
+ * While dragging or drawing the scene changes once a frame, and the change
+ * made as the interval ends leaves with the update, not with the next one.
+ *
+ * `flush()` sends what's waiting right away, `cancel()` drops it.
+ */
+export const throttleCollabUpdate = <Args extends unknown[]>(
+  send: (...args: Args) => void,
+  now: () => number = () => performance.now(),
+) => {
+  let lastSendTime = -Infinity;
+  let pending: Args | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const flush = () => {
+    clearTimer();
+    if (pending) {
+      const args = pending;
+      pending = null;
+      lastSendTime = now();
+      send(...args);
+    }
+  };
+  const throttled = (...args: Args) => {
+    pending = args;
+    const sinceSend = now() - lastSendTime;
+    if (sinceSend >= COLLAB_UPDATE_INTERVAL - UPDATE_EARLY) {
+      flush();
+    } else if (timer === null) {
+      // in case no call comes to send it
+      timer = setTimeout(
+        flush,
+        COLLAB_UPDATE_INTERVAL + UPDATE_LATE - sinceSend,
+      );
+    }
+  };
+  throttled.flush = flush;
+  throttled.cancel = () => {
+    clearTimer();
+    pending = null;
+  };
+  return throttled;
+};

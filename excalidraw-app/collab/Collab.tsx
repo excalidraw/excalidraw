@@ -5,6 +5,7 @@ import {
   restoreElements,
   zoomToFitBounds,
   reconcileElements,
+  throttleCollabUpdate,
 } from "@excalidraw/excalidraw";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { APP_NAME, cloneJSON, EVENT, toBrandedType } from "@excalidraw/common";
@@ -307,6 +308,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     // new instance, which joins the room again).
     this.mounted = false;
     window.clearTimeout(this.socketInitializationTimer!);
+    // a change waiting for its turn still goes to the room it was made in
+    this.queueSceneUpdate.flush();
     this.pointerBatcher.reset();
     this.queueBroadcastAllElements.cancel();
     this.loadImageFiles.cancel();
@@ -322,6 +325,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private onUnload = () => {
+    this.queueSceneUpdate.flush();
     this.destroySocketClient({ isUnload: true });
   };
 
@@ -393,6 +397,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   stopCollaboration = (keepRemoteState = true) => {
+    // a change waiting for its turn still goes to the room it was made in
+    this.queueSceneUpdate.flush();
     this.pointerBatcher.reset();
     this.queueBroadcastAllElements.cancel();
     this.queueSaveToFirebase.cancel();
@@ -524,6 +530,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.decryptQueue = decrypted;
     return decrypted;
   };
+
+  /**
+   * Resolves once the messages that arrived until now are read. What a
+   * server tells itself, as that someone joined, isn't decrypted and would
+   * otherwise be handled before a message that came ahead of it.
+   */
+  whenReceivedIsRead = (): Promise<void> => this.decryptQueue.then(() => {});
 
   private fallbackInitializationHandler: null | (() => any) = null;
 
@@ -696,8 +709,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             );
             break;
           case WS_SUBTYPES.MOUSE_LOCATION: {
-            const { pointer, button, username, selectedElementIds, samples } =
-              decryptedData.payload;
+            const {
+              pointer,
+              button,
+              username,
+              selectedElementIds,
+              samples,
+              withScene,
+            } = decryptedData.payload;
 
             const socketId: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["socketId"] =
               decryptedData.payload.socketId ||
@@ -726,6 +745,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
               pointer,
               button,
               samples: samples?.map(([t, x, y]) => ({ t, x, y })),
+              withScene,
             });
 
             break;
@@ -778,6 +798,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
                 userState,
                 username,
               });
+            }
+            break;
+          }
+
+          case WS_SUBTYPES.JOIN_ANSWERED: {
+            const socketId = decryptedData.payload?.socketId;
+            if (typeof socketId === "string") {
+              this.portal.joinAnswers.answered(socketId);
             }
             break;
           }
@@ -1082,14 +1110,18 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private pointerBatcher = new PointerBatcher(
-    ({ pointer, button, samples }) => {
+    ({ pointer, button, samples, withScene }, { volatile }) => {
       if (this.portal.socket) {
-        this.portal.broadcastMouseLocation({
-          pointer,
-          button,
-          // sent as `[t, x, y]` to keep the messages small
-          samples: samples.map(({ t, x, y }) => [t, x, y]),
-        });
+        this.portal.broadcastMouseLocation(
+          {
+            pointer,
+            button,
+            // sent as `[t, x, y]` to keep the messages small
+            samples: samples.map(({ t, x, y }) => [t, x, y]),
+            withScene,
+          },
+          volatile,
+        );
       }
     },
   );
@@ -1124,11 +1156,26 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       getSceneVersion(elements) >
       this.getLastBroadcastedOrReceivedSceneVersion()
     ) {
-      this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
+      // only the send waits for its turn, the version it covers is recorded
+      // now. It sends the newest elements, and only the ones changed since
+      // they were last sent: nothing changed in between is lost.
+      this.queueSceneUpdate(elements);
       this.lastBroadcastedOrReceivedSceneVersion = getSceneVersion(elements);
       this.queueBroadcastAllElements();
     }
   };
+
+  /**
+   * Scene changes go out at the pace pointer batches do, together with the
+   * pointer that made them: collaborators get a cursor and what it drags or
+   * draws at the same time.
+   */
+  private queueSceneUpdate = throttleCollabUpdate(
+    (elements: readonly OrderedExcalidrawElement[]) => {
+      this.pointerBatcher.flush();
+      this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
+    },
+  );
 
   syncElements = (elements: readonly OrderedExcalidrawElement[]) => {
     this.broadcastElements(elements);
