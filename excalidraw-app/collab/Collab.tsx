@@ -699,7 +699,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
     // All socket listeners are moving to Portal
     const socket = this.portal.socket;
-    const handleMessage = (decryptedData: ValueOf<SocketUpdateDataSource>) => {
+    const handleMessage = (
+      decryptedData: ValueOf<SocketUpdateDataSource>,
+      /** the message came in a frame of the second format with a scene update */
+      withSceneUpdate = false,
+    ) => {
       switch (decryptedData.type) {
         case WS_SUBTYPES.INVALID_RESPONSE:
           return;
@@ -778,7 +782,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             pointer,
             button,
             samples: samples?.map(([t, x, y]) => ({ t, x, y })),
-            withScene,
+            // marked in the first format, told by the frame in the second
+            withScene: withSceneUpdate || withScene,
           });
 
           break;
@@ -881,13 +886,18 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         message,
         this.portal.roomKey,
       );
+      // A frame holds what its sender sent from one task: a pointer update
+      // in it with a scene update is the pointer that made that change.
+      const withSceneUpdate = messages.some(
+        ({ type }) => type === WS_SUBTYPES.UPDATE,
+      );
 
       for (const decryptedData of messages) {
         // left while decrypting, or by what an earlier message did
         if (this.portal.socket !== socket) {
           return;
         }
-        handleMessage(decryptedData);
+        handleMessage(decryptedData, withSceneUpdate);
       }
     });
 

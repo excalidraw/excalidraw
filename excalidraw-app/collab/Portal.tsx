@@ -574,7 +574,6 @@ class Portal {
         button: payload.button || "up",
         username: this.collab.state.username,
         samples: payload.samples,
-        withScene: payload.withScene,
       };
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
         type: WS_SUBTYPES.MOUSE_LOCATION,
@@ -583,6 +582,12 @@ class Portal {
           // older clients overwrite these with whatever we send (even
           // `undefined`), so they ride along on every update
           selectedElementIds,
+          // The second format has no need: a pointer update in the frame of
+          // a scene update went with it. This serves rooms on a server that
+          // only relays the first format.
+          // TODO remove once the collab servers relay the second format
+          // (and from where `Collab` reads it)
+          withScene: payload.withScene,
         },
       };
 
@@ -592,8 +597,12 @@ class Portal {
         // and then in case that update was lost: the others keep the one
         // they were told.
         const tellSelection = this.toldSelection.shouldTell(selectedElementIds);
-        const compactData: SocketUpdateDataSource["MOUSE_LOCATION"] =
-          tellSelection ? data : { type: data.type, payload: withoutSelection };
+        const compactData: SocketUpdateDataSource["MOUSE_LOCATION"] = {
+          type: data.type,
+          payload: tellSelection
+            ? { ...withoutSelection, selectedElementIds }
+            : withoutSelection,
+        };
         sentCompact = this.sendCompact(
           compactData as SocketUpdateData,
           volatile,

@@ -440,36 +440,6 @@ describe("collaboration message formats", () => {
       ]);
     });
 
-    it("marks the pointer that made a change as going with it", async () => {
-      await joinRoom();
-      const move = (x: number) =>
-        window.collab.onPointerUpdate({
-          pointer: { x, y: 0, tool: "pointer" },
-          button: "down",
-          pointersMap: new Map(),
-        });
-      move(10);
-      // until it counts as resting there, and that was sent
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      await settle();
-      mocks.emitted.length = 0;
-
-      // movement on its own, then movement that changes the scene
-      move(20);
-      move(30);
-      const sent = await change([rectangle("mine")]);
-
-      const withChange = sent.find(({ messages }) =>
-        messages.some(({ type }) => type === WS_SUBTYPES.UPDATE),
-      );
-      expect(withChange?.event).toBe(WS_EVENTS.SERVER_V2);
-      expect(
-        withChange?.messages
-          .filter(({ type }) => type === WS_SUBTYPES.MOUSE_LOCATION)
-          .map(({ payload }) => [payload.pointer.x, payload.withScene]),
-      ).toContainEqual([30, true]);
-    });
-
     it("sends a pointer alone as a message that may be dropped", async () => {
       await joinRoom();
       mocks.emitted.length = 0;
@@ -590,6 +560,48 @@ describe("collaboration message formats", () => {
   });
 
   describe("sending to a room where someone only reads the first format", () => {
+    it("marks the pointer that made a change in the first format only", async () => {
+      // someone reads only the first format: every message goes in both
+      await joinRoom({ legacy: [OTHER] });
+      const move = (x: number) =>
+        window.collab.onPointerUpdate({
+          pointer: { x, y: 0, tool: "pointer" },
+          button: "down",
+          pointersMap: new Map(),
+        });
+      move(10);
+      // until it counts as resting there, and that was sent
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await settle();
+      mocks.emitted.length = 0;
+
+      // movement on its own, then movement that changes the scene
+      move(20);
+      move(30);
+      const sent = await change([rectangle("mine")]);
+
+      const pointersIn = (events: string[]) =>
+        sent
+          .filter(({ event }) => events.includes(event))
+          .flatMap(({ messages }) => messages)
+          .filter(({ type }) => type === WS_SUBTYPES.MOUSE_LOCATION)
+          .map(({ payload }) => [payload.pointer.x, payload.withScene]);
+      expect(
+        pointersIn([WS_EVENTS.SERVER, WS_EVENTS.SERVER_VOLATILE]),
+      ).toContainEqual([30, true]);
+      // the frame it leaves in with the scene update says so
+      const frame = sent.find(
+        ({ event, messages }) =>
+          event === WS_EVENTS.SERVER_V2 &&
+          messages.some(({ type }) => type === WS_SUBTYPES.UPDATE),
+      );
+      expect(
+        frame?.messages
+          .filter(({ type }) => type === WS_SUBTYPES.MOUSE_LOCATION)
+          .map(({ payload }) => [payload.pointer.x, "withScene" in payload]),
+      ).toContainEqual([30, false]);
+    });
+
     it("sends every change in both", async () => {
       await joinRoom({ legacy: [OTHER] });
       mocks.emitted.length = 0;
@@ -1029,6 +1041,30 @@ describe("collaboration message formats", () => {
   });
 
   describe("receiving the second format", () => {
+    it("tells the editor a pointer update went with the scene update of its frame", async () => {
+      await joinRoom();
+      const update = vi.spyOn(
+        window.collab.excalidrawAPI,
+        "updateCollaboratorPointer",
+      );
+
+      await receive(pointerUpdate(5), sceneUpdate([rectangle("theirs")]));
+      await receive(pointerUpdate(10));
+
+      await waitFor(() => {
+        expect(update).toHaveBeenCalledTimes(2);
+      });
+      expect(
+        update.mock.calls.map(([, { pointer, withScene }]) => [
+          pointer.x,
+          withScene,
+        ]),
+      ).toEqual([
+        [5, true],
+        [10, undefined],
+      ]);
+    });
+
     it("applies what changed in an element to the one here", async () => {
       await joinRoom();
       const sender = new SentElements();
