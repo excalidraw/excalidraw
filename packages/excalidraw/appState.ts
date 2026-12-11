@@ -417,7 +417,7 @@ export const resolveInputDevice = (
 ): Exclude<InputDevice, "auto"> =>
   inputDevice === "auto" ? "trackpad" : inputDevice;
 
-export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
+export const DEFAULT_UI_OPTIONS = {
   canvasActions: {
     changeViewBackgroundColor: true,
     clearCanvas: true,
