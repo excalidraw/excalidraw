@@ -25,7 +25,7 @@ import { CloseIcon } from "../icons";
 
 import Angle from "./Angle";
 import Arc from "./Arc";
-import CanvasGrid from "./CanvasGrid";
+import { CanvasGridNumber, CanvasGridStyle } from "./CanvasGrid";
 import Collapsible from "./Collapsible";
 import Dimension from "./Dimension";
 import FontSize from "./FontSize";
@@ -231,8 +231,25 @@ export const StatsInner = memo(
               {gridModeEnabled && (
                 <>
                   <StatsRow heading>Canvas</StatsRow>
+                  <StatsRow style={{ gridTemplateColumns: "5rem 1fr" }}>
+                    <div className="exc-stats__grid-label">
+                      {t("stats.gridStyle")}
+                    </div>
+                    <CanvasGridStyle
+                      appState={appState}
+                      setAppState={setAppState}
+                    />
+                  </StatsRow>
                   <StatsRow>
-                    <CanvasGrid
+                    <CanvasGridNumber
+                      property="gridSize"
+                      scene={scene}
+                      appState={appState}
+                      setAppState={setAppState}
+                    />
+                  </StatsRow>
+                  <StatsRow>
+                    <CanvasGridNumber
                       property="gridStep"
                       scene={scene}
                       appState={appState}
@@ -463,7 +480,9 @@ export const StatsInner = memo(
       prev.selectedElements === next.selectedElements &&
       prev.appState.stats.panels === next.appState.stats.panels &&
       prev.gridModeEnabled === next.gridModeEnabled &&
+      prev.appState.gridSize === next.appState.gridSize &&
       prev.appState.gridStep === next.appState.gridStep &&
+      prev.appState.gridStyle === next.appState.gridStyle &&
       prev.appState.croppingElementId === next.appState.croppingElementId
     );
   },

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { THEME } from "@excalidraw/common";
+import { GRID_STYLE, THEME } from "@excalidraw/common";
 
 import type { Theme } from "@excalidraw/element/types";
 
@@ -11,6 +11,7 @@ import {
   actionShortcuts,
   actionToggleArrowBinding,
   actionToggleGridMode,
+  actionToggleGridSnapMode,
   actionToggleMidpointSnapping,
   actionToggleObjectsSnapMode,
   actionToggleSearchMenu,
@@ -20,6 +21,11 @@ import {
   actionToggleTheme,
   actionToggleZenMode,
 } from "../../actions";
+import {
+  GRID_STYLE_ACTIONS,
+  GRID_STYLE_ICONS,
+  GRID_STYLE_LABELS,
+} from "../../actions/actionChangeGridStyle";
 import { actionToggleViewMode } from "../../actions/actionToggleViewMode";
 import { resolveInputDevice } from "../../appState";
 
@@ -330,6 +336,70 @@ export const ChangeCanvasBackground = () => {
 };
 ChangeCanvasBackground.displayName = "ChangeCanvasBackground";
 
+/**
+ * The grid style (lines, dots, ruled, isometric), as tiles like the canvas
+ * background's. Dimmed while the grid is hidden: the style is kept, and
+ * applies once the grid is shown.
+ */
+export const ChangeGridStyle = () => {
+  const { t } = useI18n();
+  const app = useApp();
+  const appState = useUIAppState();
+  const actionManager = useExcalidrawActionManager();
+
+  const gridShown = app.props.gridModeEnabled ?? appState.gridModeEnabled;
+
+  return (
+    <div style={{ marginTop: "0.75rem" }}>
+      <div
+        data-testid="grid-style-label"
+        style={{
+          fontSize: "0.875rem",
+          marginBottom: "0.25rem",
+          marginLeft: "0.5rem",
+        }}
+      >
+        {t("labels.gridStyle")}
+      </div>
+      <div
+        role="radiogroup"
+        aria-label={t("labels.gridStyle")}
+        className="grid-style-picker"
+        data-testid="grid-style-picker"
+      >
+        {Object.values(GRID_STYLE).map((gridStyle) => {
+          const action = GRID_STYLE_ACTIONS[gridStyle];
+          const label = t(GRID_STYLE_LABELS[gridStyle]);
+          const checked = appState.gridStyle === gridStyle;
+          return (
+            <button
+              key={gridStyle}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              aria-label={label}
+              title={`${label} — ${getShortcutFromShortcutName(action.name)}`}
+              disabled={!gridShown}
+              className={clsx("color-picker__button has-outline", {
+                active: checked,
+              })}
+              style={{ "--swatch-color": "var(--island-bg-color)" }}
+              data-testid={`grid-style-${gridStyle}`}
+              onClick={() => actionManager.executeAction(action, "ui")}
+            >
+              <div className="color-picker__button-outline" />
+              <span className="grid-style-picker__icon" aria-hidden="true">
+                {GRID_STYLE_ICONS[gridStyle]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+ChangeGridStyle.displayName = "ChangeGridStyle";
+
 export const Export = () => {
   const { t } = useI18n();
   const setAppState = useExcalidrawSetAppState();
@@ -577,6 +647,28 @@ export const PreferencesToggleGridModeItem = () => {
   );
 };
 
+export const PreferencesToggleGridSnapModeItem = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const appState = useUIAppState();
+  const app = useApp();
+
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.gridSnapEnabled}
+      shortcut={getShortcutFromShortcutName("gridSnapMode")}
+      // the grid is hidden: snapping to it is kept for when it's shown
+      disabled={actionToggleGridSnapMode.disabled!(app)}
+      onSelect={(event) => {
+        actionManager.executeAction(actionToggleGridSnapMode);
+        event.preventDefault();
+      }}
+    >
+      {t("labels.gridSnapMode")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 export const PreferencesToggleZenModeItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -674,6 +766,7 @@ export const Preferences = ({
             <PreferencesInputDeviceItem />
             <PreferencesToggleToolLockItem />
             <PreferencesToggleSnapModeItem />
+            <PreferencesToggleGridSnapModeItem />
             <PreferencesToggleGridModeItem />
             <PreferencesToggleZenModeItem />
             <PreferencesToggleViewModeItem />
@@ -698,6 +791,7 @@ Preferences.ToggleArrowBinding = PreferencesToggleArrowBindingItem;
 Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;
 Preferences.ToggleShowHints = PreferencesToggleShowHintsItem;
 Preferences.ToggleGridMode = PreferencesToggleGridModeItem;
+Preferences.ToggleGridSnapMode = PreferencesToggleGridSnapModeItem;
 Preferences.ToggleZenMode = PreferencesToggleZenModeItem;
 Preferences.ToggleViewMode = PreferencesToggleViewModeItem;
 Preferences.ToggleMinimap = PreferencesToggleMinimapItem;

@@ -51,6 +51,73 @@
     }
   }
 
+  // the current grid style: just its icon, flush right where the values end
+  &__grid-style {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 1.5rem;
+    height: 1.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    color: var(--text-primary-color);
+    cursor: pointer;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+
+    &:hover {
+      background: var(--button-hover-bg);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-highlight-color);
+    }
+  }
+
+  // the canvas grid rows share one label column, flush left as the rows
+  // above, and are as high as those
+  &__grid-label,
+  &__grid-number .drag-input-label {
+    width: 5rem;
+    min-width: 5rem;
+    padding: 0;
+    box-sizing: border-box;
+    justify-content: flex-start;
+  }
+
+  &__grid-label,
+  &__grid-number .drag-input-label,
+  &__grid-number .drag-input {
+    height: 1.25rem;
+  }
+
+  // the values on the right, as the other rows'
+  &__grid-number .drag-input {
+    text-align: right;
+    padding-right: 0;
+  }
+
+  // and set as the other rows' text: same font, size, spacing and colour
+  &__grid-number .drag-input-label,
+  &__grid-number .drag-input {
+    font: inherit;
+    letter-spacing: normal;
+    color: var(--text-primary-color);
+  }
+
+  &__grid-label {
+    display: flex;
+    align-items: center;
+    text-align: left;
+  }
+
   &__row--heading {
     text-align: center;
     font-weight: bold;

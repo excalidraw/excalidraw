@@ -26,13 +26,14 @@ import {
   invariant,
   isShallowEqual,
   getFeatureFlag,
+  toSquareSnapGrid,
 } from "@excalidraw/common";
 
 import type { Radians } from "@excalidraw/math";
 
 import type { Bounds } from "@excalidraw/common";
 
-import type { NullableGridSize, Zoom } from "@excalidraw/common";
+import type { NullableSnapGrid, Zoom } from "@excalidraw/common";
 
 import { getCurvePathOps } from "./geometricShapes";
 
@@ -49,6 +50,7 @@ import {
   calculateFixedPointForNonElbowArrowBinding,
   getBindingStrategyForDraggingBindingElementEndpoints,
   isBindingEnabled,
+  isGridSnappingEnabled,
   updateBoundPoint,
 } from "./binding";
 import { getElbowDragEnclosingIds } from "./collision";
@@ -146,7 +148,9 @@ export type LinearElementEditorHost = {
     ElementsState,
     | "bindMode"
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "newElement"
@@ -156,7 +160,7 @@ export type LinearElementEditorHost = {
   >;
   scene: Scene;
   renderEnvironment: RenderEnvironment;
-  getEffectiveGridSize(): NullableGridSize;
+  getEffectiveSnapGrid(): NullableSnapGrid;
   arrowText: {
     isBoundTextGrabbable(
       element: NonDeletedExcalidrawElement,
@@ -380,7 +384,7 @@ export class LinearElementEditor {
         elementsMap,
         pivotPoint,
         pointFrom(scenePointerX, scenePointerY),
-        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveSnapGrid(),
         customLineAngle,
       );
       const target = pointFrom<LocalPoint>(
@@ -396,7 +400,7 @@ export class LinearElementEditor {
         elementsMap,
         scenePointerX - linearElementEditor.pointerOffset.x,
         scenePointerY - linearElementEditor.pointerOffset.y,
-        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveSnapGrid(),
       );
       deltaX = newDraggingPointPosition[0] - point[0];
       deltaY = newDraggingPointPosition[1] - point[1];
@@ -433,7 +437,7 @@ export class LinearElementEditor {
         isMidpointSnappingEnabled:
           app.state.isMidpointSnappingEnabled &&
           !angleLocked &&
-          !app.state.gridModeEnabled,
+          !isGridSnappingEnabled(app.state),
         ...inside,
       },
     );
@@ -496,7 +500,7 @@ export class LinearElementEditor {
                 app.state.zoom,
                 app.state.isMidpointSnappingEnabled &&
                   !angleLocked &&
-                  !app.state.gridModeEnabled,
+                  !isGridSnappingEnabled(app.state),
               )
             : linearElementEditor.initialState.altFocusPoint,
       },
@@ -587,7 +591,7 @@ export class LinearElementEditor {
         elementsMap,
         pivotPoint,
         pointFrom(scenePointerX, scenePointerY),
-        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveSnapGrid(),
         customLineAngle,
       );
       const target = pointFrom<LocalPoint>(
@@ -602,7 +606,7 @@ export class LinearElementEditor {
         elementsMap,
         scenePointerX - linearElementEditor.pointerOffset.x,
         scenePointerY - linearElementEditor.pointerOffset.y,
-        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveSnapGrid(),
       );
       deltaX = newDraggingPointPosition[0] - draggingPoint[0];
       deltaY = newDraggingPointPosition[1] - draggingPoint[1];
@@ -640,7 +644,7 @@ export class LinearElementEditor {
         isMidpointSnappingEnabled:
           app.state.isMidpointSnappingEnabled &&
           !angleLocked &&
-          !app.state.gridModeEnabled,
+          !isGridSnappingEnabled(app.state),
         ...inside,
       },
     );
@@ -750,7 +754,7 @@ export class LinearElementEditor {
                 app.state.zoom,
                 app.state.isMidpointSnappingEnabled &&
                   !angleLocked &&
-                  !app.state.gridModeEnabled,
+                  !isGridSnappingEnabled(app.state),
               )
             : linearElementEditor.initialState.altFocusPoint,
       },
@@ -1157,7 +1161,7 @@ export class LinearElementEditor {
               elementsMap,
               scenePointer.x,
               scenePointer.y,
-              event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+              event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveSnapGrid(),
             ),
           ],
         });
@@ -1368,7 +1372,7 @@ export class LinearElementEditor {
         elementsMap,
         anchor,
         pointFrom(scenePointerX, scenePointerY),
-        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : app.getEffectiveSnapGrid(),
       );
 
       newPoint = pointFrom(width + anchor[0], height + anchor[1]);
@@ -1380,7 +1384,7 @@ export class LinearElementEditor {
         scenePointerY - appState.selectedLinearElement.pointerOffset.y,
         event[KEYS.CTRL_OR_CMD] || isElbowArrow(element)
           ? null
-          : app.getEffectiveGridSize(),
+          : app.getEffectiveSnapGrid(),
       );
     }
 
@@ -1535,9 +1539,14 @@ export class LinearElementEditor {
     elementsMap: ElementsMap,
     scenePointerX: number,
     scenePointerY: number,
-    gridSize: NullableGridSize,
+    grid: NullableSnapGrid,
   ): LocalPoint {
-    const pointerOnGrid = getGridPoint(scenePointerX, scenePointerY, gridSize);
+    const pointerOnGrid = getGridPoint(
+      scenePointerX,
+      scenePointerY,
+      // elbow arrows stay on the square grid, whatever the grid style
+      isElbowArrow(element) ? toSquareSnapGrid(grid) : grid,
+    );
     const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
     const cx = (x1 + x2) / 2;
     const cy = (y1 + y2) / 2;
@@ -1885,7 +1894,7 @@ export class LinearElementEditor {
       elementsMap,
       pointerCoords.x,
       pointerCoords.y,
-      snapToGrid && !isElbowArrow(element) ? app.getEffectiveGridSize() : null,
+      snapToGrid && !isElbowArrow(element) ? app.getEffectiveSnapGrid() : null,
     );
     const points = [
       ...element.points.slice(0, segmentMidpoint.index!),
@@ -1979,7 +1988,7 @@ export class LinearElementEditor {
     elementsMap: ElementsMap,
     referencePoint: LocalPoint,
     scenePointer: GlobalPoint,
-    gridSize: NullableGridSize,
+    grid: NullableSnapGrid,
     customLineAngle?: number,
   ) {
     const referencePointCoords = LinearElementEditor.getPointGlobalCoordinates(
@@ -1995,11 +2004,7 @@ export class LinearElementEditor {
       ];
     }
 
-    const [gridX, gridY] = getGridPoint(
-      scenePointer[0],
-      scenePointer[1],
-      gridSize,
-    );
+    const [gridX, gridY] = getGridPoint(scenePointer[0], scenePointer[1], grid);
 
     const { width, height } = getLockedLinearCursorAlignSize(
       referencePointCoords[0],
@@ -2534,7 +2539,7 @@ const pointDraggingUpdates = (
       newArrow: !!app.state.newElement,
       angleLocked,
       altKey,
-      gridSize: app.getEffectiveGridSize(),
+      gridSize: app.getEffectiveSnapGrid(),
     },
   );
 

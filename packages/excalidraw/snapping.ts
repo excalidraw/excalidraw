@@ -156,8 +156,13 @@ export class SnapCache {
 
 // -----------------------------------------------------------------------------
 
+/** whether the grid is shown */
 export const isGridModeEnabled = (app: AppClassProperties): boolean =>
   app.props.gridModeEnabled ?? app.state.gridModeEnabled;
+
+/** whether the grid snaps: shown, and its snapping on */
+export const isGridSnapEnabled = (app: AppClassProperties): boolean =>
+  isGridModeEnabled(app) && app.state.gridSnapEnabled;
 
 export const isSnappingEnabled = ({
   event,
@@ -180,7 +185,7 @@ export const isSnappingEnabled = ({
       ((app.state.objectsSnapModeEnabled && !event[KEYS.CTRL_OR_CMD]) ||
         (!app.state.objectsSnapModeEnabled &&
           event[KEYS.CTRL_OR_CMD] &&
-          !isGridModeEnabled(app)))
+          !isGridSnapEnabled(app)))
     );
   }
 

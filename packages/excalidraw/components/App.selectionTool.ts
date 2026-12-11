@@ -445,7 +445,7 @@ export class AppSelectionTool {
     const [x, y] = getGridPoint(
       pointerCoords.x - pointerDownState.resize.offset.x,
       pointerCoords.y - pointerDownState.resize.offset.y,
-      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid(),
     );
 
     const croppingElement = this.app.scene
@@ -475,7 +475,7 @@ export class AppSelectionTool {
         const [gridX, gridY] = getGridPoint(
           pointerCoords.x,
           pointerCoords.y,
-          event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+          event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid(),
         );
 
         const dragOffset = {
@@ -622,7 +622,7 @@ export class AppSelectionTool {
     let [resizeX, resizeY] = getGridPoint(
       pointerCoords.x - pointerDownState.resize.offset.x,
       pointerCoords.y - pointerDownState.resize.offset.y,
-      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid(),
     );
 
     const frameElementsOffsetsMap = new Map<
@@ -653,7 +653,7 @@ export class AppSelectionTool {
       const [gridX, gridY] = getGridPoint(
         pointerCoords.x,
         pointerCoords.y,
-        event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid(),
       );
 
       const dragOffset = {
@@ -996,7 +996,7 @@ export class AppSelectionTool {
             dragOffset,
             this.app.scene,
             snapOffset,
-            event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+            event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid(),
             this.app.renderEnvironment,
           );
         }

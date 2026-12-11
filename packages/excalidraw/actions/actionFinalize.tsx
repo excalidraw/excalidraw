@@ -108,7 +108,7 @@ export const actionFinalize = register<FormData>({
         const angleLocked = shouldRotateWithDiscreteAngle(event);
         const effectiveGridSize = event[KEYS.CTRL_OR_CMD]
           ? null
-          : app.getEffectiveGridSize();
+          : app.getEffectiveSnapGrid();
 
         const draggedPoints: PointsPositionUpdates =
           selectedPointsIndices.reduce((map, index) => {
@@ -138,7 +138,7 @@ export const actionFinalize = register<FormData>({
             newArrow,
             altKey: event.altKey,
             angleLocked,
-            gridSize: app.getEffectiveGridSize(),
+            gridSize: app.getEffectiveSnapGrid(),
           },
         );
       } else if (isLineElement(element)) {

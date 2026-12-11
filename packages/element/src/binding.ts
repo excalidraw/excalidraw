@@ -2,7 +2,9 @@ import {
   arrayToMap,
   getFeatureFlag,
   getGridPoint,
+  getSnapGrid,
   invariant,
+  toSquareSnapGrid,
   isTransparent,
 } from "@excalidraw/common";
 
@@ -29,7 +31,7 @@ import type { LineSegment, LocalPoint, Radians } from "@excalidraw/math";
 import type { MapEntry, Mutable } from "@excalidraw/common/utility-types";
 import type { Bounds } from "@excalidraw/common";
 
-import type { NullableGridSize } from "@excalidraw/common";
+import type { NullableSnapGrid } from "@excalidraw/common";
 
 import {
   getAllHoveredElementAtPoint,
@@ -128,6 +130,14 @@ export type BindingStrategy =
  *
  * IMPORTANT: currently must be > 0 (this also applies to the computed gap)
  */
+/**
+ * whether the grid snaps: it must be shown (`gridModeEnabled`) and its
+ * snapping on (`gridSnapEnabled`)
+ */
+export const isGridSnappingEnabled = (
+  appState: Pick<ElementsState, "gridModeEnabled" | "gridSnapEnabled">,
+) => appState.gridModeEnabled && appState.gridSnapEnabled;
+
 export const BASE_BINDING_GAP = 5;
 export const BASE_ARROW_MIN_LENGTH = 10;
 export const FOCUS_POINT_SIZE = 10 / 1.5;
@@ -174,7 +184,9 @@ export const bindOrUnbindBindingElement = (
     ElementsState,
     | "bindMode"
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "selectedLinearElement"
@@ -185,7 +197,7 @@ export const bindOrUnbindBindingElement = (
     altKey?: boolean;
     angleLocked?: boolean;
     initialBinding?: boolean;
-    gridSize?: NullableGridSize;
+    gridSize?: NullableSnapGrid;
   },
 ) => {
   const { start, end } = getBindingStrategyForDraggingBindingElementEndpoints(
@@ -205,7 +217,7 @@ export const bindOrUnbindBindingElement = (
   const isMidpointSnappingEnabled =
     appState.isMidpointSnappingEnabled &&
     !opts?.angleLocked &&
-    !appState.gridModeEnabled;
+    !isGridSnappingEnabled(appState);
 
   bindOrUnbindBindingElementEdge(
     arrow,
@@ -700,7 +712,9 @@ export const getBindingStrategyForDraggingBindingElementEndpoints = (
     ElementsState,
     | "bindMode"
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "selectedLinearElement"
@@ -712,7 +726,7 @@ export const getBindingStrategyForDraggingBindingElementEndpoints = (
     altKey?: boolean;
     finalize?: boolean;
     initialBinding?: boolean;
-    gridSize?: NullableGridSize;
+    gridSize?: NullableSnapGrid;
   },
 ): { start: BindingStrategy; end: BindingStrategy } => {
   if (getFeatureFlag("COMPLEX_BINDINGS")) {
@@ -748,7 +762,9 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   appState: Pick<
     ElementsState,
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "selectedLinearElement"
@@ -760,7 +776,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     altKey?: boolean;
     finalize?: boolean;
     initialBinding?: boolean;
-    gridSize?: NullableGridSize;
+    gridSize?: NullableSnapGrid;
   },
 ): { start: BindingStrategy; end: BindingStrategy } => {
   const startIdx = 0;
@@ -829,7 +845,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     elementsMap,
   );
   const hit = getHoveredElementForBinding(
-    opts?.angleLocked || appState.gridModeEnabled
+    opts?.angleLocked || isGridSnappingEnabled(appState)
       ? pointFrom<GlobalPoint>(scenePointerX, scenePointerY)
       : globalPoint,
     elements,
@@ -890,7 +906,10 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
               getGridPoint(
                 appState.selectedLinearElement!.initialState.origin![0],
                 appState.selectedLinearElement!.initialState.origin![1],
-                opts.gridSize as NullableGridSize,
+                // the new arrow's origin, snapped as it was on creation
+                isElbowArrow(arrow)
+                  ? toSquareSnapGrid(opts.gridSize ?? null)
+                  : opts.gridSize ?? null,
               ),
             )!
           : otherBindableElement
@@ -965,12 +984,12 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
               arrow,
               opts?.angleLocked
                 ? globalPoint
-                : appState.gridModeEnabled
+                : isGridSnappingEnabled(appState)
                 ? snapBoundPointToGrid(
                     pointFrom<GlobalPoint>(scenePointerX, scenePointerY),
                     hit,
                     elementsMap,
-                    appState.gridSize as NullableGridSize,
+                    getSnapGrid(appState.gridSize, appState.gridStyle),
                     arrow,
                     LinearElementEditor.getPointAtIndexGlobalCoordinates(
                       arrow,
@@ -985,7 +1004,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
               appState.zoom,
               appState.isMidpointSnappingEnabled &&
                 !opts?.angleLocked &&
-                !appState.gridModeEnabled,
+                !isGridSnappingEnabled(appState),
             ) || globalPoint,
         }
     : { mode: null };
@@ -1207,7 +1226,9 @@ export const bindOrUnbindBindingElements = (
     ElementsState,
     | "bindMode"
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "selectedLinearElement"
@@ -1923,7 +1944,9 @@ const updateArrowBindings = (
   appState: Pick<
     ElementsState,
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "selectedLinearElement"
@@ -1994,7 +2017,9 @@ export const updateBindings = (
   appState: Pick<
     ElementsState,
     | "gridModeEnabled"
+    | "gridSnapEnabled"
     | "gridSize"
+    | "gridStyle"
     | "isBindingEnabled"
     | "isMidpointSnappingEnabled"
     | "selectedLinearElement"
@@ -2456,15 +2481,20 @@ const extractBinding = (
  * perpendicular axis. In other words, the grid axis closest to the side's
  * perpendicular (normal) is used as the snap axis and the other axis is kept at
  * the binding gap distance.
+ *
+ * On the isometric grid, the snapped coordinate is the nearest vertex's: a
+ * vertical line of the grid, or the height of a vertex (not a grid line).
  */
 const snapBoundPointToGrid = (
   outlinePoint: GlobalPoint,
   bindableElement: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
-  gridSize: NullableGridSize,
+  grid: NullableSnapGrid,
   arrowElement: ExcalidrawArrowElement,
   adjacentPoint?: GlobalPoint,
 ): GlobalPoint => {
+  // elbow arrows stay on the square grid, whatever the grid style
+  const gridSize = isElbowArrow(arrowElement) ? toSquareSnapGrid(grid) : grid;
   if (!gridSize) {
     return outlinePoint;
   }

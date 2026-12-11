@@ -2416,6 +2416,67 @@ export const gridIcon = createIcon(
   tablerIconProps,
 );
 
+export const gridDotsIcon = createIcon(
+  <g strokeWidth={2.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" />
+  </g>,
+  tablerIconProps,
+);
+
+export const gridRuledIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M3 5h18M3 10h18M3 14h18M3 19h18" />
+  </g>,
+  tablerIconProps,
+);
+
+export const gridIsometricIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M12 3l8 15H4z" />
+    <path d="M8 10.5h8M12 18l-4 -7.5M12 18l4 -7.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const gridSnapIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M6 4v8a6 6 0 0 0 12 0v-8h-4v8a2 2 0 0 1 -4 0v-8z" />
+    <path d="M6 8h4M14 8h4" />
+  </g>,
+  tablerIconProps,
+);
+
+export const gridDarknessIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18z" />
+    <path d="M12 3v18M12 7.5l6.5 2.5M12 12.5l8.5 1M12 17l6 1.5" />
+  </g>,
+  tablerIconProps,
+);
+
+export const gridSizeIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M4 4h16v16h-16z" />
+    <path d="M4 11h7v-7" />
+  </g>,
+  tablerIconProps,
+);
+
+export const gridBoldLineIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M4 5h16M4 19h16" />
+    <path d="M4 12h16" strokeWidth={3} />
+  </g>,
+  tablerIconProps,
+);
+
 export const lineEditorIcon = createIcon(
   <g strokeWidth={1.5}>
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />

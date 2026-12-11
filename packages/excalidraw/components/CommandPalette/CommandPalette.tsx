@@ -319,7 +319,12 @@ function CommandPaletteInner({
         category,
         shortcut: getShortcutFromShortcutName(action.name as ShortcutName),
         keywords: action.keywords,
-        predicate: action.predicate,
+        predicate: action.disabled
+          ? (elements, appState, appProps, app) =>
+              !action.disabled!(app) &&
+              (!action.predicate ||
+                action.predicate(elements, appState, appProps, app))
+          : action.predicate,
         // same rule as for the action's shortcut: in view mode only actions
         // which opt in can run
         viewMode:
@@ -409,6 +414,17 @@ function CommandPaletteInner({
         actionManager.actions.zenMode,
         actionManager.actions.viewMode,
         actionManager.actions.gridMode,
+        actionManager.actions.gridSnapMode,
+        actionManager.actions.gridStyleLines,
+        actionManager.actions.gridStyleDots,
+        actionManager.actions.gridStyleRuled,
+        actionManager.actions.gridStyleIsometric,
+        actionManager.actions.increaseGridDarkness,
+        actionManager.actions.decreaseGridDarkness,
+        actionManager.actions.increaseGridSize,
+        actionManager.actions.decreaseGridSize,
+        actionManager.actions.increaseGridStep,
+        actionManager.actions.decreaseGridStep,
         actionManager.actions.minimap,
         actionManager.actions.objectsSnapMode,
         actionManager.actions.showHints,

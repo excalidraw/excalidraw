@@ -100,20 +100,18 @@ describe("<Excalidraw/>", () => {
   });
 
   describe("Test gridModeEnabled prop", () => {
-    it('should show grid mode in context menu when gridModeEnabled is "undefined"', async () => {
-      const { container } = await render(<Excalidraw />);
+    it('should toggle the grid in the main menu preferences when gridModeEnabled is "undefined"', async () => {
+      const { container } = await render(
+        <Excalidraw>
+          <MainMenu>
+            <MainMenu.DefaultItems.Preferences.ToggleGridMode />
+          </MainMenu>
+        </Excalidraw>,
+      );
       expect(h.state.gridModeEnabled).toBe(false);
 
-      expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
-      ).toBe(0);
-      fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-        button: 2,
-        clientX: 1,
-        clientY: 1,
-      });
-      const contextMenu = document.querySelector(".context-menu");
-      fireEvent.click(queryByText(contextMenu as HTMLElement, "Toggle grid")!);
+      toggleMenu(container);
+      fireEvent.click(queryByText(document.body, "Toggle grid")!);
       expect(h.state.gridModeEnabled).toBe(true);
     });
 

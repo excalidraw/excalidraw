@@ -247,6 +247,7 @@ const getRelevantAppStateProps = (
   isBindingEnabled: appState.isBindingEnabled,
   isMidpointSnappingEnabled: appState.isMidpointSnappingEnabled,
   gridModeEnabled: appState.gridModeEnabled,
+  gridSnapEnabled: appState.gridSnapEnabled,
   suggestedBinding: appState.suggestedBinding,
   textToolHover: appState.textToolHover,
   isRotating: appState.isRotating,

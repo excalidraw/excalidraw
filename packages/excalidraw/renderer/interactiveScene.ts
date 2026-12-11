@@ -38,6 +38,7 @@ import {
   isElbowArrow,
   isEllipseArcElement,
   isFrameLikeElement,
+  isGridSnappingEnabled,
   isImageElement,
   isLinearElement,
   isLineElement,
@@ -472,7 +473,7 @@ const renderBindingHighlightForBindableElement_simple = (
   // Draw midpoint indicators
   if (
     appState.isMidpointSnappingEnabled &&
-    !appState.gridModeEnabled &&
+    !isGridSnappingEnabled(appState) &&
     !angleLocked &&
     !suggestedBinding.inside &&
     (isFrameLikeElement(suggestedBinding.element) ||
@@ -802,7 +803,7 @@ const renderBindingHighlightForBindableElement_complex = (
 
     if (
       appState.isMidpointSnappingEnabled &&
-      !appState.gridModeEnabled &&
+      !isGridSnappingEnabled(appState) &&
       (!app.lastPointerMoveEvent ||
         !shouldRotateWithDiscreteAngle(app.lastPointerMoveEvent))
     ) {

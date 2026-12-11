@@ -165,6 +165,7 @@ export const ContextMenu = React.memo(
                 : undefined
             }
             shortcut={getShortcutFromShortcutName(actionName as ShortcutName)}
+            disabled={item.disabled?.(actionManager.app)}
             onSelect={() => {
               // we need update state before executing the action in case
               // the action uses the appState it's being passed (that still
