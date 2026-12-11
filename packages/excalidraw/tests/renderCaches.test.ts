@@ -2,6 +2,7 @@
 
 import { RoughCanvas } from "@excalidraw/sloppy";
 
+import { MIME_TYPES } from "@excalidraw/common";
 import {
   Scene,
   ShapeCache,
@@ -24,6 +25,7 @@ import type {
   ElementsMap,
   ExcalidrawElement,
   FileId,
+  ImageCache,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
@@ -85,10 +87,12 @@ const makeConfig = (
     scale,
     renderEnvironment,
     canvas = makeScene(),
+    imageCache = new Map(),
   }: {
     scale: number;
     renderEnvironment: RenderEnvironment;
     canvas?: HTMLCanvasElement;
+    imageCache?: ImageCache;
   },
 ): StaticSceneRenderConfig => {
   const elementsMap = new Map(
@@ -106,7 +110,7 @@ const makeConfig = (
     renderConfig: {
       canvasBackgroundColor: "",
       scale,
-      imageCache: new Map(),
+      imageCache,
       renderGrid: false,
       renderLinks: true,
       isExporting: false,
@@ -495,5 +499,46 @@ describe("a replaced element", () => {
 
     expect(elementWithCanvasCache.get(element)?.canvas).toBe(bitmap);
     expect(elementWithCanvasCache.has(other)).toBe(false);
+  });
+
+  it("draws a moved placeholder again once its image has loaded", () => {
+    const element = newImageElement({
+      type: "image",
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+      fileId: "file" as FileId,
+    });
+    const { env } = makeEnv();
+    const imageCache: ImageCache = new Map();
+    const scene = new Scene([element], { skipValidation: true });
+    const redraw = () =>
+      renderStaticScene(
+        makeConfig([...scene.getNonDeletedElements()], {
+          scale: 1,
+          renderEnvironment: env,
+          imageCache,
+        }),
+      );
+
+    // drawn as a placeholder while its file loads...
+    redraw();
+    const placeholder = elementWithCanvasCache.get(element)?.canvas;
+    expect(placeholder).toBeDefined();
+
+    // ...and a collaborator moves it meanwhile
+    const moved = replacementOf(element, { x: element.x + 40 });
+    replace(scene, [moved]);
+    redraw();
+    expect(elementWithCanvasCache.get(moved)?.canvas).toBe(placeholder);
+
+    const image = makeDecodedImage();
+    imageCache.set("file" as FileId, { image, mimeType: MIME_TYPES.png });
+    redraw();
+
+    const bitmap = elementWithCanvasCache.get(moved)?.canvas;
+    expect(bitmap).not.toBe(placeholder);
+    expect(getDrawImageSources(bitmap!)).toContain(image);
   });
 });
