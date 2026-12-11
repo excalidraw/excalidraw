@@ -19,6 +19,7 @@ import {
   LINE_POLYGON_POINT_MERGE_DISTANCE,
   applyDarkModeFilter,
   DEFAULT_STROKE_STREAMLINE,
+  isDeepEqual,
 } from "@excalidraw/common";
 
 import { RoughGenerator } from "@excalidraw/sloppy";
@@ -86,15 +87,29 @@ import type {
 } from "./types";
 import type { ElementsState } from "./types";
 
-/** Where an element is and which revision it is: nothing about its looks. */
-const PLACEMENT_KEYS = new Set<string>([
+/**
+ * What doesn't show in what's cached for an element: where it is, which
+ * revision it is, and the host's own data. Nothing draws from `customData`
+ * into the cache (a host that animates elements by it does so with render
+ * overrides, applied when the cache is drawn): a property that does has to be
+ * compared.
+ */
+const NOT_DRAWN_KEYS = new Set<string>([
   "x",
   "y",
   "version",
   "versionNonce",
   "updated",
   "index",
+  "customData",
 ]);
+
+/**
+ * Points, bindings, group ids... of a replacement never share objects with
+ * what it replaces: compared by content. An element that went through JSON
+ * has no key for what isn't set.
+ */
+const SAME_DATA = { ignoreUndefined: true } as const;
 
 /**
  * Whether two objects for the same element differ in nothing that shows in
@@ -105,21 +120,9 @@ const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
   const propsA = a as Record<string, unknown>;
   const propsB = b as Record<string, unknown>;
   for (const key of Object.keys(propsB)) {
-    if (PLACEMENT_KEYS.has(key)) {
-      continue;
-    }
-    const valueA = propsA[key];
-    const valueB = propsB[key];
-    if (valueA === valueB) {
-      continue;
-    }
     if (
-      valueA === null ||
-      valueB === null ||
-      typeof valueA !== "object" ||
-      typeof valueB !== "object" ||
-      // points, bindings, group ids...: plain data, compared by content
-      JSON.stringify(valueA) !== JSON.stringify(valueB)
+      !NOT_DRAWN_KEYS.has(key) &&
+      !isDeepEqual(propsA[key], propsB[key], SAME_DATA)
     ) {
       return false;
     }
@@ -127,7 +130,11 @@ const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
   // a property only `a` has: an element that went through JSON has none for
   // what isn't set
   for (const key of Object.keys(propsA)) {
-    if (!(key in propsB) && propsA[key] !== undefined) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !(key in propsB) &&
+      propsA[key] !== undefined
+    ) {
       return false;
     }
   }

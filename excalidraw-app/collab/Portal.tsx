@@ -557,6 +557,7 @@ class Portal {
       pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
       button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
       samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
+      withScene?: boolean;
     },
     /**
      * Whether the server may drop the update when it can't send it at once.
@@ -573,6 +574,7 @@ class Portal {
         button: payload.button || "up",
         username: this.collab.state.username,
         samples: payload.samples,
+        withScene: payload.withScene,
       };
       const data: SocketUpdateDataSource["MOUSE_LOCATION"] = {
         type: WS_SUBTYPES.MOUSE_LOCATION,

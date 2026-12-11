@@ -10635,14 +10635,7 @@ class App extends React.Component<AppProps, AppState> {
         files,
       );
 
-      if (updatedFiles.size) {
-        for (const element of uncachedImageElements) {
-          if (updatedFiles.has(element.fileId)) {
-            ShapeCache.delete(element);
-          }
-        }
-      }
-
+      // the renderer draws the placeholders of these again with their image
       if (updatedFiles.size) {
         this.scene.triggerUpdate();
       }

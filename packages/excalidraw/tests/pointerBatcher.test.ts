@@ -515,6 +515,12 @@ describe("PointerBatcher", () => {
 
       expect(sent.map(({ pointer }) => pointer.x)).toEqual([0, 5, 9]);
       expect(volatile).toEqual([false, true, false]);
+      // and only that is marked as going with one
+      expect(sent.map(({ withScene }) => withScene)).toEqual([
+        false,
+        false,
+        true,
+      ]);
     });
 
     it("what stop() sends has to arrive", () => {
