@@ -1,4 +1,10 @@
-import { KEYS, ROUNDNESS, arrayToMap, DEFAULT_ZOOM } from "@excalidraw/common";
+import {
+  ARROW_TYPE,
+  KEYS,
+  ROUNDNESS,
+  arrayToMap,
+  DEFAULT_ZOOM,
+} from "@excalidraw/common";
 
 import { lineSegment, pointDistance, pointFrom } from "@excalidraw/math";
 
@@ -32,6 +38,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionWrapTextInContainer } from "../../actions/actionBoundText";
+import { actionChangeArrowType } from "../../actions/actionProperties";
 
 import { Excalidraw, isLinearElement } from "../../index";
 
@@ -532,6 +539,58 @@ describe("binding for simple arrows", () => {
       expect(arrow.endBinding?.elementId).toBe("grouped");
       const end = getEnd(arrow);
       expect(end[0]).toBeCloseTo(550 + gap, 0);
+      expect(end[1]).toBeCloseTo(350, 0);
+    });
+
+    it("binds by the element of the group in its way on becoming elbowed", () => {
+      const arrow = addArrowBoundToGroup();
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const grouped = elementsMap.get(
+        "grouped",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(grouped);
+      // from the right, ending on the sibling, between it and the grouped one
+      h.scene.mutateElement(arrow, {
+        x: 800,
+        y: 350,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-400, 0)],
+      });
+      updateBoundElements(grouped, h.scene);
+      API.setSelectedElements([arrow]);
+
+      act(() => {
+        h.app.actionManager.executeAction(
+          actionChangeArrowType,
+          "ui",
+          ARROW_TYPE.elbow,
+        );
+      });
+
+      const elbowed = h.elements.find(
+        (el) => el.id === arrow.id,
+      ) as ExcalidrawArrowElement;
+      expect(elbowed.elbowed).toBe(true);
+      expect(elbowed.endBinding?.elementId).toBe("sibling");
+      expect(elbowed.endBinding?.fixedPoint[0]).toBeCloseTo(1 + gap / 100, 1);
+      expect(elbowed.endBinding?.fixedPoint[1]).toBeCloseTo(0.5, 1);
+      const sibling = h.elements.find(
+        (el) => el.id === "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      expect(sibling.boundElements).toContainEqual({
+        id: arrow.id,
+        type: "arrow",
+      });
+      expect(
+        h.elements
+          .find((el) => el.id === "grouped")!
+          .boundElements?.some((bound) => bound.id === arrow.id),
+      ).toBe(false);
+
+      // it goes on ending on the sibling as the sibling moves
+      h.scene.mutateElement(sibling, { x: 500 });
+      updateBoundElements(sibling, h.scene);
+      const end = getEnd(elbowed);
+      expect(end[0]).toBeCloseTo(600 + gap, 0);
       expect(end[1]).toBeCloseTo(350, 0);
     });
 

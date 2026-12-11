@@ -1340,18 +1340,17 @@ export const bindBindingElement = (
   isMidpointSnappingEnabled = true,
 ): void => {
   const elementsMap = scene.getNonDeletedElementsMap();
-  // An arrow binding to a group as a whole is bound by the element given if
-  // its fixed point is on (or by) it, or else by the one it's on (or closest
-  // to): see `getBindingShapeElementAt`
-  const shape = getBindingShape(hoveredElement, elementsMap, arrow);
 
   let binding: FixedPointBinding;
   let boundElement: NonDeleted<ExcalidrawBindableElement>;
 
+  // An arrow binding to a group as a whole is bound by the element given if
+  // its fixed point is on (or by) it, or else by the one it's on (or closest
+  // to): see `getBindingShapeElementAt`.
   // Inside bound elbow arrow ends stay where they are within the element, with
   // no outline snapping, the same as other arrows
   if (isElbowArrow(arrow) && mode !== "inside") {
-    const point = getElbowArrowBindPoint(
+    const elbowBinding = getElbowArrowBinding(
       arrow,
       hoveredElement,
       startOrEnd,
@@ -1360,20 +1359,15 @@ export const bindBindingElement = (
       shouldSnapToOutline,
       isMidpointSnappingEnabled,
     );
-    boundElement = getBindingShapeElementAt(
-      shape,
-      elementsMap,
-      point,
-      hoveredElement,
-    );
+    boundElement = elbowBinding.boundElement;
     binding = {
       elementId: boundElement.id,
       mode: "orbit",
-      ...getElbowArrowFixedPoint(boundElement, point),
+      fixedPoint: elbowBinding.fixedPoint,
     };
   } else {
     boundElement = getBindingShapeElementAt(
-      shape,
+      getBindingShape(hoveredElement, elementsMap, arrow),
       elementsMap,
       focusPoint ??
         LinearElementEditor.getPointAtIndexGlobalCoordinates(
@@ -2911,6 +2905,49 @@ const getElbowArrowFixedPoint = (
   };
 };
 
+/**
+ * Where an elbow arrow's end binds to the element: the element of its binding
+ * shape (see `BindingShape`) at the bind point, which for a group may be
+ * another member than the one given, and the fixed point on that element
+ */
+const getElbowArrowBinding = (
+  linearElement: NonDeleted<ExcalidrawElbowArrowElement>,
+  hoveredElement: ExcalidrawBindableElement,
+  startOrEnd: "start" | "end",
+  elementsMap: ElementsMap,
+  zoom: ElementsState["zoom"],
+  shouldSnapToOutline: boolean,
+  isMidpointSnappingEnabled: boolean,
+): {
+  boundElement: NonDeleted<ExcalidrawBindableElement>;
+  fixedPoint: FixedPoint;
+} => {
+  const point = getElbowArrowBindPoint(
+    linearElement,
+    hoveredElement,
+    startOrEnd,
+    elementsMap,
+    zoom,
+    shouldSnapToOutline,
+    isMidpointSnappingEnabled,
+  );
+  const boundElement = getBindingShapeElementAt(
+    getBindingShape(hoveredElement, elementsMap, linearElement),
+    elementsMap,
+    point,
+    hoveredElement,
+  );
+  return {
+    boundElement,
+    ...getElbowArrowFixedPoint(boundElement, point),
+  };
+};
+
+/**
+ * The binding of an elbow arrow's end to the element (with the rest of its
+ * group, for an arrow outside the group): its `elementId` may name another
+ * member of the group than `hoveredElement`, the one at the bind point
+ */
 export const calculateFixedPointForElbowArrowBinding = (
   linearElement: NonDeleted<ExcalidrawElbowArrowElement>,
   hoveredElement: ExcalidrawBindableElement,
@@ -2919,19 +2956,21 @@ export const calculateFixedPointForElbowArrowBinding = (
   zoom: ElementsState["zoom"],
   shouldSnapToOutline = true,
   isMidpointSnappingEnabled = true,
-): { fixedPoint: FixedPoint } =>
-  getElbowArrowFixedPoint(
+): {
+  elementId: ExcalidrawBindableElement["id"];
+  fixedPoint: FixedPoint;
+} => {
+  const { boundElement, fixedPoint } = getElbowArrowBinding(
+    linearElement,
     hoveredElement,
-    getElbowArrowBindPoint(
-      linearElement,
-      hoveredElement,
-      startOrEnd,
-      elementsMap,
-      zoom,
-      shouldSnapToOutline,
-      isMidpointSnappingEnabled,
-    ),
+    startOrEnd,
+    elementsMap,
+    zoom,
+    shouldSnapToOutline,
+    isMidpointSnappingEnabled,
   );
+  return { elementId: boundElement.id, fixedPoint };
+};
 
 export const calculateFixedPointForNonElbowArrowBinding = (
   linearElement: NonDeleted<ExcalidrawArrowElement>,
