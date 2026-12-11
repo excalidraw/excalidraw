@@ -152,7 +152,7 @@ describe("charts", () => {
       ]);
     });
 
-    it("treats first row as title+series headers only when all cells are non-numeric", () => {
+    it("keeps a labeled first row with numeric values as data", () => {
       const spreadsheet = [
         ["Trait", "10", "20"],
         ["Physical Strength", "4", "8"],
