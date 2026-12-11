@@ -2,15 +2,25 @@ import {
   applyDarkModeFilter,
   COLOR_WHITE,
   FRAME_STYLE,
+  isTransparent,
   THEME,
   throttleRAF,
 } from "@excalidraw/common";
+import {
+  elementWithCanvasCache,
+  getElementBounds,
+  hasStrokeWidth,
+  IMAGE_PLACEHOLDER_COLOR,
+} from "@excalidraw/element";
 import { isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
 import { getBoundTextElement } from "@excalidraw/element";
 import {
   isEmbeddableElement,
+  isFrameLikeElement,
   isIframeLikeElement,
+  isImageElement,
+  isLinearElement,
   isTextElement,
 } from "@excalidraw/element";
 import {
@@ -33,6 +43,8 @@ import { getElementAbsoluteCoords } from "@excalidraw/element";
 
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
+import type { Bounds } from "@excalidraw/common";
+
 import type { ElementRenderState } from "@excalidraw/element";
 
 import type {
@@ -53,6 +65,7 @@ import {
   getNormalizedCanvasDimensions,
   snapScrollToDevicePixels,
 } from "./helpers";
+import { getTextStubPattern, TEXT_STUB_TEXEL_SIZE } from "./textStub";
 
 import type {
   StaticCanvasRenderConfig,
@@ -193,25 +206,138 @@ export const frameClip = (
   renderConfig: StaticCanvasRenderConfig,
   appState: StaticCanvasAppState,
 ) => {
-  context.translate(frame.x + appState.scrollX, frame.y + appState.scrollY);
+  const x = frame.x + appState.scrollX;
+  const y = frame.y + appState.scrollY;
   context.beginPath();
   if (context.roundRect) {
     context.roundRect(
-      0,
-      0,
+      x,
+      y,
       frame.width,
       frame.height,
       FRAME_STYLE.radius / appState.zoom.value,
     );
   } else {
-    context.rect(0, 0, frame.width, frame.height);
+    context.rect(x, y, frame.width, frame.height);
   }
   context.clip();
-  context.translate(
-    -(frame.x + appState.scrollX),
-    -(frame.y + appState.scrollY),
-  );
 };
+
+/** Whether two frame clips cut out the same area. */
+const isSameFrameClip = (
+  a: ExcalidrawFrameLikeElement,
+  b: ExcalidrawFrameLikeElement,
+) =>
+  a === b ||
+  (a.id === b.id &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height);
+
+/**
+ * Level of detail on the on-screen canvas. The sizes are rendered CSS pixels
+ * (scene size × zoom), so they look the same on every display. An element at
+ * most `LOD_STUB_MAX_SIZE` thin on either side is drawn as a rectangle of its
+ * color, a stub, at its true size: at that size its bitmap shows little more
+ * than the rectangle, yet blitting it costs as much as any other, and every
+ * zoom change regenerates it. One under `LOD_MIN_VISIBLE_SIZE` on both sides
+ * isn't drawn at all. A stub thinner than that still is: it antialiases into
+ * a faint line, as the bitmap would.
+ */
+const LOD_STUB_MAX_SIZE = 2;
+const LOD_MIN_VISIBLE_SIZE = 0.5;
+
+/**
+ * During a zoom gesture, an element without a bitmap yet is a stub up to this
+ * size, and its bitmap is generated once the gesture ends. Zooming in made
+ * thousands of small text lines cross `LOD_STUB_MAX_SIZE` mid-gesture, each
+ * rasterized at a zoom about to change. Large elements never drawn before
+ * are few, and as stubs they'd show as solid slabs, so they're drawn in full.
+ */
+const LOD_GESTURE_STUB_MAX_SIZE = 8;
+
+/**
+ * The scene bounds of the rectangle an element is drawn as at this zoom,
+ * `"hidden"` when it's too small to draw at all, or `null` when it's drawn in
+ * full, when it's thicker than `stubMaxSize`.
+ *
+ * Frames are always drawn in full: their outline doesn't scale with the zoom.
+ * Lines and arrows are drawn in full, or hidden: a rectangle would lose their
+ * arrowheads, dashes and shape.
+ */
+const getElementStub = (
+  element: NonDeletedExcalidrawElement,
+  elementsMap: ElementsMap,
+  zoom: number,
+  stubMaxSize: number,
+): Bounds | "hidden" | null => {
+  if (isFrameLikeElement(element)) {
+    return null;
+  }
+  const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
+  // A straight line's bounds have no thickness: its stroke gives it one.
+  const halfStroke = hasStrokeWidth(element.type) ? element.strokeWidth / 2 : 0;
+  const width = (x2 - x1 + halfStroke * 2) * zoom;
+  const height = (y2 - y1 + halfStroke * 2) * zoom;
+  if (width < LOD_MIN_VISIBLE_SIZE && height < LOD_MIN_VISIBLE_SIZE) {
+    return "hidden";
+  }
+  if (isLinearElement(element) || Math.min(width, height) > stubMaxSize) {
+    return null;
+  }
+  return [x1 - halfStroke, y1 - halfStroke, x2 + halfStroke, y2 + halfStroke];
+};
+
+// `isTransparent` parses the color, and it's asked for every stub on every
+// frame: cached per color string, like the dark mode colors.
+const transparentColors = new Map<string, boolean>();
+const isTransparentColor = (color: string) => {
+  let transparent = transparentColors.get(color);
+  if (transparent === undefined) {
+    transparent = isTransparent(color);
+    transparentColors.set(color, transparent);
+  }
+  return transparent;
+};
+
+/**
+ * A stub takes the color that covers most of the element: its background
+ * (whatever its fill style), else its stroke (a text's color). An image's is
+ * the gray of an image that isn't loaded. `null` when the element paints
+ * nothing of its own.
+ */
+const getElementStubColor = (
+  element: NonDeletedExcalidrawElement,
+  theme: StaticCanvasRenderConfig["theme"],
+) => {
+  if (isImageElement(element)) {
+    return IMAGE_PLACEHOLDER_COLOR[theme];
+  }
+  const color = !isTransparentColor(element.backgroundColor)
+    ? element.backgroundColor
+    : !isTransparentColor(element.strokeColor)
+    ? element.strokeColor
+    : null;
+  return color && applyDarkModeFilter(color, theme === THEME.DARK);
+};
+
+/**
+ * Whether a stub is drawn as its outline: a shape without a fill is a box of
+ * lines, which a filled rectangle shows as a solid block. Only for stubs
+ * thicker than `LOD_STUB_MAX_SIZE`, a zoom gesture's: any thinner, the
+ * outline's sides merge into a fill anyway.
+ */
+const isOutlineStub = (
+  element: NonDeletedExcalidrawElement,
+  [x1, y1, x2, y2]: Bounds,
+  zoom: number,
+) =>
+  (element.type === "rectangle" ||
+    element.type === "diamond" ||
+    element.type === "ellipse") &&
+  isTransparentColor(element.backgroundColor) &&
+  Math.min(x2 - x1, y2 - y1) * zoom > LOD_STUB_MAX_SIZE;
 
 type LinkIconCanvasCacheType = "regularLink" | "elementLink";
 
@@ -427,21 +553,22 @@ const _renderStaticScene = ({
       allElementsMap,
     );
 
-  const clipElementToFrame = (
+  /** The frame (at its rendered position) to clip the element to, if any. */
+  const getElementFrameClip = (
     element: NonDeletedExcalidrawElement,
     renderState: ElementRenderState,
-  ) => {
+  ): ExcalidrawFrameLikeElement | null => {
     if (
       !(element.frameId || appState.frameToHighlight?.id) ||
       !appState.frameRendering.enabled ||
       !appState.frameRendering.clip ||
       !isFrameClippable(element, elementsMap)
     ) {
-      return;
+      return null;
     }
     const targetFrame = getTargetFrame(element, elementsMap, appState);
     if (!targetFrame) {
-      return;
+      return null;
     }
     const frameState = getRenderState(targetFrame);
     const frame = getRenderElementWithPositionOverride(
@@ -461,8 +588,131 @@ const _renderStaticScene = ({
         inFrameGroupsMap,
       )
     ) {
+      return frame;
+    }
+    return null;
+  };
+
+  // A frame's children are next to each other in the z-order, so consecutive
+  // elements clipped to the same frame share one clip: clipping, and
+  // restoring the clip away, for each element costs more than drawing it.
+  // Each element's own state is saved and restored by `renderElement`.
+  let activeFrameClip: ExcalidrawFrameLikeElement | null = null;
+  const setFrameClip = (frame: ExcalidrawFrameLikeElement | null) => {
+    if (activeFrameClip && frame && isSameFrameClip(activeFrameClip, frame)) {
+      return;
+    }
+    if (activeFrameClip) {
+      context.restore();
+      activeFrameClip = null;
+    }
+    if (frame) {
+      context.save();
+      activeFrameClip = frame;
       frameClip(frame, context, renderConfig, appState);
     }
+  };
+
+  /**
+   * How the element is drawn at this zoom, see `getElementStub`. Exports are
+   * always drawn in full, and so are embeddables and pending flowchart
+   * nodes, which are painted by loops of their own below.
+   *
+   * During a zoom gesture, a small element without a bitmap yet is a stub,
+   * see `LOD_GESTURE_STUB_MAX_SIZE`.
+   */
+  const getStub = (element: NonDeletedExcalidrawElement) =>
+    isExporting
+      ? null
+      : getElementStub(
+          element,
+          allElementsMap,
+          appState.zoom.value,
+          appState.shouldCacheIgnoreZoom && !elementWithCanvasCache.has(element)
+            ? LOD_GESTURE_STUB_MAX_SIZE
+            : LOD_STUB_MAX_SIZE,
+        );
+
+  // A text's stub is textured, see `getTextStubPattern`. Its pattern is
+  // anchored to the scene, so that it pans with it, and a texel is
+  // `TEXT_STUB_TEXEL_SIZE` device pixels. The transform is set once per
+  // pattern and frame: setting it for each element is slow.
+  const textStubPatterns = new Set<CanvasPattern>();
+  const getTextStubFill = (color: string) => {
+    const fill = getTextStubPattern(
+      getRenderEnvironment(renderConfig.renderEnvironment),
+      color,
+    );
+    if (typeof fill !== "string" && !textStubPatterns.has(fill)) {
+      textStubPatterns.add(fill);
+      const texel = TEXT_STUB_TEXEL_SIZE / (appState.zoom.value * scale);
+      fill.setTransform({
+        a: texel,
+        b: 0,
+        c: 0,
+        d: texel,
+        e: appState.scrollX,
+        f: appState.scrollY,
+      });
+    }
+    return fill;
+  };
+
+  /**
+   * Draws the element, or its stub where the element would be, at its
+   * opacity. A stub never generates the element's bitmap.
+   */
+  const paintElement = (
+    element: NonDeletedExcalidrawElement,
+    renderState: ElementRenderState,
+    stub: Bounds | "hidden" | null,
+  ) => {
+    if (stub === "hidden") {
+      return;
+    }
+    if (!stub) {
+      renderElement(
+        element,
+        elementsMap,
+        allElementsMap,
+        rc,
+        context,
+        renderConfig,
+        appState,
+        renderState,
+      );
+      return;
+    }
+    const color = getElementStubColor(element, renderConfig.theme);
+    if (!color) {
+      return;
+    }
+    // Only the alpha is put back, not the whole state: whatever fills or
+    // strokes next sets its own style, and a save() and restore() for each
+    // element is what this loop is cutting down on.
+    const { globalAlpha } = context;
+    const [x1, y1, x2, y2] = stub;
+    const x = x1 + renderState.offset.x + appState.scrollX;
+    const y = y1 + renderState.offset.y + appState.scrollY;
+    context.globalAlpha = renderState.opacity;
+    if (isOutlineStub(element, stub, appState.zoom.value)) {
+      // the stub's bounds take in the stroke, which is centered on the outline
+      const { strokeWidth } = element;
+      context.strokeStyle = color;
+      context.lineWidth = strokeWidth;
+      context.strokeRect(
+        x + strokeWidth / 2,
+        y + strokeWidth / 2,
+        x2 - x1 - strokeWidth,
+        y2 - y1 - strokeWidth,
+      );
+    } else {
+      context.fillStyle = isTextElement(element)
+        ? getTextStubFill(color)
+        : color;
+      context.fillRect(x, y, x2 - x1, y2 - y1);
+    }
+    context.globalAlpha = globalAlpha;
   };
 
   // Paint visible elements
@@ -481,34 +731,35 @@ const _renderStaticScene = ({
 
         const boundTextElement = getBoundTextElement(element, elementsMap);
 
+        // A label is drawn at its own size, but in its container's clip.
+        const stub = getStub(element);
+        const boundTextStub = boundTextElement
+          ? getStub(boundTextElement)
+          : "hidden";
+        if (stub === "hidden" && boundTextStub === "hidden") {
+          return;
+        }
+
         const renderState = getRenderState(element);
-        withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
-          renderElement(
-            element,
-            elementsMap,
-            allElementsMap,
-            rc,
-            context,
-            renderConfig,
-            appState,
-            renderState,
+        setFrameClip(getElementFrameClip(element, renderState));
+        paintElement(element, renderState, stub);
+
+        if (boundTextElement) {
+          paintElement(
+            boundTextElement,
+            getRenderState(boundTextElement),
+            boundTextStub,
           );
+        }
 
-          if (boundTextElement) {
-            renderElement(
-              boundTextElement,
-              elementsMap,
-              allElementsMap,
-              rc,
-              context,
-              renderConfig,
-              appState,
-            );
-          }
-        });
-
-        if (!isExporting && renderConfig.renderLinks !== false) {
+        if (
+          element.link &&
+          stub !== "hidden" &&
+          !isExporting &&
+          renderConfig.renderLinks !== false
+        ) {
+          // the link icon isn't clipped to the frame
+          setFrameClip(null);
           renderLinkIcon(
             element,
             context,
@@ -523,6 +774,7 @@ const _renderStaticScene = ({
         logElementRenderError(error, element);
       }
     });
+  setFrameClip(null);
 
   // render embeddables on top
   visibleElements
@@ -531,7 +783,10 @@ const _renderStaticScene = ({
       try {
         const renderState = getRenderState(element);
         withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
+          const frame = getElementFrameClip(element, renderState);
+          if (frame) {
+            frameClip(frame, context, renderConfig, appState);
+          }
           renderElement(
             element,
             elementsMap,
