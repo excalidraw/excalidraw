@@ -672,12 +672,12 @@ describe("members that only read the first format", () => {
   it("are the ones the server lists", () => {
     const peers = new LegacyPeers();
 
-    peers.update(["me", "a", "b"], ["a"]);
+    peers.update(["me", "a", "b"], ["a"], 0);
     expect(peers.present).toBe(true);
     expect(peers.has("a")).toBe(true);
     expect(peers.has("b")).toBe(false);
 
-    peers.update(["me", "b"], []);
+    peers.update(["me", "b"], [], 10_000);
     expect(peers.present).toBe(false);
     expect(peers.has("a")).toBe(false);
   });
@@ -722,12 +722,23 @@ describe("members that only read the first format", () => {
     expect(peers.present).toBe(false);
   });
 
-  it("are gone with the first list that misses them once a list had them", () => {
+  it("stay when a list misses them soon after one had them: it may be an older one", () => {
     const peers = new LegacyPeers();
     peers.joined("a", 1000);
     peers.update(["me", "a"], ["a"], 1001);
 
     peers.update(["me"], [], 1002);
+    peers.update(["me", "b"], [], 1001 + 9_999);
+    expect(peers.present).toBe(true);
+    expect(peers.has("a")).toBe(true);
+  });
+
+  it("are gone with a list that misses them 10 seconds after one had them", () => {
+    const peers = new LegacyPeers();
+    peers.update(["me", "a"], ["a"], 1001);
+    peers.update(["me"], [], 1002);
+
+    peers.update(["me"], [], 1001 + 10_000);
     expect(peers.present).toBe(false);
   });
 
@@ -849,6 +860,18 @@ describe("messages sent from one task", () => {
 
     expect(outbox.flush()).toBeUndefined();
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sent at once are told nothing more, those after them of their own frame", async () => {
+    const send = vi.fn((messages: string[]) => `sent ${messages.join()}`);
+    const outbox = new MessageOutbox<string>(send);
+
+    const first = outbox.push("first");
+    expect(outbox.flush()).toBe("sent first");
+    const second = outbox.push("second");
+
+    await expect(first).resolves.toBeUndefined();
+    await expect(second).resolves.toBe("sent second");
   });
 
   it("pushed after the ones sent at once leave in a frame of their own", async () => {
@@ -1004,28 +1027,28 @@ describe("the selection a pointer update tells", () => {
   it("is told first, and then not while it stays the same", () => {
     const told = new ToldSelection();
 
-    expect(told.shouldTell(selection, 1000)).toBe(true);
-    expect(told.shouldTell(selection, 1033)).toBe(false);
-    expect(told.shouldTell(selection, 1999)).toBe(false);
+    expect(told.shouldTell(selection, 1000)).toBe("change");
+    expect(told.shouldTell(selection, 1033)).toBeNull();
+    expect(told.shouldTell(selection, 1999)).toBeNull();
   });
 
   it("is told when it's another one", () => {
     const told = new ToldSelection();
     told.shouldTell(selection, 1000);
 
-    expect(told.shouldTell({ a: true, b: true }, 1033)).toBe(true);
+    expect(told.shouldTell({ a: true, b: true }, 1033)).toBe("change");
     // even with the same elements in it: the editor makes another object of
     // a selection only when it changes
-    expect(told.shouldTell({ a: true, b: true }, 1066)).toBe(true);
+    expect(told.shouldTell({ a: true, b: true }, 1066)).toBe("change");
   });
 
   it("is told again every second, in case that update was lost", () => {
     const told = new ToldSelection();
     told.shouldTell(selection, 1000);
 
-    expect(told.shouldTell(selection, 2000)).toBe(true);
-    expect(told.shouldTell(selection, 2999)).toBe(false);
-    expect(told.shouldTell(selection, 3000)).toBe(true);
+    expect(told.shouldTell(selection, 2000)).toBe("repeat");
+    expect(told.shouldTell(selection, 2999)).toBeNull();
+    expect(told.shouldTell(selection, 3000)).toBe("repeat");
   });
 
   it("is told again once someone wasn't told", () => {
@@ -1033,6 +1056,6 @@ describe("the selection a pointer update tells", () => {
     told.shouldTell(selection, 1000);
 
     told.reset();
-    expect(told.shouldTell(selection, 1033)).toBe(true);
+    expect(told.shouldTell(selection, 1033)).toBe("change");
   });
 });

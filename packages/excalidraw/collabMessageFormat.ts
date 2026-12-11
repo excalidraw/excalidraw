@@ -139,8 +139,6 @@ export class MessageOutbox<T> {
   private messages: { message: T; volatile: boolean }[] = [];
   /** the frame the messages leave in, once the task ends */
   private sent: Promise<unknown> | null = null;
-  /** which room the messages are for: `clear` starts the next one */
-  private room = 0;
 
   /**
    * `send` gets the messages of a frame, and whether the frame may be
@@ -155,11 +153,10 @@ export class MessageOutbox<T> {
   push(message: T, volatile: boolean = false) {
     this.messages.push({ message, volatile });
     if (!this.sent) {
-      const { room } = this;
       const sent = Promise.resolve().then(() => {
-        // the room was left meanwhile, and the outbox emptied with it: what
-        // is in it now is for the next room, and leaves in its own turn
-        if (room !== this.room) {
+        // Sent at once meanwhile, or the room was left and the outbox
+        // emptied with it: what is in it now leaves in its own turn.
+        if (this.sent !== sent) {
           return;
         }
         this.sent = null;
@@ -177,6 +174,7 @@ export class MessageOutbox<T> {
    * nothing.
    */
   flush() {
+    this.sent = null;
     return this.sendWaiting();
   }
 
@@ -184,7 +182,6 @@ export class MessageOutbox<T> {
   clear() {
     this.messages = [];
     this.sent = null;
-    this.room++;
   }
 
   private sendWaiting() {
@@ -564,13 +561,23 @@ export class ToldSelection {
     at: number;
   } | null = null;
 
-  /** Whether to tell the room `selection` now. Taken as told when so. */
-  shouldTell(selection: AppState["selectedElementIds"], now = Date.now()) {
+  /**
+   * Whether to tell the room `selection` now, taken as told when so:
+   * - `"change"`: it's another one. The update telling it has to arrive: the
+   *   next ones don't tell it, and once the pointer rests none comes.
+   * - `"repeat"`: the same one again, in case that update was lost.
+   */
+  shouldTell(
+    selection: AppState["selectedElementIds"],
+    now = Date.now(),
+  ): "change" | "repeat" | null {
     const { told } = this;
     const tell =
-      !told ||
-      told.selection !== selection ||
-      now - told.at >= SELECTION_REPEAT_INTERVAL;
+      !told || told.selection !== selection
+        ? "change"
+        : now - told.at >= SELECTION_REPEAT_INTERVAL
+        ? "repeat"
+        : null;
     if (tell) {
       this.told = { selection, at: now };
     }
@@ -600,8 +607,11 @@ const MEMBER_LIST_DELAY = 10_000;
 export class LegacyPeers {
   /** not before the server listed them: until then there may be some */
   private listed = false;
-  /** by socket id: when they joined, or null once a list had them */
-  private peers = new Map<string, number | null>();
+  /**
+   * By socket id: when they were last known to be there, as they joined or
+   * on a list.
+   */
+  private peers = new Map<string, number>();
 
   get present() {
     return !this.listed || this.peers.size > 0;
@@ -621,6 +631,12 @@ export class LegacyPeers {
    * only read the first format. A list without it comes from a server
    * process that doesn't relay the second format, and tells nothing: the
    * members on it only read the first one, and were told of as they joined.
+   *
+   * A list that misses a member may have been made before they were last
+   * known to be there: lists come from different server processes, in no
+   * set order. Such a list arrives within `MEMBER_LIST_DELAY` of that, and
+   * the member stays, however long it takes until a list says more. One that
+   * comes later was made after: they left.
    */
   update(
     members: readonly string[],
@@ -630,17 +646,18 @@ export class LegacyPeers {
     if (!Array.isArray(legacy)) {
       return;
     }
-    const peers = new Map<string, number | null>();
+    const peers = new Map<string, number>();
     for (const socketId of legacy) {
-      peers.set(socketId, null);
+      peers.set(socketId, now);
     }
-    for (const [socketId, joinedAt] of this.peers) {
+    for (const [socketId, seenAt] of this.peers) {
       if (
-        joinedAt !== null &&
+        !peers.has(socketId) &&
+        // a list says they read the second format
         !members.includes(socketId) &&
-        now - joinedAt < MEMBER_LIST_DELAY
+        now - seenAt < MEMBER_LIST_DELAY
       ) {
-        peers.set(socketId, joinedAt);
+        peers.set(socketId, seenAt);
       }
     }
     this.peers = peers;

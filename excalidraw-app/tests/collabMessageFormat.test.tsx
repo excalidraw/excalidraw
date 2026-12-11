@@ -443,6 +443,8 @@ describe("collaboration message formats", () => {
 
     it("sends a pointer alone as a message that may be dropped", async () => {
       await joinRoom();
+      // the first one tells the selection: that has to arrive
+      await sendPointer(1);
       mocks.emitted.length = 0;
 
       await sendPointer(5);
@@ -460,7 +462,6 @@ describe("collaboration message formats", () => {
             button: "up",
             username: window.collab.state.username,
             samples: [[1005, 5, 0]],
-            selectedElementIds: {},
           },
         },
       ]);
@@ -501,40 +502,42 @@ describe("collaboration message formats", () => {
       );
     });
 
-    it("tells the selection when it changed, and once a second", async () => {
+    it("tells the selection when it changed, as an update that has to arrive, and once a second", async () => {
       await joinRoom();
       const element = rectangle("mine");
       await change([element]);
       const wait = movableClock();
+      const { SERVER_V2: arrives, SERVER_VOLATILE_V2: mayDrop } = WS_EVENTS;
 
       const sentSelection = async () => {
-        const [{ messages }] = await takeSent();
-        return messages[0].payload.selectedElementIds;
+        const [{ event, messages }] = await takeSent();
+        return [event, messages[0].payload.selectedElementIds];
       };
 
       await sendPointer(1);
-      expect(await sentSelection()).toEqual({});
+      expect(await sentSelection()).toEqual([arrives, {}]);
 
       // the same one isn't said again
       await sendPointer(2);
-      expect(await sentSelection()).toBe(undefined);
+      expect(await sentSelection()).toEqual([mayDrop, undefined]);
 
+      // another one has to arrive: no update after it says it again
       API.setSelectedElements([element]);
       await sendPointer(3);
-      expect(await sentSelection()).toEqual({ mine: true });
+      expect(await sentSelection()).toEqual([arrives, { mine: true }]);
       await sendPointer(4);
-      expect(await sentSelection()).toBe(undefined);
+      expect(await sentSelection()).toEqual([mayDrop, undefined]);
 
       // until a second passed, in case the update that said it was dropped
       wait(500);
       await sendPointer(5);
-      expect(await sentSelection()).toBe(undefined);
+      expect(await sentSelection()).toEqual([mayDrop, undefined]);
       wait(500);
       await sendPointer(6);
-      expect(await sentSelection()).toEqual({ mine: true });
+      expect(await sentSelection()).toEqual([mayDrop, { mine: true }]);
       wait(500);
       await sendPointer(7);
-      expect(await sentSelection()).toBe(undefined);
+      expect(await sentSelection()).toEqual([mayDrop, undefined]);
     });
 
     it("sends nothing in the first format", async () => {
@@ -552,7 +555,8 @@ describe("collaboration message formats", () => {
       sent.push(...(await takeSent()));
 
       expect(sent.map(({ event }) => event)).toEqual([
-        WS_EVENTS.SERVER_VOLATILE_V2,
+        // the pointer, telling the selection for the first time
+        WS_EVENTS.SERVER_V2,
         WS_EVENTS.SERVER_V2,
         WS_EVENTS.SERVER_V2,
         WS_EVENTS.SERVER_VOLATILE_V2,
@@ -678,8 +682,10 @@ describe("collaboration message formats", () => {
       ]);
     });
 
-    it("stops once they left", async () => {
+    it("stops once a list made after they were there misses them", async () => {
       await joinRoom({ legacy: [OTHER] });
+      const wait = movableClock();
+      wait(10_000);
       await act(async () => {
         mocks.trigger("room-user-change", [ME], { legacy: [] });
       });
@@ -688,6 +694,24 @@ describe("collaboration message formats", () => {
       const sent = await change([rectangle("mine")]);
 
       expect(sent.map(({ event }) => event)).toEqual([WS_EVENTS.SERVER_V2]);
+    });
+
+    it("keeps sending to them when a list made before they joined comes last", async () => {
+      await joinRoom({ legacy: [OTHER] });
+      const wait = movableClock();
+      await act(async () => {
+        mocks.trigger("room-user-change", [ME], { legacy: [] });
+      });
+      mocks.emitted.length = 0;
+
+      // however long it takes until a list says more
+      wait(60_000);
+      const sent = await change([rectangle("mine")]);
+
+      // the change (with the full scene, due by now) in both formats
+      expect(new Set(sent.map(({ event }) => event))).toEqual(
+        new Set([WS_EVENTS.SERVER, WS_EVENTS.SERVER_V2]),
+      );
     });
 
     it("says in both whether the user is there", async () => {

@@ -605,7 +605,8 @@ class Portal {
         };
         sentCompact = this.sendCompact(
           compactData as SocketUpdateData,
-          volatile,
+          // a changed selection has to arrive: no other update tells it
+          volatile && tellSelection !== "change",
         );
         if (!this.legacyPeers.present) {
           return sentCompact;
