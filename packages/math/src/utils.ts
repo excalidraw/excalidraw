@@ -11,6 +11,14 @@ export const round = (
 ) => {
   const multiplier = Math.pow(10, precision);
 
+  if (func === "ceil") {
+    const scaled = value * multiplier;
+    const nearest = Math.round(scaled);
+
+    // Avoid rounding up values already at the requested precision.
+    return (nearest / multiplier < value ? nearest + 1 : nearest) / multiplier;
+  }
+
   return Math[func]((value + Number.EPSILON) * multiplier) / multiplier;
 };
 
