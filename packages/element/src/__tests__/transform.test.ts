@@ -33,6 +33,7 @@ import type { RenderEnvironment } from "../renderEnvironment";
 
 import type {
   ExcalidrawArrowElement,
+  ExcalidrawLinearElement,
   ExcalidrawStickyNoteElement,
   ExcalidrawTextElement,
   ExcalidrawTextElementWithContainer,
@@ -2100,5 +2101,27 @@ describe("Test Transform", () => {
 
     wrapTextSpy.mockRestore();
     measureTextSpy.mockRestore();
+  });
+
+  it("should keep a linear element's width or height of 0", () => {
+    const [arrow, line] = convertToExcalidrawElements(
+      [
+        { type: "arrow", x: 100, y: 20, width: 0, height: 150 },
+        { type: "line", x: 300, y: 20, width: 0, height: -80 },
+      ] as ExcalidrawElementSkeleton[],
+      opts,
+    );
+
+    expect(arrow.width).toBe(0);
+    expect(arrow.height).toBe(150);
+    expect((arrow as ExcalidrawLinearElement).points).toEqual([
+      pointFrom(0, 0),
+      pointFrom(0, 150),
+    ]);
+    expect(line.width).toBe(0);
+    expect((line as ExcalidrawLinearElement).points).toEqual([
+      pointFrom(0, 0),
+      pointFrom(0, -80),
+    ]);
   });
 });
