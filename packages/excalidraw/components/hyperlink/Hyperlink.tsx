@@ -27,6 +27,7 @@ import {
   sceneCoordsToViewportCoords,
   viewportCoordsToSceneCoords,
   wrapEvent,
+  getLinkHref,
   isLocalLink,
   normalizeLink,
 } from "@excalidraw/common";
@@ -339,7 +340,7 @@ export const Hyperlink = ({
         />
       ) : element.link ? (
         <a
-          href={normalizeLink(element.link || "")}
+          href={getLinkHref(element.link || "")}
           className="excalidraw-hyperlinkContainer-link"
           target={isLocalLink(element.link) ? "_self" : "_blank"}
           onClick={(event) => {
