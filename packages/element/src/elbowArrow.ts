@@ -35,6 +35,7 @@ import {
   getBindingShape,
   getBindingShapeAABB,
   getBindingShapeGap,
+  getElbowArrowEndOnBindingShape,
 } from "./bindingShape";
 import {
   compareHeading,
@@ -2441,11 +2442,22 @@ const getGlobalPoint = (
   }
 
   if (element) {
-    return getGlobalFixedPointForBindableElement(
+    const point = getGlobalFixedPointForBindableElement(
       fixedPointRatio || [0, 0],
       element,
       elementsMap ?? arrayToMap([element]),
     );
+    const binding =
+      startOrEnd === "start" ? arrow.startBinding : arrow.endBinding;
+    // (an orbiting end bound to an element of a group the arrow binds to as a
+    // whole ends by the group's outline)
+    return binding?.mode === "orbit" && elementsMap
+      ? getElbowArrowEndOnBindingShape(
+          getBindingShape(element, elementsMap, arrow),
+          elementsMap,
+          point,
+        )
+      : point;
   }
 
   return initialPoint;

@@ -594,6 +594,99 @@ describe("binding for simple arrows", () => {
       expect(end[1]).toBeCloseTo(350, 0);
     });
 
+    it("keeps an elbow arrow's end by the group as its other element moves", () => {
+      // down onto the grouped element's top
+      const arrow = drawArrow([350, 100], [350, 295], { elbow: true });
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      const bound = getEnd(arrow);
+      const sibling = h.elements.find(
+        (el) => el.id === "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(sibling);
+      const moveSibling = (x: number, y: number) => {
+        h.scene.mutateElement(sibling, { x, y });
+        updateBoundElements(sibling, h.scene);
+      };
+
+      // further out, out of the end's way, it leaves the end where it's
+      // bound, the arrow coming down into the grouped element
+      moveSibling(420, 180);
+      expect(pointDistance(getEnd(arrow), bound)).toBeLessThan(0.5);
+      expect(getEnd(arrow, -2)[0]).toBeCloseTo(bound[0], 0);
+      expect(getEnd(arrow, -2)[1]).toBeLessThan(bound[1]);
+
+      // in its way out, the arrow can't come into the group between them:
+      // the end is where drawing there binds it, the grouped element's
+      // bottom, the arrow coming up into it
+      moveSibling(300, 150);
+      expect(getEnd(arrow)[0]).toBeCloseTo(bound[0], 0);
+      expect(getEnd(arrow)[1]).toBeCloseTo(400 + gap, 0);
+      expect(getEnd(arrow, -2)[1]).toBeGreaterThan(400 + gap);
+
+      // over the grouped element's top, where the arrow ends: the end comes
+      // to its top, the arrow coming down to it
+      moveSibling(320, 250);
+      const end = getEnd(arrow);
+      expect(end[0]).toBeCloseTo(bound[0], 0);
+      expect(end[1]).toBeCloseTo(250 - gap, 0);
+      expect(isInGroup(end)).toBe(false);
+      expect(getEnd(arrow, -2)[1]).toBeLessThan(end[1]);
+      // still bound where it was
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+
+      // and back to where it's bound once the other element moves away
+      moveSibling(450, 300);
+      expect(pointDistance(getEnd(arrow), bound)).toBeLessThan(0.5);
+    });
+
+    it("points an elbow arrow into the element of the group it's bound to", () => {
+      // from the right, bound to the grouped element's right side, which
+      // faces the sibling
+      const elbowArrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 700,
+        y: 350,
+        width: 294,
+        height: 0,
+        points: [pointFrom(0, 0), pointFrom(-294, 0)],
+      }) as NonDeleted<ExcalidrawArrowElement>;
+      API.setElements([...h.elements, elbowArrow]);
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const grouped = elementsMap.get(
+        "grouped",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const sibling = elementsMap.get(
+        "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(grouped);
+      bindBindingElementToFixedPoint(
+        elbowArrow,
+        grouped,
+        "end",
+        [1 + gap / 100, 0.5],
+        h.scene,
+      );
+
+      // the sibling in its way out: the end is where drawing there binds it,
+      // the grouped element's left side, the arrow coming in from the left
+      updateBoundElements(grouped, h.scene);
+      expect(getEnd(elbowArrow)[0]).toBeCloseTo(300 - gap, 0);
+      expect(getEnd(elbowArrow)[1]).toBeCloseTo(350, 0);
+      expect(getEnd(elbowArrow, -2)[0]).toBeLessThan(300 - gap);
+      expect(getEnd(elbowArrow, -2)[1]).toBeCloseTo(350, 0);
+
+      // the sibling lower, out of its way: the end is back on the right side,
+      // the arrow coming in from the right, not down along the side
+      h.scene.mutateElement(sibling, { y: 420 });
+      updateBoundElements(sibling, h.scene);
+      expect(getEnd(elbowArrow)[0]).toBeCloseTo(400 + gap, 0);
+      expect(getEnd(elbowArrow)[1]).toBeCloseTo(350, 0);
+      expect(getEnd(elbowArrow, -2)[0]).toBeGreaterThan(400 + gap);
+      expect(getEnd(elbowArrow, -2)[1]).toBeCloseTo(350, 0);
+    });
+
     it("orbit binds an elbow arrow to the group, routed around all of it", () => {
       const arrow = drawArrow([50, 350], [500, 350], { elbow: true });
 

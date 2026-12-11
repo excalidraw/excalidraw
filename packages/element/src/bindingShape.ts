@@ -40,6 +40,7 @@ import {
   HEADING_UP,
   flipHeading,
   headingForPointFromBounds,
+  headingForPointFromElement,
   headingIsHorizontal,
 } from "./heading";
 import { isBindableElement, isEllipseArcElement } from "./typeChecks";
@@ -952,11 +953,38 @@ const isClearAhead = (
   );
 };
 
+/** how far to look ahead from a point in the box to be past all of it */
+const getReachOut = (aabb: Bounds) =>
+  (aabb[2] - aabb[0] + aabb[3] - aabb[1]) * 2;
+
+/**
+ * The way the side of the shape's element the point is by faces: the element
+ * the end is bound to, while it's by it
+ */
+const getSideHeading = (
+  shape: BindingShape,
+  elementsMap: ElementsMap,
+  point: GlobalPoint,
+): Heading => {
+  const element = getBindingShapeElementAt(
+    shape,
+    elementsMap,
+    point,
+    shape.element,
+  );
+  return headingForPointFromElement(
+    element,
+    aabbForElement(element, elementsMap),
+    point,
+  );
+};
+
 /**
  * The heading of an elbow arrow bound to the shape at the point, a shape that
- * isn't centered (see `isCenteredBindingShape`): the way its box's side
- * nearest the point faces, unless some of the shape is that way, when the
- * nearest way none of it is.
+ * isn't centered (see `isCenteredBindingShape`): the way the side of its
+ * element the point is by faces, so that the arrow points into the element,
+ * or else the way its box's side nearest the point faces, unless some of the
+ * shape is that way, when the nearest way none of it is.
  */
 export const getBindingShapeHeading = (
   shape: BindingShape,
@@ -965,7 +993,8 @@ export const getBindingShapeHeading = (
 ): Heading => {
   const aabb = getBindingShapeAABB(shape, elementsMap);
   const [cx, cy] = getCenterForBounds(aabb);
-  const reach = (aabb[2] - aabb[0] + aabb[3] - aabb[1]) * 2;
+  const reach = getReachOut(aabb);
+  const side = getSideHeading(shape, elementsMap, point);
   const sector = headingForPointFromBounds(aabb, point);
   const across = headingIsHorizontal(sector)
     ? point[1] < cy
@@ -976,7 +1005,7 @@ export const getBindingShapeHeading = (
     : [HEADING_RIGHT, HEADING_LEFT];
 
   return (
-    [sector, ...across, flipHeading(sector)].find((heading) =>
+    [side, sector, ...across, flipHeading(sector)].find((heading) =>
       isClearAhead(shape, elementsMap, point, heading, reach),
     ) ?? sector
   );
@@ -1033,4 +1062,45 @@ export const snapToBindingShapeOutline = (
     : HEADING_RIGHT;
 
   return outermostCrossing(heading) ?? outermostCrossing(otherHeading) ?? null;
+};
+
+/**
+ * Where an elbow arrow end orbiting the shape is, bound at the point (its
+ * fixed point, a binding gap off the element it's on): there, unless the
+ * shape is a group and another of its elements has come over the point,
+ * nearer to it than that element, or into its way out of the group (straight
+ * off the element's side, which the arrow points into), when it's where
+ * binding there puts it (see `snapToBindingShapeOutline`): an arrow can't come
+ * into the group between its elements, as it's routed around the group's box.
+ * As it's worked out from the point each time, the end goes back to the point
+ * once the other element moves away.
+ */
+export const getElbowArrowEndOnBindingShape = (
+  shape: BindingShape,
+  elementsMap: ElementsMap,
+  point: GlobalPoint,
+): GlobalPoint => {
+  if (shape.members.length < 2) {
+    return point;
+  }
+  const distance = distanceToElement(shape.element, elementsMap, point);
+  const isCovered = shape.members.some(
+    (member) =>
+      member.id !== shape.element.id &&
+      (isPointInElement(point, member, elementsMap) ||
+        distanceToElement(member, elementsMap, point) < distance),
+  );
+  const isWalledIn = () =>
+    !isClearAhead(
+      shape,
+      elementsMap,
+      point,
+      getSideHeading(shape, elementsMap, point),
+      getReachOut(getBindingShapeAABB(shape, elementsMap)),
+    );
+  return (
+    ((isCovered || isWalledIn()) &&
+      snapToBindingShapeOutline(shape, elementsMap, point)) ||
+    point
+  );
 };
