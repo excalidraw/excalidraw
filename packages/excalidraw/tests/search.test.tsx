@@ -17,7 +17,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { updateTextEditor } from "./queries/dom";
-import { act, render, waitFor } from "./test-utils";
+import { act, fireEvent, render, waitFor } from "./test-utils";
 
 const { h } = window;
 
@@ -179,5 +179,57 @@ describe("search", () => {
     await waitFor(() => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
+  });
+
+  it("should move one result when Enter is pressed on a focused result button", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const firstText = API.createElement({ type: "text", text: "test one" });
+
+    API.setElements([
+      firstText,
+      API.createElement({ type: "text", text: "test two" }),
+      API.createElement({ type: "text", text: "test three" }),
+    ]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+
+    updateTextEditor(searchInput, "test");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(3);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+    });
+
+    const container = h.app.excalidrawContainerValue.container!;
+    const [nextButton, previousButton] = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        ".result-nav .result-nav-btn",
+      ),
+    );
+
+    // with a text element selected, an Enter that reaches the app would
+    // start editing it, so the search menu must keep Enter to itself
+    API.setSelectedElements([firstText]);
+
+    // a browser clicks a focused button on Enter unless the keydown's
+    // default is prevented, and jsdom does not, so each press below is a
+    // keydown (whose default must stay allowed) followed by a click
+    act(() => nextButton.focus());
+    expect(fireEvent.keyDown(nextButton, { key: KEYS.ENTER })).toBe(true);
+    expect(h.app.state.editingTextElement).toBe(null);
+    fireEvent.click(nextButton);
+    expect(h.app.state.searchMatches?.matches[1].focus).toBe(true);
+
+    act(() => previousButton.focus());
+    expect(fireEvent.keyDown(previousButton, { key: KEYS.ENTER })).toBe(true);
+    expect(h.app.state.editingTextElement).toBe(null);
+    fireEvent.click(previousButton);
+    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
   });
 });
