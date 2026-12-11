@@ -63,10 +63,23 @@ import { getBoundTextElement } from "./boundText";
 import { distanceToElement } from "./distance";
 
 import { maxBindingDistance_simple } from "./binding";
+import {
+  distanceToBindingShape,
+  getBindableOutlinePolygon,
+  getBindingGroupId,
+  getBindingShape,
+  getBindingShapeElementAt,
+  intersectBindingShapeWithLineSegment,
+  isCenteredBindingShape,
+  isPointInBindingShape,
+  isSameBindingTarget,
+} from "./bindingShape";
 
 import { hasBackground } from "./comparisons";
 
 import { getFreedrawFillPolygon, getFreedrawMaxStrokeRadius } from "./shape";
+
+import type { BindingShape } from "./bindingShape";
 
 import type {
   ElementsMap,
@@ -79,6 +92,7 @@ import type {
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
   FixedPointBinding,
+  GroupId,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
@@ -314,8 +328,14 @@ const isPointClippedByEnclosingFrame = (
   );
 };
 
-const bindableElementBorderDistanceIfClose = (
-  element: NonDeleted<ExcalidrawBindableElement>,
+/**
+ * How far the point is from the outline of the shape an arrow end there would
+ * bind to: positive inside it, negative outside it, and -Infinity when it's
+ * further outside than `tolerance` (or in a frame, as frames are only bound to
+ * from outside, so that arrows ending in one bind to what's in it)
+ */
+const bindingShapeBorderDistanceIfClose = (
+  shape: BindingShape,
   point: GlobalPoint,
   elementsMap: ElementsMap,
   tolerance: number = 0,
@@ -325,19 +345,20 @@ const bindableElementBorderDistanceIfClose = (
   const [x, y] = point;
   const t = Math.max(1, tolerance);
   const bounds = [x - t, y - t, x + t, y + t] as Bounds;
-  const elementBounds = getElementBounds(element, elementsMap);
-  if (!doBoundsIntersect(bounds, elementBounds)) {
+  if (
+    !shape.members.some((member) =>
+      doBoundsIntersect(bounds, getElementBounds(member, elementsMap)),
+    )
+  ) {
     return -Infinity;
   }
 
-  const isInside = isPointInElement(point, element, elementsMap);
-  // frames are only bindable from the outside, so arrows ending inside
-  // a frame can bind to its children (or stay unbound)
-  if (isInside && isFrameLikeElement(element)) {
+  const isInside = isPointInBindingShape(point, shape, elementsMap);
+  if (isInside && isFrameLikeElement(shape.element)) {
     return -Infinity;
   }
 
-  const distance = distanceToElement(element, elementsMap, point);
+  const distance = distanceToBindingShape(shape, elementsMap, point);
   if (isInside) {
     return distance;
   }
@@ -346,21 +367,24 @@ const bindableElementBorderDistanceIfClose = (
 };
 
 /**
- * Whether an arrow endpoint at the point could bind to the element: inside it,
- * or within binding distance of its outline. Unlike `getBindingCandidates`,
- * it ignores frame clipping, as frames may not be sized yet (e.g. while
- * converting skeletons, where frames are sized around their children last)
+ * Whether an arrow endpoint at the point could bind to the element (with the
+ * rest of its group, for an arrow outside the group: see `BindingShape`):
+ * inside it, or within binding distance of its outline. Unlike
+ * `getBindingCandidates`, it ignores frame clipping, as frames may not be
+ * sized yet (e.g. while converting skeletons, where frames are sized around
+ * their children last)
  */
 export const isPointInBindingArea = (
   point: GlobalPoint,
   element: NonDeleted<ExcalidrawBindableElement>,
   elementsMap: ElementsMap,
   zoom: ElementsState["zoom"],
+  arrow?: Pick<ExcalidrawElement, "groupIds"> | null,
 ) => {
   const maxDistance = maxBindingDistance_simple(zoom);
   return (
-    bindableElementBorderDistanceIfClose(
-      element,
+    bindingShapeBorderDistanceIfClose(
+      getBindingShape(element, elementsMap, arrow),
       point,
       elementsMap,
       maxDistance,
@@ -369,6 +393,10 @@ export const isPointInBindingArea = (
 };
 
 type BindingCandidate = {
+  /**
+   * what an arrow end at the point binds to: for a group, its element the
+   * point is in, or else the closest
+   */
   element: NonDeleted<ExcalidrawBindableElement>;
   /** distance to the outline: positive inside, negative outside */
   distance: number;
@@ -383,34 +411,20 @@ export const isOpaqueForBinding = (element: ExcalidrawElement) =>
   isImageElement(element) ||
   (hasBackground(element.type) && !isTransparent(element.backgroundColor));
 
-/**
- * Whether the arrow binds to the element only inside it, when the inside
- * binding mode (Alt) is on, and never orbits it: true for grouped elements,
- * unless the arrow is in the element's (innermost) group too
- */
-export const isBindableOnlyInside = (
-  element: ExcalidrawElement,
-  arrow: Pick<ExcalidrawElement, "groupIds"> | null | undefined,
-) =>
-  element.groupIds.length > 0 && !arrow?.groupIds.includes(element.groupIds[0]);
-
 export type BindingHitTestOptions = {
   /**
-   * The endpoint binds inside (Alt is held), so the elements bound only
-   * inside (see `isBindableOnlyInside`) are hit too, when the point is
-   * inside them
+   * The arrow to bind, if it exists yet: it binds to the groups it isn't in
+   * as a whole (see `BindingShape`), and to the elements of its own as usual
    */
-  insideBinding?: boolean;
-  /** The arrow to bind, if it exists yet: it binds to its group's elements */
   arrow?: Pick<ExcalidrawElement, "groupIds"> | null;
 };
 
 /**
- * Bindable elements within binding distance of the point, front to back.
- * Stops at the first opaque element containing the point, since it hides
- * everything behind it. Locked elements can't be bound to, and elements bound
- * only inside can't be bound to without `insideBinding`, but both still hide
- * what is behind them.
+ * What an arrow end at the point could bind to, front to back: elements, and
+ * groups (as one shape: see `BindingShape`), within binding distance of the
+ * point. Stops at the first opaque element containing the point, since it
+ * hides everything behind it. Locked elements can't be bound to, but still
+ * hide what is behind them.
  */
 const getBindingCandidates = (
   point: Readonly<GlobalPoint>,
@@ -424,6 +438,8 @@ const getBindingCandidates = (
   // A frame's children sit just below it in z-order, so a frame's background
   // can't end the search: it only hides the non-children behind it
   let occludingFrameId: ExcalidrawElement["id"] | null = null;
+  // a group is tested whole, where its frontmost element is
+  const testedGroupIds = new Set<GroupId>();
   // We need to do hit testing from front (end of the array) to back (beginning of the array)
   // because array is ordered from lower z-index to highest and we want element z-index
   // with higher z-index
@@ -456,23 +472,36 @@ const getBindingCandidates = (
       continue;
     }
 
-    const distance = bindableElementBorderDistanceIfClose(
-      element,
+    const groupId = getBindingGroupId(element, opts?.arrow);
+    if (groupId) {
+      if (testedGroupIds.has(groupId)) {
+        continue;
+      }
+      testedGroupIds.add(groupId);
+    }
+
+    const shape = getBindingShape(element, elementsMap, opts?.arrow);
+    const distance = bindingShapeBorderDistanceIfClose(
+      shape,
       point,
       elementsMap,
       maxDistance,
     );
 
     if (distance > -maxDistance) {
-      if (
-        !element.locked &&
-        (!isBindableOnlyInside(element, opts?.arrow) ||
-          (!!opts?.insideBinding && distance > 0))
-      ) {
-        candidates.push({ element, distance });
+      const bound = getBindingShapeElementAt(shape, elementsMap, point);
+      if (!bound.locked) {
+        candidates.push({ element: bound, distance });
       }
 
-      if (distance >= 0 && isOpaqueForBinding(element)) {
+      if (
+        distance >= 0 &&
+        shape.members.some(
+          (member) =>
+            isOpaqueForBinding(member) &&
+            isPointInElement(point, member, elementsMap),
+        )
+      ) {
         break;
       }
     }
@@ -562,12 +591,13 @@ export const getElbowDragEnclosingIds = (
   if (!startElement || !isBindableElement(startElement)) {
     return null;
   }
+  const startShape = getBindingShape(startElement, elementsMap, arrow);
   const enclosing = candidates.filter((element) =>
-    element.id === startElement.id
+    isSameBindingTarget(element, startElement, arrow)
       ? draggedBinding?.mode !== "orbit"
-      : isBindableElementInsideOtherBindable(
-          startElement,
-          element,
+      : isBindingShapeInsideOther(
+          startShape,
+          getBindingShape(element, elementsMap, arrow),
           elementsMap,
         ),
   );
@@ -1119,60 +1149,90 @@ export const isPointInElement = (
   return intersections.length % 2 === 1;
 };
 
+/**
+ * Points of the element to test whether it's inside another: its corners (the
+ * tips of a diamond, an ellipse's ends), a little in from its outline
+ */
+const getContainmentTestPoints = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+): GlobalPoint[] => {
+  const { x, y, width, height, angle } = element;
+  const center = elementCenterPoint(element, elementsMap);
+  const offset = (-1 * Math.max(width, height)) / 20; // 5% offset
+
+  if (element.type === "diamond") {
+    // Diamond has 4 corner points at the middle of each side
+    const [topX, topY, rightX, rightY, bottomX, bottomY, leftX, leftY] =
+      getDiamondPoints(element);
+    const corners: GlobalPoint[] = [
+      pointFrom(x + topX, y + topY - offset), // top
+      pointFrom(x + rightX + offset, y + rightY), // right
+      pointFrom(x + bottomX, y + bottomY + offset), // bottom
+      pointFrom(x + leftX - offset, y + leftY), // left
+    ];
+    return corners.map((corner) => pointRotateRads(corner, center, angle));
+  }
+  if (element.type === "ellipse") {
+    // For ellipse, test points at the extremes (top, right, bottom, left)
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const rx = width / 2;
+    const ry = height / 2;
+    const corners: GlobalPoint[] = [
+      pointFrom(cx, cy - ry - offset), // top
+      pointFrom(cx + rx + offset, cy), // right
+      pointFrom(cx, cy + ry + offset), // bottom
+      pointFrom(cx - rx - offset, cy), // left
+    ];
+    return corners.map((corner) => pointRotateRads(corner, center, angle));
+  }
+  // Rectangle and other rectangular shapes (image, text, etc.)
+  const corners: GlobalPoint[] = [
+    pointFrom(x - offset, y - offset), // top-left
+    pointFrom(x + width + offset, y - offset), // top-right
+    pointFrom(x + width + offset, y + height + offset), // bottom-right
+    pointFrom(x - offset, y + height + offset), // bottom-left
+  ];
+  return corners.map((corner) => pointRotateRads(corner, center, angle));
+};
+
 export const isBindableElementInsideOtherBindable = (
   innerElement: ExcalidrawBindableElement,
   outerElement: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
-): boolean => {
-  // Get corner points of the inner element based on its type
-  const getCornerPoints = (
-    element: ExcalidrawElement,
-    offset: number,
-  ): GlobalPoint[] => {
-    const { x, y, width, height, angle } = element;
-    const center = elementCenterPoint(element, elementsMap);
-
-    if (element.type === "diamond") {
-      // Diamond has 4 corner points at the middle of each side
-      const [topX, topY, rightX, rightY, bottomX, bottomY, leftX, leftY] =
-        getDiamondPoints(element);
-      const corners: GlobalPoint[] = [
-        pointFrom(x + topX, y + topY - offset), // top
-        pointFrom(x + rightX + offset, y + rightY), // right
-        pointFrom(x + bottomX, y + bottomY + offset), // bottom
-        pointFrom(x + leftX - offset, y + leftY), // left
-      ];
-      return corners.map((corner) => pointRotateRads(corner, center, angle));
-    }
-    if (element.type === "ellipse") {
-      // For ellipse, test points at the extremes (top, right, bottom, left)
-      const cx = x + width / 2;
-      const cy = y + height / 2;
-      const rx = width / 2;
-      const ry = height / 2;
-      const corners: GlobalPoint[] = [
-        pointFrom(cx, cy - ry - offset), // top
-        pointFrom(cx + rx + offset, cy), // right
-        pointFrom(cx, cy + ry + offset), // bottom
-        pointFrom(cx - rx - offset, cy), // left
-      ];
-      return corners.map((corner) => pointRotateRads(corner, center, angle));
-    }
-    // Rectangle and other rectangular shapes (image, text, etc.)
-    const corners: GlobalPoint[] = [
-      pointFrom(x - offset, y - offset), // top-left
-      pointFrom(x + width + offset, y - offset), // top-right
-      pointFrom(x + width + offset, y + height + offset), // bottom-right
-      pointFrom(x - offset, y + height + offset), // bottom-left
-    ];
-    return corners.map((corner) => pointRotateRads(corner, center, angle));
-  };
-
-  const offset = (-1 * Math.max(innerElement.width, innerElement.height)) / 20; // 5% offset
-  const innerCorners = getCornerPoints(innerElement, offset);
-
+): boolean =>
   // Check if all corner points of the inner element are inside the outer element
-  return innerCorners.every((corner) =>
+  getContainmentTestPoints(innerElement, elementsMap).every((corner) =>
     isPointInElement(corner, outerElement, elementsMap),
   );
-};
+
+/**
+ * Whether what one arrow end binds to is inside what another binds to (see
+ * `BindingShape`): its elements' corners are, and, as the outer one may have
+ * notches between them (as a group or a wedge of an ellipse may), none of
+ * their outlines cross its own
+ */
+export const isBindingShapeInsideOther = (
+  inner: BindingShape,
+  outer: BindingShape,
+  elementsMap: ElementsMap,
+): boolean =>
+  (inner.groupId === null || inner.groupId !== outer.groupId) &&
+  inner.members.every((member) =>
+    getContainmentTestPoints(member, elementsMap).every((corner) =>
+      isPointInBindingShape(corner, outer, elementsMap),
+    ),
+  ) &&
+  (isCenteredBindingShape(outer, elementsMap) ||
+    inner.members.every((member) => {
+      const polygon = getBindableOutlinePolygon(member, elementsMap);
+      return polygon.every(
+        (point, index) =>
+          intersectBindingShapeWithLineSegment(
+            outer,
+            elementsMap,
+            lineSegment(point, polygon[(index + 1) % polygon.length]),
+          ).length === 0,
+      );
+    }));

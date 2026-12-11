@@ -27,6 +27,9 @@ import {
   deconstructRectanguloidElement,
   elementCenterPoint,
   getAllMidpoints,
+  getBindingShape,
+  getBindingShapeOutline,
+  hasSnappableMidpoints,
   FOCUS_POINT_SIZE,
   getOmitSidesForEditorInterface,
   getTransformHandles,
@@ -55,14 +58,12 @@ import {
 import { renderSelectionElement } from "@excalidraw/element";
 
 import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
-import {
-  getGlobalFixedPointForBindableElement,
-  isFocusPointVisible,
-} from "@excalidraw/element";
+import { getBindingFocusPoint, isFocusPointVisible } from "@excalidraw/element";
 
 import type { EditorInterface } from "@excalidraw/common";
 
 import type {
+  BindingShape,
   TransformHandles,
   TransformHandleType,
 } from "@excalidraw/element";
@@ -478,10 +479,7 @@ const renderBindingHighlightForBindableElement_simple = (
     (isFrameLikeElement(suggestedBinding.element) ||
       isBindableElement(suggestedBinding.element))
   ) {
-    const linearElement = appState.selectedLinearElement;
-    const arrow =
-      linearElement?.elementId &&
-      LinearElementEditor.getElement(linearElement.elementId, elementsMap);
+    const arrow = getSuggestedBindingArrow(appState, elementsMap);
     const isElbow =
       (arrow && isElbowArrow(arrow)) ||
       (appState.activeTool.type === "arrow" &&
@@ -496,8 +494,12 @@ const renderBindingHighlightForBindableElement_simple = (
         overrideShouldTestInside: true,
       });
 
-    // Simple arrows only snap to midpoints from outside the element
-    if (!cursorIsInsideBindable || isElbow) {
+    // Simple arrows only snap to midpoints from outside the element, and
+    // only centered shapes have any (see `hasSnappableMidpoints`)
+    if (
+      (!cursorIsInsideBindable || isElbow) &&
+      hasSnappableMidpoints(suggestedBinding.element, elementsMap, arrow)
+    ) {
       context.save();
 
       const midpointRadius = 4 / appState.zoom.value;
@@ -911,6 +913,25 @@ const renderBindingHighlightForBindableElement = (
 
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
+
+  // an arrow binding to an element of a group that it isn't in binds to the
+  // whole group, as one shape (see `BindingShape`)
+  const shape = getBindingShape(
+    suggestedBinding.element,
+    allElementsMap,
+    getSuggestedBindingArrow(appState, allElementsMap),
+  );
+  if (shape.members.length > 1) {
+    renderBindingHighlightForBindingShape(
+      context,
+      shape,
+      allElementsMap,
+      appState,
+    );
+    context.restore();
+    return;
+  }
+
   const pointerCoords = app.lastPointerMoveCoords
     ? pointFrom<GlobalPoint>(
         app.lastPointerMoveCoords.x,
@@ -928,6 +949,48 @@ const renderBindingHighlightForBindableElement = (
     pointerCoords,
     angleLocked,
   );
+  context.restore();
+};
+
+/**
+ * The arrow whose binding is being suggested: the one being edited, or none
+ * for one about to be created (which is in no group)
+ */
+const getSuggestedBindingArrow = (
+  appState: InteractiveCanvasAppState,
+  elementsMap: ElementsMap,
+) => {
+  const linearElement = appState.selectedLinearElement;
+  return (
+    (linearElement?.elementId &&
+      LinearElementEditor.getElement(linearElement.elementId, elementsMap)) ||
+    null
+  );
+};
+
+/** The outline of a group that an arrow binds to as a whole */
+const renderBindingHighlightForBindingShape = (
+  context: CanvasRenderingContext2D,
+  shape: BindingShape,
+  elementsMap: ElementsMap,
+  appState: InteractiveCanvasAppState,
+) => {
+  context.save();
+  context.lineWidth =
+    clamp(
+      1.75,
+      Math.max(...shape.members.map((member) => member.strokeWidth)),
+      4,
+    ) / Math.max(0.25, appState.zoom.value);
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.strokeStyle = `rgba(${BINDING_HIGHLIGHT_RGB[appState.theme]}, 1)`;
+  context.beginPath();
+  for (const [a, b] of getBindingShapeOutline(shape, elementsMap)) {
+    context.moveTo(a[0], a[1]);
+    context.lineTo(b[0], b[1]);
+  }
+  context.stroke();
   context.restore();
 };
 
@@ -1286,8 +1349,11 @@ const renderFocusPointIndicator = ({
     return;
   }
 
-  const focusPoint = getGlobalFixedPointForBindableElement(
-    binding.fixedPoint,
+  // (where the arrow aims, which, orbiting a group or concave shape, may not
+  // be where its fixed point is: see `getBindingFocusPoint`)
+  const focusPoint = getBindingFocusPoint(
+    arrow,
+    binding,
     bindableElement,
     elementsMap,
   );
@@ -1326,12 +1392,6 @@ const renderFocusPointIndicator = ({
   // ----------------------------
 
   if (!(pointSelected && isDragging)) {
-    const focusPoint = getGlobalFixedPointForBindableElement(
-      binding.fixedPoint,
-      bindableElement,
-      elementsMap,
-    );
-
     const isHovered = linearState?.hoveredFocusPointBinding === type;
 
     // Render dashed line from arrow start point to focus point

@@ -1,0 +1,235 @@
+import { arrayToMap } from "@excalidraw/common";
+import { lineSegment, pointDistance, pointFrom } from "@excalidraw/math";
+import {
+  clampFocusPointToBindingShape,
+  getBindingGroupId,
+  getBindingShape,
+  getBindingShapeOutline,
+  intersectBindingShapeWithLineSegment,
+  isCenteredBindingShape,
+  mutateElement,
+} from "@excalidraw/element";
+
+import type { GlobalPoint, Radians } from "@excalidraw/math";
+import type {
+  ExcalidrawBindableElement,
+  ExcalidrawElement,
+} from "@excalidraw/element/types";
+
+import { API } from "../helpers/api";
+
+const rect = (
+  id: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  groupIds: string[] = ["group"],
+) =>
+  API.createElement({
+    id,
+    type: "rectangle",
+    x,
+    y,
+    width,
+    height,
+    roundness: null,
+    groupIds,
+  }) as ExcalidrawBindableElement;
+
+const shapeOf = (elements: ExcalidrawElement[]) => {
+  const elementsMap = arrayToMap(elements);
+  return {
+    elementsMap,
+    shape: getBindingShape(
+      elements[0] as ExcalidrawBindableElement,
+      elementsMap,
+      { groupIds: [] },
+    ),
+  };
+};
+
+// an L: a bar x:300..500, y:300..350 and a post x:300..350, y:300..500, all
+// of whose outline is in view from the corner they share
+const lShape = () =>
+  shapeOf([rect("bar", 300, 300, 200, 50), rect("post", 300, 300, 50, 200)]);
+
+describe("binding shapes", () => {
+  it("are the outermost group the arrow isn't in", () => {
+    const element = rect("a", 0, 0, 10, 10, ["inner", "outer"]);
+
+    expect(getBindingGroupId(element, { groupIds: [] })).toBe("outer");
+    expect(getBindingGroupId(element, { groupIds: ["outer"] })).toBe("inner");
+    expect(getBindingGroupId(element, { groupIds: ["inner", "outer"] })).toBe(
+      null,
+    );
+  });
+
+  it("are the group's bindable elements together", () => {
+    const line = API.createElement({ type: "line", groupIds: ["group"] });
+    const { shape } = shapeOf([
+      rect("a", 0, 0, 10, 10),
+      rect("b", 20, 0, 10, 10),
+      line,
+      rect("c", 40, 0, 10, 10, ["other"]),
+    ]);
+
+    expect(shape.groupId).toBe("group");
+    expect(shape.members.map((member) => member.id)).toEqual(["a", "b"]);
+  });
+
+  it("have the outline of their elements together", () => {
+    const { shape, elementsMap } = lShape();
+    const outline = getBindingShapeOutline(shape, elementsMap);
+    const length = outline.reduce(
+      (sum, [a, b]) => sum + pointDistance(a, b),
+      0,
+    );
+
+    // the L's: 200 + 50 + 150 + 150 + 50 + 200, the left side shared by both
+    // elements counted once
+    expect(length).toBeCloseTo(800, 0);
+  });
+
+  it("are crossed only on the outline of their elements together", () => {
+    const { shape, elementsMap } = lShape();
+    const crossings = intersectBindingShapeWithLineSegment(
+      shape,
+      elementsMap,
+      lineSegment(pointFrom<GlobalPoint>(0, 325), pointFrom(600, 325)),
+    ).sort((a, b) => a[0] - b[0]);
+
+    expect(crossings.map(([x]) => Math.round(x))).toEqual([300, 500]);
+  });
+
+  it("keep focus points where all of their outline is in view", () => {
+    const { shape, elementsMap } = lShape();
+
+    const clamped = clampFocusPointToBindingShape(
+      shape,
+      elementsMap,
+      pointFrom(480, 325),
+    );
+    expect(clamped[0]).toBeCloseTo(350);
+    expect(clamped[1]).toBeCloseTo(325);
+
+    // in view of all of it already
+    expect(
+      clampFocusPointToBindingShape(shape, elementsMap, pointFrom(320, 330)),
+    ).toEqual(pointFrom(320, 330));
+  });
+
+  it("keep the kernel when moved", () => {
+    const { shape, elementsMap } = lShape();
+    clampFocusPointToBindingShape(shape, elementsMap, pointFrom(480, 325));
+
+    for (const member of shape.members) {
+      mutateElement(member, elementsMap, {
+        x: member.x + 100,
+        y: member.y + 50,
+      });
+    }
+    const clamped = clampFocusPointToBindingShape(
+      shape,
+      elementsMap,
+      pointFrom(580, 375),
+    );
+    expect(clamped[0]).toBeCloseTo(450);
+    expect(clamped[1]).toBeCloseTo(375);
+  });
+
+  it("are crossed on their hull when no point sees all of their outline", () => {
+    // apart from each other
+    const { shape, elementsMap } = shapeOf([
+      rect("a", 300, 300, 100, 100),
+      rect("b", 450, 300, 100, 100),
+    ]);
+    const segment = lineSegment(
+      pointFrom<GlobalPoint>(425, 0),
+      pointFrom(425, 350),
+    );
+
+    expect(
+      intersectBindingShapeWithLineSegment(shape, elementsMap, segment),
+    ).toEqual([]);
+    const [crossing] = intersectBindingShapeWithLineSegment(
+      shape,
+      elementsMap,
+      segment,
+      0,
+      true,
+    );
+    expect(crossing[0]).toBeCloseTo(425);
+    expect(crossing[1]).toBeCloseTo(300);
+    // focus points stay where they are: arrows end on the hull
+    expect(
+      clampFocusPointToBindingShape(shape, elementsMap, pointFrom(320, 330)),
+    ).toEqual(pointFrom(320, 330));
+  });
+
+  it("are centered only for one convex element turned about its box's middle", () => {
+    const centered = (element: ExcalidrawElement) => {
+      const { shape, elementsMap } = shapeOf([element]);
+      return isCenteredBindingShape(shape, elementsMap);
+    };
+
+    expect(centered(rect("a", 0, 0, 100, 50, []))).toBe(true);
+    expect(
+      centered(
+        API.createElement({
+          type: "diamond",
+          width: 100,
+          height: 50,
+          angle: 0.5 as Radians,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      centered(API.createElement({ type: "ellipse", width: 100, height: 50 })),
+    ).toBe(true);
+    // a wedge of an ellipse
+    expect(
+      centered(
+        API.createElement({
+          type: "ellipse",
+          width: 200,
+          height: 100,
+          arc: { start: 0 as Radians, sweep: (Math.PI / 2) as Radians },
+        }),
+      ),
+    ).toBe(false);
+    // a group
+    const { shape, elementsMap } = shapeOf([
+      rect("a", 0, 0, 100, 50),
+      rect("b", 200, 0, 100, 50),
+    ]);
+    expect(isCenteredBindingShape(shape, elementsMap)).toBe(false);
+  });
+
+  it("keep focus points in a wedge of more than half an ellipse where all of it is in view", () => {
+    // three quarters of a 200 x 200 circle centred at [100, 100], from its
+    // bottom round to its right: all but its bottom right quarter
+    const { shape, elementsMap } = shapeOf([
+      API.createElement({
+        type: "ellipse",
+        width: 200,
+        height: 200,
+        arc: {
+          start: (Math.PI / 2) as Radians,
+          sweep: ((Math.PI * 3) / 2) as Radians,
+        },
+      }),
+    ]);
+
+    // in the bottom left quarter, where the right side's straight edge is
+    // out of view, behind the missing quarter
+    const clamped = clampFocusPointToBindingShape(
+      shape,
+      elementsMap,
+      pointFrom(60, 170),
+    );
+    // (the quarter opposite the missing one sees all of it)
+    expect(clamped[0]).toBeCloseTo(60);
+    expect(clamped[1]).toBeCloseTo(100);
+  });
+});

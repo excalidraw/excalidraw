@@ -1107,8 +1107,7 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         elementsMap,
         this.state.zoom,
-        // Alt is held, which binds inside
-        { insideBinding: true, arrow: element },
+        { arrow: element },
       );
 
       if (
@@ -6987,15 +6986,16 @@ class App extends React.Component<AppProps, AppState> {
           scenePointerY,
         );
         const elementsMap = this.scene.getNonDeletedElementsMap();
+        // (the arrow about to be created, which is in no group)
         const arrow = {
           elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow,
+          groupIds: [],
         };
         const hoveredElement = getHoveredElementForBinding(
           globalPoint,
           this.scene.getNonDeletedElements(),
           elementsMap,
           this.state.zoom,
-          { insideBinding: event.altKey },
         );
         if (hoveredElement) {
           // An elbow arrow started here with Alt held binds inside, where
@@ -7165,7 +7165,6 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         this.scene.getNonDeletedElementsMap(),
         this.state.zoom,
-        { insideBinding: event.altKey },
       );
       const elementsMap = this.scene.getNonDeletedElementsMap();
       if (hit && !isPointInElement(scenePointer, hit, elementsMap)) {
@@ -7177,7 +7176,10 @@ class App extends React.Component<AppProps, AppState> {
               hit,
               elementsMap,
               this.state.zoom,
-              { elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow },
+              {
+                elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow,
+                groupIds: [],
+              },
             ),
           },
         });
@@ -8663,7 +8665,6 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getNonDeletedElements(),
             elementsMap,
             this.state.zoom,
-            { insideBinding: event.altKey },
           )
         : null;
 

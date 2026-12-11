@@ -28,10 +28,14 @@ import {
   bindPointToSnapToElementOutline,
   getHeadingForElbowArrowSnap,
   getGlobalFixedPointForBindableElement,
-  getBindingGap,
   BASE_BINDING_GAP,
 } from "./binding";
-import { distanceToElement } from "./distance";
+import {
+  distanceToBindingShape,
+  getBindingShape,
+  getBindingShapeAABB,
+  getBindingShapeGap,
+} from "./bindingShape";
 import {
   compareHeading,
   flipHeading,
@@ -51,7 +55,6 @@ import {
   type NonDeletedSceneElementsMap,
 } from "./types";
 import {
-  aabbForElement,
   doBoundsIntersect,
   getArrowheadSize,
   pointInsideBounds,
@@ -59,6 +62,7 @@ import {
 import { getHoveredElementForBinding } from "./collision";
 import { ELBOW_ARROW_CORNER_RADIUS } from "./shape";
 
+import type { BindingShape } from "./bindingShape";
 import type { Heading } from "./heading";
 import type {
   Arrowhead,
@@ -111,6 +115,10 @@ type ElbowArrowData = {
   commonBounds: Bounds;
   hoveredStartElement: ExcalidrawBindableElement | null;
   hoveredEndElement: ExcalidrawBindableElement | null;
+  /** what the start binds to: the hovered element, or its group */
+  startShape: BindingShape | null;
+  /** what the end binds to: the hovered element, or its group */
+  endShape: BindingShape | null;
 };
 
 const DEDUP_TRESHOLD = 1;
@@ -1329,17 +1337,24 @@ const getElbowArrowData = (
   if (endInside) {
     hoveredEndElement = null;
   }
+  // (an end binding to an element of a group the arrow isn't in is routed
+  // around the whole group, as one shape: see `BindingShape`)
+  const startShape =
+    hoveredStartElement &&
+    getBindingShape(hoveredStartElement, elementsMap, arrow);
+  const endShape =
+    hoveredEndElement && getBindingShape(hoveredEndElement, elementsMap, arrow);
   const startHeading = getBindPointHeading(
     startGlobalPoint,
     endGlobalPoint,
-    hoveredStartElement,
+    startShape,
     elementsMap,
     zoom,
   );
   const endHeading = getBindPointHeading(
     endGlobalPoint,
     startGlobalPoint,
-    hoveredEndElement,
+    endShape,
     elementsMap,
     zoom,
   );
@@ -1355,28 +1370,28 @@ const getElbowArrowData = (
     endGlobalPoint[0] + 2,
     endGlobalPoint[1] + 2,
   ] as Bounds;
-  const startElementBounds = hoveredStartElement
-    ? aabbForElement(
-        hoveredStartElement,
+  const startElementBounds = startShape
+    ? getBindingShapeAABB(
+        startShape,
         elementsMap,
         offsetFromHeading(
           startHeading,
           arrow.startArrowhead
-            ? getBindingGap(hoveredStartElement) * 6
-            : getBindingGap(hoveredStartElement) * 2,
+            ? getBindingShapeGap(startShape) * 6
+            : getBindingShapeGap(startShape) * 2,
           1,
         ),
       )
     : startPointBounds;
-  const endElementBounds = hoveredEndElement
-    ? aabbForElement(
-        hoveredEndElement,
+  const endElementBounds = endShape
+    ? getBindingShapeAABB(
+        endShape,
         elementsMap,
         offsetFromHeading(
           endHeading,
           arrow.endArrowhead
-            ? getBindingGap(hoveredEndElement) * 6
-            : getBindingGap(hoveredEndElement) * 2,
+            ? getBindingShapeGap(endShape) * 6
+            : getBindingShapeGap(endShape) * 2,
           1,
         ),
       )
@@ -1384,9 +1399,9 @@ const getElbowArrowData = (
   const boundsOverlap =
     pointInsideBounds(
       startGlobalPoint,
-      hoveredEndElement
-        ? aabbForElement(
-            hoveredEndElement,
+      endShape
+        ? getBindingShapeAABB(
+            endShape,
             elementsMap,
             offsetFromHeading(endHeading, BASE_PADDING, BASE_PADDING),
           )
@@ -1394,9 +1409,9 @@ const getElbowArrowData = (
     ) ||
     pointInsideBounds(
       endGlobalPoint,
-      hoveredStartElement
-        ? aabbForElement(
-            hoveredStartElement,
+      startShape
+        ? getBindingShapeAABB(
+            startShape,
             elementsMap,
             offsetFromHeading(startHeading, BASE_PADDING, BASE_PADDING),
           )
@@ -1444,8 +1459,8 @@ const getElbowArrowData = (
           BASE_PADDING,
         ),
     boundsOverlap,
-    hoveredStartElement && aabbForElement(hoveredStartElement, elementsMap),
-    hoveredEndElement && aabbForElement(hoveredEndElement, elementsMap),
+    startShape && getBindingShapeAABB(startShape, elementsMap),
+    endShape && getBindingShapeAABB(endShape, elementsMap),
   );
   const startDonglePosition = getDonglePosition(
     dynamicAABBs[0],
@@ -1469,6 +1484,8 @@ const getElbowArrowData = (
     commonBounds,
     hoveredStartElement,
     hoveredEndElement,
+    startShape,
+    endShape,
     boundsOverlap,
     startElementBounds,
     endElementBounds,
@@ -1504,17 +1521,18 @@ const getSimpleRoute = (
     endHeading,
     startGlobalPoint,
     endGlobalPoint,
-    hoveredStartElement,
-    hoveredEndElement,
+    startShape,
+    endShape,
   }: ElbowArrowData,
   elementsMap: ElementsMap,
 ): GlobalPoint[] | null => {
   const oneCorner =
     headingIsHorizontal(startHeading) !== headingIsHorizontal(endHeading);
   if (
-    !hoveredStartElement ||
-    !hoveredEndElement ||
-    hoveredStartElement.id === hoveredEndElement.id ||
+    !startShape ||
+    !endShape ||
+    startShape.element.id === endShape.element.id ||
+    (startShape.groupId !== null && startShape.groupId === endShape.groupId) ||
     (!oneCorner && !compareHeading(startHeading, flipHeading(endHeading)))
   ) {
     return null;
@@ -1577,12 +1595,10 @@ const getSimpleRoute = (
     endGlobalPoint[1] + endHeading[1] * lastLeg,
   );
 
-  const [startBounds, endBounds] = [hoveredStartElement, hoveredEndElement].map(
-    (element) => {
-      const gap = getBindingGap(element);
-      return aabbForElement(element, elementsMap, [gap, gap, gap, gap]);
-    },
-  );
+  const [startBounds, endBounds] = [startShape, endShape].map((shape) => {
+    const gap = getBindingShapeGap(shape);
+    return getBindingShapeAABB(shape, elementsMap, [gap, gap, gap, gap]);
+  });
   // (the first leg leaves the start, and the last enters the end)
   if (
     segmentCrossesBounds(startGlobalPoint, firstTurn, endBounds) ||
@@ -2438,19 +2454,19 @@ const getGlobalPoint = (
 const getBindPointHeading = (
   p: GlobalPoint,
   otherPoint: GlobalPoint,
-  hoveredElement: ExcalidrawBindableElement | null | undefined,
+  shape: BindingShape | null | undefined,
   elementsMap: ElementsMap,
   zoom?: ElementsState["zoom"],
 ): Heading =>
   getHeadingForElbowArrowSnap(
     p,
     otherPoint,
-    hoveredElement,
-    hoveredElement &&
-      aabbForElement(
-        hoveredElement,
+    shape,
+    shape &&
+      getBindingShapeAABB(
+        shape,
         elementsMap,
-        Array(4).fill(distanceToElement(hoveredElement, elementsMap, p)) as [
+        Array(4).fill(distanceToBindingShape(shape, elementsMap, p)) as [
           number,
           number,
           number,
