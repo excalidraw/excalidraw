@@ -91,6 +91,7 @@ import {
 
 import {
   getCommonBounds,
+  getNonDeletedElements,
   bindOrUnbindBindingElements,
   getElbowDragEnclosingIds,
   getHoveredElementForBinding,
@@ -257,6 +258,7 @@ import { ActionManager } from "../actions/manager";
 import { actions } from "../actions/register";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { trackEvent } from "../analytics";
+import { replaceChartElements } from "../charts";
 import {
   getDefaultAppState,
   getDefaultExportScale,
@@ -405,6 +407,7 @@ import {
   ExcalidrawAPIContext,
 } from "./App.context";
 
+import type { ChartData } from "../charts";
 import type { ExcalidrawLibraryIds } from "../data/types";
 
 import type {
@@ -2708,6 +2711,34 @@ class App extends React.Component<AppProps, AppState> {
       position: "center",
       files: null,
     });
+  };
+
+  /** redraws an editable chart in place from new data, as one undo step */
+  public replaceChart = (
+    groupId: string,
+    renderedChart: readonly NonDeletedExcalidrawElement[],
+    data: ChartData,
+  ) => {
+    const result = replaceChartElements(
+      this.scene.getElementsIncludingDeleted(),
+      groupId,
+      renderedChart,
+      data,
+    );
+    if (!result) {
+      return false;
+    }
+    this.updateScene({
+      elements: result.elements,
+      appState: getSelectionStateForElements(
+        result.chartElements,
+        getNonDeletedElements(result.elements),
+        this.state,
+      ),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    this.fonts.onElementsInserted(result.chartElements);
+    return true;
   };
 
   public onExportImage = async (
