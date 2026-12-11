@@ -709,8 +709,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             );
             break;
           case WS_SUBTYPES.MOUSE_LOCATION: {
-            const { pointer, button, username, selectedElementIds, samples } =
-              decryptedData.payload;
+            const {
+              pointer,
+              button,
+              username,
+              selectedElementIds,
+              samples,
+              withScene,
+            } = decryptedData.payload;
 
             const socketId: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["socketId"] =
               decryptedData.payload.socketId ||
@@ -739,6 +745,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
               pointer,
               button,
               samples: samples?.map(([t, x, y]) => ({ t, x, y })),
+              withScene,
             });
 
             break;
@@ -1103,7 +1110,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private pointerBatcher = new PointerBatcher(
-    ({ pointer, button, samples }, { volatile }) => {
+    ({ pointer, button, samples, withScene }, { volatile }) => {
       if (this.portal.socket) {
         this.portal.broadcastMouseLocation(
           {
@@ -1111,6 +1118,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             button,
             // sent as `[t, x, y]` to keep the messages small
             samples: samples.map(({ t, x, y }) => [t, x, y]),
+            withScene,
           },
           volatile,
         );

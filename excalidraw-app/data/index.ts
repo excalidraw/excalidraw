@@ -77,6 +77,8 @@ export type SocketUpdateDataSource = {
        * sender's clock in ms. Ends at `pointer`. Missing from older clients.
        */
       samples?: [t: number, x: number, y: number][];
+      /** sent along with a scene update the pointer made */
+      withScene?: boolean;
     };
   };
   USER_VISIBLE_SCENE_BOUNDS: {

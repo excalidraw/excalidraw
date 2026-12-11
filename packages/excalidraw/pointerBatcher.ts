@@ -4,7 +4,10 @@ import type {
 } from "./remoteCursors";
 import type { CollaboratorPointer } from "./types";
 
-/** A pointer update that always carries the path it covers. */
+/**
+ * A pointer update that always carries the path it covers, and says whether
+ * it goes with a scene update.
+ */
 export type PointerBatch = Required<CollaboratorPointerUpdate>;
 
 /** How a batch may travel. */
@@ -94,7 +97,9 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
  * - `flush()` sends what's pending at once: call it when sending a scene
  *   update, so the pointer that made the change arrives with it. While scene
  *   updates keep coming, batches wait for them instead of leaving on their
- *   own
+ *   own. What it sends is marked `withScene`: receivers then show a held
+ *   cursor as soon as it arrives, so it stays on what it moves. Send the
+ *   mark along. Without it, they play the cursor back smoothly behind
  * - `send` is also told whether a batch may be dropped on the way
  *   (`volatile`): plain movement may, the batches above that carry more than
  *   that have to arrive
@@ -218,7 +223,7 @@ export class PointerBatcher {
     this.lastHostFlushTime = Math.round(this.now());
     // has to arrive like the scene update does, or the cursor isn't on what
     // it moves
-    this.sendBatch({ volatile: false });
+    this.sendBatch({ volatile: false }, true);
   };
 
   /** Sends a batch of plain movement: the next one makes up for it if lost. */
@@ -226,7 +231,7 @@ export class PointerBatcher {
     this.sendBatch({ volatile: true });
   };
 
-  private sendBatch(delivery: PointerBatchDelivery) {
+  private sendBatch(delivery: PointerBatchDelivery, withScene = false) {
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -242,6 +247,7 @@ export class PointerBatcher {
         pointer: { ...pointer, x: last.x, y: last.y },
         button: this.button,
         samples,
+        withScene,
       },
       delivery,
     );

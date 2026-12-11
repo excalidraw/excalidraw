@@ -1,6 +1,7 @@
 import {
   COLLAB_UPDATE_INTERVAL,
   PointerBatcher,
+  throttleCollabUpdate,
   type PointerBatch,
 } from "../pointerBatcher";
 import {
@@ -616,11 +617,17 @@ describe("RemoteCursorTimeline with a button held", () => {
     x: number;
     button: "up" | "down";
     tool?: "pointer" | "laser";
+    /**
+     * whether the move changes the scene, and the host sends a scene update
+     * (by default while a button other than the laser's is held)
+     */
+    scene?: boolean;
   } | null;
 
   /**
    * Records a pointer with the real batcher, moving at 60 Hz along `script`
    * (`null`: no move), and delivers what it sends `latency(i)` ms later.
+   * Scene updates go out like the app sends them, flushing the batcher.
    */
   const record = (
     script: (t: number) => Move,
@@ -634,6 +641,7 @@ describe("RemoteCursorTimeline with a button held", () => {
         (batch) => sent.push({ at: performance.now(), batch }),
         () => 100_000 + performance.now(),
       );
+      const sendScene = throttleCollabUpdate(batcher.flush);
       for (let t = 0; t <= duration; t += 1000 / 60) {
         const move = script(t);
         if (move) {
@@ -641,6 +649,9 @@ describe("RemoteCursorTimeline with a button held", () => {
             { x: move.x, y: 0, tool: move.tool ?? "pointer" },
             move.button,
           );
+          if (move.scene ?? (move.button === "down" && move.tool !== "laser")) {
+            sendScene();
+          }
         }
         vi.advanceTimersByTime(1000 / 60);
       }
@@ -811,10 +822,10 @@ describe("RemoteCursorTimeline with a button held", () => {
     expect(moving).toBe(false);
   });
 
-  it("keeps laser strokes smooth", () => {
+  it("keeps laser strokes smooth, also with scene updates going along", () => {
     const timeline = new RemoteCursorTimeline("samples");
     const updates = record(
-      (t) => ({ x: t * SPEED, button: "down", tool: "laser" }),
+      (t) => ({ x: t * SPEED, button: "down", tool: "laser", scene: true }),
       2000,
     );
     const frames = playBatches(timeline, updates, 2100).filter(
@@ -827,100 +838,24 @@ describe("RemoteCursorTimeline with a button held", () => {
     }
   });
 
-  it("keeps an older client smooth from hovering through a drag", () => {
-    // it batches every 50ms whatever the button, a frame either way: two
-    // and four 60Hz samples in turns. The press goes out on its own.
+  it("keeps a held pointer smooth when no scene update goes with it", () => {
+    // Erasing or panning, a host that sends its scene updates apart, an
+    // older client: the pointer still comes at the batcher's own pace.
     const timeline = new RemoteCursorTimeline("samples");
-    const sampleEvery = 1000 / 60;
-    const pressAt = 1500;
-    const updates: { arrival: number; batch: PointerBatch }[] = [];
-    let samples: CollaboratorPointerSample[] = [];
-    let button: "up" | "down" = "up";
-    const send = (t: number) => {
-      const last = samples[samples.length - 1];
-      updates.push({
-        arrival: t + 40 + ((updates.length * 7919 + 13) % 997) / 50,
-        batch: { pointer: pointerAt(last.x, last.y), button, samples },
-      });
-      samples = [];
-    };
-    for (let i = 0, t = 0; t <= 3000; i++, t = i * sampleEvery) {
-      if (button === "up" && t >= pressAt) {
-        if (samples.length) {
-          send(t);
-        }
-        button = "down";
-        samples.push({ t: 100_000 + t, x: t * SPEED, y: 0 });
-        send(t);
-        continue;
-      }
-      samples.push({ t: 100_000 + t, x: t * SPEED, y: 0 });
-      if (samples.length === (updates.length % 2 ? 2 : 4)) {
-        send(t);
-      }
-    }
-    updates.sort((a, b) => a.arrival - b.arrival);
-
-    const frames = playBatches(timeline, updates, 3000).filter(
-      (f) => f.time > 800 && f.time < 2900,
+    const updates = record(
+      (t) => ({ x: t * SPEED, button: t < 1000 ? "up" : "down", scene: false }),
+      2000,
     );
-    expect(frames.length).toBeGreaterThan(100);
+    const frames = playBatches(timeline, updates, 2100).filter(
+      (f) => f.time > 600 && f.time < 1900,
+    );
+    expect(frames.length).toBeGreaterThan(60);
     for (let i = 1; i < frames.length; i++) {
       const step = frames[i].x - frames[i - 1].x;
       expect(step).toBeGreaterThan(FRAME_DISTANCE * 0.4);
       expect(step).toBeLessThan(FRAME_DISTANCE * 1.6);
     }
   });
-
-  it.each([
-    ["", false],
-    // its first batch after the press can hold a single sample, like a
-    // sender that sends it as it moves
-    [", starting with a single sample", true],
-  ])(
-    "keeps a held pointer smooth from a sender that batches it%s",
-    (_, sparseStart) => {
-      // an older client, which batches the pointer whatever the button
-      const timeline = new RemoteCursorTimeline("samples");
-      const latency = (i: number) => 40 + ((i * 7919 + 13) % 997) / 50;
-      const updates = simulateSender({
-        path: (t) => ({ x: t * SPEED, y: 0 }),
-        start: sparseStart ? 50 : 0,
-        end: 3000,
-        latency: (i) => latency(i + 2),
-      });
-      if (sparseStart) {
-        updates.unshift(
-          { arrival: latency(0), samples: [{ t: 100_000, x: 0, y: 0 }] },
-          {
-            arrival: 20 + latency(1),
-            samples: [{ t: 100_020, x: 20 * SPEED, y: 0 }],
-          },
-        );
-      }
-      const frames: { time: number; x: number }[] = [];
-      let next = 0;
-      for (let now = updates[0].arrival; now <= 3000; now += 1000 / 60) {
-        while (next < updates.length && updates[next].arrival <= now) {
-          const { samples } = updates[next++];
-          const last = samples[samples.length - 1];
-          timeline.push(
-            { pointer: pointerAt(last.x, last.y), button: "down", samples },
-            now,
-          );
-        }
-        const { cursor } = timeline.frame(now);
-        if (cursor && now > 1000) {
-          frames.push({ time: now, x: cursor.x });
-        }
-      }
-      for (let i = 1; i < frames.length; i++) {
-        const step = frames[i].x - frames[i - 1].x;
-        expect(step).toBeGreaterThan(FRAME_DISTANCE * 0.4);
-        expect(step).toBeLessThan(FRAME_DISTANCE * 1.6);
-      }
-    },
-  );
 });
 
 describe("RemoteCursors", () => {

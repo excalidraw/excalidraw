@@ -28,6 +28,13 @@ export type CollaboratorPointerUpdate = {
    * update arrived.
    */
   samples?: readonly CollaboratorPointerSample[];
+  /**
+   * Sent along with a scene update that the pointer made (`PointerBatcher`
+   * marks what the host flushes). While a button is held, the cursor is then
+   * shown as soon as it arrives instead of played back smoothly behind, so it
+   * stays on what it drags or draws.
+   */
+  withScene?: boolean;
 };
 
 export type RemoteCursorState = {
@@ -125,23 +132,6 @@ const REQUIRED_DELAY_WINDOW = 1500;
  */
 const MAX_FRAME_GAP = 50;
 /**
- * A sender whose moving pointer arrives this often on average sends it at
- * `COLLAB_UPDATE_INTERVAL`, along with the scene changes it makes. Older
- * clients send it every 50 ms, apart from what it moves.
- */
-const SCENE_PACED_INTERVAL = COLLAB_UPDATE_INTERVAL * 1.25;
-/**
- * How much each update counts toward the sender's average pace. Single
- * intervals vary by a frame either way, the samples batched together are
- * whole frames apart.
- */
-const UPDATE_INTERVAL_SMOOTHING = 0.25;
-/**
- * Longest interval between two updates that still tells the sender's pace:
- * longer, the pointer paused in between.
- */
-const MAX_UPDATE_INTERVAL = 100;
-/**
  * Updates without timestamps are stamped on arrival, which tells too little
  * about their jitter to play them back any closer.
  */
@@ -192,14 +182,11 @@ export class RemoteCursorTimeline {
   private playedUntil = -Infinity;
   /**
    * The newest sample is shown as soon as it arrives, instead of after the
-   * playback delay. From when a button is held, as long as the sender sends
-   * the pointer along with the scene changes it makes, until the cursor
-   * comes to rest with the button up: the delay is only built up again where
-   * nothing moves.
+   * playback delay. From when a held pointer arrives with a scene update it
+   * made, until the cursor comes to rest with the button up: the delay is
+   * only built up again where nothing moves.
    */
   private live = false;
-  /** how often the sender's moving pointer arrives, on average, in ms */
-  private updateInterval: number | null = null;
 
   /** canvas zoom of the last frame, to measure prediction in screen pixels */
   private zoom = 1;
@@ -289,28 +276,15 @@ export class RemoteCursorTimeline {
       this.samples.shift();
     }
 
-    if (
-      this.source === "samples" &&
-      prevNewest?.button === button &&
-      newest.t - prevNewestTime <= MAX_UPDATE_INTERVAL
-    ) {
-      // a moving pointer, sent at the sender's own pace (button and tool
-      // changes go out at once, off pace)
-      const interval = newest.t - prevNewestTime;
-      this.updateInterval =
-        this.updateInterval === null
-          ? interval
-          : this.updateInterval +
-            (interval - this.updateInterval) * UPDATE_INTERVAL_SMOOTHING;
-    }
-    if (button === "down") {
-      // A laser stroke moves nothing on the scene: keep it smooth. So does
-      // an older client: what its pointer moves arrives at another pace, and
-      // a live cursor would move in steps.
-      this.live =
-        pointer.tool !== "laser" &&
-        this.updateInterval !== null &&
-        this.updateInterval <= SCENE_PACED_INTERVAL;
+    if (button === "down" && pointer.tool === "laser") {
+      // a laser stroke moves nothing on the scene: keep it smooth
+      this.live = false;
+    } else if (button === "down" && update.withScene) {
+      // What the pointer moves is shown as it arrives, at the pace updates
+      // come: show the pointer with it. Without scene updates (an older
+      // client, a host that sends them apart, a gesture that changes
+      // nothing) it would move in steps for nothing.
+      this.live = true;
     }
 
     this.measure(

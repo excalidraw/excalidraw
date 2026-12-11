@@ -302,6 +302,7 @@ class Portal {
       pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
       button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
       samples?: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["samples"];
+      withScene?: boolean;
     },
     /**
      * Whether the server may drop the update when it can't send it at once.
@@ -323,6 +324,7 @@ class Portal {
             this.collab.excalidrawAPI.getAppState().selectedElementIds,
           username: this.collab.state.username,
           samples: payload.samples,
+          withScene: payload.withScene,
         },
       };
 
