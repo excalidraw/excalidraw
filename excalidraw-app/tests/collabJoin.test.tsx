@@ -1,4 +1,4 @@
-import { syncInvalidIndices } from "@excalidraw/element";
+import { newElementWith, syncInvalidIndices } from "@excalidraw/element";
 import {
   decryptData,
   encryptData,
@@ -173,7 +173,7 @@ describe("collaboration when someone joins", () => {
   it("doesn't take what they got for what the room has", async () => {
     await joinRoom();
 
-    // a collaborator's element: never sent to the room from here
+    // a collaborator's element, which the room has
     const [theirs] = syncInvalidIndices([rectangle("theirs")]);
     await receive({
       type: WS_SUBTYPES.UPDATE,
@@ -184,19 +184,28 @@ describe("collaboration when someone joins", () => {
     });
     mocks.emitted.length = 0;
 
+    // Two changes to it in a row: the first one is sent at once, the second
+    // one waits for its turn. Someone joins before it comes.
+    const moved = newElementWith(theirs, { x: 10 });
+    API.updateScene({ elements: [moved] });
+    API.updateScene({ elements: [newElementWith(moved, { x: 20 })] });
     await act(async () => {
       mocks.trigger("new-user", "joiner");
     });
+    // the two changes, what tells the room, and the scene
     await waitFor(() => {
-      expect(mocks.emitted.length).toBe(2);
+      expect(mocks.emitted.length).toBe(4);
     });
-    expect(await sentScenes()).toEqual([
+
+    // they got the second change with the scene, the room still gets it
+    const sent = await sentScenes();
+    expect(sent.filter(({ to }) => to === "joiner")).toEqual([
       { to: "joiner", type: WS_SUBTYPES.INIT, ids: ["theirs"] },
     ]);
-
-    expect(window.collab.portal.broadcastedElementVersions.has("theirs")).toBe(
-      false,
-    );
+    expect(sent.filter(({ to }) => to === ROOM.roomId)).toEqual([
+      { to: ROOM.roomId, type: WS_SUBTYPES.UPDATE, ids: ["theirs"] },
+      { to: ROOM.roomId, type: WS_SUBTYPES.UPDATE, ids: ["theirs"] },
+    ]);
   });
 
   it("sends the scene to the room when the server doesn't say who joined", async () => {

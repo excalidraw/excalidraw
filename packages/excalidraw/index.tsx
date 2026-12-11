@@ -547,6 +547,21 @@ export {
 } from "./pointerBatcher";
 export type { PointerBatch, PointerBatchDelivery } from "./pointerBatcher";
 
+export {
+  COLLAB_PROTOCOL,
+  ElementRequests,
+  LegacyPeers,
+  MessageOutbox,
+  SentElements,
+  ToldSelection,
+  UnknownFrameFormatError,
+  decodeMessages,
+  encodeMessages,
+  mergeByIndex,
+  resolveElementPatches,
+} from "./collabMessageFormat";
+export type { ElementPatch } from "./collabMessageFormat";
+
 export type {
   FontKind,
   FontProvider,

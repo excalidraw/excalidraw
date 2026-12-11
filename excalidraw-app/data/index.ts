@@ -13,6 +13,7 @@ import { t } from "@excalidraw/excalidraw/i18n";
 import { bytesToHexString } from "@excalidraw/common";
 
 import type { UserIdleState } from "@excalidraw/common";
+import type { ElementPatch } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { SceneBounds } from "@excalidraw/element";
 import type {
@@ -62,6 +63,12 @@ export type SocketUpdateDataSource = {
     type: WS_SUBTYPES.UPDATE;
     payload: {
       elements: readonly OrderedExcalidrawElement[];
+      /**
+       * Second message format: elements told by what changed in them, and
+       * who to ask for the ones that can't be made from it.
+       */
+      patches?: readonly ElementPatch[];
+      socketId?: SocketId;
     };
   };
   MOUSE_LOCATION: {
@@ -70,7 +77,8 @@ export type SocketUpdateDataSource = {
       socketId: SocketId;
       pointer: { x: number; y: number; tool: "pointer" | "laser" };
       button: "down" | "up";
-      selectedElementIds: AppState["selectedElementIds"];
+      /** Missing in the second message format while it stays the same. */
+      selectedElementIds?: AppState["selectedElementIds"];
       username: string;
       /**
        * The path since the previous update as `[t, x, y]`, `t` being the
@@ -95,6 +103,16 @@ export type SocketUpdateDataSource = {
       socketId: SocketId;
       userState: UserIdleState;
       username: string;
+    };
+  };
+  /**
+   * Second message format: asks the sender of patches for the elements they
+   * couldn't be applied to. It sends them to the room, whole.
+   */
+  ELEMENTS_REQUEST: {
+    type: WS_SUBTYPES.ELEMENTS_REQUEST;
+    payload: {
+      ids: readonly ExcalidrawElement["id"][];
     };
   };
   /**
