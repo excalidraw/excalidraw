@@ -153,8 +153,9 @@ export class PointerBatcher {
       // where the pointer is, so it has to count on its own
       (pointer.renderCursor !== false) !== (prev?.renderCursor !== false) ||
       pointer.laserColor !== prev?.laserColor ||
-      // a box selection starting or ending
-      !pointer.selectionBoxOrigin !== !prev?.selectionBoxOrigin;
+      // a box or lasso selection starting or ending
+      !pointer.selectionBoxOrigin !== !prev?.selectionBoxOrigin ||
+      !pointer.lasso !== !prev?.lasso;
 
     if (stateChanged && this.samples.length) {
       // samples in one batch share a button, tool and look

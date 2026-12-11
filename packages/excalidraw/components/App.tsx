@@ -327,7 +327,7 @@ import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
-import { LassoTrail } from "../lasso";
+import { CollabLassoTrails, LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
 import { getShortcutKey } from "../shortcut";
 
@@ -636,9 +636,11 @@ class App extends React.Component<AppProps, AppState> {
 
   drawShape = new AppDrawShape(this);
   laserTrails = new LaserTrails(this);
-  remoteCursors = new RemoteCursors((socketId, points) =>
-    this.laserTrails.addCollabPoints(socketId, points),
-  );
+  collabLassoTrails = new CollabLassoTrails(this);
+  remoteCursors = new RemoteCursors((socketId, points) => {
+    this.laserTrails.addCollabPoints(socketId, points);
+    this.collabLassoTrails.addCollabPoints(socketId, points);
+  });
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
   cursorHints = new CursorHints(this);
@@ -2430,6 +2432,7 @@ class App extends React.Component<AppProps, AppState> {
                             trails={[
                               this.laserTrails,
                               this.lassoTrail,
+                              this.collabLassoTrails,
                               this.eraserTrail,
                               this.drawShape.trail,
                             ]}
@@ -4932,6 +4935,7 @@ class App extends React.Component<AppProps, AppState> {
       if (collaborators) {
         this.remoteCursors.syncCollaborators(collaborators);
         this.laserTrails.syncCollaborators(collaborators);
+        this.collabLassoTrails.syncCollaborators(collaborators);
         this.setState({ collaborators });
       }
     },
@@ -11145,6 +11149,10 @@ class App extends React.Component<AppProps, AppState> {
       y: sceneY,
       tool: this.state.activeTool.type === "laser" ? "laser" : "pointer",
     };
+
+    if (button === "down" && this.lassoTrail.hasCurrentTrail) {
+      pointer.lasso = true;
+    }
 
     const box = this.state.selectionElement;
     if (button === "down" && box && (box.width || box.height)) {

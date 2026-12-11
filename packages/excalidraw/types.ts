@@ -181,6 +181,11 @@ export type CollaboratorPointer = {
    * coordinates. Collaborators draw the box from there to the cursor.
    */
   selectionBoxOrigin?: { x: number; y: number };
+  /**
+   * The pointer is drawing a lasso selection. Collaborators trace it along
+   * the path the cursor plays back.
+   */
+  lasso?: boolean;
 };
 
 export type SidebarName = string;

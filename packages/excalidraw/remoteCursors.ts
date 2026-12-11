@@ -55,7 +55,12 @@ export type RemotePointerPlaybackPoint = {
   tool: CollaboratorPointer["tool"];
   /** see `CollaboratorPointer["selectionBoxOrigin"]` */
   selectionBoxOrigin?: CollaboratorPointer["selectionBoxOrigin"];
+  /** see `CollaboratorPointer["lasso"]` */
+  lasso?: CollaboratorPointer["lasso"];
 };
+
+/** What a recorded point says besides where the pointer is. */
+type PointerState = Omit<RemotePointerPlaybackPoint, "x" | "y">;
 
 type TimelineSample = RemotePointerPlaybackPoint & {
   t: number;
@@ -262,8 +267,15 @@ export class RemoteCursorTimeline {
 
     const prevNewest = this.newest;
     const prevNewestTime = prevNewest?.t ?? -Infinity;
+    // what every sample of an update shares
+    const state: PointerState = {
+      button,
+      tool: pointer.tool,
+      selectionBoxOrigin: pointer.selectionBoxOrigin,
+      lasso: pointer.lasso,
+    };
     for (const sample of incoming) {
-      this.append(sample, button, pointer.tool, pointer.selectionBoxOrigin);
+      this.append(sample, state);
     }
 
     const newest = this.newest;
@@ -325,12 +337,7 @@ export class RemoteCursorTimeline {
     this.recentRequired = [];
   }
 
-  private append(
-    { t, x, y }: CollaboratorPointerSample,
-    button: TimelineSample["button"],
-    tool: TimelineSample["tool"],
-    selectionBoxOrigin: TimelineSample["selectionBoxOrigin"],
-  ) {
+  private append({ t, x, y }: CollaboratorPointerSample, state: PointerState) {
     const prev = this.newest;
 
     if (prev) {
@@ -338,10 +345,10 @@ export class RemoteCursorTimeline {
       if (t <= prev.t) {
         if (
           t === prev.t &&
-          (prev.x !== x || prev.y !== y || prev.button !== button)
+          (prev.x !== x || prev.y !== y || prev.button !== state.button)
         ) {
           // same instant, newer position: keep the latest
-          Object.assign(prev, { x, y, button, tool, selectionBoxOrigin });
+          Object.assign(prev, { x, y, ...state });
           delete prev.synthetic;
         }
         return;
@@ -357,7 +364,7 @@ export class RemoteCursorTimeline {
       }
     }
 
-    this.samples.push({ t, x, y, button, tool, selectionBoxOrigin });
+    this.samples.push({ t, x, y, ...state });
   }
 
   private measure(
@@ -503,12 +510,7 @@ export class RemoteCursorTimeline {
           break;
         }
         if (sample.t > this.playedUntil && !sample.synthetic) {
-          points.push({
-            x: sample.x,
-            y: sample.y,
-            button: sample.button,
-            tool: sample.tool,
-          });
+          points.push(pick(sample));
         }
       }
       if (points.length) {
@@ -740,11 +742,9 @@ export class RemoteCursorTimeline {
     const h11 = u3 - u2;
 
     return {
+      ...pick(p1),
       x: h00 * p1.x + h10 * v1x + h01 * p2.x + h11 * v2x,
       y: h00 * p1.y + h10 * v1y + h01 * p2.y + h11 * v2y,
-      button: p1.button,
-      tool: p1.tool,
-      selectionBoxOrigin: p1.selectionBoxOrigin,
     };
   }
 }
@@ -755,12 +755,14 @@ const pick = ({
   button,
   tool,
   selectionBoxOrigin,
+  lasso,
 }: TimelineSample): RemotePointerPlaybackPoint => ({
   x,
   y,
   button,
   tool,
   selectionBoxOrigin,
+  lasso,
 });
 
 /**
@@ -880,7 +882,8 @@ export class RemoteCursors {
         prev.pointer.renderCursor === pointer.renderCursor &&
         prev.pointer.laserColor === pointer.laserColor &&
         prev.pointer.selectionBoxOrigin?.x === pointer.selectionBoxOrigin?.x &&
-        prev.pointer.selectionBoxOrigin?.y === pointer.selectionBoxOrigin?.y
+        prev.pointer.selectionBoxOrigin?.y === pointer.selectionBoxOrigin?.y &&
+        prev.pointer.lasso === pointer.lasso
       ) {
         continue;
       }

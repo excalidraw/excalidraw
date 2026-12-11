@@ -611,6 +611,34 @@ describe("RemoteCursorTimeline", () => {
     expect(timeline.playbackDelay).toBeLessThan(300);
   });
 
+  it("hands a lasso to playback with the points it was drawn through", () => {
+    const timeline = new RemoteCursorTimeline("samples");
+    const lasso = (x: number, t: number) => ({
+      pointer: { ...pointerAt(x, 0), lasso: true },
+      button: "down" as const,
+      samples: [{ t, x, y: 0 }],
+    });
+    timeline.push(lasso(0, 100_000), 1000);
+    timeline.push(lasso(10, 100_016), 1016);
+    timeline.push(
+      {
+        pointer: pointerAt(20, 0),
+        button: "up",
+        samples: [{ t: 100_032, x: 20, y: 0 }],
+      },
+      1032,
+    );
+
+    const played: RemotePointerPlaybackPoint[] = [];
+    timeline.frame(2000, (points) => played.push(...points));
+
+    expect(played.map(({ x, lasso }) => [x, lasso])).toEqual([
+      [0, true],
+      [10, true],
+      [20, undefined],
+    ]);
+  });
+
   it("plays a box selection back with the cursor that drags it", () => {
     const timeline = new RemoteCursorTimeline("samples");
     const origin = { x: 0, y: 0 };
