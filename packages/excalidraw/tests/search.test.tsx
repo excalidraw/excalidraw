@@ -180,4 +180,37 @@ describe("search", () => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
   });
+  it("should not preventDefault on Ctrl+F when a dialog is open", async () => {
+    API.setAppState({ openDialog: { name: "help" } });
+
+    let capturedEvent: KeyboardEvent | null = null;
+    const listener = (e: KeyboardEvent) => {
+      if (e.key === KEYS.F && e.ctrlKey) {
+        capturedEvent = e;
+      }
+    };
+    document.addEventListener("keydown", listener, true);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    document.removeEventListener("keydown", listener, true);
+
+    expect(capturedEvent).not.toBeNull();
+    expect((capturedEvent as unknown as KeyboardEvent).defaultPrevented).toBe(
+      false,
+    );
+    expect(h.app.state.openSidebar).toBeNull();
+
+    API.setAppState({ openDialog: null });
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    expect(h.app.state.openSidebar).not.toBeNull();
+    expect(h.app.state.openSidebar?.name).toBe(DEFAULT_SIDEBAR.name);
+    expect(h.app.state.openSidebar?.tab).toBe(CANVAS_SEARCH_TAB);
+  });
 });
