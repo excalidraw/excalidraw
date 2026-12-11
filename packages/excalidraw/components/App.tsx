@@ -305,7 +305,7 @@ import {
   Hyperlink,
 } from "../components/hyperlink/Hyperlink";
 
-import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
+import { atom, editorJotaiStore, type WritableAtom } from "../editor-jotai";
 import { ImageSceneDataError } from "../errors";
 import {
   getSnapLinesAtPointer,
@@ -344,7 +344,6 @@ import ConvertElementTypePopup, {
   convertElementTypes,
 } from "./ConvertElementTypePopup";
 
-import { activeConfirmDialogAtom } from "./ActiveConfirmDialog";
 import { AppArrowText } from "./App.arrowText";
 import { AppClipboard } from "./App.clipboard";
 import { AppText } from "./App.text";
@@ -492,6 +491,7 @@ class App extends React.Component<AppProps, AppState> {
   rc: RoughCanvas;
   unmounted: boolean = false;
   actionManager: ActionManager;
+  readonly activeConfirmDialogAtom = atom<"clearCanvas" | null>(null);
   editorInterface: EditorInterface = editorInterfaceContextInitialValue;
   private stylesPanelMode: StylesPanelMode = deriveStylesPanelMode(
     editorInterfaceContextInitialValue,
@@ -5542,7 +5542,7 @@ class App extends React.Component<AppProps, AppState> {
         event[KEYS.CTRL_OR_CMD] &&
         (event.key === KEYS.BACKSPACE || event.key === KEYS.DELETE)
       ) {
-        this.updateEditorAtom(activeConfirmDialogAtom, "clearCanvas");
+        this.updateEditorAtom(this.activeConfirmDialogAtom, "clearCanvas");
       }
 
       // eye dropper
