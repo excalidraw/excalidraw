@@ -1,12 +1,17 @@
 import clsx from "clsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { KEYS, normalizeInputColor } from "@excalidraw/common";
+import {
+  COLOR_PALETTE,
+  KEYS,
+  POINTER_BUTTON,
+  normalizeInputColor,
+} from "@excalidraw/common";
 
 import { getShortcutKey } from "../..//shortcut";
 import { useAtom } from "../../editor-jotai";
 import { t } from "../../i18n";
-import { useEditorInterface } from "../App.context";
+import { useApp, useEditorInterface } from "../App.context";
 import { activeEyeDropperAtom } from "../EyeDropper";
 import { eyeDropperIcon } from "../icons";
 
@@ -20,15 +25,21 @@ export const ColorInput = ({
   label,
   colorPickerType,
   placeholder,
+  excludedColors,
 }: {
   color: string;
   onChange: (color: string) => void;
   label: string;
   colorPickerType: ColorPickerType;
   placeholder?: string;
+  excludedColors?: readonly string[];
 }) => {
+  const app = useApp();
   const editorInterface = useEditorInterface();
   const [innerValue, setInnerValue] = useState(color);
+  // set while the user has emptied the input; consumed when transparent is
+  // applied, so it's applied once
+  const pendingEmptyValueRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeSection, setActiveColorPickerSection] = useAtom(
     activeColorPickerSectionAtom,
@@ -42,6 +53,7 @@ export const ColorInput = ({
     (inputValue: string) => {
       const value = inputValue.toLowerCase().trim();
       const color = normalizeInputColor(value);
+      pendingEmptyValueRef.current = value.length === 0;
 
       if (color) {
         onChange(color);
@@ -57,6 +69,65 @@ export const ColorInput = ({
     },
     [onChange],
   );
+
+  // an emptied input means "no color", unless this picker doesn't offer
+  // transparent (e.g. sticky notes, bucket fill)
+  const applyPendingEmptyValue = useCallback(() => {
+    if (!pendingEmptyValueRef.current) {
+      return;
+    }
+    pendingEmptyValueRef.current = false;
+    if (
+      color &&
+      color !== COLOR_PALETTE.transparent &&
+      !excludedColors?.includes(COLOR_PALETTE.transparent)
+    ) {
+      onChange(COLOR_PALETTE.transparent);
+    }
+  }, [color, excludedColors, onChange]);
+
+  const isEmpty = !innerValue;
+
+  // clicking outside the picker (e.g. the canvas) closes it and can change
+  // the selection before the input blurs, so apply the empty value on
+  // pointerdown in the capture phase (as the text wysiwyg does)
+  useEffect(() => {
+    if (!isEmpty) {
+      return;
+    }
+    const { ownerWindow } = app;
+
+    const onPointerDown = (event: PointerEvent) => {
+      // panning closes the picker without applying the edit (the blur that
+      // follows would otherwise apply it), as the text wysiwyg does
+      if (event.button === POINTER_BUTTON.WHEEL) {
+        pendingEmptyValueRef.current = false;
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof ownerWindow.Element &&
+        target.closest("[data-prevent-outside-click]")
+      ) {
+        // inside the picker, a click (e.g. on a swatch) picks the color
+        // itself, unless it's on the input
+        if (!target.matches(".color-picker-input")) {
+          pendingEmptyValueRef.current = false;
+        }
+        return;
+      }
+      applyPendingEmptyValue();
+    };
+
+    ownerWindow.addEventListener("pointerdown", onPointerDown, {
+      capture: true,
+    });
+    return () => {
+      ownerWindow.removeEventListener("pointerdown", onPointerDown, {
+        capture: true,
+      });
+    };
+  }, [app, isEmpty, applyPendingEmptyValue]);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const eyeDropperTriggerRef = useRef<HTMLDivElement>(null);
@@ -95,6 +166,7 @@ export const ColorInput = ({
           }}
           value={(innerValue || "").replace(/^#/, "")}
           onBlur={() => {
+            applyPendingEmptyValue();
             setInnerValue(color);
             setErrorMessage(null);
           }}
@@ -104,6 +176,10 @@ export const ColorInput = ({
             if (event.key === KEYS.TAB) {
               return;
             } else if (event.key === KEYS.ESCAPE) {
+              // cancel the edit so a later blur doesn't apply it
+              pendingEmptyValueRef.current = false;
+              setInnerValue(color);
+              setErrorMessage(null);
               eyeDropperTriggerRef.current?.focus();
             }
             event.stopPropagation();
