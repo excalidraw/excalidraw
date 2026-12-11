@@ -3,8 +3,8 @@ import { getFoldedTools, getToolbarFoldCount } from "./useToolbarFolding";
 describe("getFoldedTools", () => {
   it("folds lower priorities first, breaking ties from the end of the toolbar", () => {
     expect(getFoldedTools(0)).toEqual([]);
-    expect(getFoldedTools(1)).toEqual(["stickynote"]);
-    expect(getFoldedTools(2)).toEqual(["diamond", "stickynote"]);
+    expect(getFoldedTools(1)).toEqual(["diamond"]);
+    expect(getFoldedTools(2)).toEqual(["diamond", "line"]);
     expect(getFoldedTools(3)).toEqual(["diamond", "line", "stickynote"]);
   });
 

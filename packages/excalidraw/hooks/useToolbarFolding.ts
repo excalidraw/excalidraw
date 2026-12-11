@@ -7,13 +7,13 @@ import { flushSync } from "react-dom";
  */
 const TOOLBAR_PRIORITIES = {
   rectangle: 4,
-  diamond: 1,
+  diamond: 0,
   ellipse: 2,
   arrow: 4,
-  line: 2,
+  line: 1,
   freedraw: 3,
   text: 4,
-  stickynote: 1,
+  stickynote: 2,
   eraser: 3,
 };
 
