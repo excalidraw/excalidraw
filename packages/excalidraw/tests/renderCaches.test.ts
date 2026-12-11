@@ -442,6 +442,20 @@ describe("a replaced element", () => {
       { points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(90, 70)] },
     ],
     ["another group", "grouped diamond", { groupIds: ["other"] }],
+    [
+      "another crop",
+      "cropped image",
+      {
+        crop: {
+          x: 10,
+          y: 0,
+          width: 100,
+          height: 50,
+          naturalWidth: 200,
+          naturalHeight: 100,
+        },
+      },
+    ],
   ] as [string, keyof typeof drawings, Partial<ExcalidrawElement>][])(
     "draws an element with %s again",
     (_, name, updates) => {
@@ -464,18 +478,39 @@ describe("a replaced element", () => {
   );
 
   it("draws an element that lost a property again", () => {
-    const element = {
+    // one this version doesn't know (a newer client's, say) may show
+    const element: ExcalidrawElement & { fromNewerClient?: unknown } = {
       ...drawings.rectangle(),
-      customData: { reviewed: true },
+      fromNewerClient: { shown: true },
     };
     const { scene, canvases, redraw } = setup(element);
     const drawn = canvases.length;
 
-    const { customData, ...rest } = replacementOf(element);
+    const { fromNewerClient, ...rest } = replacementOf(element);
     replace(scene, [rest]);
     redraw();
 
     expect(canvases).toHaveLength(drawn + 1);
+  });
+
+  it("keeps what is cached when only the host's data changed, whatever it holds", () => {
+    const element = {
+      ...drawings.rectangle(),
+      customData: { reviewed: true } as ExcalidrawElement["customData"],
+    };
+    const { scene, bitmap, canvases, redraw } = setup(element);
+    const drawn = canvases.length;
+
+    // JSON can't hold a bigint: comparing by it would throw
+    const moved = replacementOf(element, {
+      x: element.x + 40,
+      customData: { reviewed: false, revision: BigInt(2) },
+    });
+    replace(scene, [moved]);
+    redraw();
+
+    expect(canvases).toHaveLength(drawn);
+    expect(elementWithCanvasCache.get(moved)?.canvas).toBe(bitmap);
   });
 
   it("leaves alone what is already cached for the replacement", () => {
