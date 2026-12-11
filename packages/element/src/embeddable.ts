@@ -154,6 +154,7 @@ const ALLOWED_DOMAINS = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  "servicos.receitafederal.gov.br",
 ]);
 
 const ALLOW_SAME_ORIGIN = new Set([
@@ -170,6 +171,7 @@ const ALLOW_SAME_ORIGIN = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  "servicos.receitafederal.gov.br",
 ]);
 
 export const createSrcDoc = (body: string) => {
