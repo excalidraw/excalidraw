@@ -1,3 +1,4 @@
+import { EVENT } from "@excalidraw/common";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import {
   createRedoAction,
@@ -250,5 +251,84 @@ describe("collaboration", () => {
         expect.objectContaining({ ...rect2Props, isDeleted: true }),
       ]);
     });
+  });
+
+  it("should remove document idle detector listeners on stopCollaboration and unmount", async () => {
+    const addSpy = vi.spyOn(document, "addEventListener");
+    const removeSpy = vi.spyOn(document, "removeEventListener");
+
+    try {
+      delete (window as any).collab;
+      window.history.replaceState({}, "", window.location.origin);
+      const { unmount } = await render(<ExcalidrawApp />);
+
+      await waitFor(() => {
+        expect(window.collab).toBeDefined();
+      });
+
+      const pointerMoveHandler = (window.collab as any).onPointerMove;
+      const visibilityHandler = (window.collab as any).onVisibilityChange;
+
+      addSpy.mockClear();
+      removeSpy.mockClear();
+
+      window.collab.startCollaboration(null);
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          EVENT.POINTER_MOVE,
+          pointerMoveHandler,
+        );
+        expect(addSpy).toHaveBeenCalledWith(
+          EVENT.VISIBILITY_CHANGE,
+          visibilityHandler,
+        );
+      });
+
+      act(() => {
+        window.collab.stopCollaboration(false);
+      });
+
+      expect(removeSpy).toHaveBeenCalledWith(
+        EVENT.POINTER_MOVE,
+        pointerMoveHandler,
+      );
+      expect(removeSpy).toHaveBeenCalledWith(
+        EVENT.VISIBILITY_CHANGE,
+        visibilityHandler,
+      );
+
+      removeSpy.mockClear();
+      addSpy.mockClear();
+
+      window.collab.startCollaboration(null);
+
+      await waitFor(() => {
+        expect(addSpy).toHaveBeenCalledWith(
+          EVENT.POINTER_MOVE,
+          pointerMoveHandler,
+        );
+        expect(addSpy).toHaveBeenCalledWith(
+          EVENT.VISIBILITY_CHANGE,
+          visibilityHandler,
+        );
+      });
+
+      act(() => {
+        unmount();
+      });
+
+      expect(removeSpy).toHaveBeenCalledWith(
+        EVENT.POINTER_MOVE,
+        pointerMoveHandler,
+      );
+      expect(removeSpy).toHaveBeenCalledWith(
+        EVENT.VISIBILITY_CHANGE,
+        visibilityHandler,
+      );
+    } finally {
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    }
   });
 });
