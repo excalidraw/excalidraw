@@ -584,9 +584,13 @@ const getMatchPreview = (
     (isQueryCompleteAfter ? "" : " ") +
     wordsAfter.slice(0, numberOfWordsToTake).join(" ");
 
+  // the match as written in the text: the search is case-insensitive, so the
+  // query's own casing ("MEET") may differ from the text's ("Meet")
+  const matchedText = text.slice(index, index + searchQuery.length);
+
   return {
     indexInSearchQuery: wordsBeforeAsString.length,
-    previewText: wordsBeforeAsString + searchQuery + wordsAfterAsString,
+    previewText: wordsBeforeAsString + matchedText + wordsAfterAsString,
     moreBefore: startWordIndex > 0,
     moreAfter: wordsAfter.length > numberOfWordsToTake,
   };
