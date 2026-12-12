@@ -40,7 +40,9 @@ export type ColorDefaultKey =
   | "currentItemStrokeColor"
   | "currentItemBackgroundColor"
   | "currentItemStickynoteStrokeColor"
-  | "currentItemStickynoteBackgroundColor";
+  | "currentItemStickynoteBackgroundColor"
+  | "currentHighlighterStrokeColor"
+  | "currentHighlighterBackgroundColor";
 
 export type ColorTargetAppState = Pick<
   AppState,
@@ -145,31 +147,49 @@ export const resolveColorTarget = (
 
   const keys = DEFAULT_KEYS[property];
   const isStroke = property === "strokeColor";
+  // Highlighter is based on the Code for Pen, but variables
+  // ought to be stored, as users switch between tools.
+  // This specifies the type of color.
+  const drawTool =
+    appState.activeTool.variant ??
+    (appState.activeTool.type === "freedraw"
+      ? "pen"
+      : appState.activeTool.type);
+  let defaultKey = kind === "sticky" ? keys.sticky : keys.regular;
+  if (!targets.length) {
+    if (drawTool === "pen") {
+      defaultKey = keys.regular;
+    } else if (drawTool === "highlighter") {
+      defaultKey = isStroke
+        ? "currentHighlighterStrokeColor"
+        : "currentHighlighterBackgroundColor";
+    }
+  }
 
   return {
     kind,
     property,
-    appStateKeys: kind === "mixed" ? [keys.regular, keys.sticky] : [keys[kind]],
-    currentValue: appState[kind === "sticky" ? keys.sticky : keys.regular],
+    appStateKeys: kind === "mixed" ? [keys.regular, keys.sticky] : [defaultKey],
+    currentValue: appState[defaultKey],
     palette: isStroke
       ? DEFAULT_ELEMENT_STROKE_COLOR_PALETTE
       : DEFAULT_ELEMENT_BACKGROUND_COLOR_PALETTE,
     topPicks:
       kind === "sticky"
-        ? isStroke
-          ? STICKY_NOTE_STROKE_PICKS
-          : STICKY_NOTE_BACKGROUND_PICKS
-        : isStroke
-        ? DEFAULT_ELEMENT_STROKE_PICKS
-        : DEFAULT_ELEMENT_BACKGROUND_PICKS,
+      ? isStroke
+        ? STICKY_NOTE_STROKE_PICKS
+        : STICKY_NOTE_BACKGROUND_PICKS
+      : isStroke
+      ? DEFAULT_ELEMENT_STROKE_PICKS
+      : DEFAULT_ELEMENT_BACKGROUND_PICKS,
     customizableTopPicks:
       kind === "sticky"
-        ? isStroke
-          ? "stickyNoteStroke"
-          : "stickyNoteBackground"
-        : isStroke
-        ? "elementStroke"
-        : "elementBackground",
+      ? isStroke
+        ? "stickyNoteStroke"
+        : "stickyNoteBackground"
+      : isStroke
+      ? "elementStroke"
+      : "elementBackground",
     excludedColors: kind === "sticky" ? STICKY_NOTE_EXCLUDED_COLORS : undefined,
   };
 };

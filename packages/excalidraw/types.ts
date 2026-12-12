@@ -317,6 +317,8 @@ export type ScrollConstraints = {
   offsets?: Offsets;
 };
 
+export type HighlighterStrokeWidthKey = "highlighterFine" | "highlighterBold";
+
 export interface AppState extends ElementsState {
   contextMenu: {
     items: ContextMenuItems;
@@ -395,6 +397,11 @@ export interface AppState extends ElementsState {
   currentItemStickynoteStrokeColor: string;
   currentItemStickynoteBackgroundColor: string;
   currentItemStrokeVariability: StrokeVariability;
+  currentHighlighterStrokeColor: string;
+  currentHighlighterBackgroundColor: string;
+  currentHighlighterStrokeWidthKey: HighlighterStrokeWidthKey;
+  currentHighlighterStrokeVariability: StrokeVariability;
+  currentHighlighterOpacity: number;
   currentItemFontFamily: FontFamily;
   currentItemFontSize: number;
   currentItemTextAlign: TextAlign;

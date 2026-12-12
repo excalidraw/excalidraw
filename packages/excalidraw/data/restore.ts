@@ -1382,6 +1382,10 @@ export const restoreAppState = (
 
   return {
     ...nextAppState,
+    currentHighlighterStrokeWidthKey:
+      nextAppState.currentHighlighterStrokeWidthKey === "highlighterFine"
+        ? "highlighterFine"
+        : "highlighterBold",
     // or a bare name from persisted data leaks into every newly created
     // text element
     currentItemFontFamily: restoreCurrentItemFontFamily(
