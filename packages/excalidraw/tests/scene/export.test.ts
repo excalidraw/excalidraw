@@ -19,12 +19,16 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import type { LocalPoint } from "@excalidraw/math";
+import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import { getDefaultAppState } from "../../appState";
 import * as staticSceneModule from "../../renderer/staticScene";
 import { registerFontResolvers } from "../../fonts";
-import { exportScene, serializeSvg } from "../../scene/export";
+import {
+  exportScene,
+  getExportContentSize,
+  serializeSvg,
+} from "../../scene/export";
 
 import { prepareElementsForExport } from "../../data";
 import {
@@ -321,6 +325,53 @@ describe("exportToSvg", () => {
     expect(Number(hole.getAttribute("height"))).toBe(
       label.height + BOUND_TEXT_PADDING * 2,
     );
+  });
+});
+
+describe("exporting an ellipse's wedge", () => {
+  // a quarter of a 200x200 ellipse, from 3 o'clock to 6 o'clock: it draws in
+  // the box's bottom-right quarter, (100, 100) to (200, 200)
+  const createQuarterWedge = () =>
+    API.createElement({
+      type: "ellipse",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      arc: { start: 0 as Radians, sweep: (Math.PI / 2) as Radians },
+    });
+
+  it("sizes an SVG by the wedge, not its whole ellipse", async () => {
+    const wedge = createQuarterWedge();
+
+    const svgElement = await exportScene({
+      type: "svg",
+      data: { elements: [wedge], files: null },
+      config: { padding: 0, canvasBackgroundColor: false },
+    });
+
+    expect(svgElement).toHaveAttribute("width", "100");
+    expect(svgElement).toHaveAttribute("height", "100");
+    expect(svgElement).toHaveAttribute("viewBox", "0 0 100 100");
+    // moved up and left by the empty quarters, so it starts at the corner
+    expect(svgElement.querySelector(`[data-id="${wedge.id}"]`)).toHaveAttribute(
+      "transform",
+      "translate(-100 -100) rotate(0 100 100)",
+    );
+  });
+
+  it("sizes a canvas by the wedge, as the export dialog measures it", async () => {
+    const elements = [createQuarterWedge()];
+
+    const contentSize = getExportContentSize({ elements, padding: 0 });
+    expect(contentSize).toEqual({ width: 100, height: 100, padding: 0 });
+
+    const canvas = await exportScene({
+      type: "canvas",
+      data: { elements, files: null },
+      config: { padding: 0 },
+    });
+    expect([canvas.width, canvas.height]).toEqual([100, 100]);
   });
 });
 
