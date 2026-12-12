@@ -8,6 +8,11 @@ import {
   THEME,
 } from "@excalidraw/common";
 
+import { DEFAULT_ELLIPSE_ARC_START } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
+
+import type { ExcalidrawEllipseElement } from "@excalidraw/element/types";
+
 import { CommandPalette, Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -206,6 +211,46 @@ describe("command palette", () => {
     }
   });
 
+  it("cuts a whole ellipse down to a pie slice", async () => {
+    await render(
+      <Excalidraw handleKeyboardGlobally={true}>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const ellipse = API.createElement({ type: "ellipse" });
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.updateScene({
+      elements: [ellipse, rectangle],
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    const label = "Convert to pie slice";
+
+    // only with nothing else selected
+    API.setSelectedElements([ellipse, rectangle]);
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandItem("Duplicate")).toBeDefined());
+    expect(getCommandItem(label)).toBeUndefined();
+
+    act(() => API.setSelectedElements([ellipse]));
+    await runCommand(label);
+    const arc = () => (h.elements[0] as ExcalidrawEllipseElement).arc;
+    await waitFor(() =>
+      expect(arc()).toEqual({
+        start: DEFAULT_ELLIPSE_ARC_START,
+        sweep: 0.35 * Math.PI * 2,
+      }),
+    );
+
+    // and for what isn't one already
+    await openCommandPalette();
+    await waitFor(() => expect(getCommandItem("Duplicate")).toBeDefined());
+    expect(getCommandItem(label)).toBeUndefined();
+
+    act(() => API.setAppState({ openDialog: null }));
+    Keyboard.undo();
+    expect(arc()).toBe(null);
+  });
+
   it("lists only read-only selection commands in view mode", async () => {
     await render(
       <Excalidraw>
@@ -234,6 +279,24 @@ describe("command palette", () => {
     ]) {
       expect(getCommandNames()).not.toContain(label);
     }
+  });
+
+  it("offers binding a text rather than wrapping it when its container is selected too", async () => {
+    await render(
+      <Excalidraw>
+        <CommandPalette />
+      </Excalidraw>,
+    );
+    const text = API.createElement({ type: "text", text: "hello" });
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.setElements([text, rectangle]);
+    API.setSelectedElements([text, rectangle]);
+
+    await openCommandPalette();
+    await waitFor(() =>
+      expect(getCommandNames()).toContain("Bind text to the container"),
+    );
+    expect(getCommandNames()).not.toContain("Wrap text in a container");
   });
 
   describe("open", () => {

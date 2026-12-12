@@ -3,11 +3,12 @@ import {
   COLOR_VOICE_CALL,
   COLOR_WHITE,
   UserIdleState,
+  sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
 
 import { roundRect } from "./renderer/roundRect";
 
-import type { InteractiveCanvasRenderConfig } from "./scene/types";
+import type { RemoteCursors } from "./remoteCursors";
 import type {
   Collaborator,
   InteractiveCanvasAppState,
@@ -53,27 +54,68 @@ export const getNameInitial = (name?: string | null) => {
   ).toUpperCase();
 };
 
+/**
+ * Paints remote cursors at their current playback position.
+ *
+ * @returns whether a cursor is still moving and needs another frame
+ */
 export const renderRemoteCursors = ({
   context,
-  renderConfig,
+  remoteCursors,
   appState,
   normalizedWidth,
   normalizedHeight,
 }: {
   context: CanvasRenderingContext2D;
-  renderConfig: InteractiveCanvasRenderConfig;
+  remoteCursors: RemoteCursors;
   appState: InteractiveCanvasAppState;
   normalizedWidth: number;
   normalizedHeight: number;
-}) => {
-  // Paint remote pointers
-  for (const [socketId, pointer] of renderConfig.remotePointerViewportCoords) {
-    let { x, y } = pointer;
+}): boolean => {
+  const { cursors, moving } = remoteCursors.frame(
+    performance.now(),
+    appState.zoom.value,
+  );
 
+  for (const [socketId, cursor] of cursors) {
     const collaborator = appState.collaborators.get(socketId);
+    if (!collaborator || !cursor.renderCursor) {
+      continue;
+    }
+
+    // interpolated in scene coords, so our own pan/zoom never animates it
+    let { x, y } = sceneCoordsToViewportCoords(
+      { sceneX: cursor.x, sceneY: cursor.y },
+      appState,
+    );
 
     x -= appState.offsetLeft;
     y -= appState.offsetTop;
+
+    if (cursor.selectionBoxOrigin) {
+      // their box selection, from where it started to the cursor
+      const origin = sceneCoordsToViewportCoords(
+        {
+          sceneX: cursor.selectionBoxOrigin.x,
+          sceneY: cursor.selectionBoxOrigin.y,
+        },
+        appState,
+      );
+      const left = Math.min(origin.x - appState.offsetLeft, x);
+      const top = Math.min(origin.y - appState.offsetTop, y);
+      const boxWidth = Math.abs(origin.x - appState.offsetLeft - x);
+      const boxHeight = Math.abs(origin.y - appState.offsetTop - y);
+      const color = getClientColor(socketId, collaborator);
+      context.save();
+      context.fillStyle = color;
+      context.globalAlpha = 0.15;
+      context.fillRect(left, top, boxWidth, boxHeight);
+      context.globalAlpha = 1;
+      context.strokeStyle = color;
+      context.lineWidth = 1;
+      context.strokeRect(left + 0.5, top + 0.5, boxWidth, boxHeight);
+      context.restore();
+    }
 
     const width = 11;
     const height = 14;
@@ -95,7 +137,7 @@ export const renderRemoteCursors = ({
     context.strokeStyle = background;
     context.fillStyle = background;
 
-    const userState = renderConfig.remotePointerUserStates.get(socketId);
+    const userState = collaborator.userState;
     const isInactive =
       isOutOfBounds ||
       userState === UserIdleState.IDLE ||
@@ -105,7 +147,7 @@ export const renderRemoteCursors = ({
       context.globalAlpha = 0.3;
     }
 
-    if (renderConfig.remotePointerButton.get(socketId) === "down") {
+    if (cursor.button === "down") {
       context.beginPath();
       context.arc(x, y, 15, 0, 2 * Math.PI, false);
       context.lineWidth = 3;
@@ -178,7 +220,7 @@ export const renderRemoteCursors = ({
       context.stroke();
     }
 
-    const username = renderConfig.remotePointerUsernames.get(socketId) || "";
+    const username = collaborator.username || "";
 
     if (!isOutOfBounds && username) {
       context.font = "600 12px sans-serif"; // font has to be set before context.measureText()
@@ -255,4 +297,6 @@ export const renderRemoteCursors = ({
     context.restore();
     context.closePath();
   }
+
+  return moving;
 };

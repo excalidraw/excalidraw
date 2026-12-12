@@ -24,4 +24,6 @@ export interface ExcalidrawElementWithCanvas {
   canvasOffsetY: number;
   imageCrop: ExcalidrawImageElement["crop"] | null;
   containingFrameOpacity: number;
+  /** the image drawn, `null` for a placeholder or an element that isn't an image */
+  image: HTMLImageElement | null;
 }

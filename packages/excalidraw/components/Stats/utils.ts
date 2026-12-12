@@ -42,6 +42,8 @@ export type StatsInputProperty =
   | "width"
   | "height"
   | "angle"
+  | "arcSweep"
+  | "arcStart"
   | "fontSize"
   | "gridStep";
 
@@ -58,10 +60,9 @@ export const isPropertyEditable = (
   return true;
 };
 
-export const getStepSizedValue = (value: number, stepSize: number) => {
-  const v = value + stepSize / 2;
-  return v - (v % stepSize);
-};
+/** the multiple of the step that's closest to the value (the larger of two) */
+export const getStepSizedValue = (value: number, stepSize: number) =>
+  Math.floor((value + stepSize / 2) / stepSize) * stepSize;
 
 export type AtomicUnit = Record<string, true>;
 export const getElementsInAtomicUnit = (

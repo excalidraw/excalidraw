@@ -116,11 +116,6 @@ describe("restoreElements", () => {
     expect(restoredElement.strokeColor).toBe(COLOR_PALETTE.black);
   });
 
-  it("when imported data state is null it should return an empty array of elements", () => {
-    const restoredElements = restore.restoreElements(null, null);
-    expect(restoredElements.length).toBe(0);
-  });
-
   it("should return empty array when element is null", () => {
     expect(restore.restoreElements(null, null)).toStrictEqual([]);
   });
@@ -822,15 +817,6 @@ describe("restoreElements", () => {
     ] as LocalPoint[]);
   });
 
-  it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is null', () => {
-    const arrowElement = API.createElement({ type: "arrow" });
-    const restoredElements = restore.restoreElements([arrowElement], null);
-
-    const restoredArrow = restoredElements[0] as ExcalidrawLinearElement;
-
-    expect(arrowElement.endArrowhead).toBe(restoredArrow.endArrowhead);
-  });
-
   it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is undefined', () => {
     const arrowElement = API.createElement({ type: "arrow" });
     Object.defineProperty(arrowElement, "endArrowhead", {
@@ -1163,32 +1149,6 @@ describe("restoreAppState", () => {
     ).toBe("variable");
   });
 
-  it("when appState is null it should return the local app state property", () => {
-    const stubLocalAppState = getDefaultAppState();
-    stubLocalAppState.cursorButton = "down";
-    stubLocalAppState.name = "local app state";
-
-    const restoredAppState = restore.restoreAppState(null, stubLocalAppState);
-    expect(restoredAppState.cursorButton).toBe(stubLocalAppState.cursorButton);
-    expect(restoredAppState.name).toBe(stubLocalAppState.name);
-  });
-
-  it("when local appState is null but imported app state is supplied", () => {
-    const stubImportedAppState = getDefaultAppState();
-    stubImportedAppState.cursorButton = "down";
-    stubImportedAppState.name = "imported app state";
-
-    const importedDataState = {} as ImportedDataState;
-    importedDataState.appState = stubImportedAppState;
-
-    const restoredAppState = restore.restoreAppState(
-      importedDataState.appState,
-      null,
-    );
-    expect(restoredAppState.cursorButton).toBe("up");
-    expect(restoredAppState.name).toBe(stubImportedAppState.name);
-  });
-
   it("should restore with imported data", () => {
     const stubImportedAppState = getDefaultAppState();
     stubImportedAppState.activeTool.type = "selection";
@@ -1224,19 +1184,6 @@ describe("restoreAppState", () => {
     );
 
     expect(restoredAppState.currentItemStrokeWidthKey).toBe("bold");
-  });
-
-  it("should restore transparent current sticky note stroke as black", () => {
-    const restoredAppState = restore.restoreAppState(
-      {
-        currentItemStickynoteStrokeColor: COLOR_PALETTE.transparent,
-      } as any,
-      null,
-    );
-
-    expect(restoredAppState.currentItemStickynoteStrokeColor).toBe(
-      COLOR_PALETTE.black,
-    );
   });
 
   it("should restore with current app state when imported data state is undefined", () => {

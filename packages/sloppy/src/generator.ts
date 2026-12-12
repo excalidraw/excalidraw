@@ -15,8 +15,8 @@ import {
   ellipseWithParams,
   generateEllipseParams,
   linearPath,
-  arc,
-  patternFillArc,
+  ellipseArc,
+  ellipseArcFill,
   curve,
   svgPath,
 } from "./renderer";
@@ -160,44 +160,30 @@ export class RoughGenerator {
     return this._d("linearPath", [linearPath(points, false, o)], o);
   }
 
-  arc(
+  /**
+   * A wedge of an ellipse centred at `x`, `y`: the arc starting at `start`
+   * and running over `sweep` (radians, clockwise on screen, 0 = 3 o'clock;
+   * the ellipse's parametric angles), closed through the centre.
+   */
+  ellipseArc(
     x: number,
     y: number,
     width: number,
     height: number,
     start: number,
-    stop: number,
-    closed: boolean = false,
+    sweep: number,
     options?: Options,
   ): Drawable {
     const o = this._o(options);
-    const paths = [];
-    const outline = arc(x, y, width, height, start, stop, closed, true, o);
-    if (closed && o.fill) {
-      if (o.fillStyle === "solid") {
-        const fillOptions: ResolvedOptions = { ...o };
-        fillOptions.disableMultiStroke = true;
-        const shape = arc(
-          x,
-          y,
-          width,
-          height,
-          start,
-          stop,
-          true,
-          false,
-          fillOptions,
-        );
-        shape.type = "fillPath";
-        paths.push(shape);
-      } else {
-        paths.push(patternFillArc(x, y, width, height, start, stop, o));
-      }
+    const paths: OpSet[] = [];
+    const arc = ellipseArc(x, y, width, height, start, sweep, o);
+    if (o.fill) {
+      paths.push(ellipseArcFill(x, y, start, sweep, arc, o));
     }
     if (o.stroke !== NOS) {
-      paths.push(outline);
+      paths.push(arc.opset);
     }
-    return this._d("arc", paths, o);
+    return this._d("ellipseArc", paths, o);
   }
 
   curve(points: Point[], options?: Options): Drawable {

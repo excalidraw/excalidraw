@@ -179,17 +179,16 @@ export class RoughCanvas {
     return d;
   }
 
-  arc(
+  ellipseArc(
     x: number,
     y: number,
     width: number,
     height: number,
     start: number,
-    stop: number,
-    closed: boolean = false,
+    sweep: number,
     options?: Options,
   ): Drawable {
-    const d = this.gen.arc(x, y, width, height, start, stop, closed, options);
+    const d = this.gen.ellipseArc(x, y, width, height, start, sweep, options);
     this.draw(d);
     return d;
   }

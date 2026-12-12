@@ -1,4 +1,5 @@
 import path from "path";
+import { fileURLToPath } from "url";
 
 import { configDefaults, defineConfig } from "vitest/config";
 
@@ -17,7 +18,9 @@ export default defineConfig({
     sequence: {
       hooks: "parallel",
     },
-    setupFiles: ["./setupTests.ts"],
+    // absolute: vitest resolves a relative path next to the root dir, so a
+    // worktree nested in another checkout would load that one's setupTests.ts
+    setupFiles: [fileURLToPath(new URL("./setupTests.ts", import.meta.url))],
     globals: true,
     environment: "jsdom",
     // don't list skipped tests in the failure tree — keeps output readable

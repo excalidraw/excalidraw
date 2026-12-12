@@ -1,9 +1,15 @@
 import {
   CaptureUpdateAction,
+  PointerBatcher,
+  decodeMessages,
   getSceneVersion,
+  mergeByIndex,
+  resolveElementPatches,
   restoreElements,
   zoomToFitBounds,
   reconcileElements,
+  throttleCollabUpdate,
+  UnknownFrameFormatError,
 } from "@excalidraw/excalidraw";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { APP_NAME, cloneJSON, EVENT, toBrandedType } from "@excalidraw/common";
@@ -14,12 +20,17 @@ import {
   assertNever,
   debounce,
   isDevEnv,
+  isShallowEqual,
   isTestEnv,
   preventUnload,
   resolvablePromise,
   throttleRAF,
 } from "@excalidraw/common";
-import { decryptData } from "@excalidraw/excalidraw/data/encryption";
+import {
+  decryptData,
+  IV_LENGTH_BYTES,
+} from "@excalidraw/excalidraw/data/encryption";
+import { shouldDiscardRemoteElement } from "@excalidraw/excalidraw/data/reconcile";
 import { getVisibleSceneBounds } from "@excalidraw/element";
 import { newElementWith } from "@excalidraw/element";
 import { isImageElement, isInitializedImageElement } from "@excalidraw/element";
@@ -55,7 +66,6 @@ import type { Mutable, ValueOf } from "@excalidraw/common/utility-types";
 
 import { appJotaiStore, atom } from "../app-jotai";
 import {
-  CURSOR_SYNC_TIMEOUT,
   FILE_UPLOAD_MAX_BYTES,
   FIREBASE_STORAGE_PREFIXES,
   INITIAL_SCENE_UPDATE_TIMEOUT,
@@ -100,6 +110,11 @@ export const isOfflineAtom = atom(
 );
 
 const OFFLINE_STATUS_DEBOUNCE_TIMEOUT = 1000;
+/**
+ * A save to storage is queued up to `SYNC_FULL_SCENE_INTERVAL_MS` after a
+ * change. This is the extra time allowed for the save itself to finish.
+ */
+const STORAGE_SAVE_MARGIN = 5000;
 
 interface CollabState {
   errorMessage: string | null;
@@ -141,6 +156,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   idleTimeoutId: number | null;
 
   private socketInitializationTimer?: number;
+  private resyncTimer?: number;
   private lastBroadcastedOrReceivedSceneVersion: number = -1;
   private collaborators = new Map<SocketId, Collaborator>();
   /** the socket ids of the users following the current user */
@@ -210,8 +226,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   }
 
   private onUmmount: (() => void) | null = null;
+  /** an unmounted instance must not connect: nothing would disconnect it */
+  private mounted = false;
 
   componentDidMount() {
+    this.mounted = true;
     window.addEventListener(EVENT.BEFORE_UNLOAD, this.beforeUnload);
     window.addEventListener("online", this.onOfflineStatusChange);
     window.addEventListener("offline", this.onOfflineStatusChange);
@@ -277,8 +296,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.onOfflineStatusChange.cancel();
     window.removeEventListener(EVENT.BEFORE_UNLOAD, this.beforeUnload);
     window.removeEventListener(EVENT.UNLOAD, this.onUnload);
-    window.removeEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
-    window.removeEventListener(
+    document.removeEventListener(EVENT.POINTER_MOVE, this.onPointerMove);
+    document.removeEventListener(
       EVENT.VISIBILITY_CHANGE,
       this.onVisibilityChange,
     );
@@ -291,6 +310,20 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       this.idleTimeoutId = null;
     }
     this.onUmmount?.();
+
+    // Nothing else disconnects this instance: left connected, it would stay
+    // in the room and keep applying what it receives (a hot reload mounts a
+    // new instance, which joins the room again).
+    this.mounted = false;
+    window.clearTimeout(this.socketInitializationTimer!);
+    // a change waiting for its turn still goes to the room it was made in
+    this.queueSceneUpdate.flush();
+    this.pointerBatcher.reset();
+    this.queueBroadcastAllElements.cancel();
+    this.loadImageFiles.cancel();
+    // save what changed since the last save while the room is still known
+    this.queueSaveToFirebase.flush();
+    this.destroySocketClient({ isUnload: true });
   }
 
   isCollaborating = () => appJotaiStore.get(isCollaboratingAtom)!;
@@ -300,6 +333,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private onUnload = () => {
+    this.queueSceneUpdate.flush();
     this.destroySocketClient({ isUnload: true });
   };
 
@@ -340,7 +374,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
       this.resetErrorIndicator();
 
-      if (this.isCollaborating() && storedElements) {
+      // a save that outlives this instance leaves the scene alone
+      if (this.mounted && this.isCollaborating() && storedElements) {
         this.handleRemoteSceneUpdate(this._reconcileElements(storedElements));
       }
     } catch (error: any) {
@@ -370,6 +405,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   stopCollaboration = (keepRemoteState = true) => {
+    // a change waiting for its turn still goes to the room it was made in
+    this.queueSceneUpdate.flush();
+    this.pointerBatcher.reset();
     this.queueBroadcastAllElements.cancel();
     this.queueSaveToFirebase.cancel();
     this.loadImageFiles.cancel();
@@ -418,6 +456,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   };
 
   private destroySocketClient = (opts?: { isUnload: boolean }) => {
+    window.clearTimeout(this.resyncTimer!);
     this.lastBroadcastedOrReceivedSceneVersion = -1;
     this.portal.close();
     this.fileManager.reset();
@@ -483,6 +522,83 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   };
 
+  /** The messages of a frame in the second format. */
+  private decryptFrame = async (
+    message: ArrayBuffer,
+    decryptionKey: string,
+  ): Promise<ValueOf<SocketUpdateDataSource>[]> => {
+    try {
+      const bytes = new Uint8Array(message);
+      const decrypted = await decryptData(
+        bytes.subarray(0, IV_LENGTH_BYTES),
+        bytes.subarray(IV_LENGTH_BYTES),
+        decryptionKey,
+      );
+      return decodeMessages(
+        new Uint8Array(decrypted),
+      ) as ValueOf<SocketUpdateDataSource>[];
+    } catch (error) {
+      if (error instanceof UnknownFrameFormatError) {
+        // A collaborator on a newer version. Not an alert: every frame they
+        // send would raise one.
+        this.askToReloadForNewerVersion();
+        return [];
+      }
+      window.alert(t("alerts.decryptFailed"));
+      console.error(error);
+      return [];
+    }
+  };
+
+  /** asked already: once until the page is reloaded is enough */
+  private askedToReload = false;
+
+  private askToReloadForNewerVersion = () => {
+    if (this.askedToReload) {
+      return;
+    }
+    this.askedToReload = true;
+    this.excalidrawAPI.setToast({
+      message: t("alerts.collabNewerVersion"),
+      closable: true,
+      duration: Infinity,
+    });
+  };
+
+  private decryptQueue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Decrypts messages in the order they arrived. Decrypting takes a varying
+   * amount of time, and pointer updates sent together (the path up to a
+   * click, then the click) only make sense in order.
+   */
+  private decryptInOrder = (
+    ...args: Parameters<Collab["decryptPayload"]>
+  ): ReturnType<Collab["decryptPayload"]> => {
+    const decrypted = this.decryptQueue.then(() =>
+      this.decryptPayload(...args),
+    );
+    this.decryptQueue = decrypted;
+    return decrypted;
+  };
+
+  /** In the one order of arrival both formats share. */
+  private decryptFrameInOrder = (
+    ...args: Parameters<Collab["decryptFrame"]>
+  ): ReturnType<Collab["decryptFrame"]> => {
+    const decrypted = this.decryptQueue.then(() => this.decryptFrame(...args));
+    this.decryptQueue = decrypted;
+    return decrypted;
+  };
+
+  /**
+   * Resolves once the messages that arrived until now are read, in either
+   * format. What a server tells itself, as that someone joined, isn't
+   * decrypted and would otherwise be handled before a message that came
+   * ahead of it.
+   */
+  whenReceivedIsRead = (): Promise<void> => this.decryptQueue.then(() => {});
+
   private fallbackInitializationHandler: null | (() => any) = null;
 
   startCollaboration = async (
@@ -495,7 +611,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       });
     }
 
-    if (this.portal.socket) {
+    if (this.portal.socket || !this.mounted) {
       return null;
     }
 
@@ -526,6 +642,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       /* webpackChunkName: "socketIoClient" */ "socket.io-client"
     );
 
+    // unmounted while the client was loading
+    if (!this.mounted) {
+      return null;
+    }
+
     const fallbackInitializationHandler = () => {
       this.initializeRoom({
         roomLinkData: existingRoomLinkData,
@@ -546,6 +667,23 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       );
 
       this.portal.socket.once("connect_error", fallbackInitializationHandler);
+
+      // A connection that comes back (after sleep, a network change...)
+      // missed what the room did meanwhile, and scene updates from
+      // collaborators only carry what changes from now on.
+      this.portal.socket.on("connect", () => {
+        if (this.portal.socketInitialized) {
+          this.resyncFromStorage();
+          // Collaborators save in batches, so storage can be one save
+          // interval behind what they did just before this client came
+          // back: read it again once those saves have landed.
+          window.clearTimeout(this.resyncTimer!);
+          this.resyncTimer = window.setTimeout(
+            this.resyncFromStorage,
+            SYNC_FULL_SCENE_INTERVAL_MS + STORAGE_SAVE_MARGIN,
+          );
+        }
+      });
     } catch (error: any) {
       console.error(error);
       this.setErrorDialog(error.message);
@@ -582,118 +720,218 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     );
 
     // All socket listeners are moving to Portal
-    this.portal.socket.on(
-      "client-broadcast",
+    const socket = this.portal.socket;
+    const handleMessage = (
+      decryptedData: ValueOf<SocketUpdateDataSource>,
+      /** the message came in a frame of the second format with a scene update */
+      withSceneUpdate = false,
+    ) => {
+      switch (decryptedData.type) {
+        case WS_SUBTYPES.INVALID_RESPONSE:
+          return;
+        case WS_SUBTYPES.INIT: {
+          if (!this.portal.socketInitialized) {
+            this.initializeRoom({ fetchScene: false });
+            const remoteElements = toBrandedType<
+              readonly RemoteExcalidrawElement[]
+            >(decryptedData.payload.elements);
+            const reconciledElements = this._reconcileElements(remoteElements, {
+              fromRoom: true,
+            });
+            this.handleRemoteSceneUpdate(reconciledElements);
+            // noop if already resolved via init from firebase
+            scenePromise.resolve({
+              elements: reconciledElements,
+              scrollToContent: true,
+            });
+          }
+          break;
+        }
+        case WS_SUBTYPES.UPDATE: {
+          const { elements, patches, socketId } = decryptedData.payload;
+          this.handleRemoteSceneUpdate(
+            this._reconcileElements(
+              toBrandedType<readonly RemoteExcalidrawElement[]>(
+                patches?.length
+                  ? mergeByIndex(elements, this.applyPatches(patches, socketId))
+                  : elements,
+              ),
+              { fromRoom: true },
+            ),
+          );
+          break;
+        }
+        case WS_SUBTYPES.ELEMENTS_REQUEST: {
+          const { ids } = decryptedData.payload;
+          if (Array.isArray(ids)) {
+            this.portal.resendElements(ids);
+          }
+          break;
+        }
+        case WS_SUBTYPES.MOUSE_LOCATION: {
+          const { pointer, button, username, samples, withScene } =
+            decryptedData.payload;
+
+          const socketId: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["socketId"] =
+            decryptedData.payload.socketId ||
+            // @ts-ignore legacy, see #2094 (#2097)
+            decryptedData.payload.socketID;
+
+          // pointer updates arrive many times a second: only touch React
+          // state when something other than the pointer changed
+          const collaborator = this.collaborators.get(socketId);
+          // the second message format only tells a selection that changed
+          const selectedElementIds =
+            "selectedElementIds" in decryptedData.payload
+              ? decryptedData.payload.selectedElementIds
+              : collaborator?.selectedElementIds;
+          if (
+            !collaborator ||
+            collaborator.username !== username ||
+            !isShallowEqual(
+              collaborator.selectedElementIds ?? {},
+              selectedElementIds ?? {},
+            ) ||
+            this.editorLostCollaborators()
+          ) {
+            this.updateCollaborator(socketId, {
+              selectedElementIds,
+              username,
+            });
+          }
+
+          this.excalidrawAPI.updateCollaboratorPointer(socketId, {
+            pointer,
+            button,
+            samples: samples?.map(([t, x, y]) => ({ t, x, y })),
+            // marked in the first format, told by the frame in the second
+            withScene: withSceneUpdate || withScene,
+          });
+
+          break;
+        }
+
+        case WS_SUBTYPES.USER_VISIBLE_SCENE_BOUNDS: {
+          const { sceneBounds, socketId } = decryptedData.payload;
+
+          const userToFollow = appJotaiStore.get(userToFollowAtom);
+
+          // we're not following the user
+          // (shouldn't happen, but could be late message or bug upstream)
+          if (userToFollow?.socketId !== socketId) {
+            console.warn(
+              `receiving remote client's (from ${socketId}) viewport bounds even though we're not subscribed to it!`,
+            );
+            return;
+          }
+
+          // cross-follow case, ignore updates in this case
+          if (this.followedBy.has(userToFollow.socketId)) {
+            return;
+          }
+
+          const appState = this.excalidrawAPI.getAppState();
+
+          this.excalidrawAPI.updateScene({
+            appState: zoomToFitBounds({
+              appState,
+              bounds: sceneBounds,
+              fit: "contain",
+            }).appState,
+          });
+
+          break;
+        }
+
+        case WS_SUBTYPES.IDLE_STATUS: {
+          const { userState, socketId, username } = decryptedData.payload;
+          // active users repeat their status every few seconds: only
+          // update the scene when it changed
+          const collaborator = this.collaborators.get(socketId);
+          if (
+            !collaborator ||
+            collaborator.userState !== userState ||
+            collaborator.username !== username ||
+            this.editorLostCollaborators()
+          ) {
+            this.updateCollaborator(socketId, {
+              userState,
+              username,
+            });
+          }
+          break;
+        }
+
+        case WS_SUBTYPES.JOIN_ANSWERED: {
+          const socketId = decryptedData.payload?.socketId;
+          if (typeof socketId === "string") {
+            this.portal.joinAnswers.answered(socketId);
+          }
+          break;
+        }
+
+        default: {
+          assertNever(decryptedData, null);
+        }
+      }
+    };
+
+    socket.on(
+      WS_EVENTS.CLIENT,
       async (encryptedData: ArrayBuffer, iv: Uint8Array<ArrayBuffer>) => {
         if (!this.portal.roomKey) {
           return;
         }
 
-        const decryptedData = await this.decryptPayload(
+        const decryptedData = await this.decryptInOrder(
           iv,
           encryptedData,
           this.portal.roomKey,
         );
 
-        switch (decryptedData.type) {
-          case WS_SUBTYPES.INVALID_RESPONSE:
-            return;
-          case WS_SUBTYPES.INIT: {
-            if (!this.portal.socketInitialized) {
-              this.initializeRoom({ fetchScene: false });
-              const remoteElements = toBrandedType<
-                readonly RemoteExcalidrawElement[]
-              >(decryptedData.payload.elements);
-              const reconciledElements =
-                this._reconcileElements(remoteElements);
-              this.handleRemoteSceneUpdate(reconciledElements);
-              // noop if already resolved via init from firebase
-              scenePromise.resolve({
-                elements: reconciledElements,
-                scrollToContent: true,
-              });
-            }
-            break;
-          }
-          case WS_SUBTYPES.UPDATE:
-            this.handleRemoteSceneUpdate(
-              this._reconcileElements(
-                toBrandedType<readonly RemoteExcalidrawElement[]>(
-                  decryptedData.payload.elements,
-                ),
-              ),
-            );
-            break;
-          case WS_SUBTYPES.MOUSE_LOCATION: {
-            const { pointer, button, username, selectedElementIds } =
-              decryptedData.payload;
-
-            const socketId: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["socketId"] =
-              decryptedData.payload.socketId ||
-              // @ts-ignore legacy, see #2094 (#2097)
-              decryptedData.payload.socketID;
-
-            this.updateCollaborator(socketId, {
-              pointer,
-              button,
-              selectedElementIds,
-              username,
-            });
-
-            break;
-          }
-
-          case WS_SUBTYPES.USER_VISIBLE_SCENE_BOUNDS: {
-            const { sceneBounds, socketId } = decryptedData.payload;
-
-            const userToFollow = appJotaiStore.get(userToFollowAtom);
-
-            // we're not following the user
-            // (shouldn't happen, but could be late message or bug upstream)
-            if (userToFollow?.socketId !== socketId) {
-              console.warn(
-                `receiving remote client's (from ${socketId}) viewport bounds even though we're not subscribed to it!`,
-              );
-              return;
-            }
-
-            // cross-follow case, ignore updates in this case
-            if (this.followedBy.has(userToFollow.socketId)) {
-              return;
-            }
-
-            const appState = this.excalidrawAPI.getAppState();
-
-            this.excalidrawAPI.updateScene({
-              appState: zoomToFitBounds({
-                appState,
-                bounds: sceneBounds,
-                fit: "contain",
-              }).appState,
-            });
-
-            break;
-          }
-
-          case WS_SUBTYPES.IDLE_STATUS: {
-            const { userState, socketId, username } = decryptedData.payload;
-            this.updateCollaborator(socketId, {
-              userState,
-              username,
-            });
-            break;
-          }
-
-          default: {
-            assertNever(decryptedData, null);
-          }
+        // The room may have been left while decrypting: what it sent is not
+        // for the scene shown now, nor for the next room.
+        if (this.portal.socket !== socket) {
+          return;
         }
+
+        handleMessage(decryptedData);
       },
     );
+
+    socket.on(WS_EVENTS.CLIENT_V2, async (message: ArrayBuffer) => {
+      if (!this.portal.roomKey) {
+        return;
+      }
+
+      const messages = await this.decryptFrameInOrder(
+        message,
+        this.portal.roomKey,
+      );
+      // A frame holds what its sender sent from one task: a pointer update
+      // in it with a scene update is the pointer that made that change.
+      const withSceneUpdate = messages.some(
+        ({ type }) => type === WS_SUBTYPES.UPDATE,
+      );
+
+      for (const decryptedData of messages) {
+        // left while decrypting, or by what an earlier message did
+        if (this.portal.socket !== socket) {
+          return;
+        }
+        handleMessage(decryptedData, withSceneUpdate);
+      }
+    });
 
     this.portal.socket.on("first-in-room", async () => {
       if (this.portal.socket) {
         this.portal.socket.off("first-in-room");
+      }
+      // The server says this again to a client that reconnects after
+      // everyone else left. The scene is here already: loading it would
+      // first empty it, along with what wasn't saved yet.
+      if (this.portal.socketInitialized) {
+        return;
       }
       const sceneData = await this.initializeRoom({
         fetchScene: true,
@@ -765,8 +1003,66 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     return null;
   };
 
+  /**
+   * Brings the scene up to date with what the room has saved. Storage is the
+   * source of truth for the scene: collaborators only relay changes as they
+   * make them, and may have missed some themselves.
+   */
+  private resyncFromStorage = async () => {
+    const { roomId, roomKey, socket } = this.portal;
+    if (!roomId || !roomKey || !socket) {
+      return;
+    }
+
+    try {
+      const elements = await loadFromFirebase(roomId, roomKey, socket);
+      // the room may have been left while loading
+      if (!elements || this.portal.socket !== socket) {
+        return;
+      }
+      this.handleRemoteSceneUpdate(
+        this._reconcileElements(
+          toBrandedType<readonly RemoteExcalidrawElement[]>(elements),
+        ),
+      );
+      // what changed here while disconnected isn't in storage yet
+      this.queueSaveToFirebase();
+    } catch (error: any) {
+      // not fatal: the next save, or the next full scene update from a
+      // collaborator, brings this client up to date
+      console.error(error);
+    }
+  };
+
+  /**
+   * The elements patches make of the ones here. A patch that can't be
+   * applied, because the element isn't here in the revision it was made
+   * from, is left out, and `sender` asked for the element.
+   */
+  private applyPatches = (
+    patches: readonly unknown[],
+    sender: SocketId | undefined,
+  ) => {
+    const { elements, missing } = resolveElementPatches(
+      patches,
+      this.excalidrawAPI.getSceneElementsMapIncludingDeleted(),
+      this.excalidrawAPI.getAppState(),
+    );
+
+    if (missing.length && sender) {
+      this.portal.requestElements(missing, sender);
+    }
+    return elements;
+  };
+
   private _reconcileElements = (
     remoteElements: readonly RemoteExcalidrawElement[],
+    {
+      fromRoom = false,
+    }: {
+      /** sent by a member of the room, who sent it to everyone in it */
+      fromRoom?: boolean;
+    } = {},
   ): ReconciledExcalidrawElement[] => {
     const appState = this.excalidrawAPI.getAppState();
 
@@ -776,6 +1072,25 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     // as we'd regenerate even elements such as appState.newElement which would
     // break the state
     remoteElements = restoreElements(remoteElements, existingElements);
+
+    if (fromRoom) {
+      // What is taken from the room isn't sent back to it. Noted now, in the
+      // revision the room has: reconciling may make another one of it here,
+      // which the room doesn't have.
+      const localElements =
+        this.excalidrawAPI.getSceneElementsMapIncludingDeleted();
+      this.portal.receivedElements(
+        remoteElements
+          .filter((remoteElement) => {
+            const localElement = localElements.get(remoteElement.id);
+            return (
+              !localElement ||
+              !shouldDiscardRemoteElement(appState, localElement, remoteElement)
+            );
+          })
+          .map(({ id, version }) => ({ id, version })),
+      );
+    }
 
     let reconciledElements = reconcileElements(
       existingElements,
@@ -843,6 +1158,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private onVisibilityChange = () => {
     if (document.hidden) {
+      // timers are throttled in hidden tabs: send the last pointer position
+      // now rather than whenever the browser lets the batch timer run
+      this.pointerBatcher.stop();
       if (this.idleTimeoutId) {
         window.clearTimeout(this.idleTimeoutId);
         this.idleTimeoutId = null;
@@ -905,6 +1223,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   }
 
+  /**
+   * Whether the editor no longer has the collaborators it was given.
+   * Resetting the scene or clearing the canvas empties them.
+   */
+  private editorLostCollaborators = () =>
+    this.excalidrawAPI.getAppState().collaborators !== this.collaborators;
+
   updateCollaborator = (socketId: SocketId, updates: Partial<Collaborator>) => {
     const isCurrentUser = socketId === this.portal.socket?.id;
     const collaborators = new Map(this.collaborators);
@@ -936,18 +1261,32 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     return this.excalidrawAPI.getSceneElementsIncludingDeleted();
   };
 
-  onPointerUpdate = throttle(
-    (payload: {
-      pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
-      button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
-      pointersMap: Gesture["pointers"];
-    }) => {
-      payload.pointersMap.size < 2 &&
-        this.portal.socket &&
-        this.portal.broadcastMouseLocation(payload);
+  private pointerBatcher = new PointerBatcher(
+    ({ pointer, button, samples, withScene }, { volatile }) => {
+      if (this.portal.socket) {
+        this.portal.broadcastMouseLocation(
+          {
+            pointer,
+            button,
+            // sent as `[t, x, y]` to keep the messages small
+            samples: samples.map(({ t, x, y }) => [t, x, y]),
+            withScene,
+          },
+          volatile,
+        );
+      }
     },
-    CURSOR_SYNC_TIMEOUT,
   );
+
+  onPointerUpdate = (payload: {
+    pointer: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["pointer"];
+    button: SocketUpdateDataSource["MOUSE_LOCATION"]["payload"]["button"];
+    pointersMap: Gesture["pointers"];
+  }) => {
+    if (payload.pointersMap.size < 2 && this.portal.socket) {
+      this.pointerBatcher.push(payload.pointer, payload.button || "up");
+    }
+  };
 
   relayVisibleSceneBounds = (props?: { force: boolean }) => {
     if (this.portal.socket && (this.followedBy.size > 0 || props?.force)) {
@@ -969,11 +1308,26 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       getSceneVersion(elements) >
       this.getLastBroadcastedOrReceivedSceneVersion()
     ) {
-      this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
+      // only the send waits for its turn, the version it covers is recorded
+      // now. It sends the newest elements, and only the ones changed since
+      // they were last sent: nothing changed in between is lost.
+      this.queueSceneUpdate(elements);
       this.lastBroadcastedOrReceivedSceneVersion = getSceneVersion(elements);
       this.queueBroadcastAllElements();
     }
   };
+
+  /**
+   * Scene changes go out at the pace pointer batches do, together with the
+   * pointer that made them: collaborators get a cursor and what it drags or
+   * draws at the same time.
+   */
+  private queueSceneUpdate = throttleCollabUpdate(
+    (elements: readonly OrderedExcalidrawElement[]) => {
+      this.pointerBatcher.flush();
+      this.portal.broadcastScene(WS_SUBTYPES.UPDATE, elements, false);
+    },
+  );
 
   syncElements = (elements: readonly OrderedExcalidrawElement[]) => {
     this.broadcastElements(elements);

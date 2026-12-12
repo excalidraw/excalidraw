@@ -60,6 +60,11 @@
       }
     }
 
+    // the button is disabled meanwhile, which would override --text-color
+    &.ExcButton--status-success {
+      color: var(--color-success-text);
+    }
+
     &[disabled] {
       cursor: not-allowed;
 
@@ -156,13 +161,13 @@
         }
 
         &:hover {
-          --text-color: var(--color-danger-darkest);
-          --border-color: var(--color-danger-darkest);
+          --text-color: var(--color-danger-hover);
+          --border-color: var(--color-danger-hover);
         }
 
         &:active {
-          --text-color: var(--color-danger-darker);
-          --border-color: var(--color-danger-darker);
+          --text-color: var(--color-danger-active);
+          --border-color: var(--color-danger-active);
         }
       }
     }

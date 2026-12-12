@@ -2,14 +2,30 @@
 
 import { RoughCanvas } from "@excalidraw/sloppy";
 
-import { newElement } from "@excalidraw/element";
+import { MIME_TYPES } from "@excalidraw/common";
+import {
+  Scene,
+  ShapeCache,
+  elementWithCanvasCache,
+  newArrowElement,
+  newElement,
+  newFreeDrawElement,
+  newImageElement,
+  newTextElement,
+} from "@excalidraw/element";
+import { pointFrom } from "@excalidraw/math";
 
 import { vi } from "vitest";
 
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
+import type { LocalPoint } from "@excalidraw/math";
+
 import type {
   ElementsMap,
+  ExcalidrawElement,
+  FileId,
+  ImageCache,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
@@ -71,10 +87,12 @@ const makeConfig = (
     scale,
     renderEnvironment,
     canvas = makeScene(),
+    imageCache = new Map(),
   }: {
     scale: number;
     renderEnvironment: RenderEnvironment;
     canvas?: HTMLCanvasElement;
+    imageCache?: ImageCache;
   },
 ): StaticSceneRenderConfig => {
   const elementsMap = new Map(
@@ -92,7 +110,7 @@ const makeConfig = (
     renderConfig: {
       canvasBackgroundColor: "",
       scale,
-      imageCache: new Map(),
+      imageCache,
       renderGrid: false,
       renderLinks: true,
       isExporting: false,
@@ -287,5 +305,275 @@ describe("link icon cache", () => {
     // decode state is per environment: B still bakes nothing
     renderStaticScene(configB);
     expect(iconBlits(sceneB, b.canvases)).toHaveLength(0);
+  });
+});
+
+/**
+ * A remote update or a restored delta replaces an element with another object.
+ * What is cached for an element is relative to its own position, so an object
+ * that only is somewhere else keeps it, instead of being drawn from scratch
+ * every time a collaborator moves it.
+ */
+describe("a replaced element", () => {
+  const drawings = {
+    rectangle: () =>
+      newElement({ type: "rectangle", x: 10, y: 20, width: 100, height: 50 }),
+    "grouped diamond": () =>
+      newElement({
+        type: "diamond",
+        x: 10,
+        y: 20,
+        width: 100,
+        height: 50,
+        groupIds: ["group"],
+        boundElements: [{ type: "arrow", id: "arrow" }],
+      }),
+    text: () => newTextElement({ text: "label", x: 10, y: 20 }),
+    arrow: () =>
+      newArrowElement({
+        type: "arrow",
+        x: 10,
+        y: 20,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(120, 40)],
+      }),
+    freedraw: () =>
+      newFreeDrawElement({
+        type: "freedraw",
+        x: 10,
+        y: 20,
+        simulatePressure: true,
+        points: [
+          pointFrom<LocalPoint>(0, 0),
+          pointFrom<LocalPoint>(30, 20),
+          pointFrom<LocalPoint>(60, 5),
+        ],
+      }),
+    "cropped image": () =>
+      newImageElement({
+        type: "image",
+        x: 10,
+        y: 20,
+        width: 100,
+        height: 50,
+        fileId: "file" as FileId,
+        crop: {
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 50,
+          naturalWidth: 200,
+          naturalHeight: 100,
+        },
+      }),
+  };
+
+  /** another object for the element, the way an update brings it */
+  const replacementOf = <T extends ExcalidrawElement>(
+    element: T,
+    updates: Partial<T> = {},
+  ): T => ({
+    ...JSON.parse(JSON.stringify(element)),
+    version: element.version + 1,
+    versionNonce: element.versionNonce + 1,
+    updated: element.updated + 1,
+    ...updates,
+  });
+
+  const draw = (scene: Scene, renderEnvironment: RenderEnvironment) =>
+    renderStaticScene(
+      makeConfig([...scene.getNonDeletedElements()], {
+        scale: 1,
+        renderEnvironment,
+      }),
+    );
+
+  // indices are not what these tests are about
+  const replace = (scene: Scene, elements: ExcalidrawElement[]) =>
+    scene.replaceAllElements(elements, { skipValidation: true });
+
+  const setup = (element: ExcalidrawElement) => {
+    const { env, canvases } = makeEnv();
+    const scene = new Scene([element], { skipValidation: true });
+    draw(scene, env);
+    const bitmap = elementWithCanvasCache.get(element)?.canvas;
+    expect(bitmap).toBeDefined();
+    return {
+      scene,
+      bitmap,
+      shape: ShapeCache.get(element, null),
+      canvases,
+      redraw: () => draw(scene, env),
+    };
+  };
+
+  it.each(Object.keys(drawings) as (keyof typeof drawings)[])(
+    "keeps what is cached for a %s that only moved",
+    (name) => {
+      const element = drawings[name]();
+      const { scene, bitmap, shape, canvases, redraw } = setup(element);
+      const drawn = canvases.length;
+
+      const moved = replacementOf<ExcalidrawElement>(element, {
+        x: element.x + 40,
+        y: element.y - 15,
+        index: null,
+      });
+      replace(scene, [moved]);
+      redraw();
+
+      expect(canvases).toHaveLength(drawn);
+      // drawn where the element is now
+      expect(elementWithCanvasCache.get(moved)).toMatchObject({
+        canvas: bitmap,
+        element: moved,
+      });
+      expect(ShapeCache.get(moved, null)).toBe(shape);
+    },
+  );
+
+  it.each([
+    ["another color", "rectangle", { strokeColor: "#e03131" }],
+    ["another size", "rectangle", { width: 240 }],
+    ["another angle", "rectangle", { angle: 1 }],
+    ["another text", "text", { text: "other", originalText: "other" }],
+    [
+      "other points",
+      "arrow",
+      { points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(90, 70)] },
+    ],
+    ["another group", "grouped diamond", { groupIds: ["other"] }],
+    [
+      "another crop",
+      "cropped image",
+      {
+        crop: {
+          x: 10,
+          y: 0,
+          width: 100,
+          height: 50,
+          naturalWidth: 200,
+          naturalHeight: 100,
+        },
+      },
+    ],
+  ] as [string, keyof typeof drawings, Partial<ExcalidrawElement>][])(
+    "draws an element with %s again",
+    (_, name, updates) => {
+      const element = drawings[name]();
+      const { scene, bitmap, shape, canvases, redraw } = setup(element);
+      const drawn = canvases.length;
+
+      const changed = replacementOf<ExcalidrawElement>(element, updates);
+      replace(scene, [changed]);
+      expect(elementWithCanvasCache.has(changed)).toBe(false);
+      expect(ShapeCache.get(changed, null)).toBeUndefined();
+      redraw();
+
+      expect(canvases).toHaveLength(drawn + 1);
+      expect(elementWithCanvasCache.get(changed)?.canvas).not.toBe(bitmap);
+      if (shape) {
+        expect(ShapeCache.get(changed, null)).not.toBe(shape);
+      }
+    },
+  );
+
+  it("draws an element that lost a property again", () => {
+    // one this version doesn't know (a newer client's, say) may show
+    const element: ExcalidrawElement & { fromNewerClient?: unknown } = {
+      ...drawings.rectangle(),
+      fromNewerClient: { shown: true },
+    };
+    const { scene, canvases, redraw } = setup(element);
+    const drawn = canvases.length;
+
+    const { fromNewerClient, ...rest } = replacementOf(element);
+    replace(scene, [rest]);
+    redraw();
+
+    expect(canvases).toHaveLength(drawn + 1);
+  });
+
+  it("keeps what is cached when only the host's data changed, whatever it holds", () => {
+    const element = {
+      ...drawings.rectangle(),
+      customData: { reviewed: true } as ExcalidrawElement["customData"],
+    };
+    const { scene, bitmap, canvases, redraw } = setup(element);
+    const drawn = canvases.length;
+
+    // JSON can't hold a bigint: comparing by it would throw
+    const moved = replacementOf(element, {
+      x: element.x + 40,
+      customData: { reviewed: false, revision: BigInt(2) },
+    });
+    replace(scene, [moved]);
+    redraw();
+
+    expect(canvases).toHaveLength(drawn);
+    expect(elementWithCanvasCache.get(moved)?.canvas).toBe(bitmap);
+  });
+
+  it("leaves alone what is already cached for the replacement", () => {
+    const element = drawings.rectangle();
+    const { scene } = setup(element);
+    const moved = replacementOf(element, { x: element.x + 40 });
+    const own = setup(moved);
+
+    replace(scene, [moved]);
+
+    expect(elementWithCanvasCache.get(moved)?.canvas).toBe(own.bitmap);
+    expect(ShapeCache.get(moved, null)).toBe(own.shape);
+  });
+
+  it("keeps nothing for an element that was not replaced", () => {
+    const element = drawings.rectangle();
+    const { scene, bitmap } = setup(element);
+    const other = { ...replacementOf(element), id: "other" };
+
+    replace(scene, [element, other]);
+
+    expect(elementWithCanvasCache.get(element)?.canvas).toBe(bitmap);
+    expect(elementWithCanvasCache.has(other)).toBe(false);
+  });
+
+  it("draws a moved placeholder again once its image has loaded", () => {
+    const element = newImageElement({
+      type: "image",
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+      fileId: "file" as FileId,
+    });
+    const { env } = makeEnv();
+    const imageCache: ImageCache = new Map();
+    const scene = new Scene([element], { skipValidation: true });
+    const redraw = () =>
+      renderStaticScene(
+        makeConfig([...scene.getNonDeletedElements()], {
+          scale: 1,
+          renderEnvironment: env,
+          imageCache,
+        }),
+      );
+
+    // drawn as a placeholder while its file loads...
+    redraw();
+    const placeholder = elementWithCanvasCache.get(element)?.canvas;
+    expect(placeholder).toBeDefined();
+
+    // ...and a collaborator moves it meanwhile
+    const moved = replacementOf(element, { x: element.x + 40 });
+    replace(scene, [moved]);
+    redraw();
+    expect(elementWithCanvasCache.get(moved)?.canvas).toBe(placeholder);
+
+    const image = makeDecodedImage();
+    imageCache.set("file" as FileId, { image, mimeType: MIME_TYPES.png });
+    redraw();
+
+    const bitmap = elementWithCanvasCache.get(moved)?.canvas;
+    expect(bitmap).not.toBe(placeholder);
+    expect(getDrawImageSources(bitmap!)).toContain(image);
   });
 });
