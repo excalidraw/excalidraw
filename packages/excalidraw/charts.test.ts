@@ -1131,3 +1131,37 @@ describe("charts", () => {
     });
   });
 });
+
+describe("tryParseCells decimal separators", () => {
+  it("should read each column with its own decimal separator", () => {
+    const result = tryParseCells([
+      ["Item", "Comma decimals", "Dot decimals"],
+      ["A", "9,6", "9.6"],
+      ["B", "1,250", "1,250"],
+      ["C", "1.234", "1.234"],
+    ]);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.series.map((series) => series.values)).toEqual([
+      [9.6, 1.25, 1234],
+      [9.6, 1250, 1.234],
+    ]);
+  });
+
+  it("should keep reading commas as thousands separators by default", () => {
+    const result = tryParseCells([
+      ["Item", "Value"],
+      ["A", "1,250"],
+      ["B", "2,500"],
+    ]);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.data.series[0].values).toEqual([1250, 2500]);
+  });
+});
