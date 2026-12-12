@@ -1094,6 +1094,151 @@ describe("stats for multiple elements", () => {
   });
 });
 
+describe("rotating several elements from the angle field", () => {
+  // the arrow runs from a fixed point inside r1 to one inside r2, so
+  // rotating both by 90° about their centers moves it to (75,75)-(125,75)
+  const setup = ({ elbowed = false, endBound = true } = {}) => {
+    const boundElements = [{ type: "arrow" as const, id: "arrow" }];
+    API.setElements([
+      API.createElement({ type: "rectangle", id: "r1", boundElements }),
+      API.createElement({
+        type: "rectangle",
+        id: "r2",
+        x: 50,
+        y: 50,
+        boundElements: endBound ? boundElements : null,
+      }),
+      API.createElement({
+        type: "arrow",
+        id: "arrow",
+        elbowed,
+        x: 75,
+        y: 25,
+        width: 0,
+        height: 50,
+        points: [pointFrom(0, 0), pointFrom(0, 50)],
+        startBinding: {
+          elementId: "r1",
+          fixedPoint: [0.75, 0.25],
+          mode: "inside",
+        },
+        endBinding: endBound
+          ? { elementId: "r2", fixedPoint: [0.25, 0.25], mode: "inside" }
+          : null,
+      }),
+    ]);
+  };
+
+  const select = (...ids: string[]) =>
+    API.setAppState({
+      selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])),
+    });
+
+  const arrow = () => {
+    const { x, y, points, startBinding, endBinding, angle } = h.elements.find(
+      (el) => el.id === "arrow",
+    ) as ExcalidrawLinearElement;
+    return { x, y, points, startBinding, endBinding, angle };
+  };
+
+  const getAngleInput = () =>
+    UI.queryStatsProperty("A")!.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+  const typeAngle = (degrees: number) =>
+    UI.updateInput(getAngleInput(), String(degrees));
+
+  const dragAngle = (degrees: number) => {
+    const input = getAngleInput();
+    const ownerWindow = input.ownerDocument.defaultView!;
+    fireEvent.pointerDown(
+      UI.queryStatsProperty("A")!.querySelector(".drag-input-label")!,
+      { clientX: 0, clientY: 0 },
+    );
+    // the first move only records the start point
+    fireEvent.pointerMove(ownerWindow, { clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(ownerWindow, { clientX: degrees, clientY: 0 });
+    fireEvent.pointerUp(ownerWindow, { clientX: degrees, clientY: 0 });
+  };
+
+  beforeAll(() => {
+    mockBoundingClientRect();
+  });
+
+  afterAll(() => {
+    restoreOriginalGetBoundingClientRect();
+  });
+
+  beforeEach(async () => {
+    reseed(19);
+    setDateTimeForTests("201933152653");
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
+      button: 2,
+      clientX: 1,
+      clientY: 1,
+    });
+    fireEvent.click(queryByTestId(UI.queryContextMenu()!, "stats")!);
+    setup();
+  });
+
+  it.each([
+    ["typed", typeAngle],
+    ["dragged", dragAngle],
+  ])("re-routes an arrow bound to two selected shapes (%s)", (_, setAngle) => {
+    select("r1", "r2");
+    setAngle(90);
+
+    expect(h.elements.map((el) => el.angle)).toEqual([
+      degreesToRadians(90 as Degrees),
+      degreesToRadians(90 as Degrees),
+      0,
+    ]);
+    const { x, y, points } = arrow();
+    expect(x).toBeCloseTo(75, 10);
+    expect(y).toBeCloseTo(75, 10);
+    expect(points[1][0]).toBeCloseTo(50, 10);
+    expect(points[1][1]).toBeCloseTo(0, 10);
+  });
+
+  it.each([
+    ["one end", false],
+    ["both ends", true],
+  ])("matches rotating each shape on its own (bound at %s)", (_, endBound) => {
+    setup({ endBound });
+    select("r1");
+    typeAngle(45);
+    if (endBound) {
+      select("r2");
+      typeAngle(45);
+    }
+    const reference = arrow();
+
+    setup({ endBound });
+    select("r1", "r2");
+    typeAngle(45);
+
+    expect(arrow()).toEqual(reference);
+  });
+
+  it.each([false, true])(
+    "keeps a selected arrow's geometry and bindings (elbowed: %s)",
+    (elbowed) => {
+      setup({ elbowed });
+      const before = arrow();
+      select("r1", "r2", "arrow");
+      typeAngle(90);
+
+      expect(arrow()).toEqual({
+        ...before,
+        angle: degreesToRadians(90 as Degrees),
+      });
+      expect(h.elements[0].angle).toBe(degreesToRadians(90 as Degrees));
+    },
+  );
+});
+
 describe("frame resizing behavior", () => {
   beforeEach(async () => {
     localStorage.clear();
