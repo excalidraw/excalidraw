@@ -13,6 +13,10 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Breaking changes
+
+- The Excalidraw package now requires React and React DOM 18.2 or 19. Upgrade both packages before updating Excalidraw. [#12751](https://github.com/excalidraw/excalidraw/pull/12751)
+
 ### Ellipse arcs: an ellipse can be cut down to a wedge (2026-12-03)
 
 - `ellipse` elements have a new `arc: { start, sweep } | null` property. With an arc, only the wedge between the ellipse's centre and that arc is drawn: `start` is where the arc begins, clockwise from 3 o'clock, and `sweep` how far it runs, both in radians and as the ellipse's parametric angles (as in `CanvasRenderingContext2D.ellipse`). `null` is the whole ellipse. The element's `x`, `y`, `width` and `height` stay those of the whole ellipse, so the wedges of one pie share a box.
