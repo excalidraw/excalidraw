@@ -120,11 +120,13 @@
     "minimap": "Minimap",
     "zoom": "Zoom",
     "addToLibrary": "Add to library",
+    "addSelectionToLibrary": "Add selection to library",
     "removeFromLibrary": "Remove from library",
     "libraryLoadingMessage": "Loading library…",
     "libraries": "Browse libraries",
     "loadingScene": "Loading scene…",
     "loadScene": "Load scene from file",
+    "arrange": "Arrange",
     "align": "Align",
     "alignTop": "Align top",
     "alignBottom": "Align bottom",
@@ -168,6 +170,7 @@
       "breakPolygon": "Break polygon",
       "convertToPolygon": "Convert to polygon"
     },
+    "convertToPieSlice": "Convert to pie slice",
     "elementLock": {
       "lock": "Lock",
       "unlock": "Unlock",
@@ -186,6 +189,7 @@
     "zoomToFitViewport": "Zoom to fit in viewport",
     "zoomToFitSelection": "Zoom to fit selection",
     "zoomToFit": "Zoom to fit all elements",
+    "zoomToFitEnlarge": "Zoom to fit all elements (enlarge)",
     "installPWA": "Install Excalidraw locally (PWA)",
     "autoResize": "Enable text auto-resizing",
     "toggleAutoResize": "Toggle text auto-resizing",
@@ -287,6 +291,7 @@
     "cannotExportEmptyCanvas": "Cannot export empty canvas.",
     "couldNotCopyToClipboard": "Couldn't copy to clipboard.",
     "decryptFailed": "Couldn't decrypt data.",
+    "collabNewerVersion": "A collaborator is on a newer version of Excalidraw. Reload the page to keep collaborating.",
     "uploadedSecurly": "The upload has been secured with end-to-end encryption, which means that Excalidraw server and third parties can't read the content.",
     "loadSceneOverridePrompt": "Loading external drawing will replace your existing content. Do you wish to continue?",
     "collabStopOverridePrompt": "Stopping the session will overwrite your previous, locally stored drawing. Are you sure?\n\n(If you want to keep your local drawing, simply close the browser tab instead.)",
@@ -539,6 +544,7 @@
     "header": "Export image",
     "label": {
       "withBackground": "Background",
+      "yourDisplay": "your display",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
       "embedScene": "Embed scene",
@@ -546,7 +552,8 @@
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
+      "scaleMatchesDisplay": "Matches your display scaling ({{percent}}%), so it looks like your canvas at 100% zoom."
     },
     "title": {
       "exportToPng": "Export to PNG",
@@ -565,6 +572,10 @@
   },
   "stats": {
     "angle": "Angle",
+    "arcSweep": "Sweep",
+    "arcStart": "Start",
+    "arcShowInDegrees": "{{property}} (click for degrees)",
+    "arcShowInPercent": "{{property}} (click for percent)",
     "shapes": "Shapes",
     "height": "Height",
     "scene": "Scene",
@@ -749,9 +760,19 @@
       "old": "old"
     },
     "sceneFonts": "In this scene",
+    "favoriteFonts": "Favorites",
     "availableFonts": "Available fonts",
+    "loadMore": "Browse more fonts",
+    "loadingMore": "Loading…",
+    "searchForMore": "Use search for more",
+    "addToFavorites": "Drag to favorite",
+    "removeFromFavorites": "Remove favorite",
+    "searchResults": "Search results",
+    "moreResults": "+{{count}} more, keep typing to narrow",
+    "didYouMean": "Did you mean…",
     "empty": "No fonts found",
-    "topPicksTip": "Tip: drag any font onto your top picks to pin it",
+    "searching": "Searching…",
+    "topPicksTip": "Drag a font to pin",
     "resetTopPicks": "Reset to default top picks"
   },
   "userList": {

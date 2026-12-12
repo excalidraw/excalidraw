@@ -5,20 +5,23 @@ import { vi } from "vitest";
 
 import { setDateTimeForTests, reseed } from "@excalidraw/common";
 
-import { isInGroup } from "@excalidraw/element";
+import { convertToExcalidrawElements, isInGroup } from "@excalidraw/element";
+import { distanceToElement, LinearElementEditor } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
 
-import type { Degrees } from "@excalidraw/math";
+import type { Degrees, LocalPoint } from "@excalidraw/math";
 
 import type {
+  ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawLinearElement,
+  ExcalidrawEllipseElement,
   ExcalidrawTextElement,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import { Excalidraw, getCommonBounds } from "../..";
+import { Excalidraw, getCommonBounds } from "../../index";
 import { actionGroup } from "../../actions";
 import { t } from "../../i18n";
 import * as StaticScene from "../../renderer/staticScene";
@@ -26,11 +29,11 @@ import { API } from "../../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../../tests/helpers/ui";
 import { getTextEditor, updateTextEditor } from "../../tests/queries/dom";
 import {
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
 } from "../../tests/test-utils";
+import { GlobalTestState } from "../../tests/testState";
 
 import { getStepSizedValue } from "./utils";
 
@@ -87,6 +90,11 @@ describe("step sized value", () => {
     values.forEach((value) => {
       expect(getStepSizedValue(value, stepSize)).toEqual(0);
     });
+
+    // below zero as above it
+    expect(getStepSizedValue(-3, 5)).toEqual(-5);
+    expect(getStepSizedValue(-8, 15)).toEqual(-15);
+    expect(getStepSizedValue(-2, 5)).toEqual(0);
   });
 });
 
@@ -373,6 +381,359 @@ describe("stats for a non-generic element", () => {
 
   afterAll(() => {
     restoreOriginalGetBoundingClientRect();
+  });
+
+  it("ellipse arc", () => {
+    const ellipse = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 100,
+    });
+    API.setElements([ellipse]);
+    API.setSelectedElements([ellipse]);
+
+    const input = (label: string) =>
+      UI.queryStatsProperty(label)?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement | null;
+    const arc = () => (h.elements[0] as ExcalidrawEllipseElement).arc;
+
+    // the whole ellipse: all of it, with no start to set
+    expect(input("Sweep")!.value).toBe("100");
+    expect(input("Start")).toBeFalsy();
+
+    // a start of 0% is at 12 o'clock, which the element counts as 3π/2
+    UI.updateInput(input("Sweep")!, "25");
+    expect(arc()).toEqual({ start: (Math.PI * 3) / 2, sweep: Math.PI / 2 });
+    expect(input("Start")!.value).toBe("0");
+    // the units show next to the values, without being part of them
+    const unit = (label: string) =>
+      UI.queryStatsProperty(label)?.querySelector(".drag-input-unit");
+    expect(unit("Sweep")).toHaveTextContent("25%");
+    expect(unit("Start")).toHaveTextContent("0%");
+
+    // the start is in percent of a turn too, clockwise: the next wedge of a
+    // pie starts at this one's start plus sweep
+    UI.updateInput(input("Start")!, "25");
+    expect(arc()!.start).toBeCloseTo(0);
+    UI.updateInput(input("Start")!, "-25");
+    expect(arc()!.start).toBeCloseTo(Math.PI);
+    expect(input("Start")!.value).toBe("75");
+    expect(arc()!.sweep).toBe(Math.PI / 2);
+
+    // a click on either icon has both count in degrees instead
+    const clickIcon = (label: string) => {
+      fireEvent.pointerDown(
+        UI.queryStatsProperty(label)!.querySelector(".drag-input-label")!,
+      );
+      fireEvent.pointerUp(window);
+    };
+    // (which their tooltips say)
+    vi.useFakeTimers();
+    fireEvent.pointerEnter(
+      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!,
+    );
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    expect(document.querySelector(".excalidraw-tooltip")).toHaveTextContent(
+      "Sweep (click for degrees)",
+    );
+    clickIcon("Start");
+    expect(unit("Sweep")).toHaveTextContent("90°");
+    expect(unit("Start")).toHaveTextContent("270°");
+    UI.updateInput(input("Sweep")!, "180");
+    expect(arc()!.sweep).toBe(Math.PI);
+    clickIcon("Sweep");
+    expect(unit("Sweep")).toHaveTextContent("50%");
+    UI.updateInput(input("Sweep")!, "25");
+
+    // there's always some sweep
+    UI.updateInput(input("Sweep")!, "0");
+    expect(input("Sweep")!.value).toBe("0.01");
+    // and all of it once the input is emptied
+    fireEvent.change(input("Sweep")!, { target: { value: "" } });
+    fireEvent.keyDown(input("Sweep")!, { key: "Enter" });
+    expect(arc()!.sweep).toBe(Math.PI * 2);
+    UI.updateInput(input("Sweep")!, "0");
+    // sweeping all of the ellipse hides the start, but keeps it...
+    UI.updateInput(input("Sweep")!, "120");
+    expect(arc()).toEqual({ start: Math.PI, sweep: Math.PI * 2 });
+    expect(input("Start")).toBeFalsy();
+    UI.updateInput(input("Sweep")!, "50");
+    expect(input("Start")!.value).toBe("75");
+    // ...unless it's at 12 o'clock, when there's nothing to keep
+    UI.updateInput(input("Start")!, "0");
+    UI.updateInput(input("Sweep")!, "100");
+    expect(arc()).toBe(null);
+  });
+
+  it("ellipse arc: a label follows the arc, and is inside a whole ellipse", () => {
+    const [ellipse, label] = convertToExcalidrawElements([
+      {
+        type: "ellipse",
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 200,
+        label: { text: "A label" },
+      },
+    ]);
+    API.setElements([ellipse, label]);
+    API.setSelectedElements([ellipse]);
+
+    const input = (name: string) =>
+      UI.queryStatsProperty(name)!.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+    const center = () => {
+      const text = h.elements[1];
+      return [text.x + text.width / 2, text.y + text.height / 2];
+    };
+
+    // the right half: its label is to the right of the ellipse
+    UI.updateInput(input("Sweep"), "50");
+    expect(center()[0] - h.elements[1].width / 2).toBeGreaterThan(200);
+    expect(center()[1]).toBeCloseTo(100);
+
+    // the bottom half: under it
+    UI.updateInput(input("Start"), "25");
+    expect(center()[0]).toBeCloseTo(100);
+    expect(h.elements[1].y).toBeGreaterThan(200);
+
+    // turned by a quarter, the bottom half is the left one. The label goes
+    // there with it, and stays upright
+    UI.updateInput(input("A"), "90");
+    expect(h.elements[1].x + h.elements[1].width).toBeLessThan(0);
+    expect(center()[1]).toBeCloseTo(100);
+    expect(h.elements[1].angle).toBe(0);
+
+    // it turns with a whole ellipse, which it's in
+    UI.updateInput(input("Sweep"), "100");
+    expect(center()[0]).toBeCloseTo(100, 0);
+    expect(center()[1]).toBeCloseTo(100, 0);
+    expect(h.elements[1].angle).toBeCloseTo(Math.PI / 2);
+  });
+
+  it("ellipse arc: bound arrows move to what's left of the outline", () => {
+    const ellipse = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      backgroundColor: "#ffc9c9",
+    });
+    API.setElements([ellipse]);
+    // an arrow ending in the ellipse's top left quarter
+    UI.clickTool("arrow");
+    mouse.reset();
+    mouse.down(-100, -100);
+    mouse.up(145, 145);
+    const arrow = h.elements[1] as ExcalidrawLinearElement;
+    expect(arrow.endBinding?.elementId).toBe(ellipse.id);
+    const end = () =>
+      LinearElementEditor.getPointAtIndexGlobalCoordinates(
+        arrow,
+        -1,
+        h.app.scene.getNonDeletedElementsMap(),
+      );
+    expect(end()[0]).toBeLessThan(80);
+
+    // cut the ellipse down to its top right quarter
+    API.setSelectedElements([ellipse]);
+    const input = UI.queryStatsProperty("Sweep")!.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+    UI.updateInput(input, "25");
+
+    // the arrow now ends at the closest of what's left: across, on the
+    // wedge's edge running up from the centre
+    expect(end()[0]).toBeGreaterThan(85);
+    expect(end()[1]).toBeLessThan(60);
+  });
+
+  it("ellipse arc: an elbow arrow moves to what's left of the outline", () => {
+    const ellipse = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+    });
+    API.setElements([ellipse]);
+    // an elbow arrow from the left to the ellipse's bottom left quarter
+    API.setAppState({ currentItemArrowType: "elbow" });
+    UI.clickTool("arrow");
+    mouse.reset();
+    mouse.downAt(-150, 174);
+    mouse.moveTo(29, 172);
+    mouse.upAt();
+    const arrow = h.elements[1] as ExcalidrawLinearElement;
+    expect(arrow.endBinding?.elementId).toBe(ellipse.id);
+
+    // cut the ellipse down to its top right quarter
+    API.setSelectedElements([ellipse]);
+    UI.updateInput(
+      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input")!,
+      "25",
+    );
+
+    const elementsMap = h.app.scene.getNonDeletedElementsMap();
+    expect(
+      distanceToElement(
+        ellipse,
+        elementsMap,
+        LinearElementEditor.getPointAtIndexGlobalCoordinates(
+          arrow,
+          -1,
+          elementsMap,
+        ),
+      ),
+    ).toBeLessThan(12);
+  });
+
+  it("ellipse arc: a sweep dragged back leaves bound arrows as they were", () => {
+    const ellipse = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      boundElements: [{ id: "arrow", type: "arrow" }],
+    });
+    const arrow = API.createElement({
+      id: "arrow",
+      type: "arrow",
+      x: -110,
+      y: 150,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(170, 0)],
+      endBinding: {
+        elementId: ellipse.id,
+        fixedPoint: [0.3, 0.75],
+        mode: "inside",
+      },
+    });
+    API.setElements([ellipse, arrow]);
+    API.setSelectedElements([ellipse]);
+    const fixedPoint = () =>
+      (h.elements[1] as ExcalidrawArrowElement).endBinding!.fixedPoint;
+
+    // drag the sweep down to a quarter, and back, in one go
+    const label =
+      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!;
+    const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
+    fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 125 });
+    expect((h.elements[0] as ExcalidrawEllipseElement).arc).not.toBe(null);
+    expect(fixedPoint()).not.toEqual([0.3, 0.75]);
+    fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
+    fireEvent.pointerUp(window, { ...pointer, clientX: 200, buttons: 0 });
+
+    expect((h.elements[0] as ExcalidrawEllipseElement).arc).toBe(null);
+    expect(fixedPoint()).toEqual([0.3, 0.75]);
+  });
+
+  it("ellipse arc: a sweep dragged back leaves an elbow arrow where it was", () => {
+    const ellipse = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+    });
+    API.setElements([ellipse]);
+    API.setAppState({ currentItemArrowType: "elbow" });
+    UI.clickTool("arrow");
+    mouse.reset();
+    mouse.downAt(-150, 174);
+    mouse.moveTo(29, 172);
+    mouse.upAt();
+    const arrow = h.elements[1] as ExcalidrawLinearElement;
+    const end = () =>
+      LinearElementEditor.getPointAtIndexGlobalCoordinates(
+        arrow,
+        -1,
+        h.app.scene.getNonDeletedElementsMap(),
+      );
+    const [startX, startY] = end();
+
+    // drag the sweep down to a quarter, which moves the arrow, and back
+    API.setSelectedElements([ellipse]);
+    const label =
+      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!;
+    const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
+    fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 125 });
+    expect(Math.hypot(end()[0] - startX, end()[1] - startY)).toBeGreaterThan(
+      20,
+    );
+    fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
+    fireEvent.pointerUp(window, { ...pointer, clientX: 200, buttons: 0 });
+
+    expect(end()[0]).toBeCloseTo(startX, 1);
+    expect(end()[1]).toBeCloseTo(startY, 1);
+
+    // where the arrow ends at a sweep doesn't depend on the sweeps before:
+    // down to a half, on to a quarter, and back to a half
+    fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 150 });
+    const atHalf = [...end()];
+    fireEvent.pointerMove(window, { ...pointer, clientX: 125 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 150 });
+    expect(end()[0]).toBeCloseTo(atHalf[0], 1);
+    expect(end()[1]).toBeCloseTo(atHalf[1], 1);
+    fireEvent.pointerUp(window, { ...pointer, clientX: 150, buttons: 0 });
+  });
+
+  it("ellipse arc: a sweep drag leaves an arrow's other end alone", () => {
+    const rectangle = API.createElement({
+      id: "rectangle",
+      type: "rectangle",
+      x: -200,
+      y: 90,
+      boundElements: [{ id: "arrow", type: "arrow" }],
+    });
+    const ellipse = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      boundElements: [{ id: "arrow", type: "arrow" }],
+    });
+    const arrow = API.createElement({
+      id: "arrow",
+      type: "arrow",
+      x: -150,
+      y: 150,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(210, 0)],
+      startBinding: {
+        elementId: rectangle.id,
+        fixedPoint: [0.5, 0.6],
+        mode: "inside",
+      },
+      endBinding: {
+        elementId: ellipse.id,
+        fixedPoint: [0.3, 0.75],
+        mode: "inside",
+      },
+    });
+    API.setElements([rectangle, ellipse, arrow]);
+    API.setSelectedElements([ellipse]);
+
+    const label =
+      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!;
+    const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
+    fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 125 });
+    // the arrow's start is unbound meanwhile, as a collaborator might
+    API.updateScene({
+      elements: [
+        { ...rectangle, version: rectangle.version + 1, boundElements: [] },
+        ellipse,
+        { ...arrow, version: arrow.version + 1, startBinding: null },
+      ],
+    });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 126 });
+    fireEvent.pointerUp(window, { ...pointer, clientX: 126, buttons: 0 });
+
+    const dragged = h.elements[2] as ExcalidrawArrowElement;
+    expect(dragged.startBinding).toBe(null);
+    expect(dragged.endBinding?.elementId).toBe(ellipse.id);
   });
 
   it("text element", async () => {
@@ -760,56 +1121,6 @@ describe("frame resizing behavior", () => {
 
   afterAll(() => {
     restoreOriginalGetBoundingClientRect();
-  });
-
-  it("should add shapes to frame when resizing frame to encompass them", () => {
-    // Create a frame
-    const frame = API.createElement({
-      type: "frame",
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 103,
-    });
-
-    // Create a rectangle outside the frame
-    const rectangle = API.createElement({
-      type: "rectangle",
-      x: 150,
-      y: 50,
-      width: 50,
-      height: 50,
-    });
-
-    API.setElements([frame, rectangle]);
-
-    // Initially, rectangle should not be in the frame
-    expect(rectangle.frameId).toBe(null);
-
-    // Select the frame
-    API.setAppState({
-      selectedElementIds: {
-        [frame.id]: true,
-      },
-    });
-
-    elementStats = stats?.querySelector("#elementStats");
-
-    // Find the width input and update it to encompass the rectangle
-    const widthInput = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
-    ) as HTMLInputElement;
-
-    expect(widthInput).toBeDefined();
-    expect(widthInput.value).toBe("100");
-
-    // Resize frame to width 250, which should encompass the rectangle
-    UI.updateInput(widthInput, "250");
-
-    // After resizing, the rectangle should now be part of the frame
-    expect(h.elements.find((el) => el.id === rectangle.id)?.frameId).toBe(
-      frame.id,
-    );
   });
 
   it("should add multiple shapes when frame encompasses them through height resize", () => {

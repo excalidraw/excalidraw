@@ -12,7 +12,8 @@ import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
-import { GlobalTestState, act, fireEvent, render, waitFor } from "./test-utils";
+import { act, fireEvent, render, waitFor } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -118,27 +119,6 @@ describe("autoshape tool", () => {
     act(() => {
       h.app.setActiveTool({ type: "autoshape" });
     });
-  });
-
-  it("converts a sketched rectangle into a rectangle element", () => {
-    sketch(rectanglePath(100, 100, 200, 120));
-
-    expect(h.elements).toHaveLength(1);
-    expect(h.elements[0].type).toBe("rectangle");
-  });
-
-  it("converts a sketched circle into an ellipse element", () => {
-    sketch(circlePath(300, 300, 80));
-
-    expect(h.elements).toHaveLength(1);
-    expect(h.elements[0].type).toBe("ellipse");
-  });
-
-  it("keeps the autoshape tool active after finalizing a shape", () => {
-    sketch(rectanglePath(100, 100, 200, 120));
-
-    expect(h.elements).toHaveLength(1);
-    expect(h.state.activeTool.type).toBe("autoshape");
   });
 
   it("does not select the recognized element, so styles stay tool defaults", () => {

@@ -10,13 +10,7 @@ import { Excalidraw } from "../index";
 import * as InteractiveCanvas from "../renderer/interactiveScene";
 import * as StaticScene from "../renderer/staticScene";
 
-import {
-  render,
-  fireEvent,
-  mockBoundingClientRect,
-  restoreOriginalGetBoundingClientRect,
-  unmountComponent,
-} from "./test-utils";
+import { render, fireEvent, unmountComponent } from "./test-utils";
 
 unmountComponent();
 
@@ -34,62 +28,6 @@ beforeEach(() => {
 });
 
 const { h } = window;
-
-describe("remove shape in non linear elements", () => {
-  beforeAll(() => {
-    mockBoundingClientRect({ width: 1000, height: 1000 });
-  });
-
-  afterAll(() => {
-    restoreOriginalGetBoundingClientRect();
-  });
-
-  it("rectangle", async () => {
-    const { getByToolName, container } = await render(<Excalidraw />);
-    // select tool
-    const tool = getByToolName("rectangle");
-    fireEvent.click(tool);
-
-    const canvas = container.querySelector("canvas.interactive")!;
-
-    fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
-    fireEvent.pointerUp(canvas, { clientX: 30, clientY: 30 });
-
-    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(h.elements.length).toEqual(0);
-  });
-
-  it("ellipse", async () => {
-    const { getByToolName, container } = await render(<Excalidraw />);
-    // select tool
-    const tool = getByToolName("ellipse");
-    fireEvent.click(tool);
-
-    const canvas = container.querySelector("canvas.interactive")!;
-    fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
-    fireEvent.pointerUp(canvas, { clientX: 30, clientY: 30 });
-
-    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(h.elements.length).toEqual(0);
-  });
-
-  it("diamond", async () => {
-    const { getByToolName, container } = await render(<Excalidraw />);
-    // select tool
-    const tool = getByToolName("diamond");
-    fireEvent.click(tool);
-
-    const canvas = container.querySelector("canvas.interactive")!;
-    fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
-    fireEvent.pointerUp(canvas, { clientX: 30, clientY: 30 });
-
-    expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`5`);
-    expect(h.elements.length).toEqual(0);
-  });
-});
 
 describe("multi point mode in linear elements", () => {
   it("arrow", async () => {

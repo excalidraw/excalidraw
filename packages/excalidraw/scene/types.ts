@@ -1,65 +1,37 @@
-import type { UserIdleState, EditorInterface } from "@excalidraw/common";
+import type { EditorInterface } from "@excalidraw/common";
 import type {
   ExcalidrawElement,
-  ExcalidrawFrameLikeElement,
-  NonDeletedElementsMap,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
-import type { MakeBrand } from "@excalidraw/common/utility-types";
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
+
+import type {
+  SVGPathString,
+  ElementShape,
+  ElementShapes,
+} from "@excalidraw/element/types";
+
+import type {
+  RenderableElementsMap,
+  StaticCanvasRenderConfig,
+} from "@excalidraw/element/types";
+
+import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import type {
   AppClassProperties,
   AppState,
   EmbedsValidationStatus,
-  ElementRenderOverrides,
-  ElementsPendingErasure,
   InteractiveCanvasAppState,
   StaticCanvasAppState,
   SocketId,
-  PendingExcalidrawElements,
 } from "../types";
-import type { RoughCanvas } from "roughjs/bin/canvas";
-import type { Drawable } from "roughjs/bin/core";
 
-export type RenderableElementsMap = NonDeletedElementsMap &
-  MakeBrand<"RenderableElementsMap">;
+export type { RenderableElementsMap, StaticCanvasRenderConfig };
 
-export type StaticCanvasRenderConfig = {
-  canvasBackgroundColor: AppState["viewBackgroundColor"];
-  /**
-   * Backing-store scale the target canvas was bootstrapped with -- the owner
-   * window's devicePixelRatio when rendering into the editor, exportScale when
-   * exporting. Element caches are built and blitted at this ratio, so it must
-   * be the same value passed as `StaticSceneRenderConfig["scale"]`.
-   */
-  scale: number;
-  /**
-   * Host environment that creates the canvases and images this render
-   * rasterizes (per-editor owner window in the app; the export's
-   * `config.environment` when exporting). Defaults to the browser's.
-   */
-  renderEnvironment?: RenderEnvironment;
-  /** export only: clips everything drawn to this frame (square corners) */
-  clipToFrame?: ExcalidrawFrameLikeElement | null;
-  // extra options passed to the renderer
-  // ---------------------------------------------------------------------------
-  imageCache: AppClassProperties["imageCache"];
-  renderGrid: boolean;
-  /** whether to render link icons on elements with links (never rendered
-   when exporting). @default true */
-  renderLinks?: boolean;
-  /** when exporting the behavior is slightly different (e.g. we can't use
-   CSS filters), and we disable render optimizations for best output */
-  isExporting: boolean;
-  embedsValidationStatus: EmbedsValidationStatus;
-  elementsPendingErasure: ElementsPendingErasure;
-  pendingFlowchartNodes: PendingExcalidrawElements | null;
-  theme: AppState["theme"];
-  elementRenderOverrides?: ElementRenderOverrides;
-};
+export type { SVGPathString, ElementShape, ElementShapes };
 
 export type SVGRenderConfig = {
   /**
@@ -89,11 +61,8 @@ export type SVGRenderConfig = {
 export type InteractiveCanvasRenderConfig = {
   // collab-related state
   // ---------------------------------------------------------------------------
+  // (remote cursors are read from `app.remoteCursors` on every frame)
   remoteSelectedElementIds: Map<ExcalidrawElement["id"], SocketId[]>;
-  remotePointerViewportCoords: Map<SocketId, { x: number; y: number }>;
-  remotePointerUserStates: Map<SocketId, UserIdleState>;
-  remotePointerUsernames: Map<SocketId, string>;
-  remotePointerButton: Map<SocketId, string | undefined>;
   selectionColor: string;
   lastViewportPosition: { x: number; y: number };
   // extra options passed to the renderer
@@ -118,6 +87,8 @@ export type StaticSceneRenderConfig = {
 
 export type InteractiveSceneRenderAnimationState = {
   bindingHighlight: { runtime: number } | undefined;
+  /** a remote cursor is still moving */
+  remoteCursors?: true;
 };
 
 export type InteractiveSceneRenderConfig = {
@@ -174,29 +145,4 @@ export type ScrollBars = {
     height: number;
     deltaMultiplier: number;
   } | null;
-};
-
-export type SVGPathString = string & { __brand: "SVGPathString" };
-
-export type ElementShape =
-  | Drawable
-  | Drawable[]
-  | Path2D
-  | (Drawable | SVGPathString)[]
-  | null;
-
-export type ElementShapes = {
-  rectangle: Drawable;
-  ellipse: Drawable;
-  diamond: Drawable;
-  iframe: Drawable;
-  embeddable: Drawable;
-  freedraw: (Drawable | SVGPathString)[];
-  arrow: Drawable[];
-  line: Drawable[];
-  text: null;
-  stickynote: null;
-  image: null;
-  frame: null;
-  magicframe: null;
 };

@@ -1,6 +1,4 @@
-import { CaptureUpdateAction } from "@excalidraw/element";
-
-import type { ExcalidrawElement } from "@excalidraw/element/types";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import {
   getConversionTypeFromElements,
@@ -14,7 +12,7 @@ export const actionToggleShapeSwitch = register({
   name: "toggleShapeSwitch",
   label: "labels.shapeSwitch",
   icon: () => null,
-  viewMode: true,
+  viewMode: false,
   trackEvent: {
     category: "shape_switch",
     action: "toggle",
@@ -30,6 +28,7 @@ export const actionToggleShapeSwitch = register({
     };
   },
   checked: (appState) => appState.gridModeEnabled,
-  predicate: (elements, appState, props) =>
-    getConversionTypeFromElements(elements as ExcalidrawElement[]) !== null,
+  predicate: (elements, appState, _, app) =>
+    getConversionTypeFromElements(app.scene.getSelectedElements(appState)) !==
+    null,
 });

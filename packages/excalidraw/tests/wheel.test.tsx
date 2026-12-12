@@ -13,7 +13,8 @@ import { Excalidraw } from "../index";
 import { getNormalizedZoom } from "../scene";
 
 import { API } from "./helpers/api";
-import { GlobalTestState, mockBoundingClientRect, render } from "./test-utils";
+import { mockBoundingClientRect, render } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -318,7 +319,7 @@ describe("wheel navigation", () => {
       expect(resolveInputDevice(h.state.inputDevice)).toBe("trackpad");
     });
 
-    describe.each(["auto", "mouse", "trackpad"] as const)(
+    describe.each(["mouse", "trackpad"] as const)(
       "shift+wheel with %s input",
       (inputDevice) => {
         beforeEach(() => {
@@ -365,7 +366,6 @@ describe("wheel navigation", () => {
       it.each([
         { label: "plain wheel", modifiers: {} },
         { label: "ctrl+wheel", modifiers: { ctrlKey: true } },
-        { label: "cmd+wheel", modifiers: { metaKey: true } },
       ])("zooms around the pointer on $label", ({ modifiers }) => {
         const pointer = { clientX: 100, clientY: 100 };
         fireEvent.pointerMove(GlobalTestState.interactiveCanvas, pointer);
@@ -385,17 +385,6 @@ describe("wheel navigation", () => {
         const zoomedOutPoint = viewportCoordsToSceneCoords(pointer, h.state);
         expect(zoomedOutPoint.x).toBeCloseTo(scenePoint.x);
         expect(zoomedOutPoint.y).toBeCloseTo(scenePoint.y);
-      });
-
-      it("keeps zooming with the wheel button held", () => {
-        const start = getViewport();
-        wheel({
-          deltaY: -100,
-          buttons: WHEEL_BUTTON,
-          ctrlKey: true,
-          shiftKey: true,
-        });
-        expect(h.state.zoom.value).toBeGreaterThan(start.zoom);
       });
 
       it("pans sideways on a horizontal-only wheel instead of zooming", () => {

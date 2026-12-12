@@ -2,7 +2,6 @@ import {
   CURSOR_TYPE,
   DRAGGING_THRESHOLD,
   getGridPoint,
-  isSelectionLikeTool,
   KEYS,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
@@ -77,6 +76,8 @@ import {
 } from "../scene";
 
 import { snapDraggedElements, snapResizingElements } from "../snapping";
+
+import { isSelectionLikeTool } from "../appState";
 
 import { selectGroupsForSelectedElements } from "./App.selection";
 
@@ -1315,6 +1316,12 @@ export class AppSelectionTool {
     pointerDownState: PointerDownState,
     elementsMap: NonDeletedSceneElementsMap,
   ): boolean => {
+    // a press which opened the context menu (a long-press on touch devices)
+    // is not a click: the menu is for the selection as it is
+    if (this.app.state.contextMenu) {
+      return false;
+    }
+
     const hitElement = pointerDownState.hit.element;
 
     // alt-click: select the element below the selected one

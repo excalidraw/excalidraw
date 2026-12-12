@@ -1,11 +1,20 @@
-import type { LocalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
-  FONT_FAMILY,
-  ROUNDNESS,
+  FillStyle,
+  FontFamilyKeys,
+  IMAGE_MIME_TYPES,
+  MIME_TYPES,
+  FontFamily,
+  FontString,
+  RoundnessType,
+  StrokeStyle,
+  StrokeWidthKey,
   TEXT_ALIGN,
+  UnitlessLineHeight,
   THEME,
   VERTICAL_ALIGN,
+  Zoom,
 } from "@excalidraw/common";
 
 import type {
@@ -15,17 +24,24 @@ import type {
   ValueOf,
 } from "@excalidraw/common/utility-types";
 
+import type { Drawable } from "@excalidraw/sloppy";
+
+import type { LinearElementEditor } from "./linearElementEditor";
+import type { RenderEnvironment } from "./renderEnvironment";
+
+export type {
+  FillStyle,
+  FontFamilyKeys,
+  FontString,
+  RoundnessType,
+  StrokeStyle,
+};
+
 export type ChartType = "bar" | "line" | "radar";
-export type FillStyle = "hachure" | "cross-hatch" | "solid" | "zigzag";
-export type FontFamilyKeys = keyof typeof FONT_FAMILY;
-export type FontFamilyValues = typeof FONT_FAMILY[FontFamilyKeys];
 export type Theme = typeof THEME[keyof typeof THEME];
-export type FontString = string & { _brand: "fontString" };
 export type GroupId = string;
 export type PointerType = "mouse" | "pen" | "touch";
 export type StrokeRoundness = "round" | "sharp";
-export type RoundnessType = ValueOf<typeof ROUNDNESS>;
-export type StrokeStyle = "solid" | "dashed" | "dotted";
 export type TextAlign = typeof TEXT_ALIGN[keyof typeof TEXT_ALIGN];
 
 type VerticalAlignKeys = keyof typeof VERTICAL_ALIGN;
@@ -108,8 +124,35 @@ export type ExcalidrawDiamondElement = _ExcalidrawElementBase & {
   type: "diamond";
 };
 
-export type ExcalidrawEllipseElement = _ExcalidrawElementBase & {
-  type: "ellipse";
+/**
+ * The part of an ellipse that is drawn: the wedge between its centre and the
+ * arc. The angles are the ellipse's parametric ones (as in
+ * `CanvasRenderingContext2D.ellipse`), so a wedge keeps its share of the
+ * ellipse's area whatever the ellipse's proportions.
+ */
+export type EllipseArc = Readonly<{
+  /** where the arc starts, clockwise from 3 o'clock, in [0, 2π) */
+  start: Radians;
+  /**
+   * How far it runs from there, clockwise, in (0, 2π]. At 2π the whole
+   * ellipse is drawn; the arc is then only kept for its start.
+   */
+  sweep: Radians;
+}>;
+
+export type ExcalidrawEllipseElement = _ExcalidrawElementBase &
+  Readonly<{
+    type: "ellipse";
+    /**
+     * `null` for the whole ellipse (an arc from 12 o'clock all around). The
+     * element's box (x, y, width, height) is the whole ellipse's either way.
+     */
+    arc: EllipseArc | null;
+  }>;
+
+/** an ellipse of which only a wedge is drawn: its arc sweeps less than 2π */
+export type ExcalidrawEllipseArcElement = ExcalidrawEllipseElement & {
+  arc: EllipseArc;
 };
 
 export type ExcalidrawEmbeddableElement = _ExcalidrawElementBase &
@@ -139,15 +182,14 @@ export type ExcalidrawIframeLikeElement =
   | ExcalidrawIframeElement
   | ExcalidrawEmbeddableElement;
 
-export type IframeData =
-  | {
-      intrinsicSize: { w: number; h: number };
-      error?: Error;
-      sandbox?: { allowSameOrigin?: boolean };
-    } & (
-      | { type: "video" | "generic"; link: string }
-      | { type: "document"; srcdoc: (theme: Theme) => string }
-    );
+export type IframeData = {
+  intrinsicSize: { w: number; h: number };
+  error?: Error;
+  sandbox?: { allowSameOrigin?: boolean };
+} & (
+  | { type: "video" | "generic"; link: string }
+  | { type: "document"; srcdoc: (theme: Theme) => string }
+);
 
 export type ImageCrop = {
   x: number;
@@ -254,7 +296,7 @@ export type ExcalidrawTextElement = _ExcalidrawElementBase &
   Readonly<{
     type: "text";
     fontSize: number;
-    fontFamily: FontFamilyValues;
+    fontFamily: FontFamily;
     /**
      * The font size the user picked, from which the layout derives `fontSize`.
      * Today only sticky note labels have one: the auto-fit shrinks below it
@@ -280,7 +322,7 @@ export type ExcalidrawTextElement = _ExcalidrawElementBase &
      * Unitless line height (aligned to W3C). To get line height in px, multiply
      *  with font size (using `getLineHeightInPx` helper).
      */
-    lineHeight: number & { _brand: "unitlessLineHeight" };
+    lineHeight: UnitlessLineHeight;
     /**
      * Position of text bound to a linear element (such as an arrow),
      * expressed as a normalized arc-length parameter (0–1) along the
@@ -494,3 +536,319 @@ export type ExcalidrawLinearElementSubType =
 export type ConvertibleGenericTypes = "rectangle" | "diamond" | "ellipse";
 export type ConvertibleLinearTypes = ExcalidrawLinearElementSubType;
 export type ConvertibleTypes = ConvertibleGenericTypes | ConvertibleLinearTypes;
+
+// -----------------------------------------------------------------------------
+// Editor-adjacent types that element code operates on (re-exported from
+// `@excalidraw/excalidraw/types` and `@excalidraw/excalidraw/scene/types`)
+// -----------------------------------------------------------------------------
+
+export type DataURL = string & { _brand: "DataURL" };
+
+export type BinaryFileData = {
+  mimeType:
+    | ValueOf<typeof IMAGE_MIME_TYPES>
+    // future user or unknown file type
+    | typeof MIME_TYPES.binary;
+  id: FileId;
+  dataURL: DataURL;
+  /**
+   * Epoch timestamp in milliseconds
+   */
+  created: number;
+  /**
+   * Indicates when the file was last retrieved from storage to be loaded
+   * onto the scene. We use this flag to determine whether to delete unused
+   * files from storage.
+   *
+   * Epoch timestamp in milliseconds.
+   */
+  lastRetrieved?: number;
+  /**
+   * indicates the version of the file. This can be used to determine whether
+   * the file dataURL has changed e.g. as part of restore due to schema update.
+   */
+  version?: number;
+};
+
+export type BinaryFileMetadata = Omit<BinaryFileData, "dataURL">;
+
+export type BinaryFiles = Record<ExcalidrawElement["id"], BinaryFileData>;
+
+export type ToolType =
+  | "selection"
+  | "lasso"
+  | "rectangle"
+  | "diamond"
+  | "ellipse"
+  | "arrow"
+  | "line"
+  | "freedraw"
+  | "text"
+  | "image"
+  | "eraser"
+  | "hand"
+  | "frame"
+  | "magicframe"
+  | "stickynote"
+  | "embeddable"
+  | "laser"
+  | "autoshape"
+  | "bucketfill";
+
+export type ElementOrToolType = ExcalidrawElementType | ToolType | "custom";
+
+export type BoxSelectionMode = "contain" | "overlap";
+
+export type PointerCoords = Readonly<{
+  x: number;
+  y: number;
+}>;
+
+export type FrameNameBounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type EmbedsValidationStatus = Map<
+  ExcalidrawIframeLikeElement["id"],
+  boolean
+>;
+
+export type PendingExcalidrawElements = NonDeletedExcalidrawElement[];
+
+export type Offsets = Partial<{
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}>;
+
+export type SVGPathString = string & { __brand: "SVGPathString" };
+
+export type ElementShape =
+  | Drawable
+  | Drawable[]
+  | Path2D
+  | (Drawable | SVGPathString)[]
+  | null;
+
+export type ElementShapes = {
+  rectangle: Drawable;
+  ellipse: Drawable;
+  diamond: Drawable;
+  iframe: Drawable;
+  embeddable: Drawable;
+  freedraw: (Drawable | SVGPathString)[];
+  arrow: Drawable[];
+  line: Drawable[];
+  text: null;
+  stickynote: null;
+  image: null;
+  frame: null;
+  magicframe: null;
+};
+
+export type ActiveTool =
+  | {
+      type: ToolType;
+      customType: null;
+    }
+  | {
+      type: "custom";
+      customType: string;
+    };
+
+/**
+ * The part of the editor state that element code reads. The editor's
+ * `AppState` (`@excalidraw/excalidraw/types`) extends it.
+ */
+export interface ElementsState {
+  /**
+   * for a newly created element
+   * - set on pointer down, updated during pointer move, used on pointer up
+   */
+  newElement: NonDeleted<ExcalidrawNonSelectionElement> | null;
+  /**
+   * multiElement is for multi-point linear element that's created by clicking as opposed to dragging
+   * - when set and present, the editor will handle linear element creation logic accordingly
+   */
+  multiElement: NonDeleted<ExcalidrawLinearElement> | null;
+  /**
+   * tracking current arrow binding editor state (takes into account
+   * `bindingPreference` and keyboard modifiers (ctrl/alt)
+   */
+  isBindingEnabled: boolean;
+  /**
+   * The bindable element the UI highlights for the user when an arrow is
+   * dragged or otherwise its endpoint being close to said element.
+   */
+  suggestedBinding: {
+    element: NonDeleted<ExcalidrawBindableElement>;
+    midPoint?: GlobalPoint;
+    /**
+     * The endpoint binds inside the element where it is (elbow arrows with
+     * Alt held), so there are no midpoints to snap to
+     */
+    inside?: boolean;
+  } | null;
+  frameToHighlight: NonDeleted<ExcalidrawFrameLikeElement> | null;
+  frameRendering: {
+    enabled: boolean;
+    name: boolean;
+    outline: boolean;
+    clip: boolean;
+  };
+  /**
+   * set when a new text is created or when an existing text is being edited
+   */
+  editingTextElement: ExcalidrawTextElement | null;
+  activeTool: {
+    /**
+     * indicates a previous tool we should revert back to if we deselect the
+     * currently active tool. At the moment applies to `eraser` and `hand` tool.
+     */
+    lastActiveTool: ActiveTool | null;
+    locked: boolean;
+    // indicates if the current tool is temporarily switched on from the selection tool
+    fromSelection: boolean;
+  } & ActiveTool;
+  currentItemStrokeColor: string;
+  currentItemBackgroundColor: string;
+  currentItemFillStyle: ExcalidrawElement["fillStyle"];
+  currentItemStrokeWidthKey: StrokeWidthKey;
+  currentItemStrokeStyle: ExcalidrawElement["strokeStyle"];
+  currentItemRoughness: number;
+  currentItemOpacity: number;
+  currentItemStartArrowhead: Arrowhead | null;
+  currentItemEndArrowhead: Arrowhead | null;
+  currentItemRoundness: StrokeRoundness;
+  viewBackgroundColor: string;
+  scrollX: number;
+  scrollY: number;
+  zoom: Zoom;
+  selectedElementIds: Readonly<{ [id: string]: true }>;
+  selectedElementsAreBeingDragged: boolean;
+  theme: Theme;
+  viewModeEnabled: boolean;
+  /** top-most selected groups (i.e. does not include nested groups) */
+  selectedGroupIds: { [groupId: string]: boolean };
+  /** group being edited when you drill down to its constituent element
+    (e.g. when you double-click on a group's element) */
+  editingGroupId: GroupId | null;
+  width: number;
+  height: number;
+  offsetTop: number;
+  offsetLeft: number;
+  selectedLinearElement: LinearElementEditor | null;
+  croppingElementId: ExcalidrawElement["id"] | null;
+  // Stores the current bind mode which is detemined at various points during
+  // a drag operation (like pointer position vs bindable element) but needed
+  // globally for calculating the binding strategy
+  bindMode: BindMode;
+  /** user preference whether arrow snap to midpoints while binding */
+  isMidpointSnappingEnabled: boolean;
+  hoveredElementIds: Readonly<{ [id: string]: true }>;
+  /** grid cell px size */
+  gridSize: number;
+  gridModeEnabled: boolean;
+  shouldCacheIgnoreZoom: boolean;
+  /**
+   * decoupled from newElement, dragging selection only creates selectionElement
+   * - set on pointer down, updated during pointer move
+   */
+  selectionElement: NonDeletedExcalidrawElement | null;
+  /** the open dialog, if any (`AppState` narrows this to its dialogs) */
+  openDialog: { name: string } | null;
+}
+
+/** images loaded for the scene's image elements, keyed by file id */
+export type ImageCache = Map<
+  FileId,
+  {
+    image: HTMLImageElement | Promise<HTMLImageElement>;
+    mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
+  }
+>;
+
+/** host-supplied validation of embeddable URLs (the `validateEmbeddable` prop) */
+export type EmbeddableValidator =
+  | boolean
+  | string[]
+  | RegExp
+  | RegExp[]
+  | ((link: string) => boolean | undefined);
+
+/** host-supplied element link generator (the `generateLinkForSelection` prop) */
+export type GenerateLinkForSelection = (
+  id: string,
+  type: "element" | "group",
+) => string;
+
+/** elements as they were when the pointer went down, keyed by id */
+export type OriginalElementsMap = Map<string, NonDeleted<ExcalidrawElement>>;
+
+/** Supported visual changes. Geometry, content, bindings and styles are not overridable. */
+export type ElementRenderOverride = Readonly<{
+  /** Absolute render opacity (0–100, clamped). Omitted: use element.opacity. */
+  opacity?: number;
+  /** Translation in scene units. Bound labels inherit their container's offset and ignore this field. */
+  offset?: Readonly<{ x: number; y: number }>;
+}>;
+
+/** see {@link ExcalidrawImperativeAPI.setElementRenderOverrides} for details */
+export type ElementRenderOverrides = ReadonlyMap<
+  ExcalidrawElement["id"],
+  ElementRenderOverride
+>;
+
+/** The translation part of a snapshot: only the entries that carry an offset. */
+export type ElementRenderOffsets = ReadonlyMap<
+  ExcalidrawElement["id"],
+  NonNullable<ElementRenderOverride["offset"]>
+>;
+
+export type ElementsPendingErasure = Set<ExcalidrawElement["id"]>;
+
+export type RenderableElementsMap = NonDeletedElementsMap &
+  MakeBrand<"RenderableElementsMap">;
+
+export type StaticCanvasRenderConfig = {
+  canvasBackgroundColor: ElementsState["viewBackgroundColor"];
+  /**
+   * Backing-store scale the target canvas was bootstrapped with -- the owner
+   * window's devicePixelRatio when rendering into the editor, exportScale when
+   * exporting. Element caches are built and blitted at this ratio, so it must
+   * be the same value passed as `StaticSceneRenderConfig["scale"]`.
+   */
+  scale: number;
+  /**
+   * Host environment that creates the canvases and images this render
+   * rasterizes (per-editor owner window in the app; the export's
+   * `config.environment` when exporting). Defaults to the browser's.
+   */
+  renderEnvironment?: RenderEnvironment;
+  /** export only: clips everything drawn to this frame (square corners) */
+  clipToFrame?: ExcalidrawFrameLikeElement | null;
+  // extra options passed to the renderer
+  // ---------------------------------------------------------------------------
+  imageCache: ImageCache;
+  renderGrid: boolean;
+  /** whether to render link icons on elements with links (never rendered
+   when exporting). @default true */
+  renderLinks?: boolean;
+  /** when exporting the behavior is slightly different (e.g. we can't use
+   CSS filters), and we disable render optimizations for best output */
+  isExporting: boolean;
+  embedsValidationStatus: EmbedsValidationStatus;
+  elementsPendingErasure: ElementsPendingErasure;
+  pendingFlowchartNodes: PendingExcalidrawElements | null;
+  theme: ElementsState["theme"];
+  elementRenderOverrides?: ElementRenderOverrides;
+  /**
+   * editor only: text in a family this returns true for is left undrawn,
+   * rather than drawn in the fallback font - see `AppFonts.isFontBlocked`
+   */
+  isFontBlocked?: (fontFamily: FontFamily) => boolean;
+};

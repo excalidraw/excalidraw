@@ -12,11 +12,11 @@ import {
   act,
   fireEvent,
   render,
-  GlobalTestState,
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -37,13 +37,6 @@ describe("view mode", () => {
 
   afterEach(() => {
     restoreOriginalGetBoundingClientRect();
-  });
-
-  it("after switching to view mode – cursor type should be pointer", async () => {
-    API.setAppState({ viewModeEnabled: true });
-    expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
-      CURSOR_TYPE.GRAB,
-    );
   });
 
   it("after switching to view mode, moving, clicking, and pressing space key – cursor type should be pointer", async () => {

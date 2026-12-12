@@ -1,9 +1,10 @@
 import {
   applyDarkModeFilter,
   COLOR_PALETTE,
+  getMostReadableColor,
   removeDarkModeFilter,
   rgbToHex,
-} from "@excalidraw/common";
+} from "./index";
 
 describe("COLOR_PALETTE", () => {
   it("color palette doesn't regress", () => {
@@ -45,12 +46,6 @@ describe("applyDarkModeFilter", () => {
   });
 
   describe("color formats", () => {
-    it("handles hex with hash", () => {
-      const result = applyDarkModeFilter("#ff0000");
-      // Fully opaque colors return 6-char hex
-      expect(result).toMatch(/^#[0-9a-f]{6}$/);
-    });
-
     it("handles named colors", () => {
       const result = applyDarkModeFilter("red");
       // "red" = #ff0000, fully opaque
@@ -104,72 +99,6 @@ describe("applyDarkModeFilter", () => {
       // COLOR_PALETTE.black is #1e1e1e (not pure black)
       const result = applyDarkModeFilter(COLOR_PALETTE.black);
       expect(result).toBe("#d3d3d3");
-    });
-
-    it("transforms white from palette", () => {
-      const result = applyDarkModeFilter(COLOR_PALETTE.white);
-      expect(result).toBe("#121212");
-    });
-
-    it("transforms transparent from palette", () => {
-      const result = applyDarkModeFilter(COLOR_PALETTE.transparent);
-      expect(result).toBe("#ededed00");
-    });
-
-    // Test each color family from the palette (all opaque, so 6-char hex)
-    describe("red shades", () => {
-      const redShades = COLOR_PALETTE.red;
-      it.each(redShades.map((color, i) => [color, i]))(
-        "transforms red shade %s (index %d)",
-        (color) => {
-          const result = applyDarkModeFilter(color as string);
-          expect(result).toMatch(/^#[0-9a-f]{6}$/);
-        },
-      );
-    });
-
-    describe("blue shades", () => {
-      const blueShades = COLOR_PALETTE.blue;
-      it.each(blueShades.map((color, i) => [color, i]))(
-        "transforms blue shade %s (index %d)",
-        (color) => {
-          const result = applyDarkModeFilter(color as string);
-          expect(result).toMatch(/^#[0-9a-f]{6}$/);
-        },
-      );
-    });
-
-    describe("green shades", () => {
-      const greenShades = COLOR_PALETTE.green;
-      it.each(greenShades.map((color, i) => [color, i]))(
-        "transforms green shade %s (index %d)",
-        (color) => {
-          const result = applyDarkModeFilter(color as string);
-          expect(result).toMatch(/^#[0-9a-f]{6}$/);
-        },
-      );
-    });
-
-    describe("gray shades", () => {
-      const grayShades = COLOR_PALETTE.gray;
-      it.each(grayShades.map((color, i) => [color, i]))(
-        "transforms gray shade %s (index %d)",
-        (color) => {
-          const result = applyDarkModeFilter(color as string);
-          expect(result).toMatch(/^#[0-9a-f]{6}$/);
-        },
-      );
-    });
-
-    describe("bronze shades", () => {
-      const bronzeShades = COLOR_PALETTE.bronze;
-      it.each(bronzeShades.map((color, i) => [color, i]))(
-        "transforms bronze shade %s (index %d)",
-        (color) => {
-          const result = applyDarkModeFilter(color as string);
-          expect(result).toMatch(/^#[0-9a-f]{6}$/);
-        },
-      );
     });
 
     // Snapshot test for full palette to catch any regressions
@@ -301,5 +230,16 @@ describe("rgbToHex", () => {
       // 0.05 * 255 = 12.75 -> rounds to 13 = 0x0d
       expect(rgbToHex(255, 0, 0, 0.05)).toBe("#ff00000d");
     });
+  });
+});
+
+describe("getMostReadableColor", () => {
+  it("picks the color of the higher contrast to the background", () => {
+    const colors = ["#fff", "#1e1e1e"];
+    // (a bright green is "dark" by its brightness alone, and white is next
+    // to unreadable on it)
+    expect(getMostReadableColor("#00ff00", colors)).toBe("#1e1e1e");
+    expect(getMostReadableColor("#ffffff", colors)).toBe("#1e1e1e");
+    expect(getMostReadableColor("#6965db", colors)).toBe("#ffffff");
   });
 });

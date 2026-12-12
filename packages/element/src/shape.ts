@@ -1,15 +1,5 @@
-import { pointsOnBezierCurves, simplify } from "points-on-curve";
 import { getStroke, getStrokePoints } from "perfect-freehand";
 import { LaserPointer } from "@excalidraw/laser-pointer";
-
-import {
-  type GeometricShape,
-  getClosedCurveShape,
-  getCurveShape,
-  getEllipseShape,
-  getFreedrawShape,
-  getPolygonShape,
-} from "@excalidraw/utils/shape";
 
 import {
   pointFrom,
@@ -17,6 +7,8 @@ import {
   type LocalPoint,
   pointRotateRads,
   polygonFromPoints,
+  pointsOnBezierCurves,
+  simplify,
 } from "@excalidraw/math";
 import {
   ROUGHNESS,
@@ -27,32 +19,38 @@ import {
   LINE_POLYGON_POINT_MERGE_DISTANCE,
   applyDarkModeFilter,
   DEFAULT_STROKE_STREAMLINE,
+  isDeepEqual,
 } from "@excalidraw/common";
 
-import { RoughGenerator } from "roughjs/bin/generator";
+import { RoughGenerator } from "@excalidraw/sloppy";
 
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
 
-import type {
-  AppState,
-  EmbedsValidationStatus,
-} from "@excalidraw/excalidraw/types";
-import type {
-  ElementShape,
-  ElementShapes,
-  SVGPathString,
-} from "@excalidraw/excalidraw/scene/types";
+import type { Drawable, Options } from "@excalidraw/sloppy";
 
-import { elementWithCanvasCache } from "./renderElement";
+import type { RoughPoint } from "@excalidraw/sloppy";
+
+import {
+  type GeometricShape,
+  getClosedCurveShape,
+  getCurveShape,
+  getEllipseShape,
+  getFreedrawShape,
+  getPolygonShape,
+} from "./geometricShapes";
+
+import { elementWithCanvasCache } from "./renderCache";
 
 import {
   canBecomePolygon,
   isElbowArrow,
+  isEllipseArcElement,
   isEmbeddableElement,
   isIframeElement,
   isIframeLikeElement,
+  isImageElement,
   isLinearElement,
 } from "./typeChecks";
 import { getCornerRadius, isPathALoop } from "./utils";
@@ -81,14 +79,73 @@ import type {
   Arrowhead,
 } from "./types";
 
-import type { Drawable, Options } from "roughjs/bin/core";
-import type { Point as RoughPoint } from "roughjs/bin/geometry";
+import type {
+  EmbedsValidationStatus,
+  ElementShape,
+  ElementShapes,
+  SVGPathString,
+} from "./types";
+import type { ElementsState } from "./types";
+
+/**
+ * What doesn't show in what's cached for an element: where it is, which
+ * revision it is, and the host's own data. Nothing draws from `customData`
+ * into the cache (a host that animates elements by it does so with render
+ * overrides, applied when the cache is drawn): a property that does has to be
+ * compared.
+ */
+const NOT_DRAWN_KEYS = new Set<string>([
+  "x",
+  "y",
+  "version",
+  "versionNonce",
+  "updated",
+  "index",
+  "customData",
+]);
+
+/**
+ * Points, bindings, group ids... of a replacement never share objects with
+ * what it replaces: compared by content. An element that went through JSON
+ * has no key for what isn't set.
+ */
+const SAME_DATA = { ignoreUndefined: true } as const;
+
+/**
+ * Whether two objects for the same element differ in nothing that shows in
+ * what's cached for them: shapes and bitmaps are relative to the element's
+ * own position.
+ */
+const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
+  const propsA = a as Record<string, unknown>;
+  const propsB = b as Record<string, unknown>;
+  for (const key of Object.keys(propsB)) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !isDeepEqual(propsA[key], propsB[key], SAME_DATA)
+    ) {
+      return false;
+    }
+  }
+  // a property only `a` has: an element that went through JSON has none for
+  // what isn't set
+  for (const key of Object.keys(propsA)) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !(key in propsB) &&
+      propsA[key] !== undefined
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
 
 export class ShapeCache {
   private static rg = new RoughGenerator();
   private static cache = new WeakMap<
     ExcalidrawElement,
-    { shape: ElementShape; theme: AppState["theme"] }
+    { shape: ElementShape; theme: ElementsState["theme"] }
   >();
 
   /**
@@ -97,7 +154,7 @@ export class ShapeCache {
    */
   public static get = <T extends ExcalidrawElement>(
     element: T,
-    theme: AppState["theme"] | null,
+    theme: ElementsState["theme"] | null,
   ) => {
     const cached = ShapeCache.cache.get(element);
     if (cached && (theme === null || cached.theme === theme)) {
@@ -111,6 +168,33 @@ export class ShapeCache {
   public static delete = (element: ExcalidrawElement) => {
     ShapeCache.cache.delete(element);
     elementWithCanvasCache.delete(element);
+  };
+
+  /**
+   * Hands what's cached for `from` over to `to`, another object for the same
+   * element, when both are drawn the same: `to` only is somewhere else, or
+   * another revision. An element replaced by a moved copy of itself (e.g. one
+   * a collaborator drags) then keeps its shape and its bitmap, instead of
+   * generating both again every time it moves.
+   */
+  public static inherit = (from: ExcalidrawElement, to: ExcalidrawElement) => {
+    const shape = ShapeCache.cache.get(from);
+    const withCanvas = elementWithCanvasCache.get(from);
+    if (from === to || (!shape && !withCanvas) || !isDrawnTheSame(from, to)) {
+      return;
+    }
+    if (shape && !ShapeCache.cache.has(to)) {
+      ShapeCache.cache.set(to, shape);
+    }
+    if (withCanvas && !elementWithCanvasCache.has(to)) {
+      // the bitmap is never drawn to again, so both can refer to it
+      elementWithCanvasCache.set(to, {
+        ...withCanvas,
+        element: to,
+        // the renderer goes by the crop object, and `to` has its own
+        imageCrop: isImageElement(to) ? to.crop : null,
+      });
+    }
   };
 
   public static destroy = () => {
@@ -127,9 +211,9 @@ export class ShapeCache {
     element: T,
     renderConfig: {
       isExporting: boolean;
-      canvasBackgroundColor: AppState["viewBackgroundColor"];
+      canvasBackgroundColor: ElementsState["viewBackgroundColor"];
       embedsValidationStatus: EmbedsValidationStatus;
-      theme: AppState["theme"];
+      theme: ElementsState["theme"];
     } | null,
   ) => {
     // when exporting, always regenerated to guarantee the latest shape
@@ -838,7 +922,7 @@ const _generateElementShape = (
     isExporting: boolean;
     canvasBackgroundColor: string;
     embedsValidationStatus: EmbedsValidationStatus | null;
-    theme?: AppState["theme"];
+    theme?: ElementsState["theme"];
   },
 ): ElementShape => {
   const isDarkMode = theme === THEME.DARK;
@@ -937,13 +1021,26 @@ const _generateElementShape = (
       return shape;
     }
     case "ellipse": {
-      const shape: ElementShapes[typeof element.type] = generator.ellipse(
-        element.width / 2,
-        element.height / 2,
-        element.width,
-        element.height,
-        generateRoughOptions(element, false, isDarkMode),
-      );
+      const options = generateRoughOptions(element, false, isDarkMode);
+      const shape: ElementShapes[typeof element.type] = isEllipseArcElement(
+        element,
+      )
+        ? generator.ellipseArc(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            element.arc.start,
+            element.arc.sweep,
+            options,
+          )
+        : generator.ellipse(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            options,
+          );
       return shape;
     }
     case "line":
