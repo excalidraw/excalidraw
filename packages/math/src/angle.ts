@@ -44,11 +44,22 @@ export function isRightAngleRads(rads: Radians): boolean {
   return Math.abs(Math.sin(2 * rads)) < PRECISION;
 }
 
+/**
+ * Checks whether an angle lies in the inclusive circular interval.
+ * Identical input bounds represent a single direction. Distinct bounds are
+ * evaluated after normalization. Checking equality first preserves [0, 2π]
+ * as a full turn, even though both endpoints normalize to zero.
+ */
 export function radiansBetweenAngles(
   a: Radians,
   min: Radians,
   max: Radians,
 ): boolean {
+  if (min === max) {
+    // Allow floating-point roundoff at the scale of one full turn.
+    return radiansDifference(a, min) <= 2 * Math.PI * Number.EPSILON;
+  }
+
   a = normalizeRadians(a);
   min = normalizeRadians(min);
   max = normalizeRadians(max);
