@@ -3798,4 +3798,51 @@ describe("textWysiwyg", () => {
       expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
     });
   });
+
+  describe("focus management", () => {
+    beforeEach(async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setElements([]);
+    });
+
+    it("does not refocus the text editor in bindBlurEvent timeout when already focused", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(400, 400);
+
+      const editor = await getTextEditor({ waitForEditor: false });
+      expect(editor).not.toBeNull();
+      expect(document.activeElement).toBe(editor);
+
+      const focusSpy = vi.spyOn(editor, "focus");
+      try {
+        // Flush the bindBlurEvent setTimeout callback
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(focusSpy).not.toHaveBeenCalled();
+      } finally {
+        focusSpy.mockRestore();
+      }
+    });
+
+    it("does not refocus the text editor on scene update when already focused", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(400, 400);
+
+      const editor = await getTextEditor();
+      expect(document.activeElement).toBe(editor);
+
+      const focusSpy = vi.spyOn(editor, "focus");
+      try {
+        act(() => {
+          h.scene.triggerUpdate();
+        });
+
+        expect(focusSpy).not.toHaveBeenCalled();
+      } finally {
+        focusSpy.mockRestore();
+      }
+    });
+  });
 });

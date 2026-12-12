@@ -1252,6 +1252,12 @@ export const textWysiwyg = ({
     editable.remove();
   };
 
+  const focusEditableIfNeeded = () => {
+    if (ownerDocument.activeElement !== editable) {
+      editable.focus({ preventScroll: true });
+    }
+  };
+
   const bindBlurEvent = (event?: MouseEvent) => {
     ownerWindow.removeEventListener("pointerup", bindBlurEvent);
     // Deferred so that the pointerdown that initiates the wysiwyg doesn't
@@ -1285,7 +1291,7 @@ export const textWysiwyg = ({
       // viewport, revealing the caret the textarea has until the click's is
       // placed (the end of the value) would pan the canvas there.
       editable.onblur = handleBlur;
-      editable.focus({ preventScroll: true });
+      focusEditableIfNeeded();
       if (pendingInitialSelection) {
         editable.setSelectionRange(
           pendingInitialSelection.start,
@@ -1451,7 +1457,7 @@ export const textWysiwyg = ({
       ".properties-content",
     );
     if (!isPopupOpened) {
-      editable.focus({ preventScroll: true });
+      focusEditableIfNeeded();
     }
   });
 
