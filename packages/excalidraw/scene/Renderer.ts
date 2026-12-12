@@ -22,7 +22,11 @@ import { cancelStaticSceneThrottle } from "../renderer/staticScene";
 
 import type { RenderableElementsMap } from "./types";
 
-import type { AppState, ElementRenderOffsets } from "../types";
+import type {
+  AppState,
+  ElementRenderOffsets,
+  StaticCanvasAppState,
+} from "../types";
 
 type GetRenderableElementsOpts = {
   zoom: AppState["zoom"];
@@ -57,12 +61,14 @@ export class Renderer {
   public getVisibleElementsWithRenderOffsets(
     visibleElements: readonly NonDeletedExcalidrawElement[],
     elementsMap: RenderableElementsMap,
-    appState: AppState,
+    appState: StaticCanvasAppState,
     offsets: ElementRenderOffsets,
+    shownElementsMap = elementsMap,
   ) {
     return this._getVisibleElementsWithRenderOffsets({
       visibleElements,
       elementsMap,
+      shownElementsMap,
       offsets,
       zoom: appState.zoom,
       scrollX: appState.scrollX,
@@ -82,6 +88,7 @@ export class Renderer {
     ({
       visibleElements,
       elementsMap,
+      shownElementsMap,
       offsets,
       selectedElements,
       frameToHighlight,
@@ -100,6 +107,7 @@ export class Renderer {
     > & {
       visibleElements: readonly NonDeletedExcalidrawElement[];
       elementsMap: RenderableElementsMap;
+      shownElementsMap: RenderableElementsMap;
       offsets: ElementRenderOffsets;
     }) => {
       // Shifting the viewport instead of the element also works for arrow
@@ -111,7 +119,7 @@ export class Renderer {
           : never,
       ) =>
         isElementInViewport(
-          element,
+          shownElementsMap.get(element.id) ?? element,
           viewport.width,
           viewport.height,
           {
@@ -119,7 +127,7 @@ export class Renderer {
             scrollX: viewport.scrollX + offset.x,
             scrollY: viewport.scrollY + offset.y,
           },
-          elementsMap,
+          shownElementsMap,
         );
 
       const documentVisible = this.getVisibleSet(visibleElements);

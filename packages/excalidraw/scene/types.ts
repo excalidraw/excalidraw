@@ -20,6 +20,8 @@ import type {
 
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
+import type { Renderer } from "./Renderer";
+
 import type {
   AppClassProperties,
   AppState,
@@ -75,6 +77,8 @@ export type RenderInteractiveSceneCallback = {
 };
 
 export type StaticSceneRenderConfig = {
+  /** Editor only: adjust visibility for the current animation frame. */
+  renderer?: Renderer;
   canvas: HTMLCanvasElement;
   rc: RoughCanvas;
   elementsMap: RenderableElementsMap;
@@ -89,6 +93,8 @@ export type InteractiveSceneRenderAnimationState = {
   bindingHighlight: { runtime: number } | undefined;
   /** a remote cursor is still moving */
   remoteCursors?: true;
+  /** elements a collaborator moved are still gliding */
+  remoteMoves?: true;
 };
 
 export type InteractiveSceneRenderConfig = {

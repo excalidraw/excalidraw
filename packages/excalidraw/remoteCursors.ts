@@ -1,6 +1,8 @@
 import { clamp } from "@excalidraw/math";
 
 import { COLLAB_UPDATE_INTERVAL } from "./pointerBatcher";
+import { REMOTE_ANIMATION_MARGIN } from "./remoteAnimation";
+import { Glide } from "./remoteMoves";
 
 import type { CollaboratorPointer, Collaborator, SocketId } from "./types";
 
@@ -71,14 +73,13 @@ type TimelineSample = RemotePointerPlaybackPoint & {
   synthetic?: true;
 };
 
-// all durations below are in ms
+// All durations below are in ms. What a cursor shares with the elements it
+// changes is in `remoteAnimation.ts`.
 
 /** Shortest delay kept behind the newest sample. */
 const MIN_PLAYBACK_DELAY = 30;
 /** Longest delay kept behind the newest sample. */
 const MAX_PLAYBACK_DELAY = 400;
-/** Headroom added on top of the measured update interval and jitter. */
-const PLAYBACK_DELAY_MARGIN = 12;
 /**
  * How long past the newest sample the cursor may keep moving on its own,
  * when an update is later than playback allowed for. Bridges the gap
@@ -195,6 +196,15 @@ export class RemoteCursorTimeline {
    * only built up again where nothing moves.
    */
   private live = false;
+  /**
+   * How long what the held pointer moves takes to glide to where it is, when
+   * it is shown gliding (see `RemoteMoves`). The cursor then glides the same
+   * way instead of jumping to the newest sample, and stays on what it moves.
+   */
+  private glideDuration: number | null = null;
+  private glide = new Glide();
+  /** local time the newest sample arrived at */
+  private arrivedAt = 0;
 
   /** canvas zoom of the last frame, to measure prediction in screen pixels */
   private zoom = 1;
@@ -229,7 +239,7 @@ export class RemoteCursorTimeline {
     // starting closer to the sender would mean guessing on every update,
     // and fast moves overshoot or lag behind the guess
     return clamp(
-      this.requiredDelay + PLAYBACK_DELAY_MARGIN,
+      this.requiredDelay + REMOTE_ANIMATION_MARGIN,
       MIN_PLAYBACK_DELAY,
       MAX_PLAYBACK_DELAY,
     );
@@ -291,6 +301,11 @@ export class RemoteCursorTimeline {
       this.samples.shift();
     }
 
+    this.arrivedAt = now;
+    if (button === "down" && prevNewest?.button !== "down") {
+      // another press: what it moves isn't known to glide
+      this.glideDuration = null;
+    }
     if (button === "down" && pointer.tool === "laser") {
       // a laser stroke moves nothing on the scene: keep it smooth
       this.live = false;
@@ -334,7 +349,25 @@ export class RemoteCursorTimeline {
     this.correction = { x: 0, y: 0 };
     this.playedUntil = -Infinity;
     this.live = false;
+    this.glideDuration = null;
+    this.glide.stop();
     this.recentRequired = [];
+  }
+
+  /**
+   * What the held pointer moves is shown gliding to where it is, over
+   * `duration`: until the button is let go, the cursor glides along.
+   */
+  glideHeld(duration: number) {
+    if (this.live) {
+      this.glideDuration = duration;
+    }
+  }
+
+  /** Where the pointer is, while it is held and shown as it arrives. */
+  get heldAt() {
+    const newest = this.newest;
+    return this.live && newest ? { x: newest.x, y: newest.y } : null;
   }
 
   private append({ t, x, y }: CollaboratorPointerSample, state: PointerState) {
@@ -457,7 +490,21 @@ export class RemoteCursorTimeline {
       // what it moves doesn't guess ahead either.
       this.playhead = this.skipPauses(this.playhead);
       const distance = newest.t - this.playhead;
-      if (distance <= HELD_SNAP_TIME) {
+      if (this.glideDuration !== null) {
+        // What it moves glides to where it is: the cursor glides to the
+        // newest sample the same way, from when that arrived, however far.
+        if (distance > 0) {
+          const from = this.positionAt(this.playhead);
+          const to = this.positionAt(newest.t);
+          this.glide.follow(
+            to.x - from.x,
+            to.y - from.y,
+            Math.min(this.arrivedAt, now),
+            this.glideDuration,
+          );
+          this.playhead = newest.t;
+        }
+      } else if (distance <= HELD_SNAP_TIME) {
         this.playhead = Math.max(this.playhead, newest.t);
       } else {
         const rate = clamp(1 + distance / HELD_CATCH_UP_TIME, 1, HELD_MAX_RATE);
@@ -492,6 +539,7 @@ export class RemoteCursorTimeline {
       // Back to playing behind the sender. The playhead waits for that
       // delay to build up while the cursor rests, where it doesn't show.
       this.live = false;
+      this.glideDuration = null;
     }
 
     const decay = Math.exp(-deltaTime / CORRECTION_TIME);
@@ -526,19 +574,24 @@ export class RemoteCursorTimeline {
     }
 
     const position = this.positionAt(playhead);
+    const gliding = this.glide.offsetAt(now);
     return {
       cursor: {
         ...position,
-        x: position.x + this.correction.x,
-        y: position.y + this.correction.y,
+        x: position.x + this.correction.x + gliding.x,
+        y: position.y + this.correction.y + gliding.y,
         renderCursor: this.renderCursor,
         laserColor: this.laserColor,
       },
       // A held pointer is never played past the newest sample: it moves
       // again only once an update comes, which asks for a frame itself. A
       // sender that goes silent mid-drag (its connection dropped) would
-      // otherwise keep frames coming for a stop that never arrives.
-      moving: playhead < (this.live ? newest.t : restsAt) || correcting,
+      // otherwise keep frames coming for a stop that never arrives. A glide
+      // to the newest sample ends by itself.
+      moving:
+        playhead < (this.live ? newest.t : restsAt) ||
+        correcting ||
+        this.glide.isMoving(now),
     };
   }
 
@@ -927,6 +980,22 @@ export class RemoteCursors {
     }
 
     return { cursors, moving };
+  }
+
+  /**
+   * Tells a collaborator's cursor that what its held pointer moves is shown
+   * gliding to where it is, over `duration` ms.
+   */
+  glideHeld(socketId: SocketId, duration: number) {
+    this.timelines.get(socketId)?.glideHeld(duration);
+  }
+
+  /**
+   * Where a collaborator's pointer is, in scene coordinates, while it is held
+   * down and shown as it arrives. `null` otherwise.
+   */
+  heldAt(socketId: SocketId) {
+    return this.timelines.get(socketId)?.heldAt ?? null;
   }
 
   getLaserColor(socketId: SocketId) {

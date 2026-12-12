@@ -129,8 +129,9 @@ type PointMoveOtherUpdates = {
 };
 
 const BoundTextPositionCache = new WeakMap<
-  ExcalidrawTextElementWithContainer,
+  ExcalidrawLinearElement,
   {
+    text: ExcalidrawTextElementWithContainer;
     containerVersion: ExcalidrawElement["version"];
     textVersion: ExcalidrawElement["version"];
     position: { x: number; y: number };
@@ -2173,10 +2174,12 @@ export class LinearElementEditor {
     elementsMap: ElementsMap,
   ): { x: number; y: number } => {
     // derived on every hit test, bounds query and render of the label, so
-    // memoize on the pair of versions the result depends on
-    const cached = BoundTextPositionCache.get(boundTextElement);
+    // memoize on both objects and their versions. A render-only copy of
+    // the arrow can have the same version but different geometry.
+    const cached = BoundTextPositionCache.get(element);
     if (
       cached &&
+      cached.text === boundTextElement &&
       cached.containerVersion === element.version &&
       cached.textVersion === boundTextElement.version
     ) {
@@ -2189,7 +2192,8 @@ export class LinearElementEditor {
       elementsMap,
     );
 
-    BoundTextPositionCache.set(boundTextElement, {
+    BoundTextPositionCache.set(element, {
+      text: boundTextElement,
       containerVersion: element.version,
       textVersion: boundTextElement.version,
       position,

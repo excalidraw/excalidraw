@@ -758,6 +758,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
               ),
               { fromRoom: true },
             ),
+            { animateMoves: true },
           );
           break;
         }
@@ -1131,10 +1132,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private handleRemoteSceneUpdate = (
     elements: ReconciledExcalidrawElement[],
+    { animateMoves = false }: { animateMoves?: boolean } = {},
   ) => {
     this.excalidrawAPI.updateScene({
       elements,
       captureUpdate: CaptureUpdateAction.NEVER,
+      animateMoves,
     });
 
     this.loadImageFiles();

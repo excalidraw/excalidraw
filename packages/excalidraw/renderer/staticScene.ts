@@ -47,6 +47,8 @@ import {
   getElementLinkImg,
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
+import { frameTime, withShownElements } from "../remoteMoves";
+import { addElementRenderOffsets } from "../renderOverrides";
 
 import {
   bootstrapCanvas,
@@ -334,15 +336,73 @@ const renderLinkIcon = (
 const _renderStaticScene = ({
   canvas,
   rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
+  elementsMap: givenElementsMap,
+  allElementsMap: givenAllElementsMap,
+  visibleElements: givenVisibleElements,
+  renderer,
   scale,
   appState: unsnappedAppState,
-  renderConfig,
+  renderConfig: givenRenderConfig,
 }: StaticSceneRenderConfig) => {
   if (canvas === null) {
     return;
+  }
+
+  // What glides is drawn as it is shown in this frame. Asked for here and not
+  // by the caller: a throttled draw runs a frame after it was asked for. And
+  // for the elements drawn here, which can be from before the newest step.
+  const glides = givenRenderConfig.elementGlides?.show(
+    frameTime(canvas.ownerDocument),
+    givenElementsMap,
+  );
+  const renderConfig = glides?.offsets.size
+    ? {
+        ...givenRenderConfig,
+        elementRenderOverrides: addElementRenderOffsets(
+          givenRenderConfig.elementRenderOverrides,
+          glides.offsets,
+        ),
+      }
+    : givenRenderConfig;
+  // an element on its way to another size or shape is drawn as another one,
+  // and is that one to everything drawn with it: its label, what it clips
+  const reshaped = glides?.elements.size ? glides.elements : null;
+  const elementsMap = reshaped
+    ? withShownElements(givenElementsMap, reshaped)
+    : givenElementsMap;
+  const allElementsMap = reshaped
+    ? withShownElements(givenAllElementsMap, reshaped)
+    : givenAllElementsMap;
+  // The destination may be off screen while the element is still in view.
+  // Recheck only the gliding elements, in their current shape and position,
+  // keeping scene order and the host's own render offsets.
+  let visibleElements = givenVisibleElements;
+  if (renderer && glides && (glides.offsets.size || reshaped)) {
+    const offsets = new Map<string, { x: number; y: number }>();
+    for (const changed of [glides.offsets, glides.elements]) {
+      for (const id of changed.keys()) {
+        offsets.set(
+          id,
+          renderConfig.elementRenderOverrides?.get(id)?.offset ?? {
+            x: 0,
+            y: 0,
+          },
+        );
+      }
+    }
+    visibleElements = renderer.getVisibleElementsWithRenderOffsets(
+      givenVisibleElements,
+      givenElementsMap,
+      unsnappedAppState,
+      offsets,
+      elementsMap,
+    );
+  }
+  if (reshaped) {
+    visibleElements = visibleElements.map(
+      (element) =>
+        (reshaped.get(element.id) as typeof element | undefined) ?? element,
+    );
   }
 
   const { renderGrid = true, isExporting } = renderConfig;

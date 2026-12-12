@@ -33,6 +33,24 @@ export const copyElementRenderOverrides = (
   return copy;
 };
 
+/** A snapshot with `offsets` added to the offsets it has. */
+export const addElementRenderOffsets = (
+  overrides: ElementRenderOverrides | undefined,
+  offsets: ElementRenderOffsets,
+): ElementRenderOverrides => {
+  const sum = new Map<string, ElementRenderOverride>(overrides);
+  for (const [id, offset] of offsets) {
+    const own = sum.get(id);
+    sum.set(id, {
+      ...own,
+      offset: own?.offset
+        ? { x: own.offset.x + offset.x, y: own.offset.y + offset.y }
+        : offset,
+    });
+  }
+  return sum;
+};
+
 /**
  * Extracts the offsets of a snapshot, returning `previous` when they are the
  * same. Visibility is memoized on this map's identity, so a snapshot that only
