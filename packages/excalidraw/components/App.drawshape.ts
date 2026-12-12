@@ -15,6 +15,7 @@ import {
 import type {
   ExcalidrawArrowElement,
   ExcalidrawLineElement,
+  ExcalidrawLinearElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
   PointsPositionUpdates,
@@ -87,7 +88,9 @@ export class AppDrawShape {
    * "inside" and stay where they were drawn, like the interactive
    * inside→inside flow.
    */
-  private bindRecognizedArrow = (arrow: NonDeleted<ExcalidrawArrowElement>) => {
+  private bindRecognizedArrow = (
+    arrow: NonDeleted<ExcalidrawLinearElement>,
+  ) => {
     const { app } = this;
     const elementsMap = app.scene.getNonDeletedElementsMap();
     const elements = app.scene.getNonDeletedElements();

@@ -4,13 +4,22 @@ import { pointFrom } from "@excalidraw/math";
 
 import {
   bindBindingElement,
+  bindOrUnbindBindingElement,
   getBindingGap,
+  isBindingElement,
+  isBindingElementType,
+  isLineElement,
+  isValidPolygon,
+  LinearElementEditor,
+  unbindBindingElement,
   updateBoundElements,
   Scene,
   convertToExcalidrawElements,
   getAllMidpoints,
   getTransformHandles,
 } from "@excalidraw/element";
+
+import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
 
 import type { Radians } from "@excalidraw/math";
 
@@ -26,6 +35,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionWrapTextInContainer } from "../../actions/actionBoundText";
+import { actionFinalize } from "../../actions/actionFinalize";
+import { actionTogglePolygon } from "../../actions/actionLinearEditor";
 
 import { Excalidraw, isLinearElement } from "../../index";
 
@@ -1213,5 +1224,289 @@ describe("updateBoundElements with a render environment", () => {
 
     expect(label.text).toBe("aaaa bbbb cccc dddd eeee ffff");
     expect(label.width).toBe(145);
+  });
+});
+
+describe("binding for lines", () => {
+  beforeEach(async () => {
+    mouse.reset();
+    await act(() => setLanguage(defaultLang));
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  const createLine = (polygon = false) =>
+    API.createElement({
+      type: "line",
+      x: 0,
+      y: 50,
+      width: 300,
+      height: 0,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(300, 0)],
+      polygon,
+    }) as NonDeleted<ExcalidrawLinearElement>;
+
+  const createRectangle = (x = 200, y = 0) =>
+    API.createElement({
+      type: "rectangle",
+      x,
+      y,
+      width: 100,
+      height: 100,
+    }) as NonDeleted<ExcalidrawBindableElement>;
+
+  it("binds the start endpoint and records the reciprocal relationship", () => {
+    const rect = createRectangle();
+    const line = createLine();
+    API.setElements([rect, line]);
+
+    act(() =>
+      bindBindingElement(line, rect, "orbit", "start", h.scene, DEFAULT_ZOOM),
+    );
+
+    expect(line.startBinding?.elementId).toBe(rect.id);
+    expect(rect.boundElements).toEqual([{ id: line.id, type: "line" }]);
+  });
+
+  it("binds the end endpoint and records the reciprocal relationship", () => {
+    const rect = createRectangle();
+    const line = createLine();
+    API.setElements([rect, line]);
+
+    act(() =>
+      bindBindingElement(line, rect, "orbit", "end", h.scene, DEFAULT_ZOOM),
+    );
+
+    expect(line.endBinding?.elementId).toBe(rect.id);
+    expect(rect.boundElements).toEqual([{ id: line.id, type: "line" }]);
+  });
+
+  it("binds both endpoints to different shapes", () => {
+    const rectA = createRectangle(0);
+    const rectB = createRectangle(400);
+    const line = createLine();
+    API.setElements([rectA, rectB, line]);
+
+    act(() => {
+      bindBindingElement(line, rectA, "orbit", "start", h.scene, DEFAULT_ZOOM);
+      bindBindingElement(line, rectB, "orbit", "end", h.scene, DEFAULT_ZOOM);
+    });
+
+    expect(line.startBinding?.elementId).toBe(rectA.id);
+    expect(line.endBinding?.elementId).toBe(rectB.id);
+    expect(rectA.boundElements).toEqual([{ id: line.id, type: "line" }]);
+    expect(rectB.boundElements).toEqual([{ id: line.id, type: "line" }]);
+  });
+
+  it("highlights and binds shapes while creating a line", () => {
+    const rectA = createRectangle(100, 100);
+    const rectB = createRectangle(400, 100);
+    API.setElements([rectA, rectB]);
+
+    UI.clickTool("line");
+    mouse.reset();
+    mouse.downAt(195, 150);
+    expect(h.state.suggestedBinding?.element.id).toBe(rectA.id);
+    mouse.moveTo(205, 150);
+    mouse.moveTo(395, 150);
+    expect(h.state.suggestedBinding?.element.id).toBe(rectB.id);
+    mouse.up();
+
+    const line = API.getSelectedElement() as ExcalidrawLinearElement;
+    expect(line.startBinding?.elementId).toBe(rectA.id);
+    expect(line.endBinding?.elementId).toBe(rectB.id);
+    expect(rectA.boundElements).toEqual([{ id: line.id, type: "line" }]);
+    expect(rectB.boundElements).toEqual([{ id: line.id, type: "line" }]);
+  });
+
+  it("keeps and removes a shared reciprocal relationship as endpoints unbind", () => {
+    const rect = createRectangle();
+    const line = createLine();
+    API.setElements([rect, line]);
+
+    act(() => {
+      bindBindingElement(line, rect, "orbit", "start", h.scene, DEFAULT_ZOOM);
+      bindBindingElement(line, rect, "orbit", "end", h.scene, DEFAULT_ZOOM);
+    });
+
+    expect(rect.boundElements).toEqual([{ id: line.id, type: "line" }]);
+
+    act(() => unbindBindingElement(line, "start", h.scene));
+    expect(rect.boundElements).toEqual([{ id: line.id, type: "line" }]);
+
+    act(() => unbindBindingElement(line, "end", h.scene));
+    expect(line.startBinding).toBeNull();
+    expect(line.endBinding).toBeNull();
+    expect(rect.boundElements).toEqual([]);
+  });
+
+  it("follows a bound shape when it moves and resizes", () => {
+    const rect = createRectangle(0);
+    const line = API.createElement({
+      type: "line",
+      x: 300,
+      y: 50,
+      width: 200,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-200, 0)],
+    }) as NonDeleted<ExcalidrawLinearElement>;
+    API.setElements([rect, line]);
+
+    act(() =>
+      bindBindingElement(
+        line,
+        rect,
+        "orbit",
+        "end",
+        h.scene,
+        DEFAULT_ZOOM,
+        pointFrom<GlobalPoint>(100, 50),
+      ),
+    );
+
+    const getEndPoint = () =>
+      LinearElementEditor.getPointAtIndexGlobalCoordinates(
+        line,
+        -1,
+        h.scene.getNonDeletedElementsMap(),
+      );
+    const originalEnd = getEndPoint();
+
+    act(() => {
+      h.scene.mutateElement(rect, { x: rect.x + 50 });
+      updateBoundElements(rect, h.scene);
+    });
+    const movedEnd = getEndPoint();
+    expect(movedEnd[0]).toBeGreaterThan(originalEnd[0] + 45);
+
+    act(() => {
+      h.scene.mutateElement(rect, { width: rect.width + 100 });
+      updateBoundElements(rect, h.scene);
+    });
+    expect(getEndPoint()[0]).toBeGreaterThan(movedEnd[0] + 80);
+  });
+
+  it("binds and unbinds a dragged endpoint", () => {
+    const rect = createRectangle();
+    const line = createLine();
+    API.setElements([rect, line]);
+
+    act(() =>
+      bindOrUnbindBindingElement(
+        line,
+        new Map([
+          [line.points.length - 1, { point: pointFrom<LocalPoint>(195, 0) }],
+        ]),
+        195,
+        50,
+        h.scene,
+        h.state,
+      ),
+    );
+
+    expect(line.endBinding?.elementId).toBe(rect.id);
+    expect(rect.boundElements).toEqual([{ id: line.id, type: "line" }]);
+
+    act(() =>
+      bindOrUnbindBindingElement(
+        line,
+        new Map([
+          [line.points.length - 1, { point: pointFrom<LocalPoint>(400, 0) }],
+        ]),
+        line.x + 400,
+        line.y,
+        h.scene,
+        h.state,
+      ),
+    );
+
+    expect(line.endBinding).toBeNull();
+    expect(rect.boundElements).toEqual([]);
+  });
+
+  it("cleans endpoint bindings when finalizing a closed line as a polygon", () => {
+    const rect = createRectangle(100, 100);
+    const line = API.createElement({
+      type: "line",
+      x: 150,
+      y: 100,
+      width: 100,
+      height: 100,
+      points: [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(100, 100),
+        pointFrom<LocalPoint>(0, 0),
+      ],
+    });
+    API.setElements([rect, line]);
+
+    act(() => {
+      bindBindingElement(line, rect, "orbit", "start", h.scene, DEFAULT_ZOOM);
+      bindBindingElement(line, rect, "orbit", "end", h.scene, DEFAULT_ZOOM);
+    });
+    expect(rect.boundElements).toEqual([{ id: line.id, type: "line" }]);
+    expect(isValidPolygon(line.points)).toBe(true);
+
+    API.setSelectedElements([line]);
+    act(() => h.app.actionManager.executeAction(actionFinalize));
+
+    const polygon = h.scene.getElement(line.id);
+    expect(isLineElement(polygon)).toBe(true);
+    if (!isLineElement(polygon)) {
+      return;
+    }
+    expect(polygon.polygon).toBe(true);
+    expect(isValidPolygon(polygon.points)).toBe(true);
+    expect(polygon.startBinding).toBeNull();
+    expect(polygon.endBinding).toBeNull();
+    expect(rect.boundElements).toEqual([]);
+  });
+
+  it("excludes polygons, deleted lines, and optionally locked lines", () => {
+    const line = createLine();
+    const polygon = createLine(true);
+    const lockedLine = API.createElement({
+      type: "line",
+      locked: true,
+    });
+    const deletedLine = { ...line, isDeleted: true };
+
+    expect(isBindingElementType("line")).toBe(true);
+    expect(isBindingElement(polygon)).toBe(false);
+    expect(isBindingElement(deletedLine)).toBe(false);
+    expect(isBindingElement(lockedLine)).toBe(true);
+    expect(isBindingElement(lockedLine, false)).toBe(false);
+  });
+
+  it("cleans up endpoint bindings when a line becomes a polygon", () => {
+    const rect = createRectangle();
+    const line = API.createElement({
+      type: "line",
+      x: 0,
+      y: 50,
+      points: [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(50, 20),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(150, 0),
+      ],
+    }) as NonDeleted<ExcalidrawLinearElement>;
+    API.setElements([rect, line]);
+
+    act(() => {
+      bindBindingElement(line, rect, "orbit", "start", h.scene, DEFAULT_ZOOM);
+      bindBindingElement(line, rect, "orbit", "end", h.scene, DEFAULT_ZOOM);
+    });
+    API.setSelectedElements([line]);
+    API.executeAction(actionTogglePolygon);
+
+    const polygon = h.scene.getElement(line.id);
+    expect(polygon?.type).toBe("line");
+    if (!isLineElement(polygon)) {
+      return;
+    }
+    expect(polygon.polygon).toBe(true);
+    expect(polygon.startBinding).toBeNull();
+    expect(polygon.endBinding).toBeNull();
+    expect(rect.boundElements).toEqual([]);
   });
 });

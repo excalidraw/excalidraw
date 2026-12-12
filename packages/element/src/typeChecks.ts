@@ -184,18 +184,20 @@ export const isLinearElementType = (
 export const isBindingElement = <T extends ExcalidrawElement>(
   element?: T | null,
   includeLocked = true,
-): element is T & ExcalidrawArrowElement => {
+): element is T & ExcalidrawLinearElement => {
   return (
     element != null &&
+    !element.isDeleted &&
     (!element.locked || includeLocked === true) &&
-    isBindingElementType(element.type)
+    isBindingElementType(element.type) &&
+    !(isLineElement(element) && element.polygon)
   );
 };
 
 export const isBindingElementType = (
   elementType: ElementOrToolType,
 ): boolean => {
-  return elementType === "arrow";
+  return elementType === "arrow" || elementType === "line";
 };
 
 export const isBindableElement = <T extends ExcalidrawElement>(

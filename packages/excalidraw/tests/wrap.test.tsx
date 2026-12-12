@@ -9,6 +9,7 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawElement,
+  ExcalidrawLinearElement,
   ExcalidrawTextElement,
   NonDeleted,
 } from "@excalidraw/element/types";
@@ -281,6 +282,73 @@ describe("wrap (w)", () => {
     expect(getElement(containerId).boundElements).toEqual([
       { type: "text", id: "text" },
       { type: "arrow", id: "arrow" },
+    ]);
+    expect(getElement("text").boundElements).toBe(null);
+    expect(selectedIds()).toEqual([containerId]);
+  });
+
+  it("brings back a removed container with its bound lines", () => {
+    const text = API.createElement({
+      type: "text",
+      id: "text",
+      y: 0,
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const line = newElementWith(
+      API.createElement({
+        type: "line",
+        id: "line",
+        x: 50,
+        y: 400,
+        width: 0,
+        height: -300,
+        points: [pointFrom(0, 0), pointFrom(0, -300)],
+      }),
+      {
+        endBinding: {
+          elementId: "text",
+          fixedPoint: [0.5, 1],
+          mode: "orbit",
+        },
+      },
+    );
+    API.setElements([text, line]);
+    API.setSelectedElements([text]);
+
+    pressW();
+
+    const containerId = getElement<ExcalidrawTextElement>("text").containerId!;
+    const endBinding = {
+      elementId: containerId,
+      fixedPoint: [0.5, 1],
+      mode: "orbit",
+    };
+    expect(getElement<ExcalidrawLinearElement>("line").endBinding).toEqual(
+      endBinding,
+    );
+
+    pressW();
+
+    expect(getElement(containerId).isDeleted).toBe(true);
+    expect(
+      getElement<ExcalidrawLinearElement>("line").endBinding?.elementId,
+    ).toBe("text");
+    expect(getElement("text").boundElements).toEqual([
+      { type: "line", id: "line" },
+    ]);
+
+    pressW();
+
+    expect(getElement(containerId).isDeleted).toBe(false);
+    expect(getElement<ExcalidrawTextElement>("text").containerId).toBe(
+      containerId,
+    );
+    expect(getElement<ExcalidrawLinearElement>("line").endBinding).toEqual(
+      endBinding,
+    );
+    expect(getElement(containerId).boundElements).toEqual([
+      { type: "text", id: "text" },
+      { type: "line", id: "line" },
     ]);
     expect(getElement("text").boundElements).toBe(null);
     expect(selectedIds()).toEqual([containerId]);

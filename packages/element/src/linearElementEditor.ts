@@ -49,6 +49,7 @@ import {
   calculateFixedPointForNonElbowArrowBinding,
   getBindingStrategyForDraggingBindingElementEndpoints,
   isBindingEnabled,
+  unbindBindingElement,
   updateBoundPoint,
 } from "./binding";
 import { getElbowDragEnclosingIds } from "./collision";
@@ -793,6 +794,14 @@ export class LinearElementEditor {
         ) {
           if (isPathALoop(element.points, appState.zoom.value)) {
             if (isLineElement(element)) {
+              if (isBindingElement(element)) {
+                if (element.startBinding) {
+                  unbindBindingElement(element, "start", scene);
+                }
+                if (element.endBinding) {
+                  unbindBindingElement(element, "end", scene);
+                }
+              }
               scene.mutateElement(
                 element,
                 {
@@ -2511,7 +2520,7 @@ const pointDraggingUpdates = (
   );
 
   // Linear elements have no special logic
-  if (!isArrowElement(element)) {
+  if (!isBindingElement(element)) {
     return {
       positions: naiveDraggingPoints,
     };

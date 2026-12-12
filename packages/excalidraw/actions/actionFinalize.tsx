@@ -340,6 +340,12 @@ export const actionFinalize = register<FormData>({
               : p,
           );
           if (isLineElement(element)) {
+            if (element.startBinding) {
+              unbindBindingElement(element, "start", scene);
+            }
+            if (element.endBinding) {
+              unbindBindingElement(element, "end", scene);
+            }
             scene.mutateElement(element, {
               points,
               polygon: true,

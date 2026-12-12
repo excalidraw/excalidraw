@@ -58,10 +58,12 @@ import { handleBindTextResize } from "./textElement";
 import { getBoundTextElement } from "./boundText";
 import {
   isArrowElement,
+  isBindingElement,
   isBindableElement,
   isBoundToContainer,
   isElbowArrow,
   isEllipseArcElement,
+  isLinearElement,
   isRectangularElement,
   isRectanguloidElement,
   isTextElement,
@@ -91,6 +93,7 @@ import type {
   ExcalidrawElbowArrowElement,
   ExcalidrawEllipseArcElement,
   ExcalidrawElement,
+  ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
   ExcalidrawTextElement,
   FixedPoint,
@@ -165,7 +168,7 @@ export const isBindingEnabled = (appState: {
 };
 
 export const bindOrUnbindBindingElement = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   draggingPoints: PointsPositionUpdates,
   scenePointerX: number,
   scenePointerY: number,
@@ -261,7 +264,7 @@ export const bindOrUnbindBindingElement = (
 };
 
 const bindOrUnbindBindingElementEdge = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   { mode, element, focusPoint }: BindingStrategy,
   startOrEnd: "start" | "end",
   scene: Scene,
@@ -395,7 +398,7 @@ const bindingStrategyForElbowArrowEndpointDragging = (
 };
 
 const bindingStrategyForNewSimpleArrowEndpointDragging = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   draggingPoints: PointsPositionUpdates,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
@@ -569,7 +572,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
   globalBindMode: ElementsState["bindMode"],
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   zoom: ElementsState["zoom"],
   finalize?: boolean,
 ): { current: BindingStrategy; other: BindingStrategy } => {
@@ -690,7 +693,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
 };
 
 export const getBindingStrategyForDraggingBindingElementEndpoints = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   draggingPoints: PointsPositionUpdates,
   screenPointerX: number,
   screenPointerY: number,
@@ -739,7 +742,7 @@ export const getBindingStrategyForDraggingBindingElementEndpoints = (
 };
 
 const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   draggingPoints: PointsPositionUpdates,
   scenePointerX: number,
   scenePointerY: number,
@@ -1060,7 +1063,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
 };
 
 const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   draggingPoints: PointsPositionUpdates,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
@@ -1201,7 +1204,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_complex = (
 };
 
 export const bindOrUnbindBindingElements = (
-  selectedArrows: NonDeleted<ExcalidrawArrowElement>[],
+  selectedLinearElements: NonDeleted<ExcalidrawLinearElement>[],
   scene: Scene,
   appState: Pick<
     ElementsState,
@@ -1214,7 +1217,7 @@ export const bindOrUnbindBindingElements = (
     | "zoom"
   >,
 ): void => {
-  selectedArrows.forEach((arrow) => {
+  selectedLinearElements.forEach((arrow) => {
     bindOrUnbindBindingElement(
       arrow,
       new Map(), // No dragging points in this case
@@ -1232,7 +1235,7 @@ export const bindOrUnbindBindingElements = (
  * bound to before stops listing the arrow, unless the other end is bound to it.
  */
 const applyBinding = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   bindableElement: NonDeleted<ExcalidrawBindableElement>,
   binding: FixedPointBinding,
   startOrEnd: "start" | "end",
@@ -1263,14 +1266,14 @@ const applyBinding = (
     scene.mutateElement(bindableElement, {
       boundElements: (bindableElement.boundElements || []).concat({
         id: arrow.id,
-        type: "arrow",
+        type: arrow.type,
       }),
     });
   }
 };
 
 export const bindBindingElement = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   hoveredElement: NonDeleted<ExcalidrawBindableElement>,
   mode: BindMode,
   startOrEnd: "start" | "end",
@@ -1412,7 +1415,7 @@ export const getBoundEndExtension = (
 };
 
 export const unbindBindingElement = (
-  arrow: ExcalidrawArrowElement,
+  arrow: ExcalidrawLinearElement,
   startOrEnd: "start" | "end",
   scene: Scene,
 ): ExcalidrawBindableElement["id"] | null => {
@@ -1460,7 +1463,7 @@ export const flipBindingsToElement = (
 
   boundElementsVisitor(elementsMap, flippedElement, (arrow) => {
     const original = arrow && originalElementsMap.get(arrow.id);
-    if (!isArrowElement(arrow) || !isArrowElement(original)) {
+    if (!isBindingElement(arrow) || !isBindingElement(original)) {
       return;
     }
     const updates: {
@@ -1532,7 +1535,7 @@ export const reanchorBindingsToOutline = (
   };
 
   boundElementsVisitor(elementsMap, changedElement, (element) => {
-    if (!isArrowElement(element) || !isNonDeletedElement(element)) {
+    if (!isBindingElement(element) || !isNonDeletedElement(element)) {
       return;
     }
 
@@ -1653,25 +1656,18 @@ export const reanchorBindingsToOutline = (
  * it renders them), so callers returning the elements as data must store them
  * (see `LinearElementEditor.getBoundTextElementPosition`).
  */
-export const updateBoundArrow = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+export const updateBoundLinearElement = (
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   scene: Scene,
   elementsMap: ElementsMap,
-  /** measures the arrow's label */
   renderEnvironment?: RenderEnvironment,
-  /**
-   * whether it's placed as what it's bound to moved: an arrow bound to one
-   * element at both ends then moves with it whole (its midpoints with its
-   * start), rather than only at its ends
-   */
   boundElementMoved = true,
 ) => {
   const startBindingElement = arrow.startBinding
     ? elementsMap.get(arrow.startBinding.elementId)
     : null;
   const endBindingElement = arrow.endBinding
-    ? // PERF: If the arrow is bound to the same element on both ends.
-      startBindingElement?.id === arrow.endBinding.elementId
+    ? startBindingElement?.id === arrow.endBinding.elementId
       ? startBindingElement
       : elementsMap.get(arrow.endBinding.elementId)
     : null;
@@ -1689,15 +1685,32 @@ export const updateBoundArrow = (
     },
   );
 
-  updateArrowLabel(arrow, scene, elementsMap, renderEnvironment);
+  if (isArrowElement(arrow)) {
+    updateArrowLabel(arrow, scene, elementsMap, renderEnvironment);
+  }
 };
+
+export const updateBoundArrow = (
+  arrow: NonDeleted<ExcalidrawArrowElement>,
+  scene: Scene,
+  elementsMap: ElementsMap,
+  renderEnvironment?: RenderEnvironment,
+  boundElementMoved = true,
+) =>
+  updateBoundLinearElement(
+    arrow,
+    scene,
+    elementsMap,
+    renderEnvironment,
+    boundElementMoved,
+  );
 
 /**
  * Where `arrow`'s bindings put its bound ends on the elements in `elementsMap`
  * they're bound to.
  */
 const getBoundPointUpdates = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   elementsMap: ElementsMap,
 ): PointsPositionUpdates =>
   new Map(
@@ -1756,7 +1769,7 @@ const updateArrowLabel = (
 
 /** Whether `arrow` is bound to an element not in `elementIds`. */
 export const isBoundToElementNotIn = (
-  arrow: ExcalidrawArrowElement,
+  arrow: ExcalidrawLinearElement,
   elementIds: ReadonlySet<ExcalidrawElement["id"]>,
 ) =>
   (!!arrow.startBinding && !elementIds.has(arrow.startBinding.elementId)) ||
@@ -1777,7 +1790,7 @@ export const getFrameArrowIdsToReattach = (
   const ids = new Set<ExcalidrawElement["id"]>();
   for (const element of movedElements) {
     if (
-      isArrowElement(element) &&
+      isBindingElement(element) &&
       element.frameId &&
       movedElementIds.has(element.frameId) &&
       isBoundToElementNotIn(element, movedElementIds)
@@ -1808,7 +1821,7 @@ export const moveFrameArrows = (
   const elementsMap = scene.getNonDeletedElementsMap();
   for (const id of arrowIds) {
     const arrow = elementsMap.get(id);
-    if (!isArrowElement(arrow)) {
+    if (!isBindingElement(arrow)) {
       continue;
     }
     const original =
@@ -1844,7 +1857,7 @@ export const moveFrameArrows = (
       updateArrowLabel(arrow, scene, elementsMap, opts?.renderEnvironment);
     } else {
       scene.mutateElement(arrow, moved);
-      updateBoundArrow(
+      updateBoundLinearElement(
         arrow,
         scene,
         elementsMap,
@@ -1895,7 +1908,7 @@ export const updateBoundElements = (
       );
     }
 
-    if (!isArrowElement(element) || !isNonDeletedElement(element)) {
+    if (!isBindingElement(element) || !isNonDeletedElement(element)) {
       return;
     }
 
@@ -1909,14 +1922,19 @@ export const updateBoundElements = (
       return;
     }
 
-    updateBoundArrow(element, scene, elementsMap, options?.renderEnvironment);
+    updateBoundLinearElement(
+      element,
+      scene,
+      elementsMap,
+      options?.renderEnvironment,
+    );
   };
 
   boundElementsVisitor(elementsMap, changedElement, visitor);
 };
 
-const updateArrowBindings = (
-  latestElement: NonDeleted<ExcalidrawArrowElement>,
+const updateLinearBindings = (
+  latestElement: NonDeleted<ExcalidrawLinearElement>,
   startOrEnd: "startBinding" | "endBinding",
   elementsMap: NonDeletedSceneElementsMap,
   scene: Scene,
@@ -2007,11 +2025,11 @@ export const updateBindings = (
     renderEnvironment?: RenderEnvironment;
   },
 ) => {
-  if (isArrowElement(latestElement)) {
+  if (isBindingElement(latestElement)) {
     const elementsMap = scene.getNonDeletedElementsMap();
 
     if (latestElement.startBinding) {
-      updateArrowBindings(
+      updateLinearBindings(
         latestElement,
         "startBinding",
         elementsMap,
@@ -2021,7 +2039,7 @@ export const updateBindings = (
     }
 
     if (latestElement.endBinding) {
-      updateArrowBindings(
+      updateLinearBindings(
         latestElement,
         "endBinding",
         elementsMap,
@@ -2038,7 +2056,7 @@ export const updateBindings = (
 };
 
 const doesNeedUpdate = (
-  boundElement: NonDeleted<ExcalidrawArrowElement>,
+  boundElement: NonDeleted<ExcalidrawLinearElement>,
   changedElement: ExcalidrawBindableElement,
 ) => {
   return (
@@ -2172,7 +2190,7 @@ const snapElbowArrowPointToEllipseArcOutline = (
 };
 
 export const bindPointToSnapToElementOutline = (
-  arrowElement: ExcalidrawArrowElement,
+  arrowElement: ExcalidrawLinearElement,
   bindableElement: ExcalidrawBindableElement,
   startOrEnd: "start" | "end",
   elementsMap: ElementsMap,
@@ -2327,7 +2345,7 @@ export const bindPointToSnapToElementOutline = (
 };
 
 export const avoidRectangularCorner = (
-  arrowElement: ExcalidrawArrowElement,
+  arrowElement: ExcalidrawLinearElement,
   bindTarget: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
   p: GlobalPoint,
@@ -2418,7 +2436,7 @@ export const avoidRectangularCorner = (
 };
 
 const extractBinding = (
-  arrow: ExcalidrawArrowElement,
+  arrow: ExcalidrawLinearElement,
   startOrEnd: "startBinding" | "endBinding",
   elementsMap: ElementsMap,
 ) => {
@@ -2462,7 +2480,7 @@ const snapBoundPointToGrid = (
   bindableElement: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
   gridSize: NullableGridSize,
-  arrowElement: ExcalidrawArrowElement,
+  arrowElement: ExcalidrawLinearElement,
   adjacentPoint?: GlobalPoint,
 ): GlobalPoint => {
   if (!gridSize) {
@@ -2534,7 +2552,7 @@ const elementArea = (element: ExcalidrawBindableElement) =>
   element.width * element.height;
 
 export const updateBoundPoint = (
-  arrow: NonDeleted<ExcalidrawArrowElement>,
+  arrow: NonDeleted<ExcalidrawLinearElement>,
   startOrEnd: "startBinding" | "endBinding",
   binding: FixedPointBinding | null | undefined,
   bindableElement: ExcalidrawBindableElement,
@@ -2758,7 +2776,7 @@ export const calculateFixedPointForElbowArrowBinding = (
 };
 
 export const calculateFixedPointForNonElbowArrowBinding = (
-  linearElement: NonDeleted<ExcalidrawArrowElement>,
+  linearElement: NonDeleted<ExcalidrawLinearElement>,
   hoveredElement: NonDeleted<ExcalidrawBindableElement>,
   startOrEnd: "start" | "end",
   elementsMap: ElementsMap,
@@ -2915,7 +2933,7 @@ const newBoundElements = (
     ...elementsToAdd.map(
       (x) =>
         ({ id: x.id, type: x.type } as
-          | ExcalidrawArrowElement
+          | ExcalidrawLinearElement
           | ExcalidrawTextElement),
     ),
   );
@@ -2990,7 +3008,7 @@ const bindableElementsVisitor = <T>(
     result.push(visit(elements.get(id), "containerId", id));
   }
 
-  if (isArrowElement(element)) {
+  if (isLinearElement(element)) {
     if (element.startBinding) {
       const id = element.startBinding.elementId;
       result.push(visit(elements.get(id), "startBinding", id));
@@ -3090,7 +3108,7 @@ export class BoundElement {
           return;
         }
 
-        if (isArrowElement(boundElement)) {
+        if (isBindingElement(boundElement)) {
           // rebind if not found!
           updateElementWith(bindableElement, {
             boundElements: newBoundElements(

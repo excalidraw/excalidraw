@@ -28,6 +28,7 @@ import type {
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawTextElement,
+  FixedPointBinding,
   FractionalIndex,
 } from "@excalidraw/element/types";
 
@@ -1344,6 +1345,12 @@ describe("restoreAppState", () => {
 });
 
 describe("repairing bindings", () => {
+  const createBinding = (elementId: string): FixedPointBinding => ({
+    elementId,
+    fixedPoint: [0.5, 0.5],
+    mode: "inside",
+  });
+
   it.each(["arrow", "rectangle"] as const)(
     "should repair bound %s label order and fractional index",
     (containerType) => {
@@ -1379,6 +1386,300 @@ describe("repairing bindings", () => {
     },
   );
 
+  it.each(["start", "end"] as const)(
+    "should restore a line %s binding and its reciprocal relationship",
+    (endpoint) => {
+      const shape = API.createElement({
+        type: "rectangle",
+        id: "shape",
+        boundElements: [
+          { type: "line", id: "line" },
+          { type: "line", id: "line" },
+        ],
+      });
+      const binding = createBinding(shape.id);
+      const line = {
+        ...API.createElement({ type: "line", id: "line" }),
+        startBinding: endpoint === "start" ? binding : null,
+        endBinding: endpoint === "end" ? binding : null,
+      };
+
+      const restoredElements = restore.restoreElements([line, shape], null, {
+        repairBindings: true,
+      });
+
+      expect(restoredElements).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: line.id,
+            startBinding:
+              endpoint === "start"
+                ? expect.objectContaining({ elementId: shape.id })
+                : null,
+            endBinding:
+              endpoint === "end"
+                ? expect.objectContaining({ elementId: shape.id })
+                : null,
+          }),
+          expect.objectContaining({
+            id: shape.id,
+            boundElements: [{ type: "line", id: line.id }],
+          }),
+        ]),
+      );
+    },
+  );
+
+  it("should restore line bindings to two different shapes", () => {
+    const startShape = API.createElement({
+      type: "rectangle",
+      id: "start-shape",
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const endShape = API.createElement({
+      type: "ellipse",
+      id: "end-shape",
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const line = {
+      ...API.createElement({ type: "line", id: "line" }),
+      startBinding: createBinding(startShape.id),
+      endBinding: createBinding(endShape.id),
+    };
+
+    const restoredElements = restore.restoreElements(
+      [startShape, line, endShape],
+      null,
+      { repairBindings: true },
+    );
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: line.id,
+          startBinding: expect.objectContaining({
+            elementId: startShape.id,
+          }),
+          endBinding: expect.objectContaining({
+            elementId: endShape.id,
+          }),
+        }),
+        expect.objectContaining({
+          id: startShape.id,
+          boundElements: [{ type: "line", id: line.id }],
+        }),
+        expect.objectContaining({
+          id: endShape.id,
+          boundElements: [{ type: "line", id: line.id }],
+        }),
+      ]),
+    );
+  });
+
+  it("should clear polygon line bindings and remove reciprocal relationships", () => {
+    const shape = API.createElement({
+      type: "rectangle",
+      id: "shape",
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const line = {
+      ...API.createElement({
+        type: "line",
+        id: "line",
+        polygon: true,
+        points: [
+          pointFrom(0, 0),
+          pointFrom(100, 0),
+          pointFrom(100, 100),
+          pointFrom(0, 0),
+        ],
+      }),
+      polygon: true,
+      startBinding: createBinding(shape.id),
+      endBinding: createBinding(shape.id),
+    };
+
+    const restoredElements = restore.restoreElements([shape, line], null, {
+      repairBindings: true,
+    });
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: line.id,
+          polygon: true,
+          startBinding: null,
+          endBinding: null,
+        }),
+        expect.objectContaining({
+          id: shape.id,
+          boundElements: [],
+        }),
+      ]),
+    );
+  });
+
+  it("should remove stale reciprocal line relationships", () => {
+    const shape = API.createElement({
+      type: "rectangle",
+      id: "shape",
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const line = API.createElement({ type: "line", id: "line" });
+
+    const restoredElements = restore.restoreElements([shape, line], null, {
+      repairBindings: true,
+    });
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: line.id,
+          startBinding: null,
+          endBinding: null,
+        }),
+        expect.objectContaining({
+          id: shape.id,
+          boundElements: [],
+        }),
+      ]),
+    );
+  });
+
+  it("should preserve valid arrow bindings and reciprocal relationships", () => {
+    const shape = API.createElement({
+      type: "rectangle",
+      id: "shape",
+      boundElements: [{ type: "arrow", id: "arrow" }],
+    });
+    const arrow = API.createElement({
+      type: "arrow",
+      id: "arrow",
+      startBinding: createBinding(shape.id),
+    });
+
+    const restoredElements = restore.restoreElements([shape, arrow], null, {
+      repairBindings: true,
+    });
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: arrow.id,
+          startBinding: expect.objectContaining({
+            elementId: shape.id,
+            mode: "inside",
+          }),
+        }),
+        expect.objectContaining({
+          id: shape.id,
+          boundElements: [{ type: "arrow", id: arrow.id }],
+        }),
+      ]),
+    );
+  });
+
+  it("should normalize an arrow relationship incorrectly typed as line", () => {
+    const shape = API.createElement({
+      type: "rectangle",
+      id: "shape",
+      boundElements: [{ type: "line", id: "arrow" }],
+    });
+    const arrow = API.createElement({
+      type: "arrow",
+      id: "arrow",
+      startBinding: createBinding(shape.id),
+    });
+
+    const restoredElements = restore.restoreElements([shape, arrow], null, {
+      repairBindings: true,
+    });
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: arrow.id,
+          startBinding: expect.objectContaining({ elementId: shape.id }),
+        }),
+        expect.objectContaining({
+          id: shape.id,
+          boundElements: [{ type: "arrow", id: arrow.id }],
+        }),
+      ]),
+    );
+  });
+
+  it("should normalize a line relationship incorrectly typed as arrow", () => {
+    const shape = API.createElement({
+      type: "rectangle",
+      id: "shape",
+      boundElements: [{ type: "arrow", id: "line" }],
+    });
+    const line = {
+      ...API.createElement({ type: "line", id: "line" }),
+      startBinding: createBinding(shape.id),
+    };
+
+    const restoredElements = restore.restoreElements([shape, line], null, {
+      repairBindings: true,
+    });
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: line.id,
+          startBinding: expect.objectContaining({ elementId: shape.id }),
+        }),
+        expect.objectContaining({
+          id: shape.id,
+          boundElements: [{ type: "line", id: line.id }],
+        }),
+      ]),
+    );
+  });
+
+  it("should clear line bindings to deleted or unsupported targets", () => {
+    const deletedShape = API.createElement({
+      type: "rectangle",
+      id: "deleted-shape",
+      isDeleted: true,
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const unsupportedTarget = API.createElement({
+      type: "freedraw",
+      id: "unsupported",
+      boundElements: [{ type: "line", id: "line" }],
+    });
+    const line = {
+      ...API.createElement({ type: "line", id: "line" }),
+      startBinding: createBinding(deletedShape.id),
+      endBinding: createBinding(unsupportedTarget.id),
+    };
+
+    const restoredElements = restore.restoreElements(
+      [deletedShape, unsupportedTarget, line],
+      null,
+      { repairBindings: true },
+    );
+
+    expect(restoredElements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: line.id,
+          startBinding: null,
+          endBinding: null,
+        }),
+        expect.objectContaining({
+          id: deletedShape.id,
+          boundElements: [],
+        }),
+        expect.objectContaining({
+          id: unsupportedTarget.id,
+          boundElements: [],
+        }),
+      ]),
+    );
+  });
   it("should strip arrow binding if repair throws", () => {
     const container = API.createElement({
       type: "rectangle",
