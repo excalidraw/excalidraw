@@ -237,11 +237,18 @@ const stepBetween = (before: ExcalidrawElement, after: ExcalidrawElement) => {
     if (from.length !== to.length) {
       return null;
     }
-    // points that didn't move stay out of it: most lines only move
-    if (to.some(([x, y], i) => x !== from[i][0] || y !== from[i][1])) {
-      if (OWN + to.length * 2 > MAX_RESHAPING_VALUES) {
-        return null;
-      }
+    // Rotation and resizing also rebuild the stroke on every frame, even
+    // when the points themselves didn't change. Translation uses the cache.
+    const changed =
+      to !== from &&
+      to.some(([x, y], i) => x !== from[i][0] || y !== from[i][1]);
+    if (
+      OWN + to.length * 2 > MAX_RESHAPING_VALUES &&
+      (changed || !isMoveOnly(deltas))
+    ) {
+      return null;
+    }
+    if (changed) {
       for (let i = 0; i < to.length; i++) {
         deltas.push(to[i][0] - from[i][0], to[i][1] - from[i][1]);
       }
@@ -303,6 +310,8 @@ export class RemoteMoves {
       movedAt: number;
       /** the element as of its newest step: what it glides to */
       target: ExcalidrawElement;
+      /** Local edits can change the target itself in place. */
+      version: number;
       /**
        * what was drawn in its place for a frame: every canvas that draws
        * the frame gets the same one
@@ -328,6 +337,15 @@ export class RemoteMoves {
     type Step = { element: ExcalidrawElement; deltas: number[] };
     const moved = new Map<ExcalidrawElement["id"], Step>();
     const reshaped: Step[] = [];
+    // A local edit may have happened between updates without a frame.
+    for (const [id, entry] of this.entries) {
+      if (
+        prev.get(id) !== entry.target ||
+        entry.target.version !== entry.version
+      ) {
+        this.entries.delete(id);
+      }
+    }
     for (const element of next) {
       const before = prev.get(element.id);
       if (!before || before === element) {
@@ -387,6 +405,7 @@ export class RemoteMoves {
           pace: new UpdatePace(),
           movedAt: now,
           target: element,
+          version: element.version,
           shown: null,
         };
         this.entries.set(element.id, entry);
@@ -395,6 +414,7 @@ export class RemoteMoves {
       entry.glide.follow(deltas, now, duration);
       entry.movedAt = now;
       entry.target = element;
+      entry.version = element.version;
       entry.shown = null;
       durations.set(element.id, duration);
     }
@@ -406,6 +426,7 @@ export class RemoteMoves {
     const entry = this.entries.get(element.id);
     if (entry) {
       entry.target = element;
+      entry.version = element.version;
       entry.shown = null;
     }
   }
@@ -424,6 +445,10 @@ export class RemoteMoves {
     let reshaped: Map<ExcalidrawElement["id"], ExcalidrawElement> | null = null;
     for (const [id, entry] of this.entries) {
       const { glide, target } = entry;
+      if (target.version !== entry.version) {
+        this.entries.delete(id);
+        continue;
+      }
       if (!glide.isMoving(now) && now - entry.movedAt > MAX_PACED_UPDATE_GAP) {
         // the move is over, and so is what was known of its pace
         this.entries.delete(id);

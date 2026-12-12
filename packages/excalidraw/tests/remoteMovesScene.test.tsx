@@ -203,6 +203,56 @@ describe("updateScene with animateMoves", () => {
     ).toBe(0);
   });
 
+  it("never draws a previous target over a non-animated scene replacement", async () => {
+    const { element } = await setup();
+    const before = h.app.ownerWindow.performance.now();
+    act(() =>
+      h.app.api.updateScene({
+        elements: [moved(element, 40)],
+        animateMoves: true,
+      }),
+    );
+    act(() => h.app.api.updateScene({ elements: [{ ...element, x: 200 }] }));
+    const map = h.app.scene.getNonDeletedElementsMap();
+    expect(h.elements[0].x).toBe(200);
+    expect(h.app.remoteMoves.show(before, map).offsets.size).toBe(0);
+    expect(h.app.remoteMoves.isMoving(before)).toBe(false);
+  });
+
+  it("draws an element gliding out of view until it leaves the viewport", async () => {
+    mockBoundingClientRect();
+    const { element } = await setup();
+    const { ownerDocument, ownerWindow } = h.app;
+    let frame = ownerWindow.performance.now();
+    Object.defineProperty(ownerDocument, "timeline", {
+      configurable: true,
+      get: () => ({ currentTime: frame }),
+    });
+    try {
+      const renderElement = vi.spyOn(Element, "renderElement");
+      const drawn = () =>
+        renderElement.mock.calls.some(([drawn]) => drawn.id === element.id);
+      act(() =>
+        h.app.api.updateScene({
+          elements: [moved(element, 10000)],
+          captureUpdate: CaptureUpdateAction.NEVER,
+          animateMoves: true,
+        }),
+      );
+      expect(h.app.visibleElements).toEqual([]);
+      renderElement.mockClear();
+      await waitFor(() => expect(drawn()).toBe(true));
+      const renderScene = vi.spyOn(StaticScene, "renderStaticScene");
+      frame += 1000;
+      renderElement.mockClear();
+      await waitFor(() => expect(renderScene).toHaveBeenCalled());
+      expect(drawn()).toBe(false);
+    } finally {
+      delete (ownerDocument as { timeline?: unknown }).timeline;
+      restoreOriginalGetBoundingClientRect();
+    }
+  });
+
   it("stops an active glide on scene reset", async () => {
     const { element } = await setup();
     const before = h.app.ownerWindow.performance.now();

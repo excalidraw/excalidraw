@@ -1066,6 +1066,36 @@ describe("collaboration message formats", () => {
   });
 
   describe("receiving the second format", () => {
+    it("keeps the first drag step after rest aligned with the element in its frame", async () => {
+      await joinRoom();
+      const element = { ...rectangle("theirs"), x: 0, y: 0 };
+      const clock = vi
+        .spyOn(h.app.ownerWindow.performance, "now")
+        .mockReturnValue(1000);
+      const cursorAt = (time: number) =>
+        h.app.remoteCursors.frame(time).cursors.get(OTHER)!.x;
+      await receive(pointerUpdate(0, { theirs: true }), sceneUpdate([element]));
+      await act(() => window.collab.whenReceivedIsRead());
+      clock.mockReturnValue(1100);
+      await settle();
+      expect(cursorAt(1100)).toBe(0);
+
+      clock.mockReturnValue(1200);
+      const moved = newElementWith(element, { x: 200 });
+      const pointer = pointerUpdate(200);
+      pointer.payload.button = "down";
+      await receive(pointer, sceneUpdate([moved]));
+      await act(() => window.collab.whenReceivedIsRead());
+      const map = h.app.scene.getNonDeletedElementsMap();
+      expect(map.get(element.id)?.x).toBe(200);
+      for (const time of [1200, 1216, 1300]) {
+        const offset = h.app.remoteMoves
+          .show(time, map)
+          .offsets.get(element.id);
+        expect(cursorAt(time)).toBeCloseTo(200 + (offset?.x ?? 0));
+      }
+    });
+
     it("tells the editor a pointer update went with the scene update of its frame", async () => {
       await joinRoom();
       const update = vi.spyOn(

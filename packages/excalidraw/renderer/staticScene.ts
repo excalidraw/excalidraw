@@ -339,6 +339,7 @@ const _renderStaticScene = ({
   elementsMap: givenElementsMap,
   allElementsMap: givenAllElementsMap,
   visibleElements: givenVisibleElements,
+  renderer,
   scale,
   appState: unsnappedAppState,
   renderConfig: givenRenderConfig,
@@ -372,12 +373,37 @@ const _renderStaticScene = ({
   const allElementsMap = reshaped
     ? withShownElements(givenAllElementsMap, reshaped)
     : givenAllElementsMap;
-  const visibleElements = reshaped
-    ? givenVisibleElements.map(
-        (element) =>
-          (reshaped.get(element.id) as typeof element | undefined) ?? element,
-      )
-    : givenVisibleElements;
+  // The destination may be off screen while the element is still in view.
+  // Recheck only the gliding elements, in their current shape and position,
+  // keeping scene order and the host's own render offsets.
+  let visibleElements = givenVisibleElements;
+  if (renderer && glides && (glides.offsets.size || reshaped)) {
+    const offsets = new Map<string, { x: number; y: number }>();
+    for (const changed of [glides.offsets, glides.elements]) {
+      for (const id of changed.keys()) {
+        offsets.set(
+          id,
+          renderConfig.elementRenderOverrides?.get(id)?.offset ?? {
+            x: 0,
+            y: 0,
+          },
+        );
+      }
+    }
+    visibleElements = renderer.getVisibleElementsWithRenderOffsets(
+      givenVisibleElements,
+      givenElementsMap,
+      unsnappedAppState,
+      offsets,
+      elementsMap,
+    );
+  }
+  if (reshaped) {
+    visibleElements = visibleElements.map(
+      (element) =>
+        (reshaped.get(element.id) as typeof element | undefined) ?? element,
+    );
+  }
 
   const { renderGrid = true, isExporting } = renderConfig;
   // export draws vectors, not cached bitmaps — nothing to keep on the grid

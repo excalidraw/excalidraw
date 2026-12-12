@@ -2571,6 +2571,7 @@ class App extends React.Component<AppProps, AppState> {
                             scale={this.ownerWindow.devicePixelRatio}
                             appState={this.state}
                             remoteMoves={this.remoteMoves}
+                            renderer={this.renderer}
                             renderConfig={{
                               imageCache: this.imageCache,
                               isExporting: false,
@@ -4998,15 +4999,17 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (elements) {
-        const glides = sceneData.animateMoves
-          ? this.remoteMoves.update(
-              this.scene.getElementsMapIncludingDeleted(),
-              elements,
-              this.ownerWindow.performance.now(),
-            )
-          : null;
-        if (glides) {
-          this.glideHeldCursors(glides, elements);
+        if (sceneData.animateMoves) {
+          const glides = this.remoteMoves.update(
+            this.scene.getElementsMapIncludingDeleted(),
+            elements,
+            this.ownerWindow.performance.now(),
+          );
+          if (glides) {
+            this.glideHeldCursors(glides, elements);
+          }
+        } else {
+          this.remoteMoves.reset();
         }
         this.scene.replaceAllElements(elements);
       }

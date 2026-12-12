@@ -15,6 +15,7 @@ import { AnimationController } from "../../renderer/animation";
 import { renderStaticScene } from "../../renderer/staticScene";
 
 import type { RemoteMoves } from "../../remoteMoves";
+import type { Renderer } from "../../scene/Renderer";
 import type {
   RenderableElementsMap,
   StaticCanvasRenderConfig,
@@ -34,6 +35,7 @@ type StaticCanvasProps = {
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
   remoteMoves: RemoteMoves;
+  renderer: Renderer;
 };
 
 /**
@@ -123,6 +125,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       elementsMap: props.elementsMap,
       allElementsMap: props.allElementsMap,
       visibleElements: props.visibleElements,
+      renderer: props.renderer,
       appState: props.appState,
       renderConfig: props.renderConfig,
     };

@@ -1,6 +1,9 @@
 import { arrayToMap } from "@excalidraw/common";
 import {
+  LinearElementEditor,
+  mutateElement,
   newElement,
+  newFreeDrawElement,
   newLinearElement,
   newTextElement,
 } from "@excalidraw/element";
@@ -13,6 +16,7 @@ import { COLLAB_UPDATE_INTERVAL } from "../pointerBatcher";
 import {
   MAX_GLIDING_ELEMENTS,
   MAX_RESHAPING_ELEMENTS,
+  MAX_RESHAPING_VALUES,
   glideDuration,
 } from "../remoteAnimation";
 import {
@@ -219,6 +223,21 @@ describe("RemoteMoves", () => {
     expect(moves.show(1010, arrayToMap([since])).offsets.size).toBe(0);
     // and one that is not drawn
     expect(moves.show(1010, new Map()).offsets.size).toBe(0);
+  });
+
+  it("drops the offset when the target is edited in place, even before the next frame", () => {
+    const moves = new RemoteMoves();
+    const before = rectangle("a");
+    const after = moved(before, 30);
+    const drawn = arrayToMap([after]);
+    moves.update(arrayToMap([before]), [after], 1000);
+    mutateElement(after, drawn, { x: 200 });
+
+    expect(moves.show(1010, drawn).offsets.size).toBe(0);
+    expect(moves.isMoving(1010)).toBe(false);
+    const next = moved(after, 10);
+    moves.update(drawn, [next], 1020);
+    expect(moves.show(1020, arrayToMap([next])).offsets.get("a")?.x).toBe(-10);
   });
 
   it("keeps a move in steps going at the pace they arrive at", () => {
@@ -490,6 +509,61 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
     } as Partial<ExcalidrawElement>);
     expect(moves.update(arrayToMap([after]), [retyped], 1010)).toBe(null);
     expect(moves.show(1011, arrayToMap([retyped])).elements.size).toBe(0);
+  });
+
+  it("keeps an arrow label's drawn positions separate from its scene position", () => {
+    const moves = new RemoteMoves();
+    const arrow = newLinearElement({
+      type: "arrow",
+      x: 0,
+      y: 0,
+      width: 100,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+    });
+    const label = {
+      ...newTextElement({ text: "label", x: 0, y: 0 }),
+      containerId: arrow.id,
+    };
+    const after = moved(arrow, 0, 0, {
+      width: 200,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+    });
+    const duration = moves
+      .update(arrayToMap([arrow]), [after], 1000)!
+      .get(arrow.id)!;
+    const scene = arrayToMap<ExcalidrawElement>([after, label]);
+    const center = (element: typeof arrow) =>
+      LinearElementEditor.getBoundTextElementPosition(element, label, scene).x +
+      label.width / 2;
+    const shown = (time: number) =>
+      moves.show(time, scene).elements.get(arrow.id) as typeof arrow;
+    expect(center(shown(1000))).toBeCloseTo(50);
+    expect(center(after)).toBeCloseTo(100);
+    expect(center(shown(1000 + duration / 2))).toBeCloseTo(75);
+    expect(center(after)).toBeCloseTo(100);
+  });
+
+  it("caps rotations and resizes of long freehand strokes but still translates them", () => {
+    const moves = new RemoteMoves();
+    const stroke = newFreeDrawElement({
+      type: "freedraw",
+      x: 0,
+      y: 0,
+      simulatePressure: true,
+      points: Array.from({ length: MAX_RESHAPING_VALUES / 2 }, (_, i) =>
+        pointFrom<LocalPoint>(i, i % 2),
+      ),
+    });
+    const prev = arrayToMap([stroke]);
+    expect(
+      moves.update(prev, [moved(stroke, 0, 0, { angle: 1 as Radians })], 1000),
+    ).toBeNull();
+    expect(
+      moves.update(prev, [moved(stroke, 0, 0, { width: 20 })], 1010),
+    ).toBeNull();
+    expect(moves.update(prev, [moved(stroke, 30)], 1020)?.has(stroke.id)).toBe(
+      true,
+    );
   });
 
   it("moves the points of a line", () => {

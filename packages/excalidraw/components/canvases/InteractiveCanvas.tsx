@@ -83,6 +83,7 @@ const startRenderLoop = (
   animationKey: symbol,
   rendererParams: React.RefObject<InteractiveSceneRenderConfig | null>,
   ownerWindow: AppClassProperties["ownerWindow"],
+  deferFirstFrame = false,
 ) => {
   if (!rendererParams.current || AnimationController.running(animationKey)) {
     return;
@@ -90,6 +91,12 @@ const startRenderLoop = (
   AnimationController.start<InteractiveSceneRenderAnimationState>(
     animationKey,
     ({ deltaTime, state }) => {
+      // start() calls back synchronously. A pointer and the change it made
+      // arrive in one task: don't advance playback between the two, before
+      // we know how long the element (and its cursor) should glide.
+      if (!state && deferFirstFrame) {
+        return { bindingHighlight: undefined };
+      }
       const nextAnimationState = renderInteractiveScene({
         ...rendererParams.current!,
         deltaTime,
@@ -131,19 +138,17 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
     };
   }, [animationKey]);
 
-  // remote cursors move without re-rendering React, so (re)start the render
-  // loop whenever a collaborator's pointer moves
+  // Remote cursors and outlines move without re-rendering React.
   const { app } = props;
   useEffect(() => {
-    return app.remoteCursors.subscribe(() => {
-      startRenderLoop(animationKey, rendererParams, app.ownerWindow);
-    });
-  }, [app, animationKey]);
-  // so do the outlines of elements that glide
-  useEffect(() => {
-    return app.remoteMoves.subscribe(() => {
-      startRenderLoop(animationKey, rendererParams, app.ownerWindow);
-    });
+    const onMovement = () =>
+      startRenderLoop(animationKey, rendererParams, app.ownerWindow, true);
+    const unsubscribeCursors = app.remoteCursors.subscribe(onMovement);
+    const unsubscribeMoves = app.remoteMoves.subscribe(onMovement);
+    return () => {
+      unsubscribeCursors();
+      unsubscribeMoves();
+    };
   }, [app, animationKey]);
 
   useEffect(() => {
