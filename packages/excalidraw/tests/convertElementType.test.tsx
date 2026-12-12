@@ -1,5 +1,8 @@
 import { KEYS, ROUNDNESS } from "@excalidraw/common";
 
+import { isElbowArrow } from "@excalidraw/element";
+import type { ExcalidrawArrowElement, FixedPointBinding } from "@excalidraw/element/types";
+
 import {
   convertElementTypePopupAtom,
   convertElementTypes,
@@ -10,6 +13,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { act, render } from "./test-utils";
+import { pointFrom } from "@excalidraw/math";
 
 const { h } = window;
 
@@ -68,4 +72,71 @@ describe("convert element type", () => {
       expect(h.elements.length).toBe(1);
     },
   );
+
+  it("cycles bound arrow between sharp, curved, and elbow via Tab without converting to line", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 100,
+      y: 50,
+      points: [
+        pointFrom(0, 0),
+        pointFrom(100, 0)
+      ],
+      roundness: null,
+      elbowed: false,
+      startBinding: {
+        elementId: rectangle.id,
+        mode: "orbit",
+        fixedPoint: [1, 0.5],
+      } as FixedPointBinding,
+      endBinding: null,
+    });
+
+    API.updateElement(rectangle, {
+      boundElements: [{ id: arrow.id, type: "arrow" }],
+    });
+
+    API.setElements([rectangle, arrow]);
+    API.setSelectedElements([arrow]);
+
+    act(() => {
+      editorJotaiStore.set(convertElementTypePopupAtom, { type: "panel" });
+    });
+
+    // shapArrow -> curvedArrow
+    act(() => {
+      convertElementTypes(h.app, { conversionType: "linear" });
+    });
+    let updatedArrow = h.elements[1] as ExcalidrawArrowElement;
+    expect(updatedArrow.type).toBe("arrow");
+    expect(updatedArrow.roundness).not.toBeNull();
+    expect(updatedArrow.startBinding?.elementId).toBe(rectangle.id);
+
+    // curvedArrow -> elbowArrow
+    act(() => {
+      convertElementTypes(h.app, { conversionType: "linear" });
+    });
+    updatedArrow = h.elements[1] as ExcalidrawArrowElement;
+    expect(updatedArrow.type).toBe("arrow");
+    expect(isElbowArrow(updatedArrow)).toBe(true);
+    expect(updatedArrow.startBinding?.elementId).toBe(rectangle.id);
+
+    // elbowArrow -> sharpArrow
+    act(() => {
+      convertElementTypes(h.app, { conversionType: "linear" });
+    });
+    updatedArrow = h.elements[1] as ExcalidrawArrowElement;
+    expect(updatedArrow.type).toBe("arrow");
+    expect(isElbowArrow(updatedArrow)).toBe(false);
+    expect(updatedArrow.roundness).toBeNull();
+    expect(updatedArrow.startBinding?.elementId).toBe(rectangle.id);
+  });
 });

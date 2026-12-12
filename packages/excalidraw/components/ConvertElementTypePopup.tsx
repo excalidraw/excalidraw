@@ -2,8 +2,11 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   bumpVersion,
+  calculateFixedPointForElbowArrowBinding,
   getLinearElementSubType,
+  isNonDeletedElement,
   mutateElement,
+  updateBoundElements,
   updateElbowArrowPoints,
 } from "@excalidraw/element";
 
@@ -65,7 +68,10 @@ import type {
   ConvertibleGenericTypes,
   ConvertibleLinearTypes,
   ConvertibleTypes,
+  ExcalidrawArrowElement,
+  ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
+  ExcalidrawElbowArrowElement,
   ExcalidrawElement,
   ExcalidrawEllipseElement,
   ExcalidrawLinearElement,
@@ -73,6 +79,7 @@ import type {
   ExcalidrawSelectionElement,
   ExcalidrawTextContainer,
   ExcalidrawTextElementWithContainer,
+  FixedPointBinding,
   FixedSegment,
   NonDeleted,
   NonDeletedExcalidrawElement,
@@ -117,6 +124,12 @@ const GENERIC_TYPES = ["rectangle", "diamond", "ellipse"] as const;
 // indicates order of switching
 const LINEAR_TYPES = [
   "line",
+  "sharpArrow",
+  "curvedArrow",
+  "elbowArrow",
+] as const;
+
+const BOUND_ARROW_TYPES = [
   "sharpArrow",
   "curvedArrow",
   "elbowArrow",
@@ -210,7 +223,9 @@ const Panel = ({
   }, [conversionType, elements]);
   const linearElements = useMemo(() => {
     return conversionType === "linear"
-      ? filterLinearConvertibleElements(elements)
+      ? hasBoundArrows(elements)
+        ? filterArrowConvertibleElements(elements)
+        : filterLinearConvertibleElements(elements)
       : [];
   }, [conversionType, elements]);
 
@@ -301,12 +316,18 @@ const Panel = ({
 
   const SHAPES: [string, ReactNode][] =
     conversionType === "linear"
-      ? [
-          ["line", LineIcon],
-          ["sharpArrow", sharpArrowIcon],
-          ["curvedArrow", roundArrowIcon],
-          ["elbowArrow", elbowArrowIcon],
-        ]
+      ? hasBoundArrows(linearElements) 
+        ? [
+            ["sharpArrow", sharpArrowIcon],
+            ["curvedArrow", roundArrowIcon],
+            ["elbowArrow", elbowArrowIcon],
+          ]
+        : [
+            ["line", LineIcon],
+            ["sharpArrow", sharpArrowIcon],
+            ["curvedArrow", roundArrowIcon],
+            ["elbowArrow", elbowArrowIcon],
+          ]
       : conversionType === "generic"
       ? [
           ["rectangle", RectangleIcon],
@@ -527,8 +548,11 @@ export const convertElementTypes = (
   }
 
   if (conversionType === "linear") {
-    const convertibleLinearElements =
-      filterLinearConvertibleElements(selectedElements);
+    const hasBoundArrow = hasBoundArrows(selectedElements) 
+
+    const convertibleLinearElements = hasBoundArrow 
+      ? filterArrowConvertibleElements(selectedElements)
+      : filterLinearConvertibleElements(selectedElements)
 
     if (!nextType) {
       const commonSubType = reduceToCommonValue(
@@ -536,11 +560,16 @@ export const convertElementTypes = (
         getLinearElementSubType,
       );
 
-      const index = commonSubType ? LINEAR_TYPES.indexOf(commonSubType) : -1;
-      nextType =
-        LINEAR_TYPES[
-          (index + LINEAR_TYPES.length + advancement) % LINEAR_TYPES.length
-        ];
+      if(hasBoundArrow && commonSubType != "line"){
+        const index = commonSubType ? BOUND_ARROW_TYPES.indexOf(commonSubType) : -1;
+        nextType = BOUND_ARROW_TYPES[
+          (index + BOUND_ARROW_TYPES.length + advancement) % BOUND_ARROW_TYPES.length]
+      }
+      else{
+        const index = commonSubType ? LINEAR_TYPES.indexOf(commonSubType) : -1;
+        nextType = LINEAR_TYPES[
+          (index + LINEAR_TYPES.length + advancement) % LINEAR_TYPES.length]
+      } 
     }
 
     if (isConvertibleLinearType(nextType)) {
@@ -576,32 +605,86 @@ export const convertElementTypes = (
       // post normalization
       for (const element of convertedElements) {
         if (isLinearElement(element)) {
-          if (isElbowArrow(element)) {
-            const nextPoints = convertLineToElbow(element);
-            if (nextPoints.length < 2) {
-              // skip if not enough points to form valid segments
-              continue;
-            }
-            const fixedSegments: FixedSegment[] = [];
-            for (let i = 1; i < nextPoints.length - 2; i++) {
-              fixedSegments.push({
-                start: nextPoints[i],
-                end: nextPoints[i + 1],
-                index: i + 1,
+          if (isElbowArrow(element)) {  
+
+            if(isArrowBoundToElement(element)){
+              const elementsMap = app.scene.getNonDeletedElementsMap()
+
+              const startElement = element.startBinding ? elementsMap.get(element.startBinding.elementId) as ExcalidrawBindableElement : undefined
+              const endElement = element.endBinding ? elementsMap.get(element.endBinding.elementId) as ExcalidrawBindableElement : undefined
+
+              const toElbowBinding = (
+                        arrow: ExcalidrawElbowArrowElement,
+                        binding: FixedPointBinding | null,
+                        bindable: ExcalidrawBindableElement | null | undefined,
+                        startOrEnd: "start" | "end",
+                      ): FixedPointBinding | null =>
+                      bindable && binding
+                          ? binding.mode === "inside"
+                            ? binding
+                            : isNonDeletedElement(arrow) ?
+                                {
+                                  ...binding,
+                                  ...calculateFixedPointForElbowArrowBinding(
+                                    arrow,
+                                    bindable,
+                                    startOrEnd,
+                                    elementsMap,
+                                    app.state.zoom,
+                                    app.state.isBindingEnabled,
+                                  ),
+                                }
+                            : null
+                          : null;
+                
+                const nextStartBinding = toElbowBinding(element, element.startBinding, startElement, "start");
+                const nextEndBinding = toElbowBinding(element, element.endBinding, endElement, "end");
+
+                const updates = updateElbowArrowPoints(
+                  element,
+                  elementsMap,
+                  {
+                    points: element.points,
+                    fixedSegments: null,
+                    startBinding: nextStartBinding,
+                    endBinding: nextEndBinding,
+                  }
+                );
+
+                mutateElement(element, app.scene.getNonDeletedElementsMap(), {
+                  ...updates,
+                  startBinding: nextStartBinding,
+                  endBinding: nextEndBinding,
               });
             }
-            const updates = updateElbowArrowPoints(
-              element,
-              app.scene.getNonDeletedElementsMap(),
-              {
-                points: nextPoints,
-                fixedSegments,
-              },
-            );
-            mutateElement(element, app.scene.getNonDeletedElementsMap(), {
-              ...updates,
-              endArrowhead: "arrow",
-            });
+            
+            else{
+              const nextPoints = convertLineToElbow(element);
+
+              if (nextPoints.length < 2) {
+                // skip if not enough points to form valid segments
+                continue;
+              }
+              const fixedSegments: FixedSegment[] = [];
+              for (let i = 1; i < nextPoints.length - 2; i++) {
+                fixedSegments.push({
+                  start: nextPoints[i],
+                  end: nextPoints[i + 1],
+                  index: i + 1,
+                });
+              }
+              const updates = updateElbowArrowPoints(
+                element,
+                app.scene.getNonDeletedElementsMap(),
+                {
+                  points: nextPoints,
+                  fixedSegments,
+                },
+              );
+              mutateElement(element, app.scene.getNonDeletedElementsMap(), {
+                ...updates,
+              });
+            }
           } else {
             // if we're converting to non-elbow linear element, check if
             // we've already cached one of these linear elements so we can
@@ -620,6 +703,20 @@ export const convertElementTypes = (
               app.scene.mutateElement(element, {
                 points,
               });
+            }
+            else if(isArrowElement(element) 
+              && isArrowBoundToElement(element) 
+              && element.points.length > 2){
+
+              app.scene.mutateElement(element, {
+                points: [element.points[0], 
+                        element.points[element.points.length-1]]
+              })
+
+              if(isNonDeletedElement(element)){
+                updateBoundElements(element, app.scene)
+              }
+
             }
           }
         }
@@ -661,7 +758,7 @@ export const getConversionTypeFromElements = (
       // generic type conversion have preference
       return "generic";
     }
-    if (isEligibleLinearElement(element)) {
+    if (isConvertibleLinearType(element.type)) {
       canBeLinear = true;
     }
   }
@@ -673,13 +770,10 @@ export const getConversionTypeFromElements = (
   return null;
 };
 
-const isEligibleLinearElement = (element: ExcalidrawElement) => {
-  return (
-    isLinearElement(element) &&
-    (!isArrowElement(element) ||
-      (!isArrowBoundToElement(element) && !hasBoundTextElement(element)))
-  );
-};
+// const isEligibleLinearElement = (element: ExcalidrawElement) => {
+//   return (
+//     isLinearElement(element));
+// };
 
 const toCacheKey = (
   elementId: ExcalidrawElement["id"],
@@ -708,9 +802,18 @@ const filterLinearConvertibleElements = <T extends ExcalidrawElement>(
   elements: readonly T[],
 ) =>
   elements.filter((element) =>
-    isEligibleLinearElement(element),
+    isConvertibleLinearType(element.type),
   ) as (T extends NonDeletedExcalidrawElement
     ? NonDeleted<ExcalidrawLinearElement>
+    : ExcalidrawLinearElement)[];
+
+const filterArrowConvertibleElements = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+) =>
+  elements.filter((element) =>
+    isConvertibleLinearType(element.type) && isArrowElement(element),
+  ) as (T extends NonDeletedExcalidrawElement
+    ? NonDeleted<ExcalidrawArrowElement>
     : ExcalidrawLinearElement)[];
 
 const THRESHOLD = 20;
@@ -900,6 +1003,8 @@ const convertElementType = <
             roundness: null,
             startArrowhead: app.state.currentItemStartArrowhead,
             endArrowhead: app.state.currentItemEndArrowhead,
+            startBinding: isArrowElement(element) ? element.startBinding : null,
+            endBinding: isArrowElement(element) ? element.endBinding : null,
           }),
         );
       }
@@ -914,6 +1019,8 @@ const convertElementType = <
             },
             startArrowhead: app.state.currentItemStartArrowhead,
             endArrowhead: app.state.currentItemEndArrowhead,
+            startBinding: isArrowElement(element) ? element.startBinding : null,
+            endBinding: isArrowElement(element) ? element.endBinding : null,
           }),
         );
       }
@@ -925,6 +1032,8 @@ const convertElementType = <
             elbowed: true,
             fixedSegments: null,
             roundness: null,
+            startBinding: isArrowElement(element) ? element.startBinding : null,
+            endBinding: isArrowElement(element) ? element.endBinding : null,
           }),
         );
       }
@@ -966,6 +1075,15 @@ const getConvertibleType = (
     return getLinearElementSubType(element);
   }
   return element.type;
+};
+
+const hasBoundArrows = (elements: readonly ExcalidrawElement[]) => {
+  for (const element of elements) {
+    if (isArrowElement(element) && isArrowBoundToElement(element)) {
+      return true;
+    }
+  }
+  return false;
 };
 
 export default ConvertElementTypePopup;
