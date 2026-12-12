@@ -29,6 +29,7 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawLinearElement,
+  ExcalidrawLineElement,
   ExcalidrawTextElementWithContainer,
   FontString,
   NonDeletedExcalidrawElement,
@@ -1085,6 +1086,119 @@ describe("Test Linear Elements", () => {
           ],
         ]
       `);
+    });
+
+    describe("Alt preview point", () => {
+      // the point previewed while Alt is held, before it's committed by a click
+      const altHoverTo = (x: number, y: number) => {
+        Keyboard.withModifierKeys({ alt: true }, () => {
+          Keyboard.keyDown(KEYS.ALT);
+          mouse.moveTo(x, y);
+        });
+      };
+
+      for (const type of ["line", "arrow"] as const) {
+        it(`${type}: should remove the preview point as soon as Alt is released`, () => {
+          createTwoPointerLinearElement(type);
+          const element = h.elements[0] as ExcalidrawLinearElement;
+          enterLineEditingMode(element);
+          mouse.moveTo(100, 100);
+
+          altHoverTo(120, 140);
+          expect(element.points.length).toBe(3);
+          expect(h.state.selectedLinearElement?.lastUncommittedPoint).toBe(
+            element.points[2],
+          );
+
+          // no pointer move after the release
+          Keyboard.keyUp(KEYS.ALT);
+          expect(element.points.length).toBe(2);
+          expect(h.state.selectedLinearElement?.lastUncommittedPoint).toBe(
+            null,
+          );
+          expect(h.state.selectedLinearElement?.hoverPointIndex).toBe(-1);
+          expect(h.state.selectedLinearElement?.isEditing).toBe(true);
+        });
+
+        it(`${type}: should keep the point committed by Alt+click when Alt is released`, () => {
+          createTwoPointerLinearElement(type);
+          const element = h.elements[0] as ExcalidrawLinearElement;
+          enterLineEditingMode(element);
+          mouse.moveTo(100, 100);
+
+          altHoverTo(120, 140);
+          Keyboard.withModifierKeys({ alt: true }, () => {
+            mouse.down();
+            mouse.up();
+          });
+          expect(element.points.length).toBe(3);
+          const committedPoint = element.points[2];
+
+          Keyboard.keyUp(KEYS.ALT);
+          expect(element.points.length).toBe(3);
+          expect(element.points[2]).toEqual(committedPoint);
+
+          mouse.moveTo(130, 150);
+          expect(element.points.length).toBe(3);
+        });
+      }
+
+      it("should not record an undo entry for the preview point", () => {
+        createTwoPointerLinearElement("line");
+        const line = h.elements[0] as ExcalidrawLinearElement;
+        enterLineEditingMode(line);
+        mouse.moveTo(100, 100);
+        const undoStackSize = h.history.undoStack.length;
+
+        altHoverTo(120, 140);
+        Keyboard.keyUp(KEYS.ALT);
+
+        expect(h.history.undoStack.length).toBe(undoStackSize);
+      });
+
+      it("should restore a polygon's shape when Alt is released", () => {
+        const polygon = API.createElement({
+          type: "line",
+          x: p1[0],
+          y: p1[1],
+          roughness: 0,
+          roundness: null,
+          polygon: true,
+          points: [
+            pointFrom(0, 0),
+            pointFrom(40, 0),
+            pointFrom(40, 40),
+            pointFrom(0, 0),
+          ],
+        });
+        API.setElements([polygon]);
+        enterLineEditingMode(polygon);
+        const { x, y, points } = h.elements[0] as ExcalidrawLinearElement;
+        mouse.moveTo(150, 150);
+
+        altHoverTo(160, 170);
+        expect((h.elements[0] as ExcalidrawLinearElement).points.length).toBe(
+          5,
+        );
+
+        Keyboard.keyUp(KEYS.ALT);
+        const after = h.elements[0] as ExcalidrawLineElement;
+        expect(after.polygon).toBe(true);
+        expect([after.x, after.y]).toEqual([x, y]);
+        expect(after.points).toEqual(points);
+      });
+
+      it("should do nothing on Alt release outside the line editor", () => {
+        createTwoPointerLinearElement("line");
+        const line = h.elements[0] as ExcalidrawLinearElement;
+        expect(h.state.selectedLinearElement?.isEditing).toBe(false);
+        const { points } = line;
+
+        altHoverTo(120, 140);
+        Keyboard.keyUp(KEYS.ALT);
+
+        expect(line.points).toBe(points);
+      });
     });
   });
 
