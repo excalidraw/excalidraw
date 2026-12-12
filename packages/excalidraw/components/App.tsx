@@ -457,9 +457,6 @@ const editorLifecycleEventBehavior = {
   "editor:unmount": { cardinality: "once", replay: "last" },
 } as const;
 
-let didTapTwice: boolean = false;
-let tappedTwiceTimer = 0;
-let firstTapPosition: { x: number; y: number } | null = null;
 let isDraggingScrollBar: boolean = false;
 let currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
 
@@ -611,7 +608,7 @@ class App extends React.Component<AppProps, AppState> {
     getContainer: () => this.excalidrawContainerRef.current,
   });
 
-  bindModeHandler: ReturnType<typeof setTimeout> | null = null;
+  bindModeHandler: number | null = null;
 
   hitLinkElement?: NonDeletedExcalidrawElement;
   lastPointerDownEvent: React.PointerEvent<HTMLElement> | null = null;
@@ -1139,10 +1136,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (this.state.bindMode === "orbit") {
-      if (this.bindModeHandler) {
-        clearTimeout(this.bindModeHandler);
-        this.bindModeHandler = null;
-      }
+      this.clearBindModeTimer();
 
       // PERF: It's okay since it's a single trigger from a key handler
       // or single call from pointer move handler because the bindMode check
@@ -1186,16 +1180,33 @@ class App extends React.Component<AppProps, AppState> {
     }
   }
 
-  private resetDelayedBindMode() {
-    if (this.bindModeHandler) {
-      clearTimeout(this.bindModeHandler);
+  private pendingTimeouts = new Set<number>();
+
+  private scheduleTimeout(callback: () => void, delay = 0) {
+    if (this.unmounted) {
+      return;
+    }
+    const timer = this.ownerWindow.setTimeout(() => {
+      this.pendingTimeouts.delete(timer);
+      callback();
+    }, delay);
+    this.pendingTimeouts.add(timer);
+  }
+
+  private clearBindModeTimer() {
+    if (this.bindModeHandler !== null) {
+      this.ownerWindow.clearTimeout(this.bindModeHandler);
       this.bindModeHandler = null;
     }
+  }
+
+  private resetDelayedBindMode() {
+    this.clearBindModeTimer();
 
     if (this.state.bindMode !== "orbit") {
       // We need this iteration to complete binding and change
       // back to orbit mode after that
-      setTimeout(() =>
+      this.scheduleTimeout(() =>
         this.setState({
           bindMode: "orbit",
         }),
@@ -1387,10 +1398,7 @@ class App extends React.Component<AppProps, AppState> {
         hoveredElement.id !== this.previousHoveredBindableElement.id)
     ) {
       // Clear the timeout if we're not hovering a bindable
-      if (this.bindModeHandler) {
-        clearTimeout(this.bindModeHandler);
-        this.bindModeHandler = null;
-      }
+      this.clearBindModeTimer();
 
       // Clear the inside binding mode too
       if (this.state.bindMode === "inside") {
@@ -1408,7 +1416,10 @@ class App extends React.Component<AppProps, AppState> {
       !isAlreadyInsideBindingToSameElement
     ) {
       // We are hovering a bindable element
-      this.bindModeHandler = setTimeout(effector, BIND_MODE_TIMEOUT);
+      this.bindModeHandler = this.ownerWindow.setTimeout(
+        effector,
+        BIND_MODE_TIMEOUT,
+      );
     }
 
     this.previousHoveredBindableElement = hoveredElement;
@@ -1569,7 +1580,7 @@ class App extends React.Component<AppProps, AppState> {
     // 2. If the user double clicks the frame center to activate it
     //    without the delay youtube will immediately open the video
     //    in fullscreen mode
-    setTimeout(() => {
+    this.scheduleTimeout(() => {
       this.setState({
         activeEmbeddable: { element: iframeLikeElement, state: "active" },
         selectedElementIds: { [iframeLikeElement.id]: true },
@@ -3047,7 +3058,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public dismissLinearEditor = () => {
-    setTimeout(() => {
+    this.scheduleTimeout(() => {
       if (this.state.selectedLinearElement?.isEditing) {
         this.setState({
           selectedLinearElement: {
@@ -3255,17 +3266,12 @@ class App extends React.Component<AppProps, AppState> {
     gesture.initialDistance = null;
     gesture.initialScale = null;
 
-    clearTimeout(tappedTwiceTimer);
-    tappedTwiceTimer = 0;
-    App.resetTapTwice();
+    this.resetTapTwice();
     this.contextMenu.resetLongPress();
 
     this.clipboard.clearPlainPaste();
 
-    if (this.bindModeHandler) {
-      clearTimeout(this.bindModeHandler);
-      this.bindModeHandler = null;
-    }
+    this.clearBindModeTimer();
 
     this.flowchart.clear();
 
@@ -3878,6 +3884,15 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
+    for (const timer of this.pendingTimeouts) {
+      this.ownerWindow.clearTimeout(timer);
+    }
+    this.pendingTimeouts.clear();
+    this.onScroll.cancel();
+    this.scheduleImageRefresh.cancel();
+    this.resetShouldCacheIgnoreZoomDebounced.cancel();
+    this.resetTapTwice();
+    this.clearBindModeTimer();
     this.ownerWindow.clearTimeout(this.zenModeTransitionTimer);
     this.unmarkZenModeTransition();
     this.editorLifecycleEvents.emit("editor:unmount");
@@ -4388,7 +4403,7 @@ class App extends React.Component<AppProps, AppState> {
       !this.state.selectedElementIds[this.state.selectedLinearElement.elementId]
     ) {
       // defer so that the scheduleCapture flag isn't reset via current update
-      setTimeout(() => {
+      this.scheduleTimeout(() => {
         // execute only if the condition still holds when the deferred callback
         // executes (it can be scheduled multiple times depending on how
         // many times the component renders)
@@ -4486,10 +4501,16 @@ class App extends React.Component<AppProps, AppState> {
     });
   }, SCROLL_TIMEOUT);
 
-  private static resetTapTwice() {
-    didTapTwice = false;
-    firstTapPosition = null;
-  }
+  private tappedTwiceTimer: number | null = null;
+  private firstTapPosition: { x: number; y: number } | null = null;
+
+  private resetTapTwice = () => {
+    if (this.tappedTwiceTimer !== null) {
+      this.ownerWindow.clearTimeout(this.tappedTwiceTimer);
+      this.tappedTwiceTimer = null;
+    }
+    this.firstTapPosition = null;
+  };
 
   private onTouchStart = (event: TouchEvent) => {
     if (!this.isInteractionEnabled()) {
@@ -4501,18 +4522,15 @@ class App extends React.Component<AppProps, AppState> {
       event.preventDefault();
     }
 
-    if (!didTapTwice) {
-      didTapTwice = true;
-
+    if (this.tappedTwiceTimer === null) {
       if (event.touches.length === 1) {
-        firstTapPosition = {
+        this.firstTapPosition = {
           x: event.touches[0].clientX,
           y: event.touches[0].clientY,
         };
       }
-      clearTimeout(tappedTwiceTimer);
-      tappedTwiceTimer = this.ownerWindow.setTimeout(
-        App.resetTapTwice,
+      this.tappedTwiceTimer = this.ownerWindow.setTimeout(
+        this.resetTapTwice,
         TAP_TWICE_TIMEOUT,
       );
       return;
@@ -4520,11 +4538,11 @@ class App extends React.Component<AppProps, AppState> {
 
     // insert text only if we tapped twice with a single finger at approximately the same position
     // event.touches.length === 1 will also prevent inserting text when user's zooming
-    if (didTapTwice && event.touches.length === 1 && firstTapPosition) {
+    if (event.touches.length === 1 && this.firstTapPosition) {
       const touch = event.touches[0];
       const distance = pointDistance(
         pointFrom(touch.clientX, touch.clientY),
-        pointFrom(firstTapPosition.x, firstTapPosition.y),
+        pointFrom(this.firstTapPosition.x, this.firstTapPosition.y),
       );
 
       // only create text if the second tap is within the threshold of the first tap
@@ -4544,8 +4562,7 @@ class App extends React.Component<AppProps, AppState> {
           shiftKey: false,
         });
       }
-      didTapTwice = false;
-      clearTimeout(tappedTwiceTimer);
+      this.resetTapTwice();
     }
 
     if (event.touches.length === 2) {
