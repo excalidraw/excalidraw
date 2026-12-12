@@ -92,10 +92,15 @@ const handlePositionChange: DragInputCallbackType<"x" | "y"> = ({
       }
 
       if (property === "y") {
+        const nextValueInNatural =
+          nextValue * (crop.naturalHeight / uncroppedHeight);
+
         nextCrop = {
           ...crop,
           y: clamp(
-            nextValue * (crop.naturalHeight / uncroppedHeight),
+            isFlippedByY
+              ? crop.naturalHeight - nextValueInNatural - crop.height
+              : nextValueInNatural,
             0,
             crop.naturalHeight - crop.height,
           ),
