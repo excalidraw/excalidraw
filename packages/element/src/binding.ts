@@ -268,6 +268,7 @@ export const bindOrUnbindBindingElement = (
     // If the strategy dictates a focus point override, then
     // update the arrow points to point to the focus point.
     const updates: PointsPositionUpdates = new Map();
+    const elementsMap = scene.getNonDeletedElementsMap();
 
     if (start.focusPoint) {
       updates.set(0, {
@@ -276,8 +277,8 @@ export const bindOrUnbindBindingElement = (
             arrow,
             "startBinding",
             arrow.startBinding,
-            start.element,
-            scene.getNonDeletedElementsMap(),
+            getBoundElementOf(arrow.startBinding, elementsMap) ?? start.element,
+            elementsMap,
           ) || arrow.points[0],
       });
     }
@@ -289,8 +290,8 @@ export const bindOrUnbindBindingElement = (
             arrow,
             "endBinding",
             arrow.endBinding,
-            end.element,
-            scene.getNonDeletedElementsMap(),
+            getBoundElementOf(arrow.endBinding, elementsMap) ?? end.element,
+            elementsMap,
           ) || arrow.points[arrow.points.length - 1],
       });
     }
@@ -299,6 +300,21 @@ export const bindOrUnbindBindingElement = (
   }
 
   return { start, end };
+};
+
+/**
+ * The element the binding names, which its fixed point is on: binding to a
+ * group as a whole may have named another of its elements than the hovered
+ * one (see `bindBindingElement`)
+ */
+export const getBoundElementOf = (
+  binding: Pick<FixedPointBinding, "elementId"> | null | undefined,
+  elementsMap: ElementsMap,
+): NonDeleted<ExcalidrawBindableElement> | undefined => {
+  const element = binding && elementsMap.get(binding.elementId);
+  return element && !element.isDeleted && isBindableElement(element)
+    ? (element as NonDeleted<ExcalidrawBindableElement>)
+    : undefined;
 };
 
 const bindOrUnbindBindingElementEdge = (

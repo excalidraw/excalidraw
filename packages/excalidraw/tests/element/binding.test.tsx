@@ -14,6 +14,7 @@ import {
   distanceToBindingShape,
   getBindingGap,
   getBindingGroupId,
+  getGlobalFixedPointForBindableElement,
   getBindingShape,
   intersectElementWithLineSegment,
   isPointInBindingShape,
@@ -457,6 +458,48 @@ describe("binding for simple arrows", () => {
 
       expect(arrow.endBinding?.elementId).toBe("sibling");
       expect(arrow.endBinding?.mode).toBe("orbit");
+    });
+
+    it("keeps an arrow snapped next to the group where it was on release", () => {
+      // the sibling behind the grouped element, past it: aimed at the middle
+      // of its way through both, the arrow is bound by the sibling
+      const sibling = h.elements.find((el) => el.id === "sibling")!;
+      h.scene.mutateElement(sibling, {
+        x: 340,
+        y: 200,
+        width: 600,
+        height: 600,
+      });
+
+      UI.clickTool("arrow");
+      mouse.reset();
+      mouse.downAt(100, 200);
+      mouse.moveTo(285, 340);
+      mouse.moveTo(295, 350);
+      const arrow = h.elements.at(-1) as ExcalidrawArrowElement;
+      const endWhileDragged = getEnd(arrow);
+      mouse.up();
+
+      expect(arrow.endBinding?.elementId).toBe("sibling");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      const end = getEnd(arrow);
+      expect(pointDistance(end, endWhileDragged)).toBeCloseTo(0, 0);
+      // on the line from the start to the bind point
+      const start = getEnd(arrow, 0);
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const focus = getGlobalFixedPointForBindableElement(
+        arrow.endBinding!.fixedPoint,
+        elementsMap.get("sibling") as ExcalidrawBindableElement,
+        elementsMap,
+      );
+      const cross =
+        (end[0] - start[0]) * (focus[1] - start[1]) -
+        (end[1] - start[1]) * (focus[0] - start[0]);
+      expect(cross / pointDistance(start, focus)).toBeCloseTo(0, 0);
+      expect(distanceToGroup(end)).toBeCloseTo(
+        getBindingGap(h.elements[0] as ExcalidrawBindableElement),
+        0,
+      );
     });
 
     it("binds an arrow ending on a grouped element inside with Alt held", () => {
