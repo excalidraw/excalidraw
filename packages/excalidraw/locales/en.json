@@ -239,6 +239,22 @@
     "frames": "Frames",
     "texts": "Texts"
   },
+  "todo": {
+    "title": "Tasks",
+    "addTask": "Add a task",
+    "createTask": "Create task",
+    "all": "All",
+    "active": "Active",
+    "completed": "Completed",
+    "remaining": "{{count}} remaining",
+    "emptyTitle": "No tasks yet",
+    "emptyHint": "Add a task above, or start canvas text with [ ].",
+    "noResults": "No tasks in this view.",
+    "delete": "Delete task",
+    "locate": "Show on canvas",
+    "untitled": "Untitled task",
+    "canvasHint": "Canvas text starting with [ ] or [x] appears here."
+  },
   "buttons": {
     "clearReset": "Reset the canvas",
     "exportJSON": "Export to file",
