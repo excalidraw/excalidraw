@@ -5,7 +5,9 @@ import {
   type LocalPoint,
 } from "@excalidraw/math";
 
-import type { NullableGridSize } from "./types";
+import { GRID_STYLE, ISOMETRIC_COLUMN_WIDTH_RATIO } from "./constants";
+
+import type { GridStyle, NullableSnapGrid, SnapGrid } from "./types";
 
 export const getSizeFromPoints = (
   points: readonly (GlobalPoint | LocalPoint)[],
@@ -65,17 +67,67 @@ export const rescalePoints = <Point extends GlobalPoint | LocalPoint>(
   return nextPoints;
 };
 
+/** the grid points snap to with a grid style: isometric, or square */
+export const getSnapGrid = (
+  gridSize: number,
+  gridStyle: GridStyle,
+): SnapGrid => ({
+  size: gridSize,
+  type: gridStyle === GRID_STYLE.isometric ? "isometric" : "square",
+});
+
+/** the square grid of the same size (elbow arrows only snap to that one) */
+export const toSquareSnapGrid = (grid: NullableSnapGrid): NullableSnapGrid =>
+  grid && grid.type !== "square" ? { size: grid.size, type: "square" } : grid;
+
+/**
+ * the horizontal and vertical distances between a grid vertex and the
+ * nearest ones straight right and straight below it
+ */
+export const getSnapGridStep = (grid: SnapGrid) =>
+  grid.type === "isometric"
+    ? // the next vertex to the right is two columns away
+      { x: 2 * grid.size * ISOMETRIC_COLUMN_WIDTH_RATIO, y: grid.size }
+    : { x: grid.size, y: grid.size };
+
+/**
+ * The nearest vertex of the isometric lattice (see
+ * `ISOMETRIC_COLUMN_WIDTH_RATIO`). The lattice is the union of two
+ * rectangular ones, `2w × size` each: the even columns, and the odd ones
+ * shifted by `(w, size / 2)`. The nearest vertex is the nearer of the nearest
+ * vertices of each, which are found by rounding each coordinate.
+ */
+const getIsometricGridPoint = (
+  x: number,
+  y: number,
+  size: number,
+): GlobalPoint => {
+  const column = size * ISOMETRIC_COLUMN_WIDTH_RATIO;
+  const evenX = Math.round(x / (2 * column)) * 2 * column;
+  const evenY = Math.round(y / size) * size;
+  const oddX = (Math.round((x - column) / (2 * column)) * 2 + 1) * column;
+  const oddY = (Math.round(y / size - 0.5) + 0.5) * size;
+  return (x - evenX) ** 2 + (y - evenY) ** 2 <=
+    (x - oddX) ** 2 + (y - oddY) ** 2
+    ? pointFrom<GlobalPoint>(evenX, evenY)
+    : pointFrom<GlobalPoint>(oddX, oddY);
+};
+
 // TODO: Rounding this point causes some shake when free drawing
+/** the nearest grid vertex, or the point itself without a grid */
 export const getGridPoint = (
   x: number,
   y: number,
-  gridSize: NullableGridSize,
+  grid: NullableSnapGrid,
 ): GlobalPoint => {
-  if (gridSize) {
-    return pointFrom<GlobalPoint>(
-      Math.round(x / gridSize) * gridSize,
-      Math.round(y / gridSize) * gridSize,
-    );
+  if (!grid) {
+    return pointFrom<GlobalPoint>(x, y);
   }
-  return pointFrom<GlobalPoint>(x, y);
+  if (grid.type === "isometric") {
+    return getIsometricGridPoint(x, y, grid.size);
+  }
+  return pointFrom<GlobalPoint>(
+    Math.round(x / grid.size) * grid.size,
+    Math.round(y / grid.size) * grid.size,
+  );
 };

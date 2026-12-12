@@ -58,6 +58,17 @@ export type ActionName =
   | "selectAll"
   | "pasteStyles"
   | "gridMode"
+  | "gridSnapMode"
+  | "gridStyleLines"
+  | "gridStyleDots"
+  | "gridStyleRuled"
+  | "gridStyleIsometric"
+  | "increaseGridDarkness"
+  | "decreaseGridDarkness"
+  | "increaseGridSize"
+  | "decreaseGridSize"
+  | "increaseGridStep"
+  | "decreaseGridStep"
   | "zenMode"
   | "objectsSnapMode"
   | "arrowBinding"
@@ -196,6 +207,12 @@ export interface Action<TData = any> {
     app: AppClassProperties,
   ) => boolean;
   checked?: (appState: Readonly<UIAppState>) => boolean;
+  /**
+   * shown but not available: the menus show it disabled, the command palette
+   * leaves it out (unlike `predicate`, which hides it everywhere). The action
+   * itself has to refuse to perform too.
+   */
+  disabled?: (app: AppClassProperties) => boolean;
   trackEvent:
     | false
     | {

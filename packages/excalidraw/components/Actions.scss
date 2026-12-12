@@ -170,6 +170,27 @@
   }
 }
 
+// the grid button: an icon where the zoom level is text, otherwise the same
+// (zoom menu trigger look)
+.excalidraw .zoom-actions .zoom-menu-trigger.grid-menu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lg-button-size);
+  padding: 0;
+
+  svg {
+    width: var(--lg-icon-size);
+    height: var(--lg-icon-size);
+  }
+}
+
+// sharp where it meets the zoom level before it
+.excalidraw .zoom-actions > * + * .zoom-menu-trigger {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
 // when side by side, the zoom level and the minimap toggle are sharp where
 // they meet (same as undo & redo)
 .excalidraw .zoom-actions > :not(:last-child) .zoom-menu-trigger {

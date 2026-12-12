@@ -22,6 +22,9 @@ import {
   DEFAULT_ELEMENT_PROPS,
   DEFAULT_GRID_SIZE,
   DEFAULT_GRID_STEP,
+  DEFAULT_GRID_STYLE,
+  DEFAULT_GRID_DARKNESS,
+  GRID_STYLE,
   randomId,
   getUpdatedTimestamp,
   arrayToMap,
@@ -86,7 +89,7 @@ import { getNormalizedDimensions } from "@excalidraw/element";
 
 import { isInvisiblySmallElement } from "@excalidraw/element";
 
-import type { FontFamily } from "@excalidraw/common";
+import type { FontFamily, GridStyle } from "@excalidraw/common";
 
 import type { LocalPoint, Radians } from "@excalidraw/math";
 
@@ -113,6 +116,7 @@ import type { MarkOptional, Mutable } from "@excalidraw/common/utility-types";
 import { getDefaultAppState } from "../appState";
 
 import {
+  getNormalizedGridDarkness,
   getNormalizedGridSize,
   getNormalizedGridStep,
   getNormalizedZoom,
@@ -1282,6 +1286,9 @@ const restoreColorTopPicksList = (value: unknown): readonly string[] | null => {
   return colors.size ? [...colors.values()] : null;
 };
 
+const isGridStyle = (value: unknown): value is GridStyle =>
+  (Object.values(GRID_STYLE) as unknown[]).includes(value);
+
 const restoreFontTopPicks = (value: unknown): readonly FontFamily[] | null => {
   if (!Array.isArray(value)) {
     return null;
@@ -1422,6 +1429,16 @@ export const restoreAppState = (
     gridStep: getNormalizedGridStep(
       isFiniteNumber(appState.gridStep) ? appState.gridStep : DEFAULT_GRID_STEP,
     ),
+    gridStyle: isGridStyle(nextAppState.gridStyle)
+      ? nextAppState.gridStyle
+      : DEFAULT_GRID_STYLE,
+    gridDarkness: isFiniteNumber(nextAppState.gridDarkness)
+      ? getNormalizedGridDarkness(nextAppState.gridDarkness)
+      : DEFAULT_GRID_DARKNESS,
+    gridSnapEnabled:
+      typeof nextAppState.gridSnapEnabled === "boolean"
+        ? nextAppState.gridSnapEnabled
+        : defaultAppState.gridSnapEnabled,
     currentItemStickynoteStrokeColor: normalizeStickyNoteStrokeColor(
       nextAppState.currentItemStickynoteStrokeColor,
     ),

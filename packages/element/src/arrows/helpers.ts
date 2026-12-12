@@ -37,7 +37,7 @@ export const maybeHandleArrowPointlikeDrag = ({
         app.lastPointerMoveCoords,
         app.scene,
         appState,
-        app.getEffectiveGridSize(),
+        app.getEffectiveSnapGrid(),
         event.altKey,
       );
       return true;

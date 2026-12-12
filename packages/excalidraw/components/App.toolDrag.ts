@@ -158,7 +158,7 @@ export class AppToolDrag {
     const [x, y] = getGridPoint(
       preview.x,
       preview.y,
-      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+      event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveSnapGrid(),
     );
     this.preview = { ...preview, x, y };
     this.app.triggerRender();

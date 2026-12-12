@@ -34,7 +34,6 @@ import {
   actionConvertToPieSlice,
   actionToggleCropEditor,
   actionToggleElementLock,
-  actionToggleGridMode,
   actionToggleLinearEditor,
   actionToggleMidpointSnapping,
   actionToggleMinimap,
@@ -227,7 +226,6 @@ export class AppContextMenu {
       if (this.app.state.viewModeEnabled) {
         return [
           ...options,
-          actionToggleGridMode,
           actionToggleZenMode,
           actionToggleViewMode,
           actionToggleMinimap,
@@ -245,7 +243,6 @@ export class AppContextMenu {
         actionSelectAll,
         actionUnlockAllElements,
         CONTEXT_MENU_SEPARATOR,
-        actionToggleGridMode,
         actionToggleObjectsSnapMode,
         actionToggleArrowBinding,
         actionToggleMidpointSnapping,

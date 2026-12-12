@@ -5,6 +5,7 @@ import {
   COLOR_PALETTE,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
+  DEFAULT_GRID_DARKNESS,
   DEFAULT_SIDEBAR,
   FONT_FAMILY,
   getLineHeight,
@@ -1340,6 +1341,82 @@ describe("restoreAppState", () => {
         null,
       ).openSidebar,
     ).toEqual({ name: DEFAULT_SIDEBAR.name, tab: "ola" });
+  });
+
+  describe("grid style", () => {
+    it("defaults to lines when missing (older files)", () => {
+      expect(restore.restoreAppState({}, null).gridStyle).toBe("lines");
+      expect(
+        restore.restoreAppState({ gridSize: 30, gridModeEnabled: true }, null),
+      ).toMatchObject({
+        gridSize: 30,
+        gridModeEnabled: true,
+        gridStyle: "lines",
+      });
+    });
+
+    it("keeps a known style, from the data or the local state", () => {
+      expect(
+        restore.restoreAppState({ gridStyle: "isometric" }, null).gridStyle,
+      ).toBe("isometric");
+      expect(restore.restoreAppState({}, { gridStyle: "dots" }).gridStyle).toBe(
+        "dots",
+      );
+      expect(
+        restore.restoreAppState({ gridStyle: "ruled" }, { gridStyle: "dots" })
+          .gridStyle,
+      ).toBe("ruled");
+    });
+
+    it("restores the grid darkness defensively", () => {
+      expect(restore.restoreAppState({}, null).gridDarkness).toBe(
+        DEFAULT_GRID_DARKNESS,
+      );
+      expect(
+        restore.restoreAppState({ gridDarkness: 60 }, null).gridDarkness,
+      ).toBe(60);
+      expect(
+        restore.restoreAppState({}, { gridDarkness: 70 }).gridDarkness,
+      ).toBe(70);
+      // rounded and clamped
+      expect(
+        restore.restoreAppState({ gridDarkness: 42.7 }, null).gridDarkness,
+      ).toBe(43);
+      expect(
+        restore.restoreAppState({ gridDarkness: -20 }, null).gridDarkness,
+      ).toBe(0);
+      expect(
+        restore.restoreAppState({ gridDarkness: 250 }, null).gridDarkness,
+      ).toBe(100);
+      for (const gridDarkness of ["60", null, NaN, Infinity, {}]) {
+        expect(
+          restore.restoreAppState({ gridDarkness } as any, null).gridDarkness,
+        ).toBe(DEFAULT_GRID_DARKNESS);
+      }
+    });
+
+    it("snaps to the grid unless told otherwise", () => {
+      expect(restore.restoreAppState({}, null).gridSnapEnabled).toBe(true);
+      expect(
+        restore.restoreAppState({ gridSnapEnabled: false }, null)
+          .gridSnapEnabled,
+      ).toBe(false);
+      expect(
+        restore.restoreAppState({}, { gridSnapEnabled: false }).gridSnapEnabled,
+      ).toBe(false);
+      expect(
+        restore.restoreAppState({ gridSnapEnabled: "no" } as any, null)
+          .gridSnapEnabled,
+      ).toBe(true);
+    });
+
+    it("falls back to lines for an unknown style", () => {
+      for (const gridStyle of ["hexagonal", "", 3, null, { type: "dots" }]) {
+        expect(
+          restore.restoreAppState({ gridStyle } as any, null).gridStyle,
+        ).toBe("lines");
+      }
+    });
   });
 });
 

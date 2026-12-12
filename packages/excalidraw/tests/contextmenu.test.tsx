@@ -89,7 +89,6 @@ describe("contextMenu element", () => {
     const expectedShortcutNames: ShortcutName[] = [
       "paste",
       "selectAll",
-      "gridMode",
       "objectsSnapMode",
       "zenMode",
       "viewMode",

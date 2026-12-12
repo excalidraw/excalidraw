@@ -41,6 +41,7 @@ import {
 } from "./App.context";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import { Tooltip } from "./Tooltip";
+import { GridControl } from "./GridControl";
 import { PropertiesPopover } from "./PropertiesPopover";
 import {
   sharpArrowIcon,
@@ -888,8 +889,8 @@ export const MobileShapeActions = ({
 };
 
 /**
- * The zoom level, opening a menu of the zoom actions, along with the minimap
- * toggle. Without the minimap toggle (removed by the host's `ui` config), the
+ * The zoom level, opening a menu of the zoom actions, along with the grid's
+ * button and the minimap toggle. Without the minimap toggle (removed by the host's `ui` config), the
  * zoom out / zoom level (resetting it) / zoom in buttons instead.
  */
 export const ZoomActions = ({
@@ -914,6 +915,7 @@ export const ZoomActions = ({
           {actionManager.renderAction("zoomIn")}
         </>
       ))}
+    <GridControl />
     {minimapUIEnabled && (
       <div
         className={clsx("minimap-toggle zen-mode-transition", {

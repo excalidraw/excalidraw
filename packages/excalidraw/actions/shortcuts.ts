@@ -29,6 +29,17 @@ export type ShortcutName =
       | "group"
       | "ungroup"
       | "gridMode"
+      | "gridSnapMode"
+      | "gridStyleLines"
+      | "gridStyleDots"
+      | "gridStyleRuled"
+      | "gridStyleIsometric"
+      | "increaseGridDarkness"
+      | "decreaseGridDarkness"
+      | "increaseGridSize"
+      | "decreaseGridSize"
+      | "increaseGridStep"
+      | "decreaseGridStep"
       | "zenMode"
       | "objectsSnapMode"
       | "stats"
@@ -100,6 +111,17 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   group: [getShortcutKey("CtrlOrCmd+G")],
   ungroup: [getShortcutKey("CtrlOrCmd+Shift+G")],
   gridMode: [getShortcutKey("CtrlOrCmd+'")],
+  gridSnapMode: [getShortcutKey("Alt+G")],
+  gridStyleLines: [getShortcutKey("Alt+1")],
+  gridStyleDots: [getShortcutKey("Alt+2")],
+  gridStyleRuled: [getShortcutKey("Alt+3")],
+  gridStyleIsometric: [getShortcutKey("Alt+4")],
+  decreaseGridDarkness: [getShortcutKey("Alt+J")],
+  increaseGridDarkness: [getShortcutKey("Alt+K")],
+  decreaseGridSize: [getShortcutKey("Alt+N")],
+  increaseGridSize: [getShortcutKey("Alt+M")],
+  decreaseGridStep: [getShortcutKey("Alt+,")],
+  increaseGridStep: [getShortcutKey("Alt+.")],
   zenMode: [getShortcutKey("Alt+Z")],
   objectsSnapMode: [getShortcutKey("Alt+S")],
   stats: [getShortcutKey("Alt+/")],

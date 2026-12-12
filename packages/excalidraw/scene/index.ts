@@ -19,4 +19,9 @@ export {
   getNormalizedZoom,
   getNormalizedGridSize,
   getNormalizedGridStep,
+  getNormalizedGridDarkness,
+  stepGridDarkness,
+  stepToMultiple,
+  stepGridSize,
+  stepGridStep,
 } from "./normalize";

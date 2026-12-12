@@ -43,6 +43,7 @@ export type StatsInputProperty =
   | "arcSweep"
   | "arcStart"
   | "fontSize"
+  | "gridSize"
   | "gridStep";
 
 export const SMALLEST_DELTA = 0.01;

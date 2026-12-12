@@ -444,6 +444,52 @@ export const CANVAS_ONLY_ACTIONS = ["selectAll"];
 export const DEFAULT_GRID_SIZE = 20;
 export const DEFAULT_GRID_STEP = 5;
 
+export const GRID_STYLE = {
+  lines: "lines",
+  dots: "dots",
+  ruled: "ruled",
+  isometric: "isometric",
+} as const;
+export const DEFAULT_GRID_STYLE = GRID_STYLE.lines;
+/**
+ * How dark the grid is drawn, from `MIN_GRID_DARKNESS` (lightest) to
+ * `MAX_GRID_DARKNESS` (darkest); see `GRID_GREY_LEVELS` for the colors. The
+ * default draws the grid's original colors.
+ */
+export const MIN_GRID_DARKNESS = 0;
+export const MAX_GRID_DARKNESS = 100;
+export const DEFAULT_GRID_DARKNESS = 20;
+/**
+ * how much the grid darkness commands change it by: 11 levels, 0 to 10, from
+ * the lightest to the darkest, the default being level 2
+ */
+export const GRID_DARKNESS_STEP = 10;
+/** the grid size and step range (in scene units / grid cells) */
+export const MIN_GRID_SIZE = 1;
+export const MAX_GRID_SIZE = 100;
+/** how much the grid size commands change it by, and their smallest size */
+export const GRID_SIZE_STEP = 5;
+export const MIN_STEPPED_GRID_SIZE = 5;
+export const MIN_GRID_STEP = 1;
+export const MAX_GRID_STEP = 100;
+/**
+ * Isometric grid geometry, shared by its rendering and snapping.
+ *
+ * The lattice is made of equilateral triangles whose sides are `gridSize`
+ * long, with one side vertical. Its three line families are:
+ *
+ * - vertical lines at `x = i × w`, where `w = gridSize × √3 / 2` (the height
+ *   of a triangle, this ratio times `gridSize`),
+ * - lines at 30° to the horizontal: `y = x / √3 + j × gridSize`,
+ * - lines at -30°: `y = -x / √3 + k × gridSize`.
+ *
+ * Their intersections, the lattice vertices, are at
+ * `(i × w, j × gridSize + i × gridSize / 2)` for integer `i` and `j`: every
+ * vertical line carries a vertex every `gridSize`, every other line offset by
+ * half of that. The scene origin is a vertex.
+ */
+export const ISOMETRIC_COLUMN_WIDTH_RATIO = Math.sqrt(3) / 2;
+
 export const IMAGE_MIME_TYPES = {
   svg: "image/svg+xml",
   png: "image/png",

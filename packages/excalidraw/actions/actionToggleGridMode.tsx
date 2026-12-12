@@ -17,11 +17,17 @@ export const actionToggleGridMode = register({
     predicate: (appState) => appState.gridModeEnabled,
   },
   perform(elements, appState) {
+    const gridModeEnabled = !this.checked!(appState);
     return {
       appState: {
         ...appState,
-        gridModeEnabled: !this.checked!(appState),
-        objectsSnapModeEnabled: false,
+        gridModeEnabled,
+        // a snapping grid and object snapping exclude each other; a grid
+        // shown without snapping leaves object snapping alone
+        objectsSnapModeEnabled:
+          gridModeEnabled && appState.gridSnapEnabled
+            ? false
+            : appState.objectsSnapModeEnabled,
       },
       captureUpdate: CaptureUpdateAction.EVENTUALLY,
     };

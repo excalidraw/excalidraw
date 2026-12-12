@@ -78,6 +78,23 @@ export {
 } from "./actionClipboard";
 
 export { actionToggleGridMode } from "./actionToggleGridMode";
+export { actionToggleGridSnapMode } from "./actionToggleGridSnapMode";
+export {
+  actionGridStyleLines,
+  actionGridStyleDots,
+  actionGridStyleRuled,
+  actionGridStyleIsometric,
+} from "./actionChangeGridStyle";
+export {
+  actionIncreaseGridDarkness,
+  actionDecreaseGridDarkness,
+} from "./actionChangeGridDarkness";
+export {
+  actionIncreaseGridSize,
+  actionDecreaseGridSize,
+  actionIncreaseGridStep,
+  actionDecreaseGridStep,
+} from "./actionChangeGridSize";
 export { actionToggleZenMode } from "./actionToggleZenMode";
 export { actionToggleObjectsSnapMode } from "./actionToggleObjectsSnapMode";
 export { actionToggleArrowBinding } from "./actionToggleArrowBinding";

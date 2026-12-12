@@ -1,0 +1,73 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`grid rendering > draws the lines grid unchanged (dark theme, zoom 1.9) 1`] = `
+[
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(-19.736842,-40) lineTo(-19.736842,73)",
+  "stroke #2f2f2f w=0.526316 dash=[] moveTo(0.263158,-40) lineTo(0.263158,73)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(20.263158,-40) lineTo(20.263158,73)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(40.263158,-40) lineTo(40.263158,73)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(60.263158,-40) lineTo(60.263158,73)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(80.263158,-40) lineTo(80.263158,73)",
+  "stroke #2f2f2f w=0.526316 dash=[] moveTo(100.263158,-40) lineTo(100.263158,73)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(-40,-19.736842) lineTo(105,-19.736842)",
+  "stroke #2f2f2f w=0.526316 dash=[] moveTo(-40,0.263158) lineTo(105,0.263158)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(-40,20.263158) lineTo(105,20.263158)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(-40,40.263158) lineTo(105,40.263158)",
+  "stroke #282828 w=0.526316 dash=[1.578947,1.578947] moveTo(-40,60.263158) lineTo(105,60.263158)",
+]
+`;
+
+exports[`grid rendering > draws the lines grid unchanged (light theme, zoom 0.3) 1`] = `
+[
+  "stroke #dddddd w=3.333333 dash=[] moveTo(61.666667,-23.333333) lineTo(61.666667,371)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(161.666667,-23.333333) lineTo(161.666667,371)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(261.666667,-23.333333) lineTo(261.666667,371)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(361.666667,-23.333333) lineTo(361.666667,371)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(461.666667,-23.333333) lineTo(461.666667,371)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(-40,18.333333) lineTo(554,18.333333)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(-40,118.333333) lineTo(554,118.333333)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(-40,218.333333) lineTo(554,218.333333)",
+  "stroke #dddddd w=3.333333 dash=[] moveTo(-40,318.333333) lineTo(554,318.333333)",
+]
+`;
+
+exports[`grid rendering > draws the lines grid unchanged (light theme, zoom 1) 1`] = `
+[
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(-16.5,-48) lineTo(-16.5,112)",
+  "stroke #dddddd w=1 dash=[] moveTo(3.5,-48) lineTo(3.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(23.5,-48) lineTo(23.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(43.5,-48) lineTo(43.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(63.5,-48) lineTo(63.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(83.5,-48) lineTo(83.5,112)",
+  "stroke #dddddd w=1 dash=[] moveTo(103.5,-48) lineTo(103.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(123.5,-48) lineTo(123.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(143.5,-48) lineTo(143.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(163.5,-48) lineTo(163.5,112)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(-37,-27.5) lineTo(183,-27.5)",
+  "stroke #dddddd w=1 dash=[] moveTo(-37,-7.5) lineTo(183,-7.5)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(-37,12.5) lineTo(183,12.5)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(-37,32.5) lineTo(183,32.5)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(-37,52.5) lineTo(183,52.5)",
+  "stroke #e5e5e5 w=1 dash=[3,3] moveTo(-37,72.5) lineTo(183,72.5)",
+  "stroke #dddddd w=1 dash=[] moveTo(-37,92.5) lineTo(183,92.5)",
+]
+`;
+
+exports[`grid rendering > draws the lines grid unchanged (light theme, zoom 1.5) 1`] = `
+[
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(-16.333333,-48) lineTo(-16.333333,79)",
+  "stroke #dddddd w=0.666667 dash=[] moveTo(3,-48) lineTo(3,79)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(23.666667,-48) lineTo(23.666667,79)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(43.666667,-48) lineTo(43.666667,79)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(63.666667,-48) lineTo(63.666667,79)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(83.666667,-48) lineTo(83.666667,79)",
+  "stroke #dddddd w=0.666667 dash=[] moveTo(103.666667,-48) lineTo(103.666667,79)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(123.666667,-48) lineTo(123.666667,79)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(-36.666667,-27.666667) lineTo(130,-27.666667)",
+  "stroke #dddddd w=0.666667 dash=[] moveTo(-36.666667,-7.666667) lineTo(130,-7.666667)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(-36.666667,12.333333) lineTo(130,12.333333)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(-36.666667,32.333333) lineTo(130,32.333333)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(-36.666667,52.333333) lineTo(130,52.333333)",
+  "stroke #e5e5e5 w=0.666667 dash=[2,2] moveTo(-36.666667,72.333333) lineTo(130,72.333333)",
+]
+`;

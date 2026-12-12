@@ -300,7 +300,7 @@ export class AppDuplicate {
     const [gridX, gridY] = getGridPoint(
       dx,
       dy,
-      this.app.getEffectiveGridSize(),
+      this.app.getEffectiveSnapGrid(),
     );
 
     const duplication = duplicateElements({

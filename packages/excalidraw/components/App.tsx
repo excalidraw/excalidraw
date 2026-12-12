@@ -45,6 +45,9 @@ import {
   normalizeLink,
   toValidURL,
   getGridPoint,
+  getSnapGrid,
+  getSnapGridStep,
+  toSquareSnapGrid,
   debounce,
   distance,
   getFontString,
@@ -316,6 +319,7 @@ import {
   getReferenceSnapPoints,
   SnapCache,
   isGridModeEnabled,
+  isGridSnapEnabled,
 } from "../snapping";
 import { Renderer } from "../scene/Renderer";
 import {
@@ -442,7 +446,7 @@ import type {
   ElementsPendingErasure,
   ExcalidrawImperativeAPIEventMap,
   GenerateDiagramToCode,
-  NullableGridSize,
+  NullableSnapGrid,
   UIConfig,
   UIControl,
 } from "../types";
@@ -1424,13 +1428,13 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   /**
-   * Returns gridSize taking into account `gridModeEnabled`.
-   * If disabled, returns null.
+   * Returns the grid to snap to, taking into account `gridModeEnabled` and
+   * `gridSnapEnabled`. If the grid doesn't snap, returns null.
    */
-  public getEffectiveGridSize = () => {
-    return (
-      isGridModeEnabled(this) ? this.state.gridSize : null
-    ) as NullableGridSize;
+  public getEffectiveSnapGrid = (): NullableSnapGrid => {
+    return isGridSnapEnabled(this)
+      ? getSnapGrid(this.state.gridSize, this.state.gridStyle)
+      : null;
   };
 
   private getHTMLIFrameElement(
@@ -5391,26 +5395,30 @@ class App extends React.Component<AppProps, AppState> {
             !isBoundToElementNotIn(element, selectedElementIds),
         );
 
+        const grid = this.getEffectiveSnapGrid();
+        // with a grid, a step goes to the next grid vertex in that direction
+        // (on the isometric grid, the horizontal one is two columns away)
         const step =
-          (this.getEffectiveGridSize() &&
-            (event.shiftKey
-              ? ELEMENT_TRANSLATE_AMOUNT
-              : this.getEffectiveGridSize())) ||
-          (event.shiftKey
-            ? ELEMENT_SHIFT_TRANSLATE_AMOUNT
-            : ELEMENT_TRANSLATE_AMOUNT);
+          grid && !event.shiftKey
+            ? getSnapGridStep(grid)
+            : grid || !event.shiftKey
+            ? { x: ELEMENT_TRANSLATE_AMOUNT, y: ELEMENT_TRANSLATE_AMOUNT }
+            : {
+                x: ELEMENT_SHIFT_TRANSLATE_AMOUNT,
+                y: ELEMENT_SHIFT_TRANSLATE_AMOUNT,
+              };
 
         let offsetX = 0;
         let offsetY = 0;
 
         if (event.key === KEYS.ARROW_LEFT) {
-          offsetX = -step;
+          offsetX = -step.x;
         } else if (event.key === KEYS.ARROW_RIGHT) {
-          offsetX = step;
+          offsetX = step.x;
         } else if (event.key === KEYS.ARROW_UP) {
-          offsetY = -step;
+          offsetY = -step.y;
         } else if (event.key === KEYS.ARROW_DOWN) {
-          offsetY = step;
+          offsetY = step.y;
         }
 
         movedElements.forEach((element) => {
@@ -8150,7 +8158,7 @@ class App extends React.Component<AppProps, AppState> {
           origin.y,
           event[KEYS.CTRL_OR_CMD] || isElbowArrowOnly
             ? null
-            : this.getEffectiveGridSize(),
+            : this.getEffectiveSnapGrid(),
         ),
       ),
       scrollbars: isOverScrollBars(
@@ -8334,7 +8342,7 @@ class App extends React.Component<AppProps, AppState> {
       sceneY,
       this.lastPointerDownEvent?.[KEYS.CTRL_OR_CMD]
         ? null
-        : this.getEffectiveGridSize(),
+        : this.getEffectiveSnapGrid(),
     );
 
     const element = newIframeElement({
@@ -8374,7 +8382,7 @@ class App extends React.Component<AppProps, AppState> {
       sceneY,
       this.lastPointerDownEvent?.[KEYS.CTRL_OR_CMD]
         ? null
-        : this.getEffectiveGridSize(),
+        : this.getEffectiveSnapGrid(),
     );
 
     const embedLink = getEmbedLink(link);
@@ -8427,7 +8435,7 @@ class App extends React.Component<AppProps, AppState> {
       sceneY,
       this.lastPointerDownEvent?.[KEYS.CTRL_OR_CMD]
         ? null
-        : this.getEffectiveGridSize(),
+        : this.getEffectiveSnapGrid(),
     );
 
     const topLayerFrame = addToFrameUnderCursor
@@ -8590,10 +8598,15 @@ class App extends React.Component<AppProps, AppState> {
 
       this.cursor.set(CURSOR_TYPE.POINTER);
     } else {
+      const grid = event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveSnapGrid();
       const [gridX, gridY] = getGridPoint(
         pointerDownState.origin.x,
         pointerDownState.origin.y,
-        event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+        // elbow arrows stay on the square grid, whatever the grid style
+        elementType === "arrow" &&
+          this.state.currentItemArrowType === ARROW_TYPE.elbow
+          ? toSquareSnapGrid(grid)
+          : grid,
       );
 
       const topLayerFrame = this.getTopLayerFrameAtSceneCoords({
@@ -8822,7 +8835,7 @@ class App extends React.Component<AppProps, AppState> {
       pointerDownState.origin.y,
       this.lastPointerDownEvent?.[KEYS.CTRL_OR_CMD]
         ? null
-        : this.getEffectiveGridSize(),
+        : this.getEffectiveSnapGrid(),
     );
 
     const topLayerFrame = this.getTopLayerFrameAtSceneCoords({
@@ -8891,7 +8904,7 @@ class App extends React.Component<AppProps, AppState> {
       pointerDownState.origin.y,
       this.lastPointerDownEvent?.[KEYS.CTRL_OR_CMD]
         ? null
-        : this.getEffectiveGridSize(),
+        : this.getEffectiveSnapGrid(),
     );
 
     const constructorOpts = {
@@ -9012,7 +9025,10 @@ class App extends React.Component<AppProps, AppState> {
         const [gridX, gridY] = getGridPoint(
           pointerCoords.x,
           pointerCoords.y,
-          event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+          // elbow arrows stay on the square grid, whatever the grid style
+          event[KEYS.CTRL_OR_CMD]
+            ? null
+            : toSquareSnapGrid(this.getEffectiveSnapGrid()),
         );
 
         let index =
@@ -9098,7 +9114,7 @@ class App extends React.Component<AppProps, AppState> {
       const [gridX, gridY] = getGridPoint(
         pointerCoords.x,
         pointerCoords.y,
-        event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+        event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveSnapGrid(),
       );
 
       if (pointerDownState.resize.isResizing) {
@@ -9121,7 +9137,7 @@ class App extends React.Component<AppProps, AppState> {
             pointerCoords,
             this.scene,
             this.state,
-            this.getEffectiveGridSize(),
+            this.getEffectiveSnapGrid(),
             event.altKey,
           );
           this.setState({
@@ -9894,7 +9910,7 @@ class App extends React.Component<AppProps, AppState> {
           const [x, y] = getGridPoint(
             pointerDownState.origin.x - size / 2,
             pointerDownState.origin.y - size / 2,
-            childEvent[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+            childEvent[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveSnapGrid(),
           );
           nextGeometry = {
             x,
@@ -11067,7 +11083,7 @@ class App extends React.Component<AppProps, AppState> {
     let [gridX, gridY] = getGridPoint(
       pointerCoords.x,
       pointerCoords.y,
-      event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveGridSize(),
+      event[KEYS.CTRL_OR_CMD] ? null : this.getEffectiveSnapGrid(),
     );
 
     const image =

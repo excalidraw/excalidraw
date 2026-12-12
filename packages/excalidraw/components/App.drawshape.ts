@@ -22,6 +22,7 @@ import type {
 
 import { actionFinalize } from "../actions";
 import { DrawShapeTrail } from "../drawShapeTrail";
+import { isGridSnapEnabled } from "../snapping";
 
 import type App from "./App";
 import type { PointerDownState } from "../types";
@@ -113,7 +114,7 @@ export class AppDrawShape {
     const sameTarget =
       !!endpoints[0].target && endpoints[0].target === endpoints[1].target;
     const isMidpointSnappingEnabled =
-      app.state.isMidpointSnappingEnabled && !app.state.gridModeEnabled;
+      app.state.isMidpointSnappingEnabled && !isGridSnapEnabled(app);
 
     for (const { startOrEnd, globalPoint, target } of endpoints) {
       if (target) {

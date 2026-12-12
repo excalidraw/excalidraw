@@ -304,6 +304,50 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               shortcuts={[getShortcutKey("CtrlOrCmd+'")]}
             />
             <Shortcut
+              label={t("labels.gridSnapMode")}
+              shortcuts={[getShortcutFromShortcutName("gridSnapMode")]}
+            />
+            <Shortcut
+              label={t("labels.gridStyleLinesCommand")}
+              shortcuts={[getShortcutFromShortcutName("gridStyleLines")]}
+            />
+            <Shortcut
+              label={t("labels.gridStyleDotsCommand")}
+              shortcuts={[getShortcutFromShortcutName("gridStyleDots")]}
+            />
+            <Shortcut
+              label={t("labels.gridStyleRuledCommand")}
+              shortcuts={[getShortcutFromShortcutName("gridStyleRuled")]}
+            />
+            <Shortcut
+              label={t("labels.gridStyleIsometricCommand")}
+              shortcuts={[getShortcutFromShortcutName("gridStyleIsometric")]}
+            />
+            <Shortcut
+              label={t("labels.decreaseGridDarkness")}
+              shortcuts={[getShortcutFromShortcutName("decreaseGridDarkness")]}
+            />
+            <Shortcut
+              label={t("labels.increaseGridDarkness")}
+              shortcuts={[getShortcutFromShortcutName("increaseGridDarkness")]}
+            />
+            <Shortcut
+              label={t("labels.decreaseGridSize")}
+              shortcuts={[getShortcutFromShortcutName("decreaseGridSize")]}
+            />
+            <Shortcut
+              label={t("labels.increaseGridSize")}
+              shortcuts={[getShortcutFromShortcutName("increaseGridSize")]}
+            />
+            <Shortcut
+              label={t("labels.decreaseGridStep")}
+              shortcuts={[getShortcutFromShortcutName("decreaseGridStep")]}
+            />
+            <Shortcut
+              label={t("labels.increaseGridStep")}
+              shortcuts={[getShortcutFromShortcutName("increaseGridStep")]}
+            />
+            <Shortcut
               label={t("labels.viewMode")}
               shortcuts={[getShortcutKey("Alt+R")]}
             />

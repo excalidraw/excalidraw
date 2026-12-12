@@ -6,7 +6,7 @@ import {
   DRAGGING_THRESHOLD,
 } from "@excalidraw/common";
 
-import type { NormalizedZoomValue, NullableGridSize } from "@excalidraw/common";
+import type { NormalizedZoomValue, NullableSnapGrid } from "@excalidraw/common";
 
 import {
   getFrameArrowIdsToReattach,
@@ -45,7 +45,7 @@ export const dragSelectedElements = (
     x: number;
     y: number;
   },
-  gridSize: NullableGridSize,
+  grid: NullableSnapGrid,
   /** measures the labels of the bound arrows the drag moves */
   renderEnvironment?: RenderEnvironment,
 ) => {
@@ -106,7 +106,7 @@ export const dragSelectedElements = (
     getCommonBounds(origElements),
     offset,
     snapOffset,
-    gridSize,
+    grid,
   );
 
   // one array for the whole update, so that every element's bound-arrow
@@ -184,7 +184,7 @@ const calculateOffset = (
   commonBounds: Bounds,
   dragOffset: { x: number; y: number },
   snapOffset: { x: number; y: number },
-  gridSize: NullableGridSize,
+  grid: NullableSnapGrid,
 ): { x: number; y: number } => {
   const [x, y] = commonBounds;
   let nextX = x + dragOffset.x + snapOffset.x;
@@ -194,7 +194,7 @@ const calculateOffset = (
     const [nextGridX, nextGridY] = getGridPoint(
       x + dragOffset.x,
       y + dragOffset.y,
-      gridSize,
+      grid,
     );
 
     if (snapOffset.x === 0) {

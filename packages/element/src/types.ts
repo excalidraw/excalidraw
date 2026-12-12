@@ -7,6 +7,7 @@ import type {
   MIME_TYPES,
   FontFamily,
   FontString,
+  GridStyle,
   RoundnessType,
   StrokeStyle,
   StrokeWidthKey,
@@ -752,7 +753,11 @@ export interface ElementsState {
   hoveredElementIds: Readonly<{ [id: string]: true }>;
   /** grid cell px size */
   gridSize: number;
+  gridStyle: GridStyle;
+  /** whether the grid is shown */
   gridModeEnabled: boolean;
+  /** whether the shown grid snaps (see `isGridSnappingEnabled`) */
+  gridSnapEnabled: boolean;
   shouldCacheIgnoreZoom: boolean;
   /**
    * decoupled from newElement, dragging selection only creates selectionElement
