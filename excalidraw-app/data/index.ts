@@ -63,11 +63,9 @@ export type SocketUpdateDataSource = {
     type: WS_SUBTYPES.UPDATE;
     payload: {
       elements: readonly OrderedExcalidrawElement[];
-      /**
-       * Second message format: elements told by what changed in them, and
-       * who to ask for the ones that can't be made from it.
-       */
+      /** Second message format only. */
       patches?: readonly ElementPatch[];
+      /** Sender of the transform and the peer to ask for missing patch bases. */
       socketId?: SocketId;
     };
   };

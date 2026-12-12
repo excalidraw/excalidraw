@@ -248,7 +248,12 @@ const sceneUpdate = (
   patches?: unknown[],
 ) => ({
   type: WS_SUBTYPES.UPDATE,
-  payload: patches ? { elements, patches, socketId: OTHER } : { elements },
+  payload: { elements, ...(patches && { patches }), socketId: OTHER },
+});
+
+const sentSceneUpdate = (elements: readonly ExcalidrawElement[]) => ({
+  type: WS_SUBTYPES.UPDATE,
+  payload: { elements: JSON.parse(JSON.stringify(elements)), socketId: ME },
 });
 
 const pointerUpdate = (
@@ -329,7 +334,7 @@ describe("collaboration message formats", () => {
           {
             event: WS_EVENTS.SERVER,
             to: ROOM.roomId,
-            messages: [JSON.parse(JSON.stringify(sceneUpdate([element])))],
+            messages: [sentSceneUpdate([element])],
           },
         ]);
 
@@ -339,7 +344,7 @@ describe("collaboration message formats", () => {
           {
             event: WS_EVENTS.SERVER,
             to: ROOM.roomId,
-            messages: [JSON.parse(JSON.stringify(sceneUpdate([moved])))],
+            messages: [sentSceneUpdate([moved])],
           },
         ]);
 
@@ -374,7 +379,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([moved])))],
+          messages: [sentSceneUpdate([moved])],
         },
       ]);
     });
@@ -390,7 +395,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([element])))],
+          messages: [sentSceneUpdate([element])],
         },
       ]);
 
@@ -623,9 +628,7 @@ describe("collaboration message formats", () => {
       const first = sent.find(({ event }) => event === WS_EVENTS.SERVER)!;
       const second = sent.find(({ event }) => event === WS_EVENTS.SERVER_V2)!;
       // the element for who can't apply what changed in it
-      expect(first.messages).toEqual([
-        JSON.parse(JSON.stringify(sceneUpdate([moved]))),
-      ]);
+      expect(first.messages).toEqual([sentSceneUpdate([moved])]);
       expect(second.messages[0].payload.elements).toEqual([]);
       expect(second.messages[0].payload.patches).toHaveLength(1);
     });
@@ -773,6 +776,7 @@ describe("collaboration message formats", () => {
               type: WS_SUBTYPES.UPDATE,
               payload: {
                 elements: [inFullScene, JSON.parse(JSON.stringify(still))],
+                socketId: ME,
               },
             },
           ],
@@ -815,9 +819,7 @@ describe("collaboration message formats", () => {
         WS_EVENTS.SERVER_V2,
       ]);
       for (const { messages } of sent) {
-        expect(messages).toEqual([
-          JSON.parse(JSON.stringify(sceneUpdate([movedAgain]))),
-        ]);
+        expect(messages).toEqual([sentSceneUpdate([movedAgain])]);
       }
 
       await act(async () => {
@@ -991,7 +993,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([movedAgain])))],
+          messages: [sentSceneUpdate([movedAgain])],
         },
       ]);
     });
@@ -1378,7 +1380,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([moved])))],
+          messages: [sentSceneUpdate([moved])],
         },
       ]);
 
@@ -1450,7 +1452,7 @@ describe("collaboration message formats", () => {
           expect(sent[sent.length - 1]).toEqual({
             event: WS_EVENTS.SERVER_V2,
             to: ROOM.roomId,
-            messages: [JSON.parse(JSON.stringify(sceneUpdate(h.elements)))],
+            messages: [sentSceneUpdate(h.elements)],
           });
         });
         expect(h.elements[0].x).toBe(70);
@@ -1665,7 +1667,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([mine])))],
+          messages: [sentSceneUpdate([mine])],
         },
       ]);
     });
