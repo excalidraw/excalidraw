@@ -396,6 +396,7 @@ const createLoop = ({
   angle = 0,
   backgroundColor = "#ffc9c9",
   variability = "variable",
+  streamline = 0.5,
   points = Array.from({ length: 81 }, (_, i) =>
     pointFrom<LocalPoint>(
       80 + 80 * Math.cos((i / 80) * 2 * Math.PI),
@@ -406,6 +407,7 @@ const createLoop = ({
   angle?: number;
   backgroundColor?: string;
   variability?: "variable" | "constant";
+  streamline?: number;
   points?: LocalPoint[];
 } = {}) =>
   API.createElement({
@@ -418,7 +420,7 @@ const createLoop = ({
     backgroundColor,
     fillStyle: "solid",
     points,
-    strokeOptions: { variability, streamline: 0.5 },
+    strokeOptions: { variability, streamline },
   });
 
 // The fill contour does not depend on the stroke; only its interplay with the
@@ -554,6 +556,7 @@ describe("freedraw loop fill containment", () => {
   it("hits smoothed fill outside the rotated bounds of the points", () => {
     const element = createLoop({
       angle: (2 * Math.PI) / 3,
+      streamline: 0,
       points: [
         pointFrom<LocalPoint>(0, 0),
         pointFrom<LocalPoint>(200, 0),
@@ -626,6 +629,7 @@ describe("freedraw loop fill containment", () => {
 
   it("includes the smoothed fill beyond the raw-point polygon", () => {
     const element = createLoop({
+      streamline: 0,
       points: [
         pointFrom<LocalPoint>(200, 100),
         pointFrom<LocalPoint>(100, 200),
@@ -642,6 +646,25 @@ describe("freedraw loop fill containment", () => {
         arrayToMap([element]),
       ),
     ).toBe(true);
+  });
+
+  it("does not hit raw corner overshoots outside the streamline-smoothed stroke", () => {
+    const element = createLoop({
+      points: [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(200, 0),
+        pointFrom<LocalPoint>(0, 100),
+        pointFrom<LocalPoint>(0, 0),
+      ],
+    });
+
+    expect(
+      isPointInElement(
+        pointFrom<GlobalPoint>(480, 205),
+        element,
+        arrayToMap([element]),
+      ),
+    ).toBe(false);
   });
 
   it("uses even-odd fill for a self-intersecting loop", () => {
