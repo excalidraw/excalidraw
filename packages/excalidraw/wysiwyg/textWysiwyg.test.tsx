@@ -3798,4 +3798,202 @@ describe("textWysiwyg", () => {
       expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
     });
   });
+
+  describe("mobile stroke color picker while editing text", () => {
+    let originalResizeObserver: typeof globalThis.ResizeObserver;
+
+    const waitForEditorReady = async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+    };
+
+    const pressAndFocus = async (
+      target: Element,
+      focusTarget: HTMLElement | null = target instanceof HTMLElement
+        ? target
+        : target.closest("button"),
+    ) => {
+      fireEvent.pointerDown(target, { pointerType: "touch" });
+      if (focusTarget) {
+        act(() => {
+          focusTarget.focus();
+        });
+      }
+      fireEvent.pointerUp(target, { pointerType: "touch" });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      fireEvent.click(target);
+    };
+
+    beforeAll(() => {
+      originalResizeObserver = (global as any).ResizeObserver;
+      (global as any).ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+
+    afterAll(() => {
+      (global as any).ResizeObserver = originalResizeObserver;
+    });
+
+    beforeEach(async () => {
+      unmountComponent();
+      mockBoundingClientRect({ width: 390, height: 844 });
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      act(() => {
+        h.app.refreshEditorInterface();
+      });
+      expect(h.app.editorInterface.formFactor).toBe("phone");
+      API.setElements([]);
+    });
+
+    afterEach(() => {
+      restoreOriginalGetBoundingClientRect();
+    });
+
+    it("keeps editing new text when clicking the nested icon in mobile stroke color picker, allows changing color and continuing to type, and submits on outside blur", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(100, 100);
+      const editor = await getTextEditor();
+      await waitForEditorReady();
+      expect(document.activeElement).toBe(editor);
+
+      updateTextEditor(editor, "hello");
+      const editedId = h.state.editingTextElement!.id;
+
+      const trigger = document.querySelector<HTMLButtonElement>(
+        '.mobile-shape-actions button[data-openpopup="elementStroke"]',
+      )!;
+      expect(trigger).not.toBeNull();
+      const nestedSvg = trigger.querySelector("svg");
+      expect(nestedSvg).toBeInstanceOf(SVGElement);
+
+      await pressAndFocus(nestedSvg!, trigger);
+
+      expect(h.state.editingTextElement?.id).toBe(editedId);
+      expect(document.querySelector("textarea.excalidraw-wysiwyg")).toBe(
+        editor,
+      );
+      expect(h.state.openPopup).toBe("elementStroke");
+      expect(document.querySelector(".color-picker-content")).not.toBeNull();
+
+      const redSwatch = document.querySelector<HTMLButtonElement>(
+        '.color-picker-content button[aria-label^="Red"]',
+      )!;
+      expect(redSwatch).not.toBeNull();
+      await pressAndFocus(redSwatch, redSwatch);
+      await waitForEditorReady();
+      // Ensure temporarilyDisableTextEditorBlur (100ms timer) does not
+      // clobber re-bound onblur before typing continues and editor blurs
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+      });
+
+      const updatedElement = h.app.scene.getElement(
+        editedId,
+      ) as ExcalidrawTextElement;
+      expect(updatedElement.strokeColor).toBe("#e03131");
+      expect(h.state.editingTextElement?.id).toBe(editedId);
+      expect(document.querySelector("textarea.excalidraw-wysiwyg")).toBe(
+        editor,
+      );
+
+      updateTextEditor(editor, "hello world");
+      expect(
+        (h.app.scene.getElement(editedId) as ExcalidrawTextElement)
+          .originalText,
+      ).toBe("hello world");
+
+      // Closing editing by focusing outside (e.g., clicking container / another control)
+      act(() => {
+        editor.blur();
+      });
+      expect(h.state.editingTextElement).toBeNull();
+      expect(document.querySelector("textarea.excalidraw-wysiwyg")).toBeNull();
+      expect(
+        (h.app.scene.getElement(editedId) as ExcalidrawTextElement)
+          .originalText,
+      ).toBe("hello world");
+      expect(
+        (h.app.scene.getElement(editedId) as ExcalidrawTextElement).strokeColor,
+      ).toBe("#e03131");
+    });
+
+    it("keeps editing existing text when clicking the nested icon in mobile stroke color picker and applies color changes", async () => {
+      const text = API.createElement({
+        type: "text",
+        text: "existing",
+        x: 100,
+        y: 100,
+      });
+      API.setElements([text]);
+
+      mouse.doubleClickAt(text.x + 5, text.y + 5);
+      const editor = await getTextEditor();
+      await waitForEditorReady();
+      expect(document.activeElement).toBe(editor);
+
+      const trigger = document.querySelector<HTMLButtonElement>(
+        '.mobile-shape-actions button[data-openpopup="elementStroke"]',
+      )!;
+      const nestedSvg = trigger.querySelector("svg");
+      expect(nestedSvg).toBeInstanceOf(SVGElement);
+
+      await pressAndFocus(nestedSvg!, trigger);
+
+      expect(h.state.editingTextElement?.id).toBe(text.id);
+      expect(document.querySelector("textarea.excalidraw-wysiwyg")).toBe(
+        editor,
+      );
+      expect(h.state.openPopup).toBe("elementStroke");
+      expect(document.querySelector(".color-picker-content")).not.toBeNull();
+
+      const redSwatch = document.querySelector<HTMLButtonElement>(
+        '.color-picker-content button[aria-label^="Red"]',
+      )!;
+      await pressAndFocus(redSwatch, redSwatch);
+      await waitForEditorReady();
+
+      updateTextEditor(editor, "updated");
+
+      act(() => {
+        editor.blur();
+      });
+
+      const finalElement = h.app.scene.getElement(
+        text.id,
+      ) as ExcalidrawTextElement;
+      expect(h.state.editingTextElement).toBeNull();
+      expect(finalElement.strokeColor).toBe("#e03131");
+      expect(finalElement.originalText).toBe("updated");
+    });
+
+    it("still submits when focusing an outside control rather than mobile shape actions", async () => {
+      const text = API.createElement({
+        type: "text",
+        text: "hello",
+        x: 100,
+        y: 100,
+      });
+      API.setElements([text]);
+
+      mouse.doubleClickAt(text.x + 5, text.y + 5);
+      await getTextEditor();
+      await waitForEditorReady();
+
+      const outsideButton = document.querySelector<HTMLButtonElement>(
+        '[data-testid="main-menu-trigger"]',
+      )!;
+      expect(outsideButton).not.toBeNull();
+      await pressAndFocus(outsideButton, outsideButton);
+
+      expect(h.state.editingTextElement).toBeNull();
+      expect(document.querySelector("textarea.excalidraw-wysiwyg")).toBeNull();
+    });
+  });
 });

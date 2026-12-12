@@ -112,13 +112,15 @@ export const temporarilyDisableTextEditorBlur = (
   duration: number = 100,
 ): void => {
   const textEditor = getTextEditor(ownerDocument);
-  if (textEditor) {
+  if (textEditor && textEditor.onblur) {
     const originalOnBlur = textEditor.onblur;
     textEditor.onblur = null;
 
     const ownerWindow = ownerDocument.defaultView ?? window;
     ownerWindow.setTimeout(() => {
-      textEditor.onblur = originalOnBlur;
+      if (!textEditor.onblur) {
+        textEditor.onblur = originalOnBlur;
+      }
     }, duration);
   }
 };
