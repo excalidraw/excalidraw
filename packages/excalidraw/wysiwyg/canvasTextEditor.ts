@@ -1,5 +1,4 @@
 import {
-  hasRTLChars,
   isDevEnv,
   KEYS,
   POINTER_BUTTON,
@@ -54,6 +53,8 @@ export class CanvasTextEditor {
   private layout: CanvasTextLayout;
   private layoutVersion: number;
   private preferredRow?: TextPosition;
+  // Keep the original side of a soft break while Shift moves the focus.
+  private anchorRow?: number;
   private preferredX?: number;
   private composition: { start: number; suffixLength: number } | null = null;
   private drag: { initial: Range; clicks: number; timer?: number } | null =
@@ -72,12 +73,7 @@ export class CanvasTextEditor {
       granularity: "word",
     });
     this.mirror = ownerDocument.createElement("div");
-    this.layout = new CanvasTextLayout(
-      app,
-      element,
-      this.graphemes,
-      this.mirror,
-    );
+    this.layout = this.createLayout();
     this.layoutVersion = element.versionNonce;
     this.decorations = ownerDocument.createElement("div");
     this.decorations.className = "excalidraw-text-selection";
@@ -145,14 +141,26 @@ export class CanvasTextEditor {
     this.mirror.remove();
   }
 
-  private refreshMetrics = () => {
-    this.layoutVersion = this.element.versionNonce;
-    this.layout = new CanvasTextLayout(
+  private createLayout() {
+    const layout = new CanvasTextLayout(
       this.app,
       this.element,
       this.graphemes,
       this.mirror,
     );
+    // Firefox can stop native word movement at a textarea wrap. Only
+    // allow wrapping when it helps locate the IME on a wrapped drawing.
+    const wraps = layout.rows.some(
+      ({ start }, i) => i > 0 && this.element.originalText[start - 1] !== "\n",
+    );
+    this.input.style.whiteSpace = wraps ? "pre-wrap" : "pre";
+    this.input.style.wordBreak = wraps ? "break-word" : "normal";
+    return layout;
+  }
+
+  private refreshMetrics = () => {
+    this.layoutVersion = this.element.versionNonce;
+    this.layout = this.createLayout();
     this.paintSelection();
   };
 
@@ -171,6 +179,7 @@ export class CanvasTextEditor {
 
   onInput() {
     this.preferredRow = undefined;
+    this.anchorRow = undefined;
     this.preferredX = undefined;
   }
 
@@ -197,10 +206,14 @@ export class CanvasTextEditor {
 
   initialCaret(x: number, y: number) {
     this.preferredRow = this.layout.hitTest(x, y);
+    this.anchorRow = this.preferredRow.row;
     return this.preferredRow.offset;
   }
 
   private select(anchor: number, focus: TextPosition) {
+    if (anchor === focus.offset) {
+      this.anchorRow = focus.row;
+    }
     this.preferredRow = focus;
     this.input.setSelectionRange(
       Math.min(anchor, focus.offset),
@@ -375,21 +388,19 @@ export class CanvasTextEditor {
 
     const { layout } = this;
     const focus = this.focus;
+    const anchor = this.anchor;
     let next: TextPosition;
-    if (horizontal && plain && !hasRTLChars(this.input.value)) {
-      // Firefox visits both sides of *its* soft breaks. Those can be in
-      // the middle of a canvas row. Move one grapheme per key instead.
-      // For bidi text, keep the platform's visual movement.
-      const { selectionStart, selectionEnd } = this.input;
-      const right = key === KEYS.ARROW_RIGHT;
-      if (!event.shiftKey && selectionStart !== selectionEnd) {
-        next = layout.position(right ? selectionEnd : selectionStart);
-      } else {
-        const part = layout.graphemeAt(right ? focus.offset : focus.offset - 1);
-        next = part
-          ? layout.position(part.index + (right ? part.segment.length : 0))
-          : focus;
-      }
+    if (horizontal && plain) {
+      // Firefox visits both sides of a hidden textarea wrap, which can
+      // be in the middle of a canvas row even before the first edit.
+      next = layout.moveHorizontal(
+        focus,
+        anchor === focus.offset
+          ? focus
+          : layout.position(anchor, this.anchorRow),
+        key === KEYS.ARROW_RIGHT,
+        event.shiftKey,
+      );
     } else if (plain && vertical) {
       const { height, zoom } = this.app.state;
       const steps = page
@@ -412,7 +423,9 @@ export class CanvasTextEditor {
       (plain && boundary) ||
       (!altKey && !ctrlKey && metaKey && horizontal)
     ) {
-      const end = key === "End" || key === KEYS.ARROW_RIGHT;
+      const end = horizontal
+        ? (key === KEYS.ARROW_RIGHT) !== layout.isRowRTL(focus.row)
+        : key === "End";
       next = layout.caretAt(
         focus.row,
         end ? layout.endOfLine(focus.row) : layout.rows[focus.row].start,
@@ -420,11 +433,12 @@ export class CanvasTextEditor {
       );
     } else {
       this.preferredRow = undefined;
+      this.anchorRow = undefined;
       this.app.ownerWindow.requestAnimationFrame(this.reveal);
       return false;
     }
     event.preventDefault();
-    this.select(event.shiftKey ? this.anchor : next.offset, next);
+    this.select(event.shiftKey ? anchor : next.offset, next);
     return true;
   }
 }

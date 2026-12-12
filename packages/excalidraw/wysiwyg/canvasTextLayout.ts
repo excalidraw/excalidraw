@@ -17,6 +17,9 @@ export type TextPosition = { offset: number; row: number };
 
 type Span = { left: number; right: number };
 
+const needsBidiLayout = (text: string) =>
+  hasRTLChars(text) || /\p{Bidi_Control}/u.test(text);
+
 // WebKit can include the preceding character when containing() is called
 // on a high surrogate ("a🍕" at 1 returns "a🍕"). Both UTF-16 units are in
 // the same segment, so query the low surrogate instead.
@@ -83,6 +86,7 @@ export class CanvasTextLayout {
   readonly lineHeight;
   private readonly font;
   private readonly rtl;
+  private readonly hasBidi;
   private segments?: Intl.Segments;
   private readonly metrics = new Map<
     number,
@@ -100,6 +104,7 @@ export class CanvasTextLayout {
     this.font = getFontString(element);
     // renderElement sets the direction once for the whole element.
     this.rtl = isRTL(element.text);
+    this.hasBidi = needsBidiLayout(element.text);
   }
 
   position(offset: number, preferredRow?: number): TextPosition {
@@ -121,6 +126,76 @@ export class CanvasTextLayout {
   graphemeAt(offset: number) {
     this.segments ??= this.graphemes.segment(this.element.originalText);
     return segmentAt(this.segments, this.element.originalText, offset);
+  }
+
+  // Number visual stops with the row's original offsets. For "aאבגb"
+  // the stops [0,1,3,2,4,5] occupy slots [0,1,2,3,4,5]. Step one grapheme
+  // between slots (even across rows), then map back to the source offset.
+  private mapStop(offset: number, to: "visual" | "logical") {
+    const { row } = this.position(offset);
+    const bidi = this.getMetrics(row).getBidi();
+    if (!bidi?.order) {
+      return offset;
+    }
+    const { start } = this.rows[row];
+    const from = to === "visual" ? bidi.order : bidi.logical;
+    const target = to === "visual" ? bidi.logical : bidi.order;
+    const index = from.indexOf(offset - start);
+    return index < 0 ? offset : start + target[index];
+  }
+
+  isRowRTL(row: number) {
+    return this.getMetrics(row).getBidi()?.rtl ?? this.rtl;
+  }
+
+  moveHorizontal(
+    focus: TextPosition,
+    anchor: TextPosition,
+    right: boolean,
+    extend: boolean,
+  ) {
+    // Shift extends by one authored grapheme in the direction of the
+    // anchor row, even when the selection crosses a direction change.
+    const rtl = extend && this.hasBidi ? this.isRowRTL(anchor.row) : this.rtl;
+    const forward = right !== rtl;
+    if (!extend && focus.offset !== anchor.offset) {
+      // Collapse to the physical edge on one row, or the document edge
+      // across rows. The same offset can be on either side of a wrap.
+      if (this.hasBidi && focus.row === anchor.row) {
+        const dx = this.pointAt(focus).x - this.pointAt(anchor).x;
+        if (dx) {
+          const focusOnRight = dx > 0;
+          return focusOnRight === right ? focus : anchor;
+        }
+      }
+      const focusAfter = focus.offset > anchor.offset;
+      return focusAfter === forward ? focus : anchor;
+    }
+    const visual = !extend && this.hasBidi;
+    let offset = visual ? this.mapStop(focus.offset, "visual") : focus.offset;
+    // End or a click can choose the previous row's side of a soft break.
+    // Step from that edge, even if the following row runs the other way.
+    if (visual && this.rows[focus.row + 1]?.start === focus.offset) {
+      offset =
+        this.isRowRTL(focus.row) === this.rtl
+          ? focus.offset
+          : this.caretAt(focus.row, this.rows[focus.row].start, true).offset;
+      if (forward) {
+        const first = this.mapStop(offset, "logical");
+        if (first !== focus.offset) {
+          return this.position(first);
+        }
+      }
+    }
+    const part = this.graphemeAt(forward ? offset : offset - 1);
+    if (!part) {
+      return focus;
+    }
+    const next = part.index + (forward ? part.segment.length : 0);
+    if (extend && next === anchor.offset) {
+      return anchor;
+    }
+    return this.position(visual ? this.mapStop(next, "logical") : next);
   }
 
   // The wrapper can break a very long word between a letter and a combining
@@ -147,7 +222,8 @@ export class CanvasTextLayout {
       : this.rows[row].end;
   }
 
-  private measureRow(row: WrappedTextLine) {
+  private measureRow(index: number) {
+    const row = this.rows[index];
     const { width, textAlign, originalText } = this.element;
     const source = originalText.slice(row.start, row.end);
     const measure = (str: string) =>
@@ -178,7 +254,7 @@ export class CanvasTextLayout {
     // Ask the browser only about this single, unwrapped row, and scale
     // its caret and selection positions to the canvas advance.
     const measureBidi = () => {
-      if (!this.rtl && !hasRTLChars(source)) {
+      if (!this.rtl && !needsBidiLayout(source)) {
         return null;
       }
       const native = measureNativeLineCaretPositions({
@@ -196,12 +272,31 @@ export class CanvasTextLayout {
       }
       const project = (x: number) =>
         left + ((x - native.left) * advance) / native.width;
+      // Only a row split mid-grapheme needs its local stops checked
+      // individually against the authored string.
+      const isBoundary = (offset: number) =>
+        offset === 0 ||
+        offset === originalText.length ||
+        this.graphemeAt(offset)?.index === offset;
+      const intact = isBoundary(row.start) && isBoundary(row.end);
+      const order = native.order?.filter((offset) => {
+        const absolute = row.start + offset;
+        // Arrows visit a shared soft break just once, on the next row.
+        return (
+          absolute !== this.rows[index + 1]?.start &&
+          (intact || isBoundary(absolute))
+        );
+      });
       return {
         positions: native.positions.map(project),
         spans: native.spans.map(({ left, right }) => ({
           left: project(left),
           right: project(right),
         })),
+        logical: order?.slice().sort((a, b) => a - b) ?? [],
+        order: this.rtl ? order?.reverse() : order,
+        rtl:
+          native.positions[0] > native.positions[native.positions.length - 1],
       };
     };
     // A fully selected row needs just its canvas advance. Defer the DOM
@@ -291,6 +386,7 @@ export class CanvasTextLayout {
     return {
       xAt,
       closest,
+      getBidi,
       spans,
       trailingEdge: this.rtl ? left : left + advance,
     };
@@ -299,17 +395,19 @@ export class CanvasTextLayout {
   private getMetrics(index: number) {
     let metrics = this.metrics.get(index);
     if (!metrics) {
-      metrics = this.measureRow(this.rows[index]);
+      metrics = this.measureRow(index);
       this.metrics.set(index, metrics);
     }
     return metrics;
   }
 
   pointAt({ row, offset }: TextPosition) {
+    const metrics = this.getMetrics(row);
     return {
-      x: this.getMetrics(row).xAt(
-        Math.min(offset, this.rows[row].end) - this.rows[row].start,
-      ),
+      x:
+        offset > this.rows[row].end
+          ? metrics.trailingEdge
+          : metrics.xAt(offset - this.rows[row].start),
       y: row * this.lineHeight,
     };
   }

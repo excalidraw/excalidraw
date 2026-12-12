@@ -407,7 +407,7 @@ export const textWysiwyg = ({
       textWidth: updatedTextElement.width,
       textHeight: updatedTextElement.height,
       boxWidth: width,
-      // see the whiteSpace set below and at the editor's creation
+      // The canvas overlay always needs the exact width of the drawing.
       wraps: !!canvasEditor || !!container || !updatedTextElement.autoResize,
       textAlign,
       angle,
@@ -421,6 +421,7 @@ export const textWysiwyg = ({
     // a free text that stopped growing at the viewport's width (see
     // AppText.getMaxTextWidth) wraps from then on, and so does its editor
     if (
+      !canvasEditor &&
       !updatedTextElement.autoResize &&
       editable.style.whiteSpace !== "pre-wrap"
     ) {
@@ -429,6 +430,7 @@ export const textWysiwyg = ({
     }
     // ...and no longer once the text grows with its content again
     if (
+      !canvasEditor &&
       !container &&
       updatedTextElement.autoResize &&
       editable.style.whiteSpace !== "pre"

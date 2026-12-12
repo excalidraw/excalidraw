@@ -1,3 +1,5 @@
+import { onTestFinished } from "vitest";
+
 import { newElementWith, newTextElement } from "@excalidraw/element";
 import { KEYS } from "@excalidraw/common";
 
@@ -57,6 +59,24 @@ describe("canvas text editing", () => {
     return { element: saved, input };
   };
   const draft = () => h.app.text.canvasEditor!;
+  // jsdom doesn't lay out text. Supply the logical index of the character
+  // in each 10px box, left to right, for the editor's unwrapped mirror.
+  const mockBidiRow = (visual: number[]) => {
+    const { ownerDocument, ownerWindow } = h.app;
+    const range = ownerDocument.createRange();
+    const rect = (left: number, width: number) =>
+      new ownerWindow.DOMRect(100 + left, 0, width, 20);
+    range.getBoundingClientRect = () => rect(0, visual.length * 10);
+    range.getClientRects = () => {
+      const x = visual.indexOf(range.startOffset) * 10;
+      // WebKit can include a zero-width box from another run and round
+      // adjacent edges independently.
+      const rects = [rect(0, 0), rect(x + 0.125, 9.75)];
+      return Object.assign(rects, { item: (i: number) => rects[i] ?? null });
+    };
+    const spy = vi.spyOn(ownerDocument, "createRange").mockReturnValue(range);
+    onTestFinished(() => spy.mockRestore());
+  };
   const selection = () =>
     h.app.ownerDocument
       .querySelector(".excalidraw-text-selection .selection")
@@ -275,9 +295,118 @@ describe("canvas text editing", () => {
     expect(input.selectionStart).toBe(0);
   });
 
+  it("uses the same bidi boundaries for arrows, clicks and vertical selection despite a narrower textarea", async () => {
+    mockBidiRow([0, 1, 2, 3, 6, 5, 4, 7, 8, 9, 10]);
+    const { input } = await open("abc אבג def\n0123456789");
+    expect(input.style.whiteSpace).toBe("pre");
+    // Force the hidden wrap that used to consume an arrow in Firefox.
+    input.style.whiteSpace = "pre-wrap";
+    input.style.width = "70px";
+    input.setSelectionRange(0, 0);
+    for (const offset of [1, 2, 3, 4, 6, 5, 7]) {
+      expect(fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT })).toBe(false);
+      expect(input.selectionStart).toBe(offset);
+    }
+    expect(draft().getCaretPoint()).toEqual({ x: 70, y: 0 });
+    fireEvent.keyDown(input, { key: KEYS.ARROW_DOWN, shiftKey: true });
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(
+      " def\n0123456",
+    );
+    expect(draft().initialCaret(40, 0)).toBe(4);
+    expect(draft().initialCaret(70, 0)).toBe(7);
+
+    input.setSelectionRange(4, 4);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT, shiftKey: true });
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(
+      "א",
+    );
+    expect(
+      input.ownerDocument
+        .querySelector(".excalidraw-text-selection path")
+        ?.getAttribute("d"),
+    ).toMatch(/^M60 /);
+    input.setSelectionRange(5, 6);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT });
+    expect([input.selectionStart, input.selectionEnd]).toEqual([5, 5]);
+  });
+
+  it("crosses a saved wrap into a fully reversed row and back without revisiting the shared offset", async () => {
+    mockBidiRow([3, 2, 1, 0]);
+    const { input, element } = await open("abcאבגד", "abc\nאבגד");
+    input.setSelectionRange(2, 2);
+    for (const offset of [7, 6, 5, 4, 3]) {
+      fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT });
+      expect(input.selectionStart).toBe(offset);
+    }
+    expect(draft().getCaretPoint()).toEqual({ x: 40, y: element.height / 2 });
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT, shiftKey: true });
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4]);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT, shiftKey: true });
+    for (const offset of [4, 5, 6, 7, 2]) {
+      fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT });
+      expect(input.selectionStart).toBe(offset);
+    }
+
+    // End chooses the other visual location for offset 3.
+    fireEvent.keyDown(input, { key: "End" });
+    expect(draft().getCaretPoint()).toEqual({ x: 30, y: 0 });
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT, shiftKey: true });
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 3]);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT, shiftKey: true });
+    expect(draft().getCaretPoint()).toEqual({ x: 30, y: 0 });
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT });
+    expect(input.selectionStart).toBe(2);
+    fireEvent.keyDown(input, { key: "End" });
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT, shiftKey: true });
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 4]);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT });
+    expect(draft().getCaretPoint()).toEqual({ x: 30, y: 0 });
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT });
+    expect(input.selectionStart).toBe(7);
+  });
+
+  it("moves through digits visually in an RTL row and keeps word commands native", async () => {
+    mockBidiRow([10, 9, 8, 7, 4, 5, 6, 3, 2, 1, 0]);
+    const { input } = await open("אבג 123 דהו");
+    input.setSelectionRange(3, 3);
+    for (const offset of [4, 6, 5, 7, 8]) {
+      fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT });
+      expect(input.selectionStart).toBe(offset);
+    }
+    expect(
+      fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT, ctrlKey: true }),
+    ).toBe(true);
+    expect(input.selectionStart).toBe(8);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT, metaKey: true });
+    expect(input.selectionStart).toBe(0);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT, metaKey: true });
+    expect(input.selectionStart).toBe(input.value.length);
+  });
+
+  it("ignores a row-local caret inside a grapheme split across saved rows", async () => {
+    // The fourth row starts with a joiner. Segmented on its own it has
+    // two graphemes, but both are part of a single authored character.
+    mockBidiRow([0, 1]);
+    const value = "א\nक्\u200dषxy";
+    const { input, element } = await open(value, "א\nक\n्\n\u200dष\nxy");
+    input.setSelectionRange(2, 2);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT });
+    expect(input.selectionStart).toBe(value.length);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_RIGHT });
+    expect(input.selectionStart).toBe(2);
+
+    const end = draft().initialCaret(20, (element.height * 3.5) / 5);
+    expect(end).toBe(value.length - 2);
+    input.setSelectionRange(end, end);
+    fireEvent.keyDown(input, { key: KEYS.ARROW_LEFT });
+    expect(input.selectionStart).toBe(value.length);
+  });
+
   it("reflows real input once, keeps soft breaks out of the textarea, and submits the visible draft", async () => {
     const { input } = await open("old", "old", 55);
+    expect(input.style.whiteSpace).toBe("pre");
     updateTextEditor(input, "hello world");
+    expect(input.style.whiteSpace).toBe("pre-wrap");
     expect(input.value).toBe("hello world");
     const { text, version, width, height } = draft().element;
     expect(text).toBe("hello\nworld");
@@ -293,6 +422,7 @@ describe("canvas text editing", () => {
     )!;
     expect(path).toHaveAttribute("d");
     updateTextEditor(input, "hey");
+    expect(input.style.whiteSpace).toBe("pre");
     expect(path.isConnected).toBe(true);
     expect(path).not.toHaveAttribute("d");
     expect(draft().getCaretPoint()).toEqual({ x: 30, y: 0 });
