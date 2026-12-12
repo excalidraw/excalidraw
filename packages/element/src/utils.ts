@@ -59,7 +59,6 @@ import { getStickyNoteCornerRadius } from "./stickyNote";
 
 import type {
   ElementsMap,
-  ExcalidrawArrowElement,
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
   ExcalidrawElement,
@@ -951,9 +950,9 @@ export const getSnapOutlineMidPoint = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
   zoom: ElementsState["zoom"],
-  arrow: { elbowed: boolean },
+  arrow: ExcalidrawLinearElement | { elbowed: boolean },
 ): GlobalPoint | undefined => {
-  if (arrow.elbowed) {
+  if ("elbowed" in arrow && arrow.elbowed) {
     return getElbowArrowSnapMidPoint(point, element, elementsMap, zoom)?.point;
   }
 
@@ -969,7 +968,7 @@ export const getSnapOutlineMidPoint = (
 };
 
 export const projectFixedPointOntoDiagonal = (
-  arrow: ExcalidrawArrowElement,
+  arrow: ExcalidrawLinearElement,
   point: GlobalPoint,
   element: ExcalidrawBindableElement,
   startOrEnd: "start" | "end",

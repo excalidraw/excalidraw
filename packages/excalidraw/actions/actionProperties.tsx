@@ -36,6 +36,7 @@ import {
 import {
   bindBindingElement,
   calculateFixedPointForElbowArrowBinding,
+  unbindBindingElement,
   updateBoundElements,
 } from "@excalidraw/element";
 
@@ -477,6 +478,18 @@ export const actionChangeBackgroundColor = register<
       );
 
     if (shouldEnablePolygon) {
+      selectedElements.forEach((element) => {
+        if (!isLineElement(element) || element.polygon) {
+          return;
+        }
+        if (element.startBinding) {
+          unbindBindingElement(element, "start", app.scene);
+        }
+        if (element.endBinding) {
+          unbindBindingElement(element, "end", app.scene);
+        }
+      });
+
       const selectedElementsMap = arrayToMap(selectedElements);
       nextElements = elements.map((el) => {
         if (selectedElementsMap.has(el.id) && isLineElement(el)) {

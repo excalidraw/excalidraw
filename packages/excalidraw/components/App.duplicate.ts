@@ -531,7 +531,9 @@ export class AppDuplicate {
       selectedElements.forEach((element) => {
         if (
           isBindableElement(element) &&
-          element.boundElements?.some((other) => other.type === "arrow")
+          element.boundElements?.some(
+            (other) => other.type === "arrow" || other.type === "line",
+          )
         ) {
           updateBoundElements(element, this.app.scene, {
             renderEnvironment: this.app.renderEnvironment,

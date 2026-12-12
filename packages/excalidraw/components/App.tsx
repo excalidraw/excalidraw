@@ -114,7 +114,6 @@ import {
   deepCopyElement,
   duplicateElements,
   hasBoundTextElement,
-  isArrowElement,
   isBindingElement,
   isBindingElementType,
   isBoundToContainer,
@@ -1207,7 +1206,7 @@ class App extends React.Component<AppProps, AppState> {
     null;
 
   private handleDelayedBindModeChange(
-    arrow: ExcalidrawArrowElement,
+    arrow: ExcalidrawLinearElement,
     hoveredElement: NonDeletedExcalidrawElement | null,
   ) {
     if (arrow.isDeleted || isElbowArrow(arrow)) {
@@ -5662,7 +5661,9 @@ class App extends React.Component<AppProps, AppState> {
     }
     if (isArrowKey(event.key)) {
       bindOrUnbindBindingElements(
-        this.scene.getSelectedElements(this.state).filter(isArrowElement),
+        this.scene
+          .getSelectedElements(this.state)
+          .filter((element) => isBindingElement(element)),
         this.scene,
         this.state,
       );
@@ -7132,7 +7133,7 @@ class App extends React.Component<AppProps, AppState> {
         // Update arrow points
         const elementsMap = this.scene.getNonDeletedElementsMap();
 
-        if (isSimpleArrow(multiElement)) {
+        if (isBindingElement(multiElement)) {
           const hoveredElement = getHoveredElementForBinding(
             pointFrom<GlobalPoint>(scenePointerX, scenePointerY),
             this.scene.getNonDeletedElements(),
@@ -7165,9 +7166,12 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    // Set suggested binding if we're hovering with an arrow tool
+    // Set suggested binding if we're hovering with a binding tool
     // and not dragging out a new element
-    if (this.state.activeTool.type === "arrow" && !this.state.newElement) {
+    if (
+      isBindingElementType(this.state.activeTool.type) &&
+      !this.state.newElement
+    ) {
       const scenePointer = pointFrom<GlobalPoint>(scenePointerX, scenePointerY);
       const hit = getHoveredElementForBinding(
         scenePointer,
@@ -10257,7 +10261,7 @@ class App extends React.Component<AppProps, AppState> {
         // the endpoints ("start" or "end").
         const linearElements = this.scene
           .getSelectedElements(this.state)
-          .filter(isArrowElement);
+          .filter((element) => isBindingElement(element));
 
         bindOrUnbindBindingElements(linearElements, this.scene, this.state);
       }
@@ -10326,7 +10330,7 @@ class App extends React.Component<AppProps, AppState> {
     // deleted, the binding should be removed
     this.elementsPendingErasure.forEach((id) => {
       const element = this.scene.getElement(id);
-      if (isBindingElement(element)) {
+      if (isLinearElement(element)) {
         if (element.startBinding) {
           const bindable = this.scene.getElement(
             element.startBinding.elementId,
@@ -10351,26 +10355,27 @@ class App extends React.Component<AppProps, AppState> {
         }
       } else if (isBindableElement(element)) {
         element.boundElements?.forEach((boundElement) => {
-          if (boundElement.type === "arrow") {
-            const arrow = this.scene.getElement(
-              boundElement.id,
-            ) as ExcalidrawArrowElement;
-            if (arrow?.startBinding?.elementId === element.id) {
+          if (boundElement.type === "arrow" || boundElement.type === "line") {
+            const linearElement = this.scene.getElement(boundElement.id);
+            if (!isLinearElement(linearElement)) {
+              return;
+            }
+            if (linearElement.startBinding?.elementId === element.id) {
               // NOTE: We use the raw mutateElement() because we don't want history
               // entries or multiplayer updates
               mutateElement(
-                arrow,
+                linearElement,
                 this.scene.getElementsMapIncludingDeleted(),
                 {
                   startBinding: null,
                 },
               );
             }
-            if (arrow?.endBinding?.elementId === element.id) {
+            if (linearElement.endBinding?.elementId === element.id) {
               // NOTE: We use the raw mutateElement() because we don't want history
               // entries or multiplayer updates
               mutateElement(
-                arrow,
+                linearElement,
                 this.scene.getElementsMapIncludingDeleted(),
                 {
                   endBinding: null,

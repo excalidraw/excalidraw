@@ -71,8 +71,8 @@ const toContiguousGroups = (array: number[]) => {
 };
 
 /**
- * @returns index of target element, consindering tightly-bound elements
- * (currently non-linear elements bound to a container) as a one unit.
+ * @returns index of target element, considering bound text elements as one
+ * unit with their container.
  * If no binding present, returns `undefined`.
  */
 const getTargetIndexAccountingForBinding = (
@@ -97,7 +97,7 @@ const getTargetIndexAccountingForBinding = (
     }
   } else {
     const boundElementId = nextElement.boundElements?.find(
-      (binding) => binding.type !== "arrow",
+      (binding) => binding.type === "text",
     )?.id;
     if (boundElementId) {
       const boundTextElement = scene.getElement(boundElementId);
