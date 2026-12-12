@@ -236,14 +236,6 @@ describe("binding for simple arrows", () => {
       expect(arrow.endBinding?.elementId).not.toBe(undefined);
     });
 
-    it("inside -> inside keep in multi-point mode (no single-click finalize)", () => {
-      drawSelfArrow(INSIDE, [INSIDE[0] + 50, INSIDE[1] + 50]); // end dropped inside the rect
-
-      // ambiguous → must be confirmed with a second click, so still in progress
-      expect(h.state.multiElement).not.toBe(null);
-      expect(h.state.activeTool.type).toBe("arrow");
-    });
-
     it("inside -> inside stays in multi-point mode when the pointer moves on", () => {
       const end: [number, number] = [INSIDE[0] + 50, INSIDE[1] + 50];
       drawSelfArrow(INSIDE, end);

@@ -30,6 +30,7 @@ import {
   normalizeStickyNoteBackgroundColor,
   normalizeStickyNoteStrokeColor,
 } from "./stickyNote";
+import { normalizeEllipseArc } from "./ellipseArc";
 import { getBoundTextMaxWidth } from "./textElement";
 import { normalizeText, measureText } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
@@ -48,6 +49,7 @@ import type {
   TextAlign,
   VerticalAlign,
   Arrowhead,
+  ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawTextContainer,
   ExcalidrawFrameElement,
@@ -174,12 +176,21 @@ const _newElementBase = <T extends ExcalidrawElement>(
   return element;
 };
 
-export const newElement = (
-  opts: {
-    type: ExcalidrawGenericElement["type"];
-  } & ElementConstructorOpts,
-): NonDeleted<ExcalidrawGenericElement> =>
-  _newElementBase<ExcalidrawGenericElement>(opts.type, opts);
+export const newElement = ({
+  arc,
+  ...opts
+}: {
+  type: ExcalidrawGenericElement["type"];
+  /** for an ellipse: the part of it to draw */
+  arc?: ExcalidrawEllipseElement["arc"];
+} & ElementConstructorOpts): NonDeleted<ExcalidrawGenericElement> => {
+  const element = _newElementBase<ExcalidrawGenericElement>(opts.type, opts);
+  return (
+    element.type === "ellipse"
+      ? { ...element, arc: normalizeEllipseArc(arc) }
+      : element
+  ) as NonDeleted<ExcalidrawGenericElement>;
+};
 
 /**
  * Style invariants of a sticky note: never-transparent colors, solid fill.

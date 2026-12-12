@@ -1106,11 +1106,23 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
   },
 );
 
+const isSomeTextSelected = (
+  appState: Pick<AppState, "selectedElementIds">,
+  app: AppClassProperties,
+) =>
+  app.scene
+    .getSelectedElements({
+      selectedElementIds: appState.selectedElementIds,
+      includeBoundTextElement: true,
+    })
+    .some(isTextElement);
+
 export const actionDecreaseFontSize = register({
   name: "decreaseFontSize",
   label: "labels.decreaseFontSize",
   icon: fontSizeIcon,
   trackEvent: false,
+  predicate: (elements, appState, _, app) => isSomeTextSelected(appState, app),
   perform: (elements, appState, value, app) => {
     return changeFontSize(elements, appState, app, (element) =>
       Math.round(
@@ -1136,6 +1148,7 @@ export const actionIncreaseFontSize = register({
   label: "labels.increaseFontSize",
   icon: fontSizeIcon,
   trackEvent: false,
+  predicate: (elements, appState, _, app) => isSomeTextSelected(appState, app),
   perform: (elements, appState, value, app) => {
     return changeFontSize(elements, appState, app, (element) =>
       Math.round(

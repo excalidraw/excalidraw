@@ -495,7 +495,7 @@ body.excalidraw-cursor-resize * {
   //      room (e.g. tablet portrait while collaborating: call button +
   //      share + collapsed user list).
   //   3. Both sides are at their floors — the toolbar column shrinks below
-  //      the unfolded toolbar, and the toolbar folds tools (from the end)
+  //      the unfolded toolbar, and the toolbar folds tools by priority
   //      into its extra-tools dropdown to fit.
   //   4. Nothing fits even fully folded — the columns hold their floors and
   //      the row overflows to the right, clipped at the editor edge by

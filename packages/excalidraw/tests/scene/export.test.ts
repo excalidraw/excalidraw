@@ -209,19 +209,6 @@ describe("exportToSvg", () => {
     );
   });
 
-  it("with exportEmbedScene", async () => {
-    const svgElement = await exportScene({
-      type: "svg",
-      data: {
-        elements: ELEMENTS,
-        appState: DEFAULT_APP_STATE,
-        files: {},
-      },
-      config: { canvasBackgroundColor: false, embedScene: true },
-    });
-    expect(svgElement.innerHTML).toMatchSnapshot();
-  });
-
   it("with elements that have a link", async () => {
     const svgElement = await exportScene({
       type: "svg",

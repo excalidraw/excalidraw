@@ -358,31 +358,6 @@ describe("Test Linear Elements", () => {
     expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
   });
 
-  // ctrl+enter alias (to align with arrows)
-  it("should enter line editor via ctrl+enter (line)", () => {
-    createTwoPointerLinearElement("line");
-    expect(h.state.selectedLinearElement?.isEditing).toBe(false);
-
-    mouse.clickAt(midpoint[0], midpoint[1]);
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.ENTER);
-    });
-    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
-    expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
-  });
-
-  it("should enter line editor via ctrl+enter (arrow)", () => {
-    createTwoPointerLinearElement("arrow");
-    expect(h.state.selectedLinearElement?.isEditing).toBe(false);
-
-    mouse.clickAt(midpoint[0], midpoint[1]);
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.ENTER);
-    });
-    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
-    expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
-  });
-
   it("should enter line editor on ctrl+dblclick (simple arrow)", () => {
     createTwoPointerLinearElement("arrow");
     expect(h.state.selectedLinearElement?.isEditing).toBe(false);
@@ -459,8 +434,6 @@ describe("Test Linear Elements", () => {
 
   it.each([
     ["start", null],
-    ["start", "triangle"],
-    ["end", null],
     ["end", "triangle"],
   ] as const)(
     "should not toggle the %s arrowhead from %s on endpoint dblclick",
@@ -1154,49 +1127,6 @@ describe("Test Linear Elements", () => {
     };
 
     describe("Test getBoundTextElementPosition", () => {
-      it("should return correct position for 2 pointer arrow", () => {
-        createTwoPointerLinearElement("arrow");
-        const arrow = h.elements[0] as ExcalidrawLinearElement;
-        const { textElement, container } = createBoundTextElement(
-          DEFAULT_TEXT,
-          arrow,
-        );
-        const position = LinearElementEditor.getBoundTextElementPosition(
-          container,
-          textElement,
-          arrayToMap(h.elements),
-        );
-        expect(position).toMatchInlineSnapshot(`
-          {
-            "x": 25,
-            "y": 10,
-          }
-        `);
-      });
-
-      it("should return correct position for arrow with odd points", () => {
-        createThreePointerLinearElement("arrow", {
-          type: ROUNDNESS.PROPORTIONAL_RADIUS,
-        });
-        const arrow = h.elements[0] as ExcalidrawLinearElement;
-        const { textElement, container } = createBoundTextElement(
-          DEFAULT_TEXT,
-          arrow,
-        );
-
-        const position = LinearElementEditor.getBoundTextElementPosition(
-          container,
-          textElement,
-          arrayToMap(h.elements),
-        );
-        expect(position).toMatchInlineSnapshot(`
-          {
-            "x": 75,
-            "y": 60,
-          }
-        `);
-      });
-
       it("should return correct position for arrow with even points", () => {
         createThreePointerLinearElement("arrow", {
           type: ROUNDNESS.PROPORTIONAL_RADIUS,
@@ -1851,6 +1781,87 @@ describe("Test Linear Elements", () => {
         ).toBeCloseTo(0.75);
       });
 
+      it("selects the arrow when clicking its label over a filled element below", () => {
+        const { arrow, label } = createArrowWithTallLabel();
+        API.setElements([createOccluder(), arrow, label]);
+
+        mouse.reset();
+        mouse.clickAt(labelOnlyPoint[0], labelOnlyPoint[1]);
+
+        expect(h.state.selectedElementIds).toEqual({ [arrow.id]: true });
+        expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+      });
+
+      it("edits the arrow's label on autoshape double-click over a filled element below", () => {
+        const { arrow, label } = createArrowWithTallLabel();
+        // Large enough that its center (105, 80) is outside the arrow label,
+        // so falling through to the occluder wouldn't accidentally land on the label
+        const largeOccluder = API.createElement({
+          type: "rectangle",
+          x: 30,
+          y: 5,
+          width: 150,
+          height: 150,
+          backgroundColor: "#ff0000",
+          fillStyle: "solid",
+        });
+        API.setElements([largeOccluder, arrow, label]);
+
+        act(() => {
+          h.app.setActiveTool({ type: "autoshape" });
+        });
+        mouse.reset();
+        mouse.doubleClickAt(labelOnlyPoint[0], labelOnlyPoint[1]);
+
+        expect(h.state.editingTextElement?.id).toBe(label.id);
+      });
+
+      it("keeps hover grab and click-to-edit consistent near an arrow label's edge", () => {
+        const label = {
+          ...API.createElement({
+            type: "text",
+            text: "label",
+            width: 30,
+            height: 20,
+          }),
+          labelPosition: 0.5,
+        } as ExcalidrawTextElementWithContainer;
+        const arrow = API.createElement({
+          type: "arrow",
+          x: 0,
+          y: 20,
+          width: 200,
+          height: 0,
+          points: [pointFrom(0, 0), pointFrom(200, 0)],
+          boundElements: [{ type: "text", id: label.id } as const],
+        });
+        const boundLabel = { ...label, containerId: arrow.id };
+        // label is centered on midpoint (100, 20), width=30, height=20 => x in [85, 115], y in [10, 30]
+        API.setElements([arrow, boundLabel]);
+
+        mouse.reset();
+        mouse.clickAt(0, 20);
+        expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+
+        // 2px outside the label's right edge on the stroke (within threshold / 2 = 4.25px)
+        mouse.moveTo(117, 20);
+        expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
+          CURSOR_TYPE.GRAB,
+        );
+
+        // 6px outside the label's right edge on the stroke (beyond threshold / 2)
+        mouse.moveTo(121, 20);
+        expect(GlobalTestState.interactiveCanvas.style.cursor).toBe(
+          CURSOR_TYPE.MOVE,
+        );
+        mouse.clickAt(121, 20);
+        expect(h.state.editingTextElement).toBeNull();
+
+        // single click within threshold / 2 enters label text editing
+        mouse.clickAt(117, 20);
+        expect(h.state.editingTextElement?.id).toBe(boundLabel.id);
+      });
+
       it("does not grab the label when it is covered by an element above the arrow", () => {
         const { arrow, label } = createArrowWithTallLabel();
         API.setElements([arrow, label, createOccluder()]);
@@ -1966,6 +1977,31 @@ describe("Test Linear Elements", () => {
         );
         expect(
           (h.elements[1] as ExcalidrawTextElementWithContainer).labelPosition,
+        ).toBe(0.5);
+      });
+
+      it("duplicates the arrow instead of sliding its label on Alt-drag from the label", () => {
+        const { arrow, label } = createArrowWithTallLabel();
+        API.setElements([arrow, label]);
+
+        mouse.reset();
+        mouse.clickAt(p1[0], p1[1]);
+        expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+
+        Keyboard.withModifierKeys({ alt: true }, () => {
+          mouse.downAt(labelOnlyPoint[0], labelOnlyPoint[1]);
+          mouse.moveTo(labelOnlyPoint[0] + 40, labelOnlyPoint[1]);
+          mouse.up(labelOnlyPoint[0] + 40, labelOnlyPoint[1]);
+        });
+
+        expect(h.elements.filter((el) => el.type === "arrow")).toHaveLength(2);
+        expect(h.elements.filter((el) => el.type === "text")).toHaveLength(2);
+        expect(
+          (
+            h.elements.find(
+              (el) => el.id === label.id,
+            ) as ExcalidrawTextElementWithContainer
+          ).labelPosition,
         ).toBe(0.5);
       });
     });

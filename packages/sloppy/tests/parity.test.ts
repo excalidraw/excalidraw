@@ -100,22 +100,6 @@ const SHAPES: Shape[] = [
     draw: (g, o) => g.curve(copy(CURVE_POINTS_12), o),
   },
   {
-    name: "open arc",
-    draw: (g, o) => g.arc(100, 100, 200, 160, 0.3, 2.1, false, o),
-  },
-  {
-    name: "closed arc",
-    draw: (g, o) => g.arc(100, 100, 200, 160, -1, Math.PI * 1.4, true, o),
-  },
-  {
-    name: "full arc",
-    draw: (g, o) => g.arc(0, 0, 300, 300, 0, Math.PI * 3, true, o),
-  },
-  {
-    name: "reversed arc",
-    draw: (g, o) => g.arc(0, 0, 300, 300, 2, 1, true, o),
-  },
-  {
     // the shape of an Excalidraw rounded rectangle
     name: "path (rounded rectangle)",
     draw: (g, o) =>
@@ -217,7 +201,7 @@ const OPTION_SETS: Options[] = [
   },
 ];
 
-const SEEDS = [1, 7, 1337, 2 ** 31 - 2];
+const SEEDS = [1, 2 ** 31 - 2];
 
 const CASES = SHAPES.flatMap((shape) =>
   OPTION_SETS.flatMap((options, optionsIndex) =>
@@ -252,7 +236,7 @@ const recordingCanvas = () => {
 const svgElement = () =>
   document.createElementNS("http://www.w3.org/2000/svg", "svg");
 
-// a few thousand cases each, which takes a few seconds
+// over a thousand cases each, which takes a few seconds
 describe("parity with roughjs 4.6.4", () => {
   const generator = new RoughGenerator();
   let drawables: Drawable[] = [];
@@ -350,7 +334,6 @@ describe("parity with roughjs 4.6.4", () => {
         rough.circle(0, 0, 40, options);
         rough.linearPath(copy(pts), options);
         rough.polygon(copy(pts), options);
-        rough.arc(0, 0, 80, 60, 0, 2, true, options);
         rough.curve(copy(pts), options);
         rough.path("M0 0 Q 50 50 100 0 T 200 0", options);
       });

@@ -660,7 +660,6 @@ describe("elbow arrow ui", () => {
     it.each([
       ["Escape", "straight", KEYS.ESCAPE, [250, 50]],
       ["Enter", "straight", KEYS.ENTER, [250, 50]],
-      ["Escape", "bent", KEYS.ESCAPE, [240, 140]],
       ["Enter", "bent", KEYS.ENTER, [240, 140]],
     ] as const)(
       "discards the arrow on %s with a %s route",

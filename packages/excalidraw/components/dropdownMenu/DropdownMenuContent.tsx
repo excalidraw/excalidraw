@@ -21,6 +21,9 @@ const MenuContent = ({
   onSelect,
   open = true,
   align = "end",
+  side,
+  sideOffset = 8,
+  collisionPadding,
   style,
 }: {
   children?: React.ReactNode;
@@ -33,6 +36,9 @@ const MenuContent = ({
   open?: boolean;
   style?: React.CSSProperties;
   align?: "start" | "center" | "end";
+  side?: "top" | "right" | "bottom" | "left";
+  sideOffset?: number;
+  collisionPadding?: number;
 }) => {
   const editorInterface = useEditorInterface();
   const [menuNode, setMenuNode] = useCallbackRefState<HTMLDivElement>();
@@ -96,7 +102,9 @@ const MenuContent = ({
         style={style}
         data-testid="dropdown-menu"
         align={align}
-        sideOffset={8}
+        side={side}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         onCloseAutoFocus={(event: Event) => event.preventDefault()}
       >
         {/* the zIndex ensures this menu has higher stacking order,

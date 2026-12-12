@@ -1206,6 +1206,7 @@ export class LinearElementEditor {
     const boundTextElement = getBoundTextElement(element, elementsMap);
     let boundTextGrabOffset: { x: number; y: number } | null = null;
     if (
+      !event.altKey &&
       !clickedPointIsHandle &&
       // the segment midpoint knob keeps precedence over the label sitting
       // on top of it, so a labeled arrow can still be bent at its middle
