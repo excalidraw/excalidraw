@@ -11,13 +11,10 @@ import {
   clamp,
   curve,
   curveCatmullRomCubicApproxPoints,
-  curveClosestPoint,
   curveOffsetPoints,
   lineSegment,
-  lineSegmentClosestParameter,
   lineSegmentIntersectionPoints,
   pointDistance,
-  pointDistanceSq,
   pointFrom,
   pointFromArray,
   pointFromVector,
@@ -38,23 +35,20 @@ import { elementCenterPoint, getDiamondPoints } from "./bounds";
 
 import { generateLinearCollisionShape } from "./shape";
 
-import {
-  hitElementItself,
-  intersectElementWithLineSegment,
-  isPointInElement,
-} from "./collision";
+import { hitElementItself, isPointInElement } from "./collision";
 import { LinearElementEditor } from "./linearElementEditor";
-import {
-  isElbowArrow,
-  isEllipseArcElement,
-  isRectangularElement,
-} from "./typeChecks";
+import { isElbowArrow, isRectangularElement } from "./typeChecks";
 import { getBindingGap, maxBindingDistance_simple } from "./binding";
 
 import {
   getGlobalFixedPointForBindableElement,
   normalizeFixedPoint,
 } from "./binding";
+import {
+  getBindingShape,
+  getBindingShapeAimPoint,
+  isCenteredBindingShape,
+} from "./bindingShape";
 import { getStickyNoteCornerRadius } from "./stickyNote";
 
 import type {
@@ -568,43 +562,6 @@ export function deconstructEllipseArcElement(
   return shape;
 }
 
-/** the point on the outline of an ellipse's wedge that is closest to a point */
-export const getClosestPointOnEllipseArcOutline = (
-  element: ExcalidrawEllipseArcElement,
-  elementsMap: ElementsMap,
-  point: GlobalPoint,
-): GlobalPoint => {
-  const center = elementCenterPoint(element, elementsMap);
-  // against the outline as it is before the element's rotation
-  const rotatedPoint = pointRotateRads(
-    point,
-    center,
-    -element.angle as Radians,
-  );
-  const [edges, curves] = deconstructEllipseArcElement(element);
-
-  const candidates = [
-    ...edges.map(([from, to]) => {
-      const t = lineSegmentClosestParameter(
-        rotatedPoint,
-        lineSegment(from, to),
-      );
-      return pointFrom<GlobalPoint>(
-        from[0] + (to[0] - from[0]) * t,
-        from[1] + (to[1] - from[1]) * t,
-      );
-    }),
-    ...curves.map((c) => curveClosestPoint(c, rotatedPoint)),
-  ];
-  const closest = candidates.reduce((best, candidate) =>
-    pointDistance(candidate, rotatedPoint) < pointDistance(best, rotatedPoint)
-      ? candidate
-      : best,
-  );
-
-  return pointRotateRads(closest, center, element.angle);
-};
-
 export function deconstructDiamondElement(
   element: ExcalidrawDiamondElement,
   offset: number = 0,
@@ -895,12 +852,6 @@ export const getAllMidpoints = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
 ): GlobalPoint[] => {
-  // An ellipse's wedge has none to snap to: its ellipse's are mostly where
-  // there's nothing of it.
-  if (isEllipseArcElement(element)) {
-    return [];
-  }
-
   const center = elementCenterPoint(element, elementsMap);
 
   if (element.type === "diamond") {
@@ -923,13 +874,31 @@ export const getAllMidpoints = (
   );
 };
 
+/**
+ * Whether an arrow binding to the element snaps to its midpoints: only to
+ * shapes that are centered (see `isCenteredBindingShape`), not e.g. to the
+ * members of a group the arrow binds to as a whole, whose midpoints may be
+ * well inside it, nor to an ellipse's wedge, whose ellipse's are mostly where
+ * there's nothing of it
+ */
+export const hasSnappableMidpoints = (
+  element: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+  arrow: Pick<ExcalidrawElement, "groupIds"> | null | undefined,
+) =>
+  isCenteredBindingShape(
+    getBindingShape(element, elementsMap, arrow),
+    elementsMap,
+  );
+
 export const getElbowArrowSnapMidPoint = (
   point: GlobalPoint,
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
   zoom: ElementsState["zoom"],
+  arrow: Pick<ExcalidrawElement, "groupIds"> | null | undefined,
 ) => {
-  if (isEllipseArcElement(element)) {
+  if (!hasSnappableMidpoints(element, elementsMap, arrow)) {
     return undefined;
   }
 
@@ -951,10 +920,14 @@ export const getSnapOutlineMidPoint = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
   zoom: ElementsState["zoom"],
-  arrow: { elbowed: boolean },
+  arrow: Pick<ExcalidrawElement, "groupIds"> & { elbowed: boolean },
 ): GlobalPoint | undefined => {
   if (arrow.elbowed) {
-    return getElbowArrowSnapMidPoint(point, element, elementsMap, zoom)?.point;
+    return getElbowArrowSnapMidPoint(point, element, elementsMap, zoom, arrow)
+      ?.point;
+  }
+  if (!hasSnappableMidpoints(element, elementsMap, arrow)) {
+    return undefined;
   }
 
   const maxDistance = maxBindingDistance_simple(zoom) + element.strokeWidth / 2;
@@ -1032,44 +1005,14 @@ export const projectFixedPointOntoDiagonal = (
     }
   }
 
-  // An ellipse's wedge has no lines through its middle to project onto: its
-  // element's cross where the wedge's sides meet, and may well run along
-  // them. The arrow is aimed at the middle of its way through the wedge
+  // A shape that isn't centered (e.g. an ellipse's wedge, or a group the
+  // arrow binds to as a whole) has no lines through its middle to project
+  // onto: its element's may cross where there's nothing of it, or run along
+  // its sides. The arrow is aimed at the middle of its way through the shape
   // instead.
-  if (isEllipseArcElement(element)) {
-    const through = intersectElementWithLineSegment(
-      element,
-      elementsMap,
-      lineSegment<GlobalPoint>(
-        a,
-        pointFromVector<GlobalPoint>(
-          vectorScale(
-            vectorNormalize(vectorFromPoint(point, a)),
-            pointDistance(a, point) +
-              Math.max(element.width, element.height) * 2,
-          ),
-          a,
-        ),
-      ),
-    ).sort((p, q) => pointDistanceSq(p, a) - pointDistanceSq(q, a));
-
-    // (from where it goes into the wedge to where it leaves it next, which
-    // the first two of its crossings aren't when it starts in the wedge, or
-    // at a corner, which two parts of the outline share)
-    for (let index = 0; index < through.length - 1; index++) {
-      const middle = pointFrom<GlobalPoint>(
-        (through[index][0] + through[index + 1][0]) / 2,
-        (through[index][1] + through[index + 1][1]) / 2,
-      );
-      if (
-        pointDistance(through[index], through[index + 1]) > 1 &&
-        isPointInElement(middle, element, elementsMap)
-      ) {
-        return middle;
-      }
-    }
-
-    return null;
+  const shape = getBindingShape(element, elementsMap, arrow);
+  if (!isCenteredBindingShape(shape, elementsMap)) {
+    return getBindingShapeAimPoint(shape, elementsMap, a, point);
   }
 
   const b = pointFromVector<GlobalPoint>(

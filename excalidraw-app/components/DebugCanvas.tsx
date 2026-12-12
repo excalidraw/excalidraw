@@ -12,6 +12,8 @@ import { arrayToMap, throttleRAF } from "@excalidraw/common";
 import { useCallback } from "react";
 
 import {
+  getBindingShape,
+  getBindingShapeOutline,
   getGlobalFixedPointForBindableElement,
   isArrowElement,
   isBindableElement,
@@ -298,6 +300,45 @@ const renderBindings = (
   });
 };
 
+// TEMP(debug): what arrows outside each group bind to (see `BindingShape`):
+// the outline of its elements together
+const renderGroupBindingShapes = (
+  context: CanvasRenderingContext2D,
+  elements: readonly OrderedExcalidrawElement[],
+  zoom: number,
+) => {
+  const elementsMap = arrayToMap(elements);
+  const seen = new Set<string>();
+  for (const element of elements) {
+    if (element.isDeleted || !isBindableElement(element)) {
+      continue;
+    }
+    element.groupIds.forEach((groupId, index) => {
+      if (seen.has(groupId)) {
+        return;
+      }
+      seen.add(groupId);
+      // as an arrow in the groups around this one sees it
+      const shape = getBindingShape(element, elementsMap, {
+        groupIds: element.groupIds.slice(index + 1),
+      });
+      if (shape.members.length < 2) {
+        return;
+      }
+      context.save();
+      context.lineWidth = 2;
+      context.strokeStyle = "#1971c2";
+      context.beginPath();
+      for (const [a, b] of getBindingShapeOutline(shape, elementsMap)) {
+        context.moveTo(a[0] * zoom, a[1] * zoom);
+        context.lineTo(b[0] * zoom, b[1] * zoom);
+      }
+      context.stroke();
+      context.restore();
+    });
+  }
+};
+
 const render = (
   frame: DebugElement[],
   context: CanvasRenderingContext2D,
@@ -358,6 +399,7 @@ const _debugRenderer = (
 
   renderOrigin(context, appState.zoom.value);
   renderBindings(context, elements, appState.zoom.value);
+  renderGroupBindingShapes(context, elements, appState.zoom.value); // TEMP(debug)
 
   if (
     window.visualDebug?.currentFrame &&

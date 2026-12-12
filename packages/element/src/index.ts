@@ -8,6 +8,7 @@ export * from "./sceneElements";
 export * from "./align";
 export * from "./arrowEndpointText";
 export * from "./binding";
+export * from "./bindingShape";
 export * from "./bounds";
 export * from "./bucketFill";
 export * from "./collision";

@@ -1108,6 +1108,10 @@ class App extends React.Component<AppProps, AppState> {
         "Missing last pointer move coords when changing bind skip mode for arrow start",
       );
       const elementsMap = this.scene.getNonDeletedElementsMap();
+      const element = LinearElementEditor.getElement(
+        this.state.selectedLinearElement.elementId,
+        elementsMap,
+      );
       const hoveredElement = getHoveredElementForBinding(
         pointFrom<GlobalPoint>(
           this.lastPointerMoveCoords.x,
@@ -1116,10 +1120,7 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         elementsMap,
         this.state.zoom,
-      );
-      const element = LinearElementEditor.getElement(
-        this.state.selectedLinearElement.elementId,
-        elementsMap,
+        { arrow: element },
       );
 
       if (
@@ -1250,6 +1251,7 @@ class App extends React.Component<AppProps, AppState> {
         this.scene.getNonDeletedElements(),
         this.scene.getNonDeletedElementsMap(),
         this.state.zoom,
+        { arrow },
       );
 
       if (hoveredElement && this.state.bindMode !== "skip") {
@@ -5633,6 +5635,7 @@ class App extends React.Component<AppProps, AppState> {
               this.scene.getNonDeletedElements(),
               this.scene.getNonDeletedElementsMap(),
               this.state.zoom,
+              { arrow: element },
             );
 
             this.handleDelayedBindModeChange(element, hoveredElement);
@@ -6998,8 +7001,10 @@ class App extends React.Component<AppProps, AppState> {
           scenePointerY,
         );
         const elementsMap = this.scene.getNonDeletedElementsMap();
+        // (the arrow about to be created, which is in no group)
         const arrow = {
           elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow,
+          groupIds: [],
         };
         const hoveredElement = getHoveredElementForBinding(
           globalPoint,
@@ -7138,6 +7143,7 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getNonDeletedElements(),
             elementsMap,
             this.state.zoom,
+            { arrow: multiElement },
           );
 
           if (getFeatureFlag("COMPLEX_BINDINGS")) {
@@ -7185,7 +7191,10 @@ class App extends React.Component<AppProps, AppState> {
               hit,
               elementsMap,
               this.state.zoom,
-              { elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow },
+              {
+                elbowed: this.state.currentItemArrowType === ARROW_TYPE.elbow,
+                groupIds: [],
+              },
             ),
           },
         });
@@ -8713,6 +8722,7 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getNonDeletedElements(),
             elementsMap,
             this.state.zoom,
+            element,
           )
         : null;
 
@@ -9207,6 +9217,7 @@ class App extends React.Component<AppProps, AppState> {
               this.scene.getNonDeletedElements(),
               elementsMap,
               this.state.zoom,
+              { arrow: element },
             );
 
             this.handleDelayedBindModeChange(element, hoveredElement);

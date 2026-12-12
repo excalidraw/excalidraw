@@ -1576,7 +1576,7 @@ exports[`Test Transform > should transform the elements correctly when linear el
       0,
     ],
     [
-      266.28515625,
+      186.515625,
       0,
     ],
   ],
@@ -1601,9 +1601,9 @@ exports[`Test Transform > should transform the elements correctly when linear el
   "updated": 1,
   "version": 7,
   "versionNonce": Any<Number>,
-  "width": 266.28515625,
-  "x": 117.26171875,
-  "y": 57.004400000000004,
+  "width": 186.515625,
+  "x": 172.03125,
+  "y": 57.0044,
 }
 `;
 
@@ -1875,7 +1875,7 @@ exports[`Test Transform > should transform the elements correctly when linear el
   "id": Any<String>,
   "index": "aA",
   "isDeleted": false,
-  "labelPosition": 0.4902348518371582,
+  "labelPosition": 0.40602968357227476,
   "lineHeight": 1.25,
   "link": null,
   "locked": false,
@@ -1895,8 +1895,8 @@ exports[`Test Transform > should transform the elements correctly when linear el
   "versionNonce": Any<Number>,
   "verticalAlign": "middle",
   "width": 120,
-  "x": 187.816836560854,
-  "y": 44.504400000000004,
+  "x": 187.75455949841947,
+  "y": 44.5044,
 }
 `;
 

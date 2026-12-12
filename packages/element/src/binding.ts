@@ -34,19 +34,31 @@ import type { NullableGridSize } from "@excalidraw/common";
 import {
   getAllHoveredElementAtPoint,
   getHoveredElementForBinding,
-  hitElementItself,
   intersectElementWithLineSegment,
-  isBindableElementInsideOtherBindable,
+  isBindingShapeInsideOther,
   isPointInBindingArea,
   isPointInElement,
   isPointInsideBindable,
 } from "./collision";
-import { distanceToElement } from "./distance";
 import {
-  HEADING_DOWN,
-  HEADING_LEFT,
-  HEADING_RIGHT,
-  HEADING_UP,
+  clampFocusPointToBindingShape,
+  distanceToBindingShape,
+  getBindingShape,
+  getBindingShapeAABB,
+  getBindingShapeElementAt,
+  getBindingShapeGap,
+  getBindingShapeHeading,
+  getBindingGroupId,
+  getClosestPointOnBindingShapeOutline,
+  getGroupMembersIndex,
+  intersectBindingShapeWithLineSegment,
+  isCenteredBindingShape,
+  isPointInBindingShape,
+  isPointNearBindingShape,
+  isSameBindingTarget,
+  snapToBindingShapeOutline,
+} from "./bindingShape";
+import {
   headingForPointFromElement,
   headingIsHorizontal,
   vectorToHeading,
@@ -61,7 +73,7 @@ import {
   isBindableElement,
   isBoundToContainer,
   isElbowArrow,
-  isEllipseArcElement,
+  isFrameLikeElement,
   isRectangularElement,
   isRectanguloidElement,
   isTextElement,
@@ -71,7 +83,6 @@ import { aabbForElement, elementCenterPoint } from "./bounds";
 import { updateElbowArrowPoints } from "./elbowArrow";
 import {
   deconstructDiamondElement,
-  getClosestPointOnEllipseArcOutline,
   deconstructRectanguloidElement,
   getElbowArrowSnapMidPoint,
   projectFixedPointOntoDiagonal,
@@ -89,12 +100,12 @@ import type {
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
   ExcalidrawElbowArrowElement,
-  ExcalidrawEllipseArcElement,
   ExcalidrawElement,
   ExcalidrawRectanguloidElement,
   ExcalidrawTextElement,
   FixedPoint,
   FixedPointBinding,
+  GroupId,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
@@ -102,6 +113,7 @@ import type {
   PointsPositionUpdates,
 } from "./types";
 import type { ElementsState } from "./types";
+import type { BindingShape, GroupMembersIndex } from "./bindingShape";
 
 export type BindingStrategy =
   // Create a new binding with this mode
@@ -122,6 +134,35 @@ export type BindingStrategy =
       element?: undefined;
       focusPoint?: undefined;
     };
+
+/**
+ * Whether the binding is to the element, or to what the element is a part of
+ * when the arrow binds to its group as a whole (see `BindingShape`)
+ */
+const isBoundTo = <T extends ExcalidrawElement>(
+  binding: FixedPointBinding | null | undefined,
+  element: T | null | undefined,
+  elementsMap: ElementsMap,
+  arrow: Pick<ExcalidrawElement, "groupIds">,
+): element is T =>
+  !!binding &&
+  isSameBindingTarget(elementsMap.get(binding.elementId), element, arrow);
+
+/**
+ * Whether what the arrow binds to by `inner` is inside what it binds to by
+ * `outer` (nested shapes, see `BindingShape`)
+ */
+const isNestedIn = (
+  inner: ExcalidrawBindableElement,
+  outer: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+  arrow: Pick<ExcalidrawElement, "groupIds">,
+) =>
+  isBindingShapeInsideOther(
+    getBindingShape(inner, elementsMap, arrow),
+    getBindingShape(outer, elementsMap, arrow),
+    elementsMap,
+  );
 
 /**
  * gaps exclude element strokeWidth
@@ -227,6 +268,7 @@ export const bindOrUnbindBindingElement = (
     // If the strategy dictates a focus point override, then
     // update the arrow points to point to the focus point.
     const updates: PointsPositionUpdates = new Map();
+    const elementsMap = scene.getNonDeletedElementsMap();
 
     if (start.focusPoint) {
       updates.set(0, {
@@ -235,8 +277,8 @@ export const bindOrUnbindBindingElement = (
             arrow,
             "startBinding",
             arrow.startBinding,
-            start.element,
-            scene.getNonDeletedElementsMap(),
+            getBoundElementOf(arrow.startBinding, elementsMap) ?? start.element,
+            elementsMap,
           ) || arrow.points[0],
       });
     }
@@ -248,8 +290,8 @@ export const bindOrUnbindBindingElement = (
             arrow,
             "endBinding",
             arrow.endBinding,
-            end.element,
-            scene.getNonDeletedElementsMap(),
+            getBoundElementOf(arrow.endBinding, elementsMap) ?? end.element,
+            elementsMap,
           ) || arrow.points[arrow.points.length - 1],
       });
     }
@@ -258,6 +300,21 @@ export const bindOrUnbindBindingElement = (
   }
 
   return { start, end };
+};
+
+/**
+ * The element the binding names, which its fixed point is on: binding to a
+ * group as a whole may have named another of its elements than the hovered
+ * one (see `bindBindingElement`)
+ */
+export const getBoundElementOf = (
+  binding: Pick<FixedPointBinding, "elementId"> | null | undefined,
+  elementsMap: ElementsMap,
+): NonDeleted<ExcalidrawBindableElement> | undefined => {
+  const element = binding && elementsMap.get(binding.elementId);
+  return element && !element.isDeleted && isBindableElement(element)
+    ? (element as NonDeleted<ExcalidrawBindableElement>)
+    : undefined;
 };
 
 const bindOrUnbindBindingElementEdge = (
@@ -328,6 +385,7 @@ const bindingStrategyForElbowArrowEndpointDragging = (
         elements,
         elementsMap,
         appState.zoom,
+        { arrow },
       )
     : null;
 
@@ -339,7 +397,9 @@ const bindingStrategyForElbowArrowEndpointDragging = (
     !!hit &&
     (!!opts?.altKey ||
       (!!opts?.newArrow && !!opts?.initialBinding) ||
-      !!enclosingIds?.includes(hit.id)) &&
+      !!enclosingIds?.some((id) =>
+        isSameBindingTarget(elementsMap.get(id), hit, arrow),
+      )) &&
     isPointInElement(globalPoint, hit, elementsMap);
 
   const current: BindingStrategy = hit
@@ -375,7 +435,9 @@ const bindingStrategyForElbowArrowEndpointDragging = (
     if (
       startElement &&
       isBindableElement(startElement) &&
-      !isPointInsideBindable(globalPoint, startElement, elementsMap)
+      !getBindingShape(startElement, elementsMap, arrow).members.some(
+        (member) => isPointInsideBindable(globalPoint, member, elementsMap),
+      )
     ) {
       other = {
         element: startElement,
@@ -419,11 +481,13 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
     draggingPoints.get(startDragged ? startIdx : endIdx)!.point,
     elementsMap,
   );
+  const hitTestOptions = { arrow };
   const hit = getHoveredElementForBinding(
     point,
     elements,
     elementsMap,
     appState.zoom,
+    hitTestOptions,
   );
 
   // With new arrows this handles the binding at arrow creation
@@ -446,7 +510,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
     const origin = appState?.selectedLinearElement?.initialState.origin;
 
     // Inside -> inside binding
-    if (hit && arrow.startBinding?.elementId === hit.id) {
+    if (hit && isBoundTo(arrow.startBinding, hit, elementsMap, arrow)) {
       const center = pointFrom<GlobalPoint>(
         hit.x + hit.width / 2,
         hit.y + hit.height / 2,
@@ -474,9 +538,12 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
         elements,
         elementsMap,
         appState.zoom,
+        hitTestOptions,
       );
 
-      if (allHits.find((el) => el.id === startBinding.elementId)) {
+      if (
+        allHits.some((el) => isBoundTo(startBinding, el, elementsMap, arrow))
+      ) {
         const otherElement = elementsMap.get(
           arrow.startBinding.elementId,
         ) as NonDeleted<ExcalidrawBindableElement>;
@@ -487,7 +554,9 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
           start: isMultiPoint
             ? { mode: undefined }
             : {
-                mode: otherElement.id !== hit.id ? "orbit" : "inside",
+                mode: isSameBindingTarget(otherElement, hit, arrow)
+                  ? "inside"
+                  : "orbit",
                 element: otherElement,
                 focusPoint: origin ?? pointFrom<GlobalPoint>(arrow.x, arrow.y),
               },
@@ -501,7 +570,10 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
     }
 
     // Inside -> outside binding
-    if (arrow.startBinding && arrow.startBinding.elementId !== hit?.id) {
+    if (
+      arrow.startBinding &&
+      !isBoundTo(arrow.startBinding, hit, elementsMap, arrow)
+    ) {
       const otherElement = elementsMap.get(
         arrow.startBinding.elementId,
       ) as NonDeleted<ExcalidrawBindableElement>;
@@ -518,9 +590,7 @@ const bindingStrategyForNewSimpleArrowEndpointDragging = (
       };
 
       // We are hovering another element with the end point
-      const isNested =
-        hit &&
-        isBindableElementInsideOtherBindable(otherElement, hit, elementsMap);
+      const isNested = hit && isNestedIn(otherElement, hit, elementsMap, arrow);
       let current: BindingStrategy;
       if (hit) {
         const isInsideBinding =
@@ -577,11 +647,22 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   let other: BindingStrategy = { mode: undefined };
 
   const isMultiPoint = arrow.points.length > 2;
-  const hit = getHoveredElementForBinding(point, elements, elementsMap, zoom);
+  const hitTestOptions = { arrow };
+  const hit = getHoveredElementForBinding(
+    point,
+    elements,
+    elementsMap,
+    zoom,
+    hitTestOptions,
+  );
   const isOverlapping = oppositeBinding
-    ? getAllHoveredElementAtPoint(point, elements, elementsMap, zoom).some(
-        (el) => el.id === oppositeBinding.elementId,
-      )
+    ? getAllHoveredElementAtPoint(
+        point,
+        elements,
+        elementsMap,
+        zoom,
+        hitTestOptions,
+      ).some((el) => isBoundTo(oppositeBinding, el, elementsMap, arrow))
     : false;
   const oppositeElement = oppositeBinding
     ? (elementsMap.get(
@@ -595,7 +676,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   const isNested =
     hit &&
     oppositeElement &&
-    isBindableElementInsideOtherBindable(oppositeElement, hit, elementsMap);
+    isNestedIn(oppositeElement, hit, elementsMap, arrow);
 
   // If the global bind mode is in free binding mode, just bind
   // where the pointer is and keep the other end intact
@@ -611,7 +692,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
         }
       : { mode: null };
     other =
-      finalize && hit && hit.id === oppositeBinding?.elementId
+      finalize && hit && isBoundTo(oppositeBinding, hit, elementsMap, arrow)
         ? { mode: null }
         : other;
 
@@ -626,8 +707,8 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
 
   // Already inside binding over the same hit element should remain inside bound
   if (
-    hit.id === currentBinding?.elementId &&
-    currentBinding.mode === "inside"
+    isBoundTo(currentBinding, hit, elementsMap, arrow) &&
+    currentBinding?.mode === "inside"
   ) {
     return {
       current: { mode: "inside", focusPoint: point, element: hit },
@@ -638,7 +719,7 @@ const bindingStrategyForSimpleArrowEndpointDragging_complex = (
   // The dragged point is inside the hovered bindable element
   if (oppositeBinding) {
     // The opposite binding is on the same element
-    if (oppositeBinding.elementId === hit.id) {
+    if (isBoundTo(oppositeBinding, hit, elementsMap, arrow)) {
       // The opposite binding is on the binding gap of the same element
       if (oppositeBinding.mode === "orbit") {
         current = { element: hit, mode: "orbit", focusPoint: point };
@@ -835,6 +916,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
     elements,
     elementsMap,
     appState.zoom,
+    { arrow },
   );
   const pointInElement =
     hit &&
@@ -858,16 +940,13 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
       otherBindableElement,
       elementsMap,
     );
-  const otherFocusPointIsInElement =
+  const otherBindingShape =
     otherBindableElement &&
+    getBindingShape(otherBindableElement, elementsMap, arrow);
+  const otherFocusPointIsInElement =
+    otherBindingShape &&
     otherFocusPoint &&
-    hitElementItself({
-      point: otherFocusPoint,
-      element: otherBindableElement,
-      elementsMap,
-      threshold: 0,
-      overrideShouldTestInside: true,
-    });
+    isPointNearBindingShape(otherFocusPoint, otherBindingShape, elementsMap, 0);
   const otherEndpointInitialBinding =
     appState.selectedLinearElement?.initialState
       .arrowOtherEndpointInitialBinding;
@@ -875,7 +954,7 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   // Handle outside-outside binding to the same element
   if (
     otherBinding &&
-    otherBinding.elementId === hit?.id &&
+    isBoundTo(otherBinding, hit, elementsMap, arrow) &&
     (!opts?.newArrow || appState.selectedLinearElement?.initialState.origin)
   ) {
     return {
@@ -997,14 +1076,13 @@ const getBindingStrategyForDraggingBindingElementEndpoints_simple = (
   );
   const pointIsCloseToOtherElement =
     otherFocusPoint &&
-    otherBindableElement &&
-    hitElementItself({
-      point: globalPoint,
-      element: otherBindableElement,
+    otherBindingShape &&
+    isPointNearBindingShape(
+      globalPoint,
+      otherBindingShape,
       elementsMap,
-      threshold: maxBindingDistance_simple(appState.zoom),
-      overrideShouldTestInside: true,
-    });
+      maxBindingDistance_simple(appState.zoom),
+    );
   const otherPointWasInsideAtStart =
     otherEndpointInitialBinding?.mode === "inside";
   const otherNeverOverride = opts?.newArrow
@@ -1283,30 +1361,47 @@ export const bindBindingElement = (
   const elementsMap = scene.getNonDeletedElementsMap();
 
   let binding: FixedPointBinding;
+  let boundElement: NonDeleted<ExcalidrawBindableElement>;
 
+  // An arrow binding to a group as a whole is bound by the element given if
+  // its fixed point is on (or by) it, or else by the one it's on (or closest
+  // to): see `getBindingShapeElementAt`.
   // Inside bound elbow arrow ends stay where they are within the element, with
   // no outline snapping, the same as other arrows
   if (isElbowArrow(arrow) && mode !== "inside") {
+    const elbowBinding = getElbowArrowBinding(
+      arrow,
+      hoveredElement,
+      startOrEnd,
+      elementsMap,
+      zoom,
+      shouldSnapToOutline,
+      isMidpointSnappingEnabled,
+    );
+    boundElement = elbowBinding.boundElement;
     binding = {
-      elementId: hoveredElement.id,
+      elementId: boundElement.id,
       mode: "orbit",
-      ...calculateFixedPointForElbowArrowBinding(
-        arrow,
-        hoveredElement,
-        startOrEnd,
-        elementsMap,
-        zoom,
-        shouldSnapToOutline,
-        isMidpointSnappingEnabled,
-      ),
+      fixedPoint: elbowBinding.fixedPoint,
     };
   } else {
+    boundElement = getBindingShapeElementAt(
+      getBindingShape(hoveredElement, elementsMap, arrow),
+      elementsMap,
+      focusPoint ??
+        LinearElementEditor.getPointAtIndexGlobalCoordinates(
+          arrow,
+          startOrEnd === "start" ? 0 : -1,
+          elementsMap,
+        ),
+      hoveredElement,
+    );
     binding = {
-      elementId: hoveredElement.id,
+      elementId: boundElement.id,
       mode,
       ...calculateFixedPointForNonElbowArrowBinding(
         arrow,
-        hoveredElement,
+        boundElement,
         startOrEnd,
         elementsMap,
         focusPoint,
@@ -1314,7 +1409,7 @@ export const bindBindingElement = (
     };
   }
 
-  applyBinding(arrow, hoveredElement, binding, startOrEnd, scene);
+  applyBinding(arrow, boundElement, binding, startOrEnd, scene);
 };
 
 /**
@@ -1343,6 +1438,7 @@ export const isEndBoundBeyondBindingArea = (
       bindableElement,
       elementsMap,
       zoom,
+      arrow,
     )
   );
 };
@@ -1401,11 +1497,11 @@ export const getBoundEndExtension = (
     ),
   );
   return (
-    intersectElementWithLineSegment(
-      bindableElement,
+    intersectBindingShapeWithLineSegment(
+      getBindingShape(bindableElement, elementsMap, arrow),
       elementsMap,
       extension,
-      getBindingGap(bindableElement),
+      "gap",
     ).sort((a, b) => pointDistanceSq(a, end) - pointDistanceSq(b, end))[0] ??
     null
   );
@@ -1483,6 +1579,65 @@ export const flipBindingsToElement = (
   });
 };
 
+/**
+ * The arrow ends bound to what the element is (a part of): to the element, or
+ * to another element of a group the arrow binds to as a whole that the element
+ * is in (see `BindingShape`). Changing the element changes their outline.
+ */
+export const getArrowEndsBoundToShapeOf = (
+  element: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+  /** the groups' elements, if already collected from `elementsMap` */
+  groupMembers?: GroupMembersIndex,
+): Map<
+  NonDeleted<ExcalidrawArrowElement>,
+  ("startBinding" | "endBinding")[]
+> => {
+  const ends = new Map<
+    NonDeleted<ExcalidrawArrowElement>,
+    ("startBinding" | "endBinding")[]
+  >();
+
+  const addEndsBoundTo = (boundElement: ExcalidrawBindableElement) => {
+    for (const { id, type } of boundElement.boundElements ?? []) {
+      const arrow = type === "arrow" ? elementsMap.get(id) : null;
+      if (!isArrowElement(arrow) || !isNonDeletedElement(arrow)) {
+        continue;
+      }
+      for (const bindingProp of ["startBinding", "endBinding"] as const) {
+        if (arrow[bindingProp]?.elementId !== boundElement.id) {
+          continue;
+        }
+        if (boundElement.id !== element.id) {
+          const groupId = getBindingGroupId(boundElement, arrow);
+          if (!groupId || !element.groupIds.includes(groupId)) {
+            continue;
+          }
+        }
+        const arrowEnds = ends.get(arrow) ?? [];
+        if (!arrowEnds.includes(bindingProp)) {
+          ends.set(arrow, [...arrowEnds, bindingProp]);
+        }
+      }
+    }
+  };
+
+  addEndsBoundTo(element);
+  if (element.groupIds.length > 0) {
+    const index = groupMembers ?? getGroupMembersIndex(elementsMap);
+    const others = new Set(
+      element.groupIds.flatMap((groupId) => index.get(groupId) ?? []),
+    );
+    for (const other of others) {
+      if (other.id !== element.id && other.boundElements?.length) {
+        addEndsBoundTo(other);
+      }
+    }
+  }
+
+  return ends;
+};
+
 export const reanchorBindingsToOutline = (
   changedElement: NonDeleted<ExcalidrawBindableElement>,
   scene: Scene,
@@ -1496,27 +1651,26 @@ export const reanchorBindingsToOutline = (
   byBinding = false,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
-  const center = elementCenterPoint(changedElement, elementsMap);
-  const reach = Math.max(changedElement.width, changedElement.height) * 2;
 
   /** the point of the outline to move a point that isn't by it to */
-  const getClosestOutlinePoint = (point: GlobalPoint): GlobalPoint | null => {
-    // An ellipse's wedge has no outline in most directions from its centre
-    // (where its edges meet): take the closest point of it.
-    if (isEllipseArcElement(changedElement)) {
-      return getClosestPointOnEllipseArcOutline(
-        changedElement,
-        elementsMap,
-        point,
-      );
+  const getClosestOutlinePoint = (
+    shape: BindingShape,
+    point: GlobalPoint,
+  ): GlobalPoint | null => {
+    // Other shapes (groups, wedges of ellipses) have no outline in some
+    // directions from their middle: take the closest point of it.
+    if (!isCenteredBindingShape(shape, elementsMap)) {
+      return getClosestPointOnBindingShapeOutline(shape, elementsMap, point);
     }
+    const center = elementCenterPoint(shape.element, elementsMap);
+    const reach = Math.max(shape.element.width, shape.element.height) * 2;
     const direction = vectorFromPoint(point, center);
     if (direction[0] === 0 && direction[1] === 0) {
       return null;
     }
     return (
       intersectElementWithLineSegment(
-        changedElement,
+        shape.element,
         elementsMap,
         lineSegment(
           center,
@@ -1531,119 +1685,143 @@ export const reanchorBindingsToOutline = (
     );
   };
 
-  boundElementsVisitor(elementsMap, changedElement, (element) => {
-    if (!isArrowElement(element) || !isNonDeletedElement(element)) {
-      return;
+  /** binds the arrow's end at the point, by the element of the shape there */
+  const rebind = (
+    arrow: NonDeleted<ExcalidrawArrowElement>,
+    bindingProp: "startBinding" | "endBinding",
+    shape: BindingShape,
+    point: GlobalPoint,
+    fixedPointOn: (element: NonDeleted<ExcalidrawBindableElement>) => {
+      fixedPoint: FixedPoint;
+    },
+  ) => {
+    const binding = arrow[bindingProp]!;
+    const boundElement = getBindingShapeElementAt(
+      shape,
+      elementsMap,
+      point,
+      elementsMap.get(binding.elementId) as ExcalidrawBindableElement,
+    );
+    const update: FixedPointBinding = {
+      ...binding,
+      elementId: boundElement.id,
+      ...fixedPointOn(boundElement),
+    };
+    if (boundElement.id === binding.elementId) {
+      mutateElement(arrow, elementsMap, { [bindingProp]: update });
+    } else {
+      applyBinding(
+        arrow,
+        boundElement,
+        update,
+        bindingProp === "startBinding" ? "start" : "end",
+        scene,
+      );
     }
+  };
 
-    const updates: {
-      startBinding?: FixedPointBinding;
-      endBinding?: FixedPointBinding;
-    } = {};
-
-    for (const startOrEnd of ["startBinding", "endBinding"] as const) {
-      const binding = element[startOrEnd];
-      if (binding?.elementId !== changedElement.id) {
+  for (const [arrow, bindingProps] of getArrowEndsBoundToShapeOf(
+    changedElement,
+    elementsMap,
+  )) {
+    for (const bindingProp of bindingProps) {
+      const binding = arrow[bindingProp];
+      const boundElement = binding && elementsMap.get(binding.elementId);
+      if (!binding || !isBindableElement(boundElement)) {
         continue;
       }
+      const shape = getBindingShape(boundElement, elementsMap, arrow);
+      const startOrEnd = bindingProp === "startBinding" ? "start" : "end";
 
-      const startOrEndName = startOrEnd === "startBinding" ? "start" : "end";
-
-      if (isElbowArrow(element) && binding.mode !== "inside") {
+      if (isElbowArrow(arrow) && binding.mode !== "inside") {
         if (!byBinding) {
-          updates[startOrEnd] = {
-            ...binding,
-            ...calculateFixedPointForElbowArrowBinding(
-              element,
-              changedElement,
-              startOrEndName,
-              elementsMap,
-              zoom,
-            ),
-          };
+          const point = getElbowArrowBindPoint(
+            arrow,
+            boundElement,
+            startOrEnd,
+            elementsMap,
+            zoom,
+          );
+          rebind(arrow, bindingProp, shape, point, (element) =>
+            getElbowArrowFixedPoint(element, point),
+          );
           continue;
         }
 
         // From where the arrow is bound alone, a binding gap off the
         // outline: not from the arrow's route as above, which is where the
         // last of a series of changes left it.
-        const gap = getBindingGap(changedElement);
+        const gap = getBindingShapeGap(shape);
         const bound = getGlobalFixedPointForBindableElement(
           binding.fixedPoint,
-          changedElement,
+          boundElement,
           elementsMap,
         );
-        const inside = isPointInElement(bound, changedElement, elementsMap);
+        const inside = isPointInBindingShape(bound, shape, elementsMap);
         if (
           !inside &&
-          distanceToElement(changedElement, elementsMap, bound) <= gap + 1
+          isPointNearBindingShape(bound, shape, elementsMap, gap + 1)
         ) {
           // it's by the outline as it is
           continue;
         }
-        const outlinePoint = getClosestOutlinePoint(bound);
+        const outlinePoint = getClosestOutlinePoint(shape, bound);
         if (!outlinePoint) {
           continue;
         }
         const outwards = inside
           ? vectorFromPoint(outlinePoint, bound)
           : vectorFromPoint(bound, outlinePoint);
-        updates[startOrEnd] = {
-          ...binding,
-          ...calculateFixedPointForNonElbowArrowBinding(
+        const point = pointFromVector(
+          vectorScale(vectorNormalize(outwards), gap),
+          outlinePoint,
+        );
+        rebind(arrow, bindingProp, shape, point, (element) =>
+          calculateFixedPointForNonElbowArrowBinding(
+            arrow,
             element,
-            changedElement,
-            startOrEndName,
+            startOrEnd,
             elementsMap,
-            pointFromVector(
-              vectorScale(vectorNormalize(outwards), gap),
-              outlinePoint,
-            ),
+            point,
           ),
-        };
+        );
         continue;
       }
 
       const focusPoint = getGlobalFixedPointForBindableElement(
         binding.fixedPoint,
-        changedElement,
+        boundElement,
         elementsMap,
       );
 
       if (
-        hitElementItself({
-          element: changedElement,
-          point: focusPoint,
+        isPointNearBindingShape(
+          focusPoint,
+          shape,
           elementsMap,
-          threshold: getBindingGap(changedElement),
-          overrideShouldTestInside: true,
-        })
+          getBindingShapeGap(shape),
+        )
       ) {
         continue;
       }
 
-      const outlinePoint = getClosestOutlinePoint(focusPoint);
+      const outlinePoint = getClosestOutlinePoint(shape, focusPoint);
 
       if (!outlinePoint) {
         continue;
       }
 
-      updates[startOrEnd] = {
-        ...binding,
-        ...calculateFixedPointForNonElbowArrowBinding(
+      rebind(arrow, bindingProp, shape, outlinePoint, (element) =>
+        calculateFixedPointForNonElbowArrowBinding(
+          arrow,
           element,
-          changedElement,
-          startOrEndName,
+          startOrEnd,
           elementsMap,
           outlinePoint,
         ),
-      };
+      );
     }
-
-    if (updates.startBinding || updates.endBinding) {
-      mutateElement(element, elementsMap, updates);
-    }
-  });
+  }
 };
 
 /**
@@ -1857,13 +2035,64 @@ export const moveFrameArrows = (
   }
 };
 
+/**
+ * The order a batch of elements changed together (`simultaneouslyUpdated`)
+ * is updated in, for the arrows bound to a group as a whole (see
+ * `BindingShape`). Each of the group's elements in the batch changes them, but
+ * only the last leaves the group where the batch does, so they're updated with
+ * that one alone.
+ */
+type BatchGroups = {
+  /**
+   * the place in the batch of each element the update runs for: bindable,
+   * and not a frame, as rotating skips frames (an arrow bound to a group of a
+   * frame is then updated with the frame too, as for an element changed alone)
+   */
+  positions: ReadonlyMap<ExcalidrawElement["id"], number>;
+  /** the last of these places of an element of each group */
+  lastPositions: ReadonlyMap<GroupId, number>;
+  /** the groups' elements, as collected from the elements given */
+  members: { elementsMap: ElementsMap; index: GroupMembersIndex } | null;
+};
+
+// (see `simultaneouslyUpdatedElementIdsCache`)
+const batchGroupsCache = new WeakMap<
+  readonly ExcalidrawElement[],
+  BatchGroups
+>();
+
+const getBatchGroups = (
+  simultaneouslyUpdated: readonly ExcalidrawElement[],
+): BatchGroups => {
+  let batchGroups = batchGroupsCache.get(simultaneouslyUpdated);
+  if (!batchGroups) {
+    const positions = new Map<ExcalidrawElement["id"], number>();
+    const lastPositions = new Map<GroupId, number>();
+    simultaneouslyUpdated.forEach((element, position) => {
+      if (isBindableElement(element) && !isFrameLikeElement(element)) {
+        positions.set(element.id, position);
+        for (const groupId of element.groupIds) {
+          lastPositions.set(groupId, position);
+        }
+      }
+    });
+    batchGroups = { positions, lastPositions, members: null };
+    batchGroupsCache.set(simultaneouslyUpdated, batchGroups);
+  }
+  return batchGroups;
+};
+
 // Supports translating, rotating and scaling `changedElement` with bound
 // linear elements.
 export const updateBoundElements = (
   changedElement: NonDeletedExcalidrawElement,
   scene: Scene,
   options?: {
-    /** see `getSimultaneouslyUpdatedElementIds` for how to pass it */
+    /**
+     * see `getSimultaneouslyUpdatedElementIds` for how to pass it, and update
+     * its elements in its order: an arrow bound to a group as a whole is
+     * updated with the last of the group's elements in it (see `BatchGroups`)
+     */
     simultaneouslyUpdated?: readonly NonDeletedExcalidrawElement[];
     changedElements?: Map<string, ExcalidrawElement>;
     /** measures the labels of the arrows it updates (the host's, in the editor) */
@@ -1887,6 +2116,27 @@ export const updateBoundElements = (
     });
   }
 
+  const batchGroups =
+    simultaneouslyUpdated && changedElement.groupIds.length > 0
+      ? getBatchGroups(simultaneouslyUpdated)
+      : null;
+  const position = batchGroups?.positions.get(changedElement.id);
+  /** whether an element of the group changes later in the batch */
+  const changesLater = (groupId: GroupId) =>
+    position !== undefined &&
+    (batchGroups!.lastPositions.get(groupId) ?? -1) > position;
+  /**
+   * whether the arrow's end bound to the element is updated with an element
+   * changing later in the batch, as it's bound to a group as a whole
+   */
+  const isEndUpdatedLater = (
+    arrow: ExcalidrawArrowElement,
+    boundElement: ExcalidrawElement | undefined,
+  ) => {
+    const groupId = boundElement && getBindingGroupId(boundElement, arrow);
+    return !!groupId && changesLater(groupId);
+  };
+
   const visitor = (element: ExcalidrawElement | undefined) => {
     // SAFETY: This should never happen, but log it just in case
     if (element && !isNonDeletedElement(element)) {
@@ -1909,10 +2159,47 @@ export const updateBoundElements = (
       return;
     }
 
+    if (isEndUpdatedLater(element, changedElement)) {
+      return;
+    }
+
     updateBoundArrow(element, scene, elementsMap, options?.renderEnvironment);
   };
 
   boundElementsVisitor(elementsMap, changedElement, visitor);
+
+  // The arrows bound to a group it's in as a whole, by its other elements,
+  // whose outline it's a part of (see `BindingShape`)
+  if (
+    changedElement.groupIds.length > 0 &&
+    !changedElement.groupIds.every(changesLater)
+  ) {
+    // collected once for the batch, which may have many groups
+    if (batchGroups && batchGroups.members?.elementsMap !== elementsMap) {
+      batchGroups.members = {
+        elementsMap,
+        index: getGroupMembersIndex(elementsMap),
+      };
+    }
+    for (const [arrow, bindingProps] of getArrowEndsBoundToShapeOf(
+      changedElement,
+      elementsMap,
+      batchGroups?.members?.index,
+    )) {
+      if (
+        !doesNeedUpdate(arrow, changedElement) &&
+        !simultaneouslyUpdatedElementIds.has(arrow.id) &&
+        !bindingProps.every((bindingProp) =>
+          isEndUpdatedLater(
+            arrow,
+            elementsMap.get(arrow[bindingProp]!.elementId),
+          ),
+        )
+      ) {
+        updateBoundArrow(arrow, scene, elementsMap, options?.renderEnvironment);
+      }
+    }
+  }
 };
 
 const updateArrowBindings = (
@@ -1948,12 +2235,12 @@ const updateArrowBindings = (
   );
   const hit =
     bindableElement &&
-    hitElementItself({
-      element: bindableElement,
+    isPointNearBindingShape(
       point,
+      getBindingShape(bindableElement, elementsMap, latestElement),
       elementsMap,
-      threshold: maxBindingDistance_simple(appState.zoom),
-    });
+      maxBindingDistance_simple(appState.zoom),
+    );
   const strategyName = startOrEnd === "startBinding" ? "start" : "end";
   unbindBindingElement(latestElement, strategyName, scene);
   if (hit) {
@@ -1970,14 +2257,15 @@ const updateArrowBindings = (
         scene.getNonDeletedElements(),
         appState,
       );
+    const strategyElement = strategy[strategyName]?.element;
     if (
-      strategy[strategyName] &&
-      strategy[strategyName].element?.id === bindableElement.id &&
+      strategyElement &&
+      isSameBindingTarget(strategyElement, bindableElement, latestElement) &&
       strategy[strategyName].mode
     ) {
       bindBindingElement(
         latestElement,
-        bindableElement,
+        strategyElement,
         strategy[strategyName].mode,
         strategyName,
         scene,
@@ -2079,7 +2367,7 @@ export const getSimultaneouslyUpdatedElementIds = (
 export const getHeadingForElbowArrowSnap = (
   p: Readonly<GlobalPoint>,
   otherPoint: Readonly<GlobalPoint>,
-  bindableElement: ExcalidrawBindableElement | undefined | null,
+  shape: BindingShape | undefined | null,
   aabb: Bounds | undefined | null,
   origPoint: GlobalPoint,
   elementsMap: ElementsMap,
@@ -2087,88 +2375,33 @@ export const getHeadingForElbowArrowSnap = (
 ): Heading => {
   const otherPointHeading = vectorToHeading(vectorFromPoint(otherPoint, p));
 
-  if (!bindableElement || !aabb) {
+  if (!shape || !aabb) {
     return otherPointHeading;
   }
 
-  const distance = getDistanceForBinding(
-    origPoint,
-    bindableElement,
-    elementsMap,
-    zoom,
-  );
+  const distance = getDistanceForBinding(origPoint, shape, elementsMap, zoom);
 
   if (!distance) {
     // (the box's center, which is the element's unless it's an ellipse's
-    // wedge: see `aabbForElement`)
+    // wedge or a group: see `aabbForElement`, `getBindingShapeAABB`)
     return vectorToHeading(vectorFromPoint(p, getCenterForBounds(aabb)));
   }
 
-  return headingForPointFromElement(bindableElement, aabb, p);
+  return isCenteredBindingShape(shape, elementsMap)
+    ? headingForPointFromElement(shape.element, aabb, p)
+    : getBindingShapeHeading(shape, elementsMap, p as GlobalPoint);
 };
 
 const getDistanceForBinding = (
   point: Readonly<GlobalPoint>,
-  bindableElement: ExcalidrawBindableElement,
+  shape: BindingShape,
   elementsMap: ElementsMap,
   zoom?: ElementsState["zoom"],
 ) => {
-  const distance = distanceToElement(bindableElement, elementsMap, point);
+  const distance = distanceToBindingShape(shape, elementsMap, point);
   const bindDistance = maxBindingDistance_simple(zoom);
 
   return distance > bindDistance ? null : distance;
-};
-
-/**
- * Where the end of an elbow arrow at the point is bound to an ellipse's
- * wedge: on the side of the wedge that the point is on, as its box has it
- * (which is the way the arrow comes), straight across from the point.
- *
- * Of the places the line through the point crosses the wedge's outline, it's
- * the last one that way: the others have the wedge between them and the
- * arrow, which would run through it.
- */
-const snapElbowArrowPointToEllipseArcOutline = (
-  point: GlobalPoint,
-  element: ExcalidrawEllipseArcElement,
-  aabb: Bounds,
-  elementsMap: ElementsMap,
-): GlobalPoint | null => {
-  const bindingGap = getBindingGap(element);
-  const reach = Math.max(element.width, element.height) * 2 + bindingGap * 2;
-  const center = getCenterForBounds(aabb);
-
-  const outermostCrossing = (heading: Heading): GlobalPoint | undefined =>
-    intersectElementWithLineSegment(
-      element,
-      elementsMap,
-      lineSegment<GlobalPoint>(
-        pointFrom<GlobalPoint>(
-          point[0] - heading[0] * reach,
-          point[1] - heading[1] * reach,
-        ),
-        pointFrom<GlobalPoint>(
-          point[0] + heading[0] * reach,
-          point[1] + heading[1] * reach,
-        ),
-      ),
-      bindingGap,
-    ).sort(
-      (a, b) => (b[0] - a[0]) * heading[0] + (b[1] - a[1]) * heading[1],
-    )[0];
-
-  const heading = headingForPointFromElement(element, aabb, point);
-  // (the other way to the wedge, where the line that way misses it: by a
-  // corner of its box that the wedge doesn't reach)
-  const otherHeading = headingIsHorizontal(heading)
-    ? point[1] < center[1]
-      ? HEADING_UP
-      : HEADING_DOWN
-    : point[0] < center[0]
-    ? HEADING_LEFT
-    : HEADING_RIGHT;
-
-  return outermostCrossing(heading) ?? outermostCrossing(otherHeading) ?? null;
 };
 
 export const bindPointToSnapToElementOutline = (
@@ -2192,8 +2425,14 @@ export const bindPointToSnapToElementOutline = (
     return point;
   }
 
+  // An arrow binding to a group as a whole binds to all of its outline
+  const shape = getBindingShape(bindableElement, elementsMap, arrowElement);
+  const centered = isCenteredBindingShape(shape, elementsMap);
+  const [x1, y1, x2, y2] = getBindingShapeAABB(shape, elementsMap);
+  const size = Math.max(x2 - x1, y2 - y1);
+
   const edgePoint =
-    isRectanguloidElement(bindableElement) && elbowed
+    centered && isRectanguloidElement(bindableElement) && elbowed
       ? avoidRectangularCorner(
           arrowElement,
           bindableElement,
@@ -2209,21 +2448,24 @@ export const bindPointToSnapToElementOutline = (
           startOrEnd === "start" ? 1 : -2,
           elementsMap,
         );
-  const bindingGap = getBindingGap(bindableElement);
+  const bindingGap = getBindingShapeGap(shape);
   const aabb = aabbForElement(bindableElement, elementsMap);
   const bindableCenter = getCenterForBounds(aabb);
 
   let intersection: GlobalPoint | null = null;
-  if (elbowed && isEllipseArcElement(bindableElement) && !customIntersector) {
-    intersection = snapElbowArrowPointToEllipseArcOutline(
-      point,
-      bindableElement,
-      aabb,
-      elementsMap,
-    );
+  if (elbowed && !centered && !customIntersector) {
+    // its outline goes in and out (a wedge of an ellipse), or it's a group:
+    // the arrow comes to its outline straight across its box's side
+    intersection = snapToBindingShapeOutline(shape, elementsMap, point);
   } else if (elbowed) {
     const snap = isMidpointSnappingEnabled
-      ? getElbowArrowSnapMidPoint(edgePoint, bindableElement, elementsMap, zoom)
+      ? getElbowArrowSnapMidPoint(
+          edgePoint,
+          bindableElement,
+          elementsMap,
+          zoom,
+          arrowElement,
+        )
       : undefined;
     const resolved = snap?.point ?? point;
     // A midpoint on the element's axes fixes the side to bind to. The pointer
@@ -2245,7 +2487,7 @@ export const bindPointToSnapToElementOutline = (
         pointFromVector(
           vectorScale(
             vectorNormalize(vectorFromPoint(resolved, otherPoint)),
-            Math.max(bindableElement.width, bindableElement.height) * 2,
+            size * 2,
           ),
           otherPoint,
         ),
@@ -2254,11 +2496,11 @@ export const bindPointToSnapToElementOutline = (
     // take the crossing nearest to the point we aim at
     const byDistanceToResolved = (a: GlobalPoint, b: GlobalPoint) =>
       pointDistanceSq(a, resolved) - pointDistanceSq(b, resolved);
-    intersection = intersectElementWithLineSegment(
-      bindableElement,
+    intersection = intersectBindingShapeWithLineSegment(
+      shape,
       elementsMap,
       intersector,
-      bindingGap,
+      "gap",
     ).sort(byDistanceToResolved)[0];
 
     if (!intersection) {
@@ -2271,13 +2513,13 @@ export const bindPointToSnapToElementOutline = (
         pointFromVector(
           vectorScale(
             vectorNormalize(vectorFromPoint(resolved, anotherPoint)),
-            Math.max(bindableElement.width, bindableElement.height) * 2,
+            size * 2,
           ),
           anotherPoint,
         ),
       );
-      intersection = intersectElementWithLineSegment(
-        bindableElement,
+      intersection = intersectBindingShapeWithLineSegment(
+        shape,
         elementsMap,
         anotherIntersector,
         BASE_BINDING_GAP,
@@ -2288,9 +2530,7 @@ export const bindPointToSnapToElementOutline = (
     if (!intersector) {
       const halfVector = vectorScale(
         vectorNormalize(vectorFromPoint(edgePoint, adjacentPoint)),
-        pointDistance(edgePoint, adjacentPoint) +
-          Math.max(bindableElement.width, bindableElement.height) +
-          bindingGap * 2,
+        pointDistance(edgePoint, adjacentPoint) + size + bindingGap * 2,
       );
       intersector =
         customIntersector ??
@@ -2303,11 +2543,11 @@ export const bindPointToSnapToElementOutline = (
     intersection =
       pointDistance(edgePoint, adjacentPoint) < 1
         ? edgePoint
-        : intersectElementWithLineSegment(
-            bindableElement,
+        : intersectBindingShapeWithLineSegment(
+            shape,
             elementsMap,
             intersector,
-            bindingGap,
+            "gap",
           ).sort(
             (g, h) =>
               pointDistanceSq(g, adjacentPoint) -
@@ -2417,39 +2657,6 @@ export const avoidRectangularCorner = (
   return p;
 };
 
-const extractBinding = (
-  arrow: ExcalidrawArrowElement,
-  startOrEnd: "startBinding" | "endBinding",
-  elementsMap: ElementsMap,
-) => {
-  const binding = arrow[startOrEnd];
-  if (!binding) {
-    return {
-      element: null,
-      fixedPoint: null,
-      focusPoint: null,
-      binding,
-      mode: null,
-    };
-  }
-
-  const element = elementsMap.get(
-    binding.elementId,
-  ) as NonDeleted<ExcalidrawBindableElement>;
-
-  return {
-    element,
-    fixedPoint: binding.fixedPoint,
-    focusPoint: getGlobalFixedPointForBindableElement(
-      normalizeFixedPoint(binding.fixedPoint),
-      element,
-      elementsMap,
-    ),
-    binding,
-    mode: binding.mode,
-  };
-};
-
 /**
  * Snaps a bound arrow endpoint to the grid on the axis parallel to the
  * bindable element's side, while preserving the binding gap distance on the
@@ -2469,19 +2676,23 @@ const snapBoundPointToGrid = (
     return outlinePoint;
   }
 
-  const aabb = aabbForElement(bindableElement, elementsMap);
+  const shape = getBindingShape(bindableElement, elementsMap, arrowElement);
+  const centered = isCenteredBindingShape(shape, elementsMap);
+  const aabb = getBindingShapeAABB(shape, elementsMap);
   // For ellipses and diamonds use the arrow's incoming direction instead of
   // the position-based heading, which can give the wrong axis when the
   // outline point is near a cardinal zone or an angled diamond face.
   const heading =
     adjacentPoint &&
-    (bindableElement.type === "ellipse" || bindableElement.type === "diamond")
+    (!centered ||
+      bindableElement.type === "ellipse" ||
+      bindableElement.type === "diamond")
       ? vectorToHeading(vectorFromPoint(adjacentPoint, outlinePoint))
       : headingForPointFromElement(bindableElement, aabb, outlinePoint);
 
-  const bindingGap = getBindingGap(bindableElement);
+  const bindingGap = getBindingShapeGap(shape);
   const extent =
-    Math.max(bindableElement.width, bindableElement.height) + bindingGap * 2;
+    Math.max(aabb[2] - aabb[0], aabb[3] - aabb[1]) + bindingGap * 2;
   const center = getCenterForBounds(aabb);
 
   // Both heading strategies above return global-axis directions.
@@ -2498,11 +2709,11 @@ const snapBoundPointToGrid = (
       pointFrom<GlobalPoint>(center[0] - extent, snappedY),
       pointFrom<GlobalPoint>(center[0] + extent, snappedY),
     );
-    const intersection = intersectElementWithLineSegment(
-      bindableElement,
+    const intersection = intersectBindingShapeWithLineSegment(
+      shape,
       elementsMap,
       intersector,
-      bindingGap,
+      "gap",
     ).sort(
       (a, b) =>
         pointDistanceSq(a, outlinePoint) - pointDistanceSq(b, outlinePoint),
@@ -2517,11 +2728,11 @@ const snapBoundPointToGrid = (
     pointFrom<GlobalPoint>(snappedX, center[1] - extent),
     pointFrom<GlobalPoint>(snappedX, center[1] + extent),
   );
-  const intersection = intersectElementWithLineSegment(
-    bindableElement,
+  const intersection = intersectBindingShapeWithLineSegment(
+    shape,
     elementsMap,
     intersector,
-    bindingGap,
+    "gap",
   ).sort(
     (a, b) =>
       pointDistanceSq(a, outlinePoint) - pointDistanceSq(b, outlinePoint),
@@ -2530,8 +2741,38 @@ const snapBoundPointToGrid = (
   return intersection ?? pointFrom<GlobalPoint>(snappedX, outlinePoint[1]);
 };
 
-const elementArea = (element: ExcalidrawBindableElement) =>
-  element.width * element.height;
+const bindingShapeArea = (shape: BindingShape, elementsMap: ElementsMap) => {
+  if (shape.members.length === 1) {
+    return shape.element.width * shape.element.height;
+  }
+  const [x1, y1, x2, y2] = getBindingShapeAABB(shape, elementsMap);
+  return (x2 - x1) * (y2 - y1);
+};
+
+/**
+ * Where an arrow end bound by the binding aims: its focus point, or, for an
+ * end orbiting a concave element, the closest point that sees all of its
+ * outline (see `clampFocusPointToBindingShape`)
+ */
+export const getBindingFocusPoint = (
+  arrow: Pick<ExcalidrawElement, "groupIds">,
+  binding: Pick<FixedPointBinding, "fixedPoint" | "mode">,
+  bindableElement: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+): GlobalPoint => {
+  const point = getGlobalFixedPointForBindableElement(
+    normalizeFixedPoint(binding.fixedPoint),
+    bindableElement,
+    elementsMap,
+  );
+  return binding.mode === "orbit"
+    ? clampFocusPointToBindingShape(
+        getBindingShape(bindableElement, elementsMap, arrow),
+        elementsMap,
+        point,
+      )
+    : point;
+};
 
 export const updateBoundPoint = (
   arrow: NonDeleted<ExcalidrawArrowElement>,
@@ -2554,8 +2795,11 @@ export const updateBoundPoint = (
     return null;
   }
 
-  const focusPoint = getGlobalFixedPointForBindableElement(
-    normalizeFixedPoint(binding.fixedPoint),
+  // (an end orbiting a concave element aims for where all of its outline is
+  // in view from, if anywhere, so that it doesn't jump between parts of it)
+  const focusPoint = getBindingFocusPoint(
+    arrow,
+    binding,
     bindableElement,
     elementsMap,
   );
@@ -2572,12 +2816,20 @@ export const updateBoundPoint = (
     );
   }
 
-  const { element: otherBindable, focusPoint: otherFocusPoint } =
-    extractBinding(
-      arrow,
-      startOrEnd === "startBinding" ? "endBinding" : "startBinding",
-      elementsMap,
-    );
+  const shape = getBindingShape(bindableElement, elementsMap, arrow);
+  const otherBinding =
+    arrow[startOrEnd === "startBinding" ? "endBinding" : "startBinding"];
+  const otherBindable = otherBinding
+    ? (elementsMap.get(otherBinding.elementId) as
+        | NonDeleted<ExcalidrawBindableElement>
+        | undefined) ?? null
+    : null;
+  const otherShape =
+    otherBindable && getBindingShape(otherBindable, elementsMap, arrow);
+  const otherFocusPoint =
+    otherBinding && otherBindable
+      ? getBindingFocusPoint(arrow, otherBinding, otherBindable, elementsMap)
+      : null;
   const otherArrowPoint = LinearElementEditor.getPointAtIndexGlobalCoordinates(
     arrow,
     startOrEnd === "startBinding" ? 1 : -2,
@@ -2591,23 +2843,23 @@ export const updateBoundPoint = (
     otherFocusPointOrArrowPoint &&
     lineSegment(focusPoint, otherFocusPointOrArrowPoint);
   const otherOutlinePoint =
-    otherBindable &&
+    otherShape &&
     intersector &&
-    intersectElementWithLineSegment(
-      otherBindable,
+    intersectBindingShapeWithLineSegment(
+      otherShape,
       elementsMap,
       intersector,
-      getBindingGap(otherBindable),
+      "gap",
     ).sort(
       (a, b) => pointDistanceSq(a, focusPoint) - pointDistanceSq(b, focusPoint),
     )[0];
   const outlinePoint =
     intersector &&
-    intersectElementWithLineSegment(
-      bindableElement,
+    intersectBindingShapeWithLineSegment(
+      shape,
       elementsMap,
       intersector,
-      getBindingGap(bindableElement),
+      "gap",
     ).sort(
       (a, b) =>
         pointDistanceSq(a, otherFocusPointOrArrowPoint) -
@@ -2626,18 +2878,18 @@ export const updateBoundPoint = (
   // the other shape by short-circuiting to the focus point, otherwise
   // the arrow would invert
   if (
-    otherBindable &&
+    otherShape &&
     outlinePoint &&
     !dragging &&
     // Arbitrary threshold to handle wireframing use cases
-    elementArea(otherBindable) < elementArea(bindableElement) * 2 &&
-    hitElementItself({
-      element: otherBindable,
-      point: outlinePoint,
+    bindingShapeArea(otherShape, elementsMap) <
+      bindingShapeArea(shape, elementsMap) * 2 &&
+    isPointNearBindingShape(
+      outlinePoint,
+      otherShape,
       elementsMap,
-      threshold: getBindingGap(otherBindable),
-      overrideShouldTestInside: true,
-    })
+      getBindingShapeGap(otherShape),
+    )
   ) {
     return LinearElementEditor.createPointAt(
       arrow,
@@ -2691,7 +2943,12 @@ export const updateBoundPoint = (
   );
 };
 
-export const calculateFixedPointForElbowArrowBinding = (
+/**
+ * Where an elbow arrow's end binds to the element (with the rest of its group,
+ * for an arrow outside the group: see `BindingShape`): on its outline, or
+ * where the end is
+ */
+const getElbowArrowBindPoint = (
   linearElement: NonDeleted<ExcalidrawElbowArrowElement>,
   hoveredElement: ExcalidrawBindableElement,
   startOrEnd: "start" | "end",
@@ -2699,14 +2956,8 @@ export const calculateFixedPointForElbowArrowBinding = (
   zoom: ElementsState["zoom"],
   shouldSnapToOutline = true,
   isMidpointSnappingEnabled = true,
-): { fixedPoint: FixedPoint } => {
-  const bounds = [
-    hoveredElement.x,
-    hoveredElement.y,
-    hoveredElement.x + hoveredElement.width,
-    hoveredElement.y + hoveredElement.height,
-  ] as Bounds;
-  const snappedPoint = shouldSnapToOutline
+): GlobalPoint =>
+  shouldSnapToOutline
     ? bindPointToSnapToElementOutline(
         linearElement,
         hoveredElement,
@@ -2721,6 +2972,18 @@ export const calculateFixedPointForElbowArrowBinding = (
         startOrEnd === "start" ? 0 : -1,
         elementsMap,
       );
+
+/** The fixed point on the element of an elbow arrow end bound at the point */
+const getElbowArrowFixedPoint = (
+  element: ExcalidrawBindableElement,
+  snappedPoint: GlobalPoint,
+): { fixedPoint: FixedPoint } => {
+  const bounds = [
+    element.x,
+    element.y,
+    element.x + element.width,
+    element.y + element.height,
+  ] as Bounds;
   const globalMidPoint = pointFrom(
     bounds[0] + (bounds[2] - bounds[0]) / 2,
     bounds[1] + (bounds[3] - bounds[1]) / 2,
@@ -2728,16 +2991,13 @@ export const calculateFixedPointForElbowArrowBinding = (
   const nonRotatedSnappedGlobalPoint = pointRotateRads(
     snappedPoint,
     globalMidPoint,
-    -hoveredElement.angle as Radians,
+    -element.angle as Radians,
   );
 
   // A point-like element has no interior to anchor a proportional point into,
   // and outline snapping above can fall back to an unrelated point; bind to
   // the center so the arrow stays put when the element is later resized.
-  if (
-    hoveredElement.width < MIN_BINDABLE_SIZE ||
-    hoveredElement.height < MIN_BINDABLE_SIZE
-  ) {
+  if (element.width < MIN_BINDABLE_SIZE || element.height < MIN_BINDABLE_SIZE) {
     return { fixedPoint: normalizeFixedPoint([0.5, 0.5]) };
   }
 
@@ -2745,16 +3005,83 @@ export const calculateFixedPointForElbowArrowBinding = (
   // elements smaller than the gap don't blow up the ratio: the snapped
   // point sits at most one gap-width outside the outline, so this keeps
   // the resulting fixedPoint bounded even for zero/near-zero-size elements.
-  const sizeFloor = getBindingGap(hoveredElement);
+  const sizeFloor = getBindingGap(element);
 
   return {
     fixedPoint: normalizeFixedPoint([
-      (nonRotatedSnappedGlobalPoint[0] - hoveredElement.x) /
-        Math.max(hoveredElement.width, sizeFloor),
-      (nonRotatedSnappedGlobalPoint[1] - hoveredElement.y) /
-        Math.max(hoveredElement.height, sizeFloor),
+      (nonRotatedSnappedGlobalPoint[0] - element.x) /
+        Math.max(element.width, sizeFloor),
+      (nonRotatedSnappedGlobalPoint[1] - element.y) /
+        Math.max(element.height, sizeFloor),
     ]),
   };
+};
+
+/**
+ * Where an elbow arrow's end binds to the element: the element of its binding
+ * shape (see `BindingShape`) at the bind point, which for a group may be
+ * another member than the one given, and the fixed point on that element
+ */
+const getElbowArrowBinding = (
+  linearElement: NonDeleted<ExcalidrawElbowArrowElement>,
+  hoveredElement: ExcalidrawBindableElement,
+  startOrEnd: "start" | "end",
+  elementsMap: ElementsMap,
+  zoom: ElementsState["zoom"],
+  shouldSnapToOutline: boolean,
+  isMidpointSnappingEnabled: boolean,
+): {
+  boundElement: NonDeleted<ExcalidrawBindableElement>;
+  fixedPoint: FixedPoint;
+} => {
+  const point = getElbowArrowBindPoint(
+    linearElement,
+    hoveredElement,
+    startOrEnd,
+    elementsMap,
+    zoom,
+    shouldSnapToOutline,
+    isMidpointSnappingEnabled,
+  );
+  const boundElement = getBindingShapeElementAt(
+    getBindingShape(hoveredElement, elementsMap, linearElement),
+    elementsMap,
+    point,
+    hoveredElement,
+  );
+  return {
+    boundElement,
+    ...getElbowArrowFixedPoint(boundElement, point),
+  };
+};
+
+/**
+ * The binding of an elbow arrow's end to the element (with the rest of its
+ * group, for an arrow outside the group): its `elementId` may name another
+ * member of the group than `hoveredElement`, the one at the bind point
+ */
+export const calculateFixedPointForElbowArrowBinding = (
+  linearElement: NonDeleted<ExcalidrawElbowArrowElement>,
+  hoveredElement: ExcalidrawBindableElement,
+  startOrEnd: "start" | "end",
+  elementsMap: ElementsMap,
+  zoom: ElementsState["zoom"],
+  shouldSnapToOutline = true,
+  isMidpointSnappingEnabled = true,
+): {
+  elementId: ExcalidrawBindableElement["id"];
+  fixedPoint: FixedPoint;
+} => {
+  const { boundElement, fixedPoint } = getElbowArrowBinding(
+    linearElement,
+    hoveredElement,
+    startOrEnd,
+    elementsMap,
+    zoom,
+    shouldSnapToOutline,
+    isMidpointSnappingEnabled,
+  );
+  return { elementId: boundElement.id, fixedPoint };
 };
 
 export const calculateFixedPointForNonElbowArrowBinding = (

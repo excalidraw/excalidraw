@@ -1,7 +1,10 @@
 import { pointFrom } from "../src/point";
 import {
   convexHull,
+  convexPolygonClipByLine,
+  convexPolygonClosestPoint,
   polygonArea,
+  polygonIsConvex,
   polygonSignedArea,
   simplifyConvexPolygon,
 } from "../src/polygon";
@@ -116,5 +119,95 @@ describe("simplifyConvexPolygon", () => {
     const two = square.slice(0, 2);
 
     expect(simplifyConvexPolygon(two, 0.4)).toEqual(two);
+  });
+});
+
+describe("polygonIsConvex", () => {
+  it("accepts a convex polygon, whichever way it winds", () => {
+    expect(polygonIsConvex(square)).toBe(true);
+    expect(polygonIsConvex([...square].reverse())).toBe(true);
+  });
+
+  it("accepts collinear vertices", () => {
+    expect(
+      polygonIsConvex([
+        pointFrom<GlobalPoint>(0, 0),
+        pointFrom<GlobalPoint>(5, 0),
+        pointFrom<GlobalPoint>(10, 0),
+        pointFrom<GlobalPoint>(10, 10),
+        pointFrom<GlobalPoint>(0, 10),
+      ]),
+    ).toBe(true);
+  });
+
+  it("rejects a polygon with a notch", () => {
+    expect(
+      polygonIsConvex([
+        pointFrom<GlobalPoint>(0, 0),
+        pointFrom<GlobalPoint>(10, 0),
+        pointFrom<GlobalPoint>(5, 5),
+        pointFrom<GlobalPoint>(10, 10),
+        pointFrom<GlobalPoint>(0, 10),
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("convexPolygonClipByLine", () => {
+  // the square winds so that its inside is on the inner side of its edges:
+  // that of its left edge, from (0, 10) to (0, 0), is x > 0
+
+  it("keeps the part on the inner side of the line", () => {
+    const clipped = convexPolygonClipByLine(
+      square,
+      pointFrom<GlobalPoint>(5, 10),
+      pointFrom<GlobalPoint>(5, 0),
+    );
+
+    expect(polygonArea(clipped)).toBeCloseTo(50);
+    // (by up to the tolerance, which widens the inner side)
+    expect(clipped.every(([x]) => x >= 5 - 1e-3)).toBe(true);
+  });
+
+  it("keeps all of the polygon on the inner side", () => {
+    expect(
+      polygonArea(
+        convexPolygonClipByLine(
+          square,
+          pointFrom<GlobalPoint>(-10, 10),
+          pointFrom<GlobalPoint>(-10, 0),
+        ),
+      ),
+    ).toBeCloseTo(100);
+  });
+
+  it("leaves nothing of the polygon on the outer side", () => {
+    expect(
+      convexPolygonClipByLine(
+        square,
+        pointFrom<GlobalPoint>(20, 10),
+        pointFrom<GlobalPoint>(20, 0),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("convexPolygonClosestPoint", () => {
+  it("leaves a point in the polygon where it is", () => {
+    expect(
+      convexPolygonClosestPoint(pointFrom<GlobalPoint>(3, 4), square),
+    ).toEqual(pointFrom(3, 4));
+  });
+
+  it("moves a point outside the polygon onto its outline", () => {
+    expect(
+      convexPolygonClosestPoint(pointFrom<GlobalPoint>(15, 4), square),
+    ).toEqual(pointFrom(10, 4));
+    expect(
+      convexPolygonClosestPoint(
+        pointFrom<GlobalPoint>(-5, -5),
+        [...square].reverse(),
+      ),
+    ).toEqual(pointFrom(0, 0));
   });
 });

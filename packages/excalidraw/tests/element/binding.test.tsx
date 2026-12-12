@@ -1,10 +1,23 @@
-import { KEYS, ROUNDNESS, arrayToMap, DEFAULT_ZOOM } from "@excalidraw/common";
+import {
+  ARROW_TYPE,
+  KEYS,
+  ROUNDNESS,
+  arrayToMap,
+  DEFAULT_ZOOM,
+} from "@excalidraw/common";
 
-import { pointFrom } from "@excalidraw/math";
+import { lineSegment, pointDistance, pointFrom } from "@excalidraw/math";
 
 import {
   bindBindingElement,
+  bindBindingElementToFixedPoint,
+  distanceToBindingShape,
   getBindingGap,
+  getBindingGroupId,
+  getGlobalFixedPointForBindableElement,
+  getBindingShape,
+  intersectElementWithLineSegment,
+  isPointInBindingShape,
   updateBoundElements,
   Scene,
   convertToExcalidrawElements,
@@ -12,7 +25,7 @@ import {
   getTransformHandles,
 } from "@excalidraw/element";
 
-import type { Radians } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import type { RenderEnvironment } from "@excalidraw/element";
 
@@ -26,6 +39,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionWrapTextInContainer } from "../../actions/actionBoundText";
+import { actionChangeArrowType } from "../../actions/actionProperties";
 
 import { Excalidraw, isLinearElement } from "../../index";
 
@@ -336,6 +350,684 @@ describe("binding for simple arrows", () => {
       expect(arrow.frameId).toBe("frame");
       expect([arrow.x, arrow.y]).toEqual([250, 250]);
       expect(arrow.points[arrow.points.length - 1]).toEqual([300, 300]);
+    });
+  });
+
+  describe("binding to grouped elements", () => {
+    // grouped rects x:300..400 and x:450..550, y:300..400
+    beforeEach(async () => {
+      mouse.reset();
+      await act(() => setLanguage(defaultLang));
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+      API.setElements([
+        API.createElement({
+          id: "grouped",
+          type: "rectangle",
+          x: 300,
+          y: 300,
+          width: 100,
+          height: 100,
+          groupIds: ["group"],
+        }),
+        API.createElement({
+          id: "sibling",
+          type: "rectangle",
+          x: 450,
+          y: 300,
+          width: 100,
+          height: 100,
+          groupIds: ["group"],
+        }),
+      ]);
+    });
+
+    const drawArrow = (
+      start: [number, number],
+      end: [number, number],
+      { alt = false, elbow = false } = {},
+    ) => {
+      UI.clickTool("arrow");
+      if (elbow) {
+        UI.clickOnTestId("elbow-arrow");
+      }
+      mouse.reset();
+      Keyboard.withModifierKeys({ alt }, () => {
+        mouse.downAt(...start);
+        mouse.moveTo(end[0] - 10, end[1] - 10);
+        mouse.moveTo(...end);
+        mouse.up();
+      });
+
+      return h.elements[h.elements.length - 1] as ExcalidrawArrowElement;
+    };
+
+    const getEnd = (arrow: ExcalidrawArrowElement, index = -1) => {
+      const point = arrow.points.at(index)!;
+      return pointFrom<GlobalPoint>(arrow.x + point[0], arrow.y + point[1]);
+    };
+
+    /** what an arrow in no group binds to by one of the grouped elements */
+    const getGroupShape = () => {
+      const member = h.elements.find((el) =>
+        el.groupIds.includes("group"),
+      ) as ExcalidrawBindableElement;
+      return getBindingShape(member, h.scene.getNonDeletedElementsMap(), {
+        groupIds: [],
+      });
+    };
+
+    /** how far the point is from the outline of the grouped elements */
+    const distanceToGroup = (point: GlobalPoint) =>
+      distanceToBindingShape(
+        getGroupShape(),
+        h.scene.getNonDeletedElementsMap(),
+        point,
+      );
+
+    const isInGroup = (point: GlobalPoint) =>
+      isPointInBindingShape(
+        point,
+        getGroupShape(),
+        h.scene.getNonDeletedElementsMap(),
+      );
+
+    it("orbit binds an arrow ending next to a grouped element to the group", () => {
+      const arrow = drawArrow([50, 50], [350, 295]);
+
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      // on the group's outline, the binding gap off it
+      const end = getEnd(arrow);
+      expect(isInGroup(end)).toBe(false);
+      expect(distanceToGroup(end)).toBeCloseTo(
+        getBindingGap(h.elements[0] as ExcalidrawBindableElement),
+        0,
+      );
+    });
+
+    it("binds an arrow ending on a grouped element inside, as on any element", () => {
+      const arrow = drawArrow([50, 50], [350, 350]);
+
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      expect(arrow.endBinding?.mode).toBe("inside");
+    });
+
+    it("binds to the element of the group the arrow ends at", () => {
+      const arrow = drawArrow([500, 50], [500, 295]);
+
+      expect(arrow.endBinding?.elementId).toBe("sibling");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+    });
+
+    it("keeps an arrow snapped next to the group where it was on release", () => {
+      // the sibling behind the grouped element, past it: aimed at the middle
+      // of its way through both, the arrow is bound by the sibling
+      const sibling = h.elements.find((el) => el.id === "sibling")!;
+      h.scene.mutateElement(sibling, {
+        x: 340,
+        y: 200,
+        width: 600,
+        height: 600,
+      });
+
+      UI.clickTool("arrow");
+      mouse.reset();
+      mouse.downAt(100, 200);
+      mouse.moveTo(285, 340);
+      mouse.moveTo(295, 350);
+      const arrow = h.elements.at(-1) as ExcalidrawArrowElement;
+      const endWhileDragged = getEnd(arrow);
+      mouse.up();
+
+      expect(arrow.endBinding?.elementId).toBe("sibling");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      const end = getEnd(arrow);
+      expect(pointDistance(end, endWhileDragged)).toBeCloseTo(0, 0);
+      // on the line from the start to the bind point
+      const start = getEnd(arrow, 0);
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const focus = getGlobalFixedPointForBindableElement(
+        arrow.endBinding!.fixedPoint,
+        elementsMap.get("sibling") as ExcalidrawBindableElement,
+        elementsMap,
+      );
+      const cross =
+        (end[0] - start[0]) * (focus[1] - start[1]) -
+        (end[1] - start[1]) * (focus[0] - start[0]);
+      expect(cross / pointDistance(start, focus)).toBeCloseTo(0, 0);
+      expect(distanceToGroup(end)).toBeCloseTo(
+        getBindingGap(h.elements[0] as ExcalidrawBindableElement),
+        0,
+      );
+    });
+
+    it("binds an arrow ending on a grouped element inside with Alt held", () => {
+      const arrow = drawArrow([50, 50], [350, 350], { alt: true });
+
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      expect(arrow.endBinding?.mode).toBe("inside");
+    });
+
+    it("binds an arrow starting on a grouped element inside with Alt held", () => {
+      const arrow = drawArrow([350, 350], [50, 50], { alt: true });
+
+      expect(arrow.startBinding?.elementId).toBe("grouped");
+      expect(arrow.startBinding?.mode).toBe("inside");
+    });
+
+    it("binds an arrow between elements of a group inside, as in one element", () => {
+      const arrow = drawArrow([350, 350], [500, 350]);
+
+      expect(arrow.startBinding?.elementId).toBe("grouped");
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe("sibling");
+      expect(arrow.endBinding?.mode).toBe("inside");
+    });
+
+    // an arrow from (600, 600) bound to (390, 350), in the grouped element
+    const addArrowBoundToGroup = () => {
+      const arrow = API.createElement({
+        type: "arrow",
+        x: 600,
+        y: 600,
+        width: 100,
+        height: 100,
+        points: [pointFrom(0, 0), pointFrom(-100, -100)],
+      }) as NonDeleted<ExcalidrawArrowElement>;
+      API.setElements([...h.elements, arrow]);
+      const grouped = h.elements.find(
+        (el) => el.id === "grouped",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      bindBindingElementToFixedPoint(
+        arrow,
+        grouped,
+        "end",
+        [0.9, 0.5],
+        h.scene,
+      );
+      updateBoundElements(grouped, h.scene);
+
+      return arrow;
+    };
+
+    it("ends an arrow coming between apart elements of a group next to one", () => {
+      // no point sees all of the outline of elements apart from each other,
+      // but arrows end on it all the same, not out in the space between them
+      const arrow = addArrowBoundToGroup();
+      const gap = getBindingGap(h.elements[0] as ExcalidrawBindableElement);
+
+      // its line comes in between them, to the grouped element's right side
+      const end = getEnd(arrow);
+      expect(end[0]).toBeCloseTo(400 + gap, 0);
+      expect(end[1]).toBeGreaterThan(300);
+      expect(end[1]).toBeLessThan(400);
+      expect(distanceToGroup(end)).toBeCloseTo(gap, 0);
+    });
+
+    it("ends an arrow on the element of the group in its way", () => {
+      const arrow = addArrowBoundToGroup();
+      const grouped = h.elements.find(
+        (el) => el.id === "grouped",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(grouped);
+      // from the right, with the sibling between it and the grouped element
+      h.scene.mutateElement(arrow, {
+        x: 800,
+        y: 350,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-400, 0)],
+      });
+      updateBoundElements(grouped, h.scene);
+
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      const end = getEnd(arrow);
+      expect(end[0]).toBeCloseTo(550 + gap, 0);
+      expect(end[1]).toBeCloseTo(350, 0);
+    });
+
+    it("binds by the element of the group in its way on becoming elbowed", () => {
+      const arrow = addArrowBoundToGroup();
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const grouped = elementsMap.get(
+        "grouped",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(grouped);
+      // from the right, ending on the sibling, between it and the grouped one
+      h.scene.mutateElement(arrow, {
+        x: 800,
+        y: 350,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-400, 0)],
+      });
+      updateBoundElements(grouped, h.scene);
+      API.setSelectedElements([arrow]);
+
+      act(() => {
+        h.app.actionManager.executeAction(
+          actionChangeArrowType,
+          "ui",
+          ARROW_TYPE.elbow,
+        );
+      });
+
+      const elbowed = h.elements.find(
+        (el) => el.id === arrow.id,
+      ) as ExcalidrawArrowElement;
+      expect(elbowed.elbowed).toBe(true);
+      expect(elbowed.endBinding?.elementId).toBe("sibling");
+      expect(elbowed.endBinding?.fixedPoint[0]).toBeCloseTo(1 + gap / 100, 1);
+      expect(elbowed.endBinding?.fixedPoint[1]).toBeCloseTo(0.5, 1);
+      const sibling = h.elements.find(
+        (el) => el.id === "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      expect(sibling.boundElements).toContainEqual({
+        id: arrow.id,
+        type: "arrow",
+      });
+      expect(
+        h.elements
+          .find((el) => el.id === "grouped")!
+          .boundElements?.some((bound) => bound.id === arrow.id),
+      ).toBe(false);
+
+      // it goes on ending on the sibling as the sibling moves
+      h.scene.mutateElement(sibling, { x: 500 });
+      updateBoundElements(sibling, h.scene);
+      const end = getEnd(elbowed);
+      expect(end[0]).toBeCloseTo(600 + gap, 0);
+      expect(end[1]).toBeCloseTo(350, 0);
+    });
+
+    it("keeps an elbow arrow's end by the group as its other element moves", () => {
+      // down onto the grouped element's top
+      const arrow = drawArrow([350, 100], [350, 295], { elbow: true });
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      const bound = getEnd(arrow);
+      const sibling = h.elements.find(
+        (el) => el.id === "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(sibling);
+      const moveSibling = (x: number, y: number) => {
+        h.scene.mutateElement(sibling, { x, y });
+        updateBoundElements(sibling, h.scene);
+      };
+
+      // further out, out of the end's way, it leaves the end where it's
+      // bound, the arrow coming down into the grouped element
+      moveSibling(420, 180);
+      expect(pointDistance(getEnd(arrow), bound)).toBeLessThan(0.5);
+      expect(getEnd(arrow, -2)[0]).toBeCloseTo(bound[0], 0);
+      expect(getEnd(arrow, -2)[1]).toBeLessThan(bound[1]);
+
+      // in its way out, the arrow can't come into the group between them:
+      // the end is where drawing there binds it, the grouped element's
+      // bottom, the arrow coming up into it
+      moveSibling(300, 150);
+      expect(getEnd(arrow)[0]).toBeCloseTo(bound[0], 0);
+      expect(getEnd(arrow)[1]).toBeCloseTo(400 + gap, 0);
+      expect(getEnd(arrow, -2)[1]).toBeGreaterThan(400 + gap);
+
+      // over the grouped element's top, where the arrow ends: the end comes
+      // to its top, the arrow coming down to it
+      moveSibling(320, 250);
+      const end = getEnd(arrow);
+      expect(end[0]).toBeCloseTo(bound[0], 0);
+      expect(end[1]).toBeCloseTo(250 - gap, 0);
+      expect(isInGroup(end)).toBe(false);
+      expect(getEnd(arrow, -2)[1]).toBeLessThan(end[1]);
+      // still bound where it was
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+
+      // and back to where it's bound once the other element moves away
+      moveSibling(450, 300);
+      expect(pointDistance(getEnd(arrow), bound)).toBeLessThan(0.5);
+    });
+
+    it("points an elbow arrow into the element of the group it's bound to", () => {
+      // from the right, bound to the grouped element's right side, which
+      // faces the sibling
+      const elbowArrow = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 700,
+        y: 350,
+        width: 294,
+        height: 0,
+        points: [pointFrom(0, 0), pointFrom(-294, 0)],
+      }) as NonDeleted<ExcalidrawArrowElement>;
+      API.setElements([...h.elements, elbowArrow]);
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const grouped = elementsMap.get(
+        "grouped",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const sibling = elementsMap.get(
+        "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(grouped);
+      bindBindingElementToFixedPoint(
+        elbowArrow,
+        grouped,
+        "end",
+        [1 + gap / 100, 0.5],
+        h.scene,
+      );
+
+      // the sibling in its way out: the end is where drawing there binds it,
+      // the grouped element's left side, the arrow coming in from the left
+      updateBoundElements(grouped, h.scene);
+      expect(getEnd(elbowArrow)[0]).toBeCloseTo(300 - gap, 0);
+      expect(getEnd(elbowArrow)[1]).toBeCloseTo(350, 0);
+      expect(getEnd(elbowArrow, -2)[0]).toBeLessThan(300 - gap);
+      expect(getEnd(elbowArrow, -2)[1]).toBeCloseTo(350, 0);
+
+      // the sibling lower, out of its way: the end is back on the right side,
+      // the arrow coming in from the right, not down along the side
+      h.scene.mutateElement(sibling, { y: 420 });
+      updateBoundElements(sibling, h.scene);
+      expect(getEnd(elbowArrow)[0]).toBeCloseTo(400 + gap, 0);
+      expect(getEnd(elbowArrow)[1]).toBeCloseTo(350, 0);
+      expect(getEnd(elbowArrow, -2)[0]).toBeGreaterThan(400 + gap);
+      expect(getEnd(elbowArrow, -2)[1]).toBeCloseTo(350, 0);
+    });
+
+    it("orbit binds an elbow arrow to the group, routed around all of it", () => {
+      const arrow = drawArrow([50, 350], [500, 350], { elbow: true });
+
+      expect(arrow.elbowed).toBe(true);
+      expect(arrow.endBinding?.elementId).toBe("sibling");
+      expect(arrow.endBinding?.mode).toBe("orbit");
+
+      // the arrow doesn't run through the group's other element
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const grouped = elementsMap.get("grouped") as ExcalidrawBindableElement;
+      const points = arrow.points.map((_, index) => getEnd(arrow, index));
+      for (let index = 0; index < points.length - 1; index++) {
+        expect(
+          intersectElementWithLineSegment(
+            grouped,
+            elementsMap,
+            lineSegment(points[index], points[index + 1]),
+          ),
+        ).toEqual([]);
+      }
+      expect(isInGroup(points[points.length - 1])).toBe(false);
+    });
+
+    it("binds to a filled grouped element in front of another element", () => {
+      API.setElements([
+        API.createElement({
+          id: "behind",
+          type: "rectangle",
+          x: 200,
+          y: 200,
+          width: 400,
+          height: 400,
+        }),
+        API.createElement({
+          id: "grouped",
+          type: "rectangle",
+          x: 300,
+          y: 300,
+          width: 100,
+          height: 100,
+          backgroundColor: "red",
+          fillStyle: "solid",
+          groupIds: ["group"],
+        }),
+      ]);
+
+      expect(drawArrow([50, 50], [350, 350]).endBinding?.elementId).toBe(
+        "grouped",
+      );
+      // binds to the element behind next to the grouped one
+      expect(drawArrow([50, 50], [250, 250]).endBinding?.elementId).toBe(
+        "behind",
+      );
+    });
+
+    it("moves arrows bound to the group with any of its elements", () => {
+      const arrow = addArrowBoundToGroup();
+      expect(arrow.endBinding?.elementId).toBe("grouped");
+      const before = getEnd(arrow);
+
+      // the group's outline changes with its other element, which comes in
+      // the arrow's way
+      const sibling = h.elements.find(
+        (el) => el.id === "sibling",
+      ) as NonDeleted<ExcalidrawBindableElement>;
+      h.scene.mutateElement(sibling, { y: 380 });
+      updateBoundElements(sibling, h.scene);
+
+      const after = getEnd(arrow);
+      expect(pointDistance(before, after)).toBeGreaterThan(5);
+      expect(isInGroup(after)).toBe(false);
+    });
+
+    // an arrow from the right bound to (390, 350), which comes in the
+    // sibling's way: where it ends depends on where both elements are
+    const addArrowThroughSibling = () => {
+      const arrow = addArrowBoundToGroup();
+      h.scene.mutateElement(arrow, {
+        x: 800,
+        y: 350,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-400, 0)],
+      });
+      updateBoundElements(
+        h.elements.find(
+          (el) => el.id === "grouped",
+        ) as NonDeleted<ExcalidrawBindableElement>,
+        h.scene,
+      );
+      return arrow;
+    };
+
+    /** that the arrow ends where updating it from where the group is gives */
+    const expectUpToDate = (arrow: ExcalidrawArrowElement) => {
+      const end = getEnd(arrow);
+      updateBoundElements(
+        h.elements.find(
+          (el) => el.id === arrow.endBinding?.elementId,
+        ) as NonDeleted<ExcalidrawBindableElement>,
+        h.scene,
+      );
+      expect(pointDistance(getEnd(arrow), end)).toBeLessThan(0.01);
+    };
+
+    it("moves arrows bound to the group where a batch moving it leaves it", () => {
+      const arrow = addArrowThroughSibling();
+      const members = h.elements.filter((el) =>
+        el.groupIds.includes("group"),
+      ) as NonDeleted<ExcalidrawBindableElement>[];
+      expect(members.map((member) => member.id)).toEqual([
+        "grouped",
+        "sibling",
+      ]);
+
+      // the element it's bound by changing first, then last
+      for (const batch of [members, [...members].reverse()]) {
+        const before = getEnd(arrow);
+        for (const member of batch) {
+          h.scene.mutateElement(member, { x: member.x + 30, y: member.y + 10 });
+          updateBoundElements(member, h.scene, {
+            simultaneouslyUpdated: batch,
+          });
+        }
+        expect(pointDistance(before, getEnd(arrow))).toBeGreaterThan(5);
+        expectUpToDate(arrow);
+      }
+    });
+
+    it("moves arrows bound to the group with it when it's dragged", () => {
+      const arrow = addArrowThroughSibling();
+      const before = getEnd(arrow);
+
+      // by the grouped element's left side
+      mouse.reset();
+      mouse.downAt(300, 350);
+      mouse.moveTo(330, 360);
+      mouse.up();
+
+      expect(h.elements.find((el) => el.id === "sibling")!.x).toBe(480);
+      expect(pointDistance(before, getEnd(arrow))).toBeGreaterThan(5);
+      expectUpToDate(arrow);
+    });
+
+    describe("an L-shaped group", () => {
+      // an L: a bar x:300..500, y:300..350, and a post x:300..350,
+      // y:300..500
+      beforeEach(() => {
+        API.setElements([
+          API.createElement({
+            id: "bar",
+            type: "rectangle",
+            x: 300,
+            y: 300,
+            width: 200,
+            height: 50,
+            groupIds: ["group"],
+          }),
+          API.createElement({
+            id: "post",
+            type: "rectangle",
+            x: 300,
+            y: 300,
+            width: 50,
+            height: 200,
+            groupIds: ["group"],
+          }),
+        ]);
+      });
+
+      it("aims an orbiting arrow where it's pointed at", () => {
+        const elementsMap = h.scene.getNonDeletedElementsMap();
+        const bar = elementsMap.get(
+          "bar",
+        ) as NonDeleted<ExcalidrawBindableElement>;
+        const arrow = API.createElement({
+          type: "arrow",
+          x: 600,
+          y: 600,
+          width: 100,
+          height: 100,
+          points: [pointFrom(0, 0), pointFrom(-100, -100)],
+        }) as NonDeleted<ExcalidrawArrowElement>;
+        API.setElements([...h.elements, arrow]);
+
+        // its fixed point at the bar's far end, (480, 325)
+        bindBindingElementToFixedPoint(arrow, bar, "end", [0.9, 0.5], h.scene);
+        updateBoundElements(bar, h.scene);
+
+        // it aims at its fixed point, not somewhere all of the L's outline
+        // is in view from, and ends where the line there from its start
+        // crosses the outline: under the bar's end
+        const start = getEnd(arrow, 0);
+        const end = getEnd(arrow);
+        const aim = pointFrom<GlobalPoint>(480, 325);
+        const cross =
+          (end[0] - start[0]) * (aim[1] - start[1]) -
+          (end[1] - start[1]) * (aim[0] - start[0]);
+        expect(Math.abs(cross) / pointDistance(start, aim)).toBeLessThan(0.5);
+        expect(end[0]).toBeGreaterThan(450);
+        expect(end[1]).toBeCloseTo(350 + getBindingGap(bar), 0);
+        expect(distanceToGroup(end)).toBeCloseTo(getBindingGap(bar), 0);
+      });
+
+      it("ends an arrow drawn to it where it's let go", () => {
+        // next to the bottom of the bar's end
+        const arrow = drawArrow([700, 600], [480, 355]);
+
+        expect(arrow.endBinding?.elementId).toBe("bar");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        expect(pointDistance(getEnd(arrow), pointFrom(480, 355))).toBeLessThan(
+          5,
+        );
+      });
+
+      it("doesn't snap arrows to the midpoints of its elements", () => {
+        UI.clickTool("arrow");
+        mouse.reset();
+        // over the middle of the bar's top
+        mouse.downAt(400, 100);
+        mouse.moveTo(400, 290);
+        mouse.moveTo(400, 296);
+
+        expect(h.state.suggestedBinding?.midPoint).toBe(undefined);
+        mouse.up();
+      });
+    });
+
+    describe("arrows in the group", () => {
+      // arrow from (50, 50) to (250, 250), selected alone in its group
+      const addArrow = (groupIds: string[]) => {
+        const arrow = API.createElement({
+          id: "arrow",
+          type: "arrow",
+          x: 50,
+          y: 50,
+          width: 200,
+          height: 200,
+          points: [pointFrom(0, 0), pointFrom(200, 200)],
+          groupIds,
+        });
+        API.setElements([...h.elements, arrow]);
+        API.setSelectedElements([arrow], groupIds[0]);
+        mouse.reset();
+        // select the arrow alone, inside its group
+        mouse.clickAt(150, 150);
+
+        return arrow as ExcalidrawArrowElement;
+      };
+
+      const dragEnd = (to: [number, number]) => {
+        mouse.downAt(250, 250);
+        mouse.moveTo(to[0] - 10, to[1] - 10);
+        mouse.moveTo(...to);
+        mouse.up();
+
+        return h.elements.find(
+          (el) => el.id === "arrow",
+        ) as ExcalidrawArrowElement;
+      };
+
+      it("orbit binds an arrow in the group to the group's elements", () => {
+        addArrow(["group"]);
+        expect(h.state.selectedLinearElement?.elementId).toBe("arrow");
+
+        // within binding distance of the outline
+        const arrow = dragEnd([350, 295]);
+
+        expect(arrow.endBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+      });
+
+      it("binds an arrow in the group to its element alone, not the group", () => {
+        addArrow(["group"]);
+        const arrow = dragEnd([425, 350]);
+
+        // between the group's elements, so on neither
+        expect(arrow.endBinding).toBe(null);
+      });
+
+      it("binds an arrow in an outer group to a nested group as a whole", () => {
+        for (const id of ["grouped", "sibling"]) {
+          API.updateElement(h.elements.find((el) => el.id === id)!, {
+            groupIds: ["group", "outer"],
+          });
+        }
+        addArrow(["outer"]);
+        expect(h.state.selectedLinearElement?.elementId).toBe("arrow");
+
+        const arrow = dragEnd([350, 295]);
+
+        expect(arrow.endBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        expect(
+          getBindingGroupId(
+            h.elements.find((el) => el.id === "grouped")!,
+            arrow,
+          ),
+        ).toBe("group");
+      });
     });
   });
 

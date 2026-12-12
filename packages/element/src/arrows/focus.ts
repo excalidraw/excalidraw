@@ -7,8 +7,7 @@ import {
   bindBindingElement,
   calculateFixedPointForNonElbowArrowBinding,
   FOCUS_POINT_SIZE,
-  getBindingGap,
-  getGlobalFixedPointForBindableElement,
+  getBindingFocusPoint,
   isBindingEnabled,
   unbindBindingElement,
   updateBoundPoint,
@@ -19,7 +18,13 @@ import {
   isElbowArrow,
 } from "../typeChecks";
 import { LinearElementEditor } from "../linearElementEditor";
-import { getHoveredElementForBinding, hitElementItself } from "../collision";
+import {
+  getBindingShape,
+  getBindingShapeGap,
+  isPointNearBindingShape,
+  isSameBindingTarget,
+} from "../bindingShape";
+import { getHoveredElementForBinding } from "../collision";
 import { moveArrowAboveBindable } from "../arrowStacking";
 
 import type {
@@ -85,18 +90,18 @@ export const isFocusPointVisible = (
     elementsMap,
   );
 
-  // Check if the focus point is within the element's shape bounds
-  // Endpoint dragging takes precedence
+  // Check if the focus point is within the element's shape bounds (or its
+  // group's, see `BindingShape`). Endpoint dragging takes precedence
+  const shape = getBindingShape(bindableElement, elementsMap, arrow);
   return (
     pointDistance(focusPoint, arrowPoint) >=
       (FOCUS_POINT_SIZE * 1.5) / appState.zoom.value &&
-    hitElementItself({
-      element: bindableElement,
+    isPointNearBindingShape(
+      focusPoint,
+      shape,
       elementsMap,
-      point: focusPoint,
-      threshold: getBindingGap(bindableElement),
-      overrideShouldTestInside: true,
-    })
+      getBindingShapeGap(shape),
+    )
   );
 };
 
@@ -130,7 +135,11 @@ const focusPointUpdate = (
     const boundToSameElement =
       bindableElement &&
       adjacentBinding &&
-      currentBinding.elementId === adjacentBinding.elementId;
+      isSameBindingTarget(
+        elementsMap.get(currentBinding.elementId),
+        elementsMap.get(adjacentBinding.elementId),
+        arrow,
+      );
     if (switchToInsideBinding || boundToSameElement) {
       currentBinding = {
         ...currentBinding,
@@ -171,7 +180,12 @@ const focusPointUpdate = (
     ) {
       // Same shape bound on both ends
       const boundToSameElementAfterUpdate =
-        bindableElement && adjacentBinding.elementId === bindableElement.id;
+        bindableElement &&
+        isSameBindingTarget(
+          elementsMap.get(adjacentBinding.elementId),
+          bindableElement,
+          arrow,
+        );
       if (boundToSameElementAfterUpdate) {
         adjacentBinding = {
           ...adjacentBinding,
@@ -251,6 +265,7 @@ export const handleFocusPointDrag = (
     scene.getNonDeletedElements(),
     elementsMap,
     appState.zoom,
+    { arrow },
   );
 
   // Hovering a bindable element
@@ -367,8 +382,9 @@ export const handleFocusPointPointerDown = (
       isBindableElement(bindableElement) &&
       !bindableElement.isDeleted
     ) {
-      const focusPoint = getGlobalFixedPointForBindableElement(
-        arrow.startBinding.fixedPoint,
+      const focusPoint = getBindingFocusPoint(
+        arrow,
+        arrow.startBinding,
         bindableElement,
         elementsMap,
       );
@@ -403,8 +419,9 @@ export const handleFocusPointPointerDown = (
       isBindableElement(bindableElement) &&
       !bindableElement.isDeleted
     ) {
-      const focusPoint = getGlobalFixedPointForBindableElement(
-        arrow.endBinding.fixedPoint,
+      const focusPoint = getBindingFocusPoint(
+        arrow,
+        arrow.endBinding,
         bindableElement,
         elementsMap,
       );
@@ -524,8 +541,9 @@ export const handleFocusPointHover = (
       isBindableElement(bindableElement) &&
       !bindableElement.isDeleted
     ) {
-      const focusPoint = getGlobalFixedPointForBindableElement(
-        arrow.startBinding.fixedPoint,
+      const focusPoint = getBindingFocusPoint(
+        arrow,
+        arrow.startBinding,
         bindableElement,
         elementsMap,
       );
@@ -553,8 +571,9 @@ export const handleFocusPointHover = (
       isBindableElement(bindableElement) &&
       !bindableElement.isDeleted
     ) {
-      const focusPoint = getGlobalFixedPointForBindableElement(
-        arrow.endBinding.fixedPoint,
+      const focusPoint = getBindingFocusPoint(
+        arrow,
+        arrow.endBinding,
         bindableElement,
         elementsMap,
       );
