@@ -10,6 +10,7 @@ import {
   useOnExcalidrawStateChange,
 } from "@excalidraw/excalidraw";
 import { getDataURL } from "@excalidraw/excalidraw/data/blob";
+import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { safelyParseJSON } from "@excalidraw/common";
 
 import type { StreamChunk } from "@excalidraw/excalidraw";
@@ -23,6 +24,8 @@ export const AIComponents = ({
 }: {
   excalidrawAPI: ExcalidrawImperativeAPI;
 }) => {
+  const { t } = useI18n();
+
   useOnExcalidrawStateChange(
     (appState) => appState.openDialog?.name === "ttd",
     (isTTDDialogOpen) => {
@@ -89,16 +92,21 @@ export const AIComponents = ({
             }
 
             if (errorJSON.statusCode === 429) {
+              const plusLink = `<a href="${
+                import.meta.env.VITE_APP_PLUS_LP
+              }/plus?utm_source=excalidraw&utm_medium=app&utm_content=d2c" target="_blank" rel="noopener">Excalidraw+</a>`;
               return {
                 html: `<html>
                 <body style="margin: 0; text-align: center">
                 <div style="display: flex; align-items: center; justify-content: center; flex-direction: column; height: 100vh; padding: 0 60px">
-                  <div style="color:red">Too many requests today,</br>please try again tomorrow!</div>
+                  <div style="color:red">${t(
+                    "chat.rateLimit.tooManyRequests",
+                  )}</div>
                   </br>
                   </br>
-                  <div>You can also try <a href="${
-                    import.meta.env.VITE_APP_PLUS_LP
-                  }/plus?utm_source=excalidraw&utm_medium=app&utm_content=d2c" target="_blank" rel="noopener">Excalidraw+</a> to get more requests.</div>
+                  <div>${t("chat.rateLimit.upgradeForMoreRequests", {
+                    plusLink,
+                  })}</div>
                 </div>
                 </body>
                 </html>`,
