@@ -5600,6 +5600,16 @@ class App extends React.Component<AppProps, AppState> {
 
     if (event.key === KEYS.ALT) {
       this.bucketFill.closeTemporaryEyeDropper();
+
+      // drop the line editor's Alt preview point now rather than on the next
+      // pointer move (#2002)
+      if (!event.altKey) {
+        const selectedLinearElement =
+          LinearElementEditor.removeUncommittedPoint(this);
+        if (selectedLinearElement) {
+          this.setState({ selectedLinearElement });
+        }
+      }
     }
 
     if (

@@ -1406,6 +1406,47 @@ export class LinearElementEditor {
     };
   }
 
+  /**
+   * Removes the point previewed while Alt is held in the line editor (the
+   * uncommitted point), e.g. when Alt is released without moving the pointer.
+   *
+   * @returns the next `selectedLinearElement`, or `null` if there was no
+   *          uncommitted point
+   */
+  static removeUncommittedPoint(
+    app: LinearElementEditorHost,
+  ): LinearElementEditor | null {
+    const linearElementEditor = app.state.selectedLinearElement;
+    if (
+      !linearElementEditor?.isEditing ||
+      !linearElementEditor.lastUncommittedPoint
+    ) {
+      return null;
+    }
+    const element = LinearElementEditor.getElement(
+      linearElementEditor.elementId,
+      app.scene.getNonDeletedElementsMap(),
+    );
+    let { hoverPointIndex } = linearElementEditor;
+    if (
+      element &&
+      element.points[element.points.length - 1] ===
+        linearElementEditor.lastUncommittedPoint
+    ) {
+      const index = element.points.length - 1;
+      LinearElementEditor.deletePoints(element, app, [index]);
+      if (hoverPointIndex === index) {
+        // the pointer is still over the removed point
+        hoverPointIndex = -1;
+      }
+    }
+    return {
+      ...linearElementEditor,
+      lastUncommittedPoint: null,
+      hoverPointIndex,
+    };
+  }
+
   /** scene coords */
   static getPointGlobalCoordinates(
     element: ExcalidrawLinearElement,
