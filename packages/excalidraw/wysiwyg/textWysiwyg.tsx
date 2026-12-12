@@ -28,7 +28,6 @@ import {
   updateOriginalContainerCache,
 } from "@excalidraw/element";
 
-import { LinearElementEditor } from "@excalidraw/element";
 import { bumpVersion } from "@excalidraw/element";
 import {
   getBoundTextElementId,
@@ -57,7 +56,6 @@ import {
 
 import type {
   ExcalidrawLinearElement,
-  ExcalidrawTextElementWithContainer,
   ExcalidrawTextElement,
   NonDeleted,
   ExcalidrawTextContainer,
@@ -83,6 +81,12 @@ import {
   actionZoomIn,
   actionZoomOut,
 } from "../actions/actionCanvas";
+
+import { CanvasTextEditor } from "./canvasTextEditor";
+import {
+  measureNativeLineCaretPositions,
+  type NativeLineLayout,
+} from "./measureNativeLine";
 
 import type { ParsedDataTranferList } from "../clipboard";
 
@@ -182,79 +186,6 @@ const getCaretBoundaryOffsets = (text: string) => {
   return offsets;
 };
 
-type NativeLineLayout = {
-  text: string;
-  font: ReturnType<typeof getFontString>;
-  lineHeightPx: number;
-  direction: "ltr" | "rtl";
-  ownerDocument: Document;
-};
-
-/**
- * Where the caret shows at each of `offsets` into a line of text, as the
- * browser lays the line out, bidirectionally: the x of each (px, from the
- * viewport's left), and of the line's left edge. Null where it can't tell.
- */
-const measureNativeLineCaretPositions = ({
-  text,
-  font,
-  lineHeightPx,
-  direction,
-  ownerDocument,
-  offsets,
-}: NativeLineLayout & { offsets: readonly number[] }) => {
-  if (
-    !text ||
-    !ownerDocument.body ||
-    typeof ownerDocument.createRange !== "function"
-  ) {
-    return null;
-  }
-
-  const mirror = ownerDocument.createElement("div");
-  const textNode = ownerDocument.createTextNode(text);
-  const range = ownerDocument.createRange();
-  const positions: number[] = [];
-
-  mirror.dir = direction;
-  Object.assign(mirror.style, {
-    position: "fixed",
-    top: "0",
-    left: "0",
-    margin: 0,
-    padding: 0,
-    border: 0,
-    opacity: "0",
-    pointerEvents: "none",
-    whiteSpace: "pre",
-    font,
-    lineHeight: `${lineHeightPx}px`,
-  });
-  mirror.append(textNode);
-  ownerDocument.body.append(mirror);
-
-  try {
-    range.selectNodeContents(textNode);
-    const { left } = range.getBoundingClientRect();
-    for (const offset of offsets) {
-      range.setStart(textNode, offset);
-      range.setEnd(textNode, offset);
-      const caretRect = range.getBoundingClientRect();
-
-      if (!Number.isFinite(caretRect.left)) {
-        return null;
-      }
-
-      positions.push(caretRect.left);
-    }
-    return { left, positions };
-  } catch {
-    return null;
-  } finally {
-    mirror.remove();
-  }
-};
-
 const getLineCaretOffsetFromNativeLayout = ({
   targetX,
   ...layout
@@ -303,6 +234,7 @@ const getLineCaretXFromNativeLayout = ({
 type SubmitHandler = () => void;
 
 export const textWysiwyg = ({
+  canvasEditing,
   onChange,
   onSubmit,
   getViewportCoords,
@@ -314,6 +246,7 @@ export const textWysiwyg = ({
   initialCaretSceneCoords = null,
   initialSelection = null,
 }: {
+  canvasEditing: boolean;
   /**
    * textWysiwyg only deals with `originalText`
    *
@@ -323,7 +256,7 @@ export const textWysiwyg = ({
   onChange?: (nextOriginalText: string) => void;
   onSubmit: (data: { viaKeyboard: boolean; nextOriginalText: string }) => void;
   getViewportCoords: (x: number, y: number) => [number, number];
-  element: ExcalidrawTextElement;
+  element: NonDeleted<ExcalidrawTextElement>;
   canvas: HTMLCanvasElement;
   excalidrawContainer: HTMLDivElement | null;
   app: App;
@@ -332,8 +265,7 @@ export const textWysiwyg = ({
   /** range of `originalText` to select (takes precedence over the caret) */
   initialSelection?: { start: number; end: number } | null;
 }): SubmitHandler => {
-  const ownerDocument = excalidrawContainer?.ownerDocument ?? document;
-  const ownerWindow = ownerDocument.defaultView ?? window;
+  const { ownerDocument, ownerWindow } = app;
   // the editor's box: the part of the canvas a caret is revealed into (see
   // onEditorBoxScroll)
   const editorBox =
@@ -375,218 +307,189 @@ export const textWysiwyg = ({
     currentTextLayout.font !== getFontString(updatedTextElement);
 
   let LAST_THEME = app.state.theme;
+  let hasInput = false;
 
   const updateWysiwygStyle = () => {
     LAST_THEME = app.state.theme;
 
     const appState = app.state;
-    const updatedTextElement = app.scene.getElement<
-      NonDeleted<ExcalidrawTextElement>
-    >(element.id);
-
-    if (!updatedTextElement) {
+    const sceneText = app.scene.getNonDeletedElement(element.id);
+    if (!sceneText || !isTextElement(sceneText)) {
       return;
     }
+    // A concurrent edit can replace the scene's copy during local typing.
+    // Keep painting the local draft without fitting the remote container to it.
+    const updatedTextElement =
+      canvasEditor && sceneText.originalText !== editable.value
+        ? canvasEditor.element
+        : sceneText;
+    const preserveLayout =
+      canvasEditor &&
+      (updatedTextElement !== sceneText ||
+        (!hasInput && !!updatedTextElement.originalText));
     const { textAlign, verticalAlign } = updatedTextElement;
     const elementsMap = app.scene.getNonDeletedElementsMap();
-    if (updatedTextElement && isTextElement(updatedTextElement)) {
-      let coordX = updatedTextElement.x;
-      let coordY = updatedTextElement.y;
-      const container = getContainerElement<
-        NonDeleted<ExcalidrawTextElement>,
-        NonDeleted<ExcalidrawTextContainer>
-      >(updatedTextElement, app.scene.getNonDeletedElementsMap());
+    let coordX = updatedTextElement.x;
+    let coordY = updatedTextElement.y;
+    const container = getContainerElement<
+      NonDeleted<ExcalidrawTextElement>,
+      NonDeleted<ExcalidrawTextContainer>
+    >(updatedTextElement, elementsMap);
+    let { width, height } = updatedTextElement;
 
-      let width = updatedTextElement.width;
-
-      // set to element height by default since that's
-      // what is going to be used for unbounded text
-      let height = updatedTextElement.height;
-
-      let maxHeight = updatedTextElement.height;
-
-      if (container && updatedTextElement.containerId) {
-        if (isArrowElement(container)) {
-          const boundTextCoords =
-            LinearElementEditor.getBoundTextElementPosition(
-              container,
-              updatedTextElement as ExcalidrawTextElementWithContainer,
-              elementsMap,
-            );
-          coordX = boundTextCoords.x;
-          coordY = boundTextCoords.y;
-        }
-        maxHeight = getBoundTextMaxHeight(
-          container,
-          updatedTextElement as ExcalidrawTextElementWithContainer,
-        );
-
-        if (isStickyNoteElement(container)) {
-          // the sticky fit (App.updateElement) owns the note's height; the
-          // editor only mirrors the fitted label's position
-          const { x, y } = computeBoundTextPosition(
+    if (container && isBoundToContainer(updatedTextElement)) {
+      // The sticky fit (AppText.updateElement) owns the note's dimensions.
+      if (
+        !isStickyNoteElement(container) &&
+        containerGrowsWithBoundText(container)
+      ) {
+        const original =
+          textPropertiesUpdated(updatedTextElement) ||
+          !originalContainerCache[container.id]
+            ? updateOriginalContainerCache(container.id, container.height)
+            : originalContainerCache[container.id]!;
+        if (!preserveLayout) {
+          const maxHeight = getBoundTextMaxHeight(
             container,
-            updatedTextElement as ExcalidrawTextElementWithContainer,
-            elementsMap,
+            updatedTextElement,
           );
-          coordX = x;
-          coordY = y;
-        } else {
-          const propertiesUpdated = textPropertiesUpdated(updatedTextElement);
-
-          let originalContainerData;
-          if (propertiesUpdated) {
-            originalContainerData = updateOriginalContainerCache(
-              container.id,
-              container.height,
-            );
-          } else {
-            originalContainerData = originalContainerCache[container.id];
-            if (!originalContainerData) {
-              originalContainerData = updateOriginalContainerCache(
-                container.id,
-                container.height,
-              );
-            }
-          }
-
-          // autogrow container height if text exceeds
-          if (containerGrowsWithBoundText(container) && height > maxHeight) {
-            const targetContainerHeight = computeContainerDimensionForBoundText(
-              height,
-              container.type,
-            );
-
+          const resize =
+            height > maxHeight ||
+            (height < maxHeight && container.height > original.height);
+          const nextHeight = resize
+            ? computeContainerDimensionForBoundText(height, container.type)
+            : container.height;
+          if (nextHeight !== container.height) {
             app.scene.mutateElement(container, {
-              height: targetContainerHeight,
+              height: nextHeight,
             });
             updateBoundElements(container, app.scene, {
               renderEnvironment: app.renderEnvironment,
             });
-            return;
-          } else if (
-            // autoshrink container height until original container height
-            // is reached when text is removed
-            containerGrowsWithBoundText(container) &&
-            container.height > originalContainerData.height &&
-            height < maxHeight
-          ) {
-            const targetContainerHeight = computeContainerDimensionForBoundText(
-              height,
-              container.type,
-            );
-            app.scene.mutateElement(container, {
-              height: targetContainerHeight,
-            });
-            updateBoundElements(container, app.scene, {
-              renderEnvironment: app.renderEnvironment,
-            });
-          } else {
-            const { x, y } = computeBoundTextPosition(
-              container,
-              updatedTextElement as ExcalidrawTextElementWithContainer,
-              elementsMap,
-            );
-            coordX = x;
-            coordY = y;
           }
         }
       }
-      const angle = getTextElementAngle(updatedTextElement, container);
 
-      // The editor box is the text's, never cut to the viewport: a caret past
-      // the viewport's edge is revealed by panning the canvas (see
-      // onEditorBoxScroll), and the editor stays on its text.
-      if (container) {
-        width += 0.5;
+      // Always position a changed label against the final box. A fractional
+      // line height can leave some spare room even at the smallest fitting
+      // integral height. An arrow label's position comes from its path.
+      if (!preserveLayout || isArrowElement(container)) {
+        const { x, y } = computeBoundTextPosition(
+          container,
+          updatedTextElement,
+          elementsMap,
+        );
+        coordX = x;
+        coordY = y;
       }
-
-      // add 5% buffer otherwise it causes wysiwyg to jump
-      height *= 1.05;
-
-      const font = getFontString(updatedTextElement);
-      const editorBoxLeft = updateEditorBoxInsets();
-      const { editorWidth, transform } = getEditorPlacement({
-        x: coordX,
-        y: coordY,
-        textWidth: updatedTextElement.width,
-        textHeight: updatedTextElement.height,
-        boxWidth: width,
-        // see the whiteSpace set below and at the editor's creation
-        wraps: !!container || !updatedTextElement.autoResize,
-        textAlign,
-        angle,
-        zoom: appState.zoom.value,
-        getViewportCoords: (x, y) => {
-          const [viewportX, viewportY] = getViewportCoords(x, y);
-          return [viewportX - editorBoxLeft, viewportY];
-        },
-      });
-
-      // a free text that stopped growing at the viewport's width (see
-      // AppText.getMaxTextWidth) wraps from then on, and so does its editor
-      if (
-        !updatedTextElement.autoResize &&
-        editable.style.whiteSpace !== "pre-wrap"
-      ) {
-        editable.style.whiteSpace = "pre-wrap";
-        editable.style.wordBreak = "break-word";
-      }
-      // ...and no longer once the text grows with its content again
-      if (
-        !container &&
-        updatedTextElement.autoResize &&
-        editable.style.whiteSpace !== "pre"
-      ) {
-        editable.style.whiteSpace = "pre";
-        editable.style.wordBreak = "normal";
-      }
-
-      Object.assign(editable.style, {
-        font,
-        // must be defined *after* font ¯\_(ツ)_/¯
-        lineHeight: updatedTextElement.lineHeight,
-        width: `${editorWidth}px`,
-        height: `${height}px`,
-        transformOrigin: "0 0",
-        transform,
-        textAlign,
-        verticalAlign,
-        color: applyDarkModeFilter(
-          updatedTextElement.strokeColor,
-          appState.theme === THEME.DARK,
-        ),
-        opacity: updatedTextElement.opacity / 100,
-      });
-      currentTextLayout = {
-        angle: angle as Radians,
-        font,
-        height: updatedTextElement.height,
-        lineHeightPx: getLineHeightInPx(
-          updatedTextElement.fontSize,
-          updatedTextElement.lineHeight,
-        ),
-        textAlign,
-        width: updatedTextElement.width,
-        x: coordX,
-        y: coordY,
-      };
-      // a font's glyphs can reach past its lines, beyond the 5% buffer: the
-      // box then grows to its text, or the browser scrolls the text inside
-      // it to reveal the caret as you type, which shifts the lines you're
-      // not on (vertically, and by up to half a pixel sideways)
-      if (editable.scrollHeight > editable.clientHeight) {
-        editable.style.height = `${editable.scrollHeight}px`;
-      }
-      editable.scrollTop = 0;
-      // For some reason updating font attribute doesn't set font family
-      // hence updating font family explicitly for test environment
-      if (isTestEnv()) {
-        editable.style.fontFamily = getFontFamilyString(updatedTextElement);
-      }
-
-      app.scene.mutateElement(updatedTextElement, { x: coordX, y: coordY });
     }
+    const angle = preserveLayout
+      ? updatedTextElement.angle
+      : getTextElementAngle(updatedTextElement, container);
+
+    // The editor box is the text's, never cut to the viewport: a caret past
+    // the viewport's edge is revealed by panning the canvas (see
+    // onEditorBoxScroll), and the editor stays on its text.
+    if (container && !canvasEditor) {
+      width += 0.5;
+    }
+
+    // add 5% buffer otherwise it causes wysiwyg to jump
+    if (!canvasEditor) {
+      height *= 1.05;
+    }
+
+    const font = getFontString(updatedTextElement);
+    const editorBoxLeft = updateEditorBoxInsets();
+    const { editorWidth, transform } = getEditorPlacement({
+      x: coordX,
+      y: coordY,
+      textWidth: updatedTextElement.width,
+      textHeight: updatedTextElement.height,
+      boxWidth: width,
+      // see the whiteSpace set below and at the editor's creation
+      wraps: !!canvasEditor || !!container || !updatedTextElement.autoResize,
+      textAlign,
+      angle,
+      zoom: appState.zoom.value,
+      getViewportCoords: (x, y) => {
+        const [viewportX, viewportY] = getViewportCoords(x, y);
+        return [viewportX - editorBoxLeft, viewportY];
+      },
+    });
+
+    // a free text that stopped growing at the viewport's width (see
+    // AppText.getMaxTextWidth) wraps from then on, and so does its editor
+    if (
+      !updatedTextElement.autoResize &&
+      editable.style.whiteSpace !== "pre-wrap"
+    ) {
+      editable.style.whiteSpace = "pre-wrap";
+      editable.style.wordBreak = "break-word";
+    }
+    // ...and no longer once the text grows with its content again
+    if (
+      !container &&
+      updatedTextElement.autoResize &&
+      editable.style.whiteSpace !== "pre"
+    ) {
+      editable.style.whiteSpace = "pre";
+      editable.style.wordBreak = "normal";
+    }
+
+    Object.assign(editable.style, {
+      font,
+      // must be defined *after* font ¯\_(ツ)_/¯
+      lineHeight: updatedTextElement.lineHeight,
+      width: `${editorWidth}px`,
+      height: `${height}px`,
+      transformOrigin: "0 0",
+      transform,
+      textAlign,
+      verticalAlign,
+      color: applyDarkModeFilter(
+        updatedTextElement.strokeColor,
+        appState.theme === THEME.DARK,
+      ),
+      opacity: canvasEditor ? 0 : updatedTextElement.opacity / 100,
+    });
+    currentTextLayout = {
+      angle: angle as Radians,
+      font,
+      height: updatedTextElement.height,
+      lineHeightPx: getLineHeightInPx(
+        updatedTextElement.fontSize,
+        updatedTextElement.lineHeight,
+      ),
+      textAlign,
+      width: updatedTextElement.width,
+      x: coordX,
+      y: coordY,
+    };
+    // a font's glyphs can reach past its lines, beyond the 5% buffer: the
+    // box then grows to its text, or the browser scrolls the text inside
+    // it to reveal the caret as you type, which shifts the lines you're
+    // not on (vertically, and by up to half a pixel sideways)
+    if (!canvasEditor && editable.scrollHeight > editable.clientHeight) {
+      editable.style.height = `${editable.scrollHeight}px`;
+    }
+    if (!canvasEditor) {
+      editable.scrollTop = 0;
+    }
+    // For some reason updating font attribute doesn't set font family
+    // hence updating font family explicitly for test environment
+    if (isTestEnv()) {
+      editable.style.fontFamily = getFontFamilyString(updatedTextElement);
+    }
+
+    if (!preserveLayout) {
+      app.scene.mutateElement(updatedTextElement, {
+        x: coordX,
+        y: coordY,
+        angle,
+      });
+    }
+    canvasEditor?.update(updatedTextElement);
   };
 
   const editable = ownerDocument.createElement("textarea");
@@ -629,6 +532,12 @@ export const textWysiwyg = ({
     boxSizing: "content-box",
   });
   editable.value = element.originalText;
+  const canvasEditor = canvasEditing
+    ? new CanvasTextEditor(app, editable, element, editorBox!, () =>
+        followCaretFromUnderPanels(),
+      )
+    : null;
+  app.text.canvasEditor = canvasEditor;
   updateWysiwygStyle();
 
   const getCaretIndexFromInitialSceneCoords = () => {
@@ -648,6 +557,9 @@ export const textWysiwyg = ({
     );
     const localX = unrotatedX - layout.x;
     const localY = unrotatedY - layout.y;
+    if (canvasEditor) {
+      return canvasEditor.initialCaret(localX, localY);
+    }
     const lines = getWrappedTextLines(
       editable.value,
       layout.font,
@@ -689,15 +601,9 @@ export const textWysiwyg = ({
     return line.start + (lineCaretOffset || 0);
   };
 
-  /**
-   * Where the caret is on screen (see getViewportCoords), as the editor lays
-   * the text out: the bounds of its line-high stroke.
-   */
-  const getCaretViewportBounds = () => {
-    const layout = currentTextLayout;
-    if (!layout) {
-      return null;
-    }
+  const getTextareaCaretPoint = (
+    layout: NonNullable<typeof currentTextLayout>,
+  ) => {
     const { value } = editable;
     const caret =
       editable.selectionDirection === "backward"
@@ -707,6 +613,7 @@ export const textWysiwyg = ({
       value,
       layout.font,
       editable.style.whiteSpace === "pre-wrap" ? layout.width : Infinity,
+      app.renderEnvironment,
     );
     // the last line starting at or before it: at a soft break, the caret
     // shows at the start of the next line
@@ -715,7 +622,11 @@ export const textWysiwyg = ({
       lines.findLastIndex((line) => line.start <= caret),
     );
     const line = lines[lineIndex];
-    const lineWidth = getLineWidth(line.text, layout.font);
+    const lineWidth = getLineWidth(
+      line.text,
+      layout.font,
+      app.renderEnvironment,
+    );
     const lineStartX =
       layout.textAlign === "center"
         ? (layout.width - lineWidth) / 2
@@ -724,7 +635,11 @@ export const textWysiwyg = ({
         : 0;
     const lineText = value.slice(line.start, line.end);
     const offset = Math.min(caret, line.end) - line.start;
-    const widthBefore = getLineWidth(lineText.slice(0, offset), layout.font);
+    const widthBefore = getLineWidth(
+      lineText.slice(0, offset),
+      layout.font,
+      app.renderEnvironment,
+    );
     // the editor's `dir="auto"` makes it `unicode-bidi: plaintext`: each
     // paragraph goes its first strong character's way
     const direction = getLineDirection(value, line.start);
@@ -744,18 +659,31 @@ export const textWysiwyg = ({
       lineStartX +
       (nativeX ??
         (direction === "rtl" ? lineWidth - widthBefore : widthBefore));
+    return { x: caretX, y: lineIndex * layout.lineHeightPx };
+  };
+
+  /** Bounds of the rotated, line-high caret inside the viewport. */
+  const getCaretViewportBounds = () => {
+    const layout = currentTextLayout;
+    if (!layout) {
+      return null;
+    }
+    const point =
+      canvasEditor?.getCaretPoint() ?? getTextareaCaretPoint(layout);
     const center = pointFrom(
       layout.x + layout.width / 2,
       layout.y + layout.height / 2,
     );
-    const [[x1, y1], [x2, y2]] = [lineIndex, lineIndex + 1].map((index) => {
-      const [x, y] = pointRotateRads(
-        pointFrom(layout.x + caretX, layout.y + index * layout.lineHeightPx),
-        center,
-        layout.angle,
-      );
-      return getViewportCoords(x, y);
-    });
+    const [[x1, y1], [x2, y2]] = [point.y, point.y + layout.lineHeightPx].map(
+      (top) => {
+        const [x, y] = pointRotateRads(
+          pointFrom(layout.x + point.x, layout.y + top),
+          center,
+          layout.angle,
+        );
+        return getViewportCoords(x, y);
+      },
+    );
     return {
       left: Math.min(x1, x2),
       right: Math.max(x1, x2),
@@ -793,6 +721,29 @@ export const textWysiwyg = ({
     if (!caret) {
       return;
     }
+    if (canvasEditor) {
+      const { left, right } = app.viewport.getSidebarInsets();
+      const { width, height } = app.state;
+      // A host can temporarily hide the editor or have no measured size.
+      if (width <= left + right || height <= 0) {
+        return;
+      }
+      const reveal = (start: number, end: number, min: number, max: number) =>
+        start < min
+          ? min - start + CARET_FOLLOW_PADDING
+          : end > max
+          ? max - end - CARET_FOLLOW_PADDING
+          : 0;
+      const dx = reveal(caret.left, caret.right, left, width - right);
+      const dy = reveal(caret.top, caret.bottom, 0, height);
+      if (dx || dy) {
+        app.viewport.translate((state) => ({
+          scrollX: state.scrollX + dx / state.zoom.value,
+          scrollY: state.scrollY + dy / state.zoom.value,
+        }));
+        return;
+      }
+    }
     for (const name of app.text.getTextSidePanels()) {
       const panel = app.viewport.getSideUIRect(name);
       if (
@@ -829,6 +780,32 @@ export const textWysiwyg = ({
       };
     })();
 
+  // Assigning .value clears the browser's undo stack. A native replacement
+  // participates in that history and fires input just like a keystroke.
+  const replaceRange = (
+    text: string,
+    start = editable.selectionStart,
+    end = editable.selectionEnd,
+  ) => {
+    if (isDestroyed) {
+      return;
+    }
+    if (
+      canvasEditor &&
+      ownerDocument.activeElement === editable &&
+      ownerDocument.execCommand
+    ) {
+      editable.setSelectionRange(start, end);
+      if (
+        ownerDocument.execCommand(text ? "insertText" : "delete", false, text)
+      ) {
+        return;
+      }
+    }
+    editable.setRangeText(text, start, end, "end");
+    editable.dispatchEvent(new ownerWindow.Event("input"));
+  };
+
   if (onChange) {
     editable.onpaste = async (event) => {
       // we need to synchronously get the MIME types so we can preventDefault()
@@ -858,17 +835,7 @@ export const textWysiwyg = ({
           if (parsed.elements) {
             const text = getTextFromElements(parsed.elements);
             if (text) {
-              const { selectionStart, selectionEnd, value } = editable;
-
-              editable.value =
-                value.slice(0, selectionStart) +
-                text +
-                value.slice(selectionEnd);
-
-              const newPos = selectionStart + text.length;
-              editable.selectionStart = editable.selectionEnd = newPos;
-
-              editable.dispatchEvent(new Event("input"));
+              replaceRange(normalizeText(text));
             }
           }
 
@@ -880,6 +847,14 @@ export const textWysiwyg = ({
         }
       }
 
+      if (canvasEditor) {
+        const plain = event.clipboardData?.getData(MIME_TYPES.text);
+        if (plain?.includes("\t")) {
+          event.preventDefault();
+          replaceRange(normalizeText(plain));
+        }
+        return;
+      }
       dataList = dataList || (await parseDataTransferEvent(event));
 
       const textItem = dataList.findByType(MIME_TYPES.text);
@@ -929,15 +904,16 @@ export const textWysiwyg = ({
     };
 
     editable.oninput = () => {
+      hasInput = true;
       followsScene = false;
+      canvasEditor?.onInput();
       const normalized = normalizeText(editable.value);
       if (editable.value !== normalized) {
-        const selectionStart = editable.selectionStart;
+        const selectionStart = normalizeText(
+          editable.value.slice(0, editable.selectionStart),
+        ).length;
         editable.value = normalized;
-        // put the cursor at some position close to where it was before
-        // normalization (otherwise it'll end up at the end of the text)
-        editable.selectionStart = selectionStart;
-        editable.selectionEnd = selectionStart;
+        editable.setSelectionRange(selectionStart, selectionStart);
       }
       onChange(editable.value);
       // once the update, and any scroll it made (see
@@ -947,6 +923,9 @@ export const textWysiwyg = ({
   }
 
   editable.onkeydown = (event) => {
+    if (canvasEditor?.onKeyDown(event)) {
+      return;
+    }
     if (!event.shiftKey && actionZoomIn.keyTest(event)) {
       event.preventDefault();
       app.actionManager.executeAction(
@@ -1015,109 +994,40 @@ export const textWysiwyg = ({
       event.preventDefault();
       if (event.isComposing) {
         return;
-      } else if (event.shiftKey || event.code === CODES.BRACKET_LEFT) {
-        outdent();
-      } else {
-        indent();
       }
-      // We must send an input event to resize the element
-      editable.dispatchEvent(new Event("input"));
+      indentSelection(event.shiftKey || event.code === CODES.BRACKET_LEFT);
     }
   };
 
-  const TAB_SIZE = 4;
-  const TAB = " ".repeat(TAB_SIZE);
-  const RE_LEADING_TAB = new RegExp(`^ {1,${TAB_SIZE}}`);
-  const indent = () => {
-    const { selectionStart, selectionEnd } = editable;
-    const linesStartIndices = getSelectedLinesStartIndices();
-
-    let value = editable.value;
-    linesStartIndices.forEach((startIndex: number) => {
-      const startValue = value.slice(0, startIndex);
-      const endValue = value.slice(startIndex);
-
-      value = `${startValue}${TAB}${endValue}`;
-    });
-
-    editable.value = value;
-
-    editable.selectionStart = selectionStart + TAB_SIZE;
-    editable.selectionEnd = selectionEnd + TAB_SIZE * linesStartIndices.length;
-  };
-
-  const outdent = () => {
-    const { selectionStart, selectionEnd } = editable;
-    const linesStartIndices = getSelectedLinesStartIndices();
-    const removedTabs: number[] = [];
-
-    let value = editable.value;
-    linesStartIndices.forEach((startIndex) => {
-      const tabMatch = value
-        .slice(startIndex, startIndex + TAB_SIZE)
-        .match(RE_LEADING_TAB);
-
-      if (tabMatch) {
-        const startValue = value.slice(0, startIndex);
-        const endValue = value.slice(startIndex + tabMatch[0].length);
-
-        // Delete a tab from the line
-        value = `${startValue}${endValue}`;
-        removedTabs.push(startIndex);
-      }
-    });
-
-    editable.value = value;
-
-    if (removedTabs.length) {
-      if (selectionStart > removedTabs[removedTabs.length - 1]) {
-        editable.selectionStart = Math.max(
-          selectionStart - TAB_SIZE,
-          removedTabs[removedTabs.length - 1],
-        );
-      } else {
-        // If the cursor is before the first tab removed, ex:
-        // Line| #1
-        //     Line #2
-        // Lin|e #3
-        // we should reset the selectionStart to his initial value.
-        editable.selectionStart = selectionStart;
-      }
-      editable.selectionEnd = Math.max(
-        editable.selectionStart,
-        selectionEnd - TAB_SIZE * removedTabs.length,
-      );
+  // Edit all selected hard lines in one operation. Each endpoint follows
+  // its character, clamped to the line start when it was inside an indent.
+  const indentSelection = (outdent: boolean) => {
+    const { value, selectionStart, selectionEnd, selectionDirection } =
+      editable;
+    const start = selectionStart
+      ? value.lastIndexOf("\n", selectionStart - 1) + 1
+      : 0;
+    const newline = value.indexOf("\n", selectionEnd);
+    const end = newline < 0 ? value.length : newline;
+    const lines = value.slice(start, end).split("\n");
+    const indented = lines.map((line) =>
+      outdent ? line.replace(/^ {1,4}/, "") : `    ${line}`,
+    );
+    const replacement = indented.join("\n");
+    if (replacement.length === end - start) {
+      return;
     }
-  };
-
-  /**
-   * @returns indices of start positions of selected lines, in reverse order
-   */
-  const getSelectedLinesStartIndices = () => {
-    let { selectionStart, selectionEnd, value } = editable;
-
-    // chars before selectionStart on the same line
-    const startOffset = value.slice(0, selectionStart).match(/[^\n]*$/)![0]
-      .length;
-    // put caret at the start of the line
-    selectionStart = selectionStart - startOffset;
-
-    const selected = value.slice(selectionStart, selectionEnd);
-
-    return selected
-      .split("\n")
-      .reduce(
-        (startIndices, line, idx, lines) =>
-          startIndices.concat(
-            idx
-              ? // curr line index is prev line's start + prev line's length + \n
-                startIndices[idx - 1] + lines[idx - 1].length + 1
-              : // first selected line
-                selectionStart,
-          ),
-        [] as number[],
-      )
-      .reverse();
+    const nextStart = Math.max(
+      start,
+      selectionStart + indented[0].length - lines[0].length,
+    );
+    const nextEnd = Math.max(
+      start + replacement.lastIndexOf("\n") + 1,
+      selectionEnd + replacement.length - (end - start),
+    );
+    replaceRange(replacement, start, end);
+    editable.setSelectionRange(nextStart, nextEnd, selectionDirection);
+    canvasEditor?.paintSelection();
   };
 
   const stopEvent = (event: Event) => {
@@ -1159,7 +1069,11 @@ export const textWysiwyg = ({
           )
         : null;
 
-    if (updateElement && container) {
+    if (
+      updateElement &&
+      container &&
+      (!canvasEditor || hasInput || !editable.value.trim())
+    ) {
       if (editable.value.trim()) {
         const boundTextElementId = getBoundTextElementId(container);
         if (!boundTextElementId || boundTextElementId !== element.id) {
@@ -1184,12 +1098,16 @@ export const textWysiwyg = ({
         });
       }
 
-      redrawTextBoundingBox(
-        updateElement,
-        container,
-        app.scene,
-        app.renderEnvironment,
-      );
+      // The canvas draft already has its final rows and geometry. A second
+      // fit here could change them after the user has left the editor.
+      if (!canvasEditor) {
+        redrawTextBoundingBox(
+          updateElement,
+          container,
+          app.scene,
+          app.renderEnvironment,
+        );
+      }
     }
 
     onSubmit({
@@ -1249,6 +1167,8 @@ export const textWysiwyg = ({
     editorBox?.style.removeProperty("left");
     editorBox?.style.removeProperty("right");
 
+    canvasEditor?.destroy();
+    app.text.canvasEditor = null;
     editable.remove();
   };
 
@@ -1274,6 +1194,9 @@ export const textWysiwyg = ({
         !!(target as Element).closest(".compact-shape-actions-island"));
 
     ownerWindow.setTimeout(() => {
+      if (isDestroyed) {
+        return;
+      }
       // If we interacted within shape actions menu or its popovers/triggers,
       // keep submit disabled and don't steal focus back to textarea.
       if (inShapeActionsMenu || isPropertiesTrigger || isPropertiesContent) {
@@ -1291,6 +1214,7 @@ export const textWysiwyg = ({
           pendingInitialSelection.start,
           pendingInitialSelection.end,
         );
+        canvasEditor?.paintSelection();
         pendingInitialSelection = null;
       }
     });
@@ -1438,6 +1362,7 @@ export const textWysiwyg = ({
     if (followsScene && isTextElement(latestElement)) {
       const nextValue = normalizeText(latestElement.originalText);
       if (nextValue !== editable.value) {
+        hasInput = false;
         const { selectionStart, selectionEnd } = editable;
         editable.value = nextValue;
         editable.setSelectionRange(
@@ -1488,7 +1413,9 @@ export const textWysiwyg = ({
       scrollY: state.scrollY - panY / state.zoom.value,
     }));
   };
-  editorBox?.addEventListener("scroll", onEditorBoxScroll);
+  if (!canvasEditor) {
+    editorBox?.addEventListener("scroll", onEditorBoxScroll);
+  }
 
   // ---------------------------------------------------------------------------
 
@@ -1530,6 +1457,9 @@ export const textWysiwyg = ({
   // rAF (+ capture to by doubly sure) so we don't catch te pointerdown that
   // triggered the wysiwyg
   ownerWindow.requestAnimationFrame(() => {
+    if (isDestroyed) {
+      return;
+    }
     ownerWindow.addEventListener("pointerdown", onPointerDown, {
       capture: true,
     });

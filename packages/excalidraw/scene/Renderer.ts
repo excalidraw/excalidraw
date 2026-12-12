@@ -11,6 +11,7 @@ import { arrayToMap, memoize, toBrandedType } from "@excalidraw/common";
 import type {
   ExcalidrawElement,
   ExcalidrawFrameLikeElement,
+  ExcalidrawTextElement,
   NonDeleted,
   NonDeletedElementsMap,
   NonDeletedExcalidrawElement,
@@ -33,6 +34,7 @@ type GetRenderableElementsOpts = {
   height: AppState["height"];
   width: AppState["width"];
   editingTextElement: AppState["editingTextElement"];
+  textDraft?: NonDeleted<ExcalidrawTextElement>;
   newElement: AppState["newElement"];
   selectedElements: readonly NonDeletedExcalidrawElement[];
   selectedElementsAreBeingDragged: AppState["selectedElementsAreBeingDragged"];
@@ -242,10 +244,12 @@ export class Renderer {
   private getRenderableElementsMap({
     elements,
     editingTextElement,
+    textDraft,
     newElement,
   }: {
     elements: readonly NonDeletedExcalidrawElement[];
     editingTextElement: AppState["editingTextElement"];
+    textDraft?: NonDeleted<ExcalidrawTextElement>;
     newElement: AppState["newElement"];
   }) {
     const elementsMap = toBrandedType<RenderableElementsMap>(new Map());
@@ -256,13 +260,11 @@ export class Renderer {
         continue;
       }
 
-      // we don't want to render text element that's being currently edited
-      // (it's rendered on remote only)
-      if (
-        !editingTextElement ||
-        editingTextElement.type !== "text" ||
-        element.id !== editingTextElement.id
-      ) {
+      // The DOM editor paints its own text. The canvas editor keeps the
+      // label in place, even if a concurrent edit replaces the scene copy.
+      if (textDraft?.id === element.id) {
+        elementsMap.set(element.id, textDraft);
+      } else if (editingTextElement?.id !== element.id) {
         elementsMap.set(element.id, element);
       }
     }
@@ -320,6 +322,7 @@ export class Renderer {
       height,
       width,
       editingTextElement,
+      textDraft,
       newElement,
     }: Omit<
       GetRenderableElementsOpts,
@@ -335,6 +338,7 @@ export class Renderer {
         this.getRenderableElementsMap({
           elements,
           editingTextElement,
+          textDraft,
           newElement,
         });
 
@@ -385,6 +389,7 @@ export class Renderer {
       height: opts.height,
       width: opts.width,
       editingTextElement: opts.editingTextElement,
+      textDraft: opts.textDraft,
       newElement: opts.newElement,
     });
 

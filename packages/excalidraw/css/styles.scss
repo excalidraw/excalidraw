@@ -146,6 +146,45 @@ body.excalidraw-cursor-resize * {
     > textarea {
       pointer-events: auto;
     }
+
+    .excalidraw-text-selection {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      z-index: var(--zIndex-wysiwyg);
+      pointer-events: none;
+
+      > .caret {
+        position: absolute;
+        background: currentColor;
+      }
+
+      > svg {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: visible;
+        fill: currentColor;
+      }
+
+      .selection {
+        fill: var(--color-selection, #6965db);
+        opacity: 0.3;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        > .caret {
+          animation: excalidraw-caret-blink 1.06s steps(1) infinite;
+        }
+      }
+    }
+  }
+
+  @keyframes excalidraw-caret-blink {
+    50% {
+      opacity: 0;
+    }
   }
 
   &__embeddable {

@@ -26,12 +26,15 @@ import {
 import {
   DEFAULT_BOUND_TEXT_LABEL_POSITION,
   canResizeFromSides,
+  computeContainerDimensionForBoundText,
+  containerGrowsWithBoundText,
   deepCopyElement,
   fixBindingsAfterDeletion,
   getActiveTextElement,
   getApproxMinLineHeight,
   getApproxMinLineWidth,
   getBoundTextElement,
+  getBoundTextMaxWidth,
   getContainerCenter,
   getContainerElement,
   getCursorForResizingElement,
@@ -75,6 +78,10 @@ import {
   isPointHittingTextAutoResizeHandle,
 } from "../textAutoResizeHandle";
 import { scrollBoundsIntoView } from "../viewport";
+import {
+  isCanvasTextEditorEnabled,
+  type CanvasTextEditor,
+} from "../wysiwyg/canvasTextEditor";
 import { textWysiwyg } from "../wysiwyg/textWysiwyg";
 
 import type App from "./App";
@@ -114,6 +121,7 @@ export class AppText {
   constructor(private app: App, private dependencies: AppTextDependencies) {}
 
   public textWysiwygSubmitHandler: ReturnType<typeof textWysiwyg> | null = null;
+  public canvasEditor: CanvasTextEditor | null = null;
 
   /**
    * Tears down an open text editor with the app: its listeners on the window
@@ -225,7 +233,7 @@ export class AppText {
       initialSelection?: { start: number; end: number } | null;
     },
   ) {
-    const elementsMap = this.app.scene.getElementsMapIncludingDeleted();
+    const canvasEditing = isCanvasTextEditorEnabled(this.app);
 
     const updateElement = (nextOriginalText: string, isDeleted: boolean) => {
       const latestTextElement =
@@ -235,11 +243,18 @@ export class AppText {
         !latestTextElement ||
         !isTextElement(latestTextElement) ||
         // deleted from under the edit: the submit doesn't bring it back
-        latestTextElement.isDeleted
+        latestTextElement.isDeleted ||
+        // Keep the layout that was displayed. Reopening or submitting a
+        // saved text on a different device must not reflow it.
+        (canvasEditing &&
+          !isDeleted &&
+          !!nextOriginalText &&
+          latestTextElement.originalText === nextOriginalText)
       ) {
         return;
       }
 
+      const elementsMap = this.app.scene.getElementsMapIncludingDeleted();
       const container = getContainerElement(latestTextElement, elementsMap);
       const stickyContainer =
         container && isStickyNoteElement(container) ? container : null;
@@ -256,31 +271,50 @@ export class AppText {
         getElementBounds(latestTextElement, elementsMap),
       );
       const maxWidth = this.getMaxTextWidth(textViewportOffsets);
+      const measure = (box: ExcalidrawTextContainer | null) =>
+        refreshTextDimensions(
+          latestTextElement,
+          box,
+          elementsMap,
+          nextOriginalText,
+          maxWidth,
+          this.app.renderEnvironment,
+        );
+      let dimensions = stickyLayout?.text ?? measure(container);
+      let updatedContainer: ExcalidrawTextContainer | null =
+        stickyLayout && stickyContainer
+          ? newElementWith(stickyContainer, stickyLayout.container)
+          : null;
+      if (
+        canvasEditing &&
+        container &&
+        !stickyContainer &&
+        containerGrowsWithBoundText(container) &&
+        dimensions &&
+        dimensions.width > getBoundTextMaxWidth(container, latestTextElement)
+      ) {
+        // A single grapheme can force the box wider. Fit the other words
+        // to that new width in the same edit, before growing its height.
+        updatedContainer = newElementWith(container, {
+          width: computeContainerDimensionForBoundText(
+            dimensions.width,
+            container.type,
+          ),
+        });
+        dimensions = measure(updatedContainer);
+      }
 
       this.app.scene.replaceAllElements([
         // Not sure why we include deleted elements as well hence using deleted elements map
         ...this.app.scene.getElementsIncludingDeleted().map((_element) => {
-          if (
-            stickyLayout &&
-            _element.id === stickyContainer?.id &&
-            isStickyNoteElement(_element)
-          ) {
-            return newElementWith(_element, stickyLayout.container);
+          if (updatedContainer && _element.id === updatedContainer.id) {
+            return updatedContainer;
           }
           if (_element.id === latestTextElement.id && isTextElement(_element)) {
             return newElementWith(_element, {
               originalText: nextOriginalText,
               isDeleted: isDeleted ?? _element.isDeleted,
-              ...(stickyLayout?.text ??
-                // returns (wrapped) text and new dimensions
-                refreshTextDimensions(
-                  _element,
-                  getContainerElement(_element, elementsMap),
-                  elementsMap,
-                  nextOriginalText,
-                  maxWidth,
-                  this.app.renderEnvironment,
-                )),
+              ...dimensions,
             });
           }
           return _element;
@@ -313,10 +347,10 @@ export class AppText {
         }
       }
 
-      if (stickyContainer) {
-        // the note may have grown or shrunk — arrows bound to it must follow
+      if (updatedContainer) {
+        // Arrows must follow a container resized by its label.
         const latestContainer = this.app.scene.getNonDeletedElement(
-          stickyContainer.id,
+          updatedContainer.id,
         );
         if (latestContainer) {
           updateBoundElements(latestContainer, this.app.scene, {
@@ -327,6 +361,7 @@ export class AppText {
     };
 
     this.textWysiwygSubmitHandler = textWysiwyg({
+      canvasEditing,
       canvas: this.app.canvas,
       getViewportCoords: (x, y) => {
         const { x: viewportX, y: viewportY } = sceneCoordsToViewportCoords(

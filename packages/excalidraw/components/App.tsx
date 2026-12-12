@@ -2284,6 +2284,7 @@ class App extends React.Component<AppProps, AppState> {
       height: this.state.height,
       width: this.state.width,
       editingTextElement: this.state.editingTextElement,
+      textDraft: this.text.canvasEditor?.element,
       newElement: this.state.newElement,
       selectedElements,
       selectedElementsAreBeingDragged:

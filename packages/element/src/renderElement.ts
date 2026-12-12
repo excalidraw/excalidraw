@@ -652,23 +652,25 @@ const drawElementOnCanvas = (
     }
     default: {
       if (isTextElement(element)) {
-        const rtl = isRTL(element.text);
-        // NOTE: `isConnected === false` rather than `!isConnected` -- a
-        // non-DOM canvas (node-canvas et al) has no such property, and must
-        // not be handed to `document.body`
+        const direction = isRTL(element.text) ? "rtl" : "ltr";
+        // A detached canvas can shape bidi text with an explicit direction.
+        // Attaching and removing it for every keystroke interrupts Chrome's
+        // native typing undo group. Only older engines need to inherit dir.
+        const supportsDirection = typeof context.direction === "string";
         const shouldTemporarilyAttach =
-          rtl &&
-          context.canvas.isConnected === false &&
-          typeof document !== "undefined";
+          !supportsDirection &&
+          direction === "rtl" &&
+          context.canvas.isConnected === false;
         if (shouldTemporarilyAttach) {
-          // to correctly render RTL text mixed with LTR, we have to append it
-          // to the DOM
-          document.body.appendChild(context.canvas);
+          context.canvas.ownerDocument?.body?.appendChild(context.canvas);
         }
         if (typeof context.canvas.setAttribute === "function") {
-          context.canvas.setAttribute("dir", rtl ? "rtl" : "ltr");
+          context.canvas.setAttribute("dir", direction);
         }
         withSavedContext(context, () => {
+          if (supportsDirection) {
+            context.direction = direction;
+          }
           context.font = getFontString(element);
           context.textRendering = TEXT_RENDERING;
           context.fillStyle = applyDarkModeFilter(
