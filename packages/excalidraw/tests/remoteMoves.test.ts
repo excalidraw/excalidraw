@@ -158,10 +158,8 @@ describe("RemoteMoves", () => {
     const before = rectangle("a");
     const after = moved(before, 30, 12);
 
-    const durations = moves.update(arrayToMap([before]), [after], 1000);
-
-    expect([...durations!.keys()]).toEqual(["a"]);
-    const duration = durations!.get("a")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
+    expect(duration).toBeGreaterThan(0);
     const drawn = arrayToMap([after]);
     expect(moves.show(1000, drawn).offsets.get("a")).toEqual({
       x: -30,
@@ -176,13 +174,25 @@ describe("RemoteMoves", () => {
     expect(moves.isMoving(1000 + duration)).toBe(false);
   });
 
+  it("uses the same duration for a selection even when its elements moved separately", () => {
+    const moves = new RemoteMoves();
+    const first = rectangle("a");
+    const other = rectangle("b");
+    const last = moved(first, 20);
+    moves.update(arrayToMap([first, other]), [last, other], 1000);
+
+    const next = [moved(last, 40), moved(other, 40)];
+    const duration = moves.update(arrayToMap([last, other]), next, 1080)!;
+    const { offsets } = moves.show(1080 + duration / 2, arrayToMap(next));
+    expect(offsets.get("a")!.x).toBeCloseTo(-20);
+    expect(offsets.get("b")!.x).toBeCloseTo(-20);
+  });
+
   it("shows it at the same place when what is drawn is from before the step", () => {
     const moves = new RemoteMoves();
     const before = rectangle("a", 100);
     const after = moved(before, 30, 12);
-    const duration = moves
-      .update(arrayToMap([before]), [after], 1000)!
-      .get("a")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
 
     // the scene has the step, what is drawn doesn't yet: it hasn't moved
     const stale = arrayToMap([before]);
@@ -288,9 +298,7 @@ describe("RemoteMoves", () => {
     const second = moved(first, 30);
     const again = moved(second, 0);
 
-    const duration = moves
-      .update(arrayToMap([first]), [second], 1000)!
-      .get("a")!;
+    const duration = moves.update(arrayToMap([first]), [second], 1000)!;
     expect(moves.update(arrayToMap([second]), [again], 1010)).toBe(null);
 
     const now = 1000 + duration / 2;
@@ -340,9 +348,8 @@ describe("RemoteMoves", () => {
     };
 
     const next = [moved(container, 30), moved(label, 30)];
-    const durations = moves.update(arrayToMap([container, label]), next, 1000);
-
-    expect([...durations!.keys()]).toEqual(["a"]);
+    moves.update(arrayToMap([container, label]), next, 1000);
+    expect(moves.show(1000, arrayToMap(next)).elements.size).toBe(0);
     expect([...moves.show(1000, arrayToMap(next)).offsets.keys()]).toEqual([
       "a",
     ]);
@@ -410,9 +417,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
     // by the handle at the top left
     const after = moved(before, -40, -20, { width: 140, height: 70 });
 
-    const duration = moves
-      .update(arrayToMap([before]), [after], 1000)!
-      .get("a")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
     const drawn = arrayToMap([after]);
 
     const start = moves.show(1000, drawn);
@@ -466,9 +471,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
       angle: (2 * Math.PI - 0.1) as Radians,
     });
 
-    const duration = moves
-      .update(arrayToMap([before]), [after], 1000)!
-      .get("a")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
     const angleAt = (part: number) =>
       moves.show(1000 + duration * part, arrayToMap([after])).elements.get("a")!
         .angle;
@@ -490,9 +493,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
       height: before.height * 2,
     } as Partial<ExcalidrawElement>);
 
-    const duration = moves
-      .update(arrayToMap([before]), [after], 1000)!
-      .get("t")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
     expect(
       moves.show(1000 + duration / 2, arrayToMap([after])).elements.get("t"),
     ).toMatchObject({
@@ -528,9 +529,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
       width: 200,
       points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
     });
-    const duration = moves
-      .update(arrayToMap([arrow]), [after], 1000)!
-      .get(arrow.id)!;
+    const duration = moves.update(arrayToMap([arrow]), [after], 1000)!;
     const scene = arrayToMap<ExcalidrawElement>([after, label]);
     const center = (element: typeof arrow) =>
       LinearElementEditor.getBoundTextElementPosition(element, label, scene).x +
@@ -561,9 +560,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
     expect(
       moves.update(prev, [moved(stroke, 0, 0, { width: 20 })], 1010),
     ).toBeNull();
-    expect(moves.update(prev, [moved(stroke, 30)], 1020)?.has(stroke.id)).toBe(
-      true,
-    );
+    expect(moves.update(prev, [moved(stroke, 30)], 1020)).toBeGreaterThan(0);
   });
 
   it("moves the points of a line", () => {
@@ -574,9 +571,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
       height: 80,
     } as Partial<ExcalidrawElement>);
 
-    const duration = moves
-      .update(arrayToMap([before]), [after], 1000)!
-      .get("l")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
     const shown = moves
       .show(1000 + duration / 2, arrayToMap([after]))
       .elements.get("l") as typeof before;
@@ -618,10 +613,9 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
     };
     const next = [moved(container, 0, 0, { width: 140 }), moved(label, 20)];
 
-    const durations = moves.update(arrayToMap([container, label]), next, 1000)!;
-    expect([...durations.keys()].sort()).toEqual(["a", "t"]);
+    const duration = moves.update(arrayToMap([container, label]), next, 1000)!;
 
-    const shown = moves.show(1000 + durations.get("a")! / 2, arrayToMap(next));
+    const shown = moves.show(1000 + duration / 2, arrayToMap(next));
     expect(shown.offsets.size).toBe(0);
     expect(shown.elements.get("a")).toMatchObject({ width: 120 });
     expect(shown.elements.get("t")).toMatchObject({ x: 40, y: 10 });
@@ -631,9 +625,7 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
     const moves = new RemoteMoves();
     const before = rectangle("a");
     const after = moved(before, 0, 0, { width: 140 });
-    const duration = moves
-      .update(arrayToMap([before]), [after], 1000)!
-      .get("a")!;
+    const duration = moves.update(arrayToMap([before]), [after], 1000)!;
     const stale = arrayToMap([before]);
     const fresh = arrayToMap([after]);
 
@@ -673,10 +665,9 @@ describe("RemoteMoves, for elements that change in size, angle or shape", () => 
       moved(one, 30),
     ];
 
-    const durations = moves.update(arrayToMap([...many, one]), next, 1000)!;
+    moves.update(arrayToMap([...many, one]), next, 1000);
 
     // the one that only moved still glides
-    expect([...durations.keys()]).toEqual(["one"]);
     const shown = moves.show(1001, arrayToMap(next));
     expect(shown.elements.size).toBe(0);
     expect([...shown.offsets.keys()]).toEqual(["one"]);

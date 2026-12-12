@@ -66,6 +66,7 @@ You can use this function to update the scene with the sceneData. It accepts the
 | `appState` | [`ImportedDataState["appState"]`](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/data/types.ts#L39) | The `appState` to be updated in the scene. |
 | `collaborators` | <code>Map<string, <a href="https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L37">Collaborator></a></code> | The list of collaborators to be updated in the scene. |
 | `captureUpdate` | [`CaptureUpdateAction`](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/store.ts#L40) | Controls which updates should be captured by the `Store`. Captured updates are emmitted and listened to by other components, such as `History` for undo / redo purposes. |
+| [`animateTransforms`](#animatetransforms) | `boolean` or `{ collaboratorId: SocketId }` | Smoothly render remote moves, resizes, rotations and changes to line points. Defaults to `false`. |
 
 ```jsx live
 function App() {
@@ -120,6 +121,24 @@ function App() {
     </div>
   );
 }
+```
+
+#### animateTransforms
+
+The scene receives the final elements immediately. Pass `animateTransforms: true` to animate how those elements are drawn. This leaves all cursors independent.
+
+To keep a collaborator's held cursor with the elements, send the pointer first and use the same socket ID for both calls. The collaborator must already be in the scene's `collaborators` map.
+
+```ts
+excalidrawAPI.updateCollaboratorPointer(collaboratorId, {
+  ...pointerUpdate,
+  withScene: true,
+});
+excalidrawAPI.updateScene({
+  elements,
+  captureUpdate: CaptureUpdateAction.NEVER,
+  animateTransforms: { collaboratorId },
+});
 ```
 
 #### captureUpdate

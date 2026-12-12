@@ -128,6 +128,7 @@ export const activeRoomLinkAtom = atom<string | null>(null);
 export const userToFollowAtom = atom<UserToFollow | null>(null);
 
 type CollabInstance = InstanceType<typeof Collab>;
+type SceneUpdate = Parameters<ExcalidrawImperativeAPI["updateScene"]>[0];
 
 export interface CollabAPI {
   /** function so that we can access the latest value from stale callbacks */
@@ -758,7 +759,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
               ),
               { fromRoom: true },
             ),
-            { animateMoves: true },
+            {
+              animateTransforms: socketId ? { collaboratorId: socketId } : true,
+            },
           );
           break;
         }
@@ -1132,12 +1135,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
   private handleRemoteSceneUpdate = (
     elements: ReconciledExcalidrawElement[],
-    { animateMoves = false }: { animateMoves?: boolean } = {},
+    { animateTransforms }: Pick<SceneUpdate, "animateTransforms"> = {},
   ) => {
     this.excalidrawAPI.updateScene({
       elements,
       captureUpdate: CaptureUpdateAction.NEVER,
-      animateMoves,
+      animateTransforms,
     });
 
     this.loadImageFiles();

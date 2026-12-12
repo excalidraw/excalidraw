@@ -33,7 +33,7 @@ const moved = (element: ExcalidrawElement, dx: number) => ({
   versionNonce: element.versionNonce + 1,
 });
 
-describe("updateScene with animateMoves", () => {
+describe("updateScene with animateTransforms", () => {
   const setup = async () => {
     const onChange = vi.fn();
     await render(
@@ -57,7 +57,7 @@ describe("updateScene with animateMoves", () => {
       h.app.api.updateScene({
         elements: [moved(element, 40)],
         captureUpdate: CaptureUpdateAction.NEVER,
-        animateMoves: true,
+        animateTransforms: true,
       }),
     );
 
@@ -111,9 +111,8 @@ describe("updateScene with animateMoves", () => {
     let duration = 0;
     const update = h.app.remoteMoves.update.bind(h.app.remoteMoves);
     vi.spyOn(h.app.remoteMoves, "update").mockImplementation((prev, next) => {
-      const durations = update(prev, next, ARRIVAL);
-      duration = durations!.get(element.id)!;
-      return durations;
+      duration = update(prev, next, ARRIVAL)!;
+      return duration;
     });
     try {
       const renderElement = vi.spyOn(Element, "renderElement");
@@ -126,7 +125,7 @@ describe("updateScene with animateMoves", () => {
         h.app.api.updateScene({
           elements: [{ ...moved(element, 0), width: element.width + 40 }],
           captureUpdate: CaptureUpdateAction.NEVER,
-          animateMoves: true,
+          animateTransforms: true,
         }),
       );
       // the scene has it as it is
@@ -150,39 +149,64 @@ describe("updateScene with animateMoves", () => {
     }
   });
 
-  it("matches the held cursor by selection or proximity to the element", async () => {
-    const { element } = await setup();
-    const collaborators = new Map([
-      ["selects" as SocketId, { selectedElementIds: { [element.id]: true } }],
-      ["draws" as SocketId, {}],
-      ["elsewhere" as SocketId, {}],
-      ["idle" as SocketId, {}],
-    ]) as Map<SocketId, Collaborator>;
-    act(() => h.app.api.updateScene({ collaborators }));
-    // held pointers: one on the element's corner, one far from it
-    vi.spyOn(h.app.remoteCursors, "heldAt").mockImplementation(
-      (socketId) =>
-        ({
-          draws: { x: element.x + element.width + 60, y: element.y },
-          elsewhere: { x: element.x + 2000, y: element.y },
-        }[socketId as string] ?? null),
-    );
-    const glideHeld = vi.spyOn(h.app.remoteCursors, "glideHeld");
+  it.each([true, false])(
+    "only pairs the sender's held cursor when its ID is supplied (%s)",
+    async (withId) => {
+      const { element } = await setup();
+      const sender = "sender" as SocketId;
+      const nearby = "nearby" as SocketId;
+      const collaborators = new Map<SocketId, Collaborator>([
+        [sender, {}],
+        [nearby, { selectedElementIds: { [element.id]: true } }],
+      ]);
+      act(() => h.app.api.updateScene({ collaborators }));
+      const clock = vi.spyOn(h.app.ownerWindow.performance, "now");
+      const step = (x: number, t: number) => {
+        clock.mockReturnValue(t);
+        act(() => {
+          for (const id of [nearby, sender]) {
+            // Only the other collaborator is close to the element and has it selected.
+            const pointer = {
+              x,
+              y: id === sender ? 2000 : element.y,
+              tool: "pointer" as const,
+            };
+            h.app.api.updateCollaboratorPointer(id, {
+              pointer,
+              button: "down",
+              withScene: true,
+              samples: [{ t, x, y: pointer.y }],
+            });
+          }
+          if (x !== element.x) {
+            h.app.api.updateScene({
+              elements: [moved(h.elements[0], x - h.elements[0].x)],
+              captureUpdate: CaptureUpdateAction.NEVER,
+              animateTransforms: withId ? { collaboratorId: sender } : true,
+            });
+          }
+        });
+      };
 
-    act(() =>
-      h.app.api.updateScene({
-        elements: [{ ...moved(element, 0), width: element.width + 40 }],
-        captureUpdate: CaptureUpdateAction.NEVER,
-        animateMoves: true,
-      }),
-    );
-
-    expect(glideHeld.mock.calls.map(([socketId]) => socketId).sort()).toEqual([
-      "draws",
-      "selects",
-    ]);
-    expect(glideHeld.mock.calls[0][1]).toBeGreaterThan(0);
-  });
+      step(element.x, 1000);
+      h.app.remoteCursors.frame(1000);
+      // Both updates arrive before the next paint.
+      step(element.x + 60, 1033);
+      step(element.x + 120, 1066);
+      const time = 1075;
+      const { cursors } = h.app.remoteCursors.frame(time);
+      const { offsets } = h.app.remoteMoves.show(
+        time,
+        h.app.scene.getNonDeletedElementsMap(),
+      );
+      const shownX = h.elements[0].x + offsets.get(element.id)!.x;
+      expect(shownX).toBeLessThan(h.elements[0].x);
+      expect(cursors.get(nearby)!.x).toBe(h.elements[0].x);
+      expect(cursors.get(sender)!.x).toBeCloseTo(
+        withId ? shownX : h.elements[0].x,
+      );
+    },
+  );
 
   it("shows the final position immediately by default", async () => {
     const { element } = await setup();
@@ -209,7 +233,7 @@ describe("updateScene with animateMoves", () => {
     act(() =>
       h.app.api.updateScene({
         elements: [moved(element, 40)],
-        animateMoves: true,
+        animateTransforms: true,
       }),
     );
     act(() => h.app.api.updateScene({ elements: [{ ...element, x: 200 }] }));
@@ -236,7 +260,7 @@ describe("updateScene with animateMoves", () => {
         h.app.api.updateScene({
           elements: [moved(element, 10000)],
           captureUpdate: CaptureUpdateAction.NEVER,
-          animateMoves: true,
+          animateTransforms: true,
         }),
       );
       expect(h.app.visibleElements).toEqual([]);
@@ -260,7 +284,7 @@ describe("updateScene with animateMoves", () => {
       h.app.api.updateScene({
         elements: [moved(element, 40)],
         captureUpdate: CaptureUpdateAction.NEVER,
-        animateMoves: true,
+        animateTransforms: true,
       }),
     );
     expect(

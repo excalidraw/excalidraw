@@ -325,7 +325,6 @@ import {
 import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
-import { HELD_CURSOR_REACH } from "../remoteAnimation";
 import { RemoteMoves } from "../remoteMoves";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
@@ -4896,50 +4895,6 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   /**
-   * Match each held cursor to the element it moves. While drawing a new
-   * element it isn't selected yet, so check the pointer position too.
-   */
-  private glideHeldCursors(
-    glides: ReadonlyMap<ExcalidrawElement["id"], number>,
-    elements: readonly ExcalidrawElement[],
-  ) {
-    let gliding: ExcalidrawElement[] | null = null;
-    for (const [socketId, collaborator] of this.state.collaborators) {
-      let duration: number | undefined;
-      const selected = collaborator.selectedElementIds;
-      if (selected) {
-        for (const [id, glideDuration] of glides) {
-          if (selected[id]) {
-            duration = glideDuration;
-            break;
-          }
-        }
-      }
-      const pointer =
-        duration === undefined ? this.remoteCursors.heldAt(socketId) : null;
-      if (pointer) {
-        gliding ??= elements.filter((element) => glides.has(element.id));
-        // the pointer can be an update ahead of the element, or behind it
-        const reach = HELD_CURSOR_REACH / this.state.zoom.value;
-        const elementsMap = this.scene.getNonDeletedElementsMap();
-        const held = gliding.find((element) => {
-          const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
-          return (
-            pointer.x >= x1 - reach &&
-            pointer.x <= x2 + reach &&
-            pointer.y >= y1 - reach &&
-            pointer.y <= y2 + reach
-          );
-        });
-        duration = held && glides.get(held.id);
-      }
-      if (duration !== undefined) {
-        this.remoteCursors.glideHeld(socketId, duration);
-      }
-    }
-  }
-
-  /**
    * Update the scene with new elements, appState or collaborators.
    */
   public updateScene = withBatchedUpdates(
@@ -4964,14 +4919,16 @@ class App extends React.Component<AppProps, AppState> {
        * to line points. Only rendering is animated; the scene updates
        * immediately.
        *
-       * To move the held cursor with the element, pass the pointer to
-       * `updateCollaboratorPointer()` with `withScene: true`.
+       * Pass `true` for elements alone. To move a held cursor with them,
+       * first call `updateCollaboratorPointer()` with `withScene: true`,
+       * then pass `{ collaboratorId }` with the same socket ID.
        *
        * @default false
        */
-      animateMoves?: boolean;
+      animateTransforms?: boolean | { collaboratorId: SocketId };
     }) => {
-      const { elements, appState, captureUpdate } = sceneData;
+      const { elements, appState, captureUpdate, animateTransforms } =
+        sceneData;
       // collaborators are part of the app state, and some hosts pass them
       // as such
       const collaborators =
@@ -4999,14 +4956,19 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (elements) {
-        if (sceneData.animateMoves) {
-          const glides = this.remoteMoves.update(
+        if (animateTransforms) {
+          const now = this.ownerWindow.performance.now();
+          const duration = this.remoteMoves.update(
             this.scene.getElementsMapIncludingDeleted(),
             elements,
-            this.ownerWindow.performance.now(),
+            now,
           );
-          if (glides) {
-            this.glideHeldCursors(glides, elements);
+          if (duration !== null && typeof animateTransforms === "object") {
+            this.remoteCursors.glideHeld(
+              animateTransforms.collaboratorId,
+              duration,
+              now,
+            );
           }
         } else {
           this.remoteMoves.reset();

@@ -70,10 +70,3 @@ export const MAX_RESHAPING_ELEMENTS = 32;
  * points) is shown as it is when it changes in shape.
  */
 export const MAX_RESHAPING_VALUES = 1024;
-
-/**
- * How far from an element that starts gliding, in px on screen, a
- * collaborator's held pointer counts as the one that changes it. For an
- * element that is being drawn: it isn't selected until it is done.
- */
-export const HELD_CURSOR_REACH = 48;

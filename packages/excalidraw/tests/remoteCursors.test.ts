@@ -953,7 +953,7 @@ describe("RemoteCursorTimeline with a button held", () => {
         timeline.push(batch, arrival);
         if (batch.button === "down") {
           dragged.follow(batch.pointer.x - draggedAt, 0, arrival, DURATION);
-          timeline.glideHeld(DURATION);
+          timeline.glideHeld(DURATION, arrival);
         }
         draggedAt = batch.pointer.x;
       }
@@ -1004,7 +1004,7 @@ describe("RemoteCursorTimeline with a button held", () => {
         timeline.push(batch, arrival);
         if (batch.button === "down" && arrival < 1000) {
           // only the first drag moves something that glides
-          timeline.glideHeld(glideDuration(COLLAB_UPDATE_INTERVAL));
+          timeline.glideHeld(glideDuration(COLLAB_UPDATE_INTERVAL), arrival);
         }
       }
       const { cursor } = timeline.frame(now);

@@ -1098,6 +1098,19 @@ describe("collaboration message formats", () => {
       }
     });
 
+    it("keeps transforms independent for older updates without a sender", async () => {
+      await joinRoom();
+      const update = vi.spyOn(window.collab.excalidrawAPI, "updateScene");
+      await receive({
+        type: WS_SUBTYPES.UPDATE,
+        payload: { elements: [rectangle("theirs")] },
+      });
+      await act(() => window.collab.whenReceivedIsRead());
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ animateTransforms: true }),
+      );
+    });
+
     it("tells the editor a pointer update went with the scene update of its frame", async () => {
       await joinRoom();
       const update = vi.spyOn(

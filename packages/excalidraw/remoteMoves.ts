@@ -326,14 +326,13 @@ export class RemoteMoves {
    * angle or points, and nothing else, between what the scene has (`prev`)
    * and what is about to replace it (`next`).
    *
-   * @returns how long each of them glides for, by id, or `null` when none
-   * does
+   * @returns the duration for this update, or `null` if nothing glides.
    */
   update(
     prev: ElementsMap,
     next: readonly ExcalidrawElement[],
     now: number,
-  ): ReadonlyMap<ExcalidrawElement["id"], number> | null {
+  ): number | null {
     type Step = { element: ExcalidrawElement; deltas: number[] };
     const moved = new Map<ExcalidrawElement["id"], Step>();
     const reshaped: Step[] = [];
@@ -396,7 +395,7 @@ export class RemoteMoves {
       return null;
     }
 
-    const durations = new Map<ExcalidrawElement["id"], number>();
+    let duration: number | null = null;
     for (const { element, deltas } of steps) {
       let entry = this.entries.get(element.id);
       if (!entry) {
@@ -410,16 +409,18 @@ export class RemoteMoves {
         };
         this.entries.set(element.id, entry);
       }
-      const duration = entry.pace.next(now);
+      // Keep tracking each element in case it moves on its own next time.
+      // Within one update the whole selection and its cursor glide together.
+      const elementDuration = entry.pace.next(now);
+      duration ??= elementDuration;
       entry.glide.follow(deltas, now, duration);
       entry.movedAt = now;
       entry.target = element;
       entry.version = element.version;
       entry.shown = null;
-      durations.set(element.id, duration);
     }
     this.notify();
-    return durations;
+    return duration;
   }
 
   private retarget(element: ExcalidrawElement) {
