@@ -589,7 +589,10 @@
     "version": "Version",
     "versionCopy": "Click to copy",
     "versionNotAvailable": "Version not available",
-    "width": "Width"
+    "width": "Width",
+    "xPosition": "X position",
+    "yPosition": "Y position",
+    "gridStep": "Grid step"
   },
   "toast": {
     "addedToLibrary": "Added to library",
