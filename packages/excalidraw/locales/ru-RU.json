@@ -3,6 +3,8 @@
     "signUp": "Регистрация",
     "signIn": "Вход",
     "upgrade": "Обновить",
+    "tryExcalidrawPlus": "Попробовать Excalidraw+",
+    "plusFreeTrial": "14 дней бесплатно",
     "paste": "Вставить",
     "pasteAsPlaintext": "Вставить как обычный текст",
     "pasteCharts": "Вставить диаграммы",
@@ -118,11 +120,13 @@
     "minimap": "Мини-карта",
     "zoom": "Масштаб",
     "addToLibrary": "Добавить в библиотеку",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Удалить из библиотеки",
     "libraryLoadingMessage": "Загрузка библиотеки…",
     "libraries": "Просмотреть библиотеки",
     "loadingScene": "Загрузка сцены…",
     "loadScene": "Загрузить сцену из файла",
+    "arrange": "",
     "align": "Выровнять",
     "alignTop": "Выровнять по верхнему краю",
     "alignBottom": "Выровнять по нижнему краю",
@@ -166,6 +170,7 @@
       "breakPolygon": "Разбить полигон",
       "convertToPolygon": "Преобразовать в полигон"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Блокировать",
       "unlock": "Разблокировать",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Масштабировать до области просмотра",
     "zoomToFitSelection": "Увеличить до выделенного",
     "zoomToFit": "Приблизьте все элементы",
+    "zoomToFitEnlarge": "",
     "installPWA": "Установить Excalidraw локально (PWA)",
     "autoResize": "Включить автоизменение размера текста",
     "toggleAutoResize": "Переключить автоизменение размера текста",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Не может экспортировать пустой холст.",
     "couldNotCopyToClipboard": "Не удалось скопировать в буфер обмена.",
     "decryptFailed": "Не удалось расшифровать данные.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Загружаемые данные защищена сквозным шифрованием, что означает, что сервер Excalidraw и третьи стороны не могут прочитать содержимое.",
     "loadSceneOverridePrompt": "Загрузка рисунка приведёт к замене имеющегося содержимого. Вы хотите продолжить?",
     "collabStopOverridePrompt": "Остановка сессии перезапишет ваш предыдущий, локально сохранённый рисунок. Вы уверены? \n\n(Если вы хотите оставить ваш локальный рисунок, просто закройте вкладку браузера).",
@@ -537,6 +544,7 @@
     "header": "Экспортировать изображение",
     "label": {
       "withBackground": "Фон",
+      "yourDisplay": "",
       "onlySelected": "Только выделенное",
       "darkMode": "Тёмная тема",
       "embedScene": "Встроить сцену",
@@ -544,7 +552,8 @@
       "padding": "Отступ"
     },
     "tooltip": {
-      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла."
+      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Экспорт в PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Угол",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Фигуры",
     "height": "Высота",
     "scene": "Сцены",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Сохранено в {filename}",
     "canvas": "холст",
     "selection": "выделение",
-    "pasteAsSingleElement": "Используйте {{shortcut}}, чтобы вставить один объект,\nили вставьте в существующий текстовый редактор",
+    "pastedAsSingleText": "Вставлено как один текстовый элемент.",
+    "splitIntoTextElements": "Разделить на отдельные элементы текста",
+    "pastedAsTextElements": "Вставлено как отдельные текстовые элементы.",
+    "pasteAsSingleText": "Вставить как один текстовый элемент",
     "unableToEmbed": "Встраивание этого URL в данный момент не разрешено. Сделайте Issue на GitHub для добавления URL в белый список",
     "unrecognizedLinkFormat": "Ссылка, которую вы ввели не соответствует ожидаемому формату. Пожалуйста, попробуйте вставить строку «встраивание», предоставленную исходным сайтом",
     "elementLinkCopied": "Ссылка скопирована в буфер обмена"
@@ -744,9 +760,19 @@
       "old": "старый"
     },
     "sceneFonts": "В этой сцене",
+    "favoriteFonts": "",
     "availableFonts": "Доступные шрифты",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Шрифты не найдены",
-    "topPicksTip": "Совет: перетащите любой шрифт в верхний ряд для закрепления",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Сброс к верхнему ряду по умолчанию"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Пробел",
     "delete": "Delete",
     "mmb": "Колёсико мыши"
-  },
-  "promoBanner": {
-    "presentations": "Презентации",
-    "mcp": "Рисуйте с ИИ",
-    "comments": "Комментарии",
-    "teams": "Команды",
-    "voiceChat": "Аудиочат",
-    "withExcalidrawPlus": "в Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "для людей и ИИ"
   }
 }

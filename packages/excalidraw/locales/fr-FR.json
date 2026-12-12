@@ -3,6 +3,8 @@
     "signUp": "S'inscrire",
     "signIn": "Se connecter",
     "upgrade": "Mettre à niveau",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Coller",
     "pasteAsPlaintext": "Coller comme texte brut",
     "pasteCharts": "Coller les graphiques",
@@ -118,11 +120,13 @@
     "minimap": "Mini-carte",
     "zoom": "Zoom",
     "addToLibrary": "Ajouter à la bibliothèque",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Supprimer de la bibliothèque",
     "libraryLoadingMessage": "Chargement de la bibliothèque…",
     "libraries": "Parcourir les bibliothèques",
     "loadingScene": "Chargement de la scène…",
     "loadScene": "Charger une scène depuis un fichier",
+    "arrange": "",
     "align": "Alignement",
     "alignTop": "Aligner en haut",
     "alignBottom": "Aligner en bas",
@@ -166,6 +170,7 @@
       "breakPolygon": "Briser le polygone",
       "convertToPolygon": "Convertir en polygone"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Verrouiller",
       "unlock": "Déverrouiller",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zoomer pour tenir dans la fenêtre d'affichage",
     "zoomToFitSelection": "Zoomer pour s'adapter à la sélection",
     "zoomToFit": "Zoomer pour voir tous les éléments",
+    "zoomToFitEnlarge": "",
     "installPWA": "Installer Excalidraw localement (PWA)",
     "autoResize": "Activer le redimensionnement automatique du texte",
     "toggleAutoResize": "Activer/désactiver le redimensionnement automatique du texte",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Impossible d'exporter un canevas vide.",
     "couldNotCopyToClipboard": "Impossible de copier dans le presse-papiers.",
     "decryptFailed": "Les données n'ont pas pu être déchiffrées.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Le téléchargement a été sécurisé avec un chiffrement de bout en bout, ce qui signifie que ni Excalidraw ni personne d'autre ne peut en lire le contenu.",
     "loadSceneOverridePrompt": "Le chargement d'un dessin externe remplacera votre contenu actuel. Souhaitez-vous continuer ?",
     "collabStopOverridePrompt": "Arrêter la session écrasera votre précédent dessin stocké localement. Êtes-vous sûr·e ?\n\n(Si vous voulez garder votre dessin local, fermez simplement l'onglet du navigateur à la place.)",
@@ -537,6 +544,7 @@
     "header": "Exporter l'image",
     "label": {
       "withBackground": "Fond",
+      "yourDisplay": "",
       "onlySelected": "Uniquement la sélection",
       "darkMode": "Mode sombre",
       "embedScene": "Intégrer la scène",
@@ -544,7 +552,8 @@
       "padding": "Marge interne"
     },
     "tooltip": {
-      "embedScene": "Les données de la scène seront sauvegardées dans le fichier PNG/SVG exporté afin que la scène puisse être restaurée depuis celui-ci.\nCela augmentera la taille du fichier exporté."
+      "embedScene": "Les données de la scène seront sauvegardées dans le fichier PNG/SVG exporté afin que la scène puisse être restaurée depuis celui-ci.\nCela augmentera la taille du fichier exporté.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exporter en PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Angle",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formes",
     "height": "Hauteur",
     "scene": "Scène",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Enregistré sous {filename}",
     "canvas": "canevas",
     "selection": "sélection",
-    "pasteAsSingleElement": "Utiliser {{shortcut}} pour coller comme un seul élément,\nou coller dans un éditeur de texte existant",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Intégrer cet URL n'est actuellement pas autorisé. Ouvrez un ticket sur GitHub pour demander son ajout à la liste blanche",
     "unrecognizedLinkFormat": "Le lien que vous avez intégré ne correspond pas au format attendu. Veuillez essayer de coller la chaîne d'intégration fournie par le site source",
     "elementLinkCopied": "Lien copié dans le presse-papiers"
@@ -744,9 +760,19 @@
       "old": "ancien"
     },
     "sceneFonts": "Dans cette scène",
+    "favoriteFonts": "",
     "availableFonts": "Polices disponibles",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Aucune police trouvée",
-    "topPicksTip": "Astuce : faites glisser une police sur vos polices favorites pour l'épingler",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Rétablir les polices favorites par défaut"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Espace",
     "delete": "Supprimer",
     "mmb": "Clic molette"
-  },
-  "promoBanner": {
-    "presentations": "Présentations",
-    "mcp": "Dessin par IA",
-    "comments": "Commentaires",
-    "teams": "Travail d'équipe",
-    "voiceChat": "Chat vocal",
-    "withExcalidrawPlus": "avec Excalidraw+",
-    "excalidrawPlusMcp": "MCP Excalidraw+",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pour vous et l'IA"
   }
 }

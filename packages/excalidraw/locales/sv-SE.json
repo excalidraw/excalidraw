@@ -3,6 +3,8 @@
     "signUp": "Registrera dig",
     "signIn": "Logga in",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Klistra in",
     "pasteAsPlaintext": "Klistra som oformaterad text",
     "pasteCharts": "Klistra in diagram",
@@ -118,11 +120,13 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Lägg till i biblioteket",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Ta bort från bibliotek",
     "libraryLoadingMessage": "Laddar bibliotek…",
     "libraries": "Bläddra i bibliotek",
     "loadingScene": "Laddar skiss…",
     "loadScene": "Ladda scen från fil",
+    "arrange": "",
     "align": "Justera",
     "alignTop": "Justera överkant",
     "alignBottom": "Justera underkant",
@@ -166,6 +170,7 @@
       "breakPolygon": "Dela polygon",
       "convertToPolygon": "Konvertera till polygon"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Lås",
       "unlock": "Lås upp",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zooma för att passa in i vyn",
     "zoomToFitSelection": "Zooma för att passa urval",
     "zoomToFit": "Zooma för att rymma alla element",
+    "zoomToFitEnlarge": "",
     "installPWA": "Installera Excalidraw lokalt (PWA)",
     "autoResize": "Aktivera automatisk skalning av text",
     "toggleAutoResize": "",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Kan inte exportera tom canvas.",
     "couldNotCopyToClipboard": "Kunde inte kopiera till urklipp.",
     "decryptFailed": "Kunde inte avkryptera data.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Uppladdning har säkrats med kryptering från ände till ände. vilket innebär att Excalidraw server och tredje part inte kan läsa innehållet.",
     "loadSceneOverridePrompt": "Laddning av extern skiss kommer att ersätta ditt befintliga innehåll. Vill du fortsätta?",
     "collabStopOverridePrompt": "Att stoppa sessionen kommer att skriva över din föregående, lokalt lagrade skiss. Är du säker?\n\n(Om du vill behålla din lokala skiss, stäng bara webbläsarfliken istället.)",
@@ -537,6 +544,7 @@
     "header": "Exportera bild",
     "label": {
       "withBackground": "Bakgrund",
+      "yourDisplay": "",
       "onlySelected": "Endast markerade",
       "darkMode": "Mörkt läge",
       "embedScene": "Bädda in skiss",
@@ -544,7 +552,8 @@
       "padding": "Utfyllnad"
     },
     "tooltip": {
-      "embedScene": "Skissdata kommer att sparas i den exporterade PNG/SVG-filen så att skissen kan återställas från den.\nKommer att öka exporterad filstorlek."
+      "embedScene": "Skissdata kommer att sparas i den exporterade PNG/SVG-filen så att skissen kan återställas från den.\nKommer att öka exporterad filstorlek.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportera till PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Vinkel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Former",
     "height": "Höjd",
     "scene": "Skiss",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Sparad till {filename}",
     "canvas": "arbetsyta",
     "selection": "markering",
-    "pasteAsSingleElement": "Använd {{shortcut}} för att klistra in som ett enda element,\neller klistra in i en befintlig textredigerare",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Att bädda in denna webbadress är för närvarande inte tillåtet. Skapa en problemrapport på GitHub för att begära att webbadressen vitlistas.",
     "unrecognizedLinkFormat": "Länken du bäddade in matchar inte det förväntade formatet. Försök klistra in 'embed'-strängen som tillhandahålls av källwebbplatsen",
     "elementLinkCopied": "Länk har kopierats till urklipp"
@@ -744,9 +760,19 @@
       "old": "gammal"
     },
     "sceneFonts": "I den här scenen",
+    "favoriteFonts": "",
     "availableFonts": "Tillgängliga typsnitt",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Inga typsnitt hittades",
-    "topPicksTip": "Tips: dra ett typsnitt till dina favoriter för att fästa det",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Återställ standardfavoriter"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Mellanslag",
     "delete": "Delete",
     "mmb": "Scroll-hjul"
-  },
-  "promoBanner": {
-    "presentations": "Presentera",
-    "mcp": "Rita med AI",
-    "comments": "Kommentera",
-    "teams": "Arbeta i team",
-    "voiceChat": "Röstsamtal",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "för människa & AI"
   }
 }

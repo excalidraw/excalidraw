@@ -3,6 +3,8 @@
     "signUp": "Registrieren",
     "signIn": "Login",
     "upgrade": "Upgrade",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Einfügen",
     "pasteAsPlaintext": "Als unformatierten Text einfügen",
     "pasteCharts": "Diagramme einfügen",
@@ -118,11 +120,13 @@
     "minimap": "Minikarte",
     "zoom": "Zoom",
     "addToLibrary": "Zur Bibliothek hinzufügen",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Aus Bibliothek entfernen",
     "libraryLoadingMessage": "Lade Bibliothek…",
     "libraries": "Bibliotheken durchsuchen",
     "loadingScene": "Lade Zeichnung…",
     "loadScene": "Szene aus Datei laden",
+    "arrange": "",
     "align": "Ausrichten",
     "alignTop": "Obere Kanten",
     "alignBottom": "Untere Kanten",
@@ -166,6 +170,7 @@
       "breakPolygon": "Polygon auftrennen",
       "convertToPolygon": "In Polygon umwandeln"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Sperren",
       "unlock": "Entsperren",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zoom auf Ansicht anpassen",
     "zoomToFitSelection": "Zoom auf Auswahl anpassen",
     "zoomToFit": "Zoom auf alle Elemente anpassen",
+    "zoomToFitEnlarge": "",
     "installPWA": "Excalidraw lokal installieren (PWA)",
     "autoResize": "Automatische Textgrößenanpassung",
     "toggleAutoResize": "Automatische Textgrößenanpassung umschalten",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Leere Zeichenfläche kann nicht exportiert werden.",
     "couldNotCopyToClipboard": "Kopieren in die Zwischenablage fehlgeschlagen.",
     "decryptFailed": "Daten konnten nicht entschlüsselt werden.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Der Upload wurde mit Ende-zu-Ende-Verschlüsselung gespeichert. Weder Excalidraw noch Dritte können den Inhalt einsehen.",
     "loadSceneOverridePrompt": "Das Laden einer externen Zeichnung ersetzt den vorhandenen Inhalt. Möchtest du fortfahren?",
     "collabStopOverridePrompt": "Das Stoppen der Sitzung wird deine vorherige, lokal gespeicherte Zeichnung überschreiben. Bist du dir sicher?\n\n(Wenn du deine lokale Zeichnung behalten möchtest, schließe stattdessen den Browser-Tab.)",
@@ -537,6 +544,7 @@
     "header": "Bild exportieren",
     "label": {
       "withBackground": "Hintergrund",
+      "yourDisplay": "",
       "onlySelected": "Nur ausgewählte",
       "darkMode": "Dunkler Modus",
       "embedScene": "Szene einbetten",
@@ -544,7 +552,8 @@
       "padding": "Abstand"
     },
     "tooltip": {
-      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer."
+      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Als PNG exportieren",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Winkel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formen",
     "height": "Höhe",
     "scene": "Zeichnung",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Als {filename} gespeichert",
     "canvas": "Zeichenfläche",
     "selection": "Auswahl",
-    "pasteAsSingleElement": "Verwende {{shortcut}} , um als einzelnes Element\neinzufügen oder in einen existierenden Texteditor einzufügen",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Einbetten dieser URL ist derzeit nicht zulässig. Erstelle einen Issue auf GitHub, um die URL freigeben zu lassen",
     "unrecognizedLinkFormat": "Der eingebettete Link stimmt nicht mit dem erwarteten Format überein. Bitte versuche, den Einbettungs-Code der Quellseite einzufügen",
     "elementLinkCopied": "Link in Zwischenablage kopiert"
@@ -744,9 +760,19 @@
       "old": "alt"
     },
     "sceneFonts": "In dieser Szene",
+    "favoriteFonts": "",
     "availableFonts": "Verfügbare Schriftarten",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Keine Schriftarten gefunden",
-    "topPicksTip": "Tipp: Ziehe eine Schriftart auf deine Top Picks um sie anzupinnen",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Zurücksetzen auf die Standard Top Picks"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Leertaste",
     "delete": "Löschen",
     "mmb": "Mausrad"
-  },
-  "promoBanner": {
-    "presentations": "Präsentieren",
-    "mcp": "Zeichne mit KI",
-    "comments": "Kommentieren",
-    "teams": "Teamarbeit",
-    "voiceChat": "Sprachchat",
-    "withExcalidrawPlus": "mit Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "für Mensch & KI"
   }
 }

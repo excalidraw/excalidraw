@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Itsatsi",
     "pasteAsPlaintext": "Itsatsi testu arrunt gisa",
     "pasteCharts": "Itsatsi grafikoak",
@@ -118,11 +120,13 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Gehitu liburutegira",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Kendu liburutegitik",
     "libraryLoadingMessage": "Liburutegia kargatzen…",
     "libraries": "Arakatu liburutegiak",
     "loadingScene": "Eszena kargatzen…",
     "loadScene": "Fitxategitik kargatu",
+    "arrange": "",
     "align": "Lerrokatu",
     "alignTop": "Lerrokatu goian",
     "alignBottom": "Lerrokatu behean",
@@ -166,6 +170,7 @@
       "breakPolygon": "Ireki poligonoa",
       "convertToPolygon": "Bihurtu poligono"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Blokeatu",
       "unlock": "Desblokeatu",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zoom ikuspegira",
     "zoomToFitSelection": "Zoom hautapenera",
     "zoomToFit": "Egin zoom elementu guztiak ikusteko",
+    "zoomToFitEnlarge": "",
     "installPWA": "Instalatu Excalidraw lokalean (PWA)",
     "autoResize": "Textu zabalera automatikoa aktibatu",
     "toggleAutoResize": "",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Ezin izan da oihal hutsa esportatu.",
     "couldNotCopyToClipboard": "Ezin izan da arbelean kopiatu.",
     "decryptFailed": "Ezin izan da deszifratu.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Kargatzea muturretik muturrerako zifratze bidez ziurtatu da, hau da, Excalidraw zerbitzariak eta hirugarrenek ezin dutela edukia irakurri.",
     "loadSceneOverridePrompt": "Kanpoko marrazkia kargatzeak lehendik duzun edukia ordezkatuko du. Jarraitu nahi duzu?",
     "collabStopOverridePrompt": "Saioa gelditzeak lokalean gordetako zure aurreko marrazkia gainidatziko du. Ziur zaude?\n\n(Zure marrazki lokala mantendu nahi baduzu, itxi arakatzailearen fitxa.)",
@@ -537,6 +544,7 @@
     "header": "Esportatu irudia",
     "label": {
       "withBackground": "Atzeko planoa",
+      "yourDisplay": "",
       "onlySelected": "Hautapena soilik",
       "darkMode": "Modu iluna",
       "embedScene": "Txertatu eszena",
@@ -544,7 +552,8 @@
       "padding": "Betegarria"
     },
     "tooltip": {
-      "embedScene": "Eszenaren datuak esportatutako PNG/SVG fitxategian gordeko dira, eszena bertatik berrezartzeko.\nEsportatutako fitxategien tamaina handituko da."
+      "embedScene": "Eszenaren datuak esportatutako PNG/SVG fitxategian gordeko dira, eszena bertatik berrezartzeko.\nEsportatutako fitxategien tamaina handituko da.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Esportatu PNG gisa",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Angelua",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formak",
     "height": "Altuera",
     "scene": "Eszena",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "{filename}-n gorde da",
     "canvas": "oihala",
     "selection": "hautapena",
-    "pasteAsSingleElement": "Erabili {{shortcut}} elementu bakar gisa itsasteko,\nedo itsatsi lehendik dagoen testu-editore batean",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Url hau txertatzea ez da une honetan onartzen. Sortu issue bat GitHub-en Urla zerrenda zurian sartzea eskatzeko",
     "unrecognizedLinkFormat": "Kapsulatu duzun esteka ez dator bat espero den formatuarekin. Mesedez, saiatu iturburu-guneak emandako 'kapsulatu' katea itsasten",
     "elementLinkCopied": "Esteka arbelean kopiatu da"
@@ -744,8 +760,18 @@
       "old": "zaharra"
     },
     "sceneFonts": "Eszena honetan",
+    "favoriteFonts": "",
     "availableFonts": "Letra mota erabilgarriak",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Ez da letra motarik aurkitu",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +811,5 @@
     "spacebar": "Zuriunea",
     "delete": "Ezabatu",
     "mmb": "Korritzeko gurpila"
-  },
-  "promoBanner": {
-    "presentations": "Aurkezpenak",
-    "mcp": "Marraztu AAz",
-    "comments": "Iruzkinak egin",
-    "teams": "Talde-lana",
-    "voiceChat": "Ahots-txata",
-    "withExcalidrawPlus": "Excalidraw+-ekin",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "gizaki & AArentzat"
   }
 }

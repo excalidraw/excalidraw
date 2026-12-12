@@ -3,6 +3,8 @@
     "signUp": "Înscrie-te",
     "signIn": "Conectează-te",
     "upgrade": "Treci la un plan superior",
+    "tryExcalidrawPlus": "Încearcă Excalidraw+",
+    "plusFreeTrial": "Perioadă de încercare gratuită de 14 zile",
     "paste": "Lipire",
     "pasteAsPlaintext": "Inserare ca text simplu",
     "pasteCharts": "Lipire diagrame",
@@ -118,11 +120,13 @@
     "minimap": "Minihartă",
     "zoom": "Apropiere/mărire",
     "addToLibrary": "Adăugare la bibliotecă",
+    "addSelectionToLibrary": "Adăugare selecție la bibliotecă",
     "removeFromLibrary": "Eliminare din bibliotecă",
     "libraryLoadingMessage": "Se încarcă biblioteca…",
     "libraries": "Răsfoiește bibliotecile",
     "loadingScene": "Se încarcă scena…",
     "loadScene": "Încărcare scenă din fișier",
+    "arrange": "Aranjare",
     "align": "Aliniere",
     "alignTop": "Aliniere sus",
     "alignBottom": "Aliniere jos",
@@ -166,6 +170,7 @@
       "breakPolygon": "Întrerupere poligon",
       "convertToPolygon": "Convertire în poligon"
     },
+    "convertToPieSlice": "Convertire în sector circular",
     "elementLock": {
       "lock": "Blocare",
       "unlock": "Deblocare",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Transfocare pentru a se potrivi în poarta de vizualizare",
     "zoomToFitSelection": "Transfocare pentru a cuprinde selecția",
     "zoomToFit": "Transfocare pentru a cuprinde toate elementele",
+    "zoomToFitEnlarge": "Mărire pentru a cuprinde toate elementele",
     "installPWA": "Instalează Excalidraw la nivel local (PWA)",
     "autoResize": "Activare autoredimensionare text",
     "toggleAutoResize": "Comutare autoredimensionare text",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Nu se poate exporta pânza goală.",
     "couldNotCopyToClipboard": "Nu s-a putut copia în memoria temporară.",
     "decryptFailed": "Datele nu au putut fi decriptate.",
+    "collabNewerVersion": "Un colaborator este pe o versiune mai nouă a Excalidraw. Reîncarcă pagina pentru a continua colaborarea.",
     "uploadedSecurly": "Încărcarea a fost securizată prin criptare integrală, însemnând că serverul Excalidraw și terții nu pot citi conținutul.",
     "loadSceneOverridePrompt": "Încărcarea desenului extern va înlocui conținutul existent. Dorești să continui?",
     "collabStopOverridePrompt": "Oprirea sesiunii va suprascrie desenul anterior stocat local. Confirmi alegerea?\n\n(Dacă vrei să păstrezi desenul local, pur și simplu închide fila navigatorului în schimb.)",
@@ -537,6 +544,7 @@
     "header": "Exportare imagine",
     "label": {
       "withBackground": "Fundal",
+      "yourDisplay": "afișaju tău",
       "onlySelected": "Numai selecția",
       "darkMode": "Mod întunecat",
       "embedScene": "Încorporare scenă",
@@ -544,7 +552,8 @@
       "padding": "Spațiere"
     },
     "tooltip": {
-      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat."
+      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat.",
+      "scaleMatchesDisplay": "Se adaptează la scala afișajului tău ({{percent}}%), astfel încât pare că pânza are o încadrare de 100%."
     },
     "title": {
       "exportToPng": "Exportare ca PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Unghi",
+    "arcSweep": "Unghi la centru",
+    "arcStart": "Început",
+    "arcShowInDegrees": "{{property}} (dă clic pentru grade)",
+    "arcShowInPercent": "{{property}} (dă clic pentru procente)",
     "shapes": "Forme",
     "height": "Înălțime",
     "scene": "Scenă",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Salvat în {filename}",
     "canvas": "pânza",
     "selection": "selecția",
-    "pasteAsSingleElement": "Folosește {{shortcut}} pentru a insera ca un singur element\nsau insera într-un editor de text existent",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "Inserate ca elemente de text separate.",
+    "pasteAsSingleText": "Inserat ca element de text separat",
     "unableToEmbed": "Încorporarea acestui URL nu este permisă momentan. Deschideți un tichet cu probleme pe GitHub pentru a solicita adăugarea acestui URL în lista albă",
     "unrecognizedLinkFormat": "URL-ul pe care l-ai încorporat nu coincide cu formatul așteptat. Încearcă să lipești șirul „de încorporat” furnizat de pagina sursă",
     "elementLinkCopied": "Link copiat în memoria temporară"
@@ -744,9 +760,19 @@
       "old": "vechi"
     },
     "sceneFonts": "În această scenă",
+    "favoriteFonts": "Favorite",
     "availableFonts": "Fonturi disponibile",
+    "loadMore": "Caută mai multe fonturi",
+    "loadingMore": "Se încarcă…",
+    "searchForMore": "Folosește căutarea pentru mai multe",
+    "addToFavorites": "Trage la favorite",
+    "removeFromFavorites": "Elimină de la favorite",
+    "searchResults": "Rezultatele căutării",
+    "moreResults": "Încă +{{count}}, continuă să tastezi pentru a restrânge",
+    "didYouMean": "Te refereai la…",
     "empty": "Niciun font găsit",
-    "topPicksTip": "Sfat: trage orice font la alegerile tale principale pentru a-l fixa",
+    "searching": "Căutare…",
+    "topPicksTip": "Trage un font pentru a-l fixa",
     "resetTopPicks": "Resetare la alegerile principale implicite"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Rotiță maus"
-  },
-  "promoBanner": {
-    "presentations": "Prezentări",
-    "mcp": "Desen cu IA",
-    "comments": "Scrie comentarii",
-    "teams": "Lucru în echipă",
-    "voiceChat": "Apeluri vocale",
-    "withExcalidrawPlus": "cu Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pentru tine și IA"
   }
 }

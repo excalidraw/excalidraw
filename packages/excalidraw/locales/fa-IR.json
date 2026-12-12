@@ -3,6 +3,8 @@
     "signUp": "ثبت‌نام",
     "signIn": "ورود",
     "upgrade": "ارتقا",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "جایگذاری",
     "pasteAsPlaintext": "جایگذاری به عنوان متن ساده",
     "pasteCharts": "جایگذاری نمودارها",
@@ -118,11 +120,13 @@
     "minimap": "نقشه کوچک",
     "zoom": "بزرگنمایی",
     "addToLibrary": "افزودن به کتابخانه",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "حذف از کتابخانه",
     "libraryLoadingMessage": "بارگذاری کتابخانه…",
     "libraries": "مرور کردن کتابخانه ها",
     "loadingScene": "باگذاری صحنه…",
     "loadScene": "بارگذاری صحنه از فایل",
+    "arrange": "",
     "align": "تراز",
     "alignTop": "تراز به بالا",
     "alignBottom": "تراز به پایین",
@@ -166,6 +170,7 @@
       "breakPolygon": "شکستن چندضلعی",
       "convertToPolygon": "تبدیل به چندضلعی"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "قفل",
       "unlock": "باز کردن",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "بزرگنمایی به اندازه نمایشگر",
     "zoomToFitSelection": "بزرگنمایی به اندازه قسمت انتخاب شده",
     "zoomToFit": "بزرگنمایی برای دیدن تمام آیتم ها",
+    "zoomToFitEnlarge": "",
     "installPWA": "نصب Excalidraw روی دستگاه (PWA)",
     "autoResize": "فعالسازی تنظیم خودکار سایز",
     "toggleAutoResize": "تغییر وضعیت تنظیم خودکار اندازه متن",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "بوم خالی قابل تبدیل نیست.",
     "couldNotCopyToClipboard": "در بریده‌دان رونویسی نشد.",
     "decryptFailed": "رمزگشایی داده ها امکان‌پذیر نیست.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "آپلود با رمزگذاری دو طرفه انجام میشود، به این معنی که سرور Excalidraw و اشخاص ثالث نمی توانند مطالب شما را بخوانند.",
     "loadSceneOverridePrompt": "بارگزاری یک طرح خارجی محتوای فعلی رو از بین میبرد. آیا میخواهید ادامه دهید؟",
     "collabStopOverridePrompt": "با توقف بوم نقاشی، نقشه قبلی و ذخیره شده محلی شما را بازنویسی می کند. مطمئنی؟\n\n(اگر می خواهید نقاشی محلی خود را حفظ کنید، به سادگی برگه مرورگر را ببندید.)",
@@ -537,6 +544,7 @@
     "header": "خروجی گرفتن از تصویر",
     "label": {
       "withBackground": "پس زمینه",
+      "yourDisplay": "",
       "onlySelected": "فقط انتخاب شده ها",
       "darkMode": "حالت تاریک",
       "embedScene": "صحنه افزونه",
@@ -544,7 +552,8 @@
       "padding": "فاصله"
     },
     "tooltip": {
-      "embedScene": "داده های صحنه در فایل PNG/SVG صادر شده ذخیره می شود تا صحنه را بتوان از آن بازیابی کرد.\nاندازه فایل خروجی را افزایش می دهد."
+      "embedScene": "داده های صحنه در فایل PNG/SVG صادر شده ذخیره می شود تا صحنه را بتوان از آن بازیابی کرد.\nاندازه فایل خروجی را افزایش می دهد.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "تبدیل به PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "زاویه",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "اشکال",
     "height": "ارتفاع",
     "scene": "صحنه",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "ذخیره در {filename}",
     "canvas": "بوم",
     "selection": "انتخاب",
-    "pasteAsSingleElement": "از {{shortcut}} برای چسباندن به عنوان یک عنصر استفاده کنید،\nیا در یک ویرایشگر متن موجود جایگذاری کنید",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "قرار دادن این Url در حال حاضر مجاز نیست. درGitHub برای درخواست Url Whitelisted مشکلی ایجاد کنید",
     "unrecognizedLinkFormat": "پیوندی که افزودید با قالب مورد انتظار مطابقت ندارد. لطفاً سعی کنید رشته \"افزونه\" ارائه شده توسط سایت منبع را بچسبانید",
     "elementLinkCopied": "لینک در کلیپ‌بورد کپی شد"
@@ -744,9 +760,19 @@
       "old": "قدیمی"
     },
     "sceneFonts": "در این صحنه",
+    "favoriteFonts": "",
     "availableFonts": "قلم های در دسترس",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "قلمی یافت نشد",
-    "topPicksTip": "نکته: برای سنجاق کردن هر قلم، آن را روی قلم‌های برگزیده‌تان بکشید",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "بازنشانی به قلم‌های برگزیده پیش‌فرض"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "فاصله",
     "delete": "حذف",
     "mmb": "چرخ ماوس"
-  },
-  "promoBanner": {
-    "presentations": "ارائه‌ها",
-    "mcp": "رسم با AI",
-    "comments": "افزودن نظر",
-    "teams": "کار تیمی",
-    "voiceChat": "چت صوتی",
-    "withExcalidrawPlus": "با Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "برای انسان و AI"
   }
 }

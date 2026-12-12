@@ -3,6 +3,8 @@
     "signUp": "สมัครสมาชิก",
     "signIn": "เข้าสู่ระบบ",
     "upgrade": "อัปเกรด",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "วาง",
     "pasteAsPlaintext": "วางโดยไม่มีการจัดรูปแบบ",
     "pasteCharts": "วางแผนภูมิ",
@@ -118,11 +120,13 @@
     "minimap": "แผนที่ย่อ",
     "zoom": "ซูม",
     "addToLibrary": "เพิ่มไปในคลัง",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "นำออกจากคลัง",
     "libraryLoadingMessage": "กำลังโหลดคลัง...",
     "libraries": "เรียกดูไลบรารี",
     "loadingScene": "กำลังโหลดฉาก",
     "loadScene": "โหลดฉากจากไฟล์",
+    "arrange": "",
     "align": "จัดตำแหน่ง",
     "alignTop": "จัดชิดด้านบน",
     "alignBottom": "จัดชิดด้านล่าง",
@@ -166,6 +170,7 @@
       "breakPolygon": "ยกเลิกรูปหลายเหลี่ยม",
       "convertToPolygon": "แปลงเป็นรูปหลายเหลี่ยม"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "ล็อก",
       "unlock": "ปลดล็อก",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "ซูมให้พอดีกับพื้นที่แสดงผล",
     "zoomToFitSelection": "ซูมให้พอดีกับสิ่งที่เลือก",
     "zoomToFit": "ซูมให้พอดีกับองค์ประกอบทั้งหมด",
+    "zoomToFitEnlarge": "",
     "installPWA": "ติดตั้ง Excalidraw ในเครื่อง (PWA)",
     "autoResize": "เปิดใช้การปรับขนาดข้อความอัตโนมัติ",
     "toggleAutoResize": "",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "ไม่สามารถนำออกจากผืนผ้าใบที่ว่างเปล่าได้",
     "couldNotCopyToClipboard": "ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้",
     "decryptFailed": "ไม่สามารถถอดรหัสข้อมูลได้",
+    "collabNewerVersion": "",
     "uploadedSecurly": "การอัพโหลดได้ถูกเข้ารหัสแบบ end-to-end หมายความว่าเซิร์ฟเวอร์ของ Excalidraw และบุคคลอื่นไม่สามารถอ่านข้อมูลได้",
     "loadSceneOverridePrompt": "การโหลดภาพวาดจากภายนอกจะแทนที่เนื้อหาปัจจุบันของคุณ ต้องการดำเนินการต่อหรือไม่?",
     "collabStopOverridePrompt": "การหยุดเซสชันจะเขียนทับภาพวาดก่อนหน้าของคุณที่บันทึกไว้ในเครื่อง คุณแน่ใจหรือไม่?\n\n(หากต้องการเก็บภาพวาดในเครื่องไว้ เพียงปิดแท็บเบราว์เซอร์แทน)",
@@ -537,6 +544,7 @@
     "header": "ส่งออกเป็นรูปภาพ",
     "label": {
       "withBackground": "พื้นหลัง",
+      "yourDisplay": "",
       "onlySelected": "เฉพาะที่เลือก",
       "darkMode": "โหมดกลางคืน",
       "embedScene": "ฝังฉาก",
@@ -544,7 +552,8 @@
       "padding": "การเว้นระยะ"
     },
     "tooltip": {
-      "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น"
+      "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "ส่งออกไปเป็น SVG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "องศา",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "รูปร่าง",
     "height": "ความสูง",
     "scene": "ฉาก",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "บันทึกเป็น {filename}",
     "canvas": "ผืนผ้าใบ",
     "selection": "การเลือก",
-    "pasteAsSingleElement": "ใช้ {{shortcut}} เพื่อวางเป็นองค์ประกอบเดียว\nหรือวางลงในตัวแก้ไขข้อความที่มีอยู่",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "ขณะนี้ไม่อนุญาตให้ฝัง URL นี้ โปรดเปิด issue บน GitHub เพื่อขอให้เพิ่ม URL นี้ในรายการที่อนุญาต",
     "unrecognizedLinkFormat": "ลิงก์ที่คุณฝังไม่ตรงกับรูปแบบที่คาดไว้ โปรดลองวางสตริง 'embed' ที่เว็บไซต์ต้นทางให้มา",
     "elementLinkCopied": "คัดลอกไปยังคลิปบอร์ดแล้ว"
@@ -744,9 +760,19 @@
       "old": "เก่า"
     },
     "sceneFonts": "ในฉากนี้",
+    "favoriteFonts": "",
     "availableFonts": "แบบอักษรที่มี",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "ไม่พบแบบอักษร",
-    "topPicksTip": "เคล็ดลับ: ลากแบบอักษรใดก็ได้ไปวางที่แบบอักษรโปรดเพื่อปักหมุด",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "รีเซ็ตแบบอักษรโปรดเป็นค่าเริ่มต้น"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "อวกาศ",
     "delete": "ลบ",
     "mmb": "ล้อเมาส์"
-  },
-  "promoBanner": {
-    "presentations": "",
-    "mcp": "",
-    "comments": "",
-    "teams": "",
-    "voiceChat": "",
-    "withExcalidrawPlus": "",
-    "excalidrawPlusMcp": "",
-    "cli": "",
-    "cliTagline": ""
   }
 }

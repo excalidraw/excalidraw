@@ -3,6 +3,8 @@
     "signUp": "साइन अप करें",
     "signIn": "साइन इन करें",
     "upgrade": "अपग्रेड करें",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "पेस्ट",
     "pasteAsPlaintext": "सादे पाठ के रूप में चिपकाएं",
     "pasteCharts": "चार्ट चिपकाएँ",
@@ -118,11 +120,13 @@
     "minimap": "मिनीमैप",
     "zoom": "ज़ूम",
     "addToLibrary": "लाइब्रेरी में सम्मिलित करें",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "समूहकोष से अलग करें",
     "libraryLoadingMessage": "समूहकोष खुल रहा है",
     "libraries": "समूह कोष पड़तालें",
     "loadingScene": "दृश्य खुल रहा है",
     "loadScene": "फ़ाइल से दृश्य लायें",
+    "arrange": "",
     "align": "संरेखित करें",
     "alignTop": "ऊपर संरेखित करें",
     "alignBottom": "नीचे संरेखित करें",
@@ -166,6 +170,7 @@
       "breakPolygon": "बहुभुज तोड़ें",
       "convertToPolygon": "बहुभुज में कनवर्ट करें"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "ताले में रखें",
       "unlock": "ताला खोलें",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "दृश्यचौखट में पूरी तरह से बैठने के लिए झूम करें.",
     "zoomToFitSelection": "चयन पूरा दिखने इतना झूम करे",
     "zoomToFit": "सभी तत्व दिखे इतना झूम करें",
+    "zoomToFitEnlarge": "",
     "installPWA": "एक्सकाली ड्रॉ को स्थानीयरूप में इंस्टॉल करें (PWA)",
     "autoResize": "स्वयं आकार पुनः निर्धारण",
     "toggleAutoResize": "पाठ का स्वयं आकार पुनः निर्धारण टॉगल करें",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "खाली चित्रपटल निर्यात नहीं कर सकते",
     "couldNotCopyToClipboard": "क्लिपबोर्ड पर कॉपी नहीं किया जा सका",
     "decryptFailed": "डेटा को विसंकेतन नहीं किया जा सका।",
+    "collabNewerVersion": "",
     "uploadedSecurly": "अपलोड को आद्यंत एन्क्रिप्शन के साथ सुरक्षित किया गया है, जिसका मतलब है कि एक्सकालीड्रॉ सर्वर और अन्य पक्ष आपका पाठ्य नहीं पढ़ सकते हैं।",
     "loadSceneOverridePrompt": "बाहरी रेखाचित्र आयत करने से वह आपके मौजूदा सामग्री को बदल/हटा देगा। क्या आप इसे होने देना चाहते हैं?",
     "collabStopOverridePrompt": "चालू सत्र के समाप्ति से आपका संग्रहित पूर्व स्थानीय अधिलेखन नष्ट होकर पुनः अधिलेखित होगा, क्या आपको यक़ीन हैं? ( यदी आपको पूर्व स्थापित अधिलेखन सुरक्षित चाहिये तो बस ब्राउज़र टैब बंद करे)",
@@ -537,6 +544,7 @@
     "header": "प्रतिमा निर्यात करे",
     "label": {
       "withBackground": "पृष्ठभूमि",
+      "yourDisplay": "",
       "onlySelected": "केवल चयनित",
       "darkMode": "कम प्रकाश प्रणाली",
       "embedScene": "दृश्य जड़े",
@@ -544,7 +552,8 @@
       "padding": "भराई"
     },
     "tooltip": {
-      "embedScene": "दृश्य डेटा निर्यतित पी-एन-जी/ एस-वी-जी फ़ाइल में सुरक्षित किया जाएगा, जिससे दृश्य को पुनःस्थापित किया जा सकता है. यह निर्यतित फ़ाइल का आकार बढ़ा देगा."
+      "embedScene": "दृश्य डेटा निर्यतित पी-एन-जी/ एस-वी-जी फ़ाइल में सुरक्षित किया जाएगा, जिससे दृश्य को पुनःस्थापित किया जा सकता है. यह निर्यतित फ़ाइल का आकार बढ़ा देगा.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "पी-एन-जी के स्वरूप में निर्यात करे",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "कोण",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "आकृतियाँ",
     "height": "ऊंचाई",
     "scene": "दृश्य",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "{filename} में सुरक्षित की गयी",
     "canvas": "चित्रपटल",
     "selection": "चयन",
-    "pasteAsSingleElement": "एक अवयव के रूप में चिपकाने के लिए {{shortcut}} का उपयोग करें,\nया किसी मौजूदा पाठ संपादक में चिपकायें",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "यह यू-आर-एल जड़ने हेतु अस्वीकृत हैं. इस यू-आर-एल को श्वेतसूची मैं सम्मिलित कराने हेतु ग़िटहब पर मुद्दा उठायें",
     "unrecognizedLinkFormat": "जो कड़ी आपने जड़ी हैं, वह अनपेक्षित प्रारूप में हैं. कृपया मूल साइट द्वारा मुहैय्या कराया हुवा 'जड़ने हेतु' पाठ चिपकाने का प्रयास करें.",
     "elementLinkCopied": "कड़ी क्लिप बोर्ड पर कॉपी की गयी"
@@ -744,9 +760,19 @@
       "old": "पुराना"
     },
     "sceneFonts": "इस दृश्य में",
+    "favoriteFonts": "",
     "availableFonts": "उपलब्ध लिपियां",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "कोई लिपि नहीं मिली",
-    "topPicksTip": "सुझाव: किसी भी लिपि को पिन करने के लिए उसे अपने शीर्ष विकल्पों पर खींचें",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "शीर्ष विकल्पों को डिफ़ॉल्ट पर रीसेट करें"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "स्पेस",
     "delete": "Delete",
     "mmb": "स्क्रॉल व्हील"
-  },
-  "promoBanner": {
-    "presentations": "प्रस्तुतियाँ",
-    "mcp": "AI से चित्र बनाएँ",
-    "comments": "टिप्पणी करें",
-    "teams": "टीम में काम करें",
-    "voiceChat": "वॉइस चैट",
-    "withExcalidrawPlus": "Excalidraw+ में",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "इंसानों व AI के लिए"
   }
 }

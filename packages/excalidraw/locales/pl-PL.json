@@ -3,6 +3,8 @@
     "signUp": "Zarejestruj się",
     "signIn": "Zaloguj się",
     "upgrade": "Przejdź na wyższy plan",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Wklej",
     "pasteAsPlaintext": "Wklej jako zwykły tekst",
     "pasteCharts": "Wklej wykresy",
@@ -118,11 +120,13 @@
     "minimap": "Minimapa",
     "zoom": "Powiększenie",
     "addToLibrary": "Dodaj do biblioteki",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Usuń z biblioteki",
     "libraryLoadingMessage": "Wczytywanie biblioteki…",
     "libraries": "Przeglądaj biblioteki",
     "loadingScene": "Wczytywanie sceny…",
     "loadScene": "Wczytaj scenę z pliku",
+    "arrange": "",
     "align": "Wyrównaj",
     "alignTop": "Wyrównaj do góry",
     "alignBottom": "Wyrównaj do dołu",
@@ -166,6 +170,7 @@
       "breakPolygon": "Przerwij wielokąt",
       "convertToPolygon": "Przekształć w wielokąt"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Zablokuj",
       "unlock": "Odblokuj",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Dopasuj widok do ekranu",
     "zoomToFitSelection": "Dopasuj widok do zaznaczenia",
     "zoomToFit": "Dopasuj widok do całej zawartości",
+    "zoomToFitEnlarge": "",
     "installPWA": "Zainstaluj Excalidraw lokalnie (PWA)",
     "autoResize": "Włącz automatyczne zmiany rozmiaru tekstu",
     "toggleAutoResize": "Przełącz automatyczną zmianę rozmiaru tekstu",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Najpierw musisz coś narysować, aby zapisać dokument.",
     "couldNotCopyToClipboard": "Nie udało się skopiować do schowka.",
     "decryptFailed": "Nie udało się odszyfrować danych.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "By zapewnić Ci prywatność, udostępnianie projektu jest zabezpieczone szyfrowaniem end-to-end, co oznacza, że poza tobą i osobą z którą podzielisz się linkiem, nikt nie ma dostępu do tego co udostępniasz.",
     "loadSceneOverridePrompt": "Wczytanie zewnętrznego rysunku zastąpi istniejącą zawartość. Czy chcesz kontynuować?",
     "collabStopOverridePrompt": "Zatrzymanie sesji nadpisze poprzedni, zapisany lokalnie rysunek. Czy jesteś pewien?\n\n(Jeśli chcesz zachować swój lokalny rysunek, po prostu zamknij zakładkę przeglądarki.)",
@@ -537,6 +544,7 @@
     "header": "Eksportuj obraz",
     "label": {
       "withBackground": "Tło",
+      "yourDisplay": "",
       "onlySelected": "Tylko wybrane",
       "darkMode": "Tryb ciemny",
       "embedScene": "Osadź scenę",
@@ -544,7 +552,8 @@
       "padding": "Dopełnienie"
     },
     "tooltip": {
-      "embedScene": "Dane sceny zostaną zapisane w eksportowanym pliku PNG/SVG tak, aby scena mogła zostać z niego przywrócona.\nZwiększy to rozmiar eksportowanego pliku."
+      "embedScene": "Dane sceny zostaną zapisane w eksportowanym pliku PNG/SVG tak, aby scena mogła zostać z niego przywrócona.\nZwiększy to rozmiar eksportowanego pliku.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Zapisz jako PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Kąt",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Kształty",
     "height": "Wysokość",
     "scene": "Scena",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Zapisano jako {filename}",
     "canvas": "płótno",
     "selection": "zaznaczenie",
-    "pasteAsSingleElement": "Użyj {{shortcut}}, aby wkleić jako pojedynczy element,\nlub wklej do istniejącego edytora tekstu",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Osadzenie tego linku jest obecnie niedozwolone. Zgłoś propozycję na portalu GitHub, aby dodać go do listy dozwolonych wyjątków",
     "unrecognizedLinkFormat": "Osadzony link ma niewłaściwy format. Spróbuj wkleić całą zawartość pola \"embed\" z oryginalnej strony.",
     "elementLinkCopied": "Łącze skopiowane do schowka"
@@ -744,9 +760,19 @@
       "old": "stara"
     },
     "sceneFonts": "W tej scenie",
+    "favoriteFonts": "",
     "availableFonts": "Dostępne czcionki",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nie znaleziono czcionek",
-    "topPicksTip": "Wskazówka: przeciągnij dowolną czcionkę na najczęściej wybierane, aby ją przypiąć",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Przywróć domyślne najczęściej wybierane"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Spacja",
     "delete": "Del",
     "mmb": "Kółko myszy"
-  },
-  "promoBanner": {
-    "presentations": "Prezentacje",
-    "mcp": "Rysuj z AI",
-    "comments": "Komentarze",
-    "teams": "Współpraca",
-    "voiceChat": "Czat głosowy",
-    "withExcalidrawPlus": "w Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "dla ludzi i AI"
   }
 }

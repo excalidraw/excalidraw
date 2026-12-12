@@ -3,6 +3,8 @@
     "signUp": "注册",
     "signIn": "登录",
     "upgrade": "升级",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "粘贴",
     "pasteAsPlaintext": "粘贴为纯文本",
     "pasteCharts": "粘贴图表",
@@ -118,11 +120,13 @@
     "minimap": "小地图",
     "zoom": "缩放",
     "addToLibrary": "添加到素材库中",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "从素材库中移除",
     "libraryLoadingMessage": "正在加载素材库…",
     "libraries": "浏览素材库",
     "loadingScene": "正在加载绘图…",
     "loadScene": "从文件加载绘图",
+    "arrange": "",
     "align": "对齐",
     "alignTop": "顶部对齐",
     "alignBottom": "底端对齐",
@@ -166,6 +170,7 @@
       "breakPolygon": "解除多边形",
       "convertToPolygon": "转换为多边形"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "锁定",
       "unlock": "解除锁定",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "缩放以适应视图",
     "zoomToFitSelection": "缩放以适应选区",
     "zoomToFit": "缩放以适应所有元素",
+    "zoomToFitEnlarge": "",
     "installPWA": "在本地安装 Excalidraw (PWA)",
     "autoResize": "启用文本自动缩放",
     "toggleAutoResize": "切换文本自动缩放",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "无法导出空白画布。",
     "couldNotCopyToClipboard": "无法复制到剪贴板。",
     "decryptFailed": "无法解密数据。",
+    "collabNewerVersion": "",
     "uploadedSecurly": "上传已被端到端加密保护，这意味着 Excalidraw 的服务器和第三方都无法读取内容。",
     "loadSceneOverridePrompt": "加载外部绘图将取代您现有的内容。您想要继续吗？",
     "collabStopOverridePrompt": "停止会话将覆盖您先前本地存储的绘图。 您确定吗？\n\n(如果您想保持本地绘图，只需关闭浏览器选项卡。)",
@@ -537,6 +544,7 @@
     "header": "导出图片",
     "label": {
       "withBackground": "背景",
+      "yourDisplay": "",
       "onlySelected": "仅选中",
       "darkMode": "深色模式",
       "embedScene": "包含画布数据",
@@ -544,7 +552,8 @@
       "padding": "内边距"
     },
     "tooltip": {
-      "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。"
+      "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "导出为 PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "角度",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "形状",
     "height": "高度",
     "scene": "画布",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "保存到 {filename}",
     "canvas": "画布",
     "selection": "所选项",
-    "pasteAsSingleElement": "使用 {{shortcut}} 粘贴为单个元素，\n或粘贴到现有的文本编辑器里",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "目前不允许嵌入此网址。请在 GitHub 上提 issue 请求将此网址加入白名单",
     "unrecognizedLinkFormat": "您嵌入的链接不符合格式要求。请尝试粘贴源网站提供的“嵌入 (embed)”字符串",
     "elementLinkCopied": "链接已复制到剪贴板"
@@ -744,9 +760,19 @@
       "old": "旧的"
     },
     "sceneFonts": "画布中的",
+    "favoriteFonts": "",
     "availableFonts": "可用字体",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "未找到字体",
-    "topPicksTip": "提示：将任意字体拖到首选字体上即可固定",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "恢复默认首选字体"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "空格",
     "delete": "Delete",
     "mmb": "鼠标滚轮"
-  },
-  "promoBanner": {
-    "presentations": "演示文稿",
-    "mcp": "用 AI 绘图",
-    "comments": "添加评论",
-    "teams": "团队协作",
-    "voiceChat": "语音聊天",
-    "withExcalidrawPlus": "使用 Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "为人类与 AI 打造"
   }
 }

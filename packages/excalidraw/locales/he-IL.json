@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "הדבקה",
     "pasteAsPlaintext": "הדבקה ללא עיצוב",
     "pasteCharts": "הדבקת תרשימים",
@@ -118,11 +120,13 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "הוספה לספרייה",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "הסרה מהספרייה",
     "libraryLoadingMessage": "הספרייה נטענת…",
     "libraries": "עיון בספריות",
     "loadingScene": "הסצנה נטענת…",
     "loadScene": "טעינת סצנה מקובץ",
+    "arrange": "",
     "align": "יישור",
     "alignTop": "יישור למעלה",
     "alignBottom": "יישור למטה",
@@ -166,6 +170,7 @@
       "breakPolygon": "שבירת מצולע",
       "convertToPolygon": "המרה למצולע"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "נעילה",
       "unlock": "ביטול נעילה",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "שינוי מרחק התצוגה כך שיתאים לגודל המסך",
     "zoomToFitSelection": "שינוי מרחק התצוגה כך שיתאים לבחירה",
     "zoomToFit": "שינוי מרחק התצוגה כך שיוצגו כל הרכיבים",
+    "zoomToFitEnlarge": "",
     "installPWA": "התקנת Excalidraw לשימוש מקומי (PWA)",
     "autoResize": "לאפשר התאמה אוטומטית של גודל הכתב",
     "toggleAutoResize": "",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "לא ניתן לייצא לוח ציור ריק.",
     "couldNotCopyToClipboard": "לא ניתן להעתיק ללוח.",
     "decryptFailed": "פענוח הצפנת הנתונים נכשל.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "ההעלאה אובטחה באמצעות הצפנה מקצה לקצה, פירוש הדבר שהשרת של Excalidraw וגורמי צד ג׳ לא יכולים לקרוא את התוכן.",
     "loadSceneOverridePrompt": "טעינה של ציור חיצוני תחליף את התוכן הקיים שלך. האם תרצה להמשיך?",
     "collabStopOverridePrompt": "עצירת השיתוף תוביל למחיקת הציור הקודם ששמור מקומית בדפדפן. האם אתה בטוח?\n\n(אם תרצה לשמור את הציור המקומי, סגור את הטאב של הדפדפן במקום.)",
@@ -537,6 +544,7 @@
     "header": "ייצוא תמונה",
     "label": {
       "withBackground": "רקע",
+      "yourDisplay": "",
       "onlySelected": "רק את מה שנבחר",
       "darkMode": "מצב כהה",
       "embedScene": "הטמעת סצנה",
@@ -544,7 +552,8 @@
       "padding": "ריפוד"
     },
     "tooltip": {
-      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא."
+      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "ייצוא ל־PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "זווית",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "צורות",
     "height": "גובה",
     "scene": "תצוגה",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "נשמר לקובץ {filename}",
     "canvas": "קנבאס",
     "selection": "בחירה",
-    "pasteAsSingleElement": "השתמש ב- {{shortcut}} כדי להדביק כפריט יחיד,\nאו הדבק לתוך עורך טקסט קיים",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "הטמעת כתובת הרשת הזו אינה מותרת לעת עתה. העלו סוגיה ב-GitHub כדי לבקש שכתובת זו תכנס לרשימה המותרת",
     "unrecognizedLinkFormat": "הקישור שהוטמע אינו בפורמט המצופה. אנא נסו להדביק מחדש את מחרוזת ההטמעה מהאתר המבוקש",
     "elementLinkCopied": "קישור הועתק ללוח"
@@ -744,8 +760,18 @@
       "old": "ישן"
     },
     "sceneFonts": "בסצינה הנוכחית",
+    "favoriteFonts": "",
     "availableFonts": "הפונטים הקיימים",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "לא נמצאו פונטים",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +811,5 @@
     "spacebar": "רווח",
     "delete": "מחיקה",
     "mmb": "גלגלת העכבר"
-  },
-  "promoBanner": {
-    "presentations": "מצגות",
-    "mcp": "ציור בעזרת AI",
-    "comments": "הוספת הערות",
-    "teams": "עבודת צוות",
-    "voiceChat": "שיחה קולית",
-    "withExcalidrawPlus": "ב־Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "לבני אדם ול־AI"
   }
 }

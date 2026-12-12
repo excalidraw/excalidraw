@@ -3,6 +3,8 @@
     "signUp": "Regisztráció",
     "signIn": "Bejelentkezés",
     "upgrade": "Frissítés",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Beillesztés",
     "pasteAsPlaintext": "Beillesztés formázatlan szövegként",
     "pasteCharts": "Grafikon beillesztése",
@@ -118,11 +120,13 @@
     "minimap": "Minitérkép",
     "zoom": "Nagyítás",
     "addToLibrary": "Hozzáadás a könyvtárhoz",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Eltávólítás a könyvtárból",
     "libraryLoadingMessage": "Könyvtár betöltése…",
     "libraries": "Könyvtárak böngészése",
     "loadingScene": "Jelenet betöltése…",
     "loadScene": "Betöltés fájlból",
+    "arrange": "",
     "align": "Igazítás",
     "alignTop": "Felülre igazítás",
     "alignBottom": "Alulra igazítás",
@@ -166,6 +170,7 @@
       "breakPolygon": "Sokszög felbontása",
       "convertToPolygon": "Átalakítás sokszöggé"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Zárolás",
       "unlock": "Zárolás feloldása",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Látótérbe illesztés",
     "zoomToFitSelection": "Nagyítás a kijelölés méretére",
     "zoomToFit": "Az összes elem látótérbe hozása",
+    "zoomToFitEnlarge": "",
     "installPWA": "Excalidraw telepítése helyileg (PWA)",
     "autoResize": "Szöveg automatikus átméretezésének bekapcsolása",
     "toggleAutoResize": "Szöveg automatikus átméretezése be/ki",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Üres vászont nem lehet exportálni.",
     "couldNotCopyToClipboard": "Nem lehet a vágólapra másolni.",
     "decryptFailed": "Nem sikerült visszafejteni a titkosított adatot.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "A feltöltést végpontok közötti titkosítással biztosítottuk, ami azt jelenti, hogy egy harmadik fél nem tudja megnézni a tartalmát, beleértve az Excalidraw szervereit is.",
     "loadSceneOverridePrompt": "A betöltött külső rajz felül fogja írnia meglévőt. Szeretnéd folytatni?",
     "collabStopOverridePrompt": "A munkamenet leállítása felül fogja írni az előzőleg helyben tárolt rajzot. Biztosan ezt akarod?\n(Ha meg akarod tartani a helyben tárolt rajzot, egyszerűen csak zárd be a böngésző fület)",
@@ -537,6 +544,7 @@
     "header": "Kép exportálása",
     "label": {
       "withBackground": "Háttér",
+      "yourDisplay": "",
       "onlySelected": "Csak a kijelölt",
       "darkMode": "Sötét mód",
       "embedScene": "Jelenet beágyazása",
@@ -544,7 +552,8 @@
       "padding": "Eltartás"
     },
     "tooltip": {
-      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét."
+      "embedScene": "A jelenetet leíró adatok hozzá lesznek adva a PNG/SVG fájlhoz, így a jelenetet vissza lehet majd tölteni belőle. Ez megnöveli a fájl méretét.",
+      "scaleMatchesDisplay": ""
     },
     "title": {
       "exportToPng": "Exportálás PNG-be",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Szög",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Alakzatok",
     "height": "Magasság",
     "scene": "Jelenet",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Mentve mint {filename}",
     "canvas": "rajzvászon",
     "selection": "kijelölés",
-    "pasteAsSingleElement": "Egyetlen elemként való beillesztéshez használd a {{shortcut}} billentyűkombinációt,\nvagy illeszd be egy éppen szerkesztett szövegbe",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Ennek az URL-nek a beágyazása jelenleg nem engedélyezett. Nyiss egy hibajegyet a GitHubon, és kérd az URL felvételét az engedélyezett listára",
     "unrecognizedLinkFormat": "A beágyazott hivatkozás nem a várt formátumú. Próbáld meg a forrásoldal által biztosított 'embed' kódot beilleszteni",
     "elementLinkCopied": "Hivatkozás a vágólapra másolva"
@@ -744,9 +760,19 @@
       "old": "régi"
     },
     "sceneFonts": "Ebben a jelenetben",
+    "favoriteFonts": "",
     "availableFonts": "Elérhető betűtípusok",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nem találhatóak betűtípusok",
-    "topPicksTip": "Tipp: a rögzítéshez húzz bármelyik betűtípust a gyorsválasztók közé",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Alapértelmezett gyorsválasztók visszaállítása"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Szóköz",
     "delete": "Delete",
     "mmb": "Görgő"
-  },
-  "promoBanner": {
-    "presentations": "Prezentációk",
-    "mcp": "Rajzolj AI-jal",
-    "comments": "Megjegyzések",
-    "teams": "Csapatmunka",
-    "voiceChat": "Hangcsevegés",
-    "withExcalidrawPlus": "Excalidraw+-szal",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "embernek & AI-nak"
   }
 }

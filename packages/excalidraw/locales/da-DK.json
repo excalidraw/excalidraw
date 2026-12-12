@@ -3,6 +3,8 @@
     "signUp": "Tilmeld dig",
     "signIn": "Log ind",
     "upgrade": "Opgrader",
+    "tryExcalidrawPlus": "Prøv Excalidraw+",
+    "plusFreeTrial": "14 dages gratis prøveperiode",
     "paste": "Indsæt",
     "pasteAsPlaintext": "Indsæt som ren tekst",
     "pasteCharts": "Indsæt diagrammer",
@@ -118,11 +120,13 @@
     "minimap": "Minikort",
     "zoom": "Zoom",
     "addToLibrary": "Føj til bibliotek",
+    "addSelectionToLibrary": "Føj markering til bibliotek",
     "removeFromLibrary": "Fjern fra biblioteket",
     "libraryLoadingMessage": "Indlæser bibliotek…",
     "libraries": "Gennemse biblioteker",
     "loadingScene": "Indlæser scene…",
     "loadScene": "Indlæs scene fra fil",
+    "arrange": "Arranger",
     "align": "Justér",
     "alignTop": "Justér øverst",
     "alignBottom": "Justér nederst",
@@ -166,6 +170,7 @@
       "breakPolygon": "Opdel polygon",
       "convertToPolygon": "Konvertér til polygon"
     },
+    "convertToPieSlice": "Konvertér til lagkagestykke",
     "elementLock": {
       "lock": "Lås",
       "unlock": "Lås op",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zoom, så det passer til visningen",
     "zoomToFitSelection": "Zoom, så markeringen kan ses",
     "zoomToFit": "Zoom, så alle elementer kan ses",
+    "zoomToFitEnlarge": "Zoom, så alle elementer kan ses (forstør)",
     "installPWA": "Installer Excalidraw lokalt (PWA)",
     "autoResize": "Slå automatisk tilpasning af tekststørrelse til",
     "toggleAutoResize": "Slå automatisk tilpasning af tekststørrelse til/fra",
@@ -285,6 +291,7 @@
     "cannotExportEmptyCanvas": "Et tomt lærred kan ikke eksporteres.",
     "couldNotCopyToClipboard": "Der kunne ikke kopieres til udklipsholderen.",
     "decryptFailed": "Dataene kunne ikke dekrypteres.",
+    "collabNewerVersion": "En samarbejdspartner bruger en nyere version af Excalidraw. Genindlæs siden for at fortsætte samarbejdet.",
     "uploadedSecurly": "Overførslen er sikret med end-to-end-kryptering, så hverken Excalidraws server eller tredjeparter kan læse indholdet.",
     "loadSceneOverridePrompt": "Hvis du indlæser en ekstern tegning, erstattes dit nuværende indhold. Vil du fortsætte?",
     "collabStopOverridePrompt": "Hvis du stopper sessionen, overskrives din tidligere, lokalt gemte tegning. Er du sikker?\n\n(Hvis du vil beholde din lokale tegning, så luk bare browserfanen i stedet.)",
@@ -537,6 +544,7 @@
     "header": "Eksportér billede",
     "label": {
       "withBackground": "Baggrund",
+      "yourDisplay": "din skærm",
       "onlySelected": "Kun det valgte",
       "darkMode": "Mørk tilstand",
       "embedScene": "Indlejr scene",
@@ -544,7 +552,8 @@
       "padding": "Margen"
     },
     "tooltip": {
-      "embedScene": "Scenedata gemmes i den eksporterede PNG/SVG-fil, så scenen kan gendannes fra den.\nDet gør den eksporterede fil større."
+      "embedScene": "Scenedata gemmes i den eksporterede PNG/SVG-fil, så scenen kan gendannes fra den.\nDet gør den eksporterede fil større.",
+      "scaleMatchesDisplay": "Svarer til skaleringen af din skærm ({{percent}}%), så billedet ser ud som lærredet ved 100% zoom."
     },
     "title": {
       "exportToPng": "Eksportér til PNG",
@@ -563,6 +572,10 @@
   },
   "stats": {
     "angle": "Vinkel",
+    "arcSweep": "Udstrækning",
+    "arcStart": "Start",
+    "arcShowInDegrees": "{{property}} (klik for grader)",
+    "arcShowInPercent": "{{property}} (klik for procent)",
     "shapes": "Figurer",
     "height": "Højde",
     "scene": "Scene",
@@ -588,7 +601,10 @@
     "fileSavedToFilename": "Gemt i {filename}",
     "canvas": "lærred",
     "selection": "markering",
-    "pasteAsSingleElement": "Brug {{shortcut}} for at indsætte som ét element,\neller indsæt i en eksisterende teksteditor",
+    "pastedAsSingleText": "Indsat som ét tekstelement.",
+    "splitIntoTextElements": "Del op i separate tekstelementer",
+    "pastedAsTextElements": "Indsat som separate tekstelementer.",
+    "pasteAsSingleText": "Indsæt som ét tekstelement",
     "unableToEmbed": "Det er i øjeblikket ikke tilladt at indlejre denne URL. Opret et issue på GitHub for at få URL'en sat på tilladelseslisten",
     "unrecognizedLinkFormat": "Det link, du har indlejret, har ikke det forventede format. Prøv at indsætte den »embed«-streng, som kildewebstedet stiller til rådighed",
     "elementLinkCopied": "Linket er kopieret til udklipsholderen"
@@ -744,9 +760,19 @@
       "old": "gammel"
     },
     "sceneFonts": "I denne scene",
+    "favoriteFonts": "Favoritter",
     "availableFonts": "Tilgængelige skrifttyper",
+    "loadMore": "Gennemse flere skrifttyper",
+    "loadingMore": "Indlæser…",
+    "searchForMore": "Søg for at finde flere",
+    "addToFavorites": "Træk for at gøre til favorit",
+    "removeFromFavorites": "Fjern favorit",
+    "searchResults": "Søgeresultater",
+    "moreResults": "+{{count}} mere – skriv videre for at indsnævre",
+    "didYouMean": "Mente du…",
     "empty": "Der blev ikke fundet nogen skrifttyper",
-    "topPicksTip": "Tip: Træk en skrifttype over på dine favoritter for at fastgøre den",
+    "searching": "Søger…",
+    "topPicksTip": "Træk en skrifttype hertil for at fastgøre den",
     "resetTopPicks": "Nulstil til standardfavoritter"
   },
   "userList": {
@@ -785,16 +811,5 @@
     "spacebar": "Mellemrum",
     "delete": "Delete",
     "mmb": "Rullehjul"
-  },
-  "promoBanner": {
-    "presentations": "Præsentationer",
-    "mcp": "Tegn med AI",
-    "comments": "Skriv kommentarer",
-    "teams": "Arbejd i et team",
-    "voiceChat": "Talechat",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "til mennesker og AI"
   }
 }
