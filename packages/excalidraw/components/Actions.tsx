@@ -195,6 +195,12 @@ export const SelectedShapeActions = ({
           <fieldset>{renderAction("changeFontFamily")}</fieldset>
           {renderAction("changeFontSize")}
           {predicates.textAlign && renderAction("changeTextAlign")}
+          <fieldset>
+            <div className="buttonList">
+              {renderAction("toggleBulletList")}
+              {renderAction("toggleChecklist")}
+            </div>
+          </fieldset>
         </>
       )}
 
@@ -490,6 +496,12 @@ const CombinedTextProperties = ({
             <div className="selected-shape-actions">
               {predicates.text && renderAction("changeFontSize")}
               {predicates.textAlign && renderAction("changeTextAlign")}
+          <fieldset>
+            <div className="buttonList">
+              {renderAction("toggleBulletList")}
+              {renderAction("toggleChecklist")}
+            </div>
+          </fieldset>
               {predicates.verticalAlign && renderAction("changeVerticalAlign")}
             </div>
           </PropertiesPopover>

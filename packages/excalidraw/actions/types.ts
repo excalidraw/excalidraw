@@ -100,6 +100,8 @@ export type ActionName =
   | "zoomToFitSelectionInViewport"
   | "changeFontFamily"
   | "changeTextAlign"
+  | "toggleBulletList"
+  | "toggleChecklist"
   | "changeVerticalAlign"
   | "toggleFullScreen"
   | "toggleShortcuts"
