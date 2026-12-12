@@ -1,0 +1,16 @@
+Excalidraw is installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+{{- if .Values.ingress.enabled }}
+
+Open it at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else }}
+
+No Ingress was created. To open it from your machine:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "excalidraw.fullname" . }} 8080:{{ .Values.service.port }}
+
+and visit http://localhost:8080
+{{- end }}
