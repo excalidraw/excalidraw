@@ -49,6 +49,7 @@ import {
 } from "./textElement";
 import { getBoundTextElement, getContainerElement } from "./boundText";
 import { getLineHeightInPx } from "./textMeasurements";
+import { getCanvasPaintText } from "./canvasEmoji";
 import {
   isTextElement,
   isLinearElement,
@@ -702,7 +703,7 @@ const drawElementOnCanvas = (
 
           for (let index = 0; index < lines.length; index++) {
             context.fillText(
-              lines[index],
+              getCanvasPaintText(context, lines[index]),
               horizontalOffset,
               index * lineHeightPx + verticalOffset,
             );
