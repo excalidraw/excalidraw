@@ -52,7 +52,10 @@ import type {
 
 import { Excalidraw, exportScene } from "../../index";
 import { actionDeleteSelected, actionDuplicateSelection } from "../../actions";
-import { actionChangeRoundness } from "../../actions/actionProperties";
+import {
+  actionChangeArrowType,
+  actionChangeRoundness,
+} from "../../actions/actionProperties";
 import { restoreElements } from "../../data/restore";
 import { API } from "../helpers/api";
 import { Keyboard, Pointer } from "../helpers/ui";
@@ -1402,36 +1405,30 @@ describe("arrow and line split points", () => {
       expect(hasCurvedSegments(unsplitArrow)).toBe(false);
     });
 
-    it("flips every point's transition when the edge style changes", () => {
-      const arrow = createArrow({
-        x: 100,
-        y: 100,
-        points: [
-          pointFrom<LocalPoint>(0, 0),
-          pointFrom<LocalPoint>(50, 50),
-          pointFrom<LocalPoint>(100, 0),
-          pointFrom<LocalPoint>(150, 50),
-          pointFrom<LocalPoint>(200, 0),
-        ],
-        splitPoints: [2],
-      });
-      edit(arrow, false);
+    it("removes the splits when an edge style is picked", () => {
+      const points = [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(50, 50),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(150, 50),
+        pointFrom<LocalPoint>(200, 0),
+      ];
 
+      edit(createArrow({ x: 100, y: 100, points, splitPoints: [2] }), false);
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeArrowType, "ui", "sharp");
+      });
+      expect(h.elements[0]).toEqual(
+        expect.objectContaining({ roundness: null, splitPoints: null }),
+      );
+
+      edit(createLine({ x: 100, y: 100, points, splitPoints: [2] }), false);
       act(() => {
         h.app.actionManager.executeAction(actionChangeRoundness, "ui", "sharp");
       });
-      const sharp = h.elements[0] as ExcalidrawArrowElement;
-      expect(sharp.roundness).toBe(null);
-      // the sharp corner became the only curved point
-      expect(sharp.splitPoints).toEqual([2]);
-      expect(getCurveBreaks(sharp)).toEqual([1, 3]);
-
-      act(() => {
-        h.app.actionManager.executeAction(actionChangeRoundness, "ui", "round");
-      });
-      const round = h.elements[0] as ExcalidrawArrowElement;
-      expect(round.splitPoints).toEqual([2]);
-      expect(getCurveBreaks(round)).toEqual([2]);
+      expect(h.elements[0]).toEqual(
+        expect.objectContaining({ roundness: null, splitPoints: null }),
+      );
     });
 
     it("does not split endpoints", () => {

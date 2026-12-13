@@ -21,8 +21,7 @@ import type { ExcalidrawElement, ExcalidrawLinearElement } from "./types";
  * into one curve. The element still has a single, continuous `points` array;
  * the split only marks the point.
  *
- * Changing the edge style keeps the splits, so every point's transition flips
- * with it and changing it back restores the element exactly.
+ * Picking an edge style applies it to every point, which removes the splits.
  *
  * Only interior points (i.e. neither the first nor the last one) can be split,
  * and only on non-elbow arrows and lines.
