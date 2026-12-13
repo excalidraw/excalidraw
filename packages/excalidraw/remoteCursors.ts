@@ -1,6 +1,8 @@
 import { clamp } from "@excalidraw/math";
 
 import { COLLAB_UPDATE_INTERVAL } from "./pointerBatcher";
+import { REMOTE_ANIMATION_MARGIN } from "./remoteAnimation";
+import { Glide } from "./remoteTransforms";
 
 import type { CollaboratorPointer, Collaborator, SocketId } from "./types";
 
@@ -71,14 +73,13 @@ type TimelineSample = RemotePointerPlaybackPoint & {
   synthetic?: true;
 };
 
-// all durations below are in ms
+// All durations below are in ms. What a cursor shares with the elements it
+// changes is in `remoteAnimation.ts`.
 
 /** Shortest delay kept behind the newest sample. */
 const MIN_PLAYBACK_DELAY = 30;
 /** Longest delay kept behind the newest sample. */
 const MAX_PLAYBACK_DELAY = 400;
-/** Headroom added on top of the measured update interval and jitter. */
-const PLAYBACK_DELAY_MARGIN = 12;
 /**
  * How long past the newest sample the cursor may keep moving on its own,
  * when an update is later than playback allowed for. Bridges the gap
@@ -195,6 +196,7 @@ export class RemoteCursorTimeline {
    * only built up again where nothing moves.
    */
   private live = false;
+  private glide = new Glide();
 
   /** canvas zoom of the last frame, to measure prediction in screen pixels */
   private zoom = 1;
@@ -229,7 +231,7 @@ export class RemoteCursorTimeline {
     // starting closer to the sender would mean guessing on every update,
     // and fast moves overshoot or lag behind the guess
     return clamp(
-      this.requiredDelay + PLAYBACK_DELAY_MARGIN,
+      this.requiredDelay + REMOTE_ANIMATION_MARGIN,
       MIN_PLAYBACK_DELAY,
       MAX_PLAYBACK_DELAY,
     );
@@ -334,7 +336,25 @@ export class RemoteCursorTimeline {
     this.correction = { x: 0, y: 0 };
     this.playedUntil = -Infinity;
     this.live = false;
+    this.glide.stop();
     this.recentRequired = [];
+  }
+
+  /**
+   * Pair this sample with its scene update as it arrives. Two updates can
+   * arrive before the next paint, and each must advance both glides at
+   * the same time. Playback listeners still receive the samples in frame().
+   */
+  glideHeld(duration: number, now: number) {
+    const newest = this.newest;
+    if (!this.live || newest?.button !== "down") {
+      return;
+    }
+    if (this.playhead !== null && this.playhead < newest.t) {
+      const from = this.positionAt(this.skipPauses(this.playhead));
+      this.glide.follow(newest.x - from.x, newest.y - from.y, now, duration);
+    }
+    this.playhead = newest.t;
   }
 
   private append({ t, x, y }: CollaboratorPointerSample, state: PointerState) {
@@ -526,19 +546,24 @@ export class RemoteCursorTimeline {
     }
 
     const position = this.positionAt(playhead);
+    const gliding = this.glide.offsetAt(now);
     return {
       cursor: {
         ...position,
-        x: position.x + this.correction.x,
-        y: position.y + this.correction.y,
+        x: position.x + this.correction.x + gliding.x,
+        y: position.y + this.correction.y + gliding.y,
         renderCursor: this.renderCursor,
         laserColor: this.laserColor,
       },
       // A held pointer is never played past the newest sample: it moves
       // again only once an update comes, which asks for a frame itself. A
       // sender that goes silent mid-drag (its connection dropped) would
-      // otherwise keep frames coming for a stop that never arrives.
-      moving: playhead < (this.live ? newest.t : restsAt) || correcting,
+      // otherwise keep frames coming for a stop that never arrives. A glide
+      // to the newest sample ends by itself.
+      moving:
+        playhead < (this.live ? newest.t : restsAt) ||
+        correcting ||
+        this.glide.isMoving(now),
     };
   }
 
@@ -927,6 +952,14 @@ export class RemoteCursors {
     }
 
     return { cursors, moving };
+  }
+
+  /**
+   * Tells a collaborator's cursor that what its held pointer moves is shown
+   * gliding to where it is, over `duration` ms.
+   */
+  glideHeld(socketId: SocketId, duration: number, now: number) {
+    this.timelines.get(socketId)?.glideHeld(duration, now);
   }
 
   getLaserColor(socketId: SocketId) {

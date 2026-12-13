@@ -13,6 +13,10 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Animation scheduling (2026-12-13) [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
+
+- Editor animations now use the owning window's `requestAnimationFrame` even when `EXCALIDRAW_THROTTLE_RENDER` is disabled. Ordinary scene updates still respect the host's render setting.
+
 ### Ellipse arcs: an ellipse can be cut down to a wedge (2026-12-03)
 
 - `ellipse` elements have a new `arc: { start, sweep } | null` property. With an arc, only the wedge between the ellipse's centre and that arc is drawn: `start` is where the arc begins, clockwise from 3 o'clock, and `sweep` how far it runs, both in radians and as the ellipse's parametric angles (as in `CanvasRenderingContext2D.ellipse`). `null` is the whole ellipse. The element's `x`, `y`, `width` and `height` stay those of the whole ellipse, so the wedges of one pie share a box.
@@ -136,6 +140,9 @@ Breaking. `exportToCanvas`, `exportToBlob` and `exportToSvg` (in both `@excalidr
 - `PointerBatcher`'s callback gets a second argument, `{ volatile }`: whether the batch may be dropped on the way. `false` for a batch that has to arrive: one sent by `flush()`, a change of button, tool, `renderCursor` or `laserColor`, and a stop. Send those the way scene updates go. A transport that drops what it can't send at once (socket.io's volatile messages) drops a message that comes right behind another one, which is nearly every pointer sent with a scene update: the cursor then stays behind what it drags or draws. New type: `PointerBatchDelivery`.
 - Pointers set on collaborators (`Collaborator.pointer`, via `updateScene({ collaborators })`) keep working, and are now interpolated between updates too. The cursor and a collaborator's laser trail are drawn as the pointer is played back, so they follow an update by a few tens of ms rather than jumping to it.
 - New `CollaboratorPointer.selectionBoxOrigin` and `CollaboratorPointer.lassoOrigin`: where the box or lasso selection a collaborator draws started, in scene coordinates. `onPointerUpdate` reports them while one is drawn, from when it shows (its `pointer` is now typed `CollaboratorPointer`, with what it had before), `PointerBatcher` sends one starting or ending at once, and receivers draw the box from its origin to the cursor, and the lasso from its origin along the path the cursor took, as it's played back. Hosts that pass the pointer on as they get it need no change.
+- New `animateTransforms` option for `excalidrawAPI.updateScene()` (default: `false`). Use `updateScene({ elements, animateTransforms: true })` to smooth out a collaborator's moves, resizes, rotations and changes to line points. The scene updates immediately. Only the rendering is animated. To animate the sender's held cursor with the elements, first call `updateCollaboratorPointer(collaboratorId, { ...pointerUpdate, withScene: true })`, then `updateScene({ elements, animateTransforms: { collaboratorId } })`. Passing `true` animates the elements alone. [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
+  - The editor skips animation for paths it can safely identify as offscreen. If more than 128 translations remain, the whole update appears immediately.
+  - If more than 32 elements would change shape or the reshaped paths total more than 4,096 points, all shape changes appear immediately. Translations can still animate in that case.
 
 ### `setViewport` stops following a collaborator (2026-09-26) [#12184](https://github.com/excalidraw/excalidraw/pull/12184)
 

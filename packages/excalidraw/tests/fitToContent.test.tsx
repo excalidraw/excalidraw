@@ -13,9 +13,8 @@ import type { SocketId } from "../types";
 const { h } = window;
 
 /**
- * The scroll/zoom animation is driven by `AnimationController`. With render
- * throttling enabled (see the `beforeEach` below) it schedules frames via
- * `requestAnimationFrame`, advancing the easing based on elapsed wall-clock
+ * The scroll/zoom animation is driven by `AnimationController`. It schedules
+ * frames via `requestAnimationFrame`, advancing the easing based on elapsed
  * time. We use a very long animation `duration` (see `LONG_ANIMATION_DURATION`)
  * so it can never complete while we sample it, and let a few frames pass
  * between samples so the easing makes observable (but partial) progress.
@@ -273,14 +272,7 @@ describe("following a collaborator", () => {
 });
 
 describe("scale-down animated", () => {
-  beforeEach(() => {
-    // pace the animation via requestAnimationFrame instead of a tight
-    // setTimeout(0) loop, which would otherwise starve the test's own timers
-    window.EXCALIDRAW_THROTTLE_RENDER = true;
-  });
-
   afterEach(() => {
-    window.EXCALIDRAW_THROTTLE_RENDER = undefined;
     // stop any in-flight scroll/zoom animation so it doesn't keep ticking on
     // the unmounted component and leak into the next test via the singleton
     AnimationController.reset();
