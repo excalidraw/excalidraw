@@ -2,14 +2,18 @@ import {
   getElementsInGroup,
   isSomeElementSelected,
   makeNextSelectedElementIds,
-  selectGroupsForSelectedElements,
 } from "@excalidraw/element";
-import { CaptureUpdateAction } from "@excalidraw/element";
-import { KEYS, isWritableElement, updateActiveTool } from "@excalidraw/common";
+import { KEYS, isWritableElement } from "@excalidraw/common";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { GroupId } from "@excalidraw/element/types";
 
 import { TOGGLE_TOOLS } from "../components/Tools";
+
+import { selectGroupsForSelectedElements } from "../components/App.selection";
+
+import { updateActiveTool } from "../appState";
 
 import { register } from "./register";
 
@@ -67,6 +71,7 @@ export const actionDeselect = register({
   trackEvent: false,
   perform: (_elements, appState, _, app) => {
     const activeTool = getNextActiveTool(appState, app);
+    app.cursor.applyForTool(activeTool);
 
     if (appState.editingGroupId) {
       const nonDeletedElements = app.scene.getNonDeletedElements();

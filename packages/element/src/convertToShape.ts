@@ -1,13 +1,4 @@
 import {
-  getBoundsFromPoints,
-  getElementAbsoluteCoords,
-} from "@excalidraw/element/bounds";
-import {
-  newArrowElement,
-  newElement,
-  newLinearElement,
-} from "@excalidraw/element/newElement";
-import {
   ELEMENT_PENDING_DRAW_SHAPE_OPACITY,
   getStrokeWidthByKey,
   ROUNDNESS,
@@ -26,10 +17,20 @@ import {
   skewness,
 } from "@excalidraw/math";
 
-import type { App, AppState } from "@excalidraw/excalidraw/types";
-
 import type { LocalPoint, GlobalPoint, Radians } from "@excalidraw/math";
 import type { Bounds } from "@excalidraw/common";
+
+import { newArrowElement, newElement, newLinearElement } from "./newElement";
+import { getBoundsFromPoints, getElementAbsoluteCoords } from "./bounds";
+
+import { getFrameLikeElements } from "./frame";
+import {
+  isLinearElement,
+  isLineElement,
+  isUsingAdaptiveRadius,
+} from "./typeChecks";
+import { LinearElementEditor } from "./linearElementEditor";
+
 import type {
   ExcalidrawArrowElement,
   ExcalidrawDiamondElement,
@@ -43,11 +44,9 @@ import type {
   NonDeletedExcalidrawElement,
   NonDeleted,
   ExcalidrawLineElement,
-} from "@excalidraw/element/types";
-
-import { getFrameLikeElements } from "./frame";
-import { isLinearElement, isUsingAdaptiveRadius } from "./typeChecks";
-import { LinearElementEditor } from "./linearElementEditor";
+} from "./types";
+import type { Scene } from "./Scene";
+import type { ElementsState } from "./types";
 
 declare global {
   interface Window {
@@ -530,7 +529,20 @@ export const recognizeShape = <P extends LocalPoint | GlobalPoint>(
 // `elementsMap`.
 export const convertToShape = (
   points: GlobalPoint[],
-  appState: AppState,
+  appState: Pick<
+    ElementsState,
+    | "zoom"
+    | "currentItemRoundness"
+    | "currentItemRoughness"
+    | "currentItemBackgroundColor"
+    | "currentItemStrokeColor"
+    | "currentItemFillStyle"
+    | "currentItemOpacity"
+    | "currentItemStrokeStyle"
+    | "currentItemStrokeWidthKey"
+    | "currentItemStartArrowhead"
+    | "currentItemEndArrowhead"
+  >,
   elementsMap: ElementsMap,
   previousElement: ExcalidrawElement | null,
   frames?: readonly ExcalidrawFrameLikeElement[],
@@ -590,20 +602,11 @@ export const convertToShape = (
     case "arrow": {
       const [arrowX, arrowY] = recognizedShape.points[0];
 
-      let globalEndX: number;
-      let globalEndY: number;
-      if (previousElement && previousElement.type === "line") {
-        const prevEndLocal = previousElement.points[1];
-        // No need for rotation handling
-        globalEndX = prevEndLocal[0] + previousElement.x;
-        globalEndY = prevEndLocal[1] + previousElement.y;
-      } else {
-        [globalEndX, globalEndY] = getArrowEndpoint(
-          recognizedShape.points,
-          recognizedShape.boundingBox,
-          recognizedShape.points[0],
-        );
-      }
+      const [globalEndX, globalEndY] = getArrowEndpoint(
+        recognizedShape.points,
+        recognizedShape.boundingBox,
+        recognizedShape.points[0],
+      );
       const endPoint: LocalPoint = pointFrom<LocalPoint>(
         globalEndX - arrowX,
         globalEndY - arrowY,
@@ -769,8 +772,22 @@ const isDrawShapePreviewEqual = (
 // Append to the trail and recompute the shape preview. This runs inside
 // withBatchedUpdatesThrottled (throttleRAF), so it fires at most once per
 // animation frame regardless of raw pointermove rate.
+/** What live shape recognition needs from the editor. */
+export type ShapeRecognitionHost = {
+  state: Parameters<typeof convertToShape>[1] &
+    Pick<ElementsState, "activeTool" | "newElement">;
+  scene: Pick<Scene, "getNonDeletedElementsMap" | "getNonDeletedFramesLikes">;
+  drawShape: {
+    trail: {
+      addPointToPath(x: number, y: number): void;
+      getCurrentPoints(): GlobalPoint[];
+    };
+  };
+  setState(state: Pick<ElementsState, "newElement">): void;
+};
+
 export const convertToShapeHandlePointerMoveFromPointerDown = (
-  app: App,
+  app: ShapeRecognitionHost,
   pointerCoords: { x: number; y: number },
 ) => {
   if (app.state.activeTool.type === "autoshape") {
@@ -787,7 +804,11 @@ export const convertToShapeHandlePointerMoveFromPointerDown = (
         app.scene.getNonDeletedFramesLikes(),
       ) as ExcalidrawNonSelectionElement | undefined;
 
-      if (shapePreview) {
+      // Lines get no live preview — nearly every stroke reads as a line at
+      // some early point, so previewing them is mostly flicker. Releasing
+      // still commits the line: finalize() re-recognizes from the trail when
+      // no preview exists.
+      if (shapePreview && !isLineElement(shapePreview)) {
         const prevPreview = app.state.newElement;
         const nextPreview = {
           ...shapePreview,
@@ -798,6 +819,10 @@ export const convertToShapeHandlePointerMoveFromPointerDown = (
             prevPreview?.type === shapePreview.type
               ? prevPreview.id
               : shapePreview.id,
+          created:
+            prevPreview?.type === shapePreview.type
+              ? prevPreview.created
+              : shapePreview.created,
           seed: 1,
           opacity: ELEMENT_PENDING_DRAW_SHAPE_OPACITY,
           isDeleted: false as const,

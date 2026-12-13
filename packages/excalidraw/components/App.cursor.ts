@@ -1,9 +1,12 @@
-import { CURSOR_TYPE, MIME_TYPES, THEME } from "@excalidraw/common";
+import { CURSOR_TYPE, KEYS, MIME_TYPES, THEME } from "@excalidraw/common";
+import { radiansToDegrees, type Radians } from "@excalidraw/math";
 
 import { isHandToolActive, isEraserActive } from "../appState";
 
-import type App from "./App";
+import { bucketFillIconSvgPaths } from "./icons";
+
 import type { AppState, DataURL } from "../types";
+import type App from "./App";
 
 const laserPointerCursorSVG_tag = `<svg viewBox="0 0 24 24" stroke-width="1" width="28" height="28" xmlns="http://www.w3.org/2000/svg">`;
 const laserPointerCursorBackgroundSVG = `<path d="M6.164 11.755a5.314 5.314 0 0 1-4.932-5.298 5.314 5.314 0 0 1 5.311-5.311 5.314 5.314 0 0 1 5.307 5.113l8.773 8.773a3.322 3.322 0 0 1 0 4.696l-.895.895a3.322 3.322 0 0 1-4.696 0l-8.868-8.868Z" style="fill:#fff"/>`;
@@ -20,6 +23,42 @@ const laserPointerCursorDataURL_darkMode = `data:${
   `${laserPointerCursorSVG_tag}${laserPointerCursorBackgroundSVG}${laserPointerCursorIconSVG}</svg>`,
 )}`;
 
+const createBucketFillCursorDataURL = (color: string) => {
+  const paths = bucketFillIconSvgPaths
+    .map(
+      (path, index) =>
+        `<path d="${path}" ${index < 2 ? `fill="${color}"` : ""} />`,
+    )
+    .join("");
+
+  return `data:${MIME_TYPES.svg},${encodeURIComponent(
+    `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round"><g stroke="#fff" fill="#fff" stroke-width="5">${paths}</g><g stroke="#1b1b1f" stroke-width="1.25">${paths}</g></svg>`,
+  )}`;
+};
+
+const rotateCursorPath =
+  "M4.1 14.1A8 8 0 0 1 19.9 14.1M21.1 9.8L19.9 14.1L15.7 12.4M2.9 9.8L4.1 14.1L8.3 12.4";
+
+// how finely the rotate cursor is turned, in degrees
+const ROTATE_CURSOR_STEP = 5;
+
+/**
+ * An arrow both ways around, for what's turned by dragging it (CSS has no
+ * such cursor). Its outline has it show on light and dark canvases alike.
+ *
+ * @param angle the way to what's dragged from what it turns around, clockwise
+ * from straight up: the arrow bends around the latter
+ */
+export const getRotateCursor = (angle: Radians) => {
+  const degrees =
+    Math.round(radiansToDegrees(angle) / ROTATE_CURSOR_STEP) *
+    ROTATE_CURSOR_STEP;
+
+  return `url("data:${MIME_TYPES.svg},${encodeURIComponent(
+    `<svg viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(${degrees} 12 12) translate(0 1)"><path stroke="#fff" stroke-width="4" d="${rotateCursorPath}"/><path stroke="#1b1b1f" stroke-width="1.6" d="${rotateCursorPath}"/></g></svg>`,
+  )}") 12 12, ${CURSOR_TYPE.GRAB}`;
+};
+
 /**
  * Captures all cursor management for the interactive canvas.
  *
@@ -29,15 +68,17 @@ const laserPointerCursorDataURL_darkMode = `data:${
  * cursors set here.
  */
 export class AppCursor {
+  private toolCursorMemo: {
+    canvas: HTMLCanvasElement;
+    type: AppState["activeTool"]["type"];
+    bucketFillColor?: string;
+    theme?: AppState["theme"];
+  } | null = null;
+
   private eraserCanvasCache:
     | (HTMLCanvasElement & { theme?: AppState["theme"] })
     | null = null;
   private eraserPreviewDataURL: DataURL | null = null;
-
-  private drawShapeCanvasCache:
-    | (HTMLCanvasElement & { theme?: AppState["theme"] })
-    | null = null;
-  private drawShapePreviewDataURL: DataURL | null = null;
 
   constructor(private app: App) {}
 
@@ -46,6 +87,9 @@ export class AppCursor {
   }
 
   set = (cursor: string) => {
+    // Hover and interaction cursors override the resting tool cursor. The
+    // next applyForTool() must restore it even if the tool itself is unchanged.
+    this.toolCursorMemo = null;
     if (this.canvas) {
       this.canvas.style.cursor = cursor;
     }
@@ -75,9 +119,35 @@ export class AppCursor {
   applyForTool = (
     activeTool: AppState["activeTool"] = this.app.state.activeTool,
   ) => {
-    if (!this.canvas) {
+    const canvas = this.canvas;
+    if (!canvas) {
       return;
     }
+
+    const theme =
+      activeTool.type === "eraser" ||
+      activeTool.type === "laser" ||
+      activeTool.type === "bucketfill"
+        ? this.app.state.theme
+        : undefined;
+
+    const bucketFillColor =
+      activeTool.type === "bucketfill"
+        ? this.app.bucketFill.getBucketFillBackgroundColor(
+            this.app.state.currentItemBackgroundColor,
+            theme,
+          )
+        : undefined;
+    const memo = this.toolCursorMemo;
+    if (
+      memo?.canvas === canvas &&
+      memo.type === activeTool.type &&
+      memo.bucketFillColor === bucketFillColor &&
+      memo.theme === theme
+    ) {
+      return;
+    }
+
     if (activeTool.type === "selection") {
       this.clear();
     } else if (isHandToolActive({ activeTool })) {
@@ -86,6 +156,11 @@ export class AppCursor {
       this.applyEraser();
     } else if (activeTool.type === "autoshape") {
       this.set(CURSOR_TYPE.CROSSHAIR);
+    } else if (activeTool.type === "bucketfill") {
+      // The hotspot is the center of the paint droplet in the icon.
+      this.set(
+        `url(${createBucketFillCursorDataURL(bucketFillColor!)}) 5 18, auto`,
+      );
     } else if (activeTool.type === "laser") {
       const url =
         this.app.state.theme === THEME.LIGHT
@@ -100,13 +175,72 @@ export class AppCursor {
     } else if (activeTool.type !== "image") {
       this.set(CURSOR_TYPE.AUTO);
     }
+
+    this.toolCursorMemo = {
+      canvas,
+      type: activeTool.type,
+      bucketFillColor,
+      theme,
+    };
+  };
+
+  /**
+   * Re-runs the hover cursor logic at the last known pointer position by
+   * re-dispatching a synthetic pointermove — for state changes that alter
+   * what hovering means without the pointer moving (e.g. the tool reverting
+   * to selection after an element is created). Mouse only: touch and pen
+   * have no resting hover to restore.
+   *
+   * @param release the event that a gesture has just ended with, if that's
+   * what the hover is refreshed after: it says which pointer it is, and
+   * where. The last pointer to have moved is gone by otherwise, which may be
+   * another one (a mouse from before a tap, or a finger from before a click)
+   * at another place.
+   */
+  refreshHover = (
+    release?: Readonly<{
+      pointerType?: string;
+      clientX: number;
+      clientY: number;
+    }>,
+  ) => {
+    const pointer =
+      release ?? this.app.lastPointerMoveEvent ?? this.app.lastPointerUpEvent;
+
+    if (!pointer || !this.canvas) {
+      return;
+    }
+
+    const { pointerType } = pointer as PointerEvent;
+    if (pointerType && pointerType !== "mouse") {
+      return;
+    }
+
+    // jsdom has no PointerEvent; a MouseEvent of type "pointermove" walks
+    // the identical dispatch path
+    const EventConstructor =
+      typeof PointerEvent !== "undefined" ? PointerEvent : MouseEvent;
+
+    // with the modifiers held now, which the move would otherwise release
+    const modifiers = this.app.modifiers.get();
+    this.canvas.dispatchEvent(
+      new EventConstructor("pointermove", {
+        bubbles: true,
+        cancelable: true,
+        clientX: pointer.clientX,
+        clientY: pointer.clientY,
+        // (what's hit of the selection's handles depends on it)
+        pointerType: "mouse",
+        altKey: modifiers.alt,
+        shiftKey: modifiers.shift,
+        [KEYS.CTRL_OR_CMD]: modifiers.ctrlOrCmd,
+      }),
+    );
   };
 
   /** clears the inline cursor so the environment default (CSS) applies */
   private clear = () => {
-    if (this.canvas) {
-      this.canvas.style.cursor = "";
-    }
+    this.set("");
   };
 
   private applyEraser = () => {
@@ -115,7 +249,7 @@ export class AppCursor {
 
     if (!this.eraserCanvasCache || this.eraserCanvasCache.theme !== theme) {
       const isDarkTheme = theme === THEME.DARK;
-      this.eraserCanvasCache = document.createElement("canvas");
+      this.eraserCanvasCache = this.app.ownerDocument.createElement("canvas");
       this.eraserCanvasCache.theme = theme;
       this.eraserCanvasCache.height = cursorImageSizePx;
       this.eraserCanvasCache.width = cursorImageSizePx;

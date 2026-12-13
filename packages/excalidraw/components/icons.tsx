@@ -623,12 +623,18 @@ export const palette = createIcon(
   "M204.3 5C104.9 24.4 24.8 104.3 5.2 203.4c-37 187 131.7 326.4 258.8 306.7 41.2-6.4 61.4-54.6 42.5-91.7-23.1-45.4 9.9-98.4 60.9-98.4h79.7c35.8 0 64.8-29.6 64.9-65.3C511.5 97.1 368.1-26.9 204.3 5zM96 320c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32zm32-128c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32zm128-64c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32zm128 64c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32z",
 );
 
+export const bucketFillIconSvgPaths = [
+  "M5 16l1.465 1.638a2 2 0 1 1 -3.015 .099l1.55 -1.737z",
+  "M13.737 9.737c2.299 -2.3 3.23 -5.095 2.081 -6.245c-1.15 -1.15 -3.945 -.217 -6.244 2.082c-2.3 2.299 -3.231 5.095 -2.082 6.244c1.15 1.15 3.946 .218 6.245 -2.081z",
+  "M7.492 11.818c.362 .362 .768 .676 1.208 .934l6.895 4.047c1.078 .557 2.255 -.075 3.692 -1.512c1.437 -1.437 2.07 -2.614 1.512 -3.692c-.372 -.718 -1.72 -3.017 -4.047 -6.895a6.015 6.015 0 0 0 -.934 -1.208",
+] as const;
+
 export const bucketFillIcon = createIcon(
   <g strokeWidth={1.25}>
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-    <path d="M5 16l1.465 1.638a2 2 0 1 1 -3.015 .099l1.55 -1.737z" />
-    <path d="M13.737 9.737c2.299 -2.3 3.23 -5.095 2.081 -6.245c-1.15 -1.15 -3.945 -.217 -6.244 2.082c-2.3 2.299 -3.231 5.095 -2.082 6.244c1.15 1.15 3.946 .218 6.245 -2.081z" />
-    <path d="M7.492 11.818c.362 .362 .768 .676 1.208 .934l6.895 4.047c1.078 .557 2.255 -.075 3.692 -1.512c1.437 -1.437 2.07 -2.614 1.512 -3.692c-.372 -.718 -1.72 -3.017 -4.047 -6.895a6.015 6.015 0 0 0 -.934 -1.208" />
+    {bucketFillIconSvgPaths.map((path) => (
+      <path key={path} d={path} />
+    ))}
   </g>,
   tablerIconProps,
 );
@@ -1854,6 +1860,25 @@ export const angleIcon = createIcon(
   tablerIconProps,
 );
 
+// a wedge of a circle: how much of an ellipse is drawn
+export const arcSweepIcon = createIcon(
+  <g>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M12 12v-8a8 8 0 1 1 -8 8z" />
+  </g>,
+  tablerIconProps,
+);
+
+// a circle with a hand on it: where an ellipse's arc starts
+export const arcStartIcon = createIcon(
+  <g>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0" />
+    <path d="M12 12v-8" />
+  </g>,
+  tablerIconProps,
+);
+
 export const publishIcon = createIcon(
   <path
     d="M537.6 226.6c4.1-10.7 6.4-22.4 6.4-34.6 0-53-43-96-96-96-19.7 0-38.1 6-53.3 16.2C367 64.2 315.3 32 256 32c-88.4 0-160 71.6-160 160 0 2.7.1 5.4.2 8.1C40.2 219.8 0 273.2 0 336c0 79.5 64.5 144 144 144h368c70.7 0 128-57.3 128-128 0-61.9-44-113.6-102.4-125.4zM393.4 288H328v112c0 8.8-7.2 16-16 16h-48c-8.8 0-16-7.2-16-16V288h-65.4c-14.3 0-21.4-17.2-11.3-27.3l105.4-105.4c6.2-6.2 16.4-6.2 22.6 0l105.4 105.4c10.1 10.1 2.9 27.3-11.3 27.3z"
@@ -1955,11 +1980,17 @@ export const alertTriangleIcon = createIcon(
   tablerIconProps,
 );
 
+export const eyeDropperIconSvgPaths = [
+  "M4 16l11.7 -11.7a1 1 0 0 1 1.4 0l2.6 2.6a1 1 0 0 1 0 1.4l-11.7 11.7h-4v-4z",
+  "M11 7l6 6",
+] as const;
+
 export const eyeDropperIcon = createIcon(
   <g strokeWidth={1.25}>
     <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-    <path d="M11 7l6 6"></path>
-    <path d="M4 16l11.7 -11.7a1 1 0 0 1 1.4 0l2.6 2.6a1 1 0 0 1 0 1.4l-11.7 11.7h-4v-4z"></path>
+    {eyeDropperIconSvgPaths.map((path) => (
+      <path key={path} d={path} />
+    ))}
   </g>,
   tablerIconProps,
 );
@@ -1971,6 +2002,17 @@ export const frameToolIcon = createIcon(
     <path d="M4 17l16 0"></path>
     <path d="M7 4l0 16"></path>
     <path d="M17 4l0 16"></path>
+  </g>,
+  tablerIconProps,
+);
+
+export const stickyNoteToolIcon = createIcon(
+  <g strokeWidth={1.5}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+    <path d="M6 4h12a2 2 0 0 1 2 2v9l-5 5h-9a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z"></path>
+    <path d="M14 20v-4a2 2 0 0 1 2 -2h4"></path>
+    <path d="M8 9h8"></path>
+    <path d="M8 13h5"></path>
   </g>,
   tablerIconProps,
 );
@@ -2311,6 +2353,16 @@ export const magnetIcon = createIcon(
   tablerIconProps,
 );
 
+export const minimapIcon = createIcon(
+  <g strokeWidth={1.25}>
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" />
+    <path d="M9 4v13" />
+    <path d="M15 7v13" />
+  </g>,
+  tablerIconProps,
+);
+
 export const coffeeIcon = createIcon(
   <g strokeWidth={1.25}>
     <path stroke="none" d="M0 0h24v24H0z" fill="none" />
@@ -2534,6 +2586,15 @@ export const presentationIcon = createIcon(
 // empty placeholder icon (used for alignment in menus)
 export const emptyIcon = <div style={{ width: "1rem", height: "1rem" }} />;
 
+//tabler-icons: chevron-down
+export const chevronDownIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <polyline points="6 9 12 15 18 9" />
+  </g>,
+  tablerIconProps,
+);
+
 //tabler-icons: chevron-right
 export const chevronRight = createIcon(
   <g strokeWidth="1.5">
@@ -2556,6 +2617,111 @@ export const settingsIcon = createIcon(
     <path d="M17 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
     <path d="M4 18l11 0" />
     <path d="M19 18l1 0" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: drag-drop
+export const DragDropIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <path d="M19 11v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2" />
+    <path d="M13 13l9 3l-4 2l-2 4l-3 -9" />
+    <path d="M3 3l0 .01" />
+    <path d="M7 3l0 .01" />
+    <path d="M11 3l0 .01" />
+    <path d="M15 3l0 .01" />
+    <path d="M3 7l0 .01" />
+    <path d="M3 11l0 .01" />
+    <path d="M3 15l0 .01" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: clipboard
+export const pasteIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" />
+    <path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: stack-2
+export const arrangeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M12 4l-8 4l8 4l8 -4l-8 -4" />
+    <path d="M4 12l8 4l8 -4" />
+    <path d="M4 16l8 4l8 -4" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: arrow-bar-to-right
+export const arrowBindingIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M14 12l-10 0" />
+    <path d="M14 12l-4 4" />
+    <path d="M14 12l-4 -4" />
+    <path d="M20 4l0 16" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: git-commit
+export const midpointSnappingIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+    <path d="M12 3l0 6" />
+    <path d="M12 15l0 6" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: square-letter-t
+export const textInContainerIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14" />
+    <path d="M10 8h4" />
+    <path d="M12 8v8" />
+  </g>,
+  tablerIconProps,
+);
+
+// textInContainerIcon with the text moved out of the container
+export const unbindTextIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 0 -2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2" />
+    <path d="M15 15h6" />
+    <path d="M18 15v6" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: text-resize
+export const textAutoResizeIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    <path d="M5 7v10" />
+    <path d="M7 5h10" />
+    <path d="M7 19h10" />
+    <path d="M19 7v10" />
+    <path d="M10 10h4" />
+    <path d="M12 14v-4" />
+  </g>,
+  tablerIconProps,
+);
+
+// tabler-icons: copy-plus
+export const duplicateSelectionIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" />
+    <path d="M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
+    <path d="M11 14h6" />
+    <path d="M14 11v6" />
   </g>,
   tablerIconProps,
 );

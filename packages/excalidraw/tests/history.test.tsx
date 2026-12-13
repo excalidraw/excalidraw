@@ -23,16 +23,17 @@ import {
   randomId,
 } from "@excalidraw/common";
 
-import "@excalidraw/utils/test-utils";
+import { StoreDelta } from "@excalidraw/history";
 
-import { ElementsDelta, AppStateDelta } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
-import { CaptureUpdateAction, StoreDelta } from "@excalidraw/element";
+import { ElementsDelta, AppStateDelta } from "@excalidraw/history";
 
 import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ExcalidrawElbowArrowElement,
+  ExcalidrawElement,
   ExcalidrawFrameElement,
   ExcalidrawGenericElement,
   ExcalidrawLinearElement,
@@ -65,9 +66,10 @@ import {
 } from "./fixtures/constants";
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
+import { getTextEditor } from "./queries/dom";
 import { INITIALIZED_IMAGE_PROPS } from "./helpers/constants";
+import { mockMultipleHTMLImageElements } from "./helpers/mocks";
 import {
-  GlobalTestState,
   act,
   assertSelectedElements,
   render,
@@ -76,7 +78,7 @@ import {
   checkpointHistory,
   unmountComponent,
 } from "./test-utils";
-import { setupImageTest as _setupImageTest } from "./image.test";
+import { GlobalTestState } from "./test-utils";
 
 import type { AppState } from "../types";
 
@@ -144,6 +146,106 @@ describe("history", () => {
   });
 
   describe("singleplayer undo/redo", () => {
+    it("keeps a font repair deferred during a drag out of the drag's undo entry", async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+      // created before its family is in - bakes in the fallback metrics
+      const text = API.createElement({
+        type: "text",
+        text: "drag me",
+        x: 10,
+        y: 10,
+        fontFamily: "test.historyrepair:Font",
+      });
+      API.updateScene({
+        elements: [text],
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+      API.setSelectedElements([text]);
+
+      const originalLineHeight = text.lineHeight;
+      expect(originalLineHeight).not.toBe(2);
+
+      // drag the element...
+      mouse.downAt(text.x + text.width / 2, text.y + text.height / 2);
+      mouse.moveTo(text.x + text.width / 2 + 30, text.y + text.height / 2);
+
+      // ...and let its font settle mid-drag - the repair of text measured
+      // before that (see `AppFonts.repairTextOnFontLoad`) must defer, as
+      // mutating mid-gesture would corrupt the gesture's undo entry
+      // (`CaptureUpdateAction.NEVER` outranks the gesture's `EVENTUALLY`)
+      act(() => {
+        h.app.fonts.instance.runSceneRepair(() => {
+          h.app.scene.mutateElement(
+            h.app.scene.getElement(text.id) as ExcalidrawTextElement,
+            { lineHeight: 2 as ExcalidrawTextElement["lineHeight"] },
+          );
+        });
+      });
+      expect((h.elements[0] as ExcalidrawTextElement).lineHeight).toBe(
+        originalLineHeight,
+      );
+
+      mouse.up();
+
+      // the gesture got captured, then the repair ran in its own
+      // non-capturable pass
+      await waitFor(() =>
+        expect((h.elements[0] as ExcalidrawTextElement).lineHeight).toBe(2),
+      );
+      expect(h.elements[0].x).not.toBe(10);
+
+      // creation baseline + the drag
+      expect(API.getUndoStack().length).toBe(2);
+      Keyboard.undo();
+
+      // undo reverts the drag - and only the drag; the repair is not part
+      // of its entry
+      expect(h.elements[0].x).toBe(10);
+      expect((h.elements[0] as ExcalidrawTextElement).lineHeight).toBe(2);
+    });
+
+    it("keeps a font repair deferred during a text edit out of the edit's undo entry", async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+      UI.clickTool("text");
+      mouse.clickAt(100, 100);
+      const editor = await getTextEditor();
+      fireEvent.input(editor, { target: { value: "hello" } });
+
+      const text = h.elements[0] as ExcalidrawTextElement;
+      expect(text.text).toBe("hello");
+
+      // its font settles while typing - the repair must defer, as typing
+      // isn't captured until submitted: a `CaptureUpdateAction.NEVER` commit
+      // would take what's been typed into the snapshot, out of undo's reach
+      act(() => {
+        h.app.fonts.instance.runSceneRepair(() => {
+          h.app.scene.mutateElement(
+            h.app.scene.getElement(text.id) as ExcalidrawTextElement,
+            { lineHeight: 2 as ExcalidrawTextElement["lineHeight"] },
+          );
+        });
+      });
+      // (and something commits meanwhile, i.e. the font load's rerender)
+      act(() => {
+        h.app.scene.triggerUpdate();
+      });
+      expect((h.elements[0] as ExcalidrawTextElement).lineHeight).not.toBe(2);
+
+      Keyboard.exitTextEditor(editor);
+
+      // the edit got captured, then the repair ran in its own
+      // non-capturable pass
+      await waitFor(() =>
+        expect((h.elements[0] as ExcalidrawTextElement).lineHeight).toBe(2),
+      );
+      expect(API.getUndoStack().length).toBe(1);
+
+      Keyboard.undo();
+      expect(h.elements[0].isDeleted).toBe(true);
+    });
+
     it("should not collapse when applying corrupted history entry", async () => {
       await render(<Excalidraw handleKeyboardGlobally={true} />);
       const rect = API.createElement({ type: "rectangle" });
@@ -670,8 +772,22 @@ describe("history", () => {
       ]);
     });
 
-    const setupImageTest = () =>
-      _setupImageTest([DEER_IMAGE_DIMENSIONS, SMILEY_IMAGE_DIMENSIONS]);
+    // not imported from ./image.test: importing a test file registers its
+    // tests in this file as well
+    const setupImageTest = async () => {
+      await render(
+        <Excalidraw autoFocus={true} handleKeyboardGlobally={true} />,
+      );
+
+      h.state.height = 1000;
+
+      mockMultipleHTMLImageElements(
+        [DEER_IMAGE_DIMENSIONS, SMILEY_IMAGE_DIMENSIONS].map((size) => [
+          size.width,
+          size.height,
+        ]),
+      );
+    };
 
     const assertImageTest = async () => {
       await waitFor(() => {
@@ -1522,6 +1638,54 @@ describe("history", () => {
         expect.objectContaining({ id: rect1.id }),
         expect.objectContaining({ id: rect3.id }),
       ]);
+    });
+
+    it("should restore elements' order when a deleted element holds a restored index", async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+      const rectangle = (id: string, index: string) =>
+        API.createElement({
+          type: "rectangle",
+          id,
+          index: index as FractionalIndex,
+        });
+      const reindexed = (element: ExcalidrawElement, index: string) =>
+        newElementWith(element, { index: index as FractionalIndex });
+
+      const z = rectangle("z", "a1V");
+      const y = rectangle("y", "a2");
+      const a = rectangle("a", "a1G");
+      // takes the index `z` leaves, to keep once undone (deleted)
+      const b = rectangle("b", "a1V");
+      const c = rectangle("c", "a4");
+      const yBack = reindexed(y, "a0V");
+      const zForward = reindexed(z, "a2");
+
+      API.updateScene({
+        elements: [z, y],
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      for (const elements of [
+        [yBack, z],
+        [yBack, a, b, zForward, c],
+        [yBack, reindexed(b, "a0Z"), a, reindexed(c, "a1l"), zForward],
+      ]) {
+        API.updateScene({
+          elements,
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        });
+      }
+      expect(API.getUndoStack().length).toBe(3);
+
+      Keyboard.undo();
+      Keyboard.undo();
+      Keyboard.undo();
+
+      expect(
+        h.elements
+          .filter((element) => !element.isDeleted)
+          .map((element) => element.id),
+      ).toEqual(["z", "y"]);
     });
 
     describe("should support bidirectional bindings", async () => {
@@ -5101,8 +5265,6 @@ describe("history", () => {
           );
         });
       });
-
-      it("should unbind remotely deleted bindable elements from arrow when the arrow is added through the history", async () => {});
 
       it("should update bound element points when rectangle was remotely moved and arrow is added back through the history", async () => {
         // bind arrow to rect1 and rect2

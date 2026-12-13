@@ -23,6 +23,8 @@ import {
 } from "@excalidraw/element";
 import { KEYS, arrayToMap, getLineHeight } from "@excalidraw/common";
 
+import { act, fireEvent, screen } from "@testing-library/react";
+
 import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import type { TransformHandleType } from "@excalidraw/element";
@@ -40,9 +42,11 @@ import type {
   ElementsMap,
 } from "@excalidraw/element/types";
 
+import "../matchers";
+
 import { createTestHook } from "../../components/App";
 import { getTextEditor, TEXT_EDITOR_SELECTOR } from "../queries/dom";
-import { act, fireEvent, GlobalTestState, screen } from "../test-utils";
+import { GlobalTestState } from "../testState";
 
 import { API } from "./api";
 
@@ -451,6 +455,14 @@ export class UI {
     fireEvent.click(GlobalTestState.renderResult.getByToolName(toolName));
   };
 
+  /** clicks a tool that lives in the extra-tools dropdown, opening it first */
+  static clickExtraTool = (toolName: ToolType) => {
+    fireEvent.click(
+      document.querySelector(".App-toolbar__extra-tools-trigger")!,
+    );
+    UI.clickTool(toolName);
+  };
+
   static clickLabeledElement = (label: string) => {
     const element = document.querySelector(`[aria-label='${label}']`);
     if (!element) {
@@ -634,7 +646,7 @@ export class UI {
       naturalHeight,
       clientX + mouseMove[0],
       clientY + mouseMove[1],
-      keepAspectRatio ? element.width / element.height : undefined,
+      { shouldMaintainAspectRatio: keepAspectRatio },
     );
 
     API.updateElement(element, mutations);

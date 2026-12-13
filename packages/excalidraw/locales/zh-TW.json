@@ -1,5 +1,8 @@
 {
   "labels": {
+    "signUp": "註冊",
+    "signIn": "",
+    "upgrade": "",
     "paste": "貼上",
     "pasteAsPlaintext": "以純文字貼上",
     "pasteCharts": "貼上圖表",
@@ -25,6 +28,7 @@
     "copyStyles": "複製樣式",
     "pasteStyles": "貼上樣式",
     "stroke": "筆畫",
+    "textColor": "",
     "changeStroke": "變更筆畫顏色",
     "background": "背景",
     "changeBackground": "變更背景顏色",
@@ -35,6 +39,9 @@
     "strokeStyle_dashed": "虛線",
     "strokeStyle_dotted": "點線",
     "sloppiness": "線條風格",
+    "pressure": "壓力",
+    "pressure_constant": "常數",
+    "pressure_variable": "變數",
     "opacity": "透明度",
     "textAlign": "文字對齊",
     "edges": "邊緣",
@@ -53,14 +60,14 @@
     "arrowhead_crowfoot_many": "雞爪符號（多）",
     "arrowhead_crowfoot_one": "雞爪符號（一）",
     "arrowhead_crowfoot_one_or_many": "雞爪符號（一或多）",
-    "arrowhead_cardinality_one": "",
-    "arrowhead_cardinality_many": "",
-    "arrowhead_cardinality_one_or_many": "",
-    "arrowhead_cardinality_exactly_one": "",
-    "arrowhead_cardinality_zero_or_one": "",
-    "arrowhead_cardinality_zero_or_many": "",
+    "arrowhead_cardinality_one": "基數（一）",
+    "arrowhead_cardinality_many": "基數（多個）",
+    "arrowhead_cardinality_one_or_many": "基數（一個或多個）",
+    "arrowhead_cardinality_exactly_one": "基數（恰好為 1）",
+    "arrowhead_cardinality_zero_or_one": "基數（零或一）",
+    "arrowhead_cardinality_zero_or_many": "基數（零或多）",
     "more_options": "更多選項",
-    "cardinality": "",
+    "cardinality": "基數",
     "arrowtypes": "箭頭類型",
     "arrowtype_sharp": "尖銳箭頭",
     "arrowtype_round": "彎角箭頭",
@@ -106,7 +113,10 @@
     "group": "建立群組",
     "ungroup": "取消群組",
     "collaborators": "協作者",
+    "you": "你",
     "toggleGrid": "切換網格",
+    "minimap": "",
+    "zoom": "",
     "addToLibrary": "加入資料庫",
     "removeFromLibrary": "從資料庫中移除",
     "libraryLoadingMessage": "資料庫讀取中…",
@@ -176,17 +186,27 @@
     "zoomToFit": "縮放至顯示所有元素",
     "installPWA": "於本機安裝 Excalidraw (PWA)",
     "autoResize": "啟用文字自動縮放",
+    "toggleAutoResize": "",
     "imageCropping": "圖片剪裁",
     "unCroppedDimension": "未剪裁尺寸",
     "copyElementLink": "複製此物件的連結",
     "linkToElement": "連結至物件",
     "wrapSelectionInFrame": "將選取內容放入框架",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "Tab",
     "shapeSwitch": "切換形狀",
     "preferences": "偏好設定",
     "preferences_toolLock": "鎖定工具",
+    "boxSelectionMode": "選取方式",
+    "boxSelectionContain": "完全包覆",
+    "boxSelectionOverlap": "部分重疊",
     "arrowBinding": "箭頭連結",
-    "midpointSnapping": "貼齊中點"
+    "midpointSnapping": "貼齊中點",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "連結至物件",
@@ -230,12 +250,14 @@
     "zoomIn": "放大",
     "zoomOut": "縮小",
     "resetZoom": "重設縮放",
+    "zoomToFit": "",
     "menu": "選單",
     "done": "完成",
     "edit": "編輯",
     "undo": "復原",
     "redo": "重做",
     "resetLibrary": "重設資料庫",
+    "reset": "",
     "createNewRoom": "建立新協作會議室",
     "fullScreen": "全螢幕",
     "darkMode": "深色模式",
@@ -323,12 +345,19 @@
     "eraser": "橡皮擦",
     "frame": "框架工具",
     "magicframe": "線框稿轉為程式碼",
+    "stickynote": "",
     "embeddable": "嵌入網站",
     "laser": "雷射筆",
+    "autoshape": "畫出形狀",
+    "bucketfill": "油漆桶填充工具",
     "hand": "手形（平移工具）",
     "extraTools": "更多工具",
     "mermaidToExcalidraw": "Mermaid 至 Excalidraw",
     "convertElementType": "切換形狀類型"
+  },
+  "bucketfill": {
+    "noRegion": "找不到可填滿的封閉區域。",
+    "tooComplex": "區域太複雜，無法填充。"
   },
   "element": {
     "rectangle": "矩形",
@@ -342,6 +371,7 @@
     "group": "群組",
     "frame": "框架",
     "magicframe": "線框稿轉為程式碼",
+    "stickynote": "",
     "embeddable": "嵌入網站",
     "selection": "已選項目",
     "iframe": "IFrame框架"
@@ -360,13 +390,18 @@
     "freeDraw": "點擊並拖曳來繪圖，放開即結束",
     "text": "提示：亦可使用選取工具在任何地方雙擊來加入文字",
     "embeddable": "點擊並拖移以建立嵌入網站",
+    "stickynote": "",
+    "autoshape": "畫出矩形、圓形、菱形、直線和箭頭",
     "text_selected": "按兩下滑鼠或按 {{shortcut}} 以編輯文字",
     "text_editing": "{{shortcut_1}} 或 {{shortcut_2}} 以結束編輯",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "點選最後一個點，或按下 {{shortcut_1}} 或 {{shortcut_2}} 以完成",
     "lockAngle": "你可以按住 {{shortcut}} 以鎖定角度",
     "resize": "縮放時按住 {{shortcut_1}} 可保持等比例，\n按住 {{shortcut_2}} 則可從中心縮放",
     "resizeImage": "按住 {{shortcut_1}} 可自由縮放，\n按住 {{shortcut_2}} 則可從中心縮放",
+    "resizeStickyNote": "",
     "rotate": "你可以在旋轉時按住 {{shortcut}} 以鎖定角度",
+    "toggleArrowhead": "按兩下切換箭頭",
     "lineEditor_info": "按住 {{shortcut_1}} 並按兩下或按下 {{shortcut_2}} 以編輯點",
     "lineEditor_line_info": "按兩下或按 {{shortcut}} 以編輯點",
     "lineEditor_pointSelected": "按下 {{shortcut_1}} 移除點，\n{{shortcut_2}} 重製，或拖曳以移動",
@@ -375,6 +410,7 @@
     "bindTextToElement": "按下 {{shortcut}} 新增文字",
     "createFlowchart": "按下 {{shortcut}} 建立流程圖",
     "deepBoxSelect": "按住 {{shortcut}} 以進行深度選取，並防止拖曳",
+    "cycleSelection": "",
     "eraserRevert": "按住 {{shortcut}} 以還原標記為刪除的元素",
     "firefox_clipboard_write": "此功能有機會透過將 \"dom.events.asyncClipboard.clipboardItem\" 設定為 \"true\" 來開啟。\n若要變更 Firefox 瀏覽器的此設定值，請至 \"about:config\" 頁面。",
     "disableSnapping": "按住 {{shortcut}} 以停用貼齊（自動對齊）",
@@ -595,7 +631,11 @@
     "colors": "顏色",
     "shades": "漸變色",
     "hexCode": "Hex 碼",
-    "noShades": "沒有此顏色的漸變色"
+    "noShades": "沒有此顏色的漸變色",
+    "invalidColor": "無效顏色",
+    "invalidHexLength": "十六進位代碼必須為 3、4、6 或 8 個字元。",
+    "topPicksTip": "提示：將任意顏色拖曳到你的收藏夾上即可固定。",
+    "resetTopPicks": "重設為預設首選"
   },
   "overwriteConfirm": {
     "action": {
@@ -628,6 +668,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "mermaid": {
     "title": "Mermaid 至 Excalidraw",
     "button": "插入",
@@ -635,8 +684,11 @@
     "syntax": "Mermaid 語法",
     "preview": "預覽",
     "label": "Mermaid",
-    "inputPlaceholder": "在這裡編寫 Mermaid 定義...",
-    "autoFixAvailable": "自動修正可用"
+    "inputPlaceholder": "",
+    "autoFixAvailable": "自動修正可用",
+    "loadError": "",
+    "loadErrorReload": "",
+    "reload": ""
   },
   "ttd": {
     "error": "錯誤！"
@@ -661,7 +713,7 @@
     "placeholder": {
       "title": "讓我們開始設計你的圖表",
       "description": "描述你想要建立的圖表，我們將為你生成。",
-      "hint": ""
+      "hint": "到目前我們了解流程圖、序列圖、類別圖、狀態圖和實體關係圖。"
     },
     "preview": "預覽",
     "insert": "插入",
@@ -693,7 +745,9 @@
     },
     "sceneFonts": "在此場景中",
     "availableFonts": "可用字型",
-    "empty": "找不到字型"
+    "empty": "找不到字型",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "找不到使用者",
@@ -731,5 +785,16 @@
     "spacebar": "空白鍵",
     "delete": "Delete",
     "mmb": "滾輪"
+  },
+  "promoBanner": {
+    "presentations": "簡報",
+    "mcp": "用 AI 繪圖",
+    "comments": "留言討論",
+    "teams": "團隊協作",
+    "voiceChat": "語音通話",
+    "withExcalidrawPlus": "使用 Excalidraw+",
+    "excalidrawPlusMcp": "Excalidraw+ MCP",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "為人類與 AI 打造"
   }
 }

@@ -28,6 +28,7 @@ const elementBase: Omit<ExcalidrawElement, "type"> = {
   isDeleted: false,
   boundElements: null,
   updated: 1,
+  created: null,
   link: null,
   locked: false,
 };
@@ -43,6 +44,7 @@ export const embeddableFixture: ExcalidrawElement = {
 export const ellipseFixture: ExcalidrawElement = {
   ...elementBase,
   type: "ellipse",
+  arc: null,
 };
 export const diamondFixture: ExcalidrawElement = {
   ...elementBase,
@@ -58,6 +60,7 @@ export const textFixture: ExcalidrawElement = {
   ...elementBase,
   type: "text",
   fontSize: 20,
+  baseFontSize: null,
   fontFamily: DEFAULT_FONT_FAMILY,
   strokeColor: "#1e1e1e",
   text: "original text",

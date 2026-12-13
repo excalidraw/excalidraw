@@ -1,18 +1,6 @@
 import React, { useEffect, useRef } from "react";
 
-import {
-  isShallowEqual,
-  sceneCoordsToViewportCoords,
-  type EditorInterface,
-} from "@excalidraw/common";
-
-import type {
-  InteractiveCanvasRenderConfig,
-  InteractiveSceneRenderAnimationState,
-  InteractiveSceneRenderConfig,
-  RenderableElementsMap,
-  RenderInteractiveSceneCallback,
-} from "@excalidraw/excalidraw/scene/types";
+import { isShallowEqual, type EditorInterface } from "@excalidraw/common";
 
 import type {
   NonDeletedExcalidrawElement,
@@ -20,9 +8,18 @@ import type {
 } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
+import { getSelectionColor } from "../../renderer/helpers";
 import { renderInteractiveScene } from "../../renderer/interactiveScene";
 
 import { AnimationController } from "../../renderer/animation";
+
+import type {
+  InteractiveCanvasRenderConfig,
+  InteractiveSceneRenderAnimationState,
+  InteractiveSceneRenderConfig,
+  RenderableElementsMap,
+  RenderInteractiveSceneCallback,
+} from "../../scene/types";
 
 import type {
   AppClassProperties,
@@ -82,11 +79,66 @@ type InteractiveCanvasProps = {
   >;
 };
 
-export const INTERACTIVE_SCENE_ANIMATION_KEY = "animateInteractiveScene";
+const startRenderLoop = (
+  animationKey: symbol,
+  rendererParams: React.RefObject<InteractiveSceneRenderConfig | null>,
+  ownerWindow: AppClassProperties["ownerWindow"],
+) => {
+  if (!rendererParams.current || AnimationController.running(animationKey)) {
+    return;
+  }
+  AnimationController.start<InteractiveSceneRenderAnimationState>(
+    animationKey,
+    ({ deltaTime, state }) => {
+      const nextAnimationState = renderInteractiveScene({
+        ...rendererParams.current!,
+        deltaTime,
+        animationState: state,
+      }).animationState;
+
+      if (nextAnimationState) {
+        for (const key in nextAnimationState) {
+          if (
+            nextAnimationState[
+              key as keyof InteractiveSceneRenderAnimationState
+            ] !== undefined
+          ) {
+            return nextAnimationState;
+          }
+        }
+      }
+
+      return undefined;
+    },
+    ownerWindow,
+  );
+};
 
 const InteractiveCanvas = (props: InteractiveCanvasProps) => {
   const isComponentMounted = useRef(false);
   const rendererParams = useRef(null as InteractiveSceneRenderConfig | null);
+  // Unique per mounted instance so concurrent editors don't share the
+  // interactive scene animation slot.
+  const animationKeyRef = useRef<symbol | null>(null);
+  if (animationKeyRef.current === null) {
+    animationKeyRef.current = Symbol("interactiveSceneAnimation");
+  }
+  const animationKey = animationKeyRef.current;
+
+  useEffect(() => {
+    return () => {
+      AnimationController.cancel(animationKey);
+    };
+  }, [animationKey]);
+
+  // remote cursors move without re-rendering React, so (re)start the render
+  // loop whenever a collaborator's pointer moves
+  const { app } = props;
+  useEffect(() => {
+    return app.remoteCursors.subscribe(() => {
+      startRenderLoop(animationKey, rendererParams, app.ownerWindow);
+    });
+  }, [app, animationKey]);
 
   useEffect(() => {
     if (!isComponentMounted.current) {
@@ -94,15 +146,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       return;
     }
 
-    const remotePointerButton: InteractiveCanvasRenderConfig["remotePointerButton"] =
-      new Map();
-    const remotePointerViewportCoords: InteractiveCanvasRenderConfig["remotePointerViewportCoords"] =
-      new Map();
     const remoteSelectedElementIds: InteractiveCanvasRenderConfig["remoteSelectedElementIds"] =
-      new Map();
-    const remotePointerUsernames: InteractiveCanvasRenderConfig["remotePointerUsernames"] =
-      new Map();
-    const remotePointerUserStates: InteractiveCanvasRenderConfig["remotePointerUserStates"] =
       new Map();
 
     props.appState.collaborators.forEach((user, socketId) => {
@@ -114,34 +158,9 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
           remoteSelectedElementIds.get(id)!.push(socketId);
         }
       }
-      if (!user.pointer || user.pointer.renderCursor === false) {
-        return;
-      }
-      if (user.username) {
-        remotePointerUsernames.set(socketId, user.username);
-      }
-      if (user.userState) {
-        remotePointerUserStates.set(socketId, user.userState);
-      }
-      remotePointerViewportCoords.set(
-        socketId,
-        sceneCoordsToViewportCoords(
-          {
-            sceneX: user.pointer.x,
-            sceneY: user.pointer.y,
-          },
-          props.appState,
-        ),
-      );
-      remotePointerButton.set(socketId, user.button);
     });
 
-    const selectionColor =
-      (props.containerRef?.current &&
-        getComputedStyle(props.containerRef.current).getPropertyValue(
-          "--color-selection",
-        )) ||
-      "#6965db";
+    const selectionColor = getSelectionColor(props.containerRef?.current);
 
     rendererParams.current = {
       app: props.app,
@@ -150,14 +169,10 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       visibleElements: props.visibleElements,
       selectedElements: props.selectedElements,
       allElementsMap: props.allElementsMap,
-      scale: window.devicePixelRatio,
+      scale: props.scale,
       appState: props.appState,
       renderConfig: {
-        remotePointerViewportCoords,
-        remotePointerButton,
         remoteSelectedElementIds,
-        remotePointerUsernames,
-        remotePointerUserStates,
         selectionColor,
         renderScrollbars: props.renderScrollbars,
         // NOTE not memoized on so we don't rerender on cursor move
@@ -171,32 +186,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       deltaTime: 0,
     };
 
-    if (!AnimationController.running(INTERACTIVE_SCENE_ANIMATION_KEY)) {
-      AnimationController.start<InteractiveSceneRenderAnimationState>(
-        INTERACTIVE_SCENE_ANIMATION_KEY,
-        ({ deltaTime, state }) => {
-          const nextAnimationState = renderInteractiveScene({
-            ...rendererParams.current!,
-            deltaTime,
-            animationState: state,
-          }).animationState;
-
-          if (nextAnimationState) {
-            for (const key in nextAnimationState) {
-              if (
-                nextAnimationState[
-                  key as keyof InteractiveSceneRenderAnimationState
-                ] !== undefined
-              ) {
-                return nextAnimationState;
-              }
-            }
-          }
-
-          return undefined;
-        },
-      );
-    }
+    startRenderLoop(animationKey, rendererParams, props.app.ownerWindow);
   });
 
   return (
@@ -258,6 +248,7 @@ const getRelevantAppStateProps = (
   isMidpointSnappingEnabled: appState.isMidpointSnappingEnabled,
   gridModeEnabled: appState.gridModeEnabled,
   suggestedBinding: appState.suggestedBinding,
+  textToolHover: appState.textToolHover,
   isRotating: appState.isRotating,
   elementsToHighlight: appState.elementsToHighlight,
   collaborators: appState.collaborators, // Necessary for collab. sessions

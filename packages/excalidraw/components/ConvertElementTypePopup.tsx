@@ -41,7 +41,6 @@ import {
   reduceToCommonValue,
   ROUNDNESS,
   sceneCoordsToViewportCoords,
-  updateActiveTool,
 } from "@excalidraw/common";
 
 import { measureText } from "@excalidraw/element";
@@ -56,7 +55,11 @@ import {
 
 import { ShapeCache } from "@excalidraw/element";
 
-import { updateBindings } from "@excalidraw/element";
+import {
+  isBindableElement,
+  reanchorBindingsToOutline,
+  updateBindings,
+} from "@excalidraw/element";
 
 import type {
   ConvertibleGenericTypes,
@@ -77,8 +80,12 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
+import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
+
 import { trackEvent } from "../analytics";
 import { atom } from "../editor-jotai";
+
+import { updateActiveTool } from "../appState";
 
 import "./ConvertElementTypePopup.scss";
 import { IconButton } from "./IconButton";
@@ -367,6 +374,7 @@ export const adjustBoundTextSize = (
   container: ExcalidrawTextContainer,
   boundText: ExcalidrawTextElementWithContainer,
   scene: Scene,
+  renderEnvironment?: RenderEnvironment,
 ) => {
   const maxWidth = getBoundTextMaxWidth(container, boundText);
   const maxHeight = getBoundTextMaxHeight(container, boundText);
@@ -375,12 +383,14 @@ export const adjustBoundTextSize = (
     boundText.text,
     getFontString(boundText),
     maxWidth,
+    renderEnvironment,
   );
 
   let metrics = measureText(
     wrappedText,
     getFontString(boundText),
     boundText.lineHeight,
+    renderEnvironment,
   );
 
   let nextFontSize = boundText.fontSize;
@@ -397,6 +407,7 @@ export const adjustBoundTextSize = (
       boundText.text,
       getFontString(_updatedTextElement),
       boundText.lineHeight,
+      renderEnvironment,
     );
   }
 
@@ -406,7 +417,7 @@ export const adjustBoundTextSize = (
     height: metrics.height,
   });
 
-  redrawTextBoundingBox(boundText, container, scene);
+  redrawTextBoundingBox(boundText, container, scene, renderEnvironment);
 };
 
 type ConversionType = "generic" | "linear" | null;
@@ -475,6 +486,13 @@ export const convertElementTypes = (
       app.scene.replaceAllElements(nextElements);
 
       for (const element of Object.values(convertedElements)) {
+        if (isBindableElement(element)) {
+          reanchorBindingsToOutline(element, app.scene, app.state.zoom);
+          updateBindings(element, app.scene, app.state, {
+            renderEnvironment: app.renderEnvironment,
+          });
+        }
+
         const boundText = getBoundTextElement(
           element,
           app.scene.getNonDeletedElementsMap(),
@@ -492,6 +510,7 @@ export const convertElementTypes = (
             element as ExcalidrawTextContainer,
             boundText,
             app.scene,
+            app.renderEnvironment,
           );
         }
       }
@@ -858,8 +877,6 @@ const convertElementType = <
           : element.roundness,
       }),
     ) as typeof element;
-
-    updateBindings(nextElement, app.scene, app.state);
 
     return nextElement;
   }

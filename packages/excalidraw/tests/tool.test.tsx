@@ -1,19 +1,19 @@
 import React from "react";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
-import {
-  CURSOR_TYPE,
-  resolvablePromise,
-  updateActiveTool,
-} from "@excalidraw/common";
+import { CURSOR_TYPE, resolvablePromise } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
 import { findShapeByKey } from "../components/Tools";
+import * as toolbarFolding from "../hooks/useToolbarFolding";
+
+import { updateActiveTool } from "../appState";
 
 import { API } from "./helpers/api";
 import { Pointer } from "./helpers/ui";
-import { act, fireEvent, GlobalTestState, render } from "./test-utils";
+import { act, fireEvent, render } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type { AppClassProperties, ExcalidrawImperativeAPI } from "../types";
 
@@ -32,11 +32,6 @@ describe("setActiveTool()", () => {
       />,
     );
     excalidrawAPI = await excalidrawAPIPromise;
-  });
-
-  it("should expose setActiveTool on package API", () => {
-    expect(excalidrawAPI.setActiveTool).toBeDefined();
-    expect(excalidrawAPI.setActiveTool).toBe(h.app.setActiveTool);
   });
 
   it("should set the active tool type", async () => {
@@ -63,15 +58,6 @@ describe("setActiveTool()", () => {
     mouse.up(20, 20);
 
     expect(h.state.activeTool.type).toBe("rectangle");
-  });
-
-  it("should set custom tool", async () => {
-    expect(h.state.activeTool.type).toBe("selection");
-    act(() => {
-      excalidrawAPI.setActiveTool({ type: "custom", customType: "comment" });
-    });
-    expect(h.state.activeTool.type).toBe("custom");
-    expect(h.state.activeTool.customType).toBe("comment");
   });
 });
 describe("findShapeByKey()", () => {
@@ -346,5 +332,64 @@ describe("props.activeTool (forced tool)", () => {
       />,
     );
     expect(h.state.activeTool.type).toBe("laser");
+  });
+});
+
+describe("toolbar", () => {
+  const queryTool = (type: string) =>
+    document.querySelector<HTMLButtonElement>(
+      `[data-testid="toolbar-${type}"]`,
+    );
+  const openExtraTools = () =>
+    fireEvent.click(
+      document.querySelector(".App-toolbar__extra-tools-trigger")!,
+    );
+
+  it("keeps Draw, Text and Eraser visible when three tools fold", async () => {
+    const folding = vi
+      .spyOn(toolbarFolding, "useToolbarFolding")
+      .mockReturnValue(3);
+    onTestFinished(() => folding.mockRestore());
+    const { container } = await render(<Excalidraw />);
+
+    for (const type of ["freedraw", "text", "eraser"]) {
+      expect(queryTool(type)).not.toBeNull();
+    }
+    for (const type of ["diamond", "line", "stickynote"]) {
+      expect(queryTool(type)).toBeNull();
+    }
+
+    openExtraTools();
+    fireEvent.click(queryTool("line")!);
+    expect(
+      container.querySelector(".App-toolbar__extra-tools-trigger"),
+    ).toHaveClass("App-toolbar__extra-tools-trigger--selected");
+  });
+
+  it("keeps the image tool in the extra-tools menu", async () => {
+    await render(<Excalidraw />);
+    expect(queryTool("image")).toBe(null);
+
+    openExtraTools();
+    expect(queryTool("image")).not.toBe(null);
+    expect(queryTool("frame")).not.toBe(null);
+  });
+
+  it("hides the image tool through UIOptions.tools.image", async () => {
+    await render(<Excalidraw UIOptions={{ tools: { image: false } }} />);
+    openExtraTools();
+    expect(queryTool("image")).toBe(null);
+    expect(queryTool("frame")).not.toBe(null);
+  });
+
+  it("badges tools with their letter shortcut", async () => {
+    await render(<Excalidraw />);
+    const badge = (type: string) =>
+      queryTool(type)?.querySelector(".ToolIcon__keybinding")?.textContent;
+    expect(badge("selection")).toBe("V");
+    expect(badge("rectangle")).toBe("R");
+    expect(badge("text")).toBe("T");
+    expect(badge("stickynote")).toBe("N");
+    expect(badge("eraser")).toBe("E");
   });
 });

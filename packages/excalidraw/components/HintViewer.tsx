@@ -6,6 +6,7 @@ import {
   isImageElement,
   isLinearElement,
   isLineElement,
+  isStickyNoteElement,
   isTextBindableContainer,
   isTextElement,
 } from "@excalidraw/element";
@@ -18,6 +19,8 @@ import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
 import { isEraserActive } from "../appState";
 import { isGridModeEnabled } from "../snapping";
+
+import { isSelectionLikeTool } from "../appState";
 
 import "./HintViewer.scss";
 
@@ -40,7 +43,8 @@ const getHints = ({
   isMobile,
   editorInterface,
   app,
-}: HintViewerProps): null | string | string[] => {
+  altHeld,
+}: HintViewerProps & { altHeld: boolean }): null | string | string[] => {
   const { activeTool, isResizing, isRotating, lastPointerDownWith } = appState;
   const multiMode = appState.multiElement !== null;
 
@@ -104,6 +108,10 @@ const getHints = ({
     return t("hints.embeddable");
   }
 
+  if (activeTool.type === "stickynote") {
+    return t("hints.stickynote");
+  }
+
   if (activeTool.type === "autoshape") {
     return t("hints.autoshape");
   }
@@ -117,6 +125,17 @@ const getHints = ({
     if (isLinearElement(targetElement) && targetElement.points.length === 2) {
       return t("hints.lockAngle", {
         shortcut: getTaggedShortcutKey("Shift"),
+      });
+    }
+    if (
+      isStickyNoteElement(targetElement) &&
+      // a note's corners are proportional by default (Shift frees them); its
+      // edges are free by default, so they get the generic hint below
+      app.activeResizeHandle?.length === 2
+    ) {
+      return t("hints.resizeStickyNote", {
+        shortcut_1: getTaggedShortcutKey("Shift"),
+        shortcut_2: getTaggedShortcutKey("Alt"),
       });
     }
     return isImageElement(targetElement)
@@ -136,17 +155,47 @@ const getHints = ({
     });
   }
 
-  if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
-    return t("hints.text_selected", {
-      shortcut: getTaggedShortcutKey("Enter"),
+  if (
+    // as the alt-click that cycles it (Shift and Ctrl/Cmd don't re-render
+    // the hint, they're read as they are when Alt does)
+    altHeld &&
+    !app.modifiers.get().shift &&
+    !app.modifiers.get().ctrlOrCmd &&
+    !isMobile &&
+    isSelectionLikeTool(activeTool.type) &&
+    !appState.editingTextElement &&
+    !appState.selectedElementsAreBeingDragged &&
+    app.selectionTool.canCycleSelection()
+  ) {
+    return t("hints.cycleSelection", {
+      shortcut: getTaggedShortcutKey("Alt"),
     });
   }
 
+  const toggleTextAutoResize = t("hints.toggleTextAutoResize", {
+    shortcut: getTaggedShortcutKey(["Alt", "W"]),
+  });
+
+  // (before the selected text: one just created is selected while edited)
   if (appState.editingTextElement) {
-    return t("hints.text_editing", {
+    const finishEditing = t("hints.text_editing", {
       shortcut_1: getTaggedShortcutKey("Escape"),
       shortcut_2: getTaggedShortcutKey(["CtrlOrCmd", "Enter"]),
     });
+    // (a label follows its container)
+    return appState.editingTextElement.containerId
+      ? finishEditing
+      : [finishEditing, toggleTextAutoResize];
+  }
+
+  if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
+    const editText = t("hints.text_selected", {
+      shortcut: getTaggedShortcutKey("Enter"),
+    });
+    // a wrapped text: its handle unwraps it too, but only on desktop
+    return selectedElements[0].autoResize
+      ? editText
+      : [editText, toggleTextAutoResize];
   }
 
   if (appState.croppingElementId) {
@@ -257,11 +306,18 @@ export const HintViewer = ({
   editorInterface,
   app,
 }: HintViewerProps) => {
+  const altHeld = app.modifiers.useHeld("alt");
+
+  if (!appState.showHints) {
+    return null;
+  }
+
   const hints = getHints({
     appState,
     isMobile,
     editorInterface,
     app,
+    altHeld,
   });
 
   if (!hints) {

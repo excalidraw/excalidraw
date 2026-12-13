@@ -5,7 +5,6 @@ export const FILE_UPLOAD_TIMEOUT = 300;
 export const LOAD_IMAGES_TIMEOUT = 500;
 export const SYNC_FULL_SCENE_INTERVAL_MS = 20000;
 export const SYNC_BROWSER_TABS_TIMEOUT = 50;
-export const CURSOR_SYNC_TIMEOUT = 33; // ~30fps
 export const DELETED_ELEMENT_TIMEOUT = 24 * 60 * 60 * 1000; // 1 day
 
 // should be aligned with MAX_ALLOWED_FILE_BYTES
@@ -14,8 +13,16 @@ export const FILE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024; // 4 MiB
 export const FILE_CACHE_MAX_AGE_SEC = 31536000;
 
 export const WS_EVENTS = {
+  JOIN_ROOM: "join-room",
   SERVER_VOLATILE: "server-volatile-broadcast",
   SERVER: "server-broadcast",
+  CLIENT: "client-broadcast",
+  // the same four in the second message format (`collabMessageFormat.ts` in
+  // the editor), on a server that relays it
+  JOIN_ROOM_V2: "join-room-v2",
+  SERVER_VOLATILE_V2: "server-volatile-broadcast-v2",
+  SERVER_V2: "server-broadcast-v2",
+  CLIENT_V2: "client-broadcast-v2",
   USER_FOLLOW_CHANGE: "user-follow",
   USER_FOLLOW_ROOM_CHANGE: "user-follow-room-change",
 } as const;
@@ -27,6 +34,10 @@ export enum WS_SUBTYPES {
   MOUSE_LOCATION = "MOUSE_LOCATION",
   IDLE_STATUS = "IDLE_STATUS",
   USER_VISIBLE_SCENE_BOUNDS = "USER_VISIBLE_SCENE_BOUNDS",
+  /** second message format only */
+  ELEMENTS_REQUEST = "ELEMENTS_REQUEST",
+  /** a user that joined is sent the scene, or has it (see `JoinAnswers`) */
+  JOIN_ANSWERED = "JOIN_ANSWERED",
 }
 
 export const FIREBASE_STORAGE_PREFIXES = {

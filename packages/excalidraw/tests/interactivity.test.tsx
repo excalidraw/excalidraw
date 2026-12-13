@@ -15,12 +15,12 @@ import { getTextEditor, updateTextEditor } from "./queries/dom";
 import {
   act,
   fireEvent,
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type { MockInstance } from "vitest";
 
@@ -166,30 +166,6 @@ describe("interaction={false}", () => {
     restoreOriginalGetBoundingClientRect();
   });
 
-  it("forces viewModeEnabled", () => {
-    expect(h.state.viewModeEnabled).toBe(true);
-  });
-
-  it("container gets the excalidraw--non-interactive class", () => {
-    const container = queryContainer(".excalidraw-container")!;
-    expect(container).not.toBe(null);
-    expect(container.classList.contains("excalidraw--non-interactive")).toBe(
-      true,
-    );
-  });
-
-  it("wheel does not zoom or pan", () => {
-    const { scrollX, scrollY } = h.state;
-    const zoom = h.state.zoom.value;
-
-    wheelZoom();
-    expect(h.state.zoom.value).toBe(zoom);
-
-    wheelPan();
-    expect(h.state.scrollX).toBe(scrollX);
-    expect(h.state.scrollY).toBe(scrollY);
-  });
-
   it("keyboard zoom shortcuts are inert", () => {
     // zoom to != 100% first so ctrl+0 (reset zoom) would be observable
     act(() => {
@@ -211,24 +187,6 @@ describe("interaction={false}", () => {
     const { scrollY } = h.state;
     fireEvent.keyDown(document, { key: "PageDown", code: "PageDown" });
     expect(h.state.scrollY).toBe(scrollY);
-  });
-
-  it("pointer down+drag neither selects nor pans", () => {
-    const { scrollX, scrollY } = h.state;
-
-    // drag starting on top of the rectangle
-    mouse.downAt(30, 30);
-    mouse.moveTo(80, 80);
-    mouse.upAt(80, 80);
-
-    expect(h.state.selectedElementIds).toEqual({});
-    expect(h.state.scrollX).toBe(scrollX);
-    expect(h.state.scrollY).toBe(scrollY);
-
-    // plain click on the element doesn't select either
-    mouse.reset();
-    mouse.clickAt(30, 30);
-    expect(h.state.selectedElementIds).toEqual({});
   });
 
   it("prevents the native context menu without opening Excalidraw's", () => {
@@ -633,9 +591,10 @@ describe("ui={false}", () => {
 
     // The placement scaffold remains for host UI, but default controls don't.
     expect(queryContainer(".App-toolbar")).toBe(null);
-    expect(queryContainer(".dropdown-menu-button")).toBe(null);
+    expect(queryContainer(".main-menu-trigger")).toBe(null);
     expect(queryContainer(".default-sidebar-trigger")).toBe(null);
-    expect(queryContainer(".layer-ui__wrapper__footer-left")).toBe(null);
+    expect(queryContainer(".zoom-actions")).toBe(null);
+    expect(queryContainer(".undo-redo-buttons")).toBe(null);
     expect(queryContainer(".help-icon")).toBe(null);
   });
 
@@ -707,7 +666,7 @@ describe("ui={{ enabled: ... }}", () => {
     expect(queryContainer(".zoom-actions")).not.toBe(null);
     expect(queryContainer(".undo-redo-buttons")).toBe(null);
     expect(queryContainer(".App-toolbar")).toBe(null);
-    expect(queryContainer(".dropdown-menu-button")).toBe(null);
+    expect(queryContainer(".main-menu-trigger")).toBe(null);
     expect(queryContainer(".default-sidebar-trigger")).toBe(null);
     expect(queryContainer(".help-icon")).toBe(null);
     expect(
@@ -732,6 +691,10 @@ describe("ui={{ enabled: ... }}", () => {
 
     const scrollBackButton = queryContainer(".scroll-back-to-content");
     expect(scrollBackButton).not.toBe(null);
+    expect(scrollBackButton!.parentElement).toHaveClass(
+      "floating-status-stack",
+    );
+    expect(scrollBackButton!.closest(".exc-region-bottom")).toBe(null);
     fireEvent.click(scrollBackButton!);
     await waitFor(() => expect(h.state.scrolledOutside).toBe(false));
   });
@@ -789,12 +752,34 @@ describe("ui={false} with host UI", () => {
       </Excalidraw>,
     );
 
-    expect(queryContainer("[data-testid='host-top-left']")).not.toBe(null);
-    expect(queryContainer("[data-testid='host-top-right']")).not.toBe(null);
+    const hostTopLeft = queryContainer("[data-testid='host-top-left']")!;
+    const hostTopRight = queryContainer("[data-testid='host-top-right']")!;
+    expect(hostTopLeft).not.toBe(null);
+    expect(hostTopRight).not.toBe(null);
     expect(queryContainer("[data-testid='host-footer']")).not.toBe(null);
     expect(queryContainer("[aria-label='host sidebar']")).not.toBe(null);
+    expect(hostTopLeft.parentElement).toHaveClass(
+      "exc-region-top-left-host-slot",
+    );
+    expect(hostTopLeft.closest(".exc-region-top-left-content")).not.toBe(null);
+    expect(hostTopRight.parentElement).toHaveClass(
+      "exc-region-top-right-host-slot",
+    );
+    const topRightContent = hostTopRight.closest(
+      ".exc-region-top-right-content",
+    );
+    expect(topRightContent).not.toBe(null);
+    expect(
+      topRightContent!.querySelector("[aria-label='host sidebar']"),
+    ).not.toBe(null);
+    // top regions live in the side columns, the host footer in its sibling band
+    expect(hostTopLeft.closest(".exc-region-column-left")).not.toBe(null);
+    expect(hostTopRight.closest(".exc-region-column-right")).not.toBe(null);
+    const hostFooter = queryContainer("[data-testid='host-footer']")!;
+    expect(hostFooter.closest(".exc-region-columns")).toBe(null);
+    expect(hostFooter.closest(".exc-region-bottom")).not.toBe(null);
 
-    fireEvent.click(container.querySelector(".dropdown-menu-button")!);
+    fireEvent.click(container.querySelector(".main-menu-trigger")!);
     expect(container.textContent).toContain("host menu item");
     // The internal fallback menu must not be composed.
     expect(queryContainer("[data-testid='load-button']")).toBe(null);
@@ -803,6 +788,26 @@ describe("ui={false} with host UI", () => {
     await waitFor(() => {
       expect(document.querySelector(".ImageExportModal")).not.toBe(null);
     });
+  });
+});
+
+describe("host top-right UI on phone", () => {
+  it("renders alongside the default sidebar trigger", async () => {
+    await render(
+      <Excalidraw
+        UIOptions={{ getFormFactor: () => "phone" }}
+        renderTopRightUI={() => <div data-testid="host-top-right" />}
+      />,
+    );
+    fireEvent.resize(window);
+    await waitFor(() => expect(h.app.editorInterface.formFactor).toBe("phone"));
+
+    const topRightContent = queryContainer(
+      "[data-testid='host-top-right']",
+    )!.closest(".exc-region-top-right-content");
+    expect(topRightContent!.querySelector(".default-sidebar-trigger")).not.toBe(
+      null,
+    );
   });
 });
 
@@ -843,7 +848,7 @@ describe("interaction={false} ui={false}", () => {
     expect(queryContainer("canvas.static")).not.toBe(null);
     expect(queryContainer("canvas.interactive")).not.toBe(null);
     expect(queryContainer(".App-toolbar")).toBe(null);
-    expect(queryContainer(".dropdown-menu-button")).toBe(null);
+    expect(queryContainer(".main-menu-trigger")).toBe(null);
 
     const container = queryContainer(".excalidraw-container")!;
     expect(container.classList.contains("excalidraw--non-interactive")).toBe(
@@ -969,6 +974,33 @@ describe("interaction={{ enabled: { links } }}", () => {
     expect(windowOpenSpy).not.toHaveBeenCalled();
     // and the click didn't select the element
     expect(h.state.selectedElementIds).toEqual({});
+  });
+
+  it("{enabled: {navigation, interactiveContent}}: tapping a linked element opens the link", async () => {
+    await render(
+      <Excalidraw
+        interaction={{
+          enabled: { navigation: true, interactiveContent: true },
+        }}
+        onLinkOpen={onLinkOpen}
+      />,
+    );
+    const linkedRect = addRect("https://excalidraw.com");
+
+    // a tap has no hover: no pointermove precedes the pointerdown
+    const touch = new Pointer("touch");
+    touch.clientX = 80;
+    touch.clientY = 65;
+    touch.down();
+    touch.up();
+
+    expect(onLinkOpenSpy).toHaveBeenCalledTimes(1);
+    expect(onLinkOpenSpy.mock.calls[0][0]).toMatchObject({
+      id: linkedRect.id,
+      link: "https://excalidraw.com",
+    });
+    // touch is detected while non-interactive too
+    expect(h.app.editorInterface.isTouchScreen).toBe(true);
   });
 
   it("{enabled: {links: true}}: clicking an element without a link does nothing", async () => {

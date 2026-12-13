@@ -8,18 +8,18 @@ import React, {
 
 import {
   applyDarkModeFilter,
-  DEFAULT_IMAGE_OPTIONS,
-  DEFAULT_UI_OPTIONS,
   getStrokeWidthByKey,
   isShallowEqual,
 } from "@excalidraw/common";
 
-import App, {
+import App from "./components/App";
+import {
   ExcalidrawAPIContext,
   ExcalidrawAPISetContext,
-} from "./components/App";
+} from "./components/App.context";
 import { InitializeApp } from "./components/InitializeApp";
 import Footer from "./components/footer/FooterCenter";
+import { Region } from "./components/regions/Region";
 import LiveCollaborationTrigger from "./components/live-collaboration/LiveCollaborationTrigger";
 import MainMenu from "./components/main-menu/MainMenu";
 import WelcomeScreen from "./components/welcome-screen/WelcomeScreen";
@@ -35,11 +35,14 @@ import "./css/app.scss";
 import "./css/styles.scss";
 import "./fonts/fonts.css";
 
+import { DEFAULT_IMAGE_OPTIONS, DEFAULT_UI_OPTIONS } from "./appState";
+
 import type {
   AppProps,
   AppState,
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
+  UIConfig,
 } from "./types";
 
 polyfill();
@@ -67,6 +70,9 @@ export const ExcalidrawAPIProvider = ({
 const ExcalidrawBase = (props: ExcalidrawProps) => {
   const {
     onExport,
+    className,
+    ownerDocument = document,
+    renderEnvironment,
     onChange,
     onThemeChange,
     onIncrement,
@@ -102,13 +108,20 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
     onPointerDown,
     onPointerUp,
     onScrollChange,
+    onUserFollow,
+    userToFollow,
     onDuplicate,
     children,
     validateEmbeddable,
     renderEmbeddable,
     aiEnabled,
     showDeprecatedFonts,
+    fontProviders,
+    fontPickerTip,
+    fontFavorites,
     renderScrollbars,
+    viewportStatusFrame,
+    currentUserControls,
     imageOptions,
   } = props;
 
@@ -189,20 +202,23 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
       }
     };
 
-    document.addEventListener("touchmove", handleTouchMove, {
+    ownerDocument.addEventListener("touchmove", handleTouchMove, {
       passive: false,
     });
 
     return () => {
-      document.removeEventListener("touchmove", handleTouchMove);
+      ownerDocument.removeEventListener("touchmove", handleTouchMove);
     };
-  }, [browserZoomAllowed]);
+  }, [browserZoomAllowed, ownerDocument]);
 
   return (
     <EditorJotaiProvider store={editorJotaiStore}>
       <InitializeApp langCode={langCode} theme={theme}>
         <App
           onExport={onExport}
+          className={className}
+          ownerDocument={ownerDocument}
+          renderEnvironment={renderEnvironment}
           onChange={onChange}
           onThemeChange={onThemeChange}
           onIncrement={onIncrement}
@@ -239,12 +255,19 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onScrollChange={onScrollChange}
+          onUserFollow={onUserFollow}
+          userToFollow={userToFollow}
           onDuplicate={onDuplicate}
           validateEmbeddable={validateEmbeddable}
           renderEmbeddable={renderEmbeddable}
           aiEnabled={aiEnabled !== false}
           showDeprecatedFonts={showDeprecatedFonts}
+          fontProviders={fontProviders}
+          fontPickerTip={fontPickerTip}
+          fontFavorites={fontFavorites}
           renderScrollbars={renderScrollbars}
+          viewportStatusFrame={viewportStatusFrame}
+          currentUserControls={currentUserControls}
           imageOptions={normalizedImageOptions}
         >
           {children}
@@ -252,6 +275,22 @@ const ExcalidrawBase = (props: ExcalidrawProps) => {
       </InitializeApp>
     </EditorJotaiProvider>
   );
+};
+
+/** Same form (`enabled` or `disabled`), with the same controls in it. */
+const isUIConfigSame = (prev: UIConfig, next: UIConfig) => {
+  const getControls = (config: UIConfig) =>
+    ("enabled" in config ? config.enabled : config.disabled) as
+      | Record<string, boolean | undefined>
+      | undefined;
+  if ("enabled" in prev !== "enabled" in next) {
+    return false;
+  }
+  const prevControls = getControls(prev) ?? {};
+  const nextControls = getControls(next) ?? {};
+  return [
+    ...new Set([...Object.keys(prevControls), ...Object.keys(nextControls)]),
+  ].every((control) => !!prevControls[control] === !!nextControls[control]);
 };
 
 const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
@@ -325,9 +364,7 @@ const areEqual = (prevProps: ExcalidrawProps, nextProps: ExcalidrawProps) => {
       prevUI !== null &&
       typeof nextUI === "object" &&
       nextUI !== null &&
-      !!prevUI.enabled?.zoom === !!nextUI.enabled?.zoom &&
-      !!prevUI.enabled?.scrollBackToContent ===
-        !!nextUI.enabled?.scrollBackToContent);
+      isUIConfigSame(prevUI, nextUI));
 
   if (!isUISame) {
     return false;
@@ -409,12 +446,13 @@ export {
 
 export { reconcileElements } from "./data/reconcile";
 
-export {
-  exportToCanvas,
-  exportToBlob,
-  exportToSvg,
-  exportToClipboard,
-} from "@excalidraw/utils/export";
+export { exportScene, exportToClipboard } from "./scene/export";
+
+export type {
+  ExportSceneData,
+  ExportSceneConfig,
+  ExportSceneOptions,
+} from "./scene/export";
 
 export { serializeAsJSON, serializeLibraryAsJSON } from "./data/json";
 export {
@@ -445,13 +483,28 @@ export {
   bumpVersion,
 } from "@excalidraw/element";
 
-export { CaptureUpdateAction } from "@excalidraw/element";
+// the history classes the editor's props and API take or hand out
+// (`onIncrement`, `applyDeltas`), so hosts don't need their own dependency on
+// `@excalidraw/history`
+export {
+  CaptureUpdateAction,
+  StoreIncrement,
+  DurableIncrement,
+  EphemeralIncrement,
+  StoreDelta,
+} from "@excalidraw/history";
 
 export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";
 export { Footer };
+export { Region };
+export type {
+  RegionArea,
+  RegionItemCollapse,
+  RegionItemRenderState,
+} from "./components/regions/RegionRegistry";
 export { MainMenu };
 export { Ellipsify } from "./components/Ellipsify";
 export {
@@ -459,7 +512,7 @@ export {
   useStylesPanelMode,
   useExcalidrawAPI,
   ExcalidrawAPIContext,
-} from "./components/App";
+} from "./components/App.context";
 
 export { WelcomeScreen };
 export { LiveCollaborationTrigger };
@@ -468,14 +521,72 @@ export { Stats } from "./components/Stats";
 export { DefaultSidebar } from "./components/DefaultSidebar";
 export { TTDDialog } from "./components/TTDDialog/TTDDialog";
 export { TTDDialogTrigger } from "./components/TTDDialog/TTDDialogTrigger";
-export { TTDStreamFetch } from "./components/TTDDialog/utils/TTDStreamFetch";
+export {
+  TTDStreamFetch,
+  parseSSEStream,
+} from "./components/TTDDialog/utils/TTDStreamFetch";
+export type { StreamChunk } from "./components/TTDDialog/utils/TTDStreamFetch";
 export type {
   TTDPersistenceAdapter,
   SavedChat,
   SavedChats,
 } from "./components/TTDDialog/types";
 
+export type {
+  ViewportStatusFrame,
+  ElementRenderOverride,
+  ElementRenderOverrides,
+} from "./types";
+
 export { zoomToFitBounds, DEFAULT_OVERSCROLL } from "./viewport";
+
+export {
+  COLLAB_UPDATE_INTERVAL,
+  PointerBatcher,
+  throttleCollabUpdate,
+} from "./pointerBatcher";
+export type { PointerBatch, PointerBatchDelivery } from "./pointerBatcher";
+
+export {
+  COLLAB_PROTOCOL,
+  ElementRequests,
+  LegacyPeers,
+  MessageOutbox,
+  SentElements,
+  ToldSelection,
+  UnknownFrameFormatError,
+  decodeMessages,
+  encodeMessages,
+  mergeByIndex,
+  resolveElementPatches,
+} from "./collabMessageFormat";
+export type { ElementPatch } from "./collabMessageFormat";
+
+export type {
+  FontKind,
+  FontProvider,
+  FontProviders,
+  FontSearchResult,
+  ProvidedFont,
+} from "./types";
+export type { CustomFontFamily, FontFamily } from "@excalidraw/common";
+export {
+  isCustomFontFamily,
+  isBuiltInFontFamily,
+  isProviderQualifiedFontFamily,
+} from "@excalidraw/common";
+export {
+  GOOGLE_FONT_PROVIDER_KEY,
+  isValidFontProviderKey,
+} from "./fonts/providerKey";
+export type {
+  FontDefinition,
+  FontRegistrationResult,
+  FontResolutionStatus,
+  FontResolver,
+  FontResolvers,
+  ExcalidrawFontFaceDescriptor,
+} from "./fonts";
 
 export {
   getCommonBounds,
@@ -490,8 +601,10 @@ export { getDataURL } from "./data/blob";
 export { isElementLink } from "@excalidraw/element";
 
 export { Fonts } from "./fonts/Fonts";
+export { registerFontResolvers } from "./fonts/resolvers";
 
 export { setCustomTextMetricsProvider } from "@excalidraw/element";
+export type { RenderEnvironment } from "@excalidraw/element";
 
 export { CommandPalette } from "./components/CommandPalette/CommandPalette";
 

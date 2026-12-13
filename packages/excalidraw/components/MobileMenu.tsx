@@ -8,12 +8,14 @@ import { getScrollToContentState } from "../scene";
 import { SCROLLBAR_WIDTH, SCROLLBAR_MARGIN } from "../scene/scrollbars";
 
 import { ExitViewModeButton, MobileShapeActions } from "./Actions";
+import { RegionPhoneItems } from "./regions/RegionItems";
 import { MobileToolbar } from "./MobileToolbar";
 import { FixedSideContainer } from "./FixedSideContainer";
 
 import { Island } from "./Island";
 
 import { PenModeButton } from "./PenModeButton";
+import { ViewportStatusBadge } from "./ViewportStatusFrame/ViewportStatusFrame";
 
 import type { ActionManager } from "../actions/manager";
 import type { AppClassProperties, AppState, UIAppState } from "../types";
@@ -67,23 +69,28 @@ export const MobileMenu = ({
       return null;
     }
 
+    // host UI renders alongside the editor's own controls, same as on desktop
     const topRightUI = (
-      <div className="excalidraw-ui-top-right">
-        {renderTopRightUI?.(true, appState) ??
-          (!appState.viewModeEnabled && (
-            <>
-              {defaultUIEnabled && (
-                <PenModeButton
-                  checked={appState.penMode}
-                  onChange={() => onPenModeToggle(null)}
-                  title={t("toolBar.penMode")}
-                  isMobile
-                  penDetected={appState.penDetected}
-                />
-              )}
-              <DefaultSidebarTriggerTunnel.Out />
-            </>
-          ))}
+      <div className="exc-region-top-right-content">
+        <div className="exc-region-top-right-host-slot">
+          {renderTopRightUI?.(true, appState)}
+        </div>
+        {/* host `<Region.Item>`s — expanded, no collapsing on phones */}
+        <RegionPhoneItems area="top-right" />
+        {!appState.viewModeEnabled && (
+          <>
+            {defaultUIEnabled && (
+              <PenModeButton
+                checked={appState.penMode}
+                onChange={() => onPenModeToggle(null)}
+                title={t("toolBar.penMode")}
+                isMobile
+                penDetected={appState.penDetected}
+              />
+            )}
+            <DefaultSidebarTriggerTunnel.Out />
+          </>
+        )}
         {defaultUIEnabled &&
           appState.viewModeEnabled &&
           app.isInteractionEnabled() && (
@@ -93,9 +100,12 @@ export const MobileMenu = ({
     );
 
     const topLeftUI = (
-      <div className="excalidraw-ui-top-left">
-        {renderTopLeftUI?.(true, appState)}
+      <div className="exc-region-top-left-content">
+        <div className="exc-region-top-left-host-slot">
+          {renderTopLeftUI?.(true, appState)}
+        </div>
         <MainMenuTunnel.Out />
+        <RegionPhoneItems area="top-left" />
       </div>
     );
 
@@ -139,6 +149,14 @@ export const MobileMenu = ({
       </button>
     ) : null;
 
+  const viewportStatusLabel = app.props.viewportStatusFrame?.label;
+  const viewportStatusBadge = viewportStatusLabel ? (
+    <ViewportStatusBadge
+      label={viewportStatusLabel}
+      border={app.props.viewportStatusFrame?.border}
+    />
+  ) : null;
+
   return (
     <>
       {renderSidebars()}
@@ -156,6 +174,12 @@ export const MobileMenu = ({
           }}
           data-viewport-ui="bottom"
         >
+          {scrollBackToContentButton && (
+            <div className="floating-status-stack">
+              {scrollBackToContentButton}
+            </div>
+          )}
+
           <MobileShapeActions
             appState={appState}
             elementsMap={app.scene.getNonDeletedElementsMap()}
@@ -167,13 +191,18 @@ export const MobileMenu = ({
           <Island className="App-toolbar">
             {appState.openDialog?.name !== "elementLinkSelector" &&
               renderToolbar()}
-            {scrollBackToContentButton}
           </Island>
         </div>
       )}
 
       {!shouldRenderDefaultBottomBar && scrollBackToContentButton && (
         <div className="floating-status-stack">{scrollBackToContentButton}</div>
+      )}
+
+      {viewportStatusBadge && (
+        <div className="viewport-status-frame__badge-row">
+          {viewportStatusBadge}
+        </div>
       )}
 
       <FixedSideContainer side="top" className="App-top-bar">

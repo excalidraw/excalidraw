@@ -3,6 +3,8 @@ import {
   ARROW_LABEL_WIDTH_FRACTION,
   BOUND_TEXT_PADDING,
   DEFAULT_FONT_SIZE,
+  STICKY_NOTE_BODY_INSET_Y,
+  STICKY_NOTE_PADDING,
   TEXT_ALIGN,
   VERTICAL_ALIGN,
   getFontString,
@@ -10,9 +12,16 @@ import {
   invariant,
 } from "@excalidraw/common";
 
-import { pointFrom, pointRotateRads, type Radians } from "@excalidraw/math";
-
-import type { AppState } from "@excalidraw/excalidraw/types";
+import {
+  distanceToLineSegment,
+  lineSegment,
+  pointFrom,
+  pointRotateRads,
+  polygonFromPoints,
+  polygonIncludesPoint,
+  type GlobalPoint,
+  type Radians,
+} from "@excalidraw/math";
 
 import type { ExtractSetType } from "@excalidraw/common/utility-types";
 
@@ -21,16 +30,27 @@ import {
   updateOriginalContainerCache,
 } from "./containerCache";
 import { LinearElementEditor } from "./linearElementEditor";
+import { getPositionAfterHeightChange } from "./sizeHelpers";
 
+import { updateStickyNoteLayout } from "./stickyNote";
 import { measureText } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
+
 import {
   isBoundToContainer,
   isArrowElement,
+  isEllipseArcElement,
+  isStickyNoteElement,
   isTextElement,
 } from "./typeChecks";
 
-import { isNonDeletedElement } from ".";
+import {
+  getBoundTextElementId,
+  getBoundTextElement,
+  getContainerElement,
+} from "./boundText";
+
+import type { RenderEnvironment } from "./renderEnvironment";
 
 import type { Scene } from "./Scene";
 
@@ -39,18 +59,38 @@ import type {
   ElementsMap,
   ExcalidrawElement,
   ExcalidrawElementType,
+  ExcalidrawEllipseArcElement,
   ExcalidrawTextContainer,
   ExcalidrawTextElement,
   ExcalidrawTextElementWithContainer,
-  NonDeleted,
 } from "./types";
+
+/** the space between a wedge's ellipse and its label */
+const ELLIPSE_ARC_LABEL_GAP = 8;
+/**
+ * How far from straight up or down a wedge's center line is for its label to
+ * be all to the side of it (11.25°)
+ */
+const ELLIPSE_ARC_LABEL_SIDE_ANGLE = Math.PI / 16;
 
 export const redrawTextBoundingBox = (
   textElement: ExcalidrawTextElement,
   container: ExcalidrawElement | null,
   scene: Scene,
+  renderEnvironment?: RenderEnvironment,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
+
+  if (container && isStickyNoteElement(container)) {
+    // the sticky fit owns both halves (label + note geometry). `textElement`
+    // may be an uncommitted clone (font actions clone before install), so it
+    // is passed explicitly instead of looked up in the scene
+    updateStickyNoteLayout(container, scene, {
+      text: textElement,
+      renderEnvironment,
+    });
+    return;
+  }
 
   let maxWidth = undefined;
 
@@ -67,11 +107,7 @@ export const redrawTextBoundingBox = (
     text: textElement.text,
     width: textElement.width,
     height: textElement.height,
-    angle: (container
-      ? isArrowElement(container)
-        ? 0
-        : container.angle
-      : textElement.angle) as Radians,
+    angle: container ? getBoundTextAngle(container) : textElement.angle,
   };
 
   boundTextUpdates.text = textElement.text;
@@ -84,6 +120,7 @@ export const redrawTextBoundingBox = (
       textElement.originalText,
       getFontString(textElement),
       maxWidth,
+      renderEnvironment,
     );
   }
 
@@ -91,6 +128,7 @@ export const redrawTextBoundingBox = (
     boundTextUpdates.text,
     getFontString(textElement),
     textElement.lineHeight,
+    renderEnvironment,
   );
 
   // Note: only update width for unwrapped text and bound texts (which always have autoResize set to true)
@@ -106,7 +144,10 @@ export const redrawTextBoundingBox = (
     );
     const maxContainerWidth = getBoundTextMaxWidth(container, textElement);
 
-    if (!isArrowElement(container) && metrics.height > maxContainerHeight) {
+    if (
+      containerGrowsWithBoundText(container) &&
+      metrics.height > maxContainerHeight
+    ) {
       const nextHeight = computeContainerDimensionForBoundText(
         metrics.height,
         container.type,
@@ -115,7 +156,7 @@ export const redrawTextBoundingBox = (
       updateOriginalContainerCache(container.id, nextHeight);
     }
 
-    if (metrics.width > maxContainerWidth) {
+    if (!isEllipseArcElement(container) && metrics.width > maxContainerWidth) {
       const nextWidth = computeContainerDimensionForBoundText(
         metrics.width,
         container.type,
@@ -147,7 +188,18 @@ export const handleBindTextResize = (
   transformHandleType: MaybeTransformHandleType,
   shouldMaintainAspectRatio = false,
   shouldResizeFromCenter = false,
+  flipByY = false,
+  renderEnvironment?: RenderEnvironment,
 ) => {
+  if (isStickyNoteElement(container)) {
+    // resize callers pass their intents to `updateStickyNoteLayout` directly
+    // and own the bound-arrow pass; this is the fallback for generic callers
+    updateStickyNoteLayout(container, scene, {
+      bindings: false,
+      renderEnvironment,
+    });
+    return;
+  }
   const elementsMap = scene.getNonDeletedElementsMap();
   const boundTextElementId = getBoundTextElementId(container);
   if (!boundTextElementId) {
@@ -175,41 +227,43 @@ export const handleBindTextResize = (
           textElement.originalText,
           getFontString(textElement),
           maxWidth,
+          renderEnvironment,
         );
       }
       const metrics = measureText(
         text,
         getFontString(textElement),
         textElement.lineHeight,
+        renderEnvironment,
       );
       nextHeight = metrics.height;
       nextWidth = metrics.width;
     }
-    // increase height in case text element height exceeds
-    if (nextHeight > maxHeight) {
+    // increase height in case text element height exceeds (but not an
+    // arrow's, which its points determine, and its label doesn't grow)
+    if (containerGrowsWithBoundText(container) && nextHeight > maxHeight) {
       containerHeight = computeContainerDimensionForBoundText(
         nextHeight,
         container.type,
       );
 
-      const diff = containerHeight - container.height;
-      // fix the y coord when resizing from ne/nw/n
+      // Crossing the opposite edge swaps the anchor for text-driven growth.
       const shouldResizeFromTop =
-        transformHandleType === "n" ||
-        transformHandleType === "ne" ||
-        transformHandleType === "nw";
+        (transformHandleType === "n" ||
+          transformHandleType === "ne" ||
+          transformHandleType === "nw") !== flipByY;
 
-      let offsetY = 0;
-      if (!isArrowElement(container)) {
-        if (shouldResizeFromCenter) {
-          offsetY = diff / 2;
-        } else if (shouldResizeFromTop) {
-          offsetY = diff;
-        }
-      }
       scene.mutateElement(container, {
         height: containerHeight,
-        y: container.y - offsetY,
+        ...getPositionAfterHeightChange(
+          container,
+          containerHeight,
+          shouldResizeFromCenter
+            ? "center"
+            : shouldResizeFromTop
+            ? "bottom"
+            : "top",
+        ),
       });
     }
 
@@ -240,6 +294,9 @@ export const computeBoundTextPosition = (
       elementsMap,
     );
   }
+  if (isEllipseArcElement(container)) {
+    return computeEllipseArcLabelPosition(container, boundTextElement);
+  }
   const containerCoords = getContainerCoords(container);
   const maxContainerHeight = getBoundTextMaxHeight(container, boundTextElement);
   const maxContainerWidth = getBoundTextMaxWidth(container, boundTextElement);
@@ -250,6 +307,18 @@ export const computeBoundTextPosition = (
     y = containerCoords.y;
   } else if (boundTextElement.verticalAlign === VERTICAL_ALIGN.BOTTOM) {
     y = containerCoords.y + (maxContainerHeight - boundTextElement.height);
+  } else if (isStickyNoteElement(container)) {
+    // a note's label body ends above the creation-date footer, but a label
+    // centered in that body sits visibly high — center it in the whole
+    // padded note while it stays clear of the footer, and only push it up
+    // against the body's bottom once it would overlap
+    const paddedHeight = container.height - STICKY_NOTE_PADDING * 2;
+    y =
+      containerCoords.y +
+      Math.min(
+        (paddedHeight - boundTextElement.height) / 2,
+        maxContainerHeight - boundTextElement.height,
+      );
   } else {
     y =
       containerCoords.y +
@@ -266,10 +335,17 @@ export const computeBoundTextPosition = (
   const angle = (container.angle ?? 0) as Radians;
 
   if (angle !== 0) {
-    const contentCenter = pointFrom(
-      containerCoords.x + maxContainerWidth / 2,
-      containerCoords.y + maxContainerHeight / 2,
-    );
+    // A sticky's footer makes its body asymmetric. The body still rotates
+    // about the note's center, rather than about its own (higher) center.
+    const contentCenter = isStickyNoteElement(container)
+      ? pointFrom(
+          container.x + container.width / 2,
+          container.y + container.height / 2,
+        )
+      : pointFrom(
+          containerCoords.x + maxContainerWidth / 2,
+          containerCoords.y + maxContainerHeight / 2,
+        );
     const textCenter = pointFrom(
       x + boundTextElement.width / 2,
       y + boundTextElement.height / 2,
@@ -286,56 +362,111 @@ export const computeBoundTextPosition = (
   return { x, y };
 };
 
-export const getBoundTextElementId = (container: ExcalidrawElement | null) => {
-  return container?.boundElements?.length
-    ? container?.boundElements?.find((ele) => ele.type === "text")?.id || null
-    : null;
-};
+/**
+ * A wedge's label sits outside its ellipse (as the labels of a pie chart do):
+ * the wedge itself narrows to a point at the ellipse's center, where a
+ * centered label would sit.
+ *
+ * The label is on the wedge's center line, which runs from the ellipse's
+ * center through the middle of the arc. It's to the side of the wedge, with
+ * the middle of its closer side on the line, as far out as it takes for it to
+ * clear the ellipse. Only above and below the ellipse it's centered on the
+ * line, which it slides to as the line nears the vertical.
+ *
+ * The label stays upright when the ellipse is rotated (see
+ * `getBoundTextAngle`), and moves around with the arc's middle instead.
+ */
+const computeEllipseArcLabelPosition = (
+  container: ExcalidrawEllipseArcElement,
+  boundTextElement: ExcalidrawTextElementWithContainer,
+) => {
+  const { start, sweep } = container.arc;
+  const { width, height } = boundTextElement;
+  const middle = start + sweep / 2;
+  const rx = container.width / 2;
+  const ry = container.height / 2;
+  const origin = pointFrom<GlobalPoint>(0, 0);
 
-export const getBoundTextElement = (
-  element: ExcalidrawElement | null,
-  elementsMap: ElementsMap,
-): NonDeleted<ExcalidrawTextElementWithContainer> | null => {
-  if (!element) {
-    return null;
-  }
-  const boundTextElementId = getBoundTextElementId(element);
+  // the direction of the center line, as the ellipse is turned
+  const [lineX, lineY] = pointRotateRads(
+    rx || ry
+      ? pointFrom<GlobalPoint>(rx * Math.cos(middle), ry * Math.sin(middle))
+      : pointFrom<GlobalPoint>(Math.cos(middle), Math.sin(middle)),
+    origin,
+    container.angle,
+  );
+  const lineLength = Math.hypot(lineX, lineY);
+  const directionX = lineX / lineLength;
+  const directionY = lineY / lineLength;
 
-  if (boundTextElementId) {
-    const boundTextElement = (elementsMap.get(boundTextElementId) ||
-      null) as NonDeleted<ExcalidrawTextElementWithContainer> | null;
+  // where the label's center is, off the point of the line the label is at:
+  // half its width to the side, less so close to the vertical
+  const fromVertical = Math.atan2(Math.abs(directionX), Math.abs(directionY));
+  const offsetX =
+    ((Math.sign(directionX) * width) / 2) *
+    Math.min(1, fromVertical / ELLIPSE_ARC_LABEL_SIDE_ANGLE);
 
-    // SAFETY: This should never happen, but log it just in case
-    if (boundTextElement && !isNonDeletedElement(boundTextElement)) {
-      console.error(
-        "[NONDELETED][INVARIANT] Bound text element `isDeleted: true` which is not expected.",
+  // Whether the label would be in the ellipse (or closer to it than the gap)
+  // that far along the line. It's told where that padded ellipse is a circle
+  // of radius 1 around the origin.
+  const overlapsEllipse = (distance: number) => {
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([horizontal, vertical]) => {
+      const [x, y] = pointRotateRads(
+        pointFrom<GlobalPoint>(
+          directionX * distance + offsetX + (horizontal * width) / 2,
+          directionY * distance + (vertical * height) / 2,
+        ),
+        origin,
+        -container.angle as Radians,
       );
+      return pointFrom<GlobalPoint>(
+        x / (rx + ELLIPSE_ARC_LABEL_GAP),
+        y / (ry + ELLIPSE_ARC_LABEL_GAP),
+      );
+    });
+
+    return (
+      polygonIncludesPoint(origin, polygonFromPoints(corners)) ||
+      corners.some(
+        (corner, index) =>
+          distanceToLineSegment(
+            origin,
+            lineSegment(corner, corners[(index + 1) % corners.length]),
+          ) < 1,
+      )
+    );
+  };
+
+  // The label holds the ellipse's center at the line's start, and leaves the
+  // ellipse once along the line, both of them being convex.
+  let overlapping = 0;
+  let clear = rx + ry + ELLIPSE_ARC_LABEL_GAP + width + height;
+  for (let step = 0; step < 32; step++) {
+    const distance = (overlapping + clear) / 2;
+    if (overlapsEllipse(distance)) {
+      overlapping = distance;
+    } else {
+      clear = distance;
     }
-
-    return boundTextElement;
   }
-  return null;
+
+  return {
+    x: container.x + rx + directionX * clear + offsetX - width / 2,
+    y: container.y + ry + directionY * clear - height / 2,
+  };
 };
 
-export const getContainerElement = <
-  T extends ExcalidrawTextElement,
-  R extends ExcalidrawTextContainer,
->(
-  element: T | null,
-  elementsMap: ElementsMap,
-): R | null => {
-  if (!element) {
-    return null;
-  }
-  if (element.containerId) {
-    return (elementsMap.get(element.containerId) || null) as R | null;
-  }
-  return null;
-};
-
+/**
+ * The point a text bound to this container centers on — and, for arrows, the
+ * point the text tool snaps a new label to.
+ */
 export const getContainerCenter = (
   container: ExcalidrawElement,
-  appState: AppState,
   elementsMap: ElementsMap,
 ) => {
   if (!isArrowElement(container)) {
@@ -344,38 +475,21 @@ export const getContainerCenter = (
       y: container.y + container.height / 2,
     };
   }
-  const points = LinearElementEditor.getPointsGlobalCoordinates(
+
+  const center = LinearElementEditor.getBoundTextElementCenter(
     container,
     elementsMap,
   );
-  if (points.length % 2 === 1) {
-    const index = Math.floor(container.points.length / 2);
-    const midPoint = LinearElementEditor.getPointGlobalCoordinates(
-      container,
-      container.points[index],
-      elementsMap,
-    );
-    return { x: midPoint[0], y: midPoint[1] };
-  }
-  const index = container.points.length / 2 - 1;
-  let midSegmentMidpoint = LinearElementEditor.getEditorMidPoints(
-    container,
-    elementsMap,
-    appState,
-  )[index];
-  if (!midSegmentMidpoint) {
-    midSegmentMidpoint = LinearElementEditor.getSegmentMidPoint(
-      container,
-      index + 1,
-      elementsMap,
-    );
-  }
-  return { x: midSegmentMidpoint[0], y: midSegmentMidpoint[1] };
+
+  return { x: center[0], y: center[1] };
 };
 
 export const getContainerCoords = (container: ExcalidrawElement) => {
-  let offsetX = BOUND_TEXT_PADDING;
-  let offsetY = BOUND_TEXT_PADDING;
+  const padding = isStickyNoteElement(container)
+    ? STICKY_NOTE_PADDING
+    : BOUND_TEXT_PADDING;
+  let offsetX = padding;
+  let offsetY = padding;
 
   if (container.type === "ellipse") {
     // The derivation of coordinates is explained in https://github.com/excalidraw/excalidraw/pull/6172
@@ -393,17 +507,60 @@ export const getContainerCoords = (container: ExcalidrawElement) => {
   };
 };
 
+/**
+ * Whether the element is the label of an ellipse's wedge, which is outside of
+ * the ellipse. It's not a part of what a selection of the wedge is flipped or
+ * resized as: that's the ellipse's box, for the wedge to stay on its pie.
+ */
+export const isEllipseArcLabel = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+) =>
+  isBoundToContainer(element) &&
+  isEllipseArcElement(elementsMap.get(element.containerId));
+
+/**
+ * Whether a container is as large as its label needs it to be, at least. Not
+ * when the label is outside of it: an arrow's, or a wedge's.
+ */
+export const containerGrowsWithBoundText = (container: ExcalidrawElement) =>
+  !isArrowElement(container) && !isEllipseArcElement(container);
+
+/**
+ * The angle a container's label is drawn at: the container's, unless the
+ * label is outside of it. An arrow's label and a wedge's stay upright: turning
+ * a wedge's ellipse is no different from moving its arc's start.
+ */
+export const getBoundTextAngle = (container: ExcalidrawElement): Radians =>
+  isArrowElement(container) || isEllipseArcElement(container)
+    ? (0 as Radians)
+    : container.angle;
+
+/**
+ * Brings a container's label in line with the container's angle, after that
+ * changed.
+ */
+export const updateBoundTextAngle = (
+  container: ExcalidrawElement,
+  boundTextElement: ExcalidrawTextElementWithContainer,
+  scene: Scene,
+) => {
+  scene.mutateElement(boundTextElement, {
+    angle: getBoundTextAngle(container),
+    // (a label in its container turns about the center they share)
+    ...(isEllipseArcElement(container) &&
+      computeEllipseArcLabelPosition(container, boundTextElement)),
+  });
+};
+
 export const getTextElementAngle = (
   textElement: ExcalidrawTextElement,
   container: ExcalidrawTextContainer | null,
 ) => {
-  if (isArrowElement(container)) {
-    return 0;
-  }
   if (!container) {
     return textElement.angle;
   }
-  return container.angle;
+  return getBoundTextAngle(container);
 };
 
 export const getBoundTextElementPosition = (
@@ -418,6 +575,40 @@ export const getBoundTextElementPosition = (
       elementsMap,
     );
   }
+};
+
+/**
+ * Returns the text element with its accurate coords. An arrow label's
+ * position is derived from the arrow at render time rather than kept in
+ * sync on the element itself (see getBoundTextElementPosition), so
+ * consumers reading a label's coords directly must go through this helper.
+ */
+export const getTextElementWithAccuratePosition = <
+  T extends ExcalidrawTextElement,
+>(
+  textElement: T,
+  elementsMap: ElementsMap,
+): T => {
+  if (!textElement.containerId) {
+    return textElement;
+  }
+  const container = elementsMap.get(textElement.containerId);
+  if (!container || !isArrowElement(container)) {
+    return textElement;
+  }
+  const { x, y } = LinearElementEditor.getBoundTextElementPosition(
+    container,
+    textElement as ExcalidrawTextElementWithContainer,
+    elementsMap,
+  );
+  if (textElement.x === x && textElement.y === y) {
+    return textElement;
+  }
+  return {
+    ...textElement,
+    x,
+    y,
+  };
 };
 
 export const shouldAllowVerticalAlign = (
@@ -455,6 +646,7 @@ export const suppportsHorizontalAlign = (
 
 const VALID_CONTAINER_TYPES = new Set([
   "rectangle",
+  "stickynote",
   "ellipse",
   "diamond",
   "arrow",
@@ -499,14 +691,31 @@ export const getBoundTextMaxWidth = (
     // The width of the largest rectangle inscribed inside an ellipse is
     // Math.round((ellipse.width / 2) * Math.sqrt(2)) which is derived from
     // equation of an ellipse -https://github.com/excalidraw/excalidraw/pull/6172
-    return Math.round((width / 2) * Math.sqrt(2)) - BOUND_TEXT_PADDING * 2;
+    const inscribedWidth =
+      Math.round((width / 2) * Math.sqrt(2)) - BOUND_TEXT_PADDING * 2;
+    if (isEllipseArcElement(container)) {
+      // a wedge's label is outside the ellipse, so that a small pie doesn't
+      // have to break its labels' words (the same floor as an arrow's label)
+      return Math.max(
+        inscribedWidth,
+        (boundTextElement?.fontSize ?? DEFAULT_FONT_SIZE) *
+          ARROW_LABEL_FONT_SIZE_TO_MIN_WIDTH_RATIO,
+      );
+    }
+    return inscribedWidth;
   }
   if (container.type === "diamond") {
     // The width of the largest rectangle inscribed inside a rhombus is
     // Math.round(width / 2) - https://github.com/excalidraw/excalidraw/pull/6265
     return Math.round(width / 2) - BOUND_TEXT_PADDING * 2;
   }
-  return width - BOUND_TEXT_PADDING * 2;
+  return (
+    width -
+    (isStickyNoteElement(container)
+      ? STICKY_NOTE_PADDING
+      : BOUND_TEXT_PADDING) *
+      2
+  );
 };
 
 export const getBoundTextMaxHeight = (
@@ -514,12 +723,21 @@ export const getBoundTextMaxHeight = (
   boundTextElement: ExcalidrawTextElementWithContainer,
 ) => {
   const { height } = container;
+  if (isStickyNoteElement(container)) {
+    // the label body ends above the creation-date footer
+    return Math.max(0, height - STICKY_NOTE_BODY_INSET_Y);
+  }
   if (isArrowElement(container)) {
     const containerHeight = height - BOUND_TEXT_PADDING * 8 * 2;
     if (containerHeight <= 0) {
       return boundTextElement.height;
     }
     return height;
+  }
+  if (isEllipseArcElement(container)) {
+    // a wedge's label is outside the ellipse (see
+    // `containerGrowsWithBoundText`)
+    return boundTextElement.height;
   }
   if (container.type === "ellipse") {
     // The height of the largest rectangle inscribed inside an ellipse is
@@ -550,3 +768,5 @@ export const getTextFromElements = (
     .join(separator);
   return text;
 };
+
+export const DEFAULT_BOUND_TEXT_LABEL_POSITION = 0.5;
