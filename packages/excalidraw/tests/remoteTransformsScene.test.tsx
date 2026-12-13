@@ -66,28 +66,28 @@ describe("updateScene with animateTransforms", () => {
     expect(onChange.mock.lastCall![0][0].x).toBe(50);
     // and it is drawn from where it was
     expect(
-      h.app.remoteMoves
+      h.app.remoteTransforms
         .show(before, h.app.scene.getNonDeletedElementsMap())
         .offsets.get(element.id),
     ).toEqual({
       x: -40,
       y: 0,
     });
-    expect(h.app.remoteMoves.isMoving(before)).toBe(true);
+    expect(h.app.remoteTransforms.isAnimating(before)).toBe(true);
     await waitFor(() => expect(rendering).toHaveBeenCalled());
-    expect(rendering.mock.lastCall![0].renderConfig.elementGlides).toBe(
-      h.app.remoteMoves,
+    expect(rendering.mock.lastCall![0].renderConfig.remoteTransforms).toBe(
+      h.app.remoteTransforms,
     );
     // until it got there, when drawing it again and again stops
     expect(
-      h.app.remoteMoves.show(
+      h.app.remoteTransforms.show(
         h.app.ownerWindow.performance.now() + 1000,
         h.app.scene.getNonDeletedElementsMap(),
       ).offsets.size,
     ).toBe(0);
     await waitFor(() =>
       expect(
-        h.app.remoteMoves.isMoving(h.app.ownerWindow.performance.now()),
+        h.app.remoteTransforms.isAnimating(h.app.ownerWindow.performance.now()),
       ).toBe(false),
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -109,11 +109,13 @@ describe("updateScene with animateTransforms", () => {
       get: () => ({ currentTime: frame }),
     });
     let duration = 0;
-    const update = h.app.remoteMoves.update.bind(h.app.remoteMoves);
-    vi.spyOn(h.app.remoteMoves, "update").mockImplementation((prev, next) => {
-      duration = update(prev, next, ARRIVAL)!;
-      return duration;
-    });
+    const update = h.app.remoteTransforms.update.bind(h.app.remoteTransforms);
+    vi.spyOn(h.app.remoteTransforms, "update").mockImplementation(
+      (prev, next) => {
+        duration = update(prev, next, ARRIVAL)!;
+        return duration;
+      },
+    );
     try {
       const renderElement = vi.spyOn(Element, "renderElement");
       const widthDrawn = () =>
@@ -195,7 +197,7 @@ describe("updateScene with animateTransforms", () => {
       step(element.x + 120, 1066);
       const time = 1075;
       const { cursors } = h.app.remoteCursors.frame(time);
-      const { offsets } = h.app.remoteMoves.show(
+      const { offsets } = h.app.remoteTransforms.show(
         time,
         h.app.scene.getNonDeletedElementsMap(),
       );
@@ -220,7 +222,7 @@ describe("updateScene with animateTransforms", () => {
 
     expect(h.elements[0].x).toBe(50);
     expect(
-      h.app.remoteMoves.show(
+      h.app.remoteTransforms.show(
         h.app.ownerWindow.performance.now(),
         h.app.scene.getNonDeletedElementsMap(),
       ).offsets.size,
@@ -239,8 +241,8 @@ describe("updateScene with animateTransforms", () => {
     act(() => h.app.api.updateScene({ elements: [{ ...element, x: 200 }] }));
     const map = h.app.scene.getNonDeletedElementsMap();
     expect(h.elements[0].x).toBe(200);
-    expect(h.app.remoteMoves.show(before, map).offsets.size).toBe(0);
-    expect(h.app.remoteMoves.isMoving(before)).toBe(false);
+    expect(h.app.remoteTransforms.show(before, map).offsets.size).toBe(0);
+    expect(h.app.remoteTransforms.isAnimating(before)).toBe(false);
   });
 
   it("draws an element gliding out of view until it leaves the viewport", async () => {
@@ -288,15 +290,19 @@ describe("updateScene with animateTransforms", () => {
       }),
     );
     expect(
-      h.app.remoteMoves.show(before, h.app.scene.getNonDeletedElementsMap())
-        .offsets.size,
+      h.app.remoteTransforms.show(
+        before,
+        h.app.scene.getNonDeletedElementsMap(),
+      ).offsets.size,
     ).toBe(1);
 
     act(() => h.app.api.resetScene());
 
     expect(
-      h.app.remoteMoves.show(before, h.app.scene.getNonDeletedElementsMap())
-        .offsets.size,
+      h.app.remoteTransforms.show(
+        before,
+        h.app.scene.getNonDeletedElementsMap(),
+      ).offsets.size,
     ).toBe(0);
   });
 });

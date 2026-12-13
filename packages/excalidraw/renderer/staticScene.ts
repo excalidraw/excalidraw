@@ -47,7 +47,7 @@ import {
   getElementLinkImg,
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
-import { frameTime, withShownElements } from "../remoteMoves";
+import { frameTime, withShownElements } from "../remoteTransforms";
 import { addElementRenderOffsets } from "../renderOverrides";
 
 import {
@@ -351,7 +351,7 @@ const _renderStaticScene = ({
   // What glides is drawn as it is shown in this frame. Asked for here and not
   // by the caller: a throttled draw runs a frame after it was asked for. And
   // for the elements drawn here, which can be from before the newest step.
-  const glides = givenRenderConfig.elementGlides?.show(
+  const glides = givenRenderConfig.remoteTransforms?.show(
     frameTime(canvas.ownerDocument),
     givenElementsMap,
   );

@@ -93,8 +93,8 @@ export type InteractiveSceneRenderAnimationState = {
   bindingHighlight: { runtime: number } | undefined;
   /** a remote cursor is still moving */
   remoteCursors?: true;
-  /** elements a collaborator moved are still gliding */
-  remoteMoves?: true;
+  /** A collaborator's transforms are still animating. */
+  remoteTransforms?: true;
 };
 
 export type InteractiveSceneRenderConfig = {

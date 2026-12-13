@@ -2,7 +2,7 @@ import { clamp } from "@excalidraw/math";
 
 import { COLLAB_UPDATE_INTERVAL } from "./pointerBatcher";
 import { REMOTE_ANIMATION_MARGIN } from "./remoteAnimation";
-import { Glide } from "./remoteMoves";
+import { Glide } from "./remoteTransforms";
 
 import type { CollaboratorPointer, Collaborator, SocketId } from "./types";
 

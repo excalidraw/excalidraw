@@ -10,11 +10,11 @@ import type {
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
-import { frameTime } from "../../remoteMoves";
+import { frameTime } from "../../remoteTransforms";
 import { AnimationController } from "../../renderer/animation";
 import { renderStaticScene } from "../../renderer/staticScene";
 
-import type { RemoteMoves } from "../../remoteMoves";
+import type { RemoteTransforms } from "../../remoteTransforms";
 import type { Renderer } from "../../scene/Renderer";
 import type {
   RenderableElementsMap,
@@ -34,7 +34,7 @@ type StaticCanvasProps = {
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
-  remoteMoves: RemoteMoves;
+  remoteTransforms: RemoteTransforms;
   renderer: Renderer;
 };
 
@@ -42,10 +42,10 @@ type StaticCanvasProps = {
  * Draws the scene on every frame for as long as elements glide: they move
  * without React re-rendering.
  */
-const startGlideLoop = (
+const startTransformLoop = (
   animationKey: symbol,
   rendererParams: React.RefObject<StaticSceneRenderConfig | null>,
-  remoteMoves: RemoteMoves,
+  remoteTransforms: RemoteTransforms,
 ) => {
   const ownerDocument = rendererParams.current?.canvas?.ownerDocument;
   if (
@@ -66,7 +66,9 @@ const startGlideLoop = (
       }
       renderStaticScene(rendererParams.current, false);
       // the frame that shows everything where it is, is the last one
-      return remoteMoves.isMoving(frameTime(ownerDocument)) ? state : undefined;
+      return remoteTransforms.isAnimating(frameTime(ownerDocument))
+        ? state
+        : undefined;
     },
     ownerDocument.defaultView,
   );
@@ -79,7 +81,7 @@ const StaticCanvas = (props: StaticCanvasProps) => {
   // unique per mounted instance, so editors don't share the animation slot
   const animationKeyRef = useRef<symbol | null>(null);
   if (animationKeyRef.current === null) {
-    animationKeyRef.current = Symbol("staticSceneGlides");
+    animationKeyRef.current = Symbol("staticSceneTransforms");
   }
   const animationKey = animationKeyRef.current;
 
@@ -89,12 +91,12 @@ const StaticCanvas = (props: StaticCanvasProps) => {
     };
   }, [animationKey]);
 
-  const { remoteMoves } = props;
+  const { remoteTransforms } = props;
   useEffect(() => {
-    return remoteMoves.subscribe(() => {
-      startGlideLoop(animationKey, rendererParams, remoteMoves);
+    return remoteTransforms.subscribe(() => {
+      startTransformLoop(animationKey, rendererParams, remoteTransforms);
     });
-  }, [remoteMoves, animationKey]);
+  }, [remoteTransforms, animationKey]);
 
   useEffect(() => {
     props.canvas.style.width = `${props.appState.width}px`;

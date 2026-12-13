@@ -852,7 +852,7 @@ export type StaticCanvasRenderConfig = {
    * `elementRenderOverrides`, `elements` are drawn in place of the ones with
    * their ids.
    */
-  elementGlides?: {
+  remoteTransforms?: {
     show(
       now: number,
       elements: ElementsMap,

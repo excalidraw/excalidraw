@@ -95,7 +95,7 @@ import {
 } from "../scene/scrollbars";
 
 import { getClientColor, renderRemoteCursors } from "../clients";
-import { frameTime } from "../remoteMoves";
+import { frameTime } from "../remoteTransforms";
 import {
   getTextAutoResizeHandle,
   getTextBoxPadding,
@@ -1910,7 +1910,7 @@ const _renderInteractiveScene = ({
 
       const selections: ElementSelectionBorder[] = [];
       // an outline goes with its element while that glides
-      const glides = app.remoteMoves.show(now, elementsMap);
+      const glides = app.remoteTransforms.show(now, elementsMap);
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];
@@ -2184,7 +2184,7 @@ const _renderInteractiveScene = ({
     ...nextAnimationState,
     bindingHighlight: nextAnimationState?.bindingHighlight,
     remoteCursors: remoteCursorsMoving || undefined,
-    remoteMoves: app.remoteMoves.isMoving(now) || undefined,
+    remoteTransforms: app.remoteTransforms.isAnimating(now) || undefined,
   };
 
   // Paint scrollbars

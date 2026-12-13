@@ -325,7 +325,7 @@ import {
 import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
-import { RemoteMoves } from "../remoteMoves";
+import { RemoteTransforms } from "../remoteTransforms";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { CollabLassoTrails, LassoTrail } from "../lasso";
@@ -642,8 +642,8 @@ class App extends React.Component<AppProps, AppState> {
     this.laserTrails.addCollabPoints(socketId, points);
     this.collabLassoTrails.addCollabPoints(socketId, points);
   });
-  /** elements shown gliding to where a collaborator moved them */
-  remoteMoves = new RemoteMoves();
+  /** Animated changes to the position and shape of remote elements. */
+  remoteTransforms = new RemoteTransforms();
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
   /**
@@ -702,7 +702,7 @@ class App extends React.Component<AppProps, AppState> {
 
   private getRenderOverrideConfig = () => ({
     elementRenderOverrides: this.elementRenderOverrides,
-    elementGlides: this.remoteMoves,
+    remoteTransforms: this.remoteTransforms,
   });
 
   private getElementRenderState = (
@@ -2569,7 +2569,7 @@ class App extends React.Component<AppProps, AppState> {
                             }
                             scale={this.ownerWindow.devicePixelRatio}
                             appState={this.state}
-                            remoteMoves={this.remoteMoves}
+                            remoteTransforms={this.remoteTransforms}
                             renderer={this.renderer}
                             renderConfig={{
                               imageCache: this.imageCache,
@@ -3499,7 +3499,7 @@ class App extends React.Component<AppProps, AppState> {
     (opts?: { resetLoadingState: boolean }) => {
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
-      this.remoteMoves.reset();
+      this.remoteTransforms.reset();
       this.scene.replaceAllElements([]);
       this.setState((state) => ({
         ...getDefaultAppState(this.ownerWindow),
@@ -3912,7 +3912,7 @@ class App extends React.Component<AppProps, AppState> {
     this.library.destroy();
     this.laserTrails.stop();
     this.remoteCursors.destroy();
-    this.remoteMoves.reset();
+    this.remoteTransforms.reset();
     this.drawShape.stop();
     this.toolDrag.cancel();
     this.eraserTrail.stop();
@@ -4958,7 +4958,7 @@ class App extends React.Component<AppProps, AppState> {
       if (elements) {
         if (animateTransforms) {
           const now = this.ownerWindow.performance.now();
-          const duration = this.remoteMoves.update(
+          const duration = this.remoteTransforms.update(
             this.scene.getElementsMapIncludingDeleted(),
             elements,
             now,
@@ -4971,7 +4971,7 @@ class App extends React.Component<AppProps, AppState> {
             );
           }
         } else {
-          this.remoteMoves.reset();
+          this.remoteTransforms.reset();
         }
         this.scene.replaceAllElements(elements);
       }

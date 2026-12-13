@@ -1091,7 +1091,7 @@ describe("collaboration message formats", () => {
       const map = h.app.scene.getNonDeletedElementsMap();
       expect(map.get(element.id)?.x).toBe(200);
       for (const time of [1200, 1216, 1300]) {
-        const offset = h.app.remoteMoves
+        const offset = h.app.remoteTransforms
           .show(time, map)
           .offsets.get(element.id);
         expect(cursorAt(time)).toBeCloseTo(200 + (offset?.x ?? 0));
@@ -1626,7 +1626,7 @@ describe("collaboration message formats", () => {
         await act(() => window.collab.whenReceivedIsRead());
 
         expect(h.elements[0].x).toBe(moved.x);
-        const shown = h.app.remoteMoves.show(
+        const shown = h.app.remoteTransforms.show(
           before,
           h.app.scene.getNonDeletedElementsMap(),
         );

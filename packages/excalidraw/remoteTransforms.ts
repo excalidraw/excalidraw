@@ -116,7 +116,7 @@ export class Glide {
   }
 }
 
-/** How often the steps of one move arrive, and how long to glide for each. */
+/** How often transform updates arrive and how long to animate each one. */
 export class UpdatePace {
   private interval: number | null = null;
   private last = -Infinity;
@@ -301,13 +301,13 @@ const NOTHING_SHOWN: ShownElements = {
  * the start, so everything that reads it (saving, syncing, hit tests) is
  * unaffected.
  */
-export class RemoteMoves {
+export class RemoteTransforms {
   private entries = new Map<
     ExcalidrawElement["id"],
     {
       glide: ValuesGlide;
       pace: UpdatePace;
-      movedAt: number;
+      transformedAt: number;
       /** the element as of its newest step: what it glides to */
       target: ExcalidrawElement;
       /** Local edits can change the target itself in place. */
@@ -402,7 +402,7 @@ export class RemoteMoves {
         entry = {
           glide: new ValuesGlide(),
           pace: new UpdatePace(),
-          movedAt: now,
+          transformedAt: now,
           target: element,
           version: element.version,
           shown: null,
@@ -414,7 +414,7 @@ export class RemoteMoves {
       const elementDuration = entry.pace.next(now);
       duration ??= elementDuration;
       entry.glide.follow(deltas, now, duration);
-      entry.movedAt = now;
+      entry.transformedAt = now;
       entry.target = element;
       entry.version = element.version;
       entry.shown = null;
@@ -450,8 +450,11 @@ export class RemoteMoves {
         this.entries.delete(id);
         continue;
       }
-      if (!glide.isMoving(now) && now - entry.movedAt > MAX_PACED_UPDATE_GAP) {
-        // the move is over, and so is what was known of its pace
+      if (
+        !glide.isMoving(now) &&
+        now - entry.transformedAt > MAX_PACED_UPDATE_GAP
+      ) {
+        // the transform is over, so forget its pace
         this.entries.delete(id);
         continue;
       }
@@ -491,8 +494,8 @@ export class RemoteMoves {
       : NOTHING_SHOWN;
   }
 
-  /** Whether anything is still gliding at `now`. */
-  isMoving(now: number) {
+  /** Whether any transform is still animating at `now`. */
+  isAnimating(now: number) {
     for (const entry of this.entries.values()) {
       if (entry.glide.isMoving(now)) {
         return true;

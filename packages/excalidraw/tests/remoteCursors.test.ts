@@ -11,7 +11,7 @@ import {
   type RemotePointerPlaybackPoint,
 } from "../remoteCursors";
 import { glideDuration } from "../remoteAnimation";
-import { Glide } from "../remoteMoves";
+import { Glide } from "../remoteTransforms";
 
 import type { Collaborator, SocketId } from "../types";
 

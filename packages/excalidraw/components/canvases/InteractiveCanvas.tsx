@@ -138,16 +138,17 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
     };
   }, [animationKey]);
 
-  // Remote cursors and outlines move without re-rendering React.
+  // Animate remote cursors and selection outlines without re-rendering React.
   const { app } = props;
   useEffect(() => {
-    const onMovement = () =>
+    const onRemoteUpdate = () =>
       startRenderLoop(animationKey, rendererParams, app.ownerWindow, true);
-    const unsubscribeCursors = app.remoteCursors.subscribe(onMovement);
-    const unsubscribeMoves = app.remoteMoves.subscribe(onMovement);
+    const unsubscribeCursors = app.remoteCursors.subscribe(onRemoteUpdate);
+    const unsubscribeTransforms =
+      app.remoteTransforms.subscribe(onRemoteUpdate);
     return () => {
       unsubscribeCursors();
-      unsubscribeMoves();
+      unsubscribeTransforms();
     };
   }, [app, animationKey]);
 
