@@ -127,6 +127,8 @@ function App() {
 
 The scene receives the final elements immediately. Pass `animateTransforms: true` to animate how those elements are drawn. This leaves all cursors independent.
 
+The editor can skip animation for changes outside the viewport, large selections, or complex paths. These updates still take effect immediately.
+
 To keep a collaborator's held cursor with the elements, send the pointer first and use the same socket ID for both calls. The collaborator must already be in the scene's `collaborators` map.
 
 ```ts

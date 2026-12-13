@@ -70,3 +70,6 @@ export const MAX_RESHAPING_ELEMENTS = 32;
  * points) is shown as it is when it changes in shape.
  */
 export const MAX_RESHAPING_VALUES = 1024;
+
+/** Rebuilding many short strokes can cost as much as one very long one. */
+export const MAX_RESHAPING_POINTS = 4096;

@@ -16,6 +16,7 @@ import { COLLAB_UPDATE_INTERVAL } from "../pointerBatcher";
 import {
   MAX_GLIDING_ELEMENTS,
   MAX_RESHAPING_ELEMENTS,
+  MAX_RESHAPING_POINTS,
   MAX_RESHAPING_VALUES,
   glideDuration,
 } from "../remoteAnimation";
@@ -27,6 +28,7 @@ import {
   withShownElements,
 } from "../remoteTransforms";
 import { addElementRenderOffsets } from "../renderOverrides";
+import { getNormalizedZoom } from "../scene/normalize";
 
 const FRAME = 1000 / 60;
 
@@ -153,6 +155,108 @@ describe("UpdatePace", () => {
 });
 
 describe("RemoteTransforms", () => {
+  const viewport = {
+    width: 400,
+    height: 200,
+    zoom: { value: getNormalizedZoom(2) },
+    scrollX: -100,
+    scrollY: 0,
+  };
+
+  it("doesn't request animation frames for a move entirely outside the viewport", () => {
+    const transforms = new RemoteTransforms();
+    const draw = vi.fn();
+    transforms.subscribe(draw);
+    const before = rectangle("a", 340);
+    expect(
+      transforms.update(
+        arrayToMap([before]),
+        [moved(before, -30)],
+        1000,
+        viewport,
+      ),
+    ).toBeNull();
+    expect(draw).not.toHaveBeenCalled();
+    expect(transforms.isAnimating(1000)).toBe(false);
+  });
+
+  it("keeps a move across the viewport even when both ends are outside", () => {
+    const transforms = new RemoteTransforms();
+    const before = rectangle("a", -200);
+    const after = moved(before, 700);
+    const duration = transforms.update(
+      arrayToMap([before]),
+      [after],
+      1000,
+      viewport,
+    )!;
+    expect(duration).toBeGreaterThan(0);
+    expect(
+      transforms.show(1000 + duration / 2, arrayToMap([after])).offsets.get("a")
+        ?.x,
+    ).toBe(-350);
+  });
+
+  it("stops counting an old resize after the viewport has moved away", () => {
+    const transforms = new RemoteTransforms();
+    const original = rectangle("a", 160);
+    const wider = moved(original, 0, 0, { width: 130 });
+    const duration = transforms.update(
+      arrayToMap([original]),
+      [wider],
+      1000,
+      viewport,
+    )!;
+    expect(duration).toBeGreaterThan(0);
+    expect(
+      transforms.update(
+        arrayToMap([wider]),
+        [moved(wider, 10)],
+        1000 + duration + 1,
+        { ...viewport, scrollX: -5000 },
+      ),
+    ).toBeNull();
+  });
+
+  it("only charges visible moves and resizes against the animation limits", () => {
+    const transforms = new RemoteTransforms();
+    const hidden = Array.from(
+      { length: MAX_GLIDING_ELEMENTS + MAX_RESHAPING_ELEMENTS + 2 },
+      (_, i) => rectangle(`hidden${i}`, 10000),
+    );
+    const after = hidden.map((element, i) =>
+      moved(
+        element,
+        10,
+        0,
+        i > MAX_GLIDING_ELEMENTS ? { width: 120, angle: 0.3 as Radians } : {},
+      ),
+    );
+    const visible = rectangle("visible", 150);
+    const next = [...after, moved(visible, 20, 0, { width: 80 })];
+    expect(
+      transforms.update(arrayToMap([...hidden, visible]), next, 1000, viewport),
+    ).toBeGreaterThan(0);
+    const shown = transforms.show(1000, arrayToMap(next));
+    expect(shown.offsets.size).toBe(0);
+    expect([...shown.elements.keys()]).toEqual([visible.id]);
+  });
+
+  it("accounts for the host's render offset and the unfinished part of a drag", () => {
+    const transforms = new RemoteTransforms();
+    const before = rectangle("a", 950);
+    const after = moved(before, 400);
+    const offsets = new Map([["a", { x: -800, y: 0 }]]);
+    transforms.update(arrayToMap([before]), [after], 1000, viewport, offsets);
+    const next = moved(after, 100);
+    expect(
+      transforms.update(arrayToMap([after]), [next], 1005, viewport, offsets),
+    ).toBeGreaterThan(0);
+    expect(
+      transforms.show(1005, arrayToMap([next])).offsets.get("a")!.x,
+    ).toBeLessThan(-400);
+  });
+
   it("glides an element that only moved", () => {
     const transforms = new RemoteTransforms();
     const before = rectangle("a");
@@ -491,6 +595,19 @@ describe("RemoteTransforms, for elements that change in size, angle or shape", (
     expect(angleAt(0.75)).toBeCloseTo(2 * Math.PI - 0.05, 9);
   });
 
+  it("reuses unchanged points during rotation", () => {
+    const transforms = new RemoteTransforms();
+    const before = line("l", [0, 0], [100, 50]);
+    const after = moved(before, 0, 0, { angle: 1 as Radians });
+    const duration = transforms.update(arrayToMap([before]), [after], 1000)!;
+    const shown = transforms
+      .show(1000 + duration / 2, arrayToMap([after]))
+      .elements.get("l") as typeof after;
+
+    expect(shown.angle).toBeCloseTo(0.5);
+    expect(shown.points).toBe(after.points);
+  });
+
   it("scales a text", () => {
     const transforms = new RemoteTransforms();
     const before = {
@@ -579,6 +696,44 @@ describe("RemoteTransforms, for elements that change in size, angle or shape", (
     expect(transforms.update(prev, [moved(stroke, 30)], 1020)).toBeGreaterThan(
       0,
     );
+  });
+
+  it("budgets points across a selection for rotations and resizes but keeps translations cached", () => {
+    const count = 16;
+    const strokes = (length: number) =>
+      Array.from({ length: count }, () =>
+        newFreeDrawElement({
+          type: "freedraw",
+          x: 0,
+          y: 0,
+          simulatePressure: true,
+          points: Array.from({ length }, (_, i) =>
+            pointFrom<LocalPoint>(i, i % 2),
+          ),
+        }),
+      );
+    const atLimit = strokes(MAX_RESHAPING_POINTS / count);
+    const overLimit = strokes(MAX_RESHAPING_POINTS / count + 1);
+    const rotate = (elements: typeof atLimit) =>
+      elements.map((element) => moved(element, 0, 0, { angle: 1 as Radians }));
+    const transforms = new RemoteTransforms();
+    expect(
+      transforms.update(arrayToMap(atLimit), rotate(atLimit), 1000),
+    ).toBeGreaterThan(0);
+    transforms.reset();
+    const rotated = rotate(overLimit);
+    const draw = vi.fn();
+    transforms.subscribe(draw);
+    expect(transforms.update(arrayToMap(overLimit), rotated, 1100)).toBeNull();
+    expect(draw).not.toHaveBeenCalled();
+    expect(transforms.show(1110, arrayToMap(rotated)).elements.size).toBe(0);
+    expect(
+      transforms.update(
+        arrayToMap(rotated),
+        rotated.map((element) => moved(element, 10)),
+        1150,
+      ),
+    ).toBeGreaterThan(0);
   });
 
   it("moves the points of a line", () => {

@@ -4962,6 +4962,8 @@ class App extends React.Component<AppProps, AppState> {
             this.scene.getElementsMapIncludingDeleted(),
             elements,
             now,
+            appState ? { ...this.state, ...appState } : this.state,
+            this.elementRenderOffsets,
           );
           if (duration !== null && typeof animateTransforms === "object") {
             this.remoteCursors.glideHeld(

@@ -1,7 +1,9 @@
 import { EPSILON } from "@excalidraw/common";
 import {
+  getElementBounds,
   isBoundToContainer,
   isDrawnTheSame,
+  isFrameLikeElement,
   isFreeDrawElement,
   isLinearElement,
   isTextElement,
@@ -20,11 +22,14 @@ import {
   MAX_GLIDING_ELEMENTS,
   MAX_PACED_UPDATE_GAP,
   MAX_RESHAPING_ELEMENTS,
+  MAX_RESHAPING_POINTS,
   MAX_RESHAPING_VALUES,
   MIN_PACED_UPDATE_GAP,
   REMOTE_PACE_SMOOTHING,
   glideDuration,
 } from "./remoteAnimation";
+
+import type { StaticCanvasAppState } from "./types";
 
 /**
  * As `Glide`, for any number of values that change together: how far from
@@ -44,7 +49,14 @@ export class ValuesGlide {
       this.duration > 0
         ? clamp(1 - (now - this.start) / this.duration, 0, 1)
         : 0;
-    return left ? this.from.map((value) => value * left) : null;
+    if (!left) {
+      return null;
+    }
+    const offsets = new Array<number>(this.from.length);
+    for (let i = 0; i < this.from.length; i++) {
+      offsets[i] = this.from[i] * left;
+    }
+    return offsets;
   }
 
   /**
@@ -67,7 +79,11 @@ export class ValuesGlide {
 
   /** Whether any value is still shown away from where it is. */
   isMoving(now: number) {
-    return now - this.start < this.duration && this.hasLeftFrom(0);
+    return (
+      this.duration > 0 &&
+      now - this.start < this.duration &&
+      this.hasLeftFrom(0)
+    );
   }
 
   /**
@@ -171,47 +187,31 @@ const hasPoints = (
 ): element is Extract<ExcalidrawElement, { points: readonly LocalPoint[] }> =>
   isLinearElement(element) || isFreeDrawElement(element);
 
-const valuesOf = (element: ExcalidrawElement) => {
-  const values = [
-    element.x,
-    element.y,
-    element.width,
-    element.height,
-    element.angle,
-  ];
-  if (isTextElement(element)) {
-    values.push(element.fontSize);
-  } else if (hasPoints(element)) {
-    for (const [x, y] of element.points) {
-      values.push(x, y);
-    }
-  }
-  return values;
-};
-
 /** `element` as it is shown `left` away from its values */
 const shownAway = <T extends ExcalidrawElement>(
   element: T,
   left: readonly number[],
 ): T => {
-  const values = valuesOf(element);
-  for (let i = 0; i < values.length; i++) {
-    values[i] += left[i] ?? 0;
-  }
   const shown: Record<string, unknown> = {
     ...element,
-    x: values[X],
-    y: values[Y],
-    width: values[2],
-    height: values[3],
-    angle: normalizeRadians(values[ANGLE] as Radians),
+    x: element.x + left[X],
+    y: element.y + left[Y],
+    width: element.width + left[2],
+    height: element.height + left[3],
+    angle: normalizeRadians((element.angle + left[ANGLE]) as Radians),
   };
   if (isTextElement(element)) {
-    shown.fontSize = values[OWN];
-  } else if (hasPoints(element)) {
-    shown.points = element.points.map((_, i) =>
-      pointFrom<LocalPoint>(values[OWN + 2 * i], values[OWN + 2 * i + 1]),
-    );
+    shown.fontSize = element.fontSize + left[OWN];
+  } else if (hasPoints(element) && left.length > OWN) {
+    const points = new Array<LocalPoint>(element.points.length);
+    for (let i = 0; i < points.length; i++) {
+      const [x, y] = element.points[i];
+      points[i] = pointFrom<LocalPoint>(
+        x + left[OWN + 2 * i],
+        y + left[OWN + 2 * i + 1],
+      );
+    }
+    shown.points = points;
   }
   return shown as T;
 };
@@ -285,6 +285,44 @@ const isStill = (deltas: readonly number[]) =>
 const isMoveOnly = (deltas: readonly number[]) =>
   deltas.every((delta, i) => i < SHAPE || delta === 0);
 
+type Viewport = Pick<
+  StaticCanvasAppState,
+  "width" | "height" | "scrollX" | "scrollY" | "zoom"
+>;
+
+type Step = { element: ExcalidrawElement; deltas: number[] };
+
+/** Test the whole path, including any part of the last step still on screen. */
+const crossesViewport = (
+  { element, deltas }: Step,
+  elements: ElementsMap,
+  viewport: Viewport,
+  offset: { x: number; y: number } | undefined,
+  left: readonly number[] | null,
+) => {
+  if (isBoundToContainer(element) || isFrameLikeElement(element)) {
+    return true;
+  }
+  const before = elements.get(element.id)!;
+  const [x1, y1, x2, y2] = getElementBounds(before, elements);
+  const x = viewport.scrollX + (offset?.x ?? 0);
+  const y = viewport.scrollY + (offset?.y ?? 0);
+  // Resizing and turning can sweep outside both endpoint boxes. Give
+  // those a conservative margin and leave exact culling to the renderer.
+  const margin = isMoveOnly(deltas)
+    ? 0
+    : Math.hypot(before.width, before.height) +
+      Math.hypot(element.width, element.height);
+  return (
+    x2 + x + Math.max(left?.[X] ?? 0, deltas[X]) + margin >= 0 &&
+    y2 + y + Math.max(left?.[Y] ?? 0, deltas[Y]) + margin >= 0 &&
+    x1 + x + Math.min(left?.[X] ?? 0, deltas[X]) - margin <=
+      viewport.width / viewport.zoom.value &&
+    y1 + y + Math.min(left?.[Y] ?? 0, deltas[Y]) - margin <=
+      viewport.height / viewport.zoom.value
+  );
+};
+
 export type ShownElements = {
   /** how far from where they are the elements that only moved are shown */
   offsets: ElementRenderOffsets;
@@ -341,8 +379,9 @@ export class RemoteTransforms {
     prev: ElementsMap,
     next: readonly ExcalidrawElement[],
     now: number,
+    viewport?: Viewport,
+    offsets?: ElementRenderOffsets,
   ): number | null {
-    type Step = { element: ExcalidrawElement; deltas: number[] };
     const moved = new Map<ExcalidrawElement["id"], Step>();
     const reshaped: Step[] = [];
     // A local edit may have happened between updates without a frame.
@@ -373,11 +412,38 @@ export class RemoteTransforms {
       }
     }
 
+    const visible = (step: Step) => {
+      const { id } = step.element;
+      const glide = this.entries.get(id)?.glide;
+      if (!viewport || viewport.width <= 0 || viewport.height <= 0) {
+        return true;
+      }
+      // An unfinished resize may still extend into view beyond the bounds
+      // of the current target. Avoid interpolating all its points here.
+      if (glide?.isMoving(now) && glide.hasLeftFrom(SHAPE)) {
+        return true;
+      }
+      if (
+        !crossesViewport(
+          step,
+          prev,
+          viewport,
+          offsets?.get(id),
+          glide?.leftAt(now) ?? null,
+        )
+      ) {
+        this.entries.delete(id);
+        return false;
+      }
+      return true;
+    };
     const steps: Step[] = [];
     for (const step of moved.values()) {
       const { element } = step;
       if (!isBoundToContainer(element)) {
-        steps.push(step);
+        if (visible(step)) {
+          steps.push(step);
+        }
       } else if (moved.has(element.containerId)) {
         // a label that moves with its container is drawn where that is
         this.retarget(element);
@@ -393,12 +459,22 @@ export class RemoteTransforms {
       }
       return null;
     }
-    if (reshaped.length > MAX_RESHAPING_ELEMENTS) {
-      for (const { element } of reshaped) {
+    let points = 0;
+    const visibleReshapes = reshaped.filter(visible);
+    for (const { element } of visibleReshapes) {
+      if (hasPoints(element)) {
+        points += element.points.length;
+      }
+    }
+    if (
+      visibleReshapes.length > MAX_RESHAPING_ELEMENTS ||
+      points > MAX_RESHAPING_POINTS
+    ) {
+      for (const { element } of visibleReshapes) {
         this.entries.delete(element.id);
       }
     } else {
-      steps.push(...reshaped);
+      steps.push(...visibleReshapes);
     }
     if (!steps.length) {
       return null;
