@@ -368,6 +368,15 @@ export class RemoteTransforms {
   >();
   private listeners = new Set<() => void>();
 
+  /** A replacement or an in-place edit supersedes only that element's glide. */
+  retainUnchanged(elements: ElementsMap) {
+    for (const [id, { target, version }] of this.entries) {
+      if (elements.get(id) !== target || target.version !== version) {
+        this.entries.delete(id);
+      }
+    }
+  }
+
   /**
    * Starts gliding the elements that changed in where they are, their size,
    * angle or points, and nothing else, between what the scene has (`prev`)
@@ -385,14 +394,7 @@ export class RemoteTransforms {
     const moved = new Map<ExcalidrawElement["id"], Step>();
     const reshaped: Step[] = [];
     // A local edit may have happened between updates without a frame.
-    for (const [id, entry] of this.entries) {
-      if (
-        prev.get(id) !== entry.target ||
-        entry.target.version !== entry.version
-      ) {
-        this.entries.delete(id);
-      }
-    }
+    this.retainUnchanged(prev);
     for (const element of next) {
       const before = prev.get(element.id);
       if (!before || before === element) {

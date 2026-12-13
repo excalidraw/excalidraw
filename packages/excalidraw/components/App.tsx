@@ -4972,10 +4972,13 @@ class App extends React.Component<AppProps, AppState> {
               now,
             );
           }
-        } else {
-          this.remoteTransforms.reset();
         }
         this.scene.replaceAllElements(elements);
+        if (!animateTransforms) {
+          this.remoteTransforms.retainUnchanged(
+            this.scene.getNonDeletedElementsMap(),
+          );
+        }
       }
 
       this.fonts.onSceneUpdated(

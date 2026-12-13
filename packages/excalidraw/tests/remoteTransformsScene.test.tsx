@@ -229,6 +229,29 @@ describe("updateScene with animateTransforms", () => {
     ).toBe(0);
   });
 
+  it("keeps an unrelated remote transform running across a plain scene update", async () => {
+    const { element } = await setup();
+    const other = API.createElement({ type: "rectangle", x: 200, y: 20 });
+    act(() => h.app.api.updateScene({ elements: [element, other] }));
+    const before = h.app.ownerWindow.performance.now();
+    act(() =>
+      h.app.api.updateScene({
+        elements: h.elements.map((el) => moved(el, 40)),
+        animateTransforms: true,
+      }),
+    );
+    act(() =>
+      h.app.api.updateScene({
+        elements: [h.elements[0], moved(h.elements[1], 10)],
+      }),
+    );
+
+    const map = h.app.scene.getNonDeletedElementsMap();
+    const { offsets } = h.app.remoteTransforms.show(before, map);
+    expect(offsets.get(element.id)).toEqual({ x: -40, y: 0 });
+    expect(offsets.has(other.id)).toBe(false);
+  });
+
   it("never draws a previous target over a non-animated scene replacement", async () => {
     const { element } = await setup();
     const before = h.app.ownerWindow.performance.now();
