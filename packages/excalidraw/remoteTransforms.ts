@@ -1,3 +1,4 @@
+import { EPSILON } from "@excalidraw/common";
 import {
   isBoundToContainer,
   isDrawnTheSame,
@@ -51,9 +52,15 @@ export class ValuesGlide {
    * shown, and take `duration` to get to where they are.
    */
   follow(deltas: readonly number[], now: number, duration: number) {
-    // other values than it had: nothing of the glide it was on carries over
-    const shown = this.from.length === deltas.length ? this.leftAt(now) : null;
-    this.from = deltas.map((delta, i) => (shown ? shown[i] : 0) - delta);
+    // Unchanged points are omitted from deltas. Keep their remaining
+    // offsets if a translation or rotation interrupts a resize.
+    this.from = this.leftAt(now) ?? [];
+    for (let i = 0; i < deltas.length; i++) {
+      this.from[i] = (this.from[i] ?? 0) - deltas[i];
+    }
+    if (this.from.length > deltas.length && !this.hasLeftFrom(deltas.length)) {
+      this.from.length = deltas.length;
+    }
     this.start = now;
     this.duration = duration;
   }
@@ -69,7 +76,9 @@ export class ValuesGlide {
    */
   hasLeftFrom(index: number) {
     for (let i = index; i < this.from.length; i++) {
-      if (this.from[i] !== 0) {
+      // Repeated moves can keep shrinking an old resize without ever
+      // reaching zero. Once negligible, allow cached translation again.
+      if (Math.abs(this.from[i]) > EPSILON) {
         return true;
       }
     }

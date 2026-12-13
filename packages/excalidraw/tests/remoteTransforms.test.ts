@@ -607,6 +607,63 @@ describe("RemoteTransforms, for elements that change in size, angle or shape", (
     expect(transforms.show(1011, arrayToMap([longer])).elements.size).toBe(0);
   });
 
+  it("keeps a line's size and points continuous when a nudge interrupts a resize", () => {
+    const transforms = new RemoteTransforms();
+    const before = { ...line("l", [0, 0], [100, 0]), width: 100 };
+    const resized = moved(before, 0, 0, {
+      width: 200,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+    });
+    const nudged = moved(resized, 1);
+    const duration = transforms.update(arrayToMap([before]), [resized], 1000)!;
+    const now = 1000 + duration / 2;
+    const nextDuration = transforms.update(
+      arrayToMap([resized]),
+      [nudged],
+      now,
+    )!;
+    const shown = (time: number) =>
+      transforms.show(time, arrayToMap([nudged])).elements.get("l") ?? nudged;
+
+    expect(shown(now)).toMatchObject({
+      x: 0,
+      width: 150,
+      points: [
+        [0, 0],
+        [150, 0],
+      ],
+    });
+    expect(shown(now + nextDuration / 2)).toMatchObject({
+      x: 0.5,
+      width: 175,
+      points: [
+        [0, 0],
+        [175, 0],
+      ],
+    });
+    expect(shown(now + nextDuration)).toBe(nudged);
+  });
+
+  it("goes back to cached translation when dragging continues after a resize", () => {
+    const transforms = new RemoteTransforms();
+    const before = line("l", [0, 0], [100, 0]);
+    let current = moved(before, 0, 0, {
+      width: 200,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+    });
+    transforms.update(arrayToMap([before]), [current], 0);
+
+    for (let now = 33; now < 1000; now += 33) {
+      const next = moved(current, 1);
+      transforms.update(arrayToMap([current]), [next], now);
+      current = next;
+    }
+
+    const shown = transforms.show(1000, arrayToMap([current]));
+    expect(shown.elements.size).toBe(0);
+    expect(shown.offsets.has("l")).toBe(true);
+  });
+
   it("glides a line that only moved by where it is drawn", () => {
     const transforms = new RemoteTransforms();
     const before = line("l", [0, 0], [100, 50]);
@@ -716,12 +773,17 @@ describe("ValuesGlide", () => {
     expect(glide.leftAt(1020)).toEqual([-15, 0, 2]);
   });
 
-  it("starts over when it gets other values than it had", () => {
+  it("preserves unfinished offsets as point deltas are added and omitted", () => {
     const glide = new ValuesGlide();
     glide.follow([10, 10], 1000, 40);
     glide.follow([1, 2, 3], 1020, 40);
+    expect(glide.leftAt(1020)).toEqual([-6, -7, -3]);
 
-    expect(glide.leftAt(1020)).toEqual([-1, -2, -3]);
+    glide.follow([1, 2], 1040, 40);
+    expect(glide.leftAt(1040)).toEqual([-4, -5.5, -1.5]);
+
+    glide.follow([1, 2], 1080, 40);
+    expect(glide.leftAt(1080)).toEqual([-1, -2]);
   });
 });
 
