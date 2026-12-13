@@ -726,5 +726,7 @@ export const renderStaticScene = (
     return;
   }
 
+  // An immediate draw supersedes any queued frame for the same canvas.
+  cancelStaticSceneThrottle(renderConfig.canvas);
   _renderStaticScene(renderConfig);
 };

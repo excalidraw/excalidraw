@@ -12,7 +12,10 @@ import type { RoughCanvas } from "@excalidraw/sloppy";
 import { isRenderThrottlingEnabled } from "../../reactUtils";
 import { frameTime } from "../../remoteTransforms";
 import { AnimationController } from "../../renderer/animation";
-import { renderStaticScene } from "../../renderer/staticScene";
+import {
+  cancelStaticSceneThrottle,
+  renderStaticScene,
+} from "../../renderer/staticScene";
 
 import type { RemoteTransforms } from "../../remoteTransforms";
 import type { Renderer } from "../../scene/Renderer";
@@ -47,13 +50,17 @@ const startTransformLoop = (
   rendererParams: React.RefObject<StaticSceneRenderConfig | null>,
   remoteTransforms: RemoteTransforms,
 ) => {
-  const ownerDocument = rendererParams.current?.canvas?.ownerDocument;
+  const canvas = rendererParams.current?.canvas;
+  const ownerDocument = canvas?.ownerDocument;
   if (
+    !canvas ||
     !ownerDocument?.defaultView ||
     AnimationController.running(animationKey)
   ) {
     return;
   }
+  // The animation frame draws the most recent scene, superseding queued paints.
+  cancelStaticSceneThrottle(canvas);
   AnimationController.start<{ gliding: true }>(
     animationKey,
     ({ state }) => {

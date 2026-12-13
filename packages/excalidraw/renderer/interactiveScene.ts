@@ -2184,7 +2184,11 @@ const _renderInteractiveScene = ({
     ...nextAnimationState,
     bindingHighlight: nextAnimationState?.bindingHighlight,
     remoteCursors: remoteCursorsMoving || undefined,
-    remoteTransforms: app.remoteTransforms.isAnimating(now) || undefined,
+    remoteTransforms:
+      ((selectedElements.length > 0 ||
+        renderConfig.remoteSelectedElementIds.size > 0) &&
+        app.remoteTransforms.isAnimating(now)) ||
+      undefined,
   };
 
   // Paint scrollbars
