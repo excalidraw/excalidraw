@@ -1,4 +1,4 @@
-import { EPSILON } from "@excalidraw/common";
+import { EPSILON, FRAME_STYLE } from "@excalidraw/common";
 import {
   getElementBounds,
   isBoundToContainer,
@@ -300,13 +300,16 @@ const crossesViewport = (
   offset: { x: number; y: number } | undefined,
   left: readonly number[] | null,
 ) => {
-  if (isBoundToContainer(element) || isFrameLikeElement(element)) {
-    return true;
-  }
   const before = elements.get(element.id)!;
   const [x1, y1, x2, y2] = getElementBounds(before, elements);
   const x = viewport.scrollX + (offset?.x ?? 0);
   const y = viewport.scrollY + (offset?.y ?? 0);
+  // Frame names sit above the frame and keep their size in CSS pixels.
+  const titleHeight = isFrameLikeElement(element)
+    ? (FRAME_STYLE.nameOffsetY +
+        FRAME_STYLE.nameFontSize * FRAME_STYLE.nameLineHeight) /
+      viewport.zoom.value
+    : 0;
   // Resizing and turning can sweep outside both endpoint boxes. Give
   // those a conservative margin and leave exact culling to the renderer.
   const margin = isMoveOnly(deltas)
@@ -318,7 +321,7 @@ const crossesViewport = (
     y2 + y + Math.max(left?.[Y] ?? 0, deltas[Y]) + margin >= 0 &&
     x1 + x + Math.min(left?.[X] ?? 0, deltas[X]) - margin <=
       viewport.width / viewport.zoom.value &&
-    y1 + y + Math.min(left?.[Y] ?? 0, deltas[Y]) - margin <=
+    y1 - titleHeight + y + Math.min(left?.[Y] ?? 0, deltas[Y]) - margin <=
       viewport.height / viewport.zoom.value
   );
 };
@@ -460,8 +463,7 @@ export class RemoteTransforms {
     viewport?: Viewport,
     offsets?: ElementRenderOffsets,
   ): number | null {
-    const moved = new Map<ExcalidrawElement["id"], Step>();
-    const reshaped: Step[] = [];
+    const changes = new Map<ExcalidrawElement["id"], Step>();
     // A local edit may have happened between updates without a frame.
     this.retainUnchanged(prev);
     for (const element of next) {
@@ -476,19 +478,30 @@ export class RemoteTransforms {
       } else if (isStill(deltas)) {
         // another version that is drawn the same: it glides on as it was
         this.retarget(element);
-      } else if (isMoveOnly(deltas)) {
-        moved.set(element.id, { element, deltas });
       } else {
-        reshaped.push({ element, deltas });
+        changes.set(element.id, { element, deltas });
       }
     }
 
     const visible = (step: Step) => {
-      const { id } = step.element;
-      const glide = this.entries.get(id)?.glide;
       if (!viewport || viewport.width <= 0 || viewport.height <= 0) {
         return true;
       }
+      // The container draws its label, including when its resize moves the
+      // label independently. Use its path, unfinished glide and host offset.
+      let path = step;
+      if (isBoundToContainer(step.element)) {
+        const container = prev.get(step.element.containerId);
+        if (!container) {
+          return true;
+        }
+        path = changes.get(container.id) ?? {
+          element: container,
+          deltas: [0, 0],
+        };
+      }
+      const { id } = path.element;
+      const glide = this.entries.get(id)?.glide;
       // An unfinished resize may still extend into view beyond the bounds
       // of the current target. Avoid interpolating all its points here.
       if (glide?.isMoving(now) && glide.hasLeftFrom(SHAPE)) {
@@ -496,60 +509,55 @@ export class RemoteTransforms {
       }
       if (
         !crossesViewport(
-          step,
+          path,
           prev,
           viewport,
           offsets?.get(id),
           glide?.leftAt(now) ?? null,
         )
       ) {
-        this.entries.delete(id);
+        this.entries.delete(step.element.id);
         return false;
       }
       return true;
     };
     const steps: Step[] = [];
-    for (const step of moved.values()) {
-      const { element } = step;
-      if (!isBoundToContainer(element)) {
-        if (visible(step)) {
-          steps.push(step);
-        }
-      } else if (moved.has(element.containerId)) {
-        // a label that moves with its container is drawn where that is
+    const reshaped: Step[] = [];
+    for (const step of changes.values()) {
+      const { element, deltas } = step;
+      const translation = isMoveOnly(deltas);
+      const bound = isBoundToContainer(element);
+      const container = bound && changes.get(element.containerId);
+      if (translation && container && isMoveOnly(container.deltas)) {
+        // A label translated with its container needs no separate offset.
         this.retarget(element);
-      } else {
-        // one that moves in it (as the container is resized) glides itself
-        reshaped.push(step);
+      } else if (visible(step)) {
+        (translation && !bound ? steps : reshaped).push(step);
       }
     }
     if (steps.length > MAX_GLIDING_ELEMENTS) {
       // Skip this entire update, including any resizes in the selection.
       // Other collaborators' unchanged targets keep their current pace.
-      for (const id of moved.keys()) {
+      for (const id of changes.keys()) {
         this.entries.delete(id);
-      }
-      for (const { element } of reshaped) {
-        this.entries.delete(element.id);
       }
       return null;
     }
     let points = 0;
-    const visibleReshapes = reshaped.filter(visible);
-    for (const { element } of visibleReshapes) {
+    for (const { element } of reshaped) {
       if (hasPoints(element)) {
         points += element.points.length;
       }
     }
     if (
-      visibleReshapes.length > MAX_RESHAPING_ELEMENTS ||
+      reshaped.length > MAX_RESHAPING_ELEMENTS ||
       points > MAX_RESHAPING_POINTS
     ) {
-      for (const { element } of visibleReshapes) {
+      for (const { element } of reshaped) {
         this.entries.delete(element.id);
       }
     } else {
-      steps.push(...visibleReshapes);
+      steps.push(...reshaped);
     }
     if (!steps.length) {
       return null;

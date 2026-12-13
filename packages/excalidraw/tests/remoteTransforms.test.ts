@@ -3,6 +3,7 @@ import {
   LinearElementEditor,
   mutateElement,
   newElement,
+  newFrameElement,
   newFreeDrawElement,
   newLinearElement,
   newTextElement,
@@ -195,6 +196,73 @@ describe("RemoteTransforms", () => {
       transforms.show(1000 + duration / 2, arrayToMap([after])).offsets.get("a")
         ?.x,
     ).toBe(-350);
+  });
+
+  it("culls a distant frame and its child but keeps the title's path in view", () => {
+    const transforms = new RemoteTransforms();
+    const frame = newFrameElement({
+      name: "Slide",
+      x: 120,
+      y: 5000,
+      width: 140,
+      height: 80,
+    });
+    const child = { ...rectangle("child", 130), y: 5010, frameId: frame.id };
+    const before = arrayToMap<ExcalidrawElement>([frame, child]);
+    const after = [moved(frame, 10), moved(child, 10)];
+    expect(transforms.update(before, after, 1000, viewport)).toBeNull();
+
+    // At 2x zoom the viewport ends at y=100. Only the title can be seen.
+    const offsets = new Map([[frame.id, { x: 0, y: -4892 }]]);
+    expect(
+      transforms.update(before, after, 1033, viewport, offsets),
+    ).toBeGreaterThan(0);
+    expect([
+      ...transforms.show(1033, arrayToMap(after)).offsets.keys(),
+    ]).toEqual([frame.id]);
+  });
+
+  it("culls a label with its resized container and uses the container's render offset", () => {
+    const transforms = new RemoteTransforms();
+    const container = rectangle("box", 5000);
+    const label = newTextElement({
+      text: "label",
+      x: 5030,
+      y: 10,
+      containerId: container.id,
+    });
+    // The label may come first. Its own host offset is ignored when drawn.
+    const before = arrayToMap<ExcalidrawElement>([label, container]);
+    const after = [moved(label, 20), moved(container, 0, 0, { width: 140 })];
+    const offsets = new Map([[label.id, { x: -4900, y: 0 }]]);
+    expect(
+      transforms.update(before, after, 1000, viewport, offsets),
+    ).toBeNull();
+    offsets.clear();
+    offsets.set(container.id, { x: -4900, y: 0 });
+    expect(
+      transforms.update(before, after, 1033, viewport, offsets),
+    ).toBeGreaterThan(0);
+    const shown = transforms.show(1033, arrayToMap(after));
+    expect(shown.elements.get(label.id)).toMatchObject({ x: label.x });
+    expect(shown.elements.get(container.id)).toMatchObject({ width: 100 });
+  });
+
+  it("uses the full container path even when a label barely moves", () => {
+    const transforms = new RemoteTransforms();
+    const container = rectangle("box", -900);
+    const label = newTextElement({
+      text: "label",
+      x: -890,
+      y: 10,
+      containerId: container.id,
+    });
+    const after = [moved(container, 0, 0, { width: 1200 }), moved(label, 5)];
+    const before = arrayToMap<ExcalidrawElement>([container, label]);
+    transforms.update(before, after, 1000, viewport);
+    expect(
+      transforms.show(1000, arrayToMap(after)).elements.has(label.id),
+    ).toBe(true);
   });
 
   it("stops counting an old resize after the viewport has moved away", () => {
