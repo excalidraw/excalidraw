@@ -325,6 +325,7 @@ import {
 import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
+import { frameTime, RemoteTransforms } from "../remoteTransforms";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { CollabLassoTrails, LassoTrail } from "../lasso";
@@ -641,6 +642,8 @@ class App extends React.Component<AppProps, AppState> {
     this.laserTrails.addCollabPoints(socketId, points);
     this.collabLassoTrails.addCollabPoints(socketId, points);
   });
+  /** Animated changes to the position and shape of remote elements. */
+  remoteTransforms = new RemoteTransforms();
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
   /**
@@ -699,6 +702,7 @@ class App extends React.Component<AppProps, AppState> {
 
   private getRenderOverrideConfig = () => ({
     elementRenderOverrides: this.elementRenderOverrides,
+    remoteTransforms: this.remoteTransforms,
   });
 
   private getElementRenderState = (
@@ -1753,11 +1757,7 @@ class App extends React.Component<AppProps, AppState> {
       <>
         {embeddableElements.map((el) => {
           const renderState = this.getElementRenderState(el);
-          const { x, y } = sceneCoordsToViewportCoords(
-            { sceneX: el.x, sceneY: el.y },
-            this.state,
-          );
-
+          const { scrollX, scrollY } = this.state;
           const isVisible = isElementInViewport(
             getRenderElementWithPositionOverride(el, renderState.offset),
             normalizedWidth,
@@ -1905,24 +1905,32 @@ class App extends React.Component<AppProps, AppState> {
             MAX_EMBEDDABLE_VIEWPORT_SCALE,
           );
 
+          const position = (shown: ExcalidrawElement) => {
+            const x = (shown.x + scrollX + renderState.offset.x) * scale;
+            const y = (shown.y + scrollY + renderState.offset.y) * scale;
+            return `translate(${x}px, ${y}px) scale(${scale})`;
+          };
+          const dimensions = (shown: ExcalidrawElement, visible: boolean) => ({
+            width: visible ? `${shown.width}px` : "0px",
+            height: visible ? `${shown.height}px` : "0px",
+            transform: visible ? `rotate(${shown.angle}rad)` : "none",
+          });
+
           return (
             <div
               key={el.id}
               className={clsx("excalidraw__embeddable-container", {
                 "is-hovered": isHovered,
               })}
+              ref={this.remoteTransforms.overlayRef(el, (node, shown) => {
+                const visible = isVisible || shown !== el;
+                node.style.transform = visible ? position(shown) : "none";
+                node.style.display = visible ? "block" : "none";
+                const inner = node.firstElementChild as HTMLDivElement;
+                Object.assign(inner.style, dimensions(shown, visible));
+              })}
               style={{
-                transform: isVisible
-                  ? `translate(${
-                      x +
-                      renderState.offset.x * this.state.zoom.value -
-                      this.state.offsetLeft
-                    }px, ${
-                      y +
-                      renderState.offset.y * this.state.zoom.value -
-                      this.state.offsetTop
-                    }px) scale(${scale})`
-                  : "none",
+                transform: isVisible ? position(el) : "none",
                 display: isVisible ? "block" : "none",
                 opacity:
                   renderState.opacity *
@@ -1954,9 +1962,7 @@ class App extends React.Component<AppProps, AppState> {
                 }}*/
                 className="excalidraw__embeddable-container__inner"
                 style={{
-                  width: isVisible ? `${el.width}px` : 0,
-                  height: isVisible ? `${el.height}px` : 0,
-                  transform: isVisible ? `rotate(${el.angle}rad)` : "none",
+                  ...dimensions(el, isVisible),
                   pointerEvents: isActive
                     ? POINTER_EVENTS.enabled
                     : POINTER_EVENTS.disabled,
@@ -2040,8 +2046,13 @@ class App extends React.Component<AppProps, AppState> {
           this.getFrameNameDOMId(frameElement),
         );
 
-        if (frameNameDiv) {
+        // A frame that glided out of view can keep its hidden title mounted
+        // until React renders again. Panning back won't change the cache key.
+        if (frameNameDiv && frameNameDiv.style.display !== "none") {
           const box = frameNameDiv.getBoundingClientRect();
+          if (!box.width || !box.height) {
+            return null;
+          }
           const zoom = this.state.zoom.value;
 
           // Only the title's size comes from layout: its visual position may
@@ -2056,7 +2067,15 @@ class App extends React.Component<AppProps, AppState> {
             versionNonce: frameElement.versionNonce,
           };
 
-          this.frameNameBoundsCache._cache.set(frameElement.id, bounds);
+          // A resize temporarily constrains the title to the animated width.
+          if (
+            !this.remoteTransforms.isAnimatingElement(
+              frameElement.id,
+              frameTime(this.ownerDocument),
+            )
+          ) {
+            this.frameNameBoundsCache._cache.set(frameElement.id, bounds);
+          }
 
           return bounds;
         }
@@ -2088,6 +2107,9 @@ class App extends React.Component<AppProps, AppState> {
 
     const isDarkTheme = this.state.theme === THEME.DARK;
     const nonDeletedFramesLikes = this.scene.getNonDeletedFramesLikes();
+    const now = nonDeletedFramesLikes.length
+      ? frameTime(this.ownerDocument)
+      : 0;
 
     const focusedSearchMatch =
       nonDeletedFramesLikes.length > 0
@@ -2105,39 +2127,44 @@ class App extends React.Component<AppProps, AppState> {
       // document geometry like everything else interactive. Culling by the
       // translated frame would otherwise end the edit (and commit the name)
       // from a render-only override.
+      const editing = f.id === this.state.editingFrame;
       const renderState = this.getElementRenderState(
         f,
-        f.id === this.state.editingFrame ? null : this.elementRenderOverrides,
+        editing ? null : this.elementRenderOverrides,
+      );
+      const visible = isElementInViewport(
+        getRenderElementWithPositionOverride(f, renderState.offset),
+        this.canvas.width / this.ownerWindow.devicePixelRatio,
+        this.canvas.height / this.ownerWindow.devicePixelRatio,
+        this.state,
+        this.scene.getNonDeletedElementsMap(),
       );
       if (
-        !isElementInViewport(
-          getRenderElementWithPositionOverride(f, renderState.offset),
-          this.canvas.width / this.ownerWindow.devicePixelRatio,
-          this.canvas.height / this.ownerWindow.devicePixelRatio,
-          {
-            offsetLeft: this.state.offsetLeft,
-            offsetTop: this.state.offsetTop,
-            scrollX: this.state.scrollX,
-            scrollY: this.state.scrollY,
-            zoom: this.state.zoom,
-          },
-          this.scene.getNonDeletedElementsMap(),
-        )
+        !visible &&
+        (editing || !this.remoteTransforms.isAnimatingElement(f.id, now))
       ) {
-        if (this.state.editingFrame === f.id) {
+        if (editing) {
           this.resetEditingFrame(f);
         }
         // if frame not visible, don't render its name
         return null;
       }
 
-      const { x: x1, y: y1 } = sceneCoordsToViewportCoords(
-        {
-          sceneX: f.x + renderState.offset.x,
-          sceneY: f.y + renderState.offset.y,
-        },
-        this.state,
-      );
+      const { scrollX, scrollY, height, zoom } = this.state;
+      const focused =
+        focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus;
+      const titleStyle = (frame: ExcalidrawElement) => {
+        const x = (frame.x + scrollX + renderState.offset.x) * zoom.value;
+        const y = (frame.y + scrollY + renderState.offset.y) * zoom.value;
+        // Anchor the title by its bottom edge to keep the input aligned
+        // without measuring its height or translating it while editing.
+        return {
+          bottom: `${height + FRAME_STYLE.nameOffsetY - y}px`,
+          left: `${x}px`,
+          maxWidth: focused ? "none" : `${frame.width * zoom.value}px`,
+          display: visible || frame !== f ? "block" : "none",
+        };
+      };
 
       const FRAME_NAME_EDIT_PADDING = 6;
 
@@ -2145,7 +2172,11 @@ class App extends React.Component<AppProps, AppState> {
 
       const frameName = getFrameLikeTitle(f);
 
-      if (f.id === this.state.editingFrame) {
+      if (editing) {
+        const { x: x1 } = sceneCoordsToViewportCoords(
+          { sceneX: f.x, sceneY: f.y },
+          this.state,
+        );
         const frameNameInEdit = frameName;
 
         frameNameJSX = (
@@ -2207,21 +2238,17 @@ class App extends React.Component<AppProps, AppState> {
           id={this.getFrameNameDOMId(f)}
           className={CLASSES.FRAME_NAME}
           key={f.id}
+          ref={
+            editing
+              ? undefined
+              : this.remoteTransforms.overlayRef(f, (node, shown) => {
+                  Object.assign(node.style, titleStyle(shown));
+                })
+          }
           style={{
+            ...titleStyle(f),
             position: "absolute",
             opacity: renderState.opacity,
-            // Positioning from bottom so that we don't to either
-            // calculate text height or adjust using transform (which)
-            // messes up input position when editing the frame name.
-            // This makes the positioning deterministic and we can calculate
-            // the same position when rendering to canvas / svg.
-            bottom: `${
-              this.state.height +
-              FRAME_STYLE.nameOffsetY -
-              y1 +
-              this.state.offsetTop
-            }px`,
-            left: `${x1 - this.state.offsetLeft}px`,
             zIndex: 2,
             fontSize: FRAME_STYLE.nameFontSize,
             color: isDarkTheme
@@ -2229,10 +2256,6 @@ class App extends React.Component<AppProps, AppState> {
               : FRAME_STYLE.nameColorLightTheme,
             lineHeight: FRAME_STYLE.nameLineHeight,
             width: "max-content",
-            maxWidth:
-              focusedSearchMatch?.id === f.id && focusedSearchMatch?.focus
-                ? "none"
-                : `${f.width * this.state.zoom.value}px`,
             overflow: f.id === this.state.editingFrame ? "visible" : "hidden",
             whiteSpace: "nowrap",
             textOverflow: "ellipsis",
@@ -2565,6 +2588,8 @@ class App extends React.Component<AppProps, AppState> {
                             }
                             scale={this.ownerWindow.devicePixelRatio}
                             appState={this.state}
+                            remoteTransforms={this.remoteTransforms}
+                            renderer={this.renderer}
                             renderConfig={{
                               imageCache: this.imageCache,
                               isExporting: false,
@@ -3493,6 +3518,7 @@ class App extends React.Component<AppProps, AppState> {
     (opts?: { resetLoadingState: boolean }) => {
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
+      this.remoteTransforms.reset();
       this.scene.replaceAllElements([]);
       this.setState((state) => ({
         ...getDefaultAppState(this.ownerWindow),
@@ -3905,6 +3931,7 @@ class App extends React.Component<AppProps, AppState> {
     this.library.destroy();
     this.laserTrails.stop();
     this.remoteCursors.destroy();
+    this.remoteTransforms.reset();
     this.drawShape.stop();
     this.toolDrag.cancel();
     this.eraserTrail.stop();
@@ -4906,8 +4933,21 @@ class App extends React.Component<AppProps, AppState> {
        * @default CaptureUpdateAction.EVENTUALLY
        */
       captureUpdate?: SceneData["captureUpdate"];
+      /**
+       * Smooth out a collaborator's moves, resizes, rotations and changes
+       * to line points. Only rendering is animated; the scene updates
+       * immediately.
+       *
+       * Pass `true` for elements alone. To move a held cursor with them,
+       * first call `updateCollaboratorPointer()` with `withScene: true`,
+       * then pass `{ collaboratorId }` with the same socket ID.
+       *
+       * @default false
+       */
+      animateTransforms?: boolean | { collaboratorId: SocketId };
     }) => {
-      const { elements, appState, captureUpdate } = sceneData;
+      const { elements, appState, captureUpdate, animateTransforms } =
+        sceneData;
       // collaborators are part of the app state, and some hosts pass them
       // as such
       const collaborators =
@@ -4935,7 +4975,29 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (elements) {
+        if (animateTransforms) {
+          const now = this.ownerWindow.performance.now();
+          const duration = this.remoteTransforms.update(
+            this.scene.getElementsMapIncludingDeleted(),
+            elements,
+            now,
+            appState ? { ...this.state, ...appState } : this.state,
+            this.elementRenderOffsets,
+          );
+          if (duration !== null && typeof animateTransforms === "object") {
+            this.remoteCursors.glideHeld(
+              animateTransforms.collaboratorId,
+              duration,
+              now,
+            );
+          }
+        }
         this.scene.replaceAllElements(elements);
+        if (!animateTransforms) {
+          this.remoteTransforms.retainUnchanged(
+            this.scene.getNonDeletedElementsMap(),
+          );
+        }
       }
 
       this.fonts.onSceneUpdated(
@@ -4944,7 +5006,10 @@ class App extends React.Component<AppProps, AppState> {
       );
 
       if (collaborators) {
-        this.remoteCursors.syncCollaborators(collaborators);
+        this.remoteCursors.syncCollaborators(
+          collaborators,
+          this.ownerWindow.performance.now(),
+        );
         this.laserTrails.syncCollaborators(collaborators);
         this.collabLassoTrails.syncCollaborators(collaborators);
         this.setState({ collaborators });
@@ -4962,7 +5027,11 @@ class App extends React.Component<AppProps, AppState> {
     if (this.unmounted) {
       return;
     }
-    this.remoteCursors.update(socketId, update);
+    this.remoteCursors.update(
+      socketId,
+      update,
+      this.ownerWindow.performance.now(),
+    );
   };
 
   /**

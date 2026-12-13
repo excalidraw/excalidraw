@@ -2,6 +2,7 @@
 
 import { RoughCanvas } from "@excalidraw/sloppy";
 
+import * as Common from "@excalidraw/common";
 import { MIME_TYPES } from "@excalidraw/common";
 import {
   Scene,
@@ -142,6 +143,22 @@ describe("element canvas cache", () => {
       width: 100,
       height: 50,
     }) as NonDeletedExcalidrawElement;
+
+  it("doesn't repaint a stale scene after an immediate draw on the same canvas", async () => {
+    // The global test stub runs throttled paints immediately.
+    const { throttleRAF } = await vi.importActual<typeof Common>(
+      "@excalidraw/common",
+    );
+    vi.spyOn(Common, "throttleRAF").mockImplementation(throttleRAF);
+    const canvas = makeScene();
+    const options = { scale: 1, renderEnvironment: makeEnv().env, canvas };
+    renderStaticScene(makeConfig([rect()], options), true);
+    renderStaticScene(makeConfig([], options), false);
+    await new Promise((resolve) =>
+      canvas.ownerDocument.defaultView!.requestAnimationFrame(resolve),
+    );
+    expect(getDrawImageSources(canvas)).toHaveLength(0);
+  });
 
   it("regenerates when the backing-store scale changes", () => {
     const { env, canvases } = makeEnv();

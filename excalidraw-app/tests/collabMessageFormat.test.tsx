@@ -248,7 +248,12 @@ const sceneUpdate = (
   patches?: unknown[],
 ) => ({
   type: WS_SUBTYPES.UPDATE,
-  payload: patches ? { elements, patches, socketId: OTHER } : { elements },
+  payload: { elements, ...(patches && { patches }), socketId: OTHER },
+});
+
+const sentSceneUpdate = (elements: readonly ExcalidrawElement[]) => ({
+  type: WS_SUBTYPES.UPDATE,
+  payload: { elements: JSON.parse(JSON.stringify(elements)), socketId: ME },
 });
 
 const pointerUpdate = (
@@ -329,7 +334,7 @@ describe("collaboration message formats", () => {
           {
             event: WS_EVENTS.SERVER,
             to: ROOM.roomId,
-            messages: [JSON.parse(JSON.stringify(sceneUpdate([element])))],
+            messages: [sentSceneUpdate([element])],
           },
         ]);
 
@@ -339,7 +344,7 @@ describe("collaboration message formats", () => {
           {
             event: WS_EVENTS.SERVER,
             to: ROOM.roomId,
-            messages: [JSON.parse(JSON.stringify(sceneUpdate([moved])))],
+            messages: [sentSceneUpdate([moved])],
           },
         ]);
 
@@ -374,7 +379,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([moved])))],
+          messages: [sentSceneUpdate([moved])],
         },
       ]);
     });
@@ -390,7 +395,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([element])))],
+          messages: [sentSceneUpdate([element])],
         },
       ]);
 
@@ -623,9 +628,7 @@ describe("collaboration message formats", () => {
       const first = sent.find(({ event }) => event === WS_EVENTS.SERVER)!;
       const second = sent.find(({ event }) => event === WS_EVENTS.SERVER_V2)!;
       // the element for who can't apply what changed in it
-      expect(first.messages).toEqual([
-        JSON.parse(JSON.stringify(sceneUpdate([moved]))),
-      ]);
+      expect(first.messages).toEqual([sentSceneUpdate([moved])]);
       expect(second.messages[0].payload.elements).toEqual([]);
       expect(second.messages[0].payload.patches).toHaveLength(1);
     });
@@ -773,6 +776,7 @@ describe("collaboration message formats", () => {
               type: WS_SUBTYPES.UPDATE,
               payload: {
                 elements: [inFullScene, JSON.parse(JSON.stringify(still))],
+                socketId: ME,
               },
             },
           ],
@@ -815,9 +819,7 @@ describe("collaboration message formats", () => {
         WS_EVENTS.SERVER_V2,
       ]);
       for (const { messages } of sent) {
-        expect(messages).toEqual([
-          JSON.parse(JSON.stringify(sceneUpdate([movedAgain]))),
-        ]);
+        expect(messages).toEqual([sentSceneUpdate([movedAgain])]);
       }
 
       await act(async () => {
@@ -991,7 +993,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([movedAgain])))],
+          messages: [sentSceneUpdate([movedAgain])],
         },
       ]);
     });
@@ -1066,6 +1068,49 @@ describe("collaboration message formats", () => {
   });
 
   describe("receiving the second format", () => {
+    it("keeps the first drag step after rest aligned with the element in its frame", async () => {
+      await joinRoom();
+      const element = { ...rectangle("theirs"), x: 0, y: 0 };
+      const clock = vi
+        .spyOn(h.app.ownerWindow.performance, "now")
+        .mockReturnValue(1000);
+      const cursorAt = (time: number) =>
+        h.app.remoteCursors.frame(time).cursors.get(OTHER)!.x;
+      await receive(pointerUpdate(0, { theirs: true }), sceneUpdate([element]));
+      await act(() => window.collab.whenReceivedIsRead());
+      clock.mockReturnValue(1100);
+      await settle();
+      expect(cursorAt(1100)).toBe(0);
+
+      clock.mockReturnValue(1200);
+      const moved = newElementWith(element, { x: 200 });
+      const pointer = pointerUpdate(200);
+      pointer.payload.button = "down";
+      await receive(pointer, sceneUpdate([moved]));
+      await act(() => window.collab.whenReceivedIsRead());
+      const map = h.app.scene.getNonDeletedElementsMap();
+      expect(map.get(element.id)?.x).toBe(200);
+      for (const time of [1200, 1216, 1300]) {
+        const offset = h.app.remoteTransforms
+          .show(time, map)
+          .offsets.get(element.id);
+        expect(cursorAt(time)).toBeCloseTo(200 + (offset?.x ?? 0));
+      }
+    });
+
+    it("keeps transforms independent for older updates without a sender", async () => {
+      await joinRoom();
+      const update = vi.spyOn(window.collab.excalidrawAPI, "updateScene");
+      await receive({
+        type: WS_SUBTYPES.UPDATE,
+        payload: { elements: [rectangle("theirs")] },
+      });
+      await act(() => window.collab.whenReceivedIsRead());
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ animateTransforms: true }),
+      );
+    });
+
     it("tells the editor a pointer update went with the scene update of its frame", async () => {
       await joinRoom();
       const update = vi.spyOn(
@@ -1348,7 +1393,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([moved])))],
+          messages: [sentSceneUpdate([moved])],
         },
       ]);
 
@@ -1420,7 +1465,7 @@ describe("collaboration message formats", () => {
           expect(sent[sent.length - 1]).toEqual({
             event: WS_EVENTS.SERVER_V2,
             to: ROOM.roomId,
-            messages: [JSON.parse(JSON.stringify(sceneUpdate(h.elements)))],
+            messages: [sentSceneUpdate(h.elements)],
           });
         });
         expect(h.elements[0].x).toBe(70);
@@ -1558,6 +1603,37 @@ describe("collaboration message formats", () => {
   });
 
   describe("what the room sent", () => {
+    it.each(["whole element", "patch"])(
+      "animates a move received as a %s while applying it immediately",
+      async (format) => {
+        const compact = format === "patch";
+        await joinRoom({ protocol: compact ? 2 : 1 });
+        const element = rectangle("theirs");
+        const receiveUpdate = compact ? receive : receiveInFirstFormat;
+        await receiveUpdate(sceneUpdate([element]));
+        await waitFor(() => expect(h.elements[0]?.id).toBe(element.id));
+
+        const moved = newElementWith(element, { x: element.x + 40 });
+        const before = h.app.ownerWindow.performance.now();
+        if (compact) {
+          const sender = new SentElements();
+          sender.prepare([element], { patch: true });
+          const { patches } = sender.prepare([moved], { patch: true });
+          await receive(sceneUpdate([], patches));
+        } else {
+          await receiveInFirstFormat(sceneUpdate([moved]));
+        }
+        await act(() => window.collab.whenReceivedIsRead());
+
+        expect(h.elements[0].x).toBe(moved.x);
+        const shown = h.app.remoteTransforms.show(
+          before,
+          h.app.scene.getNonDeletedElementsMap(),
+        );
+        expect(shown.offsets.get(element.id)).toEqual({ x: -40, y: 0 });
+      },
+    );
+
     it.each([
       ["second", 2, WS_EVENTS.SERVER_V2, receive],
       ["first", null, WS_EVENTS.SERVER, receiveInFirstFormat],
@@ -1604,7 +1680,7 @@ describe("collaboration message formats", () => {
         {
           event: WS_EVENTS.SERVER_V2,
           to: ROOM.roomId,
-          messages: [JSON.parse(JSON.stringify(sceneUpdate([mine])))],
+          messages: [sentSceneUpdate([mine])],
         },
       ]);
     });

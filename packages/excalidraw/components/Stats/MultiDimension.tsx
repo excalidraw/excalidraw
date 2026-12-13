@@ -28,7 +28,6 @@ import { getCommonBounds } from "@excalidraw/element";
 import type {
   ElementsMap,
   NonDeletedExcalidrawElement,
-  NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
 import type { RenderEnvironment, Scene } from "@excalidraw/element";
@@ -47,7 +46,6 @@ import type { AppState } from "../../types";
 interface MultiDimensionProps {
   property: "width" | "height";
   elements: readonly NonDeletedExcalidrawElement[];
-  elementsMap: NonDeletedSceneElementsMap;
   atomicUnits: AtomicUnit[];
   scene: Scene;
   appState: AppState;
@@ -471,33 +469,24 @@ const handleDragFinished: DragFinishedCallbackType = ({
 const MultiDimension = ({
   property,
   elements,
-  elementsMap,
   atomicUnits,
   scene,
   appState,
 }: MultiDimensionProps) => {
   const sizes = useMemo(
     () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
-
+      atomicUnits.map((elementsInUnit) => {
         if (elementsInUnit.length > 1) {
-          const [x1, y1, x2, y2] = getCommonBounds(
-            elementsInUnit.map((el) => el.latest),
-          );
+          const [x1, y1, x2, y2] = getCommonBounds(elementsInUnit);
           return (
             Math.round((property === "width" ? x2 - x1 : y2 - y1) * 100) / 100
           );
         }
         const [el] = elementsInUnit;
 
-        return (
-          Math.round(
-            (property === "width" ? el.latest.width : el.latest.height) * 100,
-          ) / 100
-        );
+        return Math.round(el[property] * 100) / 100;
       }),
-    [elementsMap, atomicUnits, property],
+    [atomicUnits, property],
   );
 
   const value =

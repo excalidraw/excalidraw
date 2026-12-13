@@ -1009,6 +1009,51 @@ describe("stats for multiple elements", () => {
     expect(frame.angle).toBe(0);
   });
 
+  it("measures the current elements when a previous group is still marked selected", () => {
+    const previous = [0, 100].map((x) =>
+      API.createElement({ type: "rectangle", x, groupIds: ["previous"] }),
+    );
+    const current = [300, 450].map((x) =>
+      API.createElement({ type: "rectangle", x, y: 80, width: 60, height: 30 }),
+    );
+    API.setElements([...previous, ...current]);
+    act(() => h.app.selection.select(previous[0]));
+    expect(h.state.selectedGroupIds).toEqual({ previous: true });
+
+    act(() =>
+      h.app.updateScene({
+        appState: {
+          selectedElementIds: { [current[0].id]: true, [current[1].id]: true },
+        },
+      }),
+    );
+
+    const value = (label: string) =>
+      UI.queryStatsProperty(label)?.querySelector("input")?.value;
+    expect(value("X")).toBe("Mixed");
+    expect(value("Y")).toBe("80");
+    expect(value("W")).toBe("60");
+    expect(value("H")).toBe("30");
+  });
+
+  it("measures members individually when switching to a deep selection of the same group", () => {
+    const members = [0, 100].map((x) =>
+      API.createElement({
+        type: "rectangle",
+        x,
+        width: 40,
+        groupIds: ["group"],
+      }),
+    );
+    API.setElements(members);
+    act(() => h.app.selection.select(members));
+    const width = UI.queryStatsProperty("W")?.querySelector("input");
+    expect(width?.value).toBe("140");
+
+    act(() => h.app.selection.select(members, { deep: true }));
+    expect(width?.value).toBe("40");
+  });
+
   it("should treat groups as single units", () => {
     const createAndSelectGroup = () => {
       UI.clickTool("rectangle");

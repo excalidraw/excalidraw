@@ -352,10 +352,12 @@ class Portal {
       return acc;
     }, [] as SyncableExcalidrawElement[]);
 
+    const socketId = this.socket?.id as SocketId | undefined;
     const data: SocketUpdateDataSource[typeof updateType] = {
       type: updateType,
       payload: {
         elements: syncableElements,
+        ...(updateType === WS_SUBTYPES.UPDATE && { socketId }),
       },
     };
 
@@ -403,8 +405,7 @@ class Portal {
         payload: {
           elements: compact.elements,
           patches: compact.patches,
-          // who to ask for an element a patch can't be applied to
-          socketId: this.socket?.id as SocketId,
+          socketId,
         },
       };
       sent.push(this.sendCompact(compactData as SocketUpdateData));

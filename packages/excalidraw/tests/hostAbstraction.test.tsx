@@ -112,20 +112,19 @@ describe("multi-window editors", () => {
       return image;
     } as unknown as typeof Image;
 
-    const setTimeoutSpy = vi.fn((...args: Parameters<typeof setTimeout>) =>
-      window.setTimeout(...args),
-    );
+    const requestFrame = vi.fn(window.requestAnimationFrame.bind(window));
 
     Object.defineProperties(ownerWindow, {
       addEventListener: { value: vi.fn() },
       removeEventListener: { value: vi.fn() },
-      requestAnimationFrame: {
-        value: window.requestAnimationFrame.bind(window),
-      },
+      requestAnimationFrame: { value: requestFrame },
       cancelAnimationFrame: {
         value: window.cancelAnimationFrame.bind(window),
       },
-      setTimeout: { value: setTimeoutSpy },
+      setTimeout: {
+        value: (...args: Parameters<typeof setTimeout>) =>
+          window.setTimeout(...args),
+      },
       clearTimeout: { value: window.clearTimeout.bind(window) },
       ResizeObserver: { value: window.ResizeObserver },
       Image: { value: RealmImage },
@@ -169,7 +168,7 @@ describe("multi-window editors", () => {
       ownerWindow,
       mountNode,
       images,
-      setTimeoutSpy,
+      requestFrame,
       canvasCount: () =>
         createElement.mock.calls.filter(([tag]) => tag === "canvas").length,
     };
@@ -244,8 +243,8 @@ describe("multi-window editors", () => {
 
       // --- frames are scheduled on the owning window ------------------------
 
-      realmA.setTimeoutSpy.mockClear();
-      realmB.setTimeoutSpy.mockClear();
+      realmA.requestFrame.mockClear();
+      realmB.requestFrame.mockClear();
 
       act(() => {
         a.app.viewport.setViewport({
@@ -269,8 +268,8 @@ describe("multi-window editors", () => {
         AnimationController.running(b.app.viewport.scrollToContentAnimationKey),
       ).toBe(true);
       // ...and drive its frames through its own window, not the module's
-      expect(realmA.setTimeoutSpy).toHaveBeenCalled();
-      expect(realmB.setTimeoutSpy).toHaveBeenCalled();
+      expect(realmA.requestFrame).toHaveBeenCalled();
+      expect(realmB.requestFrame).toHaveBeenCalled();
 
       // cancelling one editor's transition must not touch the other's
       act(() => {
