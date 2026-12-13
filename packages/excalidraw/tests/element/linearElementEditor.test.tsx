@@ -208,6 +208,35 @@ describe("Test Linear Elements", () => {
     expect(line.points.length).toEqual(3);
   });
 
+  it("should duplicate instead of adding a midpoint when alt-dragging from the midpoint", () => {
+    createTwoPointerLinearElement("line");
+
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.downAt(midpoint[0], midpoint[1]);
+      mouse.moveTo(midpoint[0] + delta, midpoint[1] + delta);
+      mouse.upAt(midpoint[0] + delta, midpoint[1] + delta);
+    });
+
+    expect(h.elements.length).toEqual(2);
+    for (const element of h.elements as ExcalidrawLinearElement[]) {
+      expect(element.points.length).toEqual(2);
+    }
+  });
+
+  it("should not add a midpoint when cmd/ctrl-dragging from the midpoint", () => {
+    createTwoPointerLinearElement("line");
+    const line = h.elements[0] as ExcalidrawLinearElement;
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.downAt(midpoint[0], midpoint[1]);
+      mouse.moveTo(midpoint[0] + delta, midpoint[1] + delta);
+      mouse.upAt(midpoint[0] + delta, midpoint[1] + delta);
+    });
+
+    expect(h.elements.length).toEqual(1);
+    expect(line.points.length).toEqual(2);
+  });
+
   it("should allow dragging line from midpoint in 2 pointer lines outside editor", async () => {
     createTwoPointerLinearElement("line");
     const line = h.elements[0] as ExcalidrawLinearElement;

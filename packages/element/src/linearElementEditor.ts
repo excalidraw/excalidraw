@@ -1131,12 +1131,18 @@ export class LinearElementEditor {
       return ret;
     }
 
-    const segmentMidpoint = LinearElementEditor.getSegmentMidpointHitCoords(
-      linearElementEditor,
-      scenePointer,
-      appState,
-      elementsMap,
-    );
+    // outside the editor, alt-drag duplicates the element and cmd/ctrl-drag
+    // box-selects, so the midpoint knob must not turn them into a new point
+    const segmentMidpoint =
+      !appState.selectedLinearElement?.isEditing &&
+      (event.altKey || event[KEYS.CTRL_OR_CMD])
+        ? null
+        : LinearElementEditor.getSegmentMidpointHitCoords(
+            linearElementEditor,
+            scenePointer,
+            appState,
+            elementsMap,
+          );
     const point = pointFrom<GlobalPoint>(scenePointer.x, scenePointer.y);
     let segmentMidpointIndex = null;
 
