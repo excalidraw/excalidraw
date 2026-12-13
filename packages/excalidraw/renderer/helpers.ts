@@ -62,7 +62,12 @@ export const snapScrollToDevicePixels = <
     : { ...appState, scrollX, scrollY };
 };
 
-export const fillSquare = (
+/**
+ * A rounded square standing in for a circle of the given radius: a little
+ * narrower than the circle, so that the two carry the same weight side by
+ * side.
+ */
+export const fillRoundedSquare = (
   context: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -70,8 +75,15 @@ export const fillSquare = (
   stroke: boolean,
   fill = true,
 ) => {
+  const half = radius * 0.9;
+
   context.beginPath();
-  context.rect(cx - radius, cy - radius, radius * 2, radius * 2);
+  // prefer round corners if roundRect API is available
+  if (context.roundRect) {
+    context.roundRect(cx - half, cy - half, half * 2, half * 2, radius / 2);
+  } else {
+    context.rect(cx - half, cy - half, half * 2, half * 2);
+  }
   if (fill) {
     context.fill();
   }
