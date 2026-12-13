@@ -1,9 +1,9 @@
 import { hasRTLChars, isSafari } from "@excalidraw/common";
 
-const RLM = "‏";
-const RLE = "‫";
-const LRO = "‭";
-const PDF = "‬";
+const RLM = "\u200f";
+const RLE = "\u202b";
+const LRO = "\u202d";
+const PDF = "\u202c";
 
 // Neutral surrogate pairs: pictographs and skin tones (also on ☝🏽, ✋🏽).
 // Enclosed letters and ideographs (e.g. 🆗, 🈹) and U+1F7DA have their own
