@@ -3,9 +3,11 @@ import React from "react";
 import * as Element from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
+import type { Radians } from "@excalidraw/math";
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
+import { getNormalizedZoom } from "../scene";
 import * as StaticScene from "../renderer/staticScene";
 
 import { API } from "./helpers/api";
@@ -267,6 +269,122 @@ describe("updateScene with animateTransforms", () => {
     expect(h.app.remoteTransforms.show(before, map).offsets.size).toBe(0);
     expect(h.app.remoteTransforms.isAnimating(before)).toBe(false);
   });
+
+  it.each([true, false])(
+    "keeps frame names and iframes aligned when React commits before the frame (%s)",
+    async (commitFirst) => {
+      mockBoundingClientRect({ width: 1200, height: 900 });
+      await render(<Excalidraw />);
+      const { api, ownerDocument, ownerWindow, remoteTransforms } = h.app;
+      const frame = API.createElement({
+        type: "frame",
+        x: 100,
+        y: 120,
+        width: 200,
+        height: 120,
+      });
+      const embed = API.createElement({
+        type: "iframe",
+        x: 350,
+        y: 120,
+        width: 200,
+        height: 120,
+      });
+      act(() => {
+        api.updateScene({
+          elements: [frame, embed],
+          appState: { zoom: { value: getNormalizedZoom(2) } },
+        });
+        api.setElementRenderOverrides(
+          new Map([
+            [frame.id, { offset: { x: 5, y: 3 } }],
+            [embed.id, { offset: { x: 5, y: 3 } }],
+          ]),
+        );
+      });
+      const title = ownerDocument.querySelector<HTMLElement>(".frame-name")!;
+      const container = ownerDocument.querySelector<HTMLElement>(
+        ".excalidraw__embeddable-container",
+      )!;
+      const inner = container.querySelector<HTMLElement>(
+        ".excalidraw__embeddable-container__inner",
+      )!;
+      const initialBottom = parseFloat(title.style.bottom);
+      const time = { currentTime: 1000 };
+      Object.defineProperty(ownerDocument, "timeline", {
+        configurable: true,
+        value: time,
+      });
+      const clock = vi
+        .spyOn(ownerWindow.performance, "now")
+        .mockReturnValue(1000);
+      const update = vi.spyOn(remoteTransforms, "update");
+      const draw = vi.spyOn(Element, "renderElement");
+      const check = (part: number) => {
+        const dx = part * 40;
+        expect(parseFloat(title.style.left)).toBeCloseTo((105 + dx) * 2);
+        expect(parseFloat(title.style.bottom)).toBeCloseTo(
+          initialBottom - part * 40,
+        );
+        expect(title.style.maxWidth).toBe(`${400 + part * 80}px`);
+        expect(container.style.transform).toBe(
+          `translate(${(355 + dx) * 2}px, ${246 + part * 40}px) scale(2)`,
+        );
+        expect(inner.style.width).toBe(`${200 + part * 40}px`);
+        expect(inner.style.height).toBe(`${120 + part * 20}px`);
+        expect(inner.style.transform).toBe(`rotate(${part}rad)`);
+        const rendered = draw.mock.calls.findLast(
+          ([el]) => el.id === frame.id,
+        )!;
+        expect(rendered[0].x + rendered[7]!.offset.x).toBeCloseTo(105 + dx);
+      };
+      try {
+        const step = () =>
+          api.updateScene({
+            elements: h.elements.map((el) => ({
+              ...moved(el, 40),
+              y: el.y + 20,
+              width: el.width + 40,
+              height: el.height + 20,
+              angle: (el.type === "iframe" ? 1 : 0) as Radians,
+            })),
+            animateTransforms: true,
+          });
+        const halfway = () => {
+          time.currentTime += update.mock.results[0].value / 2;
+          vi.advanceTimersToNextFrame();
+          check(0.5);
+        };
+        vi.useFakeTimers({
+          toFake: ["requestAnimationFrame", "cancelAnimationFrame"],
+        });
+        if (commitFirst) {
+          act(step);
+          act(halfway);
+        } else {
+          act(() => {
+            step();
+            halfway();
+          });
+          check(0.5);
+        }
+        // The interactive canvas can retire the glide before the next
+        // static paint if the tab was paused.
+        time.currentTime = 1300;
+        remoteTransforms.show(
+          time.currentTime,
+          h.app.scene.getNonDeletedElementsMap(),
+        );
+        act(() => vi.advanceTimersToNextFrame());
+        check(1);
+      } finally {
+        vi.useRealTimers();
+        clock.mockRestore();
+        delete (ownerDocument as { timeline?: unknown }).timeline;
+        restoreOriginalGetBoundingClientRect();
+      }
+    },
+  );
 
   it("draws an element gliding out of view until it leaves the viewport", async () => {
     mockBoundingClientRect();

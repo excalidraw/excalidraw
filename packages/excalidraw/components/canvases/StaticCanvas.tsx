@@ -71,11 +71,11 @@ const startTransformLoop = (
       if (!rendererParams.current) {
         return undefined;
       }
+      const now = frameTime(ownerDocument);
+      remoteTransforms.renderOverlays(now);
       renderStaticScene(rendererParams.current, false);
       // the frame that shows everything where it is, is the last one
-      return remoteTransforms.isAnimating(frameTime(ownerDocument))
-        ? state
-        : undefined;
+      return remoteTransforms.isAnimating(now) ? state : undefined;
     },
     ownerDocument.defaultView,
   );

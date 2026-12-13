@@ -338,6 +338,33 @@ const NOTHING_SHOWN: ShownElements = {
   elements: new Map(),
 };
 
+type TransformEntry = {
+  glide: ValuesGlide;
+  pace: UpdatePace;
+  transformedAt: number;
+  /** the element as of its newest step: what it glides to */
+  target: ExcalidrawElement;
+  /** Local edits can change the target itself in place. */
+  version: number;
+  /**
+   * what was drawn in its place for a frame: every canvas that draws
+   * the frame gets the same one
+   */
+  shown: { now: number; element: ExcalidrawElement } | null;
+};
+
+/** Share the interpolated geometry across the canvas, selection and DOM. */
+const shownAt = (
+  entry: TransformEntry,
+  now: number,
+  left: readonly number[],
+) => {
+  if (entry.shown?.now !== now) {
+    entry.shown = { now, element: shownAway(entry.target, left) };
+  }
+  return entry.shown.element;
+};
+
 /**
  * What a collaborator moves, resizes or rotates arrives in steps, some 20 to
  * 30 a second. This shows the elements gliding from step to step instead of
@@ -349,24 +376,66 @@ const NOTHING_SHOWN: ShownElements = {
  * unaffected.
  */
 export class RemoteTransforms {
-  private entries = new Map<
-    ExcalidrawElement["id"],
-    {
-      glide: ValuesGlide;
-      pace: UpdatePace;
-      transformedAt: number;
-      /** the element as of its newest step: what it glides to */
-      target: ExcalidrawElement;
-      /** Local edits can change the target itself in place. */
-      version: number;
-      /**
-       * what was drawn in its place for a frame: every canvas that draws
-       * the frame gets the same one
-       */
-      shown: { now: number; element: ExcalidrawElement } | null;
-    }
-  >();
+  private entries = new Map<ExcalidrawElement["id"], TransformEntry>();
   private listeners = new Set<() => void>();
+  private overlays = new Map<string, (now: number) => void>();
+
+  /**
+   * React can commit a scene on either side of the canvas paint. Sample the
+   * same glide on both, using the element captured by the mounted ref as
+   * the baseline, even if the scene has already received another update.
+   */
+  overlayRef(
+    element: ExcalidrawElement,
+    draw: (node: HTMLDivElement, shown: ExcalidrawElement) => void,
+  ) {
+    let restore: (() => void) | undefined;
+    return (node: HTMLDivElement | null) => {
+      if (!node) {
+        // React may leave a style untouched when only the animation changed it.
+        restore?.();
+        this.overlays.delete(element.id);
+        return;
+      }
+      const render = (now: number) => {
+        const entry = this.entries.get(element.id);
+        if (
+          !entry ||
+          entry.target.version !== entry.version ||
+          element.version > entry.version
+        ) {
+          restore?.();
+          restore = undefined;
+          return;
+        }
+        const left = entry.glide.leftAt(now);
+        const shown = left ? shownAt(entry, now, left) : entry.target;
+        if (shown !== element) {
+          draw(node, shown);
+          restore ??= () => draw(node, element);
+        } else {
+          restore?.();
+          restore = undefined;
+        }
+      };
+      this.overlays.set(element.id, render);
+      if (this.entries.has(element.id)) {
+        render(frameTime(node.ownerDocument));
+      }
+    };
+  }
+
+  isAnimatingElement(id: string, now: number) {
+    return !!this.entries.get(id)?.glide.isMoving(now);
+  }
+
+  renderOverlays(now: number) {
+    // Another canvas may already have retired a finished glide, especially
+    // after a background tab resumes. Its overlay still needs the last frame.
+    for (const render of this.overlays.values()) {
+      render(now);
+    }
+  }
 
   /** A replacement or an in-place edit supersedes only that element's glide. */
   retainUnchanged(elements: ElementsMap) {
@@ -556,10 +625,7 @@ export class RemoteTransforms {
       if (glide.hasLeftFrom(SHAPE) || isBoundToContainer(target)) {
         if (left) {
           reshaped ??= new Map();
-          if (entry.shown?.now !== now) {
-            entry.shown = { now, element: shownAway(target, left) };
-          }
-          reshaped.set(id, entry.shown.element);
+          reshaped.set(id, shownAt(entry, now, left));
         } else if (element !== target) {
           reshaped ??= new Map();
           reshaped.set(id, target);
