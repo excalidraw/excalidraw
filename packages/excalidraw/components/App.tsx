@@ -9786,7 +9786,12 @@ class App extends React.Component<AppProps, AppState> {
           newElement &&
           !multiElement
         ) {
-          if (this.editorInterface.isTouchScreen) {
+          // Start a multi-point line from a stylus tap. A finger tap still
+          // inserts the touch-screen default segment.
+          if (
+            this.editorInterface.isTouchScreen &&
+            this.lastPointerDownEvent?.pointerType !== "pen"
+          ) {
             const FIXED_DELTA_X = Math.min(
               (this.state.width * 0.7) / this.state.zoom.value,
               100,
