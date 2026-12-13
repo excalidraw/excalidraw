@@ -7245,6 +7245,7 @@ class App extends React.Component<AppProps, AppState> {
           this.state.selectedLinearElement,
           scenePointerX,
           scenePointerY,
+          event,
         );
       }
 
@@ -7358,6 +7359,7 @@ class App extends React.Component<AppProps, AppState> {
           this.state.selectedLinearElement,
           scenePointerX,
           scenePointerY,
+          event,
         );
       }
     }
@@ -7411,6 +7413,7 @@ class App extends React.Component<AppProps, AppState> {
     linearElementEditor: LinearElementEditor,
     scenePointerX: number,
     scenePointerY: number,
+    event: Pick<PointerEvent, "altKey" | "ctrlKey" | "metaKey">,
   ) {
     const elementsMap = this.scene.getNonDeletedElementsMap();
 
@@ -7440,14 +7443,16 @@ class App extends React.Component<AppProps, AppState> {
         element,
         hoverPointIndex,
       );
-      const segmentMidPointHoveredCoords = isHoveringAPointHandle
-        ? null
-        : LinearElementEditor.getSegmentMidpointHitCoords(
-            linearElementEditor,
-            { x: scenePointerX, y: scenePointerY },
-            this.state,
-            elementsMap,
-          );
+      const segmentMidPointHoveredCoords =
+        isHoveringAPointHandle ||
+        LinearElementEditor.isSegmentMidpointDisabled(event, this.state)
+          ? null
+          : LinearElementEditor.getSegmentMidpointHitCoords(
+              linearElementEditor,
+              { x: scenePointerX, y: scenePointerY },
+              this.state,
+              elementsMap,
+            );
 
       if (isHoveringAPointHandle || segmentMidPointHoveredCoords) {
         this.cursor.set(CURSOR_TYPE.POINTER);

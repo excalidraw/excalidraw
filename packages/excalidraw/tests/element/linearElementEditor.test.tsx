@@ -441,6 +441,25 @@ describe("Test Linear Elements", () => {
     });
   });
 
+  it("doesn't highlight the midpoint while alt or cmd/ctrl is held", () => {
+    createTwoPointerLinearElement("arrow");
+
+    for (const modifiers of [{ alt: true }, { ctrl: true }]) {
+      Keyboard.withModifierKeys(modifiers, () => {
+        mouse.moveTo(midpoint[0], midpoint[1]);
+      });
+      expect(h.state.selectedLinearElement?.segmentMidPointHoveredCoords).toBe(
+        null,
+      );
+      mouse.moveTo(p1[0], p1[1]);
+    }
+
+    mouse.moveTo(midpoint[0], midpoint[1]);
+    expect(
+      h.state.selectedLinearElement?.segmentMidPointHoveredCoords,
+    ).not.toBe(null);
+  });
+
   it("doesn't highlight the arrow's midpoint while its label is edited", async () => {
     createTwoPointerLinearElement("arrow");
     mouse.moveTo(midpoint[0], midpoint[1]);
