@@ -1,13 +1,28 @@
-import { isSafari } from "@excalidraw/common";
+import { hasRTLChars, isSafari } from "@excalidraw/common";
 
-const RLM = "\u200f";
-const supplementaryEmoji =
-  /(?=[\u{10000}-\u{10ffff}])\p{Extended_Pictographic}/u;
+const RLM = "‏";
+const RLE = "‫";
+const LRO = "‭";
+const PDF = "‬";
+
+// Neutral surrogate pairs: pictographs and skin tones (also on ☝🏽, ✋🏽).
+// Enclosed letters and ideographs (e.g. 🆗, 🈹) and U+1F7DA have their own
+// strong LTR direction.
+// https://www.unicode.org/Public/UNIDATA/extracted/DerivedBidiClass.txt
+const neutralEmoji =
+  /(?=[\u{10000}-\u{10ffff}])(?![\u{1f100}-\u{1f2ff}\u{1f7da}])[\p{Extended_Pictographic}\p{Emoji_Modifier}]/u;
+const allNeutralEmoji = new RegExp(neutralEmoji, "gu");
+
+type Correction = {
+  segmenter: Intl.Segmenter;
+  /** By direction and row. Typing and zooming repaint unchanged rows. */
+  paintTexts: Map<string, string>;
+};
 
 // Older WebKit resolves the two UTF-16 surrogates as strong LTR characters
 // on canvas. DOM selection resolves the whole emoji and can land elsewhere.
 // https://commits.webkit.org/323224@main switched canvas to ICU.
-const segmenters = new WeakMap<Document, Intl.Segmenter | null>();
+const corrections = new WeakMap<Document, Correction | null>();
 
 const needsCorrection = (doc: Document) => {
   // Both lines should have the rocket at the left edge, with or without
@@ -37,41 +52,28 @@ const needsCorrection = (doc: Document) => {
 };
 
 // Cache the probe per document, including a negative or blocked result.
-const getSegmenter = (doc: Document) => {
-  if (!segmenters.has(doc)) {
+const getCorrection = (doc: Document) => {
+  if (!corrections.has(doc)) {
     const Segmenter = doc.defaultView?.Intl.Segmenter;
-    let segmenter = null;
+    let correction = null;
     try {
       if (Segmenter && needsCorrection(doc)) {
-        segmenter = new Segmenter();
+        correction = { segmenter: new Segmenter(), paintTexts: new Map() };
       }
     } catch {
       // Canvas readback can be disabled. Keep drawing the original line.
     }
-    segmenters.set(doc, segmenter);
+    corrections.set(doc, correction);
   }
-  return segmenters.get(doc);
+  return corrections.get(doc);
 };
 
-/** Only for fillText. Layout, editing and serialization use the authored text. */
-export const getCanvasPaintText = (
-  context: CanvasRenderingContext2D,
+const correctEmojiOrder = (
+  doc: Document,
+  segmenter: Intl.Segmenter,
+  direction: string,
   text: string,
 ) => {
-  if (
-    !isSafari ||
-    context.direction !== "rtl" ||
-    !supplementaryEmoji.test(text) ||
-    /\p{Bidi_Control}/u.test(text)
-  ) {
-    return text;
-  }
-  const doc = context.canvas?.ownerDocument;
-  const segmenter = doc?.body && getSegmenter(doc);
-  if (!segmenter) {
-    return text;
-  }
-
   const mirror = doc.createElement("div");
   mirror.setAttribute("aria-hidden", "true");
   Object.assign(mirror.style, {
@@ -80,12 +82,17 @@ export const getCanvasPaintText = (
     top: "0",
     visibility: "hidden",
     whiteSpace: "pre",
-    direction: "rtl",
+    direction,
     width: "max-content",
     font: "32px sans-serif",
     pointerEvents: "none",
   });
-  const node = mirror.appendChild(doc.createTextNode(text));
+  // WebKit can give both halves of a surrogate pair the same rectangle.
+  // Two neutral bullets give us distinct edges while preserving UTF-16
+  // offsets. Only the mirror sees them. Segment and paint the original.
+  const node = mirror.appendChild(
+    doc.createTextNode(text.replace(allNeutralEmoji, "••")),
+  );
   const range = doc.createRange();
   // WebKit can also report a zero-width box from the neighboring bidi run.
   const edge = (at: number) => {
@@ -100,15 +107,25 @@ export const getCanvasPaintText = (
   doc.body.appendChild(mirror);
   try {
     for (const { index, segment } of segmenter.segment(text)) {
-      if (!supplementaryEmoji.test(segment)) {
+      const at = index + segment.search(neutralEmoji);
+      if (at < index) {
         continue;
       }
-      // In an RTL grapheme WebKit places the first code unit to the right
-      // of the last. Leave LTR runs and ambiguous boxes alone.
-      const first = edge(index);
-      const last = edge(index + segment.length - 1);
-      if (first !== undefined && last !== undefined && first > last) {
-        result += text.slice(from, index) + RLM + segment + RLM;
+      // In an RTL run the first bullet is to the right of the second.
+      // The grapheme's other units can be selectors or tags without a box.
+      const first = edge(at);
+      const second = edge(at + 1);
+      if (first !== undefined && second !== undefined && first > second) {
+        // The override keeps the whole emoji in one run. Otherwise WebKit
+        // draws a sequence with a BMP symbol (🤷‍♂️, ❤️‍🔥) as two glyphs.
+        const emoji = LRO + segment + PDF;
+        // In an LTR paragraph the marks alone still let WebKit split
+        // the RTL run. Give the emoji an explicit RTL embedding as well.
+        result +=
+          text.slice(from, index) +
+          RLM +
+          (direction === "ltr" ? RLE + emoji + PDF : emoji) +
+          RLM;
         from = index + segment.length;
       }
     }
@@ -116,4 +133,34 @@ export const getCanvasPaintText = (
   } finally {
     mirror.remove();
   }
+};
+
+/** Only for fillText. Layout, editing and serialization use the authored text. */
+export const getCanvasPaintText = (
+  context: CanvasRenderingContext2D,
+  text: string,
+) => {
+  if (!isSafari || !neutralEmoji.test(text) || /\p{Bidi_Control}/u.test(text)) {
+    return text;
+  }
+  const { direction } = context;
+  if (direction !== "rtl" && (direction !== "ltr" || !hasRTLChars(text))) {
+    return text;
+  }
+  const doc = context.canvas?.ownerDocument;
+  const correction = doc?.body && getCorrection(doc);
+  if (!correction) {
+    return text;
+  }
+  const { segmenter, paintTexts } = correction;
+  const key = direction + text;
+  let paintText = paintTexts.get(key);
+  if (paintText === undefined) {
+    paintText = correctEmojiOrder(doc, segmenter, direction, text);
+    if (paintTexts.size >= 1000) {
+      paintTexts.clear();
+    }
+    paintTexts.set(key, paintText);
+  }
+  return paintText;
 };
