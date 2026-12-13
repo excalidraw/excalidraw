@@ -14,6 +14,7 @@ import {
   generateSplitCurves,
   getCurveBreaks,
   hasCurvedSegments,
+  getSharpPoints,
   getSplitPointGroups,
   getSplitPoints,
   isSplitPoint,
@@ -179,6 +180,39 @@ describe("arrow and line split points", () => {
       const plainSharp = createArrow({ points, roundness: null });
       expect(getCurveBreaks(plainSharp)).toEqual([1, 2, 3]);
       expect(hasCurvedSegments(plainSharp)).toBe(false);
+    });
+
+    it("counts an end as sharp when the segment leaving it is straight", () => {
+      const points = [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(50, 50),
+        pointFrom<LocalPoint>(100, 0),
+        pointFrom<LocalPoint>(150, 50),
+        pointFrom<LocalPoint>(200, 0),
+      ];
+      const sharp = { roundness: null };
+
+      expect(getSharpPoints(createLine({ points, ...sharp }))).toEqual([
+        0, 1, 2, 3, 4,
+      ]);
+      // the line curves through its second point, start included
+      expect(
+        getSharpPoints(createLine({ points, ...sharp, splitPoints: [1] })),
+      ).toEqual([2, 3, 4]);
+
+      expect(getSharpPoints(createLine({ points }))).toEqual([]);
+      // a corner on the second point leaves a straight first segment
+      expect(getSharpPoints(createLine({ points, splitPoints: [1] }))).toEqual([
+        0, 1,
+      ]);
+
+      // two points make a straight segment either way, but only a sharp
+      // element means it
+      const ends = points.slice(0, 2);
+      expect(getSharpPoints(createArrow({ points: ends, ...sharp }))).toEqual([
+        0, 1,
+      ]);
+      expect(getSharpPoints(createArrow({ points: ends }))).toEqual([]);
     });
 
     it("draws a sharp element whose every point is split as the round curve", () => {

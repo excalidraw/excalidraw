@@ -139,6 +139,34 @@ export const getCurveBreaks = (element: ExcalidrawLinearElement) =>
   getCurveBreaksFor(element, element.points);
 
 /**
+ * The points a line or arrow doesn't curve through, whichever its edge style:
+ * the points it turns a corner at, and either end of it when the segment
+ * leaving that end is straight. (The only segment of a round element of two
+ * points is one it would curve along, were there more of them.)
+ *
+ * Elbow arrows have none: they only ever turn corners.
+ */
+export const getSharpPoints = (
+  element: ExcalidrawLinearElement,
+): readonly number[] => {
+  if (!canSplitPoints(element)) {
+    return [];
+  }
+
+  const breaks = getCurveBreaks(element);
+  const lastIndex = element.points.length - 1;
+  // a segment is straight when it runs between two points the curve breaks at
+  const isStraightEnd = (neighborIndex: number) =>
+    lastIndex === 1 ? !element.roundness : breaks.includes(neighborIndex);
+
+  return [
+    ...(isStraightEnd(1) ? [0] : []),
+    ...breaks,
+    ...(isStraightEnd(lastIndex - 1) ? [lastIndex] : []),
+  ];
+};
+
+/**
  * Reports a `points` update which changes the number of points without
  * updating the splits, unless every split point is still the very same point
  * tuple at the same index (as when points are only appended, or removed after

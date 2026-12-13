@@ -48,8 +48,7 @@ import {
   getActiveTextElement,
   getElementsInGroup,
   getSelectedGroupIds,
-  canSplitPoints,
-  getCurveBreaks,
+  getSharpPoints,
   isSelectedViaGroup,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
@@ -200,27 +199,20 @@ const renderLinearElementPointHighlight = (
     point,
     context,
     appState,
-    getCornerPoints(element).includes(hoverPointIndex),
+    getSharpPoints(element).includes(hoverPointIndex),
   );
 };
 
 /**
- * The points a line or arrow turns a corner at, whichever its edge style.
- * Their handles are rounded squares, those of the points it curves through
- * round (as are the endpoints and every point of an elbow arrow).
- */
-const getCornerPoints = (element: ExcalidrawLinearElement) =>
-  canSplitPoints(element) ? getCurveBreaks(element) : [];
-
-/**
  * draws the point marker in scene coordinates, in the shape of the point's
- * handle
+ * handle: a rounded square on a sharp point of a line or arrow (see
+ * `getSharpPoints()`), a circle anywhere else
  */
 const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
   point: Point,
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
-  isCornerPoint = false,
+  isSharpPoint = false,
 ) => {
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
@@ -230,7 +222,7 @@ const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
     appState.theme,
   );
 
-  const draw = isCornerPoint ? fillRoundedSquare : fillCircle;
+  const draw = isSharpPoint ? fillRoundedSquare : fillCircle;
 
   draw(
     context,
@@ -251,7 +243,7 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
   isSelected: boolean,
   isPhantomPoint: boolean,
   isOverlappingPoint: boolean,
-  isCornerPoint = false,
+  isSharpPoint = false,
 ) => {
   context.setLineDash([]);
   context.fillStyle = getThemedColor(
@@ -270,7 +262,7 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
     );
   }
 
-  const draw = isCornerPoint ? fillRoundedSquare : fillCircle;
+  const draw = isSharpPoint ? fillRoundedSquare : fillCircle;
 
   draw(
     context,
@@ -1132,7 +1124,7 @@ const renderLinearPointHandles = (
 
   const _isElbowArrow = isElbowArrow(element);
   const _isLineElement = isLineElement(element);
-  const cornerPoints = getCornerPoints(element);
+  const sharpPoints = getSharpPoints(element);
 
   points.forEach((point, idx) => {
     if (_isElbowArrow && idx !== 0 && idx !== points.length - 1) {
@@ -1173,7 +1165,7 @@ const renderLinearPointHandles = (
       isSelected,
       false,
       isOverlappingPoint,
-      cornerPoints.includes(idx),
+      sharpPoints.includes(idx),
     );
   });
 
