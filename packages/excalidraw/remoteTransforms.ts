@@ -290,7 +290,11 @@ type Viewport = Pick<
   "width" | "height" | "scrollX" | "scrollY" | "zoom"
 >;
 
-type Step = { element: ExcalidrawElement; deltas: number[] };
+type Step = {
+  element: ExcalidrawElement;
+  deltas: number[];
+  label?: Step;
+};
 
 /** Test the whole path, including any part of the last step still on screen. */
 const crossesViewport = (
@@ -529,8 +533,14 @@ export class RemoteTransforms {
       const bound = isBoundToContainer(element);
       const container = bound && changes.get(element.containerId);
       if (translation && container && isMoveOnly(container.deltas)) {
-        // A label translated with its container needs no separate offset.
-        this.retarget(element);
+        const glide = this.entries.get(container.element.id)?.glide;
+        if (glide?.isMoving(now) && glide.hasLeftFrom(SHAPE)) {
+          // A move can interrupt a resize. Decide how to draw the label
+          // once the container has taken this step, in either scene order.
+          container.label = step;
+        } else {
+          this.entries.delete(element.id);
+        }
       } else if (visible(step)) {
         (translation && !bound ? steps : reshaped).push(step);
       }
@@ -564,7 +574,7 @@ export class RemoteTransforms {
     }
 
     let duration: number | null = null;
-    for (const { element, deltas } of steps) {
+    const follow = ({ element, deltas }: Step) => {
       let entry = this.entries.get(element.id);
       if (!entry) {
         entry = {
@@ -586,6 +596,18 @@ export class RemoteTransforms {
       entry.target = element;
       entry.version = element.version;
       entry.shown = null;
+      return entry.glide;
+    };
+    for (const step of steps) {
+      const glide = follow(step);
+      if (step.label) {
+        if (glide.hasLeftFrom(SHAPE)) {
+          follow(step.label);
+        } else {
+          // Cached translation already applies the container's offset to both.
+          this.entries.delete(step.label.element.id);
+        }
+      }
     }
     this.notify();
     return duration;

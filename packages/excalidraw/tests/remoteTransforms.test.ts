@@ -517,6 +517,28 @@ describe("RemoteTransforms", () => {
     expect(transforms.isAnimating(1010)).toBe(false);
   });
 
+  it("drops a label's own glide when it moves offscreen with its container", () => {
+    const transforms = new RemoteTransforms();
+    const box = rectangle("box", 150);
+    const label = newTextElement({
+      text: "label",
+      x: 160,
+      y: 10,
+      containerId: box.id,
+    });
+    const before = [box, moved(label, 20)];
+    transforms.update(arrayToMap([box, label]), before, 1000, viewport);
+    expect(transforms.isAnimating(1010)).toBe(true);
+
+    const after = before.map((element) => moved(element, 30));
+    transforms.update(arrayToMap(before), after, 1010, {
+      ...viewport,
+      scrollX: -5000,
+    });
+    expect(transforms.isAnimating(1010)).toBe(false);
+    expect(transforms.show(1010, arrayToMap(after)).elements.size).toBe(0);
+  });
+
   it("leaves a bound label to its container", () => {
     const transforms = new RemoteTransforms();
     const container = rectangle("a");
@@ -927,6 +949,36 @@ describe("RemoteTransforms, for elements that change in size, angle or shape", (
     expect(shown.offsets.size).toBe(0);
     expect(shown.elements.get("a")).toMatchObject({ width: 120 });
     expect(shown.elements.get("t")).toMatchObject({ x: 40, y: 10 });
+  });
+
+  it("keeps a label centered from an interrupted resize through the return to cached moves", () => {
+    const transforms = new RemoteTransforms();
+    const box = rectangle("box");
+    const label = {
+      ...newTextElement({ text: "label", x: 30, y: 10, containerId: box.id }),
+      width: 40,
+    };
+    let scene = [moved(label, 20), moved(box, 0, 0, { width: 140 })];
+    transforms.update(arrayToMap([label, box]), scene, 0);
+
+    // The label comes first. While the box is still resizing, both need
+    // temporary geometry. Once it stops, both share the same cached offset.
+    for (let now = 33; now < 1000; now += 33) {
+      const next = scene.map((element) => moved(element, 30));
+      transforms.update(arrayToMap(scene), next, now);
+      scene = next;
+      const shown = transforms.show(now + 10, arrayToMap(scene));
+      const shownBox = shown.elements.get(box.id) ?? scene[1];
+      const shownLabel = shown.elements.get(label.id) ?? scene[0];
+      expect(shownLabel.x + shownLabel.width / 2).toBeCloseTo(
+        shownBox.x + shownBox.width / 2,
+      );
+      expect(shown.elements.has(label.id)).toBe(!shown.offsets.has(box.id));
+      if (now === 33) {
+        expect(shown.elements.has(box.id)).toBe(true);
+      }
+    }
+    expect(transforms.show(1000, arrayToMap(scene)).elements.size).toBe(0);
   });
 
   it("shows it the same when what is drawn is from before the step", () => {
