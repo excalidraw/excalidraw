@@ -303,6 +303,13 @@ describe("updateScene with animateTransforms", () => {
         );
       });
       const title = ownerDocument.querySelector<HTMLElement>(".frame-name")!;
+      // A long title is constrained by the frame's animated max-width.
+      vi.spyOn(title, "getBoundingClientRect").mockImplementation(
+        () =>
+          new ownerWindow.DOMRect(0, 0, parseFloat(title.style.maxWidth), 20),
+      );
+      const titleWidth = () =>
+        h.app.frameNameBoundsCache.get(API.getElement(frame))?.width;
       const container = ownerDocument.querySelector<HTMLElement>(
         ".excalidraw__embeddable-container",
       )!;
@@ -368,6 +375,7 @@ describe("updateScene with animateTransforms", () => {
           });
           check(0.5);
         }
+        expect(titleWidth()).toBe(220);
         // The interactive canvas can retire the glide before the next
         // static paint if the tab was paused.
         time.currentTime = 1300;
@@ -377,6 +385,7 @@ describe("updateScene with animateTransforms", () => {
         );
         act(() => vi.advanceTimersToNextFrame());
         check(1);
+        expect(titleWidth()).toBe(240);
       } finally {
         vi.useRealTimers();
         clock.mockRestore();
@@ -385,6 +394,51 @@ describe("updateScene with animateTransforms", () => {
       }
     },
   );
+
+  it("keeps a frame title clickable after a hover while it is hidden offscreen", async () => {
+    mockBoundingClientRect({ width: 1200, height: 900 });
+    try {
+      await render(<Excalidraw />);
+      const { api, ownerDocument, ownerWindow, remoteTransforms } = h.app;
+      const frame = API.createElement({
+        type: "frame",
+        x: 100,
+        y: 120,
+        width: 200,
+        height: 120,
+      });
+      API.setElements([frame]);
+      const clock = vi
+        .spyOn(ownerWindow.performance, "now")
+        .mockReturnValue(1000);
+      act(() =>
+        api.updateScene({
+          elements: [moved(frame, 2000)],
+          animateTransforms: true,
+        }),
+      );
+      clock.mockReturnValue(1200);
+      remoteTransforms.renderOverlays(1200);
+      const title = ownerDocument.querySelector<HTMLElement>(".frame-name")!;
+      expect(title.style.display).toBe("none");
+      vi.spyOn(title, "getBoundingClientRect").mockImplementation(() =>
+        title.style.display === "none"
+          ? new ownerWindow.DOMRect()
+          : new ownerWindow.DOMRect(0, 0, 100, 20),
+      );
+      const target = API.getElement(frame);
+      // Hover tests every title, including the hidden one. Panning changes
+      // neither the frame's version nor the zoom.
+      h.app.hitElement(50, 50, target, false);
+      act(() => api.updateScene({ appState: { scrollX: -2000 } }));
+      expect(title.style.display).toBe("block");
+      expect(
+        h.app.hitElement(target.x + 50, target.y - 15, target, false),
+      ).toBe(true);
+    } finally {
+      restoreOriginalGetBoundingClientRect();
+    }
+  });
 
   it("draws an element gliding out of view until it leaves the viewport", async () => {
     mockBoundingClientRect();

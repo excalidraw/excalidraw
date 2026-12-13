@@ -2046,8 +2046,13 @@ class App extends React.Component<AppProps, AppState> {
           this.getFrameNameDOMId(frameElement),
         );
 
-        if (frameNameDiv) {
+        // A frame that glided out of view can keep its hidden title mounted
+        // until React renders again. Panning back won't change the cache key.
+        if (frameNameDiv && frameNameDiv.style.display !== "none") {
           const box = frameNameDiv.getBoundingClientRect();
+          if (!box.width || !box.height) {
+            return null;
+          }
           const zoom = this.state.zoom.value;
 
           // Only the title's size comes from layout: its visual position may
@@ -2062,7 +2067,15 @@ class App extends React.Component<AppProps, AppState> {
             versionNonce: frameElement.versionNonce,
           };
 
-          this.frameNameBoundsCache._cache.set(frameElement.id, bounds);
+          // A resize temporarily constrains the title to the animated width.
+          if (
+            !this.remoteTransforms.isAnimatingElement(
+              frameElement.id,
+              frameTime(this.ownerDocument),
+            )
+          ) {
+            this.frameNameBoundsCache._cache.set(frameElement.id, bounds);
+          }
 
           return bounds;
         }
