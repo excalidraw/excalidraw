@@ -1,4 +1,5 @@
 import { rough } from "@excalidraw/sloppy";
+import { pointFrom, pointRotateRads } from "@excalidraw/math";
 
 import {
   FRAME_STYLE,
@@ -18,6 +19,9 @@ import {
 
 import {
   getCommonBounds,
+  getBoundsFromPoints,
+  isArrowElement,
+  ShapeCache,
   getElementAbsoluteCoords,
   Scene,
 } from "@excalidraw/element";
@@ -1282,7 +1286,50 @@ export const encodeSvgBase64Payload = ({
 const getCanvasSize = (
   elements: readonly NonDeletedExcalidrawElement[],
 ): [x: number, y: number, width: number, height: number] => {
-  const [minX, minY, maxX, maxY] = getCommonBounds(elements);
+  const elementsMap = arrayToMap(elements);
+  let [minX, minY, maxX, maxY] = getCommonBounds(elements, elementsMap);
+  for (const element of elements) {
+    if (
+      !isArrowElement(element) ||
+      (!element.startArrowhead && !element.endArrowhead)
+    ) {
+      continue;
+    }
+
+    const [, , , , centerX, centerY] = getElementAbsoluteCoords(
+      element,
+      elementsMap,
+    );
+    const center = pointFrom(centerX, centerY);
+    // The first drawable is the shaft. Arrowhead paths can extend outside the
+    // shaft bounds, especially for a horizontal or vertical arrow.
+    const [, ...arrowheads] = ShapeCache.generateElementShape(element, null);
+    for (const arrowhead of arrowheads) {
+      const points = arrowhead.sets.flatMap(({ ops }) =>
+        ops.flatMap(({ data }) => {
+          const points = [];
+          for (let i = 0; i < data.length; i += 2) {
+            points.push(
+              pointRotateRads(
+                pointFrom(element.x + data[i], element.y + data[i + 1]),
+                center,
+                element.angle,
+              ),
+            );
+          }
+          return points;
+        }),
+      );
+      const [left, top, right, bottom] = getBoundsFromPoints(
+        points,
+        arrowhead.options.strokeWidth / 2,
+      );
+      minX = Math.min(minX, left);
+      minY = Math.min(minY, top);
+      maxX = Math.max(maxX, right);
+      maxY = Math.max(maxY, bottom);
+    }
+  }
   const width = distance(minX, maxX);
   const height = distance(minY, maxY);
 
