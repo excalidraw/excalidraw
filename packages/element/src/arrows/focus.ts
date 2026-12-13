@@ -13,11 +13,7 @@ import {
   unbindBindingElement,
   updateBoundPoint,
 } from "../binding";
-import {
-  isBindableElement,
-  isBindingElement,
-  isElbowArrow,
-} from "../typeChecks";
+import { isBindableElement, isArrowElement, isElbowArrow } from "../typeChecks";
 import { LinearElementEditor } from "../linearElementEditor";
 import { getHoveredElementForBinding, hitElementItself } from "../collision";
 import { moveArrowAboveBindable } from "../arrowStacking";
@@ -229,7 +225,7 @@ export const handleFocusPointDrag = (
   // Sanity checks
   if (
     !arrow ||
-    !isBindingElement(arrow) ||
+    !isArrowElement(arrow) ||
     isElbowArrow(arrow) ||
     !linearElementEditor.hoveredFocusPointBinding ||
     !linearElementEditor.draggedFocusPointBinding

@@ -26,6 +26,7 @@ import {
 import {
   hasBoundTextElement,
   isArrowElement,
+  isBindingElement,
   isStickyNoteElement,
   isTextBindableContainer,
   isTextElement,
@@ -394,11 +395,12 @@ export const wrapTextsInContainers = (
     // update bindings
     if (textElement.boundElements?.length) {
       const linearElementIds = textElement.boundElements
-        .filter((ele) => ele.type === "arrow")
+        .filter((ele) => ele.type === "arrow" || ele.type === "line")
         .map((el) => el.id);
-      const linearElements = updatedElements.filter((ele) =>
-        linearElementIds.includes(ele.id),
-      ) as ExcalidrawLinearElement[];
+      const linearElements = updatedElements.filter(
+        (ele): ele is ExcalidrawLinearElement =>
+          linearElementIds.includes(ele.id) && isBindingElement(ele),
+      );
       linearElements.forEach((ele) => {
         let startBinding = ele.startBinding;
         let endBinding = ele.endBinding;

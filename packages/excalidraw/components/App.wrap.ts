@@ -4,6 +4,7 @@ import {
   getNonDeletedElements,
   hasBoundTextElement,
   isArrowElement,
+  isBindingElement,
   isBoundToContainer,
   isFrameLikeElement,
   isTextBindableContainer,
@@ -17,8 +18,8 @@ import {
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type {
-  ExcalidrawArrowElement,
   ExcalidrawElement,
+  ExcalidrawLinearElement,
   ExcalidrawTextContainer,
   ExcalidrawTextElement,
   FixedPointBinding,
@@ -62,8 +63,11 @@ type UnwrappedContainer = {
    * resized
    */
   text: Pick<ExcalidrawTextElement, "x" | "y" | "fontSize">;
-  /** the arrows bound to a removed container, as they were bound */
-  arrows: Pick<ExcalidrawArrowElement, "id" | "startBinding" | "endBinding">[];
+  /** the linear elements bound to a removed container, as they were bound */
+  linearElements: Pick<
+    ExcalidrawLinearElement,
+    "id" | "startBinding" | "endBinding"
+  >[];
 };
 
 const rebind = (
@@ -197,7 +201,7 @@ export class AppWrap {
 
   /**
    * frees the containers' texts, keeping the containers selected along with
-   * them — except the `created` ones, removed with their arrows moved onto the
+   * them — except the `created` ones, removed with their linear elements moved onto the
    * texts
    */
   private unwrap(
@@ -218,10 +222,12 @@ export class AppWrap {
         continue;
       }
       const isRemoved = !!created?.has(container.id);
-      const arrows = isRemoved
+      const linearElements = isRemoved
         ? (container.boundElements ?? []).flatMap(({ id }) => {
-            const arrow = elementsMap.get(id);
-            return arrow && isArrowElement(arrow) ? [arrow] : [];
+            const linearElement = elementsMap.get(id);
+            return linearElement && isBindingElement(linearElement)
+              ? [linearElement]
+              : [];
           })
         : [];
 
@@ -235,32 +241,43 @@ export class AppWrap {
         labelPosition,
         autoResize,
         text: { x: text.x, y: text.y, fontSize: text.fontSize },
-        arrows: arrows.map(({ id, startBinding, endBinding }) => ({
-          id,
-          startBinding,
-          endBinding,
-        })),
+        linearElements: linearElements.map(
+          ({ id, startBinding, endBinding }) => ({
+            id,
+            startBinding,
+            endBinding,
+          }),
+        ),
       });
 
       if (isRemoved) {
-        if (arrows.length) {
-          for (const arrow of arrows) {
-            scene.mutateElement(arrow, {
-              startBinding: rebind(arrow.startBinding, container.id, text.id),
-              endBinding: rebind(arrow.endBinding, container.id, text.id),
+        if (linearElements.length) {
+          for (const linearElement of linearElements) {
+            scene.mutateElement(linearElement, {
+              startBinding: rebind(
+                linearElement.startBinding,
+                container.id,
+                text.id,
+              ),
+              endBinding: rebind(
+                linearElement.endBinding,
+                container.id,
+                text.id,
+              ),
             });
           }
           scene.mutateElement(text, {
             boundElements: [
               ...(text.boundElements ?? []),
-              ...arrows.map(({ id }) => ({ id, type: "arrow" as const })),
+              ...linearElements.map(({ id, type }) => ({ id, type })),
             ],
           });
         }
         scene.mutateElement(container as ExcalidrawElement, {
           isDeleted: true,
           boundElements: container.boundElements?.filter(
-            ({ id }) => !arrows.some((arrow) => arrow.id === id),
+            ({ id }) =>
+              !linearElements.some((linearElement) => linearElement.id === id),
           ),
         });
         updateBoundElements(text, scene, {
@@ -342,7 +359,7 @@ export class AppWrap {
 
     for (const { entry, text } of pairs) {
       const container = elementsMap.get(entry.containerId)!;
-      const arrowIds = new Set<ExcalidrawElement["id"]>();
+      const linearElementIds = new Set<ExcalidrawLinearElement["id"]>();
 
       if (entry.isRemoved) {
         // the container comes back wherever its text went in the meantime
@@ -353,29 +370,38 @@ export class AppWrap {
           angle: text.angle,
         });
 
-        for (const { id, startBinding, endBinding } of entry.arrows) {
-          const arrow = elementsMap.get(id);
-          if (!arrow || !isArrowElement(arrow)) {
+        for (const { id, startBinding, endBinding } of entry.linearElements) {
+          const linearElement = elementsMap.get(id);
+          if (!linearElement || !isBindingElement(linearElement)) {
             continue;
           }
-          const isStartOnText = arrow.startBinding?.elementId === text.id;
-          const isEndOnText = arrow.endBinding?.elementId === text.id;
+          const isStartOnText =
+            linearElement.startBinding?.elementId === text.id;
+          const isEndOnText = linearElement.endBinding?.elementId === text.id;
           if (isStartOnText || isEndOnText) {
-            scene.mutateElement(arrow, {
-              startBinding: isStartOnText ? startBinding : arrow.startBinding,
-              endBinding: isEndOnText ? endBinding : arrow.endBinding,
+            scene.mutateElement(linearElement, {
+              startBinding: isStartOnText
+                ? startBinding
+                : linearElement.startBinding,
+              endBinding: isEndOnText ? endBinding : linearElement.endBinding,
             });
-            arrowIds.add(id);
+            linearElementIds.add(id);
           }
         }
       }
 
+      const boundLinearElements = Array.from(linearElementIds).flatMap((id) => {
+        const linearElement = elementsMap.get(id);
+        return isBindingElement(linearElement)
+          ? [{ id, type: linearElement.type }]
+          : [];
+      });
       const stickyInk = getStickyNoteInk(text, container);
       scene.mutateElement(container, {
         boundElements: [
           ...(container.boundElements ?? []),
           { id: text.id, type: "text" as const },
-          ...Array.from(arrowIds, (id) => ({ id, type: "arrow" as const })),
+          ...boundLinearElements,
         ],
         ...(stickyInk ? { strokeColor: stickyInk } : null),
       });

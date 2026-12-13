@@ -20,7 +20,7 @@ import { getPerfectElementSize } from "./sizeHelpers";
 import { getBoundTextElement } from "./boundText";
 import { getMinTextElementWidth } from "./textMeasurements";
 import {
-  isArrowElement,
+  isBindingElement,
   isElbowArrow,
   isFrameLikeElement,
   isImageElement,
@@ -122,7 +122,7 @@ export const dragSelectedElements = (
       // moved with their frame once the rest has (below)
       return;
     }
-    if (!isArrowElement(element)) {
+    if (!isBindingElement(element)) {
       updateElementCoords(pointerDownState, element, scene, adjustedOffset);
 
       // skip arrow labels since we calculate its position during render

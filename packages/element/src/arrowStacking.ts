@@ -7,7 +7,7 @@ import { getBoundTextElement, getContainerElement } from "./boundText";
 
 import type { Scene } from "./Scene";
 import type {
-  ExcalidrawArrowElement,
+  ExcalidrawLinearElement,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
   OrderedExcalidrawElement,
@@ -19,7 +19,7 @@ import type {
  */
 export const moveArrowAboveBindable = (
   point: GlobalPoint,
-  arrow: ExcalidrawArrowElement,
+  arrow: ExcalidrawLinearElement,
   elements: readonly OrderedExcalidrawElement[],
   elementsMap: NonDeletedSceneElementsMap,
   scene: Scene,

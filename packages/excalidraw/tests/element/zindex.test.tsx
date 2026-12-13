@@ -49,6 +49,7 @@ const populateElements = (
     width?: number;
     height?: number;
     containerId?: string;
+    boundElements?: ExcalidrawElement["boundElements"];
     frameId?: ExcalidrawFrameElement["id"];
     index?: ExcalidrawElement["index"];
   }[],
@@ -67,6 +68,7 @@ const populateElements = (
       width = 100,
       height = 100,
       containerId = null,
+      boundElements,
       frameId = null,
       type,
     }) => {
@@ -81,6 +83,7 @@ const populateElements = (
         groupIds,
         containerId,
         frameId: frameId || null,
+        boundElements,
       });
       if (isSelected) {
         selectedElementIds[element.id] = true;
@@ -140,6 +143,7 @@ const assertZindex = ({
     isSelected?: true;
     groupIds?: string[];
     containerId?: string;
+    boundElements?: ExcalidrawElement["boundElements"];
     frameId?: ExcalidrawFrameElement["id"];
     type?: ExcalidrawElementType;
   }[];
@@ -1220,6 +1224,23 @@ describe("z-index manipulation", () => {
         editingGroupId: "g1",
       },
       operations: [[actionBringForward, ["A", "B", "C", "D"]]],
+    });
+  });
+
+  it("does not treat a bound line as bound text for z-indexing", () => {
+    assertZindex({
+      elements: [
+        { id: "moving", isSelected: true },
+        {
+          id: "shape",
+          boundElements: [{ type: "line", id: "line" }],
+        },
+        { id: "between" },
+        { id: "line", type: "line" },
+      ],
+      operations: [
+        [actionBringForward, ["shape", "moving", "between", "line"]],
+      ],
     });
   });
 });

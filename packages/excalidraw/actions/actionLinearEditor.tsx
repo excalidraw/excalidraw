@@ -3,6 +3,7 @@ import {
   isLinearElement,
   isLineElement,
   newElementWith,
+  unbindBindingElement,
 } from "@excalidraw/element";
 import { arrayToMap, invariant } from "@excalidraw/common";
 
@@ -146,6 +147,17 @@ export const actionTogglePolygon = register({
 
     // if one element not a polygon, convert all to polygon
     const nextPolygonState = targetElements.some((element) => !element.polygon);
+
+    if (nextPolygonState) {
+      targetElements.forEach((element) => {
+        if (element.startBinding) {
+          unbindBindingElement(element, "start", app.scene);
+        }
+        if (element.endBinding) {
+          unbindBindingElement(element, "end", app.scene);
+        }
+      });
+    }
 
     const targetElementsMap = arrayToMap(targetElements);
 

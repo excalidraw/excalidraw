@@ -67,6 +67,8 @@ import { detectLineHeight } from "@excalidraw/element";
 import {
   isArrowBoundToElement,
   isArrowElement,
+  isBindableElement,
+  isBindingElement,
   isElbowArrow,
   isLinearElement,
   isLineElement,
@@ -665,6 +667,18 @@ export const restoreElement = (
     case "draw":
       const startArrowhead = normalizeArrowhead(element.startArrowhead);
       const endArrowhead = normalizeArrowhead(element.endArrowhead);
+      const restoreLineBinding = (
+        binding: FixedPointBinding | null | undefined,
+      ) =>
+        isLineElement(element) &&
+        !element.isDeleted &&
+        !element.polygon &&
+        binding?.elementId
+          ? {
+              ...binding,
+              fixedPoint: normalizeFixedPoint(binding.fixedPoint),
+            }
+          : null;
       let x = element.x;
       let y = element.y;
       let points = restoreLinearElementPoints(
@@ -685,8 +699,12 @@ export const restoreElement = (
 
       const restoredLine = restoreElementWithProperties(element, {
         type: "line",
-        startBinding: null,
-        endBinding: null,
+        startBinding: restoreLineBinding(
+          isLineElement(element) ? element.startBinding : null,
+        ),
+        endBinding: restoreLineBinding(
+          isLineElement(element) ? element.endBinding : null,
+        ),
         startArrowhead,
         endArrowhead,
         points,
@@ -827,24 +845,41 @@ const repairContainerElement = (
         binding,
       ) => {
         const boundElement = elementsMap.get(binding.id);
-        if (boundElement && !boundIds.has(binding.id)) {
-          boundIds.add(binding.id);
+        if (
+          !boundElement ||
+          boundIds.has(binding.id) ||
+          boundElement.isDeleted
+        ) {
+          return acc;
+        }
 
-          if (boundElement.isDeleted) {
+        let repairedBinding = binding;
+        if (isLinearElement(boundElement)) {
+          if (
+            !isBindingElement(boundElement) ||
+            ![boundElement.startBinding, boundElement.endBinding].some(
+              (endpointBinding) => endpointBinding?.elementId === container.id,
+            )
+          ) {
             return acc;
           }
 
-          acc.push(binding);
-
-          if (
-            isTextElement(boundElement) &&
-            // being slightly conservative here, preserving existing containerId
-            // if defined, lest boundElements is stale
-            !boundElement.containerId
-          ) {
-            (boundElement as Mutable<typeof boundElement>).containerId =
-              container.id;
+          if (binding.type !== boundElement.type) {
+            repairedBinding = { ...binding, type: boundElement.type };
           }
+        }
+
+        boundIds.add(binding.id);
+        acc.push(repairedBinding);
+
+        if (
+          isTextElement(boundElement) &&
+          // being slightly conservative here, preserving existing containerId
+          // if defined, lest boundElements is stale
+          !boundElement.containerId
+        ) {
+          (boundElement as Mutable<typeof boundElement>).containerId =
+            container.id;
         }
         return acc;
       },
@@ -1071,6 +1106,34 @@ export const restoreElements = <T extends ExcalidrawElement>(
 
   // repair binding. Mutates elements.
   const restoredElementsMap = arrayToMap(restoredElements);
+
+  for (const element of restoredElements) {
+    if (!isLinearElement(element)) {
+      continue;
+    }
+
+    if (element.startBinding) {
+      const target = restoredElementsMap.get(element.startBinding.elementId);
+      if (
+        !isBindingElement(element) ||
+        !isBindableElement(target) ||
+        target.isDeleted
+      ) {
+        (element as Mutable<ExcalidrawLinearElement>).startBinding = null;
+      }
+    }
+    if (element.endBinding) {
+      const target = restoredElementsMap.get(element.endBinding.elementId);
+      if (
+        !isBindingElement(element) ||
+        !isBindableElement(target) ||
+        target.isDeleted
+      ) {
+        (element as Mutable<ExcalidrawLinearElement>).endBinding = null;
+      }
+    }
+  }
+
   for (const element of restoredElements) {
     if (element.frameId) {
       repairFrameMembership(element, restoredElementsMap);
@@ -1078,7 +1141,9 @@ export const restoreElements = <T extends ExcalidrawElement>(
 
     if (isTextElement(element) && element.containerId) {
       repairBoundElement(element, restoredElementsMap);
-    } else if (element.boundElements) {
+    }
+
+    if (element.boundElements) {
       repairContainerElement(element, restoredElementsMap);
     }
 
@@ -1096,23 +1161,6 @@ export const restoreElements = <T extends ExcalidrawElement>(
           restoredElementsMap,
         ),
       );
-    }
-
-    if (isLinearElement(element)) {
-      if (
-        element.startBinding &&
-        (!restoredElementsMap.has(element.startBinding.elementId) ||
-          !isArrowElement(element))
-      ) {
-        (element as Mutable<ExcalidrawLinearElement>).startBinding = null;
-      }
-      if (
-        element.endBinding &&
-        (!restoredElementsMap.has(element.endBinding.elementId) ||
-          !isArrowElement(element))
-      ) {
-        (element as Mutable<ExcalidrawLinearElement>).endBinding = null;
-      }
     }
   }
 

@@ -50,7 +50,7 @@ export type FractionalIndex = string & { _brand: "franctionalIndex" };
 
 export type BoundElement = Readonly<{
   id: ExcalidrawLinearElement["id"];
-  type: "arrow" | "text";
+  type: "arrow" | "line" | "text";
 }>;
 
 type _ExcalidrawElementBase = Readonly<{

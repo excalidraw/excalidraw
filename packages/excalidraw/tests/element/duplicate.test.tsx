@@ -14,7 +14,10 @@ import {
   duplicateElement,
   duplicateElements,
   isBoundToContainer,
+  isLinearElement,
   isTextElement,
+  newElementWith,
+  updateBoundElements,
 } from "@excalidraw/element";
 
 import type { LocalPoint } from "@excalidraw/math";
@@ -817,6 +820,71 @@ describe("duplication z-order", () => {
         id: arrow.id,
         endBinding: expect.objectContaining({ elementId: rect.id }),
       },
+    ]);
+  });
+
+  it("alt-drag restores a shape with its bound line attached", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    const line = newElementWith(
+      API.createElement({
+        type: "line",
+        x: -100,
+        y: 50,
+        width: 100,
+        height: 0,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 0)],
+      }),
+      {
+        endBinding: {
+          elementId: rect.id,
+          fixedPoint: [0, 0.5],
+          mode: "orbit",
+        },
+      },
+    );
+    const boundRect = newElementWith(rect, {
+      boundElements: [{ id: line.id, type: "line" }],
+    });
+    API.setElements([boundRect, line]);
+    API.setSelectedElements([boundRect]);
+
+    act(() => updateBoundElements(boundRect, h.app.scene));
+
+    const getLineEndpoint = () => {
+      const currentLine = h.elements.find((element) => element.id === line.id);
+      if (!isLinearElement(currentLine)) {
+        throw new Error("Expected the original line to remain in the scene");
+      }
+      const endpoint = currentLine.points[currentLine.points.length - 1];
+      return [currentLine.x + endpoint[0], currentLine.y + endpoint[1]];
+    };
+    const originalEndpoint = getLineEndpoint();
+
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.reset();
+      mouse.downAt(5, 5);
+      mouse.moveTo(15, 15);
+      mouse.upAt();
+    });
+
+    const originalRect = h.elements.find(
+      (element) => element.id === boundRect.id,
+    );
+    const duplicateRect = getCloneByOrigId(boundRect.id);
+    expect(originalRect).toMatchObject({ x: 0, y: 0 });
+    expect(duplicateRect).toMatchObject({ x: 10, y: 10 });
+    expect(getLineEndpoint()).toEqual(originalEndpoint);
+    expect(h.elements.find((element) => element.id === line.id)).toMatchObject({
+      endBinding: expect.objectContaining({ elementId: boundRect.id }),
+    });
+    expect(originalRect?.boundElements).toEqual([
+      { id: line.id, type: "line" },
     ]);
   });
 });
