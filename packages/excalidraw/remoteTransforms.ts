@@ -524,9 +524,13 @@ export class RemoteTransforms {
       }
     }
     if (steps.length > MAX_GLIDING_ELEMENTS) {
-      if (this.entries.size) {
-        this.entries.clear();
-        this.notify();
+      // Skip this entire update, including any resizes in the selection.
+      // Other collaborators' unchanged targets keep their current pace.
+      for (const id of moved.keys()) {
+        this.entries.delete(id);
+      }
+      for (const { element } of reshaped) {
+        this.entries.delete(element.id);
       }
       return null;
     }

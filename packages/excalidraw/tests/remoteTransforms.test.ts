@@ -465,25 +465,31 @@ describe("RemoteTransforms", () => {
     );
   });
 
-  it("shows where they are more elements than it can glide smoothly", () => {
+  it("skips an oversized translation without interrupting an unrelated glide", () => {
     const transforms = new RemoteTransforms();
-    const one = rectangle("one");
-    const oneMoved = moved(one, 30);
-    transforms.update(arrayToMap([one]), [oneMoved], 1000);
-    expect(transforms.show(1001, arrayToMap([oneMoved])).offsets.size).toBe(1);
-
-    const many = Array.from({ length: MAX_GLIDING_ELEMENTS + 1 }, (_, i) =>
+    const other = rectangle("other");
+    const many = Array.from({ length: MAX_GLIDING_ELEMENTS }, (_, i) =>
       rectangle(`many${i}`),
     );
-    const manyMoved = many.map((element) => moved(element, 30));
-    expect(
-      transforms.update(arrayToMap([oneMoved, ...many]), manyMoved, 1002),
-    ).toBe(null);
-    // and what was gliding with them
-    expect(
-      transforms.show(1003, arrayToMap([oneMoved, ...manyMoved])).offsets.size,
-    ).toBe(0);
-    expect(transforms.isAnimating(1003)).toBe(false);
+    const extra = rectangle("extra");
+    const initial = [other, ...many, extra];
+    const dragging = [moved(other, 30), ...many, extra];
+    transforms.update(arrayToMap(initial), dragging, 1000);
+
+    // At the limit all translations in this update still animate.
+    const atLimit = [dragging[0], ...many.map((el) => moved(el, 10)), extra];
+    transforms.update(arrayToMap(dragging), atLimit, 1005);
+    const before = arrayToMap(atLimit);
+    const shown = transforms.show(1010, before);
+    expect(shown.offsets.size).toBe(MAX_GLIDING_ELEMENTS + 1);
+
+    // The selection grows by one. Its previous offsets must be dropped too.
+    const next = [atLimit[0], ...atLimit.slice(1).map((el) => moved(el, 10))];
+    expect(transforms.update(before, next, 1010)).toBeNull();
+    expect(transforms.show(1010, arrayToMap(next)).offsets).toEqual(
+      new Map([[other.id, shown.offsets.get(other.id)]]),
+    );
+    expect(transforms.isAnimating(1010)).toBe(true);
   });
 
   it("tells when elements start gliding, and when it is reset", () => {
