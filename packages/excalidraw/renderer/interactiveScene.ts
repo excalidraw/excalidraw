@@ -253,7 +253,6 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
   isOverlappingPoint: boolean,
   isCornerPoint = false,
 ) => {
-  context.strokeStyle = getThemedColor("#5e5ad8", appState.theme);
   context.setLineDash([]);
   context.fillStyle = getThemedColor(
     "rgba(255, 255, 255, 0.9)",
@@ -1111,6 +1110,7 @@ const renderLinearPointHandles = (
   appState: InteractiveCanvasAppState,
   element: NonDeleted<ExcalidrawLinearElement>,
   elementsMap: RenderableElementsMap,
+  selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
 ) => {
   if (!appState.selectedLinearElement) {
     return;
@@ -1118,6 +1118,8 @@ const renderLinearPointHandles = (
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
   context.lineWidth = 1 / appState.zoom.value;
+  // the same outline as the transform handles
+  context.strokeStyle = selectionColor;
   const points: GlobalPoint[] = LinearElementEditor.getPointsGlobalCoordinates(
     element,
     elementsMap,
@@ -1731,6 +1733,7 @@ const _renderInteractiveScene = ({
       appState,
       editingLinearElement,
       elementsMap,
+      renderConfig.selectionColor,
     );
   }
 
@@ -1854,6 +1857,7 @@ const _renderInteractiveScene = ({
       appState,
       selectedElements[0] as NonDeleted<ExcalidrawLinearElement>,
       elementsMap,
+      renderConfig.selectionColor,
     );
   }
 
@@ -1922,6 +1926,7 @@ const _renderInteractiveScene = ({
         appState,
         selectedElements[0] as NonDeleted<ExcalidrawLinearElement>,
         elementsMap,
+        renderConfig.selectionColor,
       );
     }
     const selectionColor =
