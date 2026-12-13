@@ -1,8 +1,8 @@
 import { hasRTLChars, isSafari } from "@excalidraw/common";
 
 const RLM = "\u200f";
-const RLE = "\u202b";
-const LRO = "\u202d";
+const ALM = "\u061c";
+const RLO = "\u202e";
 const PDF = "\u202c";
 
 // Neutral surrogate pairs: pictographs and skin tones (also on ☝🏽, ✋🏽).
@@ -12,6 +12,10 @@ const PDF = "\u202c";
 const neutralEmoji =
   /(?=[\u{10000}-\u{10ffff}])(?![\u{1f100}-\u{1f2ff}\u{1f7da}])[\p{Extended_Pictographic}\p{Emoji_Modifier}]/u;
 const allNeutralEmoji = new RegExp(neutralEmoji, "gu");
+// The nearest letter before this point is Arabic, Syriac or Thaana.
+// No lookbehind: Safari 15 does not parse it.
+const afterArabicLetter =
+  /(?=\p{L})[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]\P{L}*$/u;
 
 type Correction = {
   segmenter: Intl.Segmenter;
@@ -116,16 +120,20 @@ const correctEmojiOrder = (
       const first = edge(at);
       const second = edge(at + 1);
       if (first !== undefined && second !== undefined && first > second) {
-        // The override keeps the whole emoji in one run. Otherwise WebKit
-        // draws a sequence with a BMP symbol (🤷‍♂️, ❤️‍🔥) as two glyphs.
-        const emoji = LRO + segment + PDF;
-        // In an LTR paragraph the marks alone still let WebKit split
-        // the RTL run. Give the emoji an explicit RTL embedding as well.
+        // Paint the emoji as the RTL run it is in the DOM. The override keeps
+        // all of it in one run, or WebKit draws a sequence with a BMP symbol
+        // (🤷‍♂️, ❤️‍🔥) as two glyphs, and it orders the parts of a sequence
+        // the font cannot join the way the DOM does. The marks give the
+        // neighbors an RTL letter on each side. After an Arabic letter a
+        // European number counts as an Arabic one and "%" or "€" no longer
+        // attach to it, so the mark that follows must be an Arabic letter.
         result +=
           text.slice(from, index) +
           RLM +
-          (direction === "ltr" ? RLE + emoji + PDF : emoji) +
-          RLM;
+          RLO +
+          segment +
+          PDF +
+          (afterArabicLetter.test(text.slice(0, index)) ? ALM : RLM);
         from = index + segment.length;
       }
     }

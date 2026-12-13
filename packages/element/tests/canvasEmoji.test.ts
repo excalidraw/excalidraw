@@ -95,21 +95,25 @@ describe("Safari canvas emoji ordering", () => {
   );
 
   it.each([
-    ["rtl", "א A 🚀 ב", "א A •• ב", "א A \u200f\u202d🚀\u202c\u200f ב"],
+    ["rtl", "א A 🚀 ב", "א A •• ב", "א A \u200f\u202e🚀\u202c\u200f ב"],
     [
       "ltr",
       "A א 🚀 - שלום",
       "A א •• - שלום",
-      "A א \u200f\u202b\u202d🚀\u202c\u202c\u200f - שלום",
+      "A א \u200f\u202e🚀\u202c\u200f - שלום",
     ],
     // A skin tone on a BMP hand is the only surrogate pair.
-    ["rtl", "א A ☝🏽 ב", "א A ☝•• ב", "א A \u200f\u202d☝🏽\u202c\u200f ב"],
+    ["rtl", "א A ☝🏽 ב", "א A ☝•• ב", "א A \u200f\u202e☝🏽\u202c\u200f ב"],
+    // After an Arabic letter the closing mark is an Arabic letter mark.
+    ["rtl", "خصم 🔥 50%", "خصم •• 50%", "خصم \u200f\u202e🔥\u202c\u061c 50%"],
+    // The nearest letter decides, not any Arabic letter in the row.
+    ["rtl", "أ A 🔥 ב", "أ A •• ב", "أ A \u200f\u202e🔥\u202c\u200f ב"],
     // The grapheme ends in a variation selector.
     [
       "rtl",
       "שלום 🤷‍♂️ עולם",
       "שלום ••\u200d♂\ufe0f עולם",
-      "שלום \u200f\u202d🤷‍♂️\u202c\u200f עולם",
+      "שלום \u200f\u202e🤷‍♂️\u202c\u200f עולם",
     ],
   ] as const)(
     "locates an RTL emoji with paragraph direction %s in %s",
@@ -136,7 +140,7 @@ describe("Safari canvas emoji ordering", () => {
       return row.length - range.startOffset;
     });
     expect(getCanvasPaintText(context, row)).toBe(
-      "א 🅰️ 🆗 🈹 \u200f\u202d🚀\u202c\u200f ב",
+      "א 🅰️ 🆗 🈹 \u200f\u202e🚀\u202c\u200f ב",
     );
   });
 
@@ -153,7 +157,7 @@ describe("Safari canvas emoji ordering", () => {
       return i < text.length ? text.length - i : i;
     });
     const measure = vi.spyOn(doc.body, "appendChild");
-    const marked = "א A \u200f\u202d👩🏽‍🚀\u202c\u200f ב";
+    const marked = "א A \u200f\u202e👩🏽‍🚀\u202c\u200f ב";
     expect(getCanvasPaintText(context, row)).toBe(`${marked} A 🚀 B`);
     expect(getCanvasPaintText(context, text)).toBe(marked);
     expect(getCanvasPaintText(context, text)).toBe(marked);
