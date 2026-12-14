@@ -406,6 +406,29 @@ describe("rich surface DOM", () => {
     expect(surface.el.dir).toBe("ltr");
   });
 
+  it("keeps a plain line's wrap whitespace out of its alignment", () => {
+    // RTL characters: the plain path, aligned by `text-align`
+    surface = mountSurface(
+      createText("Hello world שלום", "Hello world\nשלום", {
+        textAlign: "center",
+      }),
+    );
+    const [first, second] = getLines(surface);
+
+    expect(first.style.textAlign).toBe("center");
+    const [visible, hang] = Array.from(first.children) as HTMLElement[];
+    expect(visible.textContent).toBe("Hello world");
+    expect(visible.classList.contains(RICH_HANG_CLASS)).toBe(false);
+    // the canvas draws the line without it: it takes no room in the line
+    expect(hang.textContent).toBe(" ");
+    expect(hang.classList.contains(RICH_HANG_CLASS)).toBe(true);
+    expect(hang.style.position).toBe("absolute");
+    expect(second.children).toHaveLength(1);
+    expect(readDomText(surface.el)).toBe("Hello world שלום");
+    // a caret after it is still a caret target
+    expect(domToOffset(surface.el, hang.firstChild!, 1)).toBe(12);
+  });
+
   it("is left to right whatever the page's direction (an RTL UI)", () => {
     document.documentElement.dir = "rtl";
     try {

@@ -718,27 +718,39 @@ export class RichSurface implements TextEditorSurface {
     ]
       .filter(Boolean)
       .join(";");
-    return aligned.map(
-      (line): LineView => ({
+    // the whitespace dropped at a wrap is out of the flow: `white-space:
+    // pre` would have it take room in the line, which `text-align` aligns
+    // (the canvas draws the line without it), and an RTL line puts it on
+    // its left
+    const hangCss = [css, "position:absolute"].filter(Boolean).join(";");
+    return aligned.map((line): LineView => {
+      const runs: RunView[] = [];
+      if (line.end > line.start) {
+        runs.push({
+          start: line.start,
+          text: this.text.slice(line.start, line.end),
+          hang: false,
+          css,
+        });
+      }
+      if (line.hangEnd > line.end) {
+        runs.push({
+          start: line.end,
+          text: this.text.slice(line.end, line.hangEnd),
+          hang: true,
+          css: hangCss,
+        });
+      }
+      return {
         ...line,
         hard: line.hardBreak,
         x: null,
         textAlign: base?.textAlign ?? "left",
         height: base?.height ?? null,
         fontSize: base?.fontSize ?? null,
-        runs:
-          line.hangEnd > line.start
-            ? [
-                {
-                  start: line.start,
-                  text: this.text.slice(line.start, line.hangEnd),
-                  hang: false,
-                  css,
-                },
-              ]
-            : [],
-      }),
-    );
+        runs,
+      };
+    });
   }
 
   /** the text's hard lines, unwrapped */
