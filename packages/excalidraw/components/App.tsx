@@ -7736,11 +7736,9 @@ class App extends React.Component<AppProps, AppState> {
     scenePointer: Readonly<{ x: number; y: number }>,
     selectedElements: NonDeleted<ExcalidrawElement>[],
   ) {
-    return this.isPointerOverSelectionHandles(
-      event,
-      scenePointer,
-      selectedElements,
-    )
+    // (the cheap check first: most moves are near no box)
+    return !this.text.mayHaveChecklistBoxAt(scenePointer) ||
+      this.isPointerOverSelectionHandles(event, scenePointer, selectedElements)
       ? null
       : this.text.getChecklistBoxAtPosition(scenePointer, event);
   }
@@ -7760,11 +7758,9 @@ class App extends React.Component<AppProps, AppState> {
     scenePointer: Readonly<{ x: number; y: number }>,
     selectedElements: NonDeleted<ExcalidrawElement>[],
   ) {
-    return this.isPointerOverSelectionHandles(
-      event,
-      scenePointer,
-      selectedElements,
-    )
+    // (the cheap check first: most moves are near no link)
+    return !this.text.mayHaveTextLinkAt(scenePointer) ||
+      this.isPointerOverSelectionHandles(event, scenePointer, selectedElements)
       ? null
       : this.text.getTextLinkAtPosition(scenePointer);
   }

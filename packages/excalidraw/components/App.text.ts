@@ -594,30 +594,68 @@ export class AppText {
     return selectedElement;
   }
 
-  /** whether any text of the scene has a box, by scene version */
-  private checklistBoxesCache: { nonce: number | undefined; has: boolean } = {
-    nonce: undefined,
-    has: false,
-  };
+  /**
+   * The texts of the scene that may have a checklist box, and those with a
+   * link, by scene version: a pointer move hit-tests the scene for a box or
+   * a link only when it is near one of them (the usual move is near none).
+   */
+  private hoverTargetsCache: {
+    nonce: number | undefined;
+    checklists: readonly ExcalidrawTextElement[];
+    links: readonly ExcalidrawTextElement[];
+  } = { nonce: undefined, checklists: [], links: [] };
+
+  private getHoverTargets() {
+    const nonce = this.app.scene.getSceneNonce();
+    if (nonce === undefined || nonce !== this.hoverTargetsCache.nonce) {
+      const checklists: ExcalidrawTextElement[] = [];
+      const links: ExcalidrawTextElement[] = [];
+      for (const element of this.app.scene.getNonDeletedElements()) {
+        if (isTextElement(element)) {
+          if (mayHaveChecklistBoxes(element)) {
+            checklists.push(element);
+          }
+          if (hasTextLinks(element)) {
+            links.push(element);
+          }
+        }
+      }
+      this.hoverTargetsCache = { nonce, checklists, links };
+    }
+    return this.hoverTargetsCache;
+  }
+
+  /** whether `point` is in (or a font size around) one of `texts`' boxes */
+  private static isNearAnyText(
+    point: Readonly<{ x: number; y: number }>,
+    texts: readonly ExcalidrawTextElement[],
+  ) {
+    return texts.some((text) => {
+      const [x, y] = unrotatePoint(point, text);
+      const margin = text.fontSize;
+      return (
+        x >= text.x - margin &&
+        x <= text.x + text.width + margin &&
+        y >= text.y - margin &&
+        y <= text.y + text.height + margin
+      );
+    });
+  }
 
   /**
-   * Whether any text of the scene may have a checklist box: a pointer move
-   * over a scene without one (the usual case) then skips the hit-test.
+   * Whether a checklist box may be at `point`: false, without hit-testing
+   * the scene, away from every text that may have one.
    */
-  private sceneHasChecklistBoxes() {
-    const nonce = this.app.scene.getSceneNonce();
-    if (nonce === undefined || nonce !== this.checklistBoxesCache.nonce) {
-      this.checklistBoxesCache = {
-        nonce,
-        has: this.app.scene
-          .getNonDeletedElements()
-          .some(
-            (element) =>
-              isTextElement(element) && mayHaveChecklistBoxes(element),
-          ),
-      };
-    }
-    return this.checklistBoxesCache.has;
+  public mayHaveChecklistBoxAt(point: Readonly<{ x: number; y: number }>) {
+    return AppText.isNearAnyText(point, this.getHoverTargets().checklists);
+  }
+
+  /**
+   * Whether a text link may be at `point`: false, without hit-testing
+   * the scene, away from every text with a link.
+   */
+  public mayHaveTextLinkAt(point: Readonly<{ x: number; y: number }>) {
+    return AppText.isNearAnyText(point, this.getHoverTargets().links);
   }
 
   /**
@@ -654,7 +692,7 @@ export class AppText {
     ) {
       return null;
     }
-    if (!this.sceneHasChecklistBoxes()) {
+    if (!this.mayHaveChecklistBoxAt(point)) {
       return null;
     }
     const elementsMap = this.app.scene.getNonDeletedElementsMap();
@@ -770,29 +808,6 @@ export class AppText {
     return true;
   };
 
-  /** whether any text of the scene has a link, by scene version */
-  private textLinksCache: { nonce: number | undefined; has: boolean } = {
-    nonce: undefined,
-    has: false,
-  };
-
-  /**
-   * Whether any text of the scene has a link: a pointer move over a scene
-   * without one (the usual case) then skips the hit-test.
-   */
-  private sceneHasTextLinks() {
-    const nonce = this.app.scene.getSceneNonce();
-    if (nonce === undefined || nonce !== this.textLinksCache.nonce) {
-      this.textLinksCache = {
-        nonce,
-        has: this.app.scene
-          .getNonDeletedElements()
-          .some((element) => isTextElement(element) && hasTextLinks(element)),
-      };
-    }
-    return this.textLinksCache.has;
-  }
-
   /**
    * The text link (Tier 6) drawn under `point`: in the topmost element
    * there, a text or a container's label (a sticky note's too), the run its
@@ -824,7 +839,7 @@ export class AppText {
     ) {
       return null;
     }
-    if (!this.sceneHasTextLinks()) {
+    if (!this.mayHaveTextLinkAt(point)) {
       return null;
     }
     const elementsMap = this.app.scene.getNonDeletedElementsMap();

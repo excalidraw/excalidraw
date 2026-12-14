@@ -438,6 +438,36 @@ describe("checklists on the canvas", () => {
     mouse.moveTo(text.x + 35, text.y + 12);
     expect(canvas.style.cursor).toBe(CURSOR_TYPE.MOVE);
   });
+
+  it("hit-tests the scene no more on a hover away from every box and link", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 400,
+      y: 400,
+      width: 100,
+      height: 100,
+    });
+    const text = createText("☐ ab");
+    const linked = {
+      ...createText("go", {
+        textStyles: [{ start: 0, end: 2, link: "https://example.com" }],
+      }),
+      x: 5000,
+      y: 5000,
+    };
+    setScene([rectangle, text, linked]);
+    const hitTest = vi.spyOn(h.app, "getElementsAtPosition");
+    mouse.moveTo(450, 450);
+    mouse.moveTo(460, 460);
+    // (one a move, as in a scene without either)
+    expect(hitTest).toHaveBeenCalledTimes(2);
+
+    // over them, they're still found
+    const canvas = GlobalTestState.interactiveCanvas;
+    mouse.moveTo(text.x + 5, text.y + 12);
+    expect(canvas.style.cursor).toBe(CURSOR_TYPE.POINTER);
+    hitTest.mockRestore();
+  });
 });
 
 describe.each(["textarea", "rich"] as const)(
