@@ -26,6 +26,7 @@ import {
   restoreCaretPosition,
   saveCaretPosition,
 } from "../../hooks/useTextEditorFocus";
+import { actionToggleTextBold } from "../../actions";
 import { Excalidraw } from "../../index";
 import {
   RICH_HANG_CLASS,
@@ -514,6 +515,79 @@ describe("the rich surface in the editor", () => {
       domToOffset(surface.el, selection.focusNode!, selection.focusOffset),
     ).toBe(3);
     expect(surface.getSelection()).toMatchObject({ start: 3, end: 3 });
+  });
+
+  describe("a selection made before the focus moved away", () => {
+    /** as a press on a toolbar button: submit on blur is off meanwhile */
+    const focusButton = (surface: RichSurface) => {
+      surface.el.onblur = null;
+      const button = document.createElement("button");
+      document.body.append(button);
+      act(() => button.focus());
+      expect(document.activeElement).toBe(button);
+      return button;
+    };
+
+    it("is what a style action takes, and gets back with the focus", async () => {
+      const { element, surface } = await openEditor("hello world");
+      await waitFor(() => expect(document.activeElement).toBe(surface.el));
+      act(() => surface.setSelection(6, 11));
+      const button = focusButton(surface);
+
+      act(() => {
+        h.app.actionManager.executeAction(actionToggleTextBold);
+      });
+
+      expect(
+        (h.app.scene.getElement(element.id) as ExcalidrawTextElement)
+          .textStyles,
+      ).toEqual([{ start: 6, end: 11, bold: true }]);
+      expect(surface.getSelection()).toMatchObject({ start: 6, end: 11 });
+      button.remove();
+    });
+
+    it("survives the redraws of style patches made meanwhile", async () => {
+      const { surface } = await openEditor("hello world");
+      await waitFor(() => expect(document.activeElement).toBe(surface.el));
+      act(() => surface.setSelection(6, 11));
+      // (the DOM selection was read while the root had the focus)
+      expect(surface.getSelection()).toMatchObject({ start: 6, end: 11 });
+      const button = focusButton(surface);
+      const session = h.app.text.textEditorSession!;
+
+      act(() => session.applyStylePatch({ bold: true }));
+      // the redraw put the DOM selection elsewhere: it isn't the user's
+      expect(surface.getSelection()).toMatchObject({ start: 6, end: 11 });
+      act(() => session.applyStylePatch({ italic: true }));
+
+      expect(session.textStyles).toEqual([
+        { start: 6, end: 11, bold: true, italic: true },
+      ]);
+      act(() => surface.focus());
+      const selection = document.getSelection()!;
+      expect(
+        domToOffset(surface.el, selection.anchorNode!, selection.anchorOffset),
+      ).toBe(6);
+      expect(
+        domToOffset(surface.el, selection.focusNode!, selection.focusOffset),
+      ).toBe(11);
+      button.remove();
+    });
+
+    it("is read from the DOM as the focus leaves", async () => {
+      const { surface } = await openEditor("hello world");
+      await waitFor(() => expect(document.activeElement).toBe(surface.el));
+      // the user selects natively: no selection event has run yet
+      const from = offsetToDom(surface.el, 2, "downstream");
+      const to = offsetToDom(surface.el, 5, "upstream");
+      document
+        .getSelection()!
+        .setBaseAndExtent(from.node, from.offset, to.node, to.offset);
+      const button = focusButton(surface);
+
+      expect(surface.getSelection()).toMatchObject({ start: 2, end: 5 });
+      button.remove();
+    });
   });
 
   it("saves and restores the caret through the surface", async () => {

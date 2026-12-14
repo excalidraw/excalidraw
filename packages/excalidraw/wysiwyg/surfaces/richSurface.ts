@@ -469,6 +469,9 @@ export class RichSurface implements TextEditorSurface {
   // the focus back, which the editor gives it after a scene update
   private blurring = false;
   private onBlur = () => {
+    // the DOM selection is the user's up to here: once the root has no
+    // focus, a redraw may move it anywhere (see syncSelectionFromDom)
+    this.syncSelectionFromDom(true);
     if (this.composing) {
       this.blurring = true;
       try {
@@ -933,11 +936,21 @@ export class RichSurface implements TextEditorSurface {
     };
   }
 
-  /** takes the selection the user made, if it's in the root */
-  protected syncSelectionFromDom() {
+  /**
+   * Takes the selection the user made, if it's in the root, and the root
+   * has the focus (or is losing it: `blurring`). Without the focus the DOM
+   * selection isn't the user's: a redraw meanwhile collapses it where a
+   * replaced line was, and the model's selection isn't put back until the
+   * focus is.
+   */
+  protected syncSelectionFromDom(blurring = false) {
     // (while composing, the DOM's offsets aren't the model's; and a
     // selection set while the root had no focus is the one that counts)
-    if (this.composing || this.selectionToApply) {
+    if (
+      this.composing ||
+      this.selectionToApply ||
+      (!blurring && !this.hasFocus())
+    ) {
       return;
     }
     const read = this.readDomSelection();
@@ -1023,7 +1036,8 @@ export class RichSurface implements TextEditorSurface {
     if (this.blurring) {
       return;
     }
-    // focused already: the DOM's selection is the user's, and stays
+    // focused already: the DOM's selection is the user's, and stays (not
+    // focused: the model's is put back)
     this.syncSelectionFromDom();
     this.el.focus(opts);
     // a contentEditable doesn't keep its selection as a textarea does
