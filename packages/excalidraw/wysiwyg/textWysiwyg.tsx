@@ -96,8 +96,9 @@ import {
 import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
 
 import { RichTextSession } from "./richTextSession";
-import { TextareaSurface } from "./surfaces/textareaSurface";
+import { createTextEditorSurface } from "./surfaces";
 import { getTextEditorSurfaceOf } from "./surfaces/types";
+import { resolveTextEditorMode } from "./textEditorMode";
 
 import type { ParsedDataTranferList } from "../clipboard";
 
@@ -619,8 +620,11 @@ export const textWysiwyg = ({
     }
   };
 
-  // what the text is typed into
-  const surface = new TextareaSurface(ownerDocument);
+  // what the text is typed into, as the editor mode says
+  const surface = createTextEditorSurface(
+    ownerDocument,
+    resolveTextEditorMode(ownerDocument),
+  );
   // (its root: the focus target, and where the events are listened to)
   const editable: HTMLElement = surface.el;
 
