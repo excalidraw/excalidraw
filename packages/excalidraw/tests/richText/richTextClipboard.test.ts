@@ -96,6 +96,84 @@ describe("parseHTMLToRichText", () => {
     });
   });
 
+  it("doesn't keep the page's gray beside a link or black text", () => {
+    // (GitHub, MDN: a sentence with a link in it)
+    expect(
+      parse(
+        '<p style="color: rgb(31, 35, 40)">See <a href="https://x.com" style="color: rgb(9,105,218)">this</a> page</p>',
+      ),
+    ).toEqual({
+      text: "See this page",
+      textStyles: [{ start: 4, end: 8, link: "https://x.com" }],
+    });
+    // (Wikipedia: a black heading over gray text)
+    expect(
+      parse(
+        '<h2 style="color: rgb(0,0,0)">Title</h2><p style="color: rgb(32,33,34)">Body text</p>',
+      ),
+    ).toEqual({
+      text: "Title\nBody text",
+      textStyles: [{ start: 0, end: 5, bold: true, fontScale: 1.5 }],
+    });
+    // (a real color beside it is kept)
+    expect(
+      parse(
+        '<p style="color: rgb(55, 53, 47)">Notion text with <span style="color: rgb(224, 62, 62)">red</span></p>',
+      ),
+    ).toEqual({
+      text: "Notion text with red",
+      textStyles: [{ start: 17, end: 20, color: "#e03e3e" }],
+    });
+    // (a gray word in black text is a color the text was given)
+    expect(
+      parse(
+        '<p>Black body text and <span style="color: #868e96">gray</span></p>',
+      ),
+    ).toEqual({
+      text: "Black body text and gray",
+      textStyles: [{ start: 20, end: 24, color: "#868e96" }],
+    });
+  });
+
+  it("doesn't keep a dark theme's text color and background", () => {
+    const span = (style: string, text: string) =>
+      `<span style="color: rgb(240, 246, 252); background-color: rgb(13, 17, 23); ${style}">${text}</span>`;
+    expect(
+      parse(
+        `<p>${span("", "Some ")}${span("font-weight: 600", "bold")}${span(
+          "",
+          " text",
+        )}</p>`,
+      ),
+    ).toEqual({
+      text: "Some bold text",
+      textStyles: [{ start: 5, end: 9, bold: true }],
+    });
+    expect(
+      parse(
+        `<p>${span(
+          "",
+          "Some ",
+        )}<a href="https://x.com" style="color: rgb(68,147,248); background-color: rgb(13,17,23)">link</a>${span(
+          "",
+          " text",
+        )}</p>`,
+      ),
+    ).toEqual({
+      text: "Some link text",
+      textStyles: [{ start: 5, end: 9, link: "https://x.com" }],
+    });
+    // (a highlight on some of the text is kept, a gray one too)
+    expect(
+      parse(
+        'Plain text and <span style="background-color: #e9ecef">marked</span>',
+      ),
+    ).toEqual({
+      text: "Plain text and marked",
+      textStyles: [{ start: 15, end: 21, highlight: "#e9ecef" }],
+    });
+  });
+
   it("reads sizes against the size most of the text is in", () => {
     expect(
       parse(

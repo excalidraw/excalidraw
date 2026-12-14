@@ -716,8 +716,8 @@ const ROOT_CONTEXT: Context = {
  * blocks break lines (never into doubled blank lines), list items get a
  * marker (`- `, or `1. ` in a numbered list, indented when nested; Word's
  * lists too), whitespace collapses as in HTML. The text's own color (black,
- * or one gray all of it is in) and white or transparent backgrounds aren't
- * kept.
+ * or the gray most of it is in), the gray background most of it is on, and
+ * white or transparent backgrounds aren't kept.
  *
  * The HTML is parsed into an inert document (no script runs, nothing
  * loads) and only read. Null when there's no DOMParser or no text.
@@ -995,21 +995,45 @@ const countVisible = (text: string, start: number, end: number) => {
   return count;
 };
 
+/** the key `counts` has most of, if any */
+const getMostCommon = <T>(counts: Map<T, number>) => {
+  let most: T | undefined;
+  let mostCount = 0;
+  for (const [key, count] of counts) {
+    if (count > mostCount) {
+      most = key;
+      mostCount = count;
+    }
+  }
+  return most;
+};
+
 /**
  * The runs' styles as ranges. Sizes are against the text's own size: the
  * one most of it is in, when the HTML gives sizes in px or pt (as Google
- * Docs and Word do), is 1. A gray (or black, or white) all of the text is
- * in is the text's own color, a page's or a dark theme's, and isn't kept.
+ * Docs and Word do), is 1. The gray (or white) most of the text is in is
+ * the text's own color, a page's or a dark theme's, and isn't kept, nor is
+ * the gray (or black) background most of it is on: other colors are. Links
+ * don't count (they're drawn in the link color), and black text counts as
+ * the default color it is.
  */
 const resolveRunStyles = (text: string, runs: readonly Run[]) => {
   const pxCounts = new Map<number, number>();
-  const colors = new Set<string | undefined>();
+  /** visible characters by color, outside links ("" for the default) */
+  const colorCounts = new Map<string, number>();
+  /** visible characters by highlight ("" for none) */
+  const highlightCounts = new Map<string, number>();
+  const add = (counts: Map<string, number>, key: string, count: number) =>
+    counts.set(key, (counts.get(key) ?? 0) + count);
   for (const run of runs) {
     const visible = countVisible(text, run.start, run.end);
     if (!visible) {
       continue;
     }
-    colors.add(run.style.color);
+    if (!run.style.link) {
+      add(colorCounts, run.style.color ?? "", visible);
+    }
+    add(highlightCounts, run.style.highlight ?? "", visible);
     if ("px" in run.size) {
       const px = Math.round(run.size.px * 100) / 100;
       pxCounts.set(px, (pxCounts.get(px) ?? 0) + visible);
@@ -1023,17 +1047,24 @@ const resolveRunStyles = (text: string, runs: readonly Run[]) => {
       baseCount = count;
     }
   }
-  const [onlyColor] = colors.size === 1 ? colors : [undefined];
-  const dropColor = !!onlyColor && isNeutralColor(onlyColor);
+  const textColor = getMostCommon(colorCounts);
+  const pageColor =
+    textColor && isNeutralColor(textColor) ? textColor : undefined;
+  const background = getMostCommon(highlightCounts);
+  const pageBackground =
+    background && isNeutralColor(background) ? background : undefined;
 
   const ranges: TextStyleRange[] = [];
   for (const run of runs) {
     const scale =
       "px" in run.size ? (basePx ? run.size.px / basePx : 1) : run.size.factor;
-    const { color, ...rest } = run.style;
+    const { color, highlight, ...rest } = run.style;
     const style: Record<string, unknown> = { ...rest };
-    if (color && !dropColor) {
+    if (color && color !== pageColor) {
       style.color = color;
+    }
+    if (highlight && highlight !== pageBackground) {
+      style.highlight = highlight;
     }
     // (rounding: 10.5pt text in 11pt isn't a size of its own)
     if (Math.abs(scale - 1) > 0.05) {
