@@ -577,6 +577,67 @@ describe("text style range operations", () => {
       ]);
     });
 
+    it("keeps at most 8 unknown keys, each with a small value", () => {
+      const raw: Style[] = [
+        {
+          start: 0,
+          end: 2,
+          big: "x".repeat(300),
+          small: "y",
+          [`k${"e".repeat(40)}`]: 1,
+        },
+      ];
+      for (let i = 0; i < 12; i++) {
+        raw.push({ start: 2, end: 4, [`f${i}`]: i });
+      }
+      const result = normalizeTextStyles(raw, text)!;
+      expect(result[0]).toEqual({ start: 0, end: 2, small: "y" });
+      expect(Object.keys(styleOf(result[1]))).toEqual([
+        "f0",
+        "f1",
+        "f2",
+        "f3",
+        "f4",
+        "f5",
+        "f6",
+      ]);
+    });
+
+    it("stays small and fast on many nested ranges (hostile input)", () => {
+      const long = "x".repeat(4000);
+      // nested, each with an unknown key of its own: every key was copied
+      // into every segment inside it
+      const nested: Style[] = [];
+      for (let i = 0; i < 1000; i++) {
+        nested.push({ start: i, end: long.length - i, [`u${i}`]: 1 });
+      }
+      const size = JSON.stringify(nested).length;
+      expect(
+        JSON.stringify(normalizeTextStyles(nested, long)).length,
+      ).toBeLessThan(size * 10);
+
+      // nested, each a color of its own: every range swept every segment
+      const longer = "x".repeat(40001);
+      const colors: Style[] = [];
+      for (let i = 0; i < 20000; i++) {
+        colors.push({
+          start: i,
+          end: longer.length - i,
+          color: `#${i.toString(16).padStart(6, "0")}`,
+        });
+      }
+      const started = performance.now();
+      const result = normalizeTextStyles(colors, longer)!;
+      expect(performance.now() - started).toBeLessThan(1000);
+      expect(result).toHaveLength(39999);
+      expect(result[0]).toEqual({ start: 0, end: 1, color: "#000000" });
+      expect(result[19999]).toEqual({
+        start: 19999,
+        end: 20002,
+        color: "#004e1f",
+      });
+    });
+
     it("ignores __proto__ keys", () => {
       const raw = JSON.parse(
         '[{"start":0,"end":2,"bold":true,"__proto__":{"polluted":true}}]',

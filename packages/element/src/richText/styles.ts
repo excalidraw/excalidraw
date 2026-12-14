@@ -30,6 +30,39 @@ const BOOLEAN_KEYS: ReadonlySet<string> = new Set<TextStyleToggleKey>([
 
 const COLOR_KEYS: ReadonlySet<string> = new Set(["color", "highlight"]);
 
+/**
+ * Unknown keys (D19) are kept for forward compatibility, but bounded, so a
+ * hostile payload can't make normalizing (restore, a collaborator's
+ * broadcast, a paste) copy a key of its own into every segment: at most
+ * this many distinct ones over all the ranges, each with a short name and a
+ * small (JSON) value.
+ */
+const MAX_UNKNOWN_KEYS = 8;
+const MAX_UNKNOWN_KEY_LENGTH = 32;
+const MAX_UNKNOWN_VALUE_LENGTH = 256;
+
+const isKnownKey = (key: string) =>
+  BOOLEAN_KEYS.has(key) ||
+  COLOR_KEYS.has(key) ||
+  key === "fontScale" ||
+  key === "link";
+
+/** whether an unknown key's value is small enough to keep */
+const isSmallValue = (value: unknown): boolean => {
+  if (typeof value === "string") {
+    return value.length <= MAX_UNKNOWN_VALUE_LENGTH;
+  }
+  if (typeof value !== "object") {
+    return true;
+  }
+  try {
+    const json = JSON.stringify(value);
+    return json !== undefined && json.length <= MAX_UNKNOWN_VALUE_LENGTH;
+  } catch {
+    return false;
+  }
+};
+
 export const MIN_FONT_SCALE = 0.25;
 export const MAX_FONT_SCALE = 4;
 const MAX_COLOR_LENGTH = 64;
@@ -145,20 +178,47 @@ const sanitizeStyleValue = (key: string, value: unknown): unknown => {
     const link = normalizeLink(value);
     return link && link !== "about:blank" ? link : undefined;
   }
-  // unknown keys are kept as is (forward compatibility)
-  return value;
+  // unknown keys are kept as is (forward compatibility), when small
+  return typeof value !== "function" &&
+    typeof value !== "symbol" &&
+    typeof value !== "bigint" &&
+    isSmallValue(value)
+    ? value
+    : undefined;
 };
 
-/** a sanitized copy of a style object's keys, without `start`/`end` */
-const sanitizeStyle = (raw: object): MutableStyle => {
+/**
+ * A sanitized copy of a style object's keys, without `start`/`end`. With
+ * `unknownKeys`, an unknown key is kept only if it is in the set or the set
+ * has room for it (it is then added).
+ */
+const sanitizeStyle = (
+  raw: object,
+  unknownKeys?: Set<string>,
+): MutableStyle => {
   const style: MutableStyle = {};
   for (const key of styleKeys(raw)) {
     if (key === "__proto__") {
       continue;
     }
+    if (!isKnownKey(key)) {
+      if (key.length > MAX_UNKNOWN_KEY_LENGTH) {
+        continue;
+      }
+      if (
+        unknownKeys &&
+        !unknownKeys.has(key) &&
+        unknownKeys.size >= MAX_UNKNOWN_KEYS
+      ) {
+        continue;
+      }
+    }
     const value = sanitizeStyleValue(key, (raw as MutableStyle)[key]);
     if (value !== undefined) {
       style[key] = value;
+      if (unknownKeys && !isKnownKey(key)) {
+        unknownKeys.add(key);
+      }
     }
   }
   return style;
@@ -209,6 +269,92 @@ const lowerBound = (sorted: readonly number[], value: number) => {
 };
 
 /**
+ * The style of each segment between `boundaries`: per key, the value of the
+ * last item (array order) covering it, in the key order `Object.assign` in
+ * array order would give. Each key paints the segments once (a "next
+ * unpainted" pointer per segment), so nested ranges stay O(keys × (items +
+ * segments)), not O(items × segments).
+ */
+const resolveSegments = (
+  items: readonly { start: number; end: number; style: MutableStyle }[],
+  boundaries: readonly number[],
+): (MutableStyle | undefined)[] => {
+  const count = boundaries.length - 1;
+  const spans = items.map(({ start, end }) => [
+    lowerBound(boundaries, start),
+    lowerBound(boundaries, end),
+  ]);
+  const itemsByKey = new Map<string, number[]>();
+  items.forEach(({ style }, index) => {
+    for (const key of Object.keys(style)) {
+      let list = itemsByKey.get(key);
+      if (!list) {
+        list = [];
+        itemsByKey.set(key, list);
+      }
+      list.push(index);
+    }
+  });
+
+  const next = new Int32Array(count + 1);
+  const find = (i: number) => {
+    let root = i;
+    while (next[root] !== root) {
+      root = next[root];
+    }
+    while (next[i] !== root) {
+      const up = next[i];
+      next[i] = root;
+      i = up;
+    }
+    return root;
+  };
+  /** each segment's first item of `order` covering it, or -1 */
+  const paint = (order: readonly number[], reverse: boolean) => {
+    const owner = new Int32Array(count).fill(-1);
+    for (let i = 0; i <= count; i++) {
+      next[i] = i;
+    }
+    for (let n = 0; n < order.length; n++) {
+      const index = order[reverse ? order.length - 1 - n : n];
+      const [from, to] = spans[index];
+      for (let i = find(from); i < to; i = find(i + 1)) {
+        owner[i] = index;
+        next[i] = i + 1;
+      }
+    }
+    return owner;
+  };
+
+  const keys = [...itemsByKey.keys()];
+  const firsts = keys.map((key) => paint(itemsByKey.get(key)!, false));
+  const lasts = keys.map((key) => paint(itemsByKey.get(key)!, true));
+
+  const keyOrders = items.map(({ style }) => Object.keys(style));
+  const segments: (MutableStyle | undefined)[] = new Array(count);
+  const present: { k: number; first: number; order: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    present.length = 0;
+    for (let k = 0; k < keys.length; k++) {
+      const first = firsts[k][i];
+      if (first !== -1) {
+        present.push({ k, first, order: keyOrders[first].indexOf(keys[k]) });
+      }
+    }
+    if (!present.length) {
+      continue;
+    }
+    present.sort((a, b) => a.first - b.first || a.order - b.order);
+    const style: MutableStyle = {};
+    for (const { k } of present) {
+      style[keys[k]] = items[lasts[k][i]].style[keys[k]];
+    }
+    segments[i] = style;
+  }
+  return segments;
+};
+
+/**
  * Brings any input to canonical form (I3) by a boundary sweep: sanitize,
  * snap boundaries forward to graphemes, resolve overlaps (later ranges win
  * per key), drop empty segments and merge equal neighbours. Returns `prev`
@@ -221,6 +367,7 @@ export const normalizeTextStyles = (
 ): TextStyles | null => {
   const len = text.length;
   const items: { start: number; end: number; style: MutableStyle }[] = [];
+  const unknownKeys = new Set<string>();
 
   if (Array.isArray(raw)) {
     for (const item of raw) {
@@ -241,7 +388,7 @@ export const normalizeTextStyles = (
       if (clampedStart >= clampedEnd) {
         continue;
       }
-      const style = sanitizeStyle(item);
+      const style = sanitizeStyle(item, unknownKeys);
       if (isEmptyStyle(style)) {
         continue;
       }
@@ -263,17 +410,7 @@ export const normalizeTextStyles = (
       boundarySet.add(end);
     }
     const boundaries = [...boundarySet].sort((a, b) => a - b);
-    const segments: (MutableStyle | undefined)[] = new Array(
-      boundaries.length - 1,
-    );
-    // array order: later ranges win per key
-    for (const { start, end, style } of items) {
-      const to = lowerBound(boundaries, end);
-      for (let i = lowerBound(boundaries, start); i < to; i++) {
-        segments[i] = Object.assign(segments[i] ?? {}, style);
-      }
-    }
-
+    const segments = resolveSegments(items, boundaries);
     for (let i = 0; i < segments.length; i++) {
       const style = segments[i];
       if (!style || isEmptyStyle(style)) {
