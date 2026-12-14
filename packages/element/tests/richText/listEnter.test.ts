@@ -136,6 +136,12 @@ describe("Enter in a list item", () => {
     expect(enter("- a\n    - |")?.text).toBe("- a\n|");
     // the items after it count on without it
     expect(enter("1. a\n2. |\n3. b\n4. c")?.text).toBe("1. a\n|\n2. b\n3. c");
+    // which isn't typing a line break (an undo step of its own)
+    const range = { start: 8, end: 8 };
+    expect(getListEnterEdits("1. a\n2. ", null, range)?.endsList).toBe(true);
+    expect(getListEnterEdits("1. a\n2. b", null, range)?.endsList).toBe(
+      undefined,
+    );
   });
 
   it("counts on across blank lines, as ending an item does", () => {

@@ -369,6 +369,23 @@ describe("Enter in a list item, rich editor undo", () => {
     ]);
   });
 
+  it("undoes ending the list on its own, even right after the Enter before it", async () => {
+    const { id, surface } = await openEditor("1. a");
+    select(surface, 4);
+    pressEnter(surface);
+    pressEnter(surface);
+    expectText(surface, id, "1. a\n|");
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyDown(KEYS.Z, surface.el);
+    });
+    expectText(surface, id, "1. a\n2. |");
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyDown(KEYS.Z, surface.el);
+    });
+    expectText(surface, id, "1. a|");
+  });
+
   it("undoes the new item, with the items it renumbered, in one step", async () => {
     const { id, surface } = await openEditor("1. a\n2. b");
     select(surface, 4);

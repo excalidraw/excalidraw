@@ -55,6 +55,11 @@ export type ListEditResult = {
    * the item's text, not of its marker). `null` to inherit as usual.
    */
   typingStyle: TextRunStyle | null;
+  /**
+   * Enter ended the list (an empty item's marker removed, no line break):
+   * not typing, so an undo step of its own
+   */
+  endsList?: boolean;
 };
 
 type HardLine = { start: number; end: number; text: string };
@@ -373,6 +378,7 @@ export const getListEnterEdits = (
       ],
       selection: { start: line.start, end: line.start },
       typingStyle: null,
+      endsList: true,
     };
   }
   if (start < line.start + marker.contentStart) {

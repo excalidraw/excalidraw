@@ -366,7 +366,12 @@ export class RichTextSession {
     if (!result) {
       return false;
     }
-    this.applyListEdits(result, "insert", selection, "\n");
+    // (a line break typed; ending the list is a step of its own)
+    if (result.endsList) {
+      this.applyListEdits(result, "other", selection);
+    } else {
+      this.applyListEdits(result, "insert", selection, "\n");
+    }
     return true;
   }
 
