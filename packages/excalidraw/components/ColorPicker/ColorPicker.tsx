@@ -149,6 +149,13 @@ const ColorPickerPopupContent = ({
           event.preventDefault();
           return;
         }
+        // let modal dialogs keep focus instead of pulling it back to the picker
+        if (
+          target instanceof app.ownerWindow.HTMLElement &&
+          target.closest(".Modal")
+        ) {
+          return;
+        }
         // refocus due to eye dropper
         if (!isWritableElement(event.target)) {
           if (
