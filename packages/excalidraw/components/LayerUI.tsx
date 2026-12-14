@@ -19,13 +19,14 @@ import { ShapeCache } from "@excalidraw/element";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import {
+  actionSetToolbarPosition,
   actionShortcuts,
   actionToggleMinimap,
   actionToggleStats,
 } from "../actions";
 import { trackEvent } from "../analytics";
 import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
-import { getEffectiveToolbarPosition } from "../appState";
+import { getEffectiveToolbarPosition, TOOLBAR_POSITIONS } from "../appState";
 import { UIAppStateContext } from "../context/ui-appState";
 import { useAtom, useAtomValue } from "../editor-jotai";
 import { useFooterFloor } from "../hooks/useFooterFloor";
@@ -81,6 +82,8 @@ import { JSONExportDialog } from "./JSONExportDialog";
 import { LaserPointerButton } from "./LaserPointerButton";
 import { Toast } from "./Toast";
 import { Toolbar } from "./Toolbar";
+import { prefersReducedMotion, ToolbarGrip } from "./ToolbarGrip";
+import { measureDockPreview } from "./toolbarDock";
 import {
   ViewportStatusBadge,
   ViewportStatusBorder,
@@ -99,7 +102,9 @@ import type {
   BinaryFiles,
   UIAppState,
   AppClassProperties,
+  ToolbarPosition,
 } from "../types";
+import type { ToolbarDockPreview } from "./ToolbarGrip";
 import type { RegionItemSpec } from "./regions/RegionRegistry";
 
 interface LayerUIProps {
@@ -231,6 +236,84 @@ const LayerUI = ({
     regionsRef,
     editorInterface.formFactor !== "phone" && toolbarPosition === "bottom",
   );
+
+  // moving the toolbar with its grip (phones render their own toolbar)
+  const isToolbarMovable =
+    editorInterface.formFactor !== "phone" &&
+    UIOptions.toolbar?.movable !== false;
+  /**
+   * While the grip is held: where the toolbar can dock (relative to
+   * `.exc-regions`, measured once per press), and would if released now
+   */
+  const [dockPreview, setDockPreview] = React.useState<
+    | (Omit<ToolbarDockPreview, "thickness"> & {
+        rects: Partial<
+          Record<
+            ToolbarPosition,
+            NonNullable<ReturnType<typeof measureDockPreview>>
+          >
+        >;
+      })
+    | null
+  >(null);
+  const showDockPreview = (preview: ToolbarDockPreview | null) => {
+    if (!preview) {
+      setDockPreview(null);
+      return;
+    }
+    setDockPreview((prev) => {
+      let rects = prev?.rects;
+      if (!rects) {
+        rects = {};
+        for (const edge of TOOLBAR_POSITIONS) {
+          const rect =
+            regionsRef.current &&
+            measureDockPreview(regionsRef.current, edge, preview.thickness);
+          if (rect) {
+            rects[edge] = rect;
+          }
+        }
+      }
+      return { rects, target: preview.target, dragging: preview.dragging };
+    });
+  };
+  /** set when the grip docks the toolbar: animate it into its new slot */
+  const pendingSnapRef = React.useRef<{
+    from?: DOMRect;
+    focus?: boolean;
+  } | null>(null);
+  const dockToolbar = (
+    edge: ToolbarPosition,
+    snap: { from?: DOMRect; focus?: boolean },
+  ) => {
+    pendingSnapRef.current = snap;
+    actionManager.executeAction(actionSetToolbarPosition, "ui", edge);
+  };
+  // the toolbar remounts in its new slot: slide it in from where it was
+  React.useLayoutEffect(() => {
+    const snap = pendingSnapRef.current;
+    pendingSnapRef.current = null;
+    const row = regionsRef.current?.querySelector<HTMLElement>(
+      ".App-toolbar-container",
+    );
+    if (!snap || !row) {
+      return;
+    }
+    if (snap.focus) {
+      row.querySelector<HTMLElement>(".App-toolbar__grip")?.focus();
+    }
+    if (snap.from && row.animate && !prefersReducedMotion(row)) {
+      const to = row.getBoundingClientRect();
+      const dx =
+        snap.from.left + snap.from.width / 2 - (to.left + to.width / 2);
+      const dy =
+        snap.from.top + snap.from.height / 2 - (to.top + to.height / 2);
+      row.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+        { duration: 250, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+    }
+  }, [toolbarPosition]);
   const tunnels = useInitializeTunnels();
 
   const spacing = isCompactStylesPanel
@@ -421,6 +504,16 @@ const LayerUI = ({
                   heading={heading}
                   foldedCount={toolbarFoldedCount}
                   position={toolbarPosition}
+                  grip={
+                    isToolbarMovable && (
+                      <ToolbarGrip
+                        position={toolbarPosition}
+                        onDock={dockToolbar}
+                        onPreview={showDockPreview}
+                        onExit={() => app.focusContainer()}
+                      />
+                    )
+                  }
                 />
                 {isCollaborating && (
                   <Island
@@ -525,6 +618,34 @@ const LayerUI = ({
           } as React.CSSProperties
         }
       >
+        {dockPreview &&
+          TOOLBAR_POSITIONS.map((edge) => {
+            const rect = dockPreview.rects[edge];
+            // not over the toolbar until it's dragged away from its edge
+            if (!rect || (edge === toolbarPosition && !dockPreview.dragging)) {
+              return null;
+            }
+            return (
+              <div
+                key={edge}
+                className={clsx(
+                  "exc-toolbar-dock-preview",
+                  `exc-toolbar-dock-preview--${edge}`,
+                  {
+                    "exc-toolbar-dock-preview--active":
+                      edge === dockPreview.target,
+                  },
+                )}
+                data-testid={`toolbar-dock-preview-${edge}`}
+                style={{
+                  left: rect.left,
+                  top: rect.top,
+                  width: rect.width,
+                  height: rect.height,
+                }}
+              />
+            );
+          })}
         <div className="exc-region-columns">
           <div className="exc-region-column-left">
             <div className="exc-region exc-region-top-left">

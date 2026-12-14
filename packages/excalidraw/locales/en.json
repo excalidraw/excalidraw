@@ -340,6 +340,8 @@
     "copyToSystemClipboardFailed": "Couldn't copy to clipboard."
   },
   "toolBar": {
+    "moveToolbar": "Move toolbar",
+    "moveToolbarHint": "Drag to an edge of the screen, or use the arrow keys. Double-click to move it back to the top",
     "selection": "Selection",
     "lasso": "Lasso selection",
     "image": "Insert image",

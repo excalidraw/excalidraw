@@ -4,6 +4,7 @@ import { actionSetToolbarPosition } from "../actions";
 import { restoreAppState } from "../data/restore";
 import { Excalidraw, Footer, WelcomeScreen } from "../index";
 
+import { API } from "./helpers/api";
 import { act, fireEvent, render, waitFor } from "./test-utils";
 
 import type { ToolbarPosition } from "../types";
@@ -282,6 +283,207 @@ describe("toolbar position", () => {
         ).toBe(position);
         expect(hint.parentElement!.contains(queryToolbar())).toBe(true);
       }
+    });
+  });
+
+  describe("grip", () => {
+    const queryGrip = () =>
+      document.querySelector<HTMLElement>('[data-testid="toolbar-grip"]');
+    /** the edge the toolbar would dock to if released now */
+    const queryPreview = () =>
+      document.querySelector<HTMLElement>(".exc-toolbar-dock-preview--active");
+    /** the edges it can dock to, while the grip is held */
+    const queryPreviewEdges = () =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(".exc-toolbar-dock-preview"),
+        (preview) =>
+          preview.dataset.testid!.replace("toolbar-dock-preview-", ""),
+      );
+
+    /** a 1440×900 editor (jsdom has no layout) */
+    const mockEditorRect = () => {
+      const container = document.querySelector<HTMLElement>(".excalidraw")!;
+      vi.spyOn(container, "getBoundingClientRect").mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 1440,
+        bottom: 900,
+        width: 1440,
+        height: 900,
+        toJSON: () => ({}),
+      });
+    };
+
+    const pointer = (
+      type: "pointerDown" | "pointerMove" | "pointerUp",
+      clientX: number,
+      clientY: number,
+    ) =>
+      act(() => {
+        fireEvent[type](queryGrip()!, {
+          clientX,
+          clientY,
+          pointerId: 1,
+          button: 0,
+        });
+      });
+
+    it("is at the toolbar's start", async () => {
+      await render(<Excalidraw />);
+      const grip = queryGrip()!;
+      expect(grip).not.toBe(null);
+      expect(grip.closest(".App-toolbar__tools")!.firstElementChild).toBe(grip);
+      expect(grip.getAttribute("aria-label")).toBe("Move toolbar");
+    });
+
+    it("isn't rendered when the host doesn't let users move the toolbar", async () => {
+      await render(<Excalidraw UIOptions={{ toolbar: { movable: false } }} />);
+      expect(queryToolbar()).not.toBe(null);
+      expect(queryGrip()).toBe(null);
+    });
+
+    it("docks the toolbar to the edge it's dropped on", async () => {
+      await render(<Excalidraw />);
+      mockEditorRect();
+
+      pointer("pointerDown", 300, 30);
+      // within the drag threshold: still a press
+      pointer("pointerMove", 302, 31);
+      expect(queryPreview()).toBe(null);
+      expect(
+        queryToolbar()!
+          .closest(".App-toolbar-container")!
+          .classList.contains("App-toolbar-container--dragging"),
+      ).toBe(false);
+
+      // the middle of the editor: no edge
+      pointer("pointerMove", 720, 450);
+      expect(queryPreview()).toBe(null);
+      expect(
+        queryToolbar()!.closest<HTMLElement>(".App-toolbar-container")!.style
+          .transform,
+      ).toBe("translate(420px, 420px)");
+
+      pointer("pointerMove", 100, 450);
+      expect(
+        queryPreview()!.classList.contains("exc-toolbar-dock-preview--left"),
+      ).toBe(true);
+
+      pointer("pointerUp", 100, 450);
+      expect(h.state.toolbarPosition).toBe("left");
+      expect(queryPreview()).toBe(null);
+      expect(
+        queryToolbar()!.closest<HTMLElement>(".App-toolbar-container")!.style
+          .transform,
+      ).toBe("");
+    });
+
+    it("slides back when dropped outside every edge's zone", async () => {
+      await render(<Excalidraw />);
+      mockEditorRect();
+
+      pointer("pointerDown", 300, 30);
+      pointer("pointerMove", 100, 450);
+      pointer("pointerMove", 720, 450);
+      expect(queryPreview()).toBe(null);
+      pointer("pointerUp", 720, 450);
+      expect(h.state.toolbarPosition).toBe("top");
+      expect(
+        queryToolbar()!.closest<HTMLElement>(".App-toolbar-container")!.style
+          .transform,
+      ).toBe("");
+    });
+
+    it("cancels the drag on Escape", async () => {
+      await render(<Excalidraw />);
+      mockEditorRect();
+      const rectangle = API.createElement({ type: "rectangle" });
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
+
+      pointer("pointerDown", 300, 30);
+      pointer("pointerMove", 1400, 450);
+      expect(queryPreview()).not.toBe(null);
+      act(() => {
+        fireEvent.keyDown(document, { key: "Escape" });
+      });
+      expect(queryPreview()).toBe(null);
+      // only the drag was cancelled: the selection stays
+      expect(h.state.selectedElementIds).toEqual({ [rectangle.id]: true });
+
+      // the release that follows does nothing
+      pointer("pointerUp", 1400, 450);
+      expect(h.state.toolbarPosition).toBe("top");
+    });
+
+    it("shows where the toolbar can dock while the grip is held", async () => {
+      await render(<Excalidraw />);
+      mockEditorRect();
+      expect(queryPreviewEdges()).toEqual([]);
+
+      // pressed: every other edge, none of them the target yet
+      pointer("pointerDown", 300, 30);
+      expect(queryPreviewEdges()).toEqual(["bottom", "left", "right"]);
+      expect(queryPreview()).toBe(null);
+
+      // dragged away: its own edge too, and the target stands out
+      pointer("pointerMove", 100, 450);
+      expect(queryPreviewEdges()).toEqual(["top", "bottom", "left", "right"]);
+      expect(queryPreview()!.dataset.testid).toBe("toolbar-dock-preview-left");
+
+      pointer("pointerUp", 100, 450);
+      expect(queryPreviewEdges()).toEqual([]);
+    });
+
+    it("doesn't move the toolbar on a click", async () => {
+      await render(<Excalidraw />);
+      mockEditorRect();
+      pointer("pointerDown", 300, 30);
+      pointer("pointerUp", 300, 30);
+      expect(h.state.toolbarPosition).toBe("top");
+      expect(queryPreviewEdges()).toEqual([]);
+    });
+
+    it("docks with the arrow keys, keeping the grip focused", async () => {
+      await render(<Excalidraw />);
+      const rectangle = API.createElement({ type: "rectangle", x: 0 });
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
+
+      for (const [key, position] of [
+        ["ArrowRight", "right"],
+        ["ArrowDown", "bottom"],
+        ["ArrowLeft", "left"],
+        ["ArrowUp", "top"],
+      ] as const) {
+        act(() => {
+          fireEvent.keyDown(queryGrip()!, { key });
+        });
+        expect(h.state.toolbarPosition).toBe(position);
+        expect(document.activeElement).toBe(queryGrip());
+      }
+      // the arrow keys didn't nudge the selected element
+      expect(h.elements[0].x).toBe(0);
+    });
+
+    it("docks to the physical edge with the arrow keys in RTL", async () => {
+      await render(<Excalidraw langCode="ar-SA" />);
+      act(() => {
+        fireEvent.keyDown(queryGrip()!, { key: "ArrowLeft" });
+      });
+      expect(h.state.toolbarPosition).toBe("left");
+    });
+
+    it("moves the toolbar back to the top on double-click", async () => {
+      await render(
+        <Excalidraw initialData={{ appState: { toolbarPosition: "right" } }} />,
+      );
+      act(() => {
+        fireEvent.doubleClick(queryGrip()!);
+      });
+      expect(h.state.toolbarPosition).toBe("top");
     });
   });
 

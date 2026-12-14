@@ -286,6 +286,7 @@ export const Toolbar = ({
   heading,
   foldedCount = 0,
   position = "top",
+  grip,
 }: {
   app: AppClassProperties;
   appState: UIAppState;
@@ -298,6 +299,8 @@ export const Toolbar = ({
   foldedCount?: number;
   /** the edge the toolbar is docked to (vertical on the left/right) */
   position?: ToolbarPosition;
+  /** the drag handle, at the toolbar's start (none when it can't move) */
+  grip?: React.ReactNode;
 }) => {
   const isCompactStylesPanel = useStylesPanelMode() === "compact";
 
@@ -326,6 +329,7 @@ export const Toolbar = ({
         gap={isCompactStylesPanel ? 0.5 : 1}
         className="App-toolbar__tools"
       >
+        {grip}
         {/* in compact UI the pen mode button is rendered as a separate
             floating button below the compact actions menu */}
         {!isCompactStylesPanel && (
