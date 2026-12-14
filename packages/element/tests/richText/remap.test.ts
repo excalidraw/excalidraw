@@ -10,7 +10,7 @@ import { normalizeText } from "../../src/textMeasurements";
 import { createRandom } from "./random";
 
 import type { TextEdit } from "../../src/richText/types";
-import type { TextStyles } from "../../src/types";
+import type { TextRunStyle, TextStyleRange, TextStyles } from "../../src/types";
 
 const E_ACUTE = "é"; // decomposed "é"
 
@@ -121,7 +121,7 @@ describe("normalizeStyledText", () => {
     // code copied from an editor: tab-indented, colored
     const line = "\t\tconst x = 1;\r\n";
     const text = line.repeat(300);
-    const styles: TextStyles = [];
+    const styles: TextStyleRange[] = [];
     for (let i = 0; i < 300; i++) {
       const start = i * line.length + 2;
       styles.push({ start, end: start + 5, color: "#569cd6" });
@@ -169,14 +169,19 @@ describe("normalizeStyledText", () => {
     // (no lone "\r": one at a time, a "\r" before a replaced "\r\n" made
     // a "\r\n" grapheme for a moment, and moved a style boundary)
     const pieces = ["a", "b", " ", "\t", "\r\n", "\n", E_ACUTE, "é"];
-    const values = [{ bold: true }, { italic: true }, { color: "red" }, {}];
+    const values: TextRunStyle[] = [
+      { bold: true },
+      { italic: true },
+      { color: "red" },
+      {},
+    ];
     for (let run = 0; run < 400; run++) {
       let text = "";
       for (let i = random.int(0, 12); i > 0; i--) {
         text += random.pick(pieces);
       }
       // canonical styles over grapheme-safe offsets
-      const styles: TextStyles = [];
+      const styles: TextStyleRange[] = [];
       let offset = 0;
       while (offset < text.length) {
         const end = Math.min(text.length, offset + random.int(1, 4));
