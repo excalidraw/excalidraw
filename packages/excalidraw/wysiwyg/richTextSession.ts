@@ -44,6 +44,12 @@ export type TextEditorStyleState = {
   fontScale: StyleValueState<number>;
   /** styles can't be shown on text with RTL characters (I2) */
   rtl: boolean;
+  /**
+   * Part of the text is selected: not a collapsed caret, and not all of it
+   * (which the editor selects when it opens). Range-only controls (color,
+   * size) act on the selection then, else on the whole element.
+   */
+  partialSelection: boolean;
 };
 
 type RichTextSessionOpts = {
@@ -95,6 +101,7 @@ const styleStatesEqual = (
   !!a &&
   a.elementId === b.elementId &&
   a.rtl === b.rtl &&
+  a.partialSelection === b.partialSelection &&
   TOGGLE_KEYS.every((key) => a[key] === b[key]) &&
   valueStatesEqual(a.color, b.color) &&
   valueStatesEqual(a.highlight, b.highlight) &&
@@ -306,6 +313,10 @@ export class RichTextSession {
    */
   hasPartialSelection() {
     this.opts.pull?.();
+    return this.isPartialSelection();
+  }
+
+  private isPartialSelection() {
     const start = Math.min(this.selection.start, this.selection.end);
     const end = Math.max(this.selection.start, this.selection.end);
     return start !== end && !(start === 0 && end === this.text.length);
@@ -405,6 +416,7 @@ export class RichTextSession {
       highlight: value("highlight"),
       fontScale: value("fontScale"),
       rtl: hasRTLChars(this.text),
+      partialSelection: this.isPartialSelection(),
     };
   }
 

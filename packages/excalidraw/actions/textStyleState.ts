@@ -27,10 +27,14 @@ import type { TextEditorStyleState } from "../wysiwyg/richTextSession";
 import type { AppClassProperties, AppState } from "../types";
 
 /**
- * What the text style controls show: `TextEditorStyleState` without the
- * edited element's id (outside editing, it's over every selected text).
+ * What the text style controls show: `TextEditorStyleState` without what
+ * only the editor has, the edited element's id and the selection (outside
+ * editing, it's over every selected text).
  */
-export type TextStyleToolbarState = Omit<TextEditorStyleState, "elementId">;
+export type TextStyleToolbarState = Omit<
+  TextEditorStyleState,
+  "elementId" | "partialSelection"
+>;
 
 type TargetAppState = Pick<
   AppState,
@@ -175,4 +179,19 @@ export const getTextStyleToolbarState = (
   return getTextStyleStateOfElements(
     getTextStyleTargets(app.scene.getElementsIncludingDeleted(), app.state),
   );
+};
+
+/**
+ * The editor session a range-only style control (text color, font size)
+ * styles the selection through (§10, §11): while editing, with part of the
+ * text selected, in text that can show styles. Otherwise the control acts
+ * on the whole element: at a collapsed caret, and with all of the text
+ * selected (as the editor opens).
+ */
+export const getRangeStyleSession = (app: AppClassProperties) => {
+  const session = app.text.textEditorSession;
+  if (!session || !session.hasPartialSelection()) {
+    return null;
+  }
+  return hasRTLChars(session.text) ? null : session;
 };

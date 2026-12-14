@@ -2,6 +2,7 @@ import { getGraphemeBoundaries } from "../../src/richText/graphemes";
 import {
   applyTextEdit,
   concatTextStyles,
+  getFontScaleExtent,
   getInsertStyle,
   getMaxFontScale,
   getRangeInks,
@@ -662,6 +663,21 @@ describe("text style range operations", () => {
       // no character other than line breaks: no ink
       expect(getRangeInks(s, text, 2, 3, "#000")).toEqual(new Set());
       expect(getRangeInks(s, text, 1, 1, "#000")).toEqual(new Set());
+    });
+
+    it("finds the smallest and largest scale of a range, ignoring line breaks", () => {
+      const text = "ab\ncd";
+      const s: TextStyles = [
+        { start: 0, end: 1, fontScale: 2 },
+        { start: 2, end: 3, fontScale: 4 },
+        { start: 3, end: 4, fontScale: 0.5 },
+      ];
+      expect(getFontScaleExtent(s, text, 0, 5)).toEqual({ min: 0.5, max: 2 });
+      expect(getFontScaleExtent(s, text, 0, 2)).toEqual({ min: 1, max: 2 });
+      expect(getFontScaleExtent(null, text, 0, 5)).toEqual({ min: 1, max: 1 });
+      // collapsed, or only a line break: the scale typing there would get
+      expect(getFontScaleExtent(s, text, 1, 1)).toEqual({ min: 2, max: 2 });
+      expect(getFontScaleExtent(s, text, 2, 3)).toEqual({ min: 1, max: 1 });
     });
 
     it("finds the max font scale with a floor of 1", () => {

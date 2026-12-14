@@ -478,6 +478,29 @@ export const getRangeInks = (
     ),
   );
 
+/**
+ * The smallest and largest `fontScale` (1 when unset) of the characters of
+ * `[start, end)`, ignoring "\n". A collapsed or all-"\n" range reports the
+ * scale text typed there would get.
+ */
+export const getFontScaleExtent = (
+  s: TextStyles | null | undefined,
+  text: string,
+  start: number,
+  end: number,
+): { min: number; max: number } => {
+  const values = collectValues(s, text, start, end, "fontScale");
+  if (!values) {
+    const from = Math.min(start, end);
+    const scale =
+      getInsertStyle(s, text, { start: from, end: from, insert: "" })
+        .fontScale ?? 1;
+    return { min: scale, max: scale };
+  }
+  const scales = [...values].map((scale) => scale ?? 1);
+  return { min: Math.min(...scales), max: Math.max(...scales) };
+};
+
 /** The largest `fontScale` of any run, and never less than 1 (the strut). */
 export const getMaxFontScale = (s: TextStyles | null | undefined): number => {
   let max = 1;

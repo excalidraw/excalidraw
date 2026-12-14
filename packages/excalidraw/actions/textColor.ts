@@ -16,7 +16,7 @@ import type {
   ExcalidrawTextElement,
 } from "@excalidraw/element/types";
 
-import { getTextStyleTargets } from "./textStyleState";
+import { getRangeStyleSession, getTextStyleTargets } from "./textStyleState";
 
 import type { TextStyleToolbarState } from "./textStyleState";
 import type { AppClassProperties, AppState } from "../types";
@@ -29,13 +29,8 @@ import type { RichTextSession } from "../wysiwyg/richTextSession";
  * all of the text selected (as the editor opens), where a range color would
  * only be a whole color that a note's ink and footer don't follow.
  */
-export const getRangeColorSession = (app: AppClassProperties) => {
-  const session = app.text.textEditorSession;
-  if (!session || !session.hasPartialSelection()) {
-    return null;
-  }
-  return hasRTLChars(session.text) ? null : session;
-};
+export const getRangeColorSession = (app: AppClassProperties) =>
+  getRangeStyleSession(app);
 
 /** the range style a picked color sets: transparent clears it */
 export const toRangeColor = (color: string) =>

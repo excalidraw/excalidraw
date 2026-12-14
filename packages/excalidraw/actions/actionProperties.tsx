@@ -191,6 +191,12 @@ import {
   stripRangeColorsOfRecoloredTexts,
   toRangeColor,
 } from "./textColor";
+import {
+  getFontScalePatch,
+  getRangeFontSizePickerValue,
+  getRangeFontSizeTarget,
+  stepRangeFontSize,
+} from "./textFontSize";
 import { getTextStyleToolbarState } from "./textStyleState";
 import { register } from "./register";
 
@@ -1063,6 +1069,17 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
     label: "labels.fontSize",
     trackEvent: false,
     perform: (elements, appState, value, app) => {
+      // editing with part of the text selected: the pick sizes that range
+      // (§11), through the editor's session, which submit records as one
+      // undo step with the typing (D13). The defaults for new text stay.
+      const rangeTarget = getRangeFontSizeTarget(app);
+      if (rangeTarget) {
+        invariant(value, "actionChangeFontSize: Expected a font size value");
+        rangeTarget.session.applyStylePatch(
+          getFontScalePatch(value, rangeTarget.base),
+        );
+        return false;
+      }
       return changeFontSize(
         elements,
         appState,
@@ -1076,6 +1093,10 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
     },
     PanelComponent: ({ elements, appState, updateData, app, data }) => {
       const { isCompact } = getStylesPanelInfo(app);
+      // (the editor's selection, which the panel isn't re-rendered for)
+      const editorStyleState = useAtomValue(textEditorStyleStateAtom);
+      // sizing the editor's selection: its size, or no preset when mixed
+      const rangeValue = getRangeFontSizePickerValue(app, editorStyleState);
 
       return (
         <fieldset>
@@ -1109,34 +1130,39 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
                   testId: "fontSize-veryLarge",
                 },
               ]}
-              value={getFormValue(
-                elements,
-                app,
-                (element) => {
-                  const elementsMap = app.scene.getNonDeletedElementsMap();
-                  if (isTextElement(element)) {
-                    return getBaseFontSize(element, elementsMap);
-                  }
-                  const boundTextElement = getBoundTextElement(
-                    element,
-                    elementsMap,
-                  );
-                  if (boundTextElement) {
-                    return getBaseFontSize(boundTextElement, elementsMap);
-                  }
-                  return null;
-                },
-                (element) =>
-                  isTextElement(element) ||
-                  getBoundTextElement(
-                    element,
-                    app.scene.getNonDeletedElementsMap(),
-                  ) !== null,
-                (hasSelection) =>
-                  hasSelection
-                    ? null
-                    : appState.currentItemFontSize || DEFAULT_FONT_SIZE,
-              )}
+              value={
+                rangeValue !== undefined
+                  ? rangeValue
+                  : getFormValue(
+                      elements,
+                      app,
+                      (element) => {
+                        const elementsMap =
+                          app.scene.getNonDeletedElementsMap();
+                        if (isTextElement(element)) {
+                          return getBaseFontSize(element, elementsMap);
+                        }
+                        const boundTextElement = getBoundTextElement(
+                          element,
+                          elementsMap,
+                        );
+                        if (boundTextElement) {
+                          return getBaseFontSize(boundTextElement, elementsMap);
+                        }
+                        return null;
+                      },
+                      (element) =>
+                        isTextElement(element) ||
+                        getBoundTextElement(
+                          element,
+                          app.scene.getNonDeletedElementsMap(),
+                        ) !== null,
+                      (hasSelection) =>
+                        hasSelection
+                          ? null
+                          : appState.currentItemFontSize || DEFAULT_FONT_SIZE,
+                    )
+              }
               onChange={(value) => {
                 withCaretPositionPreservation(
                   () => updateData(value),
@@ -1144,6 +1170,13 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
                   !!appState.editingTextElement,
                   data?.onPreventClose,
                 );
+                // The full panel counts on the scene update a size change
+                // makes to refocus the editor, but sizing a range to the
+                // size it has makes none: the focus would stay on the
+                // button, and the next keys would run canvas shortcuts.
+                if (rangeValue !== undefined && !isCompact) {
+                  restoreCaretPosition(null, app.ownerDocument);
+                }
               }}
             />
           </div>
@@ -1171,6 +1204,12 @@ export const actionDecreaseFontSize = register({
   trackEvent: false,
   predicate: (elements, appState, _, app) => isSomeTextSelected(appState, app),
   perform: (elements, appState, value, app) => {
+    // editing with part of the text selected: the previous preset (§11)
+    const rangeTarget = getRangeFontSizeTarget(app);
+    if (rangeTarget) {
+      stepRangeFontSize(rangeTarget, -1);
+      return false;
+    }
     return changeFontSize(elements, appState, app, (element) =>
       Math.round(
         // get previous value before relative increase (doesn't work fully
@@ -1197,6 +1236,12 @@ export const actionIncreaseFontSize = register({
   trackEvent: false,
   predicate: (elements, appState, _, app) => isSomeTextSelected(appState, app),
   perform: (elements, appState, value, app) => {
+    // editing with part of the text selected: the next preset (§11)
+    const rangeTarget = getRangeFontSizeTarget(app);
+    if (rangeTarget) {
+      stepRangeFontSize(rangeTarget, 1);
+      return false;
+    }
     return changeFontSize(elements, appState, app, (element) =>
       Math.round(
         getBaseFontSize(element, app.scene.getNonDeletedElementsMap()) *
