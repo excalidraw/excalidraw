@@ -462,6 +462,17 @@ describe("rich surface DOM", () => {
     ).toBe(1);
   });
 
+  it("never takes the page's text properties, which the canvas doesn't", () => {
+    surface = mountSurface(createText("Hello world"));
+    const { style } = surface.el;
+
+    expect(style.letterSpacing).toBe("normal");
+    expect(style.wordSpacing).toBe("normal");
+    expect(style.textIndent).toBe("0px");
+    expect(style.textTransform).toBe("none");
+    expect(style.textShadow).toBe("none");
+  });
+
   it("is never wrapped or scrolled by the base styles", () => {
     surface = mountSurface(createText("abc"));
     surface.applyBaseStyle({

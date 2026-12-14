@@ -128,6 +128,22 @@ const IGNORED_BASE_STYLE_KEYS = new Set<string>([
   "resize",
 ]);
 
+// text properties a host page's styles would otherwise hand the root, and
+// that the canvas never applies (a textarea gets them reset by the browser's
+// own stylesheet, a contentEditable doesn't): set inline, which no page
+// rule overrides short of !important
+const TEXT_PROPERTY_RESETS: readonly [string, string][] = [
+  ["letter-spacing", "normal"],
+  ["word-spacing", "normal"],
+  ["text-indent", "0px"],
+  ["text-transform", "none"],
+  ["text-shadow", "none"],
+  ["font-kerning", "auto"],
+  ["font-feature-settings", "normal"],
+  ["font-variant-ligatures", "normal"],
+  ["hyphens", "manual"],
+];
+
 // decorations as the canvas draws them, within about a pixel (D18)
 const DECORATION_CSS =
   "text-decoration-thickness:max(1px, .0625em);text-underline-offset:.12em";
@@ -263,6 +279,9 @@ export class RichSurface implements TextEditorSurface {
     el.dir = "ltr";
     el.style.whiteSpace = "pre";
     el.style.overflow = "visible";
+    for (const [property, value] of TEXT_PROPERTY_RESETS) {
+      el.style.setProperty(property, value);
+    }
     this.el = el;
     this.listen("beforeinput", this.onBeforeInput);
     this.listen("compositionstart", this.onCompositionStart);
