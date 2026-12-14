@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
@@ -136,6 +137,33 @@ const lazyChunksPlugin = (
   },
 });
 
+const dev404PagePlugin: Plugin = {
+  name: "excalidraw-dev-404-page",
+  enforce: "pre",
+  apply: "serve",
+  configureServer(server) {
+    const notFoundHtml = fs.readFileSync(
+      path.resolve(server.config.publicDir, "404.html"),
+      "utf8",
+    );
+
+    server.middlewares.use((request, response, next) => {
+      const pathname = request.url?.split("?")[0];
+      if (
+        (request.method !== "GET" && request.method !== "HEAD") ||
+        (pathname !== "/404" && pathname !== "/404.html")
+      ) {
+        return next();
+      }
+
+      response.statusCode = pathname === "/404" ? 404 : 200;
+      response.setHeader("Content-Type", "text/html; charset=utf-8");
+      response.setHeader("Cache-Control", "no-store");
+      response.end(request.method === "HEAD" ? undefined : notFoundHtml);
+    });
+  },
+};
+
 export default defineConfig(({ mode }) => {
   // To load .env variables
   const envVars = loadEnv(mode, `../`);
@@ -215,6 +243,7 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     plugins: [
+      dev404PagePlugin,
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",
