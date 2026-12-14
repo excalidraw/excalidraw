@@ -45,8 +45,8 @@ import { getTextWidth } from "@excalidraw/element";
 import { getLineHeightInPx } from "@excalidraw/element";
 import { getLineWidth } from "@excalidraw/element";
 import {
-  getGraphemeBoundaries,
-  getLineX,
+  getCaretRect,
+  getOffsetAtPoint,
   getTextElementLayout,
   hasTextStyles,
   normalizeStyledText,
@@ -703,20 +703,13 @@ export const textWysiwyg = ({
   updateWysiwygStyle();
 
   /**
-   * The caret at a click on a text drawn styled, from the layout the canvas
-   * drew: the line by its own top and height (a scaled run makes lines of
-   * different heights, so dividing by one line height can land whole lines
-   * off), then the nearest grapheme boundary in the run under the click,
-   * measured in that run's font. Styled text that's drawn so is never RTL
-   * (I2). Null when the text isn't drawn styled, or the editor's value isn't
-   * what was drawn.
+   * The layout the canvas draws the text with, when it's drawn styled and
+   * the editor's value is what was drawn: caret geometry then comes from the
+   * pure hit-test (§12.6), exact for every run's font and size, where the
+   * plain-font approximation below can land whole lines off. Styled text
+   * that's drawn so is never RTL (I2).
    */
-  const getCaretIndexFromStyledLayout = (
-    localX: number,
-    localY: number,
-    textAlign: ExcalidrawTextElement["textAlign"],
-    boxWidth: number,
-  ) => {
+  const getDrawnStyledLayout = () => {
     const drawn = app.scene.getElement(element.id);
     if (
       !drawn ||
@@ -726,38 +719,7 @@ export const textWysiwyg = ({
       return null;
     }
     const textLayout = getTextElementLayout(drawn, app.renderEnvironment);
-    if (!textLayout?.lines.length) {
-      return null;
-    }
-    const { lines } = textLayout;
-    const line =
-      lines.find(({ top, height }) => localY < top + height) ??
-      lines[lines.length - 1];
-    const relativeX = localX - getLineX(line, textAlign, boxWidth);
-    const run = line.runs.find(
-      ({ hang, x, width }) => !hang && relativeX < x + width,
-    );
-    if (!run) {
-      return line.end;
-    }
-    let closest = run.start;
-    let closestDistance = Infinity;
-    for (const boundary of getGraphemeBoundaries(run.text)) {
-      const distance = Math.abs(
-        run.x +
-          getLineWidth(
-            run.text.slice(0, boundary),
-            run.font,
-            app.renderEnvironment,
-          ) -
-          relativeX,
-      );
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closest = run.start + boundary;
-      }
-    }
-    return closest;
+    return textLayout?.lines.length ? textLayout : null;
   };
 
   const getCaretIndexFromInitialSceneCoords = () => {
@@ -777,14 +739,27 @@ export const textWysiwyg = ({
     );
     const localX = unrotatedX - layout.x;
     const localY = unrotatedY - layout.y;
-    const styledCaretIndex = getCaretIndexFromStyledLayout(
-      localX,
-      localY,
-      layout.textAlign,
-      layout.width,
-    );
-    if (styledCaretIndex !== null) {
-      return styledCaretIndex;
+    const styledLayout = getDrawnStyledLayout();
+    if (styledLayout) {
+      const { offset, affinity } = getOffsetAtPoint(
+        styledLayout,
+        layout.textAlign,
+        layout.width,
+        localX,
+        localY,
+        app.renderEnvironment,
+      );
+      // past a soft-wrapped line's end: a textarea can't show a caret at the
+      // end of the line (upstream), it would show at the next one's start,
+      // so it goes before the whitespace dropped at the wrap
+      if (affinity === "upstream" && surface.kind === "textarea") {
+        return (
+          styledLayout.lines.find(
+            (line) => !line.hardBreak && line.hangEnd === offset,
+          )?.end ?? offset
+        );
+      }
+      return offset;
     }
     const value = surface.getValue();
     const lines = getWrappedTextLines(
@@ -841,6 +816,40 @@ export const textWysiwyg = ({
     const selection = surface.getSelection();
     const caret =
       selection.direction === "backward" ? selection.start : selection.end;
+    const center = pointFrom(
+      layout.x + layout.width / 2,
+      layout.y + layout.height / 2,
+    );
+    const toViewportBounds = (x: number, top: number, bottom: number) => {
+      const [[x1, y1], [x2, y2]] = [top, bottom].map((y) => {
+        const [sceneX, sceneY] = pointRotateRads(
+          pointFrom(layout.x + x, layout.y + y),
+          center,
+          layout.angle,
+        );
+        return getViewportCoords(sceneX, sceneY);
+      });
+      return {
+        left: Math.min(x1, x2),
+        right: Math.max(x1, x2),
+        top: Math.min(y1, y2),
+        bottom: Math.max(y1, y2),
+      };
+    };
+    const styledLayout = getDrawnStyledLayout();
+    if (styledLayout) {
+      // (downstream: at a soft break the caret shows at the start of the
+      // next line, as below)
+      const rect = getCaretRect(
+        styledLayout,
+        layout.textAlign,
+        layout.width,
+        caret,
+        "downstream",
+        app.renderEnvironment,
+      );
+      return toViewportBounds(rect.x, rect.top, rect.top + rect.height);
+    }
     const lines = getWrappedTextLines(
       value,
       layout.font,
@@ -882,24 +891,11 @@ export const textWysiwyg = ({
       lineStartX +
       (nativeX ??
         (direction === "rtl" ? lineWidth - widthBefore : widthBefore));
-    const center = pointFrom(
-      layout.x + layout.width / 2,
-      layout.y + layout.height / 2,
+    return toViewportBounds(
+      caretX,
+      lineIndex * layout.lineHeightPx,
+      (lineIndex + 1) * layout.lineHeightPx,
     );
-    const [[x1, y1], [x2, y2]] = [lineIndex, lineIndex + 1].map((index) => {
-      const [x, y] = pointRotateRads(
-        pointFrom(layout.x + caretX, layout.y + index * layout.lineHeightPx),
-        center,
-        layout.angle,
-      );
-      return getViewportCoords(x, y);
-    });
-    return {
-      left: Math.min(x1, x2),
-      right: Math.max(x1, x2),
-      top: Math.min(y1, y2),
-      bottom: Math.max(y1, y2),
-    };
   };
 
   /**

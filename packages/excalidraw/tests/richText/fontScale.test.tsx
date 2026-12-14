@@ -1,6 +1,7 @@
 import React from "react";
 
 import {
+  CODES,
   FONT_FAMILY,
   KEYS,
   getFontFamilyString,
@@ -12,6 +13,7 @@ import {
   getTextElementLayout,
   measureTextElement,
   setCustomTextMetricsProvider,
+  wrapTextElement,
 } from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -283,6 +285,78 @@ describe("per-range font size (§11)", () => {
 
       mouse.clickAt(text.x + 92, text.y + 50);
       expect((await getTextEditor()).selectionStart).toBe(3);
+    });
+
+    it("keeps a click past a soft-wrapped line's end on that line", async () => {
+      // wraps at 50 as "aaa" (its " " dropped, 30-40) and "bbb"
+      const element = API.createElement({
+        type: "text",
+        text: "aaa bbb",
+        fontSize,
+        fontFamily,
+        textStyles: [{ start: 4, end: 7, underline: true }],
+      }) as NonDeleted<ExcalidrawTextElement>;
+      const wrapped = wrapTextElement(
+        element,
+        element.originalText,
+        element.textStyles,
+        50,
+      );
+      expect(wrapped).toBe("aaa\nbbb");
+      const text = {
+        ...element,
+        text: wrapped,
+        autoResize: false,
+        width: 50,
+        height: 2 * fontSize * lineHeight,
+      };
+      setScene([text]);
+
+      // the textarea can't show a caret after the dropped " " (offset 4) at
+      // the end of the first line: it goes before it
+      mouse.clickAt(text.x + 45, text.y + 12.5);
+      const editor = await getTextEditor();
+      expect(editor.selectionStart).toBe(3);
+      expect(editor.selectionEnd).toBe(3);
+    });
+  });
+
+  describe("caret on screen", () => {
+    it("is on the caret's line of the drawn layout, below a taller line", async () => {
+      // lines 100, 25 and 25 high: "cc" is at y 125-150
+      const text = createText("aa\nbb\ncc", [
+        { start: 0, end: 2, fontScale: 4 },
+      ]);
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      act(() => {
+        // "aa\nbb\nc|c"
+        editor.setSelectionRange(7, 7);
+      });
+
+      // keyboard zoom keeps the caret's middle where it is on screen (when
+      // on screen: give the canvas a size)
+      act(() => {
+        h.setState({ width: 800, height: 400 });
+      });
+      const getCaretViewportCoords = () => {
+        const { x, y } = getElement(text.id);
+        const { scrollX, scrollY, zoom } = h.state;
+        return [
+          (x + 10 + scrollX) * zoom.value,
+          (y + 137.5 + scrollY) * zoom.value,
+        ];
+      };
+      const [x, y] = getCaretViewportCoords();
+      for (const code of [CODES.EQUAL, CODES.EQUAL, CODES.MINUS]) {
+        const zoom = h.state.zoom.value;
+        fireEvent.keyDown(editor, { code, ctrlKey: true });
+        expect(h.state.zoom.value).not.toBe(zoom);
+        const [nextX, nextY] = getCaretViewportCoords();
+        expect(nextX).toBeCloseTo(x);
+        expect(nextY).toBeCloseTo(y);
+      }
     });
   });
 
