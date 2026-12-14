@@ -34,11 +34,13 @@ import {
 } from "../../actions/textFontSize";
 import { Excalidraw } from "../../index";
 import { API } from "../helpers/api";
-import { Keyboard, UI } from "../helpers/ui";
+import { Keyboard, Pointer, UI } from "../helpers/ui";
 import { getTextEditor } from "../queries/dom";
 import { act, fireEvent, render, waitFor } from "../test-utils";
 
 const { h } = window;
+
+const mouse = new Pointer("mouse");
 
 const fontFamily = FONT_FAMILY.Excalifont;
 const fontSize = 20;
@@ -248,6 +250,39 @@ describe("per-range font size (§11)", () => {
 
       expect(getElement(container.id).width).toBe(20);
       expect(getElement(label.id).width).toBe(10);
+    });
+  });
+
+  describe("click to caret", () => {
+    it("puts the caret on the line clicked, below a taller line", async () => {
+      // lines 100, 25 and 25 high: "bb" is at y 100-125
+      const text = createText("aa\nbb\ncc", [
+        { start: 0, end: 2, fontScale: 4 },
+      ]);
+      setScene([text]);
+
+      mouse.clickAt(text.x + 5, text.y + 112.5);
+      const editor = await getTextEditor();
+      expect(editor.selectionStart).toBe(3);
+      expect(editor.selectionEnd).toBe(3);
+    });
+
+    it("puts the caret by the run's own font within the line", async () => {
+      // "a" is 40 wide at 80px, "b" 10 at 20px
+      const text = createText("aabb", [{ start: 0, end: 2, fontScale: 4 }]);
+      setScene([text]);
+
+      mouse.clickAt(text.x + 45, text.y + 50);
+      expect((await getTextEditor()).selectionStart).toBe(1);
+    });
+
+    it("puts the caret by a smaller run's font after a larger run", async () => {
+      // "a" is 40 wide at 80px, "b" 10 at 20px: 92 is nearest 90, after a "b"
+      const text = createText("aabb", [{ start: 0, end: 2, fontScale: 4 }]);
+      setScene([text]);
+
+      mouse.clickAt(text.x + 92, text.y + 50);
+      expect((await getTextEditor()).selectionStart).toBe(3);
     });
   });
 

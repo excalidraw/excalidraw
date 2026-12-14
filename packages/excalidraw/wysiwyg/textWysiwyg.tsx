@@ -45,6 +45,9 @@ import { getTextWidth } from "@excalidraw/element";
 import { getLineHeightInPx } from "@excalidraw/element";
 import { getLineWidth } from "@excalidraw/element";
 import {
+  getGraphemeBoundaries,
+  getLineX,
+  getTextElementLayout,
   hasTextStyles,
   normalizeStyledText,
   normalizeText,
@@ -703,6 +706,64 @@ export const textWysiwyg = ({
 
   updateWysiwygStyle();
 
+  /**
+   * The caret at a click on a text drawn styled, from the layout the canvas
+   * drew: the line by its own top and height (a scaled run makes lines of
+   * different heights, so dividing by one line height can land whole lines
+   * off), then the nearest grapheme boundary in the run under the click,
+   * measured in that run's font. Styled text that's drawn so is never RTL
+   * (I2). Null when the text isn't drawn styled, or the editor's value isn't
+   * what was drawn.
+   */
+  const getCaretIndexFromStyledLayout = (
+    localX: number,
+    localY: number,
+    textAlign: ExcalidrawTextElement["textAlign"],
+    boxWidth: number,
+  ) => {
+    const drawn = app.scene.getElement(element.id);
+    if (
+      !drawn ||
+      !isTextElement(drawn) ||
+      drawn.originalText !== editable.value
+    ) {
+      return null;
+    }
+    const textLayout = getTextElementLayout(drawn, app.renderEnvironment);
+    if (!textLayout?.lines.length) {
+      return null;
+    }
+    const { lines } = textLayout;
+    const line =
+      lines.find(({ top, height }) => localY < top + height) ??
+      lines[lines.length - 1];
+    const relativeX = localX - getLineX(line, textAlign, boxWidth);
+    const run = line.runs.find(
+      ({ hang, x, width }) => !hang && relativeX < x + width,
+    );
+    if (!run) {
+      return line.end;
+    }
+    let closest = run.start;
+    let closestDistance = Infinity;
+    for (const boundary of getGraphemeBoundaries(run.text)) {
+      const distance = Math.abs(
+        run.x +
+          getLineWidth(
+            run.text.slice(0, boundary),
+            run.font,
+            app.renderEnvironment,
+          ) -
+          relativeX,
+      );
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closest = run.start + boundary;
+      }
+    }
+    return closest;
+  };
+
   const getCaretIndexFromInitialSceneCoords = () => {
     if (!initialCaretSceneCoords || !currentTextLayout) {
       return null;
@@ -720,6 +781,15 @@ export const textWysiwyg = ({
     );
     const localX = unrotatedX - layout.x;
     const localY = unrotatedY - layout.y;
+    const styledCaretIndex = getCaretIndexFromStyledLayout(
+      localX,
+      localY,
+      layout.textAlign,
+      layout.width,
+    );
+    if (styledCaretIndex !== null) {
+      return styledCaretIndex;
+    }
     const lines = getWrappedTextLines(
       editable.value,
       layout.font,
