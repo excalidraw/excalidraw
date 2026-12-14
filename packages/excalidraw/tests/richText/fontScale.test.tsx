@@ -553,6 +553,39 @@ describe("per-range font size (§11)", () => {
       ]);
     });
 
+    it("count the size of a line break that sizes an empty line", async () => {
+      // the empty line is 36px, from the "\n" at 3 that ends it
+      const text = createText("ab\n\ncd", [
+        { start: 3, end: 4, fontScale: 1.8 },
+      ]);
+      setScene([text]);
+      const editor = await editWithSelection(1, 5);
+      expect(getCheckedFontSize()).toBe(null);
+
+      // from 36, the largest, up to 40 (36 * 1.1, rounded): never smaller
+      stepFontSize(editor, 1);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 1, end: 5, fontScale: 2 },
+      ]);
+
+      // only the line breaks selected: the empty line's size
+      act(() => {
+        editor.setSelectionRange(2, 4);
+        h.app.text.textEditorSession!.setSelection({
+          start: 2,
+          end: 4,
+          direction: "none",
+        });
+      });
+      stepFontSize(editor, -1);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 1, end: 2, fontScale: 2 },
+        { start: 2, end: 4, fontScale: 1.8 },
+        { start: 4, end: 5, fontScale: 2 },
+      ]);
+      expect(getCheckedFontSize()).toBe("fontSize-veryLarge");
+    });
+
     it("stop at the scale's limits", async () => {
       const text = createText("hello world", [
         { start: 0, end: 5, fontScale: 4 },

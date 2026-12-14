@@ -388,8 +388,31 @@ const hasNonNewline = (text: string, from: number, to: number) => {
 };
 
 /**
- * The values of `key` over the characters of `[start, end)`, ignoring "\n".
- * `null` when there is no such character.
+ * Whether the "\n" at `i` sizes an empty line (§5.6): it ends one (it is the
+ * first character, or follows another "\n"), or it is the last character and
+ * so sizes the empty last line after it.
+ */
+const sizesEmptyLine = (text: string, i: number) =>
+  i === 0 || text[i - 1] === "\n" || i === text.length - 1;
+
+/**
+ * Whether `text[from, to)` has a character whose `fontScale` shows: one
+ * other than "\n", or a "\n" that sizes an empty line.
+ */
+const hasSizedChar = (text: string, from: number, to: number) => {
+  for (let i = from; i < to; i++) {
+    if (text[i] !== "\n" || sizesEmptyLine(text, i)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * The values of `key` over the characters of `[start, end)`, ignoring "\n"
+ * (for `fontScale`, only the "\n"s that don't size an empty line: the scale
+ * of one that does sets that line's height). `null` when there is no such
+ * character.
  */
 const collectValues = <K extends keyof TextRunStyle>(
   s: TextStyles | null | undefined,
@@ -403,7 +426,11 @@ const collectValues = <K extends keyof TextRunStyle>(
   const values = new Set<TextRunStyle[K]>();
   let any = false;
   forEachStyledPiece(s, from, to, (pieceStart, pieceEnd, style) => {
-    if (hasNonNewline(text, pieceStart, pieceEnd)) {
+    if (
+      key === "fontScale"
+        ? hasSizedChar(text, pieceStart, pieceEnd)
+        : hasNonNewline(text, pieceStart, pieceEnd)
+    ) {
       any = true;
       values.add(style[key]);
     }
@@ -436,7 +463,10 @@ export const getToggleState = (
   return values.has(true) ? "on" : "off";
 };
 
-/** Like `getToggleState`, for valued keys. `value: undefined` = default. */
+/**
+ * Like `getToggleState`, for valued keys. `value: undefined` = default. For
+ * `fontScale`, a "\n" that sizes an empty line counts as a character.
+ */
 export const getValueState = <K extends TextStyleValueKey>(
   s: TextStyles | null | undefined,
   text: string,
@@ -480,8 +510,9 @@ export const getRangeInks = (
 
 /**
  * The smallest and largest `fontScale` (1 when unset) of the characters of
- * `[start, end)`, ignoring "\n". A collapsed or all-"\n" range reports the
- * scale text typed there would get.
+ * `[start, end)`, ignoring the "\n"s that don't size an empty line. A
+ * collapsed range, or one with only such "\n"s, reports the scale text typed
+ * there would get.
  */
 export const getFontScaleExtent = (
   s: TextStyles | null | undefined,

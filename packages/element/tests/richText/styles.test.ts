@@ -680,6 +680,38 @@ describe("text style range operations", () => {
       expect(getFontScaleExtent(s, text, 2, 3)).toEqual({ min: 1, max: 1 });
     });
 
+    it("counts the scale of a line break that sizes an empty line", () => {
+      // the "\n" at 3 ends the empty line, which it sizes (§5.6)
+      const text = "ab\n\ncd";
+      const s: TextStyles = [{ start: 3, end: 4, fontScale: 1.8 }];
+      expect(getFontScaleExtent(s, text, 1, 5)).toEqual({ min: 1, max: 1.8 });
+      expect(getValueState(s, text, 1, 5, "fontScale")).toEqual({
+        mixed: true,
+      });
+      expect(getFontScaleExtent(s, text, 2, 4)).toEqual({ min: 1.8, max: 1.8 });
+      expect(getValueState(s, text, 2, 4, "fontScale")).toEqual({
+        mixed: false,
+        value: 1.8,
+      });
+      // a "\n" at the start, or at the end (it sizes the last empty line)
+      const edges: TextStyles = [
+        { start: 0, end: 1, fontScale: 2 },
+        { start: 3, end: 4, fontScale: 3 },
+      ];
+      expect(getFontScaleExtent(edges, "\nab\n", 0, 4)).toEqual({
+        min: 1,
+        max: 3,
+      });
+      expect(getFontScaleExtent(edges, "\nab\n", 0, 1)).toEqual({
+        min: 2,
+        max: 2,
+      });
+      // other keys still skip every line break
+      expect(
+        getToggleState([{ start: 3, end: 4, bold: true }], text, 1, 5, "bold"),
+      ).toBe("off");
+    });
+
     it("finds the max font scale with a floor of 1", () => {
       expect(getMaxFontScale(null)).toBe(1);
       expect(getMaxFontScale([{ start: 0, end: 1, fontScale: 0.5 }])).toBe(1);
