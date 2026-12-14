@@ -1,4 +1,5 @@
 import {
+  LIST_BULLETS,
   getLineListMarker,
   isListOrdinalInRange,
   renumberListLineMarker,
@@ -10,17 +11,19 @@ import {
   getStyleAt,
   hasTextStyles,
 } from "./styles";
-import { applyEditToText } from "./textEdit";
+import { applyEditToText, mapOffsetThroughEdit } from "./textEdit";
 
 import type { LineListMarker } from "../listMarker";
 import type { TextRunStyle, TextStyles } from "../types";
-import type { TextEdit } from "./types";
+import type { StyleToggleState, TextEdit } from "./types";
 
 /**
  * Lists in a text (Tier 5, D14): markers stay plain text at the start of
- * hard lines (`• `, `- `, `1. `, `1) `). Pure: what Enter in a list item
- * does, as edits over the text and its styles.
+ * hard lines (`• `, `- `, `1. `, `1) `). Pure: what Enter in a list item and
+ * the list toggles do, as edits over the text and its styles.
  */
+
+export type ListType = "bullet" | "numbered";
 
 /**
  * One edit of a list command: what it inserts gets `style`, or (without
@@ -29,7 +32,11 @@ import type { TextEdit } from "./types";
 export type ListEdit = TextEdit & { style?: TextRunStyle };
 
 export type ListEditResult = {
-  /** applied in order, each over the text the ones before it left */
+  /**
+   * Applied in order, each over the text the ones before it left (the
+   * per-line edits of a toggle are in descending order, so each one's
+   * offsets are also those of the text before them all).
+   */
   edits: ListEdit[];
   /** the selection after them, `start <= end` */
   selection: { start: number; end: number };
@@ -93,6 +100,15 @@ const getListMarkerOfLine = (
   }
   return null;
 };
+
+/** link, decorations and highlight don't go onto a marker */
+const toMarkerStyle = ({
+  link,
+  underline,
+  strikethrough,
+  highlight,
+  ...style
+}: TextRunStyle): TextRunStyle => style;
 
 /**
  * The edit that renumbers the numbered `marker` of `line` to `ordinal`: of
@@ -287,4 +303,160 @@ export const getListEnterEdits = (
     selection: { start: caret, end: caret },
     typingStyle: nextTypingStyle,
   };
+};
+
+/**
+ * The lines a list toggle acts on: every hard line `[start, end]` touches
+ * (all of them without a range), but a line a selection only reaches the
+ * start of. Blank lines are left out, unless there's nothing else.
+ */
+const getToggledLines = (
+  lines: readonly HardLine[],
+  range: { start: number; end: number } | null,
+) => {
+  let first = 0;
+  let last = lines.length - 1;
+  if (range) {
+    const start = Math.min(range.start, range.end);
+    const end = Math.max(range.start, range.end);
+    first = getLineIndexAt(lines, start);
+    last = getLineIndexAt(lines, end);
+    if (last > first && lines[last].start === end) {
+      last--;
+    }
+  }
+  const touched: number[] = [];
+  for (let i = first; i <= last; i++) {
+    touched.push(i);
+  }
+  const nonBlank = touched.filter((i) => !isBlank(lines[i].text));
+  return nonBlank.length ? nonBlank : touched;
+};
+
+/**
+ * Whether the lines a toggle of `type` acts on are all items of that type
+ * ("on"), none ("off"), or some ("mixed"). `range` null: the whole text.
+ */
+export const getListToggleState = (
+  text: string,
+  type: ListType,
+  range: { start: number; end: number } | null,
+): StyleToggleState => {
+  const lines = getHardLines(text);
+  let on = 0;
+  const toggled = getToggledLines(lines, range);
+  for (const index of toggled) {
+    if (getListMarkerOfLine(lines, index)?.type === type) {
+      on++;
+    }
+  }
+  return on === 0 ? "off" : on === toggled.length ? "on" : "mixed";
+};
+
+/**
+ * Toggles a bulleted or numbered list (§13) over the hard lines `range`
+ * touches (blank ones left out, unless there's nothing else), or over the
+ * whole text when `range` is null. When they're all items of `type`, their
+ * markers are removed (with the spaces after them); otherwise each gets a
+ * marker of `type`, after its indentation: `• `, or numbers counting 1..n
+ * per indentation level. Markers of the other type are converted. A new
+ * marker takes the style of its line's first character (but its link,
+ * decorations and highlight); a converted one the style of the one it
+ * replaces.
+ *
+ * @returns null when that changes nothing
+ */
+export const getListToggleEdits = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  type: ListType,
+  range: { start: number; end: number } | null,
+  {
+    remove,
+  }: {
+    /**
+     * remove (only `type`'s markers) or add, whatever the lines are (a toggle
+     * over several texts decides for all of them)
+     */
+    remove?: boolean;
+  } = {},
+): ListEditResult | null => {
+  const lines = getHardLines(text);
+  const toggled = getToggledLines(lines, range);
+  const markers = toggled.map((index) => getListMarkerOfLine(lines, index));
+  remove ??= markers.every((marker) => marker?.type === type);
+
+  const edits: ListEdit[] = [];
+  // per indentation level, the last number given
+  const counters = new Map<number, number>();
+  toggled.forEach((index, i) => {
+    const line = lines[index];
+    const marker = markers[i];
+    if (remove) {
+      if (marker?.type !== type) {
+        return;
+      }
+      edits.push({
+        start: line.start + marker.start,
+        end: line.start + marker.contentStart,
+        insert: "",
+      });
+      return;
+    }
+    const indent = marker
+      ? marker.start
+      : line.text.length - line.text.trimStart().length;
+    for (const level of counters.keys()) {
+      if (level > indent) {
+        counters.delete(level);
+      }
+    }
+    const ordinal = (counters.get(indent) ?? 0) + 1;
+    counters.set(indent, ordinal);
+
+    if (marker?.type === "bullet" && type === "bullet") {
+      return;
+    }
+    if (marker?.type === "numbered" && type === "numbered") {
+      if (marker.ordinal !== ordinal) {
+        edits.push(getRenumberEdit(textStyles, line, marker, ordinal));
+      }
+      return;
+    }
+    const insert = type === "bullet" ? `${LIST_BULLETS[0]} ` : `${ordinal}. `;
+    if (marker) {
+      // the other type's marker, converted
+      edits.push({
+        start: line.start + marker.start,
+        end: line.start + marker.contentStart,
+        insert,
+        style: getStyleAt(textStyles, line.start + marker.start),
+      });
+      return;
+    }
+    const at = line.start + indent;
+    edits.push({
+      start: at,
+      end: at,
+      insert,
+      style: toMarkerStyle(
+        at < line.end
+          ? getStyleAt(textStyles, at)
+          : getInsertStyle(textStyles, text, { start: at, end: at, insert }),
+      ),
+    });
+  });
+
+  if (!edits.length) {
+    return null;
+  }
+  edits.reverse();
+
+  let start = range ? Math.min(range.start, range.end) : 0;
+  let end = range ? Math.max(range.start, range.end) : text.length;
+  for (const edit of edits) {
+    start = mapOffsetThroughEdit(start, edit, "after");
+    end = mapOffsetThroughEdit(end, edit, "after");
+  }
+  return { edits, selection: { start, end }, typingStyle: null };
 };

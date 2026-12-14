@@ -7,6 +7,8 @@ import {
   diffText,
   getInsertStyle,
   getListEnterEdits,
+  getListToggleEdits,
+  getListToggleState,
   getToggleState,
   getValueState,
   hasTextStyles,
@@ -20,6 +22,7 @@ import {
 import type {
   EditorSelection,
   ListEditResult,
+  ListType,
   StyleToggleState,
   StyleValueState,
   TextEdit,
@@ -46,6 +49,10 @@ export type TextEditorStyleState = {
   color: StyleValueState<string>;
   highlight: StyleValueState<string>;
   fontScale: StyleValueState<number>;
+  /** whether the lines the selection touches are bulleted list items */
+  bulletList: StyleToggleState;
+  /** whether the lines the selection touches are numbered list items */
+  numberedList: StyleToggleState;
   /** styles can't be shown on text with RTL characters (I2) */
   rtl: boolean;
   /**
@@ -118,6 +125,8 @@ const styleStatesEqual = (
   a.rtl === b.rtl &&
   a.partialSelection === b.partialSelection &&
   TOGGLE_KEYS.every((key) => a[key] === b[key]) &&
+  a.bulletList === b.bulletList &&
+  a.numberedList === b.numberedList &&
   valueStatesEqual(a.color, b.color) &&
   valueStatesEqual(a.highlight, b.highlight) &&
   valueStatesEqual(a.fontScale, b.fontScale);
@@ -339,6 +348,23 @@ export class RichTextSession {
     }
     this.applyListEdits(result, "insert", selection, "\n");
     return true;
+  }
+
+  /**
+   * Toggles a bulleted or numbered list over the lines the selection
+   * touches (§13). Commits, and writes the text back into the editor.
+   */
+  toggleList(type: ListType) {
+    this.opts.pull?.();
+    const result = getListToggleEdits(
+      this.text,
+      this.textStyles,
+      type,
+      this.selection,
+    );
+    if (result) {
+      this.applyListEdits(result, "other");
+    }
   }
 
   /**
@@ -602,6 +628,8 @@ export class RichTextSession {
       color: value("color"),
       highlight: value("highlight"),
       fontScale: value("fontScale"),
+      bulletList: getListToggleState(this.text, "bullet", { start, end }),
+      numberedList: getListToggleState(this.text, "numbered", { start, end }),
       rtl: hasRTLChars(this.text),
       partialSelection: this.isPartialSelection(),
     };

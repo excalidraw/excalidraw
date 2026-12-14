@@ -60,6 +60,8 @@ export type ShortcutName =
       | "toggleTextItalic"
       | "toggleTextUnderline"
       | "toggleTextStrikethrough"
+      | "toggleBulletList"
+      | "toggleNumberedList"
     >
   | "saveScene"
   | "imageExport"
@@ -136,6 +138,8 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   toggleTextItalic: [getShortcutKey("CtrlOrCmd+I")],
   toggleTextUnderline: [getShortcutKey("CtrlOrCmd+U")],
   toggleTextStrikethrough: [getShortcutKey("CtrlOrCmd+Shift+X")],
+  toggleBulletList: [getShortcutKey("CtrlOrCmd+Shift+8")],
+  toggleNumberedList: [getShortcutKey("CtrlOrCmd+Shift+7")],
   toolLock: [getShortcutKey("Q")],
 };
 

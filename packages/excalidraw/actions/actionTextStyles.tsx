@@ -12,7 +12,7 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ColorTuple } from "@excalidraw/common";
 
-import type { TextStyleToggleKey } from "@excalidraw/element";
+import type { ListType, TextStyleToggleKey } from "@excalidraw/element";
 
 import { ColorPicker } from "../components/ColorPicker/ColorPicker";
 import { TextStyleToggles } from "../components/TextStyleToggles";
@@ -31,6 +31,7 @@ import {
 
 import { t } from "../i18n";
 
+import { TEXT_LIST_ACTIONS } from "./actionTextLists";
 import { register } from "./register";
 import {
   getTextStyleToolbarState,
@@ -79,9 +80,9 @@ const textStyleKeyTest =
     hasStylableTextTarget(appState, elements);
 
 /**
- * The four toggles, rendered once (through bold's `PanelComponent`). Reads
- * the editor's style state from its atom: the panels don't re-render on
- * caret moves otherwise.
+ * The four toggles and the two list toggles, rendered once (through bold's
+ * `PanelComponent`). Reads the editor's style state from its atom: the
+ * panels don't re-render on caret moves otherwise.
  */
 const TextStylePanel = ({ appState, app, data }: PanelComponentProps) => {
   const editorStyleState = useAtomValue(textEditorStyleStateAtom);
@@ -92,25 +93,28 @@ const TextStylePanel = ({ appState, app, data }: PanelComponentProps) => {
   const isCompact = deriveStylesPanelMode(app.editorInterface) !== "full";
   const isEditingText = !!appState.editingTextElement;
 
+  const runAction = (action: Action) => {
+    withCaretPositionPreservation(
+      () => app.actionManager.executeAction(action, "ui"),
+      isCompact,
+      isEditingText,
+      data?.onPreventClose,
+      app.ownerDocument,
+    );
+    // The full panel counts on the scene update a style change makes to
+    // refocus the editor, but at a collapsed caret the toggle only sets
+    // the typing style (no update): the focus would stay on the button,
+    // and the next keys would run canvas shortcuts. Give it back here.
+    if (!isCompact && isEditingText) {
+      restoreCaretPosition(null, app.ownerDocument);
+    }
+  };
+
   return (
     <TextStyleToggles
       state={state}
-      onToggle={(key) => {
-        withCaretPositionPreservation(
-          () => app.actionManager.executeAction(TEXT_STYLE_ACTIONS[key], "ui"),
-          isCompact,
-          isEditingText,
-          data?.onPreventClose,
-          app.ownerDocument,
-        );
-        // The full panel counts on the scene update a style change makes to
-        // refocus the editor, but at a collapsed caret the toggle only sets
-        // the typing style (no update): the focus would stay on the button,
-        // and the next keys would run canvas shortcuts. Give it back here.
-        if (!isCompact && isEditingText) {
-          restoreCaretPosition(null, app.ownerDocument);
-        }
-      }}
+      onToggle={(key: TextStyleToggleKey) => runAction(TEXT_STYLE_ACTIONS[key])}
+      onToggleList={(type: ListType) => runAction(TEXT_LIST_ACTIONS[type])}
     />
   );
 };
@@ -167,13 +171,16 @@ const TEXT_STYLE_ACTIONS: Record<TextStyleToggleKey, Action> = {
 
 /**
  * The text style action a key press in the text editor is the shortcut of
- * (Cmd/Ctrl+B, I, U, Shift+X).
+ * (Cmd/Ctrl+B, I, U, Shift+X; the lists' Cmd/Ctrl+Shift+8, 7).
  */
 export const getTextStyleShortcutAction = (
   event: KeyboardEvent | React.KeyboardEvent,
   app: AppClassProperties,
 ) =>
-  Object.values(TEXT_STYLE_ACTIONS).find((action) =>
+  [
+    ...Object.values(TEXT_STYLE_ACTIONS),
+    ...Object.values(TEXT_LIST_ACTIONS),
+  ].find((action) =>
     action.keyTest?.(
       event,
       app.state,

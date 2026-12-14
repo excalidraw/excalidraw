@@ -1,6 +1,7 @@
 import { hasRTLChars } from "@excalidraw/common";
 
 import {
+  getListToggleState,
   getToggleState,
   getValueState,
   isTextElement,
@@ -87,7 +88,8 @@ const combineValues = <T>(
  * The controls' state over all of each of `targets`: "on" when every
  * character of every text has the style, "off" when none has, else "mixed".
  * Text with RTL characters can't be styled, so it doesn't count; `rtl` is
- * set when that leaves nothing. Null without targets.
+ * set when that leaves nothing. The list toggles count every text: lists are
+ * plain text. Null without targets.
  *
  * (Not `getFormValue`: it swallows `false`, and reads the stale editing
  * element.)
@@ -98,6 +100,21 @@ export const getTextStyleStateOfElements = (
   if (!targets.length) {
     return null;
   }
+  // (lists are plain text: RTL text has them too)
+  let bulletList: StyleToggleState | null = null;
+  let numberedList: StyleToggleState | null = null;
+  for (const { originalText } of targets) {
+    bulletList = combineToggles(
+      bulletList,
+      getListToggleState(originalText, "bullet", null),
+    );
+    numberedList = combineToggles(
+      numberedList,
+      getListToggleState(originalText, "numbered", null),
+    );
+  }
+  const lists = { bulletList: bulletList!, numberedList: numberedList! };
+
   const stylable = targets.filter(
     (element) => !hasRTLChars(element.originalText),
   );
@@ -110,6 +127,7 @@ export const getTextStyleStateOfElements = (
       color: { mixed: false, value: undefined },
       highlight: { mixed: false, value: undefined },
       fontScale: { mixed: false, value: undefined },
+      ...lists,
       rtl: true,
     };
   }
@@ -149,6 +167,7 @@ export const getTextStyleStateOfElements = (
     color: color!,
     highlight: highlight!,
     fontScale: fontScale!,
+    ...lists,
     rtl: false,
   };
 };

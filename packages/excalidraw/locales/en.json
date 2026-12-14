@@ -154,6 +154,8 @@
     "textUnderline": "Underline",
     "textStrikethrough": "Strikethrough",
     "textHighlight": "Highlight",
+    "textBulletList": "Bulleted list",
+    "textNumberedList": "Numbered list",
     "textStyle": "Text style",
     "mixedValue": "Mixed",
     "textStyleRtlUnsupported": "Text styles aren't available for text with right-to-left characters",

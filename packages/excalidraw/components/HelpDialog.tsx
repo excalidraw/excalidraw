@@ -537,6 +537,14 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               label={t("labels.textStrikethrough")}
               shortcuts={[getShortcutKey("CtrlOrCmd+Shift+X")]}
             />
+            <Shortcut
+              label={t("labels.textBulletList")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+8")]}
+            />
+            <Shortcut
+              label={t("labels.textNumberedList")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+7")]}
+            />
           </ShortcutIsland>
         </Section>
       </Dialog>

@@ -105,3 +105,8 @@ export {
   actionToggleTextStrikethrough,
   actionChangeTextHighlight,
 } from "./actionTextStyles";
+
+export {
+  actionToggleBulletList,
+  actionToggleNumberedList,
+} from "./actionTextLists";

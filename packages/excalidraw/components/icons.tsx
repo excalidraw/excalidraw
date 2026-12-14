@@ -1828,6 +1828,31 @@ export const TextStrikethroughIcon = createIcon(
   modifiedTablerIconProps,
 );
 
+// tabler-icons: list
+export const TextBulletListIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M9 6l11 0" />
+    <path d="M9 12l11 0" />
+    <path d="M9 18l11 0" />
+    <path d="M5 6l0 .01" />
+    <path d="M5 12l0 .01" />
+    <path d="M5 18l0 .01" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+// tabler-icons: list-numbers
+export const TextNumberedListIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M11 6h9" />
+    <path d="M11 12h9" />
+    <path d="M12 18h8" />
+    <path d="M4 16a2 2 0 1 1 4 0c0 .591 -.5 1 -1 1.5l-3 2.5h4" />
+    <path d="M6 10v-6l-2 2" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
 // tabler-icons: highlight
 export const TextHighlightIcon = createIcon(
   <g strokeWidth="1.5" transform="scale(0.8333)">
