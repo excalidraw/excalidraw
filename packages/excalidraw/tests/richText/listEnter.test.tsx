@@ -1,6 +1,6 @@
 import React from "react";
 
-import { FONT_FAMILY, KEYS } from "@excalidraw/common";
+import { CODES, FONT_FAMILY, KEYS } from "@excalidraw/common";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type {
@@ -254,6 +254,75 @@ describe.each(["textarea", "rich"] as const)(
     });
   },
 );
+
+describe("list edits in the textarea's own undo", () => {
+  /** what the browser's `execCommand` did: each command, at what selection */
+  let commands: [string, number, number, string | undefined][];
+  const execCommand = (document as { execCommand?: unknown }).execCommand;
+
+  beforeEach(async () => {
+    commands = [];
+    // jsdom has no `execCommand`: this one edits as a browser's does (an
+    // edit its own undo can take back), and fires `input`
+    document.execCommand = (command: string, _ui?: boolean, value?: string) => {
+      const el = document.activeElement as HTMLTextAreaElement;
+      const { selectionStart: start, selectionEnd: end } = el;
+      commands.push([command, start, end, value]);
+      el.setRangeText(
+        command === "insertText" ? value! : "",
+        start,
+        end,
+        "end",
+      );
+      el.dispatchEvent(
+        new InputEvent("input", { bubbles: true, inputType: "insertText" }),
+      );
+      return true;
+    };
+    setTextEditorMode("textarea");
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  afterEach(() => {
+    (document as { execCommand?: unknown }).execCommand = execCommand;
+  });
+
+  it("types a new item in, with the items it renumbers, rather than setting the value", async () => {
+    const { id, surface } = await openEditor("1. a\n2. b");
+    select(surface, 4);
+    pressEnter(surface);
+    expectText(surface, id, "1. a\n2. |\n3. b");
+    // one edit: the span from the new marker to the last renumbered number
+    expect(commands).toEqual([["insertText", 6, 6, ". \n3"]]);
+
+    // ending the list on the empty item
+    commands = [];
+    pressEnter(surface);
+    expectText(surface, id, "1. a\n|\n2. b");
+    expect(commands).toEqual([["insertText", 5, 10, "\n2"]]);
+
+    // a toggle (Cmd/Ctrl+Shift+8), then a tick (Cmd/Ctrl+Shift+Enter)
+    commands = [];
+    select(surface, 0);
+    fireEvent.keyDown(surface.el, {
+      code: CODES.NINE,
+      key: "(",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expectText(surface, id, "☐ |a\n\n1. b");
+    fireEvent.keyDown(surface.el, {
+      key: KEYS.ENTER,
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expectText(surface, id, "☑ |a\n\n1. b");
+    expect(commands).toEqual([
+      ["insertText", 0, 7, "☐ a\n\n1"],
+      ["insertText", 0, 1, "☑"],
+    ]);
+  });
+});
 
 describe("Enter in a list item, rich editor undo", () => {
   beforeEach(async () => {

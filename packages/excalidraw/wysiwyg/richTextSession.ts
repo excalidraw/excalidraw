@@ -82,8 +82,16 @@ type RichTextSessionOpts = {
    * before the session is read or styled from outside, e.g. by an action.
    */
   pull?: () => void;
-  /** puts a text the session changed itself (NFC) back into the editor */
-  writeBack?: (value: string, selection: EditorSelection) => void;
+  /**
+   * Puts a text the session changed itself back into the editor: NFC, or
+   * (`undoable`) a list command's edit, which the textarea's own undo can
+   * take back.
+   */
+  writeBack?: (
+    value: string,
+    selection: EditorSelection,
+    opts?: { undoable?: boolean },
+  ) => void;
   /**
    * A change to the text or its styles was committed, from `before` to
    * `after` (the rich editor's undo stack, §12.5). `inserted` is what was
@@ -433,7 +441,7 @@ export class RichTextSession {
       this.typingStyle = this.styled ? typingStyle : null;
       this.lastEditCaret = this.selection.end;
     }
-    this.opts.writeBack?.(this.text, this.selection);
+    this.opts.writeBack?.(this.text, this.selection, { undoable: true });
     this.commit();
     this.recordChange(kind, before, inserted);
     this.publish();

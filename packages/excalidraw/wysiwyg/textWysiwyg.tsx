@@ -717,6 +717,8 @@ export const textWysiwyg = ({
   // the rich surface's own undo stack, of text and styles (§12.5); the
   // textarea keeps the browser's, of its text
   const undoStack = surface.kind === "rich" ? new EditorUndoStack() : null;
+  /** the session is writing its own text into the editor */
+  let writingBack = false;
 
   // the single writer of the text and its styles while editing (§9.1)
   const session = new RichTextSession({
@@ -733,7 +735,16 @@ export const textWysiwyg = ({
     },
     publish: (state) => editorJotaiStore.set(textEditorStyleStateAtom, state),
     pull: () => syncSessionFromEditor(),
-    writeBack: (value, selection) => surface.setValue(value, selection),
+    writeBack: (value, selection, opts) => {
+      // (the textarea's own undo takes back what's typed in: the `input`
+      // event that makes is the session's own change, not one to take)
+      writingBack = true;
+      try {
+        surface.setValue(value, selection, opts);
+      } finally {
+        writingBack = false;
+      }
+    },
     record: undoStack
       ? (kind, before, after, inserted) =>
           undoStack.record(kind, before, after, inserted)
@@ -1336,7 +1347,10 @@ export const textWysiwyg = ({
     editable.oninput = (event) => {
       // the rich surface's own edits are no input events: what the browser
       // reports (an IME's) isn't the model's yet (see RichSurface)
-      if (surface.kind === "rich" && (event as InputEvent).inputType) {
+      if (
+        writingBack ||
+        (surface.kind === "rich" && (event as InputEvent).inputType)
+      ) {
         return;
       }
       followsScene = false;

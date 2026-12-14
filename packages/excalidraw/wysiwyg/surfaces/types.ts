@@ -16,6 +16,10 @@ export type TextEditorBaseStyle = Partial<
   Record<keyof CSSStyleDeclaration, string | number>
 >;
 
+export type TextEditorSetValueOpts = {
+  undoable?: boolean;
+};
+
 export type TextEditorRenderOpts = {
   /** run colors and highlights get the dark mode filter, as on the canvas */
   isDarkMode?: boolean;
@@ -32,7 +36,15 @@ export interface TextEditorSurface {
   /** the focus root: class `excalidraw-wysiwyg`, `data-type="wysiwyg"` */
   readonly el: HTMLElement;
   getValue(): string;
-  setValue(text: string, selection?: EditorSelection): void;
+  /**
+   * `undoable`: an edit the user made (a list's Enter, a toggle), which the
+   * textarea's own undo can take back (the rich surface has its own stack)
+   */
+  setValue(
+    text: string,
+    selection?: EditorSelection,
+    opts?: TextEditorSetValueOpts,
+  ): void;
   getSelection(): EditorSelection;
   /**
    * Keeps the current direction when `direction` isn't given. `affinity`
