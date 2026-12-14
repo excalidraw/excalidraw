@@ -422,6 +422,7 @@ const ImageExportModal = ({
                 })}
                 long
                 delay={EXPORT_DIALOG_TOOLTIP_DELAY}
+                focusable
               >
                 {DeviceDesktopIcon}
                 {t("imageExportDialog.label.yourDisplay")}
@@ -497,17 +498,21 @@ const ExportSetting = ({
 }: ExportSettingProps) => {
   return (
     <div className="ImageExportModal__settings__setting">
-      <label
-        htmlFor={name}
-        className="ImageExportModal__settings__setting__label"
-      >
-        {label}
+      <div className="ImageExportModal__settings__setting__label">
+        <label htmlFor={name}>{label}</label>
+        {/* outside the <label> so its text doesn't become part of the
+            control's name, and a focusable element isn't nested in a label */}
         {tooltip && (
-          <Tooltip label={tooltip} long delay={EXPORT_DIALOG_TOOLTIP_DELAY}>
+          <Tooltip
+            label={tooltip}
+            long
+            delay={EXPORT_DIALOG_TOOLTIP_DELAY}
+            focusable
+          >
             {helpIcon}
           </Tooltip>
         )}
-      </label>
+      </div>
       <div className="ImageExportModal__settings__setting__content">
         {children}
       </div>

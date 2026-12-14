@@ -32,6 +32,13 @@
 // wraps the element we want to apply the tooltip to
 .excalidraw-tooltip-wrapper {
   display: flex;
+
+  // `focusable` tooltips: same focus ring as buttons and inputs
+  &[tabindex]:focus-visible {
+    outline: transparent;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--color-brand-hover);
+  }
 }
 
 .excalidraw-tooltip-icon {

@@ -221,6 +221,12 @@ type TooltipProps = {
    * `true` for the default delay, or a number of ms
    */
   delay?: boolean | number;
+  /**
+   * For tooltips on content that isn't focusable itself (e.g. a help icon):
+   * makes the wrapper focusable so keyboard users can show the tooltip, and
+   * gives screen readers the label as text.
+   */
+  focusable?: boolean;
 };
 
 export const Tooltip = ({
@@ -231,6 +237,7 @@ export const Tooltip = ({
   className,
   disabled,
   delay = false,
+  focusable = false,
 }: TooltipProps) => {
   if (disabled) {
     return null;
@@ -242,9 +249,16 @@ export const Tooltip = ({
         showTooltip(event.currentTarget, label, { long, delay })
       }
       onPointerLeave={hideTooltip}
+      {...(focusable && {
+        tabIndex: 0,
+        onFocus: (event: React.FocusEvent<HTMLDivElement>) =>
+          showTooltip(event.currentTarget, label, { long }),
+        onBlur: hideTooltip,
+      })}
       style={style}
     >
       {children}
+      {focusable && <span className="visually-hidden">{label}</span>}
     </div>
   );
 };

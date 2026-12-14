@@ -164,6 +164,46 @@ describe("Tooltip", () => {
 
     expect(isTooltipVisible()).toBe(false);
   });
+
+  it("a focusable Tooltip shows on keyboard focus, without the delay", () => {
+    const { container } = renderComponent(
+      <Tooltip label="Help text" delay focusable>
+        <span data-testid="icon" />
+      </Tooltip>,
+    );
+    const wrapper = wrapperOf(container, "icon");
+
+    expect(wrapper).toHaveAttribute("tabindex", "0");
+
+    fireEvent.focus(wrapper);
+    expect(isTooltipVisible()).toBe(true);
+    expect(getTooltip()!.textContent).toBe("Help text");
+
+    fireEvent.blur(wrapper);
+    expect(isTooltipVisible()).toBe(false);
+  });
+
+  it("a focusable Tooltip gives screen readers its label as text", () => {
+    const { container } = renderComponent(
+      <Tooltip label="Help text" focusable>
+        <span data-testid="icon" />
+      </Tooltip>,
+    );
+
+    expect(wrapperOf(container, "icon")).toHaveTextContent("Help text");
+  });
+
+  it("a Tooltip isn't focusable unless asked", () => {
+    const { container } = renderComponent(
+      <Tooltip label="Undo">
+        <button data-testid="undo" />
+      </Tooltip>,
+    );
+    const wrapper = wrapperOf(container, "undo");
+
+    expect(wrapper).not.toHaveAttribute("tabindex");
+    expect(wrapper).not.toHaveTextContent("Undo");
+  });
 });
 
 describe("hyperlink tooltip", () => {
