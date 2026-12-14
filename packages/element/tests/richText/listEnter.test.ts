@@ -1,0 +1,204 @@
+import {
+  getLineListMarker,
+  isListOrdinalInRange,
+  renumberListLineMarker,
+} from "../../src/listMarker";
+import { applyListEdits, getListEnterEdits } from "../../src/richText/lists";
+import { getStyleAt } from "../../src/richText/styles";
+
+import type { TextStyles } from "../../src/types";
+
+/** Enter at `[start, end)` (the caret where `|` is, without it) */
+const enter = (
+  textWithCaret: string,
+  textStyles: TextStyles | null = null,
+  typingStyle: Parameters<typeof getListEnterEdits>[3] = null,
+) => {
+  const start = textWithCaret.indexOf("|");
+  let end = textWithCaret.indexOf("|", start + 1);
+  end = end === -1 ? start : end - 1;
+  const text = textWithCaret.replace(/\|/g, "");
+  const result = getListEnterEdits(
+    text,
+    textStyles,
+    { start, end },
+    typingStyle,
+  );
+  if (!result) {
+    return null;
+  }
+  const next = applyListEdits(text, textStyles, result.edits);
+  const { start: caret } = result.selection;
+  return {
+    text: `${next.text.slice(0, caret)}|${next.text.slice(caret)}`,
+    textStyles: next.textStyles,
+    typingStyle: result.typingStyle,
+  };
+};
+
+describe("list markers of a line", () => {
+  it("recognizes bullets and numbers followed by a space", () => {
+    expect(getLineListMarker("- foo")).toMatchObject({
+      type: "bullet",
+      start: 0,
+      end: 1,
+      contentStart: 2,
+    });
+    expect(getLineListMarker("  •   foo")).toMatchObject({
+      type: "bullet",
+      start: 2,
+      end: 3,
+      contentStart: 6,
+    });
+    expect(getLineListMarker("12. foo")).toMatchObject({
+      type: "numbered",
+      start: 0,
+      end: 3,
+      contentStart: 4,
+      ordinal: 12,
+      style: "decimal.",
+    });
+    expect(getLineListMarker("    3) ")).toMatchObject({
+      type: "numbered",
+      start: 4,
+      end: 6,
+      contentStart: 7,
+      style: "decimal)",
+    });
+  });
+
+  it("doesn't take what only looks like one", () => {
+    for (const line of [
+      "-foo",
+      "-",
+      "1.",
+      "1.5 m",
+      "e.g. this",
+      "a. letter",
+      "(1) paren",
+      "[1] bracket",
+      "iv. roman",
+      "foo - bar",
+    ]) {
+      expect(getLineListMarker(line)).toBe(null);
+    }
+  });
+
+  it("caps the numbers that start a list on their own, and renumbers past it", () => {
+    expect(isListOrdinalInRange(getLineListMarker("42. foo")!)).toBe(true);
+    expect(isListOrdinalInRange(getLineListMarker("2024. foo")!)).toBe(false);
+    const marker = getLineListMarker("  09) foo")!;
+    expect(renumberListLineMarker("  09) foo", marker, 10)).toBe("  10) foo");
+    expect(renumberListLineMarker("  09) foo", marker, 100)).toBe("  100) foo");
+  });
+});
+
+describe("Enter in a list item", () => {
+  it("continues numbered and bulleted lists", () => {
+    expect(enter("1. foo|")?.text).toBe("1. foo\n2. |");
+    expect(enter("1) foo|")?.text).toBe("1) foo\n2) |");
+    expect(enter("- foo|")?.text).toBe("- foo\n- |");
+    expect(enter("• foo|")?.text).toBe("• foo\n• |");
+    expect(enter("09. foo|")?.text).toBe("09. foo\n10. |");
+  });
+
+  it("keeps the indentation and the spaces after the marker", () => {
+    expect(enter("a\n    -   foo|")?.text).toBe("a\n    -   foo\n    -   |");
+    expect(enter("  3. foo|")?.text).toBe("  3. foo\n  4. |");
+  });
+
+  it("splits an item at the caret", () => {
+    expect(enter("1. fo|o")?.text).toBe("1. fo\n2. |o");
+    expect(enter("1. |foo")?.text).toBe("1. \n2. |foo");
+    // a selection is replaced
+    expect(enter("1. f|oo| bar")?.text).toBe("1. f\n2. | bar");
+  });
+
+  it("renumbers the items that follow", () => {
+    expect(enter("1. a|\n2. b\n3. c")?.text).toBe("1. a\n2. |\n3. b\n4. c");
+    // nested lines are skipped, and the list ends at anything else
+    expect(enter("1. a|\n    - x\n2. b\ntext\n3. c")?.text).toBe(
+      "1. a\n2. |\n    - x\n3. b\ntext\n3. c",
+    );
+    // only the same style counts
+    expect(enter("1. a|\n2) b")?.text).toBe("1. a\n2. |\n2) b");
+    // nor bullets
+    expect(enter("- a|\n- b")?.text).toBe("- a\n- |\n- b");
+  });
+
+  it("ends the list on an empty item", () => {
+    expect(enter("1. a\n2. |")?.text).toBe("1. a\n|");
+    expect(enter("- a\n-  |  ")?.text).toBe("- a\n|");
+    expect(enter("- a\n    - |")?.text).toBe("- a\n|");
+    // the items after it count on without it
+    expect(enter("1. a\n2. |\n3. b\n4. c")?.text).toBe("1. a\n|\n2. b\n3. c");
+  });
+
+  it("is a plain line break anywhere else", () => {
+    expect(enter("foo|")).toBe(null);
+    expect(enter("-foo|")).toBe(null);
+    expect(enter("1.|")).toBe(null);
+    // inside the marker
+    expect(enter("1|. foo")).toBe(null);
+    expect(enter("  |- foo")).toBe(null);
+    // a number too large to start a list on its own
+    expect(enter("2024. was a year|")).toBe(null);
+    // in a text that isn't a list
+    expect(enter("- a\nfoo|")).toBe(null);
+  });
+
+  it("continues a long list past the numbers a list can start with", () => {
+    const lines = Array.from({ length: 43 }, (_, i) => `${i + 1}. x`);
+    expect(enter(`${lines.join("\n")}|`)?.text).toBe(
+      `${lines.join("\n")}\n44. |`,
+    );
+  });
+
+  it("handles RTL text (logical order)", () => {
+    expect(enter("1. שלום|")?.text).toBe("1. שלום\n2. |");
+    expect(enter("- مرحبا|")?.text).toBe("- مرحبا\n- |");
+  });
+
+  it("shifts the styles, the marker styled as the item's marker", () => {
+    // "1. foo bar" with "1." red and "bar" bold
+    const textStyles: TextStyles = [
+      { start: 0, end: 2, color: "#f00" },
+      { start: 7, end: 10, bold: true },
+    ];
+    const result = enter("1. foo| bar\n2. b", textStyles)!;
+    expect(result.text).toBe("1. foo\n2. | bar\n3. b");
+    // [0, 2) red; the new "2." red; " bar" moved; "3." (was "2.") unstyled
+    expect(result.textStyles).toEqual([
+      { start: 0, end: 2, color: "#f00" },
+      { start: 7, end: 9, color: "#f00" },
+      { start: 11, end: 14, bold: true },
+    ]);
+    // typing after the new marker gets the item's text style (plain here,
+    // not the marker's red)
+    expect(result.typingStyle).toEqual({});
+  });
+
+  it("gives typing in the new item the style of the item's text", () => {
+    // "- foo" with "foo" bold and the marker plain
+    const textStyles: TextStyles = [{ start: 2, end: 5, bold: true }];
+    expect(enter("- foo|", textStyles)!.typingStyle).toEqual({ bold: true });
+    // at the text's start: its first character, not the marker's space
+    expect(enter("- |foo", textStyles)!.typingStyle).toEqual({ bold: true });
+    // the caret's own typing style wins
+    expect(enter("- foo|", textStyles, { italic: true })!.typingStyle).toEqual({
+      italic: true,
+    });
+    // links don't carry on
+    const linked: TextStyles = [{ start: 2, end: 5, link: "https://x.com" }];
+    expect(enter("- foo|", linked)!.typingStyle).toEqual({});
+  });
+
+  it("re-keys the renumbered markers with the style of the ones they replace", () => {
+    // "1. a\n9. b": "9" bold
+    const textStyles: TextStyles = [{ start: 5, end: 6, bold: true }];
+    const result = enter("1. a|\n9. b", textStyles)!;
+    expect(result.text).toBe("1. a\n2. |\n3. b");
+    expect(getStyleAt(result.textStyles, 9)).toEqual({ bold: true });
+    expect(getStyleAt(result.textStyles, 10)).toEqual({});
+  });
+});

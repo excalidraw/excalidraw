@@ -60,7 +60,7 @@ const ROMAN_VALUES = new Map(
   ]),
 );
 
-type ListMarker = {
+export type ListMarker = {
   /** where the marker's value starts in the text */
   index: number;
   value: string;
@@ -164,13 +164,14 @@ const getListItemMarker = (text: string): ListMarker | null => {
   return marker;
 };
 
-/** @returns `null` if the marker would be past `MAX_ORDINAL` */
+/** @returns `null` if the marker would be past `max` */
 const renumberListMarker = (
   text: string,
   marker: ListMarker,
   ordinal: number,
+  max = MAX_ORDINAL[marker.kind],
 ): string | null => {
-  if (ordinal > MAX_ORDINAL[marker.kind]) {
+  if (ordinal > max) {
     return null;
   }
 
@@ -197,6 +198,98 @@ const renumberListMarker = (
     text.slice(marker.index + marker.value.length)
   );
 };
+
+// -----------------------------------------------------------------------------
+// list items within a text, line by line (the editor's lists, Tier 5)
+// -----------------------------------------------------------------------------
+
+/** the bullets the editor's lists recognize; it inserts the first */
+export const LIST_BULLETS = ["•", "-"] as const;
+
+/** a bullet, then at least one space */
+const BULLET_LINE_REGEX = /^([ \t]*)([•-])([ \t]+)/;
+
+/**
+ * The list item marker one hard line (no `"\n"`) starts with, as the
+ * editor's lists know them: a bullet (`• `, `- `) or a number with `.` or
+ * `)` (`1. `, `2) `), after any indentation and followed by at least one
+ * space. Offsets are within the line.
+ */
+export type LineListMarker = {
+  type: "bullet" | "numbered";
+  /** where the marker starts (the indentation's length) */
+  start: number;
+  /** where the marker ends (before the space after it) */
+  end: number;
+  /** where the item's text starts (after the marker and its spaces) */
+  contentStart: number;
+  /** `"•"`, `"-"`, or the numbered style (`"decimal."`, `"decimal)"`) */
+  style: string;
+  /** 1-based; 0 for a bullet */
+  ordinal: number;
+  /** a numbered marker, as `renumberListLineMarker` takes it */
+  numbered: ListMarker | null;
+};
+
+/**
+ * @returns the list marker `line` starts with, numbered or bulleted. Any
+ *          number of up to 9 digits counts: whether it's small enough to
+ *          start a list is `isListOrdinalInRange`'s call.
+ */
+export const getLineListMarker = (line: string): LineListMarker | null => {
+  const bullet = line.match(BULLET_LINE_REGEX);
+  if (bullet) {
+    const [whole, indent, char] = bullet;
+    return {
+      type: "bullet",
+      start: indent.length,
+      end: indent.length + char.length,
+      contentStart: whole.length,
+      style: char,
+      ordinal: 0,
+      numbered: null,
+    };
+  }
+  const marker = parseListMarker(line);
+  if (
+    !marker ||
+    marker.kind !== "decimal" ||
+    (marker.style !== "decimal." && marker.style !== "decimal)") ||
+    // (followed by a space, not the line's end)
+    marker.contentIndex === marker.index + marker.value.length + 1
+  ) {
+    return null;
+  }
+  return {
+    type: "numbered",
+    start: marker.index,
+    end: marker.index + marker.value.length + 1,
+    contentStart: marker.contentIndex,
+    style: marker.style,
+    ordinal: marker.ordinal,
+    numbered: marker,
+  };
+};
+
+/**
+ * Whether a numbered marker is small enough to be a list item on its own
+ * (as duplicating counts them: `2024. was a year` isn't one).
+ */
+export const isListOrdinalInRange = (marker: LineListMarker) =>
+  marker.type === "bullet" || marker.ordinal <= MAX_ORDINAL.decimal;
+
+/**
+ * `line` with its numbered marker renumbered to `ordinal` (keeping its zero
+ * padding and suffix), however large. A bullet is left as it is.
+ */
+export const renumberListLineMarker = (
+  line: string,
+  marker: LineListMarker,
+  ordinal: number,
+): string =>
+  (marker.numbered &&
+    renumberListMarker(line, marker.numbered, ordinal, Infinity)) ??
+  line;
 
 /** a list marker advanced by duplication, to go back and forth */
 export type ListMarkerAdvance = {

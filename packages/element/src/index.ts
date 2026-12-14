@@ -40,6 +40,7 @@ export * from "./richText/draw";
 export * from "./richText/graphemes";
 export * from "./richText/hitTest";
 export * from "./richText/layout";
+export * from "./richText/lists";
 export * from "./richText/remap";
 export * from "./richText/styles";
 export * from "./richText/textEdit";

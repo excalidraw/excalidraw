@@ -1237,6 +1237,21 @@ export const textWysiwyg = ({
             return;
           }
           followsScene = false;
+          // Enter in a list item continues or ends the list (§13); Shift+Enter
+          // (`insertLineBreak`) and an IME's Enter are plain line breaks
+          if (
+            inputType === "insertParagraph" &&
+            !composition &&
+            session.continueList({
+              start: edit.start,
+              end: edit.end,
+              direction: "none",
+            })
+          ) {
+            // (the session wrote the result back into the surface)
+            queueMicrotask(followCaretFromUnderPanels);
+            return;
+          }
           session.applyInputEdit(
             edit,
             composition ? compositionStyle : undefined,
@@ -1403,6 +1418,22 @@ export const textWysiwyg = ({
       }
       submittedViaKeyboard = true;
       handleSubmit();
+    } else if (
+      event.key === KEYS.ENTER &&
+      !event.shiftKey &&
+      !event.altKey &&
+      surface.kind === "textarea" &&
+      !event.isComposing &&
+      event.keyCode !== 229
+    ) {
+      // Enter in a list item continues or ends the list (§13); anywhere
+      // else, and with Shift, the textarea breaks the line itself. (The rich
+      // surface does it on its `insertParagraph`.)
+      syncSessionFromEditor();
+      if (session.continueList()) {
+        event.preventDefault();
+        queueMicrotask(followCaretFromUnderPanels);
+      }
     } else if (
       event.key === KEYS.TAB ||
       (event[KEYS.CTRL_OR_CMD] &&

@@ -1,0 +1,290 @@
+import {
+  getLineListMarker,
+  isListOrdinalInRange,
+  renumberListLineMarker,
+} from "../listMarker";
+
+import {
+  applyTextEdit,
+  getInsertStyle,
+  getStyleAt,
+  hasTextStyles,
+} from "./styles";
+import { applyEditToText } from "./textEdit";
+
+import type { LineListMarker } from "../listMarker";
+import type { TextRunStyle, TextStyles } from "../types";
+import type { TextEdit } from "./types";
+
+/**
+ * Lists in a text (Tier 5, D14): markers stay plain text at the start of
+ * hard lines (`• `, `- `, `1. `, `1) `). Pure: what Enter in a list item
+ * does, as edits over the text and its styles.
+ */
+
+/**
+ * One edit of a list command: what it inserts gets `style`, or (without
+ * one) what it would inherit.
+ */
+export type ListEdit = TextEdit & { style?: TextRunStyle };
+
+export type ListEditResult = {
+  /** applied in order, each over the text the ones before it left */
+  edits: ListEdit[];
+  /** the selection after them, `start <= end` */
+  selection: { start: number; end: number };
+  /**
+   * What typing at the caret gets after them (Enter's new item: the style of
+   * the item's text, not of its marker). `null` to inherit as usual.
+   */
+  typingStyle: TextRunStyle | null;
+};
+
+type HardLine = { start: number; end: number; text: string };
+
+const getHardLines = (text: string): HardLine[] => {
+  const lines: HardLine[] = [];
+  let start = 0;
+  for (const line of text.split("\n")) {
+    lines.push({ start, end: start + line.length, text: line });
+    start += line.length + 1;
+  }
+  return lines;
+};
+
+const getLineIndexAt = (lines: readonly HardLine[], offset: number) => {
+  let index = 0;
+  while (index < lines.length - 1 && lines[index + 1].start <= offset) {
+    index++;
+  }
+  return index;
+};
+
+const isBlank = (line: string) => !line.trim();
+
+/**
+ * The list marker of `lines[index]`. A number too large to start a list on
+ * its own (`2024. was a year`) counts when the lines before it count up to
+ * it from one that isn't (item 43 of a long list).
+ */
+const getListMarkerOfLine = (
+  lines: readonly HardLine[],
+  index: number,
+): LineListMarker | null => {
+  const marker = getLineListMarker(lines[index].text);
+  if (!marker || isListOrdinalInRange(marker)) {
+    return marker;
+  }
+  let expected = marker;
+  for (let i = index - 1; i >= 0; i--) {
+    const prev = getLineListMarker(lines[i].text);
+    if (
+      !prev ||
+      prev.style !== expected.style ||
+      prev.start !== expected.start ||
+      prev.ordinal !== expected.ordinal - 1
+    ) {
+      return null;
+    }
+    if (isListOrdinalInRange(prev)) {
+      return marker;
+    }
+    expected = prev;
+  }
+  return null;
+};
+
+/**
+ * The edit that renumbers the numbered `marker` of `line` to `ordinal`: of
+ * its number only, which keeps the style of the number it replaces.
+ */
+const getRenumberEdit = (
+  textStyles: TextStyles | null | undefined,
+  line: HardLine,
+  marker: LineListMarker,
+  ordinal: number,
+): ListEdit => {
+  // (the number, without its `.` or `)`)
+  const numberEnd = marker.end - 1;
+  const renumbered = renumberListLineMarker(
+    line.text.slice(0, numberEnd + 1),
+    marker,
+    ordinal,
+  );
+  const start = line.start + marker.start;
+  return {
+    start,
+    end: line.start + numberEnd,
+    insert: renumbered.slice(marker.start, -1),
+    style: getStyleAt(textStyles, start),
+  };
+};
+
+/**
+ * The numbered items that follow `lines[fromIndex - 1]` in its list (the
+ * same style and indentation, skipping more deeply indented lines, up to
+ * any other line), renumbered from `ordinal`: edits of their numbers, in
+ * descending order. Each number keeps the style of the one it replaces.
+ */
+const renumberFollowingItems = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  fromIndex: number,
+  { style, start }: LineListMarker,
+  ordinal: number,
+): ListEdit[] => {
+  const lines = getHardLines(text);
+  const edits: ListEdit[] = [];
+  for (let i = fromIndex; i < lines.length; i++) {
+    const line = lines[i];
+    const indent = line.text.length - line.text.trimStart().length;
+    if (!isBlank(line.text) && indent > start) {
+      // a nested line
+      continue;
+    }
+    const marker = getLineListMarker(line.text);
+    if (!marker || marker.style !== style || marker.start !== start) {
+      break;
+    }
+    if (marker.ordinal !== ordinal) {
+      edits.push(getRenumberEdit(textStyles, line, marker, ordinal));
+    }
+    ordinal++;
+  }
+  return edits.reverse();
+};
+
+/**
+ * Applies `edits` in order to the text and its styles (the session does
+ * the same with its own text). Styles are only re-keyed.
+ */
+export const applyListEdits = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  edits: readonly ListEdit[],
+): { text: string; textStyles: TextStyles | null } => {
+  let styles = hasTextStyles(textStyles) ? textStyles : null;
+  for (const edit of edits) {
+    const next = applyEditToText(text, edit);
+    if (styles) {
+      styles = applyTextEdit(
+        styles,
+        text,
+        next,
+        edit,
+        edit.style ?? getInsertStyle(styles, text, edit),
+      );
+    }
+    text = next;
+  }
+  return { text, textStyles: styles };
+};
+
+/**
+ * Enter in a list item (§13): the line breaks and the new line gets the
+ * next marker (`"\n" + "2. "`, with the item's indentation), the numbered
+ * items after it are renumbered, and typing on goes on in the style of the
+ * item's text. Enter in an empty item removes its marker instead (the line
+ * is left empty, and the numbered items after it count on without it).
+ *
+ * @returns null when Enter isn't in a list item (or is inside its marker):
+ *          it's then a plain line break
+ */
+export const getListEnterEdits = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  selection: { start: number; end: number },
+  /** the caret's typing style, if any */
+  typingStyle?: TextRunStyle | null,
+): ListEditResult | null => {
+  const start = Math.min(selection.start, selection.end);
+  const end = Math.max(selection.start, selection.end);
+  const lines = getHardLines(text);
+  const index = getLineIndexAt(lines, start);
+  const line = lines[index];
+  const marker = getListMarkerOfLine(lines, index);
+  if (!marker || start < line.start + marker.end) {
+    return null;
+  }
+
+  if (start === end && isBlank(line.text.slice(marker.contentStart))) {
+    // an empty item: the list ends here
+    const removal: ListEdit = { start: line.start, end: line.end, insert: "" };
+    const next = applyEditToText(text, removal);
+    const nextStyles = applyListEdits(text, textStyles, [removal]).textStyles;
+    return {
+      edits: [
+        removal,
+        ...(marker.type === "numbered"
+          ? renumberFollowingItems(
+              next,
+              nextStyles,
+              index + 1,
+              marker,
+              marker.ordinal,
+            )
+          : []),
+      ],
+      selection: { start: line.start, end: line.start },
+      typingStyle: null,
+    };
+  }
+  if (start < line.start + marker.contentStart) {
+    // (in the spaces after the marker)
+    return null;
+  }
+
+  const prefix = line.text.slice(0, marker.contentStart);
+  const nextPrefix =
+    marker.type === "numbered"
+      ? renumberListLineMarker(prefix, marker, marker.ordinal + 1)
+      : prefix;
+  const caret = start + 1 + nextPrefix.length;
+  // the line break, as any other; then the new line's indentation, marker
+  // and the spaces after it, each styled as the item's own
+  const edits: ListEdit[] = [{ start, end, insert: "\n" }];
+  const pieces = [
+    [0, marker.start],
+    [marker.start, nextPrefix.length - (prefix.length - marker.end)],
+    [nextPrefix.length - (prefix.length - marker.end), nextPrefix.length],
+  ];
+  const sources = [0, marker.start, marker.end];
+  pieces.forEach(([from, to], i) => {
+    if (to > from) {
+      edits.push({
+        start: start + 1 + from,
+        end: start + 1 + from,
+        insert: nextPrefix.slice(from, to),
+        style: getStyleAt(textStyles, line.start + sources[i]),
+      });
+    }
+  });
+
+  // what the item's text has at the caret (where it's at the text's start,
+  // the text's first character, not the marker before it)
+  const itemTextStyle =
+    typingStyle ??
+    (start === end && start === line.start + marker.contentStart
+      ? getStyleAt(textStyles, start)
+      : getInsertStyle(textStyles, text, { start, end, insert: "" }));
+  const { link, ...nextTypingStyle } = itemTextStyle;
+
+  if (marker.type === "numbered") {
+    const after = applyListEdits(text, textStyles, edits);
+    edits.push(
+      ...renumberFollowingItems(
+        after.text,
+        after.textStyles,
+        getLineIndexAt(getHardLines(after.text), caret) + 1,
+        marker,
+        marker.ordinal + 2,
+      ),
+    );
+  }
+
+  return {
+    edits,
+    selection: { start: caret, end: caret },
+    typingStyle: nextTypingStyle,
+  };
+};

@@ -6,6 +6,7 @@ import {
   applyTextStylePatch,
   diffText,
   getInsertStyle,
+  getListEnterEdits,
   getToggleState,
   getValueState,
   hasTextStyles,
@@ -18,6 +19,7 @@ import {
 
 import type {
   EditorSelection,
+  ListEditResult,
   StyleToggleState,
   StyleValueState,
   TextEdit,
@@ -314,6 +316,68 @@ export class RichTextSession {
       end: mapOffsetThroughEdit(this.selection.end, edit, "after"),
       direction: this.selection.direction,
     };
+  }
+
+  /**
+   * Enter in a list item (§13), at `selection` (else the session's): the
+   * line breaks and the new line gets the next marker, or an empty item's
+   * marker is removed. Commits, and writes the text back into the editor.
+   *
+   * @returns false when Enter isn't in a list item: a plain line break
+   */
+  continueList(selection: EditorSelection = this.selection) {
+    const start = Math.min(selection.start, selection.end);
+    const end = Math.max(selection.start, selection.end);
+    const result = getListEnterEdits(
+      this.text,
+      this.textStyles,
+      { start, end },
+      start === end && start === this.lastEditCaret ? this.typingStyle : null,
+    );
+    if (!result) {
+      return false;
+    }
+    this.applyListEdits(result, "insert", selection, "\n");
+    return true;
+  }
+
+  /**
+   * A list command's edits: applied in order (what they insert takes their
+   * style, else what it inherits, never the typing style), then the
+   * selection and typing style they leave. One change: committed, written
+   * back into the editor, and one undo step.
+   */
+  private applyListEdits(
+    { edits, selection, typingStyle }: ListEditResult,
+    kind: EditorChangeKind,
+    selectionBefore?: EditorSelection,
+    inserted?: string,
+  ) {
+    const before = this.snapshot(selectionBefore);
+    for (const edit of edits) {
+      const next = applyEditToText(this.text, edit);
+      if (this.styled) {
+        this.textStyles = applyTextEdit(
+          this.textStyles,
+          this.text,
+          next,
+          edit,
+          edit.style ?? getInsertStyle(this.textStyles, this.text, edit),
+        );
+      }
+      this.text = next;
+    }
+    this.selection = clampSelection(
+      { ...selection, direction: "none" },
+      this.text.length,
+    );
+    // (an empty one too: the new item's text is plain after a bold marker)
+    this.typingStyle = this.styled ? typingStyle : null;
+    this.lastEditCaret = this.selection.end;
+    this.opts.writeBack?.(this.text, this.selection);
+    this.commit();
+    this.recordChange(kind, before, inserted);
+    this.publish();
   }
 
   /**
