@@ -332,14 +332,7 @@ export const handleFocusPointDrag = (
   );
 
   if (hit && isBindingEnabled(appState)) {
-    moveArrowAboveBindable(
-      point,
-      arrow,
-      scene.getElementsIncludingDeleted(),
-      elementsMap,
-      scene,
-      hit,
-    );
+    moveArrowAboveBindable(arrow, hit, scene);
   }
 };
 
