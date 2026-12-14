@@ -59,13 +59,23 @@ export const fileSave = (
     fileHandle?: FileSystemFileHandle | null;
   },
 ) => {
+  const actualExtension = opts.extension.split(".").pop() || opts.extension;
+  const trimmedName = opts.name.trim();
+  const baseName = trimmedName.endsWith(`.${opts.extension}`)
+    ? trimmedName.slice(0, -(opts.extension.length + 1))
+    : trimmedName.endsWith(`.${actualExtension}`)
+    ? trimmedName.slice(0, -(actualExtension.length + 1))
+    : trimmedName;
+  const safeName = baseName || "Untitled";
+
   return _fileSave(
     blob,
     {
-      fileName: `${opts.name}.${opts.extension}`,
+      fileName: `${safeName}.${opts.extension}`,
       description: opts.description,
-      extensions: [`.${opts.extension}`],
+      extensions: [`.${actualExtension}`],
       mimeTypes: opts.mimeTypes,
+      excludeAcceptAllOption: Boolean(opts.mimeTypes?.length),
     },
     opts.fileHandle,
     false,
