@@ -128,6 +128,58 @@ describe("RichTextSession", () => {
     expect(session.getStyleState().italic).toBe("off");
   });
 
+  describe("edits made of inputs (the rich surface)", () => {
+    it("takes the edit as it is, re-keys the styles and commits", () => {
+      const { session, commits } = createSession("aaXbb", [
+        { start: 2, end: 3, bold: true },
+      ]);
+      // a replacement that starts with what it replaces stays a
+      // replacement: the inserted text takes the replaced style
+      session.applyInputEdit({ start: 2, end: 3, insert: "XY" });
+      expect(session.text).toBe("aaXYbb");
+      expect(session.textStyles).toEqual([{ start: 2, end: 4, bold: true }]);
+      expect(session.selection).toEqual({
+        start: 4,
+        end: 4,
+        direction: "none",
+      });
+      expect(commits.at(-1)).toEqual([
+        "aaXYbb",
+        [{ start: 2, end: 4, bold: true }],
+      ]);
+    });
+
+    it("uses the typing style, or a style it's given", () => {
+      const { session, select } = createSession("ab");
+      select(2);
+      session.applyStylePatch({ italic: true });
+      session.applyInputEdit({ start: 2, end: 2, insert: "c" });
+      session.applyInputEdit({ start: 3, end: 3, insert: "d" });
+      expect(session.textStyles).toEqual([{ start: 2, end: 4, italic: true }]);
+
+      // (a composition's frozen style)
+      session.applyInputEdit({ start: 0, end: 0, insert: "z" }, { bold: true });
+      expect(session.textStyles).toEqual([
+        { start: 0, end: 1, bold: true },
+        { start: 3, end: 5, italic: true },
+      ]);
+    });
+
+    it("normalizes what's inserted, and skips what changes nothing", () => {
+      const { session, commits } = createSession("ab");
+      session.applyInputEdit({ start: 1, end: 1, insert: "\t\r\n" });
+      expect(session.text).toBe("a        \nb");
+      expect(commits).toHaveLength(1);
+      // unstyled: no NFC, and the key isn't written
+      session.applyInputEdit({ start: 0, end: 0, insert: "e\u0301" });
+      expect(session.text).toBe("e\u0301a        \nb");
+      expect(commits.at(-1)![1]).toBe(undefined);
+
+      session.applyInputEdit({ start: 1, end: 1, insert: "" });
+      expect(commits).toHaveLength(2);
+    });
+  });
+
   it("reports the style state of the selection", () => {
     const { select, published } = createSession("aaa bbb", [
       { start: 0, end: 3, bold: true, color: "#f00" },

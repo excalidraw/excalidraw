@@ -87,7 +87,12 @@ import {
   actionDecreaseFontSize,
   actionIncreaseFontSize,
 } from "../actions/actionProperties";
-import { getTextStyleShortcutAction } from "../actions/actionTextStyles";
+import {
+  actionToggleTextBold,
+  actionToggleTextItalic,
+  actionToggleTextUnderline,
+  getTextStyleShortcutAction,
+} from "../actions/actionTextStyles";
 import {
   actionResetZoom,
   actionZoomIn,
@@ -98,6 +103,7 @@ import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
 
 import { RichTextSession } from "./richTextSession";
 import { createTextEditorSurface } from "./surfaces";
+import { RichSurface } from "./surfaces/richSurface";
 import { getTextEditorSurfaceOf } from "./surfaces/types";
 import { resolveTextEditorMode } from "./textEditorMode";
 
@@ -1103,7 +1109,41 @@ export const textWysiwyg = ({
       }
     };
 
+    if (surface instanceof RichSurface) {
+      // the rich surface doesn't let the browser edit: it hands each edit
+      // here, the session takes it and commits, and the surface is given
+      // the result (§12.3)
+      surface.setHandlers({
+        onEdit: (edit) => {
+          if (isDestroyed) {
+            return;
+          }
+          followsScene = false;
+          session.applyInputEdit(edit);
+          surface.setValue(session.text, session.selection);
+          queueMicrotask(followCaretFromUnderPanels);
+        },
+        onFormat: (format) => {
+          app.actionManager.executeAction(
+            format === "bold"
+              ? actionToggleTextBold
+              : format === "italic"
+              ? actionToggleTextItalic
+              : actionToggleTextUnderline,
+            "keyboard",
+          );
+        },
+        // (the editor's undo stack is Tier 4 commit 7)
+        onHistory: () => {},
+      });
+    }
+
     editable.oninput = (event) => {
+      // the rich surface's own edits are no input events: what the browser
+      // reports (an IME's) isn't the model's yet (see RichSurface)
+      if (surface.kind === "rich" && (event as InputEvent).inputType) {
+        return;
+      }
       followsScene = false;
       // diffs the value against the session's text, re-keys the styles and
       // commits (onChange). A value normalizing changed (tabs, line breaks,

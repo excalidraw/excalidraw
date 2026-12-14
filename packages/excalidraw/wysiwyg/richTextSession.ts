@@ -160,6 +160,19 @@ export class RichTextSession {
     if (!edit) {
       return;
     }
+    this.takeEdit(next, edit);
+  }
+
+  /**
+   * Takes `edit`, which turns the text into `next`, re-keying the styles:
+   * what's inserted gets `insertStyle`, else the typing style (if it's for
+   * here), else the style it inherits (no commit).
+   */
+  private takeEdit(
+    next: string,
+    edit: TextEdit,
+    insertStyle?: TextRunStyle | null,
+  ) {
     // a typing style is for typing where it was set
     if (this.typingStyle && edit.start !== this.lastEditCaret) {
       this.typingStyle = null;
@@ -170,10 +183,49 @@ export class RichTextSession {
         this.text,
         next,
         edit,
-        this.typingStyle ?? getInsertStyle(this.textStyles, this.text, edit),
+        insertStyle ??
+          this.typingStyle ??
+          getInsertStyle(this.textStyles, this.text, edit),
       );
     }
     this.text = next;
+  }
+
+  /**
+   * An edit the editor made of an input, rather than reporting a new value
+   * (the rich surface's `beforeinput` and reconcile, §12.5): the inserted
+   * text is normalized (line breaks, tabs; NFC once styled, I4), the styles
+   * re-keyed (`insertStyle`, e.g. a composition's frozen style, else as
+   * typing does), the caret put after it, and the text committed.
+   */
+  applyInputEdit(edit: TextEdit, insertStyle?: TextRunStyle | null) {
+    const length = this.text.length;
+    const start = Math.max(0, Math.min(edit.start, edit.end, length));
+    const end = Math.max(
+      start,
+      Math.min(Math.max(edit.start, edit.end), length),
+    );
+    const insert = normalizeText(edit.insert);
+    if (start === end && !insert) {
+      return;
+    }
+    let next = applyEditToText(this.text, { start, end, insert });
+    let caret = start + insert.length;
+    let taken: TextEdit | null = { start, end, insert };
+    if (this.styled && !isNFC(next)) {
+      // (the edit can compose with what's around it: a combining mark
+      // typed after its letter)
+      caret = next.slice(0, caret).normalize("NFC").length;
+      next = next.normalize("NFC");
+      taken = diffText(this.text, next, caret);
+    }
+    if (taken) {
+      this.takeEdit(next, taken, insertStyle);
+    }
+    this.selection = { start: caret, end: caret, direction: "none" };
+    this.lastEditCaret = caret;
+    this.commit();
+    this.publish();
   }
 
   /**

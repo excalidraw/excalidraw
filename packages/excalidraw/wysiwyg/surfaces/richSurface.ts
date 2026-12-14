@@ -11,6 +11,7 @@ import type {
   EditorSelection,
   RichTextLayout,
   RichTextRun,
+  TextEdit,
 } from "@excalidraw/element";
 import type {
   ExcalidrawTextElement,
@@ -26,6 +27,7 @@ import {
   offsetToDom,
   readDomText,
 } from "./domOffsets";
+import { getBeforeInputIntent } from "./richInput";
 import { registerSurface, TEXT_EDITOR_CLASS, unregisterSurface } from "./types";
 
 import type {
@@ -35,6 +37,20 @@ import type {
 } from "./types";
 
 export const RICH_SURFACE_CLASS = "excalidraw-wysiwyg--rich";
+
+/**
+ * What the rich surface hands the editor: the DOM is never the source of
+ * truth (D16). An edit goes to the model (the session), and the editor then
+ * gives the surface its new value and selection (`setValue`).
+ */
+export type RichSurfaceHandlers = {
+  /** an edit of the text, from an input (`inputType`) */
+  onEdit?: (edit: TextEdit, info: { inputType: string }) => void;
+  /** undo / redo (the editor's own stack) */
+  onHistory?: (redo: boolean) => void;
+  /** the browser's own formatting commands (the iOS menu's B / I / U) */
+  onFormat?: (format: "bold" | "italic" | "underline") => void;
+};
 
 /** one run of a line, as a span */
 type RunView = {
@@ -171,6 +187,7 @@ export class RichSurface implements TextEditorSurface {
 
   protected lines: RenderedLine[] = [];
   protected lineViews: LineView[] = [];
+  protected handlers: RichSurfaceHandlers = {};
 
   constructor(ownerDocument: Document) {
     const el = ownerDocument.createElement("div");
@@ -186,8 +203,80 @@ export class RichSurface implements TextEditorSurface {
     el.style.whiteSpace = "pre";
     el.style.overflow = "visible";
     this.el = el;
+    el.addEventListener("beforeinput", this.onBeforeInput);
     registerSurface(this);
   }
+
+  setHandlers(handlers: RichSurfaceHandlers) {
+    this.handlers = handlers;
+  }
+
+  // ---------------------------------------------------------------------------
+  // input (§12.5): every edit goes through the model, the browser never
+  // edits the DOM (an IME aside)
+
+  /** the event's target ranges, mapped to offsets, as one span */
+  private getTargetRange(event: InputEvent) {
+    const ranges =
+      typeof event.getTargetRanges === "function"
+        ? event.getTargetRanges()
+        : [];
+    if (!ranges.length) {
+      return null;
+    }
+    const length = this.text.length;
+    let start = length;
+    let end = 0;
+    for (const range of ranges) {
+      start = Math.min(
+        start,
+        domToOffset(this.el, range.startContainer, range.startOffset),
+      );
+      end = Math.max(
+        end,
+        domToOffset(this.el, range.endContainer, range.endOffset),
+      );
+    }
+    return start <= end
+      ? { start: Math.min(start, length), end: Math.min(end, length) }
+      : null;
+  }
+
+  private onBeforeInput = (event: InputEvent) => {
+    const { inputType } = event;
+    if (
+      event.isComposing ||
+      inputType === "insertCompositionText" ||
+      inputType === "deleteCompositionText"
+    ) {
+      // an IME edits the DOM itself until it's done
+      return;
+    }
+    if (!event.cancelable) {
+      return;
+    }
+    event.preventDefault();
+    const selection = this.getSelection();
+    const intent = getBeforeInputIntent({
+      inputType,
+      data: event.data ?? event.dataTransfer?.getData("text/plain") ?? null,
+      text: this.text,
+      selection,
+      targetRange: this.getTargetRange(event),
+      lines: this.lineViews,
+    });
+    switch (intent.type) {
+      case "edit":
+        this.handlers.onEdit?.(intent.edit, { inputType });
+        break;
+      case "history":
+        this.handlers.onHistory?.(intent.redo);
+        break;
+      case "format":
+        this.handlers.onFormat?.(intent.format);
+        break;
+    }
+  };
 
   // ---------------------------------------------------------------------------
   // value
@@ -616,6 +705,8 @@ export class RichSurface implements TextEditorSurface {
   }
 
   destroy() {
+    this.el.removeEventListener("beforeinput", this.onBeforeInput);
+    this.handlers = {};
     unregisterSurface(this);
     this.el.remove();
   }
