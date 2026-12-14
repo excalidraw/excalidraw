@@ -90,7 +90,7 @@ const QUICK_DRAG_THRESHOLD = 2;
 /** as above, for a press held for longer than `DRAG_HOLD_DURATION` */
 const HELD_DRAG_THRESHOLD = 1;
 /** ms */
-const DRAG_HOLD_DURATION = 50;
+const DRAG_HOLD_DURATION = 100;
 
 /**
  * The selection tool's (and the lasso's) selection: what a pointer down
