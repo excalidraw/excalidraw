@@ -88,6 +88,7 @@ export const saveAsJSON = async ({
   const savedFileHandle = await fileSave(blob, {
     name: filename,
     extension: "excalidraw",
+    mimeTypes: [MIME_TYPES.excalidraw],
     description: "Excalidraw file",
     fileHandle: isImageFileHandle(fileHandle) ? null : fileHandle,
   });
