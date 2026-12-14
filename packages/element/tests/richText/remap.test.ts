@@ -3,8 +3,13 @@ import {
   normalizeStyledTextToNFC,
   remapTextStyles,
 } from "../../src/richText/remap";
+import { applyTextEdit, getInsertStyle } from "../../src/richText/styles";
+import { applyEditToText } from "../../src/richText/textEdit";
 import { normalizeText } from "../../src/textMeasurements";
 
+import { createRandom } from "./random";
+
+import type { TextEdit } from "../../src/richText/types";
 import type { TextStyles } from "../../src/types";
 
 const E_ACUTE = "é"; // decomposed "é"
@@ -110,5 +115,102 @@ describe("normalizeStyledText", () => {
       text: "a        b",
       textStyles: null,
     });
+  });
+
+  it("re-keys all the replacements in one pass, not one segmentation each", () => {
+    // code copied from an editor: tab-indented, colored
+    const line = "\t\tconst x = 1;\r\n";
+    const text = line.repeat(300);
+    const styles: TextStyles = [];
+    for (let i = 0; i < 300; i++) {
+      const start = i * line.length + 2;
+      styles.push({ start, end: start + 5, color: "#569cd6" });
+    }
+    const segment = vi.spyOn(Intl.Segmenter.prototype, "segment");
+    try {
+      const result = normalizeStyledText(text, styles);
+      expect(result.text).toBe(normalizeText(text));
+      expect(result.textStyles).toHaveLength(300);
+      expect(result.textStyles![1]).toEqual({
+        start: 45,
+        end: 50,
+        color: "#569cd6",
+      });
+      // (it was 900: one for each tab and line break)
+      expect(segment.mock.calls.length).toBeLessThan(10);
+    } finally {
+      segment.mockRestore();
+    }
+  });
+
+  it("gives what re-keying one replacement at a time gives (fuzz)", () => {
+    /** the previous implementation: one `applyTextEdit` an edit */
+    const oneAtATime = (
+      text: string,
+      textStyles: TextStyles | null,
+      edits: TextEdit[],
+    ) => {
+      let current = text;
+      let styles = textStyles;
+      for (let i = edits.length - 1; i >= 0; i--) {
+        const next = applyEditToText(current, edits[i]);
+        styles = applyTextEdit(
+          styles,
+          current,
+          next,
+          edits[i],
+          getInsertStyle(styles, current, edits[i]),
+        );
+        current = next;
+      }
+      return { text: current, textStyles: styles };
+    };
+    const random = createRandom(7);
+    // (no lone "\r": one at a time, a "\r" before a replaced "\r\n" made
+    // a "\r\n" grapheme for a moment, and moved a style boundary)
+    const pieces = ["a", "b", " ", "\t", "\r\n", "\n", E_ACUTE, "é"];
+    const values = [{ bold: true }, { italic: true }, { color: "red" }, {}];
+    for (let run = 0; run < 400; run++) {
+      let text = "";
+      for (let i = random.int(0, 12); i > 0; i--) {
+        text += random.pick(pieces);
+      }
+      // canonical styles over grapheme-safe offsets
+      const styles: TextStyles = [];
+      let offset = 0;
+      while (offset < text.length) {
+        const end = Math.min(text.length, offset + random.int(1, 4));
+        const style = random.pick(values);
+        if (Object.keys(style).length) {
+          styles.push({ ...style, start: offset, end });
+        }
+        offset = end;
+      }
+      const edits: TextEdit[] = [];
+      for (const match of text.matchAll(/\r\n|\r|\t/g)) {
+        edits.push({
+          start: match.index!,
+          end: match.index! + match[0].length,
+          insert: match[0] === "\t" ? "        " : "\n",
+        });
+      }
+      const folded = oneAtATime(text, styles.length ? styles : null, edits);
+      const nfcEdits: TextEdit[] = [];
+      const segments = new Intl.Segmenter(undefined, {
+        granularity: "grapheme",
+      }).segment(folded.text);
+      for (const { index, segment } of segments) {
+        if (segment.normalize("NFC") !== segment) {
+          nfcEdits.push({
+            start: index,
+            end: index + segment.length,
+            insert: segment.normalize("NFC"),
+          });
+        }
+      }
+      expect(normalizeStyledText(text, styles)).toEqual(
+        oneAtATime(folded.text, folded.textStyles, nfcEdits),
+      );
+    }
   });
 });
