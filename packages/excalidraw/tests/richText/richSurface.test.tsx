@@ -490,6 +490,32 @@ describe("the rich surface in the editor", () => {
     );
   });
 
+  it("keeps a caret the user placed through scene updates", async () => {
+    const { element, surface } = await openEditor("hello world");
+    await waitFor(() => expect(document.activeElement).toBe(surface.el));
+    const rectangle = API.createElement({ type: "rectangle" });
+    API.updateScene({
+      elements: [h.app.scene.getElement(element.id)!, rectangle],
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+
+    // a click, natively: no selection event has run yet
+    const point = offsetToDom(surface.el, 3, "downstream");
+    document.getSelection()!.collapse(point.node, point.offset);
+    // an update of something else: the editor takes the focus back
+    act(() => {
+      h.app.scene.mutateElement(h.app.scene.getElement(rectangle.id)!, {
+        strokeColor: "#1971c2",
+      });
+    });
+
+    const selection = document.getSelection()!;
+    expect(
+      domToOffset(surface.el, selection.focusNode!, selection.focusOffset),
+    ).toBe(3);
+    expect(surface.getSelection()).toMatchObject({ start: 3, end: 3 });
+  });
+
   it("saves and restores the caret through the surface", async () => {
     const { surface } = await openEditor("hello world");
     await waitFor(() => expect(document.activeElement).toBe(surface.el));

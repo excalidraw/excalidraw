@@ -193,6 +193,8 @@ export class RichSurface implements TextEditorSurface {
     direction: "none",
   };
   protected affinity: CaretAffinity = "downstream";
+  /** the selection was set, and not yet put into the DOM (no focus) */
+  private selectionToApply = false;
 
   /** the element last given to `render`, and its layout */
   private latest: {
@@ -804,8 +806,9 @@ export class RichSurface implements TextEditorSurface {
 
   /** takes the selection the user made, if it's in the root */
   protected syncSelectionFromDom() {
-    // (while composing, the DOM's offsets aren't the model's)
-    if (this.composing) {
+    // (while composing, the DOM's offsets aren't the model's; and a
+    // selection set while the root had no focus is the one that counts)
+    if (this.composing || this.selectionToApply) {
       return;
     }
     const selection = this.readDomSelection();
@@ -850,6 +853,7 @@ export class RichSurface implements TextEditorSurface {
       focus.node,
       focus.offset,
     );
+    this.selectionToApply = false;
   }
 
   getSelection(): EditorSelection {
@@ -872,6 +876,7 @@ export class RichSurface implements TextEditorSurface {
       direction: direction ?? this.selection.direction,
     };
     this.affinity = affinity;
+    this.selectionToApply = true;
     this.applySelection();
   }
 
@@ -885,6 +890,8 @@ export class RichSurface implements TextEditorSurface {
     if (this.blurring) {
       return;
     }
+    // focused already: the DOM's selection is the user's, and stays
+    this.syncSelectionFromDom();
     this.el.focus(opts);
     // a contentEditable doesn't keep its selection as a textarea does
     this.applySelection();
