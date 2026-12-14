@@ -1,6 +1,10 @@
 import { onTestFinished } from "vitest";
 
-import { newElementWith, newTextElement } from "@excalidraw/element";
+import {
+  newElementWith,
+  newTextElement,
+  setCustomTextMetricsProvider,
+} from "@excalidraw/element";
 import { KEYS } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
@@ -509,6 +513,45 @@ describe("canvas text editing", () => {
     expect(text).toBe("abcde\n👩🏿‍🚀\nfghij");
     Keyboard.exitTextEditor(input);
     expect(h.elements[1]).toMatchObject({ text, height, x, y, version });
+  });
+
+  it("rounds up only the hidden input for an exact-fit bound label during composition", async () => {
+    // At this measured width WebKit lays the textarea out at 80.046875px,
+    // moving the native insertion point one row below the visible caret.
+    const width = 80.048828125;
+    setCustomTextMetricsProvider({
+      getLineWidth: (text) =>
+        text === "abcdeにほん" ? width : text.length * 10,
+    });
+    onTestFinished(() => setCustomTextMetricsProvider(undefined));
+    const box = API.createElement({
+      type: "rectangle",
+      x: 300,
+      y: 100,
+      width: 95,
+      height: 165,
+    });
+    API.setElements([box]);
+    API.setSelectedElements([box]);
+    Keyboard.keyPress(KEYS.ENTER);
+    const input = await getTextEditor();
+    updateTextEditor(input, "abcde");
+    fireEvent.compositionStart(input);
+    fireEvent.input(input, {
+      target: { value: "abcdeにほん" },
+      isComposing: true,
+      data: "にほん",
+    });
+    expect(draft().element.width).toBe(width);
+    expect(input.style.width).toBe("80.0625px");
+    fireEvent.compositionEnd(input);
+    Keyboard.exitTextEditor(input);
+    expect(h.elements[1].width).toBe(width);
+  });
+
+  it("keeps the exact width of a free text input", async () => {
+    const { input } = await open("hello world", "hello\nworld", 80.048828125);
+    expect(input.style.width).toBe("80.048828125px");
   });
 
   it("leaves composition keys to the IME and shows the composing range", async () => {

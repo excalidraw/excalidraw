@@ -439,11 +439,18 @@ export const textWysiwyg = ({
       editable.style.wordBreak = "normal";
     }
 
+    // A bound label can fit its widest row exactly. If WebKit rounds the
+    // textarea down to a 1/64 px step, its IME caret can wrap to the next
+    // row. Round up the input alone so the canvas overlay stays in place.
+    const inputWidth =
+      canvasEditor && container
+        ? Math.ceil(editorWidth * 64) / 64
+        : editorWidth;
     Object.assign(editable.style, {
       font,
       // must be defined *after* font ¯\_(ツ)_/¯
       lineHeight: updatedTextElement.lineHeight,
-      width: `${editorWidth}px`,
+      width: `${inputWidth}px`,
       height: `${height}px`,
       transformOrigin: "0 0",
       transform,
