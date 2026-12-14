@@ -20,6 +20,18 @@ describe("remapTextStyles", () => {
     ]);
   });
 
+  it("keeps the styles between a change and the caret", () => {
+    // an autocorrect before the caret
+    expect(
+      remapTextStyles(
+        [{ start: 3, end: 7, bold: true }],
+        "teh cat",
+        "the cat",
+        7,
+      ),
+    ).toEqual([{ start: 3, end: 7, bold: true }]);
+  });
+
   it("returns the styles as they are when nothing changed or unstyled", () => {
     const bold: TextStyles = [{ start: 0, end: 1, bold: true }];
     expect(remapTextStyles(bold, "ab", "ab")).toBe(bold);

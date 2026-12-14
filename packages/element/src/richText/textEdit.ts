@@ -5,9 +5,12 @@ const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 
 /**
  * The single edit that turns `prev` into `next`, found by a common prefix and
- * suffix diff. `caret` (the caret offset in `next` after the edit) breaks
- * ties when the edit is ambiguous, e.g. "aa" -> "aaa". A wrong caret still
- * gives a valid edit. Never splits a surrogate pair. `null` if equal.
+ * suffix diff. `caret` (the caret offset in `next` after the edit) only
+ * breaks ties, when the edit is ambiguous (it can slide: "aa" -> "aaa"); an
+ * unambiguous edit is the minimal one wherever the caret is, so a change
+ * before the caret (an autocorrect) never takes in the text up to it. A
+ * wrong caret still gives a valid edit. Never splits a surrogate pair.
+ * `null` if equal.
  */
 export const diffText = (
   prev: string,
@@ -27,20 +30,25 @@ export const diffText = (
   ) {
     s++;
   }
-  if (caret !== undefined) {
+  let maxPrefix = 0;
+  while (
+    maxPrefix < minLen &&
+    prev.charCodeAt(maxPrefix) === next.charCodeAt(maxPrefix)
+  ) {
+    maxPrefix++;
+  }
+  // the prefix and suffix overlap: the edit can go anywhere in between,
+  // and goes where the caret is (else as late as the suffix lets it)
+  if (caret !== undefined && maxPrefix + s > minLen) {
     const clamped = Math.max(0, Math.min(caret, next.length));
-    s = Math.min(s, next.length - clamped);
+    s = Math.max(minLen - maxPrefix, Math.min(s, next.length - clamped));
   }
   // the suffix must not start on the low half of a pair
   if (s > 0 && isLowSurrogate(next.charCodeAt(next.length - s))) {
     s--;
   }
 
-  let p = 0;
-  const maxP = minLen - s;
-  while (p < maxP && prev.charCodeAt(p) === next.charCodeAt(p)) {
-    p++;
-  }
+  let p = Math.min(maxPrefix, minLen - s);
   // the prefix must not end on the high half of a pair
   if (p > 0 && isHighSurrogate(next.charCodeAt(p - 1))) {
     p--;

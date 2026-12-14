@@ -45,6 +45,31 @@ describe("diffText", () => {
     expect(diffText("aaa", "aa", 0)).toEqual({ start: 0, end: 1, insert: "" });
   });
 
+  it("never widens an unambiguous edit to the caret", () => {
+    // "teh" fixed while the caret is at the end: the edit is the fix alone
+    expect(diffText("teh cat", "the cat", 7)).toEqual({
+      start: 1,
+      end: 3,
+      insert: "he",
+    });
+    expect(diffText("teh cat", "the cat", 0)).toEqual({
+      start: 1,
+      end: 3,
+      insert: "he",
+    });
+    // an ambiguous one is placed at the caret, as far as it can slide
+    expect(diffText("ab cat", "abb cat", 7)).toEqual({
+      start: 2,
+      end: 2,
+      insert: "b",
+    });
+    expect(diffText("ab cat", "abb cat", 0)).toEqual({
+      start: 1,
+      end: 1,
+      insert: "b",
+    });
+  });
+
   it("never splits a surrogate pair", () => {
     // same high surrogate, different low surrogate
     expect(diffText("x\u{1F600}", "x\u{1F601}")).toEqual({

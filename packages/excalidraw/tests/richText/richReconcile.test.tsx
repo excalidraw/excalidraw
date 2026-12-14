@@ -204,6 +204,21 @@ describe("rich surface composition and reconcile", () => {
       expect(surface.repairs).toBe(0);
     });
 
+    it("keeps the styles between a change and the caret", async () => {
+      const { id } = createText("teh cat", [{ start: 3, end: 7, bold: true }]);
+      const surface = (await openEditor(id)) as RichSurface;
+
+      // autocorrect fixes the first word while the caret is at the end
+      getRunText(surface, 0, 0).data = "the";
+      placeCaret(getRunText(surface, 0, 1), 4);
+      await settle();
+
+      expectInSync(surface, id, "the cat");
+      expect(getText(id).textStyles).toEqual([
+        { start: 3, end: 7, bold: true },
+      ]);
+    });
+
     it("takes a line the browser split, and its blocks are redrawn as ours", async () => {
       const { id } = createText("abcd");
       const surface = (await openEditor(id)) as RichSurface;
