@@ -7438,8 +7438,9 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    // a text link a Cmd/Ctrl click opens (Tier 6)
+    // a text link a Cmd/Ctrl click opens (Tier 6), not the element's link
     if (textLink && event[KEYS.CTRL_OR_CMD]) {
+      this.hitLinkElement = undefined;
       this.cursor.set(CURSOR_TYPE.POINTER);
       return;
     }
@@ -8330,6 +8331,7 @@ class App extends React.Component<AppProps, AppState> {
     // (a press on a checklist box ticks it here, and a Cmd/Ctrl press on a
     // text link opens it)
     this.text.releaseChecklistBox(event);
+    const isTextLinkPress = this.text.isTextLinkPress(event.pointerId);
     this.text.releaseTextLink(event.nativeEvent);
     this.removePointer(event);
     this.lastPointerUpIsDoubleClick = this.isDoubleClick(
@@ -8354,6 +8356,12 @@ class App extends React.Component<AppProps, AppState> {
       x: scenePointerX,
       y: scenePointerY,
     };
+
+    // (a press on a text link opens that link, never also the element's
+    // own, which a view-mode press anywhere on the element would)
+    if (isTextLinkPress) {
+      return;
+    }
 
     if (this.handleIframeLikeCenterClick()) {
       return;

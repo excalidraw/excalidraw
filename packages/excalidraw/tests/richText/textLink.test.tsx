@@ -174,6 +174,32 @@ describe("text links on the canvas", () => {
     expect(windowOpen.spy).toHaveBeenLastCalledWith(undefined, "_self");
   });
 
+  it("opens only the text link, not also the element's own link (view mode)", () => {
+    const text = {
+      ...createLinkedText(),
+      link: "https://element.example.com",
+    };
+    setScene([text]);
+    act(() => {
+      h.setState({ viewModeEnabled: true });
+    });
+    // (a hover first, as a mouse gives: it finds the element's link)
+    mouse.moveTo(text.x + 50, text.y + 12);
+    ctrlClickAt(text.x + 50, text.y + 12);
+    expect(onLinkOpen.mock.calls.map(([element]) => element.link)).toEqual([
+      LINK,
+    ]);
+    expect(windowOpen.spy).toHaveBeenCalledTimes(1);
+
+    // a plain click still opens the element's link there
+    mouse.moveTo(text.x + 52, text.y + 12);
+    mouse.clickAt(text.x + 52, text.y + 12);
+    expect(onLinkOpen.mock.calls.map(([element]) => element.link)).toEqual([
+      LINK,
+      "https://element.example.com",
+    ]);
+  });
+
   it("lets the host's onLinkOpen prevent it", async () => {
     onLinkOpen.mockImplementation((_, event) => event.preventDefault());
     const text = createLinkedText();

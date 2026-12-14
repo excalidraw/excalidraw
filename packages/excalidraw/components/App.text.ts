@@ -935,6 +935,10 @@ export class AppText {
     };
   };
 
+  /** whether the pointer `pointerId` is a press on a text link */
+  public isTextLinkPress = (pointerId: number) =>
+    this.pressedTextLink?.pointerId === pointerId;
+
   /** forgets a press on a text link: it won't open */
   public cancelTextLinkPress = () => {
     this.pressedTextLink = null;
