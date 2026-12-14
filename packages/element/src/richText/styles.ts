@@ -460,6 +460,24 @@ export const getValueState = <K extends TextStyleValueKey>(
   return { mixed: false, value: values.values().next().value };
 };
 
+/**
+ * The inks the characters of `[start, end)` show, ignoring "\n": each one's
+ * range color, else `strokeColor` (as they're drawn). Empty when there is no
+ * such character.
+ */
+export const getRangeInks = (
+  s: TextStyles | null | undefined,
+  text: string,
+  start: number,
+  end: number,
+  strokeColor: string,
+): Set<string> =>
+  new Set(
+    [...(collectValues(s, text, start, end, "color") ?? [])].map(
+      (color) => color ?? strokeColor,
+    ),
+  );
+
 /** The largest `fontScale` of any run, and never less than 1 (the strut). */
 export const getMaxFontScale = (s: TextStyles | null | undefined): number => {
   let max = 1;

@@ -388,6 +388,60 @@ describe("range text color (§10)", () => {
       );
     });
 
+    it("shows the ink the characters show: a range color equal to the stroke isn't mixed", async () => {
+      const text = API.createElement({
+        type: "text",
+        text: "abcdef",
+        fontSize,
+        fontFamily,
+        strokeColor: RED,
+        textStyles: [{ start: 0, end: 3, color: RED }],
+      });
+      setScene([text]);
+      expect(getStrokeTrigger().classList).not.toContain("is-mixed");
+      expect(getStrokeTrigger().style.getPropertyValue("--swatch-color")).toBe(
+        RED,
+      );
+
+      // and over a selection across both while editing
+      await editWithSelection(1, 6);
+      expect(getStrokeTrigger().classList).not.toContain("is-mixed");
+      expect(getStrokeTrigger().style.getPropertyValue("--swatch-color")).toBe(
+        RED,
+      );
+    });
+
+    it("shows one ink across texts, one red through its ranges and one through its stroke", () => {
+      const ranged = createText("abc", [{ start: 0, end: 3, color: RED }]);
+      const stroked = API.createElement({
+        type: "text",
+        text: "def",
+        y: 100,
+        fontSize,
+        fontFamily,
+        strokeColor: RED,
+      });
+      setScene([ranged, stroked]);
+      expect(getStrokeTrigger().classList).not.toContain("is-mixed");
+      expect(getStrokeTrigger().style.getPropertyValue("--swatch-color")).toBe(
+        RED,
+      );
+    });
+
+    it("counts a selected RTL text's stroke", () => {
+      const ranged = createText("abc", [{ start: 0, end: 3, color: RED }]);
+      const rtl = API.createElement({
+        type: "text",
+        text: "שלום",
+        y: 100,
+        fontSize,
+        fontFamily,
+        strokeColor: BLUE,
+      });
+      setScene([ranged, rtl]);
+      expect(getStrokeTrigger().classList).toContain("is-mixed");
+    });
+
     it("shows a plain text's stroke as before", () => {
       setScene([createText("abc")]);
       expect(getStrokeTrigger().classList).not.toContain("is-mixed");

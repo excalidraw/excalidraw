@@ -470,6 +470,7 @@ export const actionChangeStrokeColor = register<
       ),
       elements,
       appState,
+      app.text.textEditorSession,
     );
 
     return (

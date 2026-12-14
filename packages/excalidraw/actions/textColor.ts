@@ -1,6 +1,7 @@
 import { hasRTLChars, isTransparent } from "@excalidraw/common";
 
 import {
+  getRangeInks,
   hasStrokeColor,
   hasTextStyles,
   isTextElement,
@@ -19,6 +20,7 @@ import { getTextStyleTargets } from "./textStyleState";
 
 import type { TextStyleToolbarState } from "./textStyleState";
 import type { AppClassProperties, AppState } from "../types";
+import type { RichTextSession } from "../wysiwyg/richTextSession";
 
 /**
  * The editor session a text color pick styles a range of (§10): while
@@ -87,16 +89,26 @@ export const stripRangeColorsOfRecoloredTexts = <T extends ExcalidrawElement>(
   return changed ? next : elements;
 };
 
+type InkPickerValue = { color: string | null; mixed: boolean };
+
+const MIXED_INK: InkPickerValue = { color: null, mixed: true };
+
+const toInkPickerValue = (inks: ReadonlySet<string>): InkPickerValue =>
+  inks.size === 1
+    ? { color: inks.values().next().value!, mixed: false }
+    : MIXED_INK;
+
 /**
  * What the text color picker shows when the visible ink of texts isn't
  * their `strokeColor` (range colors): `mixed` when there's more than one
- * ink, else that ink. `fallback` is what it shows today (the common
- * `strokeColor`, or null when there's none); it's kept when no range has a
- * color.
+ * ink, else that ink. A character's ink is its range color, else its
+ * text's `strokeColor` (as drawn). `fallback` is what it shows today (the
+ * common `strokeColor`, or null when there's none); it's kept when no range
+ * has a color.
  *
- * While editing, the state is the editor's selection's. Outside editing,
- * it's over the selected texts and labels, and the other selected elements'
- * stroke colors count too.
+ * While editing, the state is the editor's selection's (`session` has its
+ * text). Outside editing, it's over the selected texts and labels, and the
+ * other selected elements' stroke colors count too.
  */
 export const getTextInkPickerValue = (
   state: TextStyleToolbarState | null,
@@ -106,33 +118,66 @@ export const getTextInkPickerValue = (
     AppState,
     "selectedElementIds" | "editingTextElement" | "newElement" | "activeTool"
   >,
-): { color: string | null; mixed: boolean } => {
+  session: Pick<
+    RichTextSession,
+    "elementId" | "text" | "textStyles" | "selection"
+  > | null,
+): InkPickerValue => {
   if (!state || state.rtl) {
     return { color: fallback, mixed: false };
   }
-  if (state.color.mixed) {
-    return { color: null, mixed: true };
+  const { editingTextElement } = appState;
+  if (editingTextElement) {
+    if (!state.color.mixed) {
+      const { value } = state.color;
+      return { color: value === undefined ? fallback : value, mixed: false };
+    }
+    // the selection's range colors differ: an uncolored character may
+    // still show the same ink, the text's stroke
+    const edited = elements.find(
+      (element) => element.id === editingTextElement.id,
+    );
+    if (!edited || session?.elementId !== edited.id) {
+      return MIXED_INK;
+    }
+    const inks = getRangeInks(
+      session.textStyles,
+      session.text,
+      Math.min(session.selection.start, session.selection.end),
+      Math.max(session.selection.start, session.selection.end),
+      edited.strokeColor,
+    );
+    return inks.size ? toInkPickerValue(inks) : MIXED_INK;
   }
-  const value = state.color.value;
-  if (value === undefined) {
+  if (!state.color.mixed && state.color.value === undefined) {
+    // no range has a color
     return { color: fallback, mixed: false };
   }
-  if (appState.editingTextElement) {
-    return { color: value, mixed: false };
+  const inks = new Set<string>();
+  const textIds = new Set<string>();
+  for (const text of getTextStyleTargets(elements, appState)) {
+    textIds.add(text.id);
+    // (text with RTL characters is drawn without its ranges)
+    const ranged = !hasRTLChars(text.originalText);
+    for (const ink of getRangeInks(
+      ranged ? text.textStyles : null,
+      text.originalText,
+      0,
+      text.originalText.length,
+      text.strokeColor,
+    )) {
+      inks.add(ink);
+    }
   }
-  // every character of every selected text has `value`: compare it with
-  // the other selected elements' strokes
-  const textIds = new Set(
-    getTextStyleTargets(elements, appState).map((element) => element.id),
-  );
-  const others = elements.filter(
-    (element) =>
+  for (const element of elements) {
+    if (
       appState.selectedElementIds[element.id] &&
       !element.isDeleted &&
       hasStrokeColor(element.type) &&
-      !textIds.has(element.id),
-  );
-  return others.every((element) => element.strokeColor === value)
-    ? { color: value, mixed: false }
-    : { color: null, mixed: true };
+      !textIds.has(element.id)
+    ) {
+      inks.add(element.strokeColor);
+    }
+  }
+  return inks.size ? toInkPickerValue(inks) : { color: fallback, mixed: false };
 };

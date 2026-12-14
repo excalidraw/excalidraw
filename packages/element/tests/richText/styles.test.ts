@@ -4,6 +4,7 @@ import {
   concatTextStyles,
   getInsertStyle,
   getMaxFontScale,
+  getRangeInks,
   getStyleAt,
   getToggleState,
   getValueState,
@@ -644,6 +645,23 @@ describe("text style range operations", () => {
         mixed: false,
         value: undefined,
       });
+    });
+
+    it("reports the inks a range shows: its color, else the stroke", () => {
+      const s: TextStyles = [
+        { start: 0, end: 2, color: "#f00" },
+        { start: 3, end: 4, color: "#00f" },
+      ];
+      expect(getRangeInks(s, text, 0, 2, "#000")).toEqual(new Set(["#f00"]));
+      expect(getRangeInks(s, text, 0, 5, "#000")).toEqual(
+        new Set(["#f00", "#00f", "#000"]),
+      );
+      // an uncolored character in the stroke's color is the same ink
+      expect(getRangeInks(s, text, 1, 3, "#f00")).toEqual(new Set(["#f00"]));
+      expect(getRangeInks(null, text, 0, 5, "#000")).toEqual(new Set(["#000"]));
+      // no character other than line breaks: no ink
+      expect(getRangeInks(s, text, 2, 3, "#000")).toEqual(new Set());
+      expect(getRangeInks(s, text, 1, 1, "#000")).toEqual(new Set());
     });
 
     it("finds the max font scale with a floor of 1", () => {
