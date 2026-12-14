@@ -22,6 +22,10 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionChangeStrokeColor } from "../../actions/actionProperties";
+import {
+  actionCopyStyles,
+  actionPasteStyles,
+} from "../../actions/actionStyles";
 import { activeEyeDropperAtom } from "../../components/EyeDropper";
 import { editorJotaiStore } from "../../editor-jotai";
 import { Excalidraw } from "../../index";
@@ -47,6 +51,18 @@ const clearCharWidths = () => {
 const getElement = <T extends ExcalidrawElement = ExcalidrawTextElement>(
   id: string,
 ) => h.app.scene.getElement(id) as NonDeleted<T>;
+
+/** like `toMatchObject`, but each listed property, `textStyles` included, is
+ * compared whole: a range that kept a stray `color` doesn't match */
+const expectText = (
+  id: string,
+  expected: Partial<Record<keyof ExcalidrawTextElement, unknown>>,
+) => {
+  const element = getElement(id);
+  for (const [key, value] of Object.entries(expected)) {
+    expect(element[key as keyof ExcalidrawTextElement]).toEqual(value);
+  }
+};
 
 const createText = (text: string, textStyles?: TextStyles) =>
   API.createElement({
@@ -119,7 +135,7 @@ describe("range text color (§10)", () => {
     const undoSteps = h.history.undoStack.length;
 
     pickStrokeColor(RED);
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: text.strokeColor,
       textStyles: [{ start: 0, end: 5, color: RED }],
     });
@@ -161,7 +177,7 @@ describe("range text color (§10)", () => {
     await editWithSelection(0, 5);
 
     pickStrokeColor("transparent");
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: text.strokeColor,
       textStyles: [{ start: 5, end: 11, color: RED }],
     });
@@ -177,14 +193,14 @@ describe("range text color (§10)", () => {
     const undoSteps = h.history.undoStack.length;
 
     pickStrokeColor(BLUE);
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: BLUE,
       textStyles: [{ start: 0, end: 3, bold: true }],
     });
     expect(h.history.undoStack.length).toBe(undoSteps + 1);
 
     Keyboard.undo();
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: text.strokeColor,
       textStyles: styles,
     });
@@ -213,7 +229,7 @@ describe("range text color (§10)", () => {
     const editor = await editWithSelection(2, 2);
 
     pickStrokeColor(BLUE);
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: BLUE,
       textStyles: [{ start: 0, end: 5, underline: true }],
     });
@@ -223,7 +239,7 @@ describe("range text color (§10)", () => {
     editor.setSelectionRange(6, 6);
     fireEvent.input(editor);
     Keyboard.exitTextEditor(editor);
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       originalText: "hello!",
       strokeColor: BLUE,
       textStyles: [{ start: 0, end: 6, underline: true }],
@@ -236,7 +252,7 @@ describe("range text color (§10)", () => {
     await editWithSelection(0, 5);
 
     pickStrokeColor(BLUE);
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: BLUE,
       textStyles: null,
     });
@@ -254,7 +270,7 @@ describe("range text color (§10)", () => {
     act(() => {
       eyeDropper!.onSelect(BLUE, { altKey: false } as PointerEvent);
     });
-    expect(getElement(text.id)).toMatchObject({
+    expectText(text.id, {
       strokeColor: BLUE,
       textStyles: [{ start: 0, end: 3, bold: true }],
     });
@@ -287,7 +303,47 @@ describe("range text color (§10)", () => {
     setScene([note, label], [note]);
 
     pickStrokeColor(BLUE);
-    expect(getElement(label.id)).toMatchObject({
+    expectText(label.id, {
+      strokeColor: BLUE,
+      textStyles: [{ start: 0, end: 3, italic: true }],
+    });
+  });
+
+  it("strips a sticky note label's range colors when pasted styles recolor the note", () => {
+    // the copied styles carry no label: the label takes the note's new ink
+    const source = API.createElement({
+      type: "text",
+      text: "src",
+      fontSize,
+      fontFamily,
+      strokeColor: BLUE,
+    });
+    const note = API.createElement({
+      type: "stickynote",
+      x: 300,
+      boundElements: [{ type: "text", id: "note-label" }],
+    });
+    const label = API.createElement({
+      type: "text",
+      id: "note-label",
+      text: "abc",
+      fontSize,
+      fontFamily,
+      containerId: note.id,
+      strokeColor: note.strokeColor,
+      textStyles: [{ start: 0, end: 3, color: RED, italic: true }],
+    });
+    setScene([source, note, label], [source]);
+    act(() => {
+      h.app.actionManager.executeAction(actionCopyStyles);
+    });
+    API.setSelectedElements([getElement(note.id)]);
+    act(() => {
+      h.app.actionManager.executeAction(actionPasteStyles);
+    });
+
+    expect(getElement(note.id).strokeColor).toBe(BLUE);
+    expectText(label.id, {
       strokeColor: BLUE,
       textStyles: [{ start: 0, end: 3, italic: true }],
     });

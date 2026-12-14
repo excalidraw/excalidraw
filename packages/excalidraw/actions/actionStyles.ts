@@ -8,13 +8,7 @@ import {
   arrayToMap,
 } from "@excalidraw/common";
 
-import {
-  hasTextStyles,
-  newElementWith,
-  setRangeStyle,
-  syncStickyNoteInk,
-  textStylesUpdate,
-} from "@excalidraw/element";
+import { newElementWith, syncStickyNoteInk } from "@excalidraw/element";
 
 import {
   normalizeStickyNote,
@@ -52,6 +46,10 @@ import { t } from "../i18n";
 import { getSelectedElements } from "../scene";
 
 import { register } from "./register";
+import {
+  getRangeColorStripUpdate,
+  stripRangeColorsOfRecoloredTexts,
+} from "./textColor";
 
 // `copiedStyles` is exported only for tests.
 export let copiedStyles: string = "{}";
@@ -110,7 +108,7 @@ export const actionPasteStyles = register({
     const copiedElementsMap = arrayToMap(
       (elementsCopied as unknown[]).filter(isExcalidrawElement),
     );
-    const nextElements = relayoutStickyNotes(
+    const restyledElements = relayoutStickyNotes(
       // a restyled note and its label end up with one ink — the label's,
       // when the copied styles carry two colors
       syncStickyNoteInk(
@@ -143,22 +141,12 @@ export const actionPasteStyles = register({
 
             if (
               isTextElement(newElement) &&
-              hasTextStyles(newElement.textStyles) &&
               elementStylesToCopyFrom.strokeColor !== undefined
             ) {
               // the whole text's color wins over its ranges' (I8)
-              const textStyles = setRangeStyle(
-                newElement.textStyles,
-                newElement.originalText,
-                0,
-                newElement.originalText.length,
-                { color: null },
-              );
-              if (textStyles !== newElement.textStyles) {
-                newElement = newElementWith(
-                  newElement,
-                  textStylesUpdate(textStyles),
-                );
+              const update = getRangeColorStripUpdate(newElement);
+              if ("textStyles" in update) {
+                newElement = newElementWith(newElement, update);
               }
             }
 
@@ -250,6 +238,14 @@ export const actionPasteStyles = register({
         prevElementsMap: elementsMap,
         renderEnvironment: app.renderEnvironment,
       },
+    );
+
+    // a label that took its note's new ink loses its range colors (I8), as
+    // on a stroke pick — the per-element pass above only reaches a label
+    // when the copied styles carry one
+    const nextElements = stripRangeColorsOfRecoloredTexts(
+      restyledElements,
+      elementsMap,
     );
 
     // a restyled note may have grown or shrunk — arrows bound to it follow
