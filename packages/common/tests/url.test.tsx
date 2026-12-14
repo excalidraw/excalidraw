@@ -1,4 +1,5 @@
 import {
+  isLocalLink,
   normalizeLink,
   parseTextLinkInput,
   toSafeTextLinkHref,
@@ -31,6 +32,26 @@ describe("normalizeLink", () => {
     expect(normalizeLink("[[test]]")).toBe("[[test]]");
     expect(normalizeLink("<test>")).toBe("<test>");
     expect(normalizeLink("test&")).toBe("test&");
+  });
+});
+
+describe("isLocalLink", () => {
+  it("is local only for this origin, by the URL's own origin", () => {
+    const { origin } = window.location;
+    expect(isLocalLink(`${origin}/a`)).toBe(true);
+    expect(isLocalLink(`${origin}`)).toBe(true);
+    expect(isLocalLink("/a?b#c")).toBe(true);
+    expect(isLocalLink(null)).toBe(false);
+    expect(isLocalLink("")).toBe(false);
+    expect(isLocalLink("https://elsewhere.example/a")).toBe(false);
+    // (merely containing the origin, or starting with a slash)
+    expect(isLocalLink(`https://evil.example/?${origin}`)).toBe(false);
+    expect(isLocalLink(`https://evil.example/${origin}/x`)).toBe(false);
+    expect(isLocalLink(`${origin}.evil.example/x`)).toBe(false);
+    expect(isLocalLink("//evil.example/x")).toBe(false);
+    expect(isLocalLink("/\\evil.example/x")).toBe(false);
+    // (not a URL, as before)
+    expect(isLocalLink("www.example.com")).toBe(false);
   });
 });
 

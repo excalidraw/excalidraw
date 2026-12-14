@@ -161,6 +161,19 @@ describe("text links on the canvas", () => {
     expect(h.state.editingTextElement).toBe(null);
   });
 
+  it("opens only a link to this origin in this tab, not one that contains it", () => {
+    const { origin } = window.location;
+    const text = createLinkedText(`https://evil.example/?${origin}`);
+    setScene([text]);
+    ctrlClickAt(text.x + 50, text.y + 12);
+    expect(windowOpen.spy).toHaveBeenLastCalledWith(undefined, "_blank");
+
+    const local = createLinkedText(`${origin}/#room=1`);
+    setScene([local]);
+    ctrlClickAt(local.x + 50, local.y + 12);
+    expect(windowOpen.spy).toHaveBeenLastCalledWith(undefined, "_self");
+  });
+
   it("lets the host's onLinkOpen prevent it", async () => {
     onLinkOpen.mockImplementation((_, event) => event.preventDefault());
     const text = createLinkedText();

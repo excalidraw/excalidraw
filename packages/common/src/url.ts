@@ -10,8 +10,24 @@ export const normalizeLink = (link: string) => {
   return sanitizeUrl(escapeDoubleQuotes(link));
 };
 
+/**
+ * Whether `link` is a link to this app's own origin (opened in this tab): a
+ * path (`/…`) or an absolute URL, judged by the origin it parses to, not by
+ * what it contains (`https://evil.example/?<origin>` isn't local, nor is
+ * the protocol-relative `//evil.example`).
+ */
 export const isLocalLink = (link: string | null) => {
-  return !!(link?.includes(location.origin) || link?.startsWith("/"));
+  if (!link) {
+    return false;
+  }
+  try {
+    const url = link.startsWith("/")
+      ? new URL(link, location.origin)
+      : new URL(link);
+    return url.origin === location.origin;
+  } catch {
+    return false;
+  }
 };
 
 /**
