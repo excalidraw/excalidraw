@@ -89,6 +89,13 @@ export type RichSurfaceHandlers = {
   onHistory?: (redo: boolean) => void;
   /** the browser's own formatting commands (the iOS menu's B / I / U) */
   onFormat?: (format: "bold" | "italic" | "underline") => void;
+  /**
+   * What a copy of the selection writes, by MIME type (the text's styles
+   * too, Tier 6); null: its plain text only
+   */
+  getClipboardData?: (
+    selection: EditorSelection,
+  ) => Record<string, string> | null;
 };
 
 /** one run of a line, as a span */
@@ -467,8 +474,9 @@ export class RichSurface implements TextEditorSurface {
   // which has no line breaks of its own and soft breaks the text hasn't
 
   /**
-   * Writes the selected text as `text/plain`; returns the selection, or null
-   * when there's nothing to copy (the browser then copies nothing either).
+   * Writes the selected text as `text/plain` (and, styled, as rich text:
+   * see `getClipboardData`); returns the selection, or null when there's
+   * nothing to copy (the browser then copies nothing either).
    */
   private copySelection(event: ClipboardEvent) {
     // (the target is the span the selection starts in: the canvas' copy,
@@ -480,10 +488,12 @@ export class RichSurface implements TextEditorSurface {
       return null;
     }
     event.preventDefault();
-    event.clipboardData.setData(
-      "text/plain",
-      this.text.slice(selection.start, selection.end),
-    );
+    const data = this.handlers.getClipboardData?.(selection) ?? {
+      "text/plain": this.text.slice(selection.start, selection.end),
+    };
+    for (const [type, value] of Object.entries(data)) {
+      event.clipboardData.setData(type, value);
+    }
     return selection;
   }
 

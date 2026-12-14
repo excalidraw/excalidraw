@@ -133,7 +133,8 @@ describe("rich surface paste, copy and cut", () => {
 
       const event = await paste(surface, {
         [MIME_TYPES.text]: "x\r\ny\tz",
-        [MIME_TYPES.html]: "<b>bold</b>",
+        // (HTML without styles: the plain text is pasted, as before Tier 6)
+        [MIME_TYPES.html]: "<p>x y z</p>",
       });
       expect(event.defaultPrevented).toBe(true);
       // (a tab is 8 spaces, as in the textarea)

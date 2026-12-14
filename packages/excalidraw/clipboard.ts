@@ -2,6 +2,7 @@ import {
   ALLOWED_PASTE_MIME_TYPES,
   EXPORT_DATA_TYPES,
   MIME_TYPES,
+  STRING_MIME_TYPES,
   arrayToMap,
   isMemberOf,
   isPromiseLike,
@@ -19,7 +20,7 @@ import { getContainingFrame } from "@excalidraw/element";
 
 import type { ValueOf } from "@excalidraw/common/utility-types";
 
-import type { IMAGE_MIME_TYPES, STRING_MIME_TYPES } from "@excalidraw/common";
+import type { IMAGE_MIME_TYPES } from "@excalidraw/common";
 import type {
   ExcalidrawElement,
   ExcalidrawFrameLikeElement,
@@ -27,6 +28,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { ExcalidrawError } from "./errors";
+import { getRichTextFromClipboard } from "./richTextClipboard";
 import {
   createFile,
   getFileHandle,
@@ -34,6 +36,7 @@ import {
   normalizeFile,
 } from "./data/blob";
 
+import type { RichClipboardText } from "./richTextClipboard";
 import type { BinaryFiles } from "./types";
 
 type ElementsClipboard = {
@@ -48,6 +51,11 @@ export interface ClipboardData {
   elements?: readonly ExcalidrawElement[];
   files?: BinaryFiles;
   text?: string;
+  /**
+   * The pasted text with its styles, when the paste carries rich text
+   * (Tier 6): our own MIME type, else HTML. Not on a plain paste.
+   */
+  richText?: RichClipboardText;
   mixedContent?: PastedMixedContent;
   errorMessage?: string;
   programmaticAPI?: boolean;
@@ -551,7 +559,17 @@ export const parseClipboard = async (
     }
   } catch {}
 
-  return { text: parsedEventData.value };
+  // rich text (Tier 6): pasted as a text element with its styles
+  const richText = isPlainPaste
+    ? null
+    : getRichTextFromClipboard((type) =>
+        isMemberOf(Object.values(STRING_MIME_TYPES), type)
+          ? dataList.getData(type)
+          : null,
+      );
+  return richText
+    ? { text: parsedEventData.value || richText.text, richText }
+    : { text: parsedEventData.value };
 };
 
 export const copyBlobToClipboardAsPng = async (blob: Blob | Promise<Blob>) => {

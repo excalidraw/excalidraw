@@ -288,6 +288,64 @@ describe("RichTextSession", () => {
     expect(session.styled).toBe(false);
     expect(commits).toEqual([]);
   });
+
+  describe("pasteText (Tier 6)", () => {
+    it("pastes styled text with its own styles, making unstyled text styled", () => {
+      const { session, commits } = createSession("ab");
+      session.pasteText({ start: 1, end: 1 }, "xy", [
+        { start: 0, end: 1, bold: true },
+      ]);
+      expect(session.text).toBe("axyb");
+      expect(session.textStyles).toEqual([{ start: 1, end: 2, bold: true }]);
+      expect(session.selection).toMatchObject({ start: 3, end: 3 });
+      expect(session.styled).toBe(true);
+      expect(commits).toEqual([["axyb", [{ start: 1, end: 2, bold: true }]]]);
+    });
+
+    it("pastes unstyled text as typing does", () => {
+      const { session, commits } = createSession("ab", [
+        { start: 0, end: 2, italic: true },
+      ]);
+      session.pasteText({ start: 1, end: 1 }, "x\ty", null);
+      expect(session.text).toBe("ax        yb");
+      expect(session.textStyles).toEqual([{ start: 0, end: 12, italic: true }]);
+      expect(commits).toHaveLength(1);
+    });
+
+    it("normalizes what's pasted and what it composes with (NFC, I4)", () => {
+      const { session } = createSession("e", [
+        { start: 0, end: 1, underline: true },
+      ]);
+      // (a combining acute, pasted after its letter)
+      session.pasteText({ start: 1, end: 1 }, "\u0301x", [
+        { start: 1, end: 2, bold: true },
+      ]);
+      expect(session.text).toBe("\u00e9x");
+      expect(session.textStyles).toEqual([
+        { start: 0, end: 1, underline: true },
+        { start: 1, end: 2, bold: true },
+      ]);
+      expect(session.selection).toMatchObject({ start: 2, end: 2 });
+    });
+
+    it("writes the result back into the editor, undoably", () => {
+      const writes: unknown[] = [];
+      const session = new RichTextSession({
+        elementId: "id",
+        text: "ab",
+        textStyles: null,
+        commit: () => {},
+        publish: () => {},
+        writeBack: (...args) => writes.push(args),
+      });
+      session.pasteText({ start: 0, end: 2 }, "c", [
+        { start: 0, end: 1, bold: true },
+      ]);
+      expect(writes).toEqual([
+        ["c", { start: 1, end: 1, direction: "none" }, { undoable: true }],
+      ]);
+    });
+  });
 });
 
 // -----------------------------------------------------------------------------

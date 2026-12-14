@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import {
   DEFAULT_VERTICAL_ALIGN,
   getFontString,
+  arrayToMap,
   getLineHeight,
   isWritableElement,
   normalizeEOL,
@@ -18,6 +19,8 @@ import {
   getEmbedLink,
   getLineHeightInPx,
   getTextAnchorRatios,
+  getContainerElement,
+  hasTextStyles,
   isTextElement,
   makeNextSelectedElementIds,
   maybeParseEmbedSrc,
@@ -25,9 +28,11 @@ import {
   measureTextElement,
   newElementWith,
   newTextElement,
+  normalizeStyledText,
   normalizeText,
+  refreshTextDimensions,
   sliceTextStyles,
-  wrapText,
+  wrapTextElement,
 } from "@excalidraw/element";
 
 import type { ExcalidrawElementSkeleton } from "@excalidraw/element";
@@ -36,6 +41,7 @@ import type {
   ExcalidrawEmbeddableElement,
   ExcalidrawTextElement,
   NonDeleted,
+  TextStyles,
 } from "@excalidraw/element/types";
 
 import { actionCopy, actionCut } from "../actions";
@@ -196,9 +202,9 @@ export class AppClipboard {
             )
           : data.elements
       ) as readonly ExcalidrawElement[];
-      // TODO: remove formatting from elements if isPlainPaste
       this.app.addElementsFromPasteOrLibrary({
-        elements,
+        // a plain paste (Cmd/Ctrl+Shift+V) strips texts' styles (Tier 6)
+        elements: isPlainPaste ? this.stripTextStyles(elements) : elements,
         files: data.files || null,
         position:
           this.app.editorInterface.formFactor === "desktop"
@@ -301,7 +307,50 @@ export class AppClipboard {
     }
 
     // ------------------- Text -------------------
+    // (rich text, Tier 6: with its styles, and as it reads there)
+    if (!isPlainPaste && data.richText) {
+      this.addTextFromPaste(
+        data.richText.text,
+        isPlainPaste,
+        data.richText.textStyles,
+      );
+      return;
+    }
     this.addTextFromPaste(data.text, isPlainPaste);
+  }
+
+  /**
+   * Texts without their range styles (a plain paste), laid out again as
+   * they are plain. Unstyled elements are returned as they are.
+   */
+  private stripTextStyles(elements: readonly ExcalidrawElement[]) {
+    if (
+      !elements.some(
+        (element) =>
+          isTextElement(element) && hasTextStyles(element.textStyles),
+      )
+    ) {
+      return elements;
+    }
+    const elementsMap = arrayToMap(elements);
+    return elements.map((element) => {
+      if (!isTextElement(element) || !hasTextStyles(element.textStyles)) {
+        return element;
+      }
+      const { textStyles, ...plain } = element;
+      return {
+        ...plain,
+        ...refreshTextDimensions(
+          plain as ExcalidrawTextElement,
+          getContainerElement(element, elementsMap),
+          elementsMap,
+          element.originalText,
+          undefined,
+          this.app.renderEnvironment,
+          null,
+        ),
+      } as ExcalidrawTextElement;
+    });
   }
 
   /**
@@ -444,7 +493,12 @@ export class AppClipboard {
     }
   }
 
-  private addTextFromPaste(text: string, isPlainPaste = false) {
+  private addTextFromPaste(
+    text: string,
+    isPlainPaste = false,
+    /** the text's styles, a rich paste's (Tier 6) */
+    pastedTextStyles?: TextStyles | null,
+  ) {
     const { x, y } = viewportCoordsToSceneCoords(
       {
         clientX: this.app.viewport.lastPosition.x,
@@ -471,13 +525,16 @@ export class AppClipboard {
       verticalAlign: DEFAULT_VERTICAL_ALIGN,
       locked: false,
     };
-    const fontString = getFontString({
+    const lineHeight = getLineHeight(textElementProps.fontFamily);
+    const layoutBase = {
       fontSize: textElementProps.fontSize,
       fontFamily: textElementProps.fontFamily,
-    });
-    const lineHeight = getLineHeight(textElementProps.fontFamily);
+      lineHeight,
+    };
 
-    const originalText = normalizeText(text).trim();
+    const { text: originalText, textStyles } = hasTextStyles(pastedTextStyles)
+      ? trimStyledText(normalizeStyledText(text, pastedTextStyles))
+      : { text: normalizeText(text).trim(), textStyles: undefined };
     // a phone shows no toast, to have a text the other way from
     const isPhone = this.app.editorInterface.formFactor === "phone";
     // as last chosen from the toast after a paste (kept by the host, with
@@ -492,25 +549,29 @@ export class AppClipboard {
       if (!originalText.length) {
         return [];
       }
+      // (unstyled: exactly `measureText` and `wrapText` in the text's font)
       const wraps =
-        measureText(
+        measureTextElement(
+          layoutBase,
           originalText,
-          fontString,
-          lineHeight,
+          originalText,
+          textStyles,
           this.app.renderEnvironment,
         ).width > maxTextWidth;
       const wrappedText = wraps
-        ? wrapText(
+        ? wrapTextElement(
+            layoutBase,
             originalText,
-            fontString,
+            textStyles,
             maxTextWidth,
             this.app.renderEnvironment,
           )
         : originalText;
-      const metrics = measureText(
+      const metrics = measureTextElement(
+        layoutBase,
         wrappedText,
-        fontString,
-        lineHeight,
+        originalText,
+        textStyles,
         this.app.renderEnvironment,
       );
       const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords({ x, y });
@@ -526,6 +587,7 @@ export class AppClipboard {
         lineHeight,
         autoResize: !wraps,
         frameId: topLayerFrame ? topLayerFrame.id : null,
+        textStyles,
         renderEnvironment: this.app.renderEnvironment,
       });
       singleTextElement = textElement;
@@ -847,6 +909,22 @@ export class AppClipboard {
     });
   }
 }
+
+/** a styled text without the whitespace around it, its styles with it */
+const trimStyledText = ({
+  text,
+  textStyles,
+}: {
+  text: string;
+  textStyles: TextStyles | null;
+}) => {
+  const trimmed = text.trim();
+  const start = text.length - text.trimStart().length;
+  return {
+    text: trimmed,
+    textStyles: sliceTextStyles(textStyles, start, start + trimmed.length),
+  };
+};
 
 /**
  * A text's lines (blank ones dropped), each as it's wrapped in the text:

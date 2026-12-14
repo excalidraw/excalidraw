@@ -47,6 +47,7 @@ import { getLineHeightInPx } from "@excalidraw/element";
 import { getLineWidth } from "@excalidraw/element";
 import {
   computeTextElementLayout,
+  concatTextStyles,
   getCaretRect,
   getChecklistBoxAtPoint,
   getTextLinkAtPoint,
@@ -69,6 +70,7 @@ import {
 
 import type { CaretAffinity, EditorSelection } from "@excalidraw/element";
 import type {
+  ExcalidrawElement,
   ExcalidrawLinearElement,
   ExcalidrawTextElementWithContainer,
   ExcalidrawTextElement,
@@ -85,6 +87,10 @@ import {
   parseDataTransferEvent,
   parseDataTransferEventMimeTypes,
 } from "../clipboard";
+import {
+  getRichTextClipboardData,
+  getRichTextFromClipboard,
+} from "../richTextClipboard";
 import {
   actionTextAutoResize,
   isTextAutoResizeShortcut,
@@ -119,6 +125,7 @@ import { getTextEditorSurfaceOf } from "./surfaces/types";
 import { resolveTextEditorMode } from "./textEditorMode";
 
 import type { ParsedDataTranferList } from "../clipboard";
+import type { RichClipboardText } from "../richTextClipboard";
 import type { EditorChangeKind } from "./editorUndo";
 
 import type App from "../components/App";
@@ -1133,10 +1140,59 @@ export const textWysiwyg = ({
     })();
 
   /**
+   * Cmd/Ctrl+Shift+V: the paste that follows is plain text, its styles
+   * stripped (Tier 6). Set on the shortcut's keydown, for the paste event
+   * right after it.
+   */
+  let isPlainPaste = false;
+  let plainPasteTimer = 0;
+  const armPlainPaste = (event: KeyboardEvent) => {
+    if (!event[KEYS.CTRL_OR_CMD] || event.key.toLowerCase() !== KEYS.V) {
+      return;
+    }
+    isPlainPaste = event.shiftKey;
+    ownerWindow.clearTimeout(plainPasteTimer);
+    plainPasteTimer = ownerWindow.setTimeout(() => {
+      isPlainPaste = false;
+    }, 100);
+  };
+  /** whether this paste is a plain one (and the next isn't, unless set) */
+  const takePlainPaste = () => {
+    const plain = isPlainPaste;
+    isPlainPaste = false;
+    ownerWindow.clearTimeout(plainPasteTimer);
+    return plain;
+  };
+
+  /**
+   * The texts of pasted Excalidraw elements as they were typed (the editor
+   * wraps them itself), a blank line apart, with their styles.
+   */
+  const getPastedElementsText = (
+    elements: readonly ExcalidrawElement[],
+  ): RichClipboardText => {
+    let text = "";
+    let textStyles: TextStyles | null = null;
+    for (const [index, element] of elements.filter(isTextElement).entries()) {
+      if (index > 0) {
+        text += "\n\n";
+      }
+      textStyles = concatTextStyles(
+        textStyles,
+        text.length,
+        element.textStyles,
+      );
+      text += element.originalText ?? element.text;
+    }
+    return { text, textStyles };
+  };
+
+  /**
    * A paste into the rich surface (§12.5): never the browser's, which
    * would put its HTML into the DOM. Excalidraw elements are pasted as their
-   * texts as typed (as in the textarea), anything else as its plain text,
-   * as one edit with the style typing there gets.
+   * texts as typed (as in the textarea), rich text (our own, else HTML) with
+   * its styles, anything else as its plain text, with the style typing
+   * there gets; each as one edit. A plain paste strips the styles.
    */
   const pasteIntoRichSurface = async (event: ClipboardEvent) => {
     // (in the same tick: FF requires that)
@@ -1160,8 +1216,16 @@ export const textWysiwyg = ({
     richSurface.flushInput();
     const selection = richSurface.getSelection();
     const mimeTypes = parseDataTransferEventMimeTypes(event);
+    const plain = takePlainPaste();
     // (read before awaiting: some browsers clear the data after the event)
     let text = event.clipboardData?.getData(MIME_TYPES.text) ?? "";
+    let textStyles: TextStyles | null = null;
+    const rich = plain
+      ? null
+      : getRichTextFromClipboard((type) => event.clipboardData?.getData(type));
+    if (rich) {
+      ({ text, textStyles } = rich);
+    }
     if (
       mimeTypes.has(MIME_TYPES.excalidrawClipboard) ||
       mimeTypes.has(MIME_TYPES.excalidraw)
@@ -1171,32 +1235,75 @@ export const textWysiwyg = ({
           await parseDataTransferEvent(event),
         );
         if (parsed.elements) {
-          // the texts as they were typed: the editor wraps them itself (and
-          // elements without texts paste nothing)
-          text = parsed.elements
-            .filter(isTextElement)
-            .map((element) => element.originalText ?? element.text)
-            .join("\n\n");
+          // (elements without texts paste nothing)
+          ({ text, textStyles } = getPastedElementsText(parsed.elements));
         }
       } catch {
         console.warn("failed to parse excalidraw clipboard data");
       }
     }
-    const insert = normalizeText(text);
-    if (!insert || isDestroyed) {
+    if (!normalizeText(text) || isDestroyed) {
       return;
     }
     followsScene = false;
-    session.applyInputEdit(
-      { start: selection.start, end: selection.end, insert },
-      undefined,
-      { kind: "paste", selectionBefore: selection },
-    );
-    richSurface.setValue(session.text, session.selection);
+    // (the session gives the surface the result)
+    session.pasteText(selection, text, plain ? null : textStyles, {
+      kind: "paste",
+      selectionBefore: selection,
+    });
     queueMicrotask(followCaretFromUnderPanels);
   };
 
+  /**
+   * Rich text pasted into the textarea, which takes plain text only: the
+   * session inserts it with its styles, and writes it back.
+   */
+  const pasteStyledIntoTextarea = (text: string, textStyles: TextStyles) => {
+    syncSessionFromEditor();
+    const { start, end } = surface.getSelection();
+    followsScene = false;
+    session.pasteText({ start, end }, text, textStyles);
+    queueMicrotask(followCaretFromUnderPanels);
+  };
+
+  /**
+   * A copy or cut in the textarea: of styled text, it writes the styles too
+   * (our own MIME type and HTML, Tier 6), and a cut then deletes it through
+   * the session. Unstyled text is left to the textarea, as before.
+   */
+  const copyFromTextarea = (event: ClipboardEvent, cut: boolean) => {
+    if (surface.kind !== "textarea" || !event.clipboardData || isDestroyed) {
+      return;
+    }
+    syncSessionFromEditor();
+    const start = Math.min(session.selection.start, session.selection.end);
+    const end = Math.max(session.selection.start, session.selection.end);
+    if (start === end) {
+      return;
+    }
+    const data = getRichTextClipboardData(
+      session.text,
+      session.textStyles,
+      start,
+      end,
+    );
+    if (!(MIME_TYPES.excalidrawRichText in data)) {
+      return;
+    }
+    event.preventDefault();
+    for (const [type, value] of Object.entries(data)) {
+      event.clipboardData.setData(type, value);
+    }
+    if (cut) {
+      followsScene = false;
+      session.pasteText({ start, end }, "", null, { kind: "cut" });
+      queueMicrotask(followCaretFromUnderPanels);
+    }
+  };
+
   if (onChange) {
+    editable.oncopy = (event) => copyFromTextarea(event, false);
+    editable.oncut = (event) => copyFromTextarea(event, true);
     editable.onpaste = async (event) => {
       if (surface.kind === "rich") {
         return pasteIntoRichSurface(event);
@@ -1204,6 +1311,22 @@ export const textWysiwyg = ({
       // we need to synchronously get the MIME types so we can preventDefault()
       // in the same tick (FF requires that)
       const mimeTypes = parseDataTransferEventMimeTypes(event);
+      const plain = takePlainPaste();
+      // rich text, our own or HTML (Tier 6): the textarea would paste its
+      // plain text, so the session inserts it, with its styles
+      const rich =
+        plain ||
+        mimeTypes.has(MIME_TYPES.excalidrawClipboard) ||
+        mimeTypes.has(MIME_TYPES.excalidraw)
+          ? null
+          : getRichTextFromClipboard((type) =>
+              event.clipboardData?.getData(type),
+            );
+      if (rich?.textStyles) {
+        event.preventDefault();
+        pasteStyledIntoTextarea(rich.text, rich.textStyles);
+        return;
+      }
 
       let dataList: ParsedDataTranferList | null = null;
 
@@ -1227,11 +1350,10 @@ export const textWysiwyg = ({
 
           if (parsed.elements) {
             // the texts as they were typed: the editor wraps them itself
-            const text = parsed.elements
-              .filter(isTextElement)
-              .map((element) => element.originalText ?? element.text)
-              .join("\n\n");
-            if (text) {
+            const { text, textStyles } = getPastedElementsText(parsed.elements);
+            if (text && textStyles && !plain) {
+              pasteStyledIntoTextarea(text, textStyles);
+            } else if (text) {
               const { start, end } = surface.getSelection();
               const value = surface.getValue();
               const newPos = start + text.length;
@@ -1367,6 +1489,16 @@ export const textWysiwyg = ({
           );
         },
         onHistory: (redo) => applyEditorHistory(redo),
+        // a copy writes the text's styles too (Tier 6)
+        getClipboardData: ({ start, end }) =>
+          session.text === surface.getValue()
+            ? getRichTextClipboardData(
+                session.text,
+                session.textStyles,
+                Math.min(start, end),
+                Math.max(start, end),
+              )
+            : null,
         // what the handler that threw left: the model is what counts
         onFailure: () => {
           if (!isDestroyed) {
@@ -1423,6 +1555,7 @@ export const textWysiwyg = ({
   };
 
   editable.onkeydown = (event) => {
+    armPlainPaste(event);
     const textStyleAction = getTextStyleShortcutAction(event, app);
     const historyKey = undoStack && getHistoryKey(event);
     if (historyKey) {
@@ -1835,6 +1968,9 @@ export const textWysiwyg = ({
     editable.onblur = null;
     editable.oninput = null;
     editable.onkeydown = null;
+    editable.oncopy = null;
+    editable.oncut = null;
+    ownerWindow.clearTimeout(plainPasteTimer);
     editable.removeEventListener("compositionend", onCompositionEnd);
     for (const type of SELECTION_EVENTS) {
       editable.removeEventListener(type, scheduleSelectionSync);

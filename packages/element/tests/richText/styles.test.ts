@@ -1,5 +1,6 @@
 import { getGraphemeBoundaries } from "../../src/richText/graphemes";
 import {
+  applyStyledTextEdit,
   applyTextEdit,
   concatTextStyles,
   getFontScaleExtent,
@@ -811,5 +812,74 @@ describe("getLinkRangeAt", () => {
         "ab",
       ),
     ).toEqual([{ start: 1, end: 2, link }]);
+  });
+});
+
+describe("applyStyledTextEdit", () => {
+  const apply = (
+    s: TextStyles | null,
+    text: string,
+    edit: { start: number; end: number; insert: string },
+    insertStyles: TextStyles | null,
+  ) =>
+    applyStyledTextEdit(
+      s,
+      text,
+      applyEditToText(text, edit),
+      edit,
+      insertStyles,
+    );
+
+  it("gives the inserted text its own styles, and nothing it'd inherit", () => {
+    expect(
+      apply(
+        [{ start: 0, end: 4, bold: true }],
+        "abcd",
+        { start: 2, end: 2, insert: "xyz" },
+        [{ start: 1, end: 2, italic: true }],
+      ),
+    ).toEqual([
+      { start: 0, end: 2, bold: true },
+      { start: 3, end: 4, italic: true },
+      { start: 5, end: 7, bold: true },
+    ]);
+  });
+
+  it("replaces a span, shifting and clipping the ranges around it", () => {
+    expect(
+      apply(
+        [
+          { start: 0, end: 3, underline: true },
+          { start: 4, end: 6, color: "red" },
+        ],
+        "abcdef",
+        { start: 1, end: 5, insert: "X" },
+        [{ start: 0, end: 1, underline: true }],
+      ),
+    ).toEqual([
+      { start: 0, end: 2, underline: true },
+      { start: 2, end: 3, color: "red" },
+    ]);
+  });
+
+  it("clips and sanitizes the inserted styles", () => {
+    expect(
+      apply(null, "ab", { start: 1, end: 1, insert: "xy" }, [
+        { start: -5, end: 1, fontScale: 99 },
+        // eslint-disable-next-line no-script-url
+        { start: 1, end: 50, link: "javascript:alert(1)", bold: true },
+      ] as unknown as TextStyles),
+    ).toEqual([
+      { start: 1, end: 2, fontScale: 4 },
+      { start: 2, end: 3, bold: true },
+    ]);
+  });
+
+  it("is applyTextEdit with no style when the inserted text has none", () => {
+    const s: TextStyles = [{ start: 0, end: 2, italic: true }];
+    const edit = { start: 1, end: 1, insert: "z" };
+    expect(apply(s, "ab", edit, null)).toEqual(
+      applyTextEdit(s, "ab", "azb", edit, {}),
+    );
   });
 });

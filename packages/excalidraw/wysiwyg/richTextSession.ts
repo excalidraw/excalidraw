@@ -2,6 +2,7 @@ import { hasRTLChars } from "@excalidraw/common";
 
 import {
   applyEditToText,
+  applyStyledTextEdit,
   applyTextEdit,
   applyTextStylePatch,
   diffText,
@@ -19,6 +20,7 @@ import {
   isNFC,
   mapOffsetThroughEdit,
   normalizeStyledText,
+  normalizeStyledTextToNFC,
   normalizeText,
   setRangeStyle,
 } from "@excalidraw/element";
@@ -292,6 +294,81 @@ export class RichTextSession {
     this.lastEditCaret = caret;
     this.commit();
     this.recordChange(kind, before, insert);
+    this.publish();
+  }
+
+  /**
+   * A paste or a cut (Tier 6): `text` replaces `[start, end)`. With
+   * `textStyles` (ranges over `text`), the pasted text keeps exactly those
+   * styles, as its source had it (D27); without, it gets the style typing
+   * there gets, as a plain paste always has. The text and its styles are
+   * normalized (line breaks, tabs, NFC once styled). Commits as one undo
+   * step of `kind`, puts the caret after it, and writes the result back
+   * into the editor (undoably: the textarea's own undo takes it back).
+   */
+  pasteText(
+    { start, end }: { start: number; end: number },
+    text: string,
+    textStyles: TextStyles | null | undefined,
+    {
+      kind = "paste",
+      selectionBefore,
+    }: { kind?: EditorChangeKind; selectionBefore?: EditorSelection } = {},
+  ) {
+    if (!hasTextStyles(textStyles)) {
+      this.applyInputEdit({ start, end, insert: text }, undefined, {
+        kind,
+        selectionBefore,
+      });
+      this.opts.writeBack?.(this.text, this.selection, { undoable: true });
+      return;
+    }
+    const before = this.snapshot(selectionBefore);
+    const pasted = normalizeStyledText(text, textStyles);
+    if (!this.styled) {
+      // (normalizing may move the offsets: paste where it was asked to)
+      const prevText = this.text;
+      if (this.becomeStyled()) {
+        const edit = diffText(prevText, this.text);
+        if (edit) {
+          start = mapOffsetThroughEdit(start, edit, "before");
+          end = mapOffsetThroughEdit(end, edit, "after");
+        }
+      }
+    }
+    const length = this.text.length;
+    const from = Math.max(0, Math.min(start, end, length));
+    const to = Math.max(from, Math.min(Math.max(start, end), length));
+    const edit: TextEdit = { start: from, end: to, insert: pasted.text };
+    if (from === to && !edit.insert) {
+      return;
+    }
+    let next = applyEditToText(this.text, edit);
+    let nextStyles = applyStyledTextEdit(
+      this.textStyles,
+      this.text,
+      next,
+      edit,
+      pasted.textStyles,
+    );
+    let caret = from + edit.insert.length;
+    if (!isNFC(next)) {
+      // (the paste can compose with what's around it: a combining mark
+      // pasted after its letter)
+      caret = next.slice(0, caret).normalize("NFC").length;
+      ({ text: next, textStyles: nextStyles } = normalizeStyledTextToNFC(
+        next,
+        nextStyles,
+      ));
+    }
+    this.text = next;
+    this.textStyles = nextStyles;
+    this.typingStyle = null;
+    this.selection = { start: caret, end: caret, direction: "none" };
+    this.lastEditCaret = caret;
+    this.opts.writeBack?.(this.text, this.selection, { undoable: true });
+    this.commit();
+    this.recordChange(kind, before, edit.insert);
     this.publish();
   }
 

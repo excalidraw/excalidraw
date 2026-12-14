@@ -596,6 +596,44 @@ export const applyTextEdit = (
   edit: TextEdit,
   insertStyle: TextRunStyle,
 ): TextStyles | null => {
+  const pieces = getPiecesAroundEdit(s, edit);
+  const { start, insert } = edit;
+  if (insert.length && !isEmptyStyle(insertStyle)) {
+    pieces.push({ ...insertStyle, start, end: start + insert.length });
+  }
+
+  return normalizeTextStyles(pieces, nextText, s);
+};
+
+/**
+ * Like `applyTextEdit`, but the inserted text comes with styles of its own
+ * (`insertStyles`, over `edit.insert`): a rich paste (Tier 6). What it
+ * inserts has those styles and nothing else, as the source had it.
+ */
+export const applyStyledTextEdit = (
+  s: TextStyles | null | undefined,
+  prevText: string,
+  nextText: string,
+  edit: TextEdit,
+  insertStyles: TextStyles | null | undefined,
+): TextStyles | null => {
+  const pieces = getPiecesAroundEdit(s, edit);
+  const { start, insert } = edit;
+  for (const range of insertStyles ?? []) {
+    const from = Math.max(0, range.start);
+    const to = Math.min(insert.length, range.end);
+    if (from < to) {
+      pieces.push({ ...range, start: start + from, end: start + to });
+    }
+  }
+  return normalizeTextStyles(pieces, nextText, s);
+};
+
+/** the ranges an edit leaves of `s`: kept, shifted after it, clipped */
+const getPiecesAroundEdit = (
+  s: TextStyles | null | undefined,
+  edit: TextEdit,
+): object[] => {
   const { start, end, insert } = edit;
   const delta = insert.length - (end - start);
   const pieces: object[] = [];
@@ -618,12 +656,7 @@ export const applyTextEdit = (
       }
     }
   }
-
-  if (insert.length && !isEmptyStyle(insertStyle)) {
-    pieces.push({ ...insertStyle, start, end: start + insert.length });
-  }
-
-  return normalizeTextStyles(pieces, nextText, s);
+  return pieces;
 };
 
 /**
