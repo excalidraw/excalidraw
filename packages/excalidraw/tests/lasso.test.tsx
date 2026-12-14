@@ -87,6 +87,27 @@ const updatePath = (startPoint: GlobalPoint, points: LocalPoint[]) => {
   });
 };
 
+it("closes the dashed lasso from the pointer back to the press without stroke caps", async () => {
+  const { lassoTrail, ownerDocument, ownerWindow } = h.app;
+  const path = async () => {
+    await new Promise((resolve) => ownerWindow.requestAnimationFrame(resolve));
+    return ownerDocument.querySelector(".SVGLayer path")?.getAttribute("d");
+  };
+
+  act(() => {
+    lassoTrail.startPath(10, 20);
+    lassoTrail.addPointToPath(110, 20);
+  });
+  expect(await path()).toMatch(/^M10\.00,20\.00 .*110\.00,20\.00 Z$/);
+
+  act(() => {
+    lassoTrail.addPointToPath(110, 70);
+    lassoTrail.addPointToPath(60, 120);
+  });
+  expect(await path()).toMatch(/^M10\.00,20\.00 .*60\.00,120\.00 Z$/);
+  lassoTrail.endPath();
+});
+
 describe("Basic lasso selection tests", () => {
   beforeEach(() => {
     const elements: ExcalidrawElement[] = [

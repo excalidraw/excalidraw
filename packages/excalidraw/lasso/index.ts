@@ -10,20 +10,13 @@ import { isFrameLikeElement, isLinearElement } from "@excalidraw/element";
 
 import { getFrameChildren } from "@excalidraw/element";
 
-import {
-  arrayToMap,
-  easeOut,
-  isShallowEqual,
-  setColorAlpha,
-} from "@excalidraw/common";
+import { arrayToMap, isShallowEqual, setColorAlpha } from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
   ExcalidrawLinearElement,
   NonDeleted,
 } from "@excalidraw/element/types";
-
-import type { LaserPointerOptions } from "@excalidraw/laser-pointer";
 
 import { selectGroupsForSelectedElements } from "../components/App.selection";
 
@@ -38,21 +31,9 @@ import type { RemotePointerPlaybackPoint } from "../remoteCursors";
 import type { SocketId } from "../types";
 
 /** how a lasso is drawn, one's own and a collaborator's */
-const LASSO_TRAIL_OPTIONS: Partial<LaserPointerOptions> & {
-  animateTrail: boolean;
-} = {
+const LASSO_TRAIL_OPTIONS = {
   animateTrail: true,
   streamline: 0.4,
-  sizeMapping: (c) => {
-    const DECAY_TIME = Infinity;
-    const DECAY_LENGTH = 5000;
-    const t = Math.max(0, 1 - (performance.now() - c.pressure) / DECAY_TIME);
-    const l =
-      (DECAY_LENGTH - Math.min(DECAY_LENGTH, c.totalLength - c.currentIndex)) /
-      DECAY_LENGTH;
-
-    return Math.min(easeOut(l), easeOut(t));
-  },
 };
 
 type CanvasTranslate = {

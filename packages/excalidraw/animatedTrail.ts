@@ -51,6 +51,7 @@ export class AnimatedTrail implements Trail {
       this.trailAnimation.setAttribute("attributeName", "stroke-dashoffset");
       this.trailElement.setAttribute("stroke-dasharray", "7 7");
       this.trailElement.setAttribute("stroke-dashoffset", "10");
+      this.trailElement.setAttribute("stroke-linejoin", "round");
       this.trailAnimation.setAttribute("from", "0");
       this.trailAnimation.setAttribute("to", `-14`);
       this.trailAnimation.setAttribute("dur", "0.3s");
@@ -206,20 +207,26 @@ export class AnimatedTrail implements Trail {
   }
 
   private drawTrail(trail: LaserPointer, state: AppState): string {
-    const _stroke = trail
-      .getStrokeOutline(trail.options.size / state.zoom.value)
-      .map(([x, y]) => {
-        const result = sceneCoordsToViewportCoords(
-          { sceneX: x, sceneY: y },
-          state,
-        );
+    // SVG strokes the lasso itself. Tracing a laser outline would also trace
+    // its round caps where the lasso closes.
+    const points = this.trailAnimation
+      ? trail.getStrokeCenterline()
+      : trail.getStrokeOutline(trail.options.size / state.zoom.value);
 
-        return [result.x, result.y];
-      });
+    if (this.trailAnimation && points.length > 1) {
+      // The SVG curve ends at the midpoint of the last two samples. Repeat
+      // the unsmoothed pointer position so the closing edge starts there.
+      const pointer = trail.originalPoints[trail.originalPoints.length - 1];
+      points.push(pointer, pointer);
+    }
 
-    const stroke = this.trailAnimation
-      ? _stroke.slice(0, _stroke.length / 2)
-      : _stroke;
+    const stroke = points.map(([x, y]) => {
+      const result = sceneCoordsToViewportCoords(
+        { sceneX: x, sceneY: y },
+        state,
+      );
+      return [result.x, result.y];
+    });
 
     return getSvgPathFromStroke(stroke, true);
   }
