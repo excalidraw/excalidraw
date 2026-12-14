@@ -7,16 +7,29 @@ import { getMaxFontScale } from "./styles";
 import type { RichTextLayout, RichTextLine, RichTextRun } from "./layout";
 import type { ExcalidrawTextElement, FontString, TextRunStyle } from "../types";
 
+/** an italic glyph's slant can reach this far past its advance, per size */
+const ITALIC_OVERHANG = 0.25;
+
 /**
  * The bitmap padding of a styled text (the plain one is `fontSize / 2`):
- * half the largest run size, plus room for the italic overhang. Read from
- * the styles rather than the layout, so it doesn't depend on the render
- * environment and is the same wherever the bitmap is made and blitted.
+ * half the largest run size (a scaled run's glyphs reach past the line box
+ * as far, for their size, as a plain text's do past its), plus the overhang
+ * of the largest italic run (a quarter of its size: a small italic word
+ * next to a large plain one only needs its own). Read from the styles
+ * rather than the layout, so it doesn't depend on the render environment
+ * and is the same wherever the bitmap is made and blitted.
  */
 export const getRichTextCanvasPadding = (element: ExcalidrawTextElement) => {
-  const maxFontSize = element.fontSize * getMaxFontScale(element.textStyles);
-  const hasItalic = !!element.textStyles?.some((range) => range.italic);
-  return maxFontSize / 2 + (hasItalic ? 0.25 * maxFontSize : 0);
+  let maxItalicScale = 0;
+  for (const range of element.textStyles ?? []) {
+    if (range.italic) {
+      maxItalicScale = Math.max(maxItalicScale, range.fontScale ?? 1);
+    }
+  }
+  return (
+    element.fontSize *
+    (getMaxFontScale(element.textStyles) / 2 + ITALIC_OVERHANG * maxItalicScale)
+  );
 };
 
 /** one `fillText` (canvas) or `<tspan>` (SVG): runs that share font and ink */

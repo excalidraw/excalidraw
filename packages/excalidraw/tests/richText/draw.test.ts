@@ -574,6 +574,80 @@ describe("canvas padding", () => {
       ),
     ).toBe(fontSize / 2 + fontSize / 4);
   });
+
+  it("is half the largest run's size, also when it's smaller than the base", () => {
+    expect(
+      getRichTextCanvasPadding(
+        createText("abc", [
+          { start: 0, end: 1, fontScale: 3 },
+          { start: 1, end: 2, fontScale: 1.5 },
+        ]),
+      ),
+    ).toBe((3 * fontSize) / 2);
+    // (the strut: a line is never smaller than the base size)
+    expect(
+      getRichTextCanvasPadding(
+        createText("abc", [{ start: 0, end: 3, fontScale: 0.5 }]),
+      ),
+    ).toBe(fontSize / 2);
+  });
+
+  it("adds the overhang of the largest italic run, at its own size", () => {
+    expect(
+      getRichTextCanvasPadding(
+        createText("abc", [
+          { start: 0, end: 1, fontScale: 2 },
+          { start: 1, end: 2, fontScale: 0.5, italic: true },
+        ]),
+      ),
+    ).toBe(fontSize + 0.25 * 0.5 * fontSize);
+    expect(
+      getRichTextCanvasPadding(
+        createText("abc", [
+          { start: 0, end: 1, fontScale: 2, italic: true },
+          { start: 1, end: 2, italic: true },
+        ]),
+      ),
+    ).toBe(fontSize + 0.25 * 2 * fontSize);
+  });
+
+  it("pads the cached bitmap of a text with a scaled run", () => {
+    const renderToCache = (element: ExcalidrawTextElement) => {
+      const { context } = createRecorder();
+      const elementsMap = arrayToMap([element]);
+      renderElement(
+        element as NonDeleted<ExcalidrawTextElement>,
+        elementsMap as unknown as RenderableElementsMap,
+        elementsMap as unknown as NonDeletedSceneElementsMap,
+        rough.canvas(context.canvas),
+        context,
+        {
+          imageCache: new Map(),
+          renderGrid: false,
+          isExporting: false,
+          scale: 1,
+          canvasBackgroundColor: "#fff",
+          embedsValidationStatus: new Map(),
+          elementsPendingErasure: new Set(),
+          pendingFlowchartNodes: null,
+          theme: THEME.LIGHT,
+        },
+        getDefaultAppState() as AppState as StaticCanvasAppState,
+      );
+      return elementWithCanvasCache.get(element)!.canvas;
+    };
+    const plain = createText("abc");
+    const scaled = createText("abc", [{ start: 0, end: 1, fontScale: 2 }]);
+    expect(renderToCache(plain).height).toBe(
+      Math.floor(plain.height + fontSize),
+    );
+    expect(renderToCache(scaled).height).toBe(
+      Math.floor(scaled.height + 2 * fontSize),
+    );
+    expect(renderToCache(scaled).width).toBe(
+      Math.floor(scaled.width + 2 * fontSize),
+    );
+  });
 });
 
 describe("bitmap cache", () => {
