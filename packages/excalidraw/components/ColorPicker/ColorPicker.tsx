@@ -388,6 +388,7 @@ const ColorPickerComponent = ({
   excludedColors,
   customizableTopPicks,
 }: ColorPickerProps) => {
+  const app = useApp();
   const openRef = useRef(appState.openPopup);
   useEffect(() => {
     openRef.current = appState.openPopup;
@@ -457,6 +458,13 @@ const ColorPickerComponent = ({
             activeColor={mixed ? null : color}
             onChange={(pickedColor) => {
               onChange(pickedColor);
+              // The top pick took the focus, and only a scene update would
+              // refocus the editor: a pick at a collapsed caret (a typing
+              // style) or one that changes nothing makes none, and the next
+              // keys would run canvas shortcuts. Give it back here.
+              if (appState.editingTextElement) {
+                restoreCaretPosition(null, app.ownerDocument);
+              }
               // if another color-picker popup is open, follow the user's
               // focus over to this picker (same as clicking its trigger)
               if (

@@ -1,6 +1,11 @@
 import React from "react";
 
-import { FONT_FAMILY, KEYS, getFontString } from "@excalidraw/common";
+import {
+  FONT_FAMILY,
+  KEYS,
+  deriveStylesPanelMode,
+  getFontString,
+} from "@excalidraw/common";
 import {
   charWidth,
   hasTextStyles,
@@ -26,7 +31,7 @@ import { exportScene } from "../../scene/export";
 import { API } from "../helpers/api";
 import { Keyboard } from "../helpers/ui";
 import { getTextEditor } from "../queries/dom";
-import { act, fireEvent, render } from "../test-utils";
+import { act, fireEvent, render, waitFor } from "../test-utils";
 
 const { h } = window;
 
@@ -320,6 +325,76 @@ describe("text highlight (§10)", () => {
       expect(
         getHighlightTrigger()!.style.getPropertyValue("--swatch-color"),
       ).toBe(YELLOW);
+    });
+
+    /** a click as a browser makes it: the top pick takes the focus */
+    const clickTopPick = async (
+      type: "textHighlight" | "elementStroke",
+      color: string,
+    ) => {
+      // (the editor listens for presses from the frame after it opens)
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+      const pick = document
+        .querySelector(`.color-picker__button[data-openpopup="${type}"]`)!
+        .closest(".color-picker-container")!
+        .querySelector<HTMLButtonElement>(
+          `[data-testid="color-top-pick-${color}"]`,
+        )!;
+      fireEvent.pointerDown(pick);
+      pick.focus();
+      fireEvent.pointerUp(pick);
+      fireEvent.click(pick);
+    };
+
+    it("gives the focus back to the editor after a top pick at a collapsed caret", async () => {
+      expect(deriveStylesPanelMode(h.app.editorInterface)).toBe("full");
+      const text = createText("abc");
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      editor.focus();
+      select(editor, 3);
+
+      // only sets the typing style: no scene update refocuses the editor
+      await clickTopPick("textHighlight", YELLOW);
+      expect(h.app.text.textEditorSession!.typingStyle).toEqual({
+        highlight: YELLOW,
+      });
+
+      await waitFor(() => expect(document.activeElement).toBe(editor));
+      expect(editor.selectionStart).toBe(3);
+      expect(editor.selectionEnd).toBe(3);
+      // keys go to the editor, not to the canvas's shortcuts
+      fireEvent.keyDown(document.activeElement!, { key: KEYS.R });
+      expect(h.state.activeTool.type).toBe("selection");
+
+      editor.value = "abcd";
+      editor.setSelectionRange(4, 4);
+      fireEvent.input(editor);
+      Keyboard.exitTextEditor(editor);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 3, end: 4, highlight: YELLOW },
+      ]);
+    });
+
+    it("gives the focus back to the editor after a top pick that changes nothing", async () => {
+      const text = createText("hello world", [
+        { start: 0, end: 5, highlight: YELLOW },
+      ]);
+      setScene([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      editor.focus();
+      select(editor, 0, 5);
+
+      await clickTopPick("textHighlight", YELLOW);
+      await waitFor(() => expect(document.activeElement).toBe(editor));
+      expect(editor.selectionStart).toBe(0);
+      expect(editor.selectionEnd).toBe(5);
+      Keyboard.exitTextEditor(editor);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 5, highlight: YELLOW },
+      ]);
     });
 
     it("shows the mixed state across a selection with two highlights", async () => {
