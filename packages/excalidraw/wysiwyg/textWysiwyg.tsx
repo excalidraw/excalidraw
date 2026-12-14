@@ -49,7 +49,6 @@ import {
   computeTextElementLayout,
   getCaretRect,
   getChecklistBoxAtPoint,
-  getInsertStyle,
   getOffsetAtPoint,
   getTextElementLayout,
   hasTextStyles,
@@ -1315,11 +1314,7 @@ export const textWysiwyg = ({
           const { start, end } = session.selection;
           compositionStyle =
             session.typingStyle ??
-            getInsertStyle(session.textStyles, session.text, {
-              start,
-              end,
-              insert: "",
-            });
+            session.getInheritedStyle({ start, end, insert: "" });
         },
         onCompositionEnd: () => {
           compositionStyle = null;

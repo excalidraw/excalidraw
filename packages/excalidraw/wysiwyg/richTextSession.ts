@@ -8,6 +8,7 @@ import {
   getInsertStyle,
   getChecklistTickEdits,
   getListEnterEdits,
+  getListItemInsertStyle,
   getListToggleEdits,
   getListToggleState,
   getToggleState,
@@ -200,6 +201,17 @@ export class RichTextSession {
   }
 
   /**
+   * The style text inserted at `edit` inherits: at the start of a list
+   * item's text that of the text, not of its marker, else as usual.
+   */
+  getInheritedStyle(edit: TextEdit): TextRunStyle {
+    return (
+      getListItemInsertStyle(this.text, this.textStyles, edit) ??
+      getInsertStyle(this.textStyles, this.text, edit)
+    );
+  }
+
+  /**
    * Takes `edit`, which turns the text into `next`, re-keying the styles:
    * what's inserted gets `insertStyle`, else the typing style (if it's for
    * here), else the style it inherits (no commit).
@@ -219,9 +231,7 @@ export class RichTextSession {
         this.text,
         next,
         edit,
-        insertStyle ??
-          this.typingStyle ??
-          getInsertStyle(this.textStyles, this.text, edit),
+        insertStyle ?? this.typingStyle ?? this.getInheritedStyle(edit),
       );
     }
     this.text = next;
@@ -326,9 +336,7 @@ export class RichTextSession {
         this.text,
         next,
         edit,
-        insertStyle ??
-          this.typingStyle ??
-          getInsertStyle(this.textStyles, this.text, edit),
+        insertStyle ?? this.typingStyle ?? this.getInheritedStyle(edit),
       );
     }
     this.text = next;
@@ -459,11 +467,7 @@ export class RichTextSession {
     if (start === end) {
       const base =
         this.typingStyle ??
-        getInsertStyle(this.textStyles, this.text, {
-          start,
-          end: start,
-          insert: "",
-        });
+        this.getInheritedStyle({ start, end: start, insert: "" });
       this.typingStyle = applyTextStylePatch(base, patch);
       this.lastEditCaret = start;
       if (!this.styled && !isEmptyStyle(this.typingStyle)) {
@@ -649,7 +653,16 @@ export class RichTextSession {
   private computeStyleState(): TextEditorStyleState {
     const start = Math.min(this.selection.start, this.selection.end);
     const end = Math.max(this.selection.start, this.selection.end);
-    const typingStyle = start === end ? this.typingStyle : null;
+    // (at a collapsed caret, what typing there gets)
+    const typingStyle =
+      start === end
+        ? this.typingStyle ??
+          getListItemInsertStyle(this.text, this.textStyles, {
+            start,
+            end,
+            insert: "",
+          })
+        : null;
     const toggle = (key: TextStyleToggleKey): StyleToggleState =>
       typingStyle
         ? typingStyle[key]

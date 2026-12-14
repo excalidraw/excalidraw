@@ -286,6 +286,47 @@ export const applyListEdits = (
 };
 
 /**
+ * What's inserted at the start of a list item's text gets, without a
+ * typing style: the style of the text's first character (but its link),
+ * not of the space before it, which is the marker's (and a toggle gives a
+ * marker no decorations). Enter's new item does the same.
+ *
+ * @returns null for any other edit (a selection replaced, anywhere else,
+ *          an empty item): it inherits as usual (`getInsertStyle`)
+ */
+export const getListItemInsertStyle = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  edit: TextEdit,
+): TextRunStyle | null => {
+  const { start, end } = edit;
+  if (start !== end || !hasTextStyles(textStyles)) {
+    return null;
+  }
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const lineEnd = text.indexOf("\n", start);
+  const quick = getLineListMarker(
+    text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd),
+  );
+  if (
+    !quick ||
+    start !== lineStart + quick.contentStart ||
+    start === (lineEnd === -1 ? text.length : lineEnd)
+  ) {
+    return null;
+  }
+  if (!isListOrdinalInRange(quick)) {
+    // (whether item 43 of a long list is one takes the lines before it)
+    const lines = getHardLines(text);
+    if (!getListMarkerOfLine(lines, getLineIndexAt(lines, start))) {
+      return null;
+    }
+  }
+  const { link, ...style } = getStyleAt(textStyles, start);
+  return style;
+};
+
+/**
  * Enter in a list item (§13): the line breaks and the new line gets the
  * next marker (`"\n" + "2. "`, with the item's indentation), the numbered
  * items after it are renumbered, and typing on goes on in the style of the

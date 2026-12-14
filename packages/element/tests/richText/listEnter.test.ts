@@ -3,7 +3,11 @@ import {
   isListOrdinalInRange,
   renumberListLineMarker,
 } from "../../src/listMarker";
-import { applyListEdits, getListEnterEdits } from "../../src/richText/lists";
+import {
+  applyListEdits,
+  getListEnterEdits,
+  getListItemInsertStyle,
+} from "../../src/richText/lists";
 import { getStyleAt } from "../../src/richText/styles";
 
 import type { TextStyles } from "../../src/types";
@@ -211,5 +215,46 @@ describe("Enter in a list item", () => {
     expect(result.text).toBe("1. a\n2. |\n3. b");
     expect(getStyleAt(result.textStyles, 9)).toEqual({ bold: true });
     expect(getStyleAt(result.textStyles, 10)).toEqual({});
+  });
+});
+
+describe("typing at the start of an item's text", () => {
+  // "• hello" with "hello" underlined and linked, the marker plain
+  const textStyles: TextStyles = [
+    { start: 2, end: 7, underline: true, link: "https://x.com" },
+  ];
+  const at = (text: string, start: number, end = start) =>
+    getListItemInsertStyle(text, textStyles, { start, end, insert: "x" });
+
+  it("gets the text's style, without its link", () => {
+    expect(at("• hello", 2)).toEqual({ underline: true });
+    // after an indentation and several spaces
+    expect(
+      getListItemInsertStyle(
+        "a\n  1.  hello",
+        [{ start: 8, end: 13, bold: true }],
+        {
+          start: 8,
+          end: 8,
+          insert: "x",
+        },
+      ),
+    ).toEqual({ bold: true });
+  });
+
+  it("leaves every other edit to inherit as usual", () => {
+    // in the text, in the marker, a selection, no list, an empty item
+    expect(at("• hello", 3)).toBe(null);
+    expect(at("• hello", 1)).toBe(null);
+    expect(at("• hello", 2, 3)).toBe(null);
+    expect(at("a hello", 2)).toBe(null);
+    expect(at("• \nhello", 2)).toBe(null);
+    expect(
+      getListItemInsertStyle("• hello", null, {
+        start: 2,
+        end: 2,
+        insert: "x",
+      }),
+    ).toBe(null);
   });
 });

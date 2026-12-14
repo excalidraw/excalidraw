@@ -227,6 +227,21 @@ describe.each(["textarea", "rich"] as const)(
       ]);
     });
 
+    it("types at the start of an item's text in the text's style, not the marker's", async () => {
+      // "• hello" with "hello" underlined: a toggle gives the marker no
+      // underline
+      const { id, surface } = await openEditor("• hello", {
+        textStyles: [{ start: 2, end: 7, underline: true }],
+      });
+      select(surface, 2);
+      expect(getSession().getStyleState().underline).toBe("on");
+      type(surface, "x");
+      expectText(surface, id, "• x|hello");
+      expect(getText(id).textStyles).toEqual([
+        { start: 2, end: 8, underline: true },
+      ]);
+    });
+
     it("keeps Tab and Shift+Tab indenting list lines", async () => {
       const { id, surface } = await openEditor("1. foo\n2. bar");
       select(surface, 13);
@@ -332,6 +347,26 @@ describe("Enter in a list item, rich editor undo", () => {
 
   afterEach(() => {
     setTextEditorMode("textarea");
+  });
+
+  it("composes at the start of an item's text in the text's style", async () => {
+    const { id, surface } = await openEditor("• hello", {
+      textStyles: [{ start: 2, end: 7, underline: true }],
+    });
+    select(surface, 2);
+    surface.el.dispatchEvent(new CompositionEvent("compositionstart"));
+    // the IME types into the item's text run
+    const run = surface.el.children[0].children[1].firstChild as Text;
+    expect(run.data).toBe("hello");
+    run.data = "漢hello";
+    document.getSelection()!.collapse(run, 1);
+    act(() => {
+      surface.el.dispatchEvent(new CompositionEvent("compositionend"));
+    });
+    expectText(surface, id, "• 漢|hello");
+    expect(getText(id).textStyles).toEqual([
+      { start: 2, end: 8, underline: true },
+    ]);
   });
 
   it("undoes the new item, with the items it renumbered, in one step", async () => {
