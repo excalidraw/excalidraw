@@ -155,6 +155,12 @@ body.excalidraw-cursor-resize * {
       white-space: pre;
       cursor: text;
 
+      // a press in the selection starts a new one, never a drag of the text
+      &,
+      * {
+        -webkit-user-drag: none;
+      }
+
       .rt-line {
         display: block;
         margin: 0;

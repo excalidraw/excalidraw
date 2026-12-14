@@ -278,3 +278,35 @@ export const offsetToDom = (
   const last = block.nodes[block.nodes.length - 1];
   return { node: last, offset: last.childNodes.length };
 };
+
+/**
+ * Which line a collapsed caret at the DOM point `(node, nodeOffset)` shows
+ * on, when its offset is a soft break's (the end of a line and the start of
+ * the next): `"upstream"` at the end of the first, as a click past a
+ * wrapped line's end puts it, else `"downstream"`.
+ */
+export const getDomPointAffinity = (
+  root: HTMLElement,
+  node: Node,
+  nodeOffset: number,
+): "upstream" | "downstream" => {
+  if (node === root || !root.contains(node)) {
+    return "downstream";
+  }
+  let top: Node = node;
+  while (top.parentNode && top.parentNode !== root) {
+    top = top.parentNode;
+  }
+  const { blocks } = readBlocks(root);
+  const index = blocks.findIndex((block) => block.nodes.includes(top));
+  const block = blocks[index];
+  const next = blocks[index + 1];
+  return block &&
+    next &&
+    !block.hard &&
+    isRenderedLine(next.nodes[0]) &&
+    next.start === block.end &&
+    domToOffset(root, node, nodeOffset) === block.end
+    ? "upstream"
+    : "downstream";
+};

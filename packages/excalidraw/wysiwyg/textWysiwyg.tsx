@@ -1067,8 +1067,19 @@ export const textWysiwyg = ({
     if (!(surface instanceof RichSurface) || isDestroyed) {
       return;
     }
-    surface.flushInput();
-    const selection = surface.getSelection();
+    try {
+      await pasteTextIntoRichSurface(surface, event);
+    } catch (error) {
+      surface.handleFailure(error);
+    }
+  };
+
+  const pasteTextIntoRichSurface = async (
+    richSurface: RichSurface,
+    event: ClipboardEvent,
+  ) => {
+    richSurface.flushInput();
+    const selection = richSurface.getSelection();
     const mimeTypes = parseDataTransferEventMimeTypes(event);
     // (read before awaiting: some browsers clear the data after the event)
     let text = event.clipboardData?.getData(MIME_TYPES.text) ?? "";
@@ -1102,7 +1113,7 @@ export const textWysiwyg = ({
       undefined,
       { kind: "paste", selectionBefore: selection },
     );
-    surface.setValue(session.text, session.selection);
+    richSurface.setValue(session.text, session.selection);
     queueMicrotask(followCaretFromUnderPanels);
   };
 
@@ -1257,6 +1268,12 @@ export const textWysiwyg = ({
           );
         },
         onHistory: (redo) => applyEditorHistory(redo),
+        // what the handler that threw left: the model is what counts
+        onFailure: () => {
+          if (!isDestroyed) {
+            surface.setValue(session.text, session.selection);
+          }
+        },
       });
     }
 
@@ -1310,7 +1327,12 @@ export const textWysiwyg = ({
       // the editor's own stack, never the browser's (nor the canvas')
       event.preventDefault();
       if (!event.isComposing) {
-        applyEditorHistory(historyKey === "redo");
+        try {
+          applyEditorHistory(historyKey === "redo");
+        } catch (error) {
+          // (a rich surface's: only it has the stack)
+          (surface as RichSurface).handleFailure(error);
+        }
       }
     } else if (textStyleAction) {
       // mandatory: browsers bind Ctrl+B/I/U, and a contentEditable bolds

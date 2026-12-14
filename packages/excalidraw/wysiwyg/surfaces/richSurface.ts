@@ -26,6 +26,7 @@ import {
   RICH_LINE_CLASS,
   RICH_SENTINEL_ATTR,
   domToOffset,
+  getDomPointAffinity,
   isRenderedLine,
   markRenderedLine,
   offsetToDom,
@@ -75,6 +76,11 @@ export type RichSurfaceHandlers = {
   onCompositionEnd?: () => void;
   /** the DOM was redrawn from the model, which it no longer showed */
   onRepair?: (repairs: number) => void;
+  /**
+   * A handler threw: the surface is given the model's value again (by the
+   * editor), and redrawn. The editors opened next get the textarea.
+   */
+  onFailure?: (error: unknown) => void;
   /** undo / redo (the editor's own stack) */
   onHistory?: (redo: boolean) => void;
   /** the browser's own formatting commands (the iOS menu's B / I / U) */
@@ -234,7 +240,11 @@ export class RichSurface implements TextEditorSurface {
   private reconciling = false;
   /** how many times this session's DOM had to be redrawn whole */
   repairs = 0;
+  /** how many times one of its handlers threw */
+  failures = 0;
   private destroyed = false;
+  /** the root's listeners, as added (see listen) */
+  private readonly listeners: [string, EventListener][] = [];
 
   constructor(ownerDocument: Document) {
     const el = ownerDocument.createElement("div");
@@ -250,16 +260,19 @@ export class RichSurface implements TextEditorSurface {
     el.style.whiteSpace = "pre";
     el.style.overflow = "visible";
     this.el = el;
-    el.addEventListener("beforeinput", this.onBeforeInput);
-    el.addEventListener("compositionstart", this.onCompositionStart);
-    el.addEventListener("compositionend", this.onCompositionEnd);
-    el.addEventListener("copy", this.onCopy);
-    el.addEventListener("cut", this.onCut);
+    this.listen("beforeinput", this.onBeforeInput);
+    this.listen("compositionstart", this.onCompositionStart);
+    this.listen("compositionend", this.onCompositionEnd);
+    this.listen("copy", this.onCopy);
+    this.listen("cut", this.onCut);
+    // dragging the selection would move text the browser's way: a press
+    // in a selection starts a new one instead (see also the CSS)
+    this.listen("dragstart", (event) => event.preventDefault());
     // (before the editor's blur, which submits: see textWysiwyg)
-    el.addEventListener("blur", this.onBlur);
+    this.listen("blur", this.onBlur);
     const MutationObserverImpl = ownerDocument.defaultView?.MutationObserver;
     this.observer = MutationObserverImpl
-      ? new MutationObserverImpl(this.onMutations)
+      ? new MutationObserverImpl(this.guard(this.onMutations))
       : null;
     this.observer?.observe(el, {
       childList: true,
@@ -271,6 +284,60 @@ export class RichSurface implements TextEditorSurface {
 
   setHandlers(handlers: RichSurfaceHandlers) {
     this.handlers = handlers;
+  }
+
+  // ---------------------------------------------------------------------------
+  // failures: a handler that throws must not leave the editor broken
+
+  /** `handler`, with what it throws handled as a failure (handleFailure) */
+  private guard<A extends unknown[]>(handler: (...args: A) => void) {
+    return (...args: A) => {
+      try {
+        handler(...args);
+      } catch (error) {
+        this.handleFailure(error);
+      }
+    };
+  }
+
+  private listen<E extends Event>(type: string, handler: (event: E) => void) {
+    const listener = this.guard((event: Event) => handler(event as E));
+    this.el.addEventListener(type, listener);
+    this.listeners.push([type, listener]);
+  }
+
+  /**
+   * One of the surface's handlers (or the editor's, for it) threw (§12.1):
+   * the session goes on, its DOM redrawn from the model, which is always
+   * committed, so nothing is lost; the editors opened next get the textarea.
+   */
+  handleFailure(error: unknown) {
+    if (this.destroyed) {
+      return;
+    }
+    this.failures++;
+    console.error(
+      "rich text editor: an input handler failed; the next editors get the textarea",
+      error,
+    );
+    fallBackToTextareaEditor();
+    this.composing = false;
+    this.flushPending = false;
+    try {
+      // what's in the DOM now may be the half of a drawing that threw: the
+      // model wins, nothing is reconciled from it
+      this.observer?.takeRecords();
+      this.mutated = false;
+      this.touchedLines.clear();
+      // (the editor gives the surface the model's value and selection)
+      this.handlers.onFailure?.(error);
+      this.lines = [];
+      this.el.replaceChildren();
+      this.flush();
+      this.applySelection();
+    } catch (redrawError) {
+      console.error(redrawError);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -463,10 +530,12 @@ export class RichSurface implements TextEditorSurface {
     if (!this.composing && !this.reconcileScheduled) {
       // autocorrect, spellcheck, extensions, keyboards that edit anyway
       this.reconcileScheduled = true;
-      queueMicrotask(() => {
-        this.reconcileScheduled = false;
-        this.reconcilePendingMutations();
-      });
+      queueMicrotask(
+        this.guard(() => {
+          this.reconcileScheduled = false;
+          this.reconcilePendingMutations();
+        }),
+      );
     }
   };
 
@@ -824,8 +893,14 @@ export class RichSurface implements TextEditorSurface {
     return this.el.ownerDocument.activeElement === this.el;
   }
 
-  /** the DOM selection, in the text's offsets, when it's in the root */
-  protected readDomSelection(): EditorSelection | null {
+  /**
+   * The DOM selection, in the text's offsets, when it's in the root, with
+   * the line a collapsed caret at a soft break shows on (a click past a
+   * wrapped line's end puts it at that line's end).
+   */
+  protected readDomSelection():
+    | (EditorSelection & { affinity: CaretAffinity })
+    | null {
     const selection = this.el.ownerDocument.getSelection();
     const { anchorNode, focusNode } = selection ?? {};
     if (
@@ -851,6 +926,10 @@ export class RichSurface implements TextEditorSurface {
       end: Math.max(anchor, focus),
       direction:
         anchor > focus ? "backward" : anchor < focus ? "forward" : "none",
+      affinity:
+        anchor === focus
+          ? getDomPointAffinity(this.el, focusNode, selection.focusOffset)
+          : "downstream",
     };
   }
 
@@ -861,15 +940,19 @@ export class RichSurface implements TextEditorSurface {
     if (this.composing || this.selectionToApply) {
       return;
     }
-    const selection = this.readDomSelection();
+    const read = this.readDomSelection();
+    if (!read) {
+      return;
+    }
+    const { affinity, ...selection } = read;
     if (
-      selection &&
-      (selection.start !== this.selection.start ||
-        selection.end !== this.selection.end ||
-        selection.direction !== this.selection.direction)
+      selection.start !== this.selection.start ||
+      selection.end !== this.selection.end ||
+      selection.direction !== this.selection.direction ||
+      affinity !== this.affinity
     ) {
       this.selection = selection;
-      this.affinity = "downstream";
+      this.affinity = affinity;
     }
   }
 
@@ -983,12 +1066,9 @@ export class RichSurface implements TextEditorSurface {
   destroy() {
     this.destroyed = true;
     this.observer?.disconnect();
-    this.el.removeEventListener("beforeinput", this.onBeforeInput);
-    this.el.removeEventListener("compositionstart", this.onCompositionStart);
-    this.el.removeEventListener("compositionend", this.onCompositionEnd);
-    this.el.removeEventListener("copy", this.onCopy);
-    this.el.removeEventListener("cut", this.onCut);
-    this.el.removeEventListener("blur", this.onBlur);
+    for (const [type, listener] of this.listeners) {
+      this.el.removeEventListener(type, listener);
+    }
     this.handlers = {};
     unregisterSurface(this);
     this.el.remove();
