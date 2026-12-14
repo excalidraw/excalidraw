@@ -516,6 +516,33 @@ const isNeutralColor = (color: string) => {
   );
 };
 
+/** the relative luminance (0 black, 1 white) of an opaque color, else null */
+const getLuminance = (color: string) => {
+  const hex = getHexChannels(
+    color === "black" ? "#000" : color === "white" ? "#fff" : color,
+  );
+  if (!hex || hex.alpha !== 1) {
+    return null;
+  }
+  const [r, g, b] = hex.channels.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** a background a dark theme sets */
+const isDarkBackground = (color: string) => {
+  const luminance = getLuminance(color);
+  return luminance !== null && luminance < 0.2;
+};
+
+/** a text color a dark theme sets */
+const isLightTextColor = (color: string) => {
+  const luminance = getLuminance(color);
+  return luminance !== null && luminance > 0.5;
+};
+
 /** a background that isn't a highlight: white, or none */
 const isNoHighlight = (color: string) => {
   if (color === "transparent" || color === "white") {
@@ -1106,7 +1133,10 @@ const getMostCommon = <T>(counts: Map<T, number>) => {
  * the text's own color, a page's or a dark theme's, and isn't kept, nor is
  * the gray (or black) background most of it is on: other colors are. Links
  * don't count (they're drawn in the link color), and black text counts as
- * the default color it is.
+ * the default color it is. Text from a dark theme (most of it on a dark
+ * background, or in a light color: code from an editor) keeps no color nor
+ * highlight at all: its colors are made for that background, and would be
+ * unreadable on the canvas.
  */
 const resolveRunStyles = (text: string, runs: readonly Run[]) => {
   const pxCounts = new Map<number, number>();
@@ -1144,6 +1174,9 @@ const resolveRunStyles = (text: string, runs: readonly Run[]) => {
   const background = getMostCommon(highlightCounts);
   const pageBackground =
     background && isNeutralColor(background) ? background : undefined;
+  const isDarkTheme =
+    (!!background && isDarkBackground(background)) ||
+    (!!textColor && isLightTextColor(textColor));
 
   const ranges: TextStyleRange[] = [];
   for (const run of runs) {
@@ -1151,10 +1184,10 @@ const resolveRunStyles = (text: string, runs: readonly Run[]) => {
       "px" in run.size ? (basePx ? run.size.px / basePx : 1) : run.size.factor;
     const { color, highlight, ...rest } = run.style;
     const style: Record<string, unknown> = { ...rest };
-    if (color && color !== pageColor) {
+    if (color && color !== pageColor && !isDarkTheme) {
       style.color = color;
     }
-    if (highlight && highlight !== pageBackground) {
+    if (highlight && highlight !== pageBackground && !isDarkTheme) {
       style.highlight = highlight;
     }
     // (rounding: 10.5pt text in 11pt isn't a size of its own)

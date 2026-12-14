@@ -163,6 +163,64 @@ describe("parseHTMLToRichText", () => {
       text: "Some link text",
       textStyles: [{ start: 5, end: 9, link: "https://x.com" }],
     });
+    // (code from a dark editor theme: its syntax colors are light, for its
+    // dark background, so none is kept; VS Code Dark+ as it copies)
+    const vsCode = (lines: string[][]) =>
+      `<meta charset='utf-8'><div style="color: #d4d4d4;background-color: #1e1e1e;font-family: Menlo, Monaco, 'Courier New', monospace;font-weight: normal;font-size: 12px;line-height: 18px;white-space: pre;">${lines
+        .map(
+          (line) =>
+            `<div>${line
+              .map((piece) => {
+                const [color, text] = piece.split("|");
+                return `<span style="color: ${color};">${text}</span>`;
+              })
+              .join("")}</div>`,
+        )
+        .join("")}</div>`;
+    expect(
+      parse(
+        vsCode([
+          [
+            "#569cd6|function",
+            "#d4d4d4| ",
+            "#dcdcaa|greet",
+            "#d4d4d4|(",
+            "#9cdcfe|name",
+            "#d4d4d4|) {",
+          ],
+          [
+            "#d4d4d4|  ",
+            "#c586c0|return",
+            "#d4d4d4| ",
+            "#ce9178|'Hello '",
+            "#d4d4d4| + ",
+            "#9cdcfe|name",
+            "#d4d4d4|;",
+          ],
+          ["#d4d4d4|}"],
+        ]),
+      ),
+    ).toEqual({
+      text: "function greet(name) {\n  return 'Hello ' + name;\n}",
+      textStyles: null,
+    });
+    // (GitHub dark, with a highlighted word: nothing kept but the bold)
+    const dark = (style: string, text: string) =>
+      `<span style="color: rgb(230, 237, 243); background-color: rgb(13, 17, 23); ${style}">${text}</span>`;
+    expect(
+      parse(
+        `<pre>${dark("color: rgb(255, 123, 114)", "const")}${dark(
+          "",
+          " x = ",
+        )}${dark("color: rgb(121, 192, 255); font-weight: 600", "1")}${dark(
+          "background-color: rgb(56, 139, 253)",
+          "; // marked",
+        )}</pre>`,
+      ),
+    ).toEqual({
+      text: "const x = 1; // marked",
+      textStyles: [{ start: 10, end: 11, bold: true }],
+    });
     // (a highlight on some of the text is kept, a gray one too)
     expect(
       parse(
