@@ -74,6 +74,7 @@ import { FloatingStatusStack } from "./regions/FloatingStatusStack";
 import { RegionCluster } from "./regions/RegionItems";
 import { HelpDialog } from "./HelpDialog";
 import { ImageExportDialog } from "./ImageExportDialog";
+import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { JSONExportDialog } from "./JSONExportDialog";
 import { LaserPointerButton } from "./LaserPointerButton";
@@ -392,9 +393,12 @@ const LayerUI = ({
     shouldRenderToolbar && (
       <Section heading="shapes">
         {(heading: React.ReactNode) => (
-          <div style={{ position: "relative" }}>
-            {/* the hint points up at a top-docked toolbar */}
-            {renderWelcomeScreen && toolbarPosition === "top" && (
+          <div
+            className="App-toolbar-anchor"
+            data-toolbar-position={toolbarPosition}
+          >
+            {/* the welcome-screen hint points at the toolbar from the canvas */}
+            {renderWelcomeScreen && (
               <tunnels.WelcomeScreenToolbarHintTunnel.Out />
             )}
             <Stack.Col gap={spacing.toolbarColGap} align="start">
@@ -445,6 +449,28 @@ const LayerUI = ({
           </div>
         )}
       </Section>
+    );
+
+  /**
+   * The hint text: next to a top/bottom-docked toolbar (on its canvas side),
+   * else at the top center.
+   */
+  const renderHint = () =>
+    shouldRenderToolbar &&
+    !appState.zenModeEnabled && (
+      <div
+        className={clsx("exc-toolbar-hint", {
+          "exc-toolbar-hint--below-toolbar": toolbarPosition === "top",
+          "exc-toolbar-hint--above-toolbar": toolbarPosition === "bottom",
+        })}
+      >
+        <HintViewer
+          appState={appState}
+          isMobile={editorInterface.formFactor === "phone"}
+          editorInterface={editorInterface}
+          app={app}
+        />
+      </div>
     );
 
   /**
@@ -565,6 +591,7 @@ const LayerUI = ({
           <div className="exc-region-column-center">
             <div className="exc-region-top-center">
               {toolbarPosition === "top" && renderToolbar()}
+              {toolbarPosition !== "bottom" && renderHint()}
             </div>
           </div>
           <div className="exc-region-column-right">
@@ -722,7 +749,10 @@ const LayerUI = ({
             />
           </div>
           {toolbarPosition === "bottom" && (
-            <div className="exc-region-bottom-toolbar">{renderToolbar()}</div>
+            <div className="exc-region-bottom-toolbar">
+              {renderToolbar()}
+              {renderHint()}
+            </div>
           )}
           {/* `display: contents` — except with a bottom-docked toolbar, where
               it's the band's end column (see `.exc-region-bottom--toolbar`) */}

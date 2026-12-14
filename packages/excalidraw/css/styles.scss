@@ -697,6 +697,47 @@ body.excalidraw-cursor-resize * {
     place-content: start start;
   }
 
+  // the hint text (`.HintViewer`): next to a top/bottom-docked toolbar,
+  // else at the top center
+  .exc-region-top-center > .exc-toolbar-hint,
+  .exc-region-bottom-toolbar > .exc-toolbar-hint {
+    pointer-events: none;
+
+    .HintViewer {
+      position: static;
+      width: auto;
+      max-width: 34rem;
+      margin-top: 0;
+    }
+
+    &--below-toolbar,
+    &--above-toolbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+
+      .HintViewer {
+        max-width: 100%;
+      }
+    }
+
+    &--below-toolbar {
+      top: 100%;
+
+      .HintViewer {
+        margin-top: 0.5rem;
+      }
+    }
+
+    &--above-toolbar {
+      bottom: 100%;
+
+      .HintViewer {
+        margin-bottom: 0.5rem;
+      }
+    }
+  }
+
   // A left/right-docked toolbar lives in its column's center region, at the
   // column's outer edge: below the top region (which stays put), beside the
   // region's panel (which moves aside). The region then fills the column's

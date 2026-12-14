@@ -2,9 +2,9 @@ import React from "react";
 
 import { actionSetToolbarPosition } from "../actions";
 import { restoreAppState } from "../data/restore";
-import { Excalidraw, Footer } from "../index";
+import { Excalidraw, Footer, WelcomeScreen } from "../index";
 
-import { act, render } from "./test-utils";
+import { act, fireEvent, render, waitFor } from "./test-utils";
 
 import type { ToolbarPosition } from "../types";
 
@@ -84,9 +84,10 @@ describe("toolbar position", () => {
     );
     expect(toolbar.dataset.viewportUi).toBe("bottom");
     expect(toolbar.classList.contains("App-toolbar--vertical")).toBe(false);
+    // only the hint text stays in the top-center region
     expect(
-      document.querySelector(".exc-region-top-center")!.children,
-    ).toHaveLength(0);
+      document.querySelector(".exc-region-top-center .App-toolbar-container"),
+    ).toBe(null);
 
     setPosition("top");
     expect(queryToolbar()!.closest(".exc-region-top-center")).not.toBe(null);
@@ -162,6 +163,126 @@ describe("toolbar position", () => {
     await render(<Excalidraw />);
     setPosition("bottom");
     expect(h.history.isUndoStackEmpty).toBe(true);
+  });
+
+  describe("toolbar pieces follow the edge", () => {
+    // physical sides: the canvas side of the toolbar
+    const TOWARD_CANVAS = [
+      ["top", "bottom"],
+      ["bottom", "top"],
+      ["left", "right"],
+      ["right", "left"],
+    ] as const;
+
+    it.each(TOWARD_CANVAS)(
+      "opens the extra-tools menu toward the canvas (%s dock)",
+      async (position, side) => {
+        await render(
+          <Excalidraw
+            initialData={{ appState: { toolbarPosition: position } }}
+          />,
+        );
+        fireEvent.click(
+          document.querySelector(".App-toolbar__extra-tools-trigger")!,
+        );
+        const menu = await waitFor(() => {
+          const menu = document.querySelector<HTMLElement>(
+            ".App-toolbar__extra-tools-dropdown",
+          );
+          expect(menu).not.toBe(null);
+          return menu!;
+        });
+        expect(menu.dataset.side).toBe(side);
+      },
+    );
+
+    it.each(TOWARD_CANVAS)(
+      "opens tool popovers toward the canvas (%s dock, tablet)",
+      async (position, side) => {
+        await render(
+          <Excalidraw
+            UIOptions={{ getFormFactor: () => "tablet" }}
+            initialData={{ appState: { toolbarPosition: position } }}
+          />,
+        );
+        fireEvent.resize(window);
+        await waitFor(() =>
+          expect(h.app.editorInterface.formFactor).toBe("tablet"),
+        );
+        fireEvent.click(
+          queryToolbar()!.querySelector('[data-testid="toolbar-freedraw"]')!,
+        );
+        const popover = await waitFor(() => {
+          const popover = document.querySelector<HTMLElement>(
+            ".tool-popover-content",
+          );
+          expect(popover).not.toBe(null);
+          return popover!;
+        });
+        expect(popover.dataset.side).toBe(side);
+      },
+    );
+
+    it("shows the hint text beside a top/bottom toolbar, else at the top center", async () => {
+      await render(<Excalidraw />);
+      act(() => h.app.setActiveTool({ type: "arrow" }));
+
+      const EXPECTED = [
+        ["top", ".exc-region-top-center", "exc-toolbar-hint--below-toolbar"],
+        [
+          "bottom",
+          ".exc-region-bottom-toolbar",
+          "exc-toolbar-hint--above-toolbar",
+        ],
+        ["left", ".exc-region-top-center", null],
+        ["right", ".exc-region-top-center", null],
+      ] as const;
+      for (const [position, region, modifier] of EXPECTED) {
+        setPosition(position);
+        const hints = document.querySelectorAll(".HintViewer");
+        expect(hints).toHaveLength(1);
+        expect(hints[0].closest(region)).not.toBe(null);
+        expect(hints[0].closest(".App-toolbar")).toBe(null);
+        const classes = hints[0].closest(".exc-toolbar-hint")!.classList;
+        expect(classes.contains("exc-toolbar-hint--below-toolbar")).toBe(
+          modifier === "exc-toolbar-hint--below-toolbar",
+        );
+        expect(classes.contains("exc-toolbar-hint--above-toolbar")).toBe(
+          modifier === "exc-toolbar-hint--above-toolbar",
+        );
+      }
+    });
+
+    it("hides the hint text in zen mode", async () => {
+      await render(
+        <Excalidraw
+          initialData={{
+            appState: { toolbarPosition: "left", zenModeEnabled: true },
+          }}
+        />,
+      );
+      act(() => h.app.setActiveTool({ type: "arrow" }));
+      expect(document.querySelector(".HintViewer")).toBe(null);
+    });
+
+    it("points the welcome-screen hint at the toolbar on every edge", async () => {
+      await render(
+        <Excalidraw>
+          <WelcomeScreen />
+        </Excalidraw>,
+      );
+      for (const position of ["top", "bottom", "left", "right"] as const) {
+        setPosition(position);
+        const hint = document.querySelector(
+          ".welcome-screen-decor-hint--toolbar",
+        )!;
+        expect(hint).not.toBe(null);
+        expect(
+          (hint.parentElement as HTMLElement).dataset.toolbarPosition,
+        ).toBe(position);
+        expect(hint.parentElement!.contains(queryToolbar())).toBe(true);
+      }
+    });
   });
 
   describe("restore", () => {

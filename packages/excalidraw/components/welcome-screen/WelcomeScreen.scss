@@ -121,6 +121,80 @@
     }
   }
 
+  // the toolbar hint's arrow, turned toward a toolbar docked to another edge
+  // (physical sides, so the same in RTL)
+  .App-toolbar-anchor[data-toolbar-position="bottom"]
+    > .welcome-screen-decor-hint--toolbar {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 2.5rem;
+    align-items: flex-start;
+
+    .welcome-screen-decor-hint__label {
+      top: 0.5rem;
+    }
+
+    svg,
+    :root[dir="rtl"] & svg {
+      transform: scaleY(-1);
+    }
+  }
+
+  .App-toolbar-anchor[data-toolbar-position="left"]
+    > .welcome-screen-decor-hint--toolbar,
+  .App-toolbar-anchor[data-toolbar-position="right"]
+    > .welcome-screen-decor-hint--toolbar {
+    top: 50%;
+    margin-top: 0;
+    align-items: center;
+    gap: 0.5rem;
+
+    .welcome-screen-decor-hint__label {
+      top: 0;
+    }
+
+    // the arrow box is turned on its side: swap its footprint, too
+    svg {
+      margin-block: -20px;
+      margin-inline: 20px;
+    }
+  }
+
+  .App-toolbar-anchor[data-toolbar-position="left"]
+    > .welcome-screen-decor-hint--toolbar {
+    left: 100%;
+    transform: translateY(-50%);
+    margin-left: 1.5rem;
+    flex-direction: row-reverse;
+
+    :root[dir="rtl"] & {
+      flex-direction: row;
+    }
+
+    svg,
+    :root[dir="rtl"] & svg {
+      transform: rotate(-90deg) scaleX(-1);
+    }
+  }
+
+  .App-toolbar-anchor[data-toolbar-position="right"]
+    > .welcome-screen-decor-hint--toolbar {
+    left: auto;
+    right: 100%;
+    transform: translateY(-50%);
+    margin-right: 1.5rem;
+
+    :root[dir="rtl"] & {
+      flex-direction: row-reverse;
+    }
+
+    svg,
+    :root[dir="rtl"] & svg {
+      transform: rotate(90deg);
+    }
+  }
+
   // WelcomeSreen.Center
   // ---------------------------------------------------------------------------
 
