@@ -288,15 +288,26 @@ describe.each(["textarea", "rich"] as const)(
       expectText(surface, id, "1. a\n|b\n2. c");
     });
 
-    it("keeps Tab and Shift+Tab indenting list lines", async () => {
+    it("renumbers the numbered items Tab and Shift+Tab move, and the ones after them", async () => {
       const { id, surface } = await openEditor("1. foo\n2. bar");
       select(surface, 13);
       pressTab(surface);
-      expectText(surface, id, "1. foo\n    2. bar|");
+      expectText(surface, id, "1. foo\n    1. bar|");
       pressEnter(surface);
-      expectText(surface, id, "1. foo\n    2. bar\n    3. |");
+      expectText(surface, id, "1. foo\n    1. bar\n    2. |");
       pressTab(surface, { shift: true });
-      expectText(surface, id, "1. foo\n    2. bar\n3. |");
+      expectText(surface, id, "1. foo\n    1. bar\n2. |");
+    });
+
+    it("renumbers the level an item leaves, with a selection", async () => {
+      const { id, surface } = await openEditor("1. a\n2. b\n3. c\n4. d");
+      select(surface, 5, 14);
+      pressTab(surface);
+      expectText(surface, id, "1. a\n    1. b\n    2. c\n2. d");
+      expect(surface.getSelection()).toMatchObject({ start: 9, end: 22 });
+      pressTab(surface, { shift: true });
+      expectText(surface, id, "1. a\n2. b\n3. c\n4. d");
+      expect(surface.getSelection()).toMatchObject({ start: 5, end: 14 });
     });
 
     it("is one history entry with the rest of the edit", async () => {

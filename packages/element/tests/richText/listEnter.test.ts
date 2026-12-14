@@ -8,6 +8,7 @@ import {
   getListBackspaceEdits,
   getListEnterEdits,
   getListItemInsertStyle,
+  getListReindentEdits,
 } from "../../src/richText/lists";
 import { getStyleAt } from "../../src/richText/styles";
 
@@ -314,5 +315,64 @@ describe("Backspace at the start of an item's text", () => {
     expect(getListBackspaceEdits("• abc", null, { start: 2, end: 3 })).toBe(
       null,
     );
+  });
+});
+
+describe("renumbering what Tab and Shift+Tab moved", () => {
+  /** `previous` became `text` by moving the lines `[start, end]` touch */
+  const reindent = (
+    previous: string,
+    text: string,
+    start: number,
+    end = start,
+    textStyles: TextStyles | null = null,
+  ) => {
+    const edits = getListReindentEdits(previous, text, textStyles, {
+      start,
+      end,
+    });
+    return applyListEdits(text, textStyles, edits);
+  };
+
+  it("numbers the moved items at their new level, and the old level after them", () => {
+    // Tab on "2. b"
+    expect(reindent("1. a\n2. b\n3. c", "1. a\n    2. b\n3. c", 6).text).toBe(
+      "1. a\n    1. b\n2. c",
+    );
+    // into a nested list that's there
+    expect(
+      reindent(
+        "1. a\n    1. x\n2. b\n3. c",
+        "1. a\n    1. x\n    2. b\n3. c",
+        16,
+      ).text,
+    ).toBe("1. a\n    1. x\n    2. b\n2. c");
+    // Shift+Tab out of one: the nested items after it start under it
+    expect(
+      reindent(
+        "1. a\n    1. b\n    2. c\n2. d",
+        "1. a\n1. b\n    2. c\n2. d",
+        6,
+      ).text,
+    ).toBe("1. a\n2. b\n    1. c\n3. d");
+  });
+
+  it("numbers several moved lines per level, keeping each number's style", () => {
+    // "1. a\n2. b\n3. c" with "3" bold, b and c moved
+    const result = reindent(
+      "1. a\n2. b\n3. c",
+      "1. a\n    2. b\n    3. c",
+      5,
+      21,
+      [{ start: 19, end: 20, bold: true }],
+    );
+    expect(result.text).toBe("1. a\n    1. b\n    2. c");
+    expect(result.textStyles).toEqual([{ start: 19, end: 20, bold: true }]);
+  });
+
+  it("changes nothing for lines that aren't numbered", () => {
+    expect(
+      getListReindentEdits("• a\nb", "• a\n    b", null, { start: 6, end: 6 }),
+    ).toEqual([]);
   });
 });

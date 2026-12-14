@@ -49,9 +49,11 @@ import {
   computeTextElementLayout,
   getCaretRect,
   getChecklistBoxAtPoint,
+  getListReindentEdits,
   getOffsetAtPoint,
   getTextElementLayout,
   hasTextStyles,
+  mapOffsetThroughEdit,
   normalizeStyledText,
   normalizeText,
 } from "@excalidraw/element";
@@ -1530,10 +1532,38 @@ export const textWysiwyg = ({
       } else {
         indent();
       }
+      renumberMovedListItems(before.text);
       // We must send an input event to resize the element
       editable.dispatchEvent(new Event("input"));
       session.recordChange("other", before);
     }
+  };
+
+  /**
+   * After an indent or outdent: the numbered list items it moved count at
+   * their new level, and the ones after them at both levels (D24). The
+   * session takes the edits, as it took the indent's.
+   */
+  const renumberMovedListItems = (previousText: string) => {
+    let { start, end, direction } = surface.getSelection();
+    const edits = getListReindentEdits(
+      previousText,
+      session.text,
+      session.textStyles,
+      { start, end },
+    );
+    if (!edits.length) {
+      return;
+    }
+    // (a selection keeps the numbers at its ends inside it, a caret stays
+    // before the number it's at)
+    const collapsed = start === end;
+    for (const edit of edits) {
+      session.applyEdit(edit, edit.style);
+      start = mapOffsetThroughEdit(start, edit, "before");
+      end = mapOffsetThroughEdit(end, edit, collapsed ? "before" : "after");
+    }
+    surface.setValue(session.text, { start, end, direction });
   };
 
   const TAB_SIZE = 4;

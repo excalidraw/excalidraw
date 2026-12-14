@@ -495,6 +495,73 @@ export const getListBackspaceEdits = (
 };
 
 /**
+ * After Tab or Shift+Tab moved the hard lines `range` touches (offsets in
+ * `text`, the text after the move; `previousText` has the same lines
+ * before it): the numbered items among them are renumbered at their new
+ * level, on from the numbered item just above them there (else from 1),
+ * and the numbered items after them at both their old and new levels
+ * count on without them or from them (D24). The edits change numbers
+ * only, each keeping its style; applied in order (`applyListEdits`).
+ */
+export const getListReindentEdits = (
+  previousText: string,
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  range: { start: number; end: number },
+): ListEdit[] => {
+  const lines = getHardLines(text);
+  const previousLines = getHardLines(previousText);
+  const first = getLineIndexAt(lines, Math.min(range.start, range.end));
+  const last = getLineIndexAt(lines, Math.max(range.start, range.end));
+  const edits: ListEdit[] = [];
+  const levels: number[] = [];
+  // as a toggle counts: per level, the last number given
+  const counters = new Map<number, number>();
+  let shallowest = Infinity;
+  for (let index = first; index <= last; index++) {
+    const line = lines[index];
+    if (isBlank(line.text)) {
+      continue;
+    }
+    const marker = getListMarkerOfLine(lines, index);
+    const indent = getLineIndent(line, marker);
+    for (const level of counters.keys()) {
+      if (level > indent) {
+        counters.delete(level);
+      }
+    }
+    if (marker?.type !== "numbered") {
+      // (a numbered item after it at its level starts a list)
+      counters.set(indent, 0);
+      shallowest = Math.min(shallowest, indent);
+      continue;
+    }
+    const previous =
+      index < previousLines.length
+        ? getListMarkerOfLine(previousLines, index)
+        : null;
+    levels.push(indent);
+    if (previous?.type === "numbered") {
+      levels.push(previous.start);
+    }
+    const ordinal =
+      (counters.get(indent) ??
+        (indent <= shallowest ? getOrdinalAbove(lines, first, indent) : 0)) + 1;
+    counters.set(indent, ordinal);
+    shallowest = Math.min(shallowest, indent);
+    if (marker.ordinal !== ordinal) {
+      edits.push(getRenumberEdit(textStyles, line, marker, ordinal));
+    }
+  }
+  edits.reverse();
+  const after = applyListEdits(text, textStyles, edits);
+  return [
+    ...edits,
+    ...renumberItemsAfter(after.text, after.textStyles, last, levels),
+  ];
+};
+
+/**
  * The lines a list toggle acts on: every hard line `[start, end]` touches
  * (all of them without a range), but a line a selection only reaches the
  * start of. Blank lines are left out, unless there's nothing else.
