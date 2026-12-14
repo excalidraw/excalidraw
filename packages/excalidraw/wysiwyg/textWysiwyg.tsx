@@ -777,9 +777,10 @@ export const textWysiwyg = ({
 
   /**
    * The layout the canvas draws the text with, when it's drawn styled and
-   * the editor's value is what was drawn: caret geometry then comes from the
-   * pure hit-test (§12.6), exact for every run's font and size, where the
-   * plain-font approximation below can land whole lines off. Styled text
+   * the editor's value is what was drawn: a click's caret then comes from
+   * the pure hit-test (§12.6), exact for every run's font and size, where
+   * the plain-font approximation below can land whole lines off (the
+   * caret's bounds too, in the rich surface, which draws that layout). Styled text
    * that's drawn so is never RTL (I2). The rich surface draws every text,
    * styled or not, from its layout, so there it's the layout of any text.
    */
@@ -921,7 +922,11 @@ export const textWysiwyg = ({
         bottom: Math.max(y1, y2),
       };
     };
-    const styledLayout = getDrawnStyledLayout();
+    // only where the editor draws the text from it: the textarea shows
+    // every line in one font (and the canvas hides the edited text), so
+    // the caret is where the plain-font approximation below puts it
+    const styledLayout =
+      surface.kind === "rich" ? getDrawnStyledLayout() : null;
     if (styledLayout) {
       // (downstream: at a soft break the caret shows at the start of the
       // next line, as below)

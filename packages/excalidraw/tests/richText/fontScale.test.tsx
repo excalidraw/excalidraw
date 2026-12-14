@@ -35,6 +35,8 @@ import {
   getSteppedFontSize,
 } from "../../actions/textFontSize";
 import { Excalidraw } from "../../index";
+import { findTextEditorSurface } from "../../wysiwyg/surfaces/types";
+import { setTextEditorMode } from "../../wysiwyg/textEditorMode";
 import { API } from "../helpers/api";
 import { Keyboard, Pointer, UI } from "../helpers/ui";
 import { getTextEditor } from "../queries/dom";
@@ -322,11 +324,43 @@ describe("per-range font size (§11)", () => {
   });
 
   describe("caret on screen", () => {
-    it("is on the caret's line of the drawn layout, below a taller line", async () => {
-      // lines 100, 25 and 25 high: "cc" is at y 125-150
-      const text = createText("aa\nbb\ncc", [
-        { start: 0, end: 2, fontScale: 4 },
-      ]);
+    // lines 100, 25 and 25 high as drawn: "cc" is at y 125-150; the textarea
+    // shows every line in the base font, 25 high: "cc" at y 50-75
+    const textWithTallFirstLine = () =>
+      createText("aa\nbb\ncc", [{ start: 0, end: 2, fontScale: 4 }]);
+
+    /** keyboard zoom keeps the caret's middle where it is on screen */
+    const expectZoomAnchoredAt = (
+      target: HTMLElement,
+      id: string,
+      caretX: number,
+      caretY: number,
+    ) => {
+      // (only when on screen: give the canvas a size)
+      act(() => {
+        h.setState({ width: 800, height: 400 });
+      });
+      const getCaretViewportCoords = () => {
+        const { x, y } = getElement(id);
+        const { scrollX, scrollY, zoom } = h.state;
+        return [
+          (x + caretX + scrollX) * zoom.value,
+          (y + caretY + scrollY) * zoom.value,
+        ];
+      };
+      const [x, y] = getCaretViewportCoords();
+      for (const code of [CODES.EQUAL, CODES.EQUAL, CODES.MINUS]) {
+        const zoom = h.state.zoom.value;
+        fireEvent.keyDown(target, { code, ctrlKey: true });
+        expect(h.state.zoom.value).not.toBe(zoom);
+        const [nextX, nextY] = getCaretViewportCoords();
+        expect(nextX).toBeCloseTo(x);
+        expect(nextY).toBeCloseTo(y);
+      }
+    };
+
+    it("is on the caret's line as the textarea shows it, in one font", async () => {
+      const text = textWithTallFirstLine();
       setScene([text]);
       Keyboard.keyPress(KEYS.ENTER);
       const editor = await getTextEditor();
@@ -335,27 +369,27 @@ describe("per-range font size (§11)", () => {
         editor.setSelectionRange(7, 7);
       });
 
-      // keyboard zoom keeps the caret's middle where it is on screen (when
-      // on screen: give the canvas a size)
-      act(() => {
-        h.setState({ width: 800, height: 400 });
-      });
-      const getCaretViewportCoords = () => {
-        const { x, y } = getElement(text.id);
-        const { scrollX, scrollY, zoom } = h.state;
-        return [
-          (x + 10 + scrollX) * zoom.value,
-          (y + 137.5 + scrollY) * zoom.value,
-        ];
-      };
-      const [x, y] = getCaretViewportCoords();
-      for (const code of [CODES.EQUAL, CODES.EQUAL, CODES.MINUS]) {
-        const zoom = h.state.zoom.value;
-        fireEvent.keyDown(editor, { code, ctrlKey: true });
-        expect(h.state.zoom.value).not.toBe(zoom);
-        const [nextX, nextY] = getCaretViewportCoords();
-        expect(nextX).toBeCloseTo(x);
-        expect(nextY).toBeCloseTo(y);
+      expectZoomAnchoredAt(editor, text.id, 10, 62.5);
+    });
+
+    it("is on the caret's line of the drawn layout in the rich editor, below a taller line", async () => {
+      setTextEditorMode("rich");
+      try {
+        const text = textWithTallFirstLine();
+        setScene([text]);
+        Keyboard.keyPress(KEYS.ENTER);
+        await waitFor(() =>
+          expect(findTextEditorSurface(document)).not.toBe(null),
+        );
+        const surface = findTextEditorSurface(document)!;
+        await waitFor(() => expect(document.activeElement).toBe(surface.el));
+        act(() => {
+          surface.setSelection(7, 7);
+        });
+
+        expectZoomAnchoredAt(surface.el, text.id, 10, 137.5);
+      } finally {
+        setTextEditorMode("textarea");
       }
     });
   });
