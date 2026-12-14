@@ -12,6 +12,7 @@ import {
 } from "@excalidraw/common";
 import {
   hasTextStyles,
+  isSafeTextStyleColor,
   normalizeStyledText,
   normalizeText,
   normalizeTextStyles,
@@ -91,10 +92,6 @@ const HTML_ESCAPES: Record<string, string> = {
 const escapeHTML = (text: string) =>
   text.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 
-/** a color we write into a `style` attribute: nothing that could end it */
-const SAFE_CSS_COLOR =
-  /^(?:#[0-9a-f]{3,8}|[a-z]{3,30}|(?:rgb|hsl)a?\(\s*[\d.%\s,/+-]+\))$/i;
-
 const pieceToHTML = (text: string, style: TextRunStyle) => {
   let html = escapeHTML(text).replace(/\n/g, "<br>");
   if (style.strikethrough) {
@@ -110,10 +107,11 @@ const pieceToHTML = (text: string, style: TextRunStyle) => {
     html = `<b>${html}</b>`;
   }
   const css: string[] = [];
-  if (style.color && SAFE_CSS_COLOR.test(style.color)) {
+  // (a color goes into a `style` attribute: nothing that could end it)
+  if (isSafeTextStyleColor(style.color)) {
     css.push(`color: ${style.color}`);
   }
-  if (style.highlight && SAFE_CSS_COLOR.test(style.highlight)) {
+  if (isSafeTextStyleColor(style.highlight)) {
     css.push(`background-color: ${style.highlight}`);
   }
   if (
@@ -478,7 +476,7 @@ const normalizeColor = (value: string): string | null => {
     const hex = `#${rgb.channels.map(toHex).join("")}`;
     return rgb.alpha < 1 ? `${hex}${toHex(rgb.alpha * 255)}` : hex;
   }
-  return SAFE_CSS_COLOR.test(color) ? color : null;
+  return isSafeTextStyleColor(color) ? color : null;
 };
 
 /** the channels of a hex color, else null */

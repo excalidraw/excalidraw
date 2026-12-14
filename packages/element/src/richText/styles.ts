@@ -36,6 +36,23 @@ const MAX_COLOR_LENGTH = 64;
 
 const EMPTY_STYLE: TextRunStyle = Object.freeze({});
 
+/**
+ * A plain CSS color: a hex, a name, or a color function of numbers. No
+ * `;`, `:`, quotes or nested parentheses, so it can't end a declaration
+ * (or a `style` attribute) or load anything (`url(…)`).
+ */
+const SAFE_CSS_COLOR =
+  /^(?:#[0-9a-f]{3,8}|[a-z]{3,30}|(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(\s*[\w.%\s,/+-]*\))$/i;
+
+/**
+ * Whether `color` is a range color (`color`, `highlight`) that may be
+ * stored, and written into CSS: a plain CSS color (see `SAFE_CSS_COLOR`).
+ */
+export const isSafeTextStyleColor = (color: unknown): color is string =>
+  typeof color === "string" &&
+  color.length <= MAX_COLOR_LENGTH &&
+  SAFE_CSS_COLOR.test(color);
+
 // -----------------------------------------------------------------------------
 // predicates
 // -----------------------------------------------------------------------------
@@ -108,11 +125,8 @@ const sanitizeStyleValue = (key: string, value: unknown): unknown => {
     return value === true ? true : undefined;
   }
   if (COLOR_KEYS.has(key)) {
-    return typeof value === "string" &&
-      value.length > 0 &&
-      value.length <= MAX_COLOR_LENGTH
-      ? value
-      : undefined;
+    // (only a plain CSS color: the rich surface writes it into a style)
+    return isSafeTextStyleColor(value) ? value : undefined;
   }
   if (key === "fontScale") {
     if (typeof value !== "number" || !Number.isFinite(value)) {

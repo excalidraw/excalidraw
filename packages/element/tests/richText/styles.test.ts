@@ -513,6 +513,41 @@ describe("text style range operations", () => {
       ).toBe(null);
     });
 
+    it("keeps colors only as plain CSS colors, never more declarations", () => {
+      const colorOf = (color: string) =>
+        normalizeTextStyles([{ start: 0, end: 2, color }], text)?.[0]?.color;
+      for (const color of [
+        "#1971c2",
+        "#FFEC9980",
+        "red",
+        "transparent",
+        "rgb(25, 113, 194)",
+        "rgba(25 113 194 / 50%)",
+        "hsl(210deg, 77%, 43%)",
+        "oklch(0.6 0.15 250)",
+      ]) {
+        expect(colorOf(color)).toBe(color);
+      }
+      for (const color of [
+        "red;background-image:url(//evil.example/x)",
+        "red; position: fixed",
+        "url(//evil.example/x)",
+        'red" onmouseover="x',
+        "rgb(1,2,3);color:red",
+        "var(--x)",
+        "expression(alert(1))",
+        "red !important",
+      ]) {
+        expect(colorOf(color)).toBe(undefined);
+      }
+      expect(
+        normalizeTextStyles(
+          [{ start: 0, end: 2, highlight: "red;background:url(x)" }],
+          text,
+        ),
+      ).toBe(null);
+    });
+
     it("keeps safe links and drops unsafe ones", () => {
       expect(
         normalizeTextStyles(

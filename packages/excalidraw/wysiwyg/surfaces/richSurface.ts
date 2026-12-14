@@ -6,6 +6,7 @@ import {
   getLineX,
   hasUnderline,
   isLinkStyled,
+  isSafeTextStyleColor,
   mapOffsetThroughEdit,
   TEXT_LINK_COLOR,
 } from "@excalidraw/element";
@@ -181,11 +182,14 @@ const getRunCss = (
     parts.push("font-style:italic");
   }
   // (a link without a color of its own: the link color, underlined)
-  const color = style.color ?? (isLinkStyled(style) ? TEXT_LINK_COLOR : null);
+  // (only plain CSS colors, which can't add declarations: restore and
+  // paste only store those, but an element may come from anywhere)
+  const ownColor = isSafeTextStyleColor(style.color) ? style.color : null;
+  const color = ownColor ?? (isLinkStyled(style) ? TEXT_LINK_COLOR : null);
   if (color) {
     parts.push(`color:${applyDarkModeFilter(color, isDarkMode)}`);
   }
-  if (style.highlight) {
+  if (isSafeTextStyleColor(style.highlight)) {
     parts.push(
       `background-color:${applyDarkModeFilter(style.highlight, isDarkMode)}`,
     );

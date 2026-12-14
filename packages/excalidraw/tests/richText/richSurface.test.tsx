@@ -315,6 +315,33 @@ describe("rich surface DOM", () => {
     expect(readDomText(surface.el)).toBe("aaa bbb ccc ddd");
   });
 
+  it("never writes a range color that isn't a plain CSS color", () => {
+    const element = createText("aaa bbb", "aaa bbb", {
+      textStyles: [{ start: 4, end: 7, bold: true }],
+    });
+    // (as some foreign writer could store it, unsanitized)
+    surface = mountSurface({
+      ...element,
+      textStyles: [
+        {
+          start: 0,
+          end: 3,
+          color: "red;background-image:url(//evil.example/x)",
+          highlight: "#fff;position:fixed",
+        },
+        { start: 4, end: 7, bold: true, color: "#e03131" },
+      ],
+    });
+    const spans = Array.from(getLines(surface)[0].children) as HTMLElement[];
+    const byText = (text: string) =>
+      spans.find((span) => span.textContent === text)!;
+    expect(byText("aaa").getAttribute("style")).not.toContain("url(");
+    expect(byText("aaa").style.backgroundImage).toBe("");
+    expect(byText("aaa").style.position).toBe("");
+    expect(byText("aaa").style.color).toBe("");
+    expect(byText("bbb").style.color).toBe("rgb(224, 49, 49)");
+  });
+
   it("aligns lines by padding, as the canvas places them", () => {
     const element = createText("aa\nbbbb", "aa\nbbbb", {
       textAlign: "center",
