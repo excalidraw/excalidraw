@@ -99,6 +99,41 @@ describe("textWysiwyg", () => {
       API.setElements([]);
     });
 
+    it("keeps editing when a touch hits an icon inside a properties trigger", async () => {
+      unmountComponent();
+      const { getByRole } = await render(
+        <>
+          <Excalidraw handleKeyboardGlobally={true} />
+          <button
+            className="properties-trigger"
+            aria-label="Test color settings"
+          >
+            <svg>
+              <path />
+            </svg>
+          </button>
+        </>,
+      );
+      const text = API.createElement({ type: "text", text: "Change my color" });
+      API.setElements([text]);
+      API.setSelectedElements([text]);
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const trigger = getByRole("button", { name: "Test color settings" });
+      const icon = trigger.querySelector("path")!;
+      fireEvent.pointerDown(icon, { button: 0, pointerType: "touch" });
+      fireEvent.pointerUp(icon, { button: 0, pointerType: "touch" });
+      // Touch synthesizes the mouse press that moves focus after pointerup.
+      act(() => trigger.focus());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(h.state.editingTextElement?.id).toBe(text.id);
+      expect(editor).toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    });
+
     it("should prefer editing selected text element (non-bindable container present)", async () => {
       const line = API.createElement({
         type: "line",
