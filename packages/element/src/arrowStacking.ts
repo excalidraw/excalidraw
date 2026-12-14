@@ -1,7 +1,5 @@
 // Stacking arrows above the elements they bind to.
 
-import type { GlobalPoint } from "@excalidraw/math";
-
 import { isTextElement } from "./typeChecks";
 import { getBoundTextElement, getContainerElement } from "./boundText";
 
@@ -9,25 +7,21 @@ import type { Scene } from "./Scene";
 import type {
   ExcalidrawArrowElement,
   NonDeletedExcalidrawElement,
-  NonDeletedSceneElementsMap,
-  OrderedExcalidrawElement,
 } from "./types";
 
 /**
- * Moves the arrow element above any bindable elements it intersects with or
- * hovers over.
+ * Moves the arrow element above the bindable element it hovers over (and its
+ * label or container).
  */
 export const moveArrowAboveBindable = (
-  point: GlobalPoint,
   arrow: ExcalidrawArrowElement,
-  elements: readonly OrderedExcalidrawElement[],
-  elementsMap: NonDeletedSceneElementsMap,
-  scene: Scene,
   hoveredElement: NonDeletedExcalidrawElement,
-): readonly OrderedExcalidrawElement[] => {
-  if (!hoveredElement) {
-    return elements;
-  }
+  scene: Scene,
+) => {
+  const elementsMap = scene.getNonDeletedElementsMap();
+  // the scene's own list, deleted elements included: the reordered list
+  // replaces it, and what it lacks is gone from the scene
+  const elements = scene.getElementsIncludingDeleted();
 
   const boundTextElement = getBoundTextElement(hoveredElement, elementsMap);
   const containerElement = isTextElement(hoveredElement)
@@ -49,6 +43,4 @@ export const moveArrowAboveBindable = (
 
     scene.replaceAllElements(updatedElements);
   }
-
-  return elements;
 };
