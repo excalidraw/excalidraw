@@ -8,6 +8,7 @@ import {
 } from "@excalidraw/common";
 import {
   charWidth,
+  getBoundTextMaxWidth,
   getTextElementLayout,
   measureTextElement,
   setCustomTextMetricsProvider,
@@ -187,6 +188,66 @@ describe("per-range font size (§11)", () => {
       const layout = getTextElementLayout(resized)!;
       expect(layout.height).toBeCloseTo(resized.height);
       expect(layout.lines[1].fontSize).toBeCloseTo(2 * resized.fontSize);
+    });
+
+    it("keeps a narrowed container wide enough for a label's largest run", () => {
+      const container = API.createElement({
+        type: "rectangle",
+        width: 200,
+        height: 100,
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        text: "aWa",
+        fontSize,
+        fontFamily,
+        containerId: container.id,
+        textAlign: "center",
+        verticalAlign: "middle",
+        textStyles: [{ start: 1, end: 2, bold: true, fontScale: 4 }],
+      });
+      setScene([container, label], [container]);
+
+      UI.resize(container, "e", [-195, 0]);
+
+      const resized = getElement(container.id);
+      const resizedLabel = getElement(label.id);
+      // the bold W at 80px is 60 wide, plus the padding on both sides
+      expect(resized.width).toBe(70);
+      expect(resizedLabel.width).toBeLessThanOrEqual(
+        getBoundTextMaxWidth(resized, resizedLabel),
+      );
+      expect(resizedLabel.x).toBeGreaterThanOrEqual(resized.x);
+      expect(resizedLabel.x + resizedLabel.width).toBeLessThanOrEqual(
+        resized.x + resized.width,
+      );
+    });
+
+    it("narrows a container to its unstyled label's widest character, as before", () => {
+      const container = API.createElement({
+        type: "rectangle",
+        width: 200,
+        height: 100,
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        text: "aWa",
+        fontSize,
+        fontFamily,
+        containerId: container.id,
+        textAlign: "center",
+        verticalAlign: "middle",
+      });
+      setScene([container, label], [container]);
+
+      UI.resize(container, "e", [-195, 0]);
+
+      expect(getElement(container.id).width).toBe(20);
+      expect(getElement(label.id).width).toBe(10);
     });
   });
 

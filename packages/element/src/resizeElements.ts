@@ -13,6 +13,7 @@ import {
   STICKY_NOTE_MIN_SIZE,
   rescalePoints,
   getFontString,
+  getRunFontString,
 } from "@excalidraw/common";
 
 import type { GlobalPoint } from "@excalidraw/math";
@@ -34,6 +35,7 @@ import {
 } from "./bounds";
 import { LinearElementEditor } from "./linearElementEditor";
 import { measureTextElement, wrapTextElement } from "./richText/layout";
+import { hasRenderableTextStyles } from "./richText/styles";
 import {
   handleBindTextResize,
   getBoundTextMaxWidth,
@@ -760,6 +762,42 @@ const getResizedOrigin = (
   }
 };
 
+/**
+ * The narrowest a container can get: its label wraps down to one character
+ * a line, so it must fit the widest character at every size and weight the
+ * label has. A container resize only grows its height after that, so this
+ * is the only thing keeping a label's larger runs (`fontScale`, bold) inside
+ * it. Unstyled, it is the base font's, as before.
+ */
+const getBoundTextMinContainerWidth = (
+  boundTextElement: ExcalidrawTextElement,
+  renderEnvironment?: RenderEnvironment,
+) => {
+  const { fontSize, fontFamily, lineHeight, textStyles } = boundTextElement;
+  const baseFont = getFontString(boundTextElement);
+  let minWidth = getApproxMinLineWidth(baseFont, lineHeight, renderEnvironment);
+  if (!hasRenderableTextStyles(boundTextElement) || !textStyles) {
+    return minWidth;
+  }
+  const fonts = new Set(
+    textStyles.map((range) =>
+      getRunFontString({
+        fontSize: fontSize * (range.fontScale ?? 1),
+        fontFamily,
+        bold: range.bold,
+      }),
+    ),
+  );
+  fonts.delete(baseFont);
+  for (const font of fonts) {
+    minWidth = Math.max(
+      minWidth,
+      getApproxMinLineWidth(font, lineHeight, renderEnvironment),
+    );
+  }
+  return minWidth;
+};
+
 export const resizeSingleElement = (
   nextWidth: number,
   nextHeight: number,
@@ -814,11 +852,7 @@ export const resizeSingleElement = (
       : { width: STICKY_NOTE_MIN_SIZE, height: STICKY_NOTE_MIN_SIZE };
   } else if (boundTextElement && !shouldMaintainAspectRatio) {
     minSize = {
-      width: getApproxMinLineWidth(
-        getFontString(boundTextElement),
-        boundTextElement.lineHeight,
-        renderEnvironment,
-      ),
+      width: getBoundTextMinContainerWidth(boundTextElement, renderEnvironment),
       height: getApproxMinLineHeight(
         boundTextElement.fontSize,
         boundTextElement.lineHeight,
