@@ -120,6 +120,10 @@
   }
 }
 
+.excalidraw .zoom-actions .zoom-menu .dropdown-menu-item:active {
+  box-shadow: none;
+}
+
 .minimap-toggle {
   position: relative;
   display: flex;
