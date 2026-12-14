@@ -1389,25 +1389,11 @@ const exportToBlob = async (
 
   const canvas = await exportToCanvas({ data, config });
 
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      async (blob) => {
+      (blob) => {
         if (!blob) {
           return reject(new Error("couldn't export to blob"));
-        }
-        if (opts.type === "png" && opts.config?.embedScene) {
-          blob = await encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(
-              // NOTE as long as we're using the Scene hack, we need to ensure
-              // we pass the original, uncloned elements when serializing
-              // so that we keep ids stable (restoring keeps the ids)
-              restoreElements(data.elements, null),
-              data.appState ?? {},
-              data.files || {},
-              "local",
-            ),
-          });
         }
         resolve(blob);
       },
@@ -1415,6 +1401,21 @@ const exportToBlob = async (
       opts.type === "jpeg" ? opts.config?.quality || 0.92 : undefined,
     );
   });
+  if (opts.type === "png" && opts.config?.embedScene) {
+    return encodePngMetadata({
+      blob,
+      metadata: serializeAsJSON(
+        // NOTE as long as we're using the Scene hack, we need to ensure
+        // we pass the original, uncloned elements when serializing
+        // so that we keep ids stable (restoring keeps the ids)
+        restoreElements(data.elements, null),
+        data.appState ?? {},
+        data.files || {},
+        "local",
+      ),
+    });
+  }
+  return blob;
 };
 
 // ---------------------------------------------------------------------------
