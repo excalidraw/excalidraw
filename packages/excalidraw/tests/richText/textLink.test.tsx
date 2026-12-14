@@ -156,9 +156,63 @@ describe("text links on the canvas", () => {
     expect(windowOpen.spy).toHaveBeenCalledWith(undefined, "_blank");
     expect(windowOpen.opened.opener).toBe(null);
     expect(windowOpen.opened.location).toBe(LINK);
-    // nothing else: not selected, not edited
-    expect(h.state.selectedElementIds).toEqual({});
+    // what a Cmd/Ctrl+click does anywhere on the text: it's selected, not
+    // edited (D29)
+    expect(h.state.selectedElementIds).toEqual({ [text.id]: true });
     expect(h.state.editingTextElement).toBe(null);
+  });
+
+  describe("leaves Cmd/Ctrl's deep selection to a press on a link (D29)", () => {
+    // "see docs now" and a rectangle, grouped
+    const createGroup = () => {
+      const text = { ...createLinkedText(), groupIds: ["g"] };
+      const rect = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 200,
+        width: 100,
+        height: 50,
+        groupIds: ["g"],
+      });
+      setScene([text, rect]);
+      return { text, rect };
+    };
+
+    it("deep selects the text on a Cmd/Ctrl+click, which opens the link", () => {
+      const { text } = createGroup();
+      ctrlClickAt(text.x + 50, text.y + 12);
+      expect(h.state.selectedElementIds).toEqual({ [text.id]: true });
+      expect(h.state.selectedGroupIds).toEqual({});
+      expect(windowOpen.spy).toHaveBeenCalledTimes(1);
+    });
+
+    it("does on a Cmd/Ctrl+drag what it does off the link, opening nothing", () => {
+      const dragFrom = (x: number) => {
+        const { text, rect } = createGroup();
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          mouse.downAt(text.x + x, text.y + 12);
+          mouse.moveTo(text.x + x + 30, text.y + 160);
+          mouse.upAt();
+        });
+        const moved = (element: ExcalidrawElement) => [
+          getElement(element.id).x - element.x,
+          getElement(element.id).y - element.y,
+        ];
+        return {
+          selected: [text, rect]
+            .filter(({ id }) => h.state.selectedElementIds[id])
+            .map(({ type }) => type),
+          text: moved(text),
+          rect: moved(rect),
+        };
+      };
+      const offLink = dragFrom(20);
+      mouse.reset();
+      const onLink = dragFrom(50);
+      expect(windowOpen.spy).not.toHaveBeenCalled();
+      expect(offLink.selected.length).toBeGreaterThan(0);
+      expect(onLink).toEqual(offLink);
+    });
   });
 
   it("opens only a link to this origin in this tab, not one that contains it", () => {

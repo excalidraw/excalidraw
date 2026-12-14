@@ -8007,7 +8007,9 @@ class App extends React.Component<AppProps, AppState> {
     this.lastPointerDownEvent = event;
 
     // a Cmd/Ctrl press on a text link opens it on its release (Tier 6),
-    // and does nothing else: no selection, no drag, no pan (in view mode)
+    // unless it drags. It goes on to do what a Cmd/Ctrl press does there
+    // anyway (deep select, a drag, a box selection; a pan in view mode),
+    // which the link doesn't take from it (D29)
     const textLink =
       this.isInteractionEnabled() &&
       (event.button === POINTER_BUTTON.MAIN ||
@@ -8019,7 +8021,6 @@ class App extends React.Component<AppProps, AppState> {
       this.getTextLinkUnderPointer(event, scenePointer, selectedElements);
     if (textLink) {
       this.text.pressTextLink(textLink, scenePointer, event);
-      return;
     }
 
     // we must exit before we set `cursorButton` state and `savePointer`
@@ -8032,6 +8033,7 @@ class App extends React.Component<AppProps, AppState> {
     // a press on a checklist box ticks it on its release (D23), and does
     // nothing else: no selection, no drag, no editing
     const checklistBox =
+      !textLink &&
       this.isInteractionEnabled() &&
       (event.button === POINTER_BUTTON.MAIN ||
         event.button === POINTER_BUTTON.TOUCH) &&

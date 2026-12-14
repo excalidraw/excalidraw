@@ -919,7 +919,8 @@ export class AppText {
    * at `point`: the link opens when the press is released
    * (`releaseTextLink`) without having moved further than a drag starts,
    * and without another pointer having joined it, as a checklist box
-   * ticks. The press itself does nothing else: no selection, no drag.
+   * ticks. The press goes on to do what a Cmd/Ctrl press there does anyway
+   * (deep select, a drag, a box selection), D29.
    */
   public pressTextLink = (
     hit: { element: NonDeleted<ExcalidrawTextElement> },
