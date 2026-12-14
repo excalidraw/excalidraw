@@ -9,8 +9,21 @@ describe("text editor mode override", () => {
     setTextEditorMode("textarea");
   });
 
-  it("keeps the library's default without a choice", () => {
-    expect(applyTextEditorModeOverride({ search: "" })).toBe(null);
+  it("uses the rich editor without a choice", () => {
+    expect(applyTextEditorModeOverride({ search: "" })).toBe("rich");
+    expect(getTextEditorMode()).toBe("rich");
+    expect(localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_TEXT_EDITOR)).toBe(
+      null,
+    );
+  });
+
+  it("falls back to the textarea when asked, and remembers it", () => {
+    expect(
+      applyTextEditorModeOverride({ search: "?textEditor=textarea" }),
+    ).toBe("textarea");
+    expect(getTextEditorMode()).toBe("textarea");
+    setTextEditorMode("rich");
+    expect(applyTextEditorModeOverride({ search: "" })).toBe("textarea");
     expect(getTextEditorMode()).toBe("textarea");
   });
 
@@ -42,13 +55,13 @@ describe("text editor mode override", () => {
   });
 
   it("forgets the choice on any other value", () => {
-    localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_TEXT_EDITOR, "rich");
+    localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_TEXT_EDITOR, "textarea");
     expect(applyTextEditorModeOverride({ search: "?textEditor=default" })).toBe(
-      null,
+      "rich",
     );
     expect(localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_TEXT_EDITOR)).toBe(
       null,
     );
-    expect(getTextEditorMode()).toBe("textarea");
+    expect(getTextEditorMode()).toBe("rich");
   });
 });

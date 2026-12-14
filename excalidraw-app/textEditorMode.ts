@@ -12,14 +12,17 @@ const parseTextEditorMode = (
 ): TextEditorMode | null =>
   value === "rich" || value === "textarea" ? value : null;
 
+/** the app's own default, ahead of the library's (the textarea) */
+export const APP_DEFAULT_TEXT_EDITOR_MODE: TextEditorMode = "rich";
+
 /**
- * Picks the text editor for this app, ahead of the library's default (the
- * textarea): `?textEditor=rich` or `?textEditor=textarea` in the URL, which
- * is also remembered in localStorage (`excalidraw-text-editor`) for the
- * loads after it, and any other value (`?textEditor=default`) forgets it.
+ * Picks the text editor for this app. The app uses the rich editor unless
+ * told otherwise: `?textEditor=textarea` or `?textEditor=rich` in the URL,
+ * which is also remembered in localStorage (`excalidraw-text-editor`) for
+ * the loads after it, and any other value (`?textEditor=default`) forgets it.
  * Setting the key by hand does the same:
  *
- *   localStorage.setItem("excalidraw-text-editor", "rich")
+ *   localStorage.setItem("excalidraw-text-editor", "textarea")
  *
  * then reload. The mode applies to the editors opened from then on.
  */
@@ -43,8 +46,7 @@ export const applyTextEditorModeOverride = (
   } catch {
     // (storage unavailable: the URL's choice still holds for this load)
   }
-  if (mode) {
-    setTextEditorMode(mode);
-  }
+  mode = mode ?? APP_DEFAULT_TEXT_EDITOR_MODE;
+  setTextEditorMode(mode);
   return mode;
 };
