@@ -8,6 +8,7 @@ import React, {
 } from "react";
 
 import { useTunnels } from "../../context/tunnels";
+import { TOOLBAR_SIZE_VAR } from "../../hooks/useToolbarFolding";
 import { useEditorInterface } from "../App.context";
 
 import { renderRegionItemContent, sortRegionItems } from "./RegionRegistry";
@@ -28,11 +29,28 @@ type ItemState = "expanded" | "collapsed" | "hidden";
  * - `region`  the region's own width (top regions — the region spans its
  *             column, whose width the top-row grid negotiates)
  * - `band`    half the footer band's width (bottom-left / bottom-right — a
- *             fixed per-side budget, so the two sides never trade width)
+ *             fixed per-side budget, so the two sides never trade width);
+ *             with a bottom-docked toolbar, half of what the unfolded
+ *             toolbar leaves (see `getBandSideBudget`)
  * - `column`  the height left in the region's column below its top region
  *             (center regions)
  */
 type Budget = "region" | "band" | "column";
+
+/**
+ * Each side's share of the footer band: half of it, or with a bottom-docked
+ * toolbar, half of what the UNFOLDED toolbar and the gaps around it leave.
+ * The unfolded width is constant (it doesn't change as tools fold), so side
+ * items collapse before the toolbar folds, as in the top row — and folding
+ * can't feed back into the budget.
+ */
+export const getBandSideBudget = (
+  bandWidth: number,
+  toolbar: { size: number; gap: number } | null,
+) =>
+  toolbar
+    ? Math.max(0, (bandWidth - toolbar.size) / 2 - toolbar.gap)
+    : bandWidth / 2;
 
 /** sub-pixel slack, so rounding can't flip an item back and forth */
 const TOLERANCE_PX = 0.5;
@@ -151,6 +169,7 @@ export const RegionCluster = ({
   className,
   budget,
   floor = false,
+  budgetKey,
 }: {
   area: RegionArea;
   editorItems: RegionItemSpec[];
@@ -159,6 +178,9 @@ export const RegionCluster = ({
   className?: string;
   budget: Budget;
   floor?: boolean;
+  /** changes when what the budget depends on is replaced (e.g. a toolbar
+   * docked into the footer band), so it's observed again */
+  budgetKey?: unknown;
 }) => {
   const vertical = budget === "column";
   const items = sortRegionItems([...editorItems, ...useRegisteredItems(area)]);
@@ -188,7 +210,20 @@ export const RegionCluster = ({
     }
     if (budget === "band") {
       const band = region.closest<HTMLElement>(".exc-region-bottom");
-      return band ? band.getBoundingClientRect().width / 2 : 0;
+      if (!band) {
+        return 0;
+      }
+      const toolbar = band.querySelector(":scope > .exc-region-bottom-toolbar");
+      return getBandSideBudget(
+        band.getBoundingClientRect().width,
+        toolbar && {
+          // until the toolbar is measured, its column's width
+          size:
+            parseFloat(band.style.getPropertyValue(TOOLBAR_SIZE_VAR)) ||
+            toolbar.getBoundingClientRect().width,
+          gap: parseFloat(getComputedStyle(band).columnGap) || 0,
+        },
+      );
     }
     // the region's column: its top region, a gap, then this region
     const column = region.parentElement;
@@ -371,6 +406,16 @@ export const RegionCluster = ({
     if (budgetElement) {
       observer.observe(budgetElement);
     }
+    // a bottom-docked toolbar's column (its track is set once the toolbar
+    // is measured)
+    const bandToolbar =
+      budget === "band" &&
+      region
+        .closest(".exc-region-bottom")
+        ?.querySelector(":scope > .exc-region-bottom-toolbar");
+    if (bandToolbar) {
+      observer.observe(bandToolbar);
+    }
     if (budget === "column" && region.previousElementSibling) {
       observer.observe(region.previousElementSibling);
     }
@@ -397,7 +442,7 @@ export const RegionCluster = ({
         region.style.removeProperty(FLOOR_VAR);
       }
     };
-  }, [budget, floor]);
+  }, [budget, floor, budgetKey]);
 
   return (
     <div

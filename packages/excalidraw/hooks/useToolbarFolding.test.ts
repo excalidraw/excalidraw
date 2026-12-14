@@ -47,3 +47,18 @@ describe("getToolbarFoldCount", () => {
     expect(count(10)).toBe(9);
   });
 });
+
+describe("getToolbarFoldCount along the height (left/right dock)", () => {
+  // unfolded vertical toolbar: 542px, each folded tool frees 40px
+  const count = (availableHeight: number) =>
+    getToolbarFoldCount(542, 40, availableHeight);
+
+  it("folds by height like by width", () => {
+    // 1440×900: plenty of room
+    expect(count(624)).toBe(0);
+    // 1440×560: 284px left below the top region and above the footer
+    expect(count(284)).toBe(7);
+    expect(count(542 - 3 * 40)).toBe(3);
+    expect(count(542 - 3 * 40 - 1)).toBe(4);
+  });
+});

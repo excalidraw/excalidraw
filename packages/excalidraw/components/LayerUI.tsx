@@ -28,6 +28,7 @@ import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
 import { getEffectiveToolbarPosition } from "../appState";
 import { UIAppStateContext } from "../context/ui-appState";
 import { useAtom, useAtomValue } from "../editor-jotai";
+import { useFooterFloor } from "../hooks/useFooterFloor";
 import { useToolbarFolding } from "../hooks/useToolbarFolding";
 
 import { getLanguage, t } from "../i18n";
@@ -217,16 +218,18 @@ const LayerUI = ({
     : "right";
   const ToolbarStack = isToolbarVertical ? Stack.Col : Stack.Row;
 
-  const regionColumnsRef = React.useRef<HTMLDivElement>(null);
+  const regionsRef = React.useRef<HTMLDivElement>(null);
   const toolbarFoldedCount = useToolbarFolding(
-    regionColumnsRef,
-    // the desktop regions (and the toolbar in them) are rendered, with the
-    // toolbar in the top-center region
-    // TODO fold along the other edges, too
-    editorInterface.formFactor !== "phone" &&
-      shouldRenderToolbar &&
-      toolbarPosition === "top",
+    regionsRef,
+    // the desktop regions (and the toolbar in them) are rendered
+    editorInterface.formFactor !== "phone" && shouldRenderToolbar
+      ? toolbarPosition
+      : null,
     stylesPanelMode,
+  );
+  useFooterFloor(
+    regionsRef,
+    editorInterface.formFactor !== "phone" && toolbarPosition === "bottom",
   );
   const tunnels = useInitializeTunnels();
 
@@ -510,6 +513,7 @@ const LayerUI = ({
 
     return (
       <div
+        ref={regionsRef}
         className={clsx("exc-regions", {
           "exc-regions--minimap": shouldRenderMinimap,
         })}
@@ -521,7 +525,7 @@ const LayerUI = ({
           } as React.CSSProperties
         }
       >
-        <div className="exc-region-columns" ref={regionColumnsRef}>
+        <div className="exc-region-columns">
           <div className="exc-region-column-left">
             <div className="exc-region exc-region-top-left">
               {renderCanvasActions()}
@@ -716,6 +720,7 @@ const LayerUI = ({
             <RegionCluster
               area="bottom-left"
               budget="band"
+              budgetKey={toolbarPosition === "bottom"}
               className="exc-region-row"
               editorItems={
                 shouldRenderCanvasActions
@@ -771,6 +776,7 @@ const LayerUI = ({
               <RegionCluster
                 area="bottom-right"
                 budget="band"
+                budgetKey={toolbarPosition === "bottom"}
                 className="exc-region-row"
                 editorItems={
                   defaultUIEnabled || renderWelcomeScreen
