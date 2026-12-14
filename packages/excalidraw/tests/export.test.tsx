@@ -1,4 +1,6 @@
 import React from "react";
+import encodePng from "png-chunks-encode";
+import decodePng from "png-chunks-extract";
 
 import { MIME_TYPES, SVG_NS } from "@excalidraw/common";
 
@@ -11,8 +13,9 @@ import {
 } from "../appState";
 import * as clipboardModule from "../clipboard";
 import { exportCanvas, prepareElementsForExport } from "../data";
-import { getDataURL } from "../data/blob";
-import { encodePngMetadata } from "../data/image";
+import { blobToArrayBuffer, getDataURL } from "../data/blob";
+import * as filesystem from "../data/filesystem";
+import { decodePngMetadata, encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
 import { Excalidraw } from "../index";
@@ -77,6 +80,88 @@ describe("export", () => {
       ]);
     });
   });
+
+  it.each([
+    { exportScale: 1, exportEmbedScene: false, pixelsPerMeter: 2835 },
+    { exportScale: 2, exportEmbedScene: false, pixelsPerMeter: 5669 },
+    { exportScale: 3, exportEmbedScene: true, pixelsPerMeter: 8504 },
+  ])(
+    "sets downloaded PNG density at $exportScale× (embedded scene: $exportEmbedScene)",
+    async ({ exportScale, exportEmbedScene, pixelsPerMeter }) => {
+      const png = await API.loadFile("./fixtures/smiley.png");
+      const originalChunks = decodePng(
+        new Uint8Array(await blobToArrayBuffer(png)),
+      );
+      const canvasChunks = [...originalChunks];
+      if (exportScale > 1) {
+        const density = new DataView(new ArrayBuffer(9));
+        density.setUint32(0, 3780);
+        density.setUint32(4, 3780);
+        density.setUint8(8, 1);
+        canvasChunks.splice(1, 0, {
+          name: "pHYs",
+          data: new Uint8Array(density.buffer),
+        });
+      }
+      const toBlob = vi
+        .spyOn(HTMLCanvasElement.prototype, "toBlob")
+        .mockImplementation((callback) =>
+          callback(new Blob([encodePng(canvasChunks)], { type: png.type })),
+        );
+      const save = vi.spyOn(filesystem, "fileSave").mockResolvedValue(null);
+      try {
+        const appState = { ...h.state, exportScale, exportEmbedScene };
+        const { exportedElements, exportingFrame } = prepareElementsForExport(
+          testElements,
+          appState,
+          false,
+        );
+
+        await exportCanvas(
+          "png",
+          exportedElements,
+          appState,
+          {},
+          {
+            exportingFrame,
+          },
+        );
+
+        const download = await save.mock.lastCall![0];
+        const chunks = decodePng(
+          new Uint8Array(await blobToArrayBuffer(download)),
+        );
+        const densityChunks = chunks.filter(({ name }) => name === "pHYs");
+        expect(densityChunks).toHaveLength(1);
+        expect(chunks.indexOf(densityChunks[0])).toBeLessThan(
+          chunks.findIndex(({ name }) => name === "IDAT"),
+        );
+        const { data } = densityChunks[0];
+        const density = new DataView(
+          data.buffer,
+          data.byteOffset,
+          data.byteLength,
+        );
+        expect(density.getUint32(0)).toBe(pixelsPerMeter);
+        expect(density.getUint32(4)).toBe(pixelsPerMeter);
+        expect(density.getUint8(8)).toBe(1);
+        expect(
+          chunks.filter(({ name }) => name !== "pHYs" && name !== "tEXt"),
+        ).toEqual(originalChunks);
+        if (exportEmbedScene) {
+          const scene = JSON.parse(await decodePngMetadata(download));
+          expect(scene.elements).toEqual([
+            expect.objectContaining({ type: "text", text: "😀" }),
+          ]);
+        } else {
+          expect(chunks.some(({ name }) => name === "tEXt")).toBe(false);
+        }
+      } finally {
+        toBlob.mockRestore();
+        save.mockRestore();
+      }
+    },
+  );
 
   it("test encoding/decoding scene for SVG export", async () => {
     const metadataElement = document.createElementNS(SVG_NS, "metadata");
