@@ -43,6 +43,7 @@ import {
   ZEN_MODE_TRANSITION_DURATION,
   isLocalLink,
   normalizeLink,
+  toSafeTextLinkHref,
   toValidURL,
   getGridPoint,
   debounce,
@@ -304,6 +305,7 @@ import {
 import { fileOpen } from "../data/filesystem";
 import {
   showHyperlinkTooltip,
+  showTextLinkTooltip,
   hideHyperlinkToolip,
   Hyperlink,
 } from "../components/hyperlink/Hyperlink";
@@ -387,6 +389,7 @@ import { hideTooltip } from "./Tooltip";
 import { StaticCanvas, InteractiveCanvas } from "./canvases";
 import NewElementCanvas from "./canvases/NewElementCanvas";
 import { isPointHittingLink } from "./hyperlink/helpers";
+import { TextLinkEditor } from "./TextLinkEditor/TextLinkEditor";
 import { AppHost } from "./App.host";
 import { CursorHint, CursorHints } from "./CursorHint";
 import { MagicIcon, copyIcon, fullscreenIcon } from "./icons";
@@ -618,6 +621,8 @@ class App extends React.Component<AppProps, AppState> {
   bindModeHandler: ReturnType<typeof setTimeout> | null = null;
 
   hitLinkElement?: NonDeletedExcalidrawElement;
+  /** the text link (Tier 6) whose tooltip the pointer shows */
+  private hoveredTextLink: string | null = null;
   lastPointerDownEvent: React.PointerEvent<HTMLElement> | null = null;
   /**
    * the handle of the resize in progress while `state.isResizing` — for UI
@@ -2495,6 +2500,7 @@ class App extends React.Component<AppProps, AppState> {
                                 }
                               />
                             )}
+                          {this.isDefaultUIEnabled() && <TextLinkEditor />}
                           {this.isDefaultUIEnabled() &&
                             this.props.aiEnabled !== false &&
                             selectedElements.length === 1 &&
@@ -6330,13 +6336,20 @@ class App extends React.Component<AppProps, AppState> {
       this.state,
     );
 
-    // each click of it ticked a checklist box (D23): not an edit
+    // each click of it ticked a checklist box (D23), or opened a text link
+    // (Tier 6): not an edit
     if (
       this.getChecklistBoxUnderPointer(
         event,
         { x: sceneX, y: sceneY },
         selectedElements,
-      )
+      ) ||
+      (event[KEYS.CTRL_OR_CMD] &&
+        this.getTextLinkUnderPointer(
+          event,
+          { x: sceneX, y: sceneY },
+          selectedElements,
+        ))
     ) {
       return;
     }
@@ -6627,31 +6640,68 @@ class App extends React.Component<AppProps, AppState> {
     );
     if (lastPointerDownHittingLinkIcon && lastPointerUpHittingLinkIcon) {
       hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
-      let url = this.hitLinkElement.link;
+      const url = this.hitLinkElement.link;
       if (url) {
-        url = normalizeLink(url);
-        let customEvent;
-        if (this.props.onLinkOpen) {
-          customEvent = wrapEvent(EVENT.EXCALIDRAW_LINK, event.nativeEvent);
-          this.props.onLinkOpen(
-            {
-              ...this.hitLinkElement,
-              link: url,
-            },
-            customEvent,
-          );
-        }
-        if (!customEvent?.defaultPrevented) {
-          const target = isLocalLink(url) ? "_self" : "_blank";
-          const newWindow = this.ownerWindow.open(undefined, target);
-          // https://mathiasbynens.github.io/rel-noopener/
-          if (newWindow) {
-            newWindow.opener = null;
-            newWindow.location = url;
-          }
-        }
+        this.openLink(
+          this.hitLinkElement,
+          normalizeLink(url),
+          event.nativeEvent,
+        );
       }
     }
+  };
+
+  /**
+   * Opens `url`, a link of `element`: the host's `onLinkOpen` gets it first
+   * (as the element, with `url` as its link) and may prevent it; otherwise
+   * it opens in a new tab, or in this one for a local link, without an
+   * opener.
+   */
+  private openLink = (
+    element: NonDeletedExcalidrawElement,
+    url: string,
+    nativeEvent: MouseEvent,
+  ) => {
+    let customEvent;
+    if (this.props.onLinkOpen) {
+      customEvent = wrapEvent(EVENT.EXCALIDRAW_LINK, nativeEvent);
+      this.props.onLinkOpen(
+        {
+          ...element,
+          link: url,
+        },
+        customEvent,
+      );
+    }
+    if (!customEvent?.defaultPrevented) {
+      const target = isLocalLink(url) ? "_self" : "_blank";
+      const newWindow = this.ownerWindow.open(undefined, target);
+      // https://mathiasbynens.github.io/rel-noopener/
+      if (newWindow) {
+        newWindow.opener = null;
+        newWindow.location = url;
+      }
+    }
+  };
+
+  /**
+   * Opens a text link (a range's `link`, Tier 6) of `element` through the
+   * element link path (`openLink`), when it is an http(s) or mailto link.
+   *
+   * @returns whether it opened one
+   */
+  public openTextLink = (
+    element: NonDeletedExcalidrawElement,
+    link: string,
+    nativeEvent: MouseEvent,
+  ) => {
+    const url = toSafeTextLinkHref(link);
+    if (!url) {
+      return false;
+    }
+    hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
+    this.openLink(element, url, nativeEvent);
+    return true;
   };
 
   /**
@@ -6675,7 +6725,10 @@ class App extends React.Component<AppProps, AppState> {
       );
       return true;
     }
-    hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
+    // (a text link's tooltip stays: see handleCanvasPointerMove)
+    if (!this.hoveredTextLink) {
+      hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
+    }
     return false;
   };
 
@@ -7302,6 +7355,26 @@ class App extends React.Component<AppProps, AppState> {
 
     const selectedElements = this.scene.getSelectedElements(this.state);
 
+    // a text link (Tier 6) shows its URL, and a hand with Cmd/Ctrl held
+    // (below), which a click then opens it with
+    const textLink = this.getTextLinkUnderPointer(
+      event,
+      scenePointer,
+      selectedElements,
+    );
+    if (textLink) {
+      this.hoveredTextLink = textLink.link;
+      showTextLinkTooltip(
+        textLink.link,
+        this.text.getTextLinkTooltipAnchor(textLink, scenePointer),
+        this.ownerDocument,
+        this.host.hyperlinkTooltipOwner,
+      );
+    } else if (this.hoveredTextLink) {
+      this.hoveredTextLink = null;
+      hideHyperlinkToolip(this.host.hyperlinkTooltipOwner);
+    }
+
     if (
       this.text.isHittingTextAutoResizeHandle(selectedElements, scenePointer)
     ) {
@@ -7361,6 +7434,12 @@ class App extends React.Component<AppProps, AppState> {
     if (
       this.getChecklistBoxUnderPointer(event, scenePointer, selectedElements)
     ) {
+      this.cursor.set(CURSOR_TYPE.POINTER);
+      return;
+    }
+
+    // a text link a Cmd/Ctrl click opens (Tier 6)
+    if (textLink && event[KEYS.CTRL_OR_CMD]) {
       this.cursor.set(CURSOR_TYPE.POINTER);
       return;
     }
@@ -7640,10 +7719,8 @@ class App extends React.Component<AppProps, AppState> {
   /**
    * The checklist box (D23) a press at `scenePointer` would tick: the one
    * rule for the hand cursor, the press and the double-click. Whatever else
-   * a press there does wins over a box under it: the text auto-resize
-   * handle, a scrollbar, an ellipse arc's side, a transform handle of the
-   * selection, and a point or segment midpoint of the selected linear
-   * element.
+   * a press there does wins over a box under it (see
+   * `isPointerOverSelectionHandles`).
    */
   private getChecklistBoxUnderPointer(
     event: Readonly<{
@@ -7654,6 +7731,54 @@ class App extends React.Component<AppProps, AppState> {
       altKey: boolean;
       ctrlKey: boolean;
       metaKey: boolean;
+    }>,
+    scenePointer: Readonly<{ x: number; y: number }>,
+    selectedElements: NonDeleted<ExcalidrawElement>[],
+  ) {
+    return this.isPointerOverSelectionHandles(
+      event,
+      scenePointer,
+      selectedElements,
+    )
+      ? null
+      : this.text.getChecklistBoxAtPosition(scenePointer, event);
+  }
+
+  /**
+   * The text link (Tier 6) under the pointer: the one rule for its tooltip,
+   * the hand cursor with Cmd/Ctrl held, the Cmd/Ctrl press that opens it
+   * and the double-click it isn't. As with a checklist box, whatever else a
+   * press there does wins over it (see `isPointerOverSelectionHandles`).
+   */
+  private getTextLinkUnderPointer(
+    event: Readonly<{
+      clientX: number;
+      clientY: number;
+      pointerType?: string;
+    }>,
+    scenePointer: Readonly<{ x: number; y: number }>,
+    selectedElements: NonDeleted<ExcalidrawElement>[],
+  ) {
+    return this.isPointerOverSelectionHandles(
+      event,
+      scenePointer,
+      selectedElements,
+    )
+      ? null
+      : this.text.getTextLinkAtPosition(scenePointer);
+  }
+
+  /**
+   * Whether a press at `scenePointer` is taken by something a checklist box
+   * or a text link under it gives way to: the text auto-resize handle, a
+   * scrollbar, an ellipse arc's side, a transform handle of the selection,
+   * and a point or segment midpoint of the selected linear element.
+   */
+  private isPointerOverSelectionHandles(
+    event: Readonly<{
+      clientX: number;
+      clientY: number;
+      pointerType?: string;
     }>,
     scenePointer: Readonly<{ x: number; y: number }>,
     selectedElements: NonDeleted<ExcalidrawElement>[],
@@ -7679,7 +7804,7 @@ class App extends React.Component<AppProps, AppState> {
         pointerType,
       )
     ) {
-      return null;
+      return true;
     }
     const linearElementEditor = this.state.selectedLinearElement;
     if (linearElementEditor) {
@@ -7707,10 +7832,10 @@ class App extends React.Component<AppProps, AppState> {
             elementsMap,
           ))
       ) {
-        return null;
+        return true;
       }
     }
-    return this.text.getChecklistBoxAtPosition(scenePointer, event);
+    return false;
   }
 
   private handleCanvasPointerDown = (
@@ -7807,9 +7932,10 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.updateGestureOnPointerDown(event);
-    // a press on a checklist box another pointer joins (a pinch, a pan) or
-    // follows ticks nothing
+    // a press on a checklist box or a text link another pointer joins (a
+    // pinch, a pan) or follows ticks or opens nothing
     this.text.cancelChecklistBoxPress();
+    this.text.cancelTextLinkPress();
 
     // if dragging element is freedraw and another pointerdown event occurs
     // a second finger is on the screen
@@ -7878,6 +8004,22 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.lastPointerDownEvent = event;
+
+    // a Cmd/Ctrl press on a text link opens it on its release (Tier 6),
+    // and does nothing else: no selection, no drag, no pan (in view mode)
+    const textLink =
+      this.isInteractionEnabled() &&
+      (event.button === POINTER_BUTTON.MAIN ||
+        event.button === POINTER_BUTTON.TOUCH) &&
+      event[KEYS.CTRL_OR_CMD] &&
+      !event.altKey &&
+      !event.shiftKey &&
+      gesture.pointers.size === 1 &&
+      this.getTextLinkUnderPointer(event, scenePointer, selectedElements);
+    if (textLink) {
+      this.text.pressTextLink(textLink, scenePointer, event);
+      return;
+    }
 
     // we must exit before we set `cursorButton` state and `savePointer`
     // else it will send pointer state & laser pointer events in collab when
@@ -8167,6 +8309,7 @@ class App extends React.Component<AppProps, AppState> {
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
     this.text.cancelChecklistBoxPress();
+    this.text.cancelTextLinkPress();
     this.removePointer(event);
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
   };
@@ -8184,8 +8327,10 @@ class App extends React.Component<AppProps, AppState> {
       this.resetDelayedBindMode();
     }
 
-    // (a press on a checklist box ticks it here)
+    // (a press on a checklist box ticks it here, and a Cmd/Ctrl press on a
+    // text link opens it)
     this.text.releaseChecklistBox(event);
+    this.text.releaseTextLink(event.nativeEvent);
     this.removePointer(event);
     this.lastPointerUpIsDoubleClick = this.isDoubleClick(
       this.lastPointerUpEvent,

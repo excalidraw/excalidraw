@@ -31,6 +31,7 @@ import {
 
 import { t } from "../i18n";
 
+import { actionTextLink } from "./actionTextLink";
 import { TEXT_LIST_ACTIONS } from "./actionTextLists";
 import { register } from "./register";
 import {
@@ -115,6 +116,8 @@ const TextStylePanel = ({ appState, app, data }: PanelComponentProps) => {
       state={state}
       onToggle={(key: TextStyleToggleKey) => runAction(TEXT_STYLE_ACTIONS[key])}
       onToggleList={(type: ListType) => runAction(TEXT_LIST_ACTIONS[type])}
+      // (no refocus: the link editor it opens takes the focus)
+      onLink={() => app.actionManager.executeAction(actionTextLink, "ui")}
     />
   );
 };
@@ -171,7 +174,8 @@ const TEXT_STYLE_ACTIONS: Record<TextStyleToggleKey, Action> = {
 
 /**
  * The text style action a key press in the text editor is the shortcut of
- * (Cmd/Ctrl+B, I, U, Shift+X; the lists' Cmd/Ctrl+Shift+8, 7).
+ * (Cmd/Ctrl+B, I, U, Shift+X; the lists' Cmd/Ctrl+Shift+8, 7, 9; the
+ * link's Cmd/Ctrl+K).
  */
 export const getTextStyleShortcutAction = (
   event: KeyboardEvent | React.KeyboardEvent,
@@ -180,6 +184,7 @@ export const getTextStyleShortcutAction = (
   [
     ...Object.values(TEXT_STYLE_ACTIONS),
     ...Object.values(TEXT_LIST_ACTIONS),
+    actionTextLink,
   ].find((action) =>
     action.keyTest?.(
       event,

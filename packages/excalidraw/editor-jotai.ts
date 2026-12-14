@@ -25,3 +25,26 @@ export const editorJotaiStore: ReturnType<typeof createStore> = createStore();
  * Check `elementId` against `appState.editingTextElement`.
  */
 export const textEditorStyleStateAtom = atom<TextEditorStyleState | null>(null);
+
+/** The open text link editor (Tier 6), see `TextLinkEditor`. */
+export type TextLinkEditorState = {
+  /**
+   * While editing a text: its id and the range of it the link is for.
+   * Otherwise null: the link is for all of every selected text and label.
+   */
+  editing: {
+    elementId: string;
+    start: number;
+    end: number;
+  } | null;
+  /** the link there is now, when all of it has the same one */
+  link: string | null;
+};
+
+export const textLinkEditorAtom = atom<TextLinkEditorState | null>(null);
+
+/**
+ * The text link editor's root: a focus that goes there doesn't submit the
+ * text editor.
+ */
+export const TEXT_LINK_EDITOR_CLASS = "excalidraw-textLinkEditor";

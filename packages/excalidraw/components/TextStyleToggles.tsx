@@ -5,6 +5,7 @@ import type { ListType, TextStyleToggleKey } from "@excalidraw/element";
 import { t } from "../i18n";
 
 import {
+  LinkIcon,
   TextBoldIcon,
   TextBulletListIcon,
   TextChecklistIcon,
@@ -59,18 +60,30 @@ const toAriaPressed = (value: "on" | "off" | "mixed") =>
  * which `RadioSelection` can't show. Text with RTL characters can't show
  * styles, so they're disabled there. Then the bulleted, numbered and
  * checklist toggles (§13), "on" when every line they'd act on is such an
- * item. Lists are plain text, so they work on any text.
+ * item. Lists are plain text, so they work on any text. Then the link
+ * button (Tier 6), which opens the text link editor: pressed when what it
+ * acts on has a link, "mixed" over several; disabled with RTL characters
+ * as the styles are.
  */
 export const TextStyleToggles = ({
   state,
   onToggle,
   onToggleList,
+  onLink,
 }: {
   state: TextStyleToolbarState;
   onToggle: (key: TextStyleToggleKey) => void;
   onToggleList: (type: ListType) => void;
+  onLink: () => void;
 }) => {
   const rtlTitle = state.rtl ? t("labels.textStyleRtlUnsupported") : undefined;
+  const linkValue = state.rtl
+    ? "off"
+    : state.link.mixed
+    ? "mixed"
+    : state.link.value !== undefined
+    ? "on"
+    : "off";
 
   return (
     <fieldset className="TextStyleToggles">
@@ -126,6 +139,26 @@ export const TextStyleToggles = ({
             </button>
           );
         })}
+        <button
+          type="button"
+          className={clsx({
+            active: linkValue === "on",
+            "is-mixed": linkValue === "mixed",
+          })}
+          title={
+            rtlTitle ??
+            (linkValue === "on" && !state.link.mixed && state.link.value
+              ? `${t("labels.textLink")}: ${state.link.value}`
+              : t("labels.textLink"))
+          }
+          aria-label={t("labels.textLink")}
+          aria-pressed={toAriaPressed(linkValue)}
+          disabled={state.rtl}
+          data-testid="textStyle-link"
+          onClick={onLink}
+        >
+          {LinkIcon}
+        </button>
       </div>
     </fieldset>
   );

@@ -4,7 +4,10 @@ import {
   diffText,
   getLineHeightInPx,
   getLineX,
+  hasUnderline,
+  isLinkStyled,
   mapOffsetThroughEdit,
+  TEXT_LINK_COLOR,
 } from "@excalidraw/element";
 
 import type {
@@ -94,6 +97,8 @@ type RunView = {
   text: string;
   hang: boolean;
   css: string;
+  /** a text link (Tier 6), shown as the span's title */
+  link?: string;
 };
 
 /** one line, as a block (§12.2) */
@@ -168,8 +173,10 @@ const getRunCss = (
   if (style.italic) {
     parts.push("font-style:italic");
   }
-  if (style.color) {
-    parts.push(`color:${applyDarkModeFilter(style.color, isDarkMode)}`);
+  // (a link without a color of its own: the link color, underlined)
+  const color = style.color ?? (isLinkStyled(style) ? TEXT_LINK_COLOR : null);
+  if (color) {
+    parts.push(`color:${applyDarkModeFilter(color, isDarkMode)}`);
   }
   if (style.highlight) {
     parts.push(
@@ -177,7 +184,7 @@ const getRunCss = (
     );
   }
   const decorations = [
-    style.underline && "underline",
+    hasUnderline(style) && "underline",
     style.strikethrough && "line-through",
   ].filter(Boolean);
   if (decorations.length) {
@@ -196,7 +203,9 @@ const getLineContent = (view: LineView) =>
     view.x === null ? view.textAlign : "",
     ...view.runs.map(
       (run) =>
-        `${run.start - view.start}:${run.hang ? 1 : 0}:${run.css}:${run.text}`,
+        `${run.start - view.start}:${run.hang ? 1 : 0}:${run.css}:${
+          run.link ?? ""
+        }:${run.text}`,
     ),
   ].join("\u0001");
 
@@ -798,6 +807,7 @@ export class RichSurface implements TextEditorSurface {
           text: run.text,
           hang: run.hang,
           css: getRunCss(element, run, this.isDarkMode),
+          link: run.hang ? undefined : run.style.link,
         })),
       }),
     );
@@ -844,6 +854,9 @@ export class RichSurface implements TextEditorSurface {
         span.className = RICH_HANG_CLASS;
       }
       span.setAttribute("style", run.css);
+      if (run.link !== undefined) {
+        span.title = run.link;
+      }
       span.append(doc.createTextNode(run.text));
       el.append(span);
     }

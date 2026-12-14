@@ -94,6 +94,29 @@ export const getWordEndAfter = (text: string, offset: number) => {
   return end;
 };
 
+/**
+ * The word at `offset` (one it's in, or at either end of), within its line:
+ * what a link at a caret links (Tier 6). Null when there's none there.
+ */
+export const getWordAt = (
+  text: string,
+  offset: number,
+): { start: number; end: number } | null => {
+  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+  const lineEndIndex = text.indexOf("\n", offset);
+  const lineEnd = lineEndIndex === -1 ? text.length : lineEndIndex;
+  let found: { start: number; end: number } | null = null;
+  for (const segment of getWordSegments(text.slice(lineStart, lineEnd))) {
+    const start = lineStart + segment.index;
+    const end = start + segment.segment.length;
+    if (segment.isWordLike && start <= offset && offset <= end) {
+      // (between two words, the one after)
+      found = { start, end };
+    }
+  }
+  return found;
+};
+
 const previousGrapheme = (text: string, offset: number) =>
   offset <= 0 ? 0 : snapToGrapheme(text, offset - 1, "backward");
 

@@ -49,6 +49,7 @@ import {
   computeTextElementLayout,
   getCaretRect,
   getChecklistBoxAtPoint,
+  getTextLinkAtPoint,
   getListReindentEdits,
   getOffsetAtPoint,
   getTextElementLayout,
@@ -104,7 +105,11 @@ import {
   actionZoomOut,
 } from "../actions/actionCanvas";
 
-import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
+import {
+  editorJotaiStore,
+  TEXT_LINK_EDITOR_CLASS,
+  textEditorStyleStateAtom,
+} from "../editor-jotai";
 
 import { EditorUndoStack } from "./editorUndo";
 import { RichTextSession } from "./richTextSession";
@@ -851,6 +856,27 @@ export const textWysiwyg = ({
       localX,
       localY,
       app.renderEnvironment,
+    );
+  };
+
+  /**
+   * The text link (Tier 6) under a pointer in the rich surface, which
+   * draws the scene element's layout (§12.2): the pure hit-test over it.
+   */
+  const getTextLinkAtEvent = (event: MouseEvent) => {
+    const layout = currentTextLayout;
+    const drawnLayout = surface.kind === "rich" && getDrawnStyledLayout();
+    if (!layout || !drawnLayout) {
+      return null;
+    }
+    const { x, y } = viewportCoordsToSceneCoords(event, app.state);
+    const { localX, localY } = getLocalPoint(layout, x, y);
+    return getTextLinkAtPoint(
+      drawnLayout,
+      layout.textAlign,
+      layout.width,
+      localX,
+      localY,
     );
   };
 
@@ -1774,7 +1800,15 @@ export const textWysiwyg = ({
   // It stays the document's active element then, and gets the focus back
   // with the window: the edit goes on. Only a focus that moved elsewhere in
   // the document submits.
-  const handleBlur = () => {
+  const handleBlur = (event?: FocusEvent) => {
+    // the text link editor (Tier 6) takes the focus while it's open: the
+    // edit goes on, and gets the focus back after
+    if (
+      event?.relatedTarget instanceof ownerWindow.Element &&
+      event.relatedTarget.closest(`.${TEXT_LINK_EDITOR_CLASS}`)
+    ) {
+      return;
+    }
     if (ownerDocument.activeElement !== editable) {
       handleSubmit();
       return;
@@ -2049,7 +2083,7 @@ export const textWysiwyg = ({
     }
     updateWysiwygStyle();
     const isPopupOpened = !!ownerDocument.activeElement?.closest(
-      ".properties-content",
+      `.properties-content, .${TEXT_LINK_EDITOR_CLASS}`,
     );
     if (!isPopupOpened) {
       surface.focus({ preventScroll: true });
@@ -2152,6 +2186,28 @@ export const textWysiwyg = ({
     // A click on a checklist box ticks it (D23), the caret and the focus
     // staying where they are. Every press on it does: a double-click ticks
     // it twice, and never selects the box as a word.
+    // A Cmd/Ctrl+click on a text link opens it (Tier 6), through the
+    // canvas' link path; the caret stays where it is.
+    editable.addEventListener("mousedown", (event) => {
+      if (
+        event.button !== POINTER_BUTTON.MAIN ||
+        !event[KEYS.CTRL_OR_CMD] ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      try {
+        const hit = getTextLinkAtEvent(event);
+        const latest = app.scene.getNonDeletedElement(element.id);
+        if (hit && latest) {
+          event.preventDefault();
+          app.openTextLink(latest, hit.link, event);
+        }
+      } catch (error) {
+        richSurface.handleFailure(error);
+      }
+    });
     editable.addEventListener("mousedown", (event) => {
       if (
         event.button !== POINTER_BUTTON.MAIN ||
@@ -2172,9 +2228,14 @@ export const textWysiwyg = ({
         richSurface.handleFailure(error);
       }
     });
-    // (a pointer over a box shows it can be clicked)
+    // (a pointer over a box, or over a link with Cmd/Ctrl held, shows it
+    // can be clicked)
     editable.addEventListener("pointermove", (event) => {
-      editable.style.cursor = getChecklistBoxAtEvent(event) ? "pointer" : "";
+      editable.style.cursor =
+        getChecklistBoxAtEvent(event) ||
+        (event[KEYS.CTRL_OR_CMD] && getTextLinkAtEvent(event))
+          ? "pointer"
+          : "";
     });
   }
   // (the cursor the canvas will have once the pointer leaves the editor)

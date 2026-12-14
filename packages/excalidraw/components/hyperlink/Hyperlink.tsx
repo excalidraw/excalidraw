@@ -441,12 +441,15 @@ export const getContextMenuLabel = (
 };
 
 let HYPERLINK_TOOLTIP_TIMEOUT_ID: number | null = null;
-export const showHyperlinkTooltip = (
-  element: NonDeletedExcalidrawElement,
-  appState: AppState,
-  elementsMap: ElementsMap,
+
+/**
+ * Shows the link tooltip (`render` fills and places it) after the hover
+ * delay, owned by `owner`.
+ */
+const scheduleHyperlinkTooltip = (
   ownerDocument: Document,
   owner: HyperlinkTooltipOwner,
+  render: () => void,
 ) => {
   const ownerWindow = getTargetWindow(ownerDocument);
   if (!ownerWindow) {
@@ -468,10 +471,50 @@ export const showHyperlinkTooltip = (
   HYPERLINK_TOOLTIP_OWNER_DOCUMENT = ownerDocument;
   HYPERLINK_TOOLTIP_OWNER_WINDOW = ownerWindow;
   registerTooltipWindowCleanup(ownerWindow);
-  HYPERLINK_TOOLTIP_TIMEOUT_ID = ownerWindow.setTimeout(
-    () => renderTooltip(element, appState, elementsMap, ownerDocument, owner),
-    HYPERLINK_TOOLTIP_DELAY,
+  HYPERLINK_TOOLTIP_TIMEOUT_ID = ownerWindow.setTimeout(() => {
+    HYPERLINK_TOOLTIP_TIMEOUT_ID = null;
+    // ownership may have been cleared or taken over while the timer was
+    // pending (pointer left the window or another App showed its own
+    // tooltip) -> don't render a stale tooltip in an unfocused window
+    if (HYPERLINK_TOOLTIP_OWNER !== owner) {
+      return;
+    }
+    render();
+  }, HYPERLINK_TOOLTIP_DELAY);
+};
+
+export const showHyperlinkTooltip = (
+  element: NonDeletedExcalidrawElement,
+  appState: AppState,
+  elementsMap: ElementsMap,
+  ownerDocument: Document,
+  owner: HyperlinkTooltipOwner,
+) => {
+  scheduleHyperlinkTooltip(ownerDocument, owner, () =>
+    renderTooltip(element, appState, elementsMap, ownerDocument),
   );
+};
+
+/**
+ * Shows a text link's URL (Tier 6) in the link tooltip, above `anchor` (in
+ * viewport coordinates), after the hover delay.
+ */
+export const showTextLinkTooltip = (
+  link: string,
+  anchor: { left: number; top: number; width: number; height: number },
+  ownerDocument: Document,
+  owner: HyperlinkTooltipOwner,
+) => {
+  scheduleHyperlinkTooltip(ownerDocument, owner, () => {
+    const tooltipDiv = getTooltipDiv(ownerDocument);
+    tooltipDiv.classList.add(TOOLTIP_VISIBLE_CLASS);
+    tooltipDiv.style.maxWidth = "20rem";
+    tooltipDiv.textContent = isElementLink(link)
+      ? t("labels.link.goToElement")
+      : link;
+    updateTooltipPosition(tooltipDiv, anchor, "top");
+    IS_HYPERLINK_TOOLTIP_VISIBLE = true;
+  });
 };
 
 const renderTooltip = (
@@ -479,15 +522,7 @@ const renderTooltip = (
   appState: AppState,
   elementsMap: ElementsMap,
   ownerDocument: Document,
-  owner: HyperlinkTooltipOwner,
 ) => {
-  HYPERLINK_TOOLTIP_TIMEOUT_ID = null;
-  // ownership may have been cleared or taken over while the timer was
-  // pending (pointer left the window or another App showed its own
-  // tooltip) -> don't render a stale tooltip in an unfocused window
-  if (HYPERLINK_TOOLTIP_OWNER !== owner) {
-    return;
-  }
   if (!element.link) {
     return;
   }

@@ -136,6 +136,7 @@ export const getTextStyleStateOfElements = (
       color: { mixed: false, value: undefined },
       highlight: { mixed: false, value: undefined },
       fontScale: { mixed: false, value: undefined },
+      link: { mixed: false, value: undefined },
       ...lists,
       rtl: true,
     };
@@ -150,6 +151,7 @@ export const getTextStyleStateOfElements = (
   let color: StyleValueState<string> | null = null;
   let highlight: StyleValueState<string> | null = null;
   let fontScale: StyleValueState<number> | null = null;
+  let link: StyleValueState<string> | null = null;
 
   for (const { textStyles, originalText } of stylable) {
     const end = originalText.length;
@@ -166,6 +168,7 @@ export const getTextStyleStateOfElements = (
     color = combineValues(color, value("color"));
     highlight = combineValues(highlight, value("highlight"));
     fontScale = combineValues(fontScale, value("fontScale"));
+    link = combineValues(link, value("link"));
   }
 
   return {
@@ -176,6 +179,7 @@ export const getTextStyleStateOfElements = (
     color: color!,
     highlight: highlight!,
     fontScale: fontScale!,
+    link: link!,
     ...lists,
     rtl: false,
   };

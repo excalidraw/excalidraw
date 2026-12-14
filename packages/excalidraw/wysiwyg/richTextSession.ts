@@ -11,6 +11,7 @@ import {
   getListEnterEdits,
   getListItemInsertStyle,
   getListToggleEdits,
+  getLinkRangeAt,
   getListToggleState,
   getToggleState,
   getValueState,
@@ -40,6 +41,8 @@ import type {
   TextStyles,
 } from "@excalidraw/element/types";
 
+import { getWordAt } from "./surfaces/richInput";
+
 import type { EditorChangeKind, EditorSnapshot } from "./editorUndo";
 
 /** What the text style controls show for the text being edited. */
@@ -52,6 +55,8 @@ export type TextEditorStyleState = {
   color: StyleValueState<string>;
   highlight: StyleValueState<string>;
   fontScale: StyleValueState<number>;
+  /** the selection's link (Tier 6); at a caret, the link it's in or at */
+  link: StyleValueState<string>;
   /** whether the lines the selection touches are bulleted list items */
   bulletList: StyleToggleState;
   /** whether the lines the selection touches are numbered list items */
@@ -143,7 +148,8 @@ const styleStatesEqual = (
   a.checklist === b.checklist &&
   valueStatesEqual(a.color, b.color) &&
   valueStatesEqual(a.highlight, b.highlight) &&
-  valueStatesEqual(a.fontScale, b.fontScale);
+  valueStatesEqual(a.fontScale, b.fontScale) &&
+  valueStatesEqual(a.link, b.link);
 
 /**
  * The single writer of a text while it's edited (§9.1): it owns the text,
@@ -521,6 +527,75 @@ export class RichTextSession {
     this.publish();
   }
 
+  /** the link a caret at `offset` is in, or at either end of */
+  private getLinkRangeAtCaret(offset: number) {
+    return (
+      getLinkRangeAt(this.textStyles, offset) ??
+      (offset > 0 ? getLinkRangeAt(this.textStyles, offset - 1) : null)
+    );
+  }
+
+  /**
+   * What the link action (Tier 6) acts on: the selection, with its link
+   * when all of it has the same one; at a caret, the whole link it's in or
+   * at, else the word it's in or at. Null when there's nothing to link
+   * (a caret away from any word).
+   */
+  getLinkTarget(): { start: number; end: number; link: string | null } | null {
+    this.opts.pull?.();
+    const start = Math.min(this.selection.start, this.selection.end);
+    const end = Math.max(this.selection.start, this.selection.end);
+    if (start !== end) {
+      const state = getValueState(
+        this.textStyles,
+        this.text,
+        start,
+        end,
+        "link",
+      );
+      return { start, end, link: state.mixed ? null : state.value ?? null };
+    }
+    const linkRange = this.getLinkRangeAtCaret(start);
+    if (linkRange) {
+      return linkRange;
+    }
+    const word = getWordAt(this.text, start);
+    return word ? { ...word, link: null } : null;
+  }
+
+  /**
+   * Links `[start, end)` to `link`, or, with null, unlinks it (Tier 6): one
+   * style change, committed and one undo step. The selection and the
+   * caret's typing style are left as they are (a link is never typed on).
+   *
+   * @returns whether it changed anything
+   */
+  setLink(start: number, end: number, link: string | null) {
+    const before = this.snapshot();
+    const patch: TextStylePatch = { link };
+    let next = setRangeStyle(this.textStyles, this.text, start, end, patch);
+    if (next === this.textStyles || (!this.styled && !hasTextStyles(next))) {
+      return false;
+    }
+    if (!this.styled) {
+      // (normalizing may move the offsets: link what was asked for)
+      const prevText = this.text;
+      if (this.becomeStyled()) {
+        const edit = diffText(prevText, this.text);
+        if (edit) {
+          start = mapOffsetThroughEdit(start, edit, "before");
+          end = mapOffsetThroughEdit(end, edit, "after");
+        }
+        next = setRangeStyle(this.textStyles, this.text, start, end, patch);
+      }
+    }
+    this.textStyles = next;
+    this.commit();
+    this.recordChange("style", before);
+    this.publish();
+    return true;
+  }
+
   /**
    * Removes `keys` from all of the text and from the typing style: a change
    * to the whole element the ranges give way to, such as its color (I8).
@@ -707,6 +782,13 @@ export class RichTextSession {
       color: value("color"),
       highlight: value("highlight"),
       fontScale: value("fontScale"),
+      link:
+        start === end
+          ? {
+              mixed: false,
+              value: this.getLinkRangeAtCaret(start)?.link,
+            }
+          : getValueState(this.textStyles, this.text, start, end, "link"),
       bulletList: getListToggleState(this.text, "bullet", { start, end }),
       numberedList: getListToggleState(this.text, "numbered", { start, end }),
       checklist: getListToggleState(this.text, "checklist", { start, end }),

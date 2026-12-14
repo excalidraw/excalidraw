@@ -1,4 +1,8 @@
-import { normalizeLink, toSafeTextLinkHref } from "../src/url";
+import {
+  normalizeLink,
+  parseTextLinkInput,
+  toSafeTextLinkHref,
+} from "../src/url";
 
 describe("normalizeLink", () => {
   // NOTE not an extensive XSS test suite, just to check if we're not
@@ -59,6 +63,39 @@ describe("toSafeTextLinkHref", () => {
       "",
     ]) {
       expect(toSafeTextLinkHref(link)).toBeNull();
+    }
+  });
+});
+
+describe("parseTextLinkInput", () => {
+  it("keeps a full link, and gives a bare address a scheme", () => {
+    expect(parseTextLinkInput(" https://example.com/a ")).toBe(
+      "https://example.com/a",
+    );
+    expect(parseTextLinkInput("example.com/a?b")).toBe(
+      "https://example.com/a?b",
+    );
+    expect(parseTextLinkInput("localhost:3000")).toBe("https://localhost:3000");
+    expect(parseTextLinkInput("name@example.com")).toBe(
+      "mailto:name@example.com",
+    );
+    expect(parseTextLinkInput("mailto:name@example.com")).toBe(
+      "mailto:name@example.com",
+    );
+  });
+
+  it("refuses what can't be an http(s) or mailto link", () => {
+    for (const input of [
+      "",
+      "   ",
+      // eslint-disable-next-line no-script-url
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "ftp://example.com",
+      "file:///etc/passwd",
+      "not a link",
+    ]) {
+      expect(parseTextLinkInput(input)).toBeNull();
     }
   });
 });

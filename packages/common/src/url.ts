@@ -61,3 +61,22 @@ export const toSafeTextLinkHref = (link: string): string | null => {
   }
   return TEXT_LINK_PROTOCOLS.has(protocol) ? url : null;
 };
+
+/**
+ * The link a user typed for a text link, as it is stored, or null when it
+ * can't be one (see `toSafeTextLinkHref`). A bare address gets a scheme:
+ * `name@example.com` becomes a mailto link, `example.com/a` an https one.
+ */
+export const parseTextLinkInput = (input: string): string | null => {
+  let link = input.trim();
+  if (!link) {
+    return null;
+  }
+  // (a host and port, `localhost:3000`, isn't a scheme)
+  if (!/^[a-z][a-z\d+-]*:(?!\d)/i.test(link) && !link.startsWith("/")) {
+    link = /^[^\s/@:]+@[^\s/@:]+\.[^\s/@:]+$/.test(link)
+      ? `mailto:${link}`
+      : `https://${link}`;
+  }
+  return toSafeTextLinkHref(link);
+};

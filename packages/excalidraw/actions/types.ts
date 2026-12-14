@@ -133,6 +133,7 @@ export type ActionName =
   | "toggleNumberedList"
   | "toggleChecklist"
   | "tickChecklistItem"
+  | "textLink"
   | "unbindText"
   | "hyperlink"
   | "bindText"

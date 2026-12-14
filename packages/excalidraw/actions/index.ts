@@ -112,3 +112,5 @@ export {
   actionToggleChecklist,
   actionTickChecklistItem,
 } from "./actionTextLists";
+
+export { actionTextLink } from "./actionTextLink";
