@@ -96,6 +96,8 @@ import {
 import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
 
 import { RichTextSession } from "./richTextSession";
+import { TextareaSurface } from "./surfaces/textareaSurface";
+import { getTextEditorSurfaceOf } from "./surfaces/types";
 
 import type { ParsedDataTranferList } from "../clipboard";
 
@@ -553,8 +555,10 @@ export const textWysiwyg = ({
         !updatedTextElement.autoResize &&
         editable.style.whiteSpace !== "pre-wrap"
       ) {
-        editable.style.whiteSpace = "pre-wrap";
-        editable.style.wordBreak = "break-word";
+        surface.applyBaseStyle({
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+        });
       }
       // ...and no longer once the text grows with its content again
       if (
@@ -562,11 +566,10 @@ export const textWysiwyg = ({
         updatedTextElement.autoResize &&
         editable.style.whiteSpace !== "pre"
       ) {
-        editable.style.whiteSpace = "pre";
-        editable.style.wordBreak = "normal";
+        surface.applyBaseStyle({ whiteSpace: "pre", wordBreak: "normal" });
       }
 
-      Object.assign(editable.style, {
+      surface.applyBaseStyle({
         font,
         // must be defined *after* font ¯\_(ツ)_/¯
         lineHeight: updatedTextElement.lineHeight,
@@ -599,28 +602,27 @@ export const textWysiwyg = ({
       // box then grows to its text, or the browser scrolls the text inside
       // it to reveal the caret as you type, which shifts the lines you're
       // not on (vertically, and by up to half a pixel sideways)
-      if (editable.scrollHeight > editable.clientHeight) {
-        editable.style.height = `${editable.scrollHeight}px`;
+      const contentHeight = surface.getContentHeight();
+      if (contentHeight > editable.clientHeight) {
+        surface.applyBaseStyle({ height: `${contentHeight}px` });
       }
       editable.scrollTop = 0;
       // For some reason updating font attribute doesn't set font family
       // hence updating font family explicitly for test environment
       if (isTestEnv()) {
-        editable.style.fontFamily = getFontFamilyString(updatedTextElement);
+        surface.applyBaseStyle({
+          fontFamily: getFontFamilyString(updatedTextElement),
+        });
       }
 
       app.scene.mutateElement(updatedTextElement, { x: coordX, y: coordY });
     }
   };
 
-  const editable = ownerDocument.createElement("textarea");
-
-  editable.dir = "auto";
-  editable.tabIndex = 0;
-  editable.dataset.type = "wysiwyg";
-  // prevent line wrapping on Safari
-  editable.wrap = "off";
-  editable.classList.add("excalidraw-wysiwyg");
+  // what the text is typed into
+  const surface = new TextareaSurface(ownerDocument);
+  // (its root: the focus target, and where the events are listened to)
+  const editable: HTMLElement = surface.el;
 
   let whiteSpace = "pre";
   let wordBreak = "normal";
@@ -629,7 +631,7 @@ export const textWysiwyg = ({
     whiteSpace = "pre-wrap";
     wordBreak = "break-word";
   }
-  Object.assign(editable.style, {
+  surface.applyBaseStyle({
     position: "absolute",
     // placed by its transform instead — see getEditorPlacement
     left: 0,
@@ -658,18 +660,14 @@ export const textWysiwyg = ({
   const initialStyledText = hasTextStyles(element.textStyles)
     ? normalizeStyledText(element.originalText, element.textStyles)
     : null;
-  editable.value = initialStyledText?.text ?? element.originalText;
+  surface.setValue(initialStyledText?.text ?? element.originalText);
 
-  const readSelection = (): EditorSelection => ({
-    start: editable.selectionStart,
-    end: editable.selectionEnd,
-    direction: editable.selectionDirection ?? "none",
-  });
+  const readSelection = (): EditorSelection => surface.getSelection();
 
   // the single writer of the text and its styles while editing (§9.1)
   const session = new RichTextSession({
     elementId: element.id,
-    text: editable.value,
+    text: surface.getValue(),
     textStyles: initialStyledText
       ? initialStyledText.textStyles
       : element.textStyles,
@@ -681,14 +679,7 @@ export const textWysiwyg = ({
     },
     publish: (state) => editorJotaiStore.set(textEditorStyleStateAtom, state),
     pull: () => syncSessionFromEditor(),
-    writeBack: (value, selection) => {
-      editable.value = value;
-      editable.setSelectionRange(
-        selection.start,
-        selection.end,
-        selection.direction,
-      );
-    },
+    writeBack: (value, selection) => surface.setValue(value, selection),
   });
 
   /**
@@ -696,8 +687,9 @@ export const textWysiwyg = ({
    * input event (a test, a browser quirk), and the selection.
    */
   const syncSessionFromEditor = ({ silent = false } = {}) => {
-    if (!session.isSyncedWith(editable.value)) {
-      session.syncFromValue(editable.value, editable.selectionEnd, false, {
+    const value = surface.getValue();
+    if (!session.isSyncedWith(value)) {
+      session.syncFromValue(value, surface.getSelection().end, false, {
         silent,
       });
     }
@@ -725,7 +717,7 @@ export const textWysiwyg = ({
     if (
       !drawn ||
       !isTextElement(drawn) ||
-      drawn.originalText !== editable.value
+      drawn.originalText !== surface.getValue()
     ) {
       return null;
     }
@@ -790,8 +782,9 @@ export const textWysiwyg = ({
     if (styledCaretIndex !== null) {
       return styledCaretIndex;
     }
+    const value = surface.getValue();
     const lines = getWrappedTextLines(
-      editable.value,
+      value,
       layout.font,
       whiteSpace === "pre-wrap" ? layout.width : Infinity,
       app.renderEnvironment,
@@ -801,7 +794,7 @@ export const textWysiwyg = ({
       Math.min(lines.length - 1, Math.floor(localY / layout.lineHeightPx)),
     );
     const line = lines[lineIndex];
-    const direction = getLineDirection(editable.value, line.start);
+    const direction = getLineDirection(value, line.start);
     const lineWidth = getLineWidth(
       line.text,
       layout.font,
@@ -840,11 +833,10 @@ export const textWysiwyg = ({
     if (!layout) {
       return null;
     }
-    const { value } = editable;
+    const value = surface.getValue();
+    const selection = surface.getSelection();
     const caret =
-      editable.selectionDirection === "backward"
-        ? editable.selectionStart
-        : editable.selectionEnd;
+      selection.direction === "backward" ? selection.start : selection.end;
     const lines = getWrappedTextLines(
       value,
       layout.font,
@@ -1004,15 +996,11 @@ export const textWysiwyg = ({
               .map((element) => element.originalText ?? element.text)
               .join("\n\n");
             if (text) {
-              const { selectionStart, selectionEnd, value } = editable;
-
-              editable.value =
-                value.slice(0, selectionStart) +
-                text +
-                value.slice(selectionEnd);
-
-              const newPos = selectionStart + text.length;
-              editable.selectionStart = editable.selectionEnd = newPos;
+              const { start, end } = surface.getSelection();
+              const value = surface.getValue();
+              const newPos = start + text.length;
+              surface.setValue(value.slice(0, start) + text + value.slice(end));
+              surface.setSelection(newPos, newPos);
 
               editable.dispatchEvent(new Event("input"));
             }
@@ -1057,9 +1045,9 @@ export const textWysiwyg = ({
               : app.state.currentItemFontFamily,
         });
         const maxWidth = getBoundTextMaxWidth(container, boundTextElement);
-        const { selectionStart, selectionEnd, value } = editable;
-        const nextText =
-          value.slice(0, selectionStart) + text + value.slice(selectionEnd);
+        const { start, end } = surface.getSelection();
+        const value = surface.getValue();
+        const nextText = value.slice(0, start) + text + value.slice(end);
         const wrappedText = wrapText(
           nextText,
           font,
@@ -1070,7 +1058,7 @@ export const textWysiwyg = ({
           getTextWidth(wrappedText, font, app.renderEnvironment),
           maxWidth,
         );
-        editable.style.width = `${width}px`;
+        surface.applyBaseStyle({ width: `${width}px` });
       }
     };
 
@@ -1080,8 +1068,8 @@ export const textWysiwyg = ({
       // commits (onChange). A value normalizing changed (tabs, line breaks,
       // NFC) is written back, with the caret where it was in it.
       session.syncFromValue(
-        editable.value,
-        editable.selectionEnd,
+        surface.getValue(),
+        surface.getSelection().end,
         !!(event as InputEvent).isComposing,
       );
       // once the update, and any scroll it made (see
@@ -1180,10 +1168,10 @@ export const textWysiwyg = ({
   const RE_LEADING_TAB = new RegExp(`^ {1,${TAB_SIZE}}`);
   const indent = () => {
     syncSessionFromEditor();
-    const { selectionStart, selectionEnd } = editable;
+    const { start: selectionStart, end: selectionEnd } = surface.getSelection();
     const linesStartIndices = getSelectedLinesStartIndices();
 
-    let value = editable.value;
+    let value = surface.getValue();
     // (in descending order, so each edit's offsets hold)
     linesStartIndices.forEach((startIndex: number) => {
       const startValue = value.slice(0, startIndex);
@@ -1198,19 +1186,21 @@ export const textWysiwyg = ({
       );
     });
 
-    editable.value = value;
+    surface.setValue(value);
 
-    editable.selectionStart = selectionStart + TAB_SIZE;
-    editable.selectionEnd = selectionEnd + TAB_SIZE * linesStartIndices.length;
+    surface.setSelection(
+      selectionStart + TAB_SIZE,
+      selectionEnd + TAB_SIZE * linesStartIndices.length,
+    );
   };
 
   const outdent = () => {
     syncSessionFromEditor();
-    const { selectionStart, selectionEnd } = editable;
+    const { start: selectionStart, end: selectionEnd } = surface.getSelection();
     const linesStartIndices = getSelectedLinesStartIndices();
     const removedTabs: number[] = [];
 
-    let value = editable.value;
+    let value = surface.getValue();
     linesStartIndices.forEach((startIndex) => {
       const tabMatch = value
         .slice(startIndex, startIndex + TAB_SIZE)
@@ -1231,25 +1221,27 @@ export const textWysiwyg = ({
       }
     });
 
-    editable.value = value;
+    surface.setValue(value);
 
     if (removedTabs.length) {
-      if (selectionStart > removedTabs[removedTabs.length - 1]) {
-        editable.selectionStart = Math.max(
-          selectionStart - TAB_SIZE,
-          removedTabs[removedTabs.length - 1],
-        );
-      } else {
-        // If the cursor is before the first tab removed, ex:
-        // Line| #1
-        //     Line #2
-        // Lin|e #3
-        // we should reset the selectionStart to his initial value.
-        editable.selectionStart = selectionStart;
-      }
-      editable.selectionEnd = Math.max(
-        editable.selectionStart,
-        selectionEnd - TAB_SIZE * removedTabs.length,
+      const nextSelectionStart =
+        selectionStart > removedTabs[removedTabs.length - 1]
+          ? Math.max(
+              selectionStart - TAB_SIZE,
+              removedTabs[removedTabs.length - 1],
+            )
+          : // If the cursor is before the first tab removed, ex:
+            // Line| #1
+            //     Line #2
+            // Lin|e #3
+            // we should reset the selectionStart to his initial value.
+            selectionStart;
+      surface.setSelection(
+        nextSelectionStart,
+        Math.max(
+          nextSelectionStart,
+          selectionEnd - TAB_SIZE * removedTabs.length,
+        ),
       );
     }
   };
@@ -1258,7 +1250,10 @@ export const textWysiwyg = ({
    * @returns indices of start positions of selected lines, in reverse order
    */
   const getSelectedLinesStartIndices = () => {
-    let { selectionStart, selectionEnd, value } = editable;
+    const selection = surface.getSelection();
+    const value = surface.getValue();
+    let selectionStart = selection.start;
+    const selectionEnd = selection.end;
 
     // chars before selectionStart on the same line
     const startOffset = value.slice(0, selectionStart).match(/[^\n]*$/)![0]
@@ -1432,7 +1427,7 @@ export const textWysiwyg = ({
     editorBox?.style.removeProperty("left");
     editorBox?.style.removeProperty("right");
 
-    editable.remove();
+    surface.destroy();
   };
 
   const bindBlurEvent = (event?: MouseEvent) => {
@@ -1468,11 +1463,12 @@ export const textWysiwyg = ({
       // viewport, revealing the caret the textarea has until the click's is
       // placed (the end of the value) would pan the canvas there.
       editable.onblur = handleBlur;
-      editable.focus({ preventScroll: true });
+      surface.focus({ preventScroll: true });
       if (pendingInitialSelection) {
-        editable.setSelectionRange(
+        surface.setSelection(
           pendingInitialSelection.start,
           pendingInitialSelection.end,
+          "none",
         );
         pendingInitialSelection = null;
       }
@@ -1496,7 +1492,7 @@ export const textWysiwyg = ({
       // before the pan starts: it focuses the container, blurring the editor
       temporarilyDisableSubmit();
       // trying to pan by clicking inside text area itself -> handle here
-      if (target instanceof ownerWindow.HTMLTextAreaElement) {
+      if (getTextEditorSurfaceOf(target)) {
         event.preventDefault();
         app.pan.start(event);
       }
@@ -1510,7 +1506,7 @@ export const textWysiwyg = ({
       event.altKey &&
       !event[KEYS.CTRL_OR_CMD] &&
       event.button === POINTER_BUTTON.MAIN &&
-      target === editable &&
+      surface.contains(target as Node | null) &&
       (app.state.activeTool.type === "selection" ||
         app.state.activeTool.type === "lasso")
     ) {
@@ -1623,13 +1619,13 @@ export const textWysiwyg = ({
       session.adoptFromScene(latestElement);
       // (normalized, as the session took it)
       const nextValue = session.text;
-      if (nextValue !== editable.value) {
-        const { selectionStart, selectionEnd } = editable;
-        editable.value = nextValue;
-        editable.setSelectionRange(
-          Math.min(selectionStart, nextValue.length),
-          Math.min(selectionEnd, nextValue.length),
-        );
+      if (nextValue !== surface.getValue()) {
+        const { start, end } = surface.getSelection();
+        surface.setValue(nextValue, {
+          start: Math.min(start, nextValue.length),
+          end: Math.min(end, nextValue.length),
+          direction: "none",
+        });
       }
     }
     updateWysiwygStyle();
@@ -1637,7 +1633,7 @@ export const textWysiwyg = ({
       ".properties-content",
     );
     if (!isPopupOpened) {
-      editable.focus({ preventScroll: true });
+      surface.focus({ preventScroll: true });
     }
   });
 
@@ -1696,8 +1692,9 @@ export const textWysiwyg = ({
   // a composition's input is left out of NFC (I4) until it ends: the last
   // input event of a composition comes before its end
   const onCompositionEnd = () => {
-    if (!isDestroyed && !session.isSyncedWith(editable.value)) {
-      session.syncFromValue(editable.value, editable.selectionEnd, false);
+    const value = surface.getValue();
+    if (!isDestroyed && !session.isSyncedWith(value)) {
+      session.syncFromValue(value, surface.getSelection().end, false);
     }
   };
 
@@ -1714,7 +1711,7 @@ export const textWysiwyg = ({
   if (autoSelect && !pendingInitialSelection) {
     // select on init (focusing is done separately inside the bindBlurEvent()
     // because we need it to happen *after* the blur event from `pointerdown`)
-    editable.select();
+    surface.selectAll();
   }
   bindBlurEvent();
 

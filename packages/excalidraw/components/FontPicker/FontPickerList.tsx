@@ -15,6 +15,7 @@ import type { FontFamily } from "@excalidraw/common";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useSyncExternalStore } from "../../hooks/useSyncExternalStore";
 import { t } from "../../i18n";
+import { findTextEditorSurface } from "../../wysiwyg/surfaces/types";
 import {
   useApp,
   useAppProps,
@@ -525,12 +526,7 @@ export const FontPickerList = React.memo(
           // Refocus text editor when font picker closes if we were editing text
           if (app.state.editingTextElement) {
             setTimeout(() => {
-              const textEditor = document.querySelector(
-                ".excalidraw-wysiwyg",
-              ) as HTMLTextAreaElement;
-              if (textEditor) {
-                textEditor.focus();
-              }
+              findTextEditorSurface(app.ownerDocument)?.focus();
             }, 0);
           }
         }}

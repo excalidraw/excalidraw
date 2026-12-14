@@ -143,7 +143,7 @@ body.excalidraw-cursor-resize * {
     overflow: hidden;
     pointer-events: none;
 
-    > textarea {
+    > .excalidraw-wysiwyg {
       pointer-events: auto;
     }
   }

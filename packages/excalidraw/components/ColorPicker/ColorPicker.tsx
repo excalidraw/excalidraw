@@ -18,6 +18,7 @@ import type { ColorTuple, ColorPaletteCustom } from "@excalidraw/common";
 import type { ExcalidrawElement, Theme } from "@excalidraw/element/types";
 
 import { useAtom } from "../../editor-jotai";
+import { findTextEditorSurface } from "../../wysiwyg/surfaces/types";
 import { t } from "../../i18n";
 import {
   useApp,
@@ -192,12 +193,7 @@ const ColorPickerPopupContent = ({
         // Refocus text editor when popover closes if we were editing text
         if (appState.editingTextElement) {
           app.ownerWindow.setTimeout(() => {
-            const textEditor = app.ownerDocument.querySelector(
-              ".excalidraw-wysiwyg",
-            ) as HTMLTextAreaElement;
-            if (textEditor) {
-              textEditor.focus();
-            }
+            findTextEditorSurface(app.ownerDocument)?.focus();
           }, 0);
         }
       }}
