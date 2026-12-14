@@ -165,6 +165,26 @@ export const getFontString = ({
   return `${fontSize}px ${getFontFamilyString({ fontFamily })}` as FontString;
 };
 
+/**
+ * Font string for a styled text run. With no flags it is byte-equal to
+ * `getFontString`, which stays unchanged: `measureText` reads the size with
+ * `parseFloat(font)`, so styled strings never reach it.
+ */
+export const getRunFontString = ({
+  fontSize,
+  fontFamily,
+  bold,
+  italic,
+}: {
+  fontSize: number;
+  fontFamily: FontFamily;
+  bold?: boolean;
+  italic?: boolean;
+}) =>
+  `${italic ? "italic " : ""}${
+    bold ? "bold " : ""
+  }${fontSize}px ${getFontFamilyString({ fontFamily })}` as FontString;
+
 /** executes callback in the frame that's after the current one */
 export const nextAnimationFrame = async (cb: () => any) => {
   requestAnimationFrame(() => requestAnimationFrame(cb));

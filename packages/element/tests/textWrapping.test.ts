@@ -1,13 +1,18 @@
 import {
   charWidth,
+  getLineWidth,
   setCustomTextMetricsProvider,
 } from "../src/textMeasurements";
 import {
+  getHardLineBreaks,
   getWrappedTextLines,
   parseTokens,
   wrapText,
 } from "../src/textWrapping";
 
+import { createRandom } from "./richText/random";
+
+import type { LineMeasurer } from "../src/textWrapping";
 import type { FontString } from "../src/types";
 
 describe("Test wrapText", () => {
@@ -746,6 +751,178 @@ describe("Test wrapText", () => {
       expect(tokens).toContain("ヨ");
       expect(tokens).toContain("〰");
       expect(tokens).toContain("＃");
+    });
+  });
+
+  describe("LineMeasurer seam", () => {
+    const font = "10px Kerning" as FontString;
+    // kerning makes a line narrower than its characters added up, so the
+    // whole-line re-measures are exercised too
+    const kerning = (a: string, b: string) =>
+      (a === " ") !== (b === " ")
+        ? 3
+        : a + b === "AV" || a + b === "VA"
+        ? 2
+        : 0;
+
+    /** delegates to the plain functions, checking every piece is a slice */
+    const createCheckingMeasurer = (
+      source: string,
+      calls: { width: number; char: number },
+    ): LineMeasurer => ({
+      width: (text, start) => {
+        calls.width++;
+        expect(source.slice(start, start + text.length)).toBe(text);
+        return getLineWidth(text, font);
+      },
+      char: (ch, start) => {
+        calls.char++;
+        expect(source.slice(start, start + ch.length)).toBe(ch);
+        return charWidth.calculate(ch, font);
+      },
+    });
+
+    beforeEach(() => {
+      charWidth.clearCache(font);
+      setCustomTextMetricsProvider({
+        getLineWidth: (text) =>
+          Array.from(text).reduce(
+            (width, char, index, chars) =>
+              width + 10 - (index ? kerning(chars[index - 1], char) : 0),
+            0,
+          ),
+      });
+    });
+
+    afterEach(() => {
+      setCustomTextMetricsProvider(undefined);
+      charWidth.clearCache(font);
+    });
+
+    const SAMPLES = [
+      "Hello World!",
+      "  Hello  World",
+      "Excalidraw",
+      "A\n\nB",
+      "Hello     ",
+      "A V A T A R A V A T A R",
+      "AVAVAVAVAVAVAVAVAV",
+      "don't wrap this number 99,100.99",
+      "Hello 「世界。」🌎🗺 and 👨‍👩‍👧‍👦 family",
+      "    indented line\n  second   line   with   gaps   ",
+      "日本語の文章です。改行されます。",
+      "Hello-world-this-is-hyphenated text",
+      "",
+      "\n",
+    ];
+
+    it("deep-equals the old output with a delegating measurer", () => {
+      for (const text of SAMPLES) {
+        for (const maxWidth of [0, 5, 10, 25, 50, 60, 90, 100, 137, 300]) {
+          const calls = { width: 0, char: 0 };
+          const expected = getWrappedTextLines(text, font, maxWidth);
+          expect(
+            getWrappedTextLines(
+              text,
+              font,
+              maxWidth,
+              undefined,
+              createCheckingMeasurer(text, calls),
+            ),
+          ).toEqual(expected);
+        }
+      }
+    });
+
+    it("deep-equals the old output on random text", () => {
+      const random = createRandom(4);
+      const pieces = [
+        "a",
+        "b",
+        "A",
+        "V",
+        " ",
+        "  ",
+        "\n",
+        "-",
+        "世",
+        "😀",
+        "é",
+      ];
+      for (let i = 0; i < 500; i++) {
+        let text = "";
+        const length = random.int(0, 30);
+        for (let j = 0; j < length; j++) {
+          text += random.pick(pieces);
+        }
+        const maxWidth = random.int(0, 120);
+        const calls = { width: 0, char: 0 };
+        expect(
+          getWrappedTextLines(
+            text,
+            font,
+            maxWidth,
+            undefined,
+            createCheckingMeasurer(text, calls),
+          ),
+        ).toEqual(getWrappedTextLines(text, font, maxWidth));
+      }
+    });
+
+    it("measures only through the measurer when one is given", () => {
+      const calls = { width: 0, char: 0 };
+      const measurer: LineMeasurer = {
+        width: (text) => {
+          calls.width++;
+          return text.length * 10;
+        },
+        char: (ch) => {
+          calls.char++;
+          return ch.length * 10;
+        },
+      };
+      setCustomTextMetricsProvider({
+        getLineWidth: () => {
+          throw new Error("should not be called");
+        },
+      });
+      getWrappedTextLines(
+        "Hello World Hello  World Excalidraw",
+        font,
+        50,
+        undefined,
+        measurer,
+      );
+      expect(calls.width).toBeGreaterThan(0);
+      expect(calls.char).toBeGreaterThan(0);
+    });
+
+    it("wraps by the measurer's widths", () => {
+      // "bbb" is twice as wide as the rest
+      const text = "aaa bbb ccc";
+      const measurer: LineMeasurer = {
+        width: (piece, start) =>
+          Array.from(piece).reduce(
+            (width, _, index) =>
+              width + (text[start + index] === "b" ? 20 : 10),
+            0,
+          ),
+        char: (ch, start) => (text[start] === "b" ? 20 : 10),
+      };
+      expect(wrapText(text, font, 70)).toBe("aaa bbb\nccc");
+      expect(
+        getWrappedTextLines(text, font, 70, undefined, measurer).map(
+          (line) => line.text,
+        ),
+      ).toEqual(["aaa", "bbb", "ccc"]);
+    });
+
+    it("exports getHardLineBreaks", () => {
+      expect(getHardLineBreaks("a\n\nbc")).toEqual([
+        { text: "a", start: 0, end: 1 },
+        { text: "", start: 2, end: 2 },
+        { text: "bc", start: 3, end: 5 },
+      ]);
     });
   });
 });

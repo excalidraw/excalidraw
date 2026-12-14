@@ -521,6 +521,48 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               label={t("labels.increaseFontSize")}
               shortcuts={[getShortcutKey("CtrlOrCmd+Shift+>")]}
             />
+            <Shortcut
+              label={t("labels.textBold")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+B")]}
+            />
+            <Shortcut
+              label={t("labels.textItalic")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+I")]}
+            />
+            <Shortcut
+              label={t("labels.textUnderline")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+U")]}
+            />
+            <Shortcut
+              label={t("labels.textStrikethrough")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+X")]}
+            />
+            <Shortcut
+              label={t("labels.textBulletList")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+8")]}
+            />
+            <Shortcut
+              label={t("labels.textNumberedList")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+7")]}
+            />
+            <Shortcut
+              label={t("labels.textChecklist")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+9")]}
+            />
+            <Shortcut
+              label={t("labels.textChecklistTickInEditor")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+Enter")]}
+            />
+            <Shortcut
+              label={t("labels.textLinkInEditor")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+K")]}
+            />
+            <Shortcut
+              label={t("labels.textLinkOpen")}
+              shortcuts={[
+                `${getShortcutKey("CtrlOrCmd")}+${t("helpDialog.click")}`,
+              ]}
+            />
           </ShortcutIsland>
         </Section>
       </Dialog>

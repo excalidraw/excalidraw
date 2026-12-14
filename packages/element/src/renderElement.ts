@@ -31,6 +31,7 @@ import {
   TEXT_RENDERING,
   STICKY_NOTE_SHADOW_OPACITY,
   DEFAULT_ZOOM,
+  isDevEnv,
 } from "@excalidraw/common";
 
 import type { Zoom } from "@excalidraw/common";
@@ -49,6 +50,13 @@ import {
 } from "./textElement";
 import { getBoundTextElement, getContainerElement } from "./boundText";
 import { getLineHeightInPx } from "./textMeasurements";
+import {
+  checkRichTextLayout,
+  drawRichTextOnCanvas,
+  getRichTextCanvasPadding,
+} from "./richText/draw";
+import { getTextElementLayout } from "./richText/layout";
+import { hasRenderableTextStyles } from "./richText/styles";
 import {
   isTextElement,
   isLinearElement,
@@ -116,7 +124,9 @@ const getCanvasPadding = (element: ExcalidrawElement) => {
     case "freedraw":
       return element.strokeWidth * 12;
     case "text":
-      return element.fontSize / 2;
+      return hasRenderableTextStyles(element)
+        ? getRichTextCanvasPadding(element)
+        : element.fontSize / 2;
     case "arrow":
       if (element.endArrowhead || element.endArrowhead) {
         return 40;
@@ -668,7 +678,23 @@ const drawElementOnCanvas = (
         if (typeof context.canvas.setAttribute === "function") {
           context.canvas.setAttribute("dir", rtl ? "rtl" : "ltr");
         }
+        const richTextLayout = getTextElementLayout(
+          element,
+          renderConfig.renderEnvironment,
+        );
+        if (richTextLayout && isDevEnv()) {
+          checkRichTextLayout(element, richTextLayout);
+        }
         withSavedContext(context, () => {
+          if (richTextLayout) {
+            drawRichTextOnCanvas(
+              context,
+              element,
+              richTextLayout,
+              renderConfig.theme === THEME.DARK,
+            );
+            return;
+          }
           context.font = getFontString(element);
           context.textRendering = TEXT_RENDERING;
           context.fillStyle = applyDarkModeFilter(

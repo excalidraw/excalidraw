@@ -15,7 +15,12 @@ import {
   isElementCompletelyInViewport,
 } from "@excalidraw/element";
 
-import { measureText } from "@excalidraw/element";
+import {
+  getLineOffsetX,
+  getLineX,
+  getTextElementLayout,
+  measureText,
+} from "@excalidraw/element";
 
 import {
   KEYS,
@@ -29,7 +34,7 @@ import { isTextElement, isFrameLikeElement } from "@excalidraw/element";
 
 import { getDefaultFrameName } from "@excalidraw/element/frame";
 
-import type { RenderEnvironment } from "@excalidraw/element";
+import type { RenderEnvironment, RichTextLayout } from "@excalidraw/element";
 import type {
   ExcalidrawFrameLikeElement,
   ExcalidrawTextElement,
@@ -627,12 +632,58 @@ const normalizeWrappedText = (
   return normalizedLines.join("\n");
 };
 
+/**
+ * The match's boxes on styled text, from the layout it's drawn with: runs
+ * in their own fonts, and lines of their own heights.
+ */
+const getStyledMatchedLines = (
+  textElement: ExcalidrawTextElement,
+  layout: RichTextLayout,
+  searchQuery: SearchQuery,
+  index: number,
+  renderEnvironment?: RenderEnvironment,
+) => {
+  const matchEnd = index + searchQuery.length;
+  const matchedLines: SearchMatch["matchedLines"] = [];
+  for (const line of layout.lines) {
+    // (with the whitespace dropped at a wrap, as the plain path counts it)
+    const from = Math.max(index, line.start);
+    const to = Math.min(matchEnd, line.hangEnd);
+    if (from >= to) {
+      continue;
+    }
+    const lineX = getLineX(line, textElement.textAlign, textElement.width);
+    const fromX = getLineOffsetX(line, from, renderEnvironment);
+    matchedLines.push({
+      offsetX: lineX + fromX,
+      offsetY: line.top,
+      width: getLineOffsetX(line, to, renderEnvironment) - fromX,
+      height: line.height,
+      showOnCanvas: true,
+    });
+  }
+  return matchedLines;
+};
+
 const getMatchedLines = (
   textElement: ExcalidrawTextElement,
   searchQuery: SearchQuery,
   index: number,
   renderEnvironment?: RenderEnvironment,
 ) => {
+  // styled text is laid out with per-run fonts: measuring it in the
+  // element's single font would misplace the boxes
+  const layout = getTextElementLayout(textElement, renderEnvironment);
+  if (layout) {
+    return getStyledMatchedLines(
+      textElement,
+      layout,
+      searchQuery,
+      index,
+      renderEnvironment,
+    );
+  }
+
   const normalizedText = normalizeWrappedText(
     textElement.text,
     textElement.originalText,

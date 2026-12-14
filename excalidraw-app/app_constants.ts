@@ -53,6 +53,8 @@ export const STORAGE_KEYS = {
   LOCAL_STORAGE_COLLAB: "excalidraw-collab",
   LOCAL_STORAGE_THEME: "excalidraw-theme",
   LOCAL_STORAGE_DEBUG: "excalidraw-debug",
+  /** "rich" or "textarea": the text editor to use (see textEditorMode.ts) */
+  LOCAL_STORAGE_TEXT_EDITOR: "excalidraw-text-editor",
   VERSION_DATA_STATE: "version-dataState",
   VERSION_FILES: "version-files",
 

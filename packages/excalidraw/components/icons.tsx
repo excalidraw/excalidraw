@@ -1793,6 +1793,90 @@ export const TextAlignRightIcon = createIcon(
   tablerIconProps,
 );
 
+// tabler-icons: bold, italic, underline and strikethrough (24px paths,
+// scaled to the 20px grid, so a 1.5 stroke draws at 1.25)
+export const TextBoldIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M7 5h6a3.5 3.5 0 0 1 0 7h-6z" />
+    <path d="M13 12h1a3.5 3.5 0 0 1 0 7h-7v-7" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+export const TextItalicIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M11 5l6 0" />
+    <path d="M7 19l6 0" />
+    <path d="M14 5l-4 14" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+export const TextUnderlineIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M7 5v5a5 5 0 0 0 10 0v-5" />
+    <path d="M5 19h14" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+export const TextStrikethroughIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M5 12l14 0" />
+    <path d="M16 6.5a4 2 0 0 0 -4 -1.5h-1a3.5 3.5 0 0 0 0 7h2a3.5 3.5 0 0 1 0 7h-1.5a4 2 0 0 1 -4 -1.5" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+// tabler-icons: list
+export const TextBulletListIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M9 6l11 0" />
+    <path d="M9 12l11 0" />
+    <path d="M9 18l11 0" />
+    <path d="M5 6l0 .01" />
+    <path d="M5 12l0 .01" />
+    <path d="M5 18l0 .01" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+// tabler-icons: list-numbers
+export const TextNumberedListIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M11 6h9" />
+    <path d="M11 12h9" />
+    <path d="M12 18h8" />
+    <path d="M4 16a2 2 0 1 1 4 0c0 .591 -.5 1 -1 1.5l-3 2.5h4" />
+    <path d="M6 10v-6l-2 2" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+// tabler-icons: list-check
+export const TextChecklistIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M3.5 5.5l1.5 1.5l2.5 -2.5" />
+    <path d="M3.5 11.5l1.5 1.5l2.5 -2.5" />
+    <path d="M3.5 17.5l1.5 1.5l2.5 -2.5" />
+    <path d="M11 6l9 0" />
+    <path d="M11 12l9 0" />
+    <path d="M11 18l9 0" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
+// tabler-icons: highlight
+export const TextHighlightIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M3 19h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+    <path d="M12.5 5.5l4 4" />
+    <path d="M4.5 13.5l4 4" />
+    <path d="M21 15v4h-8l4 -4z" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
 // tabler-icons: layout-align-top
 export const TextAlignTopIcon = React.memo(({ theme }: { theme: Theme }) =>
   createIcon(

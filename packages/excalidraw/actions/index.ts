@@ -97,3 +97,20 @@ export { actionToggleSearchMenu } from "./actionToggleSearchMenu";
 export { actionToggleCropEditor } from "./actionCropEditor";
 
 export { actionConvertToPieSlice } from "./actionPieSlice";
+
+export {
+  actionToggleTextBold,
+  actionToggleTextItalic,
+  actionToggleTextUnderline,
+  actionToggleTextStrikethrough,
+  actionChangeTextHighlight,
+} from "./actionTextStyles";
+
+export {
+  actionToggleBulletList,
+  actionToggleNumberedList,
+  actionToggleChecklist,
+  actionTickChecklistItem,
+} from "./actionTextLists";
+
+export { actionTextLink } from "./actionTextLink";

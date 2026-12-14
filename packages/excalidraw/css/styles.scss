@@ -143,8 +143,35 @@ body.excalidraw-cursor-resize * {
     overflow: hidden;
     pointer-events: none;
 
-    > textarea {
+    > .excalidraw-wysiwyg {
       pointer-events: auto;
+    }
+
+    // our own contentEditable (Tier 4): one block per layout line, which
+    // the browser never wraps (the lines' boxes and padding are inline)
+    > .excalidraw-wysiwyg--rich {
+      -webkit-user-select: text;
+      user-select: text;
+      white-space: pre;
+      cursor: text;
+
+      // a press in the selection starts a new one, never a drag of the text
+      &,
+      * {
+        -webkit-user-drag: none;
+      }
+
+      .rt-line {
+        display: block;
+        margin: 0;
+        white-space: pre;
+      }
+
+      // the whitespace dropped at a wrap: a caret target, never painted
+      .rt-hang {
+        text-decoration: none;
+        background: none;
+      }
     }
   }
 

@@ -12,11 +12,12 @@ import {
 } from "@excalidraw/common";
 
 import { getContainerElement } from "@excalidraw/element";
-import { charWidth } from "@excalidraw/element";
+import { bumpTextMetricsEpoch, charWidth } from "@excalidraw/element";
 import { containsCJK } from "@excalidraw/element";
 
 import {
   type FontMetadata,
+  getFontFamilyString,
   getFontString,
   setCustomFontMetadata,
   PromisePool,
@@ -472,7 +473,8 @@ export class Fonts {
         ShapeCache.delete(element);
 
         // clear the width cache, so that we don't perform subsequent wrapping based on the stale fallback font metrics
-        charWidth.clearCache(getFontString(element));
+        // (every size, and the bold / italic variants styled runs measure in)
+        charWidth.clearCacheForFamily(getFontFamilyString(element));
 
         const container = getContainerElement(element, elementsMap);
         if (container) {
@@ -482,6 +484,8 @@ export class Fonts {
     }
 
     if (didUpdate) {
+      // cached rich text layouts were measured with the fallback font
+      bumpTextMetricsEpoch();
       this.scene.triggerUpdate();
     }
   };

@@ -8,6 +8,7 @@ import { diffStringsUnified } from "jest-diff";
 import { vi } from "vitest";
 
 import polyfill from "./packages/excalidraw/polyfill";
+import { setTextEditorMode } from "./packages/excalidraw/wysiwyg/textEditorMode";
 import { mockThrottleRAF } from "./packages/excalidraw/tests/helpers/mocks";
 import { yellow } from "./packages/excalidraw/tests/helpers/colorize";
 import {
@@ -81,6 +82,10 @@ HTMLElement.prototype.setPointerCapture = vi.fn();
 require("fake-indexeddb/auto");
 
 polyfill();
+
+// the existing tests drive the textarea editor (`getTextEditor`,
+// `updateTextEditor`); the rich editor's tests set "rich" themselves
+setTextEditorMode("textarea");
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,

@@ -1,7 +1,9 @@
 import { rough } from "@excalidraw/sloppy";
 
 import {
+  charWidth,
   elementWithCanvasCache,
+  getTextMetricsEpoch,
   renderElement,
   Scene,
   syncInvalidIndices,
@@ -13,6 +15,7 @@ import {
   FONT_FAMILY,
   getCustomFontCSSFamily,
   getFontString,
+  getRunFontString,
   isFontMetadataAvailable,
   parseProviderFontFamily,
 } from "@excalidraw/common";
@@ -1255,6 +1258,28 @@ describe("Fonts.onLoaded", () => {
 
     fonts.onLoaded([fontFace]);
     expect(triggerUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the family's styled char widths and invalidates cached layouts", () => {
+    const element = API.createElement({ type: "text", text: "styled" });
+    const scene = new Scene();
+    scene.replaceAllElements(syncInvalidIndices([element]));
+    const boldFont = getRunFontString({
+      fontSize: element.fontSize,
+      fontFamily: element.fontFamily,
+      bold: true,
+    });
+    charWidth.calculate("a", boldFont);
+    expect(charWidth.getCache(boldFont)).toBeDefined();
+    const epoch = getTextMetricsEpoch();
+
+    const { fontFace } = Fonts.registered.get(element.fontFamily)!.fontFaces[0];
+    new Fonts(scene).onLoaded([fontFace]);
+
+    // bold runs measure in their own font string, which a base-font-only
+    // clear would leave at the fallback's widths
+    expect(charWidth.getCache(boldFont)).toBeUndefined();
+    expect(getTextMetricsEpoch()).toBe(epoch + 1);
   });
 });
 

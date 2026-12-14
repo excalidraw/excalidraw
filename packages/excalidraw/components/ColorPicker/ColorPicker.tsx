@@ -18,6 +18,7 @@ import type { ColorTuple, ColorPaletteCustom } from "@excalidraw/common";
 import type { ExcalidrawElement, Theme } from "@excalidraw/element/types";
 
 import { useAtom } from "../../editor-jotai";
+import { findTextEditorSurface } from "../../wysiwyg/surfaces/types";
 import { t } from "../../i18n";
 import {
   useApp,
@@ -58,6 +59,12 @@ interface ColorPickerProps {
    * (e.g. when multiple shapes selected with different colors)
    */
   color: string | null;
+  /**
+   * the targets show more than one color (e.g. a text's ranges): the
+   * trigger draws a "mixed" swatch instead of `color`'s (null draws the
+   * transparent slash)
+   */
+  mixed?: boolean;
   onChange: (color: string) => void;
   label: string;
   elements: readonly ExcalidrawElement[];
@@ -186,12 +193,7 @@ const ColorPickerPopupContent = ({
         // Refocus text editor when popover closes if we were editing text
         if (appState.editingTextElement) {
           app.ownerWindow.setTimeout(() => {
-            const textEditor = app.ownerDocument.querySelector(
-              ".excalidraw-wysiwyg",
-            ) as HTMLTextAreaElement;
-            if (textEditor) {
-              textEditor.focus();
-            }
+            findTextEditorSurface(app.ownerDocument)?.focus();
           }, 0);
         }
       }}
@@ -266,11 +268,20 @@ const isColorPickerPopup = (
 ): popup is ColorPickerType =>
   popup === "elementStroke" ||
   popup === "elementBackground" ||
-  popup === "canvasBackground";
+  popup === "canvasBackground" ||
+  popup === "textHighlight";
+
+const getTriggerTitle = (type: ColorPickerType) =>
+  type === "elementStroke"
+    ? t("labels.showStroke")
+    : type === "textHighlight"
+    ? t("labels.textHighlight")
+    : t("labels.showBackground");
 
 const ColorPickerTrigger = ({
   label,
   color,
+  mixed = false,
   type,
   theme,
   mode = "background",
@@ -278,6 +289,7 @@ const ColorPickerTrigger = ({
   editingTextElement,
 }: {
   color: string | null;
+  mixed?: boolean;
   label: string;
   type: ColorPickerType;
   theme: Theme;
@@ -290,8 +302,10 @@ const ColorPickerTrigger = ({
   const isCompactMode = stylesPanelMode !== "full";
   const isMobileMode = stylesPanelMode === "mobile";
   const dnd = useColorPickerDnD();
-  const displayColor = color
-    ? applyDarkModeFilter(color, theme === THEME.DARK)
+  // (a mixed swatch shows no single color)
+  const shownColor = mixed ? null : color;
+  const displayColor = shownColor
+    ? applyDarkModeFilter(shownColor, theme === THEME.DARK)
     : null;
   const handleClick = (e: React.MouseEvent) => {
     // use pointerdown so we run before outside-close logic
@@ -310,18 +324,21 @@ const ColorPickerTrigger = ({
     <Popover.Trigger
       type="button"
       className={clsx("color-picker__button active-color properties-trigger", {
-        "is-transparent": !color || color === "transparent",
+        "is-transparent":
+          !mixed && (!shownColor || shownColor === "transparent"),
+        "is-mixed": mixed,
         "has-outline":
-          !color || !isColorDark(color, COLOR_OUTLINE_CONTRAST_THRESHOLD),
+          !shownColor ||
+          !isColorDark(shownColor, COLOR_OUTLINE_CONTRAST_THRESHOLD),
         "compact-sizing": isCompactMode,
         "mobile-border": isMobileMode,
       })}
       aria-label={label}
       style={displayColor ? { "--swatch-color": displayColor } : undefined}
       title={
-        type === "elementStroke"
-          ? t("labels.showStroke")
-          : t("labels.showBackground")
+        mixed
+          ? `${getTriggerTitle(type)} (${t("labels.mixedValue")})`
+          : getTriggerTitle(type)
       }
       data-openpopup={type}
       onClick={handleClick}
@@ -331,8 +348,10 @@ const ColorPickerTrigger = ({
         dnd ? (event) => dnd.startSourceDrag(event, color) : undefined
       }
     >
-      <div className="color-picker__button-outline">{!color && slashIcon}</div>
-      {isCompactMode && color && mode === "stroke" && (
+      <div className="color-picker__button-outline">
+        {!shownColor && !mixed && slashIcon}
+      </div>
+      {isCompactMode && shownColor && mode === "stroke" && (
         <div className="color-picker__button-background">
           <span
             style={{
@@ -354,6 +373,7 @@ const ColorPickerTrigger = ({
 const ColorPickerComponent = ({
   type,
   color,
+  mixed = false,
   onChange,
   label,
   elements,
@@ -364,6 +384,7 @@ const ColorPickerComponent = ({
   excludedColors,
   customizableTopPicks,
 }: ColorPickerProps) => {
+  const app = useApp();
   const openRef = useRef(appState.openPopup);
   useEffect(() => {
     openRef.current = appState.openPopup;
@@ -430,9 +451,16 @@ const ColorPickerComponent = ({
         {!isCompactMode && (
           <TopPicks
             theme={appState.theme}
-            activeColor={color}
+            activeColor={mixed ? null : color}
             onChange={(pickedColor) => {
               onChange(pickedColor);
+              // The top pick took the focus, and only a scene update would
+              // refocus the editor: a pick at a collapsed caret (a typing
+              // style) or one that changes nothing makes none, and the next
+              // keys would run canvas shortcuts. Give it back here.
+              if (appState.editingTextElement) {
+                restoreCaretPosition(null, app.ownerDocument);
+              }
               // if another color-picker popup is open, follow the user's
               // focus over to this picker (same as clicking its trigger)
               if (
@@ -463,6 +491,7 @@ const ColorPickerComponent = ({
           {/* serves as an active color indicator as well */}
           <ColorPickerTrigger
             color={color}
+            mixed={mixed}
             label={label}
             type={type}
             theme={appState.theme}
@@ -485,7 +514,7 @@ const ColorPickerComponent = ({
           {appState.openPopup === type && (
             <ColorPickerPopupContent
               type={type}
-              color={color}
+              color={mixed ? null : color}
               onChange={onChange}
               label={label}
               elements={elements}
@@ -533,6 +562,7 @@ const areColorPickerPropsEqual = (
   return (
     prev.type === next.type &&
     prev.color === next.color &&
+    !!prev.mixed === !!next.mixed &&
     prev.label === next.label &&
     // popup open/close is rare, and the strip's click handler branches on
     // which popup is open (popup-switching) — keep its closure fresh

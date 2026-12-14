@@ -4,6 +4,7 @@ import { resolveInputDevice } from "../appState";
 import { withBatchedUpdates } from "../reactUtils";
 import { getNormalizedZoom } from "../scene";
 import { getViewportForZoomWithScrollConstraints } from "../viewport";
+import { TEXT_EDITOR_CLASS } from "../wysiwyg/surfaces/types";
 
 import type App from "./App";
 
@@ -29,6 +30,9 @@ export class AppWheel {
     return (
       event.target instanceof ownerWindow.HTMLCanvasElement ||
       event.target instanceof ownerWindow.HTMLTextAreaElement ||
+      // (the text editor, whichever its surface)
+      (event.target instanceof ownerWindow.Element &&
+        !!event.target.closest(`.${TEXT_EDITOR_CLASS}`)) ||
       event.target instanceof ownerWindow.HTMLIFrameElement ||
       (event.target instanceof ownerWindow.HTMLElement &&
         event.target.classList.contains(CLASSES.FRAME_NAME))

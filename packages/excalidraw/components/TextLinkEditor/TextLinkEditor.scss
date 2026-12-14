@@ -1,0 +1,24 @@
+@use "../../css/variables.module" as *;
+
+.excalidraw {
+  .excalidraw-textLinkEditor {
+    .excalidraw-hyperlinkContainer-input.is-invalid {
+      color: $color-red-6;
+    }
+
+    &__error {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      padding: 4px 8px;
+      border-radius: var(--border-radius-md);
+      background: var(--island-bg-color);
+      box-shadow: 0px 2px 4px 0 rgb(0 0 0 / 30%);
+      color: $color-red-6;
+      font-family: var(--ui-font);
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+  }
+}

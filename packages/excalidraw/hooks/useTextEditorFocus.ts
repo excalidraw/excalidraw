@@ -1,17 +1,16 @@
 import { useState, useCallback } from "react";
 
+import { findTextEditorSurface } from "../wysiwyg/surfaces/types";
+
 // Utility type for caret position
 export type CaretPosition = {
   start: number;
   end: number;
 };
 
-// Utility function to get text editor element
-const getTextEditor = (ownerDocument: Document): HTMLTextAreaElement | null => {
-  return ownerDocument.querySelector(
-    ".excalidraw-wysiwyg",
-  ) as HTMLTextAreaElement;
-};
+// the text editor open in the document, whichever its surface
+const getTextEditor = (ownerDocument: Document) =>
+  findTextEditorSurface(ownerDocument);
 
 // Utility functions for caret position management
 export const saveCaretPosition = (
@@ -19,10 +18,8 @@ export const saveCaretPosition = (
 ): CaretPosition | null => {
   const textEditor = getTextEditor(ownerDocument);
   if (textEditor) {
-    return {
-      start: textEditor.selectionStart,
-      end: textEditor.selectionEnd,
-    };
+    const { start, end } = textEditor.getSelection();
+    return { start, end };
   }
   return null;
 };
@@ -37,8 +34,7 @@ export const restoreCaretPosition = (
     if (textEditor) {
       textEditor.focus();
       if (position) {
-        textEditor.selectionStart = position.start;
-        textEditor.selectionEnd = position.end;
+        textEditor.setSelection(position.start, position.end);
       }
     }
   }, 0);
@@ -86,8 +82,10 @@ export const useTextEditorFocus = (ownerDocument: Document = document) => {
       if (textEditor) {
         textEditor.focus();
         if (savedCaretPosition) {
-          textEditor.selectionStart = savedCaretPosition.start;
-          textEditor.selectionEnd = savedCaretPosition.end;
+          textEditor.setSelection(
+            savedCaretPosition.start,
+            savedCaretPosition.end,
+          );
           setSavedCaretPosition(null);
         }
       }
@@ -111,7 +109,7 @@ export const temporarilyDisableTextEditorBlur = (
   ownerDocument: Document = document,
   duration: number = 100,
 ): void => {
-  const textEditor = getTextEditor(ownerDocument);
+  const textEditor = getTextEditor(ownerDocument)?.el;
   if (textEditor) {
     const originalOnBlur = textEditor.onblur;
     textEditor.onblur = null;

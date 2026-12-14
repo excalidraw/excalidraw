@@ -1,0 +1,14 @@
+.excalidraw {
+  .TextStyleToggles .buttonList button {
+    // some of the text has the style: an outline, not the "on" fill
+    &.is-mixed {
+      border-style: dashed;
+      border-color: var(--color-primary);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+}

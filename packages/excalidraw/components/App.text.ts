@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 
 import {
   DEFAULT_VERTICAL_ALIGN,
+  DRAGGING_THRESHOLD,
   TEXT_MAX_WRAP_WIDTH,
   TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT,
   TEXT_TO_CENTER_SNAP_THRESHOLD,
@@ -25,21 +26,29 @@ import {
 
 import {
   DEFAULT_BOUND_TEXT_LABEL_POSITION,
+  CHECKLIST_MARKERS,
   canResizeFromSides,
+  computeTextElementLayout,
   deepCopyElement,
   fixBindingsAfterDeletion,
   getActiveTextElement,
   getApproxMinLineHeight,
   getApproxMinLineWidth,
   getBoundTextElement,
+  getChecklistBoxAtPoint,
   getContainerCenter,
   getContainerElement,
   getCursorForResizingElement,
   getElementAbsoluteCoords,
   getElementBounds,
   getLineHeightInPx,
+  getLinkRangeAt,
   getResizeOffsetXY,
+  getSelectionRects,
   getStickyNoteLayout,
+  getTextElementLayout,
+  getTextLinkAtPoint,
+  hasTextStyles,
   hitElementBoundText,
   hitElementItself,
   isArrowElement,
@@ -54,6 +63,8 @@ import {
   newElementWith,
   newTextElement,
   refreshTextDimensions,
+  remapTextStyles,
+  textStylesUpdate,
   transformElements,
   updateBoundElements,
 } from "@excalidraw/element";
@@ -65,8 +76,10 @@ import type {
   ExcalidrawTextElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
+  TextStyles,
 } from "@excalidraw/element/types";
 
+import { actionTickChecklistItem } from "../actions/actionTextLists";
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { withBatchedUpdates } from "../reactUtils";
 import { SnapCache, snapResizingElements } from "../snapping";
@@ -77,8 +90,19 @@ import {
 import { scrollBoundsIntoView } from "../viewport";
 import { textWysiwyg } from "../wysiwyg/textWysiwyg";
 
+import type { RichTextSession } from "../wysiwyg/richTextSession";
+
 import type App from "./App";
 import type { AppState, Offsets, ViewportUIName } from "../types";
+
+/** a cheap check before a text's lines are looked at for checklist boxes */
+const mayHaveChecklistBoxes = (text: ExcalidrawTextElement) =>
+  text.originalText.includes(CHECKLIST_MARKERS.unchecked) ||
+  text.originalText.includes(CHECKLIST_MARKERS.checked);
+
+/** whether a text has a link in its styles (Tier 6) */
+const hasTextLinks = (text: ExcalidrawTextElement) =>
+  !!text.textStyles?.some((range) => range.link !== undefined);
 
 /** the scene point in the (rotated) text's own axes */
 const unrotatePoint = (
@@ -116,12 +140,19 @@ export class AppText {
   public textWysiwygSubmitHandler: ReturnType<typeof textWysiwyg> | null = null;
 
   /**
+   * The open editor's session: the single writer of the text and its styles
+   * while it's edited. Style actions go through it.
+   */
+  public textEditorSession: RichTextSession | null = null;
+
+  /**
    * Tears down an open text editor with the app: its listeners on the window
    * would otherwise outlive it.
    */
   public destroy = () => {
     this.textWysiwygSubmitHandler?.();
     this.textWysiwygSubmitHandler = null;
+    this.textEditorSession = null;
   };
   private getTextCreationGridPoint = (x: number, y: number) => {
     const effectiveGridSize = this.app.getEffectiveGridSize();
@@ -227,7 +258,12 @@ export class AppText {
   ) {
     const elementsMap = this.app.scene.getElementsMapIncludingDeleted();
 
-    const updateElement = (nextOriginalText: string, isDeleted: boolean) => {
+    const updateElement = (
+      nextOriginalText: string,
+      isDeleted: boolean,
+      /** `undefined`: the text was never styled, the key isn't written */
+      nextTextStyles?: TextStyles | null,
+    ) => {
       const latestTextElement =
         this.app.scene.getElement<ExcalidrawTextElement>(element.id);
 
@@ -240,6 +276,20 @@ export class AppText {
         return;
       }
 
+      // A session that never had styles writes no styles, but the element
+      // may have gained some meanwhile (a collaborator styled it after the
+      // draft stopped following the scene): re-key those to the new text
+      // (I9), rather than leave them on the wrong characters.
+      const textStyles =
+        nextTextStyles === undefined &&
+        hasTextStyles(latestTextElement.textStyles)
+          ? remapTextStyles(
+              latestTextElement.textStyles,
+              latestTextElement.originalText,
+              nextOriginalText,
+            )
+          : nextTextStyles;
+
       const container = getContainerElement(latestTextElement, elementsMap);
       const stickyContainer =
         container && isStickyNoteElement(container) ? container : null;
@@ -247,6 +297,7 @@ export class AppText {
       const stickyLayout = stickyContainer
         ? getStickyNoteLayout(stickyContainer, latestTextElement, {
             originalText: nextOriginalText,
+            textStyles,
             renderEnvironment: this.app.renderEnvironment,
           })
         : null;
@@ -270,6 +321,7 @@ export class AppText {
           if (_element.id === latestTextElement.id && isTextElement(_element)) {
             return newElementWith(_element, {
               originalText: nextOriginalText,
+              ...(textStyles !== undefined ? textStylesUpdate(textStyles) : {}),
               isDeleted: isDeleted ?? _element.isDeleted,
               ...(stickyLayout?.text ??
                 // returns (wrapped) text and new dimensions
@@ -280,6 +332,7 @@ export class AppText {
                   nextOriginalText,
                   maxWidth,
                   this.app.renderEnvironment,
+                  textStyles,
                 )),
             });
           }
@@ -326,6 +379,26 @@ export class AppText {
       }
     };
 
+    // style actions while editing write through here too, without a capture:
+    // the submit's capture makes typing and styling one undo step (§9.3)
+    const onChangeBatched = withBatchedUpdates(
+      ({
+        nextOriginalText,
+        nextTextStyles,
+      }: {
+        nextOriginalText: string;
+        nextTextStyles?: TextStyles | null;
+      }) => {
+        updateElement(nextOriginalText, false, nextTextStyles);
+        if (isNonDeletedElement(element)) {
+          updateBoundElements(element, this.app.scene, {
+            renderEnvironment: this.app.renderEnvironment,
+          });
+        }
+      },
+    );
+    let ownSession: RichTextSession | null = null;
+
     this.textWysiwygSubmitHandler = textWysiwyg({
       canvas: this.app.canvas,
       getViewportCoords: (x, y) => {
@@ -341,19 +414,14 @@ export class AppText {
           viewportY - this.app.state.offsetTop,
         ];
       },
-      onChange: withBatchedUpdates((nextOriginalText) => {
-        updateElement(nextOriginalText, false);
-        if (isNonDeletedElement(element)) {
-          updateBoundElements(element, this.app.scene, {
-            renderEnvironment: this.app.renderEnvironment,
-          });
-        }
-      }),
-      onSubmit: withBatchedUpdates(({ viaKeyboard, nextOriginalText }) => {
+      onChange: (nextOriginalText, nextTextStyles) =>
+        onChangeBatched({ nextOriginalText, nextTextStyles }),
+      onSubmit: withBatchedUpdates((submitted) => {
+        const { viaKeyboard, nextOriginalText } = submitted;
         this.textWysiwygSubmitHandler = null;
 
         const isDeleted = !nextOriginalText.trim();
-        updateElement(nextOriginalText, isDeleted);
+        updateElement(nextOriginalText, isDeleted, submitted.nextTextStyles);
 
         // keyboard-submit keeps focus on the edited object. For bound text, keep
         // the container selected even if the text becomes empty and is deleted.
@@ -420,6 +488,15 @@ export class AppText {
 
         this.app.focusContainer();
       }),
+      onSession: (session) => {
+        if (session) {
+          ownSession = session;
+          this.textEditorSession = session;
+        } else if (this.textEditorSession === ownSession) {
+          // (not another editor's, opened since)
+          this.textEditorSession = null;
+        }
+      },
       element,
       excalidrawContainer: this.dependencies.getContainer(),
       app: this.app,
@@ -516,6 +593,402 @@ export class AppText {
 
     return selectedElement;
   }
+
+  /**
+   * The texts of the scene that may have a checklist box, and those with a
+   * link, by scene version: a pointer move hit-tests the scene for a box or
+   * a link only when it is near one of them (the usual move is near none).
+   */
+  private hoverTargetsCache: {
+    nonce: number | undefined;
+    checklists: readonly ExcalidrawTextElement[];
+    links: readonly ExcalidrawTextElement[];
+  } = { nonce: undefined, checklists: [], links: [] };
+
+  private getHoverTargets() {
+    const nonce = this.app.scene.getSceneNonce();
+    if (nonce === undefined || nonce !== this.hoverTargetsCache.nonce) {
+      const checklists: ExcalidrawTextElement[] = [];
+      const links: ExcalidrawTextElement[] = [];
+      for (const element of this.app.scene.getNonDeletedElements()) {
+        if (isTextElement(element)) {
+          if (mayHaveChecklistBoxes(element)) {
+            checklists.push(element);
+          }
+          if (hasTextLinks(element)) {
+            links.push(element);
+          }
+        }
+      }
+      this.hoverTargetsCache = { nonce, checklists, links };
+    }
+    return this.hoverTargetsCache;
+  }
+
+  /** whether `point` is in (or a font size around) one of `texts`' boxes */
+  private static isNearAnyText(
+    point: Readonly<{ x: number; y: number }>,
+    texts: readonly ExcalidrawTextElement[],
+  ) {
+    return texts.some((text) => {
+      const [x, y] = unrotatePoint(point, text);
+      const margin = text.fontSize;
+      return (
+        x >= text.x - margin &&
+        x <= text.x + text.width + margin &&
+        y >= text.y - margin &&
+        y <= text.y + text.height + margin
+      );
+    });
+  }
+
+  /**
+   * Whether a checklist box may be at `point`: false, without hit-testing
+   * the scene, away from every text that may have one.
+   */
+  public mayHaveChecklistBoxAt(point: Readonly<{ x: number; y: number }>) {
+    return AppText.isNearAnyText(point, this.getHoverTargets().checklists);
+  }
+
+  /**
+   * Whether a text link may be at `point`: false, without hit-testing
+   * the scene, away from every text with a link.
+   */
+  public mayHaveTextLinkAt(point: Readonly<{ x: number; y: number }>) {
+    return AppText.isNearAnyText(point, this.getHoverTargets().links);
+  }
+
+  /**
+   * The checklist box (D23) a click with the selection tool at `point`
+   * would tick: in the topmost element there, a text or a container's label
+   * (a sticky note's too), where its layout draws the box character, the
+   * point un-rotated into the text's own box. Not with a modifier key (they
+   * select), while editing, in view mode, nor for text with RTL characters
+   * (no layout says where its glyphs are).
+   */
+  public getChecklistBoxAtPosition = (
+    point: Readonly<{ x: number; y: number }>,
+    modifiers: Readonly<{
+      shiftKey: boolean;
+      altKey: boolean;
+      ctrlKey: boolean;
+      metaKey: boolean;
+    }>,
+  ): { element: NonDeleted<ExcalidrawTextElement>; offset: number } | null => {
+    const { state } = this.app;
+    if (
+      modifiers.shiftKey ||
+      modifiers.altKey ||
+      modifiers.ctrlKey ||
+      modifiers.metaKey ||
+      state.activeTool.type !== "selection" ||
+      state.viewModeEnabled ||
+      state.editingTextElement ||
+      state.newElement ||
+      state.multiElement ||
+      state.croppingElementId ||
+      state.selectedLinearElement?.isEditing ||
+      state.openDialog?.name === "elementLinkSelector"
+    ) {
+      return null;
+    }
+    if (!this.mayHaveChecklistBoxAt(point)) {
+      return null;
+    }
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const hit = this.app.getElementAtPosition(point.x, point.y, {
+      includeBoundTextElement: true,
+    });
+    const text =
+      hit && (isTextElement(hit) ? hit : getBoundTextElement(hit, elementsMap));
+    if (
+      !text ||
+      text.isDeleted ||
+      !mayHaveChecklistBoxes(text) ||
+      getContainerElement(text, elementsMap)?.locked
+    ) {
+      return null;
+    }
+    const layout = computeTextElementLayout(text, this.app.renderEnvironment);
+    if (!layout) {
+      return null;
+    }
+    const [x, y] = unrotatePoint(point, text);
+    const box = getChecklistBoxAtPoint(
+      layout,
+      text.originalText,
+      text.textAlign,
+      text.width,
+      x - text.x,
+      y - text.y,
+      this.app.renderEnvironment,
+    );
+    return box
+      ? {
+          element: text as NonDeleted<ExcalidrawTextElement>,
+          offset: box.offset,
+        }
+      : null;
+  };
+
+  /** a press on a checklist box, which ticks it when it's released there */
+  private pressedChecklistBox: {
+    elementId: string;
+    point: Readonly<{ x: number; y: number }>;
+    modifiers: Parameters<AppText["getChecklistBoxAtPosition"]>[1];
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+  } | null = null;
+
+  /**
+   * A press on the checklist box `box` (see `getChecklistBoxAtPosition`)
+   * at `point`: the box ticks when the press is released
+   * (`releaseChecklistBox`) without having moved further than a drag
+   * starts, and without another pointer having joined it (the first finger
+   * of a pinch). The press itself does nothing else: no selection, no drag,
+   * no editing.
+   */
+  public pressChecklistBox = (
+    box: { element: NonDeleted<ExcalidrawTextElement> },
+    point: Readonly<{ x: number; y: number }>,
+    event: Parameters<AppText["getChecklistBoxAtPosition"]>[1] &
+      Readonly<{ pointerId: number; clientX: number; clientY: number }>,
+  ) => {
+    this.pressedChecklistBox = {
+      elementId: box.element.id,
+      point: { x: point.x, y: point.y },
+      modifiers: {
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+      },
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+  };
+
+  /** forgets a press on a checklist box: it won't tick */
+  public cancelChecklistBoxPress = () => {
+    this.pressedChecklistBox = null;
+  };
+
+  /**
+   * The release of a pointer: ticks the checklist box it pressed (see
+   * `pressChecklistBox`), if it's still there and the pointer stayed on it,
+   * as one history entry; the selection stays, and the text isn't edited.
+   *
+   * @returns whether it ticked one
+   */
+  public releaseChecklistBox = (
+    event: Readonly<{ pointerId: number; clientX: number; clientY: number }>,
+  ) => {
+    const press = this.pressedChecklistBox;
+    if (!press || press.pointerId !== event.pointerId) {
+      return false;
+    }
+    this.pressedChecklistBox = null;
+    if (
+      Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) >
+      DRAGGING_THRESHOLD
+    ) {
+      return false;
+    }
+    // (the scene may have changed meanwhile: a collaborator's edit)
+    const box = this.getChecklistBoxAtPosition(press.point, press.modifiers);
+    if (!box || box.element.id !== press.elementId) {
+      return false;
+    }
+    this.app.actionManager.executeAction(actionTickChecklistItem, "ui", {
+      elementId: box.element.id,
+      offset: box.offset,
+    });
+    return true;
+  };
+
+  /**
+   * The text link (Tier 6) drawn under `point`: in the topmost element
+   * there, a text or a container's label (a sticky note's too), the run its
+   * layout draws there with a link, the point un-rotated into the text's
+   * own box. With the selection (or lasso, or hand) tool or in view mode,
+   * not while editing a text (the edited one isn't drawn) nor over a
+   * locked element. A Cmd/Ctrl+click on it
+   * opens it (`pressTextLink`); a hover shows it.
+   */
+  public getTextLinkAtPosition = (
+    point: Readonly<{ x: number; y: number }>,
+  ): {
+    element: NonDeleted<ExcalidrawTextElement>;
+    link: string;
+    offset: number;
+  } | null => {
+    const { state } = this.app;
+    if (
+      (state.activeTool.type !== "selection" &&
+        state.activeTool.type !== "lasso" &&
+        state.activeTool.type !== "hand" &&
+        !state.viewModeEnabled) ||
+      state.editingTextElement ||
+      state.newElement ||
+      state.multiElement ||
+      state.croppingElementId ||
+      state.selectedLinearElement?.isEditing ||
+      state.openDialog?.name === "elementLinkSelector"
+    ) {
+      return null;
+    }
+    if (!this.mayHaveTextLinkAt(point)) {
+      return null;
+    }
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const hit = this.app.getElementAtPosition(point.x, point.y, {
+      includeBoundTextElement: true,
+    });
+    const text =
+      hit && (isTextElement(hit) ? hit : getBoundTextElement(hit, elementsMap));
+    if (
+      !text ||
+      text.isDeleted ||
+      !hasTextLinks(text) ||
+      getContainerElement(text, elementsMap)?.locked
+    ) {
+      return null;
+    }
+    // (styled text only: links are styles)
+    const layout = getTextElementLayout(text, this.app.renderEnvironment);
+    if (!layout) {
+      return null;
+    }
+    const [x, y] = unrotatePoint(point, text);
+    const link = getTextLinkAtPoint(
+      layout,
+      text.textAlign,
+      text.width,
+      x - text.x,
+      y - text.y,
+    );
+    return link
+      ? { element: text as NonDeleted<ExcalidrawTextElement>, ...link }
+      : null;
+  };
+
+  /**
+   * Where a tooltip for the text link `hit` (see `getTextLinkAtPosition`)
+   * points, in viewport coordinates: the top middle of the link's box on
+   * the line under `point`.
+   */
+  public getTextLinkTooltipAnchor = (
+    hit: { element: ExcalidrawTextElement; offset: number },
+    point: Readonly<{ x: number; y: number }>,
+  ) => {
+    const { element } = hit;
+    const { state } = this.app;
+    const layout = getTextElementLayout(element, this.app.renderEnvironment);
+    const range = getLinkRangeAt(element.textStyles, hit.offset);
+    const [, localY] = unrotatePoint(point, element);
+    const rect =
+      layout && range
+        ? getSelectionRects(
+            layout,
+            element.textAlign,
+            element.width,
+            range.start,
+            range.end,
+            this.app.renderEnvironment,
+          ).find(
+            ({ y, height }) =>
+              localY - element.y >= y && localY - element.y < y + height,
+          )
+        : undefined;
+    const [x, y] = pointRotateRads(
+      pointFrom<GlobalPoint>(
+        element.x + (rect ? rect.x + rect.width / 2 : element.width / 2),
+        element.y + (rect ? rect.y : 0),
+      ),
+      pointFrom<GlobalPoint>(
+        element.x + element.width / 2,
+        element.y + element.height / 2,
+      ),
+      element.angle,
+    );
+    const viewport = sceneCoordsToViewportCoords(
+      { sceneX: x, sceneY: y },
+      state,
+    );
+    return { left: viewport.x, top: viewport.y, width: 0, height: 0 };
+  };
+
+  /** a Cmd/Ctrl press on a text link, which opens it when it's released */
+  private pressedTextLink: {
+    elementId: string;
+    point: Readonly<{ x: number; y: number }>;
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+  } | null = null;
+
+  /**
+   * A Cmd/Ctrl press on the text link `hit` (see `getTextLinkAtPosition`)
+   * at `point`: the link opens when the press is released
+   * (`releaseTextLink`) without having moved further than a drag starts,
+   * and without another pointer having joined it, as a checklist box
+   * ticks. The press goes on to do what a Cmd/Ctrl press there does anyway
+   * (deep select, a drag, a box selection), D29.
+   */
+  public pressTextLink = (
+    hit: { element: NonDeleted<ExcalidrawTextElement> },
+    point: Readonly<{ x: number; y: number }>,
+    event: Readonly<{ pointerId: number; clientX: number; clientY: number }>,
+  ) => {
+    this.pressedTextLink = {
+      elementId: hit.element.id,
+      point: { x: point.x, y: point.y },
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+  };
+
+  /** whether the pointer `pointerId` is a press on a text link */
+  public isTextLinkPress = (pointerId: number) =>
+    this.pressedTextLink?.pointerId === pointerId;
+
+  /** forgets a press on a text link: it won't open */
+  public cancelTextLinkPress = () => {
+    this.pressedTextLink = null;
+  };
+
+  /**
+   * The release of a pointer: opens the text link it pressed (see
+   * `pressTextLink`), if the pointer stayed on it and it's still there,
+   * through the element link path (`openTextLink`).
+   *
+   * @returns whether it opened one
+   */
+  public releaseTextLink = (
+    event: Readonly<{ pointerId: number; clientX: number; clientY: number }> &
+      MouseEvent,
+  ) => {
+    const press = this.pressedTextLink;
+    if (!press || press.pointerId !== event.pointerId) {
+      return false;
+    }
+    this.pressedTextLink = null;
+    if (
+      Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) >
+      DRAGGING_THRESHOLD
+    ) {
+      return false;
+    }
+    // (the scene may have changed meanwhile: a collaborator's edit)
+    const hit = this.getTextLinkAtPosition(press.point);
+    if (!hit || hit.element.id !== press.elementId) {
+      return false;
+    }
+    return this.app.openTextLink(hit.element, hit.link, event);
+  };
 
   getTextElementAtPosition(
     x: number,

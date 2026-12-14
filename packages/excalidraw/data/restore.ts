@@ -80,7 +80,13 @@ import {
   syncMovedIndices,
 } from "@excalidraw/element";
 
-import { refreshTextDimensions } from "@excalidraw/element";
+import {
+  hasTextStyles,
+  normalizeStyledText,
+  normalizeText,
+  normalizeTextStyles,
+  refreshTextDimensions,
+} from "@excalidraw/element";
 
 import { getNormalizedDimensions } from "@excalidraw/element";
 
@@ -106,6 +112,7 @@ import type {
   OrderedExcalidrawElement,
   StrokeVariability,
   StrokeRoundness,
+  TextStyles,
 } from "@excalidraw/element/types";
 
 import type { MarkOptional, Mutable } from "@excalidraw/common/utility-types";
@@ -330,6 +337,21 @@ const restoreCurrentItemFontFamily = (fontFamily: unknown): FontFamily => {
 
   return isFiniteNumber(fontFamily) ? fontFamily : DEFAULT_FONT_FAMILY;
 };
+
+/**
+ * Range styles of a text element, brought to canonical form against its
+ * (restored) `originalText`: garbage ranges and values are dropped, offsets
+ * clamped, overlaps resolved; unknown keys are kept for forward
+ * compatibility. `undefined` when there is nothing left (or nothing was
+ * there), so that unstyled text gets no key.
+ */
+export const restoreTextStyles = (
+  textStyles: unknown,
+  originalText: string,
+): TextStyles | undefined =>
+  Array.isArray(textStyles)
+    ? normalizeTextStyles(textStyles, originalText) ?? undefined
+    : undefined;
 
 /**
  * Line-height might not be specified either when creating elements
@@ -610,14 +632,29 @@ export const restoreElement = (
       const lineHeight =
         element.lineHeight ||
         restoreLineHeight({ ...element, fontSize, fontFamily, text });
+      const rawOriginalText = element.originalText || text;
+      const restoredTextStyles = restoreTextStyles(
+        (element as { textStyles?: unknown }).textStyles,
+        rawOriginalText,
+      );
+      // styled text is kept in the form the editor and the wrapper work in
+      // (line breaks, tabs, NFC: I4), its styles re-keyed one replacement
+      // at a time; unstyled text is left as it is
+      const styledText = restoredTextStyles
+        ? normalizeStyledText(rawOriginalText, restoredTextStyles)
+        : null;
+      const originalText = styledText?.text ?? rawOriginalText;
+      const textStyles = styledText
+        ? styledText.textStyles ?? undefined
+        : restoredTextStyles;
       element = restoreElementWithProperties(element, {
         fontSize,
         fontFamily,
-        text,
+        text: styledText ? normalizeText(text).normalize("NFC") : text,
         textAlign: element.textAlign || DEFAULT_TEXT_ALIGN,
         verticalAlign: element.verticalAlign || DEFAULT_VERTICAL_ALIGN,
         containerId: element.containerId ?? null,
-        originalText: element.originalText || text,
+        originalText,
         autoResize: element.autoResize ?? true,
         lineHeight,
         labelPosition: isFiniteNumber(element.labelPosition)
@@ -628,13 +665,25 @@ export const restoreElement = (
         baseFontSize: isFiniteNumber(element.baseFontSize)
           ? normalizeStickyNoteFontSize(element.baseFontSize)
           : null,
+        // the generic forces the key; dropped below when unstyled
+        textStyles,
       });
+      // unstyled text never gets the key, not even an undefined one (I6)
+      if (textStyles === undefined) {
+        delete (element as Mutable<ExcalidrawTextElement>).textStyles;
+      }
 
       // if empty text, mark as deleted. We keep in array
       // for data integrity purposes (collab etc.)
       if (opts?.deleteInvisibleElements && !text && !element.isDeleted) {
         // TODO: we should not do this since it breaks sync / versioning when we exchange / apply just deltas and restore the elements (deletion isn't recorded)
-        element = { ...element, originalText: text, isDeleted: true };
+        element = {
+          ...element,
+          originalText: text,
+          isDeleted: true,
+          // the styles were over the text this drops
+          ...("textStyles" in element ? { textStyles: null } : {}),
+        };
         element = bumpVersion(element);
       }
 
@@ -1094,6 +1143,9 @@ export const restoreElements = <T extends ExcalidrawElement>(
           element,
           getContainerElement(element, restoredElementsMap),
           restoredElementsMap,
+          // styles are over `originalText`, so a styled text is laid out
+          // from it (an unstyled one keeps the old default, its `text`)
+          hasTextStyles(element.textStyles) ? element.originalText : undefined,
         ),
       );
     }

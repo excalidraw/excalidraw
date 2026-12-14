@@ -1,4 +1,4 @@
-import { getFontString, KEYS, matchKey } from "@excalidraw/common";
+import { KEYS, matchKey } from "@excalidraw/common";
 import { pointFrom, pointRotateRads } from "@excalidraw/math";
 
 import {
@@ -8,10 +8,10 @@ import {
   isExcalidrawElement,
   isNonDeletedElement,
   newElementWith,
+  measureTextElement,
   updateBoundElements,
-  wrapText,
+  wrapTextElement,
 } from "@excalidraw/element";
-import { measureText } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
 
@@ -61,7 +61,6 @@ const toggleTextAutoResize = (
   autoResize: boolean,
   app: AppClassProperties,
 ) => {
-  const font = getFontString(text);
   const width = autoResize
     ? null
     : Math.min(
@@ -75,11 +74,18 @@ const toggleTextAutoResize = (
   const nextText =
     width === null
       ? text.originalText
-      : wrapText(text.originalText, font, width, app.renderEnvironment);
-  const metrics = measureText(
+      : wrapTextElement(
+          text,
+          text.originalText,
+          text.textStyles,
+          width,
+          app.renderEnvironment,
+        );
+  const metrics = measureTextElement(
+    text,
     nextText,
-    font,
-    text.lineHeight,
+    text.originalText,
+    text.textStyles,
     app.renderEnvironment,
   );
   const nextWidth = width ?? metrics.width;

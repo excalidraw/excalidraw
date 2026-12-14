@@ -85,6 +85,9 @@ const splitIntoLines = (text: string) => {
 /**
  * To get unitless line-height (if unknown) we can calculate it by dividing
  * height-per-line by fontSize.
+ *
+ * Single-size on purpose: it only runs for old data without a `lineHeight`,
+ * which never has range font sizes (`fontScale`).
  */
 export const detectLineHeight = (textElement: ExcalidrawTextElement) => {
   const lineCount = splitIntoLines(textElement.text).length;
@@ -105,6 +108,8 @@ export const getLineHeightInPx = (
 };
 
 // FIXME rename to getApproxMinContainerHeight
+// (single-size on purpose: a lower bound at the base size; a label's larger
+// runs (`fontScale`) only make its lines taller)
 export const getApproxMinLineHeight = (
   fontSize: ExcalidrawTextElement["fontSize"],
   lineHeight: ExcalidrawTextElement["lineHeight"],
@@ -136,9 +141,29 @@ export const setCustomTextMetricsProvider = (
   provider: TextMetricsProvider | undefined,
 ) => {
   customTextMetricsProvider = provider;
+  bumpTextMetricsEpoch();
+};
+
+let textMetricsEpoch = 0;
+
+/**
+ * A counter that changes whenever measured widths may have changed (a new
+ * metrics provider, a font that finished loading). Caches of laid-out text
+ * (the rich text layout) keep it in their keys.
+ */
+export const getTextMetricsEpoch = () => textMetricsEpoch;
+
+export const bumpTextMetricsEpoch = () => {
+  textMetricsEpoch++;
 };
 
 export interface TextMetricsProvider {
+  /**
+   * `fontString` is a CSS font shorthand. Styled (rich) text is measured per
+   * run, so besides `getFontString`'s `"20px <family>"` it can carry a style
+   * and weight, e.g. `"italic bold 20px <family>"`. SVG export measures
+   * styled text too, so a server-side provider sees these strings.
+   */
   getLineWidth(text: string, fontString: FontString): number;
 }
 
@@ -266,10 +291,25 @@ export const charWidth = (() => {
     delete cachedCharWidth[font];
   };
 
+  /**
+   * Drops every size, weight and style of one family (every font string
+   * ending in `px <fontFamilyString>`), as bold and italic runs cache under
+   * their own font strings.
+   */
+  const clearCacheForFamily = (fontFamilyString: string) => {
+    const suffix = `px ${fontFamilyString}`;
+    for (const font of Object.keys(cachedCharWidth) as FontString[]) {
+      if (font.endsWith(suffix)) {
+        delete cachedCharWidth[font];
+      }
+    }
+  };
+
   return {
     calculate,
     getCache,
     clearCache,
+    clearCacheForFamily,
   };
 })();
 

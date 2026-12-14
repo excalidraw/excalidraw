@@ -1510,6 +1510,14 @@ describe("FontPicker", () => {
       new Pointer("mouse").clickAt(100, 100);
       await flushTimers();
       expect(h.state.editingTextElement).not.toBeNull();
+      // the editor starts listening for presses in the next frame: a press
+      // before that leaves it, as the canvas taking the focus would
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
 
       press(queryByTestId("font-family-show-fonts")!);
       const input = await waitFor(() => {

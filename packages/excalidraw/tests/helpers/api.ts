@@ -214,6 +214,7 @@ export class API {
     verticalAlign?: T extends "text"
       ? ExcalidrawTextElement["verticalAlign"]
       : never;
+    textStyles?: T extends "text" ? ExcalidrawTextElement["textStyles"] : never;
     boundElements?: ExcalidrawGenericElement["boundElements"];
     baseHeight?: T extends "stickynote"
       ? ExcalidrawStickyNoteElement["baseHeight"]
@@ -359,6 +360,7 @@ export class API {
           textAlign: rest.textAlign ?? appState.currentItemTextAlign,
           verticalAlign: rest.verticalAlign ?? DEFAULT_VERTICAL_ALIGN,
           containerId: rest.containerId ?? undefined,
+          textStyles: rest.textStyles,
         });
         element.width = width;
         element.height = height;

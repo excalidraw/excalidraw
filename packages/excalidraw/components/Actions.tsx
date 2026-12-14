@@ -195,6 +195,8 @@ export const SelectedShapeActions = ({
           <fieldset>{renderAction("changeFontFamily")}</fieldset>
           {renderAction("changeFontSize")}
           {predicates.textAlign && renderAction("changeTextAlign")}
+          {renderAction("toggleTextBold")}
+          {renderAction("changeTextHighlight")}
         </>
       )}
 
@@ -489,6 +491,7 @@ const CombinedTextProperties = ({
           >
             <div className="selected-shape-actions">
               {predicates.text && renderAction("changeFontSize")}
+              {predicates.text && renderAction("toggleTextBold")}
               {predicates.textAlign && renderAction("changeTextAlign")}
               {predicates.verticalAlign && renderAction("changeVerticalAlign")}
             </div>
@@ -694,6 +697,7 @@ export const CompactShapeActions = ({
           <div className="compact-action-item">
             {renderAction("changeFontFamily")}
           </div>
+          {renderAction("changeTextHighlight")}
           <CombinedTextProperties
             appState={appState}
             renderAction={renderAction}
@@ -842,6 +846,7 @@ export const MobileShapeActions = ({
             <div className="compact-action-item">
               {renderAction("changeFontFamily")}
             </div>
+            {renderAction("changeTextHighlight")}
             <CombinedTextProperties
               appState={appState}
               renderAction={renderAction}

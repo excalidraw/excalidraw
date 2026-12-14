@@ -144,6 +144,7 @@ import { useSimulatedCollaborators } from "./debugCollaborators";
 import { AIComponents } from "./components/AI";
 import { ExcalidrawPlusIframeExport } from "./ExcalidrawPlusIframeExport";
 import { fontProviders } from "./data/googleFonts";
+import { applyTextEditorModeOverride } from "./textEditorMode";
 
 import "./index.scss";
 
@@ -153,6 +154,9 @@ import { AppSidebar } from "./components/AppSidebar";
 import type { CollabAPI } from "./collab/Collab";
 
 polyfill();
+
+// `?textEditor=rich` (remembered) opts into the rich text editor
+applyTextEditorModeOverride();
 
 window.EXCALIDRAW_THROTTLE_RENDER = true;
 

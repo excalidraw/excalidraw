@@ -178,10 +178,26 @@ import {
 
 import { getShortcutKey } from "../shortcut";
 
+import { textEditorStyleStateAtom, useAtomValue } from "../editor-jotai";
+
 import {
   getColorTargetAppStateUpdates,
   resolveColorTarget,
 } from "./colorTargets";
+import {
+  getRangeColorSession,
+  getRangeColorStripUpdate,
+  getTextInkPickerValue,
+  stripRangeColorsOfRecoloredTexts,
+  toRangeColor,
+} from "./textColor";
+import {
+  getFontScalePatch,
+  getRangeFontSizePickerValue,
+  getRangeFontSizeTarget,
+  stepRangeFontSize,
+} from "./textFontSize";
+import { getTextStyleToolbarState } from "./textStyleState";
 import { register } from "./register";
 
 import type { AppClassProperties, AppState, Primitive } from "../types";
@@ -277,7 +293,8 @@ export const getFormValue = function <T extends Primitive>(
   return ret;
 };
 
-const offsetElementAfterFontResize = (
+/** keeps a free text's anchor (per its alignment) when its size changes */
+export const offsetElementAfterFontResize = (
   prevElement: ExcalidrawTextElement,
   nextElement: ExcalidrawTextElement,
   scene: Scene,
@@ -375,7 +392,7 @@ export const actionChangeStrokeColor = register<
   name: "changeStrokeColor",
   label: "labels.stroke",
   trackEvent: false,
-  perform: (elements, appState, value) => {
+  perform: (actionElements, appState, value, app) => {
     const { color, ...appStateUpdates } = value ?? {};
     if (color === undefined) {
       return {
@@ -383,6 +400,25 @@ export const actionChangeStrokeColor = register<
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
       };
     }
+
+    // editing with a selection: the pick colors that range (§10), through
+    // the editor's session, which submit records as one undo step with the
+    // typing (D13)
+    const rangeSession = getRangeColorSession(app);
+    if (rangeSession) {
+      rangeSession.applyStylePatch({ color: toRangeColor(color) });
+      return false;
+    }
+
+    // the whole element's color wins over its ranges' (I8). While editing,
+    // the session drops them first, or its next write would bring them back
+    // (and the scene is then newer than `elements`)
+    const session = app.text.textEditorSession;
+    session?.removeStyleKeys(["color"]);
+    const elements = session
+      ? app.scene.getElementsIncludingDeleted()
+      : actionElements;
+
     // resolved from the state the action runs against — never from the
     // render-time closure of the memoized picker (see `resolveColorTarget`)
     const target = resolveColorTarget(appState, elements, "strokeColor");
@@ -391,19 +427,25 @@ export const actionChangeStrokeColor = register<
     return {
       // a note and its label share one ink: coloring the label while editing
       // it (no selection) colors the note too — the footer paints with it
-      elements: syncStickyNoteInk(
-        changeProperty(
-          elements,
-          appState,
-          (el) =>
-            hasStrokeColor(el.type)
-              ? newElementWith(
-                  el,
-                  getColorUpdate(el, "strokeColor", color, elementsMap),
-                )
-              : el,
-          true,
+      elements: stripRangeColorsOfRecoloredTexts(
+        syncStickyNoteInk(
+          changeProperty(
+            elements,
+            appState,
+            (el) =>
+              hasStrokeColor(el.type)
+                ? newElementWith(el, {
+                    ...getColorUpdate(el, "strokeColor", color, elementsMap),
+                    // (even when it has the color already: an eyedropper
+                    // preview sets it before the pick)
+                    ...getRangeColorStripUpdate(el),
+                  })
+                : el,
+            true,
+          ),
+          elementsMap,
         ),
+        // (a note's label that took the note's ink)
         elementsMap,
       ),
       appState: {
@@ -420,6 +462,22 @@ export const actionChangeStrokeColor = register<
     // a note has no stroke: its "stroke" is the ink of its text and footer
     const label =
       target.kind === "sticky" ? t("labels.textColor") : t("labels.stroke");
+    // (the editor's selection, which the panel isn't re-rendered for)
+    const editorStyleState = useAtomValue(textEditorStyleStateAtom);
+    // range colors: the ink the texts show, or mixed
+    const ink = getTextInkPickerValue(
+      getTextStyleToolbarState(app, editorStyleState),
+      getFormValue(
+        elements,
+        app,
+        (element) => element.strokeColor,
+        true,
+        (hasSelection) => (!hasSelection ? target.currentValue : null),
+      ),
+      elements,
+      appState,
+      app.text.textEditorSession,
+    );
 
     return (
       <>
@@ -431,13 +489,8 @@ export const actionChangeStrokeColor = register<
           excludedColors={target.excludedColors}
           type="elementStroke"
           label={label}
-          color={getFormValue(
-            elements,
-            app,
-            (element) => element.strokeColor,
-            true,
-            (hasSelection) => (!hasSelection ? target.currentValue : null),
-          )}
+          color={ink.color}
+          mixed={ink.mixed}
           onChange={(color) => updateData({ color })}
           elements={elements}
           appState={appState}
@@ -1016,6 +1069,17 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
     label: "labels.fontSize",
     trackEvent: false,
     perform: (elements, appState, value, app) => {
+      // editing with part of the text selected: the pick sizes that range
+      // (§11), through the editor's session, which submit records as one
+      // undo step with the typing (D13). The defaults for new text stay.
+      const rangeTarget = getRangeFontSizeTarget(app);
+      if (rangeTarget) {
+        invariant(value, "actionChangeFontSize: Expected a font size value");
+        rangeTarget.session.applyStylePatch(
+          getFontScalePatch(value, rangeTarget.base),
+        );
+        return false;
+      }
       return changeFontSize(
         elements,
         appState,
@@ -1029,6 +1093,10 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
     },
     PanelComponent: ({ elements, appState, updateData, app, data }) => {
       const { isCompact } = getStylesPanelInfo(app);
+      // (the editor's selection, which the panel isn't re-rendered for)
+      const editorStyleState = useAtomValue(textEditorStyleStateAtom);
+      // sizing the editor's selection: its size, or no preset when mixed
+      const rangeValue = getRangeFontSizePickerValue(app, editorStyleState);
 
       return (
         <fieldset>
@@ -1062,34 +1130,39 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
                   testId: "fontSize-veryLarge",
                 },
               ]}
-              value={getFormValue(
-                elements,
-                app,
-                (element) => {
-                  const elementsMap = app.scene.getNonDeletedElementsMap();
-                  if (isTextElement(element)) {
-                    return getBaseFontSize(element, elementsMap);
-                  }
-                  const boundTextElement = getBoundTextElement(
-                    element,
-                    elementsMap,
-                  );
-                  if (boundTextElement) {
-                    return getBaseFontSize(boundTextElement, elementsMap);
-                  }
-                  return null;
-                },
-                (element) =>
-                  isTextElement(element) ||
-                  getBoundTextElement(
-                    element,
-                    app.scene.getNonDeletedElementsMap(),
-                  ) !== null,
-                (hasSelection) =>
-                  hasSelection
-                    ? null
-                    : appState.currentItemFontSize || DEFAULT_FONT_SIZE,
-              )}
+              value={
+                rangeValue !== undefined
+                  ? rangeValue
+                  : getFormValue(
+                      elements,
+                      app,
+                      (element) => {
+                        const elementsMap =
+                          app.scene.getNonDeletedElementsMap();
+                        if (isTextElement(element)) {
+                          return getBaseFontSize(element, elementsMap);
+                        }
+                        const boundTextElement = getBoundTextElement(
+                          element,
+                          elementsMap,
+                        );
+                        if (boundTextElement) {
+                          return getBaseFontSize(boundTextElement, elementsMap);
+                        }
+                        return null;
+                      },
+                      (element) =>
+                        isTextElement(element) ||
+                        getBoundTextElement(
+                          element,
+                          app.scene.getNonDeletedElementsMap(),
+                        ) !== null,
+                      (hasSelection) =>
+                        hasSelection
+                          ? null
+                          : appState.currentItemFontSize || DEFAULT_FONT_SIZE,
+                    )
+              }
               onChange={(value) => {
                 withCaretPositionPreservation(
                   () => updateData(value),
@@ -1097,6 +1170,13 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
                   !!appState.editingTextElement,
                   data?.onPreventClose,
                 );
+                // The full panel counts on the scene update a size change
+                // makes to refocus the editor, but sizing a range to the
+                // size it has makes none: the focus would stay on the
+                // button, and the next keys would run canvas shortcuts.
+                if (rangeValue !== undefined && !isCompact) {
+                  restoreCaretPosition(null, app.ownerDocument);
+                }
               }}
             />
           </div>
@@ -1124,6 +1204,12 @@ export const actionDecreaseFontSize = register({
   trackEvent: false,
   predicate: (elements, appState, _, app) => isSomeTextSelected(appState, app),
   perform: (elements, appState, value, app) => {
+    // editing with part of the text selected: the previous preset (§11)
+    const rangeTarget = getRangeFontSizeTarget(app);
+    if (rangeTarget) {
+      stepRangeFontSize(rangeTarget, -1);
+      return false;
+    }
     return changeFontSize(elements, appState, app, (element) =>
       Math.round(
         // get previous value before relative increase (doesn't work fully
@@ -1150,6 +1236,12 @@ export const actionIncreaseFontSize = register({
   trackEvent: false,
   predicate: (elements, appState, _, app) => isSomeTextSelected(appState, app),
   perform: (elements, appState, value, app) => {
+    // editing with part of the text selected: the next preset (§11)
+    const rangeTarget = getRangeFontSizeTarget(app);
+    if (rangeTarget) {
+      stepRangeFontSize(rangeTarget, 1);
+      return false;
+    }
     return changeFontSize(elements, appState, app, (element) =>
       Math.round(
         getBaseFontSize(element, app.scene.getNonDeletedElementsMap()) *
@@ -1209,6 +1301,7 @@ const FONT_PREVIEW_TEXT_KEYS = [
   "text",
   "fontSize",
   "baseFontSize",
+  "textStyles",
   ...FONT_PREVIEW_GEOMETRY_KEYS,
 ] as const;
 

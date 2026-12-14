@@ -2,12 +2,15 @@ import {
   getSizeFromPoints,
   randomInteger,
   getUpdatedTimestamp,
+  isDevEnv,
+  isTestEnv,
 } from "@excalidraw/common";
 
 import type { Radians } from "@excalidraw/math";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
 
+import { hasTextStyles } from "./richText/styles";
 import { ShapeCache } from "./shape";
 
 import { updateElbowArrowPoints } from "./elbowArrow";
@@ -30,6 +33,46 @@ export type ElementUpdate<TElement extends ExcalidrawElement> = Omit<
 >;
 
 /**
+ * Invariant I9 (dev and test only): an update that changes a styled text's
+ * `originalText` without passing `textStyles` must leave the styles valid,
+ * i.e. keep the text the ranges cover. Typing past the last range (or undoing
+ * that) is fine; anything else means a writer forgot to re-key the styles
+ * (`applyTextEdit`). Logs in dev, throws in tests.
+ */
+const assertTextStylesRekeyed = (
+  element: ExcalidrawElement,
+  updates: object,
+  /** whether the update passes `textStyles` */
+  hasStylesUpdate: boolean,
+) => {
+  if (
+    hasStylesUpdate ||
+    element.type !== "text" ||
+    !(isDevEnv() || isTestEnv())
+  ) {
+    return;
+  }
+  const nextText = (updates as { originalText?: unknown }).originalText;
+  const styles = element.textStyles;
+  if (
+    typeof nextText !== "string" ||
+    nextText === element.originalText ||
+    !hasTextStyles(styles)
+  ) {
+    return;
+  }
+  const covered = element.originalText.slice(0, styles[styles.length - 1].end);
+  if (nextText.startsWith(covered)) {
+    return;
+  }
+  const message = `Text element ${element.id}: originalText changed without re-keying its textStyles (pass textStyles in the same update)`;
+  if (isTestEnv()) {
+    throw new Error(message);
+  }
+  console.error(message);
+};
+
+/**
  * This function tracks updates of text elements for the purposes for collaboration.
  * The version is used to compare updates when more than one user is working in
  * the same drawing.
@@ -50,6 +93,12 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
   },
 ) => {
   let didChange = false;
+
+  assertTextStylesRekeyed(
+    element,
+    updates,
+    typeof (updates as any).textStyles !== "undefined",
+  );
 
   // casting to any because can't use `in` operator
   // (see https://github.com/microsoft/TypeScript/issues/21732)
@@ -137,7 +186,9 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
     typeof updates.width !== "undefined" ||
     typeof fileId != "undefined" ||
     typeof points !== "undefined" ||
-    typeof arc !== "undefined"
+    typeof arc !== "undefined" ||
+    // a style-only change redraws without a size change
+    typeof (updates as any).textStyles !== "undefined"
   ) {
     ShapeCache.delete(element);
   }
@@ -155,6 +206,12 @@ export const newElementWith = <TElement extends ExcalidrawElement>(
   /** pass `true` to always regenerate */
   force = false,
 ): TElement => {
+  // (an own `textStyles: undefined` is spread over the element too)
+  assertTextStylesRekeyed(
+    element,
+    updates,
+    Object.prototype.hasOwnProperty.call(updates, "textStyles"),
+  );
   let didChange = false;
   for (const key in updates) {
     const value = (updates as any)[key];
