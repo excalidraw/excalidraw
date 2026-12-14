@@ -134,6 +134,17 @@ describe("Enter in a list item", () => {
     expect(enter("1. a\n2. |\n3. b\n4. c")?.text).toBe("1. a\n|\n2. b\n3. c");
   });
 
+  it("counts on across blank lines, as ending an item does", () => {
+    // the list an empty item ended, continued above the blank line it left
+    const ended = enter("1. a\n2. |\n3. b")!.text;
+    expect(ended).toBe("1. a\n|\n2. b");
+    expect(enter("1. a|\n\n2. b")?.text).toBe("1. a\n2. |\n\n3. b");
+    // several blank lines, and nested lines after them
+    expect(enter("1. a|\n\n  \n    - x\n2. b\ntext\n3. c")?.text).toBe(
+      "1. a\n2. |\n\n  \n    - x\n3. b\ntext\n3. c",
+    );
+  });
+
   it("is a plain line break anywhere else", () => {
     expect(enter("foo|")).toBe(null);
     expect(enter("-foo|")).toBe(null);

@@ -148,9 +148,11 @@ const getRenumberEdit = (
 
 /**
  * The numbered items that follow `lines[fromIndex - 1]` in its list (the
- * same style and indentation, skipping more deeply indented lines, up to
- * any other line), renumbered from `ordinal`: edits of their numbers, in
- * descending order. Each number keeps the style of the one it replaces.
+ * same style and indentation, skipping blank and more deeply indented
+ * lines, up to any other line), renumbered from `ordinal`: edits of their
+ * numbers, in descending order. Each number keeps the style of the one it
+ * replaces. A blank line doesn't end the list, as ending an empty item
+ * leaves one that the items after it count on across.
  */
 const renumberFollowingItems = (
   text: string,
@@ -164,8 +166,8 @@ const renumberFollowingItems = (
   for (let i = fromIndex; i < lines.length; i++) {
     const line = lines[i];
     const indent = line.text.length - line.text.trimStart().length;
-    if (!isBlank(line.text) && indent > start) {
-      // a nested line
+    if (isBlank(line.text) || indent > start) {
+      // a blank or a nested line
       continue;
     }
     const marker = getLineListMarker(line.text);
