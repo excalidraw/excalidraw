@@ -12,6 +12,7 @@ import {
   breakRichTextLines,
   computeTextElementLayout,
   createStyledMeasurer,
+  getLineOffsetX,
   getLineX,
   getTextElementLayout,
   measureTextElement,
@@ -404,6 +405,29 @@ describe("getLineX", () => {
     expect(getLineX(line, "left", 100)).toBe(0);
     expect(getLineX(line, "center", 100)).toBe(32.5);
     expect(getLineX(line, "right", 100)).toBe(65);
+  });
+});
+
+describe("getLineOffsetX", () => {
+  it("places an offset by the widths of the runs before it, in their fonts", () => {
+    const source = "aaaa bbbb\ncc";
+    const layout = positionRichTextLines(
+      source,
+      alignWrappedText(source, source)!,
+      [{ start: 2, end: 7, bold: true }],
+      baseWithLineHeight,
+    );
+    const [line, next] = layout.lines;
+    // "aa" 20, "aa bb" bold 75, "bb" 20
+    expect(getLineOffsetX(line, 0)).toBe(0);
+    expect(getLineOffsetX(line, 2)).toBe(20);
+    expect(getLineOffsetX(line, 4)).toBe(50);
+    expect(getLineOffsetX(line, 7)).toBe(95);
+    expect(getLineOffsetX(line, 8)).toBe(105);
+    expect(getLineOffsetX(line, 9)).toBe(115);
+    // past the line's end: its end
+    expect(getLineOffsetX(line, 12)).toBe(115);
+    expect(getLineOffsetX(next, 11)).toBe(10);
   });
 });
 

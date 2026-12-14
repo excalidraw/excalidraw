@@ -492,6 +492,32 @@ export const getLineX = (
     ? boxWidth - line.width
     : 0;
 
+/**
+ * Where the source `offset` falls on `line`, from its left edge: at the
+ * start of the line's first run for an offset before it, and at the end of
+ * its last for one past it. Inside a run, its prefix is measured in its own
+ * font.
+ */
+export const getLineOffsetX = (
+  line: RichTextLine,
+  offset: number,
+  env?: RenderEnvironment,
+) => {
+  for (const run of line.runs) {
+    if (offset <= run.start) {
+      return run.x;
+    }
+    if (offset < run.end) {
+      return (
+        run.x +
+        getLineWidth(run.text.slice(0, offset - run.start), run.font, env)
+      );
+    }
+  }
+  const last = line.runs[line.runs.length - 1];
+  return last ? last.x + last.width : 0;
+};
+
 // -----------------------------------------------------------------------------
 // 5.7 drop-in helpers
 // -----------------------------------------------------------------------------
