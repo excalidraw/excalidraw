@@ -12,13 +12,15 @@ import { CaptureUpdateAction } from "@excalidraw/history";
 import { pointFrom, pointRotateRads } from "@excalidraw/math";
 
 import type {
+  ExcalidrawArrowElement,
   ExcalidrawElement,
+  ExcalidrawEllipseElement,
   ExcalidrawStickyNoteElement,
   ExcalidrawTextElement,
   NonDeleted,
   TextStyles,
 } from "@excalidraw/element/types";
-import type { GlobalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
 
 import { actionToggleChecklist } from "../../actions/actionTextLists";
 import { Excalidraw } from "../../index";
@@ -324,6 +326,107 @@ describe("checklists on the canvas", () => {
     });
     mouse.clickAt(text.x + 5, text.y + 12);
     expect(getElement(text.id).originalText).toBe("☐ ab");
+  });
+
+  it("ticks on the release of a press on a box, not on the press", () => {
+    const text = createText("☐ ab");
+    setScene([text]);
+    mouse.downAt(text.x + 5, text.y + 12);
+    expect(getElement(text.id).originalText).toBe("☐ ab");
+    mouse.upAt();
+    expect(getElement(text.id).originalText).toBe("☑ ab");
+  });
+
+  it("leaves a box alone when the press drags off it, still not selecting", () => {
+    const text = createText("☐ ab");
+    setScene([text]);
+    const undoSteps = h.history.undoStack.length;
+    mouse.downAt(text.x + 5, text.y + 12);
+    mouse.moveTo(text.x + 5, text.y + 60);
+    mouse.upAt();
+    expect(getElement(text.id)).toMatchObject({
+      originalText: "☐ ab",
+      x: text.x,
+      y: text.y,
+    });
+    expect(h.state.selectedElementIds).toEqual({});
+    expect(h.history.undoStack.length).toBe(undoSteps);
+  });
+
+  it("leaves a box alone under the first finger of a pinch", () => {
+    const text = createText("☐ ab");
+    setScene([text]);
+    const undoSteps = h.history.undoStack.length;
+    const finger1 = new Pointer("touch", 1);
+    const finger2 = new Pointer("touch", 2);
+    finger1.downAt(text.x + 5, text.y + 12);
+    finger2.downAt(200, 200);
+    finger1.move(-20, -20);
+    finger2.move(40, 40);
+    finger1.up();
+    finger2.up();
+    expect(h.state.zoom.value).not.toBe(1);
+    expect(getElement(text.id).originalText).toBe("☐ ab");
+    expect(h.history.undoStack.length).toBe(undoSteps);
+  });
+
+  it("gives an ellipse arc's side, under a box, the press", () => {
+    // a selected quarter of a 200 x 200 circle at [0, 0]: its first side
+    // runs right from the center, (100, 100), through the box
+    const wedge = API.createElement({
+      type: "ellipse",
+      width: 200,
+      height: 200,
+      arc: { start: 0 as Radians, sweep: (Math.PI / 2) as Radians },
+    });
+    const text = API.createElement({
+      type: "text",
+      text: "☐ ab",
+      fontSize,
+      fontFamily,
+      x: 140,
+      y: 88,
+      width: 40,
+      height: 25,
+    }) as NonDeleted<ExcalidrawTextElement>;
+    setScene([wedge, text], [wedge]);
+    const canvas = GlobalTestState.interactiveCanvas;
+    mouse.moveTo(145, 100);
+    expect(canvas.style.cursor).not.toBe(CURSOR_TYPE.POINTER);
+
+    mouse.downAt(145, 100);
+    mouse.moveTo(20, 100);
+    mouse.upAt();
+    expect(getElement(text.id).originalText).toBe("☐ ab");
+    // (the side, dragged round to the left)
+    expect(
+      (getElement(wedge.id) as NonDeleted<ExcalidrawEllipseElement>).arc?.start,
+    ).toBeCloseTo(Math.PI);
+  });
+
+  it("gives the selected arrow's point handle, over a box, the press", () => {
+    // an arrow ending 2px left of the box
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 0,
+      y: 112,
+      width: 98,
+      height: 0,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(98, 0)],
+    });
+    const text = createText("☐ ab");
+    setScene([arrow, text]);
+    mouse.clickAt(50, 112);
+    expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+
+    mouse.moveTo(102, 112);
+    mouse.downAt(102, 112);
+    mouse.moveTo(102, 160);
+    mouse.upAt();
+    expect(getElement(text.id).originalText).toBe("☐ ab");
+    expect(
+      (getElement(arrow.id) as NonDeleted<ExcalidrawArrowElement>).points[1],
+    ).toEqual([98, 48]);
   });
 
   it("shows a pointer cursor over a box", () => {

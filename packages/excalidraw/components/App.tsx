@@ -217,6 +217,7 @@ import { type ApplyToOptions } from "@excalidraw/history";
 import type { GlobalPoint, LocalPoint } from "@excalidraw/math";
 
 import type {
+  PointerType,
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawGenericElement,
@@ -6330,7 +6331,13 @@ class App extends React.Component<AppProps, AppState> {
     );
 
     // each click of it ticked a checklist box (D23): not an edit
-    if (this.text.getChecklistBoxAtPosition({ x: sceneX, y: sceneY }, event)) {
+    if (
+      this.getChecklistBoxUnderPointer(
+        event,
+        { x: sceneX, y: sceneY },
+        selectedElements,
+      )
+    ) {
       return;
     }
 
@@ -7352,8 +7359,7 @@ class App extends React.Component<AppProps, AppState> {
 
     // a checklist box a click ticks (D23)
     if (
-      !isOverScrollBar &&
-      this.text.getChecklistBoxAtPosition(scenePointer, event)
+      this.getChecklistBoxUnderPointer(event, scenePointer, selectedElements)
     ) {
       this.cursor.set(CURSOR_TYPE.POINTER);
       return;
@@ -7631,6 +7637,82 @@ class App extends React.Component<AppProps, AppState> {
     }
   }
 
+  /**
+   * The checklist box (D23) a press at `scenePointer` would tick: the one
+   * rule for the hand cursor, the press and the double-click. Whatever else
+   * a press there does wins over a box under it: the text auto-resize
+   * handle, a scrollbar, an ellipse arc's side, a transform handle of the
+   * selection, and a point or segment midpoint of the selected linear
+   * element.
+   */
+  private getChecklistBoxUnderPointer(
+    event: Readonly<{
+      clientX: number;
+      clientY: number;
+      pointerType?: string;
+      shiftKey: boolean;
+      altKey: boolean;
+      ctrlKey: boolean;
+      metaKey: boolean;
+    }>,
+    scenePointer: Readonly<{ x: number; y: number }>,
+    selectedElements: NonDeleted<ExcalidrawElement>[],
+  ) {
+    const pointerType = (event.pointerType || "mouse") as PointerType;
+    if (
+      (isOverScrollBars(
+        currentScrollBars,
+        event.clientX - this.state.offsetLeft,
+        event.clientY - this.state.offsetTop,
+      ).isOverEither &&
+        !this.state.multiElement) ||
+      this.text.isHittingTextAutoResizeHandle(selectedElements, scenePointer) ||
+      this.ellipseArc.getSideCursorAt(
+        selectedElements,
+        scenePointer,
+        pointerType,
+      ) ||
+      this.selectionTool.getTransformHandleAt(
+        selectedElements,
+        scenePointer.x,
+        scenePointer.y,
+        pointerType,
+      )
+    ) {
+      return null;
+    }
+    const linearElementEditor = this.state.selectedLinearElement;
+    if (linearElementEditor) {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const element = LinearElementEditor.getElement(
+        linearElementEditor.elementId,
+        elementsMap,
+      );
+      if (
+        element &&
+        (LinearElementEditor.isPointHandle(
+          element,
+          LinearElementEditor.getPointIndexUnderCursor(
+            element,
+            elementsMap,
+            this.state.zoom,
+            scenePointer.x,
+            scenePointer.y,
+          ),
+        ) ||
+          LinearElementEditor.getSegmentMidpointHitCoords(
+            linearElementEditor,
+            scenePointer,
+            this.state,
+            elementsMap,
+          ))
+      ) {
+        return null;
+      }
+    }
+    return this.text.getChecklistBoxAtPosition(scenePointer, event);
+  }
+
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
@@ -7725,6 +7807,9 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.updateGestureOnPointerDown(event);
+    // a press on a checklist box another pointer joins (a pinch, a pan) or
+    // follows ticks nothing
+    this.text.cancelChecklistBoxPress();
 
     // if dragging element is freedraw and another pointerdown event occurs
     // a second finger is on the screen
@@ -7801,21 +7886,16 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    // a click on a checklist box ticks it (D23), and does nothing else: no
-    // selection, no drag, no editing
-    if (
+    // a press on a checklist box ticks it on its release (D23), and does
+    // nothing else: no selection, no drag, no editing
+    const checklistBox =
       this.isInteractionEnabled() &&
       (event.button === POINTER_BUTTON.MAIN ||
         event.button === POINTER_BUTTON.TOUCH) &&
       gesture.pointers.size === 1 &&
-      !this.selectionTool.getTransformHandleAt(
-        selectedElements,
-        scenePointerX,
-        scenePointerY,
-        event.pointerType,
-      ) &&
-      this.text.tickChecklistBoxAt(scenePointer, event)
-    ) {
+      this.getChecklistBoxUnderPointer(event, scenePointer, selectedElements);
+    if (checklistBox) {
+      this.text.pressChecklistBox(checklistBox, scenePointer, event);
       return;
     }
 
@@ -8086,6 +8166,7 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerCancel = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    this.text.cancelChecklistBoxPress();
     this.removePointer(event);
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
   };
@@ -8103,6 +8184,8 @@ class App extends React.Component<AppProps, AppState> {
       this.resetDelayedBindMode();
     }
 
+    // (a press on a checklist box ticks it here)
+    this.text.releaseChecklistBox(event);
     this.removePointer(event);
     this.lastPointerUpIsDoubleClick = this.isDoubleClick(
       this.lastPointerUpEvent,

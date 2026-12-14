@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 
 import {
   DEFAULT_VERTICAL_ALIGN,
+  DRAGGING_THRESHOLD,
   TEXT_MAX_WRAP_WIDTH,
   TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT,
   TEXT_TO_CENTER_SNAP_THRESHOLD,
@@ -684,19 +685,74 @@ export class AppText {
       : null;
   };
 
+  /** a press on a checklist box, which ticks it when it's released there */
+  private pressedChecklistBox: {
+    elementId: string;
+    point: Readonly<{ x: number; y: number }>;
+    modifiers: Parameters<AppText["getChecklistBoxAtPosition"]>[1];
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+  } | null = null;
+
   /**
-   * Ticks the checklist box a click at `point` is on (see
-   * `getChecklistBoxAtPosition`), as one history entry, and nothing else:
-   * the selection stays, and the text isn't edited.
-   *
-   * @returns whether there was one
+   * A press on the checklist box `box` (see `getChecklistBoxAtPosition`)
+   * at `point`: the box ticks when the press is released
+   * (`releaseChecklistBox`) without having moved further than a drag
+   * starts, and without another pointer having joined it (the first finger
+   * of a pinch). The press itself does nothing else: no selection, no drag,
+   * no editing.
    */
-  public tickChecklistBoxAt = (
+  public pressChecklistBox = (
+    box: { element: NonDeleted<ExcalidrawTextElement> },
     point: Readonly<{ x: number; y: number }>,
-    modifiers: Parameters<AppText["getChecklistBoxAtPosition"]>[1],
+    event: Parameters<AppText["getChecklistBoxAtPosition"]>[1] &
+      Readonly<{ pointerId: number; clientX: number; clientY: number }>,
   ) => {
-    const box = this.getChecklistBoxAtPosition(point, modifiers);
-    if (!box) {
+    this.pressedChecklistBox = {
+      elementId: box.element.id,
+      point: { x: point.x, y: point.y },
+      modifiers: {
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+      },
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+  };
+
+  /** forgets a press on a checklist box: it won't tick */
+  public cancelChecklistBoxPress = () => {
+    this.pressedChecklistBox = null;
+  };
+
+  /**
+   * The release of a pointer: ticks the checklist box it pressed (see
+   * `pressChecklistBox`), if it's still there and the pointer stayed on it,
+   * as one history entry; the selection stays, and the text isn't edited.
+   *
+   * @returns whether it ticked one
+   */
+  public releaseChecklistBox = (
+    event: Readonly<{ pointerId: number; clientX: number; clientY: number }>,
+  ) => {
+    const press = this.pressedChecklistBox;
+    if (!press || press.pointerId !== event.pointerId) {
+      return false;
+    }
+    this.pressedChecklistBox = null;
+    if (
+      Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) >
+      DRAGGING_THRESHOLD
+    ) {
+      return false;
+    }
+    // (the scene may have changed meanwhile: a collaborator's edit)
+    const box = this.getChecklistBoxAtPosition(press.point, press.modifiers);
+    if (!box || box.element.id !== press.elementId) {
       return false;
     }
     this.app.actionManager.executeAction(actionTickChecklistItem, "ui", {
