@@ -79,6 +79,65 @@ describe("toggling lists", () => {
     );
   });
 
+  it("counts on from the numbered item above, at each level", () => {
+    expect(toggle("1. a\n2. b\nc|", "numbered")?.text).toBe(
+      "1. a\n2. b\n3. c|",
+    );
+    expect(toggle("1. a\n\n|b\n    c\nd|", "numbered")?.text).toBe(
+      "1. a\n\n2. |b\n    1. c\n3. d|",
+    );
+    expect(toggle("1. a\n    1. x\n    |y", "numbered")?.text).toBe(
+      "1. a\n    1. x\n    2. |y",
+    );
+    // not from another list, or past a line that isn't an item
+    expect(toggle("1. a\n• b\nc|", "numbered")?.text).toBe("1. a\n• b\n1. c|");
+    expect(toggle("1. a\ntext\nc|", "numbered")?.text).toBe(
+      "1. a\ntext\n1. c|",
+    );
+  });
+
+  it("renumbers the numbered items after the lines it toggles", () => {
+    // off, or converted: the items after count on without them
+    expect(toggle("1. a\n2. |b\n3. c", "numbered")?.text).toBe(
+      "1. a\n|b\n2. c",
+    );
+    expect(toggle("1. a\n2. |b\n3. c", "bullet")?.text).toBe(
+      "1. a\n• |b\n2. c",
+    );
+    expect(toggle("1. a\n|2. b\n3. c|\n4. d", "checklist")?.text).toBe(
+      "1. a\n☐ |b\n☐ c|\n2. d",
+    );
+    // on: they count on from them
+    expect(toggle("1. a\n• |b\n2. c", "numbered")?.text).toBe(
+      "1. a\n2. |b\n3. c",
+    );
+    // at each level the toggle touched, past blank and nested lines (a
+    // nested list under a toggled line still starts under it)
+    expect(
+      toggle("1. a\n    1. x\n    2. |y\n\n2. b|\n    1. z\n3. c", "bullet")
+        ?.text,
+    ).toBe("1. a\n    1. x\n    • |y\n\n• b|\n    1. z\n2. c");
+    expect(
+      toggle("1. a\n    1. x\n    2. |y\n    3. z\n2. b", "numbered")?.text,
+    ).toBe("1. a\n    1. x\n    |y\n    2. z\n2. b");
+    // only around numbered lines: lists the toggle didn't number stay apart
+    expect(toggle("1. a\n• |b\n1. c", "bullet")?.text).toBe("1. a\n|b\n1. c");
+    // the list ends at a line that isn't an item
+    expect(toggle("1. a\n2. |b\ntext\n5. c", "numbered")?.text).toBe(
+      "1. a\n|b\ntext\n5. c",
+    );
+  });
+
+  it("keeps the renumbered numbers' styles, and maps the selection", () => {
+    // "1. a\n2. b\n3. c": "3" bold
+    const result = toggle("1. a\n|2. b\n3. c", "numbered", [
+      { start: 10, end: 11, bold: true },
+    ])!;
+    expect(result.text).toBe("1. a\n|b\n2. c");
+    expect(getStyleAt(result.textStyles, 7)).toEqual({ bold: true });
+    expect(getStyleAt(result.textStyles, 8)).toEqual({});
+  });
+
   it("converts the other type's markers", () => {
     expect(toggle("- a\n• b", "numbered")?.text).toBe("1. a\n2. b");
     expect(toggle("1. a\n2) b", "bullet")?.text).toBe("• a\n• b");

@@ -182,6 +182,83 @@ const renumberFollowingItems = (
   return edits.reverse();
 };
 
+/** how far `line` is indented: where its marker, or else its text, starts */
+const getLineIndent = (line: HardLine, marker: LineListMarker | null) =>
+  marker ? marker.start : line.text.length - line.text.trimStart().length;
+
+/**
+ * The number of the numbered item just above `lines[index]` at indentation
+ * `indent`: up past blank and more deeply indented lines (and the `skipped`
+ * lines at `indent`, as if they weren't there), the first line at `indent`
+ * if it's a numbered item. 0 when it isn't one, when a less indented line
+ * comes first (a nested list starts under it), or at the text's start.
+ */
+const getOrdinalAbove = (
+  lines: readonly HardLine[],
+  index: number,
+  indent: number,
+  skipped: (index: number) => boolean = () => false,
+) => {
+  for (let i = index - 1; i >= 0; i--) {
+    if (isBlank(lines[i].text)) {
+      continue;
+    }
+    const marker = getListMarkerOfLine(lines, i);
+    const lineIndent = getLineIndent(lines[i], marker);
+    if (lineIndent > indent || (lineIndent === indent && skipped(i))) {
+      continue;
+    }
+    return lineIndent === indent && marker?.type === "numbered"
+      ? marker.ordinal
+      : 0;
+  }
+  return 0;
+};
+
+/**
+ * After a change to `lines[..last]` of `text` (the text after it), at each
+ * of `indents`: the numbered items that follow `lines[last]` at that
+ * indentation (`renumberFollowingItems`), counting on from the numbered
+ * item above them (`getOrdinalAbove`, past the `skipped` lines). Edits of
+ * their numbers, in descending order.
+ */
+const renumberItemsAfter = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  last: number,
+  indents: Iterable<number>,
+  skipped?: (index: number) => boolean,
+): ListEdit[] => {
+  const lines = getHardLines(text);
+  const edits: ListEdit[] = [];
+  for (const indent of new Set(indents)) {
+    for (let i = last + 1; i < lines.length; i++) {
+      if (isBlank(lines[i].text)) {
+        continue;
+      }
+      const marker = getListMarkerOfLine(lines, i);
+      const lineIndent = getLineIndent(lines[i], marker);
+      if (lineIndent > indent) {
+        continue;
+      }
+      if (lineIndent === indent && marker?.type === "numbered") {
+        edits.push(
+          ...renumberFollowingItems(
+            text,
+            textStyles,
+            i,
+            marker,
+            getOrdinalAbove(lines, i, indent, skipped) + 1,
+          ),
+        );
+      }
+      break;
+    }
+  }
+  // (each indentation's items are lines of their own)
+  return edits.sort((a, b) => b.start - a.start);
+};
+
 /**
  * Applies `edits` in order to the text and its styles (the session does
  * the same with its own text). Styles are only re-keyed.
@@ -376,11 +453,13 @@ export const getListToggleState = (
  * over the whole text when `range` is null. When they're all items of
  * `type`, their markers are removed (with the spaces after them); otherwise
  * each gets a marker of `type`, after its indentation: `• `, `☐ `, or
- * numbers counting 1..n per indentation level. Markers of the other types
+ * numbers counting per indentation level, on from the numbered item just
+ * above the lines at that level (else from 1). Markers of the other types
  * are converted; a checklist's boxes keep their ticks. A new
  * marker takes the style of its line's first character (but its link,
  * decorations and highlight); a converted one the style of the one it
- * replaces.
+ * replaces. The numbered items after the lines are renumbered to count on
+ * from them, or without them when they're no longer numbered.
  *
  * @returns null when that changes nothing
  */
@@ -407,6 +486,9 @@ export const getListToggleEdits = (
   const edits: ListEdit[] = [];
   // per indentation level, the last number given
   const counters = new Map<number, number>();
+  // the least indented line numbered yet: a level no line above it in the
+  // selection opened counts on from the item above the selection
+  let shallowest = Infinity;
   toggled.forEach((index, i) => {
     const line = lines[index];
     const marker = markers[i];
@@ -421,16 +503,19 @@ export const getListToggleEdits = (
       });
       return;
     }
-    const indent = marker
-      ? marker.start
-      : line.text.length - line.text.trimStart().length;
+    const indent = getLineIndent(line, marker);
     for (const level of counters.keys()) {
       if (level > indent) {
         counters.delete(level);
       }
     }
-    const ordinal = (counters.get(indent) ?? 0) + 1;
+    const ordinal =
+      (counters.get(indent) ??
+        (indent <= shallowest
+          ? getOrdinalAbove(lines, toggled[0], indent)
+          : 0)) + 1;
     counters.set(indent, ordinal);
+    shallowest = Math.min(shallowest, indent);
 
     if (marker?.type === type && type !== "numbered") {
       // (a bullet, `- ` too, or a box, ticked or not)
@@ -466,10 +551,35 @@ export const getListToggleEdits = (
     });
   });
 
+  edits.reverse();
+
+  // the numbered items after the toggled lines, at the levels of those that
+  // were or are numbered, count on from them, or without the ones no
+  // longer numbered (as Enter in an empty item does)
+  const after = applyListEdits(text, textStyles, edits);
+  const afterLines = getHardLines(after.text);
+  const isNumbered = (lineList: readonly HardLine[], index: number) =>
+    getListMarkerOfLine(lineList, index)?.type === "numbered";
+  const levels = toggled
+    .map((index, i) => ({ index, marker: markers[i] }))
+    .filter(
+      ({ index, marker }) =>
+        marker?.type === "numbered" || isNumbered(afterLines, index),
+    )
+    .map(({ index, marker }) => getLineIndent(lines[index], marker));
+  const toggledSet = new Set(toggled);
+  edits.push(
+    ...renumberItemsAfter(
+      after.text,
+      after.textStyles,
+      toggled[toggled.length - 1],
+      levels,
+      (index) => toggledSet.has(index) && !isNumbered(afterLines, index),
+    ),
+  );
   if (!edits.length) {
     return null;
   }
-  edits.reverse();
 
   let start = range ? Math.min(range.start, range.end) : 0;
   let end = range ? Math.max(range.start, range.end) : text.length;
