@@ -1,4 +1,4 @@
-import { applyDarkModeFilter, hasRTLChars, isDevEnv } from "@excalidraw/common";
+import { applyDarkModeFilter, isDevEnv, isRTL } from "@excalidraw/common";
 import {
   alignWrappedText,
   diffText,
@@ -258,6 +258,9 @@ export class RichSurface implements TextEditorSurface {
     el.setAttribute("aria-multiline", "true");
     el.spellcheck = true;
     el.classList.add(TEXT_EDITOR_CLASS, RICH_SURFACE_CLASS);
+    // never the page's (an RTL UI's): the text's, as the canvas draws it
+    // (see flush)
+    el.dir = "ltr";
     el.style.whiteSpace = "pre";
     el.style.overflow = "visible";
     this.el = el;
@@ -684,13 +687,15 @@ export class RichSurface implements TextEditorSurface {
       : null;
   }
 
-  /** lines that show `text` plainly, laid out as `aligned` says */
-  private getPlainLineViews(aligned: readonly AlignedLine[], rtl: boolean) {
+  /**
+   * Lines that show `text` plainly, laid out as `aligned` says, in the
+   * root's direction (see flush).
+   */
+  private getPlainLineViews(aligned: readonly AlignedLine[]) {
     const base = this.getBaseLineBox();
     const css = [
       base && `line-height:${base.lineHeight}`,
       base && `font-size:${base.fontSize}px`,
-      rtl && "unicode-bidi:plaintext",
     ]
       .filter(Boolean)
       .join(";");
@@ -738,15 +743,13 @@ export class RichSurface implements TextEditorSurface {
     const shown = this.shown;
     if (!shown) {
       // the scene hasn't caught up with the text: plain, hard lines only
-      return this.getPlainLineViews(this.getHardLines(), false);
+      return this.getPlainLineViews(this.getHardLines());
     }
     const { element, layout } = shown;
     if (!layout) {
-      // RTL text (or text that doesn't align): plain, one span per line,
-      // each going its own way (I2)
+      // RTL text (or text that doesn't align): plain, one span per line (I2)
       return this.getPlainLineViews(
         alignWrappedText(this.text, element.text) ?? this.getHardLines(),
-        hasRTLChars(this.text),
       );
     }
     return layout.lines.map(
@@ -839,6 +842,12 @@ export class RichSurface implements TextEditorSurface {
     if (this.composing) {
       this.flushPending = true;
       return;
+    }
+    // one direction for all the lines, the canvas': its first strong
+    // character's (as `isRTL(element.text)`, whose wraps don't change it)
+    const dir = isRTL(this.text) ? "rtl" : "ltr";
+    if (this.el.dir !== dir) {
+      this.el.dir = dir;
     }
     const views = this.getLineViews();
     const next: RenderedLine[] = views.map((view, index) => {

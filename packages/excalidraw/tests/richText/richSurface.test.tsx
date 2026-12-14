@@ -379,7 +379,7 @@ describe("rich surface DOM", () => {
     expect(readDomText(surface.el)).toBe("abc\ndef");
   });
 
-  it("renders RTL text plainly, one span per line going its own way", () => {
+  it("renders RTL text plainly, all its lines in the canvas' direction", () => {
     const text = "שלום\nabc";
     surface = mountSurface(
       createText(text, text, {
@@ -389,13 +389,31 @@ describe("rich surface DOM", () => {
     const lines = getLines(surface);
 
     expect(lines.map((line) => line.children.length)).toEqual([1, 1]);
-    expect(lines[0].firstElementChild!.getAttribute("style")).toContain(
-      "unicode-bidi:plaintext",
-    );
     expect(lines[0].firstElementChild!.getAttribute("style")).not.toContain(
       "bold",
     );
     expect(readDomText(surface.el)).toBe(text);
+    // the canvas draws every line in the direction of the text's first
+    // strong character, never each line its own way
+    expect(surface.el.dir).toBe("rtl");
+    for (const line of lines) {
+      expect(line.firstElementChild!.getAttribute("style")).not.toContain(
+        "unicode-bidi",
+      );
+    }
+
+    surface.setValue("abc\nשלום");
+    expect(surface.el.dir).toBe("ltr");
+  });
+
+  it("is left to right whatever the page's direction (an RTL UI)", () => {
+    document.documentElement.dir = "rtl";
+    try {
+      surface = mountSurface(createText("Hello world."));
+      expect(surface.el.dir).toBe("ltr");
+    } finally {
+      document.documentElement.removeAttribute("dir");
+    }
   });
 
   it("keeps the selection in the text's offsets, in and out of the DOM", () => {
