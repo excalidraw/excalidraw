@@ -47,6 +47,7 @@ import { getLineWidth } from "@excalidraw/element";
 import {
   computeTextElementLayout,
   getCaretRect,
+  getInsertStyle,
   getOffsetAtPoint,
   getTextElementLayout,
   hasTextStyles,
@@ -69,6 +70,7 @@ import type {
   ExcalidrawTextElement,
   NonDeleted,
   ExcalidrawTextContainer,
+  TextRunStyle,
   TextStyles,
 } from "@excalidraw/element/types";
 
@@ -1110,18 +1112,38 @@ export const textWysiwyg = ({
     };
 
     if (surface instanceof RichSurface) {
+      // what an IME composes gets the style there was where it started,
+      // whatever the composing did to the DOM
+      let compositionStyle: TextRunStyle | null = null;
       // the rich surface doesn't let the browser edit: it hands each edit
       // here, the session takes it and commits, and the surface is given
       // the result (§12.3)
       surface.setHandlers({
-        onEdit: (edit) => {
+        onEdit: (edit, { composition }) => {
           if (isDestroyed) {
             return;
           }
           followsScene = false;
-          session.applyInputEdit(edit);
+          session.applyInputEdit(
+            edit,
+            composition ? compositionStyle : undefined,
+          );
           surface.setValue(session.text, session.selection);
           queueMicrotask(followCaretFromUnderPanels);
+        },
+        onCompositionStart: () => {
+          session.setSelection(surface.getSelection());
+          const { start, end } = session.selection;
+          compositionStyle =
+            session.typingStyle ??
+            getInsertStyle(session.textStyles, session.text, {
+              start,
+              end,
+              insert: "",
+            });
+        },
+        onCompositionEnd: () => {
+          compositionStyle = null;
         },
         onFormat: (format) => {
           app.actionManager.executeAction(
@@ -1374,6 +1396,12 @@ export const textWysiwyg = ({
     // prevent double submit
     if (isDestroyed) {
       return;
+    }
+
+    // what the browser did to the rich surface that the session doesn't
+    // have yet (a composition under way, a pending reconcile)
+    if (surface instanceof RichSurface) {
+      surface.flushInput();
     }
 
     isDestroyed = true;

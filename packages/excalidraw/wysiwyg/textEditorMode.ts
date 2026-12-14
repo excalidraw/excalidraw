@@ -9,13 +9,24 @@ export type TextEditorMode = "textarea" | "rich";
 // flags object without the key would read `undefined`, and the tests, which
 // drive a textarea, pin it here (setupTests.ts).
 let textEditorMode: TextEditorMode = "textarea";
+// the rich surface couldn't keep its DOM in step with the text (§12.1)
+let fellBackToTextarea = false;
 
 /** the mode asked for (see `resolveTextEditorMode` for the one used) */
 export const getTextEditorMode = (): TextEditorMode => textEditorMode;
 
-/** the surface editors opened from now on use */
+/** the surface editors opened from now on use (clears a fallback) */
 export const setTextEditorMode = (mode: TextEditorMode) => {
   textEditorMode = mode;
+  fellBackToTextarea = false;
+};
+
+/**
+ * Editors opened from now on get the textarea, whatever the mode, until the
+ * mode is set again: the rich surface had to redraw its DOM too often.
+ */
+export const fallBackToTextareaEditor = () => {
+  fellBackToTextarea = true;
 };
 
 /** the rich surface edits through `beforeinput`: without it, the textarea */
@@ -26,6 +37,8 @@ export const supportsRichTextEditor = (ownerDocument: Document) =>
 export const resolveTextEditorMode = (
   ownerDocument: Document,
 ): TextEditorMode =>
-  textEditorMode === "rich" && supportsRichTextEditor(ownerDocument)
+  textEditorMode === "rich" &&
+  !fellBackToTextarea &&
+  supportsRichTextEditor(ownerDocument)
     ? "rich"
     : "textarea";

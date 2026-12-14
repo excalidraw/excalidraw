@@ -1,6 +1,7 @@
-import { applyDarkModeFilter, hasRTLChars } from "@excalidraw/common";
+import { applyDarkModeFilter, hasRTLChars, isDevEnv } from "@excalidraw/common";
 import {
   alignWrappedText,
+  diffText,
   getLineHeightInPx,
   getLineX,
 } from "@excalidraw/element";
@@ -18,11 +19,14 @@ import type {
   TextAlign,
 } from "@excalidraw/element/types";
 
+import { fallBackToTextareaEditor } from "../textEditorMode";
+
 import {
   RICH_HANG_CLASS,
   RICH_LINE_CLASS,
   RICH_SENTINEL_ATTR,
   domToOffset,
+  isRenderedLine,
   markRenderedLine,
   offsetToDom,
   readDomText,
@@ -39,13 +43,33 @@ import type {
 export const RICH_SURFACE_CLASS = "excalidraw-wysiwyg--rich";
 
 /**
+ * Repairs (the DOM found not showing the model) in one session after which
+ * the next sessions get the textarea (§12.1): the model is always
+ * committed, so nothing is lost.
+ */
+export const MAX_RICH_SURFACE_REPAIRS = 3;
+
+/**
  * What the rich surface hands the editor: the DOM is never the source of
  * truth (D16). An edit goes to the model (the session), and the editor then
  * gives the surface its new value and selection (`setValue`).
  */
 export type RichSurfaceHandlers = {
-  /** an edit of the text, from an input (`inputType`) */
-  onEdit?: (edit: TextEdit, info: { inputType: string }) => void;
+  /**
+   * An edit of the text, from an input (`inputType`), or from what the
+   * browser did to the DOM (`"reconcile"`), such as what an IME composed
+   * (`composition`).
+   */
+  onEdit?: (
+    edit: TextEdit,
+    info: { inputType: string; composition?: boolean },
+  ) => void;
+  /** an IME composition starts: its text gets the style there is now */
+  onCompositionStart?: () => void;
+  /** ...and ended, after its edit */
+  onCompositionEnd?: () => void;
+  /** the DOM was redrawn from the model, which it no longer showed */
+  onRepair?: (repairs: number) => void;
   /** undo / redo (the editor's own stack) */
   onHistory?: (redo: boolean) => void;
   /** the browser's own formatting commands (the iOS menu's B / I / U) */
@@ -189,6 +213,22 @@ export class RichSurface implements TextEditorSurface {
   protected lineViews: LineView[] = [];
   protected handlers: RichSurfaceHandlers = {};
 
+  /** an IME is composing: the DOM is its until it's done */
+  protected composing = false;
+  /** something asked to draw while composing */
+  private flushPending = false;
+  /** watches for what the browser does to the DOM (§12.5, D16) */
+  private readonly observer: MutationObserver | null;
+  /** the browser changed the DOM, and the model doesn't know yet */
+  private mutated = false;
+  /** the lines it changed, which can't be kept as they are */
+  private readonly touchedLines = new Set<Node>();
+  private reconcileScheduled = false;
+  private reconciling = false;
+  /** how many times this session's DOM had to be redrawn whole */
+  repairs = 0;
+  private destroyed = false;
+
   constructor(ownerDocument: Document) {
     const el = ownerDocument.createElement("div");
     el.setAttribute("contenteditable", "true");
@@ -204,6 +244,19 @@ export class RichSurface implements TextEditorSurface {
     el.style.overflow = "visible";
     this.el = el;
     el.addEventListener("beforeinput", this.onBeforeInput);
+    el.addEventListener("compositionstart", this.onCompositionStart);
+    el.addEventListener("compositionend", this.onCompositionEnd);
+    // (before the editor's blur, which submits: see textWysiwyg)
+    el.addEventListener("blur", this.onBlur);
+    const MutationObserverImpl = ownerDocument.defaultView?.MutationObserver;
+    this.observer = MutationObserverImpl
+      ? new MutationObserverImpl(this.onMutations)
+      : null;
+    this.observer?.observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
     registerSurface(this);
   }
 
@@ -253,9 +306,12 @@ export class RichSurface implements TextEditorSurface {
       return;
     }
     if (!event.cancelable) {
+      // (Android's keyboards) the browser edits; the reconcile takes it
       return;
     }
     event.preventDefault();
+    // whatever the browser did before this, first
+    this.reconcilePendingMutations();
     const selection = this.getSelection();
     const intent = getBeforeInputIntent({
       inputType,
@@ -279,6 +335,141 @@ export class RichSurface implements TextEditorSurface {
   };
 
   // ---------------------------------------------------------------------------
+  // composition (IME) and the reconcile: the browser's own edits
+
+  private onCompositionStart = () => {
+    this.reconcilePendingMutations();
+    this.syncSelectionFromDom();
+    this.handlers.onCompositionStart?.();
+    this.composing = true;
+  };
+
+  private onCompositionEnd = () => {
+    if (this.composing) {
+      this.endComposition();
+    }
+  };
+
+  // a blur ends a composition, taking what it composed: without taking
+  // the focus back, which the editor gives it after a scene update
+  private blurring = false;
+  private onBlur = () => {
+    if (this.composing) {
+      this.blurring = true;
+      try {
+        this.endComposition();
+      } finally {
+        this.blurring = false;
+      }
+    }
+  };
+
+  /** takes what the composition left in the DOM, as one edit */
+  private endComposition() {
+    this.composing = false;
+    this.collectMutations(this.observer?.takeRecords() ?? []);
+    this.reconcile(true);
+    this.handlers.onCompositionEnd?.();
+    if (this.flushPending) {
+      this.flushPending = false;
+      this.syncSelectionFromDom();
+      this.flush();
+      this.applySelection();
+    }
+  }
+
+  /**
+   * Takes what the browser did to the DOM into the model now (a composition
+   * ends, a mutation is still pending), rather than in its own time.
+   */
+  flushInput() {
+    if (this.composing) {
+      this.endComposition();
+    } else {
+      this.reconcilePendingMutations();
+    }
+  }
+
+  /** notes the lines the browser changed */
+  private collectMutations(records: readonly MutationRecord[]) {
+    const touch = (node: Node | null) => {
+      let line = node;
+      while (line && line.parentNode && line.parentNode !== this.el) {
+        line = line.parentNode;
+      }
+      if (line && line !== this.el && isRenderedLine(line)) {
+        this.touchedLines.add(line);
+      }
+    };
+    for (const record of records) {
+      this.mutated = true;
+      touch(record.target);
+      record.removedNodes.forEach(touch);
+      record.addedNodes.forEach(touch);
+    }
+  }
+
+  // (our own changes are taken, unseen, as they are made: see flush)
+  private onMutations = (records: MutationRecord[]) => {
+    this.collectMutations(records);
+    if (!this.composing && !this.reconcileScheduled) {
+      // autocorrect, spellcheck, extensions, keyboards that edit anyway
+      this.reconcileScheduled = true;
+      queueMicrotask(() => {
+        this.reconcileScheduled = false;
+        this.reconcilePendingMutations();
+      });
+    }
+  };
+
+  private reconcilePendingMutations() {
+    if (this.composing || this.reconciling || this.destroyed) {
+      return;
+    }
+    this.collectMutations(this.observer?.takeRecords() ?? []);
+    if (this.mutated) {
+      this.reconcile(false);
+    }
+  }
+
+  /** the DOM caret's offset into the text the DOM shows */
+  private readDomCaret() {
+    const selection = this.el.ownerDocument.getSelection();
+    const focusNode = selection?.focusNode;
+    return focusNode && this.el.contains(focusNode)
+      ? domToOffset(this.el, focusNode, selection!.focusOffset)
+      : undefined;
+  }
+
+  /**
+   * The safety net (§12.5): what the DOM shows now that the model doesn't
+   * goes to the model as one edit (the diff of the two texts, around the
+   * DOM caret), and the lines the browser touched are drawn anew.
+   */
+  private reconcile(composition: boolean) {
+    this.mutated = false;
+    this.reconciling = true;
+    try {
+      const domText = readDomText(this.el);
+      const edit =
+        domText === this.text
+          ? null
+          : diffText(this.text, domText, this.readDomCaret());
+      if (edit) {
+        // (the editor gives the surface the result: setValue)
+        this.handlers.onEdit?.(edit, { inputType: "reconcile", composition });
+      }
+      if (this.touchedLines.size || readDomText(this.el) !== this.text) {
+        // the model didn't move, or not all the way: show it
+        this.flush();
+        this.applySelection();
+      }
+    } finally {
+      this.reconciling = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // value
 
   getValue() {
@@ -286,6 +477,7 @@ export class RichSurface implements TextEditorSurface {
   }
 
   setValue(text: string, selection?: EditorSelection) {
+    this.reconcilePendingMutations();
     if (text !== this.text) {
       this.text = text;
       this.shown =
@@ -308,6 +500,7 @@ export class RichSurface implements TextEditorSurface {
     layout: RichTextLayout | null,
     opts?: TextEditorRenderOpts,
   ) {
+    this.reconcilePendingMutations();
     this.latest = { element, layout };
     const isDarkMode = opts?.isDarkMode ?? this.isDarkMode;
     if (element.originalText !== this.text) {
@@ -487,16 +680,21 @@ export class RichSurface implements TextEditorSurface {
   }
 
   /** whether a kept line can't be trusted to show what it was made with */
-  protected isLineStale(_line: RenderedLine) {
-    return false;
+  protected isLineStale(line: RenderedLine) {
+    return this.touchedLines.has(line.el);
   }
 
   /**
    * Brings the DOM to the model: a line is rebuilt only when what it shows
-   * changed; one that only moved (offsets, alignment) is updated in place.
-   * Anything else in the root goes.
+   * changed, or the browser touched it; one that only moved (offsets,
+   * alignment) is updated in place. Anything else in the root goes. Nothing
+   * is drawn while an IME composes.
    */
   protected flush() {
+    if (this.composing) {
+      this.flushPending = true;
+      return;
+    }
     const views = this.getLineViews();
     const next: RenderedLine[] = views.map((view, index) => {
       const content = getLineContent(view);
@@ -519,6 +717,9 @@ export class RichSurface implements TextEditorSurface {
     }
     this.lines = next;
     this.lineViews = views;
+    // our own changes: not the browser's
+    this.observer?.takeRecords();
+    this.touchedLines.clear();
     this.afterFlush();
   }
 
@@ -535,8 +736,19 @@ export class RichSurface implements TextEditorSurface {
   /**
    * Rebuilds every line from the model. Should the layout still not show
    * the text, the text is shown plainly, in its hard lines, which always do.
+   * Counted: after a few, the next sessions get the textarea.
    */
   protected repair() {
+    this.repairs++;
+    if (isDevEnv()) {
+      console.error(
+        `rich text editor: the DOM no longer showed the text; redrawn (${this.repairs})`,
+      );
+    }
+    if (this.repairs >= MAX_RICH_SURFACE_REPAIRS) {
+      fallBackToTextareaEditor();
+    }
+    this.handlers.onRepair?.(this.repairs);
     this.repairing = true;
     try {
       this.lines = [];
@@ -592,6 +804,10 @@ export class RichSurface implements TextEditorSurface {
 
   /** takes the selection the user made, if it's in the root */
   protected syncSelectionFromDom() {
+    // (while composing, the DOM's offsets aren't the model's)
+    if (this.composing) {
+      return;
+    }
     const selection = this.readDomSelection();
     if (
       selection &&
@@ -606,7 +822,7 @@ export class RichSurface implements TextEditorSurface {
 
   /** puts the model's selection into the DOM, while the root has the focus */
   protected applySelection() {
-    if (!this.hasFocus()) {
+    if (!this.hasFocus() || this.composing) {
       return;
     }
     const selection = this.el.ownerDocument.getSelection();
@@ -666,6 +882,9 @@ export class RichSurface implements TextEditorSurface {
   // ---------------------------------------------------------------------------
 
   focus(opts?: FocusOptions) {
+    if (this.blurring) {
+      return;
+    }
     this.el.focus(opts);
     // a contentEditable doesn't keep its selection as a textarea does
     this.applySelection();
@@ -705,7 +924,12 @@ export class RichSurface implements TextEditorSurface {
   }
 
   destroy() {
+    this.destroyed = true;
+    this.observer?.disconnect();
     this.el.removeEventListener("beforeinput", this.onBeforeInput);
+    this.el.removeEventListener("compositionstart", this.onCompositionStart);
+    this.el.removeEventListener("compositionend", this.onCompositionEnd);
+    this.el.removeEventListener("blur", this.onBlur);
     this.handlers = {};
     unregisterSurface(this);
     this.el.remove();
