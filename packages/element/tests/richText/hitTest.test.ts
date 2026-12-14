@@ -9,6 +9,7 @@ import {
   getCaretRect,
   getOffsetAtPoint,
   getSelectionRects,
+  getTextLinkAtPoint,
 } from "../../src/richText/hitTest";
 import { getGraphemeBoundaries } from "../../src/richText/graphemes";
 import {
@@ -346,5 +347,53 @@ describe("getSelectionRects", () => {
       { x: 0, y: lineHeightPx, width: 10, height: lineHeightPx },
     ]);
     expect(getLineX(layout.lines[0], "left", 50)).toBe(0);
+  });
+});
+
+describe("getTextLinkAtPoint", () => {
+  const link = "https://example.com";
+
+  it("finds the link whose glyphs are under the point", () => {
+    // "aaa " 0-40, "bb" 40-60, "b" (bold) 60-75, " ccc" 75-115
+    const layout = layoutOf("aaa bbb ccc\nddd", [
+      { start: 4, end: 6, link },
+      { start: 6, end: 7, link, bold: true },
+    ]);
+    expect(getTextLinkAtPoint(layout, "left", 200, 39, 10)).toBeNull();
+    expect(getTextLinkAtPoint(layout, "left", 200, 40, 10)).toEqual({
+      offset: 4,
+      link,
+    });
+    expect(getTextLinkAtPoint(layout, "left", 200, 70, 0)).toEqual({
+      offset: 6,
+      link,
+    });
+    expect(getTextLinkAtPoint(layout, "left", 200, 75, 10)).toBeNull();
+    // on the next line, above and below the text
+    expect(getTextLinkAtPoint(layout, "left", 200, 45, 30)).toBeNull();
+    expect(getTextLinkAtPoint(layout, "left", 200, 45, -1)).toBeNull();
+    expect(
+      getTextLinkAtPoint(layout, "left", 200, 45, lineHeightPx * 2),
+    ).toBeNull();
+  });
+
+  it("follows the line's alignment", () => {
+    const layout = layoutOf("ab", [{ start: 1, end: 2, link }]);
+    // centered in 100: "ab" spans 40-60, its link 50-60
+    expect(getTextLinkAtPoint(layout, "center", 100, 45, 10)).toBeNull();
+    expect(getTextLinkAtPoint(layout, "center", 100, 55, 10)).toEqual({
+      offset: 1,
+      link,
+    });
+  });
+
+  it("never hits the whitespace hanging at a wrap", () => {
+    const layout = wrappedLayoutOf("aaa bbb", [{ start: 0, end: 7, link }], 50);
+    // "aaa" 0-30, its dropped space 30-40
+    expect(getTextLinkAtPoint(layout, "left", 50, 20, 10)).toEqual({
+      offset: 0,
+      link,
+    });
+    expect(getTextLinkAtPoint(layout, "left", 50, 35, 10)).toBeNull();
   });
 });

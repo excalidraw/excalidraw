@@ -312,3 +312,37 @@ export const getChecklistBoxAtPoint = (
   }
   return null;
 };
+
+/**
+ * The link drawn under the point `(x, y)`, if any (Tier 6): a run with a
+ * link whose glyphs' box (its advance, its line's height) holds the point.
+ * Not the whitespace hanging at a wrap, nor past a line's end. `offset` is
+ * the start of that run: `getLinkRangeAt` gives the whole link's extent.
+ */
+export const getTextLinkAtPoint = (
+  layout: RichTextLayout,
+  textAlign: TextAlign,
+  boxWidth: number,
+  x: number,
+  y: number,
+): { offset: number; link: string } | null => {
+  const line = layout.lines.find(
+    ({ top, height }) => y >= top && y < top + height,
+  );
+  if (!line) {
+    return null;
+  }
+  const lineX = getLineX(line, textAlign, boxWidth);
+  for (const run of line.runs) {
+    if (
+      run.style.link !== undefined &&
+      !run.hang &&
+      run.start < run.end &&
+      x >= lineX + run.x &&
+      x < lineX + run.x + run.width
+    ) {
+      return { offset: run.start, link: run.style.link };
+    }
+  }
+  return null;
+};

@@ -314,6 +314,43 @@ export const getStyleAt = (
 };
 
 /**
+ * The link of the character at `offset`, with the extent of the text it
+ * covers: the touching ranges with that same link (a link can span ranges
+ * that differ in other styles, a bold word inside it). Null when there's no
+ * link there.
+ */
+export const getLinkRangeAt = (
+  s: TextStyles | null | undefined,
+  offset: number,
+): { start: number; end: number; link: string } | null => {
+  if (!hasTextStyles(s)) {
+    return null;
+  }
+  const index = findRangeIndex(s, offset);
+  const link = index === -1 ? undefined : s[index].link;
+  if (link === undefined) {
+    return null;
+  }
+  let first = index;
+  while (
+    first > 0 &&
+    s[first - 1].end === s[first].start &&
+    s[first - 1].link === link
+  ) {
+    first--;
+  }
+  let last = index;
+  while (
+    last < s.length - 1 &&
+    s[last + 1].start === s[last].end &&
+    s[last + 1].link === link
+  ) {
+    last++;
+  }
+  return { start: s[first].start, end: s[last].end, link };
+};
+
+/**
  * The style text inserted by `edit` inherits, as in Google Docs and Word: a
  * replacement takes the first replaced character's style; an insert takes
  * the style of the character before, or of the one after at a line start.

@@ -4,6 +4,7 @@ import {
   concatTextStyles,
   getFontScaleExtent,
   getInsertStyle,
+  getLinkRangeAt,
   getMaxFontScale,
   getRangeInks,
   getStyleAt,
@@ -769,5 +770,46 @@ describe("text style range operations", () => {
       const s: TextStyles = [{ start: 0, end: 1, bold: true }];
       expect(textStylesUpdate(s).textStyles).toBe(s);
     });
+  });
+});
+
+describe("getLinkRangeAt", () => {
+  const link = "https://example.com";
+  const other = "https://example.org";
+
+  it("spans the touching ranges with the same link", () => {
+    const styles: TextStyles = [
+      { start: 0, end: 2, bold: true },
+      { start: 2, end: 4, link },
+      { start: 4, end: 6, link, bold: true },
+      { start: 6, end: 8, link: other },
+      { start: 9, end: 10, link },
+    ];
+    expect(getLinkRangeAt(styles, 1)).toBeNull();
+    expect(getLinkRangeAt(styles, 2)).toEqual({ start: 2, end: 6, link });
+    expect(getLinkRangeAt(styles, 5)).toEqual({ start: 2, end: 6, link });
+    expect(getLinkRangeAt(styles, 6)).toEqual({
+      start: 6,
+      end: 8,
+      link: other,
+    });
+    // (a gap ends a link)
+    expect(getLinkRangeAt(styles, 8)).toBeNull();
+    expect(getLinkRangeAt(styles, 9)).toEqual({ start: 9, end: 10, link });
+    expect(getLinkRangeAt(styles, 10)).toBeNull();
+    expect(getLinkRangeAt(null, 0)).toBeNull();
+  });
+
+  it("keeps only links that survive normalizeLink", () => {
+    expect(
+      normalizeTextStyles(
+        [
+          // eslint-disable-next-line no-script-url
+          { start: 0, end: 1, link: "javascript:alert(1)" },
+          { start: 1, end: 2, link: " https://example.com " },
+        ],
+        "ab",
+      ),
+    ).toEqual([{ start: 1, end: 2, link }]);
   });
 });

@@ -14,6 +14,7 @@ import {
   getUnderlineOffset,
   newTextElement,
   setCustomTextMetricsProvider,
+  TEXT_LINK_COLOR,
 } from "@excalidraw/element";
 
 import type {
@@ -345,6 +346,118 @@ describe("styled text in SVG export", () => {
         .find((parent) => parent.getAttribute("data-id") === "styled-text")!;
       expect(group.firstElementChild!.tagName).toBe("rect");
       expect(group.firstElementChild!.getAttribute("fill")).toBe(YELLOW);
+    });
+  });
+
+  describe("links", () => {
+    const link = "https://example.com/?a=1&b=2";
+
+    it("wraps a link's tspan in an <a> inside the <text>", async () => {
+      const svg = await exportSvg(
+        createText("see docs now", [{ start: 4, end: 8, link }]),
+      );
+      const group = getTextGroup(svg);
+      const text = group.querySelector("text")!;
+      expect([...text.children].map((child) => child.tagName)).toEqual([
+        "tspan",
+        "a",
+        "tspan",
+      ]);
+      const anchor = text.querySelector("a")!;
+      expect(anchor.getAttribute("href")).toBe(link);
+      const tspan = anchor.querySelector("tspan")!;
+      expect(tspan.textContent).toBe("docs");
+      expect(tspan.getAttribute("x")).toBe("40");
+      expect(tspan.getAttribute("fill")).toBe(TEXT_LINK_COLOR);
+      // underlined, in the link color, as a rect
+      const rect = group.querySelector("rect")!;
+      expect(
+        ["x", "y", "width", "fill"].map((name) => rect.getAttribute(name)),
+      ).toEqual([
+        "40",
+        `${baseline + getUnderlineOffset(fontSize)}`,
+        "40",
+        TEXT_LINK_COLOR,
+      ]);
+      // the href is escaped in the markup
+      expect(group.outerHTML).toContain(
+        'href="https://example.com/?a=1&amp;b=2"',
+      );
+      expect(group.outerHTML).toMatchSnapshot();
+    });
+
+    it("filters the link color in dark mode", async () => {
+      const svg = await exportSvg(
+        createText("abc", [{ start: 0, end: 3, link }]),
+        THEME.DARK,
+      );
+      const group = getTextGroup(svg);
+      const dark = applyDarkModeFilter(TEXT_LINK_COLOR);
+      expect(group.querySelector("tspan")!.getAttribute("fill")).toBe(dark);
+      expect(group.querySelector("rect")!.getAttribute("fill")).toBe(dark);
+    });
+
+    it("keeps a link's own color, without an underline", async () => {
+      const svg = await exportSvg(
+        createText("abc", [{ start: 0, end: 3, link, color: "#e03131" }]),
+      );
+      const group = getTextGroup(svg);
+      expect(group.querySelector("tspan")!.getAttribute("fill")).toBe(
+        "#e03131",
+      );
+      expect(group.querySelector("a")).not.toBeNull();
+      expect(group.querySelector("rect")).toBeNull();
+    });
+
+    it("writes only http(s) and mailto hrefs", async () => {
+      const svg = await exportSvg(
+        createText("abcd", [
+          { start: 0, end: 1, link: "mailto:a@example.com" },
+          { start: 1, end: 2, link: "ftp://example.com" },
+          { start: 2, end: 3, link: "www.example.com" },
+          { start: 3, end: 4, link: "http://example.com" },
+        ]),
+      );
+      expect(
+        [...svg.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+      ).toEqual(["mailto:a@example.com", "http://example.com"]);
+      // the others still look like links
+      expect(
+        [...svg.querySelectorAll("tspan")].map((tspan) =>
+          tspan.getAttribute("fill"),
+        ),
+      ).toEqual([
+        TEXT_LINK_COLOR,
+        TEXT_LINK_COLOR,
+        TEXT_LINK_COLOR,
+        TEXT_LINK_COLOR,
+      ]);
+    });
+
+    it("never writes a script link, even one stored unsanitized", async () => {
+      const element = createText("abc", [{ start: 0, end: 3, link }]);
+      const svg = await exportSvg({
+        ...element,
+        textStyles: [
+          // eslint-disable-next-line no-script-url
+          { start: 0, end: 3, link: "javascript:alert(1)" },
+        ],
+      } as NonDeletedExcalidrawElement);
+      expect(svg.querySelector("text a")).toBeNull();
+      expect(svg.innerHTML).not.toContain("javascript");
+    });
+
+    it("keeps the whole element's link, with no <a> inside it", async () => {
+      const svg = await exportSvg(
+        createText("abc", [{ start: 0, end: 3, link }], {
+          link: "https://excalidraw.com",
+        }),
+      );
+      const anchors = [...svg.querySelectorAll("a")];
+      expect(anchors.map((a) => a.getAttribute("href"))).toEqual([
+        "https://excalidraw.com",
+      ]);
+      expect(anchors[0].querySelector("text")).not.toBeNull();
     });
   });
 });

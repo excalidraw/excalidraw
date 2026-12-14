@@ -35,3 +35,29 @@ export const toValidURL = (link: string) => {
 
   return link;
 };
+
+/** the only schemes a text link (a range's `link`) is written or opened with */
+const TEXT_LINK_PROTOCOLS: ReadonlySet<string> = new Set([
+  "http:",
+  "https:",
+  "mailto:",
+]);
+
+/**
+ * The URL a text link (a range's `link`, Tier 6) may be written as an
+ * `href`, or opened as: `toValidURL`'s, when that is an http(s) or mailto
+ * URL. Null for anything else (`javascript:`, `data:`, `file:`, a link that
+ * doesn't parse), which is then never written nor opened.
+ */
+export const toSafeTextLinkHref = (link: string): string | null => {
+  let url: string;
+  let protocol: string;
+  try {
+    url = toValidURL(link);
+    protocol = new URL(url).protocol;
+  } catch {
+    // (no `location` to resolve a relative link against, e.g. a server)
+    return null;
+  }
+  return TEXT_LINK_PROTOCOLS.has(protocol) ? url : null;
+};

@@ -3,6 +3,7 @@ import {
   getFontFamilyString,
   SVG_NS,
   THEME,
+  toSafeTextLinkHref,
 } from "@excalidraw/common";
 import {
   getLineDecorationRects,
@@ -24,6 +25,11 @@ import type { SVGRenderConfig } from "../scene/types";
  * measurement, so the rects stay aligned even when the viewer's metrics
  * differ. Bold and italic are synthesized by the viewer, as the built-in
  * faces are single regular faces.
+ *
+ * A link's tspan is wrapped in an `<a>` inside the `<text>`, with only an
+ * http(s) or mailto href (`toSafeTextLinkHref`); any other link is drawn as
+ * one but links nowhere. Not inside an element that links as a whole: its
+ * own `<a>` wraps the `<g>` already, and an `<a>` can't hold another.
  */
 export const appendRichTextToSvg = (
   node: SVGElement,
@@ -34,6 +40,8 @@ export const appendRichTextToSvg = (
   const doc = node.ownerDocument;
   const isDarkMode = renderConfig.theme === THEME.DARK;
   const baseFill = applyDarkModeFilter(element.strokeColor, isDarkMode);
+  const getHref = (link: string | undefined) =>
+    link === undefined || element.link ? null : toSafeTextLinkHref(link);
 
   // every line's highlights first, behind all the text (as on the canvas)
   for (const line of layout.lines) {
@@ -86,7 +94,16 @@ export const appendRichTextToSvg = (
           tspan.setAttribute("fill", fill);
         }
         tspan.textContent = piece.text;
-        text.appendChild(tspan);
+        const href = getHref(piece.style.link);
+        if (href) {
+          // (the attribute is escaped when the SVG is serialized)
+          const anchor = doc.createElementNS(SVG_NS, "a");
+          anchor.setAttribute("href", href);
+          anchor.appendChild(tspan);
+          text.appendChild(anchor);
+        } else {
+          text.appendChild(tspan);
+        }
       }
       node.appendChild(text);
     }

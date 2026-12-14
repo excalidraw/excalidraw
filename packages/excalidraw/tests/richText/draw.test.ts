@@ -20,6 +20,7 @@ import {
   getLineDecorationRects,
   getStrikethroughOffset,
   getUnderlineOffset,
+  TEXT_LINK_COLOR,
 } from "@excalidraw/element/richText/decorations";
 import {
   drawRichTextOnCanvas,
@@ -479,6 +480,67 @@ describe("highlights on canvas", () => {
   });
 });
 
+describe("links on canvas", () => {
+  const link = "https://example.com";
+
+  it("draws a link in the link color, underlined", () => {
+    const element = createText("see docs now", [{ start: 4, end: 8, link }]);
+    // a paint key: measured as plain text
+    expect(element.width).toBe(120);
+    const calls = renderText(element);
+    expect(
+      calls
+        .filter((call) => call.method === "fillText")
+        .map((call) => [...call.args, call.fill]),
+    ).toEqual([
+      ["see ", 0, baseline, element.strokeColor],
+      ["docs", 40, baseline, TEXT_LINK_COLOR],
+      [" now", 80, baseline, element.strokeColor],
+    ]);
+    expect(
+      calls
+        .filter((call) => call.method === "fillRect")
+        .map((call) => [...call.args, call.fill]),
+    ).toEqual([
+      [
+        40,
+        baseline + getUnderlineOffset(fontSize),
+        40,
+        getDecorationThickness(fontSize),
+        TEXT_LINK_COLOR,
+      ],
+    ]);
+  });
+
+  it("draws a link with a color of its own in it, not underlined", () => {
+    const calls = renderText(
+      createText("abc", [{ start: 0, end: 3, link, color: "#e03131" }]),
+    );
+    expect(
+      calls
+        .filter((call) => call.method === "fillText")
+        .map((call) => call.fill),
+    ).toEqual(["#e03131"]);
+    expect(calls.filter((call) => call.method === "fillRect")).toEqual([]);
+  });
+
+  it("underlines it once when it's underlined too", () => {
+    const rects = renderText(
+      createText("abc", [{ start: 0, end: 3, link, underline: true }]),
+    ).filter((call) => call.method === "fillRect");
+    expect(rects.map((call) => call.fill)).toEqual([TEXT_LINK_COLOR]);
+  });
+
+  it("filters the link color in dark mode", () => {
+    const calls = renderText(createText("abc", [{ start: 0, end: 3, link }]), {
+      theme: THEME.DARK,
+    });
+    const dark = applyDarkModeFilter(TEXT_LINK_COLOR);
+    expect(calls.find((call) => call.method === "fillText")!.fill).toBe(dark);
+    expect(calls.find((call) => call.method === "fillRect")!.fill).toBe(dark);
+  });
+});
+
 describe("getLineDecorationRects", () => {
   it("merges neighbouring runs with the same decoration, color and size", () => {
     const element = createText("aaa bbb ccc", [
@@ -520,6 +582,24 @@ describe("getLineGlyphPieces", () => {
     expect(
       getLineGlyphPieces(element, layout.lines[0]).map((piece) => piece.text),
     ).toEqual(["abcdef"]);
+  });
+
+  it("splits a link from what's around it, even in the same ink", () => {
+    const element = createText("abcdef", [
+      { start: 2, end: 4, link: "https://example.com", color: "#ff0000" },
+      { start: 4, end: 6, color: "#ff0000" },
+    ]);
+    const layout = getTextElementLayout(element)!;
+    expect(
+      getLineGlyphPieces(element, layout.lines[0]).map((piece) => [
+        piece.text,
+        piece.style.link,
+      ]),
+    ).toEqual([
+      ["ab", undefined],
+      ["cd", "https://example.com"],
+      ["ef", undefined],
+    ]);
   });
 
   it("splits runs with a different ink", () => {

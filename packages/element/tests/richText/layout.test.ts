@@ -129,6 +129,17 @@ describe("createStyledMeasurer", () => {
     expect(measurer.width("lo col", 3)).toBe(60);
   });
 
+  it("doesn't split on a link (a paint key, D8)", () => {
+    const source = "see the docs here";
+    const measurer = createStyledMeasurer(
+      source,
+      [{ start: 8, end: 12, link: "https://example.com" }],
+      base,
+    );
+    expect(measurer.width(source, 0)).toBe(source.length * 10);
+    expect(measurer.width("e do", 6)).toBe(40);
+  });
+
   it("throws in tests when a piece isn't the source at its offset", () => {
     const measurer = createStyledMeasurer(
       "abc",
@@ -166,6 +177,18 @@ describe("breakRichTextLines", () => {
       { text: "aaa bbb", start: 0, end: 7 },
       { text: "ccc", start: 8, end: 11 },
     ]);
+  });
+
+  it("a linked text wraps exactly like an unstyled one", () => {
+    const source = "the quick brown fox jumps over the lazy dog";
+    const styles: TextStyles = [
+      { start: 4, end: 19, link: "https://example.com" },
+    ];
+    for (const maxWidth of [0, 30, 55, 90, 140, 500]) {
+      expect(breakRichTextLines(source, styles, base, maxWidth)).toEqual(
+        getWrappedTextLines(source, getFontString(base), maxWidth),
+      );
+    }
   });
 
   it("a color-only text wraps exactly like an unstyled one", () => {
@@ -298,6 +321,25 @@ describe("positionRichTextLines", () => {
     expect(line.runs[2].font).toBe(getRunFontString({ ...base, bold: true }));
     expect(line.width).toBe(120);
     expect(layout.width).toBe(120);
+  });
+
+  it("places a link's runs in the one segment of their font", () => {
+    const source = "aaa bbb ccc";
+    const link = "https://example.com";
+    const layout = layoutOf(source, source, [
+      { start: 4, end: 6, link },
+      { start: 6, end: 7, link, bold: true },
+    ]);
+    const [line] = layout.lines;
+    expect(
+      line.runs.map(({ text, x, width, style }) => ({ text, x, width, style })),
+    ).toEqual([
+      { text: "aaa ", x: 0, width: 40, style: {} },
+      { text: "bb", x: 40, width: 20, style: { link } },
+      { text: "b", x: 60, width: 15, style: { link, bold: true } },
+      { text: " ccc", x: 75, width: 40, style: {} },
+    ]);
+    expect(line.width).toBe(115);
   });
 
   it("marks whitespace dropped at a wrap as hanging, out of the width", () => {

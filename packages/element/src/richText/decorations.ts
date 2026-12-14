@@ -1,7 +1,12 @@
-import { getFontMetadata } from "@excalidraw/common";
+import {
+  COLOR_PALETTE,
+  DEFAULT_ELEMENT_STROKE_COLOR_INDEX,
+  getFontMetadata,
+} from "@excalidraw/common";
 
 import type { FontFamily } from "@excalidraw/common";
 
+import type { TextRunStyle } from "../types";
 import type { RichTextLine, RichTextRun } from "./layout";
 
 /**
@@ -12,6 +17,25 @@ import type { RichTextLine, RichTextRun } from "./layout";
  */
 
 export type TextDecorationKind = "underline" | "strikethrough";
+
+/**
+ * The ink of a link without a color of its own (Tier 6): the stroke
+ * picker's blue, dark mode filtered like any other ink.
+ */
+export const TEXT_LINK_COLOR =
+  COLOR_PALETTE.blue[DEFAULT_ELEMENT_STROKE_COLOR_INDEX];
+
+/**
+ * Whether a run is drawn as a link: in the link color and underlined. A
+ * link with a color of its own is drawn in that color, and underlined only
+ * when it says so.
+ */
+export const isLinkStyled = (style: TextRunStyle) =>
+  !!style.link && !style.color;
+
+/** whether a run is underlined: by its style, or as a link */
+export const hasUnderline = (style: TextRunStyle) =>
+  !!style.underline || isLinkStyled(style);
 
 /** a decoration's thickness for a run of `fontSize` */
 export const getDecorationThickness = (fontSize: number) =>
@@ -39,7 +63,7 @@ const DECORATION_KINDS: readonly TextDecorationKind[] = [
 ];
 
 const hasDecoration = (run: RichTextRun, kind: TextDecorationKind) =>
-  kind === "underline" ? !!run.style.underline : !!run.style.strikethrough;
+  kind === "underline" ? hasUnderline(run.style) : !!run.style.strikethrough;
 
 /**
  * The decoration rectangles of one laid-out line, in the line's coordinates

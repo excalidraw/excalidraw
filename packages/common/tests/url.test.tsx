@@ -1,4 +1,4 @@
-import { normalizeLink } from "../src/url";
+import { normalizeLink, toSafeTextLinkHref } from "../src/url";
 
 describe("normalizeLink", () => {
   // NOTE not an extensive XSS test suite, just to check if we're not
@@ -27,5 +27,38 @@ describe("normalizeLink", () => {
     expect(normalizeLink("[[test]]")).toBe("[[test]]");
     expect(normalizeLink("<test>")).toBe("<test>");
     expect(normalizeLink("test&")).toBe("test&");
+  });
+});
+
+describe("toSafeTextLinkHref", () => {
+  it("keeps http(s) and mailto links", () => {
+    expect(toSafeTextLinkHref("https://example.com/a?b=c")).toBe(
+      "https://example.com/a?b=c",
+    );
+    expect(toSafeTextLinkHref(" http://example.com ")).toBe(
+      "http://example.com",
+    );
+    expect(toSafeTextLinkHref("mailto:a@example.com")).toBe(
+      "mailto:a@example.com",
+    );
+    // (made absolute, as element links are)
+    expect(toSafeTextLinkHref("/a")).toBe(`${location.origin}/a`);
+  });
+
+  it("refuses every other scheme, and what doesn't parse", () => {
+    for (const link of [
+      // eslint-disable-next-line no-script-url
+      "javascript:alert(1)",
+      // eslint-disable-next-line no-script-url
+      "JaVaScRiPt:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:msgbox(1)",
+      "file:///etc/passwd",
+      "ftp://example.com",
+      "www.example.com",
+      "",
+    ]) {
+      expect(toSafeTextLinkHref(link)).toBeNull();
+    }
   });
 });

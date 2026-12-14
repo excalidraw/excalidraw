@@ -1,6 +1,11 @@
 import { applyDarkModeFilter, TEXT_RENDERING } from "@excalidraw/common";
 
-import { getLineDecorationRects, getLineHighlightRects } from "./decorations";
+import {
+  getLineDecorationRects,
+  getLineHighlightRects,
+  isLinkStyled,
+  TEXT_LINK_COLOR,
+} from "./decorations";
 import { getLineX } from "./layout";
 import { getMaxFontScale } from "./styles";
 
@@ -44,16 +49,22 @@ export type RichTextGlyphPiece = {
   color: string;
 };
 
-/** a run's ink: its own color, else the element's stroke color */
+/**
+ * A run's ink: its own color, else the link color for a link, else the
+ * element's stroke color.
+ */
 export const getRichTextRunInk = (
   element: ExcalidrawTextElement,
   run: RichTextRun,
-) => run.style.color ?? element.strokeColor;
+) =>
+  run.style.color ??
+  (isLinkStyled(run.style) ? TEXT_LINK_COLOR : element.strokeColor);
 
 /**
- * The drawn pieces of a line. Neighbouring runs with the same font and ink
- * are drawn as one piece, so that a paint-only boundary (an underline
- * starting mid-word) doesn't break kerning. Hanging whitespace is skipped.
+ * The drawn pieces of a line. Neighbouring runs with the same font, ink and
+ * link are drawn as one piece, so that a paint-only boundary (an underline
+ * starting mid-word) doesn't break kerning; a link is its own piece, which
+ * SVG wraps in its `<a>`. Hanging whitespace is skipped.
  */
 export const getLineGlyphPieces = (
   element: ExcalidrawTextElement,
@@ -67,7 +78,12 @@ export const getLineGlyphPieces = (
       continue;
     }
     const color = getRichTextRunInk(element, run);
-    if (last && last.font === run.font && last.color === color) {
+    if (
+      last &&
+      last.font === run.font &&
+      last.color === color &&
+      last.style.link === run.style.link
+    ) {
       last.text += run.text;
       continue;
     }
