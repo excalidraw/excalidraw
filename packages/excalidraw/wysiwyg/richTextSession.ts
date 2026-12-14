@@ -13,6 +13,7 @@ import {
   getListItemInsertStyle,
   getListToggleEdits,
   getLinkRangeAt,
+  hasLinkInRange,
   getListToggleState,
   getToggleState,
   getValueState,
@@ -614,11 +615,16 @@ export class RichTextSession {
 
   /**
    * What the link action (Tier 6) acts on: the selection, with its link
-   * when all of it has the same one; at a caret, the whole link it's in or
-   * at, else the word it's in or at. Null when there's nothing to link
-   * (a caret away from any word).
+   * when all of it has the same one (and whether any of it has one); at a
+   * caret, the whole link it's in or at, else the word it's in or at. Null
+   * when there's nothing to link (a caret away from any word).
    */
-  getLinkTarget(): { start: number; end: number; link: string | null } | null {
+  getLinkTarget(): {
+    start: number;
+    end: number;
+    link: string | null;
+    hasLink: boolean;
+  } | null {
     this.opts.pull?.();
     const start = Math.min(this.selection.start, this.selection.end);
     const end = Math.max(this.selection.start, this.selection.end);
@@ -630,14 +636,19 @@ export class RichTextSession {
         end,
         "link",
       );
-      return { start, end, link: state.mixed ? null : state.value ?? null };
+      return {
+        start,
+        end,
+        link: state.mixed ? null : state.value ?? null,
+        hasLink: hasLinkInRange(this.textStyles, start, end),
+      };
     }
     const linkRange = this.getLinkRangeAtCaret(start);
     if (linkRange) {
-      return linkRange;
+      return { ...linkRange, hasLink: true };
     }
     const word = getWordAt(this.text, start);
-    return word ? { ...word, link: null } : null;
+    return word ? { ...word, link: null, hasLink: false } : null;
   }
 
   /**

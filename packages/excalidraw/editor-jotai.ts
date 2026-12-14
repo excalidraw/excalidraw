@@ -39,6 +39,11 @@ export type TextLinkEditorState = {
   } | null;
   /** the link there is now, when all of it has the same one */
   link: string | null;
+  /**
+   * whether any of it has a link (all of it, or some: then `link` is
+   * null), which the editor can remove
+   */
+  hasLink: boolean;
 };
 
 export const textLinkEditorAtom = atom<TextLinkEditorState | null>(null);

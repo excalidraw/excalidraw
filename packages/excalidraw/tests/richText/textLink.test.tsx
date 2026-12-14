@@ -418,6 +418,39 @@ describe("the link action on selected texts", () => {
     expect(getElement(text.id).textStyles).toBe(null);
   });
 
+  it("removes the links of a partly linked text", () => {
+    const text = createText("see docs now", {
+      textStyles: [{ start: 4, end: 8, link: LINK, bold: true }],
+    });
+    const plain = createText("plain");
+    setScene([text, plain], [text, plain]);
+    fireEvent.click(getLinkButton()!);
+    // (mixed: no one link to show)
+    expect(getLinkInput().value).toBe("");
+    fireEvent.click(
+      getLinkEditor()!.querySelector(".excalidraw-hyperlinkContainer--remove")!,
+    );
+    expect(getElement(text.id).textStyles).toEqual([
+      { start: 4, end: 8, bold: true },
+    ]);
+
+    API.updateElement(getElement(text.id), {
+      textStyles: [{ start: 4, end: 8, link: LINK }],
+    });
+    fireEvent.click(getLinkButton()!);
+    submitLink("");
+    expect(getElement(text.id).textStyles).toBe(null);
+  });
+
+  it("shows no trash button when nothing is linked", () => {
+    const text = createText("site");
+    setScene([text], [text]);
+    fireEvent.click(getLinkButton()!);
+    expect(
+      getLinkEditor()!.querySelector(".excalidraw-hyperlinkContainer--remove"),
+    ).toBe(null);
+  });
+
   it("closes when the focus leaves it, changing nothing", () => {
     const text = createText("site");
     setScene([text], [text]);
@@ -567,6 +600,35 @@ describe.each(["textarea", "rich"] as const)(
         { start: 6, end: 8, bold: true },
       ]);
       expect(h.state.editingTextElement?.id).toBe(text.id);
+    });
+
+    it("removes the link from a partly linked selection", async () => {
+      const text = createText("see docs now", {
+        textStyles: [{ start: 4, end: 8, link: LINK }],
+      });
+      const surface = await openEditor(text);
+      select(surface, 0, 8);
+      pressLinkShortcut(surface);
+      expect(getLinkInput().value).toBe("");
+      fireEvent.click(
+        getLinkEditor()!.querySelector(
+          ".excalidraw-hyperlinkContainer--remove",
+        )!,
+      );
+      expect(h.app.text.textEditorSession!.textStyles ?? null).toBe(null);
+      expect(getElement(text.id).textStyles ?? null).toBe(null);
+
+      // an emptied input unlinks too
+      act(() => {
+        h.app.text.textEditorSession!.setLink(4, 8, LINK);
+      });
+      await waitFor(() => expect(document.activeElement).toBe(surface.el));
+      select(surface, 2, 6);
+      pressLinkShortcut(surface);
+      submitLink("");
+      expect(h.app.text.textEditorSession!.textStyles).toEqual([
+        { start: 6, end: 8, link: LINK },
+      ]);
     });
 
     it("links the word at a caret outside any link", async () => {

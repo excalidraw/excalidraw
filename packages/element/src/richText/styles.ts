@@ -333,6 +333,17 @@ export const getStyleAt = (
  * that differ in other styles, a bold word inside it). Null when there's no
  * link there.
  */
+/** whether any character of `[start, end)` has a link */
+export const hasLinkInRange = (
+  s: TextStyles | null | undefined,
+  start: number,
+  end: number,
+) =>
+  !!s?.some(
+    (range) =>
+      range.link !== undefined && range.start < end && range.end > start,
+  );
+
 export const getLinkRangeAt = (
   s: TextStyles | null | undefined,
   offset: number,

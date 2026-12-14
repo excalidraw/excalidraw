@@ -106,7 +106,7 @@ const getAnchor = (
  * link editor, with the link of what the link action acts on (see
  * `actionTextLink`). Enter links (an http(s) or mailto link, else it says
  * the link can't be used and stays open), Escape and a focus that leaves
- * it cancel, the trash button unlinks. While editing a text, the text
+ * it cancel, the trash button (when any of it has a link) unlinks. While editing a text, the text
  * editor keeps editing meanwhile and gets the focus back after, with the
  * range selected.
  */
@@ -160,8 +160,8 @@ const TextLinkEditorPopover = ({ state }: { state: TextLinkEditorState }) => {
 
   const submit = () => {
     if (!value.trim()) {
-      // (an emptied link unlinks)
-      if (state.link) {
+      // (an emptied link unlinks, all of it: some may be linked)
+      if (state.hasLink) {
         apply(null);
       }
       close({ refocus: true });
@@ -245,7 +245,7 @@ const TextLinkEditorPopover = ({ state }: { state: TextLinkEditorState }) => {
           {t("labels.textLinkInvalid")}
         </div>
       )}
-      {state.link && (
+      {state.hasLink && (
         <div
           className="excalidraw-hyperlinkContainer__buttons"
           // (the input keeps the focus: some browsers don't focus a

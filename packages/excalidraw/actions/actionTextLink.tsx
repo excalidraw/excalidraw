@@ -5,7 +5,7 @@ import {
   matchKey,
   parseTextLinkInput,
 } from "@excalidraw/common";
-import { getValueState } from "@excalidraw/element";
+import { getValueState, hasLinkInRange } from "@excalidraw/element";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -43,6 +43,7 @@ const openTextLinkEditor = (
         end: target.end,
       },
       link: target.link,
+      hasLink: target.hasLink,
     });
     return false;
   }
@@ -68,6 +69,9 @@ const openTextLinkEditor = (
   editorJotaiStore.set(textLinkEditorAtom, {
     editing: null,
     link: links.size === 1 ? [...links][0] : null,
+    hasLink: targets.some(({ textStyles, originalText }) =>
+      hasLinkInRange(textStyles, 0, originalText.length),
+    ),
   });
   return false;
 };

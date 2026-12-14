@@ -6,6 +6,7 @@ import {
   getFontScaleExtent,
   getInsertStyle,
   getLinkRangeAt,
+  hasLinkInRange,
   getMaxFontScale,
   getRangeInks,
   getStyleAt,
@@ -806,6 +807,20 @@ describe("text style range operations", () => {
       const s: TextStyles = [{ start: 0, end: 1, bold: true }];
       expect(textStylesUpdate(s).textStyles).toBe(s);
     });
+  });
+});
+
+describe("hasLinkInRange", () => {
+  it("is true when any character of the range has a link", () => {
+    const styles: TextStyles = [
+      { start: 0, end: 2, bold: true },
+      { start: 2, end: 4, link: "https://example.com" },
+    ];
+    expect(hasLinkInRange(styles, 0, 2)).toBe(false);
+    expect(hasLinkInRange(styles, 0, 3)).toBe(true);
+    expect(hasLinkInRange(styles, 3, 9)).toBe(true);
+    expect(hasLinkInRange(styles, 4, 9)).toBe(false);
+    expect(hasLinkInRange(null, 0, 9)).toBe(false);
   });
 });
 
