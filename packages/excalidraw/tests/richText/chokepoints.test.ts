@@ -1,10 +1,12 @@
 import {
   FONT_FAMILY,
   getFontString,
+  getLineHeight,
   getRunFontString,
 } from "@excalidraw/common";
 
 import { syncInvalidIndices } from "@excalidraw/element/fractionalIndex";
+import { measureTextElement } from "@excalidraw/element/richText/layout";
 import {
   newStickyNoteElement,
   newTextElement,
@@ -200,6 +202,46 @@ describe("redrawTextBoundingBox", () => {
     expect(label.text).toBe("aaa\nbbb\nccc");
     expect(label.width).toBe(45);
   });
+
+  it("grows the container for a scaled run's taller line", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 40,
+    });
+    const createGrown = (textStyles?: TextStyles) => {
+      const label = newTextElement({
+        x: 0,
+        y: 0,
+        text: "aaa\nbbb",
+        fontSize,
+        fontFamily,
+        containerId: rectangle.id,
+        textStyles,
+      });
+      const container = {
+        ...rectangle,
+        boundElements: [{ type: "text" as const, id: label.id }],
+      };
+      const scene = new Scene(syncInvalidIndices([container, label]));
+      redrawTextBoundingBox(label, container, scene);
+      return {
+        label: scene.getElement(label.id) as ExcalidrawTextElement,
+        container: scene.getElement(container.id)!,
+      };
+    };
+    const plain = createGrown();
+    const scaled = createGrown([{ start: 4, end: 7, fontScale: 2 }]);
+    const lineHeightPx = fontSize * getLineHeight(fontFamily);
+    expect(plain.label.height).toBe(2 * lineHeightPx);
+    expect(scaled.label.height).toBe(3 * lineHeightPx);
+    // by the extra line height, as the container's padding is the same
+    expect(scaled.container.height - plain.container.height).toBeCloseTo(
+      lineHeightPx,
+    );
+  });
 });
 
 describe("getStickyNoteLayout", () => {
@@ -236,5 +278,41 @@ describe("getStickyNoteLayout", () => {
         textStyles: [{ start: 0, end: source.length, bold: true }],
       }).text,
     ).toEqual(bold);
+  });
+
+  it("fits a label with a scaled run at a smaller size, keeping the scale", () => {
+    const note = newStickyNoteElement({
+      type: "stickynote",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+    });
+    const source = "aaaa bbbb cccc dddd eeee ffff gggg hhhh";
+    const label = newTextElement({
+      x: 0,
+      y: 0,
+      text: source,
+      fontSize,
+      fontFamily,
+      containerId: note.id,
+    });
+    const styles: TextStyles = [{ start: 0, end: source.length, fontScale: 2 }];
+    const plain = getStickyNoteLayout(note, label).text!;
+    const scaled = getStickyNoteLayout(note, {
+      ...label,
+      textStyles: styles,
+    }).text!;
+    // the fit moves the label's base size; the range stays relative to it
+    // (an effective size of 2x whatever the fit picked)
+    expect(scaled.fontSize).toBeLessThan(plain.fontSize);
+    expect(
+      measureTextElement(
+        { ...label, fontSize: scaled.fontSize },
+        scaled.text,
+        source,
+        styles,
+      ),
+    ).toEqual({ width: scaled.width, height: scaled.height });
   });
 });

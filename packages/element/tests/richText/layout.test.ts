@@ -62,7 +62,9 @@ const FONTS = [
   getRunFontString({ ...base, bold: true }),
   getRunFontString({ ...base, italic: true }),
   getRunFontString({ ...base, bold: true, italic: true }),
-  getRunFontString({ ...base, fontSize: 40 }),
+  ...[10, 30, 40, 60].map((size) =>
+    getRunFontString({ ...base, fontSize: size }),
+  ),
 ] as FontString[];
 
 const clearCharWidths = () =>
@@ -382,6 +384,81 @@ describe("positionRichTextLines", () => {
     expect(layout.maxFontSize).toBe(40);
   });
 
+  it("puts mixed sizes on one line on one baseline, set by the largest", () => {
+    const layout = layoutOf("aab", "aab", [
+      { start: 1, end: 2, fontScale: 2 },
+      { start: 2, end: 3, fontScale: 0.5 },
+    ]);
+    const [line] = layout.lines;
+    expect(
+      line.runs.map(({ text, x, width, fontSize, font }) => ({
+        text,
+        x,
+        width,
+        fontSize,
+        font,
+      })),
+    ).toEqual([
+      { text: "a", x: 0, width: 10, fontSize, font: getFontString(base) },
+      {
+        text: "a",
+        x: 10,
+        width: 20,
+        fontSize: 40,
+        font: getRunFontString({ ...base, fontSize: 40 }),
+      },
+      {
+        text: "b",
+        x: 30,
+        width: 5,
+        fontSize: 10,
+        font: getRunFontString({ ...base, fontSize: 10 }),
+      },
+    ]);
+    expect(line.width).toBe(35);
+    expect(line.fontSize).toBe(40);
+    expect(line.height).toBe(40 * lineHeight);
+    // every run is drawn on the line's one baseline, the 2x run's
+    expect(line.baseline).toBe(
+      getVerticalOffset(fontFamily, 40, 40 * lineHeight),
+    );
+  });
+
+  it("accumulates the tops of lines of different heights", () => {
+    const layout = layoutOf("aa\nbb\ncc\ndd", "aa\nbb\ncc\ndd", [
+      { start: 0, end: 1, fontScale: 1.5 },
+      { start: 6, end: 8, fontScale: 3 },
+    ]);
+    const heights = [30, 20, 60, 20].map((size) => size * lineHeight);
+    expect(layout.lines.map((line) => line.height)).toEqual(heights);
+    expect(layout.lines.map((line) => line.top)).toEqual([
+      0,
+      heights[0],
+      heights[0] + heights[1],
+      heights[0] + heights[1] + heights[2],
+    ]);
+    layout.lines.forEach((line) =>
+      expect(line.baseline).toBe(
+        line.top + getVerticalOffset(fontFamily, line.fontSize, line.height),
+      ),
+    );
+    expect(layout.height).toBe(
+      heights[0] + heights[1] + heights[2] + heights[3],
+    );
+    expect(layout.maxFontSize).toBe(60);
+  });
+
+  it("sizes an empty line by the scale of its line break", () => {
+    const layout = layoutOf("a\n\nb", "a\n\nb", [
+      { start: 2, end: 3, fontScale: 2 },
+    ]);
+    expect(layout.lines.map((line) => line.height)).toEqual([
+      fontSize * lineHeight,
+      2 * fontSize * lineHeight,
+      fontSize * lineHeight,
+    ]);
+  });
+
   it("reports italic", () => {
     expect(
       layoutOf("ab", "ab", [{ start: 0, end: 1, italic: true }]).hasItalic,
@@ -482,6 +559,32 @@ describe("drop-in helpers", () => {
     expect(wrapTextElement(el, "aaa bbb ccc", styles, 80)).toBe(
       "aaa\nbbb\nccc",
     );
+  });
+
+  it("a scaled run wraps earlier, and only its line grows", () => {
+    const el = createText("x");
+    const styles: TextStyles = [{ start: 4, end: 7, fontScale: 2 }];
+    const wrapped = wrapTextElement(el, "aaa bbb ccc", styles, 80);
+    expect(wrapped).toBe("aaa\nbbb\nccc");
+    const lineHeightPx = fontSize * lineHeight;
+    expect(measureTextElement(el, wrapped, "aaa bbb ccc", styles)).toEqual({
+      width: 60,
+      height: 4 * lineHeightPx,
+    });
+  });
+
+  it("scales with the element's font size, keeping the ratios", () => {
+    const styles: TextStyles = [{ start: 3, end: 5, fontScale: 2 }];
+    const source = "aa\nbb\ncc";
+    const small = measureTextElement(createText("x"), source, source, styles);
+    const large = measureTextElement(
+      createText("x", undefined, { fontSize: 2 * fontSize }),
+      source,
+      source,
+      styles,
+    );
+    expect(large.width).toBe(2 * small.width);
+    expect(large.height).toBe(2 * small.height);
   });
 
   it("falls back to plain for RTL, non-NFC and misaligned text", () => {

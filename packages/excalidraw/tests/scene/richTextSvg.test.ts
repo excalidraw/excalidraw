@@ -127,6 +127,47 @@ describe("styled text in SVG export", () => {
     ]);
   });
 
+  it("places scaled runs on their lines' baselines, in their sizes", async () => {
+    const lineHeight = getLineHeight(fontFamily);
+    const element = createText("ab\ncd", [
+      { start: 1, end: 2, fontScale: 2 },
+      { start: 3, end: 4, fontScale: 0.5, underline: true },
+    ]);
+    const svg = await exportSvg(element);
+    const texts = [...svg.querySelectorAll("text")];
+    const firstHeight = 40 * lineHeight;
+    const firstBaseline = getVerticalOffset(fontFamily, 40, firstHeight);
+    const secondBaseline = firstHeight + baseline;
+    expect(texts.map((text) => text.getAttribute("y"))).toEqual([
+      `${firstBaseline}`,
+      `${secondBaseline}`,
+    ]);
+    expect(
+      texts.map((text) =>
+        [...text.querySelectorAll("tspan")].map((tspan) => [
+          tspan.textContent,
+          tspan.getAttribute("x"),
+          tspan.getAttribute("font-size"),
+        ]),
+      ),
+    ).toEqual([
+      [
+        ["a", "0", null],
+        ["b", "10", "40px"],
+      ],
+      [
+        ["c", "0", "10px"],
+        ["d", "5", null],
+      ],
+    ]);
+    const underline = getTextGroup(svg).querySelector("rect")!;
+    expect(underline.getAttribute("y")).toBe(
+      `${secondBaseline + getUnderlineOffset(10)}`,
+    );
+    expect(underline.getAttribute("width")).toBe("5");
+    expect(getTextGroup(svg).outerHTML).toMatchSnapshot();
+  });
+
   it("draws underline and strikethrough as rects, not text-decoration", async () => {
     const svg = await exportSvg(
       createText("abc", [

@@ -501,6 +501,8 @@ export const getStickyNoteFooter = (
  * `STICKY_NOTE_MIN_SIZE`. Without the font term a fresh note would grow on
  * the very first keystroke. Data-level passes (restore, action post-passes)
  * only enforce the constant floor — the layout grows a note as needed.
+ * Single-size on purpose: a label's larger runs (`fontScale`) only grow the
+ * fitted note, so the base size is the lower bound.
  */
 export const getStickyNoteMinSize = ({
   fontSize,

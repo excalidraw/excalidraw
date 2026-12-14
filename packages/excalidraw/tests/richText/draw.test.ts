@@ -196,6 +196,43 @@ describe("rendering styled text on canvas", () => {
     expect(/bold/.test(fillTexts[1].font)).toBe(true);
   });
 
+  it("draws scaled runs in their size on their line's one baseline", () => {
+    const element = createText("ab\ncd\nef", [
+      { start: 1, end: 2, fontScale: 2 },
+      { start: 3, end: 4, fontScale: 0.5 },
+      { start: 6, end: 7, underline: true, fontScale: 1.5 },
+    ]);
+    const firstHeight = 2 * lineHeightPx;
+    const firstBaseline = getVerticalOffset(fontFamily, 40, firstHeight);
+    const secondBaseline = firstHeight + baseline;
+    const thirdTop = firstHeight + lineHeightPx;
+    const thirdBaseline =
+      thirdTop + getVerticalOffset(fontFamily, 30, 1.5 * lineHeightPx);
+    expect(element.height).toBe(firstHeight + lineHeightPx + 30 * lineHeight);
+
+    const calls = renderText(element);
+    const fillTexts = calls.filter((call) => call.method === "fillText");
+    expect(fillTexts.map((call) => [...call.args, sizeOf(call.font)])).toEqual([
+      ["a", 0, firstBaseline, 20],
+      ["b", 10, firstBaseline, 40],
+      ["c", 0, secondBaseline, 10],
+      ["d", 5, secondBaseline, 20],
+      ["e", 0, thirdBaseline, 30],
+      ["f", 15, thirdBaseline, 20],
+    ]);
+    // the 1.5x run's underline is placed and sized by its own size
+    expect(
+      calls.filter((call) => call.method === "fillRect").map((c) => c.args),
+    ).toEqual([
+      [
+        0,
+        thirdBaseline + getUnderlineOffset(30),
+        15,
+        getDecorationThickness(30),
+      ],
+    ]);
+  });
+
   it("draws an underline as a rect under the run", () => {
     const element = createText("aaa bbb ccc", [
       { start: 4, end: 7, underline: true },

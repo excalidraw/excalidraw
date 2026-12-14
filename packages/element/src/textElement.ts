@@ -684,6 +684,8 @@ export const getBoundTextMaxWidth = (
 ) => {
   const { width } = container;
   if (isArrowElement(container)) {
+    // (single-size on purpose: a lower bound at the base size; a label's
+    // larger runs (`fontScale`) only grow its box)
     const minWidth =
       (boundTextElement?.fontSize ?? DEFAULT_FONT_SIZE) *
       ARROW_LABEL_FONT_SIZE_TO_MIN_WIDTH_RATIO;

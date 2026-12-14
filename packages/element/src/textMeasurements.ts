@@ -85,6 +85,9 @@ const splitIntoLines = (text: string) => {
 /**
  * To get unitless line-height (if unknown) we can calculate it by dividing
  * height-per-line by fontSize.
+ *
+ * Single-size on purpose: it only runs for old data without a `lineHeight`,
+ * which never has range font sizes (`fontScale`).
  */
 export const detectLineHeight = (textElement: ExcalidrawTextElement) => {
   const lineCount = splitIntoLines(textElement.text).length;
@@ -105,6 +108,8 @@ export const getLineHeightInPx = (
 };
 
 // FIXME rename to getApproxMinContainerHeight
+// (single-size on purpose: a lower bound at the base size; a label's larger
+// runs (`fontScale`) only make its lines taller)
 export const getApproxMinLineHeight = (
   fontSize: ExcalidrawTextElement["fontSize"],
   lineHeight: ExcalidrawTextElement["lineHeight"],
