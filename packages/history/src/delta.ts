@@ -16,7 +16,9 @@ import {
   mutateElement,
   newElementWith,
   getBoundTextElementId,
+  hasTextStyles,
   redrawTextBoundingBox,
+  remapTextStyles,
   hasBoundTextElement,
   isArrowElement,
   isBindableElement,
@@ -807,11 +809,15 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       }
 
       if (prevElement.versionNonce !== nextElement.versionNonce) {
-        const delta = Delta.calculate<ElementPartial>(
+        const delta = ElementsDelta.pairTextWithStyles(
           prevElement,
           nextElement,
-          ElementsDelta.stripIrrelevantProps,
-          ElementsDelta.postProcess,
+          Delta.calculate<ElementPartial>(
+            prevElement,
+            nextElement,
+            ElementsDelta.stripIrrelevantProps,
+            ElementsDelta.postProcess,
+          ),
         );
 
         if (
@@ -1308,6 +1314,84 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       return element;
     };
 
+  /**
+   * A styled text's `textStyles` are keyed to its `originalText`, so a delta
+   * that changes one of them records both: applying it can then tell which
+   * text the styles it restores go with (see `applyTextWithStyles`).
+   */
+  private static pairTextWithStyles(
+    prevElement: OrderedExcalidrawElement,
+    nextElement: OrderedExcalidrawElement,
+    delta: Delta<ElementPartial>,
+  ): Delta<ElementPartial> {
+    if (
+      !isTextElement(prevElement) ||
+      !isTextElement(nextElement) ||
+      (!hasTextStyles(prevElement.textStyles) &&
+        !hasTextStyles(nextElement.textStyles))
+    ) {
+      return delta;
+    }
+    const hasText = "originalText" in delta.inserted;
+    const hasStyles = "textStyles" in delta.inserted;
+    if (hasText === hasStyles) {
+      return delta;
+    }
+    const key = hasText ? "textStyles" : "originalText";
+    return Delta.create(
+      { ...delta.deleted, [key]: prevElement[key] } as ElementPartial,
+      { ...delta.inserted, [key]: nextElement[key] } as ElementPartial,
+    );
+  }
+
+  /**
+   * Keeps a text element's styles on the characters they were keyed to when
+   * a collaborator changed its text since the delta was recorded:
+   * - a style change (its `originalText` is the same on both sides) restores
+   *   its styles re-keyed to the current text, which it leaves alone;
+   * - a text change restores the text with the styles it had (whole);
+   * - a text change of an unstyled text re-keys the current styles (a
+   *   collaborator's) to the text it restores, if any.
+   */
+  private static applyTextWithStyles(
+    element: ExcalidrawTextElement,
+    delta: Delta<ElementPartial>,
+    partial: Mutable<ElementPartial>,
+  ) {
+    const textPartial = partial as Mutable<
+      ElementPartial<ExcalidrawTextElement>
+    >;
+    const deleted = delta.deleted as ElementPartial<ExcalidrawTextElement>;
+    const inserted = delta.inserted as ElementPartial<ExcalidrawTextElement>;
+    const keyedText = inserted.originalText;
+    if (typeof keyedText !== "string") {
+      return;
+    }
+    const hasStyles =
+      hasTextStyles(inserted.textStyles) || hasTextStyles(deleted.textStyles);
+    if (hasStyles) {
+      if (deleted.originalText !== keyedText) {
+        return;
+      }
+      delete textPartial.originalText;
+      if (element.originalText !== keyedText) {
+        // (the wrapped text of a text that is no longer there)
+        delete textPartial.text;
+        textPartial.textStyles = remapTextStyles(
+          inserted.textStyles,
+          keyedText,
+          element.originalText,
+        );
+      }
+    } else if (hasTextStyles(element.textStyles)) {
+      textPartial.textStyles = remapTextStyles(
+        element.textStyles,
+        element.originalText,
+        keyedText,
+      );
+    }
+  }
+
   private static applyDelta(
     element: OrderedExcalidrawElement,
     delta: Delta<ElementPartial>,
@@ -1348,6 +1432,14 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       Object.assign(directlyApplicablePartial, {
         boundElements: mergedBoundElements,
       });
+    }
+
+    if (isTextElement(element)) {
+      ElementsDelta.applyTextWithStyles(
+        element,
+        delta,
+        directlyApplicablePartial,
+      );
     }
 
     // visibility is not decided here: `applyTo` compares the applied result
