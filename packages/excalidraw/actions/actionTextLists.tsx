@@ -1,6 +1,7 @@
 import { CODES, KEYS } from "@excalidraw/common";
 import {
   applyListEdits,
+  getChecklistTickEdits,
   getListToggleEdits,
   getListToggleState,
   hasTextStyles,
@@ -12,7 +13,7 @@ import {
 } from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
-import type { ListType } from "@excalidraw/element";
+import type { ListEdit, ListType } from "@excalidraw/element";
 
 import type {
   ExcalidrawElement,
@@ -20,7 +21,11 @@ import type {
   NonDeleted,
 } from "@excalidraw/element/types";
 
-import { TextBulletListIcon, TextNumberedListIcon } from "../components/icons";
+import {
+  TextBulletListIcon,
+  TextChecklistIcon,
+  TextNumberedListIcon,
+} from "../components/icons";
 
 import {
   changeProperty,
@@ -31,6 +36,62 @@ import { getTextStyleTargets, hasStylableTextTarget } from "./textStyleState";
 
 import type { AppClassProperties, AppState } from "../types";
 import type { Action, ActionResult } from "./types";
+
+/**
+ * `element` with `edits` applied to its text (and its styles re-keyed),
+ * re-wrapped and re-measured as a font size change is: a label or a
+ * fixed-width text re-wraps (a container grows, a sticky note refits), a
+ * free text stays anchored by its alignment.
+ */
+const applyListEditsToElement = (
+  element: ExcalidrawTextElement,
+  edits: readonly ListEdit[],
+  app: AppClassProperties,
+): ExcalidrawTextElement => {
+  const { text, textStyles } = applyListEdits(
+    element.originalText,
+    element.textStyles,
+    edits,
+  );
+  const nextElement: ExcalidrawTextElement = newElementWith(element, {
+    originalText: text,
+    // (a free text that grows with its content isn't wrapped; any other
+    // is re-wrapped from `originalText` below)
+    text,
+    // (unstyled text never gets the key, I6)
+    ...(hasTextStyles(element.textStyles) ? textStylesUpdate(textStyles) : {}),
+  });
+  redrawTextBoundingBox(
+    nextElement,
+    app.scene.getContainerElement(element),
+    app.scene,
+    app.renderEnvironment,
+  );
+  return offsetElementAfterFontResize(element, nextElement, app.scene);
+};
+
+/** the elements, the changed texts among them, as one history entry */
+const getListActionResult = (
+  nextElements: readonly ExcalidrawElement[],
+  changed: readonly NonDeleted<ExcalidrawTextElement>[],
+  appState: AppState,
+  app: AppClassProperties,
+): ActionResult => {
+  if (!changed.length) {
+    return false;
+  }
+  // arrows bound to the texts follow their new size
+  for (const element of changed) {
+    updateBoundElements(element, app.scene, {
+      renderEnvironment: app.renderEnvironment,
+    });
+  }
+  return {
+    elements: nextElements,
+    appState: { ...appState },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  };
+};
 
 /**
  * Toggles a list (§13). While editing, it goes through the editor's session,
@@ -79,69 +140,31 @@ const applyListToggleAction = (
       if (!result) {
         return element;
       }
-      const { text, textStyles } = applyListEdits(
-        element.originalText,
-        element.textStyles,
-        result.edits,
-      );
-      let nextElement: ExcalidrawTextElement = newElementWith(element, {
-        originalText: text,
-        // (a free text that grows with its content isn't wrapped; any other
-        // is re-wrapped from `originalText` below)
-        text,
-        // (unstyled text never gets the key, I6)
-        ...(hasTextStyles(element.textStyles)
-          ? textStylesUpdate(textStyles)
-          : {}),
-      });
-      redrawTextBoundingBox(
-        nextElement,
-        app.scene.getContainerElement(element),
-        app.scene,
-        app.renderEnvironment,
-      );
-      nextElement = offsetElementAfterFontResize(
-        element,
-        nextElement,
-        app.scene,
-      );
+      const nextElement = applyListEditsToElement(element, result.edits, app);
       changed.push(nextElement as NonDeleted<ExcalidrawTextElement>);
       return nextElement;
     },
     true,
   );
 
-  if (!changed.length) {
-    return false;
-  }
-
-  // arrows bound to the texts follow their new size
-  for (const element of changed) {
-    updateBoundElements(element, app.scene, {
-      renderEnvironment: app.renderEnvironment,
-    });
-  }
-
-  return {
-    elements: nextElements,
-    appState: { ...appState },
-    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-  };
+  return getListActionResult(nextElements, changed, appState, app);
 };
 
 /** Cmd/Ctrl+Shift+`code`, for a text to toggle the list of */
 const listKeyTest =
-  (code: typeof CODES.EIGHT | typeof CODES.SEVEN): Action["keyTest"] =>
+  (
+    code: typeof CODES.EIGHT | typeof CODES.SEVEN | typeof CODES.NINE,
+  ): Action["keyTest"] =>
   (event, appState, elements) =>
     event[KEYS.CTRL_OR_CMD] &&
     event.shiftKey &&
     !event.altKey &&
-    // (by code: Shift gives `*` and `&`, or other keys elsewhere)
+    // (by code: Shift gives `*`, `&` and `(`, or other keys elsewhere)
     event.code === code &&
     hasStylableTextTarget(appState, elements);
 
 const createToggleListAction = (
-  name: "toggleBulletList" | "toggleNumberedList",
+  name: "toggleBulletList" | "toggleNumberedList" | "toggleChecklist",
   type: ListType,
   label: string,
   extra: Pick<Action, "icon" | "keyTest">,
@@ -171,7 +194,58 @@ export const actionToggleNumberedList = createToggleListAction(
   { icon: TextNumberedListIcon, keyTest: listKeyTest(CODES.SEVEN) },
 );
 
+export const actionToggleChecklist = createToggleListAction(
+  "toggleChecklist",
+  "checklist",
+  "labels.textChecklist",
+  { icon: TextChecklistIcon, keyTest: listKeyTest(CODES.NINE) },
+);
+
 export const TEXT_LIST_ACTIONS: Record<ListType, Action> = {
   bullet: actionToggleBulletList,
   numbered: actionToggleNumberedList,
+  checklist: actionToggleChecklist,
 };
+
+/**
+ * Ticks or unticks one checklist item (D23) of a text that isn't being
+ * edited: the item on the hard line of `offset` in `elementId`'s
+ * `originalText`. One history entry; the selection is left alone. A click
+ * on a box with the selection tool does it (`AppText`); while editing, the
+ * editor's session does it instead.
+ */
+export const actionTickChecklistItem = register<{
+  elementId: string;
+  offset: number;
+}>({
+  name: "tickChecklistItem",
+  label: "labels.textChecklistTick",
+  trackEvent: false,
+  perform: (elements, appState, value, app) => {
+    if (!value || appState.editingTextElement?.id === value.elementId) {
+      return false;
+    }
+    const changed: NonDeleted<ExcalidrawTextElement>[] = [];
+    const nextElements = elements.map((element) => {
+      if (
+        element.id !== value.elementId ||
+        !isTextElement(element) ||
+        element.isDeleted
+      ) {
+        return element;
+      }
+      const result = getChecklistTickEdits(
+        element.originalText,
+        element.textStyles,
+        { start: value.offset, end: value.offset },
+      );
+      if (!result) {
+        return element;
+      }
+      const nextElement = applyListEditsToElement(element, result.edits, app);
+      changed.push(nextElement as NonDeleted<ExcalidrawTextElement>);
+      return nextElement;
+    });
+    return getListActionResult(nextElements, changed, appState, app);
+  },
+});

@@ -25,13 +25,16 @@ import {
 
 import {
   DEFAULT_BOUND_TEXT_LABEL_POSITION,
+  CHECKLIST_MARKERS,
   canResizeFromSides,
+  computeTextElementLayout,
   deepCopyElement,
   fixBindingsAfterDeletion,
   getActiveTextElement,
   getApproxMinLineHeight,
   getApproxMinLineWidth,
   getBoundTextElement,
+  getChecklistBoxAtPoint,
   getContainerCenter,
   getContainerElement,
   getCursorForResizingElement,
@@ -71,6 +74,7 @@ import type {
   TextStyles,
 } from "@excalidraw/element/types";
 
+import { actionTickChecklistItem } from "../actions/actionTextLists";
 import { actionTextAutoResize } from "../actions/actionTextAutoResize";
 import { withBatchedUpdates } from "../reactUtils";
 import { SnapCache, snapResizingElements } from "../snapping";
@@ -85,6 +89,11 @@ import type { RichTextSession } from "../wysiwyg/richTextSession";
 
 import type App from "./App";
 import type { AppState, Offsets, ViewportUIName } from "../types";
+
+/** a cheap check before a text's lines are looked at for checklist boxes */
+const mayHaveChecklistBoxes = (text: ExcalidrawTextElement) =>
+  text.originalText.includes(CHECKLIST_MARKERS.unchecked) ||
+  text.originalText.includes(CHECKLIST_MARKERS.checked);
 
 /** the scene point in the (rotated) text's own axes */
 const unrotatePoint = (
@@ -575,6 +584,127 @@ export class AppText {
 
     return selectedElement;
   }
+
+  /** whether any text of the scene has a box, by scene version */
+  private checklistBoxesCache: { nonce: number | undefined; has: boolean } = {
+    nonce: undefined,
+    has: false,
+  };
+
+  /**
+   * Whether any text of the scene may have a checklist box: a pointer move
+   * over a scene without one (the usual case) then skips the hit-test.
+   */
+  private sceneHasChecklistBoxes() {
+    const nonce = this.app.scene.getSceneNonce();
+    if (nonce === undefined || nonce !== this.checklistBoxesCache.nonce) {
+      this.checklistBoxesCache = {
+        nonce,
+        has: this.app.scene
+          .getNonDeletedElements()
+          .some(
+            (element) =>
+              isTextElement(element) && mayHaveChecklistBoxes(element),
+          ),
+      };
+    }
+    return this.checklistBoxesCache.has;
+  }
+
+  /**
+   * The checklist box (D23) a click with the selection tool at `point`
+   * would tick: in the topmost element there, a text or a container's label
+   * (a sticky note's too), where its layout draws the box character, the
+   * point un-rotated into the text's own box. Not with a modifier key (they
+   * select), while editing, in view mode, nor for text with RTL characters
+   * (no layout says where its glyphs are).
+   */
+  public getChecklistBoxAtPosition = (
+    point: Readonly<{ x: number; y: number }>,
+    modifiers: Readonly<{
+      shiftKey: boolean;
+      altKey: boolean;
+      ctrlKey: boolean;
+      metaKey: boolean;
+    }>,
+  ): { element: NonDeleted<ExcalidrawTextElement>; offset: number } | null => {
+    const { state } = this.app;
+    if (
+      modifiers.shiftKey ||
+      modifiers.altKey ||
+      modifiers.ctrlKey ||
+      modifiers.metaKey ||
+      state.activeTool.type !== "selection" ||
+      state.viewModeEnabled ||
+      state.editingTextElement ||
+      state.newElement ||
+      state.multiElement ||
+      state.croppingElementId ||
+      state.selectedLinearElement?.isEditing ||
+      state.openDialog?.name === "elementLinkSelector"
+    ) {
+      return null;
+    }
+    if (!this.sceneHasChecklistBoxes()) {
+      return null;
+    }
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const hit = this.app.getElementAtPosition(point.x, point.y, {
+      includeBoundTextElement: true,
+    });
+    const text =
+      hit && (isTextElement(hit) ? hit : getBoundTextElement(hit, elementsMap));
+    if (
+      !text ||
+      text.isDeleted ||
+      !mayHaveChecklistBoxes(text) ||
+      getContainerElement(text, elementsMap)?.locked
+    ) {
+      return null;
+    }
+    const layout = computeTextElementLayout(text, this.app.renderEnvironment);
+    if (!layout) {
+      return null;
+    }
+    const [x, y] = unrotatePoint(point, text);
+    const box = getChecklistBoxAtPoint(
+      layout,
+      text.originalText,
+      text.textAlign,
+      text.width,
+      x - text.x,
+      y - text.y,
+      this.app.renderEnvironment,
+    );
+    return box
+      ? {
+          element: text as NonDeleted<ExcalidrawTextElement>,
+          offset: box.offset,
+        }
+      : null;
+  };
+
+  /**
+   * Ticks the checklist box a click at `point` is on (see
+   * `getChecklistBoxAtPosition`), as one history entry, and nothing else:
+   * the selection stays, and the text isn't edited.
+   *
+   * @returns whether there was one
+   */
+  public tickChecklistBoxAt = (
+    point: Readonly<{ x: number; y: number }>,
+    modifiers: Parameters<AppText["getChecklistBoxAtPosition"]>[1],
+  ) => {
+    const box = this.getChecklistBoxAtPosition(point, modifiers);
+    if (!box) {
+      return false;
+    }
+    this.app.actionManager.executeAction(actionTickChecklistItem, "ui", {
+      elementId: box.element.id,
+      offset: box.offset,
+    });
+    return true;
+  };
 
   getTextElementAtPosition(
     x: number,

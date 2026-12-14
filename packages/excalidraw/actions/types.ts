@@ -131,6 +131,8 @@ export type ActionName =
   | "changeTextHighlight"
   | "toggleBulletList"
   | "toggleNumberedList"
+  | "toggleChecklist"
+  | "tickChecklistItem"
   | "unbindText"
   | "hyperlink"
   | "bindText"

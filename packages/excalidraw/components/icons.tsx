@@ -1853,6 +1853,19 @@ export const TextNumberedListIcon = createIcon(
   modifiedTablerIconProps,
 );
 
+// tabler-icons: list-check
+export const TextChecklistIcon = createIcon(
+  <g strokeWidth="1.5" transform="scale(0.8333)">
+    <path d="M3.5 5.5l1.5 1.5l2.5 -2.5" />
+    <path d="M3.5 11.5l1.5 1.5l2.5 -2.5" />
+    <path d="M3.5 17.5l1.5 1.5l2.5 -2.5" />
+    <path d="M11 6l9 0" />
+    <path d="M11 12l9 0" />
+    <path d="M11 18l9 0" />
+  </g>,
+  modifiedTablerIconProps,
+);
+
 // tabler-icons: highlight
 export const TextHighlightIcon = createIcon(
   <g strokeWidth="1.5" transform="scale(0.8333)">

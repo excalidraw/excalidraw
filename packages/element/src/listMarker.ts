@@ -206,33 +206,51 @@ const renumberListMarker = (
 /** the bullets the editor's lists recognize; it inserts the first */
 export const LIST_BULLETS = ["•", "-"] as const;
 
+/**
+ * A checklist item's box (D23): plain text, one UTF-16 unit each, so old
+ * clients and search see it as it looks.
+ */
+export const CHECKLIST_MARKERS = {
+  unchecked: "☐",
+  checked: "☑",
+} as const;
+
 /** a bullet, then at least one space */
 const BULLET_LINE_REGEX = /^([ \t]*)([•-])([ \t]+)/;
 
+/** a checklist box, then at least one space */
+const CHECKLIST_LINE_REGEX = /^([ \t]*)([☐☑])([ \t]+)/;
+
 /**
  * The list item marker one hard line (no `"\n"`) starts with, as the
- * editor's lists know them: a bullet (`• `, `- `) or a number with `.` or
- * `)` (`1. `, `2) `), after any indentation and followed by at least one
- * space. Offsets are within the line.
+ * editor's lists know them: a bullet (`• `, `- `), a checklist box (`☐ `,
+ * `☑ `) or a number with `.` or `)` (`1. `, `2) `), after any indentation
+ * and followed by at least one space. Offsets are within the line.
  */
 export type LineListMarker = {
-  type: "bullet" | "numbered";
+  type: "bullet" | "numbered" | "checklist";
   /** where the marker starts (the indentation's length) */
   start: number;
   /** where the marker ends (before the space after it) */
   end: number;
   /** where the item's text starts (after the marker and its spaces) */
   contentStart: number;
-  /** `"•"`, `"-"`, or the numbered style (`"decimal."`, `"decimal)"`) */
+  /**
+   * `"•"`, `"-"`, `"checklist"`, or the numbered style (`"decimal."`,
+   * `"decimal)"`)
+   */
   style: string;
-  /** 1-based; 0 for a bullet */
+  /** 1-based; 0 for a bullet or a checklist item */
   ordinal: number;
+  /** a checklist item's box is ticked; null for any other marker */
+  checked: boolean | null;
   /** a numbered marker, as `renumberListLineMarker` takes it */
   numbered: ListMarker | null;
 };
 
 /**
- * @returns the list marker `line` starts with, numbered or bulleted. Any
+ * @returns the list marker `line` starts with: numbered, bulleted or a
+ *          checklist box. Any
  *          number of up to 9 digits counts: whether it's small enough to
  *          start a list is `isListOrdinalInRange`'s call.
  */
@@ -247,6 +265,21 @@ export const getLineListMarker = (line: string): LineListMarker | null => {
       contentStart: whole.length,
       style: char,
       ordinal: 0,
+      checked: null,
+      numbered: null,
+    };
+  }
+  const box = line.match(CHECKLIST_LINE_REGEX);
+  if (box) {
+    const [whole, indent, char] = box;
+    return {
+      type: "checklist",
+      start: indent.length,
+      end: indent.length + char.length,
+      contentStart: whole.length,
+      style: "checklist",
+      ordinal: 0,
+      checked: char === CHECKLIST_MARKERS.checked,
       numbered: null,
     };
   }
@@ -267,6 +300,7 @@ export const getLineListMarker = (line: string): LineListMarker | null => {
     contentStart: marker.contentIndex,
     style: marker.style,
     ordinal: marker.ordinal,
+    checked: null,
     numbered: marker,
   };
 };
@@ -276,7 +310,7 @@ export const getLineListMarker = (line: string): LineListMarker | null => {
  * (as duplicating counts them: `2024. was a year` isn't one).
  */
 export const isListOrdinalInRange = (marker: LineListMarker) =>
-  marker.type === "bullet" || marker.ordinal <= MAX_ORDINAL.decimal;
+  marker.type !== "numbered" || marker.ordinal <= MAX_ORDINAL.decimal;
 
 /**
  * `line` with its numbered marker renumbered to `ordinal` (keeping its zero

@@ -103,6 +103,7 @@ export const getTextStyleStateOfElements = (
   // (lists are plain text: RTL text has them too)
   let bulletList: StyleToggleState | null = null;
   let numberedList: StyleToggleState | null = null;
+  let checklist: StyleToggleState | null = null;
   for (const { originalText } of targets) {
     bulletList = combineToggles(
       bulletList,
@@ -112,8 +113,16 @@ export const getTextStyleStateOfElements = (
       numberedList,
       getListToggleState(originalText, "numbered", null),
     );
+    checklist = combineToggles(
+      checklist,
+      getListToggleState(originalText, "checklist", null),
+    );
   }
-  const lists = { bulletList: bulletList!, numberedList: numberedList! };
+  const lists = {
+    bulletList: bulletList!,
+    numberedList: numberedList!,
+    checklist: checklist!,
+  };
 
   const stylable = targets.filter(
     (element) => !hasRTLChars(element.originalText),

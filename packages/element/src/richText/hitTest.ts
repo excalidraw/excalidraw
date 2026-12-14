@@ -2,6 +2,7 @@ import { getLineWidth } from "../textMeasurements";
 
 import { getGraphemeBoundaries } from "./graphemes";
 import { getLineX } from "./layout";
+import { getChecklistBoxes } from "./lists";
 
 import type { RenderEnvironment } from "../renderEnvironment";
 import type { TextAlign } from "../types";
@@ -273,4 +274,41 @@ export const getSelectionRects = (
     });
   }
   return rects;
+};
+
+/**
+ * The checklist box (D23) drawn under the point `(x, y)`, if any: the box
+ * character's own glyph box (its advance, the line's height), not the
+ * spaces after it nor the item's text. `text` is the source the layout was
+ * laid out from (an element's `originalText`).
+ */
+export const getChecklistBoxAtPoint = (
+  layout: RichTextLayout,
+  text: string,
+  textAlign: TextAlign,
+  boxWidth: number,
+  x: number,
+  y: number,
+  env?: RenderEnvironment,
+): { offset: number; checked: boolean } | null => {
+  for (const box of getChecklistBoxes(text)) {
+    const hit = getSelectionRects(
+      layout,
+      textAlign,
+      boxWidth,
+      box.offset,
+      box.offset + 1,
+      env,
+    ).some(
+      (rect) =>
+        x >= rect.x &&
+        x <= rect.x + rect.width &&
+        y >= rect.y &&
+        y <= rect.y + rect.height,
+    );
+    if (hit) {
+      return box;
+    }
+  }
+  return null;
 };

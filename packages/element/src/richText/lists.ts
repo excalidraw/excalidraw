@@ -1,4 +1,5 @@
 import {
+  CHECKLIST_MARKERS,
   LIST_BULLETS,
   getLineListMarker,
   isListOrdinalInRange,
@@ -19,11 +20,20 @@ import type { StyleToggleState, TextEdit } from "./types";
 
 /**
  * Lists in a text (Tier 5, D14): markers stay plain text at the start of
- * hard lines (`• `, `- `, `1. `, `1) `). Pure: what Enter in a list item and
- * the list toggles do, as edits over the text and its styles.
+ * hard lines (`• `, `- `, `1. `, `1) `, and a checklist's `☐ ` / `☑ `,
+ * D23). Pure: what Enter in a list item, the list toggles and ticking a
+ * checklist item do, as edits over the text and its styles.
  */
 
-export type ListType = "bullet" | "numbered";
+export type ListType = "bullet" | "numbered" | "checklist";
+
+/** what a toggle of `type` puts before a line, the `ordinal`th of its level */
+const getNewListMarker = (type: ListType, ordinal: number) =>
+  type === "bullet"
+    ? `${LIST_BULLETS[0]} `
+    : type === "checklist"
+    ? `${CHECKLIST_MARKERS.unchecked} `
+    : `${ordinal}. `;
 
 /**
  * One edit of a list command: what it inserts gets `style`, or (without
@@ -251,9 +261,14 @@ export const getListEnterEdits = (
   }
 
   const prefix = line.text.slice(0, marker.contentStart);
+  // (the next number; a new checklist item is unticked)
   const nextPrefix =
     marker.type === "numbered"
       ? renumberListLineMarker(prefix, marker, marker.ordinal + 1)
+      : marker.type === "checklist"
+      ? prefix.slice(0, marker.start) +
+        CHECKLIST_MARKERS.unchecked +
+        prefix.slice(marker.end)
       : prefix;
   const caret = start + 1 + nextPrefix.length;
   // the line break, as any other; then the new line's indentation, marker
@@ -354,12 +369,13 @@ export const getListToggleState = (
 };
 
 /**
- * Toggles a bulleted or numbered list (§13) over the hard lines `range`
- * touches (blank ones left out, unless there's nothing else), or over the
- * whole text when `range` is null. When they're all items of `type`, their
- * markers are removed (with the spaces after them); otherwise each gets a
- * marker of `type`, after its indentation: `• `, or numbers counting 1..n
- * per indentation level. Markers of the other type are converted. A new
+ * Toggles a bulleted, numbered or checklist (§13) over the hard lines
+ * `range` touches (blank ones left out, unless there's nothing else), or
+ * over the whole text when `range` is null. When they're all items of
+ * `type`, their markers are removed (with the spaces after them); otherwise
+ * each gets a marker of `type`, after its indentation: `• `, `☐ `, or
+ * numbers counting 1..n per indentation level. Markers of the other types
+ * are converted; a checklist's boxes keep their ticks. A new
  * marker takes the style of its line's first character (but its link,
  * decorations and highlight); a converted one the style of the one it
  * replaces.
@@ -414,7 +430,8 @@ export const getListToggleEdits = (
     const ordinal = (counters.get(indent) ?? 0) + 1;
     counters.set(indent, ordinal);
 
-    if (marker?.type === "bullet" && type === "bullet") {
+    if (marker?.type === type && type !== "numbered") {
+      // (a bullet, `- ` too, or a box, ticked or not)
       return;
     }
     if (marker?.type === "numbered" && type === "numbered") {
@@ -423,9 +440,9 @@ export const getListToggleEdits = (
       }
       return;
     }
-    const insert = type === "bullet" ? `${LIST_BULLETS[0]} ` : `${ordinal}. `;
+    const insert = getNewListMarker(type, ordinal);
     if (marker) {
-      // the other type's marker, converted
+      // another type's marker, converted
       edits.push({
         start: line.start + marker.start,
         end: line.start + marker.contentStart,
@@ -459,4 +476,73 @@ export const getListToggleEdits = (
     end = mapOffsetThroughEdit(end, edit, "after");
   }
   return { edits, selection: { start, end }, typingStyle: null };
+};
+
+/**
+ * Ticks or unticks the checklist items among the hard lines `range` touches
+ * (D23): when they're all ticked, they're all unticked, otherwise they're
+ * all ticked. Each box is replaced by the other one, which keeps its style;
+ * nothing else changes, so neither do the offsets (the selection is
+ * `range`).
+ *
+ * @returns null without a checklist item there
+ */
+export const getChecklistTickEdits = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  range: { start: number; end: number },
+): ListEditResult | null => {
+  const lines = getHardLines(text);
+  const items: { line: HardLine; marker: LineListMarker }[] = [];
+  for (const index of getToggledLines(lines, range)) {
+    const marker = getLineListMarker(lines[index].text);
+    if (marker?.type === "checklist") {
+      items.push({ line: lines[index], marker });
+    }
+  }
+  if (!items.length) {
+    return null;
+  }
+  const checked = !items.every(({ marker }) => marker.checked);
+  const box = checked ? CHECKLIST_MARKERS.checked : CHECKLIST_MARKERS.unchecked;
+  const edits: ListEdit[] = [];
+  for (const { line, marker } of items) {
+    if (marker.checked !== checked) {
+      const start = line.start + marker.start;
+      edits.push({
+        start,
+        end: line.start + marker.end,
+        insert: box,
+        style: getStyleAt(textStyles, start),
+      });
+    }
+  }
+  return {
+    edits: edits.reverse(),
+    selection: {
+      start: Math.min(range.start, range.end),
+      end: Math.max(range.start, range.end),
+    },
+    typingStyle: null,
+  };
+};
+
+/**
+ * The checklist boxes of a text: where each is (one character, at
+ * `offset`), and whether it's ticked.
+ */
+export const getChecklistBoxes = (
+  text: string,
+): { offset: number; checked: boolean }[] => {
+  const boxes: { offset: number; checked: boolean }[] = [];
+  for (const line of getHardLines(text)) {
+    const marker = getLineListMarker(line.text);
+    if (marker?.type === "checklist") {
+      boxes.push({
+        offset: line.start + marker.start,
+        checked: !!marker.checked,
+      });
+    }
+  }
+  return boxes;
 };

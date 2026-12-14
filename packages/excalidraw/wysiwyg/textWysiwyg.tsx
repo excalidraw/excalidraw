@@ -48,6 +48,7 @@ import { getLineWidth } from "@excalidraw/element";
 import {
   computeTextElementLayout,
   getCaretRect,
+  getChecklistBoxAtPoint,
   getInsertStyle,
   getOffsetAtPoint,
   getTextElementLayout,
@@ -800,6 +801,47 @@ export const textWysiwyg = ({
     return textLayout?.lines.length ? textLayout : null;
   };
 
+  /** a scene point in the (rotated) edited text's own box, from its top left */
+  const getLocalPoint = (
+    layout: NonNullable<typeof currentTextLayout>,
+    sceneX: number,
+    sceneY: number,
+  ) => {
+    const center = pointFrom(
+      layout.x + layout.width / 2,
+      layout.y + layout.height / 2,
+    );
+    const [unrotatedX, unrotatedY] = pointRotateRads(
+      pointFrom(sceneX, sceneY),
+      center,
+      -layout.angle as Radians,
+    );
+    return { localX: unrotatedX - layout.x, localY: unrotatedY - layout.y };
+  };
+
+  /**
+   * The checklist box (D23) under a pointer in the rich surface, which
+   * draws the scene element's layout (§12.2): the pure hit-test over it.
+   */
+  const getChecklistBoxAtEvent = (event: MouseEvent) => {
+    const layout = currentTextLayout;
+    const drawnLayout = surface.kind === "rich" && getDrawnStyledLayout();
+    if (!layout || !drawnLayout) {
+      return null;
+    }
+    const { x, y } = viewportCoordsToSceneCoords(event, app.state);
+    const { localX, localY } = getLocalPoint(layout, x, y);
+    return getChecklistBoxAtPoint(
+      drawnLayout,
+      surface.getValue(),
+      layout.textAlign,
+      layout.width,
+      localX,
+      localY,
+      app.renderEnvironment,
+    );
+  };
+
   const getCaretIndexFromInitialSceneCoords = (): {
     offset: number;
     affinity: CaretAffinity;
@@ -809,17 +851,11 @@ export const textWysiwyg = ({
     }
 
     const layout = currentTextLayout;
-    const center = pointFrom(
-      layout.x + layout.width / 2,
-      layout.y + layout.height / 2,
+    const { localX, localY } = getLocalPoint(
+      layout,
+      initialCaretSceneCoords.x,
+      initialCaretSceneCoords.y,
     );
-    const [unrotatedX, unrotatedY] = pointRotateRads(
-      pointFrom(initialCaretSceneCoords.x, initialCaretSceneCoords.y),
-      center,
-      -layout.angle as Radians,
-    );
-    const localX = unrotatedX - layout.x;
-    const localY = unrotatedY - layout.y;
     const styledLayout = getDrawnStyledLayout();
     if (styledLayout) {
       const { offset, affinity } = getOffsetAtPoint(
@@ -1415,6 +1451,14 @@ export const textWysiwyg = ({
       event.preventDefault();
       if (event.isComposing || event.keyCode === 229) {
         return;
+      }
+      // Cmd/Ctrl+Shift+Enter ticks the checklist items at the caret (D23);
+      // anywhere else it submits, as Cmd/Ctrl+Enter does
+      if (event.shiftKey && !event.altKey) {
+        syncSessionFromEditor();
+        if (session.tickChecklist()) {
+          return;
+        }
       }
       submittedViaKeyboard = true;
       handleSubmit();
@@ -2039,6 +2083,36 @@ export const textWysiwyg = ({
   }
 
   editable.onpointerdown = (event) => event.stopPropagation();
+  if (surface instanceof RichSurface) {
+    const richSurface = surface;
+    // A click on a checklist box ticks it (D23), the caret and the focus
+    // staying where they are. Every press on it does: a double-click ticks
+    // it twice, and never selects the box as a word.
+    editable.addEventListener("mousedown", (event) => {
+      if (
+        event.button !== POINTER_BUTTON.MAIN ||
+        event.shiftKey ||
+        event.altKey ||
+        event[KEYS.CTRL_OR_CMD]
+      ) {
+        return;
+      }
+      try {
+        const box = getChecklistBoxAtEvent(event);
+        if (box) {
+          event.preventDefault();
+          session.tickChecklist(box.offset);
+        }
+      } catch (error) {
+        // (as the surface's own handlers: the session goes on)
+        richSurface.handleFailure(error);
+      }
+    });
+    // (a pointer over a box shows it can be clicked)
+    editable.addEventListener("pointermove", (event) => {
+      editable.style.cursor = getChecklistBoxAtEvent(event) ? "pointer" : "";
+    });
+  }
   // (the cursor the canvas will have once the pointer leaves the editor)
   editable.addEventListener("pointermove", (event) =>
     app.text.primeCursorAroundEditedText(

@@ -545,6 +545,14 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               label={t("labels.textNumberedList")}
               shortcuts={[getShortcutKey("CtrlOrCmd+Shift+7")]}
             />
+            <Shortcut
+              label={t("labels.textChecklist")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+9")]}
+            />
+            <Shortcut
+              label={t("labels.textChecklistTickInEditor")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+Enter")]}
+            />
           </ShortcutIsland>
         </Section>
       </Dialog>

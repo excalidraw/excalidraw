@@ -6,6 +6,7 @@ import {
   applyTextStylePatch,
   diffText,
   getInsertStyle,
+  getChecklistTickEdits,
   getListEnterEdits,
   getListToggleEdits,
   getListToggleState,
@@ -53,6 +54,8 @@ export type TextEditorStyleState = {
   bulletList: StyleToggleState;
   /** whether the lines the selection touches are numbered list items */
   numberedList: StyleToggleState;
+  /** whether the lines the selection touches are checklist items */
+  checklist: StyleToggleState;
   /** styles can't be shown on text with RTL characters (I2) */
   rtl: boolean;
   /**
@@ -127,6 +130,7 @@ const styleStatesEqual = (
   TOGGLE_KEYS.every((key) => a[key] === b[key]) &&
   a.bulletList === b.bulletList &&
   a.numberedList === b.numberedList &&
+  a.checklist === b.checklist &&
   valueStatesEqual(a.color, b.color) &&
   valueStatesEqual(a.highlight, b.highlight) &&
   valueStatesEqual(a.fontScale, b.fontScale);
@@ -368,16 +372,43 @@ export class RichTextSession {
   }
 
   /**
+   * Ticks or unticks a checklist (D23): the items on the lines the
+   * selection touches, or the one on the line of `offset` (a click on its
+   * box). Only boxes change, so the selection and the caret's typing style
+   * stay as they are. Commits, writes the text back into the editor, and is
+   * one undo step.
+   *
+   * @returns false when there's no checklist item there
+   */
+  tickChecklist(offset?: number) {
+    this.opts.pull?.();
+    const result = getChecklistTickEdits(
+      this.text,
+      this.textStyles,
+      offset === undefined ? this.selection : { start: offset, end: offset },
+    );
+    if (!result || !result.edits.length) {
+      return !!result;
+    }
+    this.applyListEdits(result, "other", undefined, undefined, {
+      keepSelection: true,
+    });
+    return true;
+  }
+
+  /**
    * A list command's edits: applied in order (what they insert takes their
    * style, else what it inherits, never the typing style), then the
-   * selection and typing style they leave. One change: committed, written
-   * back into the editor, and one undo step.
+   * selection and typing style they leave (or, with `keepSelection`, the
+   * ones before them, for edits that change no offsets). One change:
+   * committed, written back into the editor, and one undo step.
    */
   private applyListEdits(
     { edits, selection, typingStyle }: ListEditResult,
     kind: EditorChangeKind,
     selectionBefore?: EditorSelection,
     inserted?: string,
+    { keepSelection = false }: { keepSelection?: boolean } = {},
   ) {
     const before = this.snapshot(selectionBefore);
     for (const edit of edits) {
@@ -393,13 +424,15 @@ export class RichTextSession {
       }
       this.text = next;
     }
-    this.selection = clampSelection(
-      { ...selection, direction: "none" },
-      this.text.length,
-    );
-    // (an empty one too: the new item's text is plain after a bold marker)
-    this.typingStyle = this.styled ? typingStyle : null;
-    this.lastEditCaret = this.selection.end;
+    if (!keepSelection) {
+      this.selection = clampSelection(
+        { ...selection, direction: "none" },
+        this.text.length,
+      );
+      // (an empty one too: the new item's text is plain after a bold marker)
+      this.typingStyle = this.styled ? typingStyle : null;
+      this.lastEditCaret = this.selection.end;
+    }
     this.opts.writeBack?.(this.text, this.selection);
     this.commit();
     this.recordChange(kind, before, inserted);
@@ -630,6 +663,7 @@ export class RichTextSession {
       fontScale: value("fontScale"),
       bulletList: getListToggleState(this.text, "bullet", { start, end }),
       numberedList: getListToggleState(this.text, "numbered", { start, end }),
+      checklist: getListToggleState(this.text, "checklist", { start, end }),
       rtl: hasRTLChars(this.text),
       partialSelection: this.isPartialSelection(),
     };

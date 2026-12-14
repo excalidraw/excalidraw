@@ -6329,6 +6329,11 @@ class App extends React.Component<AppProps, AppState> {
       this.state,
     );
 
+    // each click of it ticked a checklist box (D23): not an edit
+    if (this.text.getChecklistBoxAtPosition({ x: sceneX, y: sceneY }, event)) {
+      return;
+    }
+
     if (selectedElements.length === 1 && isLinearElement(selectedElements[0])) {
       const selectedLinearElement: ExcalidrawLinearElement =
         selectedElements[0];
@@ -7345,6 +7350,15 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
+    // a checklist box a click ticks (D23)
+    if (
+      !isOverScrollBar &&
+      this.text.getChecklistBoxAtPosition(scenePointer, event)
+    ) {
+      this.cursor.set(CURSOR_TYPE.POINTER);
+      return;
+    }
+
     const hitElementMightBeLocked = this.getElementAtPosition(
       scenePointerX,
       scenePointerY,
@@ -7784,6 +7798,24 @@ class App extends React.Component<AppProps, AppState> {
     // else it will send pointer state & laser pointer events in collab when
     // panning
     if (this.pan.start(event)) {
+      return;
+    }
+
+    // a click on a checklist box ticks it (D23), and does nothing else: no
+    // selection, no drag, no editing
+    if (
+      this.isInteractionEnabled() &&
+      (event.button === POINTER_BUTTON.MAIN ||
+        event.button === POINTER_BUTTON.TOUCH) &&
+      gesture.pointers.size === 1 &&
+      !this.selectionTool.getTransformHandleAt(
+        selectedElements,
+        scenePointerX,
+        scenePointerY,
+        event.pointerType,
+      ) &&
+      this.text.tickChecklistBoxAt(scenePointer, event)
+    ) {
       return;
     }
 

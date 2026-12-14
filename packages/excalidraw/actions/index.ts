@@ -109,4 +109,6 @@ export {
 export {
   actionToggleBulletList,
   actionToggleNumberedList,
+  actionToggleChecklist,
+  actionTickChecklistItem,
 } from "./actionTextLists";

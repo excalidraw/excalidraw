@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import {
   TextBoldIcon,
   TextBulletListIcon,
+  TextChecklistIcon,
   TextItalicIcon,
   TextNumberedListIcon,
   TextStrikethroughIcon,
@@ -41,6 +42,12 @@ const LIST_OPTIONS = [
     label: "labels.textNumberedList",
     icon: TextNumberedListIcon,
   },
+  {
+    type: "checklist",
+    key: "checklist",
+    label: "labels.textChecklist",
+    icon: TextChecklistIcon,
+  },
 ] as const;
 
 const toAriaPressed = (value: "on" | "off" | "mixed") =>
@@ -50,9 +57,9 @@ const toAriaPressed = (value: "on" | "off" | "mixed") =>
  * The bold, italic, underline and strikethrough toggles (§10). Each is
  * tri-state: `aria-pressed` is "true", "false" or "mixed" (`.is-mixed`),
  * which `RadioSelection` can't show. Text with RTL characters can't show
- * styles, so they're disabled there. Then the bulleted and numbered list
- * toggles (§13), "on" when every line they'd act on is such an item. Lists
- * are plain text, so they work on any text.
+ * styles, so they're disabled there. Then the bulleted, numbered and
+ * checklist toggles (§13), "on" when every line they'd act on is such an
+ * item. Lists are plain text, so they work on any text.
  */
 export const TextStyleToggles = ({
   state,
