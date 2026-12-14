@@ -634,6 +634,14 @@ class App extends React.Component<AppProps, AppState> {
   /** current frame pointer cords */
   lastPointerMoveCoords: { x: number; y: number } | null = null;
   private lastCompletedCanvasClicks: { x: number; y: number }[] = [];
+  // where the pointer went down while the line editor was active. The first
+  // click of a double-click exits the editor, so by the time the dblclick
+  // handler runs it's already too late to tell that from state alone
+  private lineEditorPointerDown: {
+    x: number;
+    y: number;
+    timeStamp: number;
+  } | null = null;
 
   drawShape = new AppDrawShape(this);
   laserTrails = new LaserTrails(this);
@@ -4564,6 +4572,7 @@ class App extends React.Component<AppProps, AppState> {
         this.handleCanvasDoubleClick({
           clientX: touch.clientX,
           clientY: touch.clientY,
+          timeStamp: event.timeStamp,
           type: "touch",
           altKey: false,
           ctrlKey: false,
@@ -6275,6 +6284,7 @@ class App extends React.Component<AppProps, AppState> {
       | "ctrlKey"
       | "metaKey"
       | "shiftKey"
+      | "timeStamp"
     >,
   ) => {
     if (
@@ -6459,9 +6469,26 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
-      // shouldn't edit/create text when inside line editor (often false positive)
+      // shouldn't edit/create text when inside line editor (often false
+      // positive) — including when this double-click is what exited it,
+      // which we can only tell from where its first click landed
+      // 500ms is roughly the browser double-click interval — without the
+      // time check, a spot recorded from an earlier exit could block a
+      // fresh double-click there much later
+      const exitedLineEditorHere =
+        this.lineEditorPointerDown &&
+        event.timeStamp - this.lineEditorPointerDown.timeStamp <= 500 &&
+        pointDistance(
+          pointFrom(this.lineEditorPointerDown.x, this.lineEditorPointerDown.y),
+          pointFrom(event.clientX, event.clientY),
+        ) <= DOUBLE_TAP_POSITION_THRESHOLD;
+      // consumed either way, so it can't block a later unrelated double-click
+      this.lineEditorPointerDown = null;
 
-      if (!this.state.selectedLinearElement?.isEditing) {
+      if (
+        !this.state.selectedLinearElement?.isEditing &&
+        !exitedLineEditorHere
+      ) {
         const container =
           // skip binding to container on dblclick when holding ctrl
           !event[KEYS.CTRL_OR_CMD] &&
@@ -7767,6 +7794,14 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.lastPointerDownEvent = event;
+
+    if (this.state.selectedLinearElement?.isEditing) {
+      this.lineEditorPointerDown = {
+        x: event.clientX,
+        y: event.clientY,
+        timeStamp: event.timeStamp,
+      };
+    }
 
     // we must exit before we set `cursorButton` state and `savePointer`
     // else it will send pointer state & laser pointer events in collab when
