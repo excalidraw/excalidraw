@@ -12,6 +12,7 @@ import {
   applyDarkModeFilter,
   isRTL,
   hasRTLChars,
+  matchKey,
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 import {
@@ -103,6 +104,7 @@ import {
 
 import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
 
+import { EditorUndoStack } from "./editorUndo";
 import { RichTextSession } from "./richTextSession";
 import { createTextEditorSurface } from "./surfaces";
 import { RichSurface } from "./surfaces/richSurface";
@@ -110,6 +112,7 @@ import { getTextEditorSurfaceOf } from "./surfaces/types";
 import { resolveTextEditorMode } from "./textEditorMode";
 
 import type { ParsedDataTranferList } from "../clipboard";
+import type { EditorChangeKind } from "./editorUndo";
 
 import type App from "../components/App";
 
@@ -323,6 +326,36 @@ const getLineCaretXFromNativeLayout = ({
     offsets: [offset],
   });
   return measured ? measured.positions[0] - measured.left : null;
+};
+
+/** what a rich surface edit was, for the editor's undo stack */
+const getEditChangeKind = (
+  inputType: string,
+  composition: boolean,
+): EditorChangeKind => {
+  if (composition) {
+    return "composition";
+  }
+  switch (inputType) {
+    case "insertText":
+    case "insertLineBreak":
+    case "insertParagraph":
+      return "insert";
+    case "deleteByCut":
+      return "cut";
+  }
+  return inputType.startsWith("delete") ? "delete" : "other";
+};
+
+/** Cmd/Ctrl+Z: undo; Cmd/Ctrl+Shift+Z or Ctrl+Y: redo (as the canvas' keys) */
+const getHistoryKey = (event: KeyboardEvent): "undo" | "redo" | null => {
+  if (!event[KEYS.CTRL_OR_CMD] || event.altKey) {
+    return null;
+  }
+  if (matchKey(event, KEYS.Z)) {
+    return event.shiftKey ? "redo" : "undo";
+  }
+  return !event.shiftKey && matchKey(event, KEYS.Y) ? "redo" : null;
 };
 
 type SubmitHandler = () => void;
@@ -680,6 +713,10 @@ export const textWysiwyg = ({
 
   const readSelection = (): EditorSelection => surface.getSelection();
 
+  // the rich surface's own undo stack, of text and styles (§12.5); the
+  // textarea keeps the browser's, of its text
+  const undoStack = surface.kind === "rich" ? new EditorUndoStack() : null;
+
   // the single writer of the text and its styles while editing (§9.1)
   const session = new RichTextSession({
     elementId: element.id,
@@ -696,6 +733,10 @@ export const textWysiwyg = ({
     publish: (state) => editorJotaiStore.set(textEditorStyleStateAtom, state),
     pull: () => syncSessionFromEditor(),
     writeBack: (value, selection) => surface.setValue(value, selection),
+    record: undoStack
+      ? (kind, before, after, inserted) =>
+          undoStack.record(kind, before, after, inserted)
+      : undefined,
   });
 
   /**
@@ -1119,7 +1160,7 @@ export const textWysiwyg = ({
       // here, the session takes it and commits, and the surface is given
       // the result (§12.3)
       surface.setHandlers({
-        onEdit: (edit, { composition }) => {
+        onEdit: (edit, { inputType, composition = false, selection }) => {
           if (isDestroyed) {
             return;
           }
@@ -1127,6 +1168,10 @@ export const textWysiwyg = ({
           session.applyInputEdit(
             edit,
             composition ? compositionStyle : undefined,
+            {
+              kind: getEditChangeKind(inputType, composition),
+              selectionBefore: selection,
+            },
           );
           surface.setValue(session.text, session.selection);
           queueMicrotask(followCaretFromUnderPanels);
@@ -1155,8 +1200,7 @@ export const textWysiwyg = ({
             "keyboard",
           );
         },
-        // (the editor's undo stack is Tier 4 commit 7)
-        onHistory: () => {},
+        onHistory: (redo) => applyEditorHistory(redo),
       });
     }
 
@@ -1181,9 +1225,38 @@ export const textWysiwyg = ({
     };
   }
 
+  /**
+   * Undo / redo in the rich editor: puts back the text, its styles and the
+   * selection from the editor's own stack, and commits them.
+   */
+  const applyEditorHistory = (redo: boolean) => {
+    if (!undoStack || isDestroyed) {
+      return;
+    }
+    // (what the browser did that the stack doesn't have yet, first)
+    if (surface instanceof RichSurface) {
+      surface.flushInput();
+    }
+    const snapshot = redo ? undoStack.redo() : undoStack.undo();
+    if (!snapshot) {
+      return;
+    }
+    followsScene = false;
+    session.restore(snapshot);
+    surface.setValue(session.text, session.selection);
+    queueMicrotask(followCaretFromUnderPanels);
+  };
+
   editable.onkeydown = (event) => {
     const textStyleAction = getTextStyleShortcutAction(event, app);
-    if (textStyleAction) {
+    const historyKey = undoStack && getHistoryKey(event);
+    if (historyKey) {
+      // the editor's own stack, never the browser's (nor the canvas')
+      event.preventDefault();
+      if (!event.isComposing) {
+        applyEditorHistory(historyKey === "redo");
+      }
+    } else if (textStyleAction) {
       // mandatory: browsers bind Ctrl+B/I/U, and a contentEditable bolds
       // natively
       event.preventDefault();
@@ -1256,13 +1329,18 @@ export const textWysiwyg = ({
       event.preventDefault();
       if (event.isComposing) {
         return;
-      } else if (event.shiftKey || event.code === CODES.BRACKET_LEFT) {
+      }
+      syncSessionFromEditor();
+      // (one undo step, made of the edits and the input that follows them)
+      const before = session.snapshot();
+      if (event.shiftKey || event.code === CODES.BRACKET_LEFT) {
         outdent();
       } else {
         indent();
       }
       // We must send an input event to resize the element
       editable.dispatchEvent(new Event("input"));
+      session.recordChange("other", before);
     }
   };
 
@@ -1729,8 +1807,13 @@ export const textWysiwyg = ({
     // update) is taken. Setting the value fires no input event: nothing is
     // written back.
     if (followsScene && isTextElement(latestElement)) {
-      // the text and its styles
+      // the text and its styles (the editor's undo steps were of the text
+      // that was replaced)
+      const { text: prevText, textStyles: prevTextStyles } = session;
       session.adoptFromScene(latestElement);
+      if (session.text !== prevText || session.textStyles !== prevTextStyles) {
+        undoStack?.clear();
+      }
       // (normalized, as the session took it)
       const nextValue = session.text;
       if (nextValue !== surface.getValue()) {

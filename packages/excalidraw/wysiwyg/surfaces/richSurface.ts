@@ -62,7 +62,12 @@ export type RichSurfaceHandlers = {
    */
   onEdit?: (
     edit: TextEdit,
-    info: { inputType: string; composition?: boolean },
+    info: {
+      inputType: string;
+      composition?: boolean;
+      /** the selection the edit was made at */
+      selection: EditorSelection;
+    },
   ) => void;
   /** an IME composition starts: its text gets the style there is now */
   onCompositionStart?: () => void;
@@ -325,7 +330,7 @@ export class RichSurface implements TextEditorSurface {
     });
     switch (intent.type) {
       case "edit":
-        this.handlers.onEdit?.(intent.edit, { inputType });
+        this.handlers.onEdit?.(intent.edit, { inputType, selection });
         break;
       case "history":
         this.handlers.onHistory?.(intent.redo);
@@ -459,7 +464,11 @@ export class RichSurface implements TextEditorSurface {
           : diffText(this.text, domText, this.readDomCaret());
       if (edit) {
         // (the editor gives the surface the result: setValue)
-        this.handlers.onEdit?.(edit, { inputType: "reconcile", composition });
+        this.handlers.onEdit?.(edit, {
+          inputType: "reconcile",
+          composition,
+          selection: { ...this.selection },
+        });
       }
       if (this.touchedLines.size || readDomText(this.el) !== this.text) {
         // the model didn't move, or not all the way: show it

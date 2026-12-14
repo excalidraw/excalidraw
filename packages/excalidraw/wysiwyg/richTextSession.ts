@@ -32,6 +32,8 @@ import type {
   TextStyles,
 } from "@excalidraw/element/types";
 
+import type { EditorChangeKind, EditorSnapshot } from "./editorUndo";
+
 /** What the text style controls show for the text being edited. */
 export type TextEditorStyleState = {
   elementId: string;
@@ -70,6 +72,17 @@ type RichTextSessionOpts = {
   pull?: () => void;
   /** puts a text the session changed itself (NFC) back into the editor */
   writeBack?: (value: string, selection: EditorSelection) => void;
+  /**
+   * A change to the text or its styles was committed, from `before` to
+   * `after` (the rich editor's undo stack, §12.5). `inserted` is what was
+   * typed, when it was.
+   */
+  record?: (
+    kind: EditorChangeKind,
+    before: EditorSnapshot,
+    after: EditorSnapshot,
+    inserted?: string,
+  ) => void;
 };
 
 const TOGGLE_KEYS: readonly TextStyleToggleKey[] = [
@@ -198,7 +211,20 @@ export class RichTextSession {
    * re-keyed (`insertStyle`, e.g. a composition's frozen style, else as
    * typing does), the caret put after it, and the text committed.
    */
-  applyInputEdit(edit: TextEdit, insertStyle?: TextRunStyle | null) {
+  applyInputEdit(
+    edit: TextEdit,
+    insertStyle?: TextRunStyle | null,
+    {
+      kind = "other",
+      selectionBefore,
+    }: {
+      /** what the edit was, for the undo stack */
+      kind?: EditorChangeKind;
+      /** the selection the edit was made at (else the session's) */
+      selectionBefore?: EditorSelection;
+    } = {},
+  ) {
+    const before = this.snapshot(selectionBefore);
     const length = this.text.length;
     const start = Math.max(0, Math.min(edit.start, edit.end, length));
     const end = Math.max(
@@ -225,6 +251,7 @@ export class RichTextSession {
     this.selection = { start: caret, end: caret, direction: "none" };
     this.lastEditCaret = caret;
     this.commit();
+    this.recordChange(kind, before, insert);
     this.publish();
   }
 
@@ -239,6 +266,7 @@ export class RichTextSession {
     isComposing: boolean,
     { silent = false }: { silent?: boolean } = {},
   ): { value: string; caret: number } | null {
+    const before = this.snapshot();
     const next = this.normalizeValue(value, isComposing);
     const nextCaret =
       next === value
@@ -256,6 +284,7 @@ export class RichTextSession {
     }
     if (!silent) {
       this.commit();
+      this.recordChange("other", before);
     }
     this.publish();
     return fix;
@@ -317,6 +346,7 @@ export class RichTextSession {
     if (next === this.textStyles) {
       return;
     }
+    const before = this.snapshot();
     if (!this.styled && hasTextStyles(next)) {
       // (normalizing may move the offsets: style what's selected after it)
       if (this.becomeStyled()) {
@@ -327,6 +357,7 @@ export class RichTextSession {
     this.textStyles = next;
     this.typingStyle = null;
     this.commit();
+    this.recordChange("style", before);
     this.publish();
   }
 
@@ -345,6 +376,7 @@ export class RichTextSession {
     if (this.typingStyle) {
       this.typingStyle = applyTextStylePatch(this.typingStyle, patch);
     }
+    const before = this.snapshot();
     const next = setRangeStyle(
       this.textStyles,
       this.text,
@@ -355,6 +387,7 @@ export class RichTextSession {
     if (next !== this.textStyles) {
       this.textStyles = next;
       this.commit();
+      this.recordChange("style", before);
     }
     this.publish();
   }
@@ -436,6 +469,44 @@ export class RichTextSession {
     this.styled = this.styled || !!textStyles;
     this.typingStyle = null;
     this.selection = clampSelection(this.selection, text.length);
+    this.publish();
+  }
+
+  /** the text, its styles and the selection, as they are now */
+  snapshot(selection: EditorSelection = this.selection): EditorSnapshot {
+    return {
+      text: this.text,
+      textStyles: this.textStyles,
+      selection: clampSelection(selection, this.text.length),
+    };
+  }
+
+  /**
+   * Hands the undo stack (`record`) a change made since `before`: one the
+   * session made itself, or several the editor made through it (an indent's
+   * edits and the input that follows them).
+   */
+  recordChange(
+    kind: EditorChangeKind,
+    before: EditorSnapshot,
+    inserted?: string,
+  ) {
+    this.opts.record?.(kind, before, this.snapshot(), inserted);
+  }
+
+  /**
+   * Puts back the text, its styles and the selection of `snapshot` (undo,
+   * redo), and commits them. A text that was styled in this session stays
+   * so: putting back a snapshot without styles writes no styles (`null`)
+   * rather than leaving the element's.
+   */
+  restore(snapshot: EditorSnapshot) {
+    this.text = snapshot.text;
+    this.textStyles = snapshot.textStyles;
+    this.selection = clampSelection(snapshot.selection, snapshot.text.length);
+    this.typingStyle = null;
+    this.lastEditCaret = null;
+    this.commit();
     this.publish();
   }
 
