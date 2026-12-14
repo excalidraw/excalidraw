@@ -258,6 +258,67 @@ describe("rich surface composition and reconcile", () => {
       expectInSync(surface, id, "abcde");
     });
 
+    it("maps an input's target range as the browser saw the DOM", async () => {
+      const { id } = createText("abc\nxyz");
+      const surface = (await openEditor(id)) as RichSurface;
+      act(() => surface.setSelection(3, 3));
+
+      const text = getRunText(surface);
+      text.data = "abcd";
+      // no microtask in between: the reconcile redraws the line the target
+      // range is in
+      const event = new InputEvent("beforeinput", {
+        inputType: "insertText",
+        data: "e",
+        cancelable: true,
+      });
+      const range = new StaticRange({
+        startContainer: text,
+        startOffset: 4,
+        endContainer: text,
+        endOffset: 4,
+      });
+      Object.defineProperty(event, "getTargetRanges", {
+        value: () => [range],
+      });
+      act(() => {
+        placeCaret(text, 4);
+        surface.el.dispatchEvent(event);
+      });
+
+      expectInSync(surface, id, "abcde\nxyz");
+    });
+
+    it("maps an input's target range through what the model made of the DOM", async () => {
+      const { id } = createText("abc\nxyz");
+      const surface = (await openEditor(id)) as RichSurface;
+      act(() => surface.setSelection(3, 3));
+
+      const text = getRunText(surface);
+      // a tab, which the model takes as spaces
+      text.data = "ab\tc";
+      const event = new InputEvent("beforeinput", {
+        inputType: "insertText",
+        data: "e",
+        cancelable: true,
+      });
+      const range = new StaticRange({
+        startContainer: text,
+        startOffset: 4,
+        endContainer: text,
+        endOffset: 4,
+      });
+      Object.defineProperty(event, "getTargetRanges", {
+        value: () => [range],
+      });
+      act(() => {
+        placeCaret(text, 4);
+        surface.el.dispatchEvent(event);
+      });
+
+      expectInSync(surface, id, "ab        ce\nxyz");
+    });
+
     it("leaves a DOM that already shows the model alone", async () => {
       const { id } = createText("abc");
       const surface = (await openEditor(id)) as RichSurface;

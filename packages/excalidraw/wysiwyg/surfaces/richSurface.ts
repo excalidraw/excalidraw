@@ -4,6 +4,7 @@ import {
   diffText,
   getLineHeightInPx,
   getLineX,
+  mapOffsetThroughEdit,
 } from "@excalidraw/element";
 
 import type {
@@ -344,8 +345,11 @@ export class RichSurface implements TextEditorSurface {
   // input (§12.5): every edit goes through the model, the browser never
   // edits the DOM (an IME aside)
 
-  /** the event's target ranges, mapped to offsets, as one span */
-  private getTargetRange(event: InputEvent) {
+  /**
+   * The event's target ranges, as one span of offsets into `domText`, the
+   * text the DOM shows (`readDomText`) as the browser saw it.
+   */
+  private getTargetRange(event: InputEvent, domText: string) {
     const ranges =
       typeof event.getTargetRanges === "function"
         ? event.getTargetRanges()
@@ -353,7 +357,7 @@ export class RichSurface implements TextEditorSurface {
     if (!ranges.length) {
       return null;
     }
-    const length = this.text.length;
+    const length = domText.length;
     let start = length;
     let end = 0;
     for (const range of ranges) {
@@ -386,15 +390,32 @@ export class RichSurface implements TextEditorSurface {
       return;
     }
     event.preventDefault();
+    // the target ranges point into the DOM as the browser saw it: mapped
+    // before the reconcile below redraws the lines they're in
+    const domText = readDomText(this.el);
+    let targetRange = this.getTargetRange(event, domText);
     // whatever the browser did before this, first
     this.reconcilePendingMutations();
+    if (targetRange && domText !== this.text) {
+      // ...then through what the model made of it (a caret stays one)
+      const edit = diffText(domText, this.text)!;
+      const { start, end } = targetRange;
+      const mappedEnd = mapOffsetThroughEdit(end, edit, "after");
+      targetRange = {
+        start:
+          start === end
+            ? mappedEnd
+            : Math.min(mapOffsetThroughEdit(start, edit, "before"), mappedEnd),
+        end: mappedEnd,
+      };
+    }
     const selection = this.getSelection();
     const intent = getBeforeInputIntent({
       inputType,
       data: event.data ?? event.dataTransfer?.getData("text/plain") ?? null,
       text: this.text,
       selection,
-      targetRange: this.getTargetRange(event),
+      targetRange,
       lines: this.lineViews,
     });
     switch (intent.type) {
