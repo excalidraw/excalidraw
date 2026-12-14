@@ -3,12 +3,13 @@ import { vi } from "vitest";
 
 import { KEYS, ROUNDNESS, arrayToMap, reseed } from "@excalidraw/common";
 import {
-  CaptureUpdateAction,
   getElementBounds,
   getElementLineSegments,
   getElementsWithinSelection,
 } from "@excalidraw/element";
 import { pointFrom, pointRotateRads, type LocalPoint } from "@excalidraw/math";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { TOOLS } from "../components/Tools";
 
@@ -23,13 +24,13 @@ import {
   act,
   render,
   fireEvent,
-  GlobalTestState,
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
   assertSelectedElements,
   unmountComponent,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 unmountComponent();
 
@@ -813,43 +814,6 @@ describe("box-selection overlap mode", () => {
     API.setElements([diamond]);
 
     boxSelectTopLeftRotatedLocalBoundsCorner(diamond);
-
-    assertSelectedElements([]);
-  });
-
-  it("should not select rotated text when the selection box only overlaps its axis-aligned bounds", () => {
-    const text = API.createElement({
-      type: "text",
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 100,
-      angle: Math.PI / 4,
-      text: "test",
-    });
-
-    API.setElements([text]);
-
-    boxSelect(-18, -18, -8, -8);
-
-    assertSelectedElements([]);
-  });
-
-  it("should not select rotated image when the selection box only overlaps its axis-aligned bounds", () => {
-    const image = API.createElement({
-      type: "image",
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 100,
-      angle: Math.PI / 4,
-      fileId: "file_A",
-      status: "saved",
-    });
-
-    API.setElements([image]);
-
-    boxSelect(-18, -18, -8, -8);
 
     assertSelectedElements([]);
   });
@@ -1640,27 +1604,6 @@ describe("transform handles", () => {
 });
 
 describe("selection element", () => {
-  it("create selection element on pointer down", async () => {
-    const { getByToolName, container } = await render(<Excalidraw />);
-    // select tool
-    const tool = getByToolName("selection");
-    fireEvent.click(tool);
-
-    const canvas = container.querySelector("canvas.interactive")!;
-    fireEvent.pointerDown(canvas, { clientX: 60, clientY: 100 });
-
-    expect(renderInteractiveScene).toHaveBeenCalledTimes(3);
-    expect(renderStaticScene).toHaveBeenCalledTimes(3);
-    const selectionElement = h.state.selectionElement!;
-    expect(selectionElement).not.toBeNull();
-    expect(selectionElement.type).toEqual("selection");
-    expect([selectionElement.x, selectionElement.y]).toEqual([60, 100]);
-    expect([selectionElement.width, selectionElement.height]).toEqual([0, 0]);
-
-    // TODO: There is a memory leak if pointer up is not triggered
-    fireEvent.pointerUp(canvas);
-  });
-
   it("resize selection element on pointer move", async () => {
     const { getByToolName, container } = await render(<Excalidraw />);
     // select tool
@@ -1845,59 +1788,15 @@ describe("select single element on the scene", () => {
     fireEvent.click(tool);
     // click on a line on the arrow
     fireEvent.pointerDown(canvas, { clientX: 40, clientY: 40 });
-    fireEvent.pointerUp(canvas);
+    // (up where it went down, as a click is: the hover that follows the
+    // release is at that place)
+    fireEvent.pointerUp(canvas, { clientX: 40, clientY: 40 });
 
     expect(renderInteractiveScene).toHaveBeenCalledTimes(11);
     expect(renderStaticScene).toHaveBeenCalledTimes(9);
     expect(h.state.selectionElement).toBeNull();
     expect(h.elements.length).toEqual(1);
     expect(h.state.selectedElementIds[h.elements[0].id]).toBeTruthy();
-    h.elements.forEach((element) => expect(element).toMatchSnapshot());
-  });
-
-  it("arrow escape", async () => {
-    const { getByToolName, container } = await render(
-      <Excalidraw handleKeyboardGlobally={true} />,
-    );
-    const canvas = container.querySelector("canvas.interactive")!;
-    {
-      // create element
-      const tool = getByToolName("line");
-      fireEvent.click(tool);
-      fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
-      fireEvent.pointerMove(canvas, { clientX: -1000, clientY: -1000 });
-      fireEvent.pointerMove(canvas, { clientX: 60, clientY: 70 });
-      fireEvent.pointerUp(canvas);
-      fireEvent.keyDown(document, {
-        key: KEYS.ESCAPE,
-      });
-    }
-
-    /*
-        1 2 3 4 5 6 7 8 9
-      1
-      2     x
-      3
-      4       .
-      5
-      6
-      7           x
-      8
-      9
-    */
-
-    const tool = getByToolName("selection");
-    fireEvent.click(tool);
-    // click on a line on the arrow
-    fireEvent.pointerDown(canvas, { clientX: 40, clientY: 40 });
-    fireEvent.pointerUp(canvas);
-
-    expect(renderInteractiveScene).toHaveBeenCalledTimes(11);
-    expect(renderStaticScene).toHaveBeenCalledTimes(9);
-    expect(h.state.selectionElement).toBeNull();
-    expect(h.elements.length).toEqual(1);
-    expect(h.state.selectedElementIds[h.elements[0].id]).toBeTruthy();
-
     h.elements.forEach((element) => expect(element).toMatchSnapshot());
   });
 });

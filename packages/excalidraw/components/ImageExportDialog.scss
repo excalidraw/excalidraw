@@ -2,9 +2,61 @@
 
 .excalidraw {
   --ImageExportModal-preview-border: #d6d6d6;
+  --ImageExportModal-dimensions-color: var(--color-gray-70);
+
+  .ImageExportModal__scale {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+
+    &__display {
+      gap: 3px;
+
+      & svg {
+        width: 13px;
+        height: 13px;
+        flex: none;
+      }
+    }
+
+    // absolutely positioned so the caption doesn't change the row height
+    // (and the picker stays aligned with the setting's label)
+    &__caption {
+      position: absolute;
+      top: calc(100% + 3px);
+      right: 4px;
+
+      display: flex;
+      align-items: center;
+      gap: 3px;
+
+      font-family: "Assistant";
+      font-size: 0.75rem;
+      line-height: 1;
+      white-space: nowrap;
+      color: var(--ImageExportModal-dimensions-color);
+      cursor: help;
+
+      & svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      @include isMobile {
+        right: unset;
+        left: 4px;
+      }
+    }
+
+    @include isMobile {
+      align-items: flex-start;
+    }
+  }
 
   &.theme--dark {
     --ImageExportModal-preview-border: #5c5c5c;
+    --ImageExportModal-dimensions-color: var(--color-gray-30);
   }
 
   .ImageExportModal {
@@ -67,6 +119,7 @@
       }
 
       &__canvas {
+        position: relative;
         box-sizing: border-box;
         width: 100%;
         height: 100%;
@@ -82,16 +135,28 @@
         border-radius: 12px;
 
         overflow: hidden;
-        padding: 1rem;
+        padding: 1rem 1rem 2.25rem;
 
-        & > canvas {
-          max-width: calc(100% - 2rem);
-          max-height: calc(100% - 2rem);
+        &__content {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
 
-          filter: none !important;
+          &[hidden] {
+            display: none;
+          }
 
-          @include isMobile {
-            max-height: 100%;
+          & > canvas {
+            max-width: calc(100% - 2rem);
+            max-height: calc(100% - 1rem);
+
+            filter: none !important;
+
+            @include isMobile {
+              max-height: 100%;
+            }
           }
         }
 
@@ -99,6 +164,27 @@
           margin-top: 24px;
           max-width: unset;
         }
+      }
+
+      &__dimensions {
+        position: absolute;
+        bottom: 0.5rem;
+        left: 50%;
+        transform: translateX(-50%);
+
+        padding: 2px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--ImageExportModal-preview-border);
+        background: var(--island-bg-color);
+
+        font-family: "Assistant";
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.3;
+        color: var(--ImageExportModal-dimensions-color);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        pointer-events: none;
       }
     }
 

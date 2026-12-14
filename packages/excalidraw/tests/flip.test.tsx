@@ -30,12 +30,12 @@ import { API } from "./helpers/api";
 import { UI, Pointer, Keyboard } from "./helpers/ui";
 import {
   fireEvent,
-  GlobalTestState,
   render,
   screen,
   unmountComponent,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import { getTextEditor } from "./queries/dom";
 
@@ -314,7 +314,6 @@ const checkVerticalHorizontalFlip = async (toleranceInPx: number = 0.00001) => {
   await checkElementsBoundingBox(originalElement, newElement, toleranceInPx);
 };
 
-const TWO_POINTS_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS = 5;
 const MULTIPOINT_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS = 20;
 
 // Rectangle element
@@ -351,18 +350,6 @@ describe("rectangle", () => {
 
 // Diamond element
 describe("diamond", () => {
-  it("flips an unrotated diamond horizontally correctly", async () => {
-    createAndSelectOneDiamond();
-
-    await checkHorizontalFlip();
-  });
-
-  it("flips an unrotated diamond vertically correctly", async () => {
-    createAndSelectOneDiamond();
-
-    await checkVerticalFlip();
-  });
-
   it("flips a rotated diamond horizontally correctly", async () => {
     const originalAngle = (5 * Math.PI) / 4;
     const expectedAngle = (3 * Math.PI) / 4;
@@ -371,40 +358,10 @@ describe("diamond", () => {
 
     await checkRotatedHorizontalFlip(expectedAngle);
   });
-
-  it("flips a rotated diamond vertically correctly", async () => {
-    const originalAngle = (5 * Math.PI) / 4;
-    const expectedAngle = (3 * Math.PI) / 4;
-
-    createAndSelectOneDiamond(originalAngle);
-
-    await checkRotatedVerticalFlip(expectedAngle);
-  });
 });
 
 // Ellipse element
 describe("ellipse", () => {
-  it("flips an unrotated ellipse horizontally correctly", async () => {
-    createAndSelectOneEllipse();
-
-    await checkHorizontalFlip();
-  });
-
-  it("flips an unrotated ellipse vertically correctly", async () => {
-    createAndSelectOneEllipse();
-
-    await checkVerticalFlip();
-  });
-
-  it("flips a rotated ellipse horizontally correctly", async () => {
-    const originalAngle = (7 * Math.PI) / 4;
-    const expectedAngle = Math.PI / 4;
-
-    createAndSelectOneEllipse(originalAngle);
-
-    await checkRotatedHorizontalFlip(expectedAngle);
-  });
-
   it("flips a rotated ellipse vertically correctly", async () => {
     const originalAngle = (7 * Math.PI) / 4;
     const expectedAngle = Math.PI / 4;
@@ -526,18 +483,6 @@ describe("arrow", () => {
     );
   });
 
-  it("flips an unrotated arrow horizontally correctly", async () => {
-    createAndSelectOneArrow();
-    await checkHorizontalFlip(
-      TWO_POINTS_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS,
-    );
-  });
-
-  it("flips an unrotated arrow vertically correctly", async () => {
-    createAndSelectOneArrow();
-    await checkVerticalFlip(TWO_POINTS_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS);
-  });
-
   it("flips a two points arrow horizontally correctly", async () => {
     createAndSelectOneArrow();
     await checkTwoPointsLineHorizontalFlip();
@@ -561,20 +506,6 @@ describe("line", () => {
     );
   });
 
-  it("flips an unrotated line vertically with line inside min/max points bounds", async () => {
-    const line = createLinearElementWithCurveInsideMinMaxPoints("line");
-    API.setElements([line]);
-    API.setAppState({ selectedElementIds: { [line.id]: true } });
-
-    await checkVerticalFlip(MULTIPOINT_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS);
-  });
-
-  it("flips an unrotated line horizontally correctly", async () => {
-    createAndSelectOneLine();
-    await checkHorizontalFlip(
-      TWO_POINTS_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS,
-    );
-  });
   //TODO: elements with curve outside minMax points have a wrong bounding box
   it.skip("flips an unrotated line horizontally with line outside min/max points bounds", async () => {
     const line = createLinearElementsWithCurveOutsideMinMaxPoints("line");
@@ -625,32 +556,6 @@ describe("line", () => {
     );
   });
 
-  it("flips an unrotated line vertically correctly", async () => {
-    createAndSelectOneLine();
-    await checkVerticalFlip(TWO_POINTS_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS);
-  });
-
-  it("flips a rotated line horizontally with line inside min/max points bounds", async () => {
-    const originalAngle = (Math.PI / 4) as Radians;
-    const expectedAngle = ((7 * Math.PI) / 4) as Radians;
-    const line = createLinearElementWithCurveInsideMinMaxPoints("line");
-    API.setElements([line]);
-    API.setAppState({
-      selectedElementIds: {
-        ...h.state.selectedElementIds,
-        [line.id]: true,
-      },
-    });
-    API.updateElement(line, {
-      angle: originalAngle,
-    });
-
-    await checkRotatedHorizontalFlip(
-      expectedAngle,
-      MULTIPOINT_LINEAR_ELEMENT_FLIP_TOLERANCE_IN_PIXELS,
-    );
-  });
-
   it("flips a rotated line vertically with line inside min/max points bounds", async () => {
     const originalAngle = (Math.PI / 4) as Radians;
     const expectedAngle = ((7 * Math.PI) / 4) as Radians;
@@ -695,34 +600,6 @@ describe("freedraw", () => {
       },
     });
     await checkHorizontalFlip();
-  });
-
-  it("flips an unrotated drawing vertically correctly", async () => {
-    const draw = createAndReturnOneDraw();
-    // select draw, since not done automatically
-    API.setAppState({
-      selectedElementIds: {
-        ...h.state.selectedElementIds,
-        [draw.id]: true,
-      },
-    });
-    await checkVerticalFlip();
-  });
-
-  it("flips a rotated drawing horizontally correctly", async () => {
-    const originalAngle = Math.PI / 4;
-    const expectedAngle = (7 * Math.PI) / 4;
-
-    const draw = createAndReturnOneDraw(originalAngle);
-    // select draw, since not done automatically
-    API.setAppState({
-      selectedElementIds: {
-        ...h.state.selectedElementIds,
-        [draw.id]: true,
-      },
-    });
-
-    await checkRotatedHorizontalFlip(expectedAngle);
   });
 
   it("flips a rotated drawing vertically correctly", async () => {

@@ -38,6 +38,7 @@ import {
   getBoundTextMaxHeight,
   getBoundTextMaxWidth,
   computeContainerDimensionForBoundText,
+  containerGrowsWithBoundText,
   computeBoundTextPosition,
   getBoundTextElement,
 } from "@excalidraw/element";
@@ -366,25 +367,12 @@ export const textWysiwyg = ({
     y: number;
   } | null = null;
 
-  const textPropertiesUpdated = (
-    updatedTextElement: ExcalidrawTextElement,
-    editable: HTMLTextAreaElement,
-  ) => {
-    if (!editable.style.fontFamily || !editable.style.fontSize) {
-      return false;
-    }
-    const currentFont = editable.style.fontFamily.replace(/"/g, "");
-    if (
-      getFontFamilyString({ fontFamily: updatedTextElement.fontFamily }) !==
-      currentFont
-    ) {
-      return true;
-    }
-    if (`${updatedTextElement.fontSize}px` !== editable.style.fontSize) {
-      return true;
-    }
-    return false;
-  };
+  // compare against the last layout we set, not against the DOM style - the
+  // browser re-serializes `style.fontFamily` (quoting is engine-specific),
+  // so a string comparison against it breaks for quoted custom families
+  const textPropertiesUpdated = (updatedTextElement: ExcalidrawTextElement) =>
+    currentTextLayout !== null &&
+    currentTextLayout.font !== getFontString(updatedTextElement);
 
   let LAST_THEME = app.state.theme;
 
@@ -444,10 +432,7 @@ export const textWysiwyg = ({
           coordX = x;
           coordY = y;
         } else {
-          const propertiesUpdated = textPropertiesUpdated(
-            updatedTextElement,
-            editable,
-          );
+          const propertiesUpdated = textPropertiesUpdated(updatedTextElement);
 
           let originalContainerData;
           if (propertiesUpdated) {
@@ -466,7 +451,7 @@ export const textWysiwyg = ({
           }
 
           // autogrow container height if text exceeds
-          if (!isArrowElement(container) && height > maxHeight) {
+          if (containerGrowsWithBoundText(container) && height > maxHeight) {
             const targetContainerHeight = computeContainerDimensionForBoundText(
               height,
               container.type,
@@ -482,7 +467,7 @@ export const textWysiwyg = ({
           } else if (
             // autoshrink container height until original container height
             // is reached when text is removed
-            !isArrowElement(container) &&
+            containerGrowsWithBoundText(container) &&
             container.height > originalContainerData.height &&
             height < maxHeight
           ) {

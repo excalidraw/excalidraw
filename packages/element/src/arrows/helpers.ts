@@ -1,14 +1,29 @@
-import type { App } from "@excalidraw/excalidraw/types";
-
 import { LinearElementEditor } from "../linearElementEditor";
 
 import { handleFocusPointDrag } from "./focus";
+
+import type { LinearElementEditorHost } from "../linearElementEditor";
+import type { ElementsState } from "../types";
+
+/**
+ * What arrow point dragging needs from the editor: point dragging's own needs
+ * (`LinearElementEditorHost`) plus the arrow being placed by clicking, the
+ * last pointer position and event, and a way to apply the resulting state.
+ */
+export type ArrowPointDragHost = LinearElementEditorHost & {
+  state: Pick<ElementsState, "multiElement">;
+  lastPointerMoveCoords: { x: number; y: number } | null;
+  lastPointerMoveEvent: PointerEvent | null;
+  setState(
+    state: Pick<ElementsState, "suggestedBinding" | "selectedLinearElement">,
+  ): void;
+};
 
 export const maybeHandleArrowPointlikeDrag = ({
   app,
   event,
 }: {
-  app: App;
+  app: ArrowPointDragHost;
   event: KeyboardEvent | React.KeyboardEvent<Element> | PointerEvent;
 }): boolean => {
   const appState = app.state;

@@ -31,11 +31,15 @@ import { isUsingAdaptiveRadius, getSelectedElements } from "@excalidraw/element"
 
 import { FONT_SIZES } from "@excalidraw/common";
 
+import { createEvent, fireEvent, act } from "@testing-library/react";
+
+
 import type {
   ExcalidrawElement,
   ExcalidrawGenericElement,
   ExcalidrawTextElement,
   ExcalidrawLinearElement,
+  ExcalidrawEllipseElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawImageElement,
   FileId,
@@ -52,16 +56,19 @@ import type {
 
 import type { Mutable } from "@excalidraw/common/utility-types";
 
+import "../matchers";
+
 import { selectGroupsForSelectedElements } from "../../components/App.selection";
 
 import { getMimeType } from "../../data/blob";
 import { createTestHook } from "../../components/App";
 import { getDefaultAppState } from "../../appState";
-import { GlobalTestState, createEvent, fireEvent, act } from "../test-utils";
+import { GlobalTestState } from "../testState";
 
 import type { Action } from "../../actions/types";
 import type App from "../../components/App";
 import type { AppState } from "../../types";
+
 
 
 const readFile = util.promisify(fs.readFile);
@@ -216,6 +223,7 @@ export class API {
       : never;
     points?: T extends "arrow" | "line" | "freedraw" ? readonly LocalPoint[] : never;
     polygon?: T extends "line" ? boolean : never;
+    arc?: T extends "ellipse" ? ExcalidrawEllipseElement["arc"] : never;
     strokeOptions?: T extends "freedraw"
       ? ExcalidrawFreeDrawElement["strokeOptions"]
       : never;
@@ -315,6 +323,7 @@ export class API {
       case "ellipse":
         element = newElement({
           type: type as "rectangle" | "diamond" | "ellipse",
+          arc: rest.arc,
           ...base,
         });
         break;

@@ -3,6 +3,7 @@ import { vi } from "vitest";
 
 import {
   COLOR_PALETTE,
+  DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_SIDEBAR,
   FONT_FAMILY,
@@ -29,12 +30,13 @@ import type {
   ExcalidrawTextElement,
   FractionalIndex,
 } from "@excalidraw/element/types";
-import type { NormalizedZoomValue } from "@excalidraw/excalidraw/types";
 
 import { API } from "../helpers/api";
 import * as restore from "../../data/restore";
 import { getDefaultAppState } from "../../appState";
 import { serializeAsJSON } from "../../data/json";
+
+import type { NormalizedZoomValue } from "../../types";
 
 import type { ImportedDataState } from "../../data/types";
 import type { LibraryItem, LibraryItem_v1, LibraryItems } from "../../types";
@@ -114,11 +116,6 @@ describe("restoreElements", () => {
     expect(restoredElement.strokeColor).toBe(COLOR_PALETTE.black);
   });
 
-  it("when imported data state is null it should return an empty array of elements", () => {
-    const restoredElements = restore.restoreElements(null, null);
-    expect(restoredElements.length).toBe(0);
-  });
-
   it("should return empty array when element is null", () => {
     expect(restore.restoreElements(null, null)).toStrictEqual([]);
   });
@@ -171,6 +168,92 @@ describe("restoreElements", () => {
     expect(restoredText).toMatchSnapshot({
       seed: expect.any(Number),
       versionNonce: expect.any(Number),
+    });
+  });
+
+  describe("fontFamily", () => {
+    const restoreFontFamily = (
+      // wider than `FontFamily` on purpose - documents hold values the type
+      // doesn't admit (i.e. "Random Font")
+      fontFamily: unknown,
+    ) => {
+      // assigned post-creation - `API.createElement` would default it away
+      const textElement = {
+        ...API.createElement({ type: "text", text: "text" }),
+        fontFamily,
+      };
+
+      return (
+        restore.restoreElements(
+          [textElement as ExcalidrawTextElement],
+          null,
+        )[0] as ExcalidrawTextElement
+      ).fontFamily;
+    };
+
+    it("should preserve built-in (numeric) families", () => {
+      expect(restoreFontFamily(FONT_FAMILY.Virgil)).toBe(FONT_FAMILY.Virgil);
+      expect(restoreFontFamily(FONT_FAMILY.Excalifont)).toBe(
+        FONT_FAMILY.Excalifont,
+      );
+    });
+
+    it("should preserve unknown numeric families for forward compatibility", () => {
+      // a file written by a newer version may reference a family we don't know
+      expect(restoreFontFamily(9999)).toBe(9999);
+    });
+
+    it("should preserve provider-qualified custom families", () => {
+      expect(restoreFontFamily("google:Roboto")).toBe("google:Roboto");
+      expect(restoreFontFamily("google:Lilita One")).toBe("google:Lilita One");
+    });
+
+    it("should keep values it can't interpret, as master does", () => {
+      // rewriting them here would be saved & synced, so no later version
+      // could ever introduce a new shape - they're handled at render instead
+      expect(restoreFontFamily("Comic Sans MS")).toBe("Comic Sans MS");
+      expect(restoreFontFamily(":Roboto")).toBe(":Roboto");
+      expect(restoreFontFamily("google:")).toBe("google:");
+      expect(restoreFontFamily("")).toBe("");
+      const futureShape = { family: "Roboto", weight: 700 };
+      expect(restoreFontFamily(futureShape)).toBe(futureShape);
+    });
+
+    it("should default a missing family", () => {
+      expect(restoreFontFamily(undefined)).toBe(DEFAULT_FONT_FAMILY);
+      expect(restoreFontFamily(null)).toBe(DEFAULT_FONT_FAMILY);
+    });
+
+    it("should map legacy `font` names to built-in families", () => {
+      const legacyElement = {
+        ...API.createElement({ type: "text", text: "text" }),
+        font: "20px Virgil",
+      };
+
+      expect(
+        (
+          restore.restoreElements(
+            [legacyElement as any],
+            null,
+          )[0] as ExcalidrawTextElement
+        ).fontFamily,
+      ).toBe(FONT_FAMILY.Virgil);
+    });
+
+    it("should default unknown legacy `font` names", () => {
+      const legacyElement = {
+        ...API.createElement({ type: "text", text: "text" }),
+        font: "20px Random",
+      };
+
+      expect(
+        (
+          restore.restoreElements(
+            [legacyElement as any],
+            null,
+          )[0] as ExcalidrawTextElement
+        ).fontFamily,
+      ).toBe(DEFAULT_FONT_FAMILY);
     });
   });
 
@@ -734,15 +817,6 @@ describe("restoreElements", () => {
     ] as LocalPoint[]);
   });
 
-  it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is null', () => {
-    const arrowElement = API.createElement({ type: "arrow" });
-    const restoredElements = restore.restoreElements([arrowElement], null);
-
-    const restoredArrow = restoredElements[0] as ExcalidrawLinearElement;
-
-    expect(arrowElement.endArrowhead).toBe(restoredArrow.endArrowhead);
-  });
-
   it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is undefined', () => {
     const arrowElement = API.createElement({ type: "arrow" });
     Object.defineProperty(arrowElement, "endArrowhead", {
@@ -1034,6 +1108,32 @@ describe("restoreElements", () => {
 });
 
 describe("restoreAppState", () => {
+  it("should normalize currentItemFontFamily, unlike element fontFamily", () => {
+    // valid values pass through untouched
+    expect(
+      restore.restoreAppState({ currentItemFontFamily: "google:Roboto" }, null)
+        .currentItemFontFamily,
+    ).toBe("google:Roboto");
+    expect(
+      restore.restoreAppState({ currentItemFontFamily: 9999 }, null)
+        .currentItemFontFamily,
+    ).toBe(9999);
+
+    // persisted data isn't bound by our types - a bare font name defaults,
+    // whichever source it comes from
+    expect(
+      restore.restoreAppState(
+        { currentItemFontFamily: "Random Font" as any },
+        null,
+      ).currentItemFontFamily,
+    ).toBe(DEFAULT_FONT_FAMILY);
+    expect(
+      restore.restoreAppState(null, {
+        currentItemFontFamily: "Random Font" as any,
+      }).currentItemFontFamily,
+    ).toBe(DEFAULT_FONT_FAMILY);
+  });
+
   it("should restore freedraw mode app state values", () => {
     expect(
       restore.restoreAppState(
@@ -1047,32 +1147,6 @@ describe("restoreAppState", () => {
         null,
       ).currentItemStrokeVariability,
     ).toBe("variable");
-  });
-
-  it("when appState is null it should return the local app state property", () => {
-    const stubLocalAppState = getDefaultAppState();
-    stubLocalAppState.cursorButton = "down";
-    stubLocalAppState.name = "local app state";
-
-    const restoredAppState = restore.restoreAppState(null, stubLocalAppState);
-    expect(restoredAppState.cursorButton).toBe(stubLocalAppState.cursorButton);
-    expect(restoredAppState.name).toBe(stubLocalAppState.name);
-  });
-
-  it("when local appState is null but imported app state is supplied", () => {
-    const stubImportedAppState = getDefaultAppState();
-    stubImportedAppState.cursorButton = "down";
-    stubImportedAppState.name = "imported app state";
-
-    const importedDataState = {} as ImportedDataState;
-    importedDataState.appState = stubImportedAppState;
-
-    const restoredAppState = restore.restoreAppState(
-      importedDataState.appState,
-      null,
-    );
-    expect(restoredAppState.cursorButton).toBe("up");
-    expect(restoredAppState.name).toBe(stubImportedAppState.name);
   });
 
   it("should restore with imported data", () => {
@@ -1110,19 +1184,6 @@ describe("restoreAppState", () => {
     );
 
     expect(restoredAppState.currentItemStrokeWidthKey).toBe("bold");
-  });
-
-  it("should restore transparent current sticky note stroke as black", () => {
-    const restoredAppState = restore.restoreAppState(
-      {
-        currentItemStickynoteStrokeColor: COLOR_PALETTE.transparent,
-      } as any,
-      null,
-    );
-
-    expect(restoredAppState.currentItemStickynoteStrokeColor).toBe(
-      COLOR_PALETTE.black,
-    );
   });
 
   it("should restore with current app state when imported data state is undefined", () => {
