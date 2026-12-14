@@ -214,6 +214,72 @@ describe("parseHTMLToRichText", () => {
     expect(parse("<h1>Title</h1><p>text</p>")?.text).toBe("Title\ntext");
   });
 
+  it("keeps the spaces a fragment copied from inside a line starts and ends with", () => {
+    expect(parse('<span style="color: rgb(255,0,0)"> world</span>')).toEqual({
+      text: " world",
+      textStyles: [{ start: 0, end: 6, color: "#ff0000" }],
+    });
+    expect(parse("<span> is </span><b>very</b><span> good </span>")).toEqual({
+      text: " is very good ",
+      textStyles: [{ start: 4, end: 8, bold: true }],
+    });
+    // (once, however many)
+    expect(parse("<span>  \n </span><b>a</b> \n ")?.text).toBe(" a ");
+    // a block's own edges aren't the fragment's
+    expect(parse("\n<p> <b>a</b> </p>\n")?.text).toBe("a");
+    expect(parse("<div> <b>a</b></div> <p>b </p> ")?.text).toBe("a\nb");
+    // the plain text, when there is one, says whether they're there
+    expect(
+      parseHTMLToRichText(
+        "<span> is </span><b>very</b><span> good </span>",
+        "is very good",
+      )?.text,
+    ).toBe("is very good");
+    expect(
+      parseHTMLToRichText(
+        "<span> is </span><b>very</b><span> good </span>",
+        " is very good\n",
+      )?.text,
+    ).toBe(" is very good");
+  });
+
+  it("spaces paragraphs apart as the plain text does", () => {
+    // (a browser's text/plain for <p>s, which an unstyled paste gives)
+    expect(parseHTMLToRichText("<p>a</p><p><b>b</b></p>", "a\n\nb")).toEqual({
+      text: "a\n\nb",
+      textStyles: [{ start: 3, end: 4, bold: true }],
+    });
+    expect(
+      parseHTMLToRichText(
+        "<h2>Title</h2><p>Some <i>text</i></p><ul><li>one</li><li>two</li></ul>",
+        "Title\n\nSome text\n\none\ntwo\n",
+      ),
+    ).toEqual({
+      text: "Title\n\nSome text\n\n- one\n- two",
+      textStyles: [
+        { start: 0, end: 5, bold: true, fontScale: 1.5 },
+        { start: 12, end: 16, italic: true },
+      ],
+    });
+    // no blank lines in the plain text (Google Docs, Word): none added
+    expect(
+      parseHTMLToRichText("<p>a</p><p><b>b</b></p>", "a\r\nb\r\n")?.text,
+    ).toBe("a\nb");
+    // never fewer than the HTML has
+    expect(
+      parseHTMLToRichText("<p>a</p><p><br></p><p><b>b</b></p>", "a\nb")?.text,
+    ).toBe("a\n\nb");
+    // lines that don't match: left as read
+    expect(parseHTMLToRichText("<p>a</p><p><b>b</b></p>", "x\n\ny")?.text).toBe(
+      "a\nb",
+    );
+    expect(
+      parseHTMLToRichText("<p>a</p><p><b>b</b></p>", "a\n\nb\n\nc")?.text,
+    ).toBe("a\nb");
+    // without a plain text: single breaks, as before
+    expect(parse("<p>a</p><p><b>b</b></p>")?.text).toBe("a\nb");
+  });
+
   it("collapses whitespace as HTML does", () => {
     expect(
       parse("<p>\n  <b>a</b>   b\n\t c  </p>\n\n  <p>  d  </p>  ")?.text,

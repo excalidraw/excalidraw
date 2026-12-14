@@ -713,16 +713,26 @@ const ROOT_CONTEXT: Context = {
  * `s`/`del`/`strike`, `a[href]` (http(s) and mailto links only), headings,
  * and inline styles (font weight ≥ 600, italic, underline and line-through,
  * color, background color, font size relative to the text's). `br` and
- * blocks break lines (never into doubled blank lines), list items get a
- * marker (`- `, or `1. ` in a numbered list, indented when nested; Word's
- * lists too), whitespace collapses as in HTML. The text's own color (black,
- * or the gray most of it is in), the gray background most of it is on, and
- * white or transparent backgrounds aren't kept.
+ * blocks break lines (never into doubled blank lines of their own), list
+ * items get a marker (`- `, or `1. ` in a numbered list, indented when
+ * nested; Word's lists too), whitespace collapses as in HTML, except at
+ * the edges of the fragment, which are inline: a space it starts or ends
+ * with is kept. The text's own color (black, or the gray most of it is
+ * in), the gray background most of it is on, and white or transparent
+ * backgrounds aren't kept.
+ *
+ * `plainText`, the paste's `text/plain` if any, is what the same paste
+ * gives without styles: the blank lines it has between the lines read
+ * (paragraphs a browser spaces apart) are added, and a space at an edge is
+ * kept only if it has one there too.
  *
  * The HTML is parsed into an inert document (no script runs, nothing
  * loads) and only read. Null when there's no DOMParser or no text.
  */
-export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
+export const parseHTMLToRichText = (
+  html: string,
+  plainText?: string | null,
+): RichClipboardText | null => {
   if (typeof DOMParser === "undefined" || !html) {
     return null;
   }
@@ -753,6 +763,14 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
   let pendingIndent: { text: string; context: Context } | null = null;
   /** the level of the Word list item being read (`mso-list: … levelN`) */
   let wordListLevel = 0;
+  /**
+   * Nothing read yet, not even a block's start: a space here is the
+   * fragment's own leading space (it was copied from inside a line)
+   */
+  let atFragmentStart = true;
+  // (spaces at the edges: kept unless the plain text hasn't any there)
+  const keepLeadingSpace = plainText == null || /^[^\S\r\n]/.test(plainText);
+  const keepTrailingSpace = plainText == null || /[^\S\r\n]$/.test(plainText);
   const lists: { ordered: boolean; next: number }[] = [];
 
   const write = (text: string, context: Context | null) => {
@@ -803,6 +821,7 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
 
   /** a `br` */
   const lineBreak = () => {
+    atFragmentStart = false;
     pendingSpace = null;
     pendingIndent = null;
     if (pendingBreak) {
@@ -814,6 +833,7 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
 
   /** a block starts or ends: what follows starts a line */
   const blockBoundary = () => {
+    atFragmentStart = false;
     pendingSpace = null;
     if (pendingIndent) {
       // a line of non-breaking spaces only: an empty line
@@ -827,6 +847,7 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
 
   /** a list item starts: its line, indented by its level, and its marker */
   const writeListMarker = (marker: string, level: number) => {
+    atFragmentStart = false;
     pendingBreak = false;
     pendingSpace = null;
     pendingIndent = null;
@@ -871,7 +892,10 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
         // a collapsible space: kept once, between words on a line
         if (pendingIndent) {
           pendingIndent.text += " ";
-        } else if (!isAtLineStart()) {
+        } else if (
+          !isAtLineStart() ||
+          (atFragmentStart && length === 0 && keepLeadingSpace)
+        ) {
           pendingSpace = pendingSpace ?? context;
         }
       }
@@ -976,12 +1000,79 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
   };
 
   walk(body, ROOT_CONTEXT, 0);
+  if (pendingSpace && keepTrailingSpace) {
+    // (the fragment ends inline, in a space)
+    write(" ", pendingSpace);
+  }
 
-  const text = chunks.join("");
+  let text = chunks.join("");
   if (!text.trim()) {
     return null;
   }
+  if (plainText) {
+    text = addPlainTextBlankLines(text, runs, plainText);
+  }
   return toRichClipboardText(text, resolveRunStyles(text, runs));
+};
+
+/** the lines of `text` with more than whitespace, and where each starts */
+const getContentLines = (text: string) => {
+  const lines: { index: number; offset: number; line: string }[] = [];
+  let offset = 0;
+  text.split("\n").forEach((line, index) => {
+    if (line.trim()) {
+      lines.push({ index, offset, line });
+    }
+    offset += line.length + 1;
+  });
+  return lines;
+};
+
+/**
+ * `text` (read from HTML, with `runs` over it, shifted in place) with the
+ * blank lines `plainText` has between the same lines and it hasn't: a
+ * browser's `text/plain` spaces paragraphs (`<p>`, headings) apart, and an
+ * unstyled paste, which is that text, would have them. Only when both have
+ * the same lines (as many, each ending in the same character); else `text`.
+ */
+const addPlainTextBlankLines = (
+  text: string,
+  runs: Run[],
+  plainText: string,
+) => {
+  const ours = getContentLines(text);
+  const theirs = getContentLines(normalizeEOL(plainText));
+  if (
+    ours.length < 2 ||
+    ours.length !== theirs.length ||
+    ours.some(
+      ({ line }, i) =>
+        line.trimEnd().slice(-1) !== theirs[i].line.trimEnd().slice(-1),
+    )
+  ) {
+    return text;
+  }
+  for (let i = ours.length - 1; i > 0; i--) {
+    const extra =
+      theirs[i].index -
+      theirs[i - 1].index -
+      (ours[i].index - ours[i - 1].index);
+    if (extra <= 0) {
+      continue;
+    }
+    // (from the end, so the offsets before stay right)
+    const { offset } = ours[i];
+    text = `${text.slice(0, offset)}${"\n".repeat(extra)}${text.slice(offset)}`;
+    for (const run of runs) {
+      if (run.start >= offset) {
+        run.start += extra;
+      }
+      if (run.end > offset) {
+        run.end += extra;
+      }
+    }
+  }
+  return text;
 };
 
 /** how many characters of `text[start, end)` aren't spaces or line breaks */
@@ -1111,6 +1202,8 @@ const readRichTextFromClipboard = (
     return hasTextStyles(fromJSON.textStyles) ? fromJSON : null;
   }
   const html = getData(MIME_TYPES.html);
-  const fromHTML = html ? parseHTMLToRichText(html) : null;
+  const fromHTML = html
+    ? parseHTMLToRichText(html, getData(MIME_TYPES.text))
+    : null;
   return fromHTML && hasTextStyles(fromHTML.textStyles) ? fromHTML : null;
 };

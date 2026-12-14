@@ -154,6 +154,32 @@ describe.each(["textarea", "rich"] as const)(
       expect(surface.getSelection()).toMatchObject({ start: 4, end: 4 });
     });
 
+    it("keeps the spaces and paragraph gaps an unstyled paste would have", async () => {
+      const { id, surface } = await openEditor("This");
+      select(surface, 4);
+      await paste(surface, {
+        [MIME_TYPES.text]: " is very good ",
+        [MIME_TYPES.html]: "<span> is </span><b>very</b><span> good </span>",
+      });
+      expect(getText(id)).toMatchObject({
+        originalText: "This is very good ",
+        textStyles: [{ start: 8, end: 12, bold: true }],
+      });
+
+      select(surface, 18);
+      await paste(surface, {
+        [MIME_TYPES.text]: "a\n\nb",
+        [MIME_TYPES.html]: "<p>a</p><p><b>b</b></p>",
+      });
+      expect(getText(id)).toMatchObject({
+        originalText: "This is very good a\n\nb",
+        textStyles: [
+          { start: 8, end: 12, bold: true },
+          { start: 21, end: 22, bold: true },
+        ],
+      });
+    });
+
     it("pastes rich text with its own styles, not the ones around it", async () => {
       const { id, surface } = await openEditor("ab", [
         { start: 0, end: 2, bold: true },
