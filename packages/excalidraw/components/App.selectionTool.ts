@@ -85,6 +85,13 @@ import type React from "react";
 import type { PointerDownState } from "../types";
 import type App from "./App";
 
+/** how far (px) the pointer moves before a quick press drags the selection */
+const QUICK_DRAG_THRESHOLD = 2;
+/** as above, for a press held for longer than `DRAG_HOLD_DURATION` */
+const HELD_DRAG_THRESHOLD = 1;
+/** ms */
+const DRAG_HOLD_DURATION = 50;
+
 /**
  * The selection tool's (and the lasso's) selection: what a pointer down
  * selects, what a click (a pointer up without a drag) does to the selection —
@@ -776,19 +783,26 @@ export class AppSelectionTool {
         return true;
       }
 
-      // an alt-drag duplicates only once it's a deliberate drag, leaving
-      // alt-clicks to cycle the selection
-      if (
-        event.altKey &&
-        !pointerDownState.drag.hasOccurred &&
-        pointDistance(
-          pointFrom(pointerDownState.origin.x, pointerDownState.origin.y),
-          pointFrom(pointerCoords.x, pointerCoords.y),
-        ) *
-          this.app.state.zoom.value <
-          DRAGGING_THRESHOLD
-      ) {
-        return true;
+      // A press isn't a drag until the pointer moves far enough (in screen
+      // pixels, at any zoom), so that a click which wobbles stays a click
+      // for pointerup. A quick press gets more leeway than a held one, which
+      // drags from the first pixel, for precise placement. Alt-clicks get
+      // the most, to cycle the selection before the duplication starts.
+      const start = this.app.lastPointerDownEvent;
+      if (!pointerDownState.drag.hasOccurred && start) {
+        const threshold = event.altKey
+          ? DRAGGING_THRESHOLD
+          : event.timeStamp - start.timeStamp > DRAG_HOLD_DURATION
+          ? HELD_DRAG_THRESHOLD
+          : QUICK_DRAG_THRESHOLD;
+        if (
+          Math.hypot(
+            event.clientX - start.clientX,
+            event.clientY - start.clientY,
+          ) < threshold
+        ) {
+          return true;
+        }
       }
 
       const selectedElementsHasAFrame = selectedElements.some((e) =>

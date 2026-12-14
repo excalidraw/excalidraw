@@ -1,5 +1,5 @@
 import React from "react";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 import { KEYS, ROUNDNESS, arrayToMap, reseed } from "@excalidraw/common";
 import {
@@ -1871,6 +1871,75 @@ describe("selectedElementIds stability", () => {
     mouse.up();
 
     expect(h.state.selectedElementIds).toBe(selectedElementIds_2);
+  });
+});
+
+describe("clicking inside the selection", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  it.each([
+    { bounds: "a single element", x: 50, multiple: false },
+    { bounds: "multiple elements", x: 150, multiple: true },
+  ])("deselects $bounds on a click in empty space", ({ x, multiple }) => {
+    const rect = API.createElement({ type: "rectangle" });
+    const other = API.createElement({ type: "rectangle", x: 200, y: 0 });
+    const selection = multiple ? [rect, other] : [rect];
+    API.setElements(selection);
+    API.setSelectedElements(selection);
+
+    mouse.downAt(x, 50);
+    // A pointermove can arrive even if the pointer hasn't moved.
+    mouse.moveTo(x, 50);
+    assertSelectedElements(selection);
+    mouse.up();
+
+    assertSelectedElements([]);
+  });
+
+  it("selects a line through an unfilled rectangle despite a wobble", () => {
+    const line = API.createElement({
+      id: "line",
+      type: "line",
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(100, 100)],
+    });
+    const rect = API.createElement({ type: "rectangle" });
+    API.setElements([line, rect]);
+    API.setSelectedElements([rect]);
+
+    // a quick press, however slowly the test runs
+    const timeStamp = vi.spyOn(Event.prototype, "timeStamp", "get");
+    onTestFinished(() => timeStamp.mockRestore());
+    timeStamp.mockReturnValue(1000);
+
+    mouse.downAt(50, 50);
+    mouse.moveTo(51, 50);
+    assertSelectedElements(rect);
+    mouse.up();
+
+    assertSelectedElements(line);
+    expect(API.getElement(rect).x).toBe(0);
+  });
+
+  it("drags by a pixel once the press is held, and back to its start", () => {
+    const rect = API.createElement({ type: "rectangle" });
+    API.setElements([rect]);
+    API.setSelectedElements([rect]);
+
+    const timeStamp = vi.spyOn(Event.prototype, "timeStamp", "get");
+    onTestFinished(() => timeStamp.mockRestore());
+
+    timeStamp.mockReturnValue(1000);
+    mouse.downAt(50, 50);
+    timeStamp.mockReturnValue(1250);
+    mouse.moveTo(51, 50);
+    expect(API.getElement(rect).x).toBe(1);
+    mouse.moveTo(50, 50);
+    mouse.up();
+
+    expect(API.getElement(rect).x).toBe(0);
+    assertSelectedElements(rect);
   });
 });
 
