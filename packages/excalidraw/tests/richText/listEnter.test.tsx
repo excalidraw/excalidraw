@@ -123,6 +123,31 @@ const type = (surface: TextEditorSurface, text: string) => {
   });
 };
 
+/**
+ * Backspace, as each surface gets it: the textarea's keydown (what it
+ * doesn't prevent deletes the character before the caret, made here as the
+ * browser would), the rich surface's `deleteContentBackward`
+ */
+const pressBackspace = (surface: TextEditorSurface) => {
+  if (surface.kind === "rich") {
+    beforeInput(surface, "deleteContentBackward");
+    return;
+  }
+  const handled = !fireEvent.keyDown(surface.el, { key: KEYS.BACKSPACE });
+  const { start } = surface.getSelection();
+  if (!handled && start > 0) {
+    const value = surface.getValue();
+    act(() => {
+      surface.setValue(`${value.slice(0, start - 1)}${value.slice(start)}`, {
+        start: start - 1,
+        end: start - 1,
+        direction: "none",
+      });
+      surface.el.dispatchEvent(new Event("input"));
+    });
+  }
+};
+
 const pressTab = (surface: TextEditorSurface, { shift = false } = {}) => {
   fireEvent.keyDown(surface.el, { key: KEYS.TAB, shiftKey: shift });
 };
@@ -240,6 +265,27 @@ describe.each(["textarea", "rich"] as const)(
       expect(getText(id).textStyles).toEqual([
         { start: 2, end: 8, underline: true },
       ]);
+    });
+
+    it("removes an item's marker on Backspace at the start of its text", async () => {
+      const { id, surface } = await openEditor("• abc\n  ☐ d");
+      select(surface, 2);
+      pressBackspace(surface);
+      expectText(surface, id, "|abc\n  ☐ d");
+      // a checklist's box, keeping the indentation
+      select(surface, 8);
+      pressBackspace(surface);
+      expectText(surface, id, "abc\n  |d");
+      // anywhere else, it deletes as usual
+      pressBackspace(surface);
+      expectText(surface, id, "abc\n |d");
+    });
+
+    it("renumbers the items after a number Backspace removes", async () => {
+      const { id, surface } = await openEditor("1. a\n2. b\n3. c");
+      select(surface, 8);
+      pressBackspace(surface);
+      expectText(surface, id, "1. a\n|b\n2. c");
     });
 
     it("keeps Tab and Shift+Tab indenting list lines", async () => {
@@ -384,6 +430,17 @@ describe("Enter in a list item, rich editor undo", () => {
       Keyboard.keyDown(KEYS.Z, surface.el);
     });
     expectText(surface, id, "1. a|");
+  });
+
+  it("undoes a marker Backspace removed in one step", async () => {
+    const { id, surface } = await openEditor("1. a\n2. b\n3. c");
+    select(surface, 8);
+    pressBackspace(surface);
+    expectText(surface, id, "1. a\n|b\n2. c");
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyDown(KEYS.Z, surface.el);
+    });
+    expectText(surface, id, "1. a\n2. |b\n3. c");
   });
 
   it("undoes the new item, with the items it renumbered, in one step", async () => {

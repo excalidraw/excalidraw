@@ -1298,6 +1298,15 @@ export const textWysiwyg = ({
             queueMicrotask(followCaretFromUnderPanels);
             return;
           }
+          // Backspace at the start of an item's text removes its marker
+          if (
+            inputType === "deleteContentBackward" &&
+            !composition &&
+            session.removeListMarker(selection)
+          ) {
+            queueMicrotask(followCaretFromUnderPanels);
+            return;
+          }
           session.applyInputEdit(
             edit,
             composition ? compositionStyle : undefined,
@@ -1484,6 +1493,22 @@ export const textWysiwyg = ({
       // surface does it on its `insertParagraph`.)
       syncSessionFromEditor();
       if (session.continueList()) {
+        event.preventDefault();
+        queueMicrotask(followCaretFromUnderPanels);
+      }
+    } else if (
+      event.key === KEYS.BACKSPACE &&
+      !event[KEYS.CTRL_OR_CMD] &&
+      !event.altKey &&
+      surface.kind === "textarea" &&
+      !event.isComposing &&
+      event.keyCode !== 229
+    ) {
+      // Backspace at the start of a list item's text removes its marker
+      // (§13); anywhere else the textarea deletes itself. (The rich surface
+      // does it on its `deleteContentBackward`.)
+      syncSessionFromEditor();
+      if (session.removeListMarker()) {
         event.preventDefault();
         queueMicrotask(followCaretFromUnderPanels);
       }

@@ -447,6 +447,54 @@ export const getListEnterEdits = (
 };
 
 /**
+ * Backspace at the start of a list item's text (a collapsed caret right
+ * after its marker and the spaces after it): the marker and those spaces
+ * are removed, its indentation kept, and the numbered items after a
+ * numbered one count on without it (D24). The caret stays where the text
+ * now starts.
+ *
+ * @returns null anywhere else: Backspace deletes as usual
+ */
+export const getListBackspaceEdits = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  selection: { start: number; end: number },
+): ListEditResult | null => {
+  if (selection.start !== selection.end) {
+    return null;
+  }
+  const lines = getHardLines(text);
+  const index = getLineIndexAt(lines, selection.start);
+  const line = lines[index];
+  const marker = getListMarkerOfLine(lines, index);
+  if (!marker || selection.start !== line.start + marker.contentStart) {
+    return null;
+  }
+  const removal: ListEdit = {
+    start: line.start + marker.start,
+    end: line.start + marker.contentStart,
+    insert: "",
+  };
+  const after = applyListEdits(text, textStyles, [removal]);
+  return {
+    edits: [
+      removal,
+      ...(marker.type === "numbered"
+        ? renumberItemsAfter(
+            after.text,
+            after.textStyles,
+            index,
+            [marker.start],
+            (i) => i === index,
+          )
+        : []),
+    ],
+    selection: { start: removal.start, end: removal.start },
+    typingStyle: null,
+  };
+};
+
+/**
  * The lines a list toggle acts on: every hard line `[start, end]` touches
  * (all of them without a range), but a line a selection only reaches the
  * start of. Blank lines are left out, unless there's nothing else.

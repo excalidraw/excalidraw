@@ -7,6 +7,7 @@ import {
   diffText,
   getInsertStyle,
   getChecklistTickEdits,
+  getListBackspaceEdits,
   getListEnterEdits,
   getListItemInsertStyle,
   getListToggleEdits,
@@ -372,6 +373,25 @@ export class RichTextSession {
     } else {
       this.applyListEdits(result, "insert", selection, "\n");
     }
+    return true;
+  }
+
+  /**
+   * Backspace at the start of a list item's text, at `selection` (else the
+   * session's): its marker is removed (§13), as one undo step. Commits, and
+   * writes the text back into the editor.
+   *
+   * @returns false anywhere else: Backspace deletes as usual
+   */
+  removeListMarker(selection: EditorSelection = this.selection) {
+    const result = getListBackspaceEdits(this.text, this.textStyles, {
+      start: Math.min(selection.start, selection.end),
+      end: Math.max(selection.start, selection.end),
+    });
+    if (!result) {
+      return false;
+    }
+    this.applyListEdits(result, "other", selection);
     return true;
   }
 

@@ -5,6 +5,7 @@ import {
 } from "../../src/listMarker";
 import {
   applyListEdits,
+  getListBackspaceEdits,
   getListEnterEdits,
   getListItemInsertStyle,
 } from "../../src/richText/lists";
@@ -262,5 +263,56 @@ describe("typing at the start of an item's text", () => {
         insert: "x",
       }),
     ).toBe(null);
+  });
+});
+
+describe("Backspace at the start of an item's text", () => {
+  /** Backspace at `|` */
+  const backspace = (
+    textWithCaret: string,
+    textStyles: TextStyles | null = null,
+  ) => {
+    const caret = textWithCaret.indexOf("|");
+    const text = textWithCaret.replace("|", "");
+    const result = getListBackspaceEdits(text, textStyles, {
+      start: caret,
+      end: caret,
+    });
+    if (!result) {
+      return null;
+    }
+    const next = applyListEdits(text, textStyles, result.edits);
+    const { start } = result.selection;
+    return {
+      text: `${next.text.slice(0, start)}|${next.text.slice(start)}`,
+      textStyles: next.textStyles,
+    };
+  };
+
+  it("removes the marker and the spaces after it, keeping the indentation", () => {
+    expect(backspace("• |abc")?.text).toBe("|abc");
+    expect(backspace("a\n    ☑  |b")?.text).toBe("a\n    |b");
+    expect(backspace("1. a\n2. |")?.text).toBe("1. a\n|");
+  });
+
+  it("renumbers the numbered items after it, counting on without it", () => {
+    expect(backspace("1. a\n2. |b\n    1. x\n\n3. c\ntext\n4. d")?.text).toBe(
+      "1. a\n|b\n    1. x\n\n2. c\ntext\n4. d",
+    );
+    // the renumbered number keeps its style
+    const result = backspace("1. |a\n2. b", [
+      { start: 5, end: 6, bold: true },
+    ])!;
+    expect(result.text).toBe("|a\n1. b");
+    expect(result.textStyles).toEqual([{ start: 2, end: 3, bold: true }]);
+  });
+
+  it("is a plain Backspace anywhere else", () => {
+    expect(backspace("• a|bc")).toBe(null);
+    expect(backspace("•| abc")).toBe(null);
+    expect(backspace("abc|")).toBe(null);
+    expect(getListBackspaceEdits("• abc", null, { start: 2, end: 3 })).toBe(
+      null,
+    );
   });
 });
