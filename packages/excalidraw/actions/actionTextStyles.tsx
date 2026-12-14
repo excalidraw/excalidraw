@@ -5,7 +5,6 @@ import {
   KEYS,
   deriveStylesPanelMode,
   isTransparent,
-  isWritableElement,
   matchKey,
 } from "@excalidraw/common";
 import { CaptureUpdateAction } from "@excalidraw/history";
@@ -153,15 +152,14 @@ export const actionToggleTextStrikethrough = createToggleTextStyleAction(
   "labels.textStrikethrough",
   {
     icon: TextStrikethroughIcon,
-    // in the editor only: on the canvas, Cmd+Shift+X is cut (`actionCut`
-    // ignores Shift, and two matching actions cancel each other)
-    keyTest: (event, appState) =>
-      !!appState.editingTextElement &&
-      isWritableElement(event.target) &&
+    // (Shift+X isn't cut on the canvas: `onKeyDown`'s CapsLock proxy
+    // upper-cases the key with Shift, and `actionCut` wants a lower "x")
+    keyTest: (event, appState, elements) =>
       event[KEYS.CTRL_OR_CMD] &&
       event.shiftKey &&
       !event.altKey &&
-      matchKey(event, KEYS.X),
+      matchKey(event, KEYS.X) &&
+      hasStylableTextTarget(appState, elements),
   },
 );
 

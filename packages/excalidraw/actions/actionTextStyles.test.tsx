@@ -37,7 +37,6 @@ import { act, fireEvent, render, waitFor } from "../tests/test-utils";
 import {
   actionToggleTextBold,
   actionToggleTextItalic,
-  actionToggleTextStrikethrough,
   actionToggleTextUnderline,
 } from "./actionTextStyles";
 import {
@@ -572,24 +571,20 @@ describe("text style toggle actions", () => {
       ]);
     });
 
-    it("Cmd+Shift+X on the canvas stays cut, not strikethrough", () => {
+    it("Cmd+Shift+X strikes a selected text through on the canvas (Shift+X isn't cut)", () => {
       const text = createText("hello");
       setScene([text]);
-      const event = new KeyboardEvent("keydown", {
-        key: "x",
-        ctrlKey: true,
-        shiftKey: true,
-      });
-      expect(
-        actionToggleTextStrikethrough.keyTest!(
-          event,
-          h.state,
-          h.elements,
-          h.app,
-        ),
-      ).toBe(false);
       withCtrl(KEYS.X, true);
-      expect("textStyles" in getElement(text.id)).toBe(false);
+      expect(getElement(text.id).isDeleted).toBe(false);
+      expect(getElement(text.id).textStyles).toEqual([
+        { start: 0, end: 5, strikethrough: true },
+      ]);
+      // (CapsLock on: the key comes lower-cased with Shift)
+      fireEvent.keyDown(document, { key: "x", ctrlKey: true, shiftKey: true });
+      expect(getElement(text.id).textStyles).toBe(null);
+      // plain Cmd+X still cuts
+      withCtrl(KEYS.X);
+      expect(getElement(text.id).isDeleted).toBe(true);
     });
 
     it("Cmd+B in the editor bolds only the selection, and prevents the browser's", async () => {
