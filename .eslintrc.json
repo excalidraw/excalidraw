@@ -69,6 +69,7 @@
     {
       "files": [
         "packages/element/src/binding.ts",
+        "packages/element/src/bindingShape.ts",
         "packages/element/src/bounds.ts",
         "packages/element/src/collision.ts",
         "packages/element/src/distance.ts",

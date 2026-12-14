@@ -233,13 +233,24 @@ export const headingForPointFromElement = <Point extends GlobalPoint>(
   aabb: Readonly<Bounds>,
   p: Readonly<Point>,
 ): Heading => {
-  const SEARCH_CONE_MULTIPLIER = 2;
-
-  const midPoint = getCenterForBounds(aabb);
-
   if (element.type === "diamond") {
     return headingForPointFromDiamondElement(element, aabb, p);
   }
+
+  return headingForPointFromBounds(aabb, p);
+};
+
+/**
+ * The heading for the point from a box: the side of it whose search cone
+ * (from the box's middle through its corners) the point is in
+ */
+export const headingForPointFromBounds = <Point extends GlobalPoint>(
+  aabb: Readonly<Bounds>,
+  p: Readonly<Point>,
+): Heading => {
+  const SEARCH_CONE_MULTIPLIER = 2;
+
+  const midPoint = getCenterForBounds(aabb);
 
   const topLeft = pointScaleFromOrigin(
     pointFrom(aabb[0], aabb[1]),

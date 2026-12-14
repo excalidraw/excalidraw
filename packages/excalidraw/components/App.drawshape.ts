@@ -2,6 +2,7 @@ import { randomInteger } from "@excalidraw/common";
 
 import {
   bindBindingElement,
+  getBoundElementOf,
   convertToShape,
   convertToShapeHandlePointerMoveFromPointerDown,
   getHoveredElementForBinding,
@@ -143,11 +144,14 @@ export class AppDrawShape {
       if (!target) {
         continue;
       }
+      const binding =
+        startOrEnd === "start" ? arrow.startBinding : arrow.endBinding;
       const point = updateBoundPoint(
         arrow,
         startOrEnd === "start" ? "startBinding" : "endBinding",
-        startOrEnd === "start" ? arrow.startBinding : arrow.endBinding,
-        target,
+        binding,
+        // (the element the binding names: in a group, maybe not the target)
+        getBoundElementOf(binding, elementsMap) ?? target,
         elementsMap,
       );
       if (point) {

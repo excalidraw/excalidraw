@@ -33,11 +33,7 @@ import {
   syncStickyNoteInk,
 } from "@excalidraw/element";
 
-import {
-  bindBindingElement,
-  calculateFixedPointForElbowArrowBinding,
-  updateBoundElements,
-} from "@excalidraw/element";
+import { bindBindingElement, updateBoundElements } from "@excalidraw/element";
 
 import { LinearElementEditor } from "@excalidraw/element";
 
@@ -2493,48 +2489,43 @@ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
           newElement.startBinding &&
           (elementsMap.get(
             newElement.startBinding.elementId,
-          ) as ExcalidrawBindableElement);
+          ) as NonDeleted<ExcalidrawBindableElement>);
         const endElement =
           newElement.endBinding &&
           (elementsMap.get(
             newElement.endBinding.elementId,
-          ) as ExcalidrawBindableElement);
+          ) as NonDeleted<ExcalidrawBindableElement>);
 
         // Inside bound ends keep their anchor within the element, only
-        // orbiting ends are snapped to the outline
+        // orbiting ends are snapped to the outline: bound anew, by the
+        // element of the group bound to as a whole that is there, which may
+        // be another one than before
         const toElbowBinding = (
           arrow: NonDeleted<ExcalidrawElbowArrowElement>,
-          binding: FixedPointBinding | null,
-          bindable: ExcalidrawBindableElement | null | undefined,
+          bindable: NonDeleted<ExcalidrawBindableElement> | null | undefined,
           startOrEnd: "start" | "end",
-        ): FixedPointBinding | null =>
-          bindable && binding
-            ? binding.mode === "inside"
-              ? binding
-              : {
-                  ...binding,
-                  ...calculateFixedPointForElbowArrowBinding(
-                    arrow,
-                    bindable,
-                    startOrEnd,
-                    elementsMap,
-                    appState.zoom,
-                    appState.isBindingEnabled,
-                  ),
-                }
-            : null;
-        const startBinding = toElbowBinding(
-          newElement,
-          newElement.startBinding,
-          startElement,
-          "start",
-        );
-        const endBinding = toElbowBinding(
-          newElement,
-          newElement.endBinding,
-          endElement,
-          "end",
-        );
+        ): FixedPointBinding | null => {
+          const field = startOrEnd === "start" ? "startBinding" : "endBinding";
+          const binding = arrow[field];
+          if (!bindable || !binding) {
+            return null;
+          }
+          if (binding.mode !== "inside") {
+            bindBindingElement(
+              arrow,
+              bindable,
+              binding.mode,
+              startOrEnd,
+              app.scene,
+              appState.zoom,
+              undefined,
+              appState.isBindingEnabled,
+            );
+          }
+          return arrow[field];
+        };
+        const startBinding = toElbowBinding(newElement, startElement, "start");
+        const endBinding = toElbowBinding(newElement, endElement, "end");
 
         newElement = {
           ...newElement,

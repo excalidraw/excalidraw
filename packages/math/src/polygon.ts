@@ -1,4 +1,4 @@
-import { pointsEqual } from "./point";
+import { pointFrom, pointsEqual } from "./point";
 import { PRECISION } from "./utils";
 
 import type { GlobalPoint, LocalPoint, Polygon } from "./types";
@@ -198,6 +198,136 @@ export function simplifyConvexPolygon<Point extends LocalPoint | GlobalPoint>(
   }
 
   return simplified.length >= 3 ? simplified : [...polygon];
+}
+
+/**
+ * How far a point is from the line through `a` and `b`, signed: positive on
+ * the side a polygon with a positive signed area (see `polygonSignedArea`)
+ * has its inside on when `a` → `b` is one of its edges.
+ */
+const signedDistanceToLine = <Point extends LocalPoint | GlobalPoint>(
+  a: Point,
+  b: Point,
+  p: Point,
+) =>
+  ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) /
+  (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
+
+/**
+ * Whether the polygon is convex: it turns the same way at every vertex
+ * (collinear runs allowed), whichever way it winds.
+ */
+export function polygonIsConvex<Point extends LocalPoint | GlobalPoint>(
+  polygon: readonly Point[],
+): boolean {
+  const pts = polygonIsClosed(polygon) ? polygon.slice(0, -1) : polygon;
+  let turn = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const c = pts[(i + 2) % pts.length];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cross) < PRECISION) {
+      continue;
+    }
+    if (turn !== 0 && Math.sign(cross) !== turn) {
+      return false;
+    }
+    turn = Math.sign(cross);
+  }
+  return true;
+}
+
+/**
+ * The part of a convex polygon with a positive signed area (see
+ * `polygonSignedArea`) on the inner side of the line through `a` and `b`:
+ * the side its inside is on when `a` → `b` is one of its edges. Points up to
+ * `tolerance` on the other side count as on the line. It's empty when none of
+ * the polygon is on that side.
+ */
+export function convexPolygonClipByLine<Point extends LocalPoint | GlobalPoint>(
+  polygon: readonly Point[],
+  a: Point,
+  b: Point,
+  tolerance: number = PRECISION,
+): Point[] {
+  const clipped: Point[] = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const p = polygon[i];
+    const q = polygon[(i + 1) % polygon.length];
+    const sp = signedDistanceToLine(a, b, p) + tolerance;
+    const sq = signedDistanceToLine(a, b, q) + tolerance;
+    const keepsP = sp >= 0;
+    const keepsQ = sq >= 0;
+    if (keepsP) {
+      clipped.push(p);
+    }
+    if (keepsP !== keepsQ) {
+      const t = sp / (sp - sq);
+      clipped.push(
+        pointFrom<Point>(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t),
+      );
+    }
+  }
+
+  // (a vertex on the line is both kept and where the polygon crosses it)
+  return clipped.filter(
+    (p, i) =>
+      !pointsEqual(p, clipped[(i + 1) % clipped.length], tolerance) ||
+      clipped.length === 1,
+  );
+}
+
+/**
+ * The point of a convex polygon (inside or on its outline) closest to the
+ * given point: the point itself when it's in the polygon.
+ */
+export function convexPolygonClosestPoint<
+  Point extends LocalPoint | GlobalPoint,
+>(point: Point, polygon: readonly Point[]): Point {
+  if (polygon.length === 0) {
+    return point;
+  }
+  if (polygon.length === 1) {
+    return polygon[0];
+  }
+
+  const winding = Math.sign(polygonSignedArea(polygon)) || 1;
+  let inside = polygon.length >= 3;
+  let closest = polygon[0];
+  let closestDistanceSq = Infinity;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % polygon.length];
+    if (winding * signedDistanceToLine(a, b, point) < -PRECISION) {
+      inside = false;
+    }
+    const lengthSq = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+    const t =
+      lengthSq > 0
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              ((point[0] - a[0]) * (b[0] - a[0]) +
+                (point[1] - a[1]) * (b[1] - a[1])) /
+                lengthSq,
+            ),
+          )
+        : 0;
+    const candidate = pointFrom<Point>(
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+    );
+    const distanceSq =
+      (candidate[0] - point[0]) ** 2 + (candidate[1] - point[1]) ** 2;
+    if (distanceSq < closestDistanceSq) {
+      closest = candidate;
+      closestDistanceSq = distanceSq;
+    }
+  }
+
+  return inside ? point : closest;
 }
 
 function normalizeTurn(angle: number): number {
