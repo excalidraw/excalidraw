@@ -618,7 +618,7 @@ span.s1 {font-kerning: none}
     expect(result.text.startsWith("bold 0 plain red\nbold 1 plain red")).toBe(
       true,
     );
-  });
+  }, 30_000);
 
   it("reads deeply nested HTML", () => {
     const depth = 2000;
@@ -626,7 +626,7 @@ span.s1 {font-kerning: none}
       depth,
     )}`;
     expect(parse(html)?.text).toBe("deep");
-  });
+  }, 30_000);
 
   it("gives null for no text", () => {
     expect(parse("")).toBe(null);

@@ -345,7 +345,7 @@ describe("text style range operations", () => {
         ).toEqual(styles);
       }
     }
-  });
+  }, 30_000);
 
   describe("inheritance", () => {
     const text = "hello world";

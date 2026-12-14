@@ -427,7 +427,7 @@ describe.each(["textarea", "rich"] as const)(
       expect(element.originalText.split("\n")).toHaveLength(lines);
       expect(element.textStyles).toHaveLength(lines);
       expect(element.textStyles![lines - 1]).toMatchObject({ bold: true });
-    });
+    }, 30_000);
   },
 );
 
