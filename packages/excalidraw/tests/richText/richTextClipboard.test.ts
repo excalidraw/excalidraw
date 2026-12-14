@@ -158,6 +158,20 @@ describe("parseHTMLToRichText", () => {
     ).toBe("- one\n- two\n    - nested\n1. first\n2. second\n5. fifth");
   });
 
+  it("caps how deep a list item is indented, whatever the HTML says", () => {
+    // (an aria-level the page doesn't show, or Word's levelN, could ask for
+    // a text of gigabytes)
+    const deepest = `${"    ".repeat(8)}- `;
+    for (const html of [
+      '<ul><li aria-level="10000000"><b>x</b></li></ul>',
+      '<ul><li aria-level="1000000000"><b>x</b></li></ul>',
+      '<p style="mso-list:l0 level1000000000 lfo1"><span style="mso-list:Ignore">·</span><b>x</b></p>',
+      `${"<ul><li>".repeat(40)}<b>x</b>${"</li></ul>".repeat(40)}`,
+    ]) {
+      expect(parse(html)?.text.split("\n").pop()).toBe(`${deepest}x`);
+    }
+  });
+
   it("reads headings as bold and bigger", () => {
     expect(parse("<h1>Big</h1><p>text</p>")).toEqual({
       text: "Big\ntext",
@@ -521,5 +535,33 @@ describe("copying rich text", () => {
     types[MIME_TYPES.html] = "<b>html</b>";
     // (our own, unstyled: it pastes as plain text)
     expect(read()).toBe(null);
+  });
+
+  it("gives null, for a plain paste, when reading the HTML fails", () => {
+    const spy = vi
+      .spyOn(DOMParser.prototype, "parseFromString")
+      .mockImplementation(() => {
+        // (a document whose walk throws)
+        return {
+          body: {
+            get firstChild(): Node {
+              throw new RangeError("Invalid string length");
+            },
+          },
+        } as unknown as Document;
+      });
+    try {
+      expect(
+        getRichTextFromClipboard(
+          (type) =>
+            ({
+              [MIME_TYPES.html]: "<b>html</b>",
+              [MIME_TYPES.text]: "html",
+            }[type]),
+        ),
+      ).toBe(null);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

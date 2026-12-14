@@ -290,6 +290,13 @@ const FONT_TAG_SIZES = [0.625, 0.8125, 1, 1.125, 1.5, 2, 3];
 const MAX_DEPTH = 512;
 
 /**
+ * The deepest a pasted list item is indented (four spaces a level): the
+ * level the HTML gives (`aria-level`, Word's `mso-list: … levelN`, the
+ * nesting) is capped, as a page can ask for any number without showing it
+ */
+const MAX_LIST_LEVEL = 8;
+
+/**
  * A font size: in px when the HTML says so (`px`, `pt`, `rem`), else as a
  * factor of the text's own size, which isn't known until all of it is read.
  */
@@ -828,7 +835,8 @@ export const parseHTMLToRichText = (html: string): RichClipboardText | null => {
     if (length > 0 && lastChar !== "\n") {
       write("\n", null);
     }
-    write(`${"    ".repeat(Math.max(0, level))}${marker}`, null);
+    const indent = Math.min(MAX_LIST_LEVEL, Math.max(0, level || 0));
+    write(`${"    ".repeat(indent)}${marker}`, null);
     lineContentStart = length;
   };
 
@@ -1051,9 +1059,21 @@ const resolveRunStyles = (text: string, runs: readonly Run[]) => {
 /**
  * The rich text a paste carries, preferring our own MIME type, then HTML;
  * null when it carries neither, or only text without styles (which then
- * pastes as plain text does).
+ * pastes as plain text does), or when reading it fails.
  */
 export const getRichTextFromClipboard = (
+  getData: (type: string) => string | null | undefined,
+): RichClipboardText | null => {
+  try {
+    return readRichTextFromClipboard(getData);
+  } catch (error: any) {
+    // (whatever went wrong, the paste still happens: as plain text)
+    console.error(error);
+    return null;
+  }
+};
+
+const readRichTextFromClipboard = (
   getData: (type: string) => string | null | undefined,
 ): RichClipboardText | null => {
   const json = getData(MIME_TYPES.excalidrawRichText);
