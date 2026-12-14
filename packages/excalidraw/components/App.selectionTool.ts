@@ -2,7 +2,6 @@ import {
   CURSOR_TYPE,
   DRAGGING_THRESHOLD,
   getGridPoint,
-  isSelectionLikeTool,
   KEYS,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
@@ -78,11 +77,20 @@ import {
 
 import { snapDraggedElements, snapResizingElements } from "../snapping";
 
+import { isSelectionLikeTool } from "../appState";
+
 import { selectGroupsForSelectedElements } from "./App.selection";
 
 import type React from "react";
 import type { PointerDownState } from "../types";
 import type App from "./App";
+
+/** how far (px) the pointer moves before a quick press drags the selection */
+const QUICK_DRAG_THRESHOLD = 2;
+/** as above, for a press held for longer than `DRAG_HOLD_DURATION` */
+const HELD_DRAG_THRESHOLD = 1;
+/** ms */
+const DRAG_HOLD_DURATION = 100;
 
 /**
  * The selection tool's (and the lasso's) selection: what a pointer down
@@ -775,19 +783,28 @@ export class AppSelectionTool {
         return true;
       }
 
-      // Ignore small pen movements on a tap and preserve alt-click cycling
-      // until the pointer has moved far enough to start a drag.
-      if (
-        (event.pointerType === "pen" || event.altKey) &&
-        !pointerDownState.drag.hasOccurred &&
-        pointDistance(
-          pointFrom(pointerDownState.origin.x, pointerDownState.origin.y),
-          pointFrom(pointerCoords.x, pointerCoords.y),
-        ) *
-          this.app.state.zoom.value <
-          DRAGGING_THRESHOLD
-      ) {
-        return true;
+      // A press isn't a drag until the pointer moves far enough (in screen
+      // pixels, at any zoom), so that a click which wobbles stays a click
+      // for pointerup. A quick press gets more leeway than a held one, which
+      // drags from the first pixel, for precise placement. Quick pen taps
+      // get extra leeway for stylus jitter, as do Alt-clicks for cycling.
+      const start = this.app.lastPointerDownEvent;
+      if (!pointerDownState.drag.hasOccurred && start) {
+        const held = event.timeStamp - start.timeStamp > DRAG_HOLD_DURATION;
+        const threshold =
+          event.altKey || (event.pointerType === "pen" && !held)
+            ? DRAGGING_THRESHOLD
+            : held
+            ? HELD_DRAG_THRESHOLD
+            : QUICK_DRAG_THRESHOLD;
+        if (
+          Math.hypot(
+            event.clientX - start.clientX,
+            event.clientY - start.clientY,
+          ) < threshold
+        ) {
+          return true;
+        }
       }
 
       const selectedElementsHasAFrame = selectedElements.some((e) =>
@@ -1315,6 +1332,12 @@ export class AppSelectionTool {
     pointerDownState: PointerDownState,
     elementsMap: NonDeletedSceneElementsMap,
   ): boolean => {
+    // a press which opened the context menu (a long-press on touch devices)
+    // is not a click: the menu is for the selection as it is
+    if (this.app.state.contextMenu) {
+      return false;
+    }
+
     const hitElement = pointerDownState.hit.element;
 
     // alt-click: select the element below the selected one

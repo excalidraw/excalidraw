@@ -15,7 +15,7 @@ import { measureText } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { GlobalPoint } from "@excalidraw/math";
 
@@ -25,6 +25,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import { getSelectedElements } from "../scene";
+
+import { textAutoResizeIcon } from "../components/icons";
 
 import { register } from "./register";
 
@@ -122,7 +124,7 @@ export const isTextAutoResizeShortcut = (
 export const actionTextAutoResize = register({
   name: "autoResize",
   label: "labels.autoResize",
-  icon: null,
+  icon: textAutoResizeIcon,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _: unknown) => {
     const selectedElements = getSelectedElements(elements, appState);

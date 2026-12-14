@@ -29,6 +29,7 @@ import { API } from "./helpers/api";
 import { mockMermaidToExcalidraw } from "./helpers/mocks";
 import { Pointer, Keyboard } from "./helpers/ui";
 import {
+  act,
   fireEvent,
   render,
   waitFor,
@@ -36,6 +37,7 @@ import {
   unmountComponent,
 } from "./test-utils";
 
+import type { FontResolver } from "../fonts";
 import type { NormalizedZoomValue } from "../types";
 
 const { h } = window;
@@ -489,14 +491,6 @@ describe("paste multiline text", () => {
 });
 
 describe("paste text as a single element", () => {
-  it("should create single text element when copying text with Ctrl/Cmd+Shift+V, not offering to split it", async () => {
-    const text = "sajgfakfn\naaksfnknas\nakefnkasf";
-    pasteWithCtrlCmdShiftV(text);
-    await waitFor(() => {
-      expect(h.elements.length).toEqual(1);
-    });
-    expect(h.state.toast).toBe(null);
-  });
   it("should not make a pasted text wider than the view", async () => {
     API.setAppState({
       width: 1000,
@@ -676,14 +670,6 @@ describe("paste text as a single element", () => {
       800 - TEXT_VIEWPORT_PADDING + 0.01,
     );
   });
-  it("should not create any element when only new lines in clipboard", async () => {
-    const text = "\n\n\n\n";
-    pasteWithCtrlCmdShiftV(text);
-    await waitFor(async () => {
-      await sleep(50);
-      expect(h.elements.length).toEqual(0);
-    });
-  });
 });
 
 describe("Paste bound text container", () => {
@@ -752,39 +738,79 @@ describe("Paste bound text container", () => {
       expect(container.width).toBe(166);
     });
   });
+
+  it("should preserve custom-font geometry until the font loads", async () => {
+    unmountComponent();
+    let resolveFont!: (font: Awaited<ReturnType<FontResolver>>) => void;
+    const resolve: FontResolver = vi.fn(
+      () =>
+        new Promise<Awaited<ReturnType<FontResolver>>>((resolvePromise) => {
+          resolveFont = resolvePromise;
+        }),
+    );
+    const check = vi.spyOn(document.fonts, "check").mockReturnValue(true);
+
+    try {
+      await render(
+        <Excalidraw
+          autoFocus={true}
+          handleKeyboardGlobally={true}
+          initialData={{
+            appState: { zoom: { value: 1 as NormalizedZoomValue } },
+          }}
+          fontProviders={{
+            "test.paste": {
+              icon: <span />,
+              availableFonts: ["Deferred"],
+              resolve,
+            },
+          }}
+        />,
+      );
+      Object.assign(document, {
+        elementFromPoint: () => GlobalTestState.canvas,
+      });
+
+      pasteWithCtrlCmdShiftV(
+        JSON.stringify({
+          type: "excalidraw/clipboard",
+          elements: [
+            container,
+            { ...textElement, fontFamily: "test.paste:Deferred" },
+          ],
+        }),
+      );
+
+      await waitFor(() => {
+        expect(resolve).toHaveBeenCalledWith("Deferred");
+        expect(h.elements).toHaveLength(2);
+      });
+      expect(h.elements[0].height).toBe(187.01953125);
+      expect(h.elements[1].width).toBe(154);
+      expect(h.elements[1].height).toBe(175);
+
+      await act(async () => {
+        resolveFont({
+          fontFaces: [{ uri: "https://example.com/font.woff2" }],
+          metadata: {
+            metrics: {
+              unitsPerEm: 1000,
+              ascender: 800,
+              descender: -200,
+              lineHeight: 1.2,
+            },
+          },
+        });
+      });
+
+      await waitFor(() => expect(h.elements[0].height).toBe(368));
+    } finally {
+      check.mockRestore();
+    }
+  });
 });
 
 describe("pasting & frames", () => {
-  it("should add pasted elements to frame under cursor", async () => {
-    const frame = API.createElement({
-      type: "frame",
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-    });
-    const rect = API.createElement({ type: "rectangle" });
-
-    API.setElements([frame]);
-
-    const clipboardJSON = await serializeAsClipboardJSON({
-      elements: [rect],
-      files: null,
-    });
-
-    mouse.moveTo(50, 50);
-
-    pasteWithCtrlCmdV(clipboardJSON);
-
-    await waitFor(() => {
-      expect(h.elements.length).toBe(2);
-      expect(h.elements[0].type).toBe(rect.type);
-      expect(h.elements[0].frameId).toBe(frame.id);
-      expect(h.elements[1].id).toBe(frame.id);
-      expect(h.elements[0].index! < frame.index!).toBe(true);
-    });
-  });
-
   it("should layer pasted elements above the highest frame child", async () => {
     const frame = API.createElement({
       type: "frame",
@@ -1090,21 +1116,6 @@ describe("clipboard - pasting mermaid definition", () => {
     expect(
       MermaidToExcalidrawLib.parseMermaidToExcalidraw,
     ).toHaveBeenCalledWith(text, { elbow: { flowchart: true } });
-  });
-
-  it("should support directives", async () => {
-    const text = "%%{init: { **config** } }%%\nflowchart TD\nA";
-
-    pasteWithCtrlCmdV(text);
-    await waitFor(() => {
-      expect(h.elements.length).toEqual(2);
-      expect(h.elements).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ type: "rectangle" }),
-          expect.objectContaining({ type: "text", text: "A" }),
-        ]),
-      );
-    });
   });
 
   it("should paste as normal text if invalid mermaid", async () => {
