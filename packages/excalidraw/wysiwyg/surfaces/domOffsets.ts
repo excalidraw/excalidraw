@@ -18,20 +18,41 @@ export const RICH_LINE_CLASS = "rt-line";
 export const RICH_HANG_CLASS = "rt-hang";
 export const RICH_SENTINEL_ATTR = "data-rt-sentinel";
 
+const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+const DOCUMENT_POSITION_PRECEDING = 2;
+
+const isBr = (node: Node) => node.nodeName === "BR";
+
+const collectLeaves = (node: Node, out: Node[]) => {
+  if (node.nodeType === TEXT_NODE || isBr(node)) {
+    out.push(node);
+    return;
+  }
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    collectLeaves(child, out);
+  }
+};
+
 // the line divs the surface rendered, as opposed to ones the browser made
 // (by splitting a line, it clones the div, attributes and all)
 const renderedLines = new WeakSet<Node>();
+// the line each leaf was rendered in, wherever the browser moved it since
+// (merging a line into the one before it, it moves the line's nodes)
+const leafLines = new WeakMap<Node, HTMLElement>();
 
+/** a line div the surface rendered, with the leaves it was rendered with */
 export const markRenderedLine = (line: HTMLElement) => {
   renderedLines.add(line);
+  const leaves: Node[] = [];
+  collectLeaves(line, leaves);
+  for (const leaf of leaves) {
+    leafLines.set(leaf, line);
+  }
 };
 
 export const isRenderedLine = (node: Node | null | undefined) =>
   !!node && renderedLines.has(node);
-
-const ELEMENT_NODE = 1;
-const TEXT_NODE = 3;
-const DOCUMENT_POSITION_PRECEDING = 2;
 
 const BLOCK_TAGS = new Set([
   "DIV",
@@ -54,8 +75,6 @@ const BLOCK_TAGS = new Set([
 const isElement = (node: Node): node is Element =>
   node.nodeType === ELEMENT_NODE;
 
-const isBr = (node: Node) => node.nodeName === "BR";
-
 /** a leaf that holds text: a Text node, or a `<br>` the browser put in */
 type Atom = {
   node: Node;
@@ -72,17 +91,14 @@ type Block = {
   atoms: Atom[];
   /** whether a "\n" follows it */
   hard: boolean;
+  /** the rendered line its last leaf was rendered in, when known */
+  lastLine: HTMLElement | null;
 };
 
-const collectLeaves = (node: Node, out: Node[]) => {
-  if (node.nodeType === TEXT_NODE || isBr(node)) {
-    out.push(node);
-    return;
-  }
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    collectLeaves(child, out);
-  }
-};
+const isHardLine = (node: Node) =>
+  isElement(node) &&
+  (BLOCK_TAGS.has(node.nodeName) || isRenderedLine(node)) &&
+  (node as HTMLElement).dataset?.hard === "1";
 
 /**
  * The root's content as blocks of text. Between two blocks there is a "\n"
@@ -91,6 +107,11 @@ const collectLeaves = (node: Node, out: Node[]) => {
  * the block before them. In a block, a `<br>` is a "\n", unless it's our
  * empty-line sentinel or the last thing in the block (a placeholder that
  * keeps an empty block open).
+ *
+ * A block is hard when the line its last leaf was rendered in is: a line
+ * the browser merged into the one before it (Android's backspace, an IME
+ * over lines) ends where it ended, so the block takes its break, not the
+ * surviving div's. A block with no leaf we rendered goes by its own div.
  */
 const readBlocks = (root: Node): { blocks: Block[]; text: string } => {
   const blocks: Block[] = [];
@@ -101,6 +122,7 @@ const readBlocks = (root: Node): { blocks: Block[]; text: string } => {
     const leaves: Node[] = [];
     collectLeaves(node, leaves);
     leaves.forEach((leaf, index) => {
+      block.lastLine = leafLines.get(leaf) ?? block.lastLine;
       let leafText = "";
       if (leaf.nodeType === TEXT_NODE) {
         leafText = (leaf as Text).data;
@@ -122,6 +144,10 @@ const readBlocks = (root: Node): { blocks: Block[]; text: string } => {
     block.end = text.length;
   };
 
+  const close = (block: Block) => {
+    block.hard = isHardLine(block.lastLine ?? block.nodes[0]);
+  };
+
   for (let child = root.firstChild; child; child = child.nextSibling) {
     const ours = isRenderedLine(child);
     const isBlock =
@@ -131,18 +157,25 @@ const readBlocks = (root: Node): { blocks: Block[]; text: string } => {
       appendLeaves(current, child);
       continue;
     }
-    if (current && (current.hard || !ours)) {
-      text += "\n";
+    if (current) {
+      close(current);
+      if (current.hard || !ours) {
+        text += "\n";
+      }
     }
     current = {
       nodes: [child],
       start: text.length,
       end: text.length,
       atoms: [],
-      hard: isBlock && (child as HTMLElement).dataset?.hard === "1",
+      hard: false,
+      lastLine: null,
     };
     blocks.push(current);
     appendLeaves(current, child);
+  }
+  if (current) {
+    close(current);
   }
   return { blocks, text };
 };

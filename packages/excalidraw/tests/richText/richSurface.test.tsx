@@ -229,6 +229,55 @@ describe("rich surface DOM", () => {
     expect(readDomText(surface.el)).toBe("a\nb\ncd\nef");
   });
 
+  describe("reads lines the browser merged with the break they end with", () => {
+    /** moves `line`'s nodes to the end of the line before it, as Chrome merges */
+    const mergeIntoPrevious = (line: HTMLElement) => {
+      const previous = line.previousElementSibling as HTMLElement;
+      previous.append(...Array.from(line.childNodes));
+      line.remove();
+    };
+
+    it("a hard line into a soft one", () => {
+      // "aaa " (soft) / "bbb" (hard) / "ccc"
+      surface = mountSurface(createText("aaa bbb\nccc", "aaa\nbbb\nccc"), {
+        width: 35,
+      });
+      const lines = getLines(surface);
+      expect(lines.map((line) => line.dataset.hard)).toEqual(["0", "1", "0"]);
+      expect(readDomText(surface.el)).toBe("aaa bbb\nccc");
+
+      // "a b" deleted across the first two lines, which merge
+      (lines[0].firstChild!.firstChild as Text).data = "aa";
+      lines[0].querySelector(`.${RICH_HANG_CLASS}`)!.remove();
+      (lines[1].firstChild!.firstChild as Text).data = "bb";
+      mergeIntoPrevious(lines[1]);
+
+      expect(readDomText(surface.el)).toBe("aabb\nccc");
+    });
+
+    it("a soft line into a hard one", () => {
+      // "aaa" (hard) / "bbb " (soft) / "ccc"
+      surface = mountSurface(createText("aaa\nbbb ccc", "aaa\nbbb\nccc"), {
+        width: 35,
+      });
+      const lines = getLines(surface);
+      expect(lines.map((line) => line.dataset.hard)).toEqual(["1", "0", "0"]);
+
+      // a backspace at the start of the second line
+      mergeIntoPrevious(lines[1]);
+
+      expect(readDomText(surface.el)).toBe("aaabbb ccc");
+    });
+
+    it("a line whose nodes the browser made anew goes by its own div", () => {
+      surface = mountSurface(createText("aaa\nbbb"));
+      const [first] = getLines(surface);
+      first.firstChild!.replaceWith(document.createTextNode("aaa"));
+
+      expect(readDomText(surface.el)).toBe("aaa\nbbb");
+    });
+  });
+
   it("styles runs as the canvas draws them", () => {
     const textStyles: TextStyles = [
       { start: 0, end: 3, bold: true },
