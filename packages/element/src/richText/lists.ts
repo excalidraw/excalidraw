@@ -291,6 +291,113 @@ export const applyListEdits = (
 };
 
 /**
+ * A styled paste (Tier 6) of `pasted` at `start` of `text`, fitted to where
+ * it lands. The HTML reader writes a marker before each list item, so:
+ * - mid-line, or at an item's text (an empty item, say), the first pasted
+ *   line's marker (with its indentation and spaces) isn't pasted: it would
+ *   be text, or a second marker;
+ * - in an item, the pasted items at the first one's indentation become
+ *   items of that item's list (its marker, indentation and type; a pasted
+ *   checklist item into a checklist keeps its tick), and more deeply
+ *   indented ones keep their markers, re-indented with them.
+ * A new marker takes the style of the item's marker (as a toggle's does).
+ * The numbers are set by `getListPasteRenumberEdits` after the paste.
+ */
+export const fitPastedListItems = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  start: number,
+  pasted: { text: string; textStyles: TextStyles | null },
+): { text: string; textStyles: TextStyles | null } => {
+  const pastedLines = getHardLines(pasted.text);
+  const pastedMarkers = pastedLines.map((_, i) =>
+    getListMarkerOfLine(pastedLines, i),
+  );
+  const first = pastedMarkers[0];
+  if (!first) {
+    return pasted;
+  }
+  const lines = getHardLines(text);
+  const index = getLineIndexAt(lines, start);
+  const line = lines[index];
+  const marker = getListMarkerOfLine(lines, index);
+  const inItem = !!marker && start >= line.start + marker.contentStart;
+  if (start === line.start && !inItem) {
+    // (a line of its own: the pasted list is a list there)
+    return pasted;
+  }
+
+  const edits: ListEdit[] = [];
+  if (inItem) {
+    const prefix = line.text.slice(0, marker.contentStart);
+    const markerStyle = toMarkerStyle(
+      getStyleAt(textStyles, line.start + marker.start),
+    );
+    for (let i = 1; i < pastedLines.length; i++) {
+      const pastedLine = pastedLines[i];
+      const pastedMarker = pastedMarkers[i];
+      if (!pastedMarker || pastedMarker.start < first.start) {
+        continue;
+      }
+      if (pastedMarker.start > first.start) {
+        // a nested item: its indentation follows the item's
+        edits.push({
+          start: pastedLine.start,
+          end: pastedLine.start + pastedMarker.start,
+          insert: " ".repeat(marker.start + pastedMarker.start - first.start),
+        });
+        continue;
+      }
+      const insert =
+        marker.type === "checklist"
+          ? prefix.slice(0, marker.start) +
+            (pastedMarker.type === "checklist"
+              ? pastedLine.text.slice(pastedMarker.start, pastedMarker.end)
+              : CHECKLIST_MARKERS.unchecked) +
+            prefix.slice(marker.end)
+          : prefix;
+      edits.push({
+        start: pastedLine.start,
+        end: pastedLine.start + pastedMarker.contentStart,
+        insert,
+        style: markerStyle,
+      });
+    }
+  }
+  // (the first line's marker, last: the edits go from the end)
+  edits.reverse().push({ start: 0, end: first.contentStart, insert: "" });
+  return applyListEdits(pasted.text, pasted.textStyles, edits);
+};
+
+/**
+ * After a paste of a list (`fitPastedListItems`) over `[start, end)` of
+ * `text` (the text after it): the numbered items from the paste's first
+ * line on, at the indentation of each item in the lines it covers,
+ * renumbered to count on from the item above them (D24). Edits of their
+ * numbers, in descending order.
+ */
+export const getListPasteRenumberEdits = (
+  text: string,
+  textStyles: TextStyles | null | undefined,
+  start: number,
+  end: number,
+): ListEdit[] => {
+  const lines = getHardLines(text);
+  const first = getLineIndexAt(lines, start);
+  const last = getLineIndexAt(lines, end);
+  const indents: number[] = [];
+  for (let i = first; i <= last; i++) {
+    const marker = getListMarkerOfLine(lines, i);
+    if (marker) {
+      indents.push(marker.start);
+    }
+  }
+  return indents.length
+    ? renumberItemsAfter(text, textStyles, first - 1, indents)
+    : [];
+};
+
+/**
  * What's inserted at the start of a list item's text gets, without a
  * typing style: the style of the text's first character (but its link),
  * not of the space before it, which is the marker's (and a toggle gives a

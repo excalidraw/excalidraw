@@ -20,6 +20,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
+import { parseHTMLToRichText } from "../richTextClipboard";
 import { editorJotaiStore, textEditorStyleStateAtom } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
@@ -326,6 +327,65 @@ describe("RichTextSession", () => {
         { start: 1, end: 2, bold: true },
       ]);
       expect(session.selection).toMatchObject({ start: 2, end: 2 });
+    });
+
+    describe("a list pasted into a list (HTML)", () => {
+      const pasteHTML = (
+        session: RichTextSession,
+        offset: number,
+        html: string,
+      ) => {
+        const { text, textStyles } = parseHTMLToRichText(html)!;
+        session.pasteText({ start: offset, end: offset }, text, textStyles);
+      };
+
+      it("into an empty checklist item: its items become checklist items", () => {
+        const { session } = createSession("☐ a\n☐ ");
+        pasteHTML(session, 6, "<ul><li><b>one</b></li><li>two</li></ul>");
+        expect(session.text).toBe("☐ a\n☐ one\n☐ two");
+        expect(session.textStyles).toEqual([{ start: 6, end: 9, bold: true }]);
+        expect(session.selection).toMatchObject({ start: 15, end: 15 });
+      });
+
+      it("into an empty numbered item: numbered on from it, and the items after it renumbered", () => {
+        const { session } = createSession("1. a\n2. \n3. b");
+        pasteHTML(session, 8, "<ol><li><b>x</b></li><li>y</li></ol>");
+        expect(session.text).toBe("1. a\n2. x\n3. y\n4. b");
+        expect(session.textStyles).toEqual([{ start: 8, end: 9, bold: true }]);
+        expect(session.selection).toMatchObject({ start: 14, end: 14 });
+      });
+
+      it("mid-line: the first item's marker isn't pasted into the text", () => {
+        const { session } = createSession("☐ cd");
+        pasteHTML(session, 4, "<ul><li><b>x</b></li><li>y</li></ul>");
+        expect(session.text).toBe("☐ cdx\n☐ y");
+
+        const plain = createSession("abc").session;
+        pasteHTML(plain, 3, "<ul><li><b>x</b></li><li>y</li></ul>");
+        expect(plain.text).toBe("abcx\n- y");
+      });
+
+      it("keeps nested items nested, and a list pasted on a line of its own", () => {
+        const { session } = createSession("- a\n- ");
+        pasteHTML(
+          session,
+          6,
+          "<ul><li><b>x</b><ul><li>x1</li></ul></li><li>y</li></ul>",
+        );
+        expect(session.text).toBe("- a\n- x\n    - x1\n- y");
+
+        const own = createSession("a\n").session;
+        pasteHTML(own, 2, "<ol><li><b>x</b></li><li>y</li></ol>");
+        expect(own.text).toBe("a\n1. x\n2. y");
+      });
+
+      it("keeps a pasted checklist item's tick", () => {
+        const { session } = createSession("☐ ");
+        session.pasteText({ start: 2, end: 2 }, "☐ a\n☑ b", [
+          { start: 2, end: 3, bold: true },
+        ]);
+        expect(session.text).toBe("☐ a\n☑ b");
+      });
     });
 
     it("writes the result back into the editor, undoably", () => {

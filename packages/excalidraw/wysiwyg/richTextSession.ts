@@ -2,15 +2,19 @@ import { hasRTLChars } from "@excalidraw/common";
 
 import {
   applyEditToText,
+  applyListEdits as applyListEditsToText,
   applyStyledTextEdit,
   applyTextEdit,
   applyTextStylePatch,
   diffText,
+  fitPastedListItems,
   getInsertStyle,
   getChecklistTickEdits,
   getListBackspaceEdits,
   getListEnterEdits,
+  getLineListMarker,
   getListItemInsertStyle,
+  getListPasteRenumberEdits,
   getListToggleEdits,
   getLinkRangeAt,
   hasLinkInRange,
@@ -340,7 +344,9 @@ export class RichTextSession {
     const length = this.text.length;
     const from = Math.max(0, Math.min(start, end, length));
     const to = Math.max(from, Math.min(Math.max(start, end), length));
-    const edit: TextEdit = { start: from, end: to, insert: pasted.text };
+    // (a list's items: fitted to the line, or list, they land in)
+    const fitted = fitPastedListItems(this.text, this.textStyles, from, pasted);
+    const edit: TextEdit = { start: from, end: to, insert: fitted.text };
     if (from === to && !edit.insert) {
       return;
     }
@@ -350,7 +356,7 @@ export class RichTextSession {
       this.text,
       next,
       edit,
-      pasted.textStyles,
+      fitted.textStyles,
     );
     let caret = from + edit.insert.length;
     if (!isNFC(next)) {
@@ -361,6 +367,23 @@ export class RichTextSession {
         next,
         nextStyles,
       ));
+    }
+    if (fitted !== pasted || getLineListMarker(pasted.text)) {
+      // the numbered items it pasted, and those after them, count on (D24)
+      const renumbering = getListPasteRenumberEdits(
+        next,
+        nextStyles,
+        from,
+        caret,
+      );
+      ({ text: next, textStyles: nextStyles } = applyListEditsToText(
+        next,
+        nextStyles,
+        renumbering,
+      ));
+      for (const renumber of renumbering) {
+        caret = mapOffsetThroughEdit(caret, renumber, "after");
+      }
     }
     this.text = next;
     this.textStyles = nextStyles;
