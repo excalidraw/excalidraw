@@ -1053,8 +1053,64 @@ export const textWysiwyg = ({
       };
     })();
 
+  /**
+   * A paste into the rich surface (§12.5): never the browser's, which
+   * would put its HTML into the DOM. Excalidraw elements are pasted as their
+   * texts as typed (as in the textarea), anything else as its plain text,
+   * as one edit with the style typing there gets.
+   */
+  const pasteIntoRichSurface = async (event: ClipboardEvent) => {
+    // (in the same tick: FF requires that)
+    event.preventDefault();
+    // the canvas' paste is for elements
+    event.stopPropagation();
+    if (!(surface instanceof RichSurface) || isDestroyed) {
+      return;
+    }
+    surface.flushInput();
+    const selection = surface.getSelection();
+    const mimeTypes = parseDataTransferEventMimeTypes(event);
+    // (read before awaiting: some browsers clear the data after the event)
+    let text = event.clipboardData?.getData(MIME_TYPES.text) ?? "";
+    if (
+      mimeTypes.has(MIME_TYPES.excalidrawClipboard) ||
+      mimeTypes.has(MIME_TYPES.excalidraw)
+    ) {
+      try {
+        const parsed = await parseClipboard(
+          await parseDataTransferEvent(event),
+        );
+        if (parsed.elements) {
+          // the texts as they were typed: the editor wraps them itself (and
+          // elements without texts paste nothing)
+          text = parsed.elements
+            .filter(isTextElement)
+            .map((element) => element.originalText ?? element.text)
+            .join("\n\n");
+        }
+      } catch {
+        console.warn("failed to parse excalidraw clipboard data");
+      }
+    }
+    const insert = normalizeText(text);
+    if (!insert || isDestroyed) {
+      return;
+    }
+    followsScene = false;
+    session.applyInputEdit(
+      { start: selection.start, end: selection.end, insert },
+      undefined,
+      { kind: "paste", selectionBefore: selection },
+    );
+    surface.setValue(session.text, session.selection);
+    queueMicrotask(followCaretFromUnderPanels);
+  };
+
   if (onChange) {
     editable.onpaste = async (event) => {
+      if (surface.kind === "rich") {
+        return pasteIntoRichSurface(event);
+      }
       // we need to synchronously get the MIME types so we can preventDefault()
       // in the same tick (FF requires that)
       const mimeTypes = parseDataTransferEventMimeTypes(event);

@@ -253,6 +253,8 @@ export class RichSurface implements TextEditorSurface {
     el.addEventListener("beforeinput", this.onBeforeInput);
     el.addEventListener("compositionstart", this.onCompositionStart);
     el.addEventListener("compositionend", this.onCompositionEnd);
+    el.addEventListener("copy", this.onCopy);
+    el.addEventListener("cut", this.onCut);
     // (before the editor's blur, which submits: see textWysiwyg)
     el.addEventListener("blur", this.onBlur);
     const MutationObserverImpl = ownerDocument.defaultView?.MutationObserver;
@@ -338,6 +340,45 @@ export class RichSurface implements TextEditorSurface {
       case "format":
         this.handlers.onFormat?.(intent.format);
         break;
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // copy and cut (paste: see textWysiwyg): the model's text, never the DOM's,
+  // which has no line breaks of its own and soft breaks the text hasn't
+
+  /**
+   * Writes the selected text as `text/plain`; returns the selection, or null
+   * when there's nothing to copy (the browser then copies nothing either).
+   */
+  private copySelection(event: ClipboardEvent) {
+    // (the target is the span the selection starts in: the canvas' copy,
+    // which takes any target that isn't an editor, is for elements)
+    event.stopPropagation();
+    this.reconcilePendingMutations();
+    const selection = this.getSelection();
+    if (selection.start === selection.end || !event.clipboardData) {
+      return null;
+    }
+    event.preventDefault();
+    event.clipboardData.setData(
+      "text/plain",
+      this.text.slice(selection.start, selection.end),
+    );
+    return selection;
+  }
+
+  private onCopy = (event: ClipboardEvent) => {
+    this.copySelection(event);
+  };
+
+  private onCut = (event: ClipboardEvent) => {
+    const selection = this.copySelection(event);
+    if (selection) {
+      this.handlers.onEdit?.(
+        { start: selection.start, end: selection.end, insert: "" },
+        { inputType: "deleteByCut", selection },
+      );
     }
   };
 
@@ -945,6 +986,8 @@ export class RichSurface implements TextEditorSurface {
     this.el.removeEventListener("beforeinput", this.onBeforeInput);
     this.el.removeEventListener("compositionstart", this.onCompositionStart);
     this.el.removeEventListener("compositionend", this.onCompositionEnd);
+    this.el.removeEventListener("copy", this.onCopy);
+    this.el.removeEventListener("cut", this.onCut);
     this.el.removeEventListener("blur", this.onBlur);
     this.handlers = {};
     unregisterSurface(this);
