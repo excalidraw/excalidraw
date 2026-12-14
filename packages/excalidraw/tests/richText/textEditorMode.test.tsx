@@ -69,6 +69,14 @@ describe("text editor mode", () => {
     surface.destroy();
   });
 
+  it("creates the rich surface in rich mode", () => {
+    const surface = createTextEditorSurface(document, "rich");
+    expect(surface.kind).toBe("rich");
+    expect(surface.el).toBeInstanceOf(HTMLDivElement);
+    expect(surface.el.getAttribute("contenteditable")).toBe("true");
+    surface.destroy();
+  });
+
   describe("in the editor", () => {
     beforeEach(async () => {
       await render(<Excalidraw handleKeyboardGlobally={true} />);

@@ -1,4 +1,8 @@
-import type { EditorSelection, RichTextLayout } from "@excalidraw/element";
+import type {
+  CaretAffinity,
+  EditorSelection,
+  RichTextLayout,
+} from "@excalidraw/element";
 import type { ExcalidrawTextElement } from "@excalidraw/element/types";
 
 /** the class (and `data-type="wysiwyg"`) every text editor surface's root has */
@@ -11,6 +15,11 @@ export const TEXT_EDITOR_CLASS = "excalidraw-wysiwyg";
 export type TextEditorBaseStyle = Partial<
   Record<keyof CSSStyleDeclaration, string | number>
 >;
+
+export type TextEditorRenderOpts = {
+  /** run colors and highlights get the dark mode filter, as on the canvas */
+  isDarkMode?: boolean;
+};
 
 /**
  * What the text editor types into: today's textarea, or (Tier 4) our own
@@ -25,11 +34,16 @@ export interface TextEditorSurface {
   getValue(): string;
   setValue(text: string, selection?: EditorSelection): void;
   getSelection(): EditorSelection;
-  /** keeps the current direction when `direction` isn't given */
+  /**
+   * Keeps the current direction when `direction` isn't given. `affinity`
+   * says which line a collapsed caret at a soft break shows on (rich only:
+   * a textarea always shows it at the next line's start).
+   */
   setSelection(
     start: number,
     end: number,
     direction?: EditorSelection["direction"],
+    affinity?: CaretAffinity,
   ): void;
   selectAll(): void;
   /** rich: also restores the saved selection */
@@ -40,7 +54,11 @@ export interface TextEditorSurface {
   /** the root's inline styles (placement, font, color…) */
   applyBaseStyle(style: TextEditorBaseStyle): void;
   /** draws the element's layout (textarea: no-op, the browser draws it) */
-  render(element: ExcalidrawTextElement, layout: RichTextLayout | null): void;
+  render(
+    element: ExcalidrawTextElement,
+    layout: RichTextLayout | null,
+    opts?: TextEditorRenderOpts,
+  ): void;
   /** removes it from the DOM */
   destroy(): void;
 }

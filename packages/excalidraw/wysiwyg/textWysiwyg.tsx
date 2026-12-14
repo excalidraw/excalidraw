@@ -45,6 +45,7 @@ import { getTextWidth } from "@excalidraw/element";
 import { getLineHeightInPx } from "@excalidraw/element";
 import { getLineWidth } from "@excalidraw/element";
 import {
+  computeTextElementLayout,
   getCaretRect,
   getOffsetAtPoint,
   getTextElementLayout,
@@ -61,7 +62,7 @@ import {
   isTextElement,
 } from "@excalidraw/element";
 
-import type { EditorSelection } from "@excalidraw/element";
+import type { CaretAffinity, EditorSelection } from "@excalidraw/element";
 import type {
   ExcalidrawLinearElement,
   ExcalidrawTextElementWithContainer,
@@ -528,8 +529,11 @@ export const textWysiwyg = ({
         width += 0.5;
       }
 
-      // add 5% buffer otherwise it causes wysiwyg to jump
-      height *= 1.05;
+      // add 5% buffer otherwise it causes wysiwyg to jump (the rich surface
+      // lays its lines out as the canvas does: exactly the text's height)
+      if (surface.kind !== "rich") {
+        height *= 1.05;
+      }
 
       const font = getFontString(updatedTextElement);
       const editorBoxLeft = updateEditorBoxInsets();
@@ -700,14 +704,35 @@ export const textWysiwyg = ({
     session.setSelection(readSelection());
   };
 
+  /**
+   * The rich surface draws the text from the scene element's layout, the
+   * one the canvas draws (§12.2): once the element has the session's text,
+   * else when it gets there (see RichSurface.render).
+   */
+  const renderSurface = () => {
+    if (surface.kind !== "rich") {
+      return;
+    }
+    const latest = app.scene.getElement(element.id);
+    if (latest && isTextElement(latest)) {
+      surface.render(
+        latest,
+        computeTextElementLayout(latest, app.renderEnvironment),
+        { isDarkMode: app.state.theme === THEME.DARK },
+      );
+    }
+  };
+
   updateWysiwygStyle();
+  renderSurface();
 
   /**
    * The layout the canvas draws the text with, when it's drawn styled and
    * the editor's value is what was drawn: caret geometry then comes from the
    * pure hit-test (§12.6), exact for every run's font and size, where the
    * plain-font approximation below can land whole lines off. Styled text
-   * that's drawn so is never RTL (I2).
+   * that's drawn so is never RTL (I2). The rich surface draws every text,
+   * styled or not, from its layout, so there it's the layout of any text.
    */
   const getDrawnStyledLayout = () => {
     const drawn = app.scene.getElement(element.id);
@@ -718,11 +743,17 @@ export const textWysiwyg = ({
     ) {
       return null;
     }
-    const textLayout = getTextElementLayout(drawn, app.renderEnvironment);
+    const textLayout =
+      surface.kind === "rich"
+        ? computeTextElementLayout(drawn, app.renderEnvironment)
+        : getTextElementLayout(drawn, app.renderEnvironment);
     return textLayout?.lines.length ? textLayout : null;
   };
 
-  const getCaretIndexFromInitialSceneCoords = () => {
+  const getCaretIndexFromInitialSceneCoords = (): {
+    offset: number;
+    affinity: CaretAffinity;
+  } | null => {
     if (!initialCaretSceneCoords || !currentTextLayout) {
       return null;
     }
@@ -753,13 +784,15 @@ export const textWysiwyg = ({
       // end of the line (upstream), it would show at the next one's start,
       // so it goes before the whitespace dropped at the wrap
       if (affinity === "upstream" && surface.kind === "textarea") {
-        return (
-          styledLayout.lines.find(
-            (line) => !line.hardBreak && line.hangEnd === offset,
-          )?.end ?? offset
-        );
+        return {
+          offset:
+            styledLayout.lines.find(
+              (line) => !line.hardBreak && line.hangEnd === offset,
+            )?.end ?? offset,
+          affinity: "downstream",
+        };
       }
-      return offset;
+      return { offset, affinity };
     }
     const value = surface.getValue();
     const lines = getWrappedTextLines(
@@ -788,7 +821,7 @@ export const textWysiwyg = ({
     const relativeX = localX - lineStartX;
 
     if (!line.text) {
-      return line.start;
+      return { offset: line.start, affinity: "downstream" };
     }
 
     const lineCaretOffset = getLineCaretOffsetFromNativeLayout({
@@ -800,7 +833,10 @@ export const textWysiwyg = ({
       ownerDocument,
     });
 
-    return line.start + (lineCaretOffset || 0);
+    return {
+      offset: line.start + (lineCaretOffset || 0),
+      affinity: "downstream",
+    };
   };
 
   /**
@@ -948,18 +984,23 @@ export const textWysiwyg = ({
     }
   };
 
-  let pendingInitialSelection =
+  let pendingInitialSelection: {
+    start: number;
+    end: number;
+    affinity?: CaretAffinity;
+  } | null =
     initialSelection ??
     (() => {
-      const caretIndex = getCaretIndexFromInitialSceneCoords();
+      const caret = getCaretIndexFromInitialSceneCoords();
 
-      if (caretIndex === null) {
+      if (caret === null) {
         return null;
       }
 
       return {
-        start: caretIndex,
-        end: caretIndex,
+        start: caret.offset,
+        end: caret.offset,
+        affinity: caret.affinity,
       };
     })();
 
@@ -1469,6 +1510,7 @@ export const textWysiwyg = ({
           pendingInitialSelection.start,
           pendingInitialSelection.end,
           "none",
+          pendingInitialSelection.affinity,
         );
         pendingInitialSelection = null;
       }
@@ -1592,6 +1634,7 @@ export const textWysiwyg = ({
   const unsubOnChange = app.onChangeEmitter.on((elements) => {
     if (app.state.theme !== LAST_THEME) {
       updateWysiwygStyle();
+      renderSurface();
     }
   });
 
@@ -1610,6 +1653,9 @@ export const textWysiwyg = ({
       });
       return;
     }
+    // (drawn now if the session already has its text, else once it gets
+    // it, below or on the edit that follows)
+    renderSurface();
     // Until the user types, the editor shows the scene's text: a change
     // from outside (another tab's sync, a collaborator's edit, a host's
     // update) is taken. Setting the value fires no input event: nothing is

@@ -146,6 +146,27 @@ body.excalidraw-cursor-resize * {
     > .excalidraw-wysiwyg {
       pointer-events: auto;
     }
+
+    // our own contentEditable (Tier 4): one block per layout line, which
+    // the browser never wraps (the lines' boxes and padding are inline)
+    > .excalidraw-wysiwyg--rich {
+      -webkit-user-select: text;
+      user-select: text;
+      white-space: pre;
+      cursor: text;
+
+      .rt-line {
+        display: block;
+        margin: 0;
+        white-space: pre;
+      }
+
+      // the whitespace dropped at a wrap: a caret target, never painted
+      .rt-hang {
+        text-decoration: none;
+        background: none;
+      }
+    }
   }
 
   &__embeddable {

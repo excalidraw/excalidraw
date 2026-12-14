@@ -1,3 +1,4 @@
+import { RichSurface } from "./richSurface";
 import { TextareaSurface } from "./textareaSurface";
 
 import type { TextEditorMode } from "../textEditorMode";
@@ -10,9 +11,7 @@ export const createTextEditorSurface = (
 ): TextEditorSurface => {
   switch (mode) {
     case "rich":
-      // the rich surface lands with its rendering (Tier 4 commit 4); until
-      // then the textarea stands in for it
-      return new TextareaSurface(ownerDocument);
+      return new RichSurface(ownerDocument);
     case "textarea":
       return new TextareaSurface(ownerDocument);
   }
