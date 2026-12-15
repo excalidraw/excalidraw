@@ -68,6 +68,7 @@ import {
   getBindableOutlinePolygon,
   getBindingGroupId,
   getBindingShape,
+  getBindingShapeAABB,
   getBindingShapeElementAt,
   getGroupMembersIndex,
   intersectBindingShapeWithLineSegment,
@@ -399,6 +400,8 @@ type BindingCandidate = {
    * point is in, or else the closest
    */
   element: NonDeleted<ExcalidrawBindableElement>;
+  /** what it binds to: the element alone, or its group */
+  shape: BindingShape;
   /** distance to the outline: positive inside, negative outside */
   distance: number;
 };
@@ -500,7 +503,7 @@ const getBindingCandidates = (
     if (distance > -maxDistance) {
       const bound = getBindingShapeElementAt(shape, elementsMap, point);
       if (!bound.locked) {
-        candidates.push({ element: bound, distance });
+        candidates.push({ element: bound, shape, distance });
       }
 
       if (
@@ -655,8 +658,16 @@ export const getHoveredElementForBinding = (
     (a, b) => Math.abs(a.distance) - Math.abs(b.distance),
   );
 
+  // The box of what a candidate binds to: a group's whole, not its element
+  // at the point. An element alone keeps its own bounds, which differ from its
+  // binding shape's box (e.g. for a rotated ellipse, or an ellipse's wedge).
+  const getBounds = ({ shape }: BindingCandidate) =>
+    shape.members.length === 1
+      ? getElementBounds(shape.members[0], elementsMap)
+      : getBindingShapeAABB(shape, elementsMap);
+
   const candidate = closestElements[0];
-  const [cx1, cy1, cx2, cy2] = getElementBounds(candidate.element, elementsMap);
+  const [cx1, cy1, cx2, cy2] = getBounds(candidate);
   const candidateArea = Math.max(
     0.00001,
     Math.abs(cx2 - cx1) * Math.abs(cy2 - cy1),
@@ -667,7 +678,7 @@ export const getHoveredElementForBinding = (
   const overlaps = closestElements
     .filter((c) => c.element !== candidate.element && c.distance >= 0)
     .map((c) => {
-      const [x1, y1, x2, y2] = getElementBounds(c.element, elementsMap);
+      const [x1, y1, x2, y2] = getBounds(c);
       const overlapWidth = Math.max(0, Math.min(x2, cx2) - Math.max(x1, cx1));
       const overlapHeight = Math.max(0, Math.min(y2, cy2) - Math.max(y1, cy1));
       const area = Math.max(0.00001, Math.abs(x2 - x1) * Math.abs(y2 - y1));

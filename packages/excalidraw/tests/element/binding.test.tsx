@@ -1624,6 +1624,50 @@ describe("binding for simple arrows", () => {
           expect(arrow.endBinding?.mode).toBe("inside");
         });
       });
+
+      describe("holding a new arrow's end on the group to bind it inside", () => {
+        beforeEach(() => {
+          vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        it("binds inside a group overlapping the element the arrow starts on by another of its elements", () => {
+          // x:500..600, y:200..320: overlaps the sibling, not the grouped
+          // element
+          API.setElements([
+            ...h.elements,
+            API.createElement({
+              id: "box",
+              type: "rectangle",
+              x: 500,
+              y: 200,
+              width: 100,
+              height: 120,
+            }),
+          ]);
+
+          UI.clickTool("arrow");
+          mouse.reset();
+          // in the box, clear of the sibling
+          mouse.downAt(580, 250);
+          // on the grouped element
+          mouse.moveTo(360, 340);
+          mouse.moveTo(350, 350);
+          act(() => {
+            vi.advanceTimersByTime(BIND_MODE_TIMEOUT);
+          });
+          expect(h.state.bindMode).toBe("inside");
+          mouse.up();
+
+          const arrow = h.elements.at(-1) as ExcalidrawArrowElement;
+          expect(arrow.startBinding?.elementId).toBe("box");
+          expect(arrow.endBinding?.elementId).toBe("grouped");
+          expect(arrow.endBinding?.mode).toBe("inside");
+        });
+      });
     });
   });
 

@@ -857,6 +857,47 @@ describe("binding hit tests", () => {
         hitTest([container, badge], pointFrom<GlobalPoint>(-5, 108)).hovered,
       ).toBe("container");
     });
+
+    describe("and groups", () => {
+      const grouped = (element: SceneElement) =>
+        ({ ...element, groupIds: ["group"] } as SceneElement);
+
+      it("binds to the container, not a larger group whose element straddles its edge", () => {
+        const container = rect("container", 0, 0, 200, 200);
+        // small, but in a group larger than the container
+        const member = grouped(rect("member", -30, 80, 60, 40));
+        const other = grouped(rect("other", -400, -100, 300, 400));
+
+        // 3px inside the container's edge, inside the member
+        expect(
+          hitTest([container, member, other], pointFrom<GlobalPoint>(3, 92))
+            .hovered,
+        ).toBe("container");
+      });
+
+      it("binds to a smaller element straddling a group's edge, though larger than the group's element there", () => {
+        // the group: x:0..400, y:0..100
+        const member = grouped(rect("member", 0, 0, 100, 100));
+        const other = grouped(rect("other", 300, 0, 100, 100));
+        // smaller than the group, larger than the member
+        const badge = rect("badge", -40, -40, 100, 180);
+
+        // 2px inside the member's edge, inside the badge
+        expect(
+          hitTest([member, other, badge], pointFrom<GlobalPoint>(2, 50))
+            .hovered,
+        ).toBe("badge");
+      });
+
+      it("still binds to a smaller element in no group straddling the container's edge", () => {
+        const container = rect("container", 0, 0, 200, 200);
+        const member = rect("member", -30, 80, 60, 40);
+
+        expect(
+          hitTest([container, member], pointFrom<GlobalPoint>(3, 92)).hovered,
+        ).toBe("member");
+      });
+    });
   });
 
   it("binds at a circle's exact center, where an opaque circle still occludes", () => {

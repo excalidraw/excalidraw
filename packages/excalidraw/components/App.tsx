@@ -203,6 +203,8 @@ import {
   getBindingStrategyForDraggingBindingElementEndpoints,
   isNonDeletedElement,
   isSameBindingTarget,
+  getBindingShape,
+  getBindingShapeAABB,
 } from "@excalidraw/element";
 
 import { History } from "@excalidraw/history";
@@ -1315,6 +1317,16 @@ class App extends React.Component<AppProps, AppState> {
     // elements, so compare targets with `isSameBindingTarget`, not by id
     const getBoundElement = (binding: FixedPointBinding | null) =>
       binding ? elementsMap.get(binding.elementId) : null;
+    // The box of what the arrow binds to by the element: a group's whole, not
+    // the element of it
+    const getTargetBounds = (element: NonDeletedExcalidrawElement) => {
+      const shape =
+        isBindableElement(element) &&
+        getBindingShape(element, elementsMap, arrow);
+      return shape && shape.members.length > 1
+        ? getBindingShapeAABB(shape, elementsMap)
+        : getElementBounds(element, elementsMap);
+    };
 
     let isOverlapping = false;
     if (this.state.selectedLinearElement?.selectedPointsIndices) {
@@ -1330,9 +1342,8 @@ class App extends React.Component<AppProps, AppState> {
       const endElement = endDragged
         ? hoveredElement
         : getBoundElement(arrow.endBinding);
-      const startBounds =
-        startElement && getElementBounds(startElement, elementsMap);
-      const endBounds = endElement && getElementBounds(endElement, elementsMap);
+      const startBounds = startElement && getTargetBounds(startElement);
+      const endBounds = endElement && getTargetBounds(endElement);
       isOverlapping = !!(
         startBounds &&
         endBounds &&
