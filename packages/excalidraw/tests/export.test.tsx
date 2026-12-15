@@ -1,6 +1,7 @@
 import React from "react";
 
 import { MIME_TYPES, SVG_NS } from "@excalidraw/common";
+import { pointFrom } from "@excalidraw/math";
 
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
 
@@ -383,6 +384,27 @@ describe("export scale & image export dialog", () => {
         1.5,
       ),
     ).toEqual({ width: 1500, height: 1500 });
+  });
+
+  it("includes a horizontal arrowhead in a zero-padding export", async () => {
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 0,
+      y: 0,
+      points: [pointFrom(0, 0), pointFrom(120, 0)],
+      endArrowhead: "triangle",
+      roughness: 0,
+    });
+
+    const canvas = await exportScene({
+      type: "canvas",
+      data: { elements: [arrow] },
+      config: { padding: 0 },
+    });
+    const size = getExportContentSize({ elements: [arrow], padding: 0 });
+
+    expect(canvas.height).toBeGreaterThan(1);
+    expect(getExportSize(size, 1).height).toBe(canvas.height);
   });
 
   it("shows dynamic dPR scale with a display marker and live export dimensions in dialog", async () => {
