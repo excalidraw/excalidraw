@@ -163,8 +163,13 @@ export const getBindingShape = (
       }
     }
   }
-  // (one not in the map yet, e.g. being created)
-  if (!members.some((member) => member.id === element.id)) {
+  // The element itself, if it isn't among them: one not in the map yet (e.g.
+  // being created), or a deleted one only when nothing else of the group is
+  // left, so that the shape is never empty
+  if (
+    !members.some((member) => member.id === element.id) &&
+    (!element.isDeleted || members.length === 0)
+  ) {
     members.push(element);
   }
 

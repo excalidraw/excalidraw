@@ -78,6 +78,26 @@ describe("binding shapes", () => {
     expect(shape.members.map((member) => member.id)).toEqual(["a", "b"]);
   });
 
+  it("leave out the element they're got by when it's deleted", () => {
+    const deleted = {
+      ...rect("a", 0, 0, 10, 10),
+      isDeleted: true,
+    } as ExcalidrawBindableElement;
+    const { shape } = shapeOf([deleted, rect("b", 20, 0, 10, 10)]);
+
+    expect(shape.members.map((member) => member.id)).toEqual(["b"]);
+  });
+
+  it("are the deleted element they're got by when nothing else of the group is left", () => {
+    const deleted = {
+      ...rect("a", 0, 0, 10, 10),
+      isDeleted: true,
+    } as ExcalidrawBindableElement;
+    const { shape } = shapeOf([deleted]);
+
+    expect(shape.members.map((member) => member.id)).toEqual(["a"]);
+  });
+
   it("have the outline of their elements together", () => {
     const { shape, elementsMap } = lShape();
     const outline = getBindingShapeOutline(shape, elementsMap);

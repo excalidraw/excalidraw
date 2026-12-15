@@ -16,6 +16,7 @@ import {
   BoundElement,
   bindBindingElement,
   bindBindingElementToFixedPoint,
+  calculateFixedPointForElbowArrowBinding,
   distanceToBindingShape,
   getBindingGap,
   getBindingGroupId,
@@ -37,6 +38,7 @@ import type { RenderEnvironment } from "@excalidraw/element";
 import type {
   ExcalidrawArrowElement,
   ExcalidrawBindableElement,
+  ExcalidrawElbowArrowElement,
   ExcalidrawLinearElement,
   ExcalidrawTextElement,
   FixedPointBinding,
@@ -640,6 +642,83 @@ describe("binding for simple arrows", () => {
       const end = getEnd(elbowed);
       expect(end[0]).toBeCloseTo(600 + gap, 0);
       expect(end[1]).toBeCloseTo(350, 0);
+    });
+
+    it("calculates an elbow arrow end's fixed point on the element given", () => {
+      // elbow arrows from the right, one ending by the sibling's right side,
+      // the other by that of an element in no group, below the group
+      const toGroup = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 800,
+        y: 350,
+        width: 240,
+        height: 0,
+        points: [pointFrom(0, 0), pointFrom(-240, 0)],
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      const toLone = API.createElement({
+        type: "arrow",
+        elbowed: true,
+        x: 800,
+        y: 550,
+        width: 390,
+        height: 0,
+        points: [pointFrom(0, 0), pointFrom(-390, 0)],
+      }) as NonDeleted<ExcalidrawElbowArrowElement>;
+      API.setElements([
+        ...h.elements,
+        API.createElement({
+          id: "lone",
+          type: "rectangle",
+          x: 300,
+          y: 500,
+          width: 100,
+          height: 100,
+        }),
+        toGroup,
+        toLone,
+      ]);
+      const elementsMap = h.scene.getNonDeletedElementsMap();
+      const getBindable = (id: string) =>
+        elementsMap.get(id) as NonDeleted<ExcalidrawBindableElement>;
+      const gap = getBindingGap(getBindable("grouped"));
+      const calculate = (
+        arrow: NonDeleted<ExcalidrawElbowArrowElement>,
+        element: NonDeleted<ExcalidrawBindableElement>,
+      ) =>
+        calculateFixedPointForElbowArrowBinding(
+          arrow,
+          element,
+          "end",
+          elementsMap,
+          h.state.zoom,
+        );
+
+      // on the element in no group, the middle of its right side
+      const onLone = calculate(toLone, getBindable("lone"));
+      expect(Object.keys(onLone)).toEqual(["fixedPoint"]);
+      expect(onLone.fixedPoint[0]).toBeCloseTo(1 + gap / 100, 2);
+      expect(onLone.fixedPoint[1]).toBeCloseTo(0.5, 2);
+
+      // on either element of the group, the point on the group's outline the
+      // end binds to, by the sibling's right side: on the box of the one
+      // given, even the grouped element that the point isn't by
+      const onSibling = calculate(toGroup, getBindable("sibling"));
+      expect(Object.keys(onSibling)).toEqual(["fixedPoint"]);
+      expect(onSibling.fixedPoint[0]).toBeCloseTo(1 + gap / 100, 2);
+      expect(onSibling.fixedPoint[1]).toBeCloseTo(0.5, 2);
+
+      const onGrouped = calculate(toGroup, getBindable("grouped"));
+      expect(Object.keys(onGrouped)).toEqual(["fixedPoint"]);
+      expect(onGrouped.fixedPoint[0]).toBeCloseTo((550 + gap - 300) / 100, 2);
+      expect(onGrouped.fixedPoint[1]).toBeCloseTo(0.5, 2);
+      const point = getGlobalFixedPointForBindableElement(
+        onGrouped.fixedPoint,
+        getBindable("grouped"),
+        elementsMap,
+      );
+      expect(point[0]).toBeCloseTo(550 + gap, 1);
+      expect(point[1]).toBeCloseTo(350, 1);
     });
 
     it("keeps an elbow arrow's end by the group as its other element moves", () => {

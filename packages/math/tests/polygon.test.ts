@@ -190,6 +190,50 @@ describe("convexPolygonClipByLine", () => {
       ),
     ).toEqual([]);
   });
+
+  describe("on the line", () => {
+    // the line through (0, 0) and (10, 10), its inner side y > x: slanted, so
+    // that where the polygon's edges cross it, a vertex on it and those
+    // crossings are within the tolerance of each other on both axes
+    const a = pointFrom<GlobalPoint>(-5, -5);
+    const b = pointFrom<GlobalPoint>(5, 5);
+
+    it("keeps the vertex of a polygon touching the line", () => {
+      const clipped = convexPolygonClipByLine(
+        [
+          pointFrom<GlobalPoint>(0, 0),
+          pointFrom<GlobalPoint>(8, -10),
+          pointFrom<GlobalPoint>(10, -8),
+        ],
+        a,
+        b,
+      );
+
+      expect(clipped).toHaveLength(1);
+      expect(clipped[0][0]).toBeCloseTo(0);
+      expect(clipped[0][1]).toBeCloseTo(0);
+    });
+
+    it("keeps the ends of a polygon's edge on the line", () => {
+      const clipped = convexPolygonClipByLine(
+        [
+          pointFrom<GlobalPoint>(0, 0),
+          pointFrom<GlobalPoint>(5, -5),
+          pointFrom<GlobalPoint>(15, 5),
+          pointFrom<GlobalPoint>(10, 10),
+        ],
+        a,
+        b,
+      );
+
+      expect(clipped).toHaveLength(2);
+      const [first, second] = [...clipped].sort((p, q) => p[0] - q[0]);
+      expect(first[0]).toBeCloseTo(0);
+      expect(first[1]).toBeCloseTo(0);
+      expect(second[0]).toBeCloseTo(10);
+      expect(second[1]).toBeCloseTo(10);
+    });
+  });
 });
 
 describe("convexPolygonClosestPoint", () => {

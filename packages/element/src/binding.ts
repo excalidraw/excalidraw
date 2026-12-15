@@ -3110,9 +3110,16 @@ const getElbowArrowBinding = (
 };
 
 /**
- * The binding of an elbow arrow's end to the element (with the rest of its
- * group, for an arrow outside the group): its `elementId` may name another
- * member of the group than `hoveredElement`, the one at the bind point
+ * The fixed point of an elbow arrow's end on the element given: where the end
+ * binds (on the outline, or where the end is without `shouldSnapToOutline`),
+ * relative to `hoveredElement`'s box, so a binding naming `hoveredElement` can
+ * take it as it is.
+ *
+ * It doesn't choose the element to bind by. For an arrow outside the element's
+ * group the end binds to the group as a whole, on its outline, so the point
+ * may be by another element of the group. Bind with `bindBindingElement` to
+ * bind by the element of the group at the point, which keeps the elements'
+ * `boundElements` in step.
  */
 export const calculateFixedPointForElbowArrowBinding = (
   linearElement: NonDeleted<ExcalidrawElbowArrowElement>,
@@ -3122,21 +3129,19 @@ export const calculateFixedPointForElbowArrowBinding = (
   zoom: ElementsState["zoom"],
   shouldSnapToOutline = true,
   isMidpointSnappingEnabled = true,
-): {
-  elementId: ExcalidrawBindableElement["id"];
-  fixedPoint: FixedPoint;
-} => {
-  const { boundElement, fixedPoint } = getElbowArrowBinding(
-    linearElement,
+): { fixedPoint: FixedPoint } =>
+  getElbowArrowFixedPoint(
     hoveredElement,
-    startOrEnd,
-    elementsMap,
-    zoom,
-    shouldSnapToOutline,
-    isMidpointSnappingEnabled,
+    getElbowArrowBindPoint(
+      linearElement,
+      hoveredElement,
+      startOrEnd,
+      elementsMap,
+      zoom,
+      shouldSnapToOutline,
+      isMidpointSnappingEnabled,
+    ),
   );
-  return { elementId: boundElement.id, fixedPoint };
-};
 
 export const calculateFixedPointForNonElbowArrowBinding = (
   linearElement: NonDeleted<ExcalidrawArrowElement>,

@@ -270,12 +270,13 @@ export function convexPolygonClipByLine<Point extends LocalPoint | GlobalPoint>(
     }
   }
 
-  // (a vertex on the line is both kept and where the polygon crosses it)
-  return clipped.filter(
-    (p, i) =>
-      !pointsEqual(p, clipped[(i + 1) % clipped.length], tolerance) ||
-      clipped.length === 1,
+  // A vertex on the line is both kept and where the polygon crosses it: keep
+  // one of each run of the same point (cyclically), and one point when they
+  // are all the same, as when the polygon only touches the line there
+  const deduped = clipped.filter(
+    (p, i) => !pointsEqual(p, clipped[(i + 1) % clipped.length], tolerance),
   );
+  return deduped.length === 0 && clipped.length > 0 ? [clipped[0]] : deduped;
 }
 
 /**
