@@ -13,6 +13,15 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Movable toolbar: dock it to any edge of the editor (2026-12-15) [#13057](https://github.com/excalidraw/excalidraw/pull/13057)
+
+- On desktop and tablet, drag the main toolbar by its grip (at its start) to dock it to the top, bottom, left or right edge of the editor. While it's dragged, the edges it can dock to are previewed; <kbd>Escape</kbd> cancels. With the grip focused, the arrow keys dock it to that edge, and a double-click moves it back to the top. Phones keep their own toolbar.
+- Along any edge, the tools that don't fit fold into the "More tools" menu, and the toolbar's popovers, the hint text and the welcome screen's hints follow it, opening toward the canvas.
+- The command palette has "Move toolbar to top", "…bottom", "…left" and "…right".
+- New `appState.toolbarPosition`: `"top"` (default), `"bottom"`, `"left"` or `"right"`. These are physical sides, the same in RTL. It's saved per browser (not exported or shared with collaborators) and isn't undoable; restoring replaces an invalid value with `"top"`.
+- New `UIOptions.toolbar.movable` (default `true`): `false` keeps the toolbar at the top, whatever `appState.toolbarPosition` is, and removes the grip and the command palette entries.
+- TypeScript: new `ToolbarPosition` type, in `@excalidraw/excalidraw/types`.
+
 ### Animation scheduling (2026-12-13) [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
 
 - Editor animations now use the owning window's `requestAnimationFrame` even when `EXCALIDRAW_THROTTLE_RENDER` is disabled. Ordinary scene updates still respect the host's render setting.
