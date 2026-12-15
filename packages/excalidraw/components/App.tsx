@@ -202,6 +202,7 @@ import {
   isEligibleFrameChildType,
   getBindingStrategyForDraggingBindingElementEndpoints,
   isNonDeletedElement,
+  isSameBindingTarget,
 } from "@excalidraw/element";
 
 import { History } from "@excalidraw/history";
@@ -240,6 +241,7 @@ import type {
   SceneElementsMap,
   NonDeletedSceneElementsMap,
   ExcalidrawBindableElement,
+  FixedPointBinding,
 } from "@excalidraw/element/types";
 
 import type {
@@ -1112,7 +1114,11 @@ class App extends React.Component<AppProps, AppState> {
 
       if (
         element?.startBinding &&
-        hoveredElement?.id === element.startBinding.elementId
+        isSameBindingTarget(
+          hoveredElement,
+          elementsMap.get(element.startBinding.elementId),
+          element,
+        )
       ) {
         this.setState({
           selectedLinearElement: {
@@ -1250,7 +1256,14 @@ class App extends React.Component<AppProps, AppState> {
         // Once the start is set to inside binding, it remains so
         const arrowStartIsInside =
           this.state.selectedLinearElement.initialState.arrowStartIsInside ||
-          arrow.startBinding?.elementId === hoveredElement.id;
+          isSameBindingTarget(
+            arrow.startBinding &&
+              this.scene
+                .getNonDeletedElementsMap()
+                .get(arrow.startBinding.elementId),
+            hoveredElement,
+            arrow,
+          );
 
         // Change the global binding mode
         flushSync(() => {
@@ -1297,9 +1310,14 @@ class App extends React.Component<AppProps, AppState> {
       }
     };
 
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    // The element a binding names: for a group bound as a whole, one of its
+    // elements, so compare targets with `isSameBindingTarget`, not by id
+    const getBoundElement = (binding: FixedPointBinding | null) =>
+      binding ? elementsMap.get(binding.elementId) : null;
+
     let isOverlapping = false;
     if (this.state.selectedLinearElement?.selectedPointsIndices) {
-      const elementsMap = this.scene.getNonDeletedElementsMap();
       const startDragged =
         this.state.selectedLinearElement.selectedPointsIndices.includes(0);
       const endDragged =
@@ -1308,17 +1326,17 @@ class App extends React.Component<AppProps, AppState> {
         );
       const startElement = startDragged
         ? hoveredElement
-        : arrow.startBinding && elementsMap.get(arrow.startBinding.elementId);
+        : getBoundElement(arrow.startBinding);
       const endElement = endDragged
         ? hoveredElement
-        : arrow.endBinding && elementsMap.get(arrow.endBinding.elementId);
+        : getBoundElement(arrow.endBinding);
       const startBounds =
         startElement && getElementBounds(startElement, elementsMap);
       const endBounds = endElement && getElementBounds(endElement, elementsMap);
       isOverlapping = !!(
         startBounds &&
         endBounds &&
-        startElement.id !== endElement.id &&
+        !isSameBindingTarget(startElement, endElement, arrow) &&
         doBoundsIntersect(startBounds, endBounds)
       );
     }
@@ -1339,20 +1357,24 @@ class App extends React.Component<AppProps, AppState> {
       : endDragged
       ? "startBinding"
       : null;
+    const currentBoundElement =
+      currentBinding && getBoundElement(arrow[currentBinding]);
+    const otherBoundElement =
+      otherBinding && getBoundElement(arrow[otherBinding]);
     const isAlreadyInsideBindingToSameElement =
       (otherBinding &&
         arrow[otherBinding]?.mode === "inside" &&
-        arrow[otherBinding]?.elementId === hoveredElement?.id) ||
+        isSameBindingTarget(otherBoundElement, hoveredElement, arrow)) ||
       (currentBinding &&
         arrow[currentBinding]?.mode === "inside" &&
-        hoveredElement?.id === arrow[currentBinding]?.elementId);
+        isSameBindingTarget(hoveredElement, currentBoundElement, arrow));
 
     if (
       currentBinding &&
       otherBinding &&
       arrow[currentBinding]?.mode === "inside" &&
-      hoveredElement?.id !== arrow[currentBinding]?.elementId &&
-      arrow[otherBinding]?.elementId !== arrow[currentBinding]?.elementId
+      !isSameBindingTarget(hoveredElement, currentBoundElement, arrow) &&
+      !isSameBindingTarget(otherBoundElement, currentBoundElement, arrow)
     ) {
       // Update binding out of place to orbit mode
       this.scene.mutateElement(
@@ -1373,7 +1395,11 @@ class App extends React.Component<AppProps, AppState> {
     if (
       !hoveredElement ||
       (this.previousHoveredBindableElement &&
-        hoveredElement.id !== this.previousHoveredBindableElement.id)
+        !isSameBindingTarget(
+          hoveredElement,
+          this.previousHoveredBindableElement,
+          arrow,
+        ))
     ) {
       // Clear the timeout if we're not hovering a bindable
       if (this.bindModeHandler) {
@@ -8541,11 +8567,16 @@ class App extends React.Component<AppProps, AppState> {
       const endOutsideSameElement =
         start?.mode != null &&
         end.mode != null &&
-        start.element.id === end.element.id &&
+        isSameBindingTarget(start.element, end.element, multiElement) &&
         !isPointInElement(end.focusPoint, end.element, elementsMap);
       const boundOutsideFromElsewhere =
         end.mode === "orbit" &&
-        multiElement.startBinding?.elementId !== end.element?.id;
+        !isSameBindingTarget(
+          multiElement.startBinding &&
+            elementsMap.get(multiElement.startBinding.elementId),
+          end.element,
+          multiElement,
+        );
       const lastCommittedPointIsInsideCommitZone =
         lastCommittedPoint &&
         pointDistance(

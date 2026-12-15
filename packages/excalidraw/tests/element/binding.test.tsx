@@ -1,9 +1,13 @@
+import { vi } from "vitest";
+
 import {
   ARROW_TYPE,
+  BIND_MODE_TIMEOUT,
   KEYS,
   ROUNDNESS,
   arrayToMap,
   DEFAULT_ZOOM,
+  setFeatureFlag,
 } from "@excalidraw/common";
 
 import { lineSegment, pointDistance, pointFrom } from "@excalidraw/math";
@@ -1027,6 +1031,141 @@ describe("binding for simple arrows", () => {
             arrow,
           ),
         ).toBe("group");
+      });
+    });
+
+    describe("with complex bindings", () => {
+      beforeEach(() => {
+        setFeatureFlag("COMPLEX_BINDINGS", true);
+      });
+
+      afterEach(() => {
+        setFeatureFlag("COMPLEX_BINDINGS", false);
+      });
+
+      it("keeps placing points on a click in another element of the group the arrow starts in", () => {
+        UI.clickTool("arrow");
+        mouse.reset();
+        mouse.clickAt(350, 350);
+        mouse.moveTo(650, 100);
+        mouse.clickAt(650, 100);
+        // in the sibling: in the group, so the same as a click back in the
+        // element the arrow starts in
+        mouse.moveTo(500, 350);
+        mouse.clickAt(500, 350);
+        mouse.moveTo(502, 351);
+
+        expect(h.state.multiElement).not.toBe(null);
+        expect(h.state.activeTool.type).toBe("arrow");
+        expect(h.state.multiElement!.points.length).toBe(3);
+      });
+
+      describe("holding an arrow end on the group to bind it inside", () => {
+        // the sibling moved to overlap the grouped element (x:390..490), so the
+        // pointer goes from one to the other without leaving the group
+        beforeEach(() => {
+          API.updateElement(h.elements.find((el) => el.id === "sibling")!, {
+            x: 390,
+          });
+          vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        // an arrow from (100, 350) to (endX, 350), selected
+        const addArrow = (endX: number) => {
+          const arrow = API.createElement({
+            id: "arrow",
+            type: "arrow",
+            x: 100,
+            y: 350,
+            width: endX - 100,
+            height: 0,
+            points: [pointFrom(0, 0), pointFrom(endX - 100, 0)],
+          }) as NonDeleted<ExcalidrawArrowElement>;
+          API.setElements([...h.elements, arrow]);
+          UI.clickTool("selection");
+          mouse.reset();
+          mouse.clickAt(150, 350);
+          expect(h.state.selectedLinearElement?.elementId).toBe("arrow");
+
+          return arrow;
+        };
+
+        const holdFor = (ms: number) =>
+          act(() => {
+            vi.advanceTimersByTime(ms);
+          });
+
+        it("keeps an end bound inside the group inside as it's dragged from one element to another", () => {
+          const arrow = addArrow(350);
+          bindBindingElement(
+            arrow,
+            h.elements.find(
+              (el) => el.id === "grouped",
+            ) as NonDeleted<ExcalidrawBindableElement>,
+            "inside",
+            "end",
+            h.scene,
+            DEFAULT_ZOOM,
+            pointFrom<GlobalPoint>(350, 350),
+          );
+          expect(arrow.endBinding?.elementId).toBe("grouped");
+          expect(arrow.endBinding?.mode).toBe("inside");
+
+          mouse.downAt(350, 350);
+          mouse.moveTo(360, 350);
+          // on the sibling alone
+          mouse.moveTo(450, 350);
+          expect(arrow.endBinding?.mode).toBe("inside");
+          mouse.moveTo(460, 350);
+          mouse.up();
+
+          expect(arrow.endBinding?.elementId).toBe("sibling");
+          expect(arrow.endBinding?.mode).toBe("inside");
+          expect(pointDistance(getEnd(arrow), pointFrom(460, 350))).toBeCloseTo(
+            0,
+            0,
+          );
+        });
+
+        it("doesn't restart the hold as the end crosses from one element of the group to another", () => {
+          const arrow = addArrow(250);
+
+          mouse.downAt(250, 350);
+          // on the grouped element
+          mouse.moveTo(350, 350);
+          holdFor(BIND_MODE_TIMEOUT * 0.6);
+          // on the sibling alone
+          mouse.moveTo(450, 350);
+          expect(h.state.bindMode).toBe("orbit");
+          // held on the group for longer than the timeout all told
+          holdFor(BIND_MODE_TIMEOUT * 0.6);
+          expect(h.state.bindMode).toBe("inside");
+          mouse.up();
+
+          expect(arrow.endBinding?.elementId).toBe("sibling");
+          expect(arrow.endBinding?.mode).toBe("inside");
+        });
+
+        it("keeps binding inside once held as the end crosses from one element of the group to another", () => {
+          const arrow = addArrow(250);
+
+          mouse.downAt(250, 350);
+          // on the grouped element
+          mouse.moveTo(350, 350);
+          holdFor(BIND_MODE_TIMEOUT);
+          expect(h.state.bindMode).toBe("inside");
+          // on the sibling alone
+          mouse.moveTo(450, 350);
+          expect(h.state.bindMode).toBe("inside");
+          mouse.up();
+
+          expect(arrow.endBinding?.elementId).toBe("sibling");
+          expect(arrow.endBinding?.mode).toBe("inside");
+        });
       });
     });
   });
