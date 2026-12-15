@@ -183,12 +183,17 @@ export const actionPasteStyles = register({
             }
 
             if (
-              newElement.type === "arrow" &&
+              isArrowElement(newElement) &&
               isArrowElement(elementStylesToCopyFrom)
             ) {
               newElement = newElementWith(newElement, {
                 startArrowhead: elementStylesToCopyFrom.startArrowhead,
                 endArrowhead: elementStylesToCopyFrom.endArrowhead,
+                // only touch the flow when one of the two arrows has one, so
+                // plain arrows don't pick up a `flow` key
+                ...(elementStylesToCopyFrom.flow || newElement.flow
+                  ? { flow: elementStylesToCopyFrom.flow ?? null }
+                  : {}),
               });
               if (isElbowArrow(newElement)) {
                 newElement = newElementWith(
