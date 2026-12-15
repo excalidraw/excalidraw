@@ -122,6 +122,20 @@ export const DotsIcon = createIcon(
   tablerIconProps,
 );
 
+// tabler-icons: grip-vertical (the toolbar's drag handle)
+export const GripIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
+    <circle cx="9" cy="5" r="1"></circle>
+    <circle cx="9" cy="12" r="1"></circle>
+    <circle cx="9" cy="19" r="1"></circle>
+    <circle cx="15" cy="5" r="1"></circle>
+    <circle cx="15" cy="12" r="1"></circle>
+    <circle cx="15" cy="19" r="1"></circle>
+  </g>,
+  tablerIconProps,
+);
+
 // tabler-icons: dots-horizontal (horizontal equivalent of dots-vertical)
 export const DotsHorizontalIcon = createIcon(
   <g strokeWidth="1.5">

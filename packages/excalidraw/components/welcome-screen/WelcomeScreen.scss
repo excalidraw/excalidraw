@@ -121,6 +121,121 @@
     }
   }
 
+  // the menu hint, with a toolbar docked below the menu (left in LTR, right
+  // in RTL): beside the menu, its arrow on its side pointing at it, rather
+  // than hanging down where the toolbar is
+  .exc-menu-hint-anchor--toolbar-below > .welcome-screen-decor-hint--menu {
+    // the arrow's tip (12px from the top of its turned box) level with the
+    // menu button's middle
+    top: calc(50% - 12px);
+    inset-inline-start: 100%;
+    margin-top: 0;
+    margin-inline-start: 0.25rem;
+    // the turned arrow is wider: room for the label on one line
+    width: max-content;
+    max-width: 24rem;
+
+    // below the top row (and the hint text centered in it with a side
+    // toolbar), at the arrow's tail. The toolbar is only in the menu's
+    // strip: the welcome screen is only shown with the selection tool, so
+    // there's no styles panel below the menu
+    .welcome-screen-decor-hint__label {
+      position: relative;
+      top: 1.5rem;
+      inset-inline-end: 5.5rem;
+    }
+
+    // the arrow box is turned on its side: swap its footprint, too
+    svg {
+      margin-block: -26.5px;
+      margin-inline: 26.5px;
+      transform: rotate(-90deg) scaleX(-1);
+
+      :root[dir="rtl"] & {
+        transform: rotate(90deg);
+      }
+    }
+  }
+
+  // the toolbar hint's arrow, turned toward a toolbar docked to another edge
+  // (physical sides, so the same in RTL)
+  .App-toolbar-anchor[data-toolbar-position="bottom"]
+    > .welcome-screen-decor-hint--toolbar {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 2.5rem;
+    align-items: flex-start;
+
+    .welcome-screen-decor-hint__label {
+      top: -0.5rem;
+    }
+
+    svg {
+      transform: scaleY(-1);
+    }
+
+    // the label and arrow swap sides in RTL (unlike on the side edges, the
+    // row isn't reversed): keep the arrow mirrored, as at the top
+    :root[dir="rtl"] & svg {
+      transform: scale(-1, -1);
+    }
+  }
+
+  .App-toolbar-anchor[data-toolbar-position="left"]
+    > .welcome-screen-decor-hint--toolbar,
+  .App-toolbar-anchor[data-toolbar-position="right"]
+    > .welcome-screen-decor-hint--toolbar {
+    top: 50%;
+    margin-top: 0;
+    align-items: center;
+    gap: 0.5rem;
+
+    .welcome-screen-decor-hint__label {
+      top: 0;
+    }
+
+    // the arrow box is turned on its side: swap its footprint, too
+    svg {
+      margin-block: -20px;
+      margin-inline: 20px;
+    }
+  }
+
+  .App-toolbar-anchor[data-toolbar-position="left"]
+    > .welcome-screen-decor-hint--toolbar {
+    left: 100%;
+    transform: translateY(-50%);
+    margin-left: 1.5rem;
+    flex-direction: row-reverse;
+
+    :root[dir="rtl"] & {
+      flex-direction: row;
+    }
+
+    svg,
+    :root[dir="rtl"] & svg {
+      transform: rotate(-70deg) scaleX(-1);
+    }
+  }
+
+  .App-toolbar-anchor[data-toolbar-position="right"]
+    > .welcome-screen-decor-hint--toolbar {
+    left: auto;
+    right: 100%;
+    transform: translateY(-50%);
+    margin-right: 1.5rem;
+
+    :root[dir="rtl"] & {
+      flex-direction: row-reverse;
+    }
+
+    svg,
+    :root[dir="rtl"] & svg {
+      transform: rotate(70deg);
+    }
+  }
+
   // WelcomeSreen.Center
   // ---------------------------------------------------------------------------
 

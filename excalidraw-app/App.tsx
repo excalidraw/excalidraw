@@ -343,6 +343,11 @@ const initializeScene = async (opts: {
             {
               ...scene?.appState,
               theme: localDataState?.appState?.theme || scene?.appState?.theme,
+              // where this browser docked the toolbar (never shared with the
+              // room)
+              toolbarPosition:
+                localDataState?.appState?.toolbarPosition ||
+                scene?.appState?.toolbarPosition,
             },
             excalidrawAPI.getAppState(),
           ),

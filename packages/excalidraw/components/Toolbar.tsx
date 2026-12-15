@@ -8,8 +8,7 @@ import { useTunnels } from "../context/tunnels";
 import { getFoldedTools } from "../hooks/useToolbarFolding";
 import { t } from "../i18n";
 
-import { useEditorInterface, useStylesPanelMode } from "./App.context";
-import { HintViewer } from "./HintViewer";
+import { useStylesPanelMode } from "./App.context";
 import { Island } from "./Island";
 import { LockButton } from "./LockButton";
 import { PenModeButton } from "./PenModeButton";
@@ -49,13 +48,32 @@ import {
 import { isToolButtonDisabled } from "./toolButtons";
 
 import type { FoldableToolType } from "../hooks/useToolbarFolding";
+import type { ToolPopoverSide } from "./ToolPopover";
 
 import type {
   AppClassProperties,
   AppProps,
   AppState,
+  ToolbarPosition,
   UIAppState,
+  ViewportUIDock,
 } from "../types";
+
+const VIEWPORT_UI_DOCK: Record<ToolbarPosition, ViewportUIDock> = {
+  top: "top",
+  bottom: "bottom",
+  // which side is resolved from where it's rendered (see `ViewportUIDock`)
+  left: "side",
+  right: "side",
+};
+
+/** popovers and menus open from the toolbar toward the canvas */
+const POPOVER_SIDE: Record<ToolbarPosition, ToolPopoverSide> = {
+  top: "bottom",
+  bottom: "top",
+  left: "right",
+  right: "left",
+};
 
 const ExtraToolsDropdown = ({
   app,
@@ -63,6 +81,7 @@ const ExtraToolsDropdown = ({
   setAppState,
   UIOptions,
   foldedTools,
+  side,
 }: {
   app: AppClassProperties;
   activeTool: UIAppState["activeTool"];
@@ -70,6 +89,7 @@ const ExtraToolsDropdown = ({
   UIOptions: AppProps["UIOptions"];
   /** toolbar tools that didn't fit the toolbar, in toolbar order */
   foldedTools: readonly FoldableToolType[];
+  side: ToolPopoverSide;
 }) => {
   const [isExtraToolsMenuOpen, setIsExtraToolsMenuOpen] = useState(false);
   const isFullStylesPanel = useStylesPanelMode() === "full";
@@ -134,6 +154,8 @@ const ExtraToolsDropdown = ({
         onClickOutside={() => setIsExtraToolsMenuOpen(false)}
         onSelect={() => setIsExtraToolsMenuOpen(false)}
         className="App-toolbar__extra-tools-dropdown"
+        side={side}
+        sideOffset={14}
       >
         {foldedTools.map((type) => (
           <DropdownMenu.Item
@@ -263,6 +285,8 @@ export const Toolbar = ({
   onLockToggle,
   heading,
   foldedCount = 0,
+  position = "top",
+  grip,
 }: {
   app: AppClassProperties;
   appState: UIAppState;
@@ -273,9 +297,16 @@ export const Toolbar = ({
   heading: React.ReactNode;
   /** how many tools to move into the extra-tools dropdown (see `useToolbarFolding`) */
   foldedCount?: number;
+  /** the edge the toolbar is docked to (vertical on the left/right) */
+  position?: ToolbarPosition;
+  /** the drag handle, at the toolbar's start (none when it can't move) */
+  grip?: React.ReactNode;
 }) => {
-  const editorInterface = useEditorInterface();
   const isCompactStylesPanel = useStylesPanelMode() === "compact";
+
+  const isVertical = position === "left" || position === "right";
+  const popoverSide = POPOVER_SIDE[position];
+  const ToolStack = isVertical ? Stack.Col : Stack.Row;
 
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
@@ -289,17 +320,16 @@ export const Toolbar = ({
       className={clsx("App-toolbar", {
         "zen-mode": appState.zenModeEnabled,
         "App-toolbar--compact": isCompactStylesPanel,
+        "App-toolbar--vertical": isVertical,
       })}
-      data-viewport-ui="top"
+      data-viewport-ui={VIEWPORT_UI_DOCK[position]}
     >
-      <HintViewer
-        appState={appState}
-        isMobile={editorInterface.formFactor === "phone"}
-        editorInterface={editorInterface}
-        app={app}
-      />
       {heading}
-      <Stack.Row gap={isCompactStylesPanel ? 0.5 : 1}>
+      <ToolStack
+        gap={isCompactStylesPanel ? 0.5 : 1}
+        className="App-toolbar__tools"
+      >
+        {grip}
         {/* in compact UI the pen mode button is rendered as a separate
             floating button below the compact actions menu */}
         {!isCompactStylesPanel && (
@@ -322,14 +352,22 @@ export const Toolbar = ({
 
             <div
               className="App-toolbar__divider"
-              style={{ marginRight: "0.25rem" }}
+              style={
+                isVertical
+                  ? { marginBottom: "0.25rem" }
+                  : { marginRight: "0.25rem" }
+              }
             />
           </>
         )}
 
         <HandToolButton {...toolProps} hideKeyBinding />
         {isCompactStylesPanel ? (
-          <SelectionToolPopover {...toolProps} setAppState={setAppState} />
+          <SelectionToolPopover
+            {...toolProps}
+            setAppState={setAppState}
+            popoverSide={popoverSide}
+          />
         ) : appState.preferredSelectionTool.type === "lasso" ? (
           <LassoToolButton {...toolProps} />
         ) : (
@@ -342,7 +380,7 @@ export const Toolbar = ({
         {shows("line") && <LineToolButton {...toolProps} />}
         {shows("freedraw") &&
           (isCompactStylesPanel ? (
-            <FreedrawToolPopover {...toolProps} />
+            <FreedrawToolPopover {...toolProps} popoverSide={popoverSide} />
           ) : (
             <FreedrawToolButton {...toolProps} />
           ))}
@@ -352,7 +390,9 @@ export const Toolbar = ({
 
         <div
           className="App-toolbar__divider"
-          style={{ marginLeft: "0.25rem" }}
+          style={
+            isVertical ? { marginTop: "0.25rem" } : { marginLeft: "0.25rem" }
+          }
         />
 
         <ExtraToolsDropdown
@@ -361,8 +401,9 @@ export const Toolbar = ({
           setAppState={setAppState}
           UIOptions={UIOptions}
           foldedTools={foldedTools}
+          side={popoverSide}
         />
-      </Stack.Row>
+      </ToolStack>
     </Island>
   );
 };

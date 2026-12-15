@@ -19,17 +19,20 @@ import { ShapeCache } from "@excalidraw/element";
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import {
+  actionSetToolbarPosition,
   actionShortcuts,
   actionToggleMinimap,
   actionToggleStats,
 } from "../actions";
 import { trackEvent } from "../analytics";
 import { TunnelsContext, useInitializeTunnels } from "../context/tunnels";
+import { getEffectiveToolbarPosition, TOOLBAR_POSITIONS } from "../appState";
 import { UIAppStateContext } from "../context/ui-appState";
 import { useAtom, useAtomValue } from "../editor-jotai";
+import { useFooterFloor } from "../hooks/useFooterFloor";
 import { useToolbarFolding } from "../hooks/useToolbarFolding";
 
-import { t } from "../i18n";
+import { getLanguage, t } from "../i18n";
 import { getScrollToContentState, getSelectedElements } from "../scene";
 import {
   getColorTargetAppStateUpdates,
@@ -73,11 +76,14 @@ import { FloatingStatusStack } from "./regions/FloatingStatusStack";
 import { RegionCluster } from "./regions/RegionItems";
 import { HelpDialog } from "./HelpDialog";
 import { ImageExportDialog } from "./ImageExportDialog";
+import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { JSONExportDialog } from "./JSONExportDialog";
 import { LaserPointerButton } from "./LaserPointerButton";
 import { Toast } from "./Toast";
 import { Toolbar } from "./Toolbar";
+import { prefersReducedMotion, ToolbarGrip } from "./ToolbarGrip";
+import { measureDockPreview } from "./toolbarDock";
 import {
   ViewportStatusBadge,
   ViewportStatusBorder,
@@ -96,7 +102,9 @@ import type {
   BinaryFiles,
   UIAppState,
   AppClassProperties,
+  ToolbarPosition,
 } from "../types";
+import type { ToolbarDockPreview } from "./ToolbarGrip";
 import type { RegionItemSpec } from "./regions/RegionRegistry";
 
 interface LayerUIProps {
@@ -192,16 +200,120 @@ const LayerUI = ({
   const stylesPanelMode = useStylesPanelMode();
   const isCompactStylesPanel = stylesPanelMode === "compact";
 
-  const regionColumnsRef = React.useRef<HTMLDivElement>(null);
+  const shouldRenderToolbar =
+    defaultUIEnabled &&
+    !appState.viewModeEnabled &&
+    appState.openDialog?.name !== "elementLinkSelector";
+
+  // The edge the toolbar is docked to, which also picks the regions' layout:
+  // while the toolbar isn't rendered, the default (top) one. Phones render
+  // their own toolbar (MobileMenu).
+  const toolbarPosition =
+    editorInterface.formFactor === "phone" || !shouldRenderToolbar
+      ? "top"
+      : getEffectiveToolbarPosition(appState, UIOptions);
+  const isToolbarVertical =
+    toolbarPosition === "left" || toolbarPosition === "right";
+  // the column a left/right-docked toolbar is in: the one physically on that
+  // side — the columns are mirrored in RTL
+  const toolbarColumn = !isToolbarVertical
+    ? null
+    : (toolbarPosition === "left") !== !!getLanguage().rtl
+    ? "left"
+    : "right";
+  const ToolbarStack = isToolbarVertical ? Stack.Col : Stack.Row;
+
+  const regionsRef = React.useRef<HTMLDivElement>(null);
   const toolbarFoldedCount = useToolbarFolding(
-    regionColumnsRef,
+    regionsRef,
     // the desktop regions (and the toolbar in them) are rendered
-    editorInterface.formFactor !== "phone" &&
-      defaultUIEnabled &&
-      !appState.viewModeEnabled &&
-      appState.openDialog?.name !== "elementLinkSelector",
+    editorInterface.formFactor !== "phone" && shouldRenderToolbar
+      ? toolbarPosition
+      : null,
     stylesPanelMode,
   );
+  useFooterFloor(
+    regionsRef,
+    editorInterface.formFactor !== "phone" && toolbarPosition === "bottom",
+  );
+
+  // moving the toolbar with its grip (phones render their own toolbar)
+  const isToolbarMovable =
+    editorInterface.formFactor !== "phone" &&
+    UIOptions.toolbar?.movable !== false;
+  /**
+   * While the grip is held: where the toolbar can dock (relative to
+   * `.exc-regions`, measured once per press), and would if released now
+   */
+  const [dockPreview, setDockPreview] = React.useState<
+    | (Omit<ToolbarDockPreview, "thickness"> & {
+        rects: Partial<
+          Record<
+            ToolbarPosition,
+            NonNullable<ReturnType<typeof measureDockPreview>>
+          >
+        >;
+      })
+    | null
+  >(null);
+  const showDockPreview = (preview: ToolbarDockPreview | null) => {
+    if (!preview) {
+      setDockPreview(null);
+      return;
+    }
+    setDockPreview((prev) => {
+      let rects = prev?.rects;
+      if (!rects) {
+        rects = {};
+        for (const edge of TOOLBAR_POSITIONS) {
+          const rect =
+            regionsRef.current &&
+            measureDockPreview(regionsRef.current, edge, preview.thickness);
+          if (rect) {
+            rects[edge] = rect;
+          }
+        }
+      }
+      return { rects, target: preview.target, dragging: preview.dragging };
+    });
+  };
+  /** set when the grip docks the toolbar: animate it into its new slot */
+  const pendingSnapRef = React.useRef<{
+    from?: DOMRect;
+    focus?: boolean;
+  } | null>(null);
+  const dockToolbar = (
+    edge: ToolbarPosition,
+    snap: { from?: DOMRect; focus?: boolean },
+  ) => {
+    pendingSnapRef.current = snap;
+    actionManager.executeAction(actionSetToolbarPosition, "ui", edge);
+  };
+  // the toolbar remounts in its new slot: slide it in from where it was
+  React.useLayoutEffect(() => {
+    const snap = pendingSnapRef.current;
+    pendingSnapRef.current = null;
+    const row = regionsRef.current?.querySelector<HTMLElement>(
+      ".App-toolbar-container",
+    );
+    if (!snap || !row) {
+      return;
+    }
+    if (snap.focus) {
+      row.querySelector<HTMLElement>(".App-toolbar__grip")?.focus();
+    }
+    if (snap.from && row.animate && !prefersReducedMotion(row)) {
+      const to = row.getBoundingClientRect();
+      const dx =
+        snap.from.left + snap.from.width / 2 - (to.left + to.width / 2);
+      const dy =
+        snap.from.top + snap.from.height / 2 - (to.top + to.height / 2);
+      row.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+        { duration: 250, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+    }
+  }, [toolbarPosition]);
   const tunnels = useInitializeTunnels();
 
   const spacing = isCompactStylesPanel
@@ -291,7 +403,17 @@ const LayerUI = ({
   });
 
   const renderCanvasActions = () => (
-    <div style={{ position: "relative" }}>
+    <div
+      style={{ position: "relative" }}
+      className={
+        // a toolbar docked below the menu, in its column: the welcome
+        // screen's menu hint points at the menu from beside it instead
+        // (its arrow would hang down over the toolbar)
+        toolbarColumn === "left"
+          ? "exc-menu-hint-anchor--toolbar-below"
+          : undefined
+      }
+    >
       <RegionCluster
         area="top-left"
         className="exc-region-top-left-content"
@@ -359,6 +481,114 @@ const LayerUI = ({
   };
 
   /**
+   * The main toolbar (+ the collab laser button). Rendered in the region of
+   * the edge it's docked to: top-center, a left/right toolbar rail, or the
+   * footer band's center.
+   */
+  const renderToolbar = () =>
+    shouldRenderToolbar && (
+      <Section heading="shapes">
+        {(heading: React.ReactNode) => (
+          <div
+            className="App-toolbar-anchor"
+            data-toolbar-position={toolbarPosition}
+          >
+            {/* the welcome-screen hint points at the toolbar from the canvas */}
+            {renderWelcomeScreen && (
+              <tunnels.WelcomeScreenToolbarHintTunnel.Out />
+            )}
+            <Stack.Col gap={spacing.toolbarColGap} align="start">
+              <ToolbarStack
+                gap={spacing.toolbarRowGap}
+                className={clsx("App-toolbar-container", {
+                  "zen-mode": appState.zenModeEnabled,
+                })}
+              >
+                <Toolbar
+                  app={app}
+                  appState={appState}
+                  setAppState={setAppState}
+                  UIOptions={UIOptions}
+                  onPenModeToggle={onPenModeToggle}
+                  onLockToggle={onLockToggle}
+                  heading={heading}
+                  foldedCount={toolbarFoldedCount}
+                  position={toolbarPosition}
+                  grip={
+                    isToolbarMovable && (
+                      <ToolbarGrip
+                        position={toolbarPosition}
+                        onDock={dockToolbar}
+                        onPreview={showDockPreview}
+                        onExit={() => app.focusContainer()}
+                      />
+                    )
+                  }
+                />
+                {isCollaborating && (
+                  <Island
+                    style={{
+                      ...(isToolbarVertical
+                        ? {
+                            marginTop: spacing.collabMarginLeft,
+                            justifySelf: "center",
+                          }
+                        : {
+                            marginLeft: spacing.collabMarginLeft,
+                            alignSelf: "center",
+                          }),
+                      height: "fit-content",
+                    }}
+                  >
+                    <LaserPointerButton
+                      title={t("toolBar.laser")}
+                      checked={appState.activeTool.type === TOOL_TYPE.laser}
+                      onChange={() =>
+                        app.setActiveTool({ type: TOOL_TYPE.laser })
+                      }
+                      isMobile
+                    />
+                  </Island>
+                )}
+              </ToolbarStack>
+            </Stack.Col>
+          </div>
+        )}
+      </Section>
+    );
+
+  /**
+   * The hint text: next to a top/bottom-docked toolbar (on its canvas side),
+   * else at the top center.
+   */
+  const renderHint = () =>
+    shouldRenderToolbar &&
+    !appState.zenModeEnabled && (
+      <div
+        className={clsx("exc-toolbar-hint", {
+          "exc-toolbar-hint--below-toolbar": toolbarPosition === "top",
+          "exc-toolbar-hint--above-toolbar": toolbarPosition === "bottom",
+        })}
+      >
+        <HintViewer
+          appState={appState}
+          isMobile={editorInterface.formFactor === "phone"}
+          editorInterface={editorInterface}
+          app={app}
+        />
+      </div>
+    );
+
+  /**
+   * A left/right-docked toolbar, at the outer edge of its column's center
+   * region: below the column's top region (which doesn't move), beside the
+   * center region's panel (which moves aside).
+   */
+  const renderToolbarRail = () => (
+    <div className="exc-region-toolbar-rail">{renderToolbar()}</div>
+  );
+
+  /**
    * The editor UI is laid out in 3×3 logical regions (see `.exc-regions` in
    * styles.scss for the how and why). The top and center regions stack in
    * three columns; the bottom regions form a separate footer band:
@@ -378,11 +608,6 @@ const LayerUI = ({
       !appState.viewModeEnabled &&
       appState.openDialog?.name !== "elementLinkSelector";
 
-    const shouldRenderToolbar =
-      defaultUIEnabled &&
-      !appState.viewModeEnabled &&
-      appState.openDialog?.name !== "elementLinkSelector";
-
     const shouldRenderCanvasActions =
       defaultUIEnabled || (zoomUIEnabled && app.isNavigationEnabled());
 
@@ -391,6 +616,7 @@ const LayerUI = ({
 
     return (
       <div
+        ref={regionsRef}
         className={clsx("exc-regions", {
           "exc-regions--minimap": shouldRenderMinimap,
         })}
@@ -402,12 +628,45 @@ const LayerUI = ({
           } as React.CSSProperties
         }
       >
-        <div className="exc-region-columns" ref={regionColumnsRef}>
+        {dockPreview &&
+          TOOLBAR_POSITIONS.map((edge) => {
+            const rect = dockPreview.rects[edge];
+            // not over the toolbar until it's dragged away from its edge
+            if (!rect || (edge === toolbarPosition && !dockPreview.dragging)) {
+              return null;
+            }
+            return (
+              <div
+                key={edge}
+                className={clsx(
+                  "exc-toolbar-dock-preview",
+                  `exc-toolbar-dock-preview--${edge}`,
+                  {
+                    "exc-toolbar-dock-preview--active":
+                      edge === dockPreview.target,
+                  },
+                )}
+                data-testid={`toolbar-dock-preview-${edge}`}
+                style={{
+                  left: rect.left,
+                  top: rect.top,
+                  width: rect.width,
+                  height: rect.height,
+                }}
+              />
+            );
+          })}
+        <div className="exc-region-columns">
           <div className="exc-region-column-left">
             <div className="exc-region exc-region-top-left">
               {renderCanvasActions()}
             </div>
-            <div className="exc-region exc-region-center-left">
+            <div
+              className={clsx("exc-region exc-region-center-left", {
+                "exc-region-center--toolbar": toolbarColumn === "left",
+              })}
+            >
+              {toolbarColumn === "left" && renderToolbarRail()}
               <RegionCluster
                 area="center-left"
                 budget="column"
@@ -466,56 +725,8 @@ const LayerUI = ({
           </div>
           <div className="exc-region-column-center">
             <div className="exc-region-top-center">
-              {shouldRenderToolbar && (
-                <Section heading="shapes">
-                  {(heading: React.ReactNode) => (
-                    <div style={{ position: "relative" }}>
-                      {renderWelcomeScreen && (
-                        <tunnels.WelcomeScreenToolbarHintTunnel.Out />
-                      )}
-                      <Stack.Col gap={spacing.toolbarColGap} align="start">
-                        <Stack.Row
-                          gap={spacing.toolbarRowGap}
-                          className={clsx("App-toolbar-container", {
-                            "zen-mode": appState.zenModeEnabled,
-                          })}
-                        >
-                          <Toolbar
-                            app={app}
-                            appState={appState}
-                            setAppState={setAppState}
-                            UIOptions={UIOptions}
-                            onPenModeToggle={onPenModeToggle}
-                            onLockToggle={onLockToggle}
-                            heading={heading}
-                            foldedCount={toolbarFoldedCount}
-                          />
-                          {isCollaborating && (
-                            <Island
-                              style={{
-                                marginLeft: spacing.collabMarginLeft,
-                                alignSelf: "center",
-                                height: "fit-content",
-                              }}
-                            >
-                              <LaserPointerButton
-                                title={t("toolBar.laser")}
-                                checked={
-                                  appState.activeTool.type === TOOL_TYPE.laser
-                                }
-                                onChange={() =>
-                                  app.setActiveTool({ type: TOOL_TYPE.laser })
-                                }
-                                isMobile
-                              />
-                            </Island>
-                          )}
-                        </Stack.Row>
-                      </Stack.Col>
-                    </div>
-                  )}
-                </Section>
-              )}
+              {toolbarPosition === "top" && renderToolbar()}
+              {toolbarPosition !== "bottom" && renderHint()}
             </div>
           </div>
           <div className="exc-region-column-right">
@@ -587,7 +798,11 @@ const LayerUI = ({
                 ]}
               />
             </div>
-            <div className="exc-region exc-region-center-right">
+            <div
+              className={clsx("exc-region exc-region-center-right", {
+                "exc-region-center--toolbar": toolbarColumn === "right",
+              })}
+            >
               <RegionCluster
                 area="center-right"
                 budget="column"
@@ -615,11 +830,16 @@ const LayerUI = ({
                     : []
                 }
               />
+              {toolbarColumn === "right" && renderToolbarRail()}
             </div>
           </div>
         </div>
 
-        <footer className="exc-region-bottom">
+        <footer
+          className={clsx("exc-region-bottom", {
+            "exc-region-bottom--toolbar": toolbarPosition === "bottom",
+          })}
+        >
           <div className="exc-region exc-region-bottom-left">
             {shouldRenderMinimap && (
               <Minimap
@@ -631,6 +851,7 @@ const LayerUI = ({
             <RegionCluster
               area="bottom-left"
               budget="band"
+              budgetKey={toolbarPosition === "bottom"}
               className="exc-region-row"
               editorItems={
                 shouldRenderCanvasActions
@@ -663,44 +884,55 @@ const LayerUI = ({
               }
             />
           </div>
-          <div className="exc-region-bottom-center">
-            <tunnels.FooterCenterTunnel.Out />
-          </div>
-          <div
-            className={clsx(
-              "exc-region exc-region-bottom-right zen-mode-transition",
-              {
-                "transition-right": appState.zenModeEnabled,
-              },
-            )}
-          >
-            <RegionCluster
-              area="bottom-right"
-              budget="band"
-              className="exc-region-row"
-              editorItems={
-                defaultUIEnabled || renderWelcomeScreen
-                  ? [
-                      editorItem(
-                        "help",
-                        100,
-                        <div style={{ position: "relative" }}>
-                          {renderWelcomeScreen && (
-                            <tunnels.WelcomeScreenHelpHintTunnel.Out />
-                          )}
-                          {defaultUIEnabled && (
-                            <HelpButton
-                              onClick={() =>
-                                actionManager.executeAction(actionShortcuts)
-                              }
-                            />
-                          )}
-                        </div>,
-                      ),
-                    ]
-                  : []
-              }
-            />
+          {toolbarPosition === "bottom" && (
+            <div className="exc-region-bottom-toolbar">
+              {renderToolbar()}
+              {renderHint()}
+            </div>
+          )}
+          {/* `display: contents` — except with a bottom-docked toolbar, where
+              it's the band's end column (see `.exc-region-bottom--toolbar`) */}
+          <div className="exc-region-bottom-end">
+            <div className="exc-region-bottom-center">
+              <tunnels.FooterCenterTunnel.Out />
+            </div>
+            <div
+              className={clsx(
+                "exc-region exc-region-bottom-right zen-mode-transition",
+                {
+                  "transition-right": appState.zenModeEnabled,
+                },
+              )}
+            >
+              <RegionCluster
+                area="bottom-right"
+                budget="band"
+                budgetKey={toolbarPosition === "bottom"}
+                className="exc-region-row"
+                editorItems={
+                  defaultUIEnabled || renderWelcomeScreen
+                    ? [
+                        editorItem(
+                          "help",
+                          100,
+                          <div style={{ position: "relative" }}>
+                            {renderWelcomeScreen && (
+                              <tunnels.WelcomeScreenHelpHintTunnel.Out />
+                            )}
+                            {defaultUIEnabled && (
+                              <HelpButton
+                                onClick={() =>
+                                  actionManager.executeAction(actionShortcuts)
+                                }
+                              />
+                            )}
+                          </div>,
+                        ),
+                      ]
+                    : []
+                }
+              />
+            </div>
           </div>
         </footer>
 

@@ -65,6 +65,7 @@ export type ActionName =
   | "showHints"
   | "stats"
   | "minimap"
+  | "setToolbarPosition"
   | "changeStrokeColor"
   | "changeBackgroundColor"
   | "changeBucketFillBackgroundColor"

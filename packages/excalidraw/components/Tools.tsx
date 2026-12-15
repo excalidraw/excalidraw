@@ -11,6 +11,7 @@ import { getShortcutKey } from "../shortcut";
 
 import { IconButton } from "./IconButton";
 import { ToolPopover } from "./ToolPopover";
+
 import {
   SelectionIcon,
   RectangleIcon,
@@ -33,6 +34,8 @@ import {
 } from "./icons";
 
 import { isToolButtonDisabled } from "./toolButtons";
+
+import type { ToolPopoverSide } from "./ToolPopover";
 
 import type {
   AppClassProperties,
@@ -368,10 +371,12 @@ export const SelectionToolPopover = ({
   app,
   activeTool,
   setAppState,
+  popoverSide,
 }: {
   app: AppClassProperties;
   activeTool: UIAppState["activeTool"];
   setAppState: React.Component<any, AppState>["setState"];
+  popoverSide?: ToolPopoverSide;
 }) => {
   const SELECTION_TOOLS = [
     {
@@ -409,6 +414,7 @@ export const SelectionToolPopover = ({
         }
       }}
       displayedOption={displayedOption}
+      side={popoverSide}
     />
   );
 };
@@ -420,9 +426,11 @@ export const SelectionToolPopover = ({
 export const FreedrawToolPopover = ({
   app,
   activeTool,
+  popoverSide,
 }: {
   app: AppClassProperties;
   activeTool: UIAppState["activeTool"];
+  popoverSide?: ToolPopoverSide;
 }) => {
   const DRAWING_TOOLS = [
     {
@@ -467,6 +475,7 @@ export const FreedrawToolPopover = ({
         }
       }}
       displayedOption={displayedOption}
+      side={popoverSide}
     />
   );
 };

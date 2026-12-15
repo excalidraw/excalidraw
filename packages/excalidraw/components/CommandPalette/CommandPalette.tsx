@@ -18,9 +18,11 @@ import { getShortcutKey } from "../../shortcut";
 import {
   actionClearCanvas,
   actionLink,
+  actionSetToolbarPosition,
   actionToggleSearchMenu,
   actionToggleTheme,
 } from "../../actions";
+import { TOOLBAR_POSITIONS } from "../../appState";
 import {
   actionCopyElementLink,
   actionLinkToElement,
@@ -435,6 +437,39 @@ function CommandPaletteInner({
         ),
       );
 
+      const toolbarPositionLabels = {
+        top: "labels.moveToolbarTop",
+        bottom: "labels.moveToolbarBottom",
+        left: "labels.moveToolbarLeft",
+        right: "labels.moveToolbarRight",
+      } as const;
+      // one command per edge, except the one the toolbar is already at
+      const toolbarPositionCommands: CommandPaletteItem[] =
+        TOOLBAR_POSITIONS.map((position) => ({
+          ...actionToCommand(
+            actionSetToolbarPosition,
+            DEFAULT_CATEGORIES.editor,
+          ),
+          id: `${actionSetToolbarPosition.name}:${position}`,
+          label: t(toolbarPositionLabels[position]),
+          keywords: ["toolbar", "dock", "move", "position", "edge", position],
+          predicate: (elements, appState, appProps, app) =>
+            appState.toolbarPosition !== position &&
+            actionSetToolbarPosition.predicate!(
+              elements,
+              appState,
+              appProps,
+              app,
+            ),
+          perform: () => {
+            actionManager.executeAction(
+              actionSetToolbarPosition,
+              "commandPalette",
+              position,
+            );
+          },
+        }));
+
       const exportCommands: CommandPaletteItem[] = [
         actionManager.actions.loadScene,
         actionManager.actions.saveToActiveFile,
@@ -446,6 +481,7 @@ function CommandPaletteInner({
       commandsFromActions = [
         ...elementsCommands,
         ...editorCommands,
+        ...toolbarPositionCommands,
         {
           id: actionClearCanvas.name,
           label: getActionLabel(actionClearCanvas),

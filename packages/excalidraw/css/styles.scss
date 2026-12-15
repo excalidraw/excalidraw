@@ -697,6 +697,99 @@ body.excalidraw-cursor-resize * {
     place-content: start start;
   }
 
+  // the hint text (`.HintViewer`): next to a top/bottom-docked toolbar,
+  // else at the top center
+  .exc-region-top-center > .exc-toolbar-hint,
+  .exc-region-bottom-toolbar > .exc-toolbar-hint {
+    pointer-events: none;
+
+    .HintViewer {
+      position: static;
+      width: auto;
+      max-width: 34rem;
+      margin-top: 0;
+    }
+
+    &--below-toolbar,
+    &--above-toolbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+
+      .HintViewer {
+        max-width: 100%;
+      }
+    }
+
+    &--below-toolbar {
+      top: 100%;
+
+      .HintViewer {
+        margin-top: 0.5rem;
+      }
+    }
+
+    &--above-toolbar {
+      bottom: 100%;
+
+      .HintViewer {
+        margin-bottom: 0.5rem;
+      }
+    }
+  }
+
+  // A left/right-docked toolbar lives in its column's center region, at the
+  // column's outer edge: below the top region (which stays put), beside the
+  // region's panel (which moves aside). The region then fills the column's
+  // height (down to the footer band / minimap clearance), with the toolbar
+  // centered along it. Inline-size containment still keeps it out of the
+  // column-width negotiation.
+  .exc-region-center--toolbar {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: 1rem;
+    align-content: stretch;
+
+    & > .exc-region-toolbar-rail {
+      display: grid;
+      align-self: center;
+      min-height: 0;
+    }
+
+    & > :not(.exc-region-toolbar-rail) {
+      align-self: start;
+    }
+  }
+
+  // logical: the outer edge is inline-start in the left column and
+  // inline-end in the right one, in either direction
+  // (explicit columns: an empty panel cluster has no box to claim its own,
+  // which would auto-place the rail into the panel's track)
+  .exc-region-center-left.exc-region-center--toolbar {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    & > .exc-region-toolbar-rail {
+      grid-column: 1;
+    }
+
+    & > :not(.exc-region-toolbar-rail) {
+      grid-column: 2;
+    }
+  }
+
+  .exc-region-center-right.exc-region-center--toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > .exc-region-toolbar-rail {
+      grid-column: 2;
+    }
+
+    & > :not(.exc-region-toolbar-rail) {
+      grid-column: 1;
+      justify-self: end;
+    }
+  }
+
   // the minimap floats above the bottom-left canvas actions, in this
   // column's way: the column's center region (the styles panel) stops above
   // it
@@ -718,6 +811,75 @@ body.excalidraw-cursor-resize * {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     min-width: 0;
+
+    // Toolbar docked to the bottom: a column of its own, between equal side
+    // columns floored at their content (like the top row) — so it's
+    // canvas-centered rather than centered between side controls of
+    // different widths, and moves aside only when a side needs the room.
+    // The end column is `.exc-region-bottom-end`: the host's footer slot
+    // (flexible) + the bottom-right controls. The toolbar track is
+    // `minmax(<fully folded>, <unfolded>)` once `useToolbarFolding` has
+    // measured the toolbar, as in the top row.
+    &--toolbar {
+      grid-template-columns: minmax(auto, 1fr) var(--exc-toolbar-track, auto) minmax(
+          auto,
+          1fr
+        );
+      column-gap: 1rem;
+      // the side controls keep hugging the editor edge
+      align-items: end;
+
+      @media (min-width: 1536px) {
+        column-gap: 3rem;
+      }
+
+      // No `min-width: 0`: the column floors at the bottom-right controls
+      // plus the host footer content's width, so the toolbar folds to make
+      // room instead of pushing them off the editor. The footer slot's
+      // containment hides its content's width from the grid, so
+      // `useFooterFloor` measures it (`--exc-footer-floor`).
+      & > .exc-region-bottom-end {
+        grid-column: 3;
+        display: grid;
+        grid-template-columns: minmax(var(--exc-footer-floor, 0px), 1fr) auto;
+        align-items: center;
+        pointer-events: none;
+
+        & > .exc-region-bottom-center {
+          grid-column: 1;
+
+          // at its own width (what `useFooterFloor` measures), next to the
+          // bottom-right controls
+          & > .footer-center {
+            width: max-content;
+            justify-self: end;
+            margin-inline-start: 0;
+          }
+        }
+
+        & > .exc-region-bottom-right {
+          grid-column: 2;
+        }
+      }
+    }
+  }
+
+  // wraps the footer slot + the bottom-right controls; only a box of its own
+  // with a bottom-docked toolbar (see `.exc-region-bottom--toolbar`)
+  .exc-region-bottom-end {
+    display: contents;
+  }
+
+  .exc-region-bottom-toolbar {
+    grid-column: 2;
+    display: grid;
+    justify-content: center;
+    position: relative;
+    pointer-events: none;
+
+    & > * {
+      pointer-events: var(--ui-pointerEvents);
+    }
   }
 
   .exc-region-bottom-left {

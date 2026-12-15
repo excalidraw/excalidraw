@@ -16,6 +16,8 @@ import { useExcalidrawContainer } from "./App.context";
 
 import type { AppClassProperties } from "../types";
 
+export type ToolPopoverSide = NonNullable<Popover.PopoverContentProps["side"]>;
+
 type ToolOption = {
   type: string;
   icon: React.ReactNode;
@@ -31,6 +33,8 @@ type ToolPopoverProps = {
   "data-testid": string;
   onToolChange: (type: string) => void;
   displayedOption: ToolOption;
+  /** the side of the trigger the options open on */
+  side?: ToolPopoverSide;
 };
 
 export const ToolPopover = ({
@@ -41,6 +45,7 @@ export const ToolPopover = ({
   "data-testid": dataTestId,
   onToolChange,
   displayedOption,
+  side,
 }: ToolPopoverProps) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
   const currentType = activeTool.type;
@@ -85,6 +90,7 @@ export const ToolPopover = ({
 
       <Popover.Content
         className="tool-popover-content"
+        side={side}
         sideOffset={SIDE_OFFSET}
         collisionBoundary={container ?? undefined}
       >

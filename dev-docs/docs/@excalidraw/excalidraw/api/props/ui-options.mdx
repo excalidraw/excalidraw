@@ -1,6 +1,6 @@
 # UIOptions
 
-This prop can be used to customise UI of Excalidraw. Currently we support customising [`canvasActions`](#canvasactions), [`dockedSidebarBreakpoint`](#dockedsidebarbreakpoint) [`welcomeScreen`](#welcmescreen) and [`tools`](#tools).
+This prop can be used to customise UI of Excalidraw. Currently we support customising [`canvasActions`](#canvasactions), [`dockedSidebarBreakpoint`](#dockedsidebarbreakpoint) [`welcomeScreen`](#welcmescreen), [`tools`](#tools) and [`toolbar`](#toolbar).
 
 <pre>
   &#123;
@@ -79,3 +79,21 @@ Currently you can control the visibility of `image` tool via this prop.
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | image | boolean | true | Decides whether `image` tool should be visible.
+
+## toolbar
+
+This `prop` controls the main toolbar.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `movable` | `boolean` | `true` | Indicates whether users can drag the main toolbar by its grip and dock it to another edge of the editor. When `false`, the toolbar stays at the top. |
+
+```tsx live
+function App() {
+  return (
+    <div style={{ height: "500px" }}>
+      <Excalidraw UIOptions={{ toolbar: { movable: false } }} />
+    </div>
+  );
+}
+```

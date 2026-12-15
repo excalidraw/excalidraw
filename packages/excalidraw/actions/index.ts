@@ -86,6 +86,7 @@ export { actionToggleShowHints } from "./actionToggleShowHints";
 
 export { actionToggleStats } from "./actionToggleStats";
 export { actionToggleMinimap } from "./actionToggleMinimap";
+export { actionSetToolbarPosition } from "./actionSetToolbarPosition";
 export { actionUnbindText, actionBindText } from "./actionBoundText";
 export { actionToggleWrap } from "./actionToggleWrap";
 export { actionLink } from "./actionLink";

@@ -1,10 +1,14 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
+  // anchors what hangs off the toolbar (the welcome-screen hint)
+  .App-toolbar-anchor {
+    position: relative;
+  }
+
   .App-toolbar {
     &.zen-mode {
-      .ToolIcon__keybinding,
-      .HintViewer {
+      .ToolIcon__keybinding {
         display: none;
       }
     }
@@ -20,6 +24,13 @@
       height: 1.5rem;
       align-self: center;
       background-color: var(--default-border-color);
+    }
+
+    // docked to the left/right edge: one column of tools
+    &--vertical .App-toolbar__divider {
+      width: 1.5rem;
+      height: 1px;
+      justify-self: center;
     }
   }
 
@@ -47,8 +58,6 @@
   }
 
   .App-toolbar__extra-tools-dropdown {
-    margin-top: 0.375rem;
-    right: 0;
     min-width: 11.875rem;
     // above the region panels it can drop over (stats, styles panel) — the
     // popper wrapper copies this z-index

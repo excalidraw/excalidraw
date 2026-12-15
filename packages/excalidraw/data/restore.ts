@@ -118,7 +118,7 @@ import {
   getNormalizedZoom,
 } from "../scene";
 
-import { updateActiveTool } from "../appState";
+import { TOOLBAR_POSITIONS, updateActiveTool } from "../appState";
 
 import type { AppState, BinaryFiles, LibraryItem } from "../types";
 import type { ImportedDataState, LegacyAppState } from "./types";
@@ -1429,6 +1429,10 @@ export const restoreAppState = (
       nextAppState.currentItemStickynoteBackgroundColor,
     ),
     editingFrame: null,
+    // persisted, i.e. untrusted
+    toolbarPosition: TOOLBAR_POSITIONS.includes(nextAppState.toolbarPosition)
+      ? nextAppState.toolbarPosition
+      : defaultAppState.toolbarPosition,
   };
 };
 
