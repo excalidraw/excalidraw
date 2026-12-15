@@ -13,6 +13,10 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Breaking changes
+
+- The Excalidraw package now requires React and React DOM 18.2 or 19. Upgrade both packages before updating Excalidraw. [#12751](https://github.com/excalidraw/excalidraw/pull/12751)
+
 ### Animation scheduling (2026-12-13) [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
 
 - Editor animations now use the owning window's `requestAnimationFrame` even when `EXCALIDRAW_THROTTLE_RENDER` is disabled. Ordinary scene updates still respect the host's render setting.
