@@ -87,24 +87,78 @@ const updatePath = (startPoint: GlobalPoint, points: LocalPoint[]) => {
   });
 };
 
-it("closes the dashed lasso from the pointer back to the press without stroke caps", async () => {
-  const { lassoTrail, ownerDocument, ownerWindow } = h.app;
-  const path = async () => {
-    await new Promise((resolve) => ownerWindow.requestAnimationFrame(resolve));
-    return ownerDocument.querySelector(".SVGLayer path")?.getAttribute("d");
-  };
+const renderedLasso = async () => {
+  const { ownerDocument, ownerWindow } = h.app;
+  await new Promise((resolve) => ownerWindow.requestAnimationFrame(resolve));
+  return ownerDocument.querySelector(".SVGLayer path[stroke-dasharray]")!;
+};
+
+it("keeps the dashes on the drawn edge steady while the pointer loops inside", async () => {
+  const { lassoTrail, ownerWindow } = h.app;
+  const clock = vi.spyOn(ownerWindow.performance, "now").mockReturnValue(0);
+  try {
+    act(() => {
+      lassoTrail.startPath(0, 0);
+      lassoTrail.addPointToPath(100, 0);
+      lassoTrail.addPointToPath(100, 100);
+      lassoTrail.addPointToPath(0, 100);
+    });
+    const path = await renderedLasso();
+    expect(path).toHaveAttribute("stroke-dasharray", "7");
+    expect(path).not.toHaveAttribute("pathLength");
+    const offset = () => Number(path.getAttribute("stroke-dashoffset"));
+    const initial = offset();
+
+    // The path grew, but the closing edge is 37px shorter at the same angle.
+    // At a fixed time the offset must cancel exactly that difference.
+    act(() => {
+      lassoTrail.addPointToPath(70, 40);
+      lassoTrail.addPointToPath(50, 80);
+      lassoTrail.addPointToPath(0, 63);
+    });
+    await renderedLasso();
+    expect(offset()).toBeCloseTo(initial + 37);
+
+    // Half a cycle advances the pattern by one dash, even when stationary.
+    clock.mockReturnValue(150);
+    await renderedLasso();
+    expect(offset()).toBeCloseTo(initial + 37 - 7);
+  } finally {
+    clock.mockRestore();
+    lassoTrail.endPath();
+  }
+});
+
+it("rounds the lasso at the press and pointer without overlapping the closing edge", async () => {
+  const { lassoTrail } = h.app;
+  const path = async () => (await renderedLasso()).getAttribute("d");
 
   act(() => {
     lassoTrail.startPath(10, 20);
-    lassoTrail.addPointToPath(110, 20);
+    lassoTrail.addPointToPath(11, 20);
   });
-  expect(await path()).toMatch(/^M10\.00,20\.00 .*110\.00,20\.00 Z$/);
+  // A single move still draws all the way to the pointer.
+  expect(await path()).toMatch(
+    /^M11\.00,20\.00 L10\.00,20\.00 .*11\.00,20\.00 Z$/,
+  );
 
   act(() => {
+    lassoTrail.addPointToPath(110, 20);
     lassoTrail.addPointToPath(110, 70);
-    lassoTrail.addPointToPath(60, 120);
+    lassoTrail.addPointToPath(10, 120);
   });
-  expect(await path()).toMatch(/^M10\.00,20\.00 .*60\.00,120\.00 Z$/);
+  // The stroke runs continuously from the closing edge through the press.
+  // Both ends are trimmed by 4px, even with a first sample closer than 4px.
+  expect(await path()).toMatch(
+    /^M10\.00,116\.00 L10\.00,24\.00 Q10\.00,20\.00 14\.00,20\.00 .* 10\.00,116\.00 Z$/,
+  );
+
+  // When the gap is less than 8px, the curves meet at the midpoint.
+  act(() => lassoTrail.addPointToPath(10, 24));
+  expect(await path()).toMatch(/^M10\.00,22\.00 .* 10\.00,22\.00 Z$/);
+
+  act(() => lassoTrail.addPointToPath(10, 20));
+  expect(await path()).toMatch(/^M10\.00,20\.00 .* 10\.00,20\.00 Z$/);
   lassoTrail.endPath();
 });
 

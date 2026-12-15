@@ -1,16 +1,16 @@
 import { LaserPointer } from "@excalidraw/laser-pointer";
+import { type LocalPoint, pointFrom } from "@excalidraw/math";
 import {
   SVG_NS,
   getSvgPathFromStroke,
   sceneCoordsToViewportCoords,
 } from "@excalidraw/common";
 
-import type { LaserPointerOptions } from "@excalidraw/laser-pointer";
+import type { LaserPointerOptions, Point } from "@excalidraw/laser-pointer";
 
 import { AnimationController } from "./renderer/animation";
 
 import type App from "./components/App";
-import type { AppState } from "./types";
 
 export interface Trail {
   start(container: SVGSVGElement): void;
@@ -23,8 +23,6 @@ export interface Trail {
 
 export interface AnimatedTrailOptions {
   fill: (trail: AnimatedTrail) => string;
-  stroke?: (trail: AnimatedTrail) => string;
-  animateTrail?: boolean;
 }
 
 export class AnimatedTrail implements Trail {
@@ -32,8 +30,7 @@ export class AnimatedTrail implements Trail {
   private pastTrails: LaserPointer[] = [];
 
   private container?: SVGSVGElement;
-  private trailElement: SVGPathElement;
-  private trailAnimation?: SVGAnimateElement;
+  protected readonly trailElement: SVGPathElement;
   private key: string;
 
   private static counter = 0;
@@ -44,19 +41,7 @@ export class AnimatedTrail implements Trail {
       Partial<AnimatedTrailOptions>,
   ) {
     this.key = `animated-trail-${AnimatedTrail.counter++}`;
-    this.trailElement = document.createElementNS(SVG_NS, "path");
-    if (this.options.animateTrail) {
-      this.trailAnimation = document.createElementNS(SVG_NS, "animate");
-      // TODO: make this configurable
-      this.trailAnimation.setAttribute("attributeName", "stroke-dashoffset");
-      this.trailElement.setAttribute("stroke-dasharray", "7 7");
-      this.trailElement.setAttribute("stroke-dashoffset", "10");
-      this.trailElement.setAttribute("stroke-linejoin", "round");
-      this.trailAnimation.setAttribute("from", "0");
-      this.trailAnimation.setAttribute("to", `-14`);
-      this.trailAnimation.setAttribute("dur", "0.3s");
-      this.trailElement.appendChild(this.trailAnimation);
-    }
+    this.trailElement = app.ownerDocument.createElementNS(SVG_NS, "path");
   }
 
   get hasCurrentTrail() {
@@ -76,6 +61,7 @@ export class AnimatedTrail implements Trail {
   }
 
   private cleanup() {
+    this.trailElement.setAttribute("d", "");
     this.pastTrails = [];
     this.currentTrail = undefined;
 
@@ -121,13 +107,13 @@ export class AnimatedTrail implements Trail {
 
     this.currentTrail.addPoint([x, y, performance.now()]);
 
-    this.update();
+    this.start();
   }
 
   addPointToPath(x: number, y: number) {
     if (this.currentTrail) {
       this.currentTrail.addPoint([x, y, performance.now()]);
-      this.update();
+      this.start();
     }
   }
 
@@ -137,7 +123,7 @@ export class AnimatedTrail implements Trail {
       this.currentTrail.options.keepHead = false;
       this.pastTrails.push(this.currentTrail);
       this.currentTrail = undefined;
-      this.update();
+      this.start();
     }
   }
 
@@ -148,26 +134,24 @@ export class AnimatedTrail implements Trail {
   clearTrails() {
     this.pastTrails = [];
     this.currentTrail = undefined;
-    this.update();
-  }
-
-  private update() {
     this.start();
-    if (this.trailAnimation) {
-      this.trailAnimation.setAttribute("begin", "indefinite");
-      this.trailAnimation.setAttribute("repeatCount", "indefinite");
-    }
   }
 
-  private onFrame() {
+  protected toViewport = ([sceneX, sceneY]: Point) =>
+    pointFrom<LocalPoint>(
+      sceneCoordsToViewportCoords({ sceneX, sceneY }, this.app.state),
+    );
+
+  /** Draw the current frame and return whether the trail is still active. */
+  protected onFrame() {
     const paths: string[] = [];
 
     for (const trail of this.pastTrails) {
-      paths.push(this.drawTrail(trail, this.app.state));
+      paths.push(this.drawTrail(trail));
     }
 
     if (this.currentTrail) {
-      const currentPath = this.drawTrail(this.currentTrail, this.app.state);
+      const currentPath = this.drawTrail(this.currentTrail);
       paths.push(currentPath);
     }
 
@@ -178,56 +162,24 @@ export class AnimatedTrail implements Trail {
     );
 
     if (paths.length === 0) {
-      // Clean up the SVG path if there are no trails to render
-      this.trailElement.setAttribute("d", "");
-
       return false;
     }
 
     const svgPaths = paths.join(" ").trim();
     this.trailElement.setAttribute("d", svgPaths);
 
-    if (this.trailAnimation) {
-      this.trailElement.setAttribute(
-        "fill",
-        (this.options.fill ?? (() => "black"))(this),
-      );
-      this.trailElement.setAttribute(
-        "stroke",
-        (this.options.stroke ?? (() => "black"))(this),
-      );
-    } else {
-      this.trailElement.setAttribute(
-        "fill",
-        (this.options.fill ?? (() => "black"))(this),
-      );
-    }
+    this.trailElement.setAttribute(
+      "fill",
+      this.options.fill?.(this) ?? "black",
+    );
 
     return true;
   }
 
-  private drawTrail(trail: LaserPointer, state: AppState): string {
-    // SVG strokes the lasso itself. Tracing a laser outline would also trace
-    // its round caps where the lasso closes.
-    const points = this.trailAnimation
-      ? trail.getStrokeCenterline()
-      : trail.getStrokeOutline(trail.options.size / state.zoom.value);
-
-    if (this.trailAnimation && points.length > 1) {
-      // The SVG curve ends at the midpoint of the last two samples. Repeat
-      // the unsmoothed pointer position so the closing edge starts there.
-      const pointer = trail.originalPoints[trail.originalPoints.length - 1];
-      points.push(pointer, pointer);
-    }
-
-    const stroke = points.map(([x, y]) => {
-      const result = sceneCoordsToViewportCoords(
-        { sceneX: x, sceneY: y },
-        state,
-      );
-      return [result.x, result.y];
-    });
-
-    return getSvgPathFromStroke(stroke, true);
+  private drawTrail(trail: LaserPointer) {
+    const outline = trail.getStrokeOutline(
+      trail.options.size / this.app.state.zoom.value,
+    );
+    return getSvgPathFromStroke(outline.map(this.toViewport));
   }
 }

@@ -3,6 +3,7 @@ import { vi } from "vitest";
 
 import { viewportCoordsToSceneCoords } from "@excalidraw/common";
 
+import { getClientColor } from "../clients";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
@@ -229,6 +230,48 @@ describe("a collaborator's lasso", () => {
   beforeEach(async () => {
     await render(<Excalidraw />);
     API.updateScene({ collaborators: new Map([[bob, { username: "Bob" }]]) });
+  });
+
+  it("draws the same dashed path as a local lasso in the collaborator's color", async () => {
+    const { lassoTrail, collabLassoTrails, ownerDocument, ownerWindow } = h.app;
+    const lassoOrigin = { x: 10, y: 20 };
+    const nextFrame = () =>
+      new Promise((resolve) => ownerWindow.requestAnimationFrame(resolve));
+    act(() => {
+      lassoTrail.startPath(lassoOrigin.x, lassoOrigin.y);
+      for (const [x, y] of [
+        [110, 20],
+        [110, 70],
+        [10, 120],
+      ]) {
+        lassoTrail.addPointToPath(x, y);
+        collabLassoTrails.addCollabPoints(bob, [
+          { x, y, button: "down", tool: "pointer", lassoOrigin },
+        ]);
+      }
+    });
+
+    await nextFrame();
+    const paths = ownerDocument.querySelectorAll(
+      ".SVGLayer path[stroke-dasharray]",
+    );
+    expect(paths).toHaveLength(2);
+    const [local, remote] = paths;
+    expect(local.getAttribute("d")).toBeTruthy();
+    expect(remote.getAttribute("d")).toBe(local.getAttribute("d"));
+    expect(remote).toHaveAttribute(
+      "stroke",
+      getClientColor(bob, h.state.collaborators.get(bob)),
+    );
+    expect(remote).toHaveAttribute("stroke-dashoffset");
+
+    collabLassoTrails.addCollabPoints(bob, [
+      { x: 10, y: 120, button: "up", tool: "pointer" },
+    ]);
+    await nextFrame();
+    expect(remote).not.toBeInTheDocument();
+    expect(local).toBeInTheDocument();
+    lassoTrail.endPath();
   });
 
   it("is traced while their cursor plays it back, and gone once let go", () => {
