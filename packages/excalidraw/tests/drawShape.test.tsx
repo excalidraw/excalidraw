@@ -1,7 +1,9 @@
 import * as common from "@excalidraw/common";
 
 import { getTargetElements, isArrowElement } from "@excalidraw/element";
+import { pointFrom } from "@excalidraw/math";
 
+import type { LocalPoint } from "@excalidraw/math";
 import type { ExcalidrawTextElement } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
@@ -318,6 +320,149 @@ describe("autoshape tool", () => {
     sketch(seg([100, 100], [400, 400], 30));
 
     expect(h.elements.map((element) => element.type)).toEqual(["line"]);
+  });
+
+  describe("groups", () => {
+    /** two elements of group "g", apart */
+    const createGroup = () => {
+      const first = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 100,
+        height: 100,
+        groupIds: ["g"],
+      });
+      const second = API.createElement({
+        type: "rectangle",
+        x: 400,
+        y: 400,
+        width: 100,
+        height: 100,
+        groupIds: ["g"],
+      });
+      return { first, second };
+    };
+
+    it("keeps inside-bindings for an arrow sketched from one element of a group into another", () => {
+      const { first, second } = createGroup();
+      API.setElements([first, second]);
+
+      // the arrow isn't in the group, so the group is one target to it
+      sketch(arrowPath(150, 150, 450, 450));
+
+      const arrow = h.elements.find((element) => element.type === "arrow");
+      assert(isArrowElement(arrow));
+
+      expect(arrow.startBinding?.elementId).toBe(first.id);
+      expect(arrow.startBinding?.mode).toBe("inside");
+      expect(arrow.endBinding?.elementId).toBe(second.id);
+      expect(arrow.endBinding?.mode).toBe("inside");
+      // the endpoints stay where they were drawn
+      const [endDx, endDy] = arrow.points[arrow.points.length - 1];
+      expect(arrow.x).toBeCloseTo(150, 0);
+      expect(arrow.y).toBeCloseTo(150, 0);
+      expect(arrow.x + endDx).toBeCloseTo(450, 0);
+      expect(arrow.y + endDy).toBeCloseTo(450, 0);
+    });
+
+    it("keeps a line sketched from one element of a group into another a line", () => {
+      const { first, second } = createGroup();
+      API.setElements([first, second]);
+
+      sketch(seg([150, 150], [450, 450], 30));
+
+      expect(h.elements.map((element) => element.type)).toEqual([
+        "rectangle",
+        "rectangle",
+        "line",
+      ]);
+    });
+
+    it("upgrades a line from an element of a group to a shape outside it into an arrow orbit-bound at both", () => {
+      const first = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 100,
+        height: 100,
+        groupIds: ["g"],
+      });
+      // (off the stroke's path)
+      const second = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 400,
+        width: 100,
+        height: 100,
+        groupIds: ["g"],
+      });
+      const outside = API.createElement({
+        type: "rectangle",
+        x: 400,
+        y: 400,
+        width: 100,
+        height: 100,
+      });
+      API.setElements([first, second, outside]);
+
+      sketch(seg([150, 150], [450, 450], 30));
+
+      const arrow = h.elements.find((element) => element.type === "arrow");
+      assert(isArrowElement(arrow));
+
+      expect(arrow.startBinding?.elementId).toBe(first.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding?.elementId).toBe(outside.id);
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      // the endpoints were pulled out of the shape interiors onto the outlines
+      const [endDx, endDy] = arrow.points[arrow.points.length - 1];
+      expect(arrow.x).toBeGreaterThan(200);
+      expect(arrow.y).toBeGreaterThan(200);
+      expect(arrow.x + endDx).toBeLessThan(400);
+      expect(arrow.y + endDy).toBeLessThan(400);
+    });
+
+    it("upgrades a line in a group from one of its elements to another into an arrow orbit-bound at each", () => {
+      const { first, second } = createGroup();
+      API.setElements([first, second]);
+
+      // A sketch is recognized out of the group, so stand in a recognized
+      // line in it (`finalize` takes the recognition preview, if any)
+      const line = API.createElement({
+        type: "line",
+        x: 150,
+        y: 150,
+        width: 300,
+        height: 300,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(300, 300)],
+        groupIds: ["g"],
+      });
+      mouse.downAt(150, 150);
+      act(() => {
+        for (const [x, y] of seg([150, 150], [450, 450], 30).slice(1)) {
+          h.app.drawShape.trail.addPointToPath(x, y);
+        }
+        h.setState({ newElement: line });
+      });
+      mouse.upAt(450, 450);
+
+      // the arrow is in the group, so its elements are separate targets to it
+      const arrow = h.elements.find((element) => element.type === "arrow");
+      assert(isArrowElement(arrow));
+
+      expect(arrow.groupIds).toEqual(["g"]);
+      expect(arrow.startBinding?.elementId).toBe(first.id);
+      expect(arrow.startBinding?.mode).toBe("orbit");
+      expect(arrow.endBinding?.elementId).toBe(second.id);
+      expect(arrow.endBinding?.mode).toBe("orbit");
+      // the endpoints were pulled out of the shape interiors onto the outlines
+      const [endDx, endDy] = arrow.points[arrow.points.length - 1];
+      expect(arrow.x).toBeGreaterThan(200);
+      expect(arrow.y).toBeGreaterThan(200);
+      expect(arrow.x + endDx).toBeLessThan(400);
+      expect(arrow.y + endDy).toBeLessThan(400);
+    });
   });
 
   it("allows sketching consecutive shapes without reselecting the tool", () => {

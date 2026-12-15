@@ -8,6 +8,7 @@ import {
   getHoveredElementForBinding,
   isBindingElement,
   isLineElement,
+  isSameBindingTarget,
   LinearElementEditor,
   newArrowElement,
   updateBoundPoint,
@@ -107,12 +108,18 @@ export class AppDrawShape {
           elements,
           elementsMap,
           app.state.zoom,
+          { arrow },
         ),
       };
     });
 
-    const sameTarget =
-      !!endpoints[0].target && endpoints[0].target === endpoints[1].target;
+    // (the targets are the elements hit: two elements of a group the arrow
+    // binds to as a whole are one target)
+    const sameTarget = isSameBindingTarget(
+      endpoints[0].target,
+      endpoints[1].target,
+      arrow,
+    );
     const isMidpointSnappingEnabled =
       app.state.isMidpointSnappingEnabled && !app.state.gridModeEnabled;
 
@@ -179,6 +186,7 @@ export class AppDrawShape {
     const elementsMap = app.scene.getNonDeletedElementsMap();
     const elements = app.scene.getNonDeletedElements();
 
+    // (the arrow it becomes keeps its groups, so it hits what that would)
     const [startTarget, endTarget] = ([0, -1] as const).map((index) =>
       getHoveredElementForBinding(
         LinearElementEditor.getPointAtIndexGlobalCoordinates(
@@ -189,9 +197,13 @@ export class AppDrawShape {
         elements,
         elementsMap,
         app.state.zoom,
+        { arrow: line },
       ),
     );
-    if ((!startTarget && !endTarget) || startTarget === endTarget) {
+    if (
+      (!startTarget && !endTarget) ||
+      isSameBindingTarget(startTarget, endTarget, line)
+    ) {
       return null;
     }
 
