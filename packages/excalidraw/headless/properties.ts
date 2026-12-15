@@ -56,7 +56,7 @@ import {
   isSomeElementSelected,
 } from "../scene";
 
-import type { ColorTarget } from "../actions/colorTargets";
+import type { ColorProperty, ColorTarget } from "../actions/colorTargets";
 
 import type { BuiltinActionName } from "../actions/types";
 import type {
@@ -210,6 +210,28 @@ export const getArrowTypeValue = (
     (hasSelection) => (hasSelection ? null : appState.currentItemArrowType),
   );
 
+const colorTargets = new WeakMap<
+  PropertyContext,
+  Partial<Record<ColorProperty, ColorTarget>>
+>();
+
+/**
+ * The color target of a color property, resolved once per property context:
+ * its value and its meta both need it, and resolving scans the scene.
+ */
+const getColorTarget = (ctx: PropertyContext, property: ColorProperty) => {
+  let targets = colorTargets.get(ctx);
+  if (!targets) {
+    targets = {};
+    colorTargets.set(ctx, targets);
+  }
+  return (targets[property] ??= resolveColorTarget(
+    ctx.appState,
+    ctx.elements,
+    property,
+  ));
+};
+
 export type ColorPickerMeta = {
   palette: ColorPaletteCustom | null;
   topPicks: ColorTuple;
@@ -229,8 +251,9 @@ const strokeColor = defineProperty<
   ColorPickerMeta & { target: ColorTarget }
 >({
   action: "changeStrokeColor",
-  getValue: ({ elements, appState, app }) => {
-    const target = resolveColorTarget(appState, elements, "strokeColor");
+  getValue: (ctx) => {
+    const { elements, app } = ctx;
+    const target = getColorTarget(ctx, "strokeColor");
     return getFormValue(
       elements,
       app,
@@ -241,8 +264,8 @@ const strokeColor = defineProperty<
   },
   isApplicable: ({ predicates }) => predicates.strokeColor,
   toData: (color) => ({ color }),
-  getMeta: ({ elements, appState }) => {
-    const target = resolveColorTarget(appState, elements, "strokeColor");
+  getMeta: (ctx) => {
+    const target = getColorTarget(ctx, "strokeColor");
     return {
       target,
       palette: target.palette,
@@ -259,8 +282,9 @@ const backgroundColor = defineProperty<
   ColorPickerMeta & { target: ColorTarget }
 >({
   action: "changeBackgroundColor",
-  getValue: ({ elements, appState, app }) => {
-    const target = resolveColorTarget(appState, elements, "backgroundColor");
+  getValue: (ctx) => {
+    const { elements, app } = ctx;
+    const target = getColorTarget(ctx, "backgroundColor");
     // while editing a note's label the picker shows and sets the note's fill
     const elementsMap = app.scene.getNonDeletedElementsMap();
     return getFormValue(
@@ -275,8 +299,8 @@ const backgroundColor = defineProperty<
   },
   isApplicable: ({ predicates }) => predicates.backgroundColor,
   toData: (color) => ({ color }),
-  getMeta: ({ elements, appState }) => {
-    const target = resolveColorTarget(appState, elements, "backgroundColor");
+  getMeta: (ctx) => {
+    const target = getColorTarget(ctx, "backgroundColor");
     return {
       target,
       palette: target.palette,

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect } from "react";
 
 import { Excalidraw, Footer, Region } from "../index";
 
@@ -147,6 +147,39 @@ describe("<Region>", () => {
     expect(container.querySelector(".exc-region .undo-redo-buttons")).toBe(
       null,
     );
+  });
+
+  it("renders an item's children along with the item, in the same commit", async () => {
+    // reads the item's children in the DOM in a layout effect of the same
+    // commit as the item's latest render
+    const seen: string[] = [];
+    const Probe = ({ value }: { value: string }) => {
+      useLayoutEffect(() => {
+        seen.push(
+          document.querySelector("[data-testid='probe']")?.textContent ?? "",
+        );
+      }, [value]);
+      return null;
+    };
+    const App = ({ value }: { value: string }) => (
+      <Excalidraw>
+        <Region area="bottom-right">
+          <Region.Item>
+            <div data-testid="probe">{value}</div>
+          </Region.Item>
+        </Region>
+        <Probe value={value} />
+      </Excalidraw>
+    );
+
+    const { container, rerender } = await render(<App value="a" />);
+    expect(container.querySelector("[data-testid='probe']")).toHaveTextContent(
+      "a",
+    );
+
+    seen.length = 0;
+    rerender(<App value="b" />);
+    expect(seen).toEqual(["b"]);
   });
 
   it("removes an item when it unmounts", async () => {

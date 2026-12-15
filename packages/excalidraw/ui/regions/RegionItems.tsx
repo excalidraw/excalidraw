@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -10,11 +11,7 @@ import React, {
 
 import { useUIEnvironment } from "../UIEnvironment";
 
-import {
-  RegionRegistryContext,
-  renderRegionItemContent,
-  sortRegionItems,
-} from "./RegionRegistry";
+import { RegionRegistryContext, sortRegionItems } from "./RegionRegistry";
 
 import "./Region.scss";
 
@@ -82,49 +79,93 @@ const useRegisteredItems = (area: RegionArea): RegionItemEntry[] => {
   return entries.filter((entry) => entry.area === area);
 };
 
+/** what a region renderer hears from the items it placed */
+type OutletHost = {
+  /** the item's `<Region.Item>` rendered its children into its outlet */
+  onRender: (id: string, collapsed: boolean) => void;
+  /** the item's outlet left the region */
+  onRemove: (id: string) => void;
+};
+
+const IGNORING_OUTLET_HOST: OutletHost = {
+  onRender: () => {},
+  onRemove: () => {},
+};
+
 /**
- * Memoized: an item's `<Region.Item>` re-registers (a new entry) whenever it
- * renders, after the region already rendered with its previous entry, so
- * only that second render needs to render its content.
+ * An item's element in the region: its outlet, which the item's
+ * `<Region.Item>` renders its children into (see `RegionItemOutlet`).
+ *
+ * Memoized: it re-renders only when the item's layout or state changes —
+ * never with the item's children, which the `<Region.Item>` renders.
  */
-const ItemWrapper = React.memo(
+const ItemOutlet = React.memo(
   ({
     item,
     state,
     vertical,
+    host,
   }: {
     item: RegionItemSpec;
     state: ItemState;
     vertical?: boolean;
-  }) => (
-    <div
-      className={clsx(
-        "exc-region-item",
-        `exc-region-item--${item.collapse}`,
-        {
-          "exc-region-item--collapsed": state === "collapsed",
-          "exc-region-item--vertical": vertical,
-          "exc-region-item--scrolls": vertical && item.minHeight > 0,
-        },
-        item.className,
-      )}
-      data-region-item={item.id}
-      style={
-        {
-          "--exc-region-item-min-width":
-            item.collapse === "shrink" ? `${item.minWidth}px` : undefined,
-          "--exc-region-item-min-height":
-            vertical && item.minHeight > 0 ? `${item.minHeight}px` : undefined,
-        } as React.CSSProperties
+    host: OutletHost;
+  }) => {
+    const regions = useContext(RegionRegistryContext);
+    const elementRef = useRef<HTMLDivElement>(null);
+    const { id } = item;
+    const collapsed = state === "collapsed";
+
+    useLayoutEffect(() => {
+      const element = elementRef.current;
+      if (regions && element) {
+        regions.setOutlet(id, {
+          element,
+          collapsed,
+          onRender: (renderedCollapsed) => host.onRender(id, renderedCollapsed),
+        });
       }
-    >
-      {renderRegionItemContent(item.content, {
-        collapsed: state === "collapsed",
-      })}
-    </div>
-  ),
+    }, [regions, id, collapsed, host]);
+
+    useLayoutEffect(() => {
+      const element = elementRef.current;
+      return () => {
+        host.onRemove(id);
+        if (regions && element) {
+          regions.removeOutlet(id, element);
+        }
+      };
+    }, [regions, id, host]);
+
+    return (
+      <div
+        ref={elementRef}
+        className={clsx(
+          "exc-region-item",
+          `exc-region-item--${item.collapse}`,
+          {
+            "exc-region-item--collapsed": collapsed,
+            "exc-region-item--vertical": vertical,
+            "exc-region-item--scrolls": vertical && item.minHeight > 0,
+          },
+          item.className,
+        )}
+        data-region-item={id}
+        style={
+          {
+            "--exc-region-item-min-width":
+              item.collapse === "shrink" ? `${item.minWidth}px` : undefined,
+            "--exc-region-item-min-height":
+              vertical && item.minHeight > 0
+                ? `${item.minHeight}px`
+                : undefined,
+          } as React.CSSProperties
+        }
+      />
+    );
+  },
 );
-ItemWrapper.displayName = "RegionItemWrapper";
+ItemOutlet.displayName = "RegionItemOutlet";
 
 /**
  * Phone top bar: a region's `mobile="same"` items, expanded, no collapsing.
@@ -140,7 +181,12 @@ export const RegionPhoneItems = ({
   return (
     <>
       {items.map((item) => (
-        <ItemWrapper key={item.id} item={item} state="expanded" />
+        <ItemOutlet
+          key={item.id}
+          item={item}
+          state="expanded"
+          host={IGNORING_OUTLET_HOST}
+        />
       ))}
     </>
   );
@@ -154,6 +200,11 @@ export const RegionPhoneItems = ({
  *
  * Renders into a region of the layout around it (`.exc-region`; the band
  * budget also reads `.exc-region-bottom`), which supplies the budget.
+ *
+ * It renders each item's element (its outlet), which the item's
+ * `<Region.Item>` renders its children into. So children render along with
+ * their `<Region.Item>`, and the items' elements re-render only when their
+ * layout or state changes.
  *
  * Each item's expanded and collapsed sizes are measured and cached (a
  * `render` item is rendered collapsed for one pre-paint pass to learn its
@@ -237,7 +288,26 @@ export const RegionCluster = ({
     );
   };
 
+  /** the state each placed item's children were last rendered in */
+  const contentStatesRef = useRef(
+    new Map<string, Exclude<ItemState, "hidden">>(),
+  );
+
   const measureRef = useRef<() => void>(() => {});
+
+  const outletHost = useMemo<OutletHost>(
+    () => ({
+      onRender: (id, collapsed) => {
+        contentStatesRef.current.set(id, collapsed ? "collapsed" : "expanded");
+        measureRef.current();
+      },
+      onRemove: (id) => {
+        contentStatesRef.current.delete(id);
+      },
+    }),
+    [],
+  );
+
   measureRef.current = () => {
     const container = containerRef.current;
     const region = container?.closest<HTMLElement>(".exc-region");
@@ -255,17 +325,38 @@ export const RegionCluster = ({
     // items that take part in the row/stack layout (and thus get a gap),
     // even when zero-sized (e.g. content that is absolutely positioned)
     const displayed = new Set<string>();
+    // some item's children don't show its state yet
+    let pending = false;
     for (const element of container.querySelectorAll<HTMLElement>(
       ":scope > [data-region-item]",
     )) {
       const id = element.dataset.regionItem!;
+      // the item's `<Region.Item>` renders its children into the element
+      // after the region rendered it: right after the region placed the item
+      // there are none yet, right after it changed the item's state they
+      // still show the previous one
+      const contentState = contentStatesRef.current.get(id);
+      if (!contentState) {
+        pending = true;
+        continue;
+      }
+      if (
+        contentState !==
+        (stateOf(id) === "collapsed" ? "collapsed" : "expanded")
+      ) {
+        pending = true;
+      }
       const cached = sizes.get(id) ?? {};
-      cached[stateOf(id) === "collapsed" ? "collapsed" : "expanded"] =
-        sizeOf(element);
+      cached[contentState] = sizeOf(element);
       sizes.set(id, cached);
       if (element.getClientRects().length > 0) {
         displayed.add(id);
       }
+    }
+    // decide once every item shows its state: the `<Region.Item>` reports
+    // rendering it (`onRender`), which measures again
+    if (pending) {
+      return;
     }
     const style = getComputedStyle(vertical ? region : container);
     const gap = parseFloat(vertical ? style.rowGap : style.columnGap) || 0;
@@ -463,11 +554,12 @@ export const RegionCluster = ({
       {items
         .filter((item) => stateOf(item.id) !== "hidden")
         .map((item) => (
-          <ItemWrapper
+          <ItemOutlet
             key={item.id}
             item={item}
             state={stateOf(item.id)}
             vertical={vertical}
+            host={outletHost}
           />
         ))}
     </div>

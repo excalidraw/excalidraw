@@ -176,11 +176,6 @@ const EditorRegionItem = (
  * The default toolbar: the editor's `top-center` region item. It folds tools
  * to fit the region (see `useToolbarFolding`), measuring itself where the
  * region renders it.
- *
- * Reads the app state from context, not from LayerUI's props: a region
- * renders its items' content before their latest props are registered —
- * stale props, alongside fresh local state (e.g. a tool popover that just
- * opened, and closes again for a tool that isn't active yet).
  */
 const DefaultToolbar = ({
   app,

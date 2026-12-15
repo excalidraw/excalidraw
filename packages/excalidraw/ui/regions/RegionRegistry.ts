@@ -81,7 +81,6 @@ export type RegionItemSpec = {
   minHeight: number;
   mobile: RegionItemMobile;
   className?: string;
-  content: RegionItemContent;
   /** mount order (tie-breaker) */
   seq: number;
 };
@@ -89,15 +88,38 @@ export type RegionItemSpec = {
 export type RegionItemEntry = RegionItemSpec & { area: RegionArea };
 
 /**
+ * Where a region renders an item: the item's element in the region, which
+ * its `<Region.Item>` portals its children into.
+ */
+export type RegionItemOutlet = {
+  element: HTMLElement;
+  /** `collapse="render"` items: render the collapsed variant */
+  collapsed: boolean;
+  /**
+   * Called by `<Region.Item>` once it rendered its children into `element`
+   * (in the given state), so the region can measure them.
+   */
+  onRender: (collapsed: boolean) => void;
+};
+
+/**
  * Per-editor store of the region items (`<Region.Item>`: the editor's own and
  * the host's), read by the region renderers (`RegionCluster`,
  * `RegionPhoneItems`). The editor provides one through
  * `RegionRegistryContext`.
+ *
+ * It holds the items' layout only. Their content doesn't go through it: each
+ * `<Region.Item>` renders its children itself, into the outlet the region
+ * renders for it. So an item re-registers only when its layout changes, and
+ * its content renders in the same pass as the `<Region.Item>`, with its
+ * latest props.
  */
 export class RegionRegistry {
   private entries = new Map<string, RegionItemEntry>();
   private snapshot: readonly RegionItemEntry[] = [];
   private listeners = new Set<() => void>();
+  private outlets = new Map<string, RegionItemOutlet>();
+  private outletListeners = new Map<string, Set<() => void>>();
   private seq = 0;
 
   nextSeq = () => this.seq++;
@@ -125,6 +147,40 @@ export class RegionRegistry {
   private emit() {
     this.snapshot = [...this.entries.values()];
     this.listeners.forEach((listener) => listener());
+  }
+
+  /** by the region rendering the item */
+  setOutlet = (id: string, outlet: RegionItemOutlet) => {
+    if (this.outlets.get(id) !== outlet) {
+      this.outlets.set(id, outlet);
+      this.emitOutlet(id);
+    }
+  };
+
+  /** by the region rendering the item, unless another one took it over */
+  removeOutlet = (id: string, element: HTMLElement) => {
+    if (this.outlets.get(id)?.element === element) {
+      this.outlets.delete(id);
+      this.emitOutlet(id);
+    }
+  };
+
+  getOutlet = (id: string) => this.outlets.get(id) ?? null;
+
+  subscribeOutlet = (id: string, listener: () => void) => {
+    const listeners = this.outletListeners.get(id) ?? new Set<() => void>();
+    this.outletListeners.set(id, listeners);
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size && this.outletListeners.get(id) === listeners) {
+        this.outletListeners.delete(id);
+      }
+    };
+  };
+
+  private emitOutlet(id: string) {
+    this.outletListeners.get(id)?.forEach((listener) => listener());
   }
 }
 

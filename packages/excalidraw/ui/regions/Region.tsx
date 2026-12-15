@@ -1,8 +1,19 @@
-import React, { useContext, useId, useLayoutEffect, useRef } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
 
 import { isDevEnv } from "@excalidraw/common";
 
-import { RegionRegistryContext } from "./RegionRegistry";
+import {
+  RegionRegistryContext,
+  renderRegionItemContent,
+} from "./RegionRegistry";
 
 import type {
   RegionArea,
@@ -96,8 +107,8 @@ const RegionItem = ({
     }
   }
 
-  // re-registers on every render, so the region always renders the latest
-  // children (like a tunnel)
+  // registers the item's layout only, so its region re-renders only when that
+  // changes — not whenever the item does
   useLayoutEffect(() => {
     if (!area || !regions) {
       return;
@@ -112,14 +123,45 @@ const RegionItem = ({
       minHeight,
       mobile,
       className,
-      content: children,
       seq: seqRef.current!,
     });
-  });
+  }, [
+    regions,
+    id,
+    area,
+    priority,
+    collapse,
+    order,
+    minWidth,
+    minHeight,
+    mobile,
+    className,
+  ]);
 
   useLayoutEffect(() => () => regions?.delete(id), [regions, id]);
 
-  return null;
+  // the element the region renders the item as, once it placed it
+  const subscribeOutlet = useCallback(
+    (listener: () => void) =>
+      regions ? regions.subscribeOutlet(id, listener) : () => {},
+    [regions, id],
+  );
+  const getOutlet = () => regions?.getOutlet(id) ?? null;
+  const outlet = useSyncExternalStore(subscribeOutlet, getOutlet, getOutlet);
+
+  // let the region measure the children it placed, once they're in
+  useLayoutEffect(() => {
+    outlet?.onRender(outlet.collapsed);
+  }, [outlet]);
+
+  // rendered here rather than by the region, so they render along with the
+  // item, with its latest props and in its React context
+  return outlet
+    ? createPortal(
+        renderRegionItemContent(children, { collapsed: outlet.collapsed }),
+        outlet.element,
+      )
+    : null;
 };
 RegionItem.displayName = "Region.Item";
 
