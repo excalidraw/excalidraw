@@ -6,6 +6,7 @@ import {
   pointDistance,
   type LocalPoint,
   pointRotateRads,
+  pointsEqual,
   polygonFromPoints,
   pointsOnBezierCurves,
   simplify,
@@ -1429,6 +1430,25 @@ const createLaserPointer = (element: ExcalidrawFreeDrawElement) =>
   });
 
 /**
+ * Whether the stroke was let go of, as opposed to still being drawn. Its last
+ * point is then repeated: repeats are dropped while drawing, and the release
+ * adds one.
+ */
+const isFreedrawReleased = ({ points }: ExcalidrawFreeDrawElement) =>
+  points.length > 2 &&
+  pointsEqual(points[points.length - 1], points[points.length - 2]);
+
+/**
+ * PROTOTYPE: strokes drawn with their end still on its way to the release
+ * point: `progress` (0 to 1) of the way from where it was with the first
+ * `drawn` points.
+ */
+export const settlingFreedraws = new WeakMap<
+  ExcalidrawFreeDrawElement,
+  { drawn: number; progress: number }
+>();
+
+/**
  * Uniform (constant width) freedraw outline, rendered with the laser-pointer
  * geometry. Pressure is pinned to 1 so the stroke keeps a constant width.
  */
@@ -1436,7 +1456,19 @@ const getConstantWidthFreedrawOutline = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number][] => {
   const laserPointer = createLaserPointer(element);
-  element.points.map(([x, y]) => laserPointer.addPoint([x, y, 1]));
+  const settling = settlingFreedraws.get(element);
+  const points = settling
+    ? element.points.slice(0, settling.drawn)
+    : element.points;
+  points.forEach(([x, y]) => laserPointer.addPoint([x, y, 1]));
+
+  // The smoothed stroke trails the pointer. Once released, it catches up.
+  if (settling) {
+    const [x, y] = element.points[element.points.length - 1];
+    laserPointer.settle([x, y, 1], settling.progress);
+  } else if (isFreedrawReleased(element)) {
+    laserPointer.settle();
+  }
 
   return laserPointer
     .getStrokeOutline()

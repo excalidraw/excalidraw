@@ -89,6 +89,25 @@ export class LaserPointer {
     this.stabilizeTail();
   }
 
+  /**
+   * Extends the path to the last added point, which streamlining leaves it
+   * short of. The path so far stays as it is: its tip was already heading
+   * straight for that point.
+   *
+   * @param end where to extend it to instead
+   * @param progress how much of the way there (0 to 1)
+   */
+  settle(
+    end = this.originalPoints[this.originalPoints.length - 1],
+    progress = 1,
+  ) {
+    const tip = this.lastPoint;
+
+    if (progress > 0 && tip && (tip[0] !== end[0] || tip[1] !== end[1])) {
+      this.tailPoints.push(progress < 1 ? m.plerp(tip, end, progress) : end);
+    }
+  }
+
   stabilizeTail() {
     if (this.options.simplify > 0 && this.options.simplifyPhase === "tail") {
       throw new Error("Not implemented yet");

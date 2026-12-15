@@ -707,7 +707,7 @@ export class RemoteTransforms {
     };
   }
 
-  private notify() {
+  protected notify() {
     for (const listener of this.listeners) {
       listener();
     }

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { rough } from "@excalidraw/sloppy";
 import { nanoid } from "nanoid";
 
-import { clamp, pointFrom, pointDistance } from "@excalidraw/math";
+import { clamp, pointFrom, pointDistance, pointsEqual } from "@excalidraw/math";
 
 import {
   COLOR_PALETTE,
@@ -325,7 +325,8 @@ import {
 import { ElementCanvasButtons } from "../components/ElementCanvasButtons";
 import { LaserTrails } from "../laserTrails";
 import { RemoteCursors } from "../remoteCursors";
-import { frameTime, RemoteTransforms } from "../remoteTransforms";
+import { frameTime } from "../remoteTransforms";
+import { StrokeEndTransforms, strokeEndConfig } from "../strokeEnd";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
 import { CollabLassoTrails, LassoTrail } from "../lasso";
@@ -643,7 +644,7 @@ class App extends React.Component<AppProps, AppState> {
     this.collabLassoTrails.addCollabPoints(socketId, points);
   });
   /** Animated changes to the position and shape of remote elements. */
-  remoteTransforms = new RemoteTransforms();
+  remoteTransforms = new StrokeEndTransforms();
   eraserTrail = new EraserTrail(this);
   lassoTrail = new LassoTrail(this);
   /**
@@ -9815,21 +9816,50 @@ class App extends React.Component<AppProps, AppState> {
         let dy = pointerCoords.y - newElement.y;
 
         // Allows dots to avoid being flagged as infinitely small
+        const isDot = points.length === 1 && dx === 0 && dy === 0;
         if (dx === points[0][0] && dy === points[0][1]) {
           dy += 0.0001;
           dx += 0.0001;
         }
 
-        const pressures = newElement.simulatePressure
-          ? []
-          : [...newElement.pressures, childEvent.pressure];
+        const releasePoint = pointFrom<LocalPoint>(dx, dy);
+        // A constant-width stroke ends with its last point repeated (see
+        // `isFreedrawReleased`). Usually the release repeats the last move. If
+        // the pointer was let go of elsewhere, repeat the release itself.
+        const trailsPointer =
+          newElement.strokeOptions.variability === "constant" && !isDot;
+        const repeatsLastMove = pointsEqual(
+          points[points.length - 1],
+          releasePoint,
+        );
+        let released = [releasePoint];
+        if (trailsPointer) {
+          if (strokeEndConfig.mode === "short") {
+            released = repeatsLastMove ? [] : released;
+          } else if (!repeatsLastMove) {
+            released = [releasePoint, releasePoint];
+          }
+        }
 
         this.scene.mutateElement(newElement, {
-          points: [...points, pointFrom<LocalPoint>(dx, dy)],
-          pressures,
+          points: [...points, ...released],
+          pressures: newElement.simulatePressure
+            ? []
+            : [
+                ...newElement.pressures,
+                ...released.map(() => childEvent.pressure),
+              ],
         });
 
         this.actionManager.executeAction(actionFinalize);
+
+        if (trailsPointer && strokeEndConfig.mode === "animate") {
+          this.remoteTransforms.animateStrokeEnd(
+            newElement,
+            points.length,
+            this.ownerWindow.performance.now(),
+          );
+        }
 
         return;
       }
