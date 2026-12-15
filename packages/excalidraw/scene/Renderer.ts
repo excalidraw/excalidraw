@@ -247,7 +247,24 @@ export class Renderer {
     return visibleElements;
   }
 
-  private getRenderableElementsMap({
+  /** Memoized apart from the viewport: scrolling and zooming don't change it. */
+  private getRenderableElementsMap = memoize(
+    ({
+      editingTextElement,
+      newElement,
+    }: {
+      canvasNonce: string;
+      editingTextElement: AppState["editingTextElement"];
+      newElement: AppState["newElement"];
+    }) =>
+      this.buildRenderableElementsMap({
+        elements: this.scene.getNonDeletedElements(),
+        editingTextElement,
+        newElement,
+      }),
+  );
+
+  private buildRenderableElementsMap({
     elements,
     editingTextElement,
     newElement,
@@ -337,11 +354,9 @@ export class Renderer {
     > & {
       canvasNonce: string;
     }) => {
-      const elements = this.scene.getNonDeletedElements();
-
       const { elementsMap, newElementCanvasElement } =
         this.getRenderableElementsMap({
-          elements,
+          canvasNonce,
           editingTextElement,
           newElement,
         });
@@ -426,6 +441,7 @@ export class Renderer {
   // safe to break TS contract here (for upstream cases)
   public destroy(staticCanvas: HTMLCanvasElement) {
     cancelStaticSceneThrottle(staticCanvas);
+    this.getRenderableElementsMap.clear();
     this._getRenderableElements.clear();
     this._getVisibleElementsWithRenderOffsets.clear();
   }

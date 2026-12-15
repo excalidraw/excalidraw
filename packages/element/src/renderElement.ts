@@ -360,13 +360,22 @@ const getPlaceholderImg = (src: string, env: RenderEnvironment) => {
   return img;
 };
 
+/**
+ * The fill behind an image that isn't loaded, already the theme's color (not
+ * passed through the dark mode filter).
+ */
+export const IMAGE_PLACEHOLDER_COLOR = {
+  [THEME.LIGHT]: "#E7E7E7",
+  [THEME.DARK]: "#2E2E2E",
+} as const;
+
 const drawImagePlaceholder = (
   element: ExcalidrawImageElement,
   context: CanvasRenderingContext2D,
   theme: StaticCanvasRenderConfig["theme"],
   env: RenderEnvironment,
 ) => {
-  context.fillStyle = theme === THEME.DARK ? "#2E2E2E" : "#E7E7E7";
+  context.fillStyle = IMAGE_PLACEHOLDER_COLOR[theme];
   context.fillRect(0, 0, element.width, element.height);
 
   const imageMinWidthOrHeight = Math.min(element.width, element.height);
@@ -799,6 +808,12 @@ const canSnapElement = (
  */
 const SNAP_TIE_BIAS = 1e-6;
 
+/**
+ * Leaves the context's transform (and an arrow label's hole in its clip)
+ * changed, without a `save()` of its own: drawn for every element on every
+ * frame, so the callers' `save()`/`restore()` around it (`renderElement`'s,
+ * and the crop editor's) are the only ones.
+ */
 const drawElementFromCanvas = (
   elementWithCanvas: ExcalidrawElementWithCanvas,
   context: CanvasRenderingContext2D,
@@ -822,173 +837,161 @@ const drawElementFromCanvas = (
   const cy =
     ((y1 + y2) / 2 + positionOffset.y + appState.scrollY) * devicePixelRatio;
 
-  withSavedContext(context, () => {
-    context.scale(1 / devicePixelRatio, 1 / devicePixelRatio);
+  context.scale(1 / devicePixelRatio, 1 / devicePixelRatio);
 
-    const boundTextElement = getBoundTextElement(element, allElementsMap);
+  const boundTextElement = getBoundTextElement(element, allElementsMap);
 
-    if (isArrowElement(element) && boundTextElement) {
-      // punch the label "hole" by clipping the arrow's blit out of the label
-      // rect (even-odd) instead of baking a rotated arrow copy with a cleared
-      // hole into a separate (`maxDim`-squared!) canvas. The hole stays
-      // axis-aligned in scene space while the blit below rotates.
-      const [, , , , boundTextCx, boundTextCy] = getElementAbsoluteCoords(
-        boundTextElement,
-        allElementsMap,
-      );
-      // generously covers the arrow's blit at any rotation
-      const outerHalf =
-        Math.max(distance(x1, x2), distance(y1, y2)) * devicePixelRatio +
-        padding * 10;
-      context.beginPath();
-      context.rect(
-        cx - outerHalf,
-        cy - outerHalf,
-        outerHalf * 2,
-        outerHalf * 2,
-      );
-      context.rect(
-        (boundTextCx -
-          boundTextElement.width / 2 -
-          BOUND_TEXT_PADDING +
-          positionOffset.x +
-          appState.scrollX) *
-          devicePixelRatio,
-        (boundTextCy -
-          boundTextElement.height / 2 -
-          BOUND_TEXT_PADDING +
-          positionOffset.y +
-          appState.scrollY) *
-          devicePixelRatio,
-        (boundTextElement.width + BOUND_TEXT_PADDING * 2) * devicePixelRatio,
-        (boundTextElement.height + BOUND_TEXT_PADDING * 2) * devicePixelRatio,
-      );
-      context.clip("evenodd");
-    }
+  if (isArrowElement(element) && boundTextElement) {
+    // punch the label "hole" by clipping the arrow's blit out of the label
+    // rect (even-odd) instead of baking a rotated arrow copy with a cleared
+    // hole into a separate (`maxDim`-squared!) canvas. The hole stays
+    // axis-aligned in scene space while the blit below rotates.
+    const [, , , , boundTextCx, boundTextCy] = getElementAbsoluteCoords(
+      boundTextElement,
+      allElementsMap,
+    );
+    // generously covers the arrow's blit at any rotation
+    const outerHalf =
+      Math.max(distance(x1, x2), distance(y1, y2)) * devicePixelRatio +
+      padding * 10;
+    context.beginPath();
+    context.rect(cx - outerHalf, cy - outerHalf, outerHalf * 2, outerHalf * 2);
+    context.rect(
+      (boundTextCx -
+        boundTextElement.width / 2 -
+        BOUND_TEXT_PADDING +
+        positionOffset.x +
+        appState.scrollX) *
+        devicePixelRatio,
+      (boundTextCy -
+        boundTextElement.height / 2 -
+        BOUND_TEXT_PADDING +
+        positionOffset.y +
+        appState.scrollY) *
+        devicePixelRatio,
+      (boundTextElement.width + BOUND_TEXT_PADDING * 2) * devicePixelRatio,
+      (boundTextElement.height + BOUND_TEXT_PADDING * 2) * devicePixelRatio,
+    );
+    context.clip("evenodd");
+  }
 
+  const scale =
+    "scale" in element && !isPendingImageElement(element, renderConfig)
+      ? element.scale
+      : null;
+
+  if (element.angle || (scale && (scale[0] !== 1 || scale[1] !== 1))) {
     // we translate context to element center so that rotation and scale
     // originates from the element center
     context.translate(cx, cy);
 
     context.rotate(element.angle);
 
-    if (
-      "scale" in elementWithCanvas.element &&
-      !isPendingImageElement(element, renderConfig)
-    ) {
-      context.scale(
-        elementWithCanvas.element.scale[0],
-        elementWithCanvas.element.scale[1],
-      );
+    if (scale) {
+      context.scale(scale[0], scale[1]);
     }
 
     // revert afterwards we don't have account for it during drawing
     context.translate(-cx, -cy);
+  }
 
-    // the blit origin, in the space the context is in here (scaled by
-    // canvas scale × zoom ÷ devicePixelRatio)
-    let drawX =
-      (x1 + positionOffset.x + appState.scrollX) * devicePixelRatio - padding;
-    let drawY =
-      (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
+  // the blit origin, in the space the context is in here (scaled by
+  // canvas scale × zoom ÷ devicePixelRatio)
+  let drawX =
+    (x1 + positionOffset.x + appState.scrollX) * devicePixelRatio - padding;
+  let drawY =
+    (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
 
-    const transform = canSnapElement(element, appState)
-      ? context.getTransform()
+  const transform = canSnapElement(element, appState)
+    ? context.getTransform()
+    : null;
+
+  if (transform) {
+    // blit the cached bitmap on whole device pixels. Nearest-neighbor at a
+    // fractional offset is a pixel-exact copy shifted to the nearest pixel
+    // — except at an exact half pixel, where a GPU-accelerated canvas
+    // decides the rounding per scanline by float precision and a few rows
+    // sample the neighboring row: doubled or broken strokes, varying with
+    // scroll and position. A centered label lands on a half pixel
+    // routinely.
+    //
+    // Done by moving the transform's origin onto the rounded device
+    // position of the blit and drawing at (0, 0): the rotation, mirroring
+    // and scale stay in `a`–`d` (a right angle keeps its scale in `b`/`c`),
+    // and the origin is an exact integer even in the canvas's float32
+    // matrix. Rounding `drawX` itself only lands on device pixels at 100%
+    // zoom.
+    const { a, b, c, d, e, f } = transform;
+    const container = isTextElement(element)
+      ? getContainerElement(element, allElementsMap)
       : null;
+    // A bound label shares its unrotated container's offset and anchor.
+    // Other bitmaps anchor to themselves.
+    const anchor = container && !container.angle ? container : element;
+    const anchorCoords =
+      anchor === element
+        ? null
+        : getElementAbsoluteCoords(anchor, allElementsMap);
+    const anchorSceneX = anchorCoords?.[0] ?? x1;
+    const anchorSceneY = anchorCoords?.[1] ?? y1;
+    const anchorPadding =
+      anchor === element ? padding : getCanvasPadding(anchor);
+    const anchorX =
+      (anchorSceneX + positionOffset.x + appState.scrollX) * devicePixelRatio -
+      anchorPadding;
+    const anchorY =
+      (anchorSceneY + positionOffset.y + appState.scrollY) * devicePixelRatio -
+      anchorPadding;
 
-    if (transform) {
-      // blit the cached bitmap on whole device pixels. Nearest-neighbor at a
-      // fractional offset is a pixel-exact copy shifted to the nearest pixel
-      // — except at an exact half pixel, where a GPU-accelerated canvas
-      // decides the rounding per scanline by float precision and a few rows
-      // sample the neighboring row: doubled or broken strokes, varying with
-      // scroll and position. A centered label lands on a half pixel
-      // routinely.
-      //
-      // Done by moving the transform's origin onto the rounded device
-      // position of the blit and drawing at (0, 0): the rotation, mirroring
-      // and scale stay in `a`–`d` (a right angle keeps its scale in `b`/`c`),
-      // and the origin is an exact integer even in the canvas's float32
-      // matrix. Rounding `drawX` itself only lands on device pixels at 100%
-      // zoom.
-      const { a, b, c, d, e, f } = transform;
-      const container = isTextElement(element)
-        ? getContainerElement(element, allElementsMap)
-        : null;
-      // A bound label shares its unrotated container's offset and anchor.
-      // Other bitmaps anchor to themselves.
-      const anchor = container && !container.angle ? container : element;
-      const anchorCoords =
-        anchor === element
-          ? null
-          : getElementAbsoluteCoords(anchor, allElementsMap);
-      const anchorSceneX = anchorCoords?.[0] ?? x1;
-      const anchorSceneY = anchorCoords?.[1] ?? y1;
-      const anchorPadding =
-        anchor === element ? padding : getCanvasPadding(anchor);
-      const anchorX =
-        (anchorSceneX + positionOffset.x + appState.scrollX) *
-          devicePixelRatio -
-        anchorPadding;
-      const anchorY =
-        (anchorSceneY + positionOffset.y + appState.scrollY) *
-          devicePixelRatio -
-        anchorPadding;
-
-      // Form the relative vector before introducing the scroll translation.
-      const dx =
-        (x1 - anchorSceneX) * devicePixelRatio + anchorPadding - padding;
-      const dy =
-        (y1 - anchorSceneY) * devicePixelRatio + anchorPadding - padding;
-      context.setTransform(
-        a,
-        b,
-        c,
-        d,
-        Math.round(a * anchorX + c * anchorY + e) +
-          Math.round(a * dx + c * dy + SNAP_TIE_BIAS),
-        Math.round(b * anchorX + d * anchorY + f) +
-          Math.round(b * dx + d * dy + SNAP_TIE_BIAS),
-      );
-      drawX = 0;
-      drawY = 0;
-    }
-
-    context.drawImage(
-      elementWithCanvas.canvas!,
-      drawX,
-      drawY,
-      elementWithCanvas.canvas!.width / elementWithCanvas.scale,
-      elementWithCanvas.canvas!.height / elementWithCanvas.scale,
+    // Form the relative vector before introducing the scroll translation.
+    const dx = (x1 - anchorSceneX) * devicePixelRatio + anchorPadding - padding;
+    const dy = (y1 - anchorSceneY) * devicePixelRatio + anchorPadding - padding;
+    context.setTransform(
+      a,
+      b,
+      c,
+      d,
+      Math.round(a * anchorX + c * anchorY + e) +
+        Math.round(a * dx + c * dy + SNAP_TIE_BIAS),
+      Math.round(b * anchorX + d * anchorY + f) +
+        Math.round(b * dx + d * dy + SNAP_TIE_BIAS),
     );
+    drawX = 0;
+    drawY = 0;
+  }
 
-    if (
-      import.meta.env.VITE_APP_DEBUG_ENABLE_TEXT_CONTAINER_BOUNDING_BOX ===
-        "true" &&
-      hasBoundTextElement(element)
-    ) {
-      // undo the snap so the overlay is drawn in the element's frame. The
-      // normal path relies on withSavedContext to restore the transform.
-      if (transform) {
-        context.setTransform(transform);
-      }
-      const textElement = getBoundTextElement(
-        element,
-        allElementsMap,
-      ) as ExcalidrawTextElementWithContainer;
-      const coords = getContainerCoords(element);
-      context.strokeStyle = "#c92a2a";
-      context.lineWidth = 3;
-      context.strokeRect(
-        (coords.x + positionOffset.x + appState.scrollX) * devicePixelRatio,
-        (coords.y + positionOffset.y + appState.scrollY) * devicePixelRatio,
-        getBoundTextMaxWidth(element, textElement) * devicePixelRatio,
-        getBoundTextMaxHeight(element, textElement) * devicePixelRatio,
-      );
+  context.drawImage(
+    elementWithCanvas.canvas!,
+    drawX,
+    drawY,
+    elementWithCanvas.canvas!.width / elementWithCanvas.scale,
+    elementWithCanvas.canvas!.height / elementWithCanvas.scale,
+  );
+
+  if (
+    import.meta.env.VITE_APP_DEBUG_ENABLE_TEXT_CONTAINER_BOUNDING_BOX ===
+      "true" &&
+    hasBoundTextElement(element)
+  ) {
+    // undo the snap so the overlay is drawn in the element's frame. The
+    // normal path relies on the caller's restore() for the transform.
+    if (transform) {
+      context.setTransform(transform);
     }
-  });
-
-  // Clear the nested element we appended to the DOM
+    const textElement = getBoundTextElement(
+      element,
+      allElementsMap,
+    ) as ExcalidrawTextElementWithContainer;
+    const coords = getContainerCoords(element);
+    context.strokeStyle = "#c92a2a";
+    context.lineWidth = 3;
+    context.strokeRect(
+      (coords.x + positionOffset.x + appState.scrollX) * devicePixelRatio,
+      (coords.y + positionOffset.y + appState.scrollY) * devicePixelRatio,
+      getBoundTextMaxWidth(element, textElement) * devicePixelRatio,
+      getBoundTextMaxHeight(element, textElement) * devicePixelRatio,
+    );
+  }
 };
 
 export const renderSelectionElement = (
