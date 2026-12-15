@@ -21,6 +21,7 @@ import {
 } from "@excalidraw/element";
 
 import type { ColorPaletteCustom, ColorTuple } from "@excalidraw/common";
+import type { Scene } from "@excalidraw/element";
 import type { ElementsMap, ExcalidrawElement } from "@excalidraw/element/types";
 
 import { getSelectedElements } from "../scene";
@@ -104,16 +105,30 @@ export const resolveColorTarget = (
   appState: ColorTargetAppState,
   elements: readonly ExcalidrawElement[],
   property: ColorProperty,
+  /**
+   * the scene `elements` are of, if they are: its element map and cached
+   * selection are then read instead of built from `elements` (for UI
+   * resolving on every render)
+   */
+  scene?: Scene,
 ): ColorTarget => {
-  const elementsMap = arrayToMap(elements);
+  const elementsMap = scene
+    ? scene.getElementsMapIncludingDeleted()
+    : arrayToMap(elements);
   const supports = (element: ExcalidrawElement) =>
     property === "strokeColor"
       ? hasStrokeColor(element.type)
       : hasBackground(element.type);
 
-  const targets: ExcalidrawElement[] = getSelectedElements(elements, appState, {
-    includeBoundTextElement: property === "strokeColor",
-  }).filter(supports);
+  const includeBoundTextElement = property === "strokeColor";
+  const targets: ExcalidrawElement[] = (
+    scene
+      ? scene.getSelectedElements({
+          selectedElementIds: appState.selectedElementIds,
+          includeBoundTextElement,
+        })
+      : getSelectedElements(elements, appState, { includeBoundTextElement })
+  ).filter(supports);
   const editingText =
     appState.editingTextElement &&
     elementsMap.get(appState.editingTextElement.id);

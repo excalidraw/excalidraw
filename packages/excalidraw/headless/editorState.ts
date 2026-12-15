@@ -1,12 +1,10 @@
 import { useMemo } from "react";
 
-import { getTargetElements } from "@excalidraw/element";
-
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import { useExcalidrawElements } from "../components/App.context";
+import { useApp, useExcalidrawElements } from "../components/App.context";
 import { useUIAppState } from "../context/ui-appState";
-import { getSelectedElements } from "../scene";
+import { getSceneTargetElements } from "../scene/selection";
 
 import type { UIAppState } from "../types";
 
@@ -42,16 +40,18 @@ export type EditorSelection = {
 };
 
 export const useSelection = (): EditorSelection => {
+  const { scene } = useApp();
+  // re-render on scene changes
   const elements = useExcalidrawElements();
   const appState = useEditorState();
   const { selectedElementIds, editingTextElement, newElement, activeTool } =
     appState;
 
   return useMemo(() => {
-    const selectedElements = getSelectedElements(elements, {
-      selectedElementIds,
-    });
-    const targetElements = getTargetElements(elements, {
+    // from the scene's cache: every control of the styles panel reads the
+    // selection, and only the first one per selection scans the scene
+    const selectedElements = scene.getSelectedElements({ selectedElementIds });
+    const targetElements = getSceneTargetElements(scene, {
       selectedElementIds,
       editingTextElement,
       newElement,
@@ -63,7 +63,9 @@ export const useSelection = (): EditorSelection => {
       targetElements,
       hasSelection: selectedElements.length > 0,
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- elements: the scene's selection changes with them
   }, [
+    scene,
     elements,
     selectedElementIds,
     editingTextElement,

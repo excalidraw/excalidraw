@@ -25,7 +25,6 @@ import { alignActionsPredicate } from "../actions/actionAlign";
 import {
   canChangeRoundness,
   canHaveArrowheads,
-  getSelectedElements,
   hasBackground,
   hasFillStyle,
   hasFreedrawMode,
@@ -163,9 +162,9 @@ export const getShapeActionPredicates = (
       (activeToolType !== "freedraw" &&
         activeToolType !== "autoshape" &&
         !targetElements.some((element) => element.type === "freedraw")) ||
-      getSelectedElements(elementsMap, appState).some(
-        (element) => element.type === "freedraw",
-      ),
+      app.scene
+        .getSelectedElements(appState)
+        .some((element) => element.type === "freedraw"),
     align:
       !isSingleElementBoundContainer && alignActionsPredicate(appState, app),
     distribute: targetElements.length > 2,

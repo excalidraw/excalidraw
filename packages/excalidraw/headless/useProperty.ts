@@ -6,7 +6,7 @@ import {
   useExcalidrawElements,
 } from "../components/App.context";
 import { useUIAppState } from "../context/ui-appState";
-import { getTargetElements } from "../scene";
+import { getSceneTargetElements } from "../scene/selection";
 
 import { properties } from "./properties";
 import { getShapeActionPredicates } from "./shapeActionPredicates";
@@ -54,7 +54,7 @@ export const getCachedShapeActionPredicates = (
   }
   const predicates = getShapeActionPredicates(
     appState,
-    getTargetElements(elementsMap, appState),
+    getSceneTargetElements(app.scene, appState),
     elementsMap,
     app,
   );

@@ -8,6 +8,7 @@ import {
   getCommonBounds,
   getSelectedElements,
   getSelectedGroupForElement,
+  getTargetElements,
   isBoundToContainer,
   isEmbeddableElement,
   isFrameLikeElement,
@@ -755,3 +756,21 @@ export class AppSelection {
     return [...elements.values()];
   }
 }
+
+/**
+ * `getTargetElements()` of the scene, reading the selection from the scene's
+ * cache — for UI reading it on every render, many times per render.
+ */
+export const getSceneTargetElements = (
+  scene: AppClassProperties["scene"],
+  appState: Parameters<typeof getTargetElements>[1],
+) =>
+  getTargetElements(
+    // only the selected elements matter to `getTargetElements`, and the
+    // scene caches them per selection
+    scene.getSelectedElements({
+      selectedElementIds: appState.selectedElementIds,
+      includeBoundTextElement: true,
+    }),
+    appState,
+  );

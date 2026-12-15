@@ -340,7 +340,12 @@ const LayerUI = ({
   const minimapUIEnabled = actionManager.isActionEnabled(actionToggleMinimap);
 
   const shouldRenderSelectedShapeActions =
-    defaultUIEnabled && showSelectedShapeActions(appState, elements);
+    defaultUIEnabled &&
+    showSelectedShapeActions(
+      appState,
+      // only the selected elements matter, and the scene caches them
+      app.scene.getSelectedElements(appState),
+    );
 
   const shouldShowStats =
     defaultUIEnabled &&

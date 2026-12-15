@@ -19,7 +19,6 @@ import {
   getBaseFontSize,
   getBoundTextElement,
   getColorTargetElement,
-  getNonDeletedElements,
   hasFillStyle,
   isArrowElement,
   isLinearElement,
@@ -49,12 +48,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import { resolveColorTarget } from "../actions/colorTargets";
-import {
-  canHaveArrowheads,
-  getSelectedElements,
-  getTargetElements,
-  isSomeElementSelected,
-} from "../scene";
+import { canHaveArrowheads, getSelectedElements } from "../scene";
+import { getSceneTargetElements } from "../scene/selection";
 
 import type { ColorProperty, ColorTarget } from "../actions/colorTargets";
 
@@ -97,7 +92,6 @@ export const getFormValue = function <T extends Primitive>(
   defaultValue: T | ((isSomeElementSelected: boolean) => T),
 ): T {
   const editingTextElement = app.state.editingTextElement;
-  const nonDeletedElements = getNonDeletedElements(elements);
 
   let ret: T | null = null;
 
@@ -106,7 +100,15 @@ export const getFormValue = function <T extends Primitive>(
   }
 
   if (!ret) {
-    const hasSelection = isSomeElementSelected(nonDeletedElements, app.state);
+    // the scene's elements: from its selection cache (every property reads
+    // it, on every render); others (e.g. a snapshot) are few
+    const hasSelection =
+      elements === app.scene.getElementsIncludingDeleted()
+        ? app.scene.getSelectedElements(app.state).length > 0
+        : elements.some(
+            (element) =>
+              !element.isDeleted && app.state.selectedElementIds[element.id],
+          );
 
     if (hasSelection) {
       const selectedElements = app.scene.getSelectedElements(app.state);
@@ -229,6 +231,7 @@ const getColorTarget = (ctx: PropertyContext, property: ColorProperty) => {
     ctx.appState,
     ctx.elements,
     property,
+    ctx.app.scene,
   ));
 };
 
@@ -384,11 +387,10 @@ const fillStyle = defineProperty<
       (hasSelection) => (hasSelection ? null : appState.currentItemFillStyle),
     ),
   isApplicable: ({ predicates }) => predicates.fill,
-  getMeta: ({ elements, appState }) => {
-    const selectedFillStyleElements = getSelectedElements(
-      elements,
-      appState,
-    ).filter((element) => hasFillStyle(element.type));
+  getMeta: ({ appState, app }) => {
+    const selectedFillStyleElements = app.scene
+      .getSelectedElements(appState)
+      .filter((element) => hasFillStyle(element.type));
     return {
       isZigZag:
         selectedFillStyleElements.length > 0 &&
@@ -705,10 +707,7 @@ const roundness = defineProperty<StrokeRoundness>({
   action: "changeRoundness",
   options: ["sharp", "round"],
   getValue: ({ elements, appState, app }) => {
-    const targetElements = getTargetElements(
-      getNonDeletedElements(elements),
-      appState,
-    );
+    const targetElements = getSceneTargetElements(app.scene, appState);
 
     const hasLegacyRoundness = targetElements.some(
       (el) => el.roundness?.type === ROUNDNESS.LEGACY,
@@ -785,7 +784,7 @@ const arrowType = defineProperty<
   isApplicable: ({ predicates }) => predicates.arrowType,
   getMeta: ({ appState, app }) => ({
     targetValue: getArrowTypeValue(
-      getTargetElements(app.scene.getNonDeletedElementsMap(), appState),
+      getSceneTargetElements(app.scene, appState),
       appState,
       app,
     ),
