@@ -436,7 +436,13 @@ describe("export scale & image export dialog", () => {
     const caption = document.querySelector<HTMLElement>(
       ".ImageExportModal__scale__caption",
     )!;
-    expect(caption.textContent).toBe("your display");
+    // visible caption, followed by the explanation as visually hidden text
+    // for screen readers
+    expect(caption).toHaveTextContent(/^your display/);
+    expect(caption.querySelector(".visually-hidden")?.textContent).toBe(
+      "Matches your display scaling (150%), so it looks like your canvas at 100% zoom.",
+    );
+    expect(caption).toHaveAttribute("tabindex", "0");
 
     // hovering the caption explains the display scale
     fireEvent.pointerEnter(caption);
