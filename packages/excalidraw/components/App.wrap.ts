@@ -274,7 +274,9 @@ export class AppWrap {
       freed.push(text);
     }
 
-    fixBindingsAfterDeletion(elements, removed);
+    fixBindingsAfterDeletion(elements, removed, {
+      renderEnvironment: this.app.renderEnvironment,
+    });
 
     // also drops the line editor of an unwrapped arrow
     const selection = getSelectionStateForElements(

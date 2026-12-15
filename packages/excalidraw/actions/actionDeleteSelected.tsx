@@ -5,11 +5,7 @@ import { fixBindingsAfterDeletion } from "@excalidraw/element";
 import { LinearElementEditor } from "@excalidraw/element";
 import { newElementWith } from "@excalidraw/element";
 import { getContainerElement } from "@excalidraw/element";
-import {
-  isBoundToContainer,
-  isElbowArrow,
-  isFrameLikeElement,
-} from "@excalidraw/element";
+import { isBoundToContainer, isFrameLikeElement } from "@excalidraw/element";
 import { getFrameChildren } from "@excalidraw/element";
 
 import { getElementsInGroup } from "@excalidraw/element";
@@ -99,21 +95,8 @@ const deleteSelectedElements = (
         return el;
       }
 
-      if (el.boundElements) {
-        el.boundElements.forEach((candidate) => {
-          const bound = app.scene.getNonDeletedElementsMap().get(candidate.id);
-          if (bound && isElbowArrow(bound)) {
-            app.scene.mutateElement(bound, {
-              startBinding:
-                el.id === bound.startBinding?.elementId
-                  ? null
-                  : bound.startBinding,
-              endBinding:
-                el.id === bound.endBinding?.elementId ? null : bound.endBinding,
-            });
-          }
-        });
-      }
+      // (the arrows bound to it are unbound, or bound to what's left of its
+      // group, with `fixBindingsAfterDeletion()` below)
       return newElementWith(el, { isDeleted: true });
     }
 
@@ -289,7 +272,12 @@ export const actionDeleteSelected = register<{
 
     fixBindingsAfterDeletion(
       nextElements,
-      nextElements.filter((el) => el.isDeleted),
+      // those deleted now (`nextElements` maps `elements` one to one): the
+      // bindings of those deleted before were fixed then
+      nextElements.filter(
+        (el, index) => el.isDeleted && !elements[index].isDeleted,
+      ),
+      { renderEnvironment: app.renderEnvironment },
     );
 
     nextAppState = handleGroupEditingState(nextAppState, nextElements);

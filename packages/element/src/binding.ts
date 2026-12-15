@@ -1638,6 +1638,81 @@ export const getArrowEndsBoundToShapeOf = (
   return ends;
 };
 
+/** the point of the shape's outline to move a point that isn't by it to */
+const getClosestOutlinePoint = (
+  shape: BindingShape,
+  point: GlobalPoint,
+  elementsMap: ElementsMap,
+): GlobalPoint | null => {
+  // Other shapes (groups, wedges of ellipses) have no outline in some
+  // directions from their middle: take the closest point of it.
+  if (!isCenteredBindingShape(shape, elementsMap)) {
+    return getClosestPointOnBindingShapeOutline(shape, elementsMap, point);
+  }
+  const center = elementCenterPoint(shape.element, elementsMap);
+  const reach = Math.max(shape.element.width, shape.element.height) * 2;
+  const direction = vectorFromPoint(point, center);
+  if (direction[0] === 0 && direction[1] === 0) {
+    return null;
+  }
+  return (
+    intersectElementWithLineSegment(
+      shape.element,
+      elementsMap,
+      lineSegment(
+        center,
+        pointFromVector(vectorScale(vectorNormalize(direction), reach), center),
+      ),
+    ).sort(
+      (a, b) => pointDistanceSq(a, point) - pointDistanceSq(b, point),
+    )[0] ?? null
+  );
+};
+
+/**
+ * Where an arrow end bound to the shape at the point (its fixed point, as a
+ * global point) is to be bound instead, if the point isn't by the shape's
+ * outline (as a part of the outline is gone): the closest point of the outline,
+ * or for an orbiting elbow arrow end, which is where it's bound, the binding
+ * gap off it. Null if it's by the outline as it is, or there's none to move to.
+ */
+const getBindPointByOutline = (
+  arrow: ExcalidrawArrowElement,
+  mode: BindMode,
+  shape: BindingShape,
+  point: GlobalPoint,
+  elementsMap: ElementsMap,
+): GlobalPoint | null => {
+  const gap = getBindingShapeGap(shape);
+
+  if (isElbowArrow(arrow) && mode !== "inside") {
+    const inside = isPointInBindingShape(point, shape, elementsMap);
+    if (
+      !inside &&
+      isPointNearBindingShape(point, shape, elementsMap, gap + 1)
+    ) {
+      // it's by the outline as it is
+      return null;
+    }
+    const outlinePoint = getClosestOutlinePoint(shape, point, elementsMap);
+    if (!outlinePoint) {
+      return null;
+    }
+    const outwards = inside
+      ? vectorFromPoint(outlinePoint, point)
+      : vectorFromPoint(point, outlinePoint);
+    return pointFromVector(
+      vectorScale(vectorNormalize(outwards), gap),
+      outlinePoint,
+    );
+  }
+
+  if (isPointNearBindingShape(point, shape, elementsMap, gap)) {
+    return null;
+  }
+  return getClosestOutlinePoint(shape, point, elementsMap);
+};
+
 export const reanchorBindingsToOutline = (
   changedElement: NonDeleted<ExcalidrawBindableElement>,
   scene: Scene,
@@ -1651,39 +1726,6 @@ export const reanchorBindingsToOutline = (
   byBinding = false,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
-
-  /** the point of the outline to move a point that isn't by it to */
-  const getClosestOutlinePoint = (
-    shape: BindingShape,
-    point: GlobalPoint,
-  ): GlobalPoint | null => {
-    // Other shapes (groups, wedges of ellipses) have no outline in some
-    // directions from their middle: take the closest point of it.
-    if (!isCenteredBindingShape(shape, elementsMap)) {
-      return getClosestPointOnBindingShapeOutline(shape, elementsMap, point);
-    }
-    const center = elementCenterPoint(shape.element, elementsMap);
-    const reach = Math.max(shape.element.width, shape.element.height) * 2;
-    const direction = vectorFromPoint(point, center);
-    if (direction[0] === 0 && direction[1] === 0) {
-      return null;
-    }
-    return (
-      intersectElementWithLineSegment(
-        shape.element,
-        elementsMap,
-        lineSegment(
-          center,
-          pointFromVector(
-            vectorScale(vectorNormalize(direction), reach),
-            center,
-          ),
-        ),
-      ).sort(
-        (a, b) => pointDistanceSq(a, point) - pointDistanceSq(b, point),
-      )[0] ?? null
-    );
-  };
 
   /** binds the arrow's end at the point, by the element of the shape there */
   const rebind = (
@@ -1751,31 +1793,20 @@ export const reanchorBindingsToOutline = (
         // From where the arrow is bound alone, a binding gap off the
         // outline: not from the arrow's route as above, which is where the
         // last of a series of changes left it.
-        const gap = getBindingShapeGap(shape);
-        const bound = getGlobalFixedPointForBindableElement(
-          binding.fixedPoint,
-          boundElement,
+        const point = getBindPointByOutline(
+          arrow,
+          binding.mode,
+          shape,
+          getGlobalFixedPointForBindableElement(
+            binding.fixedPoint,
+            boundElement,
+            elementsMap,
+          ),
           elementsMap,
         );
-        const inside = isPointInBindingShape(bound, shape, elementsMap);
-        if (
-          !inside &&
-          isPointNearBindingShape(bound, shape, elementsMap, gap + 1)
-        ) {
-          // it's by the outline as it is
+        if (!point) {
           continue;
         }
-        const outlinePoint = getClosestOutlinePoint(shape, bound);
-        if (!outlinePoint) {
-          continue;
-        }
-        const outwards = inside
-          ? vectorFromPoint(outlinePoint, bound)
-          : vectorFromPoint(bound, outlinePoint);
-        const point = pointFromVector(
-          vectorScale(vectorNormalize(outwards), gap),
-          outlinePoint,
-        );
         rebind(arrow, bindingProp, shape, point, (element) =>
           calculateFixedPointForNonElbowArrowBinding(
             arrow,
@@ -1788,24 +1819,17 @@ export const reanchorBindingsToOutline = (
         continue;
       }
 
-      const focusPoint = getGlobalFixedPointForBindableElement(
-        binding.fixedPoint,
-        boundElement,
+      const outlinePoint = getBindPointByOutline(
+        arrow,
+        binding.mode,
+        shape,
+        getGlobalFixedPointForBindableElement(
+          binding.fixedPoint,
+          boundElement,
+          elementsMap,
+        ),
         elementsMap,
       );
-
-      if (
-        isPointNearBindingShape(
-          focusPoint,
-          shape,
-          elementsMap,
-          getBindingShapeGap(shape),
-        )
-      ) {
-        continue;
-      }
-
-      const outlinePoint = getClosestOutlinePoint(shape, focusPoint);
 
       if (!outlinePoint) {
         continue;
@@ -3209,20 +3233,82 @@ export const fixDuplicatedBindingsAfterDuplication = (
   }
 };
 
-export const fixBindingsAfterDeletion = (
-  sceneElements: readonly ExcalidrawElement[],
-  deletedElements: readonly ExcalidrawElement[],
-): void => {
-  const elements = arrayToMap(sceneElements);
-
-  for (const element of deletedElements) {
-    BoundElement.unbindAffected(elements, element, (element, updates) =>
-      mutateElement(element, elements, updates),
-    );
-    BindableElement.unbindAffected(elements, element, (element, updates) =>
-      mutateElement(element, elements, updates),
-    );
+/**
+ * The binding the arrow's end bound by `deleted`, an element being deleted,
+ * is to have instead of none, if it's bound to the element's group as a whole
+ * (see `BindingShape`) and bindable elements of the group are left: by the one
+ * of them at the point the end is bound at (or else the closest to it), bound
+ * at that same point, in the same mode. Unless the point is no longer by the
+ * group's outline, the deleted element's part of it being gone: then at the
+ * closest point of what's left of it (see `getBindPointByOutline`), so that
+ * the end doesn't stay where the element was, away from the group.
+ *
+ * @param elementsMap the elements, those deleted left out or marked deleted
+ */
+const getBindingAfterDeletion = (
+  arrow: ExcalidrawArrowElement,
+  bindingProp: "startBinding" | "endBinding",
+  deleted: ExcalidrawBindableElement,
+  elementsMap: ElementsMap,
+): {
+  element: NonDeleted<ExcalidrawBindableElement>;
+  binding: FixedPointBinding;
+} | null => {
+  const binding = arrow[bindingProp];
+  const groupId =
+    binding?.elementId === deleted.id
+      ? getBindingGroupId(deleted, arrow)
+      : null;
+  if (!binding || !groupId) {
+    return null;
   }
+
+  let member: ExcalidrawBindableElement | undefined;
+  for (const element of elementsMap.values()) {
+    if (
+      !element.isDeleted &&
+      element.id !== deleted.id &&
+      isBindableElement(element) &&
+      element.groupIds.includes(groupId)
+    ) {
+      member = element;
+      break;
+    }
+  }
+  if (!member) {
+    return null;
+  }
+
+  const shape = getBindingShape(member, elementsMap, arrow);
+  const boundPoint = getGlobalFixedPointForBindableElement(
+    binding.fixedPoint,
+    deleted,
+    elementsMap,
+  );
+  const point =
+    getBindPointByOutline(
+      arrow,
+      binding.mode,
+      shape,
+      boundPoint,
+      elementsMap,
+    ) ?? boundPoint;
+  const element = getBindingShapeElementAt(shape, elementsMap, point);
+
+  return {
+    element,
+    binding: {
+      ...binding,
+      elementId: element.id,
+      ...calculateFixedPointForNonElbowArrowBinding(
+        arrow as NonDeleted<ExcalidrawArrowElement>,
+        element,
+        bindingProp === "startBinding" ? "start" : "end",
+        elementsMap,
+        point,
+      ),
+    },
+  };
 };
 
 const newBoundElements = (
@@ -3230,11 +3316,8 @@ const newBoundElements = (
   idsToRemove: Set<ExcalidrawElement["id"]>,
   elementsToAdd: Array<ExcalidrawElement> = [],
 ) => {
-  if (!boundElements) {
-    return null;
-  }
-
-  const nextBoundElements = boundElements.filter(
+  // (null, as an element that's never had anything bound has it, is empty)
+  const nextBoundElements = (boundElements ?? []).filter(
     (boundElement) => !idsToRemove.has(boundElement.id),
   );
 
@@ -3456,6 +3539,10 @@ export class BindableElement {
    * Unbind the affected non deleted bound elements (resetting `containerId`, `startBinding`, `endBinding` to `null`).
    * - iterates through non deleted `boundElements` of the current element
    * - prepares updates to unbind each bound element from the current element
+   * - except for an arrow end bound by the current element to its group as a
+   *   whole, when the current element is deleted (deleted in `elements`, or
+   *   not in it): that end is bound by an element of the group that's left
+   *   instead, if any (see `getBindingAfterDeletion`)
    */
   public static unbindAffected(
     elements: ElementsMap,
@@ -3469,6 +3556,8 @@ export class BindableElement {
       return;
     }
 
+    const isDeleted = elements.get(bindableElement.id)?.isDeleted ?? true;
+
     boundElementsVisitor(elements, bindableElement, (boundElement) => {
       // bound element is deleted, this is fine
       if (!boundElement || boundElement.isDeleted) {
@@ -3480,9 +3569,45 @@ export class BindableElement {
         boundElement,
         (_, bindingProp, bindableElementId) => {
           // making sure there is an element to be unbound
-          if (bindableElementId === bindableElement.id) {
-            updateElementWith(boundElement, { [bindingProp]: null });
+          if (bindableElementId !== bindableElement.id) {
+            return;
           }
+
+          const rebinding =
+            isDeleted &&
+            isArrowElement(boundElement) &&
+            isBindableElement(bindableElement) &&
+            (bindingProp === "startBinding" || bindingProp === "endBinding")
+              ? getBindingAfterDeletion(
+                  // (as updated, if its other end was)
+                  (elements.get(boundElement.id) ??
+                    boundElement) as ExcalidrawArrowElement,
+                  bindingProp,
+                  bindableElement,
+                  elements,
+                )
+              : null;
+
+          if (!rebinding) {
+            updateElementWith(boundElement, { [bindingProp]: null });
+            return;
+          }
+
+          // (as updated, if the arrow's other end was bound by it just now)
+          const element =
+            elements.get(rebinding.element.id) ?? rebinding.element;
+          if (
+            !element.boundElements?.some(({ id }) => id === boundElement.id)
+          ) {
+            updateElementWith(element, {
+              boundElements: newBoundElements(
+                element.boundElements,
+                new Set(),
+                [boundElement],
+              ),
+            });
+          }
+          updateElementWith(boundElement, { [bindingProp]: rebinding.binding });
         },
       );
     });

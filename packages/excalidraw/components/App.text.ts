@@ -385,9 +385,11 @@ export class AppText {
         }
 
         if (isDeleted) {
-          fixBindingsAfterDeletion(this.app.scene.getNonDeletedElements(), [
-            element,
-          ]);
+          fixBindingsAfterDeletion(
+            this.app.scene.getNonDeletedElements(),
+            [element],
+            { renderEnvironment: this.app.renderEnvironment },
+          );
         }
 
         if (!isDeleted || isExistingElement) {

@@ -190,7 +190,7 @@ import {
   positionElementsOnGrid,
   calculateFixedPointForNonElbowArrowBinding,
   bindOrUnbindBindingElement,
-  mutateElement,
+  fixBindingsAfterDeletion,
   getElementBounds,
   doBoundsIntersect,
   isPointInElement,
@@ -10334,66 +10334,7 @@ class App extends React.Component<AppProps, AppState> {
 
   private eraseElements = () => {
     let didChange = false;
-
-    // Binding is double accounted on both elements and if one of them is
-    // deleted, the binding should be removed
-    this.elementsPendingErasure.forEach((id) => {
-      const element = this.scene.getElement(id);
-      if (isBindingElement(element)) {
-        if (element.startBinding) {
-          const bindable = this.scene.getElement(
-            element.startBinding.elementId,
-          )!;
-          // NOTE: We use the raw mutateElement() because we don't want history
-          // entries or multiplayer updates
-          mutateElement(bindable, this.scene.getElementsMapIncludingDeleted(), {
-            boundElements: bindable.boundElements!.filter(
-              (e) => e.id !== element.id,
-            ),
-          });
-        }
-        if (element.endBinding) {
-          const bindable = this.scene.getElement(element.endBinding.elementId)!;
-          // NOTE: We use the raw mutateElement() because we don't want history
-          // entries or multiplayer updates
-          mutateElement(bindable, this.scene.getElementsMapIncludingDeleted(), {
-            boundElements: bindable.boundElements!.filter(
-              (e) => e.id !== element.id,
-            ),
-          });
-        }
-      } else if (isBindableElement(element)) {
-        element.boundElements?.forEach((boundElement) => {
-          if (boundElement.type === "arrow") {
-            const arrow = this.scene.getElement(
-              boundElement.id,
-            ) as ExcalidrawArrowElement;
-            if (arrow?.startBinding?.elementId === element.id) {
-              // NOTE: We use the raw mutateElement() because we don't want history
-              // entries or multiplayer updates
-              mutateElement(
-                arrow,
-                this.scene.getElementsMapIncludingDeleted(),
-                {
-                  startBinding: null,
-                },
-              );
-            }
-            if (arrow?.endBinding?.elementId === element.id) {
-              // NOTE: We use the raw mutateElement() because we don't want history
-              // entries or multiplayer updates
-              mutateElement(
-                arrow,
-                this.scene.getElementsMapIncludingDeleted(),
-                {
-                  endBinding: null,
-                },
-              );
-            }
-          }
-        });
-      }
-    });
+    const erasedElements: ExcalidrawElement[] = [];
 
     const elements = this.scene.getElementsIncludingDeleted().map((ele) => {
       if (
@@ -10403,7 +10344,11 @@ class App extends React.Component<AppProps, AppState> {
           this.elementsPendingErasure.has(ele.containerId))
       ) {
         didChange = true;
-        return newElementWith(ele, { isDeleted: true });
+        const erased = newElementWith(ele, { isDeleted: true });
+        if (!ele.isDeleted) {
+          erasedElements.push(erased);
+        }
+        return erased;
       }
       return ele;
     });
@@ -10411,6 +10356,13 @@ class App extends React.Component<AppProps, AppState> {
     this.elementsPendingErasure = new Set();
 
     if (didChange) {
+      // Binding is double accounted on both elements and if one of them is
+      // deleted, the binding should be removed (or, for an arrow bound to a
+      // group as a whole by an erased element, moved to what's left of it).
+      // The elements left are updated in place, as part of this change.
+      fixBindingsAfterDeletion(elements, erasedElements, {
+        renderEnvironment: this.renderEnvironment,
+      });
       this.store.scheduleCapture();
       this.scene.replaceAllElements(elements);
     }

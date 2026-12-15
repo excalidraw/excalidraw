@@ -202,7 +202,9 @@ export const unwrapFrame = (
 
   removeAllElementsFromFrame(elements, frame);
   app.scene.mutateElement(frame, { isDeleted: true });
-  fixBindingsAfterDeletion(elements, [frame]);
+  fixBindingsAfterDeletion(elements, [frame], {
+    renderEnvironment: app.renderEnvironment,
+  });
 
   return {
     elements,

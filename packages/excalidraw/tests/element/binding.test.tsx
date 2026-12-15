@@ -13,6 +13,7 @@ import {
 import { lineSegment, pointDistance, pointFrom } from "@excalidraw/math";
 
 import {
+  BoundElement,
   bindBindingElement,
   bindBindingElementToFixedPoint,
   distanceToBindingShape,
@@ -413,8 +414,8 @@ describe("binding for simple arrows", () => {
 
     /** what an arrow in no group binds to by one of the grouped elements */
     const getGroupShape = () => {
-      const member = h.elements.find((el) =>
-        el.groupIds.includes("group"),
+      const member = h.elements.find(
+        (el) => !el.isDeleted && el.groupIds.includes("group"),
       ) as ExcalidrawBindableElement;
       return getBindingShape(member, h.scene.getNonDeletedElementsMap(), {
         groupIds: [],
@@ -874,6 +875,247 @@ describe("binding for simple arrows", () => {
       expect(h.elements.find((el) => el.id === "sibling")!.x).toBe(480);
       expect(pointDistance(before, getEnd(arrow))).toBeGreaterThan(5);
       expectUpToDate(arrow);
+    });
+
+    describe("deleting elements of the group", () => {
+      const getElement = (id: string) =>
+        h.elements.find(
+          (el) => el.id === id,
+        ) as NonDeleted<ExcalidrawBindableElement>;
+
+      const getArrow = (id: string) =>
+        h.elements.find((el) => el.id === id) as ExcalidrawArrowElement;
+
+      /** deletes the elements, selected in the group */
+      const deleteInGroup = (...ids: string[]) => {
+        API.setSelectedElements(ids.map(getElement), "group");
+        Keyboard.keyDown(KEYS.DELETE);
+        for (const id of ids) {
+          expect(getElement(id).isDeleted).toBe(true);
+        }
+      };
+
+      /** where the binding's fixed point is */
+      const getBoundPoint = (binding: FixedPointBinding) =>
+        getGlobalFixedPointForBindableElement(
+          binding.fixedPoint,
+          getElement(binding.elementId),
+          h.scene.getNonDeletedElementsMap(),
+        );
+
+      const isListedBy = (arrowId: string, elementId: string) =>
+        !!getElement(elementId).boundElements?.some(
+          (bound) => bound.id === arrowId,
+        );
+
+      it("binds an arrow bound by a deleted element by another, at the same point", () => {
+        // the sibling under where the arrow is bound, (390, 350), next to
+        // the grouped element it's bound by
+        API.updateElement(getElement("sibling"), { x: 380 });
+        const { id } = addArrowBoundToGroup();
+        const bound = getBoundPoint(getArrow(id).endBinding!);
+        expect(bound[0]).toBeCloseTo(390, 1);
+        expect(bound[1]).toBeCloseTo(350, 1);
+
+        deleteInGroup("grouped");
+
+        const arrow = getArrow(id);
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        const rebound = getBoundPoint(arrow.endBinding!);
+        expect(rebound[0]).toBeCloseTo(bound[0], 5);
+        expect(rebound[1]).toBeCloseTo(bound[1], 5);
+        expect(isListedBy(id, "sibling")).toBe(true);
+        // on what's left of the group's outline
+        const end = getEnd(arrow);
+        expect(isInGroup(end)).toBe(false);
+        expect(distanceToGroup(end)).toBeCloseTo(
+          getBindingGap(getElement("sibling")),
+          0,
+        );
+      });
+
+      it("binds an arrow bound by a deleted element by the closest of the others, next to it", () => {
+        // bound at (390, 350), where nothing's left once the grouped
+        // element is deleted
+        const { id } = addArrowBoundToGroup();
+        const gap = getBindingGap(getElement("sibling"));
+
+        deleteInGroup("grouped");
+
+        const arrow = getArrow(id);
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        expect(isListedBy(id, "sibling")).toBe(true);
+        // not left where the grouped element was, but at the closest point
+        // of the sibling's outline, which the arrow ends next to
+        const bound = getBoundPoint(arrow.endBinding!);
+        expect(bound[0]).toBeCloseTo(450, 0);
+        expect(bound[1]).toBeCloseTo(350, 0);
+        const end = getEnd(arrow);
+        expect(end[0]).toBeGreaterThan(450);
+        expect(isInGroup(end)).toBe(false);
+        expect(distanceToGroup(end)).toBeCloseTo(gap, 0);
+      });
+
+      it("binds an elbow arrow bound by a deleted element next to what's left", () => {
+        // from the right, bound to the sibling's right side
+        const sibling = getElement("sibling");
+        const gap = getBindingGap(sibling);
+        const elbowArrow = API.createElement({
+          type: "arrow",
+          elbowed: true,
+          x: 800,
+          y: 350,
+          width: 245,
+          height: 0,
+          points: [pointFrom(0, 0), pointFrom(-245, 0)],
+        }) as NonDeleted<ExcalidrawArrowElement>;
+        API.setElements([...h.elements, elbowArrow]);
+        bindBindingElementToFixedPoint(
+          elbowArrow,
+          sibling,
+          "end",
+          [1 + gap / 100, 0.5],
+          h.scene,
+        );
+        updateBoundElements(sibling, h.scene);
+        expect(getEnd(elbowArrow)[0]).toBeCloseTo(550 + gap, 0);
+
+        deleteInGroup("sibling");
+
+        const arrow = getArrow(elbowArrow.id);
+        expect(arrow.endBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        expect(isListedBy(arrow.id, "grouped")).toBe(true);
+        // the grouped element's right side
+        expect(getEnd(arrow)[0]).toBeCloseTo(400 + gap, 0);
+        expect(getEnd(arrow)[1]).toBeCloseTo(350, 0);
+      });
+
+      it("binds an arrow by an element left when others are deleted with the one it's bound by", () => {
+        API.setElements([
+          ...h.elements,
+          API.createElement({
+            id: "third",
+            type: "rectangle",
+            x: 300,
+            y: 450,
+            width: 100,
+            height: 100,
+            groupIds: ["group"],
+          }),
+        ]);
+        const { id } = addArrowBoundToGroup();
+
+        deleteInGroup("grouped", "sibling");
+
+        const arrow = getArrow(id);
+        expect(arrow.endBinding?.elementId).toBe("third");
+        expect(isListedBy(id, "third")).toBe(true);
+        const end = getEnd(arrow);
+        expect(isInGroup(end)).toBe(false);
+        expect(distanceToGroup(end)).toBeCloseTo(
+          getBindingGap(getElement("third")),
+          0,
+        );
+      });
+
+      it("puts arrows bound by other elements on what's left of the group's outline", () => {
+        // from the right, bound by the grouped element but ending on the
+        // sibling, which is in its way
+        const { id } = addArrowThroughSibling();
+        const gap = getBindingGap(getElement("grouped"));
+        const { endBinding } = getArrow(id);
+        expect(getEnd(getArrow(id))[0]).toBeCloseTo(550 + gap, 0);
+
+        deleteInGroup("sibling");
+
+        const arrow = getArrow(id);
+        expect(arrow.endBinding).toEqual(endBinding);
+        // on to the grouped element's right side
+        expect(getEnd(arrow)[0]).toBeCloseTo(400 + gap, 0);
+        expect(getEnd(arrow)[1]).toBeCloseTo(350, 0);
+        expectUpToDate(arrow);
+      });
+
+      it("unbinds an arrow from a group deleted whole", () => {
+        const { id } = addArrowBoundToGroup();
+
+        API.setSelectedElements([getElement("grouped"), getElement("sibling")]);
+        expect(h.state.selectedGroupIds).toEqual({ group: true });
+        Keyboard.keyDown(KEYS.DELETE);
+
+        expect(getElement("grouped").isDeleted).toBe(true);
+        expect(getElement("sibling").isDeleted).toBe(true);
+        expect(getArrow(id).endBinding).toBe(null);
+      });
+
+      it("unbinds an arrow from a deleted element in no group", () => {
+        for (const id of ["grouped", "sibling"]) {
+          API.updateElement(getElement(id), { groupIds: [] });
+        }
+        const { id } = addArrowBoundToGroup();
+
+        API.setSelectedElements([getElement("grouped")]);
+        Keyboard.keyDown(KEYS.DELETE);
+
+        expect(getElement("grouped").isDeleted).toBe(true);
+        expect(getArrow(id).endBinding).toBe(null);
+        expect(isListedBy(id, "sibling")).toBe(false);
+      });
+
+      it("undoes and redoes binding an arrow by another element", () => {
+        // drawn, to have something to undo back to
+        const { id } = drawArrow([50, 50], [350, 295]);
+        const before = getArrow(id);
+        const { endBinding } = before;
+        expect(endBinding?.elementId).toBe("grouped");
+        const end = getEnd(before);
+
+        deleteInGroup("grouped");
+        const after = getArrow(id);
+        const reboundBinding = after.endBinding;
+        const reboundEnd = getEnd(after);
+        expect(reboundBinding?.elementId).toBe("sibling");
+
+        Keyboard.undo();
+        const undone = getArrow(id);
+        expect(getElement("grouped").isDeleted).toBe(false);
+        expect(undone.endBinding).toEqual(endBinding);
+        expect(isListedBy(id, "grouped")).toBe(true);
+        expect(isListedBy(id, "sibling")).toBe(false);
+        expect(pointDistance(getEnd(undone), end)).toBeLessThan(0.5);
+
+        Keyboard.redo();
+        const redone = getArrow(id);
+        expect(getElement("grouped").isDeleted).toBe(true);
+        expect(redone.endBinding).toEqual(reboundBinding);
+        expect(isListedBy(id, "sibling")).toBe(true);
+        expect(pointDistance(getEnd(redone), reboundEnd)).toBeLessThan(0.5);
+      });
+
+      it("binds an arrow bound by an erased element by another", () => {
+        const { id } = addArrowBoundToGroup();
+
+        UI.clickTool("eraser");
+        mouse.reset();
+        // on the grouped element's left side, away from the arrow
+        mouse.clickAt(300, 350);
+
+        expect(getElement("grouped").isDeleted).toBe(true);
+        expect(getElement("sibling").isDeleted).toBe(false);
+        const arrow = getArrow(id);
+        expect(arrow.isDeleted).toBe(false);
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        expect(isListedBy(id, "sibling")).toBe(true);
+        const end = getEnd(arrow);
+        expect(isInGroup(end)).toBe(false);
+        expect(distanceToGroup(end)).toBeCloseTo(
+          getBindingGap(getElement("sibling")),
+          0,
+        );
+      });
     });
 
     describe("an L-shaped group", () => {
@@ -2044,5 +2286,38 @@ describe("updateBoundElements with a render environment", () => {
 
     expect(label.text).toBe("aaaa bbbb cccc dddd eeee ffff");
     expect(label.width).toBe(145);
+  });
+});
+
+describe("BoundElement.rebindAffected", () => {
+  it("adds an arrow to the boundElements of an element that's never had anything bound", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    expect(rect.boundElements).toBe(null);
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 200,
+      y: 50,
+      width: 100,
+      height: 0,
+      points: [pointFrom(0, 0), pointFrom(100, 0)],
+      startBinding: {
+        elementId: rect.id,
+        fixedPoint: [1, 0.5],
+        mode: "orbit",
+      },
+    });
+    const elements = arrayToMap([rect, arrow]);
+
+    BoundElement.rebindAffected(elements, arrow, (element, updates) =>
+      Object.assign(element, updates),
+    );
+
+    expect(rect.boundElements).toEqual([{ id: arrow.id, type: "arrow" }]);
   });
 });

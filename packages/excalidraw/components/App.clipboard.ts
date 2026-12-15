@@ -808,7 +808,9 @@ export class AppClipboard {
     next: readonly ExcalidrawTextElement[],
   ) {
     const [first] = previous;
-    fixBindingsAfterDeletion(this.app.scene.getNonDeletedElements(), previous);
+    fixBindingsAfterDeletion(this.app.scene.getNonDeletedElements(), previous, {
+      renderEnvironment: this.app.renderEnvironment,
+    });
     for (const element of previous) {
       this.app.scene.mutateElement(element, { isDeleted: true });
     }
