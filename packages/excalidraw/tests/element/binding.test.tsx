@@ -877,6 +877,221 @@ describe("binding for simple arrows", () => {
       expectUpToDate(arrow);
     });
 
+    describe("an arrow bound by two of its elements", () => {
+      const getElement = (id: string) =>
+        h.elements.find(
+          (el) => el.id === id,
+        ) as NonDeleted<ExcalidrawBindableElement>;
+
+      const getPoints = (arrow: ExcalidrawArrowElement) =>
+        arrow.points.map((_, index) => getEnd(arrow, index));
+
+      // a loop over the group, (340, 290) → (310, 180) → (540, 230) →
+      // (510, 290), bound by the grouped element and the sibling at fixed
+      // points where its ends are, above them, unless given others
+      const addLoop = ({
+        start = "grouped",
+        end = "sibling",
+        fixedPoints = [
+          [0.4, -0.1],
+          [0.6, -0.1],
+        ] as [number, number][],
+        endArrowhead = null as ExcalidrawArrowElement["endArrowhead"],
+      } = {}) => {
+        const arrow = API.createElement({
+          type: "arrow",
+          x: 340,
+          y: 290,
+          width: 230,
+          height: 110,
+          endArrowhead,
+          points: [
+            pointFrom(0, 0),
+            pointFrom(-30, -110),
+            pointFrom(200, -60),
+            pointFrom(170, 0),
+          ],
+        }) as NonDeleted<ExcalidrawArrowElement>;
+        API.setElements([...h.elements, arrow]);
+        bindBindingElementToFixedPoint(
+          arrow,
+          getElement(start),
+          "start",
+          fixedPoints[0],
+          h.scene,
+        );
+        bindBindingElementToFixedPoint(
+          arrow,
+          getElement(end),
+          "end",
+          fixedPoints[1],
+          h.scene,
+        );
+        updateBoundElements(getElement(start), h.scene);
+
+        return arrow;
+      };
+
+      const expectMovedBy = (
+        points: GlobalPoint[],
+        before: GlobalPoint[],
+        [dx, dy]: [number, number],
+      ) => {
+        expect(points).toHaveLength(before.length);
+        points.forEach((point, index) => {
+          expect(point[0]).toBeCloseTo(before[index][0] + dx);
+          expect(point[1]).toBeCloseTo(before[index][1] + dy);
+        });
+      };
+
+      it("moves with the group whole when the group is dragged", () => {
+        const arrow = addLoop();
+        const before = getPoints(arrow);
+
+        // by the grouped element's left side
+        mouse.reset();
+        mouse.downAt(300, 350);
+        mouse.moveTo(315, 355);
+        mouse.moveTo(330, 360);
+        mouse.up();
+
+        expect(getElement("sibling").x).toBe(480);
+        expect(arrow.startBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        expectMovedBy(getPoints(arrow), before, [30, 10]);
+      });
+
+      it("moves its midpoints with its start when the group is dragged, as on one element", () => {
+        // aimed at the elements' centers, with an arrowhead at its end: the
+        // start is where its line to the next point leaves the group, which
+        // shifts as the group moves, so its ends move apart
+        const arrow = addLoop({
+          fixedPoints: [
+            [0.5, 0.5],
+            [0.5, 0.5],
+          ],
+          endArrowhead: "arrow",
+        });
+        const before = getPoints(arrow);
+        const midpoints = arrow.points.slice(1, -1);
+
+        mouse.reset();
+        mouse.downAt(300, 350);
+        mouse.moveTo(315, 355);
+        mouse.moveTo(330, 360);
+        mouse.up();
+
+        expect(getElement("sibling").x).toBe(480);
+        const after = getPoints(arrow);
+        expect(after[0][0] - before[0][0]).toBeGreaterThan(10);
+        expect(after[0][1] - before[0][1]).toBeCloseTo(10);
+        // where they were from its start
+        expect(arrow.points.slice(1, -1)).toEqual(midpoints);
+      });
+
+      it("keeps its midpoints where they are when one of the elements is dragged alone in the group", () => {
+        const arrow = addLoop();
+        const before = getPoints(arrow);
+
+        // in the group, the grouped element alone, by its left side
+        API.setSelectedElements([getElement("grouped")], "group");
+        mouse.reset();
+        mouse.downAt(300, 350);
+        mouse.moveTo(315, 355);
+        mouse.moveTo(330, 360);
+        mouse.up();
+
+        expect(getElement("grouped").x).toBe(330);
+        expect(getElement("sibling").x).toBe(450);
+        expect(arrow.startBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        const after = getPoints(arrow);
+        expectMovedBy(after.slice(0, 1), before.slice(0, 1), [30, 10]);
+        expectMovedBy(after.slice(1), before.slice(1), [0, 0]);
+      });
+
+      it("moves an arrow bound to one element at both ends with it whole", () => {
+        // in place of the group, a rectangle in no group, x:300..550,
+        // y:300..400, the loop's ends at the same points above it
+        API.setElements([
+          API.createElement({
+            id: "solo",
+            type: "rectangle",
+            x: 300,
+            y: 300,
+            width: 250,
+            height: 100,
+          }),
+        ]);
+        const arrow = addLoop({
+          start: "solo",
+          end: "solo",
+          fixedPoints: [
+            [0.16, -0.1],
+            [0.84, -0.1],
+          ],
+        });
+        const before = getPoints(arrow);
+
+        // by its left side
+        mouse.reset();
+        mouse.downAt(300, 350);
+        mouse.moveTo(315, 355);
+        mouse.moveTo(330, 360);
+        mouse.up();
+
+        expect(getElement("solo").x).toBe(330);
+        expect(arrow.startBinding?.elementId).toBe("solo");
+        expect(arrow.endBinding?.elementId).toBe("solo");
+        expectMovedBy(getPoints(arrow), before, [30, 10]);
+      });
+
+      it("routes an elbow arrow around the group as it's dragged", () => {
+        // from over the grouped element's top to over the sibling's
+        const arrow = drawArrow([350, 290], [500, 290], { elbow: true });
+        expect(arrow.elbowed).toBe(true);
+        expect(arrow.startBinding?.elementId).toBe("grouped");
+        expect(arrow.startBinding?.mode).toBe("orbit");
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        expect(arrow.endBinding?.mode).toBe("orbit");
+        const before = getPoints(arrow);
+
+        mouse.reset();
+        UI.clickTool("selection");
+        mouse.downAt(300, 350);
+        mouse.moveTo(315, 355);
+        mouse.moveTo(330, 360);
+        mouse.up();
+
+        expect(getElement("sibling").x).toBe(480);
+        expect(arrow.startBinding?.elementId).toBe("grouped");
+        expect(arrow.endBinding?.elementId).toBe("sibling");
+        // routed the same, where the group is
+        const points = getPoints(arrow);
+        expectMovedBy(points, before, [30, 10]);
+        // around the group's elements, not through them
+        const elementsMap = h.scene.getNonDeletedElementsMap();
+        for (const id of ["grouped", "sibling"]) {
+          for (let index = 0; index < points.length - 1; index++) {
+            expect(
+              intersectElementWithLineSegment(
+                getElement(id),
+                elementsMap,
+                lineSegment(points[index], points[index + 1]),
+              ),
+            ).toEqual([]);
+          }
+        }
+        for (const end of [points[0], points[points.length - 1]]) {
+          expect(isInGroup(end)).toBe(false);
+          expect(distanceToGroup(end)).toBeCloseTo(
+            getBindingGap(getElement("grouped")),
+            0,
+          );
+        }
+      });
+    });
+
     describe("deleting elements of the group", () => {
       const getElement = (id: string) =>
         h.elements.find(

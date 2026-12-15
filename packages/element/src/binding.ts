@@ -1867,6 +1867,14 @@ export const updateBoundArrow = (
    * start), rather than only at its ends
    */
   boundElementMoved = true,
+  /**
+   * the ids of the elements changed together with what it's bound to (see
+   * `getSimultaneouslyUpdatedElementIds`): an arrow bound to a group as a
+   * whole by two of its elements (see `BindingShape`) moves with it whole, as
+   * with one element, only if both are among them, as the group's elements
+   * also move on their own (e.g. one dragged alone in the group)
+   */
+  simultaneouslyUpdatedElementIds?: ReadonlySet<ExcalidrawElement["id"]>,
 ) => {
   const startBindingElement = arrow.startBinding
     ? elementsMap.get(arrow.startBinding.elementId)
@@ -1887,7 +1895,15 @@ export const updateBoundArrow = (
       moveMidPointsWithElement:
         boundElementMoved &&
         !!startBindingElement &&
-        startBindingElement?.id === endBindingElement?.id,
+        (startBindingElement.id === endBindingElement?.id ||
+          (!!endBindingElement &&
+            !!simultaneouslyUpdatedElementIds?.has(startBindingElement.id) &&
+            simultaneouslyUpdatedElementIds.has(endBindingElement.id) &&
+            isSameBindingTarget(
+              startBindingElement,
+              endBindingElement,
+              arrow,
+            ))),
     },
   );
 
@@ -2187,7 +2203,14 @@ export const updateBoundElements = (
       return;
     }
 
-    updateBoundArrow(element, scene, elementsMap, options?.renderEnvironment);
+    updateBoundArrow(
+      element,
+      scene,
+      elementsMap,
+      options?.renderEnvironment,
+      true,
+      simultaneouslyUpdatedElementIds,
+    );
   };
 
   boundElementsVisitor(elementsMap, changedElement, visitor);
@@ -2220,7 +2243,14 @@ export const updateBoundElements = (
           ),
         )
       ) {
-        updateBoundArrow(arrow, scene, elementsMap, options?.renderEnvironment);
+        updateBoundArrow(
+          arrow,
+          scene,
+          elementsMap,
+          options?.renderEnvironment,
+          true,
+          simultaneouslyUpdatedElementIds,
+        );
       }
     }
   }
