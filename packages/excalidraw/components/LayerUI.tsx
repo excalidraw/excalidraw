@@ -403,7 +403,17 @@ const LayerUI = ({
   });
 
   const renderCanvasActions = () => (
-    <div style={{ position: "relative" }}>
+    <div
+      style={{ position: "relative" }}
+      className={
+        // a toolbar docked below the menu, in its column: the welcome
+        // screen's menu hint points at the menu from beside it instead
+        // (its arrow would hang down over the toolbar)
+        toolbarColumn === "left"
+          ? "exc-menu-hint-anchor--toolbar-below"
+          : undefined
+      }
+    >
       <RegionCluster
         area="top-left"
         className="exc-region-top-left-content"

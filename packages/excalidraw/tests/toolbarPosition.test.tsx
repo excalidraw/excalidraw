@@ -284,6 +284,33 @@ describe("toolbar position", () => {
         expect(hint.parentElement!.contains(queryToolbar())).toBe(true);
       }
     });
+
+    it.each([
+      ["en", "left"],
+      ["ar-SA", "right"],
+    ] as const)(
+      "points the menu hint at the menu from beside it with the toolbar below the menu (%s: %s)",
+      async (langCode, menuSide) => {
+        await render(
+          <Excalidraw langCode={langCode}>
+            <WelcomeScreen />
+          </Excalidraw>,
+        );
+        for (const position of ["top", "bottom", "left", "right"] as const) {
+          setPosition(position);
+          const hint = document.querySelector(
+            ".welcome-screen-decor-hint--menu",
+          )!;
+          expect(hint).not.toBe(null);
+          // only a toolbar in the menu's column would be under its arrow
+          expect(
+            hint.parentElement!.classList.contains(
+              "exc-menu-hint-anchor--toolbar-below",
+            ),
+          ).toBe(position === menuSide);
+        }
+      },
+    );
   });
 
   describe("grip", () => {
@@ -300,20 +327,29 @@ describe("toolbar position", () => {
           preview.dataset.testid!.replace("toolbar-dock-preview-", ""),
       );
 
-    /** a 1440×900 editor (jsdom has no layout) */
-    const mockEditorRect = () => {
-      const container = document.querySelector<HTMLElement>(".excalidraw")!;
-      vi.spyOn(container, "getBoundingClientRect").mockReturnValue({
+    const mockRect = (element: HTMLElement, width: number) =>
+      vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
         x: 0,
         y: 0,
         left: 0,
         top: 0,
-        right: 1440,
+        right: width,
         bottom: 900,
-        width: 1440,
+        width,
         height: 900,
         toJSON: () => ({}),
       });
+
+    /**
+     * a 1440×900 editor (jsdom has no layout); `uiWidth`: the width of its
+     * UI layer, which a docked sidebar narrows
+     */
+    const mockEditorRect = (uiWidth = 1440) => {
+      mockRect(document.querySelector<HTMLElement>(".excalidraw")!, 1440);
+      mockRect(
+        document.querySelector<HTMLElement>(".layer-ui__wrapper")!,
+        uiWidth,
+      );
     };
 
     const pointer = (
@@ -394,6 +430,21 @@ describe("toolbar position", () => {
         queryToolbar()!.closest<HTMLElement>(".App-toolbar-container")!.style
           .transform,
       ).toBe("");
+    });
+
+    it("docks to the edge beside a docked sidebar, not the one under it", async () => {
+      await render(<Excalidraw />);
+      // a docked sidebar covers x 1146–1440: the UI layer stops at 1146
+      mockEditorRect(1146);
+
+      // next to the sidebar: within the right zone of what's visible
+      pointer("pointerDown", 300, 30);
+      pointer("pointerMove", 1126, 450);
+      expect(
+        queryPreview()!.classList.contains("exc-toolbar-dock-preview--right"),
+      ).toBe(true);
+      pointer("pointerUp", 1126, 450);
+      expect(h.state.toolbarPosition).toBe("right");
     });
 
     it("cancels the drag on Escape", async () => {

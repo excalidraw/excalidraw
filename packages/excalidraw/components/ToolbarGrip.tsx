@@ -29,6 +29,14 @@ const KEY_TO_EDGE: Partial<Record<string, ToolbarPosition>> = {
 const getToolbarRow = (grip: HTMLElement) =>
   grip.closest<HTMLElement>(".App-toolbar-container");
 
+/**
+ * The area whose edges the toolbar docks to: the editor's UI layer, which
+ * stops at a docked sidebar (the container runs underneath it, so its edge
+ * on the sidebar's side would be hidden by the sidebar).
+ */
+const getDockArea = (row: HTMLElement, container: HTMLElement | null) =>
+  row.closest<HTMLElement>(".layer-ui__wrapper") ?? container;
+
 export const prefersReducedMotion = (element: Element) =>
   !!element.ownerDocument.defaultView?.matchMedia?.(
     "(prefers-reduced-motion: reduce)",
@@ -193,10 +201,11 @@ export const ToolbarGrip = ({
     }
     drag.row.style.transform = `translate(${dx}px, ${dy}px)`;
 
-    const target = container
+    const dockArea = getDockArea(drag.row, container);
+    const target = dockArea
       ? getNearestToolbarDock(
           { x: event.clientX, y: event.clientY },
-          container.getBoundingClientRect(),
+          dockArea.getBoundingClientRect(),
           drag.target,
         )
       : null;
