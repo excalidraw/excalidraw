@@ -283,12 +283,13 @@ export const exportCanvas = async (
   const options: Parameters<typeof stoppableFileSave>[1] = {
     description: "Export to PNG",
     name,
+    fileHandle,
     extension: appState.exportEmbedScene ? "excalidraw.png" : "png",
     mimeTypes: [IMAGE_MIME_TYPES.png],
   };
   const savedHandle = pngExport
     ? await stoppableFileSave(encode, options, pngExport)
-    : await fileSave(await encode(), { ...options, fileHandle });
+    : await fileSave(await encode(), options);
   if (savedHandle && appState.exportEmbedScene) {
     pngSaveScales.set(savedHandle, scale);
   }

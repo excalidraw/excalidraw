@@ -1,4 +1,5 @@
 import React from "react";
+import * as browserFs from "browser-fs-access";
 import { onTestFinished } from "vitest";
 
 import { MIME_TYPES, resolvablePromise, SVG_NS } from "@excalidraw/common";
@@ -35,6 +36,11 @@ import { API } from "./helpers/api";
 import { act, fireEvent, render, screen, waitFor } from "./test-utils";
 
 const { h } = window;
+
+vi.mock("browser-fs-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof browserFs>()),
+  fileSave: vi.fn(),
+}));
 
 const testElements = [
   {
@@ -557,19 +563,14 @@ describe("PNG export button", () => {
     const renderPng = vi
       .spyOn(tiledPng, "renderTiledPng")
       .mockResolvedValue(png);
-    const save = vi
-      .spyOn(filesystem, "stoppableFileSave")
-      .mockImplementation(async (encode) => {
-        await encode();
-        return handle;
-      });
-    const resave = vi.spyOn(filesystem, "fileSave").mockResolvedValue(handle);
+    const save = vi.spyOn(filesystem, "stoppableFileSave");
+    const resave = vi.mocked(browserFs.fileSave).mockResolvedValue(handle);
     onTestFinished(() => {
       renderPng.mockRestore();
       save.mockRestore();
-      resave.mockRestore();
+      resave.mockReset();
     });
-    return { renderPng, resave };
+    return { renderPng, resave, save };
   };
 
   it("rejects oversized drawings before opening a file picker", async () => {
@@ -658,18 +659,18 @@ describe("PNG export button", () => {
     vi.useFakeTimers();
     fireEvent.click(button);
     expect(screen.queryByText("Run in background")).toBeNull();
-    expect(button.querySelector(".PngExportButton__ring")).toBeTruthy();
+    expect(button.querySelector(".ProgressRing__ring")).toBeTruthy();
     await runInBackground();
     const stop = await screen.findByRole("button", {
       name: "Cancel PNG export",
     });
     expect(stop.closest(".exc-region-top-right-content")).toBeTruthy();
     expect(stop).toHaveAttribute("title", "Cancel PNG export");
-    expect(stop).toHaveTextContent("PNG");
-    expect(stop.querySelector(".PngExportButton__ring")).toBeNull();
-    expect(stop.querySelector(".PngExportButton__fill")).toHaveStyle({
-      transform: "scaleX(0.9)",
-    });
+    expect(stop.textContent).toBe("");
+    expect(stop.querySelector(".ProgressRing__arc")).toHaveAttribute(
+      "stroke-dashoffset",
+      "10",
+    );
     expect(screen.getByRole("progressbar")).toHaveAttribute(
       "aria-valuenow",
       "90",
@@ -778,21 +779,21 @@ describe("PNG export button", () => {
       act(() => {
         vi.advanceTimersByTime(5000);
       });
-      expect(button).toHaveClass("PngExportButton--choosing");
+      expect(button).toHaveClass("ProgressRing--choosing");
       await act(async () => {
         picked.resolve();
       });
       act(() => {
         vi.advanceTimersByTime(150);
       });
-      expect(button).toHaveClass("PngExportButton--choosing");
+      expect(button).toHaveClass("ProgressRing--choosing");
       expect(screen.queryByText("Run in background")).toBeNull();
       expect(screen.queryByText("PNG exported")).toBeNull();
       if (speed === "slow") {
         act(() => {
           vi.advanceTimersByTime(100);
         });
-        expect(button).toHaveClass("PngExportButton--finishing");
+        expect(button).toHaveClass("ProgressRing--finishing");
         expect(button).toBeDisabled();
         act(() => {
           vi.advanceTimersByTime(3000 - 250 - 1);
@@ -808,8 +809,8 @@ describe("PNG export button", () => {
       });
       expect(screen.getByText("PNG exported")).toBeTruthy();
       expect(screen.queryByText("Run in background")).toBeNull();
-      expect(button.querySelector(".PngExportButton__check")).toBeTruthy();
-      const ring = button.querySelector(".PngExportButton__ring");
+      expect(button.querySelector(".ProgressRing__check")).toBeTruthy();
+      const ring = button.querySelector(".ProgressRing__ring");
       if (speed === "quick") {
         expect(ring).toBeNull();
       } else {
@@ -818,7 +819,7 @@ describe("PNG export button", () => {
       act(() => {
         vi.advanceTimersByTime(1200);
       });
-      expect(button).toHaveClass("PngExportButton--idle");
+      expect(button).toHaveClass("ProgressRing--idle");
       expect(button).toBeEnabled();
     },
   );
@@ -848,7 +849,7 @@ describe("PNG export button", () => {
         });
       onTestFinished(() => save.mockRestore());
       fireEvent.click(button);
-      expect(button).toHaveClass("PngExportButton--choosing");
+      expect(button).toHaveClass("ProgressRing--choosing");
       expect(button).toBeDisabled();
       expect(screen.queryByRole("progressbar")).toBeNull();
       const background = choice === "Stop export";
@@ -866,6 +867,13 @@ describe("PNG export button", () => {
       const stop = await screen.findByRole("button", {
         name: "Cancel PNG export",
       });
+      if (background) {
+        expect(stop).not.toHaveAttribute("data-ignore-hover");
+      } else {
+        expect(stop).toHaveAttribute("data-ignore-hover");
+        fireEvent.pointerMove(stop);
+        expect(stop).not.toHaveAttribute("data-ignore-hover");
+      }
       fireEvent.click(stop);
       expect(await screen.findByText("Stop PNG export?")).toBeTruthy();
       expect(screen.getByText("drawing.png").closest("p")).toHaveTextContent(
@@ -959,7 +967,7 @@ describe("PNG export button", () => {
     );
     expect(
       button
-        .querySelector(".PngExportButton__arc")
+        .querySelector(".ProgressRing__arc")
         ?.getAttribute("stroke-dashoffset"),
     ).toBe("10");
     await act(async () => {
@@ -979,7 +987,7 @@ describe("PNG export button", () => {
         return write;
       });
     onTestFinished(() => save.mockRestore());
-    const arc = button.querySelector(".PngExportButton__arc")!;
+    const arc = button.querySelector(".ProgressRing__arc")!;
     const offset = () => Number(arc.getAttribute("stroke-dashoffset"));
     vi.useFakeTimers();
     const exportOnce = async () => {
@@ -1148,7 +1156,11 @@ describe("PNG export button", () => {
     async ({ size, scale, choice }) => {
       await render(<Excalidraw />);
       const handle = { name: "drawing.excalidraw.png" } as FileSystemFileHandle;
-      const { renderPng, resave } = await mockPngSave(handle);
+      const { renderPng, resave, save } = await mockPngSave(handle);
+      save.mockImplementationOnce(async (encode) => {
+        await encode();
+        return handle;
+      });
       API.setElements([
         API.createElement({
           type: "rectangle",
@@ -1174,10 +1186,11 @@ describe("PNG export button", () => {
         width: size,
         height: size,
       });
+      expect(resave.mock.calls[0][2]).toBe(handle);
       expect(resave.mock.calls[0][1]).toMatchObject({
-        fileHandle: handle,
-        extension: "excalidraw.png",
+        extensions: [".excalidraw.png"],
       });
+      expect(document.querySelector(".ProgressRing--active")).toBeNull();
       expect(h.state.exportScale).toBe(scale);
     },
   );
@@ -1214,16 +1227,22 @@ describe("PNG export button", () => {
     },
   );
 
-  it.each(["saved", "switched"])(
-    "shows feedback only while a slow PNG save is pending (%s)",
+  it.each(["saved", "switched", "cancelled", "failed"])(
+    "shows progress in the toolbar during a slow Ctrl+S PNG save (%s)",
     async (outcome) => {
       await render(<Excalidraw />);
       const handle = { name: "drawing.png" } as FileSystemFileHandle;
-      API.setElements([API.createElement({ type: "rectangle" })]);
-      API.setAppState({ fileHandle: handle });
+      API.setElements([API.createElement({ type: "rectangle", width: 5000 })]);
+      API.setAppState({ fileHandle: handle, exportScale: 1 });
+      const { renderPng, resave } = await mockPngSave(handle);
+      const png = await API.loadFile("./fixtures/smiley.png");
+      const encoding = resolvablePromise<Blob>();
+      renderPng.mockImplementationOnce(({ onProgress }) => {
+        onProgress?.(0.5);
+        return encoding;
+      });
       const write = resolvablePromise<FileSystemFileHandle>();
-      const save = vi.spyOn(data, "exportCanvas").mockReturnValue(write);
-      onTestFinished(() => save.mockRestore());
+      resave.mockReturnValueOnce(write);
       vi.useFakeTimers();
       await act(async () => {
         API.executeAction(actionSaveToActiveFile);
@@ -1231,21 +1250,59 @@ describe("PNG export button", () => {
       act(() => {
         vi.advanceTimersByTime(299);
       });
-      expect(h.state.toast).toBeNull();
+      expect(screen.queryByRole("progressbar")).toBeNull();
       act(() => {
         vi.advanceTimersByTime(1);
       });
-      expect(h.state.toast?.message).toBe("Saving…");
+      expect(h.state.toast).toBeNull();
+      const button = screen.getByRole("button", { name: "Cancel PNG save" });
+      expect(button.closest(".exc-region-top-right-content")).toBeTruthy();
+      expect(button.textContent).toBe("");
+      const arc = button.querySelector(".ProgressRing__arc");
+      expect(arc).toHaveAttribute("stroke-dashoffset", "55");
+      expect(screen.getByRole("progressbar")).toHaveAttribute(
+        "aria-valuenow",
+        "45",
+      );
       if (outcome === "switched") {
         API.setAppState({ fileHandle: null });
+        expect(screen.queryByRole("progressbar")).toBeNull();
+      } else if (outcome === "cancelled") {
+        fireEvent.click(button);
+        expect(screen.queryByRole("progressbar")).toBeNull();
       }
+      vi.useRealTimers();
       await act(async () => {
-        write.resolve(handle);
+        encoding.resolve(png);
       });
+      if (outcome === "cancelled") {
+        expect(resave).not.toHaveBeenCalled();
+        expect(h.state.fileHandle).toBe(handle);
+        expect(h.state.errorMessage).toBeNull();
+        expect(h.state.toast).toBeNull();
+        return;
+      }
+      await waitFor(() => expect(resave).toHaveBeenCalledTimes(1));
+      if (outcome !== "switched") {
+        expect(button).toBeDisabled();
+        expect(arc).toHaveAttribute("stroke-dashoffset", "10");
+      }
+      if (outcome === "failed") {
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        onTestFinished(() => log.mockRestore());
+        await act(async () => write.reject(new Error("Disk full")));
+        expect(h.state.errorMessage).toBe("Disk full");
+        expect(document.querySelector(".ProgressRing--compact")).toBeNull();
+        return;
+      }
+      await act(async () => write.resolve(handle));
       if (outcome === "switched") {
         expect(h.state.toast).toBeNull();
+        expect(document.querySelector(".ProgressRing--compact")).toBeNull();
       } else {
         expect(h.state.toast?.message).toMatch(/Saved to/);
+        expect(button).toHaveClass("ProgressRing--success");
+        expect(arc).toHaveAttribute("stroke-dashoffset", "0");
       }
     },
   );

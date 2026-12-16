@@ -20,7 +20,7 @@ import {
   saveAs,
 } from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
-import { getFileHandleType, isImageFileHandle } from "../data/blob";
+import { isImageFileHandle } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 
 import { resaveAsImageWithScene } from "../data/resave";
@@ -199,7 +199,7 @@ function prepareDataForJSONExport(
   files: BinaryFiles,
   app: AppClassProperties,
 ): { abortController: AbortController; data: Promise<JSONExportData> } {
-  const abortController = new AbortController();
+  const abortController = new app.ownerWindow.AbortController();
   const signal = abortController.signal;
 
   const dataPromise = new Promise<JSONExportData>(async (resolve) => {
@@ -281,30 +281,14 @@ export const actionSaveToActiveFile = register({
     const { abortController, data: exportedDataPromise } =
       prepareDataForJSONExport(elements, appState, app.files, app);
 
-    let savingTimer: number | undefined;
-    const savingToast = {
-      message: `${t("progressDialog.title")}…`,
-      duration: Infinity,
-    };
     try {
-      if (getFileHandleType(previousFileHandle) === "png") {
-        // Let the host finish reporting its own progress first. Avoid flashing
-        // the toast for small images that finish saving almost immediately.
-        await exportedDataPromise;
-        savingTimer = app.ownerWindow.setTimeout(() => {
-          app.setAppState((state) =>
-            state.fileHandle === previousFileHandle
-              ? { toast: savingToast }
-              : null,
-          );
-        }, 300);
-      }
       const { fileHandle } = isImageFileHandle(previousFileHandle)
         ? await resaveAsImageWithScene(
             exportedDataPromise,
             previousFileHandle,
             filename,
-            app.fonts.instance.fontResolvers,
+            app,
+            abortController,
           )
         : await saveAsJSON({
             data: exportedDataPromise,
@@ -313,9 +297,6 @@ export const actionSaveToActiveFile = register({
           });
 
       if (app.state.fileHandle !== previousFileHandle) {
-        if (app.state.toast === savingToast) {
-          app.setAppState({ toast: null });
-        }
         return false;
       }
       return {
@@ -355,7 +336,6 @@ export const actionSaveToActiveFile = register({
         },
       };
     } finally {
-      app.ownerWindow.clearTimeout(savingTimer);
       onExportInProgress = false;
     }
   },

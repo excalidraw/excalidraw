@@ -1324,6 +1324,7 @@ export type AppClassProperties = {
   id: App["id"];
   onInsertElements: App["onInsertElements"];
   onExportImage: App["onExportImage"];
+  onPngSaveEmitter: App["onPngSaveEmitter"];
   viewport: App["viewport"];
   wheel: App["wheel"];
   addFiles: App["addFiles"];

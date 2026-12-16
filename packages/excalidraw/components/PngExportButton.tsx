@@ -9,12 +9,14 @@ import React, {
 
 import { resolvablePromise, type ResolvablePromise } from "@excalidraw/common";
 
+import { useUIAppState } from "../context/ui-appState";
 import { t } from "../i18n";
 
 import { useApp } from "./App.context";
 import { FilledButton } from "./FilledButton";
+import { ProgressRing, ProgressRingGraphic } from "./ProgressRing";
 import { ExportPrompt } from "./ExportPrompt";
-import { downloadIcon, stop } from "./icons";
+import { downloadIcon } from "./icons";
 import Trans from "./Trans";
 import { Region } from "./regions/Region";
 
@@ -61,9 +63,23 @@ const PngExportContext = React.createContext<{
 }>(null!);
 export const usePngExport = () => useContext(PngExportContext);
 
-const usePercent = () => {
+const usePngPhase = () => {
   const { ownerWindow } = useApp();
-  const { phase, progress } = usePngExport();
+  const [phase, setPhase] = useState<Phase>("idle");
+  useEffect(() => {
+    if (isSuccess(phase)) {
+      const timer = ownerWindow.setTimeout(
+        () => setPhase("idle"),
+        phase === "quick-success" ? 830 : 1050,
+      );
+      return () => ownerWindow.clearTimeout(timer);
+    }
+  }, [ownerWindow, phase]);
+  return [phase, setPhase] as const;
+};
+
+const usePercent = (phase: Phase, progress: React.RefObject<Progress>) => {
+  const { ownerWindow } = useApp();
   const [, update] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     if (phase === "encoding") {
@@ -103,7 +119,7 @@ export const PngExportProvider = ({
     percent: 0,
   });
   const current = useRef<PngJob | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = usePngPhase();
   const [backgroundReady, setBackgroundReady] = useState(false);
 
   const [stopPrompt, setStopPrompt] = useState<{
@@ -125,16 +141,6 @@ export const PngExportProvider = ({
     },
     [],
   );
-  useEffect(() => {
-    if (isSuccess(phase)) {
-      const timer = ownerWindow.setTimeout(
-        () => setPhase("idle"),
-        phase === "quick-success" ? 830 : 1050,
-      );
-      return () => ownerWindow.clearTimeout(timer);
-    }
-  }, [ownerWindow, phase]);
-
   const start: StartExport = async (run) => {
     if (current.current || phase !== "idle") {
       return;
@@ -271,6 +277,7 @@ export const PngExportProvider = ({
       value={{ phase, canRunInBackground, start, cancel, progress }}
     >
       {children}
+      <PngSaveIndicator />
       {!dialogOpen && phase !== "idle" && phase !== "choosing" && (
         <Region area="top-right">
           <Region.Item order={-10}>
@@ -313,119 +320,187 @@ export const PngExportProvider = ({
   );
 };
 
+// Ctrl+S can run while a separate export is in the background. Keep their
+// progress and stop actions independent, even when both target the same PNG.
+const PngSaveIndicator = () => {
+  const { ownerWindow, onPngSaveEmitter } = useApp();
+  const { fileHandle } = useUIAppState();
+  const progress = useRef<Progress>({
+    startedAt: 0,
+    fraction: null,
+    percent: 0,
+  });
+  const [phase, setPhase] = usePngPhase();
+  const cancel = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    let active = false;
+    const reset = () => {
+      ownerWindow.clearTimeout(timer);
+      cancel.current = null;
+      active = false;
+      setPhase("idle");
+    };
+    const unsubscribe = onPngSaveEmitter.on((event) => {
+      if (event.type === "start") {
+        reset();
+        if (event.fileHandle !== fileHandle) {
+          return;
+        }
+        active = true;
+        cancel.current = () => {
+          event.cancel();
+          reset();
+        };
+        progress.current = {
+          startedAt: Date.now(),
+          fraction: null,
+          percent: 0,
+        };
+        // Fast saves already have the saved-file toast.
+        timer = ownerWindow.setTimeout(() => {
+          timer = undefined;
+          setPhase(cancel.current ? "encoding" : "finishing");
+        }, 300);
+      } else if (active) {
+        if (event.type === "progress") {
+          progress.current.fraction = event.fraction;
+        } else if (event.type === "write") {
+          cancel.current = null;
+          if (timer === undefined) {
+            setPhase("finishing");
+          }
+        } else if (event.saved && timer === undefined) {
+          active = false;
+          setPhase("success");
+        } else {
+          reset();
+        }
+      }
+    });
+    return () => {
+      unsubscribe();
+      reset();
+    };
+  }, [fileHandle, onPngSaveEmitter, ownerWindow, setPhase]);
+
+  return phase !== "idle" ? (
+    <Region area="top-right">
+      <Region.Item order={-11}>
+        <PngButton
+          phase={phase}
+          progress={progress}
+          cancel={() => cancel.current?.()}
+          saving
+        />
+      </Region.Item>
+    </Region>
+  ) : null;
+};
+
 export const PngExportButton = ({ onExport }: { onExport?: () => void }) => {
-  const { phase, cancel, progress } = usePngExport();
+  return <PngButton {...usePngExport()} onExport={onExport} />;
+};
+
+const PngButton = ({
+  phase,
+  progress,
+  cancel,
+  onExport,
+  saving,
+}: {
+  phase: Phase;
+  progress: React.RefObject<Progress>;
+  cancel: (trigger: HTMLButtonElement) => void;
+  onExport?: () => void;
+  saving?: boolean;
+}) => {
   const { ownerDocument } = useApp();
   const button = useRef<HTMLButtonElement>(null);
-  const percent = usePercent();
+  const percent = usePercent(phase, progress);
   const pending = phase === "encoding";
   const success = isSuccess(phase);
   const compact = !onExport;
   useLayoutEffect(() => {
-    // The disabled button can lose focus while a native picker is open.
-    if (
-      !compact &&
-      pending &&
-      ownerDocument.activeElement === ownerDocument.body
-    ) {
-      button.current?.focus({ preventScroll: true });
+    const node = button.current;
+    if (!pending || !node) {
+      return;
     }
+    // The disabled button can lose focus while a native picker is open.
+    if (ownerDocument.activeElement === ownerDocument.body) {
+      node.focus({ preventScroll: true });
+    }
+
+    // The picker can leave :hover on the original PNG click. Wait for a
+    // fresh pointer movement over the button before showing Stop on hover.
+    node.setAttribute("data-ignore-hover", "");
+    const allowHover = () => node.removeAttribute("data-ignore-hover");
+    node.addEventListener("pointermove", allowHover, { once: true });
+    return () => {
+      node.removeEventListener("pointermove", allowHover);
+      allowHover();
+    };
   }, [compact, pending, ownerDocument]);
-  const label = pending
-    ? t("imageExportDialog.cancelPng")
+  const successLabel = saving
+    ? t("toast.fileSaved")
+    : t("imageExportDialog.pngExported");
+  const label = saving
+    ? phase === "finishing"
+      ? t("progressDialog.title")
+      : t("imageExportDialog.savePng")
     : phase === "finishing"
     ? t("imageExportDialog.finishingPng")
-    : success
-    ? t("imageExportDialog.pngExported")
     : t("imageExportDialog.title.exportToPng");
+  const cancelLabel = saving
+    ? t("imageExportDialog.cancelPngSave")
+    : t("imageExportDialog.cancelPng");
+  const estimated = progress.current.fraction === null;
+
+  if (compact) {
+    return (
+      <ProgressRing
+        icon={downloadIcon}
+        progress={percent / 100}
+        estimated={estimated}
+        label={label}
+        successLabel={successLabel}
+        cancelLabel={cancelLabel}
+        onCancel={pending ? cancel : undefined}
+      />
+    );
+  }
 
   return (
     <>
       <FilledButton
         ref={button}
-        className={`${
-          compact
-            ? "PngExportButton--compact"
-            : "ImageExportModal__settings__buttons__button"
-        } PngExportButton PngExportButton--${phase}`}
-        label={label}
-        title={compact ? label : undefined}
+        className={`ImageExportModal__settings__buttons__button PngExportButton ProgressRing ProgressRing--${
+          pending ? "active" : phase
+        }`}
+        label={pending ? cancelLabel : success ? successLabel : label}
         disabled={phase !== "idle" && !pending}
         onClick={pending ? () => cancel(button.current!) : onExport}
       >
-        {compact && (
-          <span
-            className="PngExportButton__fill"
-            style={{
-              transform: `scaleX(${percent / 100})`,
-            }}
-            aria-hidden
-          />
-        )}
         <span className="PngExportButton__label" aria-hidden>
-          <span className="ExcButton__icon">
-            {downloadIcon}
-            {compact && <span className="PngExportButton__stop">{stop}</span>}
-          </span>
+          <span className="ExcButton__icon">{downloadIcon}</span>
           {t("imageExportDialog.button.exportToPng")}
         </span>
-        <svg
-          className="PngExportButton__indicator"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          {!compact && phase !== "quick-success" && (
-            <>
-              <g className="PngExportButton__ring">
-                <circle cx="12" cy="12" r="9" opacity=".25" />
-                <circle
-                  className="PngExportButton__arc"
-                  cx="12"
-                  cy="12"
-                  r="9"
-                  transform="rotate(-90 12 12)"
-                  pathLength="100"
-                  strokeDasharray="100"
-                  strokeDashoffset={100 - percent}
-                />
-              </g>
-              <rect
-                className="PngExportButton__stop"
-                x="8"
-                y="8"
-                width="8"
-                height="8"
-                rx="1.5"
-                fill="currentColor"
-                stroke="none"
-              />
-            </>
-          )}
-          <path
-            className="PngExportButton__check"
-            d="m5 12 4.5 4.5L19 7"
-            pathLength="1"
-            strokeDasharray="1"
-          />
-        </svg>
+        <ProgressRingGraphic
+          percent={percent}
+          quickSuccess={phase === "quick-success"}
+        />
       </FilledButton>
       {pending && (
         <span
           className="visually-hidden"
           role="progressbar"
-          aria-label={t("imageExportDialog.title.exportToPng")}
-          aria-valuenow={
-            progress.current.fraction === null ? undefined : percent
-          }
+          aria-label={label}
+          aria-valuenow={estimated ? undefined : percent}
         />
       )}
       <span className="visually-hidden" role="status">
-        {success && t("imageExportDialog.pngExported")}
+        {success && successLabel}
       </span>
     </>
   );

@@ -94,7 +94,7 @@ type SaveFilePicker = (options: {
  */
 export const stoppableFileSave = async (
   encode: () => Promise<Blob>,
-  opts: Omit<FileSaveOptions, "fileHandle">,
+  opts: FileSaveOptions,
   { ownerWindow, signal, onFileSelected, onCommit }: StoppableSave,
 ) => {
   const encodeAndConfirm = async () => {
@@ -105,6 +105,12 @@ export const stoppableFileSave = async (
     }
     return blob;
   };
+  // Ctrl+S already has a destination. Don't touch it until encoding succeeds,
+  // and never run picker cleanup on an existing handle.
+  if (opts.fileHandle) {
+    onFileSelected(opts.fileHandle.name);
+    return fileSave(await encodeAndConfirm(), opts);
+  }
   const win = ownerWindow as Window & { showSaveFilePicker?: SaveFilePicker };
   if (!nativeFileSystemSupported || !win.showSaveFilePicker) {
     onFileSelected(null);

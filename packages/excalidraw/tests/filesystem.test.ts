@@ -38,6 +38,27 @@ const setupPicker = () => {
 };
 
 describe("native PNG save", () => {
+  it("never opens the picker or cleans up the active file when Ctrl+S is cancelled", async () => {
+    const { handle, picker, cancellable, controller } = setupPicker();
+    const encoding = resolvablePromise<Blob>();
+    const saving = stoppableFileSave(
+      () => encoding,
+      {
+        name: "test",
+        extension: "png",
+        description: "PNG",
+        fileHandle: handle as unknown as FileSystemFileHandle,
+      },
+      cancellable,
+    );
+    controller.abort();
+    encoding.resolve(new Blob(["png"]));
+    await expect(saving).rejects.toMatchObject({ name: "AbortError" });
+    expect(picker).not.toHaveBeenCalled();
+    expect(handle.remove).not.toHaveBeenCalled();
+    expect(handle.createWritable).not.toHaveBeenCalled();
+  });
+
   it("opens the picker before encoding and skips encoding if it is dismissed", async () => {
     const { picker, save, cancellable } = setupPicker();
     const encode = vi.fn();

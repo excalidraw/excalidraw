@@ -413,6 +413,7 @@ import type {
 } from "../scene/types";
 
 import type { ExportedElements, PngExportControls } from "../data";
+import type { PngSaveEvent } from "../data/resave";
 
 import type {
   AppClassProperties,
@@ -683,6 +684,7 @@ class App extends React.Component<AppProps, AppState> {
     ]
   >();
   onUserFollowEmitter = new Emitter<[payload: OnUserFollowedPayload]>();
+  onPngSaveEmitter = new Emitter<[PngSaveEvent]>();
   onScrollChangeEmitter = new Emitter<
     [scrollX: number, scrollY: number, zoom: AppState["zoom"]]
   >();

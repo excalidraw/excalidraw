@@ -546,6 +546,7 @@
   "imageExportDialog": {
     "pngExported": "PNG exported",
     "cancelPng": "Cancel PNG export",
+    "cancelPngSave": "Cancel PNG save",
     "finishingPng": "Finishing PNG export",
     "backgroundExport": "Run in background",
     "stopPng": {
