@@ -51,7 +51,7 @@ import {
   actionBringForward,
   actionSendToBack,
 } from "../actions";
-import { createUndoAction, createRedoAction } from "../actions/actionHistory";
+import { actionUndo, actionRedo } from "../actions/actionHistory";
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import * as StaticScene from "../renderer/staticScene";
 import { getDefaultAppState } from "../appState";
@@ -620,10 +620,8 @@ describe("history", () => {
         expect(h.history.isUndoStackEmpty).toBeTruthy();
       });
 
-      const undoAction = createUndoAction(h.history);
-      const redoAction = createRedoAction(h.history);
       // noop
-      API.executeAction(undoAction);
+      API.executeAction(actionUndo);
       expect(h.elements).toEqual([
         expect.objectContaining({ id: "A", isDeleted: false }),
       ]);
@@ -632,21 +630,21 @@ describe("history", () => {
         expect.objectContaining({ id: "A" }),
         expect.objectContaining({ id: rectangle.id }),
       ]);
-      API.executeAction(undoAction);
+      API.executeAction(actionUndo);
       expect(h.elements).toEqual([
         expect.objectContaining({ id: "A", isDeleted: false }),
         expect.objectContaining({ id: rectangle.id, isDeleted: true }),
       ]);
 
       // noop
-      API.executeAction(undoAction);
+      API.executeAction(actionUndo);
       expect(h.elements).toEqual([
         expect.objectContaining({ id: "A", isDeleted: false }),
         expect.objectContaining({ id: rectangle.id, isDeleted: true }),
       ]);
       expect(API.getUndoStack().length).toBe(0);
 
-      API.executeAction(redoAction);
+      API.executeAction(actionRedo);
       expect(h.elements).toEqual([
         expect.objectContaining({ id: "A", isDeleted: false }),
         expect.objectContaining({ id: rectangle.id, isDeleted: false }),
@@ -700,9 +698,7 @@ describe("history", () => {
         expect.objectContaining({ id: "B", isDeleted: false }),
       ]);
 
-      const undoAction = createUndoAction(h.history);
-      const redoAction = createRedoAction(h.history);
-      API.executeAction(undoAction);
+      API.executeAction(actionUndo);
 
       expect(API.getSnapshot()).toEqual([
         expect.objectContaining({ id: "A", isDeleted: false }),
@@ -714,7 +710,7 @@ describe("history", () => {
       ]);
       expect(h.state.viewBackgroundColor).toBe("#FFF");
 
-      API.executeAction(redoAction);
+      API.executeAction(actionRedo);
       expect(h.state.viewBackgroundColor).toBe("#000");
       expect(API.getSnapshot()).toEqual([
         expect.objectContaining({ id: "A", isDeleted: true }),
@@ -2158,9 +2154,6 @@ describe("history", () => {
         />,
       );
 
-      const undoAction = createUndoAction(h.history);
-      const redoAction = createRedoAction(h.history);
-
       await waitFor(() => {
         expect(h.elements).toEqual([expect.objectContaining({ id: "A" })]);
         expect(h.history.isUndoStackEmpty).toBeTruthy();
@@ -2184,14 +2177,14 @@ describe("history", () => {
       expect(undoButton).not.toBeDisabled();
       expect(redoButton).toBeDisabled();
 
-      API.executeAction(undoAction);
+      API.executeAction(actionUndo);
 
       expect(h.history.isUndoStackEmpty).toBeTruthy();
       expect(h.history.isRedoStackEmpty).toBeFalsy();
       expect(undoButton).toBeDisabled();
       expect(redoButton).not.toBeDisabled();
 
-      API.executeAction(redoAction);
+      API.executeAction(actionRedo);
 
       expect(h.history.isUndoStackEmpty).toBeFalsy();
       expect(h.history.isRedoStackEmpty).toBeTruthy();
@@ -2207,8 +2200,6 @@ describe("history", () => {
           }}
         />,
       );
-
-      const undoAction = createUndoAction(h.history);
 
       await waitFor(() => {
         expect(h.elements).toEqual([expect.objectContaining({ id: "A" })]);
@@ -2250,7 +2241,7 @@ describe("history", () => {
       // testing redo button
       // -----------------------------------------------------------------------
 
-      API.executeAction(undoAction);
+      API.executeAction(actionUndo);
 
       expect(h.history.isUndoStackEmpty).toBeTruthy();
       expect(h.history.isRedoStackEmpty).toBeFalsy();
