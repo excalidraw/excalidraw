@@ -68,7 +68,10 @@ import { CanvasError } from "../errors";
 
 import { Fonts, getExportFontResolvers } from "../fonts";
 
-import { renderStaticScene } from "../renderer/staticScene";
+import {
+  renderStaticScene,
+  renderStaticSceneInBatches,
+} from "../renderer/staticScene";
 import { renderSceneToSvg } from "../renderer/staticSvgScene";
 
 import {
@@ -576,9 +579,11 @@ const configExportDimension = async ({
   data,
   config,
   renderEnvironment,
+  preview,
 }: {
   data: ExportSceneData;
   config?: ExportSceneConfig;
+  preview?: ExportPreview;
   /** measures what the export adds (frame labels) */
   renderEnvironment: RenderEnvironment;
 }) => {
@@ -623,9 +628,7 @@ const configExportDimension = async ({
   // deleted ones. The type contract requires non-deleted elements already,
   // but types alone don't protect JS consumers passing raw scene data.
   // These are also what SVG export embeds (`embedScene`).
-  const elements = getNonDeletedElements(
-    restoreElements(data.elements, null, { deleteInvisibleElements: true }),
-  );
+  const elements = preview?.elements ?? restoreExportElements(data.elements);
 
   // initialize defaults
   // ---------------------------------------------------------------------------
@@ -661,13 +664,15 @@ const configExportDimension = async ({
     frameRendering.clip = false;
   }
 
-  const elementsForRender = prepareElementsForRender({
-    elements,
-    exportingFrame,
-    theme,
-    frameRendering,
-    renderEnvironment,
-  });
+  const elementsForRender =
+    preview?.elementsForRender ??
+    prepareElementsForRender({
+      elements,
+      exportingFrame,
+      theme,
+      frameRendering,
+      renderEnvironment,
+    });
 
   if (exportingFrame) {
     cfg.padding = 0;
@@ -737,9 +742,11 @@ const configExportDimension = async ({
   // scale the output further.
   let exportScale = 1;
 
-  const origCanvasSize = getCanvasSize(
-    exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
-  );
+  const origCanvasSize =
+    preview?.bounds ??
+    getCanvasSize(
+      exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
+    );
 
   // variables for original content bounding box
   const [origX, origY, origWidth, origHeight] = origCanvasSize;
@@ -891,13 +898,10 @@ const configExportDimension = async ({
 // Canvas and raster exports
 // ---------------------------------------------------------------------------
 
-const prepareCanvasExport = async ({
-  data,
-  config,
-}: {
-  data: ExportSceneData;
-  config?: ExportSceneConfig;
-}) => {
+const prepareCanvasExport = async (
+  { data, config }: { data: ExportSceneData; config?: ExportSceneConfig },
+  preview?: ExportPreview,
+) => {
   const renderEnvironment = getExportRenderEnvironment(config?.environment);
 
   const {
@@ -917,7 +921,7 @@ const prepareCanvasExport = async ({
     backgroundColor,
     paintedBackgroundColor,
     theme,
-  } = await configExportDimension({ data, config, renderEnvironment });
+  } = await configExportDimension({ data, config, renderEnvironment, preview });
 
   const canvas = renderEnvironment.createCanvas();
 
@@ -1337,48 +1341,93 @@ export type ExportContentSize = {
   padding: number;
 };
 
-/**
- * Measures the unscaled content size (and effective padding) of an
- * unconstrained export of `elements`. Expensive (restores the elements and
- * computes their bounds), so measure once and size with `getExportSize()`.
- */
-export const getExportContentSize = ({
-  elements,
-  exportingFrame = null,
-  padding = DEFAULT_EXPORT_PADDING,
-  frames,
-  theme = THEME.LIGHT,
-  renderEnvironment,
-}: {
-  elements: readonly NonDeletedExcalidrawElement[];
-  exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
-  padding?: number;
-  frames?: ExportSceneBaseConfig["frames"];
-  theme?: Theme;
-  renderEnvironment?: RenderEnvironment;
-}): ExportContentSize => {
-  const restoredElements = getNonDeletedElements(
+const restoreExportElements = (elements: ExportSceneData["elements"]) =>
+  getNonDeletedElements(
     restoreElements(elements, null, { deleteInvisibleElements: true }),
   );
-  const resolvedRenderEnvironment =
-    getExportRenderEnvironment(renderEnvironment);
-  const frameRendering = getFrameRenderingConfig(exportingFrame, frames);
+
+type ExportPreview = ReturnType<typeof measurePreview>;
+
+const measurePreview = (
+  data: ExportSceneData,
+  config: ExportSceneBaseConfig,
+) => {
+  const elements = restoreExportElements(data.elements);
+  const { exportingFrame } = config;
   const elementsForRender = prepareElementsForRender({
-    elements: restoredElements,
+    elements,
     exportingFrame,
-    theme,
-    frameRendering,
-    renderEnvironment: resolvedRenderEnvironment,
+    theme: config.theme ?? THEME.LIGHT,
+    frameRendering: getFrameRenderingConfig(
+      exportingFrame ?? null,
+      config.frames,
+    ),
+    renderEnvironment: getExportRenderEnvironment(config.environment),
   });
-  const [, , width, height] = getCanvasSize(
+  const bounds = getCanvasSize(
     exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
   );
-  return { width, height, padding: exportingFrame ? 0 : padding };
+  return {
+    elements,
+    elementsForRender,
+    bounds,
+    size: {
+      width: bounds[2],
+      height: bounds[3],
+      padding: exportingFrame ? 0 : config.padding ?? DEFAULT_EXPORT_PADDING,
+    },
+  };
+};
+
+// The dimensions label and the preview use the same normalized elements
+// and bounds. Keep the original snapshot separate for embedding and saving.
+export const createExportPreview = (
+  data: ExportSceneData,
+  config: ExportSceneBaseConfig = {},
+) => {
+  let measured: ExportPreview | undefined;
+  const measure = () => (measured ??= measurePreview(data, config));
+  return {
+    getSize: () => measure().size,
+    render: async ({
+      ownerWindow,
+      signal,
+      maxWidthOrHeight,
+      withBackground,
+    }: {
+      ownerWindow: Window;
+      signal: AbortSignal;
+      maxWidthOrHeight: number;
+      withBackground: boolean;
+    }) => {
+      const { scene, width, height } = await prepareCanvasExport(
+        {
+          data,
+          config: {
+            ...config,
+            maxWidthOrHeight,
+            scale: 1,
+            canvasBackgroundColor: withBackground
+              ? data.appState?.viewBackgroundColor
+              : false,
+          },
+        },
+        measure(),
+      );
+      if (signal.aborted) {
+        return;
+      }
+      scene.canvas.width = width;
+      scene.canvas.height = height;
+      await renderStaticSceneInBatches(scene, ownerWindow, signal);
+      return signal.aborted ? undefined : scene.canvas;
+    },
+  };
 };
 
 /**
  * The exact pixel dimensions `prepareCanvasExport` produces at `scale` for content
- * measured by `getExportContentSize()`.
+ * measured for the export preview.
  */
 export const getExportSize = (
   { width, height, padding }: ExportContentSize,

@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_EXPORT_PADDING,
   EXPORT_IMAGE_TYPES,
-  THEME,
   isFirefox,
   cloneJSON,
 } from "@excalidraw/common";
@@ -20,19 +19,17 @@ import {
 import { getDeviceExportScale, getExportScales } from "../appState";
 import { probablySupportsClipboardBlob } from "../clipboard";
 import { prepareElementsForExport } from "../data";
-import { canvasToBlob } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 import { useCopyStatus } from "../hooks/useCopiedIndicator";
 
 import { t } from "../i18n";
 import { isSomeElementSelected } from "../scene";
 import {
-  exportScene,
   fitsPngClipboard,
   getReducedClipboardSize,
   MAX_CLIPBOARD_PIXELS,
   getExportConfigFromAppState,
-  getExportContentSize,
+  createExportPreview,
   getExportSize,
 } from "../scene/export";
 import { isPngSizeSupported, LARGE_PNG_PIXELS } from "../scene/tiledPng";
@@ -48,6 +45,7 @@ import {
 import { Dialog } from "./Dialog";
 import { RadioGroup } from "./RadioGroup";
 import { Switch } from "./Switch";
+import Spinner from "./Spinner";
 import { Tooltip } from "./Tooltip";
 import { FilledButton } from "./FilledButton";
 import { ExportPrompt } from "./ExportPrompt";
@@ -55,6 +53,7 @@ import { PngExportButton, usePngExport } from "./PngExportButton";
 
 import "./ImageExportDialog.scss";
 
+import type { ExportContentSize } from "../scene/export";
 import type { ActionManager } from "../actions/manager";
 
 import type { FontResolvers } from "../fonts";
@@ -107,6 +106,21 @@ type ImageExportModalProps = {
   fontResolvers: FontResolvers;
 };
 
+const getPngSizes = (content: ExportContentSize, scale: number) => {
+  const exportDimensions = getExportSize(content, scale);
+  const { width, height } = exportDimensions;
+  const atOne = scale > 1 ? getExportSize(content, 1) : null;
+  return {
+    exportDimensions,
+    large: width * height > LARGE_PNG_PIXELS,
+    fullSizeFits: isPngSizeSupported(width, height, scale, true),
+    reducedSize:
+      atOne && isPngSizeSupported(atOne.width, atOne.height, 1, true)
+        ? atOne
+        : null,
+  };
+};
+
 const ImageExportModal = ({
   appStateSnapshot,
   elementsSnapshot,
@@ -138,8 +152,8 @@ const ImageExportModal = ({
 
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const previewRenderRequestIdRef = useRef(0);
-  const [renderError, setRenderError] = useState<Error | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [renderError, setRenderError] = useState(false);
 
   const { onCopy, copyStatus, resetCopyStatus } = useCopyStatus();
 
@@ -162,35 +176,38 @@ const ImageExportModal = ({
         elementsSnapshot,
         appStateSnapshot,
         exportSelectionOnly,
+        { alreadyCloned: true },
       ),
     [elementsSnapshot, appStateSnapshot, exportSelectionOnly],
   );
 
-  // measured once per content change; scale changes only multiply
-  const exportContentSize = useMemo(() => {
-    if (exportedElements.length === 0) {
-      return null;
-    }
-    return getExportContentSize({
-      elements: exportedElements,
+  const preview = useMemo(
+    () =>
+      createExportPreview(
+        { elements: exportedElements, appState: appStateSnapshot, files },
+        {
+          ...getExportConfigFromAppState({
+            ...appStateSnapshot,
+            exportWithDarkMode,
+          }),
+          padding: DEFAULT_EXPORT_PADDING,
+          exportingFrame,
+          fontResolvers,
+          environment: app.renderEnvironment,
+        },
+      ),
+    [
+      exportedElements,
+      appStateSnapshot,
+      files,
+      exportWithDarkMode,
       exportingFrame,
-      padding: DEFAULT_EXPORT_PADDING,
-      frames: appStateSnapshot.frameRendering.enabled
-        ? appStateSnapshot.frameRendering
-        : { name: false, outline: false, clip: false },
-      theme: exportWithDarkMode ? THEME.DARK : THEME.LIGHT,
-      renderEnvironment: app?.renderEnvironment,
-    });
-  }, [
-    exportedElements,
-    exportingFrame,
-    appStateSnapshot.frameRendering,
-    exportWithDarkMode,
-    app?.renderEnvironment,
-  ]);
-  const exportDimensions =
-    exportContentSize && getExportSize(exportContentSize, exportScale);
+      fontResolvers,
+      app.renderEnvironment,
+    ],
+  );
 
+  const [measuredSize, setMeasuredSize] = useState<ExportContentSize>();
   const png = usePngExport();
   const [confirmType, setConfirmType] = useState<
     "png" | "clipboard" | "copying" | null
@@ -200,25 +217,12 @@ const ImageExportModal = ({
       ? "clipboard"
       : null,
   );
-  const large =
-    exportDimensions &&
-    exportDimensions.width * exportDimensions.height > LARGE_PNG_PIXELS;
-  const fullSizeFits =
-    !exportDimensions ||
-    isPngSizeSupported(
-      exportDimensions.width,
-      exportDimensions.height,
-      exportScale,
-      true,
-    );
-  const reducedSize =
-    exportContentSize && exportScale > 1
-      ? getExportSize(exportContentSize, 1)
-      : null;
-  const canReduce =
-    reducedSize &&
-    isPngSizeSupported(reducedSize.width, reducedSize.height, 1, true);
-
+  // A click before the first paint still needs the exact size for the
+  // warning and the clipboard limit. Otherwise defer measuring until paint.
+  const exportContentSize = confirmType ? preview.getSize() : measuredSize;
+  const { exportDimensions, fullSizeFits, reducedSize } = exportContentSize
+    ? getPngSizes(exportContentSize, exportScale)
+    : {};
   const copying = confirmType === "copying";
   const showClipboardWarning = confirmType === "clipboard" || copying;
   const canSavePng = fullSizeFits && png.phase === "idle";
@@ -232,15 +236,16 @@ const ImageExportModal = ({
     confirmedScale?: number,
   ) => {
     if (confirmedScale == null) {
+      const size = getPngSizes(preview.getSize(), exportScale);
       if (type === "clipboard") {
-        if (exportDimensions && !fitsPngClipboard(exportDimensions)) {
+        if (!fitsPngClipboard(size.exportDimensions)) {
           setConfirmType(type);
           return;
         }
-      } else if (!fullSizeFits && !canReduce) {
+      } else if (!size.fullSizeFits && !size.reducedSize) {
         setAppState({ errorMessage: t("canvasError.pngTooLarge") });
         return;
-      } else if (large || !fullSizeFits) {
+      } else if (size.large || !size.fullSizeFits) {
         setConfirmType(type);
         return;
       }
@@ -282,87 +287,55 @@ const ImageExportModal = ({
     if (!previewContainer || !previewNode) {
       return;
     }
-    const maxWidth = previewContainer.offsetWidth;
-    const maxHeight = previewContainer.offsetHeight;
-    if (!maxWidth) {
-      return;
-    }
+    const { ownerWindow } = app;
+    const controller = new ownerWindow.AbortController();
+    const { signal } = controller;
 
-    const requestId = ++previewRenderRequestIdRef.current;
-    const isStaleRequest = () => {
-      return requestId !== previewRenderRequestIdRef.current;
+    // Keep the previous preview until its replacement is complete.
+    const spinner = ownerWindow.setTimeout(() => setPreviewLoading(true), 200);
+    const draw = async () => {
+      try {
+        setMeasuredSize(preview.getSize());
+        const { offsetWidth, offsetHeight } = previewContainer;
+        if (!offsetWidth) {
+          return;
+        }
+        const canvas = await preview.render({
+          ownerWindow,
+          signal,
+          maxWidthOrHeight: Math.max(offsetWidth, offsetHeight),
+          withBackground: exportWithBackground,
+        });
+        if (canvas && !signal.aborted) {
+          setRenderError(false);
+          previewNode.replaceChildren(canvas);
+        }
+      } catch (error) {
+        if (!signal.aborted) {
+          console.error(error);
+          previewNode.replaceChildren();
+          setRenderError(true);
+        }
+      } finally {
+        ownerWindow.clearTimeout(spinner);
+        if (!signal.aborted) {
+          setPreviewLoading(false);
+        }
+      }
     };
 
-    exportScene({
-      type: "canvas",
-      data: {
-        elements: exportedElements,
-        appState: appStateSnapshot,
-        files,
-      },
-      config: {
-        ...getExportConfigFromAppState({
-          ...appStateSnapshot,
-          exportBackground: exportWithBackground,
-          exportWithDarkMode,
-          // the preview fits `maxWidthOrHeight`
-          exportScale: 1,
-        }),
-        padding: DEFAULT_EXPORT_PADDING,
-        maxWidthOrHeight: Math.max(maxWidth, maxHeight),
-        exportingFrame,
-        fontResolvers,
-        environment: app?.renderEnvironment,
-      },
-    })
-      .then(async (canvas) => {
-        if (isStaleRequest()) {
-          return;
-        }
-
-        // If converting to blob fails, there's some problem that will likely
-        // prevent preview and export (e.g. canvas too big).
-        try {
-          await canvasToBlob(canvas);
-        } catch (error: any) {
-          if (error.name === "CANVAS_POSSIBLY_TOO_BIG") {
-            throw new Error(t("canvasError.canvasTooBig"));
-          }
-          throw error;
-        }
-
-        if (isStaleRequest()) {
-          return;
-        }
-
-        setRenderError(null);
-        previewNode.replaceChildren(canvas);
-      })
-      .catch((error) => {
-        if (isStaleRequest()) {
-          return;
-        }
-
-        console.error(error);
-        previewNode.replaceChildren();
-        setRenderError(error);
-      });
-
+    // An effect can run before paint. Start in a task after the next frame.
+    let timer: number | undefined;
+    const frame = ownerWindow.requestAnimationFrame(() => {
+      timer = ownerWindow.setTimeout(draw, 0);
+    });
     return () => {
-      previewRenderRequestIdRef.current += 1;
+      controller.abort();
+      ownerWindow.cancelAnimationFrame(frame);
+      ownerWindow.clearTimeout(timer);
+      ownerWindow.clearTimeout(spinner);
     };
-    // only what the preview renders: it is always at scale 1 (fit to the
-    // container) with no embedded scene, so scale/embed changes don't redraw it
-  }, [
-    appStateSnapshot,
-    files,
-    exportedElements,
-    exportingFrame,
-    exportWithBackground,
-    exportWithDarkMode,
-    fontResolvers,
-    app?.renderEnvironment,
-  ]);
+  }, [app, preview, exportWithBackground]);
 
   return (
     <div className="ImageExportModal">
@@ -429,7 +402,7 @@ const ImageExportModal = ({
               >
                 {t("buttons.cancel")}
               </FilledButton>
-              {canReduce && (
+              {reducedSize && (
                 <FilledButton
                   autoFocus
                   onClick={() => void exportPng(confirmType, 1)}
@@ -442,8 +415,8 @@ const ImageExportModal = ({
               )}
               {fullSizeFits && (
                 <FilledButton
-                  autoFocus={!canReduce}
-                  variant={canReduce ? "outlined" : "filled"}
+                  autoFocus={!reducedSize}
+                  variant={reducedSize ? "outlined" : "filled"}
                   onClick={() => void exportPng(confirmType, exportScale)}
                 >
                   {t("imageExportDialog.largePng.proceed")}
@@ -467,12 +440,19 @@ const ImageExportModal = ({
         <div
           className="ImageExportModal__preview__canvas"
           ref={previewContainerRef}
+          aria-busy={previewLoading}
         >
           <div
             className="ImageExportModal__preview__canvas__content"
             ref={previewRef}
-            hidden={!!renderError}
+            hidden={renderError}
           />
+          {previewLoading && (
+            <Spinner
+              size="1.75rem"
+              className="ImageExportModal__preview__spinner"
+            />
+          )}
           {renderError && <ErrorCanvasPreview />}
           {png.canRunInBackground && (
             <button
@@ -484,7 +464,7 @@ const ImageExportModal = ({
               {t("imageExportDialog.backgroundExport")}
             </button>
           )}
-          {!renderError && exportDimensions && (
+          {!renderError && exportDimensions && exportedElements.length > 0 && (
             <div
               className="ImageExportModal__preview__dimensions"
               data-testid="image-export-dimensions"

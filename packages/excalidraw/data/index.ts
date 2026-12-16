@@ -62,9 +62,9 @@ export const prepareElementsForExport = (
   allElements: readonly ExcalidrawElement[],
   { selectedElementIds }: Pick<AppState, "selectedElementIds">,
   exportSelectionOnly: boolean,
+  { alreadyCloned = false } = {},
 ) => {
   const elements = getNonDeletedElements(allElements);
-  const elementsMap = arrayToMap(elements);
 
   const isExportingSelection =
     exportSelectionOnly &&
@@ -88,7 +88,7 @@ export const prepareElementsForExport = (
       exportedElements = getElementsOverlappingFrame(
         elements,
         firstElement,
-        elementsMap,
+        arrayToMap(elements),
       );
     } else if (exportedElements.length > 1) {
       exportedElements = getSelectedElements(
@@ -104,7 +104,10 @@ export const prepareElementsForExport = (
 
   return {
     exportingFrame,
-    exportedElements: cloneJSON(exportedElements) as ExportedElements,
+    // The export dialog already took a snapshot of the whole drawing.
+    exportedElements: (alreadyCloned
+      ? exportedElements
+      : cloneJSON(exportedElements)) as ExportedElements,
   };
 };
 

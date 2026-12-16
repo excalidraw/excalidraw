@@ -333,7 +333,15 @@ const renderLinkIcon = (
     context.restore();
   }
 };
-const _renderStaticScene = ({
+
+type StaticSceneLayer = {
+  elements: readonly NonDeletedExcalidrawElement[];
+  draw: (element: NonDeletedExcalidrawElement) => void;
+};
+
+// Keep one canvas, clip and set of binding maps for the entire draw. The
+// preview can pause between elements without changing their paint order.
+const prepareStaticScene = ({
   canvas,
   rc,
   elementsMap: givenElementsMap,
@@ -343,9 +351,9 @@ const _renderStaticScene = ({
   scale,
   appState: unsnappedAppState,
   renderConfig: givenRenderConfig,
-}: StaticSceneRenderConfig) => {
+}: StaticSceneRenderConfig): StaticSceneLayer[] => {
   if (canvas === null) {
-    return;
+    return [];
   }
 
   // What glides is drawn as it is shown in this frame. Asked for here and not
@@ -525,10 +533,9 @@ const _renderStaticScene = ({
     }
   };
 
-  // Paint visible elements
-  visibleElements
-    .filter((el) => !isIframeLikeElement(el))
-    .forEach((element) => {
+  const content: StaticSceneLayer = {
+    elements: visibleElements.filter((el) => !isIframeLikeElement(el)),
+    draw: (element) => {
       try {
         if (
           isTextElement(element) &&
@@ -582,12 +589,13 @@ const _renderStaticScene = ({
       } catch (error: any) {
         logElementRenderError(error, element);
       }
-    });
+    },
+  };
 
   // render embeddables on top
-  visibleElements
-    .filter((el) => isIframeLikeElement(el))
-    .forEach((element) => {
+  const embeds: StaticSceneLayer = {
+    elements: visibleElements.filter(isIframeLikeElement),
+    draw: (element) => {
       try {
         const renderState = getRenderState(element);
         withSavedContext(context, () => {
@@ -647,24 +655,57 @@ const _renderStaticScene = ({
       } catch (error: any) {
         logElementRenderError(error, element);
       }
-    });
+    },
+  };
 
-  // render pending nodes for flowcharts
-  renderConfig.pendingFlowchartNodes?.forEach((element) => {
-    try {
-      renderElement(
-        element,
-        elementsMap,
-        allElementsMap,
-        rc,
-        context,
-        renderConfig,
-        appState,
-      );
-    } catch (error) {
-      logElementRenderError(error, element);
+  const pending: StaticSceneLayer = {
+    elements: renderConfig.pendingFlowchartNodes ?? [],
+    draw: (element) => {
+      try {
+        renderElement(
+          element,
+          elementsMap,
+          allElementsMap,
+          rc,
+          context,
+          renderConfig,
+          appState,
+        );
+      } catch (error) {
+        logElementRenderError(error, element);
+      }
+    },
+  };
+  return [content, embeds, pending];
+};
+
+const _renderStaticScene = (config: StaticSceneRenderConfig) => {
+  for (const { elements, draw } of prepareStaticScene(config)) {
+    elements.forEach(draw);
+  }
+};
+
+export const renderStaticSceneInBatches = async (
+  config: StaticSceneRenderConfig,
+  ownerWindow: Window,
+  signal: AbortSignal,
+) => {
+  const { performance } = ownerWindow;
+  // Leave time in each frame for input, layout and paint.
+  const budget = 10;
+  let start = performance.now();
+  for (const { elements, draw } of prepareStaticScene(config)) {
+    for (const element of elements) {
+      if (performance.now() - start >= budget) {
+        await new Promise((resolve) => ownerWindow.setTimeout(resolve, 0));
+        if (signal.aborted) {
+          return;
+        }
+        start = performance.now();
+      }
+      draw(element);
     }
-  });
+  }
 };
 
 type StaticSceneThrottle = ReturnType<typeof throttleRAF>;

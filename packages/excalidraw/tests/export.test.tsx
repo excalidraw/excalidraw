@@ -17,6 +17,7 @@ import * as data from "../data";
 import { exportCanvas, prepareElementsForExport } from "../data";
 import { getDataURL } from "../data/blob";
 import * as filesystem from "../data/filesystem";
+import * as restore from "../data/restore";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
@@ -24,7 +25,7 @@ import { Excalidraw } from "../index";
 import {
   encodeSvgBase64Payload,
   exportScene,
-  getExportContentSize,
+  createExportPreview,
   getExportSize,
 } from "../scene/export";
 import { decodeSvgBase64Payload } from "../data/encode";
@@ -365,7 +366,7 @@ describe("export scale & image export dialog", () => {
     });
     const elements = [rect];
 
-    const contentSize = getExportContentSize({ elements });
+    const contentSize = createExportPreview({ elements }).getSize();
     for (const scale of [1, 1.5, 2, 3]) {
       const expected = getExportSize(contentSize, scale);
       const canvas = await exportScene({
@@ -385,10 +386,61 @@ describe("export scale & image export dialog", () => {
     });
     expect(
       getExportSize(
-        getExportContentSize({ elements: [frame], exportingFrame: frame }),
+        createExportPreview(
+          { elements: [frame] },
+          { exportingFrame: frame },
+        ).getSize(),
         1.5,
       ),
     ).toEqual({ width: 1500, height: 1500 });
+  });
+
+  it("measures lazily and reuses the layout when redrawing the preview", async () => {
+    const normalize = vi.spyOn(restore, "restoreElements");
+    const encode = vi.spyOn(HTMLCanvasElement.prototype, "toBlob");
+    onTestFinished(() => {
+      normalize.mockRestore();
+      encode.mockRestore();
+    });
+    const preview = createExportPreview({
+      elements: [
+        API.createElement({ type: "rectangle", width: 980, height: 490 }),
+      ],
+    });
+    expect(normalize).not.toHaveBeenCalled();
+    expect(getExportSize(preview.getSize(), 2)).toEqual({
+      width: 2000,
+      height: 1020,
+    });
+    for (const withBackground of [true, false]) {
+      const canvas = await preview.render({
+        ownerWindow: window,
+        signal: new AbortController().signal,
+        maxWidthOrHeight: 320,
+        withBackground,
+      });
+      expect(canvas).toMatchObject({ width: 320, height: 170 });
+    }
+    expect(normalize).toHaveBeenCalledTimes(1);
+    expect(encode).not.toHaveBeenCalled();
+  });
+
+  it("shows no dimensions for an empty canvas", async () => {
+    // without a layout there's no room to draw the preview in
+    const layout = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockReturnValue(320);
+    onTestFinished(() => layout.mockRestore());
+    await render(<Excalidraw />);
+    API.setAppState({ openDialog: { name: "imageExport" } });
+    await waitFor(() =>
+      expect(
+        document.querySelector(
+          ".ImageExportModal__preview__canvas__content canvas",
+        ),
+      ).toBeTruthy(),
+    );
+    expect(screen.queryByTestId("image-export-dimensions")).toBeNull();
   });
 
   it("shows dynamic dPR scale with a display marker and live export dimensions in dialog", async () => {
@@ -457,7 +509,7 @@ describe("export scale & image export dialog", () => {
     fireEvent.pointerLeave(caption);
 
     // initial dimensions: onlySelected is true (smallRect 40x60 + 20px padding = 60x80) at 1.5× -> 90 × 120 px
-    const dimensions = screen.getByTestId("image-export-dimensions");
+    const dimensions = await screen.findByTestId("image-export-dimensions");
     expect(dimensions.textContent).toBe("90 × 120 px");
 
     // switching scale to 2× updates dimensions immediately -> 120 × 160 px
@@ -474,7 +526,7 @@ describe("export scale & image export dialog", () => {
       'input[name="exportOnlySelected"]',
     )!;
     fireEvent.click(onlySelectedSwitch);
-    expect(dimensions.textContent).toBe("520 × 440 px");
+    await waitFor(() => expect(dimensions.textContent).toBe("520 × 440 px"));
   });
 });
 
@@ -528,6 +580,35 @@ describe("PNG export button", () => {
     onTestFinished(() => save.mockRestore());
     fireEvent.click(button);
     expect(await screen.findByText(/This PNG is too large/)).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("checks the new selection's size even before its preview starts", async () => {
+    await render(<Excalidraw />);
+    const small = API.createElement({
+      type: "rectangle",
+      width: 100,
+      height: 100,
+    });
+    const large = API.createElement({
+      type: "rectangle",
+      width: 35000,
+      height: 35000,
+    });
+    API.setElements([small, large]);
+    API.setSelectedElements([small]);
+    API.setAppState({ openDialog: { name: "imageExport" }, exportScale: 1 });
+    await screen.findByTestId("image-export-dimensions");
+    const save = vi
+      .spyOn(filesystem, "stoppableFileSave")
+      .mockResolvedValue(null);
+    onTestFinished(() => save.mockRestore());
+    vi.useFakeTimers();
+    fireEvent.click(
+      document.querySelector('input[name="exportOnlySelected"]')!,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Export to PNG" }));
+    expect(screen.getByText("Export a very large PNG?")).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
   });
 

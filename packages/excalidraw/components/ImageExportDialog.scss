@@ -166,6 +166,15 @@
         }
       }
 
+      &__spinner.Spinner {
+        position: absolute;
+        padding: 0.5rem;
+        height: auto;
+        border-radius: 50%;
+        background: var(--island-bg-color);
+        --spinner-color: var(--color-primary);
+      }
+
       &__dimensions {
         position: absolute;
         bottom: 0.5rem;
