@@ -2,12 +2,15 @@ import React from "react";
 
 import { isPromiseLike } from "@excalidraw/common";
 
+import { CaptureUpdateAction } from "@excalidraw/history";
+
 import type {
   ExcalidrawElement,
   OrderedExcalidrawElement,
 } from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
+import { getErrorMessage } from "../errors";
 
 import type { AppClassProperties, AppState } from "../types";
 import type {
@@ -66,9 +69,20 @@ export class ActionManager {
   ) {
     this.updater = (actionResult) => {
       if (isPromiseLike(actionResult)) {
-        actionResult.then((actionResult) => {
-          return updater(actionResult);
-        });
+        actionResult
+          .then((actionResult) => {
+            return updater(actionResult);
+          })
+          .catch((error) => {
+            console.error(error);
+            updater({
+              appState: {
+                ...this.getAppState(),
+                errorMessage: getErrorMessage(error, "Something went wrong"),
+              },
+              captureUpdate: CaptureUpdateAction.NEVER,
+            });
+          });
       } else {
         return updater(actionResult);
       }

@@ -99,7 +99,7 @@ export const Dialog = (props: DialogProps) => {
   const onClose = () => {
     setAppState({ openMenu: null });
     setIsLibraryMenuOpen(false);
-    (lastActiveElement as HTMLElement).focus();
+    (lastActiveElement as HTMLElement | null)?.focus?.();
     props.onCloseRequest();
   };
 

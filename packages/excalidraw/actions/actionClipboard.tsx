@@ -12,6 +12,8 @@ import {
   probablySupportsClipboardBlob,
   probablySupportsClipboardWriteText,
   readSystemClipboard,
+  supportsClipboardBlob,
+  supportsClipboardWriteText,
 } from "../clipboard";
 import {
   DuplicateIcon,
@@ -22,6 +24,7 @@ import {
   pasteIcon,
 } from "../components/icons";
 import { exportCanvas, prepareElementsForExport } from "../data/index";
+import { getErrorMessage } from "../errors";
 import { t } from "../i18n";
 
 import { actionDeleteSelected } from "./actionDeleteSelected";
@@ -42,11 +45,15 @@ export const actionCopy = register<ClipboardEvent | null>({
     try {
       await copyToClipboard(elementsToCopy, app.files, event);
     } catch (error: any) {
+      console.error(error);
       return {
-        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+        captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
-          ...appState,
-          errorMessage: error.message,
+          ...(app.state ?? appState),
+          errorMessage:
+            error?.message === "Error copying to clipboard."
+              ? t("errors.copyToSystemClipboardFailed")
+              : getErrorMessage(error, t("errors.copyToSystemClipboardFailed")),
         },
       };
     }
@@ -123,7 +130,21 @@ export const actionCut = register<ClipboardEvent | null>({
   icon: cutIcon,
   trackEvent: { category: "element" },
   perform: (elements, appState, event, app) => {
-    actionCopy.perform(elements, appState, event, app);
+    Promise.resolve(actionCopy.perform(elements, appState, event, app))
+      .then((result) => {
+        if (result && result.appState?.errorMessage) {
+          app.syncActionResult({
+            appState: {
+              ...(app.state ?? appState),
+              errorMessage: result.appState.errorMessage,
+            },
+            captureUpdate: CaptureUpdateAction.NEVER,
+          });
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+      });
     // the cut frame's children are on the clipboard with it, so go with it
     return actionDeleteSelected.perform(
       elements,
@@ -147,13 +168,13 @@ export const actionCopyAsSvg = register({
       };
     }
 
-    const { exportedElements, exportingFrame } = prepareElementsForExport(
-      elements,
-      appState,
-      true,
-    );
-
     try {
+      const { exportedElements, exportingFrame } = prepareElementsForExport(
+        elements,
+        appState,
+        true,
+      );
+
       await exportCanvas(
         "clipboard-svg",
         exportedElements,
@@ -167,20 +188,22 @@ export const actionCopyAsSvg = register({
         },
       );
 
+      const currentAppState = app.state ?? appState;
       const selectedElements = app.scene.getSelectedElements({
-        selectedElementIds: appState.selectedElementIds,
+        selectedElementIds: currentAppState.selectedElementIds,
         includeBoundTextElement: true,
         includeElementsInFrames: true,
       });
 
       return {
         appState: {
+          ...currentAppState,
           toast: {
             message: t("toast.copyToClipboardAsSvg", {
               exportSelection: selectedElements.length
                 ? t("toast.selection")
                 : t("toast.canvas"),
-              exportColorScheme: appState.exportWithDarkMode
+              exportColorScheme: currentAppState.exportWithDarkMode
                 ? t("buttons.darkMode")
                 : t("buttons.lightMode"),
             }),
@@ -192,14 +215,21 @@ export const actionCopyAsSvg = register({
       console.error(error);
       return {
         appState: {
-          errorMessage: error.message,
+          ...(app.state ?? appState),
+          errorMessage: getErrorMessage(
+            error,
+            t("errors.copyToSystemClipboardFailed"),
+          ),
         },
-        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+        captureUpdate: CaptureUpdateAction.NEVER,
       };
     }
   },
   predicate: (elements) => {
-    return probablySupportsClipboardWriteText && elements.length > 0;
+    return (
+      (probablySupportsClipboardWriteText || supportsClipboardWriteText()) &&
+      elements.length > 0
+    );
   },
   keywords: ["svg", "clipboard", "copy"],
 });
@@ -215,33 +245,36 @@ export const actionCopyAsPng = register({
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
       };
     }
-    const selectedElements = app.scene.getSelectedElements({
-      selectedElementIds: appState.selectedElementIds,
-      includeBoundTextElement: true,
-      includeElementsInFrames: true,
-    });
 
-    const { exportedElements, exportingFrame } = prepareElementsForExport(
-      elements,
-      appState,
-      true,
-    );
     try {
+      const selectedElements = app.scene.getSelectedElements({
+        selectedElementIds: appState.selectedElementIds,
+        includeBoundTextElement: true,
+        includeElementsInFrames: true,
+      });
+
+      const { exportedElements, exportingFrame } = prepareElementsForExport(
+        elements,
+        appState,
+        true,
+      );
+
       await exportCanvas("clipboard", exportedElements, appState, app.files, {
         exportingFrame,
         name: app.getName(),
         fontResolvers: app.fonts.instance.fontResolvers,
         renderEnvironment: app.renderEnvironment,
       });
+      const currentAppState = app.state ?? appState;
       return {
         appState: {
-          ...appState,
+          ...currentAppState,
           toast: {
             message: t("toast.copyToClipboardAsPng", {
               exportSelection: selectedElements.length
                 ? t("toast.selection")
                 : t("toast.canvas"),
-              exportColorScheme: appState.exportWithDarkMode
+              exportColorScheme: currentAppState.exportWithDarkMode
                 ? t("buttons.darkMode")
                 : t("buttons.lightMode"),
             }),
@@ -253,15 +286,21 @@ export const actionCopyAsPng = register({
       console.error(error);
       return {
         appState: {
-          ...appState,
-          errorMessage: error.message,
+          ...(app.state ?? appState),
+          errorMessage: getErrorMessage(
+            error,
+            t("alerts.couldNotCopyToClipboard"),
+          ),
         },
-        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+        captureUpdate: CaptureUpdateAction.NEVER,
       };
     }
   },
   predicate: (elements) => {
-    return probablySupportsClipboardBlob && elements.length > 0;
+    return (
+      (probablySupportsClipboardBlob || supportsClipboardBlob()) &&
+      elements.length > 0
+    );
   },
   keyTest: (event) => event.code === CODES.C && event.altKey && event.shiftKey,
   keywords: ["png", "clipboard", "copy"],
@@ -272,16 +311,23 @@ export const copyText = register({
   label: "labels.copyText",
   icon: copyIcon,
   trackEvent: { category: "element" },
-  perform: (elements, appState, _, app) => {
+  perform: async (elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements({
       selectedElementIds: appState.selectedElementIds,
       includeBoundTextElement: true,
     });
 
     try {
-      copyTextToSystemClipboard(getTextFromElements(selectedElements));
-    } catch (e) {
-      throw new Error(t("errors.copyToSystemClipboardFailed"));
+      await copyTextToSystemClipboard(getTextFromElements(selectedElements));
+    } catch (error: any) {
+      console.error(error);
+      return {
+        appState: {
+          ...(app.state ?? appState),
+          errorMessage: t("errors.copyToSystemClipboardFailed"),
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      };
     }
     return {
       captureUpdate: CaptureUpdateAction.EVENTUALLY,
@@ -289,7 +335,7 @@ export const copyText = register({
   },
   predicate: (elements, appState, _, app) => {
     return (
-      probablySupportsClipboardWriteText &&
+      (probablySupportsClipboardWriteText || supportsClipboardWriteText()) &&
       app.scene
         .getSelectedElements({
           selectedElementIds: appState.selectedElementIds,

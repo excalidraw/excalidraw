@@ -57,6 +57,13 @@ export const actionCopyElementLink = register({
       }
     } catch (error: any) {
       console.error(error);
+      return {
+        appState: {
+          ...(app.state ?? appState),
+          errorMessage: t("errors.copyToSystemClipboardFailed"),
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      };
     }
 
     return {
