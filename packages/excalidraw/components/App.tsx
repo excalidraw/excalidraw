@@ -2739,8 +2739,9 @@ class App extends React.Component<AppProps, AppState> {
     type: keyof typeof EXPORT_IMAGE_TYPES,
     elements: ExportedElements,
     opts: { exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null },
-  ) => {
+  ): Promise<boolean> => {
     trackEvent("export", type, "ui");
+    let exported = true;
     const fileHandle = await exportCanvas(
       type,
       elements,
@@ -2753,7 +2754,10 @@ class App extends React.Component<AppProps, AppState> {
         renderEnvironment: this.renderEnvironment,
       },
     )
-      .catch(muteFSAbortError)
+      .catch((error) => {
+        exported = false;
+        return muteFSAbortError(error);
+      })
       .catch((error) => {
         console.error(error);
         this.setState({ errorMessage: error.message });
@@ -2766,6 +2770,8 @@ class App extends React.Component<AppProps, AppState> {
     ) {
       this.setState({ fileHandle });
     }
+
+    return exported;
   };
 
   private magicGenerations = new Map<

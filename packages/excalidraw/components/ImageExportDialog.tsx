@@ -462,14 +462,16 @@ const ImageExportModal = ({
               label={t("imageExportDialog.title.copyPngToClipboard")}
               status={copyStatus}
               onClick={async () => {
-                await onExportImage(
+                const copied = await onExportImage(
                   EXPORT_IMAGE_TYPES.clipboard,
                   exportedElements,
                   {
                     exportingFrame,
                   },
                 );
-                onCopy();
+                if (copied) {
+                  onCopy();
+                }
               }}
               icon={copyIcon}
             >
