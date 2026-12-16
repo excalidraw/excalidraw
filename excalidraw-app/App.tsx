@@ -101,10 +101,6 @@ import Collab, {
 } from "./collab/Collab";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
-import {
-  isStrokeEndPanelEnabled,
-  StrokeEndPanel,
-} from "./components/StrokeEndPanel";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import {
   ExportToExcalidrawPlus,
@@ -1317,7 +1313,6 @@ const ExcalidrawWrapper = () => {
             },
           ]}
         />
-        {isStrokeEndPanelEnabled() && <StrokeEndPanel />}
         {isVisualDebuggerEnabled() && excalidrawAPI && (
           <DebugCanvas
             appState={excalidrawAPI.getAppState()}
