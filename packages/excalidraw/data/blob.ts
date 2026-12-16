@@ -4,7 +4,6 @@ import {
   IMAGE_MIME_TYPES,
   MIME_TYPES,
   bytesToHexString,
-  isPromiseLike,
 } from "@excalidraw/common";
 
 import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
@@ -241,11 +240,10 @@ export const loadLibraryFromBlob = async (
 };
 
 export const canvasToBlob = async (
-  source: HTMLCanvasElement | Promise<HTMLCanvasElement>,
+  canvas: HTMLCanvasElement,
   mimeType: typeof MIME_TYPES.png | typeof MIME_TYPES.jpg = MIME_TYPES.png,
   quality?: number,
 ): Promise<Blob> => {
-  const canvas = isPromiseLike(source) ? await source : source;
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {

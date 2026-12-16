@@ -235,7 +235,6 @@ export const actionCopyAsPng = register({
       });
       return {
         appState: {
-          ...appState,
           toast: {
             message: t("toast.copyToClipboardAsPng", {
               exportSelection: selectedElements.length
@@ -250,10 +249,20 @@ export const actionCopyAsPng = register({
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
       };
     } catch (error: any) {
+      if (
+        error.name === "CLIPBOARD_IMAGE_TOO_BIG" &&
+        app.props.UIOptions.canvasActions.saveAsImage
+      ) {
+        return {
+          appState: {
+            openDialog: { name: "imageExport", confirmClipboardSize: true },
+          },
+          captureUpdate: CaptureUpdateAction.NEVER,
+        };
+      }
       console.error(error);
       return {
         appState: {
-          ...appState,
           errorMessage: error.message,
         },
         captureUpdate: CaptureUpdateAction.EVENTUALLY,

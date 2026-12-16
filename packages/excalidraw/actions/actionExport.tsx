@@ -20,7 +20,7 @@ import {
   saveAs,
 } from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
-import { isImageFileHandle } from "../data/blob";
+import { getFileHandleType, isImageFileHandle } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 
 import { resaveAsImageWithScene } from "../data/resave";
@@ -281,7 +281,24 @@ export const actionSaveToActiveFile = register({
     const { abortController, data: exportedDataPromise } =
       prepareDataForJSONExport(elements, appState, app.files, app);
 
+    let savingTimer: number | undefined;
+    const savingToast = {
+      message: `${t("progressDialog.title")}…`,
+      duration: Infinity,
+    };
     try {
+      if (getFileHandleType(previousFileHandle) === "png") {
+        // Let the host finish reporting its own progress first. Avoid flashing
+        // the toast for small images that finish saving almost immediately.
+        await exportedDataPromise;
+        savingTimer = app.ownerWindow.setTimeout(() => {
+          app.setAppState((state) =>
+            state.fileHandle === previousFileHandle
+              ? { toast: savingToast }
+              : null,
+          );
+        }, 300);
+      }
       const { fileHandle } = isImageFileHandle(previousFileHandle)
         ? await resaveAsImageWithScene(
             exportedDataPromise,
@@ -295,6 +312,12 @@ export const actionSaveToActiveFile = register({
             fileHandle: previousFileHandle,
           });
 
+      if (app.state.fileHandle !== previousFileHandle) {
+        if (app.state.toast === savingToast) {
+          app.setAppState({ toast: null });
+        }
+        return false;
+      }
       return {
         captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
@@ -314,18 +337,25 @@ export const actionSaveToActiveFile = register({
     } catch (error: any) {
       abortController.abort();
 
-      if (error?.name !== "AbortError") {
-        console.error(error);
-      } else {
-        console.warn(error);
+      if (error?.name === "AbortError") {
+        return {
+          captureUpdate: CaptureUpdateAction.NEVER,
+          appState: { toast: null },
+        };
       }
+      console.error(error);
       return {
         captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
           toast: null,
+          errorMessage:
+            error?.name === "CANVAS_POSSIBLY_TOO_BIG"
+              ? t("canvasError.pngTooLarge")
+              : error?.message || t("errors.saveFileError"),
         },
       };
     } finally {
+      app.ownerWindow.clearTimeout(savingTimer);
       onExportInProgress = false;
     }
   },

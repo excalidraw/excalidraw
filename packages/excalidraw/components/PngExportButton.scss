@@ -1,0 +1,234 @@
+@use "../css/variables.module" as *;
+
+.excalidraw .ExcButton.PngExportButton {
+  overflow: hidden;
+  transition: background-color 180ms ease-out;
+
+  &:disabled {
+    background-color: var(--color-primary);
+    color: var(--color-surface-lowest);
+  }
+
+  &.PngExportButton--choosing {
+    cursor: default;
+  }
+
+  &.PngExportButton--compact {
+    // Match the surrounding toolbar instead of the dialog's minimum height.
+    min-height: 0;
+    height: var(--lg-button-size);
+    padding: 0 0.75rem;
+    border: 0;
+    isolation: isolate;
+    box-shadow: 0 0 0 1px var(--color-surface-lowest);
+
+    @include isMobile {
+      height: var(--mobile-action-button-size);
+    }
+
+    .ExcButton__contents {
+      // Let the fill span the whole button, including its padding.
+      position: static;
+    }
+
+    .ExcButton__icon {
+      display: grid;
+      width: 1.125rem;
+      height: 1.125rem;
+
+      & > * {
+        grid-area: 1 / 1;
+      }
+
+      & > svg {
+        opacity: var(--png-download-opacity, 1);
+        transition: opacity 120ms;
+      }
+
+      svg {
+        width: 100%;
+        height: 100%;
+      }
+    }
+  }
+
+  .PngExportButton__fill {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgba(0, 0, 0, 0.28);
+    transform-origin: left;
+    transition: transform 100ms linear;
+
+    :root[dir="rtl"] & {
+      transform-origin: right;
+    }
+  }
+
+  // Expand the green check's background once progress reaches 100%.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-success);
+    clip-path: circle(0 at center);
+    opacity: 0;
+    transition: opacity 180ms ease-out, clip-path 0s 180ms;
+  }
+
+  .PngExportButton__label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: opacity 150ms 60ms,
+      transform 240ms 60ms cubic-bezier(0.2, 1.5, 0.5, 1);
+  }
+
+  &.PngExportButton--encoding:not(.PngExportButton--compact),
+  &.PngExportButton--finishing:not(.PngExportButton--compact),
+  &.PngExportButton--quick-success,
+  &.PngExportButton--success {
+    .PngExportButton__label {
+      opacity: 0;
+      transform: translateY(4px) scale(0.85);
+      transition: opacity 100ms, transform 140ms;
+    }
+  }
+
+  .PngExportButton__indicator {
+    position: absolute;
+    width: 1.5rem;
+    height: 1.5rem;
+    pointer-events: none;
+  }
+
+  .PngExportButton__ring,
+  .PngExportButton__check {
+    opacity: 0;
+    transform: scale(0.65);
+    transform-origin: center;
+    transition: opacity 120ms, transform 160ms;
+  }
+
+  .PngExportButton__arc {
+    transition: stroke-dashoffset 100ms linear;
+  }
+
+  &.PngExportButton--idle .PngExportButton__arc {
+    transition: none;
+  }
+
+  .PngExportButton__check {
+    stroke: var(--color-success-text);
+    stroke-dashoffset: 1;
+    transition: opacity 120ms, transform 160ms, stroke-dashoffset 0s 160ms;
+  }
+
+  .PngExportButton__stop {
+    opacity: 0;
+    transform: scale(0.55);
+    transform-origin: center;
+    transition: opacity 140ms, transform 180ms ease-out;
+  }
+
+  &.PngExportButton--finishing {
+    cursor: progress;
+  }
+
+  &.PngExportButton--encoding {
+    cursor: pointer;
+
+    // Keep progress visible around the stop icon, also when the pointer
+    // stays over the button after starting the export.
+    &:hover,
+    &:focus-visible {
+      --png-download-opacity: 0;
+
+      .PngExportButton__stop {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @media (hover: none) {
+      --png-download-opacity: 0;
+
+      .PngExportButton__stop {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+  }
+
+  &.PngExportButton--encoding,
+  &.PngExportButton--finishing {
+    .PngExportButton__ring {
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 120ms 50ms,
+        transform 240ms 40ms cubic-bezier(0.2, 1.6, 0.5, 1);
+    }
+  }
+
+  &.PngExportButton--quick-success,
+  &.PngExportButton--success {
+    cursor: default;
+    background-color: var(--color-success);
+
+    .PngExportButton__check {
+      opacity: 1;
+      transform: scale(1);
+      stroke-dashoffset: 0;
+      transition: opacity 80ms, stroke-dashoffset 230ms ease-out,
+        transform 360ms cubic-bezier(0.2, 1.8, 0.4, 1);
+      transition-delay: 80ms;
+    }
+  }
+
+  &.PngExportButton--success {
+    transition: background-color 100ms 350ms;
+
+    &::before {
+      opacity: 1;
+      clip-path: circle(72% at center);
+      transition: clip-path 290ms 220ms cubic-bezier(0.25, 0.8, 0.3, 1);
+    }
+
+    .PngExportButton__arc {
+      transition: stroke-dashoffset 200ms ease-out;
+    }
+
+    .PngExportButton__fill {
+      transition: transform 200ms ease-out;
+    }
+
+    .PngExportButton__ring {
+      animation: png-export-finish 390ms ease-out forwards;
+    }
+
+    .PngExportButton__check {
+      transition-delay: 300ms;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::before,
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@keyframes png-export-finish {
+  0%,
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}

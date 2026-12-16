@@ -28,18 +28,30 @@ import { t } from "../i18n";
 import { isSomeElementSelected } from "../scene";
 import {
   exportScene,
+  fitsPngClipboard,
+  getReducedClipboardSize,
+  MAX_CLIPBOARD_PIXELS,
   getExportConfigFromAppState,
   getExportContentSize,
   getExportSize,
 } from "../scene/export";
+import { isPngSizeSupported, LARGE_PNG_PIXELS } from "../scene/tiledPng";
 
-import { useApp } from "./App.context";
-import { copyIcon, DeviceDesktopIcon, downloadIcon, helpIcon } from "./icons";
+import { useApp, useExcalidrawSetAppState } from "./App.context";
+import {
+  chevronDownIcon,
+  copyIcon,
+  DeviceDesktopIcon,
+  downloadIcon,
+  helpIcon,
+} from "./icons";
 import { Dialog } from "./Dialog";
 import { RadioGroup } from "./RadioGroup";
 import { Switch } from "./Switch";
 import { Tooltip } from "./Tooltip";
 import { FilledButton } from "./FilledButton";
+import { ExportPrompt } from "./ExportPrompt";
+import { PngExportButton, usePngExport } from "./PngExportButton";
 
 import "./ImageExportDialog.scss";
 
@@ -111,6 +123,7 @@ const ImageExportModal = ({
   );
 
   const app = useApp();
+  const setAppState = useExcalidrawSetAppState();
   const deviceExportScale = useDeviceExportScale(app?.ownerWindow);
 
   const [projectName, setProjectName] = useState(name);
@@ -177,6 +190,86 @@ const ImageExportModal = ({
   ]);
   const exportDimensions =
     exportContentSize && getExportSize(exportContentSize, exportScale);
+
+  const png = usePngExport();
+  const [confirmType, setConfirmType] = useState<
+    "png" | "clipboard" | "copying" | null
+  >(
+    appStateSnapshot.openDialog?.name === "imageExport" &&
+      appStateSnapshot.openDialog.confirmClipboardSize
+      ? "clipboard"
+      : null,
+  );
+  const large =
+    exportDimensions &&
+    exportDimensions.width * exportDimensions.height > LARGE_PNG_PIXELS;
+  const fullSizeFits =
+    !exportDimensions ||
+    isPngSizeSupported(
+      exportDimensions.width,
+      exportDimensions.height,
+      exportScale,
+      true,
+    );
+  const reducedSize =
+    exportContentSize && exportScale > 1
+      ? getExportSize(exportContentSize, 1)
+      : null;
+  const canReduce =
+    reducedSize &&
+    isPngSizeSupported(reducedSize.width, reducedSize.height, 1, true);
+
+  const copying = confirmType === "copying";
+  const showClipboardWarning = confirmType === "clipboard" || copying;
+  const canSavePng = fullSizeFits && png.phase === "idle";
+  const reducedCopy =
+    showClipboardWarning && exportContentSize
+      ? getReducedClipboardSize(exportContentSize, exportScale)
+      : null;
+
+  const exportPng = async (
+    type: "png" | "clipboard",
+    confirmedScale?: number,
+  ) => {
+    if (confirmedScale == null) {
+      if (type === "clipboard") {
+        if (exportDimensions && !fitsPngClipboard(exportDimensions)) {
+          setConfirmType(type);
+          return;
+        }
+      } else if (!fullSizeFits && !canReduce) {
+        setAppState({ errorMessage: t("canvasError.pngTooLarge") });
+        return;
+      } else if (large || !fullSizeFits) {
+        setConfirmType(type);
+        return;
+      }
+    }
+    const options = {
+      exportingFrame,
+      exportScale: confirmedScale ?? exportScale,
+      allowLargeScene: confirmedScale != null,
+    };
+    if (type === EXPORT_IMAGE_TYPES.png) {
+      setConfirmType(null);
+      png.start((pngExport) =>
+        onExportImage(type, exportedElements, { ...options, pngExport }),
+      );
+    } else {
+      if (confirmedScale != null) {
+        setConfirmType("copying");
+      }
+      try {
+        if (await onExportImage(type, exportedElements, options)) {
+          onCopy();
+        }
+      } finally {
+        if (confirmedScale != null) {
+          setConfirmType(null);
+        }
+      }
+    }
+  };
 
   const exportScaleChoices = useMemo(
     () => getExportScales(deviceExportScale, exportScale),
@@ -273,6 +366,102 @@ const ImageExportModal = ({
 
   return (
     <div className="ImageExportModal">
+      {showClipboardWarning && exportDimensions && (
+        <ExportPrompt
+          title={t("imageExportDialog.largeClipboard.title")}
+          onClose={() => !copying && setConfirmType(null)}
+          actions={
+            <>
+              <FilledButton
+                variant="outlined"
+                color="muted"
+                disabled={copying}
+                onClick={() => setConfirmType(null)}
+              >
+                {t("buttons.cancel")}
+              </FilledButton>
+              {canSavePng && (
+                <FilledButton
+                  variant="outlined"
+                  disabled={copying}
+                  onClick={() => void exportPng("png")}
+                >
+                  {t("imageExportDialog.savePng")}
+                </FilledButton>
+              )}
+              {reducedCopy && (
+                <FilledButton
+                  autoFocus
+                  status={copying ? "loading" : null}
+                  onClick={() => void exportPng("clipboard", reducedCopy.scale)}
+                  label={t("imageExportDialog.largeClipboard.copy", {
+                    width: reducedCopy.width,
+                    height: reducedCopy.height,
+                  })}
+                />
+              )}
+            </>
+          }
+        >
+          <strong className="ExportPrompt__size">
+            {exportDimensions.width} × {exportDimensions.height} px
+          </strong>{" "}
+          {t("imageExportDialog.largeClipboard.message", {
+            limit: MAX_CLIPBOARD_PIXELS / 1_000_000,
+          })}
+          {canSavePng && <> {t("imageExportDialog.largeClipboard.saveHint")}</>}
+        </ExportPrompt>
+      )}
+      {confirmType === "png" && exportDimensions && (
+        <ExportPrompt
+          title={t(
+            fullSizeFits
+              ? "imageExportDialog.largePng.title"
+              : "imageExportDialog.largePng.overLimit",
+          )}
+          onClose={() => setConfirmType(null)}
+          actions={
+            <>
+              <FilledButton
+                variant="outlined"
+                color="muted"
+                onClick={() => setConfirmType(null)}
+              >
+                {t("buttons.cancel")}
+              </FilledButton>
+              {canReduce && (
+                <FilledButton
+                  autoFocus
+                  onClick={() => void exportPng(confirmType, 1)}
+                >
+                  {t("imageExportDialog.largePng.atOne", {
+                    width: reducedSize.width,
+                    height: reducedSize.height,
+                  })}
+                </FilledButton>
+              )}
+              {fullSizeFits && (
+                <FilledButton
+                  autoFocus={!canReduce}
+                  variant={canReduce ? "outlined" : "filled"}
+                  onClick={() => void exportPng(confirmType, exportScale)}
+                >
+                  {t("imageExportDialog.largePng.proceed")}
+                </FilledButton>
+              )}
+            </>
+          }
+        >
+          <strong className="ExportPrompt__size">
+            {exportDimensions.width} × {exportDimensions.height} px
+          </strong>{" "}
+          {t(
+            fullSizeFits
+              ? "imageExportDialog.largePng.message"
+              : "imageExportDialog.largePng.reduce",
+          )}
+        </ExportPrompt>
+      )}
       <h3>{t("imageExportDialog.header")}</h3>
       <div className="ImageExportModal__preview">
         <div
@@ -285,6 +474,16 @@ const ImageExportModal = ({
             hidden={!!renderError}
           />
           {renderError && <ErrorCanvasPreview />}
+          {(png.phase === "encoding" || png.phase === "finishing") && (
+            <button
+              type="button"
+              className="ImageExportModal__backgroundExport"
+              onClick={() => setAppState({ openDialog: null })}
+            >
+              {chevronDownIcon}
+              {t("imageExportDialog.backgroundExport")}
+            </button>
+          )}
           {!renderError && exportDimensions && (
             <div
               className="ImageExportModal__preview__dimensions"
@@ -432,18 +631,9 @@ const ImageExportModal = ({
         </ExportSetting>
 
         <div className="ImageExportModal__settings__buttons">
-          <FilledButton
-            className="ImageExportModal__settings__buttons__button"
-            label={t("imageExportDialog.title.exportToPng")}
-            onClick={() =>
-              onExportImage(EXPORT_IMAGE_TYPES.png, exportedElements, {
-                exportingFrame,
-              })
-            }
-            icon={downloadIcon}
-          >
-            {t("imageExportDialog.button.exportToPng")}
-          </FilledButton>
+          <PngExportButton
+            onExport={() => void exportPng(EXPORT_IMAGE_TYPES.png)}
+          />
           <FilledButton
             className="ImageExportModal__settings__buttons__button"
             label={t("imageExportDialog.title.exportToSvg")}
@@ -461,16 +651,7 @@ const ImageExportModal = ({
               className="ImageExportModal__settings__buttons__button"
               label={t("imageExportDialog.title.copyPngToClipboard")}
               status={copyStatus}
-              onClick={async () => {
-                await onExportImage(
-                  EXPORT_IMAGE_TYPES.clipboard,
-                  exportedElements,
-                  {
-                    exportingFrame,
-                  },
-                );
-                onCopy();
-              }}
+              onClick={() => exportPng(EXPORT_IMAGE_TYPES.clipboard)}
               icon={copyIcon}
             >
               {t("imageExportDialog.button.copyPngToClipboard")}
@@ -544,7 +725,15 @@ export const ImageExportDialog = ({
   });
 
   return (
-    <Dialog onCloseRequest={onCloseRequest} size="wide" title={false}>
+    <Dialog
+      onCloseRequest={onCloseRequest}
+      size="wide"
+      title={false}
+      autofocus={
+        appStateSnapshot.openDialog?.name !== "imageExport" ||
+        !appStateSnapshot.openDialog.confirmClipboardSize
+      }
+    >
       <ImageExportModal
         elementsSnapshot={elementsSnapshot}
         appStateSnapshot={appStateSnapshot}

@@ -1,6 +1,7 @@
 import React from "react";
+import { onTestFinished } from "vitest";
 
-import { MIME_TYPES, SVG_NS } from "@excalidraw/common";
+import { MIME_TYPES, resolvablePromise, SVG_NS } from "@excalidraw/common";
 
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
 
@@ -10,8 +11,12 @@ import {
   getExportScales,
 } from "../appState";
 import * as clipboardModule from "../clipboard";
+import { actionCopyAsPng } from "../actions/actionClipboard";
+import { actionSaveToActiveFile } from "../actions/actionExport";
+import * as data from "../data";
 import { exportCanvas, prepareElementsForExport } from "../data";
 import { getDataURL } from "../data/blob";
+import * as filesystem from "../data/filesystem";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
 import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
@@ -23,9 +28,10 @@ import {
   getExportSize,
 } from "../scene/export";
 import { decodeSvgBase64Payload } from "../data/encode";
+import * as tiledPng from "../scene/tiledPng";
 
 import { API } from "./helpers/api";
-import { fireEvent, render, screen, waitFor } from "./test-utils";
+import { act, fireEvent, render, screen, waitFor } from "./test-utils";
 
 const { h } = window;
 
@@ -470,4 +476,714 @@ describe("export scale & image export dialog", () => {
     fireEvent.click(onlySelectedSwitch);
     expect(dimensions.textContent).toBe("520 × 440 px");
   });
+});
+
+describe("PNG export button", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const openDialog = async (width: number, height = 75) => {
+    await render(<Excalidraw />);
+    API.setElements([API.createElement({ type: "rectangle", width, height })]);
+    API.setAppState({ openDialog: { name: "imageExport" }, exportScale: 1 });
+    return screen.findByRole("button", { name: "Export to PNG" });
+  };
+
+  // Exercise the real export layout and metadata path without encoding a
+  // multi-gigapixel image or writing to disk.
+  const mockPngSave = async (handle: FileSystemFileHandle) => {
+    const png = await API.loadFile("./fixtures/smiley.png");
+    const renderPng = vi
+      .spyOn(tiledPng, "renderTiledPng")
+      .mockResolvedValue(png);
+    const save = vi
+      .spyOn(filesystem, "stoppableFileSave")
+      .mockImplementation(async (encode) => {
+        await encode();
+        return handle;
+      });
+    const resave = vi.spyOn(filesystem, "fileSave").mockResolvedValue(handle);
+    onTestFinished(() => {
+      renderPng.mockRestore();
+      save.mockRestore();
+      resave.mockRestore();
+    });
+    return { renderPng, resave };
+  };
+
+  it("rejects oversized drawings before opening a file picker", async () => {
+    const button = await openDialog(50980, 50980);
+    const save = vi
+      .spyOn(filesystem, "stoppableFileSave")
+      .mockResolvedValue(null);
+    onTestFinished(() => save.mockRestore());
+    fireEvent.click(button);
+    expect(await screen.findByText(/This PNG is too large/)).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("asks first and offers a one-time 1× export without changing the saved scale", async () => {
+    await render(<Excalidraw />);
+    const run = vi.spyOn(h.app, "onExportImage").mockResolvedValue(false);
+    onTestFinished(() => run.mockRestore());
+    API.setElements([
+      API.createElement({ type: "rectangle", width: 21480, height: 18480 }),
+    ]);
+    API.setAppState({ openDialog: { name: "imageExport" }, exportScale: 2 });
+    const button = await screen.findByRole("button", { name: "Export to PNG" });
+    fireEvent.click(button);
+    expect(await screen.findByText("Export a very large PNG?")).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Export at 1×/ }),
+    );
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(run.mock.calls[0][2]).toMatchObject({ exportScale: 1 });
+    expect(h.state.exportScale).toBe(2);
+    fireEvent.click(button);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Export anyway" }),
+    );
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    expect(run.mock.calls[1][2]).toMatchObject({
+      exportScale: 2,
+      allowLargeScene: true,
+    });
+  });
+
+  it("moves progress into the toolbar and cancels the same export there", async () => {
+    const button = await openDialog(17000);
+    const write = resolvablePromise<null>();
+    const save = vi
+      .spyOn(filesystem, "stoppableFileSave")
+      .mockImplementation(async (encode) => {
+        await encode();
+        return write;
+      });
+    onTestFinished(() => save.mockRestore());
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(screen.getByRole("progressbar")).toHaveAttribute(
+        "aria-valuenow",
+        "90",
+      ),
+    );
+    expect(button.querySelector(".PngExportButton__ring")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Run in background" }));
+    const stop = await screen.findByRole("button", {
+      name: "Cancel PNG export",
+    });
+    expect(stop.closest(".exc-region-top-right-content")).toBeTruthy();
+    expect(stop).toHaveAttribute("title", "Cancel PNG export");
+    expect(stop).toHaveTextContent("PNG");
+    expect(stop.querySelector(".PngExportButton__ring")).toBeNull();
+    expect(stop.querySelector(".PngExportButton__fill")).toHaveStyle({
+      transform: "scaleX(0.9)",
+    });
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "90",
+    );
+    const signal = save.mock.calls[0][2].signal;
+    expect(signal.aborted).toBe(false);
+    fireEvent.click(stop);
+    expect(signal.aborted).toBe(true);
+    await act(async () => {
+      write.resolve(null);
+    });
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText("PNG exported")).toBeNull();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores an encoder failure that arrives after the user stopped the PNG", async () => {
+    const button = await openDialog(100);
+    const write = resolvablePromise<null>();
+    const save = vi
+      .spyOn(data, "exportCanvas")
+      .mockImplementation((_type, _elements, _appState, _files, options) => {
+        options.pngExport!.onProgress(null);
+        return write;
+      });
+    onTestFinished(() => save.mockRestore());
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel PNG export" }));
+    expect(save.mock.calls[0][4].pngExport!.signal.aborted).toBe(true);
+    await act(async () => {
+      write.reject(new Error("Late encoding failure"));
+    });
+    expect(h.state.errorMessage).toBeNull();
+    expect(button).toBeEnabled();
+  });
+
+  it.each(["quick", "slow"])(
+    "times progress from file selection for a %s native PNG save",
+    async (speed) => {
+      const button = await openDialog(100);
+      const picked = resolvablePromise<undefined>();
+      const write = resolvablePromise<null>();
+      const save = vi
+        .spyOn(data, "exportCanvas")
+        .mockImplementation(
+          async (_type, _elements, _appState, _files, options) => {
+            const controls = options.pngExport!;
+            await picked;
+            controls.onFileSelected("drawing.png");
+            controls.onProgress(null);
+            controls.onProgress(1);
+            await controls.onCommit();
+            return write;
+          },
+        );
+      onTestFinished(() => save.mockRestore());
+      vi.useFakeTimers();
+      fireEvent.click(button);
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(button).toHaveClass("PngExportButton--choosing");
+      await act(async () => {
+        picked.resolve();
+      });
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      expect(button).toHaveClass("PngExportButton--choosing");
+      expect(screen.queryByText("Run in background")).toBeNull();
+      expect(screen.queryByText("PNG exported")).toBeNull();
+      if (speed === "slow") {
+        act(() => {
+          vi.advanceTimersByTime(100);
+        });
+        expect(button).toHaveClass("PngExportButton--finishing");
+        expect(button).toBeDisabled();
+      }
+      await act(async () => {
+        write.resolve(null);
+      });
+      expect(screen.getByText("PNG exported")).toBeTruthy();
+      expect(button.querySelector(".PngExportButton__check")).toBeTruthy();
+      const ring = button.querySelector(".PngExportButton__ring");
+      if (speed === "quick") {
+        expect(ring).toBeNull();
+      } else {
+        expect(ring).toBeTruthy();
+      }
+      act(() => {
+        vi.advanceTimersByTime(1200);
+      });
+      expect(button).toHaveClass("PngExportButton--idle");
+      expect(button).toBeEnabled();
+    },
+  );
+
+  it.each(["Keep exporting", "Stop export"])(
+    "waits for the native stop decision even when encoding finishes first (%s)",
+    async (choice) => {
+      const button = await openDialog(17000);
+      const picker = resolvablePromise<undefined>();
+      const encoded = resolvablePromise<undefined>();
+      const release = resolvablePromise<undefined>();
+      const commit = vi.fn();
+      const save = vi
+        .spyOn(filesystem, "stoppableFileSave")
+        .mockImplementation(async (encode, _opts, controls) => {
+          await picker;
+          controls.onFileSelected("drawing.png");
+          await encode();
+          await release;
+          encoded.resolve();
+          await controls.onCommit();
+          if (controls.signal.aborted) {
+            throw new DOMException("Cancelled", "AbortError");
+          }
+          commit();
+          return null;
+        });
+      onTestFinished(() => save.mockRestore());
+      fireEvent.click(button);
+      expect(button).toHaveClass("PngExportButton--choosing");
+      expect(button).toBeDisabled();
+      expect(screen.queryByRole("progressbar")).toBeNull();
+      await act(async () => {
+        picker.resolve();
+      });
+      await screen.findByRole("progressbar");
+      const background = choice === "Stop export";
+      if (background) {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Run in background" }),
+        );
+      }
+      const stop = await screen.findByRole("button", {
+        name: "Cancel PNG export",
+      });
+      fireEvent.click(stop);
+      expect(await screen.findByText("Stop PNG export?")).toBeTruthy();
+      expect(screen.getByText("drawing.png").closest("p")).toHaveTextContent(
+        "The new PNG isn't finished. If you're replacing drawing.png, its old contents are already gone.",
+      );
+      const keep = screen.getByRole("button", { name: "Keep exporting" });
+      expect(keep).toHaveFocus();
+      fireEvent.keyDown(keep, { key: "Escape" });
+      expect(screen.queryByText("Stop PNG export?")).toBeNull();
+      expect(stop).toHaveFocus();
+      fireEvent.click(stop);
+      await act(async () => {
+        release.resolve();
+        await encoded;
+      });
+      expect(commit).not.toHaveBeenCalled();
+      expect(save.mock.calls[0][2].signal.aborted).toBe(false);
+      fireEvent.click(screen.getByRole("button", { name: choice }));
+      await waitFor(() =>
+        expect(screen.queryByText("Stop PNG export?")).toBeNull(),
+      );
+      if (background) {
+        await waitFor(() => expect(stop).not.toBeInTheDocument());
+        expect(save.mock.calls[0][2].signal.aborted).toBe(true);
+        expect(commit).not.toHaveBeenCalled();
+        expect(screen.queryByText("PNG exported")).toBeNull();
+      } else {
+        expect(await screen.findByText("PNG exported")).toBeTruthy();
+        expect(commit).toHaveBeenCalledTimes(1);
+      }
+      expect(save).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    { gone: true, switchFiles: false },
+    { gone: true, switchFiles: true },
+    { gone: false, switchFiles: false },
+  ])(
+    "unlinks the open file only once it is deleted (%o)",
+    async ({ gone, switchFiles }) => {
+      const button = await openDialog(100);
+      const lookup = resolvablePromise<File>();
+      const active = {
+        name: "drawing.png",
+        getFile: () => lookup,
+      } as unknown as FileSystemFileHandle;
+      const other = { name: "drawing.png" } as FileSystemFileHandle;
+      API.setAppState({ fileHandle: active });
+      const save = vi
+        .spyOn(filesystem, "stoppableFileSave")
+        .mockRejectedValue(new DOMException("Cancelled", "AbortError"));
+      onTestFinished(() => save.mockRestore());
+      fireEvent.click(button);
+      await act(async () => {});
+      // not ready for another export until the link is settled
+      expect(button).toBeDisabled();
+      if (switchFiles) {
+        API.setAppState({ fileHandle: other });
+      }
+      await act(async () => {
+        gone
+          ? lookup.reject(new DOMException("Gone", "NotFoundError"))
+          : lookup.resolve(new File([], "drawing.png"));
+      });
+      expect(h.state.fileHandle).toBe(
+        switchFiles ? other : gone ? null : active,
+      );
+      expect(h.elements).toHaveLength(1);
+      expect(h.state.errorMessage).toBeNull();
+    },
+  );
+
+  it("starts indeterminate progress immediately and caps it at 90%", async () => {
+    const button = await openDialog(100);
+    const write = resolvablePromise<null>();
+    const save = vi
+      .spyOn(data, "exportCanvas")
+      .mockImplementation((_type, _elements, _appState, _files, options) => {
+        options.pngExport?.onProgress(null);
+        return write;
+      });
+    onTestFinished(() => save.mockRestore());
+    vi.useFakeTimers();
+    fireEvent.click(button);
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(screen.getByRole("progressbar").hasAttribute("aria-valuenow")).toBe(
+      false,
+    );
+    expect(
+      button
+        .querySelector(".PngExportButton__arc")
+        ?.getAttribute("stroke-dashoffset"),
+    ).toBe("10");
+    await act(async () => {
+      write.resolve(null);
+    });
+    expect(screen.getByText("PNG exported")).toBeTruthy();
+  });
+
+  it("never moves progress backwards or starts from the previous export", async () => {
+    const button = await openDialog(100);
+    let controls!: data.PngExportControls;
+    let write = resolvablePromise<null>();
+    const save = vi
+      .spyOn(data, "exportCanvas")
+      .mockImplementation((_type, _elements, _appState, _files, options) => {
+        controls = options.pngExport!;
+        return write;
+      });
+    onTestFinished(() => save.mockRestore());
+    const arc = button.querySelector(".PngExportButton__arc")!;
+    const offset = () => Number(arc.getAttribute("stroke-dashoffset"));
+    vi.useFakeTimers();
+    const exportOnce = async () => {
+      write = resolvablePromise<null>();
+      const observer = new MutationObserver(() => {});
+      observer.observe(arc, { attributes: true, attributeOldValue: true });
+      fireEvent.click(button);
+      act(() => controls.onProgress(null));
+      // includes the values replaced before they could be read
+      const seen = observer.takeRecords().map(({ oldValue }) => oldValue);
+      observer.disconnect();
+      expect([...seen, String(offset())]).not.toContain("10");
+      expect(offset()).toBeGreaterThan(90);
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      const simulated = offset();
+      expect(simulated).toBeLessThan(60);
+      act(() => {
+        controls.onProgress(0);
+        vi.advanceTimersByTime(200);
+      });
+      expect(offset()).toBe(simulated);
+      act(() => {
+        controls.onProgress(1);
+        vi.advanceTimersByTime(200);
+      });
+      expect(offset()).toBe(10);
+      await act(async () => {
+        write.resolve(null);
+      });
+      act(() => {
+        vi.advanceTimersByTime(1200);
+      });
+    };
+    await exportOnce();
+    await exportOnce();
+  });
+
+  const enablePngClipboard = () => {
+    const supported = vi
+      .spyOn(clipboardModule, "probablySupportsClipboardBlob", "get")
+      .mockReturnValue(true);
+    onTestFinished(() => supported.mockRestore());
+  };
+
+  it("copies a 1920 × 1080 drawing at 3× with padding without prompting", async () => {
+    enablePngClipboard();
+    await render(<Excalidraw />);
+    const run = vi.spyOn(h.app, "onExportImage").mockResolvedValue(true);
+    onTestFinished(() => run.mockRestore());
+    API.setElements([
+      API.createElement({ type: "rectangle", width: 1920, height: 1080 }),
+    ]);
+    API.setAppState({ openDialog: { name: "imageExport" }, exportScale: 3 });
+    expect(
+      await screen.findByTestId("image-export-dimensions"),
+    ).toHaveTextContent("5820 × 3300 px");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy PNG to clipboard" }),
+    );
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(run.mock.calls[0][0]).toBe("clipboard");
+    expect(run.mock.calls[0][2].exportScale).toBe(3);
+  });
+
+  it("offers a smaller copy from the copy-as-PNG shortcut", async () => {
+    await render(<Excalidraw />);
+    const copy = vi
+      .spyOn(clipboardModule, "copyBlobToClipboardAsPng")
+      .mockImplementation(async (blob) => {
+        await blob;
+      });
+    onTestFinished(() => copy.mockRestore());
+    API.setElements([
+      API.createElement({ type: "rectangle", width: 3980, height: 3980 }),
+    ]);
+    API.setAppState({ exportScale: 2 });
+    API.executeAction(actionCopyAsPng);
+    const reduced = await screen.findByRole("button", {
+      name: "Copy at 4000 × 4000",
+    });
+    expect(screen.getByRole("button", { name: "Save PNG" })).not.toHaveFocus();
+    expect(reduced).toHaveFocus();
+    expect(h.state.errorMessage).toBeNull();
+  });
+
+  it("shows a spinner and prevents duplicate actions until the smaller copy finishes", async () => {
+    enablePngClipboard();
+    await openDialog(9980, 9980);
+    const write = resolvablePromise<null>();
+    const run = vi.spyOn(data, "exportCanvas").mockReturnValue(write);
+    onTestFinished(() => run.mockRestore());
+    const copy = screen.getByRole("button", { name: "Copy PNG to clipboard" });
+    fireEvent.click(copy);
+    const reduced = await screen.findByRole("button", {
+      name: "Copy at 6324 × 6324",
+    });
+    expect(reduced).toHaveFocus();
+    expect(screen.getByText(/40 megapixels/)).toHaveTextContent(
+      "10000 × 10000 px Large images",
+    );
+    expect(screen.getByText(/save a PNG for full resolution/)).toBeTruthy();
+    fireEvent.click(reduced);
+    expect(reduced).toBeDisabled();
+    expect(reduced.querySelector(".Spinner")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save PNG" })).toBeDisabled();
+    fireEvent.click(reduced);
+    expect(run).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      write.resolve(null);
+    });
+    expect(reduced).not.toBeInTheDocument();
+    expect(copy).toHaveClass("ExcButton--status-success");
+  });
+
+  it("only suggests actions available for an oversized clipboard image", async () => {
+    enablePngClipboard();
+    await openDialog(49980, 49980);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy PNG to clipboard" }),
+    );
+    expect(await screen.findByText(/40 megapixels/)).toBeTruthy();
+    expect(screen.queryByText(/save a PNG for full resolution/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save PNG" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Copy at/ })).toHaveFocus();
+  });
+
+  it("offers a smaller clipboard copy even at 1× and keeps the configured scale", async () => {
+    enablePngClipboard();
+    await render(<Excalidraw />);
+    const run = vi.spyOn(h.app, "onExportImage").mockResolvedValue(false);
+    onTestFinished(() => run.mockRestore());
+    API.setElements([
+      API.createElement({ type: "rectangle", width: 7229, height: 9596 }),
+    ]);
+    API.setAppState({ openDialog: { name: "imageExport" }, exportScale: 1 });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Copy PNG to clipboard" }),
+    );
+    expect(await screen.findByText(/40 megapixels/)).toBeTruthy();
+    expect(screen.queryByText("Export anyway")).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    const copy = screen.getByRole("button", { name: /Copy at/ });
+    fireEvent.click(copy);
+    await waitFor(() => expect(copy).not.toBeInTheDocument());
+    const scale = run.mock.calls[0][2].exportScale!;
+    const size = getExportSize(
+      { width: 7229, height: 9596, padding: 10 },
+      scale,
+    );
+    expect(copy).toHaveTextContent(`Copy at ${size.width} × ${size.height}`);
+    expect(size.width * size.height).toBeGreaterThan(39_980_000);
+    expect(size.width * size.height).toBeLessThanOrEqual(40_000_000);
+    expect(run.mock.calls[0][0]).toBe("clipboard");
+    expect(h.state.exportScale).toBe(1);
+  });
+
+  it.each([
+    { size: 16000, scale: 3, choice: /Export at 1×/ },
+    { size: 20000, scale: 2, choice: /Export at 1×/ },
+    { size: 32000, scale: 1, choice: /Export anyway/ },
+  ])(
+    "reuses the approved PNG settings on Ctrl+S for a $size px scene",
+    async ({ size, scale, choice }) => {
+      await render(<Excalidraw />);
+      const handle = { name: "drawing.excalidraw.png" } as FileSystemFileHandle;
+      const { renderPng, resave } = await mockPngSave(handle);
+      API.setElements([
+        API.createElement({
+          type: "rectangle",
+          width: size - 20,
+          height: size - 20,
+        }),
+      ]);
+      API.setAppState({
+        openDialog: { name: "imageExport" },
+        exportScale: scale,
+        exportEmbedScene: true,
+      });
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Export to PNG" }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: choice }));
+      await waitFor(() => expect(h.state.fileHandle).toBe(handle));
+      API.setAppState({ openDialog: null });
+      API.executeAction(actionSaveToActiveFile);
+      await waitFor(() => expect(h.state.toast?.message).toMatch(/Saved to/));
+      expect(renderPng).toHaveBeenCalledTimes(2);
+      expect(renderPng.mock.calls[1][0]).toMatchObject({
+        width: size,
+        height: size,
+      });
+      expect(resave.mock.calls[0][1]).toMatchObject({
+        fileHandle: handle,
+        extension: "excalidraw.png",
+      });
+      expect(h.state.exportScale).toBe(scale);
+    },
+  );
+
+  it.each([
+    { size: 32000, scale: 1, output: 32000 },
+    { size: 16000, scale: 3, output: 16000 },
+    { size: 20000, scale: 2, output: 40000 },
+  ])(
+    "re-saves a reopened $size px PNG at $scale× or falls back to 1×",
+    async ({ size, scale, output }) => {
+      await render(<Excalidraw />);
+      const handle = {
+        name: "reopened.excalidraw.png",
+      } as FileSystemFileHandle;
+      const { renderPng } = await mockPngSave(handle);
+      API.setElements([
+        API.createElement({
+          type: "rectangle",
+          width: size - 20,
+          height: size - 20,
+        }),
+      ]);
+      API.setAppState({ fileHandle: handle, exportScale: scale });
+      API.executeAction(actionSaveToActiveFile);
+      await waitFor(() => expect(h.state.toast?.message).toMatch(/Saved to/));
+      expect(renderPng.mock.calls[0][0]).toMatchObject({
+        width: output,
+        height: output,
+        allowLargeScene: true,
+      });
+      expect(h.state.exportScale).toBe(scale);
+      expect(h.state.errorMessage).toBeNull();
+    },
+  );
+
+  it.each(["saved", "switched"])(
+    "shows feedback only while a slow PNG save is pending (%s)",
+    async (outcome) => {
+      await render(<Excalidraw />);
+      const handle = { name: "drawing.png" } as FileSystemFileHandle;
+      API.setElements([API.createElement({ type: "rectangle" })]);
+      API.setAppState({ fileHandle: handle });
+      const write = resolvablePromise<FileSystemFileHandle>();
+      const save = vi.spyOn(data, "exportCanvas").mockReturnValue(write);
+      onTestFinished(() => save.mockRestore());
+      vi.useFakeTimers();
+      await act(async () => {
+        API.executeAction(actionSaveToActiveFile);
+      });
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(h.state.toast).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(h.state.toast?.message).toBe("Saving…");
+      if (outcome === "switched") {
+        API.setAppState({ fileHandle: null });
+      }
+      await act(async () => {
+        write.resolve(handle);
+      });
+      if (outcome === "switched") {
+        expect(h.state.toast).toBeNull();
+      } else {
+        expect(h.state.toast?.message).toMatch(/Saved to/);
+      }
+    },
+  );
+
+  it("keeps the absolute size limit when even a 1× re-save would be too large", async () => {
+    await render(<Excalidraw />);
+    const handle = {
+      name: "drawing.excalidraw.png",
+      createWritable: vi.fn(),
+    } as unknown as FileSystemFileHandle;
+    API.setElements([
+      API.createElement({ type: "rectangle", width: 50000, height: 50000 }),
+    ]);
+    API.setAppState({ fileHandle: handle, exportScale: 2 });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    API.executeAction(actionSaveToActiveFile);
+    await waitFor(() =>
+      expect(h.state.errorMessage).toMatch(/This PNG is too large/),
+    );
+    expect(handle.createWritable).not.toHaveBeenCalled();
+    expect(h.state.toast).toBeNull();
+  });
+
+  it("surfaces Ctrl+S write failures", async () => {
+    await render(<Excalidraw />);
+    API.setElements([API.createElement({ type: "rectangle" })]);
+    API.setAppState({
+      fileHandle: { name: "drawing.png" } as FileSystemFileHandle,
+    });
+    const save = vi
+      .spyOn(data, "exportCanvas")
+      .mockRejectedValue(new Error("Disk full"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => {
+      save.mockRestore();
+      log.mockRestore();
+    });
+    API.executeAction(actionSaveToActiveFile);
+    await waitFor(() => expect(h.state.errorMessage).toBe("Disk full"));
+  });
+
+  it.each(["reset", "reset and reuse", "replace", "edit"])(
+    "only links a completed background export to the original drawing (%s)",
+    async (operation) => {
+      const button = await openDialog(100);
+      API.setAppState({ exportEmbedScene: true });
+      const write = resolvablePromise<FileSystemFileHandle>();
+      const save = vi
+        .spyOn(data, "exportCanvas")
+        .mockImplementation((_type, _elements, _appState, _files, options) => {
+          options.pngExport?.onProgress(null);
+          return write;
+        });
+      onTestFinished(() => save.mockRestore());
+      fireEvent.click(button);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Run in background" }),
+      );
+      await waitFor(() => expect(save).toHaveBeenCalled());
+      const original = h.elements;
+      if (operation === "edit") {
+        API.setElements([...original, API.createElement({ type: "ellipse" })]);
+      } else if (operation === "replace") {
+        API.setElements([
+          API.createElement({ type: "rectangle", id: original[0].id }),
+        ]);
+      } else {
+        act(() => h.app.api.resetScene());
+        if (operation === "reset and reuse") {
+          // a different drawing that shares an element with the original
+          API.setElements([
+            ...original,
+            API.createElement({ type: "ellipse" }),
+          ]);
+        }
+      }
+      const handle = { name: "old.png" } as FileSystemFileHandle;
+      await act(async () => {
+        write.resolve(handle);
+      });
+      expect(h.state.fileHandle).toBe(operation === "edit" ? handle : null);
+    },
+  );
 });

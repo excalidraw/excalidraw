@@ -4,12 +4,19 @@ import extractChunks from "png-chunks-extract";
 
 import { MIME_TYPES } from "@excalidraw/common";
 import { getRenderEnvironment, ShapeCache } from "@excalidraw/element";
+import { pointFrom } from "@excalidraw/math";
 
+import { getDefaultAppState } from "../../appState";
+import * as clipboard from "../../clipboard";
+import { exportCanvas, prepareElementsForExport } from "../../data";
 import { blobToArrayBuffer } from "../../data/arrayBuffer";
+import * as filesystem from "../../data/filesystem";
+import * as image from "../../data/image";
 import { decodePngMetadata, encodePngMetadata } from "../../data/image";
 import * as renderer from "../../renderer/staticScene";
 import {
   exportScene,
+  exportToClipboard,
   fitsPngClipboard,
   getReducedClipboardSize,
 } from "../../scene/export";
@@ -87,7 +94,7 @@ describe("large PNG exports", () => {
       await expect(exportRectangle(width, height, scale)).rejects.toMatchObject(
         {
           name: "CANVAS_POSSIBLY_TOO_BIG",
-        }
+        },
       );
     }
     expect(render).not.toHaveBeenCalled();
@@ -111,10 +118,10 @@ describe("large PNG exports", () => {
       throw new Error("tainted canvas");
     });
     await expect(exportScene({ type: "png", data, config })).rejects.toThrow(
-      "tainted canvas"
+      "tainted canvas",
     );
     await expect(
-      encodePngMetadata({ blob: png.slice(0, -1), metadata: "{}" })
+      encodePngMetadata({ blob: png.slice(0, -1), metadata: "{}" }),
     ).rejects.toThrow("Missing PNG end chunk");
   });
 
@@ -163,8 +170,8 @@ describe("large PNG exports", () => {
     });
     expect(
       render.mock.calls.map(([scene]) =>
-        scene.visibleElements.map((element) => element.id)
-      )
+        scene.visibleElements.map((element) => element.id),
+      ),
     ).toEqual([["left", "wide-text"], ["wide-text"]]);
   });
 
@@ -188,7 +195,7 @@ describe("large PNG exports", () => {
         expect(scene.canvas.width).toBeLessThanOrEqual(4096);
         expect(scene.canvas.height).toBeLessThanOrEqual(4096);
         expect(scene.appState.viewBackgroundColor).toBe(
-          background || "transparent"
+          background || "transparent",
         );
         left = Math.round((-scene.appState.scrollX - origin.x) * scale);
         top = Math.round((-scene.appState.scrollY - origin.y) * scale);
@@ -200,7 +207,7 @@ describe("large PNG exports", () => {
         bytes: Uint8Array | Uint8ClampedArray,
         i: number,
         x: number,
-        y: number
+        y: number,
       ) => {
         bytes[i] = x & 255;
         bytes[i + 1] = x >> 8;
@@ -254,16 +261,16 @@ describe("large PNG exports", () => {
       }
       expect(rows.equals(expected)).toBe(true);
       expect(
-        chunks.filter(({ name }) => name === "IDAT").length
+        chunks.filter(({ name }) => name === "IDAT").length,
       ).toBeGreaterThan(1);
       expect(JSON.parse(await decodePngMetadata(png)).elements[0].id).toBe(
-        "original"
+        "original",
       );
       expect(toBlob).not.toHaveBeenCalled();
       expect(createCanvas).toHaveBeenCalledTimes(1);
       expect(loadFonts).toHaveBeenCalledTimes(1);
       expect(canvas.width).toBe(0);
-    }
+    },
   );
 
   it("discards a failed worker's partial output and re-encodes from row zero", async () => {
@@ -284,7 +291,7 @@ describe("large PNG exports", () => {
               : { buffer: rows.buffer, chunks: [new Uint8Array([0xff])] },
           });
         }
-      }
+      },
     );
     const blob = await exportScene({
       type: "png",
@@ -309,7 +316,7 @@ describe("large PNG exports", () => {
     expect(fitsPngClipboard({ width: 8000, height: 5000 })).toBe(true);
     expect(fitsPngClipboard({ width: 8000, height: 5001 })).toBe(false);
     expect(
-      getReducedClipboardSize({ width: 3980, height: 2980, padding: 10 }, 2)
+      getReducedClipboardSize({ width: 3980, height: 2980, padding: 10 }, 2),
     ).toEqual({ width: 4000, height: 3000, scale: 1 });
     for (const [width, height] of [
       [7229, 9596],
@@ -321,6 +328,181 @@ describe("large PNG exports", () => {
       expect(copy.scale).toBeLessThan(1);
       expect(fitsPngClipboard(copy)).toBe(true);
     }
+  });
+
+  it("rejects oversized clipboard PNGs in the public and editor APIs before rendering", async () => {
+    const render = vi.spyOn(renderer, "renderStaticScene");
+    vi.spyOn(clipboard, "copyBlobToClipboardAsPng").mockImplementation(
+      async (blob) => {
+        await blob;
+      },
+    );
+    const data = {
+      elements: [
+        API.createElement({ type: "rectangle", width: 8000, height: 5001 }),
+      ],
+    };
+    await expect(
+      exportToClipboard({
+        type: "png",
+        data,
+        config: { padding: 0, allowLargeScene: true },
+      }),
+    ).rejects.toMatchObject({ name: "CLIPBOARD_IMAGE_TOO_BIG" });
+    const appState = {
+      ...getDefaultAppState(),
+      width: 800,
+      height: 600,
+      offsetLeft: 0,
+      offsetTop: 0,
+      exportScale: 1,
+    };
+    const { exportedElements, exportingFrame } = prepareElementsForExport(
+      data.elements,
+      appState,
+      false,
+    );
+    await expect(
+      exportCanvas(
+        "clipboard",
+        exportedElements,
+        appState,
+        {},
+        { exportingFrame },
+      ),
+    ).rejects.toThrow("40 megapixels");
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("uses tiled PNGs for editor files and clipboard, embedding only in the file", async () => {
+    const appState = {
+      ...getDefaultAppState(),
+      width: 800,
+      height: 600,
+      offsetLeft: 0,
+      offsetTop: 0,
+      exportEmbedScene: true,
+      exportScale: 1,
+    };
+    const { exportedElements } = prepareElementsForExport(
+      [API.createElement({ type: "rectangle", width: 20000, height: 5 })],
+      appState,
+      false,
+    );
+    const copy = vi
+      .spyOn(clipboard, "copyBlobToClipboardAsPng")
+      .mockResolvedValue();
+    let saved!: Blob;
+    vi.spyOn(filesystem, "stoppableFileSave").mockImplementation(
+      async (encode) => {
+        saved = await encode();
+        return null;
+      },
+    );
+    const onPngProgress = vi.fn();
+    const options = { exportingFrame: null, exportPadding: 0 };
+    await exportCanvas(
+      "png",
+      exportedElements,
+      appState,
+      {},
+      {
+        ...options,
+        pngExport: {
+          onProgress: onPngProgress,
+          ownerWindow: window,
+          signal: new AbortController().signal,
+          onFileSelected: vi.fn(),
+          onCommit: vi.fn(),
+        },
+      },
+    );
+    await exportCanvas("clipboard", exportedElements, appState, {}, options);
+    const copied = await copy.mock.calls[0][0];
+    expect(onPngProgress.mock.calls).toEqual([[null], [0], [1]]);
+    expect((await readPng(saved)).width).toBe(20000);
+    expect(JSON.parse(await decodePngMetadata(saved)).elements).toEqual(
+      exportedElements,
+    );
+    expect((await readPng(copied)).width).toBe(20000);
+    await expect(decodePngMetadata(copied)).rejects.toThrow("INVALID");
+  });
+
+  const exportEmbeddedPng = async (
+    onEncoded?: (controller: AbortController) => void,
+  ) => {
+    const controller = new AbortController();
+    const canvas = getRenderEnvironment().createCanvas();
+    const png = await API.loadFile("./fixtures/smiley.png");
+    vi.spyOn(canvas, "toBlob").mockImplementation((callback) => {
+      onEncoded?.(controller);
+      callback(png);
+    });
+    const appState = {
+      ...getDefaultAppState(),
+      width: 800,
+      height: 600,
+      offsetLeft: 0,
+      offsetTop: 0,
+      exportEmbedScene: true,
+    };
+    const { exportedElements } = prepareElementsForExport(
+      [
+        API.createElement({ type: "rectangle", width: 10, height: 10 }),
+        // rendering drops lines this long, but the saved scene must keep them
+        API.createElement({
+          type: "line",
+          width: 80000,
+          height: 0,
+          points: [pointFrom(0, 0), pointFrom(80000, 0)],
+        }),
+      ],
+      appState,
+      false,
+    );
+    let saved!: Blob;
+    vi.spyOn(filesystem, "stoppableFileSave").mockImplementation(
+      async (encode) => {
+        saved = await encode();
+        return null;
+      },
+    );
+    await exportCanvas(
+      "png",
+      exportedElements,
+      appState,
+      {},
+      {
+        exportingFrame: null,
+        renderEnvironment: {
+          ...getRenderEnvironment(),
+          createCanvas: () => canvas,
+        },
+        pngExport: {
+          ownerWindow: window,
+          signal: controller.signal,
+          onProgress: () => {},
+          onFileSelected: () => {},
+          onCommit: async () => {},
+        },
+      },
+    );
+    return { saved, exportedElements };
+  };
+
+  it("embeds the scene as it is, not as restored for rendering", async () => {
+    const { saved, exportedElements } = await exportEmbeddedPng();
+    expect(JSON.parse(await decodePngMetadata(saved)).elements).toEqual(
+      exportedElements,
+    );
+  });
+
+  it("doesn't embed the scene when stopped during native encoding", async () => {
+    const embed = vi.spyOn(image, "encodePngMetadata");
+    await expect(
+      exportEmbeddedPng((controller) => controller.abort()),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(embed).not.toHaveBeenCalled();
   });
 
   it("keeps ordinary PNGs, JPEGs and direct canvas requests on the native path", async () => {

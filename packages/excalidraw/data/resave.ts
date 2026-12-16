@@ -41,12 +41,19 @@ export const resaveAsImageWithScene = async (
     false,
   );
 
-  await exportCanvas(fileHandleType, exportedElements, appState, files, {
-    name: filename,
-    fileHandle,
-    exportingFrame,
-    fontResolvers,
-  });
+  const savedHandle = await exportCanvas(
+    fileHandleType,
+    exportedElements,
+    appState,
+    files,
+    {
+      name: filename,
+      fileHandle,
+      exportingFrame,
+      fontResolvers,
+      allowLargeScene: fileHandleType === "png",
+    },
+  );
 
-  return { fileHandle };
+  return { fileHandle: savedHandle ?? fileHandle };
 };
