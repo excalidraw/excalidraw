@@ -1,4 +1,4 @@
-import { KEYS, matchKey } from "../src/keys";
+import { getLatinKeyFromCode, KEYS, matchKey } from "../src/keys";
 
 describe("key matcher", async () => {
   it("should not match unexpected key", async () => {
@@ -267,5 +267,28 @@ describe("key matcher", async () => {
         KEYS.Y,
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("getLatinKeyFromCode", () => {
+  const key = (key: string, code: string, shiftKey = false) =>
+    getLatinKeyFromCode({ key, code, shiftKey });
+
+  it("should map non-Latin letters to the Latin key at the same position", () => {
+    expect(key("к", "KeyR")).toBe("r"); // Russian
+    expect(key("К", "KeyR", true)).toBe("R");
+    expect(key("п", "KeyG")).toBe("g");
+    expect(key("ρ", "KeyR")).toBe("r"); // Greek
+    expect(key("ר", "KeyR")).toBe("r"); // Hebrew
+  });
+
+  it("should leave Latin letters and non-letter keys alone", () => {
+    expect(key("r", "KeyR")).toBe(null);
+    expect(key("a", "KeyQ")).toBe(null); // AZERTY keeps the printed letter
+    expect(key("z", "KeyY")).toBe(null); // QWERTZ
+    expect(key("é", "Digit2")).toBe(null);
+    expect(key("Enter", "Enter")).toBe(null);
+    expect(key("Process", "KeyR")).toBe(null); // IME composition
+    expect(key("1", "Digit1")).toBe(null);
   });
 });

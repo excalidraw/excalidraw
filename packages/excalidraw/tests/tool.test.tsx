@@ -393,3 +393,46 @@ describe("toolbar", () => {
     expect(badge("eraser")).toBe("E");
   });
 });
+
+describe("shortcuts on non-Latin keyboard layouts", () => {
+  const h = window.h;
+
+  beforeEach(async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  it("should pick tools by key position (Russian, Greek)", () => {
+    fireEvent.keyDown(document, { key: "к", code: "KeyR" });
+    expect(h.state.activeTool.type).toBe("rectangle");
+
+    fireEvent.keyDown(document, { key: "щ", code: "KeyO" });
+    expect(h.state.activeTool.type).toBe("ellipse");
+
+    fireEvent.keyDown(document, { key: "λ", code: "KeyL" }); // Greek
+    expect(h.state.activeTool.type).toBe("line");
+  });
+
+  it("should run Ctrl shortcuts by key position", () => {
+    const rect1 = API.createElement({ type: "rectangle", x: 0, y: 0 });
+    const rect2 = API.createElement({ type: "rectangle", x: 100, y: 0 });
+    API.setElements([rect1, rect2]);
+    API.setAppState({
+      selectedElementIds: { [rect1.id]: true, [rect2.id]: true },
+    });
+
+    fireEvent.keyDown(document, { key: "п", code: "KeyG", ctrlKey: true });
+
+    expect(h.elements[0].groupIds).toHaveLength(1);
+    expect(h.elements[1].groupIds).toEqual(h.elements[0].groupIds);
+  });
+
+  it("should not treat typing in an input as a shortcut", () => {
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+
+    fireEvent.keyDown(input, { key: "к", code: "KeyR" });
+    expect(h.state.activeTool.type).toBe("selection");
+
+    input.remove();
+  });
+});
