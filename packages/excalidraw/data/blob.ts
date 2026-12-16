@@ -241,24 +241,24 @@ export const loadLibraryFromBlob = async (
 };
 
 export const canvasToBlob = async (
-  canvas: HTMLCanvasElement | Promise<HTMLCanvasElement>,
+  source: HTMLCanvasElement | Promise<HTMLCanvasElement>,
+  mimeType: typeof MIME_TYPES.png | typeof MIME_TYPES.jpg = MIME_TYPES.png,
+  quality?: number,
 ): Promise<Blob> => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (isPromiseLike(canvas)) {
-        canvas = await canvas;
-      }
-      canvas.toBlob((blob) => {
+  const canvas = isPromiseLike(source) ? await source : source;
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
         if (!blob) {
           return reject(
             new CanvasError("Error: Canvas too big", "CANVAS_POSSIBLY_TOO_BIG"),
           );
         }
         resolve(blob);
-      });
-    } catch (error: any) {
-      reject(error);
-    }
+      },
+      mimeType,
+      quality,
+    );
   });
 };
 
