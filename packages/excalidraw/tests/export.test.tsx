@@ -490,6 +490,14 @@ describe("PNG export button", () => {
     return screen.findByRole("button", { name: "Export to PNG" });
   };
 
+  const runInBackground = async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Run in background" }));
+    vi.useRealTimers();
+  };
+
   // Exercise the real export layout and metadata path without encoding a
   // multi-gigapixel image or writing to disk.
   const mockPngSave = async (handle: FileSystemFileHandle) => {
@@ -560,20 +568,17 @@ describe("PNG export button", () => {
     const write = resolvablePromise<null>();
     const save = vi
       .spyOn(filesystem, "stoppableFileSave")
-      .mockImplementation(async (encode) => {
+      .mockImplementation(async (encode, _opts, controls) => {
+        controls.onFileSelected(null);
         await encode();
         return write;
       });
     onTestFinished(() => save.mockRestore());
+    vi.useFakeTimers();
     fireEvent.click(button);
-    await waitFor(() =>
-      expect(screen.getByRole("progressbar")).toHaveAttribute(
-        "aria-valuenow",
-        "90",
-      ),
-    );
+    expect(screen.queryByText("Run in background")).toBeNull();
     expect(button.querySelector(".PngExportButton__ring")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Run in background" }));
+    await runInBackground();
     const stop = await screen.findByRole("button", {
       name: "Cancel PNG export",
     });
@@ -620,6 +625,54 @@ describe("PNG export button", () => {
     expect(button).toBeEnabled();
   });
 
+  it.each([
+    { first: 0.19, later: 0.95, delay: 1000 },
+    { first: 0.2, later: 0.66, delay: 3000 },
+    { first: 0.2, later: 0.67, delay: 5000 },
+    { first: 0.9, later: 1, delay: 5000 },
+  ])(
+    "offers Run in background at $delay ms for tiled progress from $first to $later",
+    async ({ first, later, delay }) => {
+      const button = await openDialog(17000);
+      const write = resolvablePromise<null>();
+      const save = vi
+        .spyOn(data, "exportCanvas")
+        .mockImplementation((_type, _elements, _appState, _files, options) => {
+          options.pngExport!.onFileSelected(null);
+          options.pngExport!.onProgress(first);
+          return write;
+        });
+      onTestFinished(() => save.mockRestore());
+      vi.useFakeTimers();
+      fireEvent.click(button);
+      const controls = save.mock.calls[0][4].pngExport!;
+      const checkAt = (ms: number) => {
+        act(() => {
+          vi.advanceTimersByTime(ms - elapsed);
+        });
+        elapsed = ms;
+        expect(!!screen.queryByText("Run in background")).toBe(ms >= delay);
+      };
+      let elapsed = 0;
+      checkAt(999);
+      checkAt(1000);
+      await act(async () => {
+        controls.onProgress(later);
+        if (later === 1) {
+          await controls.onCommit();
+        }
+      });
+      checkAt(2999);
+      checkAt(3000);
+      checkAt(4999);
+      checkAt(5000);
+      await act(async () => {
+        write.resolve(null);
+      });
+      expect(screen.queryByText("Run in background")).toBeNull();
+    },
+  );
+
   it.each(["quick", "slow"])(
     "times progress from file selection for a %s native PNG save",
     async (speed) => {
@@ -634,7 +687,6 @@ describe("PNG export button", () => {
             await picked;
             controls.onFileSelected("drawing.png");
             controls.onProgress(null);
-            controls.onProgress(1);
             await controls.onCommit();
             return write;
           },
@@ -661,11 +713,20 @@ describe("PNG export button", () => {
         });
         expect(button).toHaveClass("PngExportButton--finishing");
         expect(button).toBeDisabled();
+        act(() => {
+          vi.advanceTimersByTime(3000 - 250 - 1);
+        });
+        expect(screen.queryByText("Run in background")).toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(screen.getByText("Run in background")).toBeTruthy();
       }
       await act(async () => {
         write.resolve(null);
       });
       expect(screen.getByText("PNG exported")).toBeTruthy();
+      expect(screen.queryByText("Run in background")).toBeNull();
       expect(button.querySelector(".PngExportButton__check")).toBeTruthy();
       const ring = button.querySelector(".PngExportButton__ring");
       if (speed === "quick") {
@@ -709,15 +770,17 @@ describe("PNG export button", () => {
       expect(button).toHaveClass("PngExportButton--choosing");
       expect(button).toBeDisabled();
       expect(screen.queryByRole("progressbar")).toBeNull();
+      const background = choice === "Stop export";
+      if (background) {
+        vi.useFakeTimers();
+      }
       await act(async () => {
         picker.resolve();
       });
-      await screen.findByRole("progressbar");
-      const background = choice === "Stop export";
       if (background) {
-        fireEvent.click(
-          screen.getByRole("button", { name: "Run in background" }),
-        );
+        await runInBackground();
+      } else {
+        await screen.findByRole("progressbar");
       }
       const stop = await screen.findByRole("button", {
         name: "Cancel PNG export",
@@ -1153,14 +1216,14 @@ describe("PNG export button", () => {
       const save = vi
         .spyOn(data, "exportCanvas")
         .mockImplementation((_type, _elements, _appState, _files, options) => {
+          options.pngExport?.onFileSelected(null);
           options.pngExport?.onProgress(null);
           return write;
         });
       onTestFinished(() => save.mockRestore());
+      vi.useFakeTimers();
       fireEvent.click(button);
-      fireEvent.click(
-        await screen.findByRole("button", { name: "Run in background" }),
-      );
+      await runInBackground();
       await waitFor(() => expect(save).toHaveBeenCalled());
       const original = h.elements;
       if (operation === "edit") {

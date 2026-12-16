@@ -474,7 +474,7 @@ const ImageExportModal = ({
             hidden={!!renderError}
           />
           {renderError && <ErrorCanvasPreview />}
-          {(png.phase === "encoding" || png.phase === "finishing") && (
+          {png.canRunInBackground && (
             <button
               type="button"
               className="ImageExportModal__backgroundExport"

@@ -54,6 +54,7 @@ type StartExport = (
 
 const PngExportContext = React.createContext<{
   phase: Phase;
+  canRunInBackground: boolean;
   start: StartExport;
   cancel: (trigger: HTMLButtonElement) => void;
   progress: React.RefObject<Progress>;
@@ -103,6 +104,7 @@ export const PngExportProvider = ({
   });
   const current = useRef<PngJob | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
+  const [backgroundReady, setBackgroundReady] = useState(false);
 
   const [stopPrompt, setStopPrompt] = useState<{
     fileName: string;
@@ -142,7 +144,24 @@ export const PngExportProvider = ({
     current.current = job;
     progress.current = { startedAt: 0, fraction: null, percent: 0 };
     setPhase("choosing");
+    setBackgroundReady(false);
     let progressTimer: number | undefined;
+    const backgroundTimers: number[] = [];
+    const checkBackgroundAt = (
+      delay: number,
+      shouldShow: (fraction: number | null) => boolean,
+    ) => {
+      backgroundTimers.push(
+        ownerWindow.setTimeout(() => {
+          if (
+            current.current === job &&
+            shouldShow(progress.current.fraction)
+          ) {
+            setBackgroundReady(true);
+          }
+        }, delay),
+      );
+    };
     let progressPhase: Phase = "choosing";
     const showProgress = (next: Phase) => {
       progressPhase = next;
@@ -167,8 +186,18 @@ export const PngExportProvider = ({
         },
         onFileSelected: (name) => {
           job.fileName = name;
-          // Delay only the indicator after the picker closes. If the save
-          // takes longer, show the latest phase, including a slow file write.
+          // Use encoded rows to show the button early on slow exports and
+          // avoid flashing it near completion. Native reports no row progress.
+          checkBackgroundAt(
+            1000,
+            (fraction) => fraction !== null && fraction < 0.2,
+          );
+          checkBackgroundAt(
+            3000,
+            (fraction) => fraction === null || fraction <= 0.66,
+          );
+          checkBackgroundAt(5000, () => true);
+          // Quick saves skip the progress ring and go straight to success.
           if (name) {
             progressTimer = ownerWindow.setTimeout(() => {
               progressTimer = undefined;
@@ -190,6 +219,7 @@ export const PngExportProvider = ({
       });
     } finally {
       ownerWindow.clearTimeout(progressTimer);
+      backgroundTimers.forEach((timer) => ownerWindow.clearTimeout(timer));
       if (current.current === job) {
         current.current = null;
         setStopPrompt(null);
@@ -233,8 +263,13 @@ export const PngExportProvider = ({
     setStopPrompt(null);
   };
 
+  const canRunInBackground =
+    backgroundReady && (phase === "encoding" || phase === "finishing");
+
   return (
-    <PngExportContext.Provider value={{ phase, start, cancel, progress }}>
+    <PngExportContext.Provider
+      value={{ phase, canRunInBackground, start, cancel, progress }}
+    >
       {children}
       {!dialogOpen && phase !== "idle" && phase !== "choosing" && (
         <Region area="top-right">
