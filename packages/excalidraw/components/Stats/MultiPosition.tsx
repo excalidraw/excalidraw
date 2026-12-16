@@ -7,11 +7,10 @@ import { getCommonBounds } from "@excalidraw/element";
 
 import type {
   ElementsMap,
-  ExcalidrawElement,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import type { Scene } from "@excalidraw/element";
+import type { RenderEnvironment, Scene } from "@excalidraw/element";
 
 import StatsDragInput from "./DragInput";
 import {
@@ -29,7 +28,6 @@ import type { AppState } from "../../types";
 interface MultiPositionProps {
   property: "x" | "y";
   elements: readonly NonDeletedExcalidrawElement[];
-  elementsMap: ElementsMap;
   atomicUnits: AtomicUnit[];
   scene: Scene;
   appState: AppState;
@@ -43,6 +41,7 @@ const moveElements = (
   originalElementsMap: ElementsMap,
   scene: Scene,
   appState: AppState,
+  renderEnvironment: RenderEnvironment,
 ) => {
   for (let i = 0; i < originalElements.length; i++) {
     const origElement = originalElements[i];
@@ -71,6 +70,7 @@ const moveElements = (
       appState,
       originalElementsMap,
       false,
+      renderEnvironment,
     );
   }
 };
@@ -82,6 +82,7 @@ const moveGroupTo = (
   originalElementsMap: ElementsMap,
   scene: Scene,
   appState: AppState,
+  renderEnvironment: RenderEnvironment,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const [x1, y1, ,] = getCommonBounds(originalElements);
@@ -117,6 +118,7 @@ const moveGroupTo = (
         appState,
         originalElementsMap,
         false,
+        renderEnvironment,
       );
     }
   }
@@ -162,6 +164,7 @@ const handlePositionChange: DragInputCallbackType<
           originalElementsMap,
           scene,
           app.state,
+          app.renderEnvironment,
         );
       } else {
         const origElement = elementsInUnit[0]?.original;
@@ -191,6 +194,7 @@ const handlePositionChange: DragInputCallbackType<
             app.state,
             originalElementsMap,
             false,
+            app.renderEnvironment,
           );
         }
       }
@@ -215,6 +219,7 @@ const handlePositionChange: DragInputCallbackType<
     originalElementsMap,
     scene,
     app.state,
+    app.renderEnvironment,
   );
 
   scene.triggerUpdate();
@@ -223,19 +228,13 @@ const handlePositionChange: DragInputCallbackType<
 const MultiPosition = ({
   property,
   elements,
-  elementsMap,
   atomicUnits,
   scene,
   appState,
 }: MultiPositionProps) => {
   const positions = useMemo(
     () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = Object.keys(atomicUnit)
-          .map((id) => elementsMap.get(id))
-          .filter((el) => el !== undefined) as ExcalidrawElement[];
-
-        // we're dealing with a group
+      atomicUnits.map((elementsInUnit) => {
         if (elementsInUnit.length > 1) {
           const [x1, y1] = getCommonBounds(elementsInUnit);
           return Math.round((property === "x" ? x1 : y1) * 100) / 100;
@@ -252,7 +251,7 @@ const MultiPosition = ({
 
         return Math.round((property === "x" ? topLeftX : topLeftY) * 100) / 100;
       }),
-    [atomicUnits, elementsMap, property],
+    [atomicUnits, property],
   );
 
   const value = new Set(positions).size === 1 ? positions[0] : "Mixed";

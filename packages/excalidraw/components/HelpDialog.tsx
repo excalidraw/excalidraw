@@ -10,7 +10,7 @@ import { probablySupportsClipboardBlob } from "../clipboard";
 import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
 
-import { useExcalidrawActionManager } from "./App";
+import { useExcalidrawActionManager } from "./App.context";
 import { Dialog } from "./Dialog";
 import { ExternalLinkIcon, GithubIcon, youtubeIcon } from "./icons";
 
@@ -484,6 +484,14 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
             <Shortcut
               label={t("labels.ungroup")}
               shortcuts={[getShortcutKey("CtrlOrCmd+Shift+G")]}
+            />
+            <Shortcut
+              label={t("labels.toggleWrap")}
+              shortcuts={[getShortcutKey("W")]}
+            />
+            <Shortcut
+              label={t("labels.toggleAutoResize")}
+              shortcuts={[getShortcutKey("Alt+W")]}
             />
             <Shortcut
               label={t("labels.flipHorizontal")}

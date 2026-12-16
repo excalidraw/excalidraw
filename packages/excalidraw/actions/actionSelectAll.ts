@@ -4,15 +4,15 @@ import { isLinearElement, isTextElement } from "@excalidraw/element";
 
 import { arrayToMap, KEYS } from "@excalidraw/common";
 
-import { selectGroupsForSelectedElements } from "@excalidraw/element";
-
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type {
   ExcalidrawElement,
   ExcalidrawLinearElement,
   NonDeleted,
 } from "@excalidraw/element/types";
+
+import { selectGroupsForSelectedElements } from "../components/App.selection";
 
 import { selectAllIcon } from "../components/icons";
 

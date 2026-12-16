@@ -15,6 +15,8 @@ import {
   DEFAULT_TEXT_ALIGN,
   DEFAULT_VERTICAL_ALIGN,
   FONT_FAMILY,
+  FONT_METADATA,
+  FONT_TOP_PICKS_SLOTS,
   ROUNDNESS,
   DEFAULT_SIDEBAR,
   DEFAULT_ELEMENT_PROPS,
@@ -22,16 +24,18 @@ import {
   DEFAULT_GRID_STEP,
   randomId,
   getUpdatedTimestamp,
-  updateActiveTool,
   arrayToMap,
   getSizeFromPoints,
   normalizeLink,
   getLineHeight,
+  isProviderQualifiedFontFamily,
   STROKE_WIDTH,
   STROKE_WIDTH_KEYS,
   type StrokeWidthKey,
   isTransparent,
+  DEFAULT_ZOOM,
 } from "@excalidraw/common";
+
 import {
   calculateFixedPointForNonElbowArrowBinding,
   getNonDeletedElements,
@@ -40,6 +44,7 @@ import {
   isValidPolygon,
   projectFixedPointOntoDiagonal,
   isNonDeletedElement,
+  normalizeEllipseArc,
 } from "@excalidraw/element";
 import { normalizeFixedPoint } from "@excalidraw/element";
 import {
@@ -81,6 +86,8 @@ import { getNormalizedDimensions } from "@excalidraw/element";
 
 import { isInvisiblySmallElement } from "@excalidraw/element";
 
+import type { FontFamily } from "@excalidraw/common";
+
 import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
@@ -94,7 +101,6 @@ import type {
   ExcalidrawSelectionElement,
   ExcalidrawTextElement,
   FixedPointBinding,
-  FontFamilyValues,
   NonDeleted,
   NonDeletedSceneElementsMap,
   OrderedExcalidrawElement,
@@ -112,12 +118,9 @@ import {
   getNormalizedZoom,
 } from "../scene";
 
-import type {
-  AppState,
-  BinaryFiles,
-  LibraryItem,
-  NormalizedZoomValue,
-} from "../types";
+import { updateActiveTool } from "../appState";
+
+import type { AppState, BinaryFiles, LibraryItem } from "../types";
 import type { ImportedDataState, LegacyAppState } from "./types";
 
 type RestoredAppState = Omit<
@@ -288,13 +291,64 @@ const restoreFreedrawStrokeOptions = (
   };
 };
 
-const getFontFamilyByName = (fontFamilyName: string): FontFamilyValues => {
+/** for the legacy `font` property only, i.e. "20px Virgil" */
+const getFontFamilyByName = (fontFamilyName: string): FontFamily => {
   if (Object.keys(FONT_FAMILY).includes(fontFamilyName)) {
     return FONT_FAMILY[
       fontFamilyName as keyof typeof FONT_FAMILY
-    ] as FontFamilyValues;
+    ] as FontFamily;
   }
+
   return DEFAULT_FONT_FAMILY;
+};
+
+/**
+ * Keeps whatever the document holds, as master always has - only a missing
+ * value gets the default.
+ *
+ * WARN: don't normalize here. Restore runs on every path a document takes
+ * (files, collab, library, paste) and its output gets saved, so a value this
+ * version rewrites is a value no later version can ever introduce: a future
+ * `fontFamily` shape would be turned into the default font by every deployed
+ * client and synced back. Values we can't interpret are instead dealt with
+ * where they are *read* - see `getFontFamilyString`.
+ */
+const restoreFontFamily = (fontFamily: unknown): FontFamily =>
+  fontFamily == null ? DEFAULT_FONT_FAMILY : (fontFamily as FontFamily);
+
+/**
+ * Unlike element families, the default for *new* text is normalized - it's
+ * browser-only state, and a value we can't interpret must not be written into
+ * every text element created from now on.
+ */
+const restoreCurrentItemFontFamily = (fontFamily: unknown): FontFamily => {
+  if (typeof fontFamily === "string") {
+    return isProviderQualifiedFontFamily(fontFamily)
+      ? fontFamily
+      : DEFAULT_FONT_FAMILY;
+  }
+
+  return isFiniteNumber(fontFamily) ? fontFamily : DEFAULT_FONT_FAMILY;
+};
+
+/**
+ * Line-height might not be specified either when creating elements
+ * programmatically, or when importing old diagrams. For the latter we want to
+ * detect the original line height, which will likely differ from our per-font
+ * fixed line height we now use, to maintain backward compatibility.
+ *
+ * Takes the element with the font properties already migrated: a diagram old
+ * enough to carry the legacy `font` prop has neither `fontSize` nor
+ * `fontFamily`, so detecting off the raw element divides by `undefined`.
+ */
+const restoreLineHeight = (
+  element: ExcalidrawTextElement,
+): ExcalidrawTextElement["lineHeight"] => {
+  const detected = element.height ? detectLineHeight(element) : null;
+
+  return isFiniteNumber(detected) && detected > 0
+    ? detected
+    : getLineHeight(element.fontFamily);
 };
 
 const repairBinding = <T extends ExcalidrawArrowElement>(
@@ -402,7 +456,7 @@ const repairBinding = <T extends ExcalidrawArrowElement>(
               boundElement,
               startOrEnd,
               elementsMap,
-              { value: 1 as NormalizedZoomValue },
+              DEFAULT_ZOOM,
             ) || p;
       const { fixedPoint } = calculateFixedPointForNonElbowArrowBinding(
         safeElement as NonDeleted<ExcalidrawArrowElement>,
@@ -436,6 +490,8 @@ const restoreElementWithProperties = <
     boundElementIds?: readonly ExcalidrawElement["id"][];
     /** @deprecated */
     strokeSharpness?: StrokeRoundness;
+    /** @deprecated `movePoints()` option wrongly persisted on linear elements */
+    moveMidPointsWithElement?: boolean | null;
   },
   K extends Pick<T, keyof Omit<Required<T>, keyof ExcalidrawElement>>,
 >(
@@ -512,6 +568,8 @@ const restoreElementWithProperties = <
   // strip legacy props (migrated in previous steps)
   delete ret.strokeSharpness;
   delete ret.boundElementIds;
+  // not an element prop, but used to leak onto linear elements
+  delete ret.moveMidPointsWithElement;
 
   return ret;
 };
@@ -536,7 +594,7 @@ export const restoreElement = (
       delete (element as any).rawText;
 
       let fontSize = element.fontSize;
-      let fontFamily = element.fontFamily;
+      let fontFamily = restoreFontFamily(element.fontFamily);
       if ("font" in element) {
         const [fontPx, _fontFamily]: [string, string] = (
           element as any
@@ -549,19 +607,9 @@ export const restoreElement = (
       }
       const text = (typeof element.text === "string" && element.text) || "";
 
-      // line-height might not be specified either when creating elements
-      // programmatically, or when importing old diagrams.
-      // For the latter we want to detect the original line height which
-      // will likely differ from our per-font fixed line height we now use,
-      // to maintain backward compatibility.
       const lineHeight =
         element.lineHeight ||
-        (element.height
-          ? // detect line-height from current element height and font-size
-            detectLineHeight(element)
-          : // no element height likely means programmatic use, so default
-            // to a fixed line height
-            getLineHeight(element.fontFamily));
+        restoreLineHeight({ ...element, fontSize, fontFamily, text });
       element = restoreElementWithProperties(element, {
         fontSize,
         fontFamily,
@@ -724,8 +772,11 @@ export const restoreElement = (
       return handleOversizedLinearElements(normalizedRestoredElement);
     }
 
-    // generic elements
     case "ellipse":
+      return restoreElementWithProperties(element, {
+        arc: normalizeEllipseArc(element.arc),
+      });
+    // generic elements
     case "rectangle":
     case "diamond":
     case "iframe":
@@ -1231,6 +1282,31 @@ const restoreColorTopPicksList = (value: unknown): readonly string[] | null => {
   return colors.size ? [...colors.values()] : null;
 };
 
+const restoreFontTopPicks = (value: unknown): readonly FontFamily[] | null => {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const fontFamilies = new Set<FontFamily>();
+  for (const fontFamily of value) {
+    const metadata =
+      typeof fontFamily === "number" ? FONT_METADATA[fontFamily] : undefined;
+    // only families the font picker lists (custom, or built-ins that are not
+    // internal or fallback fonts)
+    const isPickable =
+      typeof fontFamily === "string"
+        ? isProviderQualifiedFontFamily(fontFamily)
+        : !!metadata && !metadata.private && !metadata.fallback;
+    if (!isPickable) {
+      continue;
+    }
+    fontFamilies.add(fontFamily as FontFamily);
+    if (fontFamilies.size >= FONT_TOP_PICKS_SLOTS) {
+      break;
+    }
+  }
+  return fontFamilies.size ? [...fontFamilies] : null;
+};
+
 export const restoreAppState = (
   appState: ImportedDataState["appState"],
   localAppState: Partial<AppState> | null | undefined,
@@ -1295,6 +1371,7 @@ export const restoreAppState = (
       nextAppState.colorTopPicks?.stickyNoteBackground,
     ),
   };
+  nextAppState.fontTopPicks = restoreFontTopPicks(nextAppState.fontTopPicks);
 
   // legacy
   if ((appState as any).currentItemStrokeWidth !== undefined) {
@@ -1305,6 +1382,11 @@ export const restoreAppState = (
 
   return {
     ...nextAppState,
+    // or a bare name from persisted data leaks into every newly created
+    // text element
+    currentItemFontFamily: restoreCurrentItemFontFamily(
+      nextAppState.currentItemFontFamily,
+    ),
     cursorButton: localAppState?.cursorButton || "up",
     // reset on fresh restore so as to hide the UI button if penMode not active
     penDetected:

@@ -5,7 +5,8 @@ import "./SVGLayer.scss";
 import type { Trail } from "../animatedTrail";
 
 type SVGLayerProps = {
-  trails: Trail[];
+  /** what draws into the layer: it's handed the layer on mount */
+  trails: Pick<Trail, "start" | "stop">[];
 };
 
 export const SVGLayer = ({ trails }: SVGLayerProps) => {

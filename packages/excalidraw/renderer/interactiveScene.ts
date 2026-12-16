@@ -1,5 +1,6 @@
 import {
   clamp,
+  pointDistance,
   pointFrom,
   pointsEqual,
   type GlobalPoint,
@@ -7,7 +8,6 @@ import {
   type Radians,
   bezierEquation,
   pointRotateRads,
-  pointDistance,
 } from "@excalidraw/math";
 
 import {
@@ -26,7 +26,7 @@ import {
   deconstructDiamondElement,
   deconstructRectanguloidElement,
   elementCenterPoint,
-  getDiamondBaseCorners,
+  getAllMidpoints,
   FOCUS_POINT_SIZE,
   getOmitSidesForEditorInterface,
   getTransformHandles,
@@ -36,13 +36,15 @@ import {
   isArrowElement,
   isBindableElement,
   isElbowArrow,
+  isEllipseArcElement,
   isFrameLikeElement,
   isImageElement,
   isLinearElement,
   isLineElement,
-  maxBindingDistance_simple,
   isTextElement,
+  getTextElementWithAccuratePosition,
   LinearElementEditor,
+  maxBindingDistance_simple,
   getActiveTextElement,
   getElementsInGroup,
   getSelectedGroupIds,
@@ -81,6 +83,10 @@ import type {
 } from "@excalidraw/element/types";
 
 import { renderSnaps } from "../renderer/renderSnaps";
+import {
+  renderEllipseArcRemainder,
+  renderEllipseArcSweepLabel,
+} from "../renderer/renderEllipseArc";
 import { roundRect } from "../renderer/roundRect";
 import {
   getScrollBars,
@@ -89,6 +95,7 @@ import {
 } from "../scene/scrollbars";
 
 import { getClientColor, renderRemoteCursors } from "../clients";
+import { frameTime } from "../remoteTransforms";
 import {
   getTextAutoResizeHandle,
   getTextBoxPadding,
@@ -215,41 +222,6 @@ const highlightPoint = <Point extends LocalPoint | GlobalPoint>(
   context.restore();
 };
 
-/**
- * Marks where on the hovered arrow the text tool would attach text — a free
- * endpoint, or the midpoint the arrow's label would center on.
- *
- * Purely presentational: `AppArrowText` maintains the anchor at every event
- * that can change it (pointermove, the ctrl/cmd binding toggle, pointerdown,
- * tool switches, finalize). The element lookup below only guards against the
- * arrow vanishing through channels no local event covers, e.g. a collaborator
- * deleting it.
- */
-const renderHoveredArrowTextAnchor = (
-  context: CanvasRenderingContext2D,
-  appState: InteractiveCanvasAppState,
-  elementsMap: ElementsMap,
-) => {
-  const { elementId, anchor } = appState.hoveredArrowTextAnchor!;
-
-  const element = elementsMap.get(elementId);
-
-  if (!element || !isArrowElement(element) || element.isDeleted) {
-    return;
-  }
-
-  const point =
-    anchor === "label"
-      ? LinearElementEditor.getBoundTextElementCenter(element, elementsMap)
-      : LinearElementEditor.getPointAtIndexGlobalCoordinates(
-          element,
-          anchor === "start" ? 0 : -1,
-          elementsMap,
-        );
-
-  highlightPoint(point, context, appState);
-};
-
 const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
@@ -287,6 +259,33 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
     !isPhantomPoint,
     !isOverlappingPoint || isSelected,
   );
+};
+
+/**
+ * Adds an ellipse of the given radii to the path, or the wedge of it the
+ * element draws (see `EllipseArc`). The path isn't closed.
+ */
+const traceEllipse = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawElement,
+  radiusX: number,
+  radiusY: number,
+) => {
+  if (isEllipseArcElement(element)) {
+    const { start, sweep } = element.arc;
+    context.moveTo(radiusX, radiusY);
+    context.ellipse(
+      radiusX,
+      radiusY,
+      radiusX,
+      radiusY,
+      0,
+      start,
+      start + sweep,
+    );
+  } else {
+    context.ellipse(radiusX, radiusY, radiusX, radiusY, 0, 0, 2 * Math.PI);
+  }
 };
 
 const renderBindingHighlightForBindableElement_simple = (
@@ -373,14 +372,11 @@ const renderBindingHighlightForBindableElement_simple = (
       switch (suggestedBinding.element.type) {
         case "ellipse":
           context.beginPath();
-          context.ellipse(
+          traceEllipse(
+            context,
+            suggestedBinding.element,
             suggestedBinding.element.width / 2,
             suggestedBinding.element.height / 2,
-            suggestedBinding.element.width / 2,
-            suggestedBinding.element.height / 2,
-            0,
-            0,
-            2 * Math.PI,
           );
           context.closePath();
           context.stroke();
@@ -474,18 +470,23 @@ const renderBindingHighlightForBindableElement_simple = (
       break;
   }
 
+  // Draw midpoint indicators
   if (
     appState.isMidpointSnappingEnabled &&
     !appState.gridModeEnabled &&
     !angleLocked &&
+    !suggestedBinding.inside &&
     (isFrameLikeElement(suggestedBinding.element) ||
       isBindableElement(suggestedBinding.element))
   ) {
-    // Draw midpoint indicators
     const linearElement = appState.selectedLinearElement;
     const arrow =
       linearElement?.elementId &&
-      LinearElementEditor.getElement(linearElement?.elementId, elementsMap);
+      LinearElementEditor.getElement(linearElement.elementId, elementsMap);
+    const isElbow =
+      (arrow && isElbowArrow(arrow)) ||
+      (appState.activeTool.type === "arrow" &&
+        appState.currentItemArrowType === "elbow");
     const cursorIsInsideBindable =
       pointerCoords &&
       hitElementItself({
@@ -496,118 +497,57 @@ const renderBindingHighlightForBindableElement_simple = (
         overrideShouldTestInside: true,
       });
 
-    const isElbow =
-      (arrow && isElbowArrow(arrow)) ||
-      (appState.activeTool.type === "arrow" &&
-        appState.currentItemArrowType === "elbow");
-
+    // Simple arrows only snap to midpoints from outside the element
     if (!cursorIsInsideBindable || isElbow) {
       context.save();
 
-      const center = elementCenterPoint(suggestedBinding.element, elementsMap);
+      const midpointRadius = 4 / appState.zoom.value;
+      const highlightedMidpoint = suggestedBinding.midPoint;
+      const midpoints = getAllMidpoints(suggestedBinding.element, elementsMap);
 
-      let midpoints: GlobalPoint[];
-      if (suggestedBinding.element.type === "diamond") {
-        const center = elementCenterPoint(
-          suggestedBinding.element,
-          elementsMap,
-        );
-        midpoints = getDiamondBaseCorners(suggestedBinding.element).map(
-          (curve) => {
-            const point = bezierEquation(curve, 0.5);
-            const rotatedPoint = pointRotateRads(
-              point,
-              center,
-              suggestedBinding.element.angle,
-            );
-
-            return pointFrom<GlobalPoint>(rotatedPoint[0], rotatedPoint[1]);
-          },
-        );
-      } else {
-        const basePoints = [
-          {
-            x: suggestedBinding.element.width,
-            y: suggestedBinding.element.height / 2,
-          }, // RIGHT
-          {
-            x: suggestedBinding.element.width / 2,
-            y: suggestedBinding.element.height,
-          }, // BOTTOM
-          { x: 0, y: suggestedBinding.element.height / 2 }, // LEFT
-          { x: suggestedBinding.element.width / 2, y: 0 }, // TOP
-        ];
-        midpoints = basePoints.map((point) => {
-          const globalPoint = pointFrom<GlobalPoint>(
-            point.x + suggestedBinding.element.x,
-            point.y + suggestedBinding.element.y,
+      // Elbow arrows show all midpoints, simple arrows only the one closest to
+      // the pointer, once the pointer gets near it
+      let shownMidpoints = midpoints;
+      if (!isElbow) {
+        const threshold =
+          maxBindingDistance_simple(appState.zoom) +
+          suggestedBinding.element.strokeWidth / 2;
+        const closest =
+          pointerCoords &&
+          midpoints.length > 0 &&
+          midpoints.reduce((a, b) =>
+            pointDistance(a, pointerCoords) <= pointDistance(b, pointerCoords)
+              ? a
+              : b,
           );
-          const rotatedPoint = pointRotateRads(
-            globalPoint,
-            center,
-            suggestedBinding.element.angle,
-          );
-          return pointFrom<GlobalPoint>(rotatedPoint[0], rotatedPoint[1]);
-        });
+        shownMidpoints =
+          closest && pointDistance(closest, pointerCoords) <= threshold * 2
+            ? [closest]
+            : [];
       }
 
-      const hoveredMidpoint =
-        pointerCoords &&
-        midpoints.reduce(
-          (
-            closestIdx: {
-              idx: number;
-              distance: number;
-            },
-            point,
-            idx,
-          ) => {
-            const distance = pointDistance(point, pointerCoords);
-            if (idx === -1 || distance < closestIdx.distance) {
-              return { idx, distance };
-            }
-            return closestIdx;
-          },
-          {
-            idx: -1,
-            distance: Infinity,
-          },
-        );
-
-      const midpointRadius = 4 / appState.zoom.value;
-      const highlightThreshold =
-        maxBindingDistance_simple(appState.zoom) +
-        suggestedBinding.element.strokeWidth / 2;
-
-      midpoints.forEach((midpoint, idx) => {
-        const isHighlighted =
-          (!cursorIsInsideBindable || isElbow) &&
-          hoveredMidpoint?.idx === idx &&
-          hoveredMidpoint.distance <= highlightThreshold;
-
-        // also render midpoint if cursor close but not highlighted
-        // (for elbows, always show all points)
-        const isShown =
-          !isHighlighted &&
-          (isElbow ||
-            (idx === hoveredMidpoint?.idx &&
-              hoveredMidpoint.distance <= highlightThreshold * 2));
-
-        if (isHighlighted) {
-          context.fillStyle = `rgba(${
-            BINDING_HIGHLIGHT_RGB[appState.theme]
-          }, 1)`;
-
-          context.beginPath();
-          context.arc(midpoint[0], midpoint[1], midpointRadius, 0, 2 * Math.PI);
-          context.fill();
-        } else if (isShown) {
-          context.fillStyle = BINDING_MIDPOINT_COLOR[appState.theme];
-          context.beginPath();
-          context.arc(midpoint[0], midpoint[1], midpointRadius, 0, 2 * Math.PI);
-          context.fill();
+      context.fillStyle = BINDING_MIDPOINT_COLOR[appState.theme];
+      for (const midpoint of shownMidpoints) {
+        if (highlightedMidpoint && pointsEqual(midpoint, highlightedMidpoint)) {
+          continue;
         }
-      });
+        context.beginPath();
+        context.arc(midpoint[0], midpoint[1], midpointRadius, 0, 2 * Math.PI);
+        context.fill();
+      }
+
+      if (highlightedMidpoint) {
+        context.fillStyle = `rgba(${BINDING_HIGHLIGHT_RGB[appState.theme]}, 1)`;
+        context.beginPath();
+        context.arc(
+          highlightedMidpoint[0],
+          highlightedMidpoint[1],
+          midpointRadius,
+          0,
+          2 * Math.PI,
+        );
+        context.fill();
+      }
 
       context.restore();
     }
@@ -710,14 +650,11 @@ const renderBindingHighlightForBindableElement_complex = (
       switch (element.type) {
         case "ellipse":
           context.beginPath();
-          context.ellipse(
+          traceEllipse(
+            context,
+            element,
             (element.width + offset * 2) / 2,
             (element.height + offset * 2) / 2,
-            (element.width + offset * 2) / 2,
-            (element.height + offset * 2) / 2,
-            0,
-            0,
-            2 * Math.PI,
           );
           context.closePath();
           context.stroke();
@@ -1589,6 +1526,85 @@ const renderTextBox = (
   context.restore();
 };
 
+/**
+ * The text tool's hover affordance — what a click would act on (see
+ * `AppTextTool`): a dashed box around the text it would edit, the binding
+ * outline around the empty container it would label, or a point on the arrow
+ * anchor (free endpoint / midpoint label) it would attach text to.
+ *
+ * Purely presentational: `AppTextTool` keeps the state current at every event
+ * that can change it. The element lookup only guards against the element
+ * vanishing through channels no local event covers, e.g. a collaborator
+ * deleting it.
+ */
+const renderTextToolHover = (
+  app: AppClassProperties,
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  elementsMap: NonDeletedSceneElementsMap,
+  selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
+) => {
+  const hover = appState.textToolHover!;
+  const element = elementsMap.get(hover.elementId);
+  if (!element || element.isDeleted) {
+    return;
+  }
+  switch (hover.type) {
+    case "text": {
+      if (isTextElement(element)) {
+        // the same subtle box as around a wrapped text being edited; a
+        // label's stored coords can be stale, so derive them
+        renderTextBox(
+          getTextElementWithAccuratePosition(element, elementsMap),
+          context,
+          appState,
+          selectionColor,
+        );
+      }
+      return;
+    }
+    case "container": {
+      if (isBindableElement(element)) {
+        // the outline arrow binding shows, minus its animation and its
+        // `isBindingEnabled` gate: the resolved target already accounts for
+        // the modifier, independently of the arrow-binding preference
+        context.save();
+        context.translate(appState.scrollX, appState.scrollY);
+        renderBindingHighlightForBindableElement_simple(
+          context,
+          { element },
+          elementsMap,
+          appState,
+          app.lastPointerMoveCoords
+            ? pointFrom<GlobalPoint>(
+                app.lastPointerMoveCoords.x,
+                app.lastPointerMoveCoords.y,
+              )
+            : null,
+        );
+        context.restore();
+      }
+      return;
+    }
+    case "arrow": {
+      if (isArrowElement(element)) {
+        const point =
+          hover.anchor === "label"
+            ? LinearElementEditor.getBoundTextElementCenter(
+                element,
+                elementsMap,
+              )
+            : LinearElementEditor.getPointAtIndexGlobalCoordinates(
+                element,
+                hover.anchor === "start" ? 0 : -1,
+                elementsMap,
+              );
+        highlightPoint(point, context, appState);
+      }
+    }
+  }
+};
+
 const renderResetAutoResizeHandle = (
   text: ExcalidrawTextElement,
   context: CanvasRenderingContext2D,
@@ -1648,6 +1664,7 @@ const _renderInteractiveScene = ({
   // the same whole-device-pixel scroll the static scene draws at, so the
   // overlays sit exactly on the content
   const appState = snapScrollToDevicePixels(unsnappedAppState, scale);
+  const now = frameTime(app.ownerDocument);
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -1706,7 +1723,11 @@ const _renderInteractiveScene = ({
     }
   }
 
-  const activeTextElement = getActiveTextElement(selectedElements, appState);
+  const activeTextElement = getActiveTextElement(
+    selectedElements,
+    appState,
+    allElementsMap,
+  );
 
   if (activeTextElement && !activeTextElement.autoResize) {
     renderResetAutoResizeHandle(
@@ -1752,8 +1773,14 @@ const _renderInteractiveScene = ({
     };
   }
 
-  if (appState.hoveredArrowTextAnchor) {
-    renderHoveredArrowTextAnchor(context, appState, allElementsMap);
+  if (appState.textToolHover) {
+    renderTextToolHover(
+      app,
+      context,
+      appState,
+      allElementsMap,
+      renderConfig.selectionColor,
+    );
   }
 
   if (appState.frameToHighlight) {
@@ -1882,6 +1909,8 @@ const _renderInteractiveScene = ({
       const locallySelectedIds = arrayToMap(selectedElements);
 
       const selections: ElementSelectionBorder[] = [];
+      // an outline goes with its element while that glides
+      const glides = app.remoteTransforms.show(now, elementsMap);
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];
@@ -1920,13 +1949,21 @@ const _renderInteractiveScene = ({
         }
 
         if (selectionColors.length) {
-          const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
-            element,
-            elementsMap,
-            true,
-          );
+          const shown = glides.elements.get(element.id) ?? element;
+          const coords = getElementAbsoluteCoords(shown, elementsMap, true);
+          const glide = glides.offsets.get(element.id);
+          const [x1, y1, x2, y2, cx, cy] = glide
+            ? [
+                coords[0] + glide.x,
+                coords[1] + glide.y,
+                coords[2] + glide.x,
+                coords[3] + glide.y,
+                coords[4] + glide.x,
+                coords[5] + glide.y,
+              ]
+            : coords;
           selections.push({
-            angle: element.angle,
+            angle: shown.angle,
             x1,
             y1,
             x2,
@@ -1980,6 +2017,28 @@ const _renderInteractiveScene = ({
       selections.forEach((selection) =>
         renderSelectionBorder(context, appState, selection),
       );
+
+      // (not with other elements selected too, when it'd run across them)
+      if (
+        selectedElements.length === 1 &&
+        isEllipseArcElement(selectedElements[0])
+      ) {
+        renderEllipseArcRemainder(context, appState, selectedElements[0]);
+      }
+
+      const sweptElement =
+        app.ellipseArc.draggedSide?.side === "end" &&
+        elementsMap.get(app.ellipseArc.draggedSide.elementId);
+      if (sweptElement && sweptElement.type === "ellipse") {
+        renderEllipseArcSweepLabel(
+          context,
+          appState,
+          sweptElement,
+          elementsMap,
+          selectionColor,
+          app.ellipseArc.unit,
+        );
+      }
     }
     // Paint resize transformHandles
     context.save();
@@ -2113,13 +2172,24 @@ const _renderInteractiveScene = ({
 
   context.restore();
 
-  renderRemoteCursors({
+  const remoteCursorsMoving = renderRemoteCursors({
     context,
-    renderConfig,
+    remoteCursors: app.remoteCursors,
     appState,
     normalizedWidth,
     normalizedHeight,
+    now,
   });
+  nextAnimationState = {
+    ...nextAnimationState,
+    bindingHighlight: nextAnimationState?.bindingHighlight,
+    remoteCursors: remoteCursorsMoving || undefined,
+    remoteTransforms:
+      ((selectedElements.length > 0 ||
+        renderConfig.remoteSelectedElementIds.size > 0) &&
+        app.remoteTransforms.isAnimating(now)) ||
+      undefined,
+  };
 
   // Paint scrollbars
   let scrollBars;

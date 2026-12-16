@@ -2,6 +2,7 @@ import { isDevEnv, isTestEnv } from "@excalidraw/common";
 
 import { charWidth, getLineWidth } from "./textMeasurements";
 
+import type { RenderEnvironment } from "./renderEnvironment";
 import type { FontString } from "./types";
 
 /**
@@ -106,7 +107,7 @@ const CJK = {
    *         ↑ BREAK AFTER "」"
    */
   // eslint-disable-next-line prettier/prettier
-  OPENING:/（［｛〈《｟｢「『【〖〔〘〚＜〝/u,
+  OPENING: /（［｛〈《｟｢「『【〖〔〘〚＜〝/u,
   CLOSING: /）］｝〉》｠｣」』】〗〕〙〛＞。．，、〟‥？！：；・〜〞/u,
   /**
    * Currency symbols break before, not after
@@ -398,8 +399,9 @@ export const wrapText = (
   text: string,
   font: FontString,
   maxWidth: number,
+  env?: RenderEnvironment,
 ): string => {
-  return getWrappedTextLines(text, font, maxWidth)
+  return getWrappedTextLines(text, font, maxWidth, env)
     .map((line) => line.text)
     .join("\n");
 };
@@ -447,6 +449,7 @@ export const getWrappedTextLines = (
   text: string,
   font: FontString,
   maxWidth: number,
+  env?: RenderEnvironment,
 ): WrappedTextLine[] => {
   // if maxWidth is not finite or NaN which can happen in case of bugs in
   // computation, we need to make sure we don't continue as we'll end up
@@ -459,7 +462,7 @@ export const getWrappedTextLines = (
   let offset = 0;
 
   for (const originalLine of text.split("\n")) {
-    const originalLineWidth = getLineWidth(originalLine, font);
+    const originalLineWidth = getLineWidth(originalLine, font, env);
 
     if (originalLineWidth <= maxWidth) {
       lines.push({
@@ -468,7 +471,7 @@ export const getWrappedTextLines = (
         end: offset + originalLine.length,
       });
     } else {
-      lines.push(...wrapLine(originalLine, font, maxWidth, offset));
+      lines.push(...wrapLine(originalLine, font, maxWidth, offset, env));
     }
 
     offset += originalLine.length + 1;
@@ -488,6 +491,7 @@ const wrapLine = (
   font: FontString,
   maxWidth: number,
   lineStart: number,
+  env?: RenderEnvironment,
 ): WrappedTextLine[] => {
   const lines: WrappedTextLine[] = [];
   const tokens = parseTokens(line);
@@ -506,13 +510,28 @@ const wrapLine = (
     const tokenEnd = tokenStart + token.length;
     const testLine = currentLine + token;
 
+    const isWhitespace = /\s/.test(token);
+
     // cache single codepoint whitespace, CJK or emoji width calc. as kerning should not apply here
-    const testLineWidth = isSingleCharacter(token)
-      ? currentLineWidth + charWidth.calculate(token, font)
-      : getLineWidth(testLine, font);
+    let testLineWidth = isSingleCharacter(token)
+      ? currentLineWidth + charWidth.calculate(token, font, env)
+      : getLineWidth(testLine, font, env);
+
+    // ...except where it does: a single letter kerns with its neighbours
+    // (i.e. "A V A"), which the sum above leaves out. So before the line
+    // breaks on such a token, measure it as a whole, as the text editor
+    // lays it out - else the two break at different words.
+    if (
+      currentLine &&
+      !isWhitespace &&
+      testLineWidth > maxWidth &&
+      isSingleCharacter(token)
+    ) {
+      testLineWidth = getLineWidth(testLine, font, env);
+    }
 
     // build up the current line, skipping length check for possibly trailing whitespaces
-    if (/\s/.test(token) || testLineWidth <= maxWidth) {
+    if (isWhitespace || testLineWidth <= maxWidth) {
       if (!currentLine) {
         currentLineStart = tokenStart;
       }
@@ -526,7 +545,7 @@ const wrapLine = (
 
     // current line is empty => just the token (word) is longer than `maxWidth` and needs to be wrapped
     if (!currentLine) {
-      const wrappedWord = wrapWord(token, font, maxWidth, tokenStart);
+      const wrappedWord = wrapWord(token, font, maxWidth, tokenStart, env);
       const trailingLine = wrappedWord[wrappedWord.length - 1] ?? {
         text: "",
         start: tokenStart,
@@ -540,7 +559,7 @@ const wrapLine = (
       currentLine = trailingLine.text;
       currentLineStart = trailingLine.start;
       currentLineEnd = trailingLine.end;
-      currentLineWidth = getLineWidth(trailingLine.text, font);
+      currentLineWidth = getLineWidth(trailingLine.text, font, env);
       tokenOffset = tokenEnd;
       tokenIndex++;
     } else {
@@ -565,6 +584,7 @@ const wrapLine = (
       currentLineEnd,
       font,
       maxWidth,
+      env,
     );
     lines.push(trailingLine);
   }
@@ -580,6 +600,7 @@ const wrapWord = (
   font: FontString,
   maxWidth: number,
   wordStart: number,
+  env?: RenderEnvironment,
 ): WrappedTextLine[] => {
   // multi-codepoint emojis are already broken apart and shouldn't be broken further
   if (getEmojiRegex().test(word)) {
@@ -606,8 +627,14 @@ const wrapWord = (
   for (const char of chars) {
     const charStart = offset;
     const charEnd = charStart + char.length;
-    const _charWidth = charWidth.calculate(char, font);
-    const testLineWidth = currentLineWidth + _charWidth;
+    const _charWidth = charWidth.calculate(char, font, env);
+    let testLineWidth = currentLineWidth + _charWidth;
+
+    // the sum leaves out the kerning between the letters, so before the word
+    // breaks here, measure the line as a whole (see `wrapLine`)
+    if (currentLine && testLineWidth > maxWidth) {
+      testLineWidth = getLineWidth(currentLine + char, font, env);
+    }
 
     if (testLineWidth <= maxWidth) {
       if (!currentLine) {
@@ -658,8 +685,9 @@ const trimLine = (
   end: number,
   font: FontString,
   maxWidth: number,
+  env?: RenderEnvironment,
 ): WrappedTextLine => {
-  const shouldTrimWhitespaces = getLineWidth(line, font) > maxWidth;
+  const shouldTrimWhitespaces = getLineWidth(line, font, env) > maxWidth;
 
   if (!shouldTrimWhitespaces) {
     return {
@@ -669,17 +697,17 @@ const trimLine = (
     };
   }
 
-  // defensively default to `trimeEnd` in case the regex does not match
-  let [, trimmedLine, whitespaces] = line.match(/^(.+?)(\s+)$/) ?? [
-    line,
-    line.trimEnd(),
-    "",
-  ];
+  // split off the trailing whitespace, keeping at least one character on the
+  // line (`trimEnd` strips the same characters as `\s`); deliberately not a
+  // regex such as `/^(.+?)(\s+)$/`, which is quadratic on long whitespace runs
+  const splitIndex = Math.max(1, line.trimEnd().length);
+  let trimmedLine = line.slice(0, splitIndex);
+  const whitespaces = line.slice(splitIndex);
 
-  let trimmedLineWidth = getLineWidth(trimmedLine, font);
+  let trimmedLineWidth = getLineWidth(trimmedLine, font, env);
 
   for (const whitespace of Array.from(whitespaces)) {
-    const _charWidth = charWidth.calculate(whitespace, font);
+    const _charWidth = charWidth.calculate(whitespace, font, env);
     const testLineWidth = trimmedLineWidth + _charWidth;
 
     if (testLineWidth > maxWidth) {
