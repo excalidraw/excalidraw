@@ -252,7 +252,6 @@ import type { Mutable, ValueOf } from "@excalidraw/common/utility-types";
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { actionFinalize, actionToggleLinearEditor } from "../actions";
-import { createRedoAction, createUndoAction } from "../actions/actionHistory";
 import { ActionManager } from "../actions/manager";
 import { actions } from "../actions/register";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
@@ -538,7 +537,7 @@ class App extends React.Component<AppProps, AppState> {
   public libraryItemsFromStorage: LibraryItems | undefined;
   public id: string;
   public store: Store;
-  private history: History;
+  readonly history: History;
   public excalidrawContainerValue: {
     container: HTMLDivElement | null;
     id: string;
@@ -829,7 +828,6 @@ class App extends React.Component<AppProps, AppState> {
     this.visibleElements = [];
 
     this.store = new Store(this);
-    this.history = new History(this.store);
 
     this.excalidrawContainerValue = {
       container: this.excalidrawContainerRef.current,
@@ -845,8 +843,6 @@ class App extends React.Component<AppProps, AppState> {
     this.history = new History(this.store);
 
     this.actionManager.registerAll(actions);
-    this.actionManager.registerAction(createUndoAction(this.history));
-    this.actionManager.registerAction(createRedoAction(this.history));
 
     // in case internal editor APIs call this early, otherwise we need
     // to construct this in componentDidMount because componentWillUnmount

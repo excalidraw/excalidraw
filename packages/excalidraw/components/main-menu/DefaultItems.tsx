@@ -28,6 +28,7 @@ import { trackEvent } from "../../analytics";
 import { useUIAppState } from "../../context/ui-appState";
 import { useSetAtom } from "../../editor-jotai";
 import { useI18n } from "../../i18n";
+import { ActionControl } from "../ActionControl";
 import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
 import {
   useExcalidrawSetAppState,
@@ -301,7 +302,6 @@ ToggleTheme.displayName = "ToggleTheme";
 export const ChangeCanvasBackground = () => {
   const { t } = useI18n();
   const appState = useUIAppState();
-  const actionManager = useExcalidrawActionManager();
   const appProps = useAppProps();
 
   if (
@@ -323,7 +323,7 @@ export const ChangeCanvasBackground = () => {
         {t("labels.canvasBackground")}
       </div>
       <div style={{ padding: "0 0.625rem" }}>
-        {actionManager.renderAction("changeViewBackgroundColor")}
+        <ActionControl name="changeViewBackgroundColor" />
       </div>
     </div>
   );

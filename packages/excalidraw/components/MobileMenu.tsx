@@ -183,7 +183,6 @@ export const MobileMenu = ({
           <MobileShapeActions
             appState={appState}
             elementsMap={app.scene.getNonDeletedElementsMap()}
-            renderAction={actionManager.renderAction}
             app={app}
             setAppState={setAppState}
           />

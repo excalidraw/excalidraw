@@ -34,6 +34,7 @@ export {
 } from "./actionCanvas";
 
 export { actionFinalize } from "./actionFinalize";
+export { actionUndo, actionRedo } from "./actionHistory";
 export { actionDeselect } from "./actionDeselect";
 
 export {

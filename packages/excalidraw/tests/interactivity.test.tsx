@@ -24,7 +24,7 @@ import { GlobalTestState } from "./test-utils";
 
 import type { MockInstance } from "vitest";
 
-import type { ExcalidrawProps } from "../types";
+import type { ExcalidrawProps, SocketId } from "../types";
 
 const { h } = window;
 
@@ -253,6 +253,28 @@ describe("interaction={false}", () => {
       h.app.actionManager.executeAction(actionZoomIn, "api");
     });
     expect(h.state.zoom.value).toBeGreaterThan(zoom);
+  });
+
+  it("the UI controls rendered still run their (non-navigation) actions", () => {
+    const alice = "alice" as SocketId;
+    act(() => {
+      h.app.updateScene({
+        collaborators: new Map([[alice, { username: "Alice" }]]),
+      });
+    });
+
+    const onUserFollow = vi.fn();
+    const unsubscribe = h.app.onUserFollowEmitter.on(onUserFollow);
+
+    const avatar = queryContainer(".UserList__collaborator .Avatar");
+    expect(avatar).not.toBe(null);
+    fireEvent.click(avatar!);
+
+    unsubscribe();
+    expect(onUserFollow).toHaveBeenCalledWith({
+      userToFollow: { socketId: alice, username: "Alice" },
+      action: "FOLLOW",
+    });
   });
 
   it("viewModeEnabled cannot be unset while non-interactive", async () => {
