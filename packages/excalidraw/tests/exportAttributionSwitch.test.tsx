@@ -50,12 +50,17 @@ describe("export dialog: attribution switch", () => {
     const caption = document.getElementById("exportAttributionCaption")!;
     expect(caption.textContent).toContain("Generated in Excalidraw");
 
-    // the "off" caption is reserved (hidden) so the card keeps its height
-    const spacer = card.querySelector<HTMLElement>(
-      ".ImageExportModal__attribution__caption--spacer",
-    )!;
-    expect(spacer.getAttribute("aria-hidden")).toBe("true");
-    expect(spacer.textContent).toBe(
+    // the other captions are reserved (hidden) so the card keeps its height
+    const getSpacers = () =>
+      Array.from(
+        card.querySelectorAll<HTMLElement>(
+          ".ImageExportModal__attribution__caption--spacer",
+        ),
+      );
+    expect(
+      getSpacers().every((el) => el.getAttribute("aria-hidden") === "true"),
+    ).toBe(true);
+    expect(getSpacers().map((el) => el.textContent)).toContain(
       "No Excalidraw credit will be added to this image.",
     );
 
@@ -69,7 +74,11 @@ describe("export dialog: attribution switch", () => {
     expect(caption.textContent).toBe(
       "No Excalidraw credit will be added to this image.",
     );
-    expect(spacer.textContent).toContain("Generated in Excalidraw");
+    expect(
+      getSpacers().some((el) =>
+        el.textContent?.includes("Generated in Excalidraw"),
+      ),
+    ).toBe(true);
     expect(h.state.exportWithAttribution).toBe(false);
   });
 });
