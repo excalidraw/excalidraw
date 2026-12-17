@@ -314,8 +314,7 @@ export const SearchMenu = () => {
         if (stableState.searchMatches.items.length) {
           if (event.key === KEYS.ENTER) {
             event.stopPropagation();
-            // Enter on a focused button also clicks it (no preventDefault),
-            // so go to the next item here only when the target is not a button
+            // the browser clicks a focused button on Enter, so let its onClick move
             if (!target.closest("button")) {
               stableState.goToNextItem();
             }
