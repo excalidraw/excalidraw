@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "உருப்படியை நூலகத்தில் சேர்க்க இயலா",
     "errorRemovingFromLibrary": "உருப்படியை நூலகத்திலிருந்து நீக்க இயலா",
     "confirmAddLibrary": "இதனால் {{numShapes}} வடிவம்(கள்) உம் நூலகத்தில் சேரும். நீங்கள் உறுதியா?",
-    "imageDoesNotContainScene": "இப்படத்தில் காட்சி தரவு ஏதும் இருப்பதுபோல் தெரியவில்லை. ஏற்றுமதியின்போது காட்சி உட்பதிதலை இயக்கினீரா?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "இப்படக்கோப்பிலிருந்து காட்சி மீட்டெடுக்கப்பட முடியாது",
     "invalidSceneUrl": "வழங்கப்பட்ட உரலியிலிருந்து காட்சியை இறக்கவியலா. இது தவறான வடிவத்தில் உள்ளது, அல்லது செல்லாத எக்ஸ்கேலிட்ரா JSON தரவைக் கொண்டில்லை.",
     "resetLibrary": "இது உங்கள் நுலகத்தைத் துடைக்கும். நீங்கள் உறுதியா?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "படத்தை ஏற்றுமதிதல",
+    "header": "",
     "label": {
       "withBackground": "பின்புலம்",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "தேர்ந்ததை மட்டும்",
       "darkMode": "இருள் பயன்முறை",
-      "embedScene": "காட்சியை உட்பொதி",
+      "embedScene": "",
       "scale": "அளவுகோல்",
       "padding": "இடைவெளி"
     },
     "tooltip": {
-      "embedScene": "தளவட்டத் தரவை PNG/SVG கோப்பில் சேமிக்கப்படும், இதன் மூலம் தளவட்டை மீட்டமைக்கலாம். கோப்பு அளவு அதிகரிக்கும்.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "தளவட்டத் தரவை PNG/SVG கோப்பில் சேமிக்கப்படும், இதன் மூலம் தளவட்டை மீட்டமைக்கலாம். கோப்பு அளவு அதிகரிக்கும்."
     },
     "title": {
       "exportToPng": "PNGக்கு ஏற்றுமதிசெய்",
       "exportToSvg": "SVGக்கு ஏற்றுமதிசெய்",
-      "copyPngToClipboard": "PNGஐ நகலகத்திற்கு நகலெடு"
+      "copyPngToClipboard": "PNGஐ நகலகத்திற்கு நகலெடு",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "நகலகத்திற்கு நகலெடு"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
