@@ -134,7 +134,6 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
     }
 
     .exc-radio-group__choice {
-      box-sizing: border-box;
       flex: 1 1 0;
       gap: 0.375rem;
       min-width: 0;
@@ -376,7 +375,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       &__field {
         display: flex;
         align-items: center;
-        height: 2.75rem;
+        // the field's 2.75rem and the border
+        height: calc(2.75rem + 2 * 1px);
         padding: 0 0.75rem;
         border: 1px solid var(--color-border-outline-variant);
         border-radius: 0.625rem;
@@ -389,7 +389,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         }
 
         @include phoneLandscape {
-          height: 2.5rem;
+          height: calc(2.5rem + 2 * 1px);
         }
       }
 
@@ -503,7 +503,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       display: flex;
       align-items: center;
       gap: 1rem;
-      min-height: 3rem;
+      // the row's 3rem and the border
+      min-height: calc(3rem + 1px);
       border-top: 1px solid var(--color-surface-low);
       font-weight: 600;
 
@@ -516,7 +517,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       }
 
       @include isMobile {
-        min-height: 2.75rem;
+        min-height: calc(2.75rem + 1px);
 
         small {
           display: none;

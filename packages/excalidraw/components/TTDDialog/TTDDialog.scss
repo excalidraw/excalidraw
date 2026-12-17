@@ -210,7 +210,6 @@ $fullScreenModalBreakpoint: 600px;
     border: 1px solid var(--dialog-border-color);
     white-space: pre-wrap;
     padding: 0.85rem;
-    box-sizing: border-box;
     font-family: monospace;
 
     @media screen and (min-width: $verticalBreakpoint) {
@@ -267,7 +266,6 @@ $fullScreenModalBreakpoint: 600px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
     flex-grow: 1;
     position: relative;
     overflow: hidden;
@@ -522,7 +520,6 @@ $fullScreenModalBreakpoint: 600px;
       border: 1px solid var(--dialog-border-color);
       white-space: pre-wrap;
       padding: 0.85rem;
-      box-sizing: border-box;
       width: 100%;
       font-family: monospace;
 

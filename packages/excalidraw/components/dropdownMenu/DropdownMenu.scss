@@ -42,7 +42,6 @@
 
       .exc-dropdown-menu-container {
         padding: 8px 8px;
-        box-sizing: border-box;
         border-radius: var(--border-radius-lg);
         position: relative;
         transition: box-shadow 0.5s ease-in-out;
@@ -80,7 +79,6 @@
       font-size: 0.875rem;
       color: var(--color-on-surface);
       width: 100%;
-      box-sizing: border-box;
       font-weight: 400;
       font-family: inherit;
     }

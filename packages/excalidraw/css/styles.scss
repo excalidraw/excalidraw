@@ -1,4 +1,5 @@
 @use "./variables.module" as *;
+@use "./reset";
 @use "./theme";
 
 // on the editor's own elements rather than the host page's :root (the tooltip
@@ -64,19 +65,8 @@
   height: 100%;
   width: 100%;
 
-  button {
-    // browser default. Looks kinda good on low-dpi.
-    font-size: 0.8333rem;
-  }
-
-  button,
   label {
     @include buttonNoHighlight;
-  }
-
-  button {
-    cursor: pointer;
-    user-select: none;
   }
 
   &:focus {
@@ -90,8 +80,7 @@
   //    component (e.g. if you select text in a sidebar)
   user-select: none;
 
-  .excalidraw-link,
-  a {
+  .excalidraw-link {
     font-weight: 500;
     text-decoration: none;
     color: var(--link-color);
@@ -340,7 +329,6 @@
     justify-content: center;
 
     > .exc-island {
-      box-sizing: border-box;
       max-height: 100%;
       padding: 4px;
       display: flex;
@@ -428,7 +416,6 @@
     width: 100%;
     overflow-x: visible;
     overflow-y: auto;
-    box-sizing: border-box;
     margin-bottom: var(--bar-padding);
 
     .exc-selected-shape-actions {
@@ -804,7 +791,6 @@
     overflow-y: auto;
     padding: 0.75rem;
     max-width: 12.5rem;
-    box-sizing: border-box;
     min-height: 0;
   }
 
@@ -862,7 +848,6 @@
 
     border: 1px solid var(--default-border-color);
     padding: 10px 20px;
-    box-sizing: border-box;
     max-width: 100%;
     pointer-events: var(--ui-pointerEvents);
     font-family: inherit;

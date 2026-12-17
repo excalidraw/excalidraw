@@ -1,0 +1,120 @@
+@use "./variables.module" as *;
+
+// The editor's base styles: explicit values for what it would otherwise take
+// from the browser's defaults, so that the host page's reset (Tailwind's
+// preflight, Bootstrap's reboot, `* { box-sizing: border-box }`) doesn't
+// change how it looks.
+//
+// The selectors are a class and an element (0,1,1). Host resets target
+// elements and attributes (at most 0,1,0), so these win over them; the
+// editor's own rules (`.excalidraw .exc-foo`, 0,2,0) win over these.
+//
+// They cover the editor's elements outside its container too: the tooltip and
+// the top picks drag ghost are appended to <body>.
+
+$scope: ":is(.excalidraw, .excalidraw-tooltip, .excalidraw-top-picks-dnd-ghost)";
+
+#{$scope},
+#{$scope}::before,
+#{$scope}::after,
+#{$scope} *,
+#{$scope} *::before,
+#{$scope} *::after {
+  box-sizing: border-box;
+}
+
+#{$scope} button {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  // the browser's default size, which looks good on low-dpi screens
+  font-size: 0.8333rem;
+  font-style: normal;
+  font-weight: normal;
+  line-height: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+  @include buttonNoHighlight;
+}
+
+#{$scope} input {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  // the browser's default size
+  font-size: 0.8333rem;
+  font-style: normal;
+  font-weight: normal;
+  line-height: normal;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+// the browser's default sizes and margins
+#{$scope} :is(h1, h2, h3, h4, h5, h6) {
+  margin-inline: 0;
+  color: inherit;
+  font-weight: bold;
+  line-height: inherit;
+}
+
+#{$scope} h1 {
+  margin-block: 0.67em;
+  font-size: 2em;
+}
+
+#{$scope} h2 {
+  margin-block: 0.83em;
+  font-size: 1.5em;
+}
+
+#{$scope} h3 {
+  margin-block: 1em;
+  font-size: 1.17em;
+}
+
+#{$scope} h4 {
+  margin-block: 1.33em;
+  font-size: 1em;
+}
+
+#{$scope} h5 {
+  margin-block: 1.67em;
+  font-size: 0.83em;
+}
+
+#{$scope} h6 {
+  margin-block: 2.33em;
+  font-size: 0.67em;
+}
+
+#{$scope} p {
+  margin-block: 1em;
+  margin-inline: 0;
+}
+
+#{$scope} a {
+  color: var(--link-color);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:active {
+    text-decoration: none;
+  }
+}
+
+#{$scope} :is(svg, img) {
+  display: inline;
+  vertical-align: baseline;
+}
+
+#{$scope} img {
+  max-width: none;
+}

@@ -13,6 +13,16 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### The editor sets its own base styles (2026-12-17)
+
+The editor used to take many of its styles from the browser's defaults, so a host page's reset changed how it looked: Tailwind's preflight, Bootstrap's reboot, or `* { box-sizing: border-box }`. A new base stylesheet, `css/reset.scss`, gives the editor explicit values instead. It covers the editor's container, and also its tooltip and top picks drag ghost, which are appended to `<body>`.
+
+- Everything in the editor is `border-box`. The stylesheet's single declaration replaces 52 separate ones. The few elements that need `content-box` opt out.
+- `button`, `input`, `svg`, `img`, `a`, `p` and the headings get explicit margins, fonts, colors, display and alignment. These are the browser's defaults, with three exceptions. Buttons and inputs inherit the editor's font and text color instead of using the platform's UI font and black. Links use the editor's link style everywhere in the editor. Images have no `max-width`.
+- The base styles are one class plus one element. That wins over a host reset, which targets elements alone, and loses to the editor's component rules, so they still decide.
+- Visible change: the welcome screen's menu items and the font picker's search field use the editor's font instead of the platform's UI font. The menu items are 2px taller.
+- A test checks that only the base stylesheet declares `border-box`.
+
 ### The editor's class names are prefixed with `exc-` (2026-12-17)
 
 Breaking for hosts whose CSS or code targets the editor's elements by class. Generic names such as `.dropdown-menu`, `.popover`, `.Modal` (all three used by Bootstrap), `.Island`, `.Spinner` or `.active` let the host page's styles reach into the editor. Every class the editor puts on its elements now starts with `exc-`, in kebab case:

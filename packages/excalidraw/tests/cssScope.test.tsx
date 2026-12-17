@@ -257,6 +257,26 @@ describe("editor stylesheets", () => {
       ),
     ).toEqual([]);
   });
+
+  // a host's `* { box-sizing: border-box }` must not change the editor's
+  // layout, so the base styles make everything border-box, and only an
+  // element that needs it opts out
+  it("only declare border-box in the base styles", () => {
+    expect(
+      findStylesheets(PACKAGE_DIR).flatMap((file) => {
+        const relative = path.relative(PACKAGE_DIR, file);
+        return relative === path.join("css", "reset.scss")
+          ? []
+          : [
+              ...fs
+                .readFileSync(file, "utf8")
+                .matchAll(/box-sizing:\s*([^;]+)/g),
+            ]
+              .filter((match) => match[1].trim() !== "content-box")
+              .map((match) => `${relative}: ${match[0]}`);
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe("editor elements", () => {

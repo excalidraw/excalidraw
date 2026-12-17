@@ -3,6 +3,8 @@
 
   .exc-quick-search__wrapper {
     position: relative;
+    // the height is the input's, without the border (which isn't always there)
+    box-sizing: content-box;
     height: 2.6rem; // added +0.1 due to Safari
     border-bottom: 1px solid var(--list-border-color);
 
@@ -31,7 +33,7 @@
     top: 0;
     left: 0;
     width: 100%;
-    box-sizing: border-box;
+    height: 100%;
     border: 0 !important;
     font-size: 0.875rem;
     padding-left: 2.5rem !important;

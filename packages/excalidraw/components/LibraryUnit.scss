@@ -9,7 +9,6 @@
     position: relative;
     width: 55px;
     height: 55px;
-    box-sizing: border-box;
     border-radius: var(--border-radius-lg);
 
     svg {
@@ -72,7 +71,6 @@
       flex-direction: column;
       gap: 0.25rem;
       padding: 0.5rem;
-      box-sizing: border-box;
     }
   }
 

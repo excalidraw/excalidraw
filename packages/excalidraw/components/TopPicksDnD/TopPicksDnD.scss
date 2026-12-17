@@ -151,7 +151,6 @@
   &__content {
     width: 100%;
     height: 100%;
-    box-sizing: border-box;
     box-shadow: var(--top-picks-dnd-ghost-ring, 0 0 transparent);
     transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
   }

@@ -11,7 +11,6 @@
     z-index: var(--zIndex-ui-library);
     margin: 0;
     padding: 0;
-    box-sizing: border-box;
 
     background-color: var(--sidebar-bg-color);
     box-shadow: var(--sidebar-shadow);
@@ -42,7 +41,6 @@
   // ---------------------------- sidebar header ------------------------------
 
   .exc-sidebar__header {
-    box-sizing: border-box;
     display: flex;
     justify-content: space-between;
     align-items: center;

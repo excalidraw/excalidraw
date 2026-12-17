@@ -43,8 +43,6 @@
     align-items: center;
     gap: var(--avatarList-gap);
 
-    box-sizing: border-box;
-
     --max-size: calc(
       var(--avatar-size) * var(--max-avatars, 2) + var(--avatarList-gap) *
         (var(--max-avatars, 2) - 1) + var(--userList-padding) * 2
@@ -165,7 +163,6 @@
     justify-content: space-between;
     width: 1rem;
     padding: 0 3px;
-    box-sizing: border-box;
 
     div {
       width: 0.125rem;
@@ -208,7 +205,6 @@
     // cuts the ring off flush against the container's edges: sideways for
     // every row, and top/bottom for the first/last one
     padding: 2px;
-    box-sizing: border-box;
 
     > .exc-hint {
       order: -2;

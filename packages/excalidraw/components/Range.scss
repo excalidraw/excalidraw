@@ -16,6 +16,8 @@
     width: 100%;
     // UA default margin would offset the track from the value bubble
     margin-inline: 0;
+    // the browser's default, which the control's height includes
+    margin-block: 2px;
     height: 4px;
     -webkit-appearance: none;
     background: linear-gradient(

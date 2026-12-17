@@ -9,7 +9,6 @@
   z-index: var(--zIndex-hyperlinkContainer);
   background: var(--island-bg-color);
   border-radius: var(--border-radius-md);
-  box-sizing: border-box;
   // to account for LS due to rendering icons after new link created
   min-height: 42px;
 
@@ -22,17 +21,13 @@
   &-link {
     height: 24px;
     padding: 0 8px;
-    line-height: 24px;
-    font-size: 0.9rem;
-    font-weight: 500;
-    font-family: var(--ui-font);
   }
 
   &-input {
-    width: 18rem;
+    // 18rem and the padding
+    width: calc(18rem + 2 * 8px);
     border: none;
     background-color: transparent;
-    color: var(--text-primary-color);
 
     outline: none;
     border: none;
@@ -47,12 +42,7 @@
   }
 
   button {
-    color: $color-blue-6;
     background-color: transparent !important;
-    font-weight: 500;
-    &.excalidraw-hyperlinkContainer--remove {
-      color: $color-red-9;
-    }
   }
 
   &--remove .exc-tool-icon__icon svg {
@@ -66,5 +56,28 @@
 
   &__buttons {
     flex: 0 0 auto;
+  }
+}
+
+// more specific than the editor's base styles (see css/reset.scss)
+.excalidraw .excalidraw-hyperlinkContainer {
+  &-input,
+  &-link {
+    line-height: 24px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    font-family: var(--ui-font);
+  }
+
+  &-input {
+    color: var(--text-primary-color);
+  }
+
+  button {
+    color: $color-blue-6;
+    font-weight: 500;
+    &.excalidraw-hyperlinkContainer--remove {
+      color: $color-red-9;
+    }
   }
 }

@@ -4,7 +4,6 @@
   .exc-viewport-status-frame__border {
     position: absolute;
     inset: 0;
-    box-sizing: border-box;
     pointer-events: none;
     border: 4px solid;
     z-index: var(--zIndex-viewportStatusFrame);

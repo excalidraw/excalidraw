@@ -41,7 +41,6 @@
     padding: 0 0.625rem !important;
     width: 3.75rem !important;
     justify-content: center;
-    color: var(--text-primary-color);
   }
 
   // unlike the other zoom buttons, has no .exc-tool-icon__icon to show the hover
@@ -99,6 +98,11 @@
 
 // the zoom level, opening the zoom menu (overrides the dropdown trigger's
 // own, outlined look: it's a part of the zoom island)
+// more specific than the editor's base styles (see css/reset.scss)
+.excalidraw .exc-reset-zoom-button {
+  color: var(--text-primary-color);
+}
+
 .excalidraw .exc-zoom-actions .exc-zoom-menu-trigger {
   width: 3.75rem;
   height: var(--lg-button-size);

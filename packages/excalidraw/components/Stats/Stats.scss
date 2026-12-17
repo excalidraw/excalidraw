@@ -16,17 +16,8 @@
       overflow-y: auto;
     }
 
-    h2 {
-      font-size: 1.5em;
-      margin-block-start: 0.83em;
-      margin-block-end: 0.83em;
-      font-weight: bold;
-    }
     h3 {
       white-space: nowrap;
-      font-size: 1.17em;
-      margin: 0;
-      font-weight: bold;
     }
 
     &__rows {
@@ -79,4 +70,10 @@
       }
     }
   }
+}
+
+// more specific than the editor's base styles (see css/reset.scss), which
+// give the headings their sizes and weight
+.excalidraw .exc-stats h3 {
+  margin: 0;
 }

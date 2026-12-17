@@ -14,7 +14,6 @@
     position: absolute;
     bottom: calc(100% + var(--minimap-gap));
     inset-inline-start: 0;
-    box-sizing: border-box;
     width: 200px;
     height: var(--minimap-height);
     overflow: hidden;

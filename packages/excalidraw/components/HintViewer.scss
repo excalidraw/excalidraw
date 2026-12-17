@@ -6,7 +6,6 @@ $wide-viewport-width: 1000px;
 .excalidraw {
   .exc-hint-viewer {
     pointer-events: none;
-    box-sizing: border-box;
     position: absolute;
     display: flex;
     flex-direction: column;

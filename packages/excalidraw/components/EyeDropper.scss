@@ -30,8 +30,9 @@
   }
 
   .excalidraw-eye-dropper-trigger {
-    width: 1.25rem;
-    height: 1.25rem;
+    // the icon's 1.25rem and the padding
+    width: calc(1.25rem + 2 * 4px);
+    height: calc(1.25rem + 2 * 4px);
     cursor: pointer;
     padding: 4px;
     margin-right: -4px;

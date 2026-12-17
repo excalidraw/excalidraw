@@ -7,7 +7,6 @@
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    box-sizing: border-box;
     pointer-events: none;
     background: var(--overlay-bg-color);
     animation: excalidraw-file-drop-overlay-appear 120ms ease-out;
@@ -16,7 +15,6 @@
   .exc-file-drop-overlay__card {
     width: 30rem;
     max-width: 100%;
-    box-sizing: border-box;
     padding: 2rem 1.5rem 1.5rem;
     border: 1px solid var(--color-primary-light-darker);
     border-radius: 1.5rem;

@@ -69,7 +69,6 @@ $verticalBreakpoint: 861px;
 
     .exc-commands {
       overflow-y: auto;
-      box-sizing: border-box;
       margin-top: 12px;
       color: var(--popup-text-color);
       user-select: none;
@@ -95,7 +94,6 @@ $verticalBreakpoint: 861px;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        box-sizing: border-box;
         padding: 0 0.5rem;
         border-radius: var(--border-radius-lg);
         cursor: pointer;

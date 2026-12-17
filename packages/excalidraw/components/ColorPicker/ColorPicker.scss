@@ -67,7 +67,6 @@
     background-position: left center;
     position: relative;
     font-family: inherit;
-    box-sizing: border-box;
 
     &:hover:not(.exc-active).exc-color-picker__button--large {
       box-shadow: inset 0 0 0 1px var(--color-primary);
@@ -300,7 +299,6 @@
     padding: 0.5rem 0.5rem 0.5rem 0.75rem;
     border: 1px solid var(--default-border-color);
     border-right: 0;
-    box-sizing: border-box;
 
     @include dir(ltr) {
       border-radius: var(--border-radius-lg) 0 0 var(--border-radius-lg);
@@ -343,7 +341,6 @@
     border-radius: 8px;
     padding: 0 12px;
     margin: 8px;
-    box-sizing: border-box;
 
     &:focus-within {
       box-shadow: 0 0 0 1px var(--color-primary-darkest);
@@ -372,7 +369,6 @@
   }
 
   .exc-color-picker-input {
-    box-sizing: border-box;
     width: 100%;
     margin: 0;
     font-size: 0.875rem;
