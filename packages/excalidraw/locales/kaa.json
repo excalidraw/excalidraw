@@ -570,10 +570,11 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "Súwretti eksportlaw",
+    "header": "",
     "label": {
       "withBackground": "Fon",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "",
       "darkMode": "Qarańǵı tema",
       "embedScene": "",
@@ -581,18 +582,19 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": "",
-      "scaleMatchesDisplay": ""
+      "embedScene": ""
     },
     "title": {
       "exportToPng": "",
       "exportToSvg": "",
-      "copyPngToClipboard": ""
+      "copyPngToClipboard": "",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": "Almasıw buferine kóshirip alıw"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
