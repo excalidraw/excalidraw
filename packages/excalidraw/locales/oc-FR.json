@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Apondon impossible de l’element a la bibliotèca",
     "errorRemovingFromLibrary": "Supression impossibla de l’element a la bibliotèca",
     "confirmAddLibrary": "Apondrà {{numShapes}} forma(s) a vòstra bibliotèca. Confirmatz ?",
-    "imageDoesNotContainScene": "Aqueste imatge sembla pas conténer cap de donadas de scèna. Avètz activat l’integracion de scèna pendent l’exportacion ?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Restauracion impossibla de la scèna a partir del fichièr imatge",
     "invalidSceneUrl": "Importacion impossibla de la scèna a partir de l’URL provesida. Es siá mal formatada o siá conten pas cap de donada JSON Excalidraw valida.",
     "resetLibrary": "Aquò suprimirà vòstra bibliotèca. O volètz vertadièrament ?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "Exportar imatges",
+    "header": "",
     "label": {
       "withBackground": "Rèireplan",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Seleccion sonque",
       "darkMode": "Mòde escur",
-      "embedScene": "Embarcar la scèna",
+      "embedScene": "",
       "scale": "Escala",
       "padding": "Espaçament"
     },
     "tooltip": {
-      "embedScene": "",
-      "scaleMatchesDisplay": ""
+      "embedScene": ""
     },
     "title": {
       "exportToPng": "Exportar en PNG",
       "exportToSvg": "Exportar en SVG",
-      "copyPngToClipboard": "Copiar PNG al quichapapièrs"
+      "copyPngToClipboard": "Copiar PNG al quichapapièrs",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar al quichapapièrs"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
