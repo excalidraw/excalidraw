@@ -315,6 +315,8 @@
     "failedToFetchImage": "Не удалось получить изображение.",
     "cannotResolveCollabServer": "Не удалось подключиться к серверу совместного редактирования. Перезагрузите страницу и повторите попытку.",
     "importLibraryError": "Не удалось загрузить библиотеку",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Не удалось сохранить библиотеку в хранилище. Пожалуйста, сохраните библиотеку в файл локально, чтобы не потерять изменения.",
     "collabSaveFailed": "Не удалось сохранить в базу данных. Если проблема повторится, нужно будет сохранить файл локально, чтобы быть уверенным, что вы не потеряете вашу работу.",
     "collabSaveFailed_sizeExceeded": "Не удалось сохранить в базу данных. Похоже, что холст слишком большой. Нужно сохранить файл локально, чтобы быть уверенным, что вы не потеряете вашу работу.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Не удалось отобразить предпросмотр",
+    "pngTooLarge": "",
     "canvasTooBig": "Сцена слишком большая.",
     "canvasTooBigTip": "Совет: попробуйте сблизить элементы рисунка."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Удалить выбранные объекты из библиотеки"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Экспортировать изображение",
     "label": {
       "withBackground": "Фон",
