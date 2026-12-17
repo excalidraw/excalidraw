@@ -315,6 +315,8 @@
     "failedToFetchImage": "Kunne ikke hente bilde.",
     "cannotResolveCollabServer": "Kunne ikke koble til samarbeidsserveren. Vennligst oppdater siden og prøv på nytt.",
     "importLibraryError": "Kunne ikke laste bibliotek",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Kunne ikke lagre biblioteket ditt. Vennligst lagre biblioteket til en fil lokalt for å sikre at du ikke mister endringer.",
     "collabSaveFailed": "Kan ikke lagre i backend-databasen. Hvis problemer vedvarer, bør du lagre filen lokalt for å sikre at du ikke mister arbeidet.",
     "collabSaveFailed_sizeExceeded": "Kunne ikke lagre til backend-databasen, lerretet ser ut til å være for stort. Du bør lagre filen lokalt for å sikre at du ikke mister arbeidet ditt.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Kan ikke vise forhåndsvisning",
+    "pngTooLarge": "",
     "canvasTooBig": "Lerretet kan være for stort.",
     "canvasTooBigTip": "Tips: Prøv å flytte de ytterste elementene litt tettere sammen."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Fjern valgte elementer fra bibliotek"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Eksporter bilde",
     "label": {
       "withBackground": "Bakgrunn",
