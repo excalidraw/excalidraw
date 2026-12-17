@@ -570,10 +570,11 @@
       "atOne": "Export at 1× ({{width}} × {{height}})",
       "proceed": "Export anyway"
     },
-    "header": "Export image",
+    "header": "Export",
     "label": {
       "withBackground": "Background",
-      "yourDisplay": "your display",
+      "scaleMatchesDisplay": "{{scale}}× matches this screen",
+      "fileType": "File type",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
       "embedScene": "Embed scene",
@@ -581,18 +582,19 @@
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
-      "scaleMatchesDisplay": "Matches your display scaling ({{percent}}%), so it looks like your canvas at 100% zoom."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
     },
     "title": {
       "exportToPng": "Export to PNG",
       "exportToSvg": "Export to SVG",
-      "copyPngToClipboard": "Copy PNG to clipboard"
+      "copyPngToClipboard": "Copy PNG to clipboard",
+      "copySvgToClipboard": "Copy SVG to clipboard"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copy to clipboard"
+      "download": "Download {{type}}"
+    },
+    "hint": {
+      "embedScene": "Reopen and edit the image in Excalidraw"
     }
   },
   "encrypted": {

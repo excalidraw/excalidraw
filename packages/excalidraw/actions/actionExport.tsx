@@ -61,6 +61,18 @@ export const actionChangeProjectName = register<AppState["name"]>({
   ),
 });
 
+export const actionChangeExportFileType = register<AppState["exportFileType"]>({
+  name: "changeExportFileType",
+  label: "imageExportDialog.label.fileType",
+  trackEvent: { category: "export", action: "fileType" },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportFileType: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
 export const actionChangeExportScale = register<AppState["exportScale"]>({
   name: "changeExportScale",
   label: "imageExportDialog.scale",

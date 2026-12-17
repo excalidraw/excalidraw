@@ -29,6 +29,8 @@ export interface DialogProps {
   title: React.ReactNode | false;
   autofocus?: boolean;
   closeOnClickOutside?: boolean;
+  /** phones always show the button */
+  showCloseButton?: boolean;
 }
 
 function getDialogSize(size: DialogSize): number {
@@ -119,7 +121,7 @@ export const Dialog = (props: DialogProps) => {
             <span className="Dialog__titleContent">{props.title}</span>
           </h2>
         )}
-        {isFullscreen && (
+        {(isFullscreen || props.showCloseButton) && (
           <button
             className="Dialog__close"
             onClick={onClose}

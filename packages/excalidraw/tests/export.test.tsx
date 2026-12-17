@@ -21,7 +21,6 @@ import * as filesystem from "../data/filesystem";
 import * as restore from "../data/restore";
 import { encodePngMetadata } from "../data/image";
 import { serializeAsJSON } from "../data/json";
-import { TOOLTIP_CLASS, TOOLTIP_VISIBLE_CLASS } from "../components/Tooltip";
 import { Excalidraw } from "../index";
 import {
   encodeSvgBase64Payload,
@@ -441,9 +440,7 @@ describe("export scale & image export dialog", () => {
     API.setAppState({ openDialog: { name: "imageExport" } });
     await waitFor(() =>
       expect(
-        document.querySelector(
-          ".ImageExportModal__preview__canvas__content canvas",
-        ),
+        document.querySelector(".ImageExportModal__preview__content canvas"),
       ).toBeTruthy(),
     );
     expect(screen.queryByTestId("image-export-dimensions")).toBeNull();
@@ -489,30 +486,11 @@ describe("export scale & image export dialog", () => {
       "3×",
     ]);
 
-    // 1.5× matches dPR, is highlighted, and is active by default
-    expect(
-      choices[1].classList.contains("ImageExportModal__scale__display"),
-    ).toBe(true);
-    expect(choices[1].classList.contains("active")).toBe(true);
-    expect(
-      choices[0].classList.contains("ImageExportModal__scale__display"),
-    ).toBe(false);
-    const caption = document.querySelector<HTMLElement>(
-      ".ImageExportModal__scale__caption",
-    )!;
-    expect(caption.textContent).toBe("your display");
-
-    // hovering the caption explains the display scale
-    fireEvent.pointerEnter(caption);
-    const tooltip = await waitFor(() => {
-      const el = document.querySelector<HTMLDivElement>(`.${TOOLTIP_CLASS}`);
-      expect(el?.classList.contains(TOOLTIP_VISIBLE_CLASS)).toBe(true);
-      return el;
-    });
-    expect(tooltip?.textContent).toBe(
-      "Matches your display scaling (150%), so it looks like your canvas at 100% zoom.",
-    );
-    fireEvent.pointerLeave(caption);
+    // 1.5× matches the display, is marked, and is active by default
+    const marked = () => choices.filter((el) => el.querySelector("svg"));
+    expect(marked()).toEqual([choices[1]]);
+    expect(choices[1]).toHaveClass("active");
+    expect(screen.getByText("1.5× matches this screen")).toBeTruthy();
 
     // initial dimensions: onlySelected is true (smallRect 40x60 + 20px padding = 60x80) at 1.5× -> 90 × 120 px
     const dimensions = await screen.findByTestId("image-export-dimensions");
@@ -521,11 +499,9 @@ describe("export scale & image export dialog", () => {
     // switching scale to 2× updates dimensions immediately -> 120 × 160 px
     fireEvent.click(scaleInputs[2]);
     expect(dimensions.textContent).toBe("120 × 160 px");
-    // 1.5× stays highlighted even when inactive
-    expect(
-      choices[1].classList.contains("ImageExportModal__scale__display"),
-    ).toBe(true);
-    expect(choices[1].classList.contains("active")).toBe(false);
+    // 1.5× stays marked even when inactive
+    expect(marked()).toEqual([choices[1]]);
+    expect(choices[1]).not.toHaveClass("active");
 
     // toggling "Only selected" off expands bounds to both rects (240x200 + 20px padding = 260x220) at 2× -> 520 × 440 px
     const onlySelectedSwitch = document.querySelector<HTMLInputElement>(
@@ -533,6 +509,30 @@ describe("export scale & image export dialog", () => {
     )!;
     fireEvent.click(onlySelectedSwitch);
     await waitFor(() => expect(dimensions.textContent).toBe("520 × 440 px"));
+  });
+
+  it("downloads and copies the picked file type, and remembers it", async () => {
+    await render(<Excalidraw />);
+    const run = vi.spyOn(h.app, "onExportImage").mockResolvedValue(true);
+    onTestFinished(() => run.mockRestore());
+    API.setElements([API.createElement({ type: "rectangle" })]);
+    API.setAppState({ openDialog: { name: "imageExport" } });
+
+    expect(await screen.findByRole("radio", { name: "PNG" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "SVG" }));
+    expect(screen.queryByRole("button", { name: "Export to PNG" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Export to SVG" }));
+    const copy = screen.getByRole("button", { name: "Copy SVG to clipboard" });
+    fireEvent.click(copy);
+    await waitFor(() => expect(copy).toHaveClass("ExcButton--status-success"));
+    expect(run.mock.calls.map(([type]) => type)).toEqual([
+      "svg",
+      "clipboard-svg",
+    ]);
+
+    API.setAppState({ openDialog: null });
+    API.setAppState({ openDialog: { name: "imageExport" } });
+    expect(await screen.findByRole("radio", { name: "SVG" })).toBeChecked();
   });
 });
 
