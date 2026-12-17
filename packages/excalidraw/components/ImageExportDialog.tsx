@@ -15,6 +15,8 @@ import {
   actionChangeExportBackground,
   actionChangeExportEmbedScene,
   actionChangeExportWithAttribution,
+  actionChangeExportAttributionStrength,
+  actionChangeExportAttributionStyle,
   actionChangeExportFileType,
   actionChangeExportScale,
   actionChangeProjectName,
@@ -159,6 +161,12 @@ const ImageExportModal = ({
   const [exportWithAttribution, setExportWithAttribution] = useState(
     appStateSnapshot.exportWithAttribution,
   );
+  const [attributionStyle, setAttributionStyle] = useState(
+    appStateSnapshot.exportAttributionStyle,
+  );
+  const [attributionStrength, setAttributionStrength] = useState(
+    appStateSnapshot.exportAttributionStrength,
+  );
   const attributionLabel = getExportAttributionLabel();
   const confirmClipboardSize =
     appStateSnapshot.openDialog?.name === "imageExport" &&
@@ -189,6 +197,8 @@ const ImageExportModal = ({
     exportScale,
     fileType,
     exportWithAttribution,
+    attributionStyle,
+    attributionStrength,
     resetCopyStatus,
   ]);
 
@@ -217,9 +227,13 @@ const ImageExportModal = ({
           fontResolvers,
           environment: app.renderEnvironment,
           attribution: exportWithAttribution,
+          attributionStyle,
+          attributionStrength,
         },
       ),
     [
+      attributionStyle,
+      attributionStrength,
       exportedElements,
       appStateSnapshot,
       files,
@@ -672,29 +686,110 @@ const ImageExportModal = ({
               }}
             />
           </div>
-          {attributionLabel.captionOn && (
-            // both captions share one cell and the card takes the taller
-            // one's height, so flipping the switch doesn't move the layout
-            <div className="ImageExportModal__attribution__captions">
-              <p
-                id="exportAttributionCaption"
-                className="ImageExportModal__attribution__caption"
-                aria-live="polite"
-              >
-                {exportWithAttribution
-                  ? attributionLabel.captionOn
-                  : attributionLabel.captionOff}
-              </p>
-              <p
-                className="ImageExportModal__attribution__caption ImageExportModal__attribution__caption--spacer"
-                aria-hidden="true"
-              >
-                {exportWithAttribution
-                  ? attributionLabel.captionOff
-                  : attributionLabel.captionOn}
-              </p>
+          {attributionLabel.captionOn &&
+            (() => {
+              // every caption shares one cell and the card takes the tallest
+              // one's height, so flipping the switch doesn't move the layout
+              const captions = [
+                attributionLabel.captionOn,
+                attributionLabel.captionCenter,
+                attributionLabel.captionOff,
+              ];
+              const current = !exportWithAttribution
+                ? attributionLabel.captionOff
+                : attributionStyle === "center"
+                ? attributionLabel.captionCenter
+                : attributionLabel.captionOn;
+              return (
+                <div className="ImageExportModal__attribution__captions">
+                  <p
+                    id="exportAttributionCaption"
+                    className="ImageExportModal__attribution__caption"
+                    aria-live="polite"
+                  >
+                    {current}
+                  </p>
+                  {captions
+                    .filter((caption) => caption !== current)
+                    .map((caption) => (
+                      <p
+                        key={caption}
+                        className="ImageExportModal__attribution__caption ImageExportModal__attribution__caption--spacer"
+                        aria-hidden="true"
+                      >
+                        {caption}
+                      </p>
+                    ))}
+                </div>
+              );
+            })()}
+          {/* kept in place (dimmed) when the credit is off, so the card
+              doesn't change height */}
+          <div
+            className="ImageExportModal__attribution__options"
+            inert={!exportWithAttribution}
+          >
+            <div className="ImageExportModal__attribution__option">
+              <span className="ImageExportModal__attribution__optionLabel">
+                {t("imageExportDialog.label.attributionStyle")}
+              </span>
+              <RadioGroup
+                name="exportAttributionStyle"
+                value={attributionStyle}
+                onChange={(style) => {
+                  setAttributionStyle(style);
+                  actionManager.executeAction(
+                    actionChangeExportAttributionStyle,
+                    "ui",
+                    style,
+                  );
+                }}
+                choices={[
+                  {
+                    value: "corner" as const,
+                    label: t("imageExportDialog.label.attributionCorner"),
+                  },
+                  {
+                    value: "center" as const,
+                    label: t("imageExportDialog.label.attributionCenter"),
+                  },
+                ]}
+              />
             </div>
-          )}
+            {attributionStyle === "center" && (
+              <div className="ImageExportModal__attribution__option">
+                <span className="ImageExportModal__attribution__optionLabel">
+                  {t("imageExportDialog.label.attributionStrength")}
+                </span>
+                <RadioGroup
+                  name="exportAttributionStrength"
+                  value={attributionStrength}
+                  onChange={(strength) => {
+                    setAttributionStrength(strength);
+                    actionManager.executeAction(
+                      actionChangeExportAttributionStrength,
+                      "ui",
+                      strength,
+                    );
+                  }}
+                  choices={[
+                    {
+                      value: "faint" as const,
+                      label: t("imageExportDialog.label.attributionFaint"),
+                    },
+                    {
+                      value: "medium" as const,
+                      label: t("imageExportDialog.label.attributionMedium"),
+                    },
+                    {
+                      value: "strong" as const,
+                      label: t("imageExportDialog.label.attributionStrong"),
+                    },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <div className="ImageExportModal__buttons">

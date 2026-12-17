@@ -579,6 +579,13 @@
       "darkMode": "Dark mode",
       "embedScene": "Include drawing data",
       "attribution": "Give Excalidraw a nod",
+      "attributionStyle": "Style",
+      "attributionCorner": "Corner",
+      "attributionCenter": "Center",
+      "attributionStrength": "Strength",
+      "attributionFaint": "Faint",
+      "attributionMedium": "Medium",
+      "attributionStrong": "Strong",
       "scale": "Scale",
       "padding": "Padding"
     },
@@ -588,6 +595,7 @@
     },
     "caption": {
       "attributionOn": "Adds a small \"Generated in Excalidraw\" credit to an empty corner. In SVGs and pasted images it links to Excalidraw.",
+      "attributionCenter": "Adds a large, faint \"Excalidraw\" behind your drawing. In SVGs it links to Excalidraw.",
       "attributionOff": "No Excalidraw credit will be added to this image."
     },
     "title": {

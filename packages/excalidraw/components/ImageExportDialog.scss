@@ -570,6 +570,31 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         }
       }
 
+      &__options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        margin-top: 0.375rem;
+        padding-left: 1.625rem;
+        transition: opacity 150ms ease;
+
+        &[inert] {
+          opacity: 0.45;
+        }
+      }
+
+      &__option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.8125rem;
+      }
+
+      &__optionLabel {
+        font-weight: 600;
+      }
+
       &__captions {
         display: grid;
 

@@ -156,6 +156,8 @@ export const exportCanvas = async (
     exportingFrame,
     fontResolvers,
     attribution: appState.exportWithAttribution,
+    attributionStyle: appState.exportAttributionStyle,
+    attributionStrength: appState.exportAttributionStrength,
   };
 
   if (type === "svg" || type === "clipboard-svg") {

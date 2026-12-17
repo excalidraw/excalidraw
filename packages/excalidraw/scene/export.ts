@@ -83,13 +83,22 @@ import {
 
 import { isPngSizeSupported, renderTiledPng, shouldTilePng } from "./tiledPng";
 import {
+  getCenterWatermarkFontElement,
   getExportAttributionFontElement,
+  layoutCenterWatermark,
   layoutExportAttribution,
+  renderCenterWatermarkToCanvas,
+  renderCenterWatermarkToSvg,
   renderExportAttributionToCanvas,
   renderExportAttributionToSvg,
 } from "./exportAttribution";
 
-import type { ExportAttributionLayout } from "./exportAttribution";
+import type {
+  CenterWatermarkLayout,
+  ExportAttributionLayout,
+  ExportAttributionStrength,
+  ExportAttributionStyle,
+} from "./exportAttribution";
 import type { ClipboardImageLink } from "../clipboard";
 import type { FontResolvers } from "../fonts";
 
@@ -397,6 +406,17 @@ type ExportSceneBaseConfig = {
    * @default false
    */
   attribution?: boolean;
+  /**
+   * With `attribution`: "corner" (default) for the small badge, or "center"
+   * for a large faint "Excalidraw" across the middle, behind the drawing.
+   */
+  attributionStyle?: ExportAttributionStyle;
+  /**
+   * How visible the "center" watermark is.
+   *
+   * @default "faint"
+   */
+  attributionStrength?: ExportAttributionStrength;
   /**
    * Which frame decorations to render. Ignored when exporting a single frame
    * (`exportingFrame`), which renders neither its name nor outline, and clips
@@ -999,6 +1019,38 @@ const layoutAttributionForExport = async ({
   });
 };
 
+/** Loads the center watermark's font and centres it in the export. */
+const layoutCenterWatermarkForExport = async ({
+  fonts,
+  renderEnvironment,
+  normalizedPadding,
+  width,
+  height,
+}: {
+  fonts: Fonts;
+  renderEnvironment: RenderEnvironment;
+  normalizedPadding: number;
+  /** export size in scene units */
+  width: number;
+  height: number;
+}): Promise<CenterWatermarkLayout> => {
+  try {
+    await Fonts.loadElementsFonts(
+      [getCenterWatermarkFontElement(100, renderEnvironment)],
+      fonts,
+      { recordFailure: false },
+    );
+  } catch (error: any) {
+    console.error(error);
+  }
+  return layoutCenterWatermark({
+    width,
+    height,
+    exportPadding: normalizedPadding,
+    renderEnvironment,
+  });
+};
+
 // ---------------------------------------------------------------------------
 // Canvas and raster exports
 // ---------------------------------------------------------------------------
@@ -1029,20 +1081,31 @@ const prepareCanvasExport = async (
     fonts,
   } = await configExportDimension({ data, config, renderEnvironment, preview });
 
-  const attribution = cfg.attribution
-    ? await layoutAttributionForExport({
-        fonts,
-        renderEnvironment,
-        elementsForRender,
-        exportingFrame: cfg.exportingFrame,
-        x,
-        y,
-        normalizedPadding,
-        exportWidth,
-        exportHeight,
-        exportScale,
-      })
-    : null;
+  const centerWatermark =
+    cfg.attribution && cfg.attributionStyle === "center"
+      ? await layoutCenterWatermarkForExport({
+          fonts,
+          renderEnvironment,
+          normalizedPadding,
+          width: exportWidth / exportScale,
+          height: exportHeight / exportScale,
+        })
+      : null;
+  const attribution =
+    cfg.attribution && cfg.attributionStyle !== "center"
+      ? await layoutAttributionForExport({
+          fonts,
+          renderEnvironment,
+          elementsForRender,
+          exportingFrame: cfg.exportingFrame,
+          x,
+          y,
+          normalizedPadding,
+          exportWidth,
+          exportHeight,
+          exportScale,
+        })
+      : null;
   // the strip below the drawing, when the badge falls back to it
   const canvasWidth = attribution
     ? attribution.width * exportScale
@@ -1092,8 +1155,12 @@ const prepareCanvasExport = async (
       zoom: { value: DEFAULT_ZOOM_VALUE },
       shouldCacheIgnoreZoom: false,
       theme,
-      // "transparent" makes bootstrapCanvas clear the canvas
-      viewBackgroundColor: paintedBackgroundColor,
+      // "transparent" makes bootstrapCanvas clear the canvas. With the center
+      // watermark the drawing is rendered on a clear canvas, so the watermark
+      // and then the background can be put behind it.
+      viewBackgroundColor: centerWatermark
+        ? "transparent"
+        : paintedBackgroundColor,
     },
     renderConfig: {
       canvasBackgroundColor: backgroundColor,
@@ -1115,15 +1182,34 @@ const prepareCanvasExport = async (
   // to a canvas truncates it (e.g. 28.999999999999996 loses a pixel).
   // draws the badge over the rendered scene; offsets are the device pixels
   // the target canvas is shifted by (tiles of a large PNG)
-  const overlay = attribution
+  const colorOptions = {
+    exportWithDarkMode: theme === THEME.DARK,
+    exportBackground: paintedBackgroundColor !== "transparent",
+    viewBackgroundColor: backgroundColor,
+  };
+  const overlay = centerWatermark
     ? (target: HTMLCanvasElement, offsetX = 0, offsetY = 0) =>
-        renderExportAttributionToCanvas(target, attribution, {
+        renderCenterWatermarkToCanvas(target, centerWatermark, {
+          ...colorOptions,
+          strength: cfg.attributionStrength,
           scale: exportScale,
           offsetX,
           offsetY,
-          exportWithDarkMode: theme === THEME.DARK,
-          exportBackground: paintedBackgroundColor !== "transparent",
-          viewBackgroundColor: backgroundColor,
+          backgroundFill:
+            paintedBackgroundColor === "transparent"
+              ? null
+              : applyDarkModeFilter(
+                  paintedBackgroundColor,
+                  theme === THEME.DARK,
+                ),
+        })
+    : attribution
+    ? (target: HTMLCanvasElement, offsetX = 0, offsetY = 0) =>
+        renderExportAttributionToCanvas(target, attribution, {
+          ...colorOptions,
+          scale: exportScale,
+          offsetX,
+          offsetY,
           createPath: renderEnvironment.createPath,
         })
     : null;
@@ -1195,6 +1281,8 @@ type ExportToSvgConfig = Pick<
   | "environment"
   | "fontResolvers"
   | "attribution"
+  | "attributionStyle"
+  | "attributionStrength"
 > &
   ExportSizeConfig & {
     /**
@@ -1255,20 +1343,31 @@ const exportToSvg = async ({
     fonts,
   } = await configExportDimension({ data, config, renderEnvironment });
 
-  const attribution = cfg.attribution
-    ? await layoutAttributionForExport({
-        fonts,
-        renderEnvironment,
-        elementsForRender,
-        exportingFrame: cfg.exportingFrame,
-        x,
-        y,
-        normalizedPadding,
-        exportWidth,
-        exportHeight,
-        exportScale,
-      })
-    : null;
+  const centerWatermark =
+    cfg.attribution && cfg.attributionStyle === "center"
+      ? await layoutCenterWatermarkForExport({
+          fonts,
+          renderEnvironment,
+          normalizedPadding,
+          width: exportWidth / exportScale,
+          height: exportHeight / exportScale,
+        })
+      : null;
+  const attribution =
+    cfg.attribution && cfg.attributionStyle !== "center"
+      ? await layoutAttributionForExport({
+          fonts,
+          renderEnvironment,
+          elementsForRender,
+          exportingFrame: cfg.exportingFrame,
+          x,
+          y,
+          normalizedPadding,
+          exportWidth,
+          exportHeight,
+          exportScale,
+        })
+      : null;
   // in scene units; includes the strip below the drawing when the badge
   // falls back to it
   const viewBoxWidth = attribution?.width ?? exportWidth / exportScale;
@@ -1376,15 +1475,25 @@ const exportToSvg = async ({
   const fontFaces =
     config?.skipInliningFonts !== true
       ? await Fonts.generateFontFaceDeclarations(
-          attribution
-            ? [
-                ...elements,
-                getExportAttributionFontElement(
-                  attribution.fontSize,
-                  renderEnvironment,
-                ),
-              ]
-            : elements,
+          [
+            ...elements,
+            ...(attribution
+              ? [
+                  getExportAttributionFontElement(
+                    attribution.fontSize,
+                    renderEnvironment,
+                  ),
+                ]
+              : []),
+            ...(centerWatermark
+              ? [
+                  getCenterWatermarkFontElement(
+                    centerWatermark.fontSize,
+                    renderEnvironment,
+                  ),
+                ]
+              : []),
+          ],
           fonts,
           { recordFailure: false },
         )
@@ -1416,6 +1525,18 @@ const exportToSvg = async ({
       applyDarkModeFilter(paintedBackgroundColor, exportWithDarkMode),
     );
     svgRoot.appendChild(rect);
+  }
+
+  // center watermark: after the background, before the elements, so it sits
+  // behind the drawing
+  if (centerWatermark) {
+    renderCenterWatermarkToSvg(svgRoot, centerWatermark, {
+      exportWithDarkMode,
+      exportBackground: paintedBackgroundColor !== "transparent",
+      viewBackgroundColor: backgroundColor,
+      strength: cfg.attributionStrength,
+      format: "svg",
+    });
   }
 
   // ---------------------------------------------------------------------------

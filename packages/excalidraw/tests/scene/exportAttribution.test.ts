@@ -6,6 +6,7 @@ import { getDefaultAppState } from "../../appState";
 import { copyBlobToClipboardAsPng } from "../../clipboard";
 import { exportScene } from "../../scene/export";
 import {
+  CENTER_WATERMARK_TEXT,
   EXPORT_ATTRIBUTION_LINK_TITLE,
   EXPORT_ATTRIBUTION_TEXT,
   EXPORT_WATERMARK_TEXT,
@@ -194,6 +195,80 @@ describe("export attribution badge", () => {
       expect(getFillTextCalls(canvas)).toContain(EXPORT_WATERMARK_TEXT);
       expect(canvas.width).toBe(without.width);
       expect(canvas.height).toBe(without.height);
+    });
+  });
+
+  describe("center style", () => {
+    const center = { attribution: true, attributionStyle: "center" as const };
+    const getCenter = (svg: SVGSVGElement) =>
+      svg.querySelector<SVGAElement>("a.excalidraw-attribution--center");
+
+    it("draws a large faint Excalidraw behind the drawing instead of the corner badge", async () => {
+      const elements = [rectangle(0, 0, 400, 200)];
+      const without = await exportSvg(elements);
+      const svg = await exportSvg(elements, center);
+
+      const watermark = getCenter(svg)!;
+      expect(watermark).not.toBeNull();
+      expect(watermark.querySelector("text")!.textContent).toBe(
+        CENTER_WATERMARK_TEXT,
+      );
+      // no corner badge, and the image keeps its size
+      expect(svg.querySelectorAll("a.excalidraw-attribution")).toHaveLength(1);
+      expect(svg.getAttribute("width")).toBe(without.getAttribute("width"));
+      expect(svg.getAttribute("height")).toBe(without.getAttribute("height"));
+      // centred
+      const text = watermark.querySelector("text")!;
+      expect(Number(text.getAttribute("x"))).toBe(
+        Number(svg.getAttribute("width")) / 2,
+      );
+      expect(text.getAttribute("text-anchor")).toBe("middle");
+    });
+
+    it("sits behind the shapes and links to excalidraw.com", async () => {
+      const svg = await exportSvg([rectangle(0, 0, 400, 200)], center);
+      const watermark = getCenter(svg)!;
+      const firstShape = svg.querySelector("g");
+
+      expect(watermark.getAttribute("href")).toBe(
+        getExportAttributionUrl("svg"),
+      );
+      expect(watermark.querySelector("title")!.textContent).toBe(
+        EXPORT_ATTRIBUTION_LINK_TITLE,
+      );
+      // drawn before the shapes, so it's underneath them
+      expect(
+        watermark.compareDocumentPosition(firstShape!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("gets stronger from faint to strong, and a bit stronger on dark backgrounds", async () => {
+      const elements = [rectangle(0, 0, 400, 200)];
+      const opacity = async (config: Record<string, unknown>) =>
+        Number(
+          getCenter(
+            await exportSvg(elements, { ...center, ...config }),
+          )!.getAttribute("opacity"),
+        );
+
+      const faint = await opacity({});
+      const medium = await opacity({ attributionStrength: "medium" });
+      const strong = await opacity({ attributionStrength: "strong" });
+      expect(faint).toBe(0.08);
+      expect(medium).toBeGreaterThan(faint);
+      expect(strong).toBeGreaterThan(medium);
+
+      const darkFaint = await opacity({ theme: THEME.DARK });
+      expect(darkFaint).toBeGreaterThan(faint);
+    });
+
+    it("is drawn on canvas exports too, without the corner badge", async () => {
+      const canvas = await exportCanvas([rectangle(0, 0, 400, 200)], center);
+      const texts = getFillTextCalls(canvas);
+
+      expect(texts).toContain(CENTER_WATERMARK_TEXT);
+      expect(texts).not.toContain(EXPORT_WATERMARK_TEXT);
     });
   });
 

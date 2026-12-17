@@ -388,3 +388,223 @@ export const renderExportAttributionToSvg = (
 
   svgRoot.appendChild(link);
 };
+
+// ---------------------------------------------------------------------------
+// center watermark ("center" style)
+// ---------------------------------------------------------------------------
+
+/**
+ * "corner": the small "Generated in Excalidraw" badge in an empty corner.
+ * "center": a large faint "Excalidraw" across the middle, behind the shapes,
+ * so the drawing stays readable and no crop can remove it.
+ */
+export type ExportAttributionStyle = "corner" | "center";
+
+/** how visible the center watermark is */
+export type ExportAttributionStrength = "faint" | "medium" | "strong";
+
+export const EXPORT_ATTRIBUTION_STRENGTHS: readonly ExportAttributionStrength[] =
+  ["faint", "medium", "strong"];
+
+/** text of the large watermark behind the drawing */
+export const CENTER_WATERMARK_TEXT = "Excalidraw";
+
+/**
+ * The center watermark is large, so it is drawn very faintly. Dark
+ * backgrounds need a little more: the same opacity nearly disappears there.
+ */
+const CENTER_WATERMARK_OPACITY: Record<
+  "light" | "dark",
+  Record<ExportAttributionStrength, number>
+> = {
+  light: { faint: 0.08, medium: 0.14, strong: 0.22 },
+  dark: { faint: 0.14, medium: 0.22, strong: 0.32 },
+};
+
+export type CenterWatermarkLayout = {
+  /** centre of the text, in export coordinates (scene units) */
+  x: number;
+  /** text baseline */
+  y: number;
+  fontSize: number;
+  font: FontString;
+};
+
+/** share of the drawing's width the center watermark spans */
+const CENTER_WATERMARK_WIDTH_RATIO = 0.7;
+const CENTER_WATERMARK_MIN_FONT_SIZE = 16;
+
+/** text element used only to load and inline the center watermark's font */
+export const getCenterWatermarkFontElement = (
+  fontSize: number,
+  renderEnvironment?: RenderEnvironment,
+) =>
+  newTextElement({
+    text: CENTER_WATERMARK_TEXT,
+    fontFamily: FONT_FAMILY_ID,
+    fontSize,
+    x: 0,
+    y: 0,
+    renderEnvironment,
+  });
+
+/**
+ * Sizes the center watermark to span most of the drawing's width (and no
+ * more than about 60% of its height), centred in the export. The export size
+ * doesn't change.
+ */
+export const layoutCenterWatermark = ({
+  width,
+  height,
+  exportPadding,
+  renderEnvironment,
+}: {
+  width: number;
+  height: number;
+  exportPadding: number;
+  renderEnvironment?: RenderEnvironment;
+}): CenterWatermarkLayout => {
+  const contentWidth = Math.max(1, width - exportPadding * 2);
+  const contentHeight = Math.max(1, height - exportPadding * 2);
+
+  const baseSize = 100;
+  const baseWidth =
+    getLineWidth(
+      CENTER_WATERMARK_TEXT,
+      getFontString({ fontFamily: FONT_FAMILY_ID, fontSize: baseSize }),
+      renderEnvironment,
+    ) || baseSize * CENTER_WATERMARK_TEXT.length * 0.5;
+
+  const fontSize = Math.max(
+    CENTER_WATERMARK_MIN_FONT_SIZE,
+    Math.round(
+      Math.min(
+        (baseSize * contentWidth * CENTER_WATERMARK_WIDTH_RATIO) / baseWidth,
+        contentHeight * 0.6,
+      ),
+    ),
+  );
+
+  return {
+    x: width / 2,
+    // baseline placed so the letters sit optically centred
+    y: height / 2 + fontSize * 0.35,
+    fontSize,
+    font: getFontString({ fontFamily: FONT_FAMILY_ID, fontSize }),
+  };
+};
+
+type CenterWatermarkOptions = AttributionColorOptions & {
+  strength?: ExportAttributionStrength;
+};
+
+const isOnDarkBackground = ({
+  exportWithDarkMode,
+  exportBackground,
+  viewBackgroundColor,
+}: AttributionColorOptions) =>
+  !exportBackground ||
+  !viewBackgroundColor ||
+  isTransparent(viewBackgroundColor)
+    ? exportWithDarkMode
+    : isColorDark(applyDarkModeFilter(viewBackgroundColor, exportWithDarkMode));
+
+export const getCenterWatermarkOpacity = (opts: CenterWatermarkOptions) =>
+  CENTER_WATERMARK_OPACITY[isOnDarkBackground(opts) ? "dark" : "light"][
+    opts.strength ?? "faint"
+  ] ?? CENTER_WATERMARK_OPACITY.light.faint;
+
+/**
+ * Draws the center watermark *behind* what is already on the canvas
+ * (destination-over), then the background behind both. Call it after the
+ * drawing has been rendered on a transparent canvas.
+ */
+export const renderCenterWatermarkToCanvas = (
+  canvas: HTMLCanvasElement,
+  layout: CenterWatermarkLayout,
+  opts: CenterWatermarkOptions & {
+    scale: number;
+    /** device pixels the canvas is shifted by (a tile of a larger image) */
+    offsetX?: number;
+    offsetY?: number;
+    /** background to paint behind the drawing and the watermark, if any */
+    backgroundFill: string | null;
+  },
+) => {
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return;
+  }
+  const colors = getAttributionColors(opts);
+
+  context.save();
+  context.setTransform(
+    opts.scale,
+    0,
+    0,
+    opts.scale,
+    -(opts.offsetX ?? 0),
+    -(opts.offsetY ?? 0),
+  );
+  context.globalCompositeOperation = "destination-over";
+  context.globalAlpha = getCenterWatermarkOpacity(opts);
+  context.font = layout.font;
+  context.textAlign = "center";
+  context.textBaseline = "alphabetic";
+  context.fillStyle = colors.logo;
+  context.fillText(CENTER_WATERMARK_TEXT, layout.x, layout.y);
+  context.restore();
+
+  if (opts.backgroundFill) {
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = opts.backgroundFill;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.restore();
+  }
+};
+
+/**
+ * Adds the center watermark to an SVG as a link. Call it after the
+ * background and before the elements, so it sits behind them.
+ */
+export const renderCenterWatermarkToSvg = (
+  svgRoot: SVGSVGElement,
+  layout: CenterWatermarkLayout,
+  opts: CenterWatermarkOptions & {
+    format: ExportAttributionFormat;
+  },
+) => {
+  const doc = svgRoot.ownerDocument;
+  const colors = getAttributionColors(opts);
+
+  const link = doc.createElementNS(SVG_NS, "a");
+  link.setAttribute(
+    "class",
+    "excalidraw-attribution excalidraw-attribution--center",
+  );
+  link.setAttribute("href", getExportAttributionUrl(opts.format));
+  link.setAttribute("target", "_blank");
+  link.setAttribute("rel", "noopener noreferrer");
+  link.setAttribute("opacity", `${getCenterWatermarkOpacity(opts)}`);
+
+  const title = doc.createElementNS(SVG_NS, "title");
+  title.textContent = EXPORT_ATTRIBUTION_LINK_TITLE;
+  link.appendChild(title);
+
+  const text = doc.createElementNS(SVG_NS, "text");
+  text.setAttribute("x", `${layout.x}`);
+  text.setAttribute("y", `${layout.y}`);
+  text.setAttribute("text-anchor", "middle");
+  text.setAttribute(
+    "font-family",
+    getFontFamilyString({ fontFamily: FONT_FAMILY_ID }),
+  );
+  text.setAttribute("font-size", `${layout.fontSize}px`);
+  text.setAttribute("fill", colors.logo);
+  text.textContent = CENTER_WATERMARK_TEXT;
+  link.appendChild(text);
+
+  svgRoot.appendChild(link);
+};

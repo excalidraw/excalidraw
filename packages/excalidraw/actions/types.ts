@@ -86,6 +86,8 @@ export type ActionName =
   | "changeExportEmbedScene"
   | "changeExportFileType"
   | "changeExportWithAttribution"
+  | "changeExportAttributionStyle"
+  | "changeExportAttributionStrength"
   | "changeExportScale"
   | "saveToActiveFile"
   | "saveFileToDisk"

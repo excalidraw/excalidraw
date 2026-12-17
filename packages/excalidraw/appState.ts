@@ -131,6 +131,8 @@ export const getDefaultAppState = (
     exportFileType: "png",
     // off for the npm package; excalidraw.com turns it on by default
     exportWithAttribution: false,
+    exportAttributionStyle: "corner",
+    exportAttributionStrength: "faint",
     exportWithDarkMode: false,
     fileHandle: null,
     gridSize: DEFAULT_GRID_SIZE,
@@ -281,6 +283,8 @@ const APP_STATE_STORAGE_CONF = (<
   exportEmbedScene: { browser: true, export: false, server: false },
   exportFileType: { browser: true, export: false, server: false },
   exportWithAttribution: { browser: true, export: false, server: false },
+  exportAttributionStyle: { browser: true, export: false, server: false },
+  exportAttributionStrength: { browser: true, export: false, server: false },
   exportScale: { browser: true, export: false, server: false },
   exportWithDarkMode: { browser: true, export: false, server: false },
   fileHandle: { browser: false, export: false, server: false },

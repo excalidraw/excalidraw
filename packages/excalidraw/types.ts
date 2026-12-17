@@ -393,6 +393,10 @@ export interface AppState extends ElementsState {
   exportFileType: "png" | "svg";
   /** adds the "Generated in Excalidraw" badge to image exports */
   exportWithAttribution: boolean;
+  /** corner badge, or a large faint "Excalidraw" behind the drawing */
+  exportAttributionStyle: "corner" | "center";
+  /** how visible the center watermark is */
+  exportAttributionStrength: "faint" | "medium" | "strong";
   exportWithDarkMode: boolean;
   exportScale: number;
   currentItemStickynoteStrokeColor: string;

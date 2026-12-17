@@ -148,14 +148,52 @@ export const getExportAttributionLabel = () =>
         label: t("imageExportDialog.label.attribution"),
         tooltip: t("imageExportDialog.tooltip.attribution"),
         captionOn: t("imageExportDialog.caption.attributionOn"),
+        captionCenter: t("imageExportDialog.caption.attributionCenter"),
         captionOff: t("imageExportDialog.caption.attributionOff"),
       }
     : {
         label: t("labels.addWatermark"),
         tooltip: undefined,
         captionOn: undefined,
+        captionCenter: undefined,
         captionOff: undefined,
       };
+
+export const actionChangeExportAttributionStyle = register<
+  AppState["exportAttributionStyle"]
+>({
+  name: "changeExportAttributionStyle",
+  label: "imageExportDialog.label.attributionStyle",
+  trackEvent: {
+    category: "export",
+    action: "attributionStyle",
+    getLabelSuffix: (_appState, value) => `style:${value}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportAttributionStyle: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
+export const actionChangeExportAttributionStrength = register<
+  AppState["exportAttributionStrength"]
+>({
+  name: "changeExportAttributionStrength",
+  label: "imageExportDialog.label.attributionStrength",
+  trackEvent: {
+    category: "export",
+    action: "attributionStrength",
+    getLabelSuffix: (_appState, value) => `strength:${value}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportAttributionStrength: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
 
 export const actionChangeExportWithAttribution = register<
   AppState["exportWithAttribution"]
