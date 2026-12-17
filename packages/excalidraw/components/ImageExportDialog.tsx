@@ -44,6 +44,7 @@ import {
   copyIcon,
   DeviceDesktopIcon,
   downloadIcon,
+  ExcalLogo,
   ImageIcon,
   vectorIcon,
 } from "./icons";
@@ -620,20 +621,6 @@ const ImageExportModal = ({
             }}
           />
           <ExportSetting
-            label={attributionLabel.label}
-            hint={attributionLabel.tooltip}
-            name="exportAttributionSwitch"
-            checked={exportWithAttribution}
-            onChange={(checked) => {
-              setExportWithAttribution(checked);
-              actionManager.executeAction(
-                actionChangeExportWithAttribution,
-                "ui",
-                checked,
-              );
-            }}
-          />
-          <ExportSetting
             label={t("imageExportDialog.label.embedScene")}
             hint={t("imageExportDialog.hint.embedScene")}
             name="exportEmbedSwitch"
@@ -647,6 +634,55 @@ const ImageExportModal = ({
               );
             }}
           />
+        </div>
+        <div
+          className={clsx("ImageExportModal__attribution", {
+            "ImageExportModal__attribution--off": !exportWithAttribution,
+          })}
+          data-testid="image-export-attribution"
+        >
+          <div className="ImageExportModal__attribution__row">
+            <label
+              htmlFor="exportAttributionSwitch"
+              className="ImageExportModal__attribution__label"
+            >
+              <span
+                className="ImageExportModal__attribution__icon"
+                aria-hidden="true"
+              >
+                {ExcalLogo}
+              </span>
+              {attributionLabel.label}
+            </label>
+            <Switch
+              name="exportAttributionSwitch"
+              checked={exportWithAttribution}
+              describedBy={
+                attributionLabel.captionOn
+                  ? "exportAttributionCaption"
+                  : undefined
+              }
+              onChange={(checked) => {
+                setExportWithAttribution(checked);
+                actionManager.executeAction(
+                  actionChangeExportWithAttribution,
+                  "ui",
+                  checked,
+                );
+              }}
+            />
+          </div>
+          {attributionLabel.captionOn && (
+            <p
+              id="exportAttributionCaption"
+              className="ImageExportModal__attribution__caption"
+              aria-live="polite"
+            >
+              {exportWithAttribution
+                ? attributionLabel.captionOn
+                : attributionLabel.captionOff}
+            </p>
+          )}
         </div>
       </div>
       <div className="ImageExportModal__buttons">

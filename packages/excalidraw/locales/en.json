@@ -586,6 +586,10 @@
       "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
       "attribution": "Excalidraw is free and open source. A small 'Generated in Excalidraw' mark in a corner of your image helps others find it. In SVG files and pasted images, it's a link."
     },
+    "caption": {
+      "attributionOn": "Adds a small \"Generated in Excalidraw\" credit to an empty corner. In SVGs and pasted images it links to Excalidraw.",
+      "attributionOff": "No Excalidraw credit will be added to this image."
+    },
     "title": {
       "exportToPng": "Export to PNG",
       "exportToSvg": "Export to SVG",
