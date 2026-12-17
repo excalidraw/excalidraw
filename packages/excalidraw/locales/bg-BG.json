@@ -315,6 +315,8 @@
     "failedToFetchImage": "Неуспешно получаване на изборажение.",
     "cannotResolveCollabServer": "",
     "importLibraryError": "Не можем да заредим библиотеката",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "",
     "collabSaveFailed": "",
     "collabSaveFailed_sizeExceeded": "",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Невъзможност за показване на preview",
+    "pngTooLarge": "",
     "canvasTooBig": "Платното е твърде голямо.",
     "canvasTooBigTip": "Подсказка: пробвайте да приближите далечните елементи по-близко."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": ""
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "",
     "label": {
       "withBackground": "Фон",
