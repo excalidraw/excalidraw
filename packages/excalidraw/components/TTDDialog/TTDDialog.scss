@@ -5,14 +5,14 @@ $verticalBreakpoint: 861px;
 $fullScreenModalBreakpoint: 600px;
 
 .excalidraw {
-  .Modal.Dialog.ttd-dialog {
+  .exc-modal.exc-dialog.exc-ttd-dialog {
     padding: 1.25rem;
 
-    &.Dialog--fullscreen {
+    &.exc-dialog--fullscreen {
       margin-top: 0;
     }
 
-    .Island {
+    .exc-island {
       padding-inline: 0 !important;
       height: 100%;
       display: flex;
@@ -20,7 +20,7 @@ $fullScreenModalBreakpoint: 600px;
       flex: 1 1 auto;
     }
 
-    .Modal__content {
+    .exc-modal__content {
       max-height: 100%;
       min-height: 95vh;
       height: 100%;
@@ -32,7 +32,7 @@ $fullScreenModalBreakpoint: 600px;
       }
     }
 
-    .Dialog__content {
+    .exc-dialog__content {
       flex: 1 1 auto;
 
       @media screen and (max-width: $verticalBreakpoint) {
@@ -41,21 +41,21 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-desc {
+  .exc-ttd-dialog-desc {
     font-size: 15px;
     font-style: italic;
     font-weight: 500;
     margin: 0.5rem 0 1.5rem 0;
   }
 
-  .ttd-dialog-tabs-root {
+  .exc-ttd-dialog-tabs-root {
     width: 100%;
     height: 100%;
     display: flex;
     flex-direction: column;
   }
 
-  .ttd-dialog-tab-trigger {
+  .exc-ttd-dialog-tab-trigger {
     color: var(--color-on-surface);
     font-size: 0.875rem;
     margin: 0;
@@ -89,7 +89,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-triggers {
+  .exc-ttd-dialog-triggers {
     border-bottom: 1px solid var(--color-surface-high);
     margin-bottom: 1rem;
     padding-inline: 2.5rem;
@@ -99,7 +99,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-content {
+  .exc-ttd-dialog-content {
     padding-inline: 2.5rem;
     height: 100%;
     display: flex;
@@ -117,14 +117,14 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-panel__header .dropdown-menu {
+  .exc-ttd-dialog-panel__header .exc-dropdown-menu {
     z-index: 2;
     margin: 0;
     right: 0;
     left: auto;
     min-width: 280px;
 
-    .dropdown-menu-container.dropdown-menu-container {
+    .exc-dropdown-menu-container.exc-dropdown-menu-container {
       padding-inline: 0.5rem !important;
       padding-top: 0.5rem;
       padding-bottom: 0.5rem;
@@ -137,7 +137,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-layout {
+  .exc-ttd-dialog-layout {
     display: grid;
     grid-template-columns: 1fr 1fr;
     height: 100%;
@@ -152,7 +152,7 @@ $fullScreenModalBreakpoint: 600px;
         grid-row-gap: 0;
       }
 
-      .ttd-dialog-chat-panel {
+      .exc-ttd-dialog-chat-panel {
         min-width: 0;
 
         @media screen and (max-width: $verticalBreakpoint) {
@@ -163,7 +163,7 @@ $fullScreenModalBreakpoint: 600px;
         }
       }
 
-      .ttd-dialog-preview-panel {
+      .exc-ttd-dialog-preview-panel {
         min-width: 0;
         overflow: hidden;
 
@@ -180,18 +180,18 @@ $fullScreenModalBreakpoint: 600px;
     &--chat-only {
       grid-template-columns: 1fr;
 
-      .invisible {
+      .exc-invisible {
         display: none;
       }
 
-      .ttd-dialog-chat-panel {
+      .exc-ttd-dialog-chat-panel {
         @media screen and (max-width: $verticalBreakpoint) {
           height: unset;
         }
       }
 
       @media screen and (max-width: $verticalBreakpoint) {
-        .chat-interface {
+        .exc-chat-interface {
           max-height: 100%;
 
           &__messages {
@@ -202,7 +202,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-input {
+  .exc-ttd-dialog-input {
     width: auto;
     height: 10rem;
     resize: none;
@@ -219,16 +219,16 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-input--loading {
+  .exc-ttd-dialog-input--loading {
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
-  .ttd-dialog-input--codemirror {
+  .exc-ttd-dialog-input--codemirror {
     padding: 0;
     overflow: hidden;
-    // Override height:100% from .ttd-dialog-input — use flex sizing
+    // Override height:100% from .exc-ttd-dialog-input — use flex sizing
     // so the editor fills remaining space without overflowing the panel
     height: 0;
     flex: 1 1 0;
@@ -262,7 +262,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-output-wrapper {
+  .exc-ttd-dialog-output-wrapper {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -307,7 +307,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-output-canvas-container {
+  .exc-ttd-dialog-output-canvas-container {
     display: flex;
     width: 100%;
     height: 100%;
@@ -317,13 +317,13 @@ $fullScreenModalBreakpoint: 600px;
     position: relative;
     user-select: none;
 
-    &.invisible {
+    &.exc-invisible {
       visibility: hidden;
       pointer-events: none;
     }
   }
 
-  .ttd-dialog-output-canvas-content {
+  .exc-ttd-dialog-output-canvas-content {
     display: flex;
     width: 100%;
     height: 100%;
@@ -336,7 +336,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-output-error {
+  .exc-ttd-dialog-output-error {
     position: absolute;
     z-index: 10;
     display: flex;
@@ -344,7 +344,7 @@ $fullScreenModalBreakpoint: 600px;
     justify-content: center;
     padding: 2rem;
 
-    .ttd-dialog-output-error-content {
+    .exc-ttd-dialog-output-error-content {
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -353,7 +353,7 @@ $fullScreenModalBreakpoint: 600px;
       background: var(--color-surface-primary);
     }
 
-    .ttd-dialog-output-error-icon {
+    .exc-ttd-dialog-output-error-icon {
       color: var(--color-danger);
       display: flex;
       align-items: center;
@@ -366,7 +366,7 @@ $fullScreenModalBreakpoint: 600px;
       }
     }
 
-    .ttd-dialog-output-error-title {
+    .exc-ttd-dialog-output-error-title {
       font-size: 1.25rem;
       font-weight: 600;
       color: var(--color-danger);
@@ -374,7 +374,7 @@ $fullScreenModalBreakpoint: 600px;
       margin-top: 0.25rem;
     }
 
-    .ttd-dialog-output-error-summary {
+    .exc-ttd-dialog-output-error-summary {
       width: 100%;
       max-width: 640px;
       color: var(--color-gray-50);
@@ -397,7 +397,7 @@ $fullScreenModalBreakpoint: 600px;
       }
     }
 
-    .ttd-dialog-output-error-message {
+    .exc-ttd-dialog-output-error-message {
       text-align: left;
       font-weight: 400;
       color: var(--color-gray-50);
@@ -412,7 +412,7 @@ $fullScreenModalBreakpoint: 600px;
       }
     }
 
-    .ttd-dialog-output-error-autofix-slot {
+    .exc-ttd-dialog-output-error-autofix-slot {
       align-self: flex-start;
       margin-top: 0.35rem;
       min-height: 2.5rem;
@@ -420,13 +420,13 @@ $fullScreenModalBreakpoint: 600px;
       align-items: flex-start;
     }
 
-    .ttd-dialog-output-error-autofix {
+    .exc-ttd-dialog-output-error-autofix {
       margin-top: 0;
       white-space: nowrap;
     }
   }
 
-  .ttd-dialog-panels {
+  .exc-ttd-dialog-panels {
     height: 100%;
 
     @media screen and (min-width: $verticalBreakpoint) {
@@ -436,8 +436,8 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-chat-panel,
-  .ttd-dialog-preview-panel {
+  .exc-ttd-dialog-chat-panel,
+  .exc-ttd-dialog-preview-panel {
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -446,7 +446,7 @@ $fullScreenModalBreakpoint: 600px;
     align-items: stretch;
   }
 
-  .ttd-dialog-panel {
+  .exc-ttd-dialog-panel {
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -504,12 +504,12 @@ $fullScreenModalBreakpoint: 600px;
     &__menu-wrapper {
       position: relative;
 
-      .ttd-dialog-menu-trigger {
+      .exc-ttd-dialog-menu-trigger {
         height: 40px;
         width: 40px;
       }
 
-      .dropdown-menu {
+      .exc-dropdown-menu {
         margin-top: 0.375rem;
         right: 0;
       }
@@ -532,7 +532,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-panel-button-container {
+  .exc-ttd-dialog-panel-button-container {
     display: flex;
     align-items: center;
     flex-grow: 0;
@@ -545,7 +545,7 @@ $fullScreenModalBreakpoint: 600px;
       margin-top: 0.5rem;
     }
 
-    &.invisible {
+    &.exc-invisible {
       visibility: hidden;
 
       @media screen and (max-width: $verticalBreakpoint) {
@@ -554,7 +554,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-panel-button {
+  .exc-ttd-dialog-panel-button {
     &.excalidraw-button {
       font-family: inherit;
       font-weight: 600;
@@ -586,7 +586,7 @@ $fullScreenModalBreakpoint: 600px;
         min-width: 7.5rem;
       }
 
-      @at-root .excalidraw.theme--dark#{&} {
+      @at-root .excalidraw.exc-theme--dark#{&} {
         color: var(--color-gray-100);
       }
     }
@@ -598,18 +598,18 @@ $fullScreenModalBreakpoint: 600px;
     div {
       display: contents;
 
-      &.invisible {
+      &.exc-invisible {
         visibility: hidden;
       }
 
-      &.Spinner {
+      &.exc-spinner {
         display: flex !important;
         position: absolute;
         inset: 0;
 
         --spinner-color: white;
 
-        @at-root .excalidraw.theme--dark#{&} {
+        @at-root .excalidraw.exc-theme--dark#{&} {
           --spinner-color: var(--color-gray-100);
         }
       }
@@ -621,7 +621,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-submit-shortcut {
+  .exc-ttd-dialog-submit-shortcut {
     margin-inline-start: 0.5rem;
     font-size: 0.625rem;
     opacity: 0.6;
@@ -635,7 +635,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-panel-action-link {
+  .exc-ttd-dialog-panel-action-link {
     display: flex;
     align-items: center;
     gap: 0.25rem;
@@ -661,7 +661,7 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .dropdown-menu-item-custom.ttd-chat-menu-item {
+  .exc-dropdown-menu-item-custom.exc-ttd-chat-menu-item {
     display: flex;
     width: unset;
     align-items: center;
@@ -685,7 +685,7 @@ $fullScreenModalBreakpoint: 600px;
       background-color: var(--color-surface-primary-container);
     }
 
-    .ttd-chat-menu-item__title {
+    .exc-ttd-chat-menu-item__title {
       flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -693,12 +693,12 @@ $fullScreenModalBreakpoint: 600px;
     }
 
     &:hover {
-      .ttd-chat-menu-item__delete {
+      .exc-ttd-chat-menu-item__delete {
         visibility: visible;
       }
     }
 
-    .ttd-chat-menu-item__delete {
+    .exc-ttd-chat-menu-item__delete {
       border: none;
       padding: 0.25rem;
       cursor: pointer;
@@ -714,7 +714,7 @@ $fullScreenModalBreakpoint: 600px;
         color: var(--color-danger);
       }
 
-      @at-root .excalidraw.theme--dark#{&} {
+      @at-root .excalidraw.exc-theme--dark#{&} {
         svg {
           color: var(--color-on-surface);
         }
@@ -730,11 +730,11 @@ $fullScreenModalBreakpoint: 600px;
     }
   }
 
-  .ttd-dialog-preview-panel--hidden {
+  .exc-ttd-dialog-preview-panel--hidden {
     display: none;
   }
 
-  .ttd-chat-history-menu {
+  .exc-ttd-chat-history-menu {
     display: flex;
     gap: 1rem;
     align-items: center;

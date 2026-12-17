@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .UnlockPopup {
+  .exc-unlock-popup {
     position: absolute;
     z-index: var(--zIndex-interactiveCanvas);
     display: flex;

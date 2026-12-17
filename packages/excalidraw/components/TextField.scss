@@ -12,11 +12,11 @@
   --ExcTextField--border-active: var(--color-brand-active);
   --ExcTextField--placeholder: var(--color-border-outline-variant);
 
-  &.theme--dark {
+  &.exc-theme--dark {
     --ExcTextField--border: var(--color-border-outline-variant);
   }
 
-  .ExcTextField {
+  .exc-text-field {
     position: relative;
 
     svg {
@@ -30,7 +30,7 @@
       z-index: 1;
     }
 
-    &--fullWidth {
+    &--full-width {
       width: 100%;
       flex-grow: 1;
     }
@@ -120,7 +120,7 @@
       }
     }
 
-    &--hasIcon .ExcTextField__input {
+    &--has-icon .exc-text-field__input {
       padding-left: 2.5rem;
     }
   }

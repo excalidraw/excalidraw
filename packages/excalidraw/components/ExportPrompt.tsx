@@ -21,7 +21,7 @@ export const ExportPrompt = ({
 }) => (
   <Dialog
     size="small"
-    className="ExportPrompt"
+    className="exc-export-prompt"
     autofocus={false}
     title={
       <>
@@ -32,6 +32,6 @@ export const ExportPrompt = ({
     onCloseRequest={onClose}
   >
     <p>{children}</p>
-    <div className="ExportPrompt__actions">{actions}</div>
+    <div className="exc-export-prompt__actions">{actions}</div>
   </Dialog>
 );

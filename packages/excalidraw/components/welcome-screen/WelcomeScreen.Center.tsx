@@ -21,10 +21,10 @@ const WelcomeScreenMenuItemContent = ({
   const editorInterface = useEditorInterface();
   return (
     <>
-      <div className="welcome-screen-menu-item__icon">{icon}</div>
-      <div className="welcome-screen-menu-item__text">{children}</div>
+      <div className="exc-welcome-screen-menu-item__icon">{icon}</div>
+      <div className="exc-welcome-screen-menu-item__text">{children}</div>
       {shortcut && editorInterface.formFactor !== "phone" && (
-        <div className="welcome-screen-menu-item__shortcut">{shortcut}</div>
+        <div className="exc-welcome-screen-menu-item__shortcut">{shortcut}</div>
       )}
     </>
   );
@@ -48,7 +48,7 @@ const WelcomeScreenMenuItem = ({
     <button
       {...props}
       type="button"
-      className={`welcome-screen-menu-item ${className}`}
+      className={`exc-welcome-screen-menu-item ${className}`}
       onClick={onSelect}
     >
       <WelcomeScreenMenuItemContent icon={icon} shortcut={shortcut}>
@@ -75,7 +75,7 @@ const WelcomeScreenMenuItemLink = ({
   return (
     <a
       {...props}
-      className={`welcome-screen-menu-item ${className}`}
+      className={`exc-welcome-screen-menu-item ${className}`}
       href={href}
       target="_blank"
       rel="noopener"
@@ -92,7 +92,7 @@ const Center = ({ children }: { children?: React.ReactNode }) => {
   const { WelcomeScreenCenterTunnel } = useTunnels();
   return (
     <WelcomeScreenCenterTunnel.In>
-      <div className="welcome-screen-center">
+      <div className="exc-welcome-screen-center">
         {children || (
           <>
             <Logo />
@@ -111,7 +111,7 @@ Center.displayName = "Center";
 
 const Logo = ({ children }: { children?: React.ReactNode }) => {
   return (
-    <div className="welcome-screen-center__logo excalifont welcome-screen-decor">
+    <div className="exc-welcome-screen-center__logo exc-excalifont exc-welcome-screen-decor">
       {children || <ExcalidrawLogo withText />}
     </div>
   );
@@ -120,7 +120,7 @@ Logo.displayName = "Logo";
 
 const Heading = ({ children }: { children: React.ReactNode }) => {
   return (
-    <div className="welcome-screen-center__heading welcome-screen-decor excalifont">
+    <div className="exc-welcome-screen-center__heading exc-welcome-screen-decor exc-excalifont">
       {children}
     </div>
   );
@@ -128,7 +128,7 @@ const Heading = ({ children }: { children: React.ReactNode }) => {
 Heading.displayName = "Heading";
 
 const Menu = ({ children }: { children?: React.ReactNode }) => {
-  return <div className="welcome-screen-menu">{children}</div>;
+  return <div className="exc-welcome-screen-menu">{children}</div>;
 };
 Menu.displayName = "Menu";
 

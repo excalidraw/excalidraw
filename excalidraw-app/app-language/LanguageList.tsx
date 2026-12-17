@@ -11,7 +11,7 @@ export const LanguageList = ({ style }: { style?: React.CSSProperties }) => {
 
   return (
     <select
-      className="dropdown-select dropdown-select__language"
+      className="exc-dropdown-select exc-dropdown-select__language"
       onChange={({ target }) => setLangCode(target.value)}
       value={langCode}
       aria-label={t("buttons.selectLanguage")}

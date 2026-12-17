@@ -101,7 +101,7 @@ const getGlyphIcon = (fontFamily: CustomFontFamily, text: string) => {
   if (!icon) {
     icon = (
       <span
-        className="FontPicker__glyph-icon"
+        className="exc-font-picker__glyph-icon"
         style={{ fontFamily: getFontFamilyString({ fontFamily }) }}
       >
         {text}

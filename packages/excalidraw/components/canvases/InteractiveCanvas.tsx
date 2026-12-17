@@ -203,7 +203,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
 
   return (
     <canvas
-      className="excalidraw__canvas interactive"
+      className="excalidraw__canvas exc-interactive"
       // NOTE no `cursor` style here — the cursor is managed imperatively
       // (see `AppCursor`); an inline style would clobber it whenever its
       // computed value changes across rerenders

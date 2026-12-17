@@ -458,7 +458,7 @@ export class UI {
   /** clicks a tool that lives in the extra-tools dropdown, opening it first */
   static clickExtraTool = (toolName: ToolType) => {
     fireEvent.click(
-      document.querySelector(".App-toolbar__extra-tools-trigger")!,
+      document.querySelector(".exc-app-toolbar__extra-tools-trigger")!,
     );
     UI.clickTool(toolName);
   };
@@ -676,7 +676,7 @@ export class UI {
 
   static queryContextMenu = () => {
     return GlobalTestState.renderResult.container.querySelector(
-      ".context-menu",
+      ".exc-context-menu",
     ) as HTMLElement | null;
   };
 
@@ -694,7 +694,7 @@ export class UI {
     if (elementStats) {
       return (
         elementStats?.querySelector(
-          `.exc-stats__row .drag-input-container[data-testid="${label}"]`,
+          `.exc-stats__row .exc-drag-input-container[data-testid="${label}"]`,
         ) || null
       );
     }

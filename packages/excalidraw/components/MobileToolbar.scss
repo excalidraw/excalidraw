@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .mobile-toolbar {
+  .exc-mobile-toolbar {
     display: flex;
     flex: 1;
     align-items: center;
@@ -14,11 +14,11 @@
     justify-content: space-between;
   }
 
-  .mobile-toolbar::-webkit-scrollbar {
+  .exc-mobile-toolbar::-webkit-scrollbar {
     display: none;
   }
 
-  .mobile-toolbar .ToolIcon {
+  .exc-mobile-toolbar .exc-tool-icon {
     min-width: 2rem;
     min-height: 2rem;
     border-radius: 4px;
@@ -27,7 +27,7 @@
     justify-content: center;
     flex-shrink: 0;
 
-    .ToolIcon__icon {
+    .exc-tool-icon__icon {
       width: 2.25rem;
       height: 2.25rem;
 
@@ -40,7 +40,7 @@
 
     // …but not on checked buttons, where the sticky hover of the tap that
     // checked them would otherwise suppress the checked highlight
-    &.ToolIcon--checked .ToolIcon__icon:hover {
+    &.exc-tool-icon--checked .exc-tool-icon__icon:hover {
       background-color: var(--color-surface-primary-container);
     }
 
@@ -50,12 +50,12 @@
     }
   }
 
-  .mobile-toolbar .App-toolbar__extra-tools-dropdown {
+  .exc-mobile-toolbar .exc-app-toolbar__extra-tools-dropdown {
     min-width: 160px;
     z-index: var(--zIndex-layerUI);
   }
 
-  .mobile-toolbar-separator {
+  .exc-mobile-toolbar-separator {
     width: 1px;
     height: 24px;
     background: var(--default-border-color);
@@ -63,12 +63,12 @@
     flex-shrink: 0;
   }
 
-  .mobile-toolbar-undo {
+  .exc-mobile-toolbar-undo {
     display: flex;
     align-items: center;
   }
 
-  .mobile-toolbar-undo .ToolIcon {
+  .exc-mobile-toolbar-undo .exc-tool-icon {
     min-width: 32px;
     min-height: 32px;
     width: 32px;

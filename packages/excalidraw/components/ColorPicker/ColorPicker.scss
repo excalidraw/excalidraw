@@ -3,29 +3,29 @@
 
 .excalidraw {
   --color-outline: var(--color-gray-20);
-  &.theme--dark {
+  &.exc-theme--dark {
     --color-outline: var(--color-gray-80);
   }
 
-  .focus-visible-none {
+  .exc-focus-visible-none {
     &:focus-visible {
       outline: none !important;
     }
   }
 
-  .color-picker__title {
+  .exc-color-picker__title {
     padding: 0 0.5rem;
     font-size: 0.875rem;
     text-align: left;
   }
 
-  .color-picker__heading {
+  .exc-color-picker__heading {
     padding: 0 0.5rem;
     font-size: 0.75rem;
     text-align: left;
   }
 
-  .color-picker-container {
+  .exc-color-picker-container {
     display: grid;
     grid-template-columns: 1fr 15px 1.625rem;
     padding: 0.25rem 0px;
@@ -35,25 +35,25 @@
       max-width: 11rem;
     }
 
-    &.color-picker-container--no-top-picks {
+    &.exc-color-picker-container--no-top-picks {
       display: flex;
       justify-content: center;
       grid-template-columns: unset;
     }
   }
 
-  .color-picker__top-picks {
+  .exc-color-picker__top-picks {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 5px;
   }
 
-  .color-picker__button {
+  .exc-color-picker__button {
     --radius: 4px;
     --size: 1.375rem;
 
-    &.has-outline {
+    &.exc-has-outline {
       box-shadow: 0 0 0 1px var(--color-outline);
     }
 
@@ -69,20 +69,20 @@
     font-family: inherit;
     box-sizing: border-box;
 
-    &:hover:not(.active).color-picker__button--large {
+    &:hover:not(.exc-active).exc-color-picker__button--large {
       box-shadow: inset 0 0 0 1px var(--color-primary);
     }
     &:active {
       box-shadow: 0 0 0 1px var(--color-primary) !important;
     }
-    &:active.color-picker__button--large {
+    &:active.exc-color-picker__button--large {
       box-shadow: none !important;
-      &.has-outline {
+      &.exc-has-outline {
         box-shadow: 0 0 0 1px var(--color-outline) !important;
       }
     }
 
-    .color-picker__button-outline {
+    .exc-color-picker__button-outline {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -93,7 +93,7 @@
       }
     }
 
-    .color-picker__button-background {
+    .exc-color-picker__button-background {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -103,8 +103,8 @@
       }
     }
 
-    &.active:not(:active) {
-      .color-picker__button-outline {
+    &.exc-active:not(:active) {
+      .exc-color-picker__button-outline {
         position: absolute;
         --offset: -1px;
         top: var(--offset);
@@ -131,8 +131,8 @@
         border-radius: calc(var(--radius) + 1px);
       }
 
-      &.active {
-        .color-picker__button-outline {
+      &.exc-active {
+        .exc-color-picker__button-outline {
           display: none;
         }
       }
@@ -144,7 +144,7 @@
       height: 1.875rem;
     }
 
-    &.is-transparent {
+    &.exc-is-transparent {
       background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==");
     }
 
@@ -158,23 +158,23 @@
       }
     }
 
-    &.active-color {
+    &.exc-active-color {
       border-radius: calc(var(--radius) + 1px);
       width: 1.625rem;
       height: 1.625rem;
     }
 
-    &.compact-sizing {
+    &.exc-compact-sizing {
       width: var(--mobile-action-button-size);
       height: var(--mobile-action-button-size);
     }
 
-    &.mobile-border {
+    &.exc-mobile-border {
       border: 1px solid var(--default-border-color);
     }
   }
 
-  .color-picker__button__hotkey-label {
+  .exc-color-picker__button__hotkey-label {
     position: absolute;
     right: 4px;
     bottom: 2px;
@@ -183,7 +183,7 @@
     font-weight: 500;
   }
 
-  .color-picker {
+  .exc-color-picker {
     background: var(--popup-bg-color);
     border: 0 solid color.adjust(#fff, $alpha: -0.75);
     box-shadow: color.adjust(#000, $alpha: -0.75) 0 1px 4px;
@@ -199,18 +199,18 @@
     }
   }
 
-  .color-picker-control-container {
+  .exc-color-picker-control-container {
     display: grid;
     grid-template-columns: auto 1fr;
     align-items: center;
     column-gap: 0.5rem;
   }
 
-  .color-picker-control-container + .popover {
+  .exc-color-picker-control-container + .exc-popover {
     position: static;
   }
 
-  .color-picker-popover-container {
+  .exc-color-picker-popover-container {
     margin-top: -0.25rem;
 
     @include dir(ltr) {
@@ -222,7 +222,7 @@
     }
   }
 
-  .color-picker-triangle {
+  .exc-color-picker-triangle {
     width: 0;
     height: 0;
     border-style: solid;
@@ -242,7 +242,7 @@
     }
   }
 
-  .color-picker-triangle-shadow {
+  .exc-color-picker-triangle-shadow {
     border-color: transparent transparent color.adjust(#000, $alpha: -0.9);
 
     @include dir(ltr) {
@@ -254,14 +254,14 @@
     }
   }
 
-  .color-picker-content {
+  .exc-color-picker-content {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     outline: none;
   }
 
-  .color-picker-content--default {
+  .exc-color-picker-content--default {
     padding: 0.5rem;
     display: grid;
     grid-template-columns: repeat(5, 1.875rem);
@@ -274,7 +274,7 @@
     }
   }
 
-  .color-picker-content--canvas {
+  .exc-color-picker-content--canvas {
     display: flex;
     flex-direction: column;
     padding: 0.25rem;
@@ -290,11 +290,11 @@
     }
   }
 
-  .color-picker-content .color-input-container {
+  .exc-color-picker-content .exc-color-input-container {
     grid-column: 1 / span 5;
   }
 
-  .color-picker-hash {
+  .exc-color-picker-hash {
     height: var(--default-button-size);
     flex-shrink: 0;
     padding: 0.5rem 0.5rem 0.5rem 0.75rem;
@@ -319,7 +319,7 @@
     position: relative;
   }
 
-  .color-input-container {
+  .exc-color-input-container {
     display: flex;
 
     &:focus-within {
@@ -328,13 +328,13 @@
     }
   }
 
-  .color-picker__input-label-container {
+  .exc-color-picker__input-label-container {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
-  .color-picker__input-label {
+  .exc-color-picker__input-label {
     display: grid;
     grid-template-columns: auto 1fr auto auto;
     gap: 8px;
@@ -350,7 +350,7 @@
       border-radius: var(--border-radius-lg);
     }
 
-    &.has-error {
+    &.exc-has-error {
       border-color: var(--color-danger, #e03131);
 
       &:focus-within {
@@ -359,11 +359,11 @@
     }
   }
 
-  .color-picker__input-hash {
+  .exc-color-picker__input-hash {
     padding: 0 0.25rem;
   }
 
-  .color-picker__error-message {
+  .exc-color-picker__error-message {
     color: var(--color-danger, #e03131);
     font-size: 0.75rem;
     padding: 0 8px 4px 8px;
@@ -371,7 +371,7 @@
     line-height: 1.3;
   }
 
-  .color-picker-input {
+  .exc-color-picker-input {
     box-sizing: border-box;
     width: 100%;
     margin: 0;
@@ -410,7 +410,7 @@
   // ---------------------------------------------------------------------------
 
   // slot a dragged swatch would replace
-  .color-picker__button.is-dnd-target {
+  .exc-color-picker__button.exc-is-dnd-target {
     transform: scale(1.2);
     box-shadow: 0 0 0 1px var(--color-primary-darkest);
   }
@@ -423,7 +423,7 @@
 
   border-radius: 4px;
 
-  &.is-transparent {
+  &.exc-is-transparent {
     background-color: #fff;
     background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==");
     background-position: left center;

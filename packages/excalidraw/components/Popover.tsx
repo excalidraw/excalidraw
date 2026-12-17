@@ -148,7 +148,11 @@ export const Popover = ({
   }, [onCloseRequest]);
 
   return (
-    <div className={clsx("popover", className)} ref={popoverRef} tabIndex={-1}>
+    <div
+      className={clsx("exc-popover", className)}
+      ref={popoverRef}
+      tabIndex={-1}
+    >
       {children}
     </div>
   );

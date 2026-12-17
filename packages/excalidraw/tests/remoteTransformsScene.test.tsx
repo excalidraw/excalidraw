@@ -302,7 +302,8 @@ describe("updateScene with animateTransforms", () => {
           ]),
         );
       });
-      const title = ownerDocument.querySelector<HTMLElement>(".frame-name")!;
+      const title =
+        ownerDocument.querySelector<HTMLElement>(".exc-frame-name")!;
       // A long title is constrained by the frame's animated max-width.
       vi.spyOn(title, "getBoundingClientRect").mockImplementation(
         () =>
@@ -419,7 +420,8 @@ describe("updateScene with animateTransforms", () => {
       );
       clock.mockReturnValue(1200);
       remoteTransforms.renderOverlays(1200);
-      const title = ownerDocument.querySelector<HTMLElement>(".frame-name")!;
+      const title =
+        ownerDocument.querySelector<HTMLElement>(".exc-frame-name")!;
       expect(title.style.display).toBe("none");
       vi.spyOn(title, "getBoundingClientRect").mockImplementation(() =>
         title.style.display === "none"

@@ -78,8 +78,8 @@ export const TopPicks = ({
       resetLabel={t("colorPicker.resetTopPicks")}
     >
       <div
-        className={clsx("color-picker__top-picks top-picks-dnd", {
-          "is-dnd-active": !!dragState,
+        className={clsx("exc-color-picker__top-picks exc-top-picks-dnd", {
+          "exc-is-dnd-active": !!dragState,
         })}
         ref={dnd?.setStripEl}
       >
@@ -89,21 +89,24 @@ export const TopPicks = ({
           const displayColor = applyDarkModeFilter(color, theme === THEME.DARK);
           return (
             <button
-              className={clsx("color-picker__button top-picks-dnd__pick", {
-                active: color === activeColor,
-                "is-transparent": color === "transparent" || !color,
-                "has-outline": !isColorDark(
-                  color,
-                  COLOR_OUTLINE_CONTRAST_THRESHOLD,
-                ),
-                "is-dnd-source":
-                  dragState?.origin.kind === "pick" &&
-                  dragState.origin.index === index,
-                "is-dnd-target":
-                  dragState?.origin.kind === "source" &&
-                  dragState.overIndex === index,
-                "is-dnd-duplicate": dragState?.duplicateIndex === index,
-              })}
+              className={clsx(
+                "exc-color-picker__button exc-top-picks-dnd__pick",
+                {
+                  "exc-active": color === activeColor,
+                  "exc-is-transparent": color === "transparent" || !color,
+                  "exc-has-outline": !isColorDark(
+                    color,
+                    COLOR_OUTLINE_CONTRAST_THRESHOLD,
+                  ),
+                  "exc-is-dnd-source":
+                    dragState?.origin.kind === "pick" &&
+                    dragState.origin.index === index,
+                  "exc-is-dnd-target":
+                    dragState?.origin.kind === "source" &&
+                    dragState.overIndex === index,
+                  "exc-is-dnd-duplicate": dragState?.duplicateIndex === index,
+                },
+              )}
               style={{
                 "--swatch-color": displayColor,
                 transform: reorderOffset
@@ -122,7 +125,7 @@ export const TopPicks = ({
               data-testid={`color-top-pick-${color}`}
               data-top-pick-index={index}
             >
-              <div className="color-picker__button-outline" />
+              <div className="exc-color-picker__button-outline" />
             </button>
           );
         })}

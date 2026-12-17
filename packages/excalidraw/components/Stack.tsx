@@ -19,7 +19,7 @@ const RowStack = forwardRef(
   ) => {
     return (
       <div
-        className={clsx("Stack Stack_horizontal", className)}
+        className={clsx("exc-stack exc-stack_horizontal", className)}
         style={{
           "--gap": gap,
           alignItems: align,
@@ -41,7 +41,7 @@ const ColStack = forwardRef(
   ) => {
     return (
       <div
-        className={clsx("Stack Stack_vertical", className)}
+        className={clsx("exc-stack exc-stack_vertical", className)}
         style={{
           "--gap": gap,
           justifyItems: align,

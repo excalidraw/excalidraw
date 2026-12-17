@@ -76,18 +76,18 @@ export const ColorInput = ({
   }, [setEyeDropperState]);
 
   return (
-    <div className="color-picker__input-label-container">
+    <div className="exc-color-picker__input-label-container">
       <div
-        className={clsx("color-picker__input-label", {
-          "has-error": errorMessage,
+        className={clsx("exc-color-picker__input-label", {
+          "exc-has-error": errorMessage,
         })}
       >
-        <div className="color-picker__input-hash">#</div>
+        <div className="exc-color-picker__input-hash">#</div>
         <input
           ref={activeSection === "hex" ? inputRef : undefined}
           style={{ border: 0, padding: 0 }}
           spellCheck={false}
-          className="color-picker-input"
+          className="exc-color-picker-input"
           aria-label={label}
           aria-invalid={!!errorMessage}
           onChange={(event) => {
@@ -123,7 +123,7 @@ export const ColorInput = ({
             <div
               ref={eyeDropperTriggerRef}
               className={clsx("excalidraw-eye-dropper-trigger", {
-                selected: eyeDropperState,
+                "exc-selected": eyeDropperState,
               })}
               onClick={() =>
                 setEyeDropperState((s) =>
@@ -146,7 +146,7 @@ export const ColorInput = ({
         )}
       </div>
       {errorMessage && (
-        <div className="color-picker__error-message" role="alert">
+        <div className="exc-color-picker__error-message" role="alert">
           {errorMessage}
         </div>
       )}

@@ -1,8 +1,8 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .HelpDialog {
-    .Modal__content {
+  .exc-help-dialog {
+    .exc-modal__content {
       max-width: 960px;
     }
 
@@ -33,7 +33,7 @@
       font-size: 0.75rem;
       letter-spacing: 0.4px;
 
-      @at-root .excalidraw.theme--dark#{&} {
+      @at-root .excalidraw.exc-theme--dark#{&} {
         --background: var(--color-surface-high);
         &:hover {
           --background: #363541;

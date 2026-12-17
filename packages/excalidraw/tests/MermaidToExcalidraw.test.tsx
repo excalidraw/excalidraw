@@ -98,7 +98,7 @@ const normalizeDialogSnapshot = (dialog: Element) => {
   const dialogClone = dialog.cloneNode(true) as HTMLElement;
 
   dialogClone
-    .querySelectorAll<HTMLElement>(".ttd-dialog-content")
+    .querySelectorAll<HTMLElement>(".exc-ttd-dialog-content")
     .forEach((element) => {
       // Radix Tabs injects this during initial mount animation prevention.
       // Its presence depends on render timing and is unrelated to this test.
@@ -130,7 +130,7 @@ describe("Test <MermaidToExcalidraw/>", () => {
   });
 
   it("should open mermaid popup when active tool is mermaid", async () => {
-    const dialog = document.querySelector(".ttd-dialog")!;
+    const dialog = document.querySelector(".exc-ttd-dialog")!;
     await waitFor(() => expect(dialog.querySelector("canvas")).not.toBeNull());
     expect(normalizeDialogSnapshot(dialog)).toMatchSnapshot();
     // flowchart edges as elbow arrows
@@ -142,11 +142,11 @@ describe("Test <MermaidToExcalidraw/>", () => {
   });
 
   it("should show error in preview when mermaid library throws error", async () => {
-    const dialog = document.querySelector(".ttd-dialog")!;
+    const dialog = document.querySelector(".exc-ttd-dialog")!;
 
     expect(dialog).not.toBeNull();
 
-    const selector = ".ttd-dialog-input";
+    const selector = ".exc-ttd-dialog-input";
     let editor = await getTextEditor({ selector, waitForEditor: true });
 
     expect(dialog.querySelector('[data-testid="mermaid-error"]')).toBeNull();
@@ -167,8 +167,8 @@ describe("Test <MermaidToExcalidraw/>", () => {
   });
 
   it("should show a load error when a diagram chunk fails to load", async () => {
-    const dialog = document.querySelector(".ttd-dialog")!;
-    const selector = ".ttd-dialog-input";
+    const dialog = document.querySelector(".exc-ttd-dialog")!;
+    const selector = ".exc-ttd-dialog-input";
     const editor = await getTextEditor({ selector, waitForEditor: true });
 
     updateTextEditor(editor, "sequenceDiagram");
@@ -187,8 +187,8 @@ describe("Test <MermaidToExcalidraw/>", () => {
   });
 
   it("should retry a diagram chunk that failed to load", async () => {
-    const dialog = document.querySelector(".ttd-dialog")!;
-    const selector = ".ttd-dialog-input";
+    const dialog = document.querySelector(".exc-ttd-dialog")!;
+    const selector = ".exc-ttd-dialog-input";
     const editor = await getTextEditor({ selector, waitForEditor: true });
     await waitFor(() => expect(dialog.querySelector("canvas")).not.toBeNull());
 

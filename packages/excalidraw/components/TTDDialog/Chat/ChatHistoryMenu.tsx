@@ -34,18 +34,18 @@ export const ChatHistoryMenu = ({
   disabled,
 }: ChatHistoryMenuProps) => {
   return (
-    <div className="ttd-chat-history-menu">
+    <div className="exc-ttd-chat-history-menu">
       {isNewChatBtnVisible && (
         <FilledButton onClick={onNewChat} disabled={disabled}>
           {t("chat.newChat")}
         </FilledButton>
       )}
       {savedChats.length > 0 && (
-        <div className="ttd-dialog-panel__menu-wrapper">
+        <div className="exc-ttd-dialog-panel__menu-wrapper">
           <DropdownMenu open={isOpen}>
             <DropdownMenu.Trigger
               onToggle={onToggle}
-              className="ttd-dialog-menu-trigger"
+              className="exc-ttd-dialog-menu-trigger"
               disabled={disabled}
               title={t("chat.menu")}
               aria-label={t("chat.menu")}
@@ -57,18 +57,19 @@ export const ChatHistoryMenu = ({
                 {savedChats.map((chat) => (
                   <DropdownMenu.ItemCustom
                     key={chat.id}
-                    className={clsx("ttd-chat-menu-item", {
-                      "ttd-chat-menu-item--active": chat.id === activeSessionId,
+                    className={clsx("exc-ttd-chat-menu-item", {
+                      "exc-ttd-chat-menu-item--active":
+                        chat.id === activeSessionId,
                     })}
                     onClick={() => {
                       onRestoreChat(chat);
                     }}
                   >
-                    <span className="ttd-chat-menu-item__title">
+                    <span className="exc-ttd-chat-menu-item__title">
                       {chat.title}
                     </span>
                     <button
-                      className="ttd-chat-menu-item__delete"
+                      className="exc-ttd-chat-menu-item__delete"
                       onClick={(e) => onDeleteChat(chat.id, e)}
                       title={t("chat.deleteChat")}
                       aria-label={t("chat.deleteChat")}

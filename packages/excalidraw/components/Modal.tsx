@@ -53,8 +53,8 @@ export const Modal: React.FC<{
 
   return createPortal(
     <div
-      className={clsx("Modal", props.className, {
-        "animations-disabled": animationsDisabled,
+      className={clsx("exc-modal", props.className, {
+        "exc-animations-disabled": animationsDisabled,
       })}
       role="dialog"
       aria-modal="true"
@@ -62,11 +62,11 @@ export const Modal: React.FC<{
       aria-labelledby={props.labelledBy}
     >
       <div
-        className="Modal__background"
+        className="exc-modal__background"
         onClick={closeOnClickOutside ? props.onCloseRequest : undefined}
       />
       <div
-        className="Modal__content"
+        className="exc-modal__content"
         style={{ "--max-width": `${props.maxWidth}px` }}
         tabIndex={0}
       >

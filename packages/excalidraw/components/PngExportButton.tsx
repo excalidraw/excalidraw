@@ -408,7 +408,7 @@ export const PngExportBar = () => {
   const { phase, progress } = usePngExport();
   const percent = usePercent(phase, progress);
   return phase === "encoding" || phase === "finishing" ? (
-    <span className="PngExportBar" aria-hidden>
+    <span className="exc-png-export-bar" aria-hidden>
       <span style={{ width: `${percent}%` }} />
     </span>
   ) : null;
@@ -486,15 +486,15 @@ const PngButton = ({
     <>
       <FilledButton
         ref={button}
-        className={`PngExportButton ProgressRing ProgressRing--${
+        className={`exc-png-export-button exc-progress-ring exc-progress-ring--${
           pending ? "active" : phase
         }`}
         label={pending ? cancelLabel : success ? successLabel : label}
         disabled={phase !== "idle" && !pending}
         onClick={pending ? () => cancel(button.current!) : onExport}
       >
-        <span className="PngExportButton__label" aria-hidden>
-          <span className="ExcButton__icon">{downloadIcon}</span>
+        <span className="exc-png-export-button__label" aria-hidden>
+          <span className="exc-button__icon">{downloadIcon}</span>
           {t("imageExportDialog.button.download", { type: "PNG" })}
         </span>
         <ProgressRingGraphic
@@ -504,13 +504,13 @@ const PngButton = ({
       </FilledButton>
       {pending && (
         <span
-          className="visually-hidden"
+          className="exc-visually-hidden"
           role="progressbar"
           aria-label={label}
           aria-valuenow={estimated ? undefined : percent}
         />
       )}
-      <span className="visually-hidden" role="status">
+      <span className="exc-visually-hidden" role="status">
         {success && successLabel}
       </span>
     </>

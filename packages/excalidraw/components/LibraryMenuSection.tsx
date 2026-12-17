@@ -41,8 +41,8 @@ export const LibraryMenuSectionGrid = ({
 }) => {
   return (
     <div
-      className={clsx("library-menu-items-container__grid", {
-        "library-menu-items-container__grid--named": showNames,
+      className={clsx("exc-library-menu-items-container__grid", {
+        "exc-library-menu-items-container__grid--named": showNames,
       })}
     >
       {children}

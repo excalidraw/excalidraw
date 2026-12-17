@@ -13,25 +13,25 @@ export const CheckboxItem: React.FC<{
 }> = ({ children, checked, onChange, className }) => {
   return (
     <div
-      className={clsx("Checkbox", className, { "is-checked": checked })}
+      className={clsx("exc-checkbox", className, { "exc-is-checked": checked })}
       onClick={(event) => {
         onChange(!checked, event);
         (
           (event.currentTarget as HTMLDivElement).querySelector(
-            ".Checkbox-box",
+            ".exc-checkbox-box",
           ) as HTMLButtonElement
         ).focus();
       }}
     >
       <button
         type="button"
-        className="Checkbox-box"
+        className="exc-checkbox-box"
         role="checkbox"
         aria-checked={checked}
       >
         {checkIcon}
       </button>
-      <div className="Checkbox-label">{children}</div>
+      <div className="exc-checkbox-label">{children}</div>
     </div>
   );
 };

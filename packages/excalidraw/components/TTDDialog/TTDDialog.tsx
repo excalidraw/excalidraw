@@ -201,7 +201,7 @@ const TTDDialogBase = withInternalFallback(
 
     return (
       <Dialog
-        className="ttd-dialog"
+        className="exc-ttd-dialog"
         onCloseRequest={() => {
           app.setOpenDialog(null);
         }}
@@ -212,13 +212,13 @@ const TTDDialogBase = withInternalFallback(
       >
         <TTDDialogTabs dialog="ttd" tab={tab}>
           {"__fallback" in rest && rest.__fallback ? (
-            <p className="dialog-mermaid-title">{t("mermaid.title")}</p>
+            <p className="exc-dialog-mermaid-title">{t("mermaid.title")}</p>
           ) : (
             <TTDDialogTabTriggers>
               <TTDDialogTabTrigger tab="text-to-diagram">
-                <div className="ttd-dialog-tab-trigger__content">
+                <div className="exc-ttd-dialog-tab-trigger__content">
                   {t("labels.textToDiagram")}
-                  <div className="ttd-dialog-tab-trigger__badge">
+                  <div className="exc-ttd-dialog-tab-trigger__badge">
                     {t("chat.aiBeta")}
                   </div>
                 </div>
@@ -230,7 +230,10 @@ const TTDDialogBase = withInternalFallback(
           )}
 
           {!("__fallback" in rest) && (
-            <TTDDialogTab className="ttd-dialog-content" tab="text-to-diagram">
+            <TTDDialogTab
+              className="exc-ttd-dialog-content"
+              tab="text-to-diagram"
+            >
               <TextToDiagram
                 mermaidToExcalidrawLib={mermaidToExcalidrawLib}
                 onRetryLoad={retryLoadingMermaidToExcalidrawLib}
@@ -241,7 +244,7 @@ const TTDDialogBase = withInternalFallback(
               />
             </TTDDialogTab>
           )}
-          <TTDDialogTab className="ttd-dialog-content" tab="mermaid">
+          <TTDDialogTab className="exc-ttd-dialog-content" tab="mermaid">
             <MermaidToExcalidraw
               mermaidToExcalidrawLib={mermaidToExcalidrawLib}
               onRetryLoad={retryLoadingMermaidToExcalidrawLib}

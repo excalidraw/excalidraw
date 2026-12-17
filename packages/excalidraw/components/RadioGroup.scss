@@ -14,7 +14,7 @@
   --RadioGroup-choice-background-on-hover: var(--color-brand-hover);
   --RadioGroup-choice-background-on-active: var(--color-brand-active);
 
-  .RadioGroup {
+  .exc-radio-group {
     box-sizing: border-box;
     display: flex;
     flex-direction: row;
@@ -55,11 +55,11 @@
         color: var(--RadioGroup-choice-color-off-hover);
       }
 
-      &:not(.active):active {
+      &:not(.exc-active):active {
         background: var(--RadioGroup-choice-background-off-active);
       }
 
-      &.active {
+      &.exc-active {
         color: var(--RadioGroup-choice-color-on);
         background: var(--RadioGroup-choice-background-on);
 

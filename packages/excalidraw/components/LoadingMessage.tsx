@@ -31,14 +31,14 @@ export const LoadingMessage: React.FC<{ delay?: number; theme?: Theme }> = ({
 
   return (
     <div
-      className={clsx("LoadingMessage", {
-        "LoadingMessage--dark": theme === THEME.DARK,
+      className={clsx("exc-loading-message", {
+        "exc-loading-message--dark": theme === THEME.DARK,
       })}
     >
       <div>
         <Spinner />
       </div>
-      <div className="LoadingMessage-text">{t("labels.loadingScene")}</div>
+      <div className="exc-loading-message-text">{t("labels.loadingScene")}</div>
     </div>
   );
 };

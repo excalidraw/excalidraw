@@ -46,17 +46,17 @@ export const LibraryUnit = memo(
     const hasName = !!name?.trim();
 
     const adder = isPending && (
-      <div className="library-unit__adder">{PlusIcon}</div>
+      <div className="exc-library-unit__adder">{PlusIcon}</div>
     );
 
     return (
       <div
-        className={clsx("library-unit", {
-          "library-unit__active": elements,
-          "library-unit--hover": elements && isHovered,
-          "library-unit--selected": selected,
-          "library-unit--skeleton": !svg,
-          "library-unit--named": showName,
+        className={clsx("exc-library-unit", {
+          "exc-library-unit__active": elements,
+          "exc-library-unit--hover": elements && isHovered,
+          "exc-library-unit--selected": selected,
+          "exc-library-unit--skeleton": !svg,
+          "exc-library-unit--named": showName,
         })}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -66,7 +66,7 @@ export const LibraryUnit = memo(
           hasName
             ? (event) => {
                 const nameEl = showName
-                  ? event.currentTarget.querySelector(".library-unit__name")
+                  ? event.currentTarget.querySelector(".exc-library-unit__name")
                   : null;
                 // name is already shown below the item, unless truncated
                 if (nameEl && nameEl.scrollWidth <= nameEl.clientWidth) {
@@ -83,8 +83,8 @@ export const LibraryUnit = memo(
         onPointerDown={hasName ? hideTooltip : undefined}
       >
         <div
-          className={clsx("library-unit__dragger", {
-            "library-unit__pulse": !!isPending,
+          className={clsx("exc-library-unit__dragger", {
+            "exc-library-unit__pulse": !!isPending,
           })}
           // svg is rendered into `ref` (replacing its contents)
           ref={showName ? undefined : ref}
@@ -111,8 +111,8 @@ export const LibraryUnit = memo(
         >
           {showName && (
             <>
-              <div className="library-unit__preview" ref={ref} />
-              <div className="library-unit__name">{name}</div>
+              <div className="exc-library-unit__preview" ref={ref} />
+              <div className="exc-library-unit__name">{name}</div>
             </>
           )}
         </div>
@@ -121,7 +121,7 @@ export const LibraryUnit = memo(
           <CheckboxItem
             checked={selected}
             onChange={(checked, event) => onToggle(id, event)}
-            className="library-unit__checkbox"
+            className="exc-library-unit__checkbox"
           />
         )}
       </div>
@@ -131,8 +131,8 @@ export const LibraryUnit = memo(
 
 export const EmptyLibraryUnit = ({ showName }: { showName?: boolean }) => (
   <div
-    className={clsx("library-unit library-unit--skeleton", {
-      "library-unit--named": showName,
+    className={clsx("exc-library-unit exc-library-unit--skeleton", {
+      "exc-library-unit--named": showName,
     })}
   />
 );

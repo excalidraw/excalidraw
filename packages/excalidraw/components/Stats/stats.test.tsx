@@ -51,7 +51,7 @@ const testInputProperty = (
   nextValue: number,
 ) => {
   const input = UI.queryStatsProperty(label)?.querySelector(
-    ".drag-input",
+    ".exc-drag-input",
   ) as HTMLInputElement;
   expect(input).toBeDefined();
   expect(input.value).toBe(initialValue.toString());
@@ -140,7 +140,7 @@ describe("binding with linear elements", () => {
   it("should remain bound to linear element on small position change", async () => {
     const linear = h.elements[1] as ExcalidrawLinearElement;
     const inputX = UI.queryStatsProperty("X")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(linear.startBinding).not.toBe(null);
     expect(inputX).not.toBeNull();
@@ -151,7 +151,7 @@ describe("binding with linear elements", () => {
   it("should unbind linear element on large position change", async () => {
     const linear = h.elements[1] as ExcalidrawLinearElement;
     const inputX = UI.queryStatsProperty("X")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     expect(linear.startBinding).not.toBe(null);
@@ -212,7 +212,9 @@ describe("stats for a generic element", () => {
     // properties
     ["X", "Y", "W", "H", "A"].forEach((label) => () => {
       expect(
-        stats!.querySelector?.(`.drag-input-container[data-testid="${label}"]`),
+        stats!.querySelector?.(
+          `.exc-drag-input-container[data-testid="${label}"]`,
+        ),
       ).toBeDefined();
     });
   });
@@ -233,7 +235,7 @@ describe("stats for a generic element", () => {
     const editor = h.app.excalidrawContainerValue.container!;
     const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
     fireEvent.pointerDown(
-      UI.queryStatsProperty("X")!.querySelector(".drag-input-label")!,
+      UI.queryStatsProperty("X")!.querySelector(".exc-drag-input-label")!,
       { ...pointer, clientX: 200 },
     );
     expect(editor).toHaveClass("excalidraw-cursor-resize");
@@ -248,7 +250,7 @@ describe("stats for a generic element", () => {
     const rectangleId = rectangle.id;
 
     const input = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(input).toBeDefined();
     expect(input.value).toBe(rectangle.width.toString());
@@ -267,7 +269,7 @@ describe("stats for a generic element", () => {
     const rectangle = h.elements[0];
 
     const input = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(input).toBeDefined();
 
@@ -294,11 +296,11 @@ describe("stats for a generic element", () => {
     );
 
     const xInput = UI.queryStatsProperty("X")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     const yInput = UI.queryStatsProperty("Y")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     expect(xInput.value).toBe(topLeftX.toString());
@@ -408,7 +410,7 @@ describe("stats for a non-generic element", () => {
 
     const input = (label: string) =>
       UI.queryStatsProperty(label)?.querySelector(
-        ".drag-input",
+        ".exc-drag-input",
       ) as HTMLInputElement | null;
     const arc = () => (h.elements[0] as ExcalidrawEllipseElement).arc;
 
@@ -422,7 +424,7 @@ describe("stats for a non-generic element", () => {
     expect(input("Start")!.value).toBe("0");
     // the units show next to the values, without being part of them
     const unit = (label: string) =>
-      UI.queryStatsProperty(label)?.querySelector(".drag-input-unit");
+      UI.queryStatsProperty(label)?.querySelector(".exc-drag-input-unit");
     expect(unit("Sweep")).toHaveTextContent("25%");
     expect(unit("Start")).toHaveTextContent("0%");
 
@@ -438,14 +440,14 @@ describe("stats for a non-generic element", () => {
     // a click on either icon has both count in degrees instead
     const clickIcon = (label: string) => {
       fireEvent.pointerDown(
-        UI.queryStatsProperty(label)!.querySelector(".drag-input-label")!,
+        UI.queryStatsProperty(label)!.querySelector(".exc-drag-input-label")!,
       );
       fireEvent.pointerUp(window);
     };
     // (which their tooltips say)
     vi.useFakeTimers();
     fireEvent.pointerEnter(
-      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!,
+      UI.queryStatsProperty("Sweep")!.querySelector(".exc-drag-input-label")!,
     );
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
@@ -497,7 +499,7 @@ describe("stats for a non-generic element", () => {
 
     const input = (name: string) =>
       UI.queryStatsProperty(name)!.querySelector(
-        ".drag-input",
+        ".exc-drag-input",
       ) as HTMLInputElement;
     const center = () => {
       const text = h.elements[1];
@@ -554,7 +556,7 @@ describe("stats for a non-generic element", () => {
     // cut the ellipse down to its top right quarter
     API.setSelectedElements([ellipse]);
     const input = UI.queryStatsProperty("Sweep")!.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     UI.updateInput(input, "25");
 
@@ -584,7 +586,7 @@ describe("stats for a non-generic element", () => {
     // cut the ellipse down to its top right quarter
     API.setSelectedElements([ellipse]);
     UI.updateInput(
-      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input")!,
+      UI.queryStatsProperty("Sweep")!.querySelector(".exc-drag-input")!,
       "25",
     );
 
@@ -627,8 +629,9 @@ describe("stats for a non-generic element", () => {
       (h.elements[1] as ExcalidrawArrowElement).endBinding!.fixedPoint;
 
     // drag the sweep down to a quarter, and back, in one go
-    const label =
-      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!;
+    const label = UI.queryStatsProperty("Sweep")!.querySelector(
+      ".exc-drag-input-label",
+    )!;
     const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
     fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
     fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
@@ -666,8 +669,9 @@ describe("stats for a non-generic element", () => {
 
     // drag the sweep down to a quarter, which moves the arrow, and back
     API.setSelectedElements([ellipse]);
-    const label =
-      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!;
+    const label = UI.queryStatsProperty("Sweep")!.querySelector(
+      ".exc-drag-input-label",
+    )!;
     const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
     fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
     fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
@@ -728,8 +732,9 @@ describe("stats for a non-generic element", () => {
     API.setElements([rectangle, ellipse, arrow]);
     API.setSelectedElements([ellipse]);
 
-    const label =
-      UI.queryStatsProperty("Sweep")!.querySelector(".drag-input-label")!;
+    const label = UI.queryStatsProperty("Sweep")!.querySelector(
+      ".exc-drag-input-label",
+    )!;
     const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
     fireEvent.pointerDown(label, { ...pointer, clientX: 200 });
     fireEvent.pointerMove(window, { ...pointer, clientX: 200 });
@@ -764,7 +769,7 @@ describe("stats for a non-generic element", () => {
 
     // can change font size
     const input = UI.queryStatsProperty("F")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(input).toBeDefined();
     expect(input.value).toBe(text.fontSize.toString());
@@ -773,11 +778,11 @@ describe("stats for a non-generic element", () => {
 
     // can change width or height
     const width = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(width).toBeDefined();
     const height = UI.queryStatsProperty("H")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(height).toBeDefined();
 
@@ -814,7 +819,7 @@ describe("stats for a non-generic element", () => {
     expect(elementStats).toBeDefined();
 
     // cannot change angle
-    const angle = UI.queryStatsProperty("A")?.querySelector(".drag-input");
+    const angle = UI.queryStatsProperty("A")?.querySelector(".exc-drag-input");
     expect(angle).toBeUndefined();
 
     // can change width or height
@@ -865,7 +870,7 @@ describe("stats for a non-generic element", () => {
 
     API.setSelectedElements([container]);
     const fontSize = UI.queryStatsProperty("F")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(fontSize).toBeDefined();
 
@@ -929,15 +934,15 @@ describe("stats for multiple elements", () => {
     elementStats = stats?.querySelector("#elementStats");
 
     const width = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(width?.value).toBe("Mixed");
     const height = UI.queryStatsProperty("H")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(height?.value).toBe("Mixed");
     const angle = UI.queryStatsProperty("A")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(angle.value).toBe("0");
 
@@ -987,25 +992,25 @@ describe("stats for multiple elements", () => {
     elementStats = stats?.querySelector("#elementStats");
 
     const width = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(width).toBeDefined();
     expect(width.value).toBe("Mixed");
 
     const height = UI.queryStatsProperty("H")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(height).toBeDefined();
     expect(height.value).toBe("Mixed");
 
     const angle = UI.queryStatsProperty("A")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(angle).toBeDefined();
     expect(angle.value).toBe("0");
 
     const fontSize = UI.queryStatsProperty("F")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(fontSize).toBeDefined();
 
@@ -1095,7 +1100,7 @@ describe("stats for multiple elements", () => {
     elementStats = stats?.querySelector("#elementStats");
 
     const x = UI.queryStatsProperty("X")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     expect(x).toBeDefined();
@@ -1108,7 +1113,7 @@ describe("stats for multiple elements", () => {
     expect(x.value).toBe("300");
 
     const y = UI.queryStatsProperty("Y")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     expect(y).toBeDefined();
@@ -1121,13 +1126,13 @@ describe("stats for multiple elements", () => {
     expect(y.value).toBe("200");
 
     const width = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(width).toBeDefined();
     expect(Number(width.value)).toBe(200);
 
     const height = UI.queryStatsProperty("H")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     expect(height).toBeDefined();
     expect(Number(height.value)).toBe(200);
@@ -1224,7 +1229,7 @@ describe("frame resizing behavior", () => {
 
     // Resize frame height to encompass both rectangles
     const heightInput = UI.queryStatsProperty("H")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     // Resize frame to height 250, which should encompass both rectangles
@@ -1281,7 +1286,7 @@ describe("frame resizing behavior", () => {
 
     // Resize frame width to 200, which should only encompass insideRect
     const widthInput = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
 
     UI.updateInput(widthInput, "200");

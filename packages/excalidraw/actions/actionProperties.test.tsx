@@ -34,7 +34,7 @@ describe("element locking", () => {
         document.body,
         `color-top-pick-${color}`,
       );
-      expect(activeColor).toHaveClass("active");
+      expect(activeColor).toHaveClass("exc-active");
     });
 
     it("should show fill style when background non-transparent", () => {
@@ -51,12 +51,12 @@ describe("element locking", () => {
       });
       const hachureFillButton = queryByTestId(document.body, `fill-hachure`);
 
-      expect(hachureFillButton).toHaveClass("active");
+      expect(hachureFillButton).toHaveClass("exc-active");
       API.setAppState({
         currentItemFillStyle: "solid",
       });
       const solidFillStyle = queryByTestId(document.body, `fill-solid`);
-      expect(solidFillStyle).toHaveClass("active");
+      expect(solidFillStyle).toHaveClass("exc-active");
     });
 
     it("should not show fill style when background transparent", () => {
@@ -106,7 +106,7 @@ describe("element locking", () => {
       API.setSelectedElements([rect]);
 
       const crossHatchButton = queryByTestId(document.body, `fill-cross-hatch`);
-      expect(crossHatchButton).toHaveClass("active");
+      expect(crossHatchButton).toHaveClass("exc-active");
     });
 
     it("should not show fill style selected element's background is transparent", () => {
@@ -219,7 +219,7 @@ describe("element locking", () => {
 
       expect(queryByTestId(document.body, `strokeWidth-medium`)).toBeChecked();
       expect(queryByTestId(document.body, `font-family-code`)).toHaveClass(
-        "active",
+        "exc-active",
       );
     });
   });

@@ -132,7 +132,7 @@ describe("actionStyles", () => {
     expect(screen.queryByTestId("color-transparent")).toBeNull();
     expect(
       document.querySelector(
-        '.color-picker-content--default [aria-hidden="true"]',
+        '.exc-color-picker-content--default [aria-hidden="true"]',
       ),
     ).not.toBeNull();
     expect(screen.queryByTestId("color-black")).not.toBeNull();
@@ -143,7 +143,7 @@ describe("actionStyles", () => {
 
     togglePopover("Text color");
 
-    const picker = document.querySelector(".color-picker-content")!;
+    const picker = document.querySelector(".exc-color-picker-content")!;
     const before = h.state.currentItemStickynoteStrokeColor;
 
     // `q` maps to the hidden transparent swatch (and to the global tool-lock

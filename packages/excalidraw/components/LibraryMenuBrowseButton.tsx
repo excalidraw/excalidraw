@@ -17,7 +17,7 @@ const LibraryMenuBrowseButton = ({
     libraryReturnUrl || window.location.origin + window.location.pathname;
   return (
     <a
-      className="library-menu-browse-button"
+      className="exc-library-menu-browse-button"
       href={`${import.meta.env.VITE_APP_LIBRARY_URL}?target=${
         window.name || "_blank"
       }&referrer=${referrer}&useHash=true&token=${id}&theme=${theme}&version=${

@@ -31,7 +31,7 @@ export const Island = React.forwardRef<HTMLDivElement, IslandProps>(
     ref,
   ) => (
     <div
-      className={clsx("Island", className)}
+      className={clsx("exc-island", className)}
       style={{ "--padding": padding, ...style }}
       data-viewport-ui={viewportUI}
       data-viewport-ui-name={viewportUIName}

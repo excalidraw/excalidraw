@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .ShareableLinkDialog {
+  .exc-shareable-link-dialog {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
@@ -64,7 +64,7 @@
       }
     }
 
-    &__linkRow {
+    &__link-row {
       display: flex;
       flex-direction: row;
       align-items: flex-end;

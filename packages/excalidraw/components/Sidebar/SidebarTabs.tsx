@@ -20,7 +20,7 @@ export const SidebarTabs = ({
 
   return (
     <RadixTabs.Root
-      className="sidebar-tabs-root"
+      className="exc-sidebar-tabs-root"
       value={appState.openSidebar.tab}
       onValueChange={(tab) =>
         setAppState((state) => ({

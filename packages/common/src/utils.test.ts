@@ -148,7 +148,7 @@ describe("@excalidraw/common/utils", () => {
       const textarea = iframeDocument.createElement("textarea");
       const button = iframeDocument.createElement("button");
       const toolIcon = iframeDocument.createElement("div");
-      toolIcon.className = "ToolIcon__icon";
+      toolIcon.className = "exc-tool-icon__icon";
 
       expect(textarea).not.toBeInstanceOf(HTMLTextAreaElement);
       expect(textarea).toBeInstanceOf(

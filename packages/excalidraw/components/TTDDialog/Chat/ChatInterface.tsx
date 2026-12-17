@@ -108,10 +108,10 @@ export const ChatInterface = ({
   };
 
   return (
-    <div className="chat-interface">
-      <div className="chat-interface__messages">
+    <div className="exc-chat-interface">
+      <div className="exc-chat-interface__messages">
         {messages.length === 0 ? (
-          <div className="chat-interface__welcome-screen">
+          <div className="exc-chat-interface__welcome-screen">
             {renderWelcomeScreen ? (
               renderWelcomeScreen({ rateLimits: rateLimits ?? null })
             ) : (
@@ -141,10 +141,10 @@ export const ChatInterface = ({
         <div ref={messagesEndRef} id="messages-end" />
       </div>
 
-      <div className="chat-interface__input-container">
-        <div className="chat-interface__input-outer">
+      <div className="exc-chat-interface__input-container">
+        <div className="exc-chat-interface__input-outer">
           <div
-            className="chat-interface__input-wrapper"
+            className="exc-chat-interface__input-wrapper"
             style={{
               borderColor: isGenerating
                 ? "var(--dialog-border-color)"
@@ -154,7 +154,7 @@ export const ChatInterface = ({
             <textarea
               ref={textareaRef}
               autoFocus
-              className="chat-interface__input"
+              className="exc-chat-interface__input"
               value={currentPrompt}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
@@ -173,7 +173,7 @@ export const ChatInterface = ({
               onInput={onInput}
             />
             <button
-              className="chat-interface__send-button"
+              className="exc-chat-interface__send-button"
               onClick={handleSubmit}
               disabled={!canSend && !canStop}
               type="button"

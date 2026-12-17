@@ -54,11 +54,11 @@ $color-blue-8: #1971c2;
   }
 }
 
-// the .ToolIcon_type_toggle.ToolIcon--checked selectors use both classes so
+// the .exc-tool-icon_type_toggle.ToolIcon--checked selectors use both classes so
 // they keep outranking the :hover/:active rules below
 @mixin toolbarButtonColorStates {
-  &.fillable {
-    &.ToolIcon_type_toggle.ToolIcon--checked .ToolIcon__icon {
+  &.exc-fillable {
+    &.exc-tool-icon_type_toggle.exc-tool-icon--checked .exc-tool-icon__icon {
       --icon-fill-color: var(--color-on-primary-container);
 
       svg {
@@ -67,7 +67,7 @@ $color-blue-8: #1971c2;
     }
   }
 
-  &.ToolIcon_type_toggle.ToolIcon--checked .ToolIcon__icon {
+  &.exc-tool-icon_type_toggle.exc-tool-icon--checked .exc-tool-icon__icon {
     background: var(--color-surface-primary-container);
     --keybinding-color: var(--color-on-primary-container);
 
@@ -76,12 +76,12 @@ $color-blue-8: #1971c2;
     }
   }
 
-  .ToolIcon__keybinding {
+  .exc-tool-icon__keybinding {
     bottom: 2px;
     right: 3px;
   }
 
-  .ToolIcon__icon {
+  .exc-tool-icon__icon {
     &:hover {
       background: var(--button-hover-bg);
     }
@@ -107,11 +107,11 @@ $color-blue-8: #1971c2;
 
   // disabled toggle buttons (e.g. non-forced tools while `props.activeTool`
   // is set) — greyed out, without hover/active affordances
-  &.ToolIcon_type_toggle:disabled {
+  &.exc-tool-icon_type_toggle:disabled {
     cursor: default;
     --keybinding-color: var(--color-disabled);
 
-    .ToolIcon__icon {
+    .exc-tool-icon__icon {
       svg {
         color: var(--color-disabled);
       }
@@ -168,8 +168,8 @@ $color-blue-8: #1971c2;
     border-color: var(--button-active-border, var(--color-primary-darkest));
   }
 
-  &.active,
-  &.ToolIcon--checked {
+  &.exc-active,
+  &.exc-tool-icon--checked {
     background-color: var(
       --button-selected-bg,
       var(--color-surface-primary-container)
@@ -252,11 +252,11 @@ $color-blue-8: #1971c2;
     border-radius: 100%;
   }
 
-  &.is-followed::before {
+  &.exc-is-followed::before {
     border-color: var(--color-primary-hover);
     box-shadow: 0 0 0 1px var(--color-primary-hover);
   }
-  &.is-current-user {
+  &.exc-is-current-user {
     cursor: auto;
   }
 }

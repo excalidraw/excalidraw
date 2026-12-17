@@ -15,7 +15,7 @@
 }
 
 .excalidraw {
-  .ExcButton {
+  .exc-button {
     --text-color: transparent;
     --border-color: transparent;
     --back-color: transparent;
@@ -36,11 +36,11 @@
       transition: all 150ms ease-out;
     }
 
-    .Spinner {
+    .exc-spinner {
       --spinner-color: var(--color-surface-lowest);
     }
 
-    .ExcButton__statusIcon {
+    .exc-button__status-icon {
       visibility: visible;
       position: absolute;
 
@@ -51,33 +51,33 @@
         cubic-bezier(0.3, 1, 0.6, 1);
     }
 
-    &.ExcButton--status-loading,
-    &.ExcButton--status-success {
+    &.exc-button--status-loading,
+    &.exc-button--status-success {
       pointer-events: none;
 
-      .ExcButton__contents {
+      .exc-button__contents {
         visibility: hidden;
       }
     }
 
     // the button is disabled meanwhile, which would override --text-color
-    &.ExcButton--status-success {
+    &.exc-button--status-success {
       background-color: var(--color-success);
       color: var(--color-success-text);
     }
 
     // Loading disables clicks but keeps the button's colors for the spinner.
-    &[disabled]:not(.ExcButton--status-loading) {
+    &[disabled]:not(.exc-button--status-loading) {
       cursor: not-allowed;
 
-      &.ExcButton--variant-filled,
+      &.exc-button--variant-filled,
       &:hover {
         --back-color: var(--color-surface-low) !important;
         --text-color: var(--color-on-surface-variant) !important;
       }
 
-      &.ExcButton--variant-outlined,
-      &.ExcButton--variant-icon {
+      &.exc-button--variant-outlined,
+      &.exc-button--variant-icon {
         --text-color: var(--color-on-surface-variant);
         --border-color: var(--color-surface-high);
       }
@@ -90,16 +90,16 @@
       align-items: center;
       flex-shrink: 0;
       flex-wrap: nowrap;
-      // needed because of .Spinner
+      // needed because of .exc-spinner
       position: relative;
     }
 
     &--color-primary {
-      &.ExcButton--variant-filled {
+      &.exc-button--variant-filled {
         --text-color: var(--color-surface-lowest);
         --back-color: var(--color-primary);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -112,13 +112,13 @@
         }
       }
 
-      &.ExcButton--variant-outlined,
-      &.ExcButton--variant-icon {
+      &.exc-button--variant-outlined,
+      &.exc-button--variant-icon {
         --text-color: var(--color-primary);
         --border-color: var(--color-primary);
         --back-color: transparent;
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -135,11 +135,11 @@
     }
 
     &--color-danger {
-      &.ExcButton--variant-filled {
+      &.exc-button--variant-filled {
         --text-color: var(--color-danger-text);
         --back-color: var(--color-danger-dark);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -152,13 +152,13 @@
         }
       }
 
-      &.ExcButton--variant-outlined,
-      &.ExcButton--variant-icon {
+      &.exc-button--variant-outlined,
+      &.exc-button--variant-icon {
         --text-color: var(--color-danger);
         --border-color: var(--color-danger);
         --back-color: transparent;
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -175,11 +175,11 @@
     }
 
     &--color-success {
-      &.ExcButton--variant-filled {
+      &.exc-button--variant-filled {
         --text-color: var(--color-success-text);
         --back-color: var(--color-success);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -192,13 +192,13 @@
         }
       }
 
-      &.ExcButton--variant-outlined,
-      &.ExcButton--variant-icon {
+      &.exc-button--variant-outlined,
+      &.exc-button--variant-icon {
         --text-color: var(--color-success-contrast);
         --border-color: var(--color-success-contrast);
         --back-color: transparent;
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--color-success-contrast);
         }
 
@@ -215,11 +215,11 @@
     }
 
     &--color-muted {
-      &.ExcButton--variant-filled {
+      &.exc-button--variant-filled {
         --text-color: var(--island-bg-color);
         --back-color: var(--color-gray-50);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -232,13 +232,13 @@
         }
       }
 
-      &.ExcButton--variant-outlined,
-      &.ExcButton--variant-icon {
+      &.exc-button--variant-outlined,
+      &.exc-button--variant-icon {
         --text-color: var(--color-muted-background);
         --border-color: var(--color-muted);
         --back-color: var(--island-bg-color);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -255,11 +255,11 @@
     }
 
     &--color-warning {
-      &.ExcButton--variant-filled {
+      &.exc-button--variant-filled {
         --text-color: black;
         --back-color: var(--color-warning-dark);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -272,13 +272,13 @@
         }
       }
 
-      &.ExcButton--variant-outlined,
-      &.ExcButton--variant-icon {
+      &.exc-button--variant-outlined,
+      &.exc-button--variant-icon {
         --text-color: var(--color-warning-dark);
         --border-color: var(--color-warning-dark);
         --back-color: var(--input-bg-color);
 
-        .Spinner {
+        .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
@@ -302,7 +302,7 @@
 
       letter-spacing: 0.4px;
 
-      .ExcButton__contents {
+      .exc-button__contents {
         gap: 0.75rem;
       }
     }
@@ -315,7 +315,7 @@
 
       letter-spacing: normal;
 
-      .ExcButton__contents {
+      .exc-button__contents {
         gap: 0.5rem;
       }
     }
@@ -325,7 +325,7 @@
       width: 3rem;
     }
 
-    &--fullWidth {
+    &--full-width {
       width: 100%;
     }
 

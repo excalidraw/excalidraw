@@ -3,11 +3,11 @@
 .excalidraw {
   --color-primary-contrast-offset: #625ee0; // to offset Chubb illusion
 
-  &.theme--dark {
+  &.exc-theme--dark {
     --color-primary-contrast-offset: #726dff; // to offset Chubb illusion
   }
 
-  .footer-center {
+  .exc-footer-center {
     justify-content: flex-end;
     margin-top: auto;
     margin-bottom: auto;
@@ -29,25 +29,25 @@
     }
   }
 
-  .dropdown-menu-container {
-    .dropdown-menu-item {
-      &.active-collab {
+  .exc-dropdown-menu-container {
+    .exc-dropdown-menu-item {
+      &.exc-active-collab {
         background-color: #ecfdf5;
         color: #064e3c;
       }
       &.highlighted {
         color: var(--color-promo);
         font-weight: 700;
-        .dropdown-menu-item__icon g {
+        .exc-dropdown-menu-item__icon g {
           stroke-width: 2;
         }
       }
     }
   }
 
-  &.theme--dark {
-    .dropdown-menu-item {
-      &.active-collab {
+  &.exc-theme--dark {
+    .exc-dropdown-menu-item {
+      &.exc-active-collab {
         background-color: #064e3c;
         color: #ecfdf5;
       }
@@ -149,7 +149,7 @@
   }
 }
 
-.theme--dark {
+.exc-theme--dark {
   .plus-banner {
     --plus-banner-bg: #2b2a40;
     --plus-banner-border: #4f4d6f;

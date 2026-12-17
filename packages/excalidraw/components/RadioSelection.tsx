@@ -41,7 +41,7 @@ export const RadioSelection = <T extends Object>(
       ) : (
         <label
           key={option.text}
-          className={clsx({ active: props.value === option.value })}
+          className={clsx({ "exc-active": props.value === option.value })}
           title={option.text}
         >
           <input

@@ -4,7 +4,7 @@
   --minimap-height: 140px;
   --minimap-gap: 12px;
 
-  .minimap {
+  .exc-minimap {
     --minimap-element-color: var(--color-gray-40);
     // (drawn translucent, unless the viewport is small)
     --minimap-viewport-color: var(--color-primary);
@@ -35,7 +35,7 @@
     }
   }
 
-  &.theme--dark .minimap {
+  &.exc-theme--dark .exc-minimap {
     --minimap-element-color: var(--color-gray-70);
   }
 }

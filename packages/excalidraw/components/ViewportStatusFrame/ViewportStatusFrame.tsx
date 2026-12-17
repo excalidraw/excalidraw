@@ -19,7 +19,7 @@ export const ViewportStatusBorder = ({
   style?: CSSProperties;
 }) => (
   <div
-    className="viewport-status-frame__border"
+    className="exc-viewport-status-frame__border"
     style={{ borderColor: border, ...style }}
   />
 );
@@ -35,7 +35,9 @@ export const ViewportStatusBadge = ({
   const labelContent = (
     <>
       {label.icon && (
-        <span className="viewport-status-frame__badge-icon">{label.icon}</span>
+        <span className="exc-viewport-status-frame__badge-icon">
+          {label.icon}
+        </span>
       )}
       {label.label}
     </>
@@ -43,8 +45,8 @@ export const ViewportStatusBadge = ({
 
   return (
     <div
-      className={clsx("viewport-status-frame__badge", {
-        "viewport-status-frame__badge--clickable": label.onClick,
+      className={clsx("exc-viewport-status-frame__badge", {
+        "exc-viewport-status-frame__badge--clickable": label.onClick,
       })}
       role="status"
       style={{
@@ -56,13 +58,13 @@ export const ViewportStatusBadge = ({
       {label.onClick && (
         <button
           type="button"
-          className="viewport-status-frame__badge-action"
+          className="exc-viewport-status-frame__badge-action"
           aria-labelledby={labelId}
           onClick={label.onClick}
         />
       )}
       <div
-        className="viewport-status-frame__badge-label"
+        className="exc-viewport-status-frame__badge-label"
         id={label.onClick ? labelId : undefined}
       >
         {labelContent}
@@ -70,7 +72,7 @@ export const ViewportStatusBadge = ({
       {label.onClose && (
         <button
           type="button"
-          className="viewport-status-frame__badge-close"
+          className="exc-viewport-status-frame__badge-close"
           aria-label={t("buttons.close")}
           onClick={label.onClose}
         >

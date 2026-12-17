@@ -124,7 +124,7 @@ export const FloatingStatusStack = ({
   }, []);
 
   return (
-    <div className="floating-status-stack" ref={stackRef}>
+    <div className="exc-floating-status-stack" ref={stackRef}>
       {children}
     </div>
   );

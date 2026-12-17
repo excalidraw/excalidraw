@@ -38,7 +38,7 @@ describe("Popover", () => {
           viewportHeight={200}
         />,
       );
-      const popover = container.querySelector<HTMLDivElement>(".popover")!;
+      const popover = container.querySelector<HTMLDivElement>(".exc-popover")!;
 
       expect(popover.style.left).toBe("90px");
       expect(popover.style.top).toBe("110px");
@@ -60,7 +60,7 @@ describe("Popover", () => {
           viewportHeight={200}
         />,
       );
-      const popover = container.querySelector<HTMLDivElement>(".popover")!;
+      const popover = container.querySelector<HTMLDivElement>(".exc-popover")!;
 
       expect(popover.style.width).toBe("180px");
       expect(popover.style.height).toBe("180px");

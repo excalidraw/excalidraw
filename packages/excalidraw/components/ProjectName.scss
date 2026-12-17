@@ -1,10 +1,10 @@
 :where(.excalidraw) {
-  .ProjectName {
+  .exc-project-name {
     margin: auto;
     display: flex;
     align-items: center;
 
-    .TextInput {
+    .exc-text-input {
       height: calc(1rem - 3px);
       width: 200px;
       overflow: hidden;

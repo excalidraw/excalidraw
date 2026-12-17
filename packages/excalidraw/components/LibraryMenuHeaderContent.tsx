@@ -109,7 +109,7 @@ export const LibraryDropdownMenuButton: React.FC<{
       <Dialog
         onCloseRequest={() => setPublishLibSuccess(null)}
         title={t("publishSuccessDialog.title")}
-        className="publish-library-success"
+        className="exc-publish-library-success"
         size="small"
       >
         <p>
@@ -134,7 +134,7 @@ export const LibraryDropdownMenuButton: React.FC<{
           label={t("buttons.close")}
           onClick={() => setPublishLibSuccess(null)}
           data-testid="publish-library-success-close"
-          className="publish-library-success-close"
+          className="exc-publish-library-success-close"
         />
       </Dialog>
     );
@@ -200,7 +200,7 @@ export const LibraryDropdownMenuButton: React.FC<{
         <DropdownMenu.Content
           onClickOutside={() => setIsLibraryMenuOpen(false)}
           onSelect={() => setIsLibraryMenuOpen(false)}
-          className="library-menu"
+          className="exc-library-menu"
         >
           {!itemsSelected && (
             <DropdownMenu.Item
@@ -243,10 +243,12 @@ export const LibraryDropdownMenuButton: React.FC<{
   };
 
   return (
-    <div className={clsx("library-menu-dropdown-container", className)}>
+    <div className={clsx("exc-library-menu-dropdown-container", className)}>
       {renderLibraryMenu()}
       {selectedItems.length > 0 && (
-        <div className="library-actions-counter">{selectedItems.length}</div>
+        <div className="exc-library-actions-counter">
+          {selectedItems.length}
+        </div>
       )}
       {showRemoveLibAlert && renderRemoveLibAlert()}
       {showPublishLibraryDialog && (

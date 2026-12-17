@@ -65,17 +65,17 @@ export const actionGoToCollaborator = register<Collaborator>({
     const background = getClientColor(socketId, collaborator);
 
     const statusClassNames = clsx({
-      "is-followed": isBeingFollowed,
-      "is-current-user": collaborator.isCurrentUser === true,
-      "is-speaking": collaborator.isSpeaking,
-      "is-in-call": collaborator.isInCall,
-      "is-muted": collaborator.isMuted,
+      "exc-is-followed": isBeingFollowed,
+      "exc-is-current-user": collaborator.isCurrentUser === true,
+      "exc-is-speaking": collaborator.isSpeaking,
+      "exc-is-in-call": collaborator.isInCall,
+      "exc-is-muted": collaborator.isMuted,
     });
 
     const statusIconJSX = collaborator.isInCall ? (
       collaborator.isSpeaking ? (
         <div
-          className="UserList__collaborator-status-icon-speaking-indicator"
+          className="exc-user-list__collaborator-status-icon-speaking-indicator"
           title={t("userList.hint.isSpeaking")}
         >
           <div />
@@ -84,7 +84,7 @@ export const actionGoToCollaborator = register<Collaborator>({
         </div>
       ) : collaborator.isMuted ? (
         <div
-          className="UserList__collaborator-status-icon-microphone-muted"
+          className="exc-user-list__collaborator-status-icon-microphone-muted"
           title={t("userList.hint.micMuted")}
         >
           {microphoneMutedIcon}
@@ -96,7 +96,7 @@ export const actionGoToCollaborator = register<Collaborator>({
 
     return withName ? (
       <div
-        className={`dropdown-menu-item dropdown-menu-item-base UserList__collaborator ${statusClassNames}`}
+        className={`exc-dropdown-menu-item exc-dropdown-menu-item-base exc-user-list__collaborator ${statusClassNames}`}
         style={{ [`--avatar-size` as any]: "1.5rem" }}
         onClick={
           collaborator.isCurrentUser
@@ -111,13 +111,13 @@ export const actionGoToCollaborator = register<Collaborator>({
           src={collaborator.avatarUrl}
           className={statusClassNames}
         />
-        <div className="UserList__collaborator-name">
+        <div className="exc-user-list__collaborator-name">
           {collaborator.username}
         </div>
-        <div className="UserList__collaborator-status-icons" aria-hidden>
+        <div className="exc-user-list__collaborator-status-icons" aria-hidden>
           {isBeingFollowed && (
             <div
-              className="UserList__collaborator-status-icon-is-followed"
+              className="exc-user-list__collaborator-status-icon-is-followed"
               title={t("userList.hint.followStatus")}
             >
               {eyeIcon}
@@ -129,7 +129,7 @@ export const actionGoToCollaborator = register<Collaborator>({
       </div>
     ) : (
       <div
-        className={`UserList__collaborator UserList__collaborator--avatar-only ${statusClassNames}`}
+        className={`exc-user-list__collaborator exc-user-list__collaborator--avatar-only ${statusClassNames}`}
       >
         <Avatar
           color={background}
@@ -141,7 +141,7 @@ export const actionGoToCollaborator = register<Collaborator>({
           className={statusClassNames}
         />
         {statusIconJSX && (
-          <div className="UserList__collaborator-status-icon">
+          <div className="exc-user-list__collaborator-status-icon">
             {statusIconJSX}
           </div>
         )}

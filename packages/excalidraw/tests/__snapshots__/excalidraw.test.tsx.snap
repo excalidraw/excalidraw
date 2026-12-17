@@ -4,7 +4,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
 <div
   aria-labelledby="radix-:r94:"
   aria-orientation="vertical"
-  class="dropdown-menu main-menu"
+  class="exc-dropdown-menu exc-main-menu"
   data-align="start"
   data-orientation="vertical"
   data-radix-menu-content=""
@@ -18,18 +18,18 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
   tabindex="-1"
 >
   <div
-    class="Island dropdown-menu-container"
+    class="exc-island exc-dropdown-menu-container"
     style="--padding: 2;"
   >
     <button
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       role="menuitem"
       tabindex="-1"
     >
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -39,7 +39,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
       </div>
     </button>
     <a
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       href="blog.excalidaw.com"
@@ -49,7 +49,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
       target="_blank"
     >
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -59,7 +59,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
       </div>
     </a>
     <div
-      class="dropdown-menu-item-base dropdown-menu-item-custom"
+      class="exc-dropdown-menu-item-base exc-dropdown-menu-item-custom"
     >
       <button
         style="height: 2rem;"
@@ -69,7 +69,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
     </div>
     <button
       aria-label="Help"
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="help-menu-item"
@@ -78,7 +78,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
       title="Help"
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -118,7 +118,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -127,7 +127,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
         </span>
       </div>
       <div
-        class="dropdown-menu-item__shortcut"
+        class="exc-dropdown-menu-item__shortcut"
       >
         ?
       </div>
@@ -140,7 +140,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
 <div
   aria-labelledby="radix-:r38:"
   aria-orientation="vertical"
-  class="dropdown-menu main-menu"
+  class="exc-dropdown-menu exc-main-menu"
   data-align="start"
   data-orientation="vertical"
   data-radix-menu-content=""
@@ -154,12 +154,12 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
   tabindex="-1"
 >
   <div
-    class="Island dropdown-menu-container"
+    class="exc-island exc-dropdown-menu-container"
     style="--padding: 2;"
   >
     <button
       aria-label="Open"
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="load-button"
@@ -168,7 +168,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Open"
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -188,7 +188,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -197,14 +197,14 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </span>
       </div>
       <div
-        class="dropdown-menu-item__shortcut"
+        class="exc-dropdown-menu-item__shortcut"
       >
         Ctrl+O
       </div>
     </button>
     <button
       aria-label="Save to..."
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="json-export-button"
@@ -213,7 +213,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Save to..."
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -233,7 +233,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -244,7 +244,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
     </button>
     <button
       aria-label="Export image..."
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="image-export-button"
@@ -253,7 +253,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Export image..."
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -297,7 +297,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -306,14 +306,14 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </span>
       </div>
       <div
-        class="dropdown-menu-item__shortcut"
+        class="exc-dropdown-menu-item__shortcut"
       >
         Ctrl+Shift+E
       </div>
     </button>
     <button
       aria-label="Find on canvas"
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="search-menu-button"
@@ -322,7 +322,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Find on canvas"
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -354,7 +354,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -363,14 +363,14 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </span>
       </div>
       <div
-        class="dropdown-menu-item__shortcut"
+        class="exc-dropdown-menu-item__shortcut"
       >
         Ctrl+F
       </div>
     </button>
     <button
       aria-label="Help"
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="help-menu-item"
@@ -379,7 +379,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Help"
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -419,7 +419,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -428,14 +428,14 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </span>
       </div>
       <div
-        class="dropdown-menu-item__shortcut"
+        class="exc-dropdown-menu-item__shortcut"
       >
         ?
       </div>
     </button>
     <button
       aria-label="Reset the canvas"
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="clear-canvas-button"
@@ -444,7 +444,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Reset the canvas"
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -464,7 +464,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -477,16 +477,16 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       style="height: 1px; margin: 6px 0px; flex: 0 0 auto;"
     />
     <div
-      class="dropdown-menu-group "
+      class="exc-dropdown-menu-group "
     >
       <p
-        class="dropdown-menu-group-title"
+        class="exc-dropdown-menu-group-title"
       >
         Excalidraw links
       </p>
       <a
         aria-label="GitHub"
-        class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+        class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
         data-orientation="vertical"
         data-radix-collection-item=""
         href="https://github.com/excalidraw/excalidraw"
@@ -497,7 +497,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         title="GitHub"
       >
         <div
-          class="dropdown-menu-item__icon"
+          class="exc-dropdown-menu-item__icon"
         >
           <svg
             aria-hidden="true"
@@ -517,7 +517,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
           </svg>
         </div>
         <div
-          class="dropdown-menu-item__text"
+          class="exc-dropdown-menu-item__text"
         >
           <span
             style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -528,7 +528,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       </a>
       <a
         aria-label="X"
-        class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+        class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
         data-orientation="vertical"
         data-radix-collection-item=""
         href="https://x.com/excalidraw"
@@ -539,7 +539,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         title="X"
       >
         <div
-          class="dropdown-menu-item__icon"
+          class="exc-dropdown-menu-item__icon"
         >
           <svg
             aria-hidden="true"
@@ -571,7 +571,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
           </svg>
         </div>
         <div
-          class="dropdown-menu-item__text"
+          class="exc-dropdown-menu-item__text"
         >
           <span
             style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -582,7 +582,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       </a>
       <a
         aria-label="Discord"
-        class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+        class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
         data-orientation="vertical"
         data-radix-collection-item=""
         href="https://discord.gg/UexuTaE"
@@ -593,7 +593,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         title="Discord"
       >
         <div
-          class="dropdown-menu-item__icon"
+          class="exc-dropdown-menu-item__icon"
         >
           <svg
             aria-hidden="true"
@@ -619,7 +619,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
           </svg>
         </div>
         <div
-          class="dropdown-menu-item__text"
+          class="exc-dropdown-menu-item__text"
         >
           <span
             style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -634,7 +634,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
     />
     <button
       aria-label="Dark mode"
-      class="radix-menu-item dropdown-menu-item dropdown-menu-item-base"
+      class="exc-radix-menu-item exc-dropdown-menu-item exc-dropdown-menu-item-base"
       data-orientation="vertical"
       data-radix-collection-item=""
       data-testid="toggle-dark-mode"
@@ -643,7 +643,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       title="Dark mode"
     >
       <div
-        class="dropdown-menu-item__icon"
+        class="exc-dropdown-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -664,7 +664,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </svg>
       </div>
       <div
-        class="dropdown-menu-item__text"
+        class="exc-dropdown-menu-item__text"
       >
         <span
           style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;"
@@ -673,7 +673,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         </span>
       </div>
       <div
-        class="dropdown-menu-item__shortcut"
+        class="exc-dropdown-menu-item__shortcut"
       >
         Shift+Alt+D
       </div>
@@ -692,14 +692,14 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       >
         <div
           aria-modal="true"
-          class="color-picker-container"
+          class="exc-color-picker-container"
           role="dialog"
         >
           <div
-            class="color-picker__top-picks top-picks-dnd"
+            class="exc-color-picker__top-picks exc-top-picks-dnd"
           >
             <button
-              class="color-picker__button top-picks-dnd__pick active has-outline"
+              class="exc-color-picker__button exc-top-picks-dnd__pick exc-active exc-has-outline"
               data-testid="color-top-pick-#ffffff"
               data-top-pick-index="0"
               style="--swatch-color: #ffffff;"
@@ -707,11 +707,11 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               type="button"
             >
               <div
-                class="color-picker__button-outline"
+                class="exc-color-picker__button-outline"
               />
             </button>
             <button
-              class="color-picker__button top-picks-dnd__pick has-outline"
+              class="exc-color-picker__button exc-top-picks-dnd__pick exc-has-outline"
               data-testid="color-top-pick-#f8f9fa"
               data-top-pick-index="1"
               style="--swatch-color: #f8f9fa;"
@@ -719,11 +719,11 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               type="button"
             >
               <div
-                class="color-picker__button-outline"
+                class="exc-color-picker__button-outline"
               />
             </button>
             <button
-              class="color-picker__button top-picks-dnd__pick has-outline"
+              class="exc-color-picker__button exc-top-picks-dnd__pick exc-has-outline"
               data-testid="color-top-pick-#f5faff"
               data-top-pick-index="2"
               style="--swatch-color: #f5faff;"
@@ -731,11 +731,11 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               type="button"
             >
               <div
-                class="color-picker__button-outline"
+                class="exc-color-picker__button-outline"
               />
             </button>
             <button
-              class="color-picker__button top-picks-dnd__pick has-outline"
+              class="exc-color-picker__button exc-top-picks-dnd__pick exc-has-outline"
               data-testid="color-top-pick-#fffce8"
               data-top-pick-index="3"
               style="--swatch-color: #fffce8;"
@@ -743,11 +743,11 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               type="button"
             >
               <div
-                class="color-picker__button-outline"
+                class="exc-color-picker__button-outline"
               />
             </button>
             <button
-              class="color-picker__button top-picks-dnd__pick has-outline"
+              class="exc-color-picker__button exc-top-picks-dnd__pick exc-has-outline"
               data-testid="color-top-pick-#fdf8f6"
               data-top-pick-index="4"
               style="--swatch-color: #fdf8f6;"
@@ -755,7 +755,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               type="button"
             >
               <div
-                class="color-picker__button-outline"
+                class="exc-color-picker__button-outline"
               />
             </button>
           </div>
@@ -767,7 +767,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
             aria-expanded="false"
             aria-haspopup="dialog"
             aria-label="Canvas background"
-            class="color-picker__button active-color properties-trigger has-outline"
+            class="exc-color-picker__button exc-active-color exc-properties-trigger exc-has-outline"
             data-openpopup="canvasBackground"
             data-state="closed"
             style="--swatch-color: #ffffff;"
@@ -775,7 +775,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
             type="button"
           >
             <div
-              class="color-picker__button-outline"
+              class="exc-color-picker__button-outline"
             />
           </button>
         </div>

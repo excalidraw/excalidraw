@@ -33,7 +33,7 @@ const createFontGhost: CreateTopPicksGhost<FontFamily> = ({
     (isPick
       ? sourceEl
       : stripEl.querySelector<HTMLElement>(
-          "[data-top-pick-index]:not(.active)",
+          "[data-top-pick-index]:not(.exc-active)",
         )) ?? stripEl.querySelector<HTMLElement>("[data-top-pick-index]")!;
   const templateStyle = ownerWindow.getComputedStyle(template);
   const templateRect = template.getBoundingClientRect();
@@ -51,7 +51,7 @@ const createFontGhost: CreateTopPicksGhost<FontFamily> = ({
   // picks with a glyph sample, and custom fonts (pinned as a sample) dragged
   // from the list
   const hasSample = isPick
-    ? !!sourceEl.querySelector(".FontPicker__top-pick-sample")
+    ? !!sourceEl.querySelector(".exc-font-picker__top-pick-sample")
     : isCustomFontFamily(value);
   if (hasSample) {
     const sample = ownerDocument.createElement("span");

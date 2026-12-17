@@ -28,7 +28,7 @@ const createColorGhost: CreateTopPicksGhost<string> = ({
   const swatch = ownerDocument.createElement("div");
   swatch.className = "excalidraw-color-dnd-ghost-swatch";
   if (isTransparent(color)) {
-    swatch.classList.add("is-transparent");
+    swatch.classList.add("exc-is-transparent");
   } else {
     // swatches render the theme-adjusted color (dark mode remaps colors
     // rather than CSS-filtering them) — sample the rendered color so the

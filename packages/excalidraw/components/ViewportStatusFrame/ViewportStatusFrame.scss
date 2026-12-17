@@ -1,7 +1,7 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
-  .viewport-status-frame__border {
+  .exc-viewport-status-frame__border {
     position: absolute;
     inset: 0;
     box-sizing: border-box;
@@ -10,10 +10,10 @@
     z-index: var(--zIndex-viewportStatusFrame);
   }
 
-  .viewport-status-frame__badge {
-    // always rendered as a flex child of .floating-status-stack, which
+  .exc-viewport-status-frame__badge {
+    // always rendered as a flex child of .exc-floating-status-stack, which
     // handles its position — this stays `relative` only so it remains the
-    // containing block for .viewport-status-frame__badge-action's inset:0.
+    // containing block for .exc-viewport-status-frame__badge-action's inset:0.
     position: relative;
     z-index: var(--zIndex-viewportStatusFrame);
     pointer-events: all;
@@ -37,7 +37,7 @@
     }
   }
 
-  .viewport-status-frame__badge--clickable {
+  .exc-viewport-status-frame__badge--clickable {
     cursor: pointer;
 
     &:active {
@@ -45,7 +45,7 @@
     }
   }
 
-  .viewport-status-frame__badge-action {
+  .exc-viewport-status-frame__badge-action {
     position: absolute;
     inset: 0;
     margin: 0;
@@ -61,7 +61,7 @@
     }
   }
 
-  .viewport-status-frame__badge-label {
+  .exc-viewport-status-frame__badge-label {
     position: relative;
     display: flex;
     align-items: center;
@@ -72,7 +72,7 @@
     pointer-events: none;
   }
 
-  .viewport-status-frame__badge-icon {
+  .exc-viewport-status-frame__badge-icon {
     display: flex;
     align-items: center;
 
@@ -82,7 +82,7 @@
     }
   }
 
-  .viewport-status-frame__badge-close {
+  .exc-viewport-status-frame__badge-close {
     all: unset;
     cursor: pointer;
     border-radius: 0.25rem;

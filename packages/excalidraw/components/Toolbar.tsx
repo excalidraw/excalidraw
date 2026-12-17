@@ -92,8 +92,8 @@ const ExtraToolsDropdown = ({
   return (
     <DropdownMenu open={isExtraToolsMenuOpen}>
       <DropdownMenu.Trigger
-        className={clsx("App-toolbar__extra-tools-trigger", {
-          "App-toolbar__extra-tools-trigger--selected":
+        className={clsx("exc-app-toolbar__extra-tools-trigger", {
+          "exc-app-toolbar__extra-tools-trigger--selected":
             !!foldedToolSelected ||
             imageToolSelected ||
             frameToolSelected ||
@@ -133,7 +133,7 @@ const ExtraToolsDropdown = ({
       <DropdownMenu.Content
         onClickOutside={() => setIsExtraToolsMenuOpen(false)}
         onSelect={() => setIsExtraToolsMenuOpen(false)}
-        className="App-toolbar__extra-tools-dropdown"
+        className="exc-app-toolbar__extra-tools-dropdown"
       >
         {foldedTools.map((type) => (
           <DropdownMenu.Item
@@ -286,9 +286,9 @@ export const Toolbar = ({
   return (
     <Island
       padding={1}
-      className={clsx("App-toolbar", {
-        "zen-mode": appState.zenModeEnabled,
-        "App-toolbar--compact": isCompactStylesPanel,
+      className={clsx("exc-app-toolbar", {
+        "exc-zen-mode": appState.zenModeEnabled,
+        "exc-app-toolbar--compact": isCompactStylesPanel,
       })}
       data-viewport-ui="top"
     >
@@ -321,7 +321,7 @@ export const Toolbar = ({
             />
 
             <div
-              className="App-toolbar__divider"
+              className="exc-app-toolbar__divider"
               style={{ marginRight: "0.25rem" }}
             />
           </>
@@ -351,7 +351,7 @@ export const Toolbar = ({
         {shows("eraser") && <EraserToolButton {...toolProps} />}
 
         <div
-          className="App-toolbar__divider"
+          className="exc-app-toolbar__divider"
           style={{ marginLeft: "0.25rem" }}
         />
 

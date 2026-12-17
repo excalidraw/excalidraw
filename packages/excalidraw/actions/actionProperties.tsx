@@ -649,7 +649,7 @@ export const actionChangeFillStyle = register<ExcalidrawElement["fillStyle"]>({
     return (
       <fieldset>
         <legend>{t("labels.fill")}</legend>
-        <div className="buttonList">
+        <div className="exc-button-list">
           <RadioSelection
             type="button"
             options={[
@@ -739,7 +739,7 @@ export const actionChangeStrokeWidth = register<StrokeWidthKey>({
   PanelComponent: ({ elements, appState, updateData, app, data }) => (
     <fieldset>
       <legend>{t("labels.strokeWidth")}</legend>
-      <div className="buttonList">
+      <div className="exc-button-list">
         <RadioSelection<StrokeWidthKey>
           group="stroke-width"
           options={[
@@ -796,7 +796,7 @@ export const actionChangeSloppiness = register<ExcalidrawElement["roughness"]>({
   PanelComponent: ({ elements, appState, updateData, app, data }) => (
     <fieldset>
       <legend>{t("labels.sloppiness")}</legend>
-      <div className="buttonList">
+      <div className="exc-button-list">
         <RadioSelection
           group="sloppiness"
           options={[
@@ -888,7 +888,7 @@ export const actionChangeFreedrawMode = register<StrokeVariability>({
     return (
       <fieldset>
         <legend>{t("labels.pressure")}</legend>
-        <div className="buttonList">
+        <div className="exc-button-list">
           <RadioSelection<StrokeVariability>
             group="strokeOptions.variability"
             options={[
@@ -932,7 +932,7 @@ export const actionChangeStrokeStyle = register<
   PanelComponent: ({ elements, appState, updateData, app, data }) => (
     <fieldset>
       <legend>{t("labels.strokeStyle")}</legend>
-      <div className="buttonList">
+      <div className="exc-button-list">
         <RadioSelection
           group="strokeStyle"
           options={[
@@ -1033,7 +1033,7 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
       return (
         <fieldset>
           <legend>{t("labels.fontSize")}</legend>
-          <div className="buttonList">
+          <div className="exc-button-list">
             <RadioSelection
               group="font-size"
               options={[
@@ -1938,7 +1938,7 @@ export const actionChangeTextAlign = register<TextAlign>({
     return (
       <fieldset>
         <legend>{t("labels.textAlign")}</legend>
-        <div className="buttonList">
+        <div className="exc-button-list">
           <RadioSelection<TextAlign | false>
             group="text-align"
             options={[
@@ -2037,7 +2037,7 @@ export const actionChangeVerticalAlign = register<VerticalAlign>({
     const { isCompact } = getStylesPanelInfo(app);
     return (
       <fieldset>
-        <div className="buttonList">
+        <div className="exc-button-list">
           <RadioSelection<VerticalAlign | false>
             group="text-align"
             options={[
@@ -2143,7 +2143,7 @@ export const actionChangeRoundness = register<"sharp" | "round">({
     return (
       <fieldset>
         <legend>{t("labels.edges")}</legend>
-        <div className="buttonList">
+        <div className="exc-button-list">
           <RadioSelection
             group="edges"
             options={[
@@ -2352,7 +2352,7 @@ export const actionChangeArrowhead = register<{
     return (
       <fieldset>
         <legend>{t("labels.arrowheads")}</legend>
-        <div className="iconSelectList buttonList">
+        <div className="exc-icon-select-list exc-button-list">
           <IconPicker
             visibleSections={startArrowheadOptions.visibleSections}
             hiddenSections={startArrowheadOptions.hiddenSections}
@@ -2404,7 +2404,7 @@ export const actionChangeArrowProperties = register({
   },
   PanelComponent: ({ elements, appState, updateData, app, renderAction }) => {
     return (
-      <div className="selected-shape-actions">
+      <div className="exc-selected-shape-actions">
         {renderAction("changeArrowhead")}
         {renderAction("changeArrowType")}
       </div>
@@ -2615,7 +2615,7 @@ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
     return (
       <fieldset>
         <legend>{t("labels.arrowtypes")}</legend>
-        <div className="buttonList">
+        <div className="exc-button-list">
           <RadioSelection
             group="arrowtypes"
             options={[

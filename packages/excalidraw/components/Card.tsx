@@ -25,7 +25,7 @@ export const Card: React.FC<{
 }> = ({ children, color }) => {
   return (
     <div
-      className="Card"
+      className="exc-card"
       style={{
         ["--card-color" as any]: COLOR_MAP[color].base,
         ["--card-color-darker" as any]: COLOR_MAP[color].darker,

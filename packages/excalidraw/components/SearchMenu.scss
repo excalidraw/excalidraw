@@ -1,25 +1,25 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .layer-ui__search {
+  .exc-layer-ui__search {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     padding: 8px 0 0 0;
   }
 
-  .layer-ui__search-header {
+  .exc-layer-ui__search-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 0 0.75rem;
-    .ExcTextField {
+    .exc-text-field {
       flex: 1 0 auto;
     }
 
-    .ExcTextField__input {
+    .exc-text-field__input {
       background-color: #f5f5f9;
-      @at-root .excalidraw.theme--dark#{&} {
+      @at-root .excalidraw.exc-theme--dark#{&} {
         background-color: #31303b;
       }
 
@@ -32,7 +32,7 @@
     }
   }
 
-  .layer-ui__search-count {
+  .exc-layer-ui__search-count {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -40,10 +40,10 @@
     margin: 0 0.75rem 0.25rem 0.75rem;
     font-size: 0.8em;
 
-    .result-nav {
+    .exc-result-nav {
       display: flex;
 
-      .result-nav-btn {
+      .exc-result-nav-btn {
         width: 36px;
         height: 36px;
         --button-border: transparent;
@@ -59,7 +59,7 @@
     }
   }
 
-  .layer-ui__search-result-container {
+  .exc-layer-ui__search-result-container {
     overflow-y: auto;
     flex: 1 1 0;
     display: flex;
@@ -69,11 +69,11 @@
     gap: 0.125rem;
   }
 
-  .layer-ui__search .collapsible-items {
+  .exc-layer-ui__search .exc-collapsible-items {
     gap: 2px;
   }
 
-  .layer-ui__search-result-title {
+  .exc-layer-ui__search-result-title {
     font-size: 0.875rem;
     margin-bottom: 0.25rem;
     display: flex;
@@ -81,7 +81,7 @@
     gap: 0.25rem;
     font-weight: 700;
 
-    .title-icon {
+    .exc-title-icon {
       width: 0.875rem;
       height: 0.875rem;
       margin-right: 0.25rem;
@@ -91,14 +91,14 @@
     }
   }
 
-  .layer-ui__divider {
+  .exc-layer-ui__divider {
     width: 100%;
     margin-top: 0.25rem;
     margin-bottom: 1rem;
     position: relative;
   }
 
-  .layer-ui__result-item {
+  .exc-layer-ui__result-item {
     display: flex;
     align-items: center;
     min-height: 1.875rem;
@@ -111,13 +111,13 @@
 
     border-radius: var(--border-radius-md);
 
-    .text-icon {
+    .exc-text-icon {
       width: 1rem;
       height: 1rem;
       margin-right: 0.75rem;
     }
 
-    .preview-text {
+    .exc-preview-text {
       flex: 1;
       max-height: 48px;
       line-height: 24px;
@@ -133,7 +133,7 @@
       border-color: var(--color-primary);
     }
 
-    &.active {
+    &.exc-active {
       background-color: var(--color-surface-high);
     }
   }

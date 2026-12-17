@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
-.excalidraw .ExcButton.ProgressRing {
-  &.ProgressRing--compact {
+.excalidraw .exc-button.exc-progress-ring {
+  &.exc-progress-ring--compact {
     // Keep the full toolbar hit target around the smaller progress ring.
     min-height: 0;
     width: var(--lg-button-size);
@@ -16,13 +16,13 @@
       height: var(--mobile-action-button-size);
     }
 
-    .ExcButton__contents {
+    .exc-button__contents {
       // Separate the glyphs from strokes on the canvas without a button fill.
       filter: drop-shadow(0 0 1px var(--color-surface-lowest))
         drop-shadow(0 0 1px var(--color-surface-lowest));
     }
 
-    .ProgressRing__icon {
+    .exc-progress-ring__icon {
       width: 0.8125rem;
       height: 0.8125rem;
       opacity: var(--progress-icon-opacity, 0.78);
@@ -35,69 +35,69 @@
       }
     }
 
-    .ProgressRing__indicator {
+    .exc-progress-ring__indicator {
       width: 1.4375rem;
       height: 1.4375rem;
     }
 
-    .ProgressRing__ring {
+    .exc-progress-ring__ring {
       stroke: var(--color-primary);
     }
 
-    .ProgressRing__stop {
+    .exc-progress-ring__stop {
       fill: var(--color-primary);
     }
 
-    .ProgressRing__check {
+    .exc-progress-ring__check {
       stroke: var(--color-success-contrast);
     }
 
-    @at-root .excalidraw.theme--dark#{&} .ProgressRing__check {
+    @at-root .excalidraw.exc-theme--dark#{&} .exc-progress-ring__check {
       stroke: $color-green-2;
     }
   }
 
-  .ProgressRing__indicator {
+  .exc-progress-ring__indicator {
     position: absolute;
     width: 1.5rem;
     height: 1.5rem;
     pointer-events: none;
   }
 
-  .ProgressRing__ring,
-  .ProgressRing__check {
+  .exc-progress-ring__ring,
+  .exc-progress-ring__check {
     opacity: 0;
     transform: scale(0.65);
     transform-origin: center;
     transition: opacity 120ms, transform 160ms;
   }
 
-  .ProgressRing__arc {
+  .exc-progress-ring__arc {
     transition: stroke-dashoffset 100ms linear;
   }
 
-  &.ProgressRing--idle .ProgressRing__arc {
+  &.exc-progress-ring--idle .exc-progress-ring__arc {
     transition: none;
   }
 
-  .ProgressRing__check {
+  .exc-progress-ring__check {
     stroke: var(--color-success-text);
     stroke-dashoffset: 1;
     transition: opacity 120ms, transform 160ms, stroke-dashoffset 0s 160ms;
   }
 
-  .ProgressRing__stop {
+  .exc-progress-ring__stop {
     opacity: 0;
     transform: scale(0.55);
     transform-origin: center;
     transition: opacity 140ms, transform 180ms ease-out;
   }
 
-  &.ProgressRing--finishing {
+  &.exc-progress-ring--finishing {
     cursor: progress;
   }
 
-  &.ProgressRing--active {
+  &.exc-progress-ring--active {
     cursor: pointer;
 
     &:hover:not([data-ignore-hover]),
@@ -105,16 +105,16 @@
     &:focus-visible {
       --progress-icon-opacity: 0;
 
-      .ProgressRing__stop {
+      .exc-progress-ring__stop {
         opacity: 1;
         transform: scale(1);
       }
     }
   }
 
-  &.ProgressRing--active,
-  &.ProgressRing--finishing {
-    .ProgressRing__ring {
+  &.exc-progress-ring--active,
+  &.exc-progress-ring--finishing {
+    .exc-progress-ring__ring {
       opacity: 1;
       transform: scale(1);
       transition: opacity 120ms 50ms,
@@ -122,12 +122,12 @@
     }
   }
 
-  &.ProgressRing--quick-success,
-  &.ProgressRing--success {
+  &.exc-progress-ring--quick-success,
+  &.exc-progress-ring--success {
     cursor: default;
     --progress-icon-opacity: 0;
 
-    .ProgressRing__check {
+    .exc-progress-ring__check {
       opacity: 1;
       transform: scale(1);
       stroke-dashoffset: 0;
@@ -137,16 +137,16 @@
     }
   }
 
-  &.ProgressRing--success {
-    .ProgressRing__arc {
+  &.exc-progress-ring--success {
+    .exc-progress-ring__arc {
       transition: stroke-dashoffset 200ms ease-out;
     }
 
-    .ProgressRing__ring {
+    .exc-progress-ring__ring {
       animation: excalidraw-progress-ring-finish 390ms ease-out forwards;
     }
 
-    .ProgressRing__check {
+    .exc-progress-ring__check {
       transition-delay: 300ms;
     }
   }

@@ -324,7 +324,7 @@ describe("elbow arrow ui", () => {
     mouse.click(51, 51);
 
     const inputAngle = UI.queryStatsProperty("A")?.querySelector(
-      ".drag-input",
+      ".exc-drag-input",
     ) as HTMLInputElement;
     UI.updateInput(inputAngle, String("40"));
 

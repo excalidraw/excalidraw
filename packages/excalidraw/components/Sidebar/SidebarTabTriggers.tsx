@@ -8,7 +8,7 @@ export const SidebarTabTriggers = ({
   "onSelect"
 >) => {
   return (
-    <RadixTabs.List className="sidebar-triggers" {...rest}>
+    <RadixTabs.List className="exc-sidebar-triggers" {...rest}>
       {children}
     </RadixTabs.List>
   );

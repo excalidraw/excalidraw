@@ -205,7 +205,7 @@ describe("mermaid labels measured with the host's render environment", () => {
         }}
       />,
     );
-    const dialog = document.querySelector(".ttd-dialog")!;
+    const dialog = document.querySelector(".exc-ttd-dialog")!;
     await waitFor(() => expect(dialog.querySelector("canvas")).not.toBeNull());
 
     fireEvent.click(

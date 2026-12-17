@@ -115,7 +115,7 @@ export const TTDDialogInput = ({
   if (editorState.type === "fallback") {
     return (
       <textarea
-        className="ttd-dialog-input"
+        className="exc-ttd-dialog-input"
         onChange={(e) => onChange(e.target.value)}
         value={input}
         placeholder={placeholder}
@@ -127,7 +127,7 @@ export const TTDDialogInput = ({
   // Loading state
   if (showSpinner) {
     return (
-      <div className="ttd-dialog-input ttd-dialog-input--loading">
+      <div className="exc-ttd-dialog-input exc-ttd-dialog-input--loading">
         <Spinner />
       </div>
     );

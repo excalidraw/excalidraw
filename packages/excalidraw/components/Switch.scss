@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .Switch {
+  .exc-switch {
     position: relative;
     flex: none;
     width: 2.875rem;
@@ -24,7 +24,7 @@
       transition: transform 150ms ease-out;
     }
 
-    &.toggled {
+    &.exc-toggled {
       background: var(--color-primary);
 
       &::before {
@@ -32,7 +32,7 @@
       }
     }
 
-    &.disabled {
+    &.exc-disabled {
       opacity: 0.5;
     }
 

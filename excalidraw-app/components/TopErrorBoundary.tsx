@@ -74,9 +74,9 @@ export class TopErrorBoundary extends React.Component<
 
   private errorSplash() {
     return (
-      <div className="ErrorSplash excalidraw">
-        <div className="ErrorSplash-messageContainer">
-          <div className="ErrorSplash-paragraph bigger align-center">
+      <div className="exc-error-splash excalidraw">
+        <div className="exc-error-splash-message-container">
+          <div className="exc-error-splash-paragraph exc-bigger exc-align-center">
             <Trans
               i18nKey="errorSplash.headingMain"
               button={(el) => (
@@ -84,7 +84,7 @@ export class TopErrorBoundary extends React.Component<
               )}
             />
           </div>
-          <div className="ErrorSplash-paragraph align-center">
+          <div className="exc-error-splash-paragraph exc-align-center">
             <Trans
               i18nKey="errorSplash.clearCanvasMessage"
               button={(el) => (
@@ -103,7 +103,7 @@ export class TopErrorBoundary extends React.Component<
               )}
             />
             <br />
-            <div className="smaller">
+            <div className="exc-smaller">
               <span role="img" aria-label="warning">
                 ⚠️
               </span>
@@ -114,12 +114,12 @@ export class TopErrorBoundary extends React.Component<
             </div>
           </div>
           <div>
-            <div className="ErrorSplash-paragraph">
+            <div className="exc-error-splash-paragraph">
               {t("errorSplash.trackedToSentry", {
                 eventId: this.state.sentryEventId,
               })}
             </div>
-            <div className="ErrorSplash-paragraph">
+            <div className="exc-error-splash-paragraph">
               <Trans
                 i18nKey="errorSplash.openIssueMessage"
                 button={(el) => (
@@ -127,8 +127,8 @@ export class TopErrorBoundary extends React.Component<
                 )}
               />
             </div>
-            <div className="ErrorSplash-paragraph">
-              <div className="ErrorSplash-details">
+            <div className="exc-error-splash-paragraph">
+              <div className="exc-error-splash-details">
                 <label>{t("errorSplash.sceneContent")}</label>
                 <textarea
                   rows={5}

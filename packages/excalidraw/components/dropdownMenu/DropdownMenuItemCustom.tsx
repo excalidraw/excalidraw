@@ -13,8 +13,8 @@ const DropdownMenuItemCustom = ({
   return (
     <div
       {...rest}
-      className={`dropdown-menu-item-base dropdown-menu-item-custom ${className} ${
-        selected ? `dropdown-menu-item--selected` : ``
+      className={`exc-dropdown-menu-item-base exc-dropdown-menu-item-custom ${className} ${
+        selected ? `exc-dropdown-menu-item--selected` : ``
       }`.trim()}
     >
       {children}

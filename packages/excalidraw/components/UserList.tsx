@@ -246,13 +246,15 @@ export const UserList = React.memo(
       return (
         <Popover.Root key={collaborator.socketId}>
           <Popover.Trigger asChild>
-            <div className="UserList__pill">
+            <div className="exc-user-list__pill">
               {avatarJSX}
-              <div className="UserList__pill-chevron">{chevronDownIcon}</div>
+              <div className="exc-user-list__pill-chevron">
+                {chevronDownIcon}
+              </div>
             </div>
           </Popover.Trigger>
           <Popover.Content
-            className="focus-visible-none"
+            className="exc-focus-visible-none"
             style={{
               zIndex: 2,
               width: "15rem",
@@ -269,13 +271,13 @@ export const UserList = React.memo(
                 />
               )}
               <ScrollableList
-                className={"dropdown-menu UserList__collaborators"}
+                className={"exc-dropdown-menu exc-user-list__collaborators"}
                 placeholder={t("userList.empty")}
               >
                 {/* The list checks for `Children.count()`, hence defensively returning empty list */}
                 {filteredCollaborators.length > 0
                   ? [
-                      <div key="hint" className="hint">
+                      <div key="hint" className="exc-hint">
                         {t("userList.hint.text")}
                       </div>,
                       filteredCollaborators.map((c) =>
@@ -292,9 +294,9 @@ export const UserList = React.memo(
               </ScrollableList>
               {resolvedCurrentUserControls && (
                 <>
-                  <div className="UserList__menu-divider" />
+                  <div className="exc-user-list__menu-divider" />
                   <Popover.Close asChild>
-                    <div className="dropdown-menu">
+                    <div className="exc-dropdown-menu">
                       {resolvedCurrentUserControls}
                     </div>
                   </Popover.Close>
@@ -315,8 +317,8 @@ export const UserList = React.memo(
     });
 
     return mobile ? (
-      <div className={clsx("UserList UserList_mobile", className)}>
-        <div className="UserList_mobile__avatars">
+      <div className={clsx("exc-user-list exc-user-list_mobile", className)}>
+        <div className="exc-user-list_mobile__avatars">
           {collaboratorsArray.map((collaborator) =>
             renderCollaborator({
               actionManager,
@@ -329,15 +331,15 @@ export const UserList = React.memo(
         </div>
         {resolvedCurrentUserControls && (
           <>
-            <div className="UserList__menu-divider" />
+            <div className="exc-user-list__menu-divider" />
             {resolvedCurrentUserControls}
           </>
         )}
       </div>
     ) : (
-      <div className="UserList__wrapper" ref={userListWrapper}>
+      <div className="exc-user-list__wrapper" ref={userListWrapper}>
         <div
-          className={clsx("UserList", className)}
+          className={clsx("exc-user-list", className)}
           style={{
             [`--max-avatars` as any]:
               firstNCollaborators.length +

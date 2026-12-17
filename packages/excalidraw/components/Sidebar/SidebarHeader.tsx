@@ -25,17 +25,17 @@ export const SidebarHeader = ({
 
   return (
     <div
-      className={clsx("sidebar__header", className)}
+      className={clsx("exc-sidebar__header", className)}
       data-testid="sidebar-header"
     >
       {children}
-      <div className="sidebar__header__buttons">
+      <div className="exc-sidebar__header__buttons">
         {renderDockButton && (
           <Tooltip label={t("labels.sidebarLock")}>
             <Button
               onSelect={() => props.onDock?.(!props.docked)}
               selected={!!props.docked}
-              className="sidebar__dock"
+              className="exc-sidebar__dock"
               data-testid="sidebar-dock"
               aria-label={t("labels.sidebarLock")}
             >
@@ -45,7 +45,7 @@ export const SidebarHeader = ({
         )}
         <Button
           data-testid="sidebar-close"
-          className="sidebar__close"
+          className="exc-sidebar__close"
           onSelect={props.onCloseRequest}
           aria-label={t("buttons.close")}
         >

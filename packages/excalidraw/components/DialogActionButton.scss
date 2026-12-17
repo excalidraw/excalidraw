@@ -1,5 +1,5 @@
 .excalidraw {
-  .Dialog__action-button {
+  .exc-dialog__action-button {
     position: relative;
     display: flex;
     column-gap: 0.5rem;
@@ -35,12 +35,12 @@
     }
   }
 
-  &.theme--dark {
-    .Dialog__action-button--danger {
+  &.exc-theme--dark {
+    .exc-dialog__action-button--danger {
       color: var(--color-gray-100);
     }
 
-    .Dialog__action-button--primary {
+    .exc-dialog__action-button--primary {
       color: var(--color-gray-100);
     }
   }

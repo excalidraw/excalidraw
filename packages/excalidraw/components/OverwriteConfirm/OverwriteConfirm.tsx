@@ -42,16 +42,16 @@ const OverwriteConfirmDialog = Object.assign(
       return (
         <OverwriteConfirmDialogTunnel.In>
           <Dialog onCloseRequest={handleClose} title={false} size={916}>
-            <div className="OverwriteConfirm">
+            <div className="exc-overwrite-confirm">
               <h3>{overwriteConfirmState.title}</h3>
               <div
-                className={`OverwriteConfirm__Description OverwriteConfirm__Description--color-${overwriteConfirmState.color}`}
+                className={`exc-overwrite-confirm__description exc-overwrite-confirm__description--color-${overwriteConfirmState.color}`}
               >
-                <div className="OverwriteConfirm__Description__icon">
+                <div className="exc-overwrite-confirm__description__icon">
                   {alertTriangleIcon}
                 </div>
                 <div>{overwriteConfirmState.description}</div>
-                <div className="OverwriteConfirm__Description__spacer"></div>
+                <div className="exc-overwrite-confirm__description__spacer"></div>
                 <FilledButton
                   color={overwriteConfirmState.color}
                   size="large"

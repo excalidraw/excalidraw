@@ -230,12 +230,12 @@ describe("library menu", () => {
     const latestLibrary = await h.app.library.getLatestLibrary();
     expect(latestLibrary.length).toBe(0);
 
-    const libraryButton = container.querySelector(".sidebar-trigger");
+    const libraryButton = container.querySelector(".exc-sidebar-trigger");
 
     fireEvent.click(libraryButton!);
     fireEvent.click(
       queryByTestId(
-        container.querySelector(".layer-ui__library")!,
+        container.querySelector(".exc-layer-ui__library")!,
         "dropdown-menu-button",
       )!,
     );
@@ -272,7 +272,7 @@ describe("library menu Escape (undocked sidebar)", () => {
     );
     const searchInput = await waitFor(() => {
       const input = container.querySelector<HTMLInputElement>(
-        ".library-menu-items-container__search input",
+        ".exc-library-menu-items-container__search input",
       );
       expect(input).not.toBeNull();
       return input!;
@@ -300,17 +300,19 @@ describe("library menu Escape (undocked sidebar)", () => {
     const { container, searchInput } = await openLibraryWithItems();
 
     const itemDragger = await waitFor(() => {
-      const dragger = container.querySelector(".library-unit__dragger");
+      const dragger = container.querySelector(".exc-library-unit__dragger");
       expect(dragger).not.toBeNull();
       return dragger!;
     });
     fireEvent.click(itemDragger, { shiftKey: true });
     await waitFor(() =>
-      expect(container.querySelector(".library-unit--selected")).not.toBe(null),
+      expect(container.querySelector(".exc-library-unit--selected")).not.toBe(
+        null,
+      ),
     );
 
     fireEvent.keyDown(searchInput, { key: KEYS.ESCAPE });
-    expect(container.querySelector(".library-unit--selected")).toBe(null);
+    expect(container.querySelector(".exc-library-unit--selected")).toBe(null);
     expect(h.state.openSidebar).not.toBe(null);
   });
 });

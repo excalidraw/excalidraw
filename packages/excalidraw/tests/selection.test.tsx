@@ -364,7 +364,7 @@ describe("alt-click cycling", () => {
   it("hints at cycling while Alt is held over a single selection", () => {
     const { middle, top } = createStack({});
     const hint = () =>
-      h.app.ownerDocument.querySelector(".HintViewer")?.textContent ?? "";
+      h.app.ownerDocument.querySelector(".exc-hint-viewer")?.textContent ?? "";
     const cycleHint = "to cycle selection";
     const press = (modifiers: { alt?: boolean; ctrl?: boolean }) =>
       Keyboard.withModifierKeys(modifiers, () => {
@@ -1610,7 +1610,7 @@ describe("selection element", () => {
     const tool = getByToolName("selection");
     fireEvent.click(tool);
 
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
     fireEvent.pointerDown(canvas, { clientX: 60, clientY: 100 });
     fireEvent.pointerMove(canvas, { clientX: -1000, clientY: -1000 });
     fireEvent.pointerMove(canvas, { clientX: 150, clientY: 30 });
@@ -1633,7 +1633,7 @@ describe("selection element", () => {
     const tool = getByToolName("selection");
     fireEvent.click(tool);
 
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
     fireEvent.pointerDown(canvas, { clientX: 60, clientY: 100 });
     fireEvent.pointerMove(canvas, { clientX: -1000, clientY: -1000 });
     fireEvent.pointerMove(canvas, { clientX: 150, clientY: 30 });
@@ -1658,7 +1658,7 @@ describe("select single element on the scene", () => {
     const { getByToolName, container } = await render(
       <Excalidraw handleKeyboardGlobally={true} />,
     );
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
     {
       // create element
       const tool = getByToolName("rectangle");
@@ -1691,7 +1691,7 @@ describe("select single element on the scene", () => {
     const { getByToolName, container } = await render(
       <Excalidraw handleKeyboardGlobally={true} />,
     );
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
     {
       // create element
       const tool = getByToolName("diamond");
@@ -1724,7 +1724,7 @@ describe("select single element on the scene", () => {
     const { getByToolName, container } = await render(
       <Excalidraw handleKeyboardGlobally={true} />,
     );
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
     {
       // create element
       const tool = getByToolName("ellipse");
@@ -1757,7 +1757,7 @@ describe("select single element on the scene", () => {
     const { getByToolName, container } = await render(
       <Excalidraw handleKeyboardGlobally={true} />,
     );
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
     {
       // create element
       const tool = getByToolName("arrow");

@@ -129,8 +129,8 @@ describe("baseline (interactive & ui enabled by default)", () => {
   });
 
   it("renders UI chrome", () => {
-    expect(queryContainer(".layer-ui__wrapper")).not.toBe(null);
-    expect(queryContainer(".App-toolbar")).not.toBe(null);
+    expect(queryContainer(".exc-layer-ui__wrapper")).not.toBe(null);
+    expect(queryContainer(".exc-app-toolbar")).not.toBe(null);
     expect(queryContainer(".excalidraw--non-interactive")).toBe(null);
     expect(queryContainer(".excalidraw--ui-hidden")).toBe(null);
   });
@@ -480,7 +480,7 @@ describe("toggling `interaction` at runtime", () => {
     act(() => h.setState({ editingFrame: frame.id }));
 
     const frameNameInput = await waitFor(() => {
-      const input = queryContainer(".frame-name input");
+      const input = queryContainer(".exc-frame-name input");
       expect(input).not.toBe(null);
       return input as HTMLInputElement;
     });
@@ -496,7 +496,7 @@ describe("toggling `interaction` at runtime", () => {
 
     await waitFor(() => {
       expect(h.state.editingFrame).toBe(null);
-      expect(queryContainer(".frame-name input")).toBe(null);
+      expect(queryContainer(".exc-frame-name input")).toBe(null);
     });
     expect(h.elements.find((element) => element.id === frame.id)).toMatchObject(
       { name: "committed" },
@@ -584,18 +584,18 @@ describe("ui={false}", () => {
 
   it("renders canvases but no default UI chrome", () => {
     // canvas layers keep rendering
-    expect(queryContainer("canvas.static")).not.toBe(null);
-    expect(queryContainer("canvas.interactive")).not.toBe(null);
-    expect(queryContainer(".SVGLayer")).not.toBe(null);
+    expect(queryContainer("canvas.exc-static")).not.toBe(null);
+    expect(queryContainer("canvas.exc-interactive")).not.toBe(null);
+    expect(queryContainer(".exc-svg-layer")).not.toBe(null);
     expect(queryContainer(".excalidraw-textEditorContainer")).not.toBe(null);
 
     // The placement scaffold remains for host UI, but default controls don't.
-    expect(queryContainer(".App-toolbar")).toBe(null);
-    expect(queryContainer(".main-menu-trigger")).toBe(null);
-    expect(queryContainer(".default-sidebar-trigger")).toBe(null);
-    expect(queryContainer(".zoom-actions")).toBe(null);
-    expect(queryContainer(".undo-redo-buttons")).toBe(null);
-    expect(queryContainer(".help-icon")).toBe(null);
+    expect(queryContainer(".exc-app-toolbar")).toBe(null);
+    expect(queryContainer(".exc-main-menu-trigger")).toBe(null);
+    expect(queryContainer(".exc-default-sidebar-trigger")).toBe(null);
+    expect(queryContainer(".exc-zoom-actions")).toBe(null);
+    expect(queryContainer(".exc-undo-redo-buttons")).toBe(null);
+    expect(queryContainer(".exc-help-icon")).toBe(null);
   });
 
   it("host children still mount", () => {
@@ -663,12 +663,12 @@ describe("ui={{ enabled: ... }}", () => {
   it("renders opted-in zoom controls while the rest of the default UI stays hidden", async () => {
     await render(<Excalidraw ui={{ enabled: { zoom: true } }} />);
 
-    expect(queryContainer(".zoom-actions")).not.toBe(null);
-    expect(queryContainer(".undo-redo-buttons")).toBe(null);
-    expect(queryContainer(".App-toolbar")).toBe(null);
-    expect(queryContainer(".main-menu-trigger")).toBe(null);
-    expect(queryContainer(".default-sidebar-trigger")).toBe(null);
-    expect(queryContainer(".help-icon")).toBe(null);
+    expect(queryContainer(".exc-zoom-actions")).not.toBe(null);
+    expect(queryContainer(".exc-undo-redo-buttons")).toBe(null);
+    expect(queryContainer(".exc-app-toolbar")).toBe(null);
+    expect(queryContainer(".exc-main-menu-trigger")).toBe(null);
+    expect(queryContainer(".exc-default-sidebar-trigger")).toBe(null);
+    expect(queryContainer(".exc-help-icon")).toBe(null);
     expect(
       queryContainer(".excalidraw-container")!.classList.contains(
         "excalidraw--ui-hidden",
@@ -684,15 +684,15 @@ describe("ui={{ enabled: ... }}", () => {
       />,
     );
 
-    expect(queryContainer(".zoom-actions")).toBe(null);
-    expect(queryContainer(".scroll-back-to-content")).toBe(null);
+    expect(queryContainer(".exc-zoom-actions")).toBe(null);
+    expect(queryContainer(".exc-scroll-back-to-content")).toBe(null);
 
     await scrollAwayFromContent();
 
-    const scrollBackButton = queryContainer(".scroll-back-to-content");
+    const scrollBackButton = queryContainer(".exc-scroll-back-to-content");
     expect(scrollBackButton).not.toBe(null);
     expect(scrollBackButton!.parentElement).toHaveClass(
-      "floating-status-stack",
+      "exc-floating-status-stack",
     );
     expect(scrollBackButton!.closest(".exc-region-bottom")).toBe(null);
     fireEvent.click(scrollBackButton!);
@@ -711,8 +711,8 @@ describe("ui={{ enabled: ... }}", () => {
 
     await scrollAwayFromContent();
 
-    expect(queryContainer(".zoom-actions")).toBe(null);
-    expect(queryContainer(".scroll-back-to-content")).toBe(null);
+    expect(queryContainer(".exc-zoom-actions")).toBe(null);
+    expect(queryContainer(".exc-scroll-back-to-content")).toBe(null);
   });
 
   it("supports the scroll-back-to-content control on mobile", async () => {
@@ -728,8 +728,8 @@ describe("ui={{ enabled: ... }}", () => {
 
     await scrollAwayFromContent();
 
-    expect(queryContainer(".scroll-back-to-content")).not.toBe(null);
-    expect(queryContainer(".mobile-toolbar")).toBe(null);
+    expect(queryContainer(".exc-scroll-back-to-content")).not.toBe(null);
+    expect(queryContainer(".exc-mobile-toolbar")).toBe(null);
   });
 });
 
@@ -779,14 +779,14 @@ describe("ui={false} with host UI", () => {
     expect(hostFooter.closest(".exc-region-columns")).toBe(null);
     expect(hostFooter.closest(".exc-region-bottom")).not.toBe(null);
 
-    fireEvent.click(container.querySelector(".main-menu-trigger")!);
+    fireEvent.click(container.querySelector(".exc-main-menu-trigger")!);
     expect(container.textContent).toContain("host menu item");
     // The internal fallback menu must not be composed.
     expect(queryContainer("[data-testid='load-button']")).toBe(null);
 
     fireEvent.click(queryContainer("[data-testid='image-export-button']")!);
     await waitFor(() => {
-      expect(document.querySelector(".ImageExportModal")).not.toBe(null);
+      expect(document.querySelector(".exc-image-export-modal")).not.toBe(null);
     });
   });
 });
@@ -805,9 +805,9 @@ describe("host top-right UI on phone", () => {
     const topRightContent = queryContainer(
       "[data-testid='host-top-right']",
     )!.closest(".exc-region-top-right-content");
-    expect(topRightContent!.querySelector(".default-sidebar-trigger")).not.toBe(
-      null,
-    );
+    expect(
+      topRightContent!.querySelector(".exc-default-sidebar-trigger"),
+    ).not.toBe(null);
   });
 });
 
@@ -845,10 +845,10 @@ describe("interaction={false} ui={false}", () => {
 
     // canvases and host-placement infrastructure render, default chrome does
     // not
-    expect(queryContainer("canvas.static")).not.toBe(null);
-    expect(queryContainer("canvas.interactive")).not.toBe(null);
-    expect(queryContainer(".App-toolbar")).toBe(null);
-    expect(queryContainer(".main-menu-trigger")).toBe(null);
+    expect(queryContainer("canvas.exc-static")).not.toBe(null);
+    expect(queryContainer("canvas.exc-interactive")).not.toBe(null);
+    expect(queryContainer(".exc-app-toolbar")).toBe(null);
+    expect(queryContainer(".exc-main-menu-trigger")).toBe(null);
 
     const container = queryContainer(".excalidraw-container")!;
     expect(container.classList.contains("excalidraw--non-interactive")).toBe(

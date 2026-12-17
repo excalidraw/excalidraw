@@ -144,15 +144,15 @@ const CommandShortcutHint = ({
   const shortcuts = shortcut.replace("++", "+$").split("+");
 
   return (
-    <div className={clsx("shortcut", className)}>
+    <div className={clsx("exc-shortcut", className)}>
       {shortcuts.map((item, idx) => {
         return (
-          <div className="shortcut-wrapper" key={item}>
-            <div className="shortcut-key">{item === "$" ? "+" : item}</div>
+          <div className="exc-shortcut-wrapper" key={item}>
+            <div className="exc-shortcut-key">{item === "$" ? "+" : item}</div>
           </div>
         );
       })}
-      <div className="shortcut-desc">{children}</div>
+      <div className="exc-shortcut-desc">{children}</div>
     </div>
   );
 };
@@ -964,7 +964,7 @@ function CommandPaletteInner({
       title={false}
       size={720}
       autofocus
-      className="command-palette-dialog"
+      className="exc-command-palette-dialog"
     >
       <TextField
         value={commandSearch}
@@ -977,7 +977,7 @@ function CommandPaletteInner({
       />
 
       {app.editorInterface.formFactor !== "phone" && (
-        <div className="shortcuts-wrapper">
+        <div className="exc-shortcuts-wrapper">
           <CommandShortcutHint shortcut="↑↓">
             {t("commandPalette.shortcuts.select")}
           </CommandShortcutHint>
@@ -990,13 +990,13 @@ function CommandPaletteInner({
         </div>
       )}
 
-      <div className="commands">
+      <div className="exc-commands">
         {recentCommands.length > 0 && !commandSearch && (
-          <div className="command-category">
-            <div className="command-category-title">
+          <div className="exc-command-category">
+            <div className="exc-command-category-title">
               {t("commandPalette.recents")}
               <div
-                className="icon"
+                className="exc-icon"
                 style={{
                   marginLeft: "6px",
                 }}
@@ -1022,8 +1022,8 @@ function CommandPaletteInner({
         {Object.keys(commandsByCategory).length > 0 ? (
           Object.keys(commandsByCategory).map((category, idx) => {
             return (
-              <div className="command-category" key={category}>
-                <div className="command-category-title">{category}</div>
+              <div className="exc-command-category" key={category}>
+                <div className="exc-command-category-title">{category}</div>
                 {commandsByCategory[category].map((command) => (
                   <CommandItem
                     key={getCommandId(command)}
@@ -1040,8 +1040,8 @@ function CommandPaletteInner({
             );
           })
         ) : allCommands ? (
-          <div className="no-match">
-            <div className="icon">{searchIcon}</div>{" "}
+          <div className="exc-no-match">
+            <div className="exc-icon">{searchIcon}</div>{" "}
             {t("commandPalette.search.noMatch")}
           </div>
         ) : null}
@@ -1061,7 +1061,7 @@ const LibraryItemIcon = ({
 
   useLibraryItemSvg(id, elements, svgCache, ref);
 
-  return <div className="library-item-icon" ref={ref} />;
+  return <div className="exc-library-item-icon" ref={ref} />;
 };
 
 const CommandItem = ({
@@ -1087,10 +1087,10 @@ const CommandItem = ({
 
   return (
     <div
-      className={clsx("command-item", {
-        "item-selected": isSelected,
-        "item-disabled": disabled,
-        "command-item-large": size === "large",
+      className={clsx("exc-command-item", {
+        "exc-item-selected": isSelected,
+        "exc-item-disabled": disabled,
+        "exc-command-item-large": size === "large",
       })}
       ref={(ref) => {
         if (isSelected && !disabled) {
@@ -1103,10 +1103,10 @@ const CommandItem = ({
       onMouseMove={disabled ? noop : onMouseMove}
       title={disabled ? t("commandPalette.itemNotAvailable") : ""}
     >
-      <div className="name">
+      <div className="exc-name">
         {command.icon && (
           <InlineIcon
-            className="icon"
+            className="exc-icon"
             size="var(--icon-size, 1rem)"
             icon={
               typeof command.icon === "function"

@@ -111,7 +111,7 @@ export const MobileMenu = ({
 
     return (
       <div
-        className="App-toolbar-content"
+        className="exc-app-toolbar-content"
         style={{
           display: "flex",
           flexDirection: "row",
@@ -138,7 +138,7 @@ export const MobileMenu = ({
     !appState.openSidebar ? (
       <button
         type="button"
-        className="scroll-back-to-content"
+        className="exc-scroll-back-to-content"
         onClick={() => {
           setAppState((appState) => ({
             ...getScrollToContentState(elements, appState),
@@ -162,20 +162,20 @@ export const MobileMenu = ({
       {renderSidebars()}
       {/* welcome screen, bottom bar, and top bar all have the same z-index */}
       {/* ordered in this reverse order so that top bar is on top */}
-      <div className="App-welcome-screen">
+      <div className="exc-app-welcome-screen">
         {renderWelcomeScreen && <WelcomeScreenCenterTunnel.Out />}
       </div>
 
       {shouldRenderDefaultBottomBar && (
         <div
-          className="App-bottom-bar"
+          className="exc-app-bottom-bar"
           style={{
             marginBottom: SCROLLBAR_WIDTH + SCROLLBAR_MARGIN,
           }}
           data-viewport-ui="bottom"
         >
           {scrollBackToContentButton && (
-            <div className="floating-status-stack">
+            <div className="exc-floating-status-stack">
               {scrollBackToContentButton}
             </div>
           )}
@@ -188,7 +188,7 @@ export const MobileMenu = ({
             setAppState={setAppState}
           />
 
-          <Island className="App-toolbar">
+          <Island className="exc-app-toolbar">
             {appState.openDialog?.name !== "elementLinkSelector" &&
               renderToolbar()}
           </Island>
@@ -196,16 +196,18 @@ export const MobileMenu = ({
       )}
 
       {!shouldRenderDefaultBottomBar && scrollBackToContentButton && (
-        <div className="floating-status-stack">{scrollBackToContentButton}</div>
+        <div className="exc-floating-status-stack">
+          {scrollBackToContentButton}
+        </div>
       )}
 
       {viewportStatusBadge && (
-        <div className="viewport-status-frame__badge-row">
+        <div className="exc-viewport-status-frame__badge-row">
           {viewportStatusBadge}
         </div>
       )}
 
-      <FixedSideContainer side="top" className="App-top-bar">
+      <FixedSideContainer side="top" className="exc-app-top-bar">
         {renderAppTopBar()}
       </FixedSideContainer>
     </>

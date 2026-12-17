@@ -392,7 +392,7 @@ export const LiveCollaborationTrigger = ({
       data-testid="collab-button"
       icon={usersIcon}
       className={clsx({
-        "active-collab": isCollaborating,
+        "exc-active-collab": isCollaborating,
       })}
       onSelect={onSelect}
     >

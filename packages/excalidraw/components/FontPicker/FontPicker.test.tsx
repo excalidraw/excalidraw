@@ -497,12 +497,14 @@ describe("FontPicker", () => {
     );
 
     fireEvent.keyDown(
-      document.querySelector(".properties-content .QuickSearch__input")!,
+      document.querySelector(
+        ".exc-properties-content .exc-quick-search__input",
+      )!,
       { key: KEYS.ESCAPE },
     );
 
     await waitFor(() => expect(h.state.openPopup).toBe(null));
-    expect(document.querySelector(".dropdown-menu.fonts")).toBe(null);
+    expect(document.querySelector(".exc-dropdown-menu.exc-fonts")).toBe(null);
     await waitFor(() =>
       expect(API.getElement(text).fontFamily).toBe(initialFontFamily),
     );
@@ -536,7 +538,7 @@ describe("FontPicker", () => {
     const getIcon = async (label: string) =>
       (await screen.findByText(label))
         .closest("button")!
-        .querySelector(".dropdown-menu-item__icon")!;
+        .querySelector(".exc-dropdown-menu-item__icon")!;
     const hasProviderIcon = (icon: Element) =>
       !!icon.querySelector('[data-testid="provider-icon"]');
 
@@ -573,7 +575,7 @@ describe("FontPicker", () => {
       Array.from(
         (await screen.findByText(label))
           .closest("button")!
-          .querySelectorAll(".dropdown-menu-item__icon path"),
+          .querySelectorAll(".exc-dropdown-menu-item__icon path"),
         (path) => path.getAttribute("d"),
       ).join(" ");
 
@@ -647,14 +649,14 @@ describe("FontPicker", () => {
       await waitFor(() => expect(resolve).toHaveBeenCalledTimes(1));
       await waitFor(() =>
         expect(screen.getByText("BrokenVisible").closest("button")).toHaveClass(
-          "FontPicker__font--failed",
+          "exc-font-picker__font--failed",
         ),
       );
       expect(
         screen
           .getByText("BrokenVisible")
           .closest("button")
-          ?.querySelector(".FontPicker__retry-icon"),
+          ?.querySelector(".exc-font-picker__retry-icon"),
       ).not.toBeNull();
     } finally {
       restoreIntersectionObserver();
@@ -679,7 +681,7 @@ describe("FontPicker", () => {
     Keyboard.keyPress(KEYS.T);
     fireEvent.click(queryByTestId("font-family-show-fonts")!);
     const input = document.querySelector<HTMLInputElement>(
-      ".properties-content .QuickSearch__input",
+      ".exc-properties-content .exc-quick-search__input",
     )!;
 
     fireEvent.click((await screen.findByText("SlowQuery")).closest("button")!);
@@ -719,7 +721,9 @@ describe("FontPicker", () => {
     fireEvent.click(fontPickerTrigger);
     await waitFor(() =>
       expect(
-        document.querySelector(".properties-content .QuickSearch__input"),
+        document.querySelector(
+          ".exc-properties-content .exc-quick-search__input",
+        ),
       ).toBeNull(),
     );
     await act(async () => deferred.resolve());
@@ -762,26 +766,26 @@ describe("FontPicker", () => {
     await waitFor(() =>
       expect(
         document.querySelector('button[value="test.provider:Broken"]'),
-      ).toHaveClass("dropdown-menu-item--hovered"),
+      ).toHaveClass("exc-dropdown-menu-item--hovered"),
     );
 
     const buttons = Array.from(
       document.querySelectorAll<HTMLButtonElement>(
-        ".properties-content .dropdown-menu.fonts button[value]",
+        ".exc-properties-content .exc-dropdown-menu.exc-fonts button[value]",
       ),
     );
     const failedIndex = buttons.findIndex(
       (button) => button.value === "test.provider:Broken",
     );
     const nextButton = buttons[(failedIndex + 1) % buttons.length];
-    fireEvent.keyDown(document.querySelector(".properties-content")!, {
+    fireEvent.keyDown(document.querySelector(".exc-properties-content")!, {
       key: KEYS.ARROW_DOWN,
     });
 
     await waitFor(() =>
       expect(
         document.querySelector(`button[value="${nextButton.value}"]`),
-      ).toHaveClass("dropdown-menu-item--hovered"),
+      ).toHaveClass("exc-dropdown-menu-item--hovered"),
     );
   });
 
@@ -860,7 +864,9 @@ describe("FontPicker", () => {
       fireEvent.click(queryByTestId("font-family-show-fonts")!);
       await waitFor(() =>
         expect(
-          document.querySelector(".properties-content .QuickSearch__input"),
+          document.querySelector(
+            ".exc-properties-content .exc-quick-search__input",
+          ),
         ).toBeNull(),
       );
 
@@ -973,7 +979,7 @@ describe("FontPicker", () => {
   it("keeps scene groups free of a hover preview while fonts register", async () => {
     const getSceneGroupFonts = () =>
       Array.from(
-        Array.from(document.querySelectorAll(".dropdown-menu-group-title"))
+        Array.from(document.querySelectorAll(".exc-dropdown-menu-group-title"))
           .find((title) => title.textContent === "In this scene")!
           .parentElement!.querySelectorAll("button"),
       ).map((button) => button.textContent);
@@ -1018,7 +1024,9 @@ describe("FontPicker", () => {
 
       expect(getSceneGroupFonts()).toEqual(["Nunito"]);
 
-      fireEvent.pointerLeave(document.querySelector(".properties-content")!);
+      fireEvent.pointerLeave(
+        document.querySelector(".exc-properties-content")!,
+      );
       await waitFor(() =>
         expect(API.getElement(text).fontFamily).toBe(FONT_FAMILY.Nunito),
       );
@@ -1098,7 +1106,7 @@ describe("FontPicker", () => {
       const findBuiltinRow = () =>
         Array.from(
           document.querySelectorAll<HTMLButtonElement>(
-            ".dropdown-menu.fonts button",
+            ".exc-dropdown-menu.exc-fonts button",
           ),
         ).find(
           (button) =>
@@ -1128,7 +1136,9 @@ describe("FontPicker", () => {
           "test.provider:StaleHover",
         ),
       );
-      fireEvent.pointerLeave(document.querySelector(".properties-content")!);
+      fireEvent.pointerLeave(
+        document.querySelector(".exc-properties-content")!,
+      );
 
       await waitFor(() =>
         expect(API.getElement(text).fontFamily).toBe(
@@ -1262,7 +1272,7 @@ describe("FontPicker", () => {
       // preview a built-in family while the load is still pending
       const builtinRow = Array.from(
         document.querySelectorAll<HTMLButtonElement>(
-          ".dropdown-menu.fonts button",
+          ".exc-dropdown-menu.exc-fonts button",
         ),
       ).find((button) => button.value && !button.value.includes(":"))!;
       fireEvent.mouseMove(builtinRow);
@@ -1278,7 +1288,9 @@ describe("FontPicker", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
 
-      fireEvent.pointerLeave(document.querySelector(".properties-content")!);
+      fireEvent.pointerLeave(
+        document.querySelector(".exc-properties-content")!,
+      );
 
       // the leave reset restores the selected family; the deferred refresh
       // must recompute its geometry (initial height of 20 was measured
@@ -1315,7 +1327,7 @@ describe("FontPicker", () => {
       Keyboard.keyPress(KEYS.T);
       fireEvent.click(queryByTestId("font-family-show-fonts")!);
       const input = document.querySelector<HTMLInputElement>(
-        ".properties-content .QuickSearch__input",
+        ".exc-properties-content .exc-quick-search__input",
       )!;
       fireEvent.input(input, { target: { value: query } });
       return input;
@@ -1324,7 +1336,7 @@ describe("FontPicker", () => {
     const rowValues = () =>
       Array.from(
         document.querySelectorAll<HTMLButtonElement>(
-          ".properties-content .dropdown-menu.fonts button[value]",
+          ".exc-properties-content .exc-dropdown-menu.exc-fonts button[value]",
         ),
         (button) => button.value,
       );
@@ -1362,7 +1374,7 @@ describe("FontPicker", () => {
 
     const pressEnter = () =>
       act(async () => {
-        fireEvent.keyDown(document.querySelector(".properties-content")!, {
+        fireEvent.keyDown(document.querySelector(".exc-properties-content")!, {
           key: KEYS.ENTER,
         });
       });
@@ -1514,7 +1526,7 @@ describe("FontPicker", () => {
       press(queryByTestId("font-family-show-fonts")!);
       const input = await waitFor(() => {
         const input = document.querySelector<HTMLInputElement>(
-          ".properties-content .QuickSearch__input",
+          ".exc-properties-content .exc-quick-search__input",
         );
         expect(input).not.toBeNull();
         return input!;
@@ -1523,13 +1535,13 @@ describe("FontPicker", () => {
       input.focus();
       await flushTimers();
       fireEvent.input(input, { target: { value: "Foo" } });
-      fireEvent.keyDown(document.querySelector(".properties-content")!, {
+      fireEvent.keyDown(document.querySelector(".exc-properties-content")!, {
         key: KEYS.ARROW_DOWN,
       });
       await pressEnter();
       await waitFor(() =>
         expect(
-          document.querySelector(".FontPicker__font--failed"),
+          document.querySelector(".exc-font-picker__font--failed"),
         ).not.toBeNull(),
       );
 
@@ -1643,7 +1655,7 @@ describe("FontPicker", () => {
       Array.from(
         screen
           .getByText(title)
-          .closest(".dropdown-menu-group")!
+          .closest(".exc-dropdown-menu-group")!
           .querySelectorAll<HTMLElement>("button[value]"),
       ).map((button) => button.title);
 
@@ -1728,7 +1740,7 @@ describe("FontPicker", () => {
           },
         });
         const input = document.querySelector<HTMLInputElement>(
-          ".properties-content .QuickSearch__input",
+          ".exc-properties-content .exc-quick-search__input",
         )!;
         input.focus();
 
@@ -1755,7 +1767,7 @@ describe("FontPicker", () => {
 
         // from now on, reaching the end of the list is enough
         const list = document.querySelector<HTMLElement>(
-          ".properties-content .dropdown-menu.fonts",
+          ".exc-properties-content .exc-dropdown-menu.exc-fonts",
         )!;
         list.scrollTop = 900;
         fireEvent.scroll(list);
@@ -1820,7 +1832,7 @@ describe("FontPicker", () => {
         // close (picking a font does), and open again
         fireEvent.click(screen.getByTitle("Nunito"));
         await waitFor(() =>
-          expect(document.querySelector(".properties-content")).toBe(null),
+          expect(document.querySelector(".exc-properties-content")).toBe(null),
         );
         fireEvent.click(screen.getByTestId("font-family-show-fonts"));
         await screen.findByText("Available fonts");
@@ -1833,7 +1845,7 @@ describe("FontPicker", () => {
 
         // no click needed this time
         const list = document.querySelector<HTMLElement>(
-          ".properties-content .dropdown-menu.fonts",
+          ".exc-properties-content .exc-dropdown-menu.exc-fonts",
         )!;
         list.scrollTop = 900;
         fireEvent.scroll(list);
@@ -1862,7 +1874,7 @@ describe("FontPicker", () => {
         // the look ahead, which tells whether there is anything to offer
         await screen.findByText("Browse more fonts");
         const list = document.querySelector<HTMLElement>(
-          ".properties-content .dropdown-menu.fonts",
+          ".exc-properties-content .exc-dropdown-menu.exc-fonts",
         )!;
         list.scrollTop = 900;
         fireEvent.scroll(list);
@@ -1870,7 +1882,9 @@ describe("FontPicker", () => {
         expect(screen.queryByText("Zulu")).toBe(null);
 
         fireEvent.input(
-          document.querySelector(".properties-content .QuickSearch__input")!,
+          document.querySelector(
+            ".exc-properties-content .exc-quick-search__input",
+          )!,
           { target: { value: "aard" } },
         );
         await waitFor(() =>
@@ -1960,7 +1974,7 @@ describe("FontPicker", () => {
       ]);
       expect(
         Array.from(
-          document.querySelectorAll(".dropdown-menu-group-title"),
+          document.querySelectorAll(".exc-dropdown-menu-group-title"),
           (title) => title.textContent,
         ),
       ).toEqual(["In this scene", "Favorites", "Available fonts"]);
@@ -1973,10 +1987,10 @@ describe("FontPicker", () => {
 
       try {
         await open();
-        const popup = document.querySelector(".properties-content")!;
+        const popup = document.querySelector(".exc-properties-content")!;
         const getRow = (title: string) =>
           document.querySelector<HTMLElement>(
-            `.dropdown-menu.fonts [title="${title}"]`,
+            `.exc-dropdown-menu.exc-fonts [title="${title}"]`,
           )!;
 
         // the selected font, as the picker opens
@@ -2027,10 +2041,10 @@ describe("FontPicker", () => {
             SLOT_SIZE,
           );
         }
-        if (this.classList.contains("top-picks-dnd")) {
+        if (this.classList.contains("exc-top-picks-dnd")) {
           return new DOMRect(0, 0, SLOT_SPAN * 2 + SLOT_SIZE, SLOT_SIZE);
         }
-        if (this.classList.contains("FontPicker__favorites-drop-zone")) {
+        if (this.classList.contains("exc-font-picker__favorites-drop-zone")) {
           return new DOMRect(0, 100, 200, 30);
         }
         return new DOMRect(0, 300, SLOT_SIZE, SLOT_SIZE);
@@ -2063,7 +2077,7 @@ describe("FontPicker", () => {
     const getStripFamilies = (container: HTMLElement) =>
       Array.from(
         container.querySelectorAll<HTMLElement>(
-          ".FontPicker__top-picks [data-top-pick-index]",
+          ".exc-font-picker__top-picks [data-top-pick-index]",
         ),
       ).map((button) => button.title);
 
@@ -2079,7 +2093,9 @@ describe("FontPicker", () => {
       });
       await waitFor(() =>
         expect(
-          document.querySelector('.dropdown-menu.fonts [title="Lilita One"]'),
+          document.querySelector(
+            '.exc-dropdown-menu.exc-fonts [title="Lilita One"]',
+          ),
         ).not.toBeNull(),
       );
       return utils;
@@ -2089,7 +2105,7 @@ describe("FontPicker", () => {
       const { container } = await openFontPicker();
 
       const row = document.querySelector<HTMLElement>(
-        '.dropdown-menu.fonts [title="Lilita One"]',
+        '.exc-dropdown-menu.exc-fonts [title="Lilita One"]',
       )!;
       await drag(row, { clientX: 16, clientY: 316 }, slotCenter(1));
 
@@ -2144,7 +2160,7 @@ describe("FontPicker", () => {
         ]),
       );
       const pick = container.querySelector<HTMLElement>(
-        '.FontPicker__top-picks [data-top-pick-index="1"]',
+        '.exc-font-picker__top-picks [data-top-pick-index="1"]',
       )!;
       expect(pick.querySelector("svg")).toBe(null);
       expect(pick.textContent).toBe("Aa");
@@ -2163,7 +2179,7 @@ describe("FontPicker", () => {
       const { container } = await openFontPicker();
 
       const firstPick = container.querySelector<HTMLElement>(
-        '.FontPicker__top-picks [data-top-pick-index="0"]',
+        '.exc-font-picker__top-picks [data-top-pick-index="0"]',
       )!;
       await drag(firstPick, slotCenter(0), slotCenter(2));
 
@@ -2197,14 +2213,14 @@ describe("FontPicker", () => {
 
       // padded defaults count as pinned
       const row = document.querySelector<HTMLElement>(
-        '.dropdown-menu.fonts [title="Nunito"]',
+        '.exc-dropdown-menu.exc-fonts [title="Nunito"]',
       )!;
       await drag(row, { clientX: 16, clientY: 316 }, slotCenter(0));
       expect(h.state.fontTopPicks).toEqual([FONT_FAMILY["Lilita One"]]);
 
       // dropping on a padded slot persists the full strip
       const code = document.querySelector<HTMLElement>(
-        '.dropdown-menu.fonts [title="Comic Shanns"]',
+        '.exc-dropdown-menu.exc-fonts [title="Comic Shanns"]',
       )!;
       await drag(code, { clientX: 16, clientY: 316 }, slotCenter(1));
       await waitFor(() =>
@@ -2217,7 +2233,9 @@ describe("FontPicker", () => {
     });
 
     const getFavoritesDropZone = () =>
-      document.querySelector<HTMLElement>(".FontPicker__favorites-drop-zone");
+      document.querySelector<HTMLElement>(
+        ".exc-font-picker__favorites-drop-zone",
+      );
 
     // the zone only mounts once a drag is in flight, so it takes a move to
     // start the drag and another one to get onto it
@@ -2249,7 +2267,7 @@ describe("FontPicker", () => {
       Array.from(
         screen
           .queryByText(title)
-          ?.closest(".dropdown-menu-group")
+          ?.closest(".exc-dropdown-menu-group")
           ?.querySelectorAll<HTMLElement>("button[value]") ?? [],
       ).map((button) => button.title);
 
@@ -2272,17 +2290,18 @@ describe("FontPicker", () => {
       });
       const getRow = () =>
         document.querySelector<HTMLElement>(
-          '.dropdown-menu.fonts [title="Lilita One"]',
+          '.exc-dropdown-menu.exc-fonts [title="Lilita One"]',
         )!;
       await waitFor(() => expect(getRow()).not.toBeNull());
       expect(getFavoritesDropZone()).toBe(null);
       // the zone shows up only once a drag starts - the tip tells of it
       expect(
-        document.querySelector<HTMLElement>(".FontPicker__tip")!.textContent,
+        document.querySelector<HTMLElement>(".exc-font-picker__tip")!
+          .textContent,
       ).toBe("Drag a font to pin");
 
       const input = document.querySelector<HTMLInputElement>(
-        ".properties-content .QuickSearch__input",
+        ".exc-properties-content .exc-quick-search__input",
       )!;
       input.blur();
 
@@ -2308,13 +2327,15 @@ describe("FontPicker", () => {
     it("offers no favorites zone unless the host keeps favorites", async () => {
       await openFontPicker();
       const row = document.querySelector<HTMLElement>(
-        '.dropdown-menu.fonts [title="Lilita One"]',
+        '.exc-dropdown-menu.exc-fonts [title="Lilita One"]',
       )!;
 
       expect(await dragToFavorites(row)).toBe(null);
       // a drag which went nowhere hands the focus back all the same
       expect(document.activeElement).toBe(
-        document.querySelector(".properties-content .QuickSearch__input"),
+        document.querySelector(
+          ".exc-properties-content .exc-quick-search__input",
+        ),
       );
     });
 
@@ -2324,7 +2345,7 @@ describe("FontPicker", () => {
           <span className="host-tip">Fonts are set by your team</span>
         ),
       });
-      const tip = document.querySelector<HTMLElement>(".FontPicker__tip")!;
+      const tip = document.querySelector<HTMLElement>(".exc-font-picker__tip")!;
 
       expect(tip.querySelector(".host-tip")).not.toBe(null);
       expect(tip.textContent).not.toContain("drag any font");
@@ -2342,7 +2363,8 @@ describe("FontPicker", () => {
       await openFontPicker({ fontPickerTip: null });
 
       expect(
-        document.querySelector<HTMLElement>(".FontPicker__tip")!.textContent,
+        document.querySelector<HTMLElement>(".exc-font-picker__tip")!
+          .textContent,
       ).toBe("");
     });
 
@@ -2351,7 +2373,7 @@ describe("FontPicker", () => {
 
       const getResetLink = () =>
         document.querySelector<HTMLElement>(
-          ".FontPicker__tip .top-picks-dnd__tip-reset",
+          ".exc-font-picker__tip .exc-top-picks-dnd__tip-reset",
         );
       // nothing to reset while the picks are the defaults
       expect(getResetLink()).toBe(null);

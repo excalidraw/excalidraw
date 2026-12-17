@@ -3,7 +3,7 @@
 .excalidraw {
   --slider-thumb-size: 16px;
 
-  .range-wrapper {
+  .exc-range-wrapper {
     // 0..1, set from the value
     --range-progress: 0;
 
@@ -12,7 +12,7 @@
     padding-bottom: 25px;
   }
 
-  .range-input {
+  .exc-range-input {
     width: 100%;
     // UA default margin would offset the track from the value bubble
     margin-inline: 0;
@@ -27,7 +27,7 @@
     outline: none;
   }
 
-  .range-input::-webkit-slider-thumb {
+  .exc-range-input::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: var(--slider-thumb-size);
@@ -38,7 +38,7 @@
     border: none;
   }
 
-  .range-input::-moz-range-thumb {
+  .exc-range-input::-moz-range-thumb {
     width: var(--slider-thumb-size);
     height: var(--slider-thumb-size);
     background: var(--color-slider-thumb);
@@ -47,7 +47,7 @@
     border: none;
   }
 
-  .value-bubble {
+  .exc-value-bubble {
     position: absolute;
     bottom: 0;
     // centered on the thumb, which travels (width - thumb size)
@@ -60,7 +60,7 @@
     color: var(--text-primary-color);
   }
 
-  .zero-label {
+  .exc-zero-label {
     position: absolute;
     bottom: 0;
     left: 4px;

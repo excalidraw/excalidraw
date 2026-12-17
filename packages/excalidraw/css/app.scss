@@ -1,5 +1,5 @@
 :where(.excalidraw) {
-  .visually-hidden {
+  .exc-visually-hidden {
     position: absolute !important;
     height: 1px;
     width: 1px;
@@ -9,7 +9,7 @@
     user-select: none;
   }
 
-  .LoadingMessage {
+  .exc-loading-message {
     position: absolute;
     top: 0;
     right: 0;
@@ -22,17 +22,17 @@
     justify-content: center;
     pointer-events: none;
 
-    .Spinner {
+    .exc-spinner {
       font-size: 2.8em;
     }
 
-    .LoadingMessage-text {
+    .exc-loading-message-text {
       margin-top: 1em;
       font-size: 0.8em;
     }
   }
 
-  .LoadingMessage--dark {
+  .exc-loading-message--dark {
     background-color: #121212;
     color: #ced4da;
   }

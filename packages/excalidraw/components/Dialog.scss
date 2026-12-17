@@ -1,12 +1,12 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .Dialog {
+  .exc-dialog {
     user-select: text;
     cursor: auto;
   }
 
-  .Dialog__title {
+  .exc-dialog__title {
     margin: 0;
     text-align: left;
     font-size: 1.25rem;
@@ -15,7 +15,7 @@
     margin-bottom: 1.5rem;
   }
 
-  .Dialog__close {
+  .exc-dialog__close {
     color: var(--color-gray-40);
     margin: 0;
     position: absolute;
@@ -38,15 +38,15 @@
       height: 1.5rem;
     }
 
-    & + .Dialog__content {
+    & + .exc-dialog__content {
       --offset: 28px;
       height: calc(100% - var(--offset)) !important;
       margin-top: var(--offset) !important;
     }
   }
 
-  .Dialog--fullscreen {
-    .Dialog__close {
+  .exc-dialog--fullscreen {
+    .exc-dialog__close {
       top: 1.25rem;
       right: 1.25rem;
     }

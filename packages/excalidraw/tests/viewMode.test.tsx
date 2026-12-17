@@ -164,7 +164,7 @@ describe("view mode", () => {
     API.setAppState({ editingFrame: frame.id });
 
     const frameNameInput = await waitFor(() => {
-      const input = queryContainer(".frame-name input");
+      const input = queryContainer(".exc-frame-name input");
       expect(input).not.toBe(null);
       return input as HTMLInputElement;
     });
@@ -174,7 +174,7 @@ describe("view mode", () => {
 
     await waitFor(() => {
       expect(h.state.editingFrame).toBe(null);
-      expect(queryContainer(".frame-name input")).toBe(null);
+      expect(queryContainer(".exc-frame-name input")).toBe(null);
     });
     expect(h.elements.find((element) => element.id === frame.id)).toMatchObject(
       { name: "committed" },

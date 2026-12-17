@@ -207,13 +207,16 @@ const FontTopPicks = ({
       isCustomized={isCustomized}
       resetLabel={t("fontList.resetTopPicks")}
     >
-      <div className="buttonList FontPicker__top-picks">
+      <div className="exc-button-list exc-font-picker__top-picks">
         {/* the drop target (outline & hit area) — hugs the picks, unlike the
             wrapper, which spans its grid column and carries padding */}
         <div
-          className={clsx("FontPicker__top-picks-slots top-picks-dnd", {
-            "is-dnd-active": !!dragState,
-          })}
+          className={clsx(
+            "exc-font-picker__top-picks-slots exc-top-picks-dnd",
+            {
+              "exc-is-dnd-active": !!dragState,
+            },
+          )}
           ref={dnd?.setStripEl}
         >
           {dragState && <TopPicksDnDOutline />}
@@ -226,15 +229,15 @@ const FontTopPicks = ({
                 type="button"
                 title={font.text}
                 data-testid={font.testId}
-                className={clsx("top-picks-dnd__pick", {
-                  active: fontFamily === selectedFontFamily,
-                  "is-dnd-source":
+                className={clsx("exc-top-picks-dnd__pick", {
+                  "exc-active": fontFamily === selectedFontFamily,
+                  "exc-is-dnd-source":
                     dragState?.origin.kind === "pick" &&
                     dragState.origin.index === index,
-                  "is-dnd-target":
+                  "exc-is-dnd-target":
                     dragState?.origin.kind === "source" &&
                     dragState.overIndex === index,
-                  "is-dnd-duplicate": dragState?.duplicateIndex === index,
+                  "exc-is-dnd-duplicate": dragState?.duplicateIndex === index,
                 })}
                 style={
                   reorderOffset
@@ -252,7 +255,7 @@ const FontTopPicks = ({
               >
                 {needsGlyphSample(fontFamily, picks) ? (
                   <span
-                    className="FontPicker__top-pick-sample"
+                    className="exc-font-picker__top-pick-sample"
                     style={{ fontFamily: getFontFamilyString({ fontFamily }) }}
                   >
                     {getFontPreviewText(fontFamily)}
@@ -341,8 +344,8 @@ export const FontPicker = React.memo(
         <div
           role="dialog"
           aria-modal="true"
-          className={clsx("FontPicker__container", {
-            "FontPicker__container--compact": compactMode,
+          className={clsx("exc-font-picker__container", {
+            "exc-font-picker__container--compact": compactMode,
           })}
         >
           {!compactMode && (

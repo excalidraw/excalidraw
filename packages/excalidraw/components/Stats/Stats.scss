@@ -11,7 +11,7 @@
     max-height: 100%;
     min-height: 0;
 
-    & > .Island {
+    & > .exc-island {
       min-height: 0;
       overflow-y: auto;
     }
@@ -58,7 +58,7 @@
       margin: 0.25rem 0;
     }
 
-    .title {
+    .exc-title {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -69,7 +69,7 @@
       }
     }
 
-    .close {
+    .exc-close {
       height: 16px;
       width: 16px;
       cursor: pointer;

@@ -1,12 +1,12 @@
 .excalidraw {
-  .ScrollableList__wrapper {
+  .exc-scrollable-list__wrapper {
     position: static !important;
     border: none;
     font-size: 0.875rem;
     overflow-y: auto;
 
-    & > .empty,
-    & > .hint {
+    & > .exc-empty,
+    & > .exc-hint {
       display: flex;
       justify-content: center;
       align-items: center;

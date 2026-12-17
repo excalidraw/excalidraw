@@ -26,12 +26,14 @@ const DropdownMenuSubTrigger = ({
       {...rest}
       className={`${getDropdownMenuItemClassName(
         className,
-      )} dropdown-menu__submenu-trigger`}
+      )} exc-dropdown-menu__submenu-trigger`}
     >
       <MenuItemContent icon={icon} shortcut={shortcut}>
         {children}
       </MenuItemContent>
-      <div className="dropdown-menu__submenu-trigger-icon">{chevronRight}</div>
+      <div className="exc-dropdown-menu__submenu-trigger-icon">
+        {chevronRight}
+      </div>
     </DropdownMenuPrimitive.SubTrigger>
   );
 };

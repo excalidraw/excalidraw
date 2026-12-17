@@ -28,7 +28,7 @@ describe("Test <DropdownMenu/>", () => {
 
   it.each([
     ["main menu", '[data-testid="main-menu-trigger"]'],
-    ["more tools", ".App-toolbar__extra-tools-trigger"],
+    ["more tools", ".exc-app-toolbar__extra-tools-trigger"],
   ])(
     "closes %s on outside pointer and touch events after reopening",
     async (_, triggerSelector) => {

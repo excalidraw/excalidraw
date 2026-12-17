@@ -196,12 +196,12 @@ function Picker<T>({
 
   const renderOptions = (options: readonly Option<T>[]) => {
     return (
-      <div className="picker-content">
+      <div className="exc-picker-content">
         {options.map((option) => (
           <button
             type="button"
-            className={clsx("picker-option", {
-              active: value === option.value,
+            className={clsx("exc-picker-option", {
+              "exc-active": value === option.value,
             })}
             onClick={() => {
               onChange(option.value);
@@ -225,7 +225,7 @@ function Picker<T>({
           >
             {option.icon}
             {option.keyBinding && (
-              <span className="picker-keybinding">{option.keyBinding}</span>
+              <span className="exc-picker-keybinding">{option.keyBinding}</span>
             )}
           </button>
         ))}
@@ -240,8 +240,8 @@ function Picker<T>({
           {renderOptions(section.options)}
         </React.Fragment>
       ) : (
-        <div className="picker-section" key={`${section.name}-${index}`}>
-          <div className="picker-section-label">{section.name}</div>
+        <div className="exc-picker-section" key={`${section.name}-${index}`}>
+          <div className="exc-picker-section-label">{section.name}</div>
           {renderOptions(section.options)}
         </div>
       ),
@@ -249,7 +249,7 @@ function Picker<T>({
 
   return (
     <Popover.Content
-      className="picker"
+      className="exc-picker"
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -261,7 +261,7 @@ function Picker<T>({
       onKeyDown={handleKeyDown}
       collisionBoundary={container ?? undefined}
     >
-      <div className="picker-sections">
+      <div className="exc-picker-sections">
         {renderSections(visibleSections)}
 
         {hiddenSections.length > 0 && (
@@ -271,9 +271,9 @@ function Picker<T>({
             openTrigger={() => {
               setShowMoreOptions((value) => !value);
             }}
-            className="picker-collapsible"
+            className="exc-picker-collapsible"
           >
-            <div className="picker-sections">
+            <div className="exc-picker-sections">
               {renderSections(hiddenSections)}
             </div>
           </Collapsible>
@@ -311,7 +311,7 @@ export function IconPicker<T>({
           type="button"
           aria-label={label}
           onClick={() => setActive(!isActive)}
-          className={isActive ? "active" : ""}
+          className={isActive ? "exc-active" : ""}
         >
           {selectedOption?.icon}
         </Popover.Trigger>

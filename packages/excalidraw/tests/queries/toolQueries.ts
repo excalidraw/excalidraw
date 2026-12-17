@@ -11,7 +11,7 @@ const _getAllByToolName = (container: HTMLElement, tool: ToolType | "lock") => {
       .getAllByTestId(container, `toolbar-${toolTitle}`)
       // an open ToolPopover renders options with the same testids as the
       // toolbar buttons — "by tool name" means the toolbar-level button
-      .filter((el) => !el.closest(".tool-popover-content"))
+      .filter((el) => !el.closest(".exc-tool-popover-content"))
   );
 };
 

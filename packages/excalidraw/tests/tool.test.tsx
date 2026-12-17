@@ -257,7 +257,7 @@ describe("props.activeTool (forced tool)", () => {
     // the extra-tools dropdown items are disabled as well
     fireEvent.click(
       GlobalTestState.renderResult.container.querySelector(
-        ".App-toolbar__extra-tools-trigger",
+        ".exc-app-toolbar__extra-tools-trigger",
       )!,
     );
     const frameItem = document.querySelector<HTMLButtonElement>(
@@ -342,7 +342,7 @@ describe("toolbar", () => {
     );
   const openExtraTools = () =>
     fireEvent.click(
-      document.querySelector(".App-toolbar__extra-tools-trigger")!,
+      document.querySelector(".exc-app-toolbar__extra-tools-trigger")!,
     );
 
   it("keeps Draw, Text and Eraser visible when three tools fold", async () => {
@@ -362,8 +362,8 @@ describe("toolbar", () => {
     openExtraTools();
     fireEvent.click(queryTool("line")!);
     expect(
-      container.querySelector(".App-toolbar__extra-tools-trigger"),
-    ).toHaveClass("App-toolbar__extra-tools-trigger--selected");
+      container.querySelector(".exc-app-toolbar__extra-tools-trigger"),
+    ).toHaveClass("exc-app-toolbar__extra-tools-trigger--selected");
   });
 
   it("keeps the image tool in the extra-tools menu", async () => {
@@ -385,7 +385,7 @@ describe("toolbar", () => {
   it("badges tools with their letter shortcut", async () => {
     await render(<Excalidraw />);
     const badge = (type: string) =>
-      queryTool(type)?.querySelector(".ToolIcon__keybinding")?.textContent;
+      queryTool(type)?.querySelector(".exc-tool-icon__keybinding")?.textContent;
     expect(badge("selection")).toBe("V");
     expect(badge("rectangle")).toBe("R");
     expect(badge("text")).toBe("T");

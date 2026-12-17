@@ -49,7 +49,7 @@ const MainMenu = Object.assign(
                 });
               }}
               data-testid="main-menu-trigger"
-              className="main-menu-trigger"
+              className="exc-main-menu-trigger"
             >
               {HamburgerMenuIcon}
             </DropdownMenu.Trigger>
@@ -58,13 +58,13 @@ const MainMenu = Object.assign(
               onSelect={composeEventHandlers(onSelect, () => {
                 setAppState({ openMenu: null });
               })}
-              className="main-menu"
+              className="exc-main-menu"
               align="start"
             >
               {children}
               {editorInterface.formFactor === "phone" &&
                 appState.collaborators.size > 0 && (
-                  <fieldset className="UserList-Wrapper">
+                  <fieldset className="exc-user-list-wrapper">
                     <legend>{t("labels.collaborators")}</legend>
                     <UserList
                       mobile={true}

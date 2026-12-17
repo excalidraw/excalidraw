@@ -18,7 +18,9 @@ export const PenModeButton = (props: PenModeButtonProps) => {
 
   return (
     <IconButton
-      className={clsx("ToolIcon__penMode", { "is-mobile": props.isMobile })}
+      className={clsx("exc-tool-icon__pen-mode", {
+        "exc-is-mobile": props.isMobile,
+      })}
       type="toggle"
       icon={PenModeIcon}
       checked={props.checked}

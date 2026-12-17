@@ -29,9 +29,9 @@ const DropdownMenuItemContentRadio = <T,>({
 
   return (
     <>
-      <div className="dropdown-menu-item-base dropdown-menu-item-bare">
-        {icon && <div className="dropdown-menu-item__icon">{icon}</div>}
-        <label className="dropdown-menu-item__text">
+      <div className="exc-dropdown-menu-item-base exc-dropdown-menu-item-bare">
+        {icon && <div className="exc-dropdown-menu-item__icon">{icon}</div>}
+        <label className="exc-dropdown-menu-item__text">
           <Ellipsify>{children}</Ellipsify>
         </label>
         <RadioGroup
@@ -42,7 +42,7 @@ const DropdownMenuItemContentRadio = <T,>({
         />
       </div>
       {shortcut && editorInterface.formFactor !== "phone" && (
-        <div className="dropdown-menu-item__shortcut dropdown-menu-item__shortcut--orphaned">
+        <div className="exc-dropdown-menu-item__shortcut exc-dropdown-menu-item__shortcut--orphaned">
           {shortcut}
         </div>
       )}

@@ -44,7 +44,7 @@ export const actionToggleMinimap = register({
         <Tooltip label={t("labels.minimap")} delay>
           <IconButton
             type="toggle"
-            className="minimap-toggle-button"
+            className="exc-minimap-toggle-button"
             icon={minimapIcon}
             aria-label={t("labels.minimap")}
             checked={appState.minimapEnabled}

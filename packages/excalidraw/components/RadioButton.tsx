@@ -24,7 +24,7 @@ export const RadioButton = forwardRef<HTMLButtonElement, RadioButtonProps>(
         key={title}
         title={title}
         data-testid={testId}
-        className={clsx(className, { active })}
+        className={clsx(className, { "exc-active": active })}
         onClick={onClick}
         style={props.style}
       >

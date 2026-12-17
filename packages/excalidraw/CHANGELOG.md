@@ -13,6 +13,16 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### The editor's class names are prefixed with `exc-` (2026-12-17)
+
+Breaking for hosts whose CSS or code targets the editor's elements by class. Generic names such as `.dropdown-menu`, `.popover`, `.Modal` (all three used by Bootstrap), `.Island`, `.Spinner` or `.active` let the host page's styles reach into the editor. Every class the editor puts on its elements now starts with `exc-`, in kebab case:
+
+- `.Island` is now `.exc-island`, `.dropdown-menu` is `.exc-dropdown-menu`, `.App-menu__left` is `.exc-app-menu__left`, `.ToolIcon_type_button` is `.exc-tool-icon_type_button`, `.ExcButton` is `.exc-button`, and modifiers such as `.active` and `.is-mobile` are `.exc-active` and `.exc-is-mobile`.
+- The dark theme class is now `exc-theme--dark`: override dark mode variables on `.excalidraw.exc-theme--dark` instead of `.excalidraw.theme--dark`.
+- Unchanged: `.excalidraw` and the classes already in its namespace (`.excalidraw-*`, `.excalidraw__*`, `.excalidraw--*`), CodeMirror's `cm-*` classes in the text-to-diagram dialog, and `notranslate`. Classes a host passes in through `className` props are kept as given.
+- The editor no longer styles the hover color of excalidraw.com's `.plus-banner`. That rule never matched.
+- A test checks that every class in the editor's stylesheets, and every class on its elements across its main menus, dialogs and sidebars, is prefixed.
+
 ### The editor no longer styles or changes the host page (2026-12-17)
 
 Breaking for hosts that relied on the editor setting their page's `dir` and `lang`, on its custom properties on `:root`, or on its classes on `<body>` and its keyframe names. The editor looks the same, apart from the fix below.

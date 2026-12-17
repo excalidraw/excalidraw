@@ -451,7 +451,7 @@ describe("bucket fill tool", () => {
     seedRectangle();
     selectBucketFill();
 
-    const panel = document.querySelector(".selected-shape-actions");
+    const panel = document.querySelector(".exc-selected-shape-actions");
     expect(panel).not.toBeNull();
     // the fill (background) color picker is shown...
     expect(panel!.querySelector('[aria-label="Background"]')).not.toBeNull();
@@ -497,7 +497,7 @@ describe("bucket fill tool", () => {
     selectBucketFill();
     togglePopover("Background");
 
-    const picker = document.querySelector(".color-picker-content")!;
+    const picker = document.querySelector(".exc-color-picker-content")!;
     expect(picker).not.toBeNull();
     expect(h.state.activeTool.locked).toBe(false);
     const before = h.state.currentItemBackgroundColor;

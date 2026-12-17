@@ -19,41 +19,41 @@ import "./HelpDialog.scss";
 import type { JSX } from "react";
 
 const Header = () => (
-  <div className="HelpDialog__header">
+  <div className="exc-help-dialog__header">
     <a
-      className="HelpDialog__btn"
+      className="exc-help-dialog__btn"
       href="https://docs.excalidraw.com"
       target="_blank"
       rel="noopener"
     >
-      <div className="HelpDialog__link-icon">{ExternalLinkIcon}</div>
+      <div className="exc-help-dialog__link-icon">{ExternalLinkIcon}</div>
       {t("helpDialog.documentation")}
     </a>
     <a
-      className="HelpDialog__btn"
+      className="exc-help-dialog__btn"
       href="https://plus.excalidraw.com/blog"
       target="_blank"
       rel="noopener"
     >
-      <div className="HelpDialog__link-icon">{ExternalLinkIcon}</div>
+      <div className="exc-help-dialog__link-icon">{ExternalLinkIcon}</div>
       {t("helpDialog.blog")}
     </a>
     <a
-      className="HelpDialog__btn"
+      className="exc-help-dialog__btn"
       href="https://github.com/excalidraw/excalidraw/issues"
       target="_blank"
       rel="noopener noreferrer"
     >
-      <div className="HelpDialog__link-icon">{GithubIcon}</div>
+      <div className="exc-help-dialog__link-icon">{GithubIcon}</div>
       {t("helpDialog.github")}
     </a>
     <a
-      className="HelpDialog__btn"
+      className="exc-help-dialog__btn"
       href="https://youtube.com/@excalidraw"
       target="_blank"
       rel="noopener noreferrer"
     >
-      <div className="HelpDialog__link-icon">{youtubeIcon}</div>
+      <div className="exc-help-dialog__link-icon">{youtubeIcon}</div>
       YouTube
     </a>
   </div>
@@ -62,7 +62,7 @@ const Header = () => (
 const Section = (props: { title: string; children: React.ReactNode }) => (
   <>
     <h3>{props.title}</h3>
-    <div className="HelpDialog__islands-container">{props.children}</div>
+    <div className="exc-help-dialog__islands-container">{props.children}</div>
   </>
 );
 
@@ -71,9 +71,9 @@ const ShortcutIsland = (props: {
   children: React.ReactNode;
   className?: string;
 }) => (
-  <div className={`HelpDialog__island ${props.className}`}>
-    <h4 className="HelpDialog__island-title">{props.caption}</h4>
-    <div className="HelpDialog__island-content">{props.children}</div>
+  <div className={`exc-help-dialog__island ${props.className}`}>
+    <h4 className="exc-help-dialog__island-title">{props.caption}</h4>
+    <div className="exc-help-dialog__island-content">{props.children}</div>
   </div>
 );
 
@@ -112,9 +112,9 @@ const Shortcut = ({
   });
 
   return (
-    <div className="HelpDialog__shortcut">
+    <div className="exc-help-dialog__shortcut">
       <div>{label}</div>
-      <div className="HelpDialog__key-container">
+      <div className="exc-help-dialog__key-container">
         {[...intersperse(splitShortcutKeys, isOr ? t("helpDialog.or") : "")]}
       </div>
     </div>
@@ -122,7 +122,7 @@ const Shortcut = ({
 };
 
 const ShortcutKey = (props: { children: React.ReactNode }) => (
-  <kbd className="HelpDialog__key" {...props} />
+  <kbd className="exc-help-dialog__key" {...props} />
 );
 
 export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
@@ -138,12 +138,12 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
       <Dialog
         onCloseRequest={handleClose}
         title={t("helpDialog.title")}
-        className={"HelpDialog"}
+        className={"exc-help-dialog"}
       >
         <Header />
         <Section title={t("helpDialog.shortcuts")}>
           <ShortcutIsland
-            className="HelpDialog__island--tools"
+            className="exc-help-dialog__island--tools"
             caption={t("helpDialog.tools")}
           >
             <Shortcut label={t("toolBar.hand")} shortcuts={[KEYS.H]} />
@@ -260,7 +260,7 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
             />
           </ShortcutIsland>
           <ShortcutIsland
-            className="HelpDialog__island--view"
+            className="exc-help-dialog__island--view"
             caption={t("helpDialog.view")}
           >
             <Shortcut
@@ -334,7 +334,7 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
             />
           </ShortcutIsland>
           <ShortcutIsland
-            className="HelpDialog__island--editor"
+            className="exc-help-dialog__island--editor"
             caption={t("helpDialog.editor")}
           >
             <Shortcut

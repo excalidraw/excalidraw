@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .publish-library {
+  .exc-publish-library {
     &__fields {
       display: flex;
       flex-direction: column;
@@ -23,7 +23,7 @@
           font-family: var(--ui-font);
         }
 
-        .required {
+        .exc-required {
           color: $color-red-8;
           margin: 0.2rem;
         }
@@ -36,18 +36,18 @@
       justify-content: flex-end;
       gap: 0.5rem;
 
-      .ToolIcon__icon {
+      .exc-tool-icon__icon {
         min-width: 2.5rem;
         width: auto;
         font-size: 1rem;
       }
 
-      .ToolIcon_type_button {
+      .exc-tool-icon_type_button {
         margin-left: 1rem;
         padding: 0 0.5rem;
       }
 
-      &--confirm.ToolIcon_type_button {
+      &--confirm.exc-tool-icon_type_button {
         background-color: $color-blue-6;
 
         &:hover {
@@ -55,16 +55,16 @@
         }
       }
 
-      &--cancel.ToolIcon_type_button {
+      &--cancel.exc-tool-icon_type_button {
         background-color: $color-gray-5;
         &:hover {
           background-color: $color-gray-6;
         }
       }
 
-      .ToolIcon__icon {
+      .exc-tool-icon__icon {
         color: #fff;
-        .Spinner {
+        .exc-spinner {
           --spinner-color: #fff;
           svg {
             padding: 0.5rem;
@@ -73,11 +73,11 @@
       }
     }
 
-    .selected-library-items {
+    .exc-selected-library-items {
       display: flex;
       flex-wrap: wrap;
 
-      .single-library-item-wrapper {
+      .exc-single-library-item-wrapper {
         width: 9rem;
       }
     }
@@ -94,7 +94,7 @@
     }
   }
 
-  .single-library-item {
+  .exc-single-library-item {
     position: relative;
 
     &-status {
@@ -120,24 +120,24 @@
       }
     }
 
-    .ToolIcon__icon {
+    .exc-tool-icon__icon {
       background-color: #fff;
       width: auto;
       height: auto;
       margin: 0 0.5rem;
     }
-    .ToolIcon,
-    .ToolIcon_type_button:hover {
+    .exc-tool-icon,
+    .exc-tool-icon_type_button:hover {
       background-color: white;
     }
-    .required,
-    .error {
+    .exc-required,
+    .exc-error {
       color: $color-red-8;
       font-weight: 700;
       font-size: 1rem;
       margin: 0.2rem;
     }
-    .error {
+    .exc-error {
       font-weight: 500;
       margin: 0;
       padding: 0.3em 0;
@@ -148,10 +148,10 @@
       top: 0.2rem;
       right: 1rem;
 
-      .ToolIcon__icon {
+      .exc-tool-icon__icon {
         margin: 0;
       }
-      .ToolIcon__icon {
+      .exc-tool-icon__icon {
         background-color: $color-red-6;
         &:hover {
           background-color: $color-red-7;

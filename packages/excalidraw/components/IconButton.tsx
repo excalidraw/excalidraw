@@ -72,7 +72,7 @@ export const IconButton = React.forwardRef(
   ) => {
     const innerRef = React.useRef(null);
     React.useImperativeHandle(ref, () => innerRef.current);
-    const sizeCn = `ToolIcon_size_${size}`;
+    const sizeCn = `exc-tool-icon_size_${size}`;
 
     const [isLoading, setIsLoading] = useState(false);
 
@@ -112,15 +112,15 @@ export const IconButton = React.forwardRef(
       return (
         <button
           className={clsx(
-            "ToolIcon_type_button",
+            "exc-tool-icon_type_button",
             sizeCn,
             className,
             visible && !props.hidden
-              ? "ToolIcon_type_button--show"
-              : "ToolIcon_type_button--hide",
+              ? "exc-tool-icon_type_button--show"
+              : "exc-tool-icon_type_button--hide",
             {
-              ToolIcon: !props.hidden,
-              "ToolIcon--plain": props.type === "icon",
+              "exc-tool-icon": !props.hidden,
+              "exc-tool-icon--plain": props.type === "icon",
             },
           )}
           style={props.style}
@@ -135,13 +135,13 @@ export const IconButton = React.forwardRef(
         >
           {(props.icon || props.label) && (
             <div
-              className="ToolIcon__icon"
+              className="exc-tool-icon__icon"
               aria-hidden="true"
               aria-disabled={!!props.disabled}
             >
               {props.icon || props.label}
               {props.keyBindingLabel && (
-                <span className="ToolIcon__keybinding">
+                <span className="exc-tool-icon__keybinding">
                   {props.keyBindingLabel}
                 </span>
               )}
@@ -149,7 +149,7 @@ export const IconButton = React.forwardRef(
             </div>
           )}
           {props.showAriaLabel && (
-            <div className="ToolIcon__label">
+            <div className="exc-tool-icon__label">
               {props["aria-label"]} {isLoading && <Spinner />}
             </div>
           )}
@@ -160,9 +160,15 @@ export const IconButton = React.forwardRef(
 
     return (
       <button
-        className={clsx("ToolIcon", "ToolIcon_type_toggle", sizeCn, className, {
-          "ToolIcon--checked": props.checked,
-        })}
+        className={clsx(
+          "exc-tool-icon",
+          "exc-tool-icon_type_toggle",
+          sizeCn,
+          className,
+          {
+            "exc-tool-icon--checked": props.checked,
+          },
+        )}
         type="button"
         style={props.style}
         title={props.title}
@@ -186,10 +192,10 @@ export const IconButton = React.forwardRef(
         }}
         ref={innerRef}
       >
-        <div className="ToolIcon__icon">
+        <div className="exc-tool-icon__icon">
           {props.icon}
           {props.keyBindingLabel && (
-            <span className="ToolIcon__keybinding">
+            <span className="exc-tool-icon__keybinding">
               {props.keyBindingLabel}
             </span>
           )}

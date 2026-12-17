@@ -23,11 +23,11 @@ export const RadioGroup = function <T>({
   name,
 }: RadioGroupProps<T>) {
   return (
-    <div className="RadioGroup">
+    <div className="exc-radio-group">
       {choices.map((choice) => (
         <div
-          className={clsx("RadioGroup__choice", choice.className, {
-            active: choice.value === value,
+          className={clsx("exc-radio-group__choice", choice.className, {
+            "exc-active": choice.value === value,
           })}
           key={String(choice.value)}
           title={choice.ariaLabel}

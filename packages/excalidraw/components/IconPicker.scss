@@ -2,7 +2,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .picker {
+  .exc-picker {
     padding: 0.5rem;
     background: var(--popup-bg-color);
     border: 0 solid color.adjust(#fff, $alpha: -0.75);
@@ -13,15 +13,15 @@
     }
   }
 
-  .picker-sections,
-  .picker-section {
+  .exc-picker-sections,
+  .exc-picker-section {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
   }
 
-  .picker-container button,
-  .picker button {
+  .exc-picker-container button,
+  .exc-picker button {
     position: relative;
     display: flex;
     align-items: center;
@@ -55,29 +55,29 @@
     }
   }
 
-  .picker button {
+  .exc-picker button {
     padding: 0.25rem 0.28rem 0.35rem 0.25rem;
   }
 
-  .picker-content {
+  .exc-picker-content {
     display: grid;
     grid-template-columns: repeat(4, auto);
     grid-gap: 0.5rem;
     border-radius: 4px;
   }
 
-  .picker-collapsible {
+  .exc-picker-collapsible {
     font-size: 0.75rem;
     padding: 0;
     color: var(--text-primary-color);
   }
 
-  .picker-section-label {
+  .exc-picker-section-label {
     font-size: 0.75rem;
     color: var(--text-primary-color);
   }
 
-  .picker-keybinding {
+  .exc-picker-keybinding {
     position: absolute;
     bottom: 2px;
     font-size: 0.7em;
@@ -95,27 +95,27 @@
     }
   }
 
-  .picker-type-canvasBackground .picker-keybinding {
+  .exc-picker-type-canvas-background .exc-picker-keybinding {
     color: #aaa;
   }
 
-  .picker-type-elementBackground .picker-keybinding {
+  .exc-picker-type-element-background .exc-picker-keybinding {
     color: #fff;
   }
 
-  .picker-swatch[aria-label="transparent"] .picker-keybinding {
+  .exc-picker-swatch[aria-label="transparent"] .exc-picker-keybinding {
     color: #aaa;
   }
 
-  .picker-type-elementStroke .picker-keybinding {
+  .exc-picker-type-element-stroke .exc-picker-keybinding {
     color: #d4d4d4;
   }
 
-  &.theme--dark {
-    .picker-type-elementBackground .picker-keybinding {
+  &.exc-theme--dark {
+    .exc-picker-type-element-background .exc-picker-keybinding {
       color: #000;
     }
-    .picker-swatch[aria-label="transparent"] .picker-keybinding {
+    .exc-picker-swatch[aria-label="transparent"] .exc-picker-keybinding {
       color: #000;
     }
   }

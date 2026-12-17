@@ -635,10 +635,10 @@ describe("sticky notes", () => {
         ).backgroundColor,
       ).toBe(true);
       const backgroundPicker = document.querySelector(
-        ".color-picker__top-picks .color-picker__button.active[title]",
+        ".exc-color-picker__top-picks .exc-color-picker__button.exc-active[title]",
       );
       const activeSwatches = Array.from(
-        document.querySelectorAll(".color-picker__top-picks .active"),
+        document.querySelectorAll(".exc-color-picker__top-picks .exc-active"),
       ).map((button) => button.getAttribute("title"));
       expect(backgroundPicker).not.toBeNull();
       expect(activeSwatches).toContain(noteBackground);
@@ -1051,7 +1051,8 @@ describe("sticky notes", () => {
       mouse.downAt(x + width / 2, y + height / 2);
       mouse.moveTo(x + width / 2 + 30, y + height / 2 + 30);
       const hint =
-        h.app.ownerDocument.querySelector(".HintViewer")?.textContent ?? "";
+        h.app.ownerDocument.querySelector(".exc-hint-viewer")?.textContent ??
+        "";
       mouse.up();
       return hint;
     };
@@ -1098,7 +1099,7 @@ describe("sticky notes", () => {
     };
     const statsInput = (label: string) =>
       UI.queryStatsProperty(label)?.querySelector(
-        ".drag-input",
+        ".exc-drag-input",
       ) as HTMLInputElement;
 
     it("keeps the base height on a width edit and scales the ceiling on a group edit", () => {

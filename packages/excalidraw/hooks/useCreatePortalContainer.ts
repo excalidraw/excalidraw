@@ -29,7 +29,7 @@ export const useCreatePortalContainer = (opts?: {
         "excalidraw--mobile",
         editorInterface.formFactor === "phone",
       );
-      div.classList.toggle("theme--dark", theme === THEME.DARK);
+      div.classList.toggle("exc-theme--dark", theme === THEME.DARK);
       // the editor's language, as on its container (see App)
       div.dir = getLanguage().rtl ? "rtl" : "ltr";
       div.lang = langCode;

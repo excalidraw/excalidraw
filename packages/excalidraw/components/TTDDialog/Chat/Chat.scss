@@ -3,23 +3,23 @@
 $verticalBreakpoint: 861px;
 
 .excalidraw {
-  &.theme--dark {
-    .chat-message {
+  &.exc-theme--dark {
+    .exc-chat-message {
       &--assistant {
-        .chat-message__content {
+        .exc-chat-message__content {
           background: var(--color-surface-lowest);
         }
       }
 
       &--system {
-        .chat-message__content {
+        .exc-chat-message__content {
           color: var(--color-surface-low);
         }
       }
     }
   }
 
-  .chat-interface {
+  .exc-chat-interface {
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -172,7 +172,7 @@ $verticalBreakpoint: 861px;
     }
   }
 
-  .chat-message {
+  .exc-chat-message {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -180,7 +180,7 @@ $verticalBreakpoint: 861px;
     &--user {
       justify-content: flex-end;
 
-      .chat-message__content {
+      .exc-chat-message__content {
         background: var(--color-primary-light);
         color: var(--text-primary-color);
         border-radius: var(--border-radius-md);
@@ -193,13 +193,13 @@ $verticalBreakpoint: 861px;
       justify-content: flex-start;
       align-items: flex-start;
 
-      .chat-message__content {
+      .exc-chat-message__content {
         background: var(--color-surface-low);
         color: var(--color-on-surface);
         border-radius: var(--border-radius-md);
         min-width: 6rem;
 
-        .chat-message__body {
+        .exc-chat-message__body {
           font-family: monospace;
         }
       }
@@ -209,13 +209,13 @@ $verticalBreakpoint: 861px;
       justify-content: flex-start;
       margin-bottom: 0;
 
-      .chat-message__content {
+      .exc-chat-message__content {
         background: var(--color-warning);
         color: var(--color-on-surface);
         border-radius: var(--border-radius-md);
         min-width: 6rem;
 
-        .chat-message__body {
+        .exc-chat-message__body {
           font-family: monospace;
         }
       }
@@ -262,7 +262,7 @@ $verticalBreakpoint: 861px;
       transition: color 0.2s ease;
       flex-shrink: 0;
 
-      &.invisible {
+      &.exc-invisible {
         visibility: hidden;
         pointer-events: none;
       }

@@ -1,10 +1,10 @@
 .excalidraw {
-  .context-menu-container {
+  .exc-context-menu-container {
     // remove this div from box layout
     display: contents;
   }
 
-  .context-menu-anchor {
+  .exc-context-menu-anchor {
     position: absolute;
     width: 0;
     height: 0;
@@ -12,20 +12,20 @@
   }
 
   // the menu itself is a dropdown menu, see DropdownMenu.scss
-  .dropdown-menu.context-menu {
+  .exc-dropdown-menu.exc-context-menu {
     z-index: var(--zIndex-ui-context-menu);
     max-width: calc(100vw - 1rem);
     user-select: none;
 
-    .dropdown-menu {
+    .exc-dropdown-menu {
       max-width: inherit;
     }
 
-    .dropdown-menu-container {
+    .exc-dropdown-menu-container {
       max-height: calc(100svh - 1rem);
     }
 
-    .dropdown-menu-item {
+    .exc-dropdown-menu-item {
       height: 1.75rem;
       font-size: 0.8125rem;
 
@@ -67,15 +67,15 @@
       }
     }
 
-    .dropdown-menu__submenu-trigger-icon {
+    .exc-dropdown-menu__submenu-trigger-icon {
       // keep the chevron out of the shortcut column's way
       margin-inline-end: -0.25rem;
     }
 
-    .context-menu-item--dangerous {
+    .exc-context-menu-item--dangerous {
       color: var(--color-danger-darkest);
 
-      .dropdown-menu-item__shortcut {
+      .exc-dropdown-menu-item__shortcut {
         color: var(--color-on-surface);
       }
 
@@ -87,7 +87,7 @@
         box-shadow: 0 0 0 1px var(--color-danger-darkest);
       }
 
-      @at-root .excalidraw.theme--dark#{&} {
+      @at-root .excalidraw.exc-theme--dark#{&} {
         color: var(--color-danger);
 
         &[data-highlighted] {
@@ -100,7 +100,7 @@
       }
     }
 
-    &.dropdown-menu--mobile .dropdown-menu-item {
+    &.exc-dropdown-menu--mobile .exc-dropdown-menu-item {
       height: 2.25rem;
       font-size: 0.875rem;
     }

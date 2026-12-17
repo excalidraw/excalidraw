@@ -147,7 +147,7 @@ export const getTopPickReorderOffset = (
 /** "marching ants" outline hinting that the strip accepts the drop — SVG
  * because CSS dashed outlines/borders can't animate their dash offset */
 export const TopPicksDnDOutline = () => (
-  <svg className="top-picks-dnd__outline" aria-hidden="true">
+  <svg className="exc-top-picks-dnd__outline" aria-hidden="true">
     <rect />
   </svg>
 );

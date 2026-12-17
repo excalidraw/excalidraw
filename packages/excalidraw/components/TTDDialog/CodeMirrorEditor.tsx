@@ -231,7 +231,7 @@ const CodeMirrorEditor = ({
   return (
     <div
       ref={containerRef}
-      className="ttd-dialog-input ttd-dialog-input--codemirror"
+      className="exc-ttd-dialog-input exc-ttd-dialog-input--codemirror"
     />
   );
 };

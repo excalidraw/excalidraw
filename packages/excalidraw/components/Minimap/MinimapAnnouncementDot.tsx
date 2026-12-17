@@ -58,5 +58,5 @@ export const MinimapAnnouncementDot = ({
     return null;
   }
 
-  return <span className="minimap-announcement-dot" aria-hidden="true" />;
+  return <span className="exc-minimap-announcement-dot" aria-hidden="true" />;
 };

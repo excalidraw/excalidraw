@@ -22,7 +22,7 @@ describe("shortcuts", () => {
     Keyboard.withModifierKeys({ ctrl: true }, () => {
       Keyboard.keyDown(KEYS.DELETE);
     });
-    const confirmDialog = document.querySelector(".confirm-dialog")!;
+    const confirmDialog = document.querySelector(".exc-confirm-dialog")!;
     expect(confirmDialog).not.toBe(null);
 
     fireEvent.click(confirmDialog.querySelector('[aria-label="Confirm"]')!);

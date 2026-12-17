@@ -6,7 +6,7 @@
     z-index: var(--zIndex-modal);
   }
 
-  .Modal {
+  .exc-modal {
     position: absolute;
     top: 0;
     left: 0;
@@ -21,22 +21,22 @@
     display: flex;
     flex-direction: column;
 
-    .Island {
+    .exc-island {
       padding: 2.5rem;
       border: 0;
       box-shadow: none;
       border-radius: 0;
     }
 
-    &.animations-disabled {
-      .Modal__background,
-      .Modal__content {
+    &.exc-animations-disabled {
+      .exc-modal__background,
+      .exc-modal__content {
         animation: none;
       }
     }
   }
 
-  .Modal__background {
+  .exc-modal__background {
     position: fixed;
     top: 0;
     left: 0;
@@ -48,7 +48,7 @@
     animation: excalidraw-Modal__fade-in 220ms ease-out;
   }
 
-  .Modal__content {
+  .exc-modal__content {
     position: relative;
     z-index: 2;
     width: 100%;
@@ -95,7 +95,7 @@
     }
   }
 
-  .Modal__close {
+  .exc-modal__close {
     color: var(--icon-fill-color);
     margin: 0;
     padding: 0.375rem;
@@ -113,13 +113,13 @@
     }
   }
 
-  .Dialog--fullscreen {
+  .exc-dialog--fullscreen {
     // the spring briefly makes the dialog larger than the screen
-    &.Modal {
+    &.exc-modal {
       overflow: hidden;
     }
 
-    .Modal__content {
+    .exc-modal__content {
       position: absolute;
       top: 0;
       left: 0;

@@ -309,7 +309,7 @@ export const SearchMenu = () => {
 
       if (
         target instanceof app.ownerWindow.HTMLElement &&
-        target.closest(".layer-ui__search")
+        target.closest(".exc-layer-ui__search")
       ) {
         if (stableState.searchMatches.items.length) {
           if (event.key === KEYS.ENTER) {
@@ -343,8 +343,8 @@ export const SearchMenu = () => {
   }`;
 
   return (
-    <div className="layer-ui__search">
-      <div className="layer-ui__search-header">
+    <div className="exc-layer-ui__search">
+      <div className="exc-layer-ui__search-header">
         <TextField
           className={CLASSES.SEARCH_MENU_INPUT_WRAPPER}
           value={inputValue}
@@ -383,7 +383,7 @@ export const SearchMenu = () => {
         />
       </div>
 
-      <div className="layer-ui__search-count">
+      <div className="exc-layer-ui__search-count">
         {searchMatches.items.length > 0 && (
           <>
             {focusIndex !== null && focusIndex > -1 ? (
@@ -393,12 +393,12 @@ export const SearchMenu = () => {
             ) : (
               <div>{matchCount}</div>
             )}
-            <div className="result-nav">
+            <div className="exc-result-nav">
               <Button
                 onSelect={() => {
                   goToNextItem();
                 }}
-                className="result-nav-btn"
+                className="exc-result-nav-btn"
               >
                 {collapseDownIcon}
               </Button>
@@ -406,7 +406,7 @@ export const SearchMenu = () => {
                 onSelect={() => {
                   goToPreviousItem();
                 }}
-                className="result-nav-btn"
+                className="exc-result-nav-btn"
               >
                 {upIcon}
               </Button>
@@ -453,8 +453,8 @@ const ListItem = (props: {
   return (
     <div
       tabIndex={-1}
-      className={clsx("layer-ui__result-item", {
-        active: props.highlighted,
+      className={clsx("exc-layer-ui__result-item", {
+        "exc-active": props.highlighted,
       })}
       onClick={props.onClick}
       ref={(ref) => {
@@ -463,7 +463,7 @@ const ListItem = (props: {
         }
       }}
     >
-      <div className="preview-text">
+      <div className="exc-preview-text">
         {preview.flatMap((text, idx) => (
           <Fragment key={idx}>{idx === 2 ? <b>{text}</b> : text}</Fragment>
         ))}
@@ -494,9 +494,9 @@ const MatchListBase = (props: MatchListProps) => {
   return (
     <div>
       {frameNameMatches.length > 0 && (
-        <div className="layer-ui__search-result-container">
-          <div className="layer-ui__search-result-title">
-            <div className="title-icon">{frameToolIcon}</div>
+        <div className="exc-layer-ui__search-result-container">
+          <div className="exc-layer-ui__search-result-title">
+            <div className="exc-title-icon">{frameToolIcon}</div>
             <div>{t("search.frames")}</div>
           </div>
           {frameNameMatches.map((searchMatch, index) => (
@@ -509,14 +509,14 @@ const MatchListBase = (props: MatchListProps) => {
             />
           ))}
 
-          {textMatches.length > 0 && <div className="layer-ui__divider" />}
+          {textMatches.length > 0 && <div className="exc-layer-ui__divider" />}
         </div>
       )}
 
       {textMatches.length > 0 && (
-        <div className="layer-ui__search-result-container">
-          <div className="layer-ui__search-result-title">
-            <div className="title-icon">{TextIcon}</div>
+        <div className="exc-layer-ui__search-result-container">
+          <div className="exc-layer-ui__search-result-title">
+            <div className="exc-title-icon">{TextIcon}</div>
             <div>{t("search.texts")}</div>
           </div>
           {textMatches.map((searchMatch, index) => (

@@ -49,11 +49,14 @@ describe("UserList", () => {
     });
 
     await waitFor(() => {
-      expect(container.querySelectorAll(".UserList__pill")).toHaveLength(1);
+      expect(container.querySelectorAll(".exc-user-list__pill")).toHaveLength(
+        1,
+      );
     });
 
-    const currentUserPill =
-      container.querySelector<HTMLElement>(".UserList__pill");
+    const currentUserPill = container.querySelector<HTMLElement>(
+      ".exc-user-list__pill",
+    );
     expect(currentUserPill).not.toBeNull();
 
     // Radix Popover measures its content when opened.
@@ -65,13 +68,15 @@ describe("UserList", () => {
     fireEvent.click(currentUserPill!);
 
     await waitFor(() => {
-      const dropdown = document.querySelector(".UserList__collaborators");
+      const dropdown = document.querySelector(".exc-user-list__collaborators");
       const dropdownCollaborators = dropdown?.querySelectorAll(
-        ".UserList__collaborator",
+        ".exc-user-list__collaborator",
       );
       expect(dropdownCollaborators).toHaveLength(2);
       expect(
-        dropdown?.querySelectorAll(".UserList__collaborator.is-current-user"),
+        dropdown?.querySelectorAll(
+          ".exc-user-list__collaborator.exc-is-current-user",
+        ),
       ).toHaveLength(1);
       expect(getByText(document.body, "Spotlight me")).toBeVisible();
     });

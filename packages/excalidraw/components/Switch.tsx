@@ -18,7 +18,12 @@ export const Switch = ({
   disabled = false,
 }: SwitchProps) => {
   return (
-    <div className={clsx("Switch", { toggled: checked, disabled })}>
+    <div
+      className={clsx("exc-switch", {
+        "exc-toggled": checked,
+        "exc-disabled": disabled,
+      })}
+    >
       <input
         name={name}
         id={name}

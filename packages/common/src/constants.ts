@@ -114,14 +114,14 @@ export const ENV = {
 };
 
 export const CLASSES = {
-  SIDEBAR: "sidebar",
-  SHAPE_ACTIONS_MENU: "App-menu__left",
-  ZOOM_ACTIONS: "zoom-actions",
-  SEARCH_MENU_INPUT_WRAPPER: "layer-ui__search-inputWrapper",
-  CONVERT_ELEMENT_TYPE_POPUP: "ConvertElementTypePopup",
-  SHAPE_ACTIONS_THEME_SCOPE: "shape-actions-theme-scope",
-  FRAME_NAME: "frame-name",
-  DROPDOWN_MENU_EVENT_WRAPPER: "dropdown-menu-event-wrapper",
+  SIDEBAR: "exc-sidebar",
+  SHAPE_ACTIONS_MENU: "exc-app-menu__left",
+  ZOOM_ACTIONS: "exc-zoom-actions",
+  SEARCH_MENU_INPUT_WRAPPER: "exc-layer-ui__search-input-wrapper",
+  CONVERT_ELEMENT_TYPE_POPUP: "exc-convert-element-type-popup",
+  SHAPE_ACTIONS_THEME_SCOPE: "exc-shape-actions-theme-scope",
+  FRAME_NAME: "exc-frame-name",
+  DROPDOWN_MENU_EVENT_WRAPPER: "exc-dropdown-menu-event-wrapper",
 };
 
 export const FONT_SIZES = {

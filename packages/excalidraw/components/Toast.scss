@@ -1,5 +1,5 @@
 .excalidraw {
-  .Toast {
+  .exc-toast {
     $closeButtonSize: 1.2rem;
     $closeButtonPadding: 0.4rem;
 
@@ -18,7 +18,7 @@
     cursor: default;
     pointer-events: none;
 
-    .Toast__message {
+    .exc-toast__message {
       font-family: var(--ui-font);
       font-size: 0.75rem;
       line-height: 1.25rem;
@@ -27,7 +27,7 @@
       white-space: pre-wrap;
     }
 
-    .Toast__action {
+    .exc-toast__action {
       all: unset;
       color: var(--color-primary);
       font-weight: 600;
@@ -44,7 +44,7 @@
       }
     }
 
-    .Toast__progress-bar {
+    .exc-toast__progress-bar {
       margin-top: 0.35rem;
       width: 100%;
       height: 4px;
@@ -53,20 +53,20 @@
       overflow: hidden;
     }
 
-    .Toast__progress-bar-fill {
+    .exc-toast__progress-bar-fill {
       height: 100%;
       border-radius: inherit;
       background-color: var(--color-primary);
     }
 
-    .close {
+    .exc-close {
       position: absolute;
       top: 0;
       right: 0;
       padding: $closeButtonPadding;
       pointer-events: auto;
 
-      .ToolIcon__icon {
+      .exc-tool-icon__icon {
         width: $closeButtonSize;
         height: $closeButtonSize;
       }

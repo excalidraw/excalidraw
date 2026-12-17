@@ -178,13 +178,13 @@
     --default-icon-size: 1.25rem;
   }
 
-  &.theme--dark {
-    &.theme--dark-background-none {
+  &.exc-theme--dark {
+    &.exc-theme--dark-background-none {
       background: none;
     }
   }
 
-  &.theme--dark {
+  &.exc-theme--dark {
     --theme-filter: invert(93%) hue-rotate(180deg);
     --button-destructive-bg-color: #5a0000;
     --button-destructive-color: #{$color-red-3};

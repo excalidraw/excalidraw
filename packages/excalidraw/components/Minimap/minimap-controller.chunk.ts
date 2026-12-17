@@ -123,7 +123,7 @@ export class MinimapController {
     this.shared = shared;
 
     const canvas = this.container.ownerDocument.createElement("canvas");
-    canvas.className = "minimap__canvas";
+    canvas.className = "exc-minimap__canvas";
     this.container.appendChild(canvas);
     this.canvas = canvas;
 
@@ -520,7 +520,7 @@ export class MinimapController {
       this.send({ type: "lock", transform });
     }
     this.container.setPointerCapture(event.pointerId);
-    this.container.classList.add("minimap--dragging");
+    this.container.classList.add("exc-minimap--dragging");
 
     if (!isOverViewport) {
       this.moveViewport();
@@ -687,7 +687,7 @@ export class MinimapController {
       this.app.ownerWindow.cancelAnimationFrame(drag.autoPanFrame);
     }
     drag.endGesture();
-    this.container.classList.remove("minimap--dragging");
+    this.container.classList.remove("exc-minimap--dragging");
     this.unlockOnceSettled();
   }
 

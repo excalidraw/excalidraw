@@ -2,7 +2,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .Checkbox {
+  .exc-checkbox {
     margin: 4px 0.3em;
     display: flex;
     align-items: center;
@@ -12,11 +12,11 @@
 
     -webkit-tap-highlight-color: transparent;
 
-    &:hover:not(.is-checked) .Checkbox-box:not(:focus) {
+    &:hover:not(.exc-is-checked) .exc-checkbox-box:not(:focus) {
       box-shadow: 0 0 0 2px #{$color-blue-4};
     }
 
-    &:hover:not(.is-checked) .Checkbox-box:not(:focus) {
+    &:hover:not(.exc-is-checked) .exc-checkbox-box:not(:focus) {
       svg {
         display: block;
         opacity: 0.3;
@@ -24,30 +24,30 @@
     }
 
     &:active {
-      .Checkbox-box {
+      .exc-checkbox-box {
         box-shadow: 0 0 2px 1px inset #{$color-blue-7} !important;
       }
     }
 
     &:hover {
-      .Checkbox-box {
+      .exc-checkbox-box {
         background-color: color.adjust($color-blue-1, $alpha: -0.8);
       }
     }
 
-    &.is-checked {
-      .Checkbox-box {
+    &.exc-is-checked {
+      .exc-checkbox-box {
         background-color: #{$color-blue-1};
         svg {
           display: block;
         }
       }
-      &:hover .Checkbox-box {
+      &:hover .exc-checkbox-box {
         background-color: #{$color-blue-2};
       }
     }
 
-    .Checkbox-box {
+    .exc-checkbox-box {
       width: 22px;
       height: 22px;
       padding: 0;
@@ -79,7 +79,7 @@
       }
     }
 
-    .Checkbox-label {
+    .exc-checkbox-label {
       display: flex;
       align-items: center;
     }

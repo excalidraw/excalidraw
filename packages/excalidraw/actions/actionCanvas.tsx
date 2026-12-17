@@ -172,12 +172,12 @@ export const actionZoomIn = register({
     return (
       <Tooltip
         label={`${t("buttons.zoomIn")} — ${getShortcutKey("CtrlOrCmd++")}`}
-        className="zoom-in-button-wrapper"
+        className="exc-zoom-in-button-wrapper"
         delay
       >
         <IconButton
           type="button"
-          className="zoom-in-button zoom-button"
+          className="exc-zoom-in-button exc-zoom-button"
           icon={ZoomInIcon}
           aria-label={t("buttons.zoomIn")}
           // the shortcut used to reach AT via the (now removed) native title
@@ -225,12 +225,12 @@ export const actionZoomOut = register({
     return (
       <Tooltip
         label={`${t("buttons.zoomOut")} — ${getShortcutKey("CtrlOrCmd+-")}`}
-        className="zoom-out-button-wrapper"
+        className="exc-zoom-out-button-wrapper"
         delay
       >
         <IconButton
           type="button"
-          className="zoom-out-button zoom-button"
+          className="exc-zoom-out-button exc-zoom-button"
           icon={ZoomOutIcon}
           aria-label={t("buttons.zoomOut")}
           // the shortcut used to reach AT via the (now removed) native title
@@ -284,12 +284,12 @@ export const actionResetZoom = register({
       <Tooltip
         label={t("buttons.resetZoom")}
         style={{ height: "100%" }}
-        className="reset-zoom-button-wrapper"
+        className="exc-reset-zoom-button-wrapper"
         delay
       >
         <IconButton
           type="button"
-          className="reset-zoom-button zoom-button"
+          className="exc-reset-zoom-button exc-zoom-button"
           aria-label={t("buttons.resetZoom")}
           onClick={() => {
             updateData(null);

@@ -94,7 +94,7 @@ export const ExportToExcalidrawPlus: React.FC<{
   const { t } = useI18n();
   return (
     <Card color="primary">
-      <div className="Card-icon">
+      <div className="exc-card-icon">
         <ExcalidrawLogo
           style={{
             [`--color-logo-icon` as any]: "#fff",
@@ -104,11 +104,11 @@ export const ExportToExcalidrawPlus: React.FC<{
         />
       </div>
       <h2>Excalidraw+</h2>
-      <div className="Card-details">
+      <div className="exc-card-details">
         {t("exportDialog.excalidrawplus_description")}
       </div>
       <IconButton
-        className="Card-button"
+        className="exc-card-button"
         type="button"
         title={t("exportDialog.excalidrawplus_button")}
         aria-label={t("exportDialog.excalidrawplus_button")}

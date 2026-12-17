@@ -8,7 +8,7 @@ export const LinkButton = ({
   children: React.ReactNode;
 }) => {
   return (
-    <a href={href} target="_blank" rel="noopener" className="link-button">
+    <a href={href} target="_blank" rel="noopener" className="exc-link-button">
       <FilledButton>{children}</FilledButton>
     </a>
   );

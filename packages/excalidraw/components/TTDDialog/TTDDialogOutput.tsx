@@ -60,42 +60,42 @@ export const TTDDialogOutput = ({
 
   return (
     <div
-      className={`ttd-dialog-output-wrapper ${
-        parseError || loadFailed ? "ttd-dialog-output-wrapper--error" : ""
+      className={`exc-ttd-dialog-output-wrapper ${
+        parseError || loadFailed ? "exc-ttd-dialog-output-wrapper--error" : ""
       }`}
     >
       {parseError && !loadFailed && (
         <div
           key="error"
           data-testid="ttd-dialog-output-error"
-          className="ttd-dialog-output-error"
+          className="exc-ttd-dialog-output-error"
         >
-          <div className="ttd-dialog-output-error-content">
-            <div className="ttd-dialog-output-error-icon">
+          <div className="exc-ttd-dialog-output-error-content">
+            <div className="exc-ttd-dialog-output-error-icon">
               {alertTriangleIcon}
             </div>
             {syntaxGuidance && (
-              <div className="ttd-dialog-output-error-summary">
-                <div className="ttd-dialog-output-error-summary__headline">
+              <div className="exc-ttd-dialog-output-error-summary">
+                <div className="exc-ttd-dialog-output-error-summary__headline">
                   {syntaxGuidance.summary}
                 </div>
-                <div className="ttd-dialog-output-error-summary__label">
+                <div className="exc-ttd-dialog-output-error-summary__label">
                   Likely causes:
                 </div>
-                <ul className="ttd-dialog-output-error-summary__causes">
+                <ul className="exc-ttd-dialog-output-error-summary__causes">
                   {syntaxGuidance.likelyCauses.map((cause) => (
                     <li key={cause}>{cause}</li>
                   ))}
                 </ul>
               </div>
             )}
-            <div className="ttd-dialog-output-error-message">
+            <div className="exc-ttd-dialog-output-error-message">
               {errorMessageLines.map((line, index) => (
                 <span
                   key={`error-line-${index}`}
                   className={
                     isMermaidCaretLine(line)
-                      ? "ttd-dialog-output-error-message__caret"
+                      ? "exc-ttd-dialog-output-error-message__caret"
                       : undefined
                   }
                 >
@@ -105,10 +105,10 @@ export const TTDDialogOutput = ({
               ))}
             </div>
             {!hideErrorDetails && (
-              <div className="ttd-dialog-output-error-autofix-slot">
+              <div className="exc-ttd-dialog-output-error-autofix-slot">
                 {showAutoFixButton ? (
                   <Button
-                    className="ttd-dialog-panel-button ttd-dialog-output-error-autofix"
+                    className="exc-ttd-dialog-panel-button exc-ttd-dialog-output-error-autofix"
                     onSelect={onApplyAutoFix}
                   >
                     {t("mermaid.autoFixAvailable")}
@@ -123,20 +123,20 @@ export const TTDDialogOutput = ({
         <div
           key="load-error"
           data-testid="ttd-dialog-output-load-error"
-          className="ttd-dialog-output-error"
+          className="exc-ttd-dialog-output-error"
         >
-          <div className="ttd-dialog-output-error-content">
-            <div className="ttd-dialog-output-error-icon">
+          <div className="exc-ttd-dialog-output-error-content">
+            <div className="exc-ttd-dialog-output-error-icon">
               {alertTriangleIcon}
             </div>
-            <div className="ttd-dialog-output-error-title">
+            <div className="exc-ttd-dialog-output-error-title">
               {loadErrorReloadRequired
                 ? t("mermaid.loadErrorReload")
                 : t("mermaid.loadError")}
             </div>
             {loadErrorReloadRequired ? (
               <Button
-                className="ttd-dialog-panel-button"
+                className="exc-ttd-dialog-panel-button"
                 onSelect={() => app.ownerWindow.location.reload()}
               >
                 {t("mermaid.reload")}
@@ -144,7 +144,7 @@ export const TTDDialogOutput = ({
             ) : (
               onRetryLoad && (
                 <Button
-                  className="ttd-dialog-panel-button"
+                  className="exc-ttd-dialog-panel-button"
                   onSelect={onRetryLoad}
                 >
                   {t("chat.retry")}
@@ -156,11 +156,14 @@ export const TTDDialogOutput = ({
       ) : loadStatus === "loaded" ? (
         <div
           key="canvas"
-          className={clsx("ttd-dialog-output-canvas-container", {
-            invisible: !!parseError,
+          className={clsx("exc-ttd-dialog-output-canvas-container", {
+            "exc-invisible": !!parseError,
           })}
         >
-          <div ref={canvasRef} className="ttd-dialog-output-canvas-content" />
+          <div
+            ref={canvasRef}
+            className="exc-ttd-dialog-output-canvas-content"
+          />
         </div>
       ) : (
         <Spinner size="2rem" />

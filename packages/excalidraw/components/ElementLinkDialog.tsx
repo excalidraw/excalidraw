@@ -112,13 +112,13 @@ const ElementLinkDialog = ({
   }, [appState, onClose, handleConfirm]);
 
   return (
-    <div className="ElementLinkDialog">
-      <div className="ElementLinkDialog__header">
+    <div className="exc-element-link-dialog">
+      <div className="exc-element-link-dialog__header">
         <h2>{t("elementLink.title")}</h2>
         <p>{t("elementLink.desc")}</p>
       </div>
 
-      <div className="ElementLinkDialog__input">
+      <div className="exc-element-link-dialog__input">
         <TextField
           value={nextLink ?? ""}
           onChange={(value) => {
@@ -132,7 +132,7 @@ const ElementLinkDialog = ({
               handleConfirm();
             }
           }}
-          className="ElementLinkDialog__input-field"
+          className="exc-element-link-dialog__input-field"
           selectOnRender
         />
 
@@ -150,13 +150,13 @@ const ElementLinkDialog = ({
               setNextLink(null);
               setLinkEdited(true);
             }}
-            className="ElementLinkDialog__remove"
+            className="exc-element-link-dialog__remove"
             icon={TrashIcon}
           />
         )}
       </div>
 
-      <div className="ElementLinkDialog__actions">
+      <div className="exc-element-link-dialog__actions">
         <DialogActionButton
           label={t("buttons.cancel")}
           onClick={() => {

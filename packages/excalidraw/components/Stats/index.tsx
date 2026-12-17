@@ -193,9 +193,9 @@ export const StatsInner = memo(
         data-viewport-ui-name="stats"
       >
         <Island padding={3}>
-          <div className="title">
+          <div className="exc-title">
             <h2>{t("stats.title")}</h2>
-            <div className="close" onClick={onClose}>
+            <div className="exc-close" onClick={onClose}>
               {CloseIcon}
             </div>
           </div>

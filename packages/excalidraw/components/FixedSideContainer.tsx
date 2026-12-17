@@ -16,8 +16,8 @@ export const FixedSideContainer = ({
 }: FixedSideContainerProps) => (
   <div
     className={clsx(
-      "FixedSideContainer",
-      `FixedSideContainer_side_${side}`,
+      "exc-fixed-side-container",
+      `exc-fixed-side-container_side_${side}`,
       className,
     )}
   >

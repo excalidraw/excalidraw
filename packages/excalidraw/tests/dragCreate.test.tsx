@@ -60,7 +60,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("rectangle");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
@@ -94,7 +94,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("ellipse");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
@@ -129,7 +129,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("arrow");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
@@ -167,7 +167,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("line");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
@@ -210,7 +210,9 @@ describe("Test dragCreate", () => {
       API.setAppState({ gridModeEnabled: true, gridSize: 20 });
       fireEvent.click(getByToolName("stickynote"));
 
-      createDefaultStickyNote(container.querySelector("canvas.interactive")!);
+      createDefaultStickyNote(
+        container.querySelector("canvas.exc-interactive")!,
+      );
       await getTextEditor();
 
       expect(
@@ -222,7 +224,7 @@ describe("Test dragCreate", () => {
       const { getByToolName, container } = await render(<Excalidraw />);
       fireEvent.click(getByToolName("stickynote"));
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       createDefaultStickyNote(canvas);
 
       await getTextEditor();
@@ -248,7 +250,7 @@ describe("Test dragCreate", () => {
       fireEvent.click(getByToolName("stickynote"));
       fireEvent.click(getByToolName("lock"));
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       createDefaultStickyNote(canvas);
 
       await waitFor(() => {
@@ -271,7 +273,7 @@ describe("Test dragCreate", () => {
       const { getByToolName, container } = await render(<Excalidraw />);
       fireEvent.click(getByToolName("stickynote"));
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       fireEvent.pointerDown(canvas, { clientX: 300, clientY: 300 });
       fireEvent.pointerMove(canvas, { clientX: 306, clientY: 305 });
       fireEvent.pointerUp(canvas, { clientX: 306, clientY: 305 });
@@ -290,7 +292,7 @@ describe("Test dragCreate", () => {
       const { getByToolName, container } = await render(<Excalidraw />);
       fireEvent.click(getByToolName("stickynote"));
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       fireEvent.pointerDown(canvas, { clientX: 300, clientY: 300 });
       fireEvent.pointerMove(canvas, { clientX: 320, clientY: 320 });
 
@@ -325,7 +327,7 @@ describe("Test dragCreate", () => {
       API.setAppState({ currentItemFontSize: 48 });
       fireEvent.click(getByToolName("stickynote"));
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       fireEvent.pointerDown(canvas, { clientX: 300, clientY: 300 });
       fireEvent.pointerMove(canvas, { clientX: 320, clientY: 320 });
       fireEvent.pointerUp(canvas, { clientX: 320, clientY: 320 });
@@ -351,7 +353,7 @@ describe("Test dragCreate", () => {
     it("drags out a square note by default and keeps it square through the snap", async () => {
       const { getByToolName, container } = await render(<Excalidraw />);
       fireEvent.click(getByToolName("stickynote"));
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       fireEvent.pointerDown(canvas, { clientX: 300, clientY: 300 });
       // an uneven drag: proportional by default, so the draft is square
       fireEvent.pointerMove(canvas, { clientX: 340, clientY: 320 });
@@ -372,7 +374,7 @@ describe("Test dragCreate", () => {
     it("drags out a free-form note with Shift", async () => {
       const { getByToolName, container } = await render(<Excalidraw />);
       fireEvent.click(getByToolName("stickynote"));
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       fireEvent.pointerDown(canvas, {
         clientX: 300,
         clientY: 300,
@@ -405,7 +407,7 @@ describe("Test dragCreate", () => {
       const { getByToolName, container } = await render(<Excalidraw />);
       fireEvent.click(getByToolName("stickynote"));
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
       fireEvent.pointerDown(canvas, { clientX: 300, clientY: 300 });
       fireEvent.pointerMove(canvas, { clientX: 280, clientY: 280 });
       fireEvent.pointerUp(canvas, { clientX: 280, clientY: 280 });
@@ -435,7 +437,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("rectangle");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
@@ -459,7 +461,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("arrow");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });
@@ -493,7 +495,7 @@ describe("Test dragCreate", () => {
       const tool = getByToolName("line");
       fireEvent.click(tool);
 
-      const canvas = container.querySelector("canvas.interactive")!;
+      const canvas = container.querySelector("canvas.exc-interactive")!;
 
       // start from (30, 20)
       fireEvent.pointerDown(canvas, { clientX: 30, clientY: 20 });

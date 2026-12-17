@@ -11,8 +11,8 @@ const FooterCenter = ({ children }: { children?: React.ReactNode }) => {
   return (
     <FooterCenterTunnel.In>
       <div
-        className={clsx("footer-center zen-mode-transition", {
-          "transition-bottom": appState.zenModeEnabled,
+        className={clsx("exc-footer-center exc-zen-mode-transition", {
+          "exc-transition-bottom": appState.zenModeEnabled,
         })}
       >
         {children}

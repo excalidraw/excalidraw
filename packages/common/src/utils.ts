@@ -69,7 +69,7 @@ export const isToolIcon = (
   return (
     !!targetWindow &&
     target instanceof targetWindow.HTMLElement &&
-    target.className.includes("ToolIcon")
+    target.className.includes("exc-tool-icon")
   );
 };
 

@@ -12,9 +12,9 @@ import type { CSSProperties, ReactNode } from "react";
 const DEFAULT_TOAST_TIMEOUT = 5000;
 
 const ProgressBar = ({ progress }: { progress: number }) => (
-  <div className="Toast__progress-bar">
+  <div className="exc-toast__progress-bar">
     <div
-      className="Toast__progress-bar-fill"
+      className="exc-toast__progress-bar-fill"
       style={{
         width: `${Math.min(5, Math.round(progress * 100))}%`,
       }}
@@ -73,20 +73,20 @@ const ToastComponent = ({
   const onMouseLeave = shouldAutoClose ? scheduleTimeout : undefined;
   return (
     <div
-      className="Toast"
+      className="exc-toast"
       role="status"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       style={style}
     >
-      <div className="Toast__message">
+      <div className="exc-toast__message">
         {message}
         {action && (
           <>
             {" "}
             <button
               type="button"
-              className="Toast__action"
+              className="exc-toast__action"
               onClick={() => {
                 onClose();
                 action.onClick();
@@ -103,7 +103,7 @@ const ToastComponent = ({
           aria-label="close"
           type="icon"
           onClick={onClose}
-          className="close"
+          className="exc-close"
         />
       )}
     </div>

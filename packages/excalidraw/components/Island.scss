@@ -1,5 +1,5 @@
 .excalidraw {
-  .Island {
+  .exc-island {
     --padding: 0;
     box-sizing: border-box;
     background-color: var(--island-bg-color);
@@ -8,7 +8,7 @@
     padding: calc(var(--padding) * var(--space-factor));
     position: relative;
 
-    &.zen-mode {
+    &.exc-zen-mode {
       box-shadow: none;
     }
   }

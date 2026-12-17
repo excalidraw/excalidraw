@@ -1,7 +1,7 @@
 .excalidraw {
   --list-border-color: var(--color-gray-20);
 
-  .QuickSearch__wrapper {
+  .exc-quick-search__wrapper {
     position: relative;
     height: 2.6rem; // added +0.1 due to Safari
     border-bottom: 1px solid var(--list-border-color);
@@ -18,15 +18,15 @@
     }
   }
 
-  &.theme--dark {
+  &.exc-theme--dark {
     --list-border-color: var(--color-gray-80);
 
-    .QuickSearch__wrapper {
+    .exc-quick-search__wrapper {
       border-bottom: none;
     }
   }
 
-  .QuickSearch__input {
+  .exc-quick-search__input {
     position: absolute;
     top: 0;
     left: 0;

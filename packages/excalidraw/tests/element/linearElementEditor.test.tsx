@@ -68,7 +68,7 @@ describe("Test Linear Elements", () => {
     h.state.width = 1000;
     h.state.height = 1000;
     container = comp.container;
-    interactiveCanvas = container.querySelector("canvas.interactive")!;
+    interactiveCanvas = container.querySelector("canvas.exc-interactive")!;
   });
 
   const p1 = pointFrom<GlobalPoint>(20, 20);
@@ -341,7 +341,7 @@ describe("Test Linear Elements", () => {
       clientY: midpoint[1],
     });
     // Enter line editor
-    const contextMenu = document.querySelector(".context-menu");
+    const contextMenu = document.querySelector(".exc-context-menu");
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: midpoint[0],
@@ -378,7 +378,7 @@ describe("Test Linear Elements", () => {
       clientX: midpoint[0],
       clientY: midpoint[1],
     });
-    const contextMenu = document.querySelector(".context-menu");
+    const contextMenu = document.querySelector(".exc-context-menu");
     fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
       button: 2,
       clientX: midpoint[0],
@@ -1611,7 +1611,7 @@ describe("Test Linear Elements", () => {
         clientX: 20,
         clientY: 30,
       });
-      let contextMenu = document.querySelector(".context-menu");
+      let contextMenu = document.querySelector(".exc-context-menu");
 
       fireEvent.click(
         queryByText(contextMenu as HTMLElement, "Bind text to the container")!,
@@ -1639,7 +1639,7 @@ describe("Test Linear Elements", () => {
         clientX: 20,
         clientY: 30,
       });
-      contextMenu = document.querySelector(".context-menu");
+      contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(queryByText(contextMenu as HTMLElement, "Unbind text")!);
       expect(container.boundElements).toEqual([]);
       // the arrow is selected along with the freed label

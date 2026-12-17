@@ -1262,16 +1262,16 @@ export const textWysiwyg = ({
 
     const isPropertiesTrigger =
       target instanceof ownerWindow.HTMLElement &&
-      target.classList.contains("properties-trigger");
+      target.classList.contains("exc-properties-trigger");
     const isPropertiesContent =
       (target instanceof ownerWindow.HTMLElement ||
         target instanceof ownerWindow.SVGElement) &&
-      !!(target as Element).closest(".properties-content");
+      !!(target as Element).closest(".exc-properties-content");
     const inShapeActionsMenu =
       (target instanceof ownerWindow.HTMLElement ||
         target instanceof ownerWindow.SVGElement) &&
       (!!(target as Element).closest(`.${CLASSES.SHAPE_ACTIONS_MENU}`) ||
-        !!(target as Element).closest(".compact-shape-actions-island"));
+        !!(target as Element).closest(".exc-compact-shape-actions-island"));
 
     ownerWindow.setTimeout(() => {
       // If we interacted within shape actions menu or its popovers/triggers,
@@ -1373,11 +1373,11 @@ export const textWysiwyg = ({
 
     const isPropertiesTrigger =
       target instanceof ownerWindow.HTMLElement &&
-      target.classList.contains("properties-trigger");
+      target.classList.contains("exc-properties-trigger");
     const isPropertiesContent =
       (target instanceof ownerWindow.HTMLElement ||
         target instanceof ownerWindow.SVGElement) &&
-      !!(target as Element).closest(".properties-content");
+      !!(target as Element).closest(".exc-properties-content");
 
     if (
       ((event.target instanceof ownerWindow.HTMLElement ||
@@ -1385,7 +1385,7 @@ export const textWysiwyg = ({
         (event.target.closest(
           `.${CLASSES.SHAPE_ACTIONS_MENU}, .${CLASSES.ZOOM_ACTIONS}`,
         ) ||
-          event.target.closest(".compact-shape-actions-island")) &&
+          event.target.closest(".exc-compact-shape-actions-island")) &&
         !isWritableElement(event.target)) ||
       isPropertiesTrigger ||
       isPropertiesContent
@@ -1448,7 +1448,7 @@ export const textWysiwyg = ({
     }
     updateWysiwygStyle();
     const isPopupOpened = !!ownerDocument.activeElement?.closest(
-      ".properties-content",
+      ".exc-properties-content",
     );
     if (!isPopupOpened) {
       editable.focus({ preventScroll: true });
