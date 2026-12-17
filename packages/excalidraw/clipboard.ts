@@ -582,6 +582,17 @@ const blobToDataURL = (blob: Blob, ownerWindow: Window & typeof globalThis) =>
     reader.readAsDataURL(blob);
   });
 
+const blobToArrayBuffer = (
+  blob: Blob,
+  ownerWindow: Window & typeof globalThis,
+) =>
+  new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new ownerWindow.FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+
 export const createLinkedImageHTML = async (
   blob: Blob | Promise<Blob>,
   link: ClipboardImageLink,
@@ -590,12 +601,14 @@ export const createLinkedImageHTML = async (
   if (png.size > MAX_LINKED_IMAGE_BYTES) {
     throw new Error("Image too large to copy with a link");
   }
+  const ownerWindow = window;
   // width and height from the PNG header (IHDR)
-  const header = new DataView(await png.slice(16, 24).arrayBuffer());
+  const header = new DataView(
+    await blobToArrayBuffer(png.slice(16, 24), ownerWindow),
+  );
   const scale = link.scale || 1;
   const width = Math.round(header.getUint32(0) / scale);
   const height = Math.round(header.getUint32(4) / scale);
-  const ownerWindow = window;
   const src = await blobToDataURL(png, ownerWindow);
   const title = link.title ? ` title="${escapeHtmlAttribute(link.title)}"` : "";
   // no underline/border, so docs apps don't draw a link line under the image
