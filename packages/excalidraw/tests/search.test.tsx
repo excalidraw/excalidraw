@@ -246,4 +246,47 @@ describe("search", () => {
     fireEvent.click(previousButton);
     expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
   });
+
+  it("should move one result when Enter is pressed on a focused result button with two matches", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    API.setElements([
+      API.createElement({ type: "text", text: "task one" }),
+      API.createElement({ type: "text", text: "task two" }),
+    ]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+
+    updateTextEditor(searchInput, "task");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(2);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+    });
+
+    const container = h.app.excalidrawContainerValue.container!;
+    const [nextButton, previousButton] = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        ".result-nav .result-nav-btn",
+      ),
+    );
+
+    // with two matches, moving twice lands back on the first match, which
+    // made the next result button look unresponsive (reported on #12944)
+    act(() => nextButton.focus());
+    fireEvent.keyDown(nextButton, { key: KEYS.ENTER });
+    fireEvent.click(nextButton);
+    expect(h.app.state.searchMatches?.matches[1].focus).toBe(true);
+    expect(h.app.state.searchMatches?.matches[0].focus).toBe(false);
+
+    act(() => previousButton.focus());
+    fireEvent.keyDown(previousButton, { key: KEYS.ENTER });
+    fireEvent.click(previousButton);
+    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+  });
 });
