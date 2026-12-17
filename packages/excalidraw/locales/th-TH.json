@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "ไม่สามารถเพิ่มรายการเข้าไปในคลังได้",
     "errorRemovingFromLibrary": "ไม่สามารถลบรายการนี้ออกจากคลังได้",
     "confirmAddLibrary": "การดำเนินการนี้จะเพิ่มรูปร่าง {{numShapes}} รายการลงในคลังของคุณ คุณแน่ใจหรือไม่?",
-    "imageDoesNotContainScene": "รูปภาพนี้ดูเหมือนจะไม่มีข้อมูลฉากอยู่ คุณได้เปิดใช้การฝังฉากตอนส่งออกหรือไม่?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "ไม่สามารถกู้คืนฉากจากไฟล์รูปภาพนี้ได้",
     "invalidSceneUrl": "ไม่สามารถนำเข้าฉากจาก URL ที่ระบุได้ เนื่องจาก URL มีรูปแบบไม่ถูกต้อง หรือไม่มีข้อมูล JSON ของ Excalidraw ที่ถูกต้อง",
     "resetLibrary": "การดำเนินการนี้จะล้างคลังของคุณ คุณแน่ใจหรือไม่?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "ส่งออกเป็นรูปภาพ",
+    "header": "",
     "label": {
       "withBackground": "พื้นหลัง",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "เฉพาะที่เลือก",
       "darkMode": "โหมดกลางคืน",
-      "embedScene": "ฝังฉาก",
+      "embedScene": "",
       "scale": "อัตราส่วน",
       "padding": "การเว้นระยะ"
     },
     "tooltip": {
-      "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น",
-      "scaleMatchesDisplay": ""
+      "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น"
     },
     "title": {
       "exportToPng": "ส่งออกไปเป็น SVG",
       "exportToSvg": "ส่งออกไปเป็น SVG",
-      "copyPngToClipboard": "คัดลอก PNG ไปยังคลิปบอร์ด"
+      "copyPngToClipboard": "คัดลอก PNG ไปยังคลิปบอร์ด",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "คัดลอกไปยังคลิปบอร์ด"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
