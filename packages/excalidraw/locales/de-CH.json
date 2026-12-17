@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Das Element konnte nicht zur Bibliothek hinzugefügt werden",
     "errorRemovingFromLibrary": "Das Element konnte nicht aus der Bibliothek entfernt werden",
     "confirmAddLibrary": "Dies fügt {{numShapes}} Form(en) zu deiner Bibliothek hinzu. Bist du dir sicher?",
-    "imageDoesNotContainScene": "Dieses Bild scheint keine Szenendaten zu enthalten. Hast du das Einbetten der Szene beim Export aktiviert?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Die Zeichnung konnte aus dieser Bilddatei nicht wiederhergestellt werden",
     "invalidSceneUrl": "Die Szene konnte nicht von der angegebenen URL importiert werden. Die URL ist entweder fehlerhaft oder enthält keine gültigen Excalidraw-JSON-Daten.",
     "resetLibrary": "Dies löscht deine Bibliothek. Bist du sicher?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "Bild exportieren",
+    "header": "",
     "label": {
       "withBackground": "Hintergrund",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Nur ausgewählte",
       "darkMode": "Dunkler Modus",
-      "embedScene": "Szene einbetten",
+      "embedScene": "",
       "scale": "Skalierung",
       "padding": "Abstand"
     },
     "tooltip": {
-      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "Die Zeichnungsdaten werden in der exportierten PNG/SVG-Datei gespeichert, sodass die Szene daraus wiederhergestellt werden kann.\nDadurch wird die exportierte Datei größer."
     },
     "title": {
       "exportToPng": "Als PNG exportieren",
       "exportToSvg": "Als SVG exportieren",
-      "copyPngToClipboard": "PNG in die Zwischenablage kopieren"
+      "copyPngToClipboard": "PNG in die Zwischenablage kopieren",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "In Zwischenablage kopieren"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
