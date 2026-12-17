@@ -568,8 +568,8 @@ const drawElementOnCanvas = (
               };
 
           const shouldInvertImage =
-            renderConfig.theme === THEME.DARK &&
-            cacheEntry?.mimeType === MIME_TYPES.svg;
+            cacheEntry?.mimeType === MIME_TYPES.svg &&
+            (renderConfig.theme === THEME.DARK) !== !!cacheEntry.isDarkSvg;
 
           if (shouldInvertImage && isSafari) {
             const devicePixelRatio = renderConfig.scale || 1;
