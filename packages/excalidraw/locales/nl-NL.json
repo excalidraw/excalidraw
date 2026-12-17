@@ -315,6 +315,8 @@
     "failedToFetchImage": "Afbeeldingen ophalen mislukt.",
     "cannotResolveCollabServer": "Kan geen verbinding maken met de collab server. Herlaad de pagina en probeer het opnieuw.",
     "importLibraryError": "Kon bibliotheek niet laden",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Kan bibliotheek niet opslaan in opslag. Sla uw bibliotheek op lokaal bestand om ervoor te zorgen dat u geen wijzigingen verliest.",
     "collabSaveFailed": "Kan niet opslaan in de backend database. Als de problemen blijven bestaan, moet u het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
     "collabSaveFailed_sizeExceeded": "Kan de backend database niet opslaan, het canvas lijkt te groot te zijn. U moet het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Kan voorbeeld niet tonen",
+    "pngTooLarge": "",
     "canvasTooBig": "Het canvas is mogelijk te groot.",
     "canvasTooBigTip": "Tip: beweeg de verste elementen iets dichter bij elkaar."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Verwijder geselecteerde items uit bibliotheek"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Exporteer afbeelding",
     "label": {
       "withBackground": "Achtergrond",
