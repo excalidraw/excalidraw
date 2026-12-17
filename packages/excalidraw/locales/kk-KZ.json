@@ -573,7 +573,8 @@
     "header": "",
     "label": {
       "withBackground": "",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "",
       "darkMode": "",
       "embedScene": "",
@@ -581,18 +582,19 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": "",
-      "scaleMatchesDisplay": ""
+      "embedScene": ""
     },
     "title": {
       "exportToPng": "",
       "exportToSvg": "",
-      "copyPngToClipboard": ""
+      "copyPngToClipboard": "",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "",
-      "exportToSvg": "",
-      "copyPngToClipboard": ""
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
