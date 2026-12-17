@@ -315,6 +315,8 @@
     "failedToFetchImage": "Fracàs de la recuperacion de l’imatge.",
     "cannotResolveCollabServer": "Connexion impossibla al servidor collab. Mercés de recargar la pagina e tornar ensajar.",
     "importLibraryError": "Impossible de cargar la bibliotèca",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "",
     "collabSaveFailed": "Enregistrament impossible dins la basa de donada del backend. Se lo problèma persistís, deuriatz enregistrar lo fichièr localament per vos assegurar que perdretz pas vòstre trabalh.",
     "collabSaveFailed_sizeExceeded": "Enregistrament impossible dins la basa de donada del backend, lo canabàs sembla tròp pesuc. Deuriatz enregistrar lo fichièr localament per vos assegurar que perdretz pas vòstre trabalh.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Afichatge impossible de l’apercebut",
+    "pngTooLarge": "",
     "canvasTooBig": "Lo canabàs pòt èsser tròp grand.",
     "canvasTooBigTip": "Astúcia : ensajatz de sarrar los elements mai alonhats."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Tirar los elements seleccionats de la bibliotèca"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Exportar imatges",
     "label": {
       "withBackground": "Rèireplan",
