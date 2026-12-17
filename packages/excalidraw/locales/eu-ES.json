@@ -315,6 +315,8 @@
     "failedToFetchImage": "Ezin izan da irudia eskuratu.",
     "cannotResolveCollabServer": "Ezin izan da elkarlaneko zerbitzarira konektatu. Mesedez, berriro kargatu orria eta saiatu berriro.",
     "importLibraryError": "Ezin izan da liburutegia kargatu",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Ezin izan da liburutegian gorde. Mesedez, gorde fitxategi lokal batetara aldaketarik ez galtzeko.",
     "collabSaveFailed": "Ezin izan da backend datu-basean gorde. Arazoak jarraitzen badu, zure fitxategia lokalean gorde beharko zenuke zure lana ez duzula galtzen ziurtatzeko.",
     "collabSaveFailed_sizeExceeded": "Ezin izan da backend datu-basean gorde, ohiala handiegia dela dirudi. Fitxategia lokalean gorde beharko zenuke zure lana galtzen ez duzula ziurtatzeko.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Ezin da oihala aurreikusi",
+    "pngTooLarge": "",
     "canvasTooBig": "Agian oihala handiegia da.",
     "canvasTooBigTip": "Aholkua: saiatu urrunen dauden elementuak pixka bat hurbiltzen."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Kendu hautatutako elementuak liburutegitik"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Esportatu irudia",
     "label": {
       "withBackground": "Atzeko planoa",
