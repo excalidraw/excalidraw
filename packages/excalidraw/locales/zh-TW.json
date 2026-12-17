@@ -315,6 +315,8 @@
     "failedToFetchImage": "無法獲取圖片。",
     "cannotResolveCollabServer": "無法連結至 collab 伺服器。請重新整理後再試一次。",
     "importLibraryError": "無法載入資料庫",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "無法將資料庫存至儲存區。請將資料庫存至本機檔案以確保不會失去已變更的部分。",
     "collabSaveFailed": "無法儲存至後端資料庫。若此問題持續發生，請將檔案儲存於本機以確保資料不會遺失。",
     "collabSaveFailed_sizeExceeded": "無法儲存至後端資料庫，可能的原因為畫布尺寸過大。請將檔案儲存於本機以確保資料不會遺失。",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "無法顯示預覽",
+    "pngTooLarge": "",
     "canvasTooBig": "畫布可能過大",
     "canvasTooBigTip": "提示：可嘗試將最遠的元素移動至較集中的位置"
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "從資料庫移除所選的項目"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "匯出圖片",
     "label": {
       "withBackground": "背景",
