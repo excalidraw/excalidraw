@@ -18,6 +18,14 @@ import {
 Object.assign(globalThis, testPolyfills);
 PolyfillLocalStorage();
 
+// The canvas mock reads every pixel as transparent, like a canvas that got no
+// memory, which PNG exports reject. Return opaque pixels instead.
+CanvasRenderingContext2D.prototype.getImageData = (_x, _y, width, height) => {
+  const image = new ImageData(width, height);
+  image.data.fill(255);
+  return image;
+};
+
 // typed in packages/excalidraw/global.d.ts
 expect.extend({
   toCloselyEqualPoints(received, expected, precision) {

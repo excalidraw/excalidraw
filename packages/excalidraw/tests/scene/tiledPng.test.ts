@@ -125,6 +125,28 @@ describe("large PNG exports", () => {
     ).rejects.toThrow("Missing PNG end chunk");
   });
 
+  it("fails rather than saving a blank PNG if the canvas got no memory", async () => {
+    const canvas = getRenderEnvironment().createCanvas();
+    const context = canvas.getContext("2d")!;
+    vi.spyOn(context, "getImageData").mockImplementation((x, y, w, h) =>
+      context.createImageData(w, h),
+    );
+    await expect(
+      exportScene({
+        type: "png",
+        data: {
+          elements: [
+            API.createElement({ type: "rectangle", width: 5000, height: 5 }),
+          ],
+        },
+        config: {
+          canvasBackgroundColor: false,
+          environment: { createCanvas: () => canvas },
+        },
+      }),
+    ).rejects.toMatchObject({ name: "CANVAS_ERROR" });
+  });
+
   it("reuses a shape across tiles without sharing it with another export", async () => {
     const draw = vi.spyOn(ShapeCache, "generateElementShape");
     const data = {

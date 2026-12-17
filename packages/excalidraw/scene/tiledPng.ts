@@ -220,10 +220,15 @@ export const renderTiledPng = async ({
           },
         }),
       );
-      if (context.isContextLost?.()) {
-        throw new CanvasError();
-      }
       const { data } = context.getImageData(BLEED, BLEED, w, h);
+      // Without memory, or once lost, a canvas can read as transparent rather
+      // than throw. Check that a pixel drawn in the margin can be read back.
+      if (!data[3]) {
+        context.fillRect(0, 0, 1, 1);
+        if (!context.getImageData(0, 0, 1, 1).data[3]) {
+          throw new CanvasError();
+        }
+      }
       for (let row = 0; row < h; row++) {
         const start = row * w * 4;
         const end = start + w * 4;
