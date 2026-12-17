@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "संग्रहात तत्व जोडू शकलो नाही",
     "errorRemovingFromLibrary": "संग्रहातून तत्व काढू शकलो नाही",
     "confirmAddLibrary": "हे तुमच्या संग्राहात {{numShapes}} आकार (एक किव्हा अनेक) जोडेल. तुला खात्री आहे?",
-    "imageDoesNotContainScene": "या प्रतिमेमध्ये कोणताही दृश्य डेटा असल्याचे दिसत नाही. बाहेर जतन करताना तुम्ही दृश्य रुतवले होते का?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "प्रतिमा फ़ाइल पासून दृश्य पुनः रचित नाही झाला",
     "invalidSceneUrl": "दिलेल्या यू-आर-एल पासून दृश्य आणू शकलो नाही. तो एकतर बरोबार नाही आहे किंवा त्यात वैध एक्सकेलीड्रॉ जेसन डेटा नाही.",
     "resetLibrary": "पटल स्वच्छ होणार, तुम्हाला खात्री आहे का?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "प्रतिमा निर्यात करा",
+    "header": "",
     "label": {
       "withBackground": "पार्श्वभूमि",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "फक्त चयन केलेले",
       "darkMode": "अंधारमय स्थिति",
-      "embedScene": "दृश्य रुतवा",
+      "embedScene": "",
       "scale": "क़िती पट",
       "padding": "ग़ादी"
     },
     "tooltip": {
-      "embedScene": "दृश्य डेटा निर्यात केलेल्या पी-एन-जी किव्हा एस-वी-जी फ़ाईल मधे सुरक्षीत केला जाईल, त्याने दृश्य पुनः परत आणता येईल. निर्यात केलेली फ़ाईल चा आकार त्याने वाढेल.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "दृश्य डेटा निर्यात केलेल्या पी-एन-जी किव्हा एस-वी-जी फ़ाईल मधे सुरक्षीत केला जाईल, त्याने दृश्य पुनः परत आणता येईल. निर्यात केलेली फ़ाईल चा आकार त्याने वाढेल."
     },
     "title": {
       "exportToPng": "पी-एन-जी स्वरूपात बाहेर ठेवा",
       "exportToSvg": "एस-वी-जी स्वरूपात बाहेर ठेवा",
-      "copyPngToClipboard": "पी-एन-जी रूपे फळी वर कॉपी करा"
+      "copyPngToClipboard": "पी-एन-जी रूपे फळी वर कॉपी करा",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "पीएनजी",
-      "exportToSvg": "एसविज़ी",
-      "copyPngToClipboard": "फळी वर कॉपी करा"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
