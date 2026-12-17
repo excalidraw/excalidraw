@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Не вдалося додати елемент до бібліотеки",
     "errorRemovingFromLibrary": "Не вдалося видалити елемент з бібліотеки",
     "confirmAddLibrary": "Це призведе до додавання {{numShapes}} фігур до вашої бібліотеки. Ви впевнені?",
-    "imageDoesNotContainScene": "Виглядає ніби зображення не містить корисної інформації. Ви увімкнули вбудовування сцени при експорті?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Сцена не може бути відновлена з цього файлу зображення",
     "invalidSceneUrl": "Не вдалося імпортувати сцену з наданого URL. Він або недоформований, або не містить дійсних даних Excalidraw JSON.",
     "resetLibrary": "Це призведе до очищення бібліотеки. Ви впевнені?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "Експортувати зображення",
+    "header": "",
     "label": {
       "withBackground": "Тло",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Тільки вибране",
       "darkMode": "Темний режим",
-      "embedScene": "Вбудована сцена",
+      "embedScene": "",
       "scale": "Масштабування",
       "padding": "Відступ"
     },
     "tooltip": {
-      "embedScene": "Дані сцени будуть збережені в експортований файл PNG/SVG. Ця сцена може бути відновлена з нього, однак це збільшить розмір експортованого файлу.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "Дані сцени будуть збережені в експортований файл PNG/SVG. Ця сцена може бути відновлена з нього, однак це збільшить розмір експортованого файлу."
     },
     "title": {
       "exportToPng": "Експортувати в PNG",
       "exportToSvg": "Експортувати у SVG",
-      "copyPngToClipboard": "Скопіювати PNG в буфер обміну"
+      "copyPngToClipboard": "Скопіювати PNG в буфер обміну",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Копіювати в буфер обміну"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
