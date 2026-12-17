@@ -2738,7 +2738,7 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public onExportImage = async (
-    type: keyof typeof EXPORT_IMAGE_TYPES,
+    type: keyof typeof EXPORT_IMAGE_TYPES | "clipboard-svg",
     elements: ExportedElements,
     opts: {
       exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null;
@@ -5184,6 +5184,15 @@ class App extends React.Component<AppProps, AppState> {
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
       if (!this.isInteractionEnabled()) {
+        return;
+      }
+
+      // Keys like Delete pressed in a dialog mustn't reach the canvas behind
+      // it. Ctrl/Cmd shortcuts still do, e.g. to save.
+      if (
+        (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
+        (event.target as Element | null)?.closest?.('[aria-modal="true"]')
+      ) {
         return;
       }
 

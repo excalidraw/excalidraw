@@ -13,6 +13,11 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Export dialog: pick the file type first (2026-12-17)
+
+- The image export dialog has a file type switch (PNG or SVG) with one download button and one copy button. It can now copy SVG, and its layout adapts to tablets and phones.
+- Added `appState.exportFileType` (`"png" | "svg"`), the type last picked in the dialog. It's kept in browser storage, like the other export settings.
+
 ### Large PNG exports (2026-12-16)
 
 - The editor and `exportScene({ type: "png", … })` render large drawings in tiles so the full image needn't fit on a single canvas. The editor shows progress and lets you stop a PNG export or run it in the background.

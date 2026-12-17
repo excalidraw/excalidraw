@@ -403,6 +403,17 @@ export const PngExportButton = ({ onExport }: { onExport?: () => void }) => {
   return <PngButton {...usePngExport()} onExport={onExport} />;
 };
 
+/** Keeps a running export visible while another file type is picked. */
+export const PngExportBar = () => {
+  const { phase, progress } = usePngExport();
+  const percent = usePercent(phase, progress);
+  return phase === "encoding" || phase === "finishing" ? (
+    <span className="PngExportBar" aria-hidden>
+      <span style={{ width: `${percent}%` }} />
+    </span>
+  ) : null;
+};
+
 const PngButton = ({
   phase,
   progress,
@@ -475,7 +486,7 @@ const PngButton = ({
     <>
       <FilledButton
         ref={button}
-        className={`ImageExportModal__settings__buttons__button PngExportButton ProgressRing ProgressRing--${
+        className={`PngExportButton ProgressRing ProgressRing--${
           pending ? "active" : phase
         }`}
         label={pending ? cancelLabel : success ? successLabel : label}
@@ -484,7 +495,7 @@ const PngButton = ({
       >
         <span className="PngExportButton__label" aria-hidden>
           <span className="ExcButton__icon">{downloadIcon}</span>
-          {t("imageExportDialog.button.exportToPng")}
+          {t("imageExportDialog.button.download", { type: "PNG" })}
         </span>
         <ProgressRingGraphic
           percent={percent}

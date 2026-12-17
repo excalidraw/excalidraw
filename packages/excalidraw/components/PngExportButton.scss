@@ -63,3 +63,18 @@
     }
   }
 }
+
+.excalidraw .PngExportBar {
+  position: absolute;
+  inset: auto 0.625rem 0.25rem;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--color-surface-low);
+
+  & > span {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+  }
+}
