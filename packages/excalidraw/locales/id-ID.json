@@ -315,6 +315,8 @@
     "failedToFetchImage": "Gagal memuat gambar.",
     "cannotResolveCollabServer": "Tidak dapat terhubung ke server kolab. Muat ulang laman dan coba lagi.",
     "importLibraryError": "Tidak dapat memuat pustaka",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Tidak dapat menyimpan library ke penyimpanan. Simpanlah library Anda ke file secara lokal untuk memastikan Anda tidak kehilangan perubahan.",
     "collabSaveFailed": "Tidak dapat menyimpan ke dalam basis data server. Jika masih berlanjut, Anda sebaiknya simpan berkas Anda secara lokal untuk memastikan pekerjaan Anda tidak hilang.",
     "collabSaveFailed_sizeExceeded": "Tidak dapat menyimpan ke dalam basis data server, tampaknya ukuran kanvas terlalu besar. Anda sebaiknya simpan berkas Anda secara lokal untuk memastikan pekerjaan Anda tidak hilang.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Tidak dapat menampilkan pratinjau",
+    "pngTooLarge": "",
     "canvasTooBig": "Kanvas mungkin terlalu besar.",
     "canvasTooBigTip": "Kiat: coba pindahkan unsur terjauh lebih dekat lagi."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Hapus item yang dipilih dari pustaka"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Ekspor gambar",
     "label": {
       "withBackground": "Latar",
