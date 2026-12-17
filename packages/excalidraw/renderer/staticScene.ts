@@ -14,7 +14,6 @@ import {
   isTextElement,
 } from "@excalidraw/element";
 import {
-  elementOverlapsWithFrame,
   getTargetFrame,
   isFrameClippable,
   shouldApplyFrameClip,
@@ -364,12 +363,15 @@ const drawBitmapJobs = (
   clock: Performance,
   deadline: number,
   start: number,
+  shouldDraw?: (element: ExcalidrawElement) => boolean,
 ) => {
   let index = start;
   while (index < jobs.length && (index === start || clock.now() < deadline)) {
     const { element, draw } = jobs[index++];
     try {
-      draw();
+      if (!shouldDraw || shouldDraw(element)) {
+        draw();
+      }
     } catch (error) {
       logElementRenderError(error, element);
     }
@@ -450,7 +452,7 @@ const getZoomBitmapFrame = (
     }
     const interval = now - cache.pending.lastFrame;
     cache.pending.lastFrame = now;
-    if (start < cache.pending.prepareAfter) {
+    if (start < cache.pending.prepareAfter || !cache.bitmaps.canFit(1)) {
       return;
     }
     // Adapt to faster displays without treating a missed frame as extra
@@ -461,22 +463,21 @@ const getZoomBitmapFrame = (
     return {
       prepared: cache.bitmaps,
       prepare: (element, draw) => {
-        if (
-          clock.now() < deadline &&
-          isElementInViewport(
-            element,
-            appState.width,
-            appState.height,
-            viewport,
-            allElementsMap,
-          )
-        ) {
-          jobs.push({ element, draw });
-        }
+        jobs.push({ element, draw });
       },
       afterDraw: () => {
+        // Most candidates won't fit in one frame. Only check destination
+        // visibility for the ones we have time to rasterize.
         if (clock.now() < deadline) {
-          drawBitmapJobs(jobs, clock, deadline, 0);
+          drawBitmapJobs(jobs, clock, deadline, 0, (element) =>
+            isElementInViewport(
+              element,
+              appState.width,
+              appState.height,
+              viewport,
+              allElementsMap,
+            ),
+          );
         }
       },
     };
@@ -496,7 +497,7 @@ const getZoomBitmapFrame = (
       prepared: cache.bitmaps,
       previous,
       defer: (element, draw) => {
-        if (clock.now() < deadline) {
+        if (!jobs.length && clock.now() < deadline) {
           return false;
         }
         jobs.push({ element, draw });
@@ -652,26 +653,6 @@ const prepareStaticScene = ({
     context.clip();
   }
 
-  const groupsToBeAddedToFrame = new Set<string>();
-
-  visibleElements.forEach((element) => {
-    if (
-      element.groupIds.length > 0 &&
-      appState.frameToHighlight &&
-      appState.selectedElementIds[element.id] &&
-      (elementOverlapsWithFrame(
-        element,
-        appState.frameToHighlight,
-        elementsMap,
-      ) ||
-        element.groupIds.find((groupId) => groupsToBeAddedToFrame.has(groupId)))
-    ) {
-      element.groupIds.forEach((groupId) =>
-        groupsToBeAddedToFrame.add(groupId),
-      );
-    }
-  });
-
   const inFrameGroupsMap = new Map<string, boolean>();
 
   const getRenderState = (element: ExcalidrawElement) =>
@@ -682,9 +663,12 @@ const prepareStaticScene = ({
       allElementsMap,
     );
 
-  const clipElementToFrame = (
+  // renderElement saves its own context. Only an enclosing clip needs an
+  // extra save/restore around the element and its label.
+  const withFrameClip = (
     element: NonDeletedExcalidrawElement,
     renderState: ElementRenderState,
+    draw: () => void,
   ) => {
     if (
       !(element.frameId || appState.frameToHighlight?.id) ||
@@ -692,11 +676,11 @@ const prepareStaticScene = ({
       !appState.frameRendering.clip ||
       !isFrameClippable(element, elementsMap)
     ) {
-      return;
+      return draw();
     }
     const targetFrame = getTargetFrame(element, elementsMap, appState);
     if (!targetFrame) {
-      return;
+      return draw();
     }
     const frameState = getRenderState(targetFrame);
     const frame = getRenderElementWithPositionOverride(
@@ -716,8 +700,12 @@ const prepareStaticScene = ({
         inFrameGroupsMap,
       )
     ) {
-      frameClip(frame, context, renderConfig, appState);
+      return withSavedContext(context, () => {
+        frameClip(frame, context, renderConfig, appState);
+        draw();
+      });
     }
+    draw();
   };
 
   const content: StaticSceneLayer = {
@@ -736,8 +724,7 @@ const prepareStaticScene = ({
         const boundTextElement = getBoundTextElement(element, elementsMap);
 
         const renderState = getRenderState(element);
-        withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
+        withFrameClip(element, renderState, () => {
           renderElement(
             element,
             elementsMap,
@@ -785,8 +772,7 @@ const prepareStaticScene = ({
     draw: (element) => {
       try {
         const renderState = getRenderState(element);
-        withSavedContext(context, () => {
-          clipElementToFrame(element, renderState);
+        withFrameClip(element, renderState, () => {
           renderElement(
             element,
             elementsMap,

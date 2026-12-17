@@ -651,6 +651,27 @@ describe("render override geometry", () => {
     expect(rect.x).toBe(600);
   });
 
+  it("reuses the scene map across zooms but refilters it for text editing", () => {
+    const label = API.createElement({ type: "text", x: 300, y: 10, text: "A" });
+    const { renderer, appState, elementsMap } = setup([label]);
+    const zoomed = renderer.getRenderableElements({
+      ...appState,
+      zoom: { value: getNormalizedZoom(2) },
+      selectedElements: [],
+    });
+    expect(zoomed.elementsMap).toBe(elementsMap);
+    expect(zoomed.visibleElements).not.toContain(label);
+
+    const editing = renderer.getRenderableElements({
+      ...appState,
+      editingTextElement: label,
+      selectedElements: [],
+    });
+    expect(editing.elementsMap.has(label.id)).toBe(false);
+    expect(editing.visibleElements).not.toContain(label);
+    expect(elementsMap.get(label.id)).toBe(label);
+  });
+
   it("updates cached visibility for new overrides, viewport bounds and scene elements", () => {
     const rect = API.createElement({
       type: "rectangle",

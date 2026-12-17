@@ -264,6 +264,22 @@ describe("element canvas cache", () => {
     expect(draw(1.1)).toBe(canvases[1]);
   });
 
+  it("only prepares elements still visible at the destination", () => {
+    const edge = newElement({
+      type: "rectangle",
+      x: 930,
+      y: 0,
+      width: 40,
+      height: 40,
+    }) as NonDeletedExcalidrawElement;
+    const { canvases, draw } = zoomScene(edge, rect());
+    draw(1.01, 1.1);
+    draw(1.03, 1.1);
+    // The edge is visible at 103%, but outside the first 909 scene units.
+    expect(canvases).toHaveLength(3);
+    expect(canvases[2].width).toBe(Math.floor((100 + 40) * 1.1));
+  });
+
   describe("progressive sharpening", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

@@ -892,11 +892,14 @@ const drawElementFromCanvas = (
     ((y1 + y2) / 2 + positionOffset.y + appState.scrollY) * devicePixelRatio;
 
   withSavedContext(context, () => {
-    context.scale(1 / devicePixelRatio, 1 / devicePixelRatio);
+    if (devicePixelRatio !== 1) {
+      context.scale(1 / devicePixelRatio, 1 / devicePixelRatio);
+    }
 
-    const boundTextElement = getBoundTextElement(element, allElementsMap);
-
-    if (isArrowElement(element) && boundTextElement) {
+    const boundTextElement = isArrowElement(element)
+      ? getBoundTextElement(element, allElementsMap)
+      : null;
+    if (boundTextElement) {
       // punch the label "hole" by clipping the arrow's blit out of the label
       // rect (even-odd) instead of baking a rotated arrow copy with a cleared
       // hole into a separate (`maxDim`-squared!) canvas. The hole stays
@@ -935,24 +938,19 @@ const drawElementFromCanvas = (
       context.clip("evenodd");
     }
 
-    // we translate context to element center so that rotation and scale
-    // originates from the element center
-    context.translate(cx, cy);
-
-    context.rotate(element.angle);
-
-    if (
-      "scale" in elementWithCanvas.element &&
-      !isPendingImageElement(element, renderConfig)
-    ) {
-      context.scale(
-        elementWithCanvas.element.scale[0],
-        elementWithCanvas.element.scale[1],
-      );
+    // Only rotation and mirroring need the origin moved to the center.
+    const scale =
+      "scale" in element && !isPendingImageElement(element, renderConfig)
+        ? element.scale
+        : null;
+    if (element.angle || scale) {
+      context.translate(cx, cy);
+      context.rotate(element.angle);
+      if (scale) {
+        context.scale(scale[0], scale[1]);
+      }
+      context.translate(-cx, -cy);
     }
-
-    // revert afterwards we don't have account for it during drawing
-    context.translate(-cx, -cy);
 
     // the blit origin, in the space the context is in here (scaled by
     // canvas scale × zoom ÷ devicePixelRatio)
@@ -966,6 +964,11 @@ const drawElementFromCanvas = (
       : null;
 
     if (transform) {
+      // Nearest-neighbor keeps snapped text and shapes sharp. The saved
+      // context restores smoothing after the blit.
+      if (!isFreeDrawElement(element)) {
+        context.imageSmoothingEnabled = false;
+      }
       // blit the cached bitmap on whole device pixels. Nearest-neighbor at a
       // fractional offset is a pixel-exact copy shifted to the nearest pixel
       // — except at an exact half pixel, where a GPU-accelerated canvas
@@ -1363,21 +1366,6 @@ const drawElement = (
           return;
         }
 
-        const currentImageSmoothingStatus = context.imageSmoothingEnabled;
-
-        // see `canSnapElement` for why not during zoom gestures or at
-        // other angles
-        if (canSnapElement(elementWithCanvas, appState)) {
-          // Disabling smoothing makes output much sharper, especially for
-          // text. Unless for non-right angles, where the aliasing is really
-          // terrible on Chromium.
-          //
-          // Note that `context.imageSmoothingQuality="high"` has almost
-          // zero effect.
-          //
-          context.imageSmoothingEnabled = false;
-        }
-
         const uncroppedElementCanvas =
           element.id === appState.croppingElementId &&
           isImageElement(elementWithCanvas.element) &&
@@ -1447,9 +1435,6 @@ const drawElement = (
             renderState.offset,
           );
         }
-
-        // reset
-        context.imageSmoothingEnabled = currentImageSmoothingStatus;
       }
       break;
     }

@@ -241,18 +241,32 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         payload.action === "FOLLOW" ? payload.userToFollow : null,
       );
     });
-    const throttledRelayUserViewportBounds = throttleRAF(
-      (target: ReturnType<ExcalidrawImperativeAPI["getZoomTarget"]>) =>
-        this.relayVisibleSceneBounds(false, target),
+    type ZoomTarget = ReturnType<ExcalidrawImperativeAPI["getZoomTarget"]>;
+    let lastZoom: { target: ZoomTarget; width: number; height: number } | null =
+      null;
+    const throttledRelayUserViewportBounds = throttleRAF((target: ZoomTarget) =>
+      this.relayVisibleSceneBounds(false, target),
     );
     const unsubOnScrollChange = this.excalidrawAPI.onStateChange(
       // Stopping a zoom in place only changes the bitmap cache flag.
       ["scrollX", "scrollY", "zoom", "shouldCacheIgnoreZoom"],
-      () => {
+      ({ width, height }) => {
         if (this.followedBy.size) {
           // Capture the destination with this frame. By the time the relay
           // runs, the animation may have ended but its final render be pending.
-          throttledRelayUserViewportBounds(this.excalidrawAPI.getZoomTarget());
+          const target = this.excalidrawAPI.getZoomTarget();
+          // All intermediate frames share a destination. A retarget gets a
+          // new object; stopping or interrupting the zoom always passes null.
+          if (
+            target &&
+            target === lastZoom?.target &&
+            width === lastZoom.width &&
+            height === lastZoom.height
+          ) {
+            return;
+          }
+          lastZoom = target && { target, width, height };
+          throttledRelayUserViewportBounds(target);
         }
       },
     );
