@@ -315,6 +315,8 @@
     "failedToFetchImage": "Nepodařilo se načíst obrázek.",
     "cannotResolveCollabServer": "Nelze se připojit ke sdílenému serveru. Prosím obnovte stránku a zkuste to znovu.",
     "importLibraryError": "Nelze načíst knihovnu",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Knihovnu se nepodařilo uložit do úložiště. Uložte si prosím knihovnu lokálně do souboru, abyste nepřišli o změny.",
     "collabSaveFailed": "Nelze uložit do databáze na serveru. Pokud problémy přetrvávají, měli byste uložit soubor lokálně, abyste se ujistili, že neztratíte svou práci.",
     "collabSaveFailed_sizeExceeded": "Nelze uložit do databáze na serveru, plátno se zdá být příliš velké. Měli byste uložit soubor lokálně, abyste se ujistili, že neztratíte svou práci.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Náhled nelze zobrazit",
+    "pngTooLarge": "",
     "canvasTooBig": "Plátno je možná příliš velké.",
     "canvasTooBigTip": "Tip: zkus posunout nejvzdálenější objekty trochu blíže k sobě."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Odstranit vybrané položky z knihovny"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Exportovat obrázek",
     "label": {
       "withBackground": "Pozadí",
