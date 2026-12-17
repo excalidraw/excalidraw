@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Kohdetta ei voitu lisätä kirjastoon",
     "errorRemovingFromLibrary": "Kohdetta ei voitu poistaa kirjastosta",
     "confirmAddLibrary": "Tämä lisää {{numShapes}} muotoa kirjastoosi. Jatketaanko?",
-    "imageDoesNotContainScene": "Tämä kuva ei näytä sisältävän piirrostietoja. Oletko ottanut käyttöön piirroksen tallennuksen viennin aikana?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Teosta ei voitu palauttaa tästä kuvatiedostosta",
     "invalidSceneUrl": "Teosta ei voitu tuoda annetusta URL-osoitteesta. Tallenne on vioittunut, tai osoitteessa ei ole Excalidraw JSON-dataa.",
     "resetLibrary": "Tämä tyhjentää kirjastosi. Jatketaanko?",
@@ -573,7 +573,8 @@
     "header": "",
     "label": {
       "withBackground": "",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "",
       "darkMode": "Tumma tila",
       "embedScene": "",
@@ -581,18 +582,19 @@
       "padding": ""
     },
     "tooltip": {
-      "embedScene": "",
-      "scaleMatchesDisplay": ""
+      "embedScene": ""
     },
     "title": {
       "exportToPng": "",
       "exportToSvg": "",
-      "copyPngToClipboard": "Kopioi PNG leikepöydälle"
+      "copyPngToClipboard": "Kopioi PNG leikepöydälle",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopioi leikepöydälle"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
