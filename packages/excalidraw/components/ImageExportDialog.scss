@@ -570,6 +570,14 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         }
       }
 
+      &__captions {
+        display: grid;
+
+        > * {
+          grid-area: 1 / 1;
+        }
+      }
+
       &__caption {
         margin: 0;
         padding-left: 1.625rem;
@@ -577,6 +585,10 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         line-height: 140%;
         color: var(--text-primary-color);
         opacity: 0.75;
+
+        &--spacer {
+          visibility: hidden;
+        }
       }
     }
 

@@ -673,15 +673,27 @@ const ImageExportModal = ({
             />
           </div>
           {attributionLabel.captionOn && (
-            <p
-              id="exportAttributionCaption"
-              className="ImageExportModal__attribution__caption"
-              aria-live="polite"
-            >
-              {exportWithAttribution
-                ? attributionLabel.captionOn
-                : attributionLabel.captionOff}
-            </p>
+            // both captions share one cell and the card takes the taller
+            // one's height, so flipping the switch doesn't move the layout
+            <div className="ImageExportModal__attribution__captions">
+              <p
+                id="exportAttributionCaption"
+                className="ImageExportModal__attribution__caption"
+                aria-live="polite"
+              >
+                {exportWithAttribution
+                  ? attributionLabel.captionOn
+                  : attributionLabel.captionOff}
+              </p>
+              <p
+                className="ImageExportModal__attribution__caption ImageExportModal__attribution__caption--spacer"
+                aria-hidden="true"
+              >
+                {exportWithAttribution
+                  ? attributionLabel.captionOff
+                  : attributionLabel.captionOn}
+              </p>
+            </div>
           )}
         </div>
       </div>
