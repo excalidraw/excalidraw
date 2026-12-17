@@ -36,8 +36,6 @@ export const RadioGroup = function <T>({
             name={name}
             type="radio"
             checked={choice.value === value}
-            // so that a dialog's initial focus goes to the picked choice, too
-            tabIndex={choice.value === value ? 0 : -1}
             onChange={() => onChange(choice.value)}
             aria-label={choice.ariaLabel}
           />

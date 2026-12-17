@@ -2,7 +2,12 @@ import React from "react";
 import * as browserFs from "browser-fs-access";
 import { onTestFinished } from "vitest";
 
-import { MIME_TYPES, resolvablePromise, SVG_NS } from "@excalidraw/common";
+import {
+  KEYS,
+  MIME_TYPES,
+  resolvablePromise,
+  SVG_NS,
+} from "@excalidraw/common";
 
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
 
@@ -509,6 +514,32 @@ describe("export scale & image export dialog", () => {
     )!;
     fireEvent.click(onlySelectedSwitch);
     await waitFor(() => expect(dimensions.textContent).toBe("520 × 440 px"));
+  });
+
+  it("focuses the dialog itself and keeps its keys away from the canvas", async () => {
+    await render(<Excalidraw />);
+    const rect = API.createElement({ type: "rectangle" });
+    API.setElements([rect]);
+    API.setSelectedElements([rect]);
+    API.setAppState({ openDialog: { name: "imageExport" } });
+    const before = { ...h.elements[0] };
+
+    const content = await waitFor(() => {
+      const content = document.querySelector<HTMLElement>(
+        ".ImageExportDialog .Modal__content",
+      )!;
+      expect(content).toHaveFocus();
+      return content;
+    });
+    fireEvent.keyDown(content, { key: KEYS.DELETE });
+    fireEvent.keyDown(content, { key: KEYS.ARROW_RIGHT });
+    expect(h.elements).toEqual([before]);
+
+    fireEvent.keyDown(content, { key: KEYS.TAB, shiftKey: true });
+    expect(content).toContainElement(document.activeElement as HTMLElement);
+    expect(content).not.toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: KEYS.ESCAPE });
+    expect(h.state.openDialog).toBeNull();
   });
 
   it("downloads and copies the picked file type, and remembers it", async () => {

@@ -726,8 +726,10 @@ export const ImageExportDialog = ({
       title={false}
       showCloseButton
       autofocus={
-        appStateSnapshot.openDialog?.name !== "imageExport" ||
-        !appStateSnapshot.openDialog.confirmClipboardSize
+        appStateSnapshot.openDialog?.name === "imageExport" &&
+        appStateSnapshot.openDialog.confirmClipboardSize
+          ? false
+          : "dialog"
       }
     >
       <ImageExportModal

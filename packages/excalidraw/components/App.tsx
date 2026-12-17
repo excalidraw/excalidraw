@@ -5187,6 +5187,15 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
+      // Keys like Delete pressed in a dialog mustn't reach the canvas behind
+      // it. Ctrl/Cmd shortcuts still do, e.g. to save.
+      if (
+        (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
+        (event.target as Element | null)?.closest?.('[aria-modal="true"]')
+      ) {
+        return;
+      }
+
       // normalize `event.key` when CapsLock is pressed #2372
 
       if (
