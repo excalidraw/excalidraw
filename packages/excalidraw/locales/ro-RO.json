@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Elementul nu a putut fi adăugat în bibliotecă",
     "errorRemovingFromLibrary": "Elementul nu a putut fi eliminat din bibliotecă",
     "confirmAddLibrary": "Această acțiune va adăuga {{numShapes}} formă(e) la biblioteca ta. Confirmi?",
-    "imageDoesNotContainScene": "Această imagine nu pare să conțină date de scenă. Ai activat încorporarea scenei în timpul exportului?",
+    "imageDoesNotContainScene": "Această imagine nu pare să conţină date de desen. A fost activată opțiunea „Includere date de desenare” atunci când a fost exportată?",
     "cannotRestoreFromImage": "Scena nu a putut fi restaurată din acest fișier de imagine",
     "invalidSceneUrl": "Scena nu a putut fi importată din URL-ul furnizat. Este fie incorect formată, fie nu conține date JSON Excalidraw valide.",
     "resetLibrary": "Această opțiune va elimina conținutul din bibliotecă. Confirmi?",
@@ -315,8 +315,8 @@
     "failedToFetchImage": "Preluarea imaginii a eșuat.",
     "cannotResolveCollabServer": "Nu a putut fi realizată conexiunea la serverul de colaborare. Reîncarcă pagina și încearcă din nou.",
     "importLibraryError": "Biblioteca nu a putut fi încărcată",
-    "saveFileError": "",
-    "exportFileChanged": "",
+    "saveFileError": "Nu s-a putut salva fișierul. Încearcă din nou.",
+    "exportFileChanged": "Fișierul PNG nu a fost exportat deoarece are modificări mai noi.",
     "saveLibraryError": "Nu s-a putut salva biblioteca în spațiul de stocare. Salvează-ți biblioteca într-un fișier local pentru a te asigura că nu pierzi modificările.",
     "collabSaveFailed": "Nu s-a putut salva în baza de date la nivel de server. Dacă problemele persistă, ar trebui să salvezi fișierul la nivel local pentru a te asigura că nu îți pierzi munca.",
     "collabSaveFailed_sizeExceeded": "Nu s-a putut salva în baza de date la nivel de server, întrucât se pare că pânza este prea mare. Ar trebui să salvezi fișierul la nivel local pentru a te asigura că nu îți pierzi munca.",
@@ -428,7 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Nu se poate afișa previzualizarea",
-    "pngTooLarge": "",
+    "pngTooLarge": "Acest fișier PNG este prea mare pentru export. Încearcă o selecție mai mică, o scară mai mică sau formatul SVG.",
     "canvasTooBig": "Pânza poate fi prea mare.",
     "canvasTooBigTip": "Sfat: încearcă să apropii puțin mai mult elementele cele mai îndepărtate."
   },
@@ -544,55 +544,57 @@
     "removeItemsFromLib": "Elimină elementele selectate din bibliotecă"
   },
   "imageExportDialog": {
-    "pngExported": "",
-    "cancelPng": "",
-    "cancelPngSave": "",
-    "finishingPng": "",
-    "backgroundExport": "",
+    "pngExported": "PNG exportat",
+    "cancelPng": "Anulare export PNG",
+    "cancelPngSave": "Anulare salvare PNG",
+    "finishingPng": "Finalizare export PNG",
+    "backgroundExport": "Rulare în fundal",
     "stopPng": {
-      "title": "",
-      "message": "",
-      "keep": "",
-      "stop": ""
+      "title": "Oprire export PNG?",
+      "message": "Noul fișier PNG nu s-a terminat. Dacă înlocuiești {{fileName}}, conținutul său vechi a dispărut deja.",
+      "keep": "Continuare export",
+      "stop": "Oprire export"
     },
-    "savePng": "",
+    "savePng": "Salvare PNG",
     "largeClipboard": {
-      "title": "",
-      "message": "",
-      "saveHint": "",
-      "copy": ""
+      "title": "Această imagine este prea mare pentru memoria temporară",
+      "message": "Imaginile mari pot folosi memorie multă și nu reușesc să fie inserate. Excalidraw limitează copiile în memoria temoprară la {{limit}} megapixeli.",
+      "saveHint": "Copiază o imagine mai mică sau salvează un PNG pentru rezoluție completă.",
+      "copy": "Copiere la {{width}} × {{height}}"
     },
     "largePng": {
-      "title": "",
-      "overLimit": "",
-      "message": "",
-      "reduce": "",
-      "atOne": "",
-      "proceed": ""
+      "title": "Exporți un fișier PNG foarte mare?",
+      "overLimit": "Acest PNG depășește limita de dimensiune",
+      "message": "Exportarea acestui număr mare de pixeli poate dura ceva timp. Unele aplicații pot avea probleme la deschiderea imaginii. Dacă dimensiunea pare neașteptată, verifică elementele îndepărtate.",
+      "reduce": "Poți exporta acest desen la 1× în schimb. Scala ta obișnuită va rămâne la fel.",
+      "atOne": "Exportare la 1× ({{width}} × {{height}})",
+      "proceed": "Exportare oricum"
     },
-    "header": "Exportare imagine",
+    "header": "Exportare",
     "label": {
       "withBackground": "Fundal",
-      "yourDisplay": "afișaju tău",
+      "scaleMatchesDisplay": "{{scale}}× corespunde acestui ecran",
+      "fileType": "Tip de fișier",
       "onlySelected": "Numai selecția",
       "darkMode": "Mod întunecat",
-      "embedScene": "Încorporare scenă",
+      "embedScene": "Includere date de desenare",
       "scale": "Scală",
       "padding": "Spațiere"
     },
     "tooltip": {
-      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat.",
-      "scaleMatchesDisplay": "Se adaptează la scala afișajului tău ({{percent}}%), astfel încât pare că pânza are o încadrare de 100%."
+      "embedScene": "Datele scenei vor fi salvate în fișierul PNG/SVG exportat, astfel că scena va putea fi restaurată din acesta.\nVa crește dimensiunea fișierului exportat."
     },
     "title": {
       "exportToPng": "Exportare ca PNG",
       "exportToSvg": "Exportare ca SVG",
-      "copyPngToClipboard": "Copiere PNG în memoria temporară"
+      "copyPngToClipboard": "Copiere PNG în memoria temporară",
+      "copySvgToClipboard": "Copiere SVG în memoria temporară"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiere în memoria temporară"
+      "download": "Descărcare {{type}}"
+    },
+    "hint": {
+      "embedScene": "Importă fișierul mai târziu pentru a edita desenul"
     }
   },
   "encrypted": {
