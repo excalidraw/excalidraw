@@ -72,8 +72,10 @@ export class ZoomBitmaps {
 
 export type ZoomBitmapFrame = {
   prepared: ZoomBitmaps;
-  // While moving, prepare the destination without changing what is blitted.
-  shouldPrepare?: (element: ExcalidrawElement) => boolean;
-  // On the sharp frame, save the old resolution for an immediate reversal.
+  // During motion, only prepare more bitmaps if the paint leaves time.
+  prepare?: (element: ExcalidrawElement, draw: () => void) => void;
+  // At the destination, keep showing the current bitmap if drawing a new
+  // one would exceed this frame's budget.
+  defer?: (element: ExcalidrawElement, draw: () => void) => boolean;
   previous?: ZoomBitmaps;
 };

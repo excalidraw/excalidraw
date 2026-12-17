@@ -782,25 +782,39 @@ const generateElementWithCanvas = (
     if (
       target &&
       cached.zoomValue !== target.value &&
-      zoomBitmaps?.shouldPrepare &&
-      !zoomBitmaps.prepared.get(cached) &&
-      zoomBitmaps.shouldPrepare(element)
+      zoomBitmaps?.prepare &&
+      !zoomBitmaps.prepared.get(cached)
     ) {
-      const prepared = generateElementCanvas(
-        element,
-        elementsMap,
-        target,
-        renderConfig,
-        appState,
-        zoomBitmaps.prepared,
-      );
-      if (prepared) {
-        zoomBitmaps.prepared.remember(cached, prepared);
-      }
+      zoomBitmaps.prepare(element, () => {
+        const prepared = generateElementCanvas(
+          element,
+          elementsMap,
+          target,
+          renderConfig,
+          appState,
+          zoomBitmaps.prepared,
+        );
+        if (prepared) {
+          zoomBitmaps.prepared.remember(cached, prepared);
+        }
+      });
     }
     return cached;
   }
   const prepared = cached && zoomBitmaps?.prepared.get(cached);
+  if (
+    cached &&
+    !prepared &&
+    zoomBitmaps?.defer?.(element, () => {
+      // Recheck the cache after yielding: edits, image decoding and loaded
+      // fonts may have replaced the source bitmap in the meantime.
+      if (elementWithCanvasCache.get(element) === cached) {
+        generateElementWithCanvas(element, elementsMap, renderConfig, appState);
+      }
+    })
+  ) {
+    return cached;
+  }
   const bitmap =
     prepared?.zoomValue === zoom.value
       ? prepared
@@ -839,10 +853,11 @@ const generateElementWithCanvas = (
  * tolerates float arithmetic.
  */
 const canSnapElement = (
-  element: ExcalidrawElement,
-  appState: Pick<ElementsState, "shouldCacheIgnoreZoom">,
+  { element, zoomValue }: ExcalidrawElementWithCanvas,
+  appState: Pick<ElementsState, "shouldCacheIgnoreZoom" | "zoom">,
 ) =>
   !appState?.shouldCacheIgnoreZoom &&
+  zoomValue === appState.zoom.value &&
   (!element.angle || isRightAngleRads(element.angle));
 
 /**
@@ -859,7 +874,7 @@ const drawElementFromCanvas = (
   renderConfig: StaticCanvasRenderConfig,
   appState: Pick<
     ElementsState,
-    "scrollX" | "scrollY" | "shouldCacheIgnoreZoom"
+    "scrollX" | "scrollY" | "shouldCacheIgnoreZoom" | "zoom"
   >,
   allElementsMap: NonDeletedSceneElementsMap,
   positionOffset: RenderPositionOffset,
@@ -946,7 +961,7 @@ const drawElementFromCanvas = (
     let drawY =
       (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
 
-    const transform = canSnapElement(element, appState)
+    const transform = canSnapElement(elementWithCanvas, appState)
       ? context.getTransform()
       : null;
 
@@ -1352,7 +1367,7 @@ const drawElement = (
 
         // see `canSnapElement` for why not during zoom gestures or at
         // other angles
-        if (canSnapElement(element, appState)) {
+        if (canSnapElement(elementWithCanvas, appState)) {
           // Disabling smoothing makes output much sharper, especially for
           // text. Unless for non-right angles, where the aliasing is really
           // terrible on Chromium.

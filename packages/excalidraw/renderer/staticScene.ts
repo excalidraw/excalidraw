@@ -35,7 +35,7 @@ import { getElementAbsoluteCoords } from "@excalidraw/element";
 
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
-import type { ElementRenderState } from "@excalidraw/element";
+import type { ElementRenderState, ZoomBitmapFrame } from "@excalidraw/element";
 
 import type {
   ElementsMap,
@@ -69,10 +69,7 @@ import type { StaticCanvasAppState, Zoom } from "../types";
  * must not blank the canvas or fail the export, the rest of the scene
  * survives it.
  */
-const logElementRenderError = (
-  error: unknown,
-  element: NonDeletedExcalidrawElement,
-) => {
+const logElementRenderError = (error: unknown, element: ExcalidrawElement) => {
   console.error(
     error,
     element.id,
@@ -336,63 +333,152 @@ const renderLinkIcon = (
   }
 };
 
-// Use only the early part of a static paint for speculative work. Check
-// between elements; one rasterization can run past this soft deadline.
-const ZOOM_PREPARE_BUDGET_MS = 10;
+// Leave time for input and compositing. A slow paint may leave no time at
+// all for speculative work. Check between elements, never mid-rasterization.
+const ZOOM_BATCH_MS = 12;
+const ZOOM_REFRESH_MS = 36;
 const ZOOM_RETARGET_DELAY_MS = 40;
 
-const zoomCaches = new WeakMap<
-  HTMLCanvasElement,
-  {
-    bitmaps: ZoomBitmaps;
-    pending?: { zoom: Zoom; prepareAfter: number };
-  }
->();
+type ZoomCache = {
+  bitmaps: ZoomBitmaps;
+  pending?: { zoom: Zoom; prepareAfter: number; lastFrame: number };
+  previous?: ZoomBitmaps;
+  cancelSharpening?: () => void;
+};
 
-const getZoomBitmapFrame = (
-  canvas: HTMLCanvasElement,
-  appState: StaticCanvasAppState,
-  target: StaticCanvasRenderConfig["zoomTarget"],
-  elementsMap: ElementsMap,
-): StaticCanvasRenderConfig["zoomBitmaps"] => {
+const zoomCaches = new WeakMap<HTMLCanvasElement, ZoomCache>();
+
+const cancelSharpening = (canvas: HTMLCanvasElement) => {
   const cache = zoomCaches.get(canvas);
-  if (target && appState.shouldCacheIgnoreZoom) {
-    const clock = canvas.ownerDocument.defaultView?.performance;
-    if (!clock) {
+  if (cache?.cancelSharpening) {
+    cache.cancelSharpening();
+    cache.cancelSharpening = undefined;
+  }
+};
+
+type BitmapJob = { element: ExcalidrawElement; draw: () => void };
+type ZoomPaint = ZoomBitmapFrame & { afterDraw: () => void };
+
+const drawBitmapJobs = (
+  jobs: BitmapJob[],
+  clock: Performance,
+  deadline: number,
+  start: number,
+) => {
+  let index = start;
+  while (index < jobs.length && (index === start || clock.now() < deadline)) {
+    const { element, draw } = jobs[index++];
+    try {
+      draw();
+    } catch (error) {
+      logElementRenderError(error, element);
+    }
+  }
+  return index;
+};
+
+// Yield between batches but avoid compositing the whole scene after each
+// one. A refresh rebuilds the queue from the bitmaps still at the old zoom.
+const scheduleSharpening = (
+  config: StaticSceneRenderConfig,
+  ownerWindow: Window,
+  jobs: BitmapJob[],
+  previous: ZoomBitmaps,
+) => {
+  const { canvas } = config;
+  const clock = ownerWindow.performance;
+  const refreshAt = clock.now() + ZOOM_REFRESH_MS;
+  let index = 0;
+  const next = () => {
+    if (canvas.ownerDocument.defaultView !== ownerWindow) {
+      zoomCaches.delete(canvas);
       return;
     }
+    index = drawBitmapJobs(jobs, clock, clock.now() + ZOOM_BATCH_MS, index);
+    if (index === jobs.length) {
+      zoomCaches.set(canvas, { bitmaps: previous });
+    } else if (clock.now() < refreshAt || index > (jobs.length * 2) / 3) {
+      // Skip an intermediate repaint when we're already nearly done.
+      timer = ownerWindow.setTimeout(next, 0);
+      return;
+    }
+    renderStaticSceneThrottled(config);
+  };
+  let timer = ownerWindow.setTimeout(next, 0);
+  return () => ownerWindow.clearTimeout(timer);
+};
+
+const getZoomBitmapFrame = (
+  config: StaticSceneRenderConfig,
+): ZoomPaint | undefined => {
+  const {
+    canvas,
+    appState,
+    renderConfig: { zoomTarget: target },
+    allElementsMap,
+  } = config;
+  const cache = zoomCaches.get(canvas);
+  if (!target && !cache?.pending) {
+    return;
+  }
+  const ownerWindow = canvas.ownerDocument.defaultView;
+  if (!ownerWindow) {
+    return;
+  }
+  const clock = ownerWindow.performance;
+  const start = clock.now();
+  const jobs: BitmapJob[] = [];
+  if (target && appState.shouldCacheIgnoreZoom) {
     // Let the first frame respond immediately. On key repeat, wait a little
     // longer to avoid preparing resolutions that will never be displayed.
+    const now = frameTime(canvas.ownerDocument);
     if (cache?.pending?.zoom.value !== target.zoom.value) {
       zoomCaches.set(canvas, {
         bitmaps:
           cache?.bitmaps.zoomValue === target.zoom.value
             ? cache.bitmaps
+            : cache?.previous?.zoomValue === target.zoom.value
+            ? cache.previous
             : new ZoomBitmaps(),
         pending: {
           zoom: target.zoom,
-          prepareAfter:
-            clock.now() + (cache?.pending ? ZOOM_RETARGET_DELAY_MS : 0),
+          prepareAfter: start + (cache?.pending ? ZOOM_RETARGET_DELAY_MS : 0),
+          lastFrame: now,
         },
       });
       return;
     }
-    if (clock.now() < cache.pending.prepareAfter) {
+    const interval = now - cache.pending.lastFrame;
+    cache.pending.lastFrame = now;
+    if (start < cache.pending.prepareAfter) {
       return;
     }
-    const deadline = clock.now() + ZOOM_PREPARE_BUDGET_MS;
+    // Adapt to faster displays without treating a missed frame as extra
+    // headroom. The scene itself paints first and consumes this budget too.
+    const deadline =
+      start + Math.min(ZOOM_BATCH_MS, (interval || 1000 / 60) - 4);
     const viewport = { ...target, offsetLeft: 0, offsetTop: 0 };
     return {
       prepared: cache.bitmaps,
-      shouldPrepare: (element) =>
-        clock.now() < deadline &&
-        isElementInViewport(
-          element,
-          appState.width,
-          appState.height,
-          viewport,
-          elementsMap,
-        ),
+      prepare: (element, draw) => {
+        if (
+          clock.now() < deadline &&
+          isElementInViewport(
+            element,
+            appState.width,
+            appState.height,
+            viewport,
+            allElementsMap,
+          )
+        ) {
+          jobs.push({ element, draw });
+        }
+      },
+      afterDraw: () => {
+        if (clock.now() < deadline) {
+          drawBitmapJobs(jobs, clock, deadline, 0);
+        }
+      },
     };
   }
   if (cache?.pending) {
@@ -404,11 +490,34 @@ const getZoomBitmapFrame = (
       zoomCaches.delete(canvas);
       return;
     }
-    // The final draw consumes the prepared bitmaps and keeps the ones they
-    // replace. No deferred task can outlive a cancellation or a retarget.
-    const previous = new ZoomBitmaps();
-    zoomCaches.set(canvas, { bitmaps: previous });
-    return { prepared: cache.bitmaps, previous };
+    const previous = (cache.previous ??= new ZoomBitmaps());
+    const deadline = start + ZOOM_BATCH_MS / 2;
+    const frame: ZoomPaint = {
+      prepared: cache.bitmaps,
+      previous,
+      defer: (element, draw) => {
+        if (clock.now() < deadline) {
+          return false;
+        }
+        jobs.push({ element, draw });
+        return true;
+      },
+      afterDraw: () => {
+        if (!jobs.length) {
+          zoomCaches.set(canvas, { bitmaps: previous });
+          return;
+        }
+        // Jobs re-enter the regular cache lookup. They must not defer again.
+        frame.defer = undefined;
+        cache.cancelSharpening = scheduleSharpening(
+          config,
+          ownerWindow,
+          jobs,
+          previous,
+        );
+      },
+    };
+    return frame;
   }
 };
 
@@ -441,7 +550,7 @@ const prepareStaticScene = ({
     frameTime(canvas.ownerDocument),
     givenElementsMap,
   );
-  let renderConfig = glides?.offsets.size
+  const renderConfig = glides?.offsets.size
     ? {
         ...givenRenderConfig,
         elementRenderOverrides: addElementRenderOffsets(
@@ -496,18 +605,6 @@ const prepareStaticScene = ({
   const appState = isExporting
     ? unsnappedAppState
     : snapScrollToDevicePixels(unsnappedAppState, scale);
-
-  if (!isExporting) {
-    const zoomBitmaps = getZoomBitmapFrame(
-      canvas,
-      appState,
-      renderConfig.zoomTarget,
-      allElementsMap,
-    );
-    if (zoomBitmaps) {
-      renderConfig = { ...renderConfig, zoomBitmaps };
-    }
-  }
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -770,9 +867,19 @@ const prepareStaticScene = ({
 };
 
 const _renderStaticScene = (config: StaticSceneRenderConfig) => {
+  const zoomBitmaps = config.renderConfig.isExporting
+    ? undefined
+    : getZoomBitmapFrame(config);
+  if (zoomBitmaps) {
+    config = {
+      ...config,
+      renderConfig: { ...config.renderConfig, zoomBitmaps },
+    };
+  }
   for (const { elements, draw } of prepareStaticScene(config)) {
     elements.forEach(draw);
   }
+  zoomBitmaps?.afterDraw();
 };
 
 export const renderStaticSceneInBatches = async (
@@ -836,12 +943,14 @@ const getStaticSceneThrottle = (canvas: HTMLCanvasElement) => {
  * is hidden.
  */
 export const renderStaticSceneThrottled = (config: StaticSceneRenderConfig) => {
+  cancelSharpening(config.canvas);
   getStaticSceneThrottle(config.canvas)(config);
 };
 
 /** Drops the canvas' pending frame; the throttle itself is dropped with the
  * canvas. */
 export const cancelStaticSceneThrottle = (canvas: HTMLCanvasElement) => {
+  cancelSharpening(canvas);
   staticSceneThrottles.get(canvas)?.throttle.cancel();
 };
 

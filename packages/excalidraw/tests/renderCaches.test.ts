@@ -33,6 +33,7 @@ import type {
 
 import { getDefaultAppState } from "../appState";
 import {
+  cancelStaticSceneThrottle,
   renderStaticScene,
   renderStaticSceneInBatches,
 } from "../renderer/staticScene";
@@ -195,12 +196,15 @@ describe("element canvas cache", () => {
     expect(getDrawImageSources(canvas)).toHaveLength(0);
   });
 
-  const zoomScene = (element = rect()) => {
-    vi.spyOn(window.performance, "now").mockReturnValue(0);
+  const zoomScene = (
+    element = rect(),
+    ...other: NonDeletedExcalidrawElement[]
+  ) => {
+    const clock = vi.spyOn(window.performance, "now").mockReturnValue(0);
     const { env, canvases } = makeEnv();
     const canvas = makeScene();
     const draw = (zoom: number, target?: number, scale = 1) => {
-      const config = makeConfig([element], {
+      const config = makeConfig([element, ...other], {
         scale,
         renderEnvironment: env,
         canvas,
@@ -227,7 +231,7 @@ describe("element canvas cache", () => {
       return getDrawImageSources(canvas).at(-1);
     };
     const original = draw(1);
-    return { element, canvases, original, draw };
+    return { element, canvases, original, draw, clock, canvas };
   };
 
   it("prepares the final resolution without swapping mid-step, then reuses both on reversal", () => {
@@ -243,6 +247,76 @@ describe("element canvas cache", () => {
     draw(1.03, 1.1);
     expect(draw(1.1)).toBe(prepared);
     expect(canvases).toHaveLength(2);
+  });
+
+  it("only prepares bitmaps if painting the current view leaves time", () => {
+    const { canvases, canvas, clock, draw } = zoomScene();
+    draw(1.02, 1.1);
+    // The third paint consumes the entire frame just blitting the scene.
+    clock.mockImplementation(() =>
+      getDrawImageSources(canvas).length === 3 ? 20 : 0,
+    );
+    draw(1.05, 1.1);
+    expect(canvases).toHaveLength(1);
+    clock.mockReturnValue(40);
+    draw(1.08, 1.1);
+    expect(canvases).toHaveLength(2);
+    expect(draw(1.1)).toBe(canvases[1]);
+  });
+
+  describe("progressive sharpening", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const land = () => {
+      const scene = zoomScene(rect(), rect(), rect());
+      const { canvases, canvas, draw, clock } = scene;
+      draw(1.05, 1.1);
+      // Each rasterization consumes the entire budget. The first draw at
+      // the destination still shows all three elements.
+      clock.mockImplementation(() => (canvases.length - 3) * 20);
+      draw(1.1);
+      expect(canvases).toHaveLength(4);
+      expect(getDrawImageSources(canvas).slice(-3)).toEqual([
+        canvases[3],
+        canvases[1],
+        canvases[2],
+      ]);
+      return scene;
+    };
+
+    it("yields between batches and repaints with every bitmap sharp", () => {
+      const { canvases, canvas, draw } = land();
+      vi.advanceTimersToNextTimer();
+      expect(canvases).toHaveLength(5);
+      vi.runAllTimers();
+      expect(canvases).toHaveLength(6);
+      expect(getDrawImageSources(canvas).slice(-3)).toEqual(canvases.slice(3));
+      draw(1.05, 1);
+      draw(1);
+      expect(getDrawImageSources(canvas).slice(-3)).toEqual(
+        canvases.slice(0, 3),
+      );
+      expect(canvases).toHaveLength(6);
+    });
+
+    it.each(["new zoom", "unmount"])("cancels work on %s", (reason) => {
+      const { canvases, canvas, draw } = land();
+      if (reason === "new zoom") {
+        draw(1.12, 1.2);
+      } else {
+        cancelStaticSceneThrottle(canvas);
+      }
+      const paints = getDrawImageSources(canvas).length;
+      vi.runAllTimers();
+      expect(getDrawImageSources(canvas)).toHaveLength(paints);
+      expect(canvases).toHaveLength(4);
+    });
   });
 
   it("discards a superseded target and drops the preparation on interruption", () => {
