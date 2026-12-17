@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "संग्रह में जोडा न जा सका",
     "errorRemovingFromLibrary": "संग्रह से हटाया नहीं जा सका",
     "confirmAddLibrary": "{{numShapes}} आकार आपके संग्रह में जुड़ेंगे, क्या उसे होने देना चाहते हों?",
-    "imageDoesNotContainScene": "ऐसा लगता है कि इस छवि में कोई दृश्य डेटा नहीं है। क्या आपने निर्यात के दौरान दृश्य जड़ने की अनुमति दी है?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "प्रतिमा फ़ाइल से दृश्य पुनःस्थापित न हो सका",
     "invalidSceneUrl": "दिये गये यु-आर-एल से दृश्य आयात नहीं किया जा सका. यह यू-आर-एल या तो अयोग्य है, या इसमें उचित एक्स-काली-ड्रॉ JSON डेटा नहीं है।",
     "resetLibrary": "यह पूरा संग्रह रिक्त करेगा. क्या आप इसे होने देना चहाते हों?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "प्रतिमा निर्यात करे",
+    "header": "",
     "label": {
       "withBackground": "पृष्ठभूमि",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "केवल चयनित",
       "darkMode": "कम प्रकाश प्रणाली",
-      "embedScene": "दृश्य जड़े",
+      "embedScene": "",
       "scale": "परिमाप",
       "padding": "भराई"
     },
     "tooltip": {
-      "embedScene": "दृश्य डेटा निर्यतित पी-एन-जी/ एस-वी-जी फ़ाइल में सुरक्षित किया जाएगा, जिससे दृश्य को पुनःस्थापित किया जा सकता है. यह निर्यतित फ़ाइल का आकार बढ़ा देगा.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "दृश्य डेटा निर्यतित पी-एन-जी/ एस-वी-जी फ़ाइल में सुरक्षित किया जाएगा, जिससे दृश्य को पुनःस्थापित किया जा सकता है. यह निर्यतित फ़ाइल का आकार बढ़ा देगा."
     },
     "title": {
       "exportToPng": "पी-एन-जी के स्वरूप में निर्यात करे",
       "exportToSvg": "एस-वी0जी के स्वरूप में निर्यात करे",
-      "copyPngToClipboard": "पी-एन-जी के स्वरूप में क्लिपबोर्ड पर प्रतिरूपित करें"
+      "copyPngToClipboard": "पी-एन-जी के स्वरूप में क्लिपबोर्ड पर प्रतिरूपित करें",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "पी-एन-जी",
-      "exportToSvg": "एस-वी-जी",
-      "copyPngToClipboard": "क्लिपबोर्ड पर प्रतिलिपि बनाएँ"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
