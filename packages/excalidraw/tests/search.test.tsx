@@ -195,98 +195,66 @@ describe("search", () => {
     });
   });
 
-  it("should move one result when Enter is pressed on a focused result button", async () => {
-    const scrollIntoViewMock = jest.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+  // with two matches, the old double move landed back on the first match,
+  // which made the next result button look unresponsive (#12944);
+  // each row searches its own word, because the search input keeps its
+  // value between tests and an unchanged value does not refocus a match
+  it.each([
+    { count: 3, query: "test" },
+    { count: 2, query: "task" },
+  ])(
+    "should move one result when Enter is pressed on a focused result button ($count matches)",
+    async ({ count, query }) => {
+      const scrollIntoViewMock = jest.fn();
+      window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
 
-    const firstText = API.createElement({ type: "text", text: "test one" });
+      const texts = ["one", "two", "three"]
+        .slice(0, count)
+        .map((word) =>
+          API.createElement({ type: "text", text: `${query} ${word}` }),
+        );
 
-    API.setElements([
-      firstText,
-      API.createElement({ type: "text", text: "test two" }),
-      API.createElement({ type: "text", text: "test three" }),
-    ]);
+      API.setElements(texts);
 
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.F);
-    });
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyPress(KEYS.F);
+      });
 
-    const searchInput = await querySearchInput();
+      const searchInput = await querySearchInput();
 
-    updateTextEditor(searchInput, "test");
+      updateTextEditor(searchInput, query);
 
-    await waitFor(() => {
-      expect(h.app.state.searchMatches?.matches.length).toBe(3);
+      await waitFor(() => {
+        expect(h.app.state.searchMatches?.matches.length).toBe(count);
+        expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+      });
+
+      const container = h.app.excalidrawContainerValue.container!;
+      const [nextButton, previousButton] = Array.from(
+        container.querySelectorAll<HTMLButtonElement>(
+          ".result-nav .result-nav-btn",
+        ),
+      );
+
+      // with a text element selected, an Enter that reaches the app would
+      // start editing it, so the search menu must keep Enter to itself
+      API.setSelectedElements([texts[0]]);
+
+      // a browser clicks a focused button on Enter unless the keydown's
+      // default is prevented, and jsdom does not, so each press below is a
+      // keydown (whose default must stay allowed) followed by a click
+      act(() => nextButton.focus());
+      expect(fireEvent.keyDown(nextButton, { key: KEYS.ENTER })).toBe(true);
+      expect(h.app.state.editingTextElement).toBe(null);
+      fireEvent.click(nextButton);
+      expect(h.app.state.searchMatches?.matches[1].focus).toBe(true);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(false);
+
+      act(() => previousButton.focus());
+      expect(fireEvent.keyDown(previousButton, { key: KEYS.ENTER })).toBe(true);
+      expect(h.app.state.editingTextElement).toBe(null);
+      fireEvent.click(previousButton);
       expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
-    });
-
-    const container = h.app.excalidrawContainerValue.container!;
-    const [nextButton, previousButton] = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(
-        ".result-nav .result-nav-btn",
-      ),
-    );
-
-    // with a text element selected, an Enter that reaches the app would
-    // start editing it, so the search menu must keep Enter to itself
-    API.setSelectedElements([firstText]);
-
-    // a browser clicks a focused button on Enter unless the keydown's
-    // default is prevented, and jsdom does not, so each press below is a
-    // keydown (whose default must stay allowed) followed by a click
-    act(() => nextButton.focus());
-    expect(fireEvent.keyDown(nextButton, { key: KEYS.ENTER })).toBe(true);
-    expect(h.app.state.editingTextElement).toBe(null);
-    fireEvent.click(nextButton);
-    expect(h.app.state.searchMatches?.matches[1].focus).toBe(true);
-
-    act(() => previousButton.focus());
-    expect(fireEvent.keyDown(previousButton, { key: KEYS.ENTER })).toBe(true);
-    expect(h.app.state.editingTextElement).toBe(null);
-    fireEvent.click(previousButton);
-    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
-  });
-
-  it("should move one result when Enter is pressed on a focused result button with two matches", async () => {
-    const scrollIntoViewMock = jest.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
-
-    API.setElements([
-      API.createElement({ type: "text", text: "task one" }),
-      API.createElement({ type: "text", text: "task two" }),
-    ]);
-
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.F);
-    });
-
-    const searchInput = await querySearchInput();
-
-    updateTextEditor(searchInput, "task");
-
-    await waitFor(() => {
-      expect(h.app.state.searchMatches?.matches.length).toBe(2);
-      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
-    });
-
-    const container = h.app.excalidrawContainerValue.container!;
-    const [nextButton, previousButton] = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(
-        ".result-nav .result-nav-btn",
-      ),
-    );
-
-    // with two matches, moving twice lands back on the first match, which
-    // made the next result button look unresponsive (reported on #12944)
-    act(() => nextButton.focus());
-    fireEvent.keyDown(nextButton, { key: KEYS.ENTER });
-    fireEvent.click(nextButton);
-    expect(h.app.state.searchMatches?.matches[1].focus).toBe(true);
-    expect(h.app.state.searchMatches?.matches[0].focus).toBe(false);
-
-    act(() => previousButton.focus());
-    fireEvent.keyDown(previousButton, { key: KEYS.ENTER });
-    fireEvent.click(previousButton);
-    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
-  });
+    },
+  );
 });
