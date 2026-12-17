@@ -22,6 +22,7 @@ import {
   pasteIcon,
 } from "../components/icons";
 import { exportCanvas, prepareElementsForExport } from "../data/index";
+import { getAttributionTrackingLabel } from "../scene/exportAttribution";
 import { t } from "../i18n";
 
 import { actionDeleteSelected } from "./actionDeleteSelected";
@@ -142,8 +143,7 @@ export const actionCopyAsSvg = register({
   trackEvent: {
     // counted as exports (the "element" category is dropped by analytics)
     category: "export",
-    getLabelSuffix: (appState) =>
-      `attribution:${appState.exportWithAttribution ? "on" : "off"}`,
+    getLabelSuffix: (appState) => getAttributionTrackingLabel(appState),
   },
   perform: async (elements, appState, _data, app) => {
     if (!app.canvas) {
@@ -216,8 +216,7 @@ export const actionCopyAsPng = register({
   trackEvent: {
     // counted as exports (the "element" category is dropped by analytics)
     category: "export",
-    getLabelSuffix: (appState) =>
-      `attribution:${appState.exportWithAttribution ? "on" : "off"}`,
+    getLabelSuffix: (appState) => getAttributionTrackingLabel(appState),
   },
   perform: async (elements, appState, _data, app) => {
     if (!app.canvas) {

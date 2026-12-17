@@ -10,6 +10,7 @@ import {
   EXPORT_ATTRIBUTION_LINK_TITLE,
   EXPORT_ATTRIBUTION_TEXT,
   EXPORT_WATERMARK_TEXT,
+  getAttributionTrackingLabel,
   getExportAttributionUrl,
   layoutExportAttribution,
 } from "../../scene/exportAttribution";
@@ -231,8 +232,11 @@ describe("export attribution badge", () => {
       const firstShape = svg.querySelector("g");
 
       expect(watermark.getAttribute("href")).toBe(
-        getExportAttributionUrl("svg"),
+        getExportAttributionUrl("svg", "center"),
       );
+      expect(watermark.getAttribute("href")).toContain("utm_term=center");
+      // corner links stay as they were
+      expect(getExportAttributionUrl("svg")).not.toContain("utm_term");
       expect(watermark.querySelector("title")!.textContent).toBe(
         EXPORT_ATTRIBUTION_LINK_TITLE,
       );
@@ -288,9 +292,17 @@ describe("export attribution badge", () => {
       expect((actionCopyAsSvg.trackEvent as any).category).toBe("export");
     });
 
-    it("records whether the badge was on", () => {
-      expect(suffix(actionCopyAsPng, true)).toBe("attribution:on");
+    it("records whether the badge was on, and its style", () => {
+      expect(suffix(actionCopyAsPng, true)).toBe(
+        "attribution:on | style:corner",
+      );
       expect(suffix(actionCopyAsSvg, false)).toBe("attribution:off");
+      expect(
+        getAttributionTrackingLabel({
+          exportWithAttribution: true,
+          exportAttributionStyle: "center",
+        }),
+      ).toBe("attribution:on | style:center");
       expect(suffix(actionChangeExportWithAttribution, true, true)).toBe(
         "attribution:on",
       );

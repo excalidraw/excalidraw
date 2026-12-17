@@ -216,7 +216,10 @@ export const exportCanvas = async (
         // paste an image that opens excalidraw.com
         appState.exportWithAttribution
           ? {
-              href: getExportAttributionUrl("clipboard"),
+              href: getExportAttributionUrl(
+                "clipboard",
+                appState.exportAttributionStyle,
+              ),
               alt: `Diagram ${EXPORT_WATERMARK_TEXT.charAt(
                 0,
               ).toLowerCase()}${EXPORT_WATERMARK_TEXT.slice(1)}`,

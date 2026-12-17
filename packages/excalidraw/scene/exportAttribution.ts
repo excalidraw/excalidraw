@@ -33,8 +33,31 @@ export const EXPORT_ATTRIBUTION_LINK_TITLE = "Open in Excalidraw";
 
 export type ExportAttributionFormat = "png" | "svg" | "clipboard";
 
-export const getExportAttributionUrl = (format: ExportAttributionFormat) =>
-  `https://excalidraw.com/?utm_source=excalidraw&utm_medium=export&utm_content=${format}`;
+/**
+ * Link behind the badge. Clicks from the Center watermark also carry
+ * `utm_term=center`, so visits can be compared by style; corner links stay
+ * as they are.
+ */
+export const getExportAttributionUrl = (
+  format: ExportAttributionFormat,
+  style: "corner" | "center" = "corner",
+) =>
+  `https://excalidraw.com/?utm_source=excalidraw&utm_medium=export&utm_content=${format}${
+    style === "center" ? "&utm_term=center" : ""
+  }`;
+
+/**
+ * Label for export analytics: "attribution:off", or "attribution:on" plus
+ * the style, so the brand visibility rate (on ÷ all) is counted as before and
+ * Corner and Center can be compared.
+ */
+export const getAttributionTrackingLabel = (appState: {
+  exportWithAttribution: boolean;
+  exportAttributionStyle?: "corner" | "center";
+}) =>
+  appState.exportWithAttribution
+    ? `attribution:on | style:${appState.exportAttributionStyle ?? "corner"}`
+    : "attribution:off";
 
 /** Excalidraw logo mark (pencil), drawn in a 40×40 box */
 export const EXCALIDRAW_LOGO_ICON_VIEWBOX = 40;
@@ -584,7 +607,7 @@ export const renderCenterWatermarkToSvg = (
     "class",
     "excalidraw-attribution excalidraw-attribution--center",
   );
-  link.setAttribute("href", getExportAttributionUrl(opts.format));
+  link.setAttribute("href", getExportAttributionUrl(opts.format, "center"));
   link.setAttribute("target", "_blank");
   link.setAttribute("rel", "noopener noreferrer");
   link.setAttribute("opacity", `${getCenterWatermarkOpacity(opts)}`);
