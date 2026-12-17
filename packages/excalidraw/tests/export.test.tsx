@@ -370,6 +370,29 @@ describe("export scale & image export dialog", () => {
       expect(expected).toEqual({ width: canvas.width, height: canvas.height });
     }
 
+    const hugeRect = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 40000,
+      height: 30000,
+    });
+
+    const hugeContentSize = getExportContentSize({
+      elements: [hugeRect],
+    });
+
+    const expectedHugeSize = getExportSize(hugeContentSize, 1);
+    const hugeCanvas = await exportScene({
+      type: "canvas",
+      data: { elements: [hugeRect] },
+    });
+
+    expect(expectedHugeSize).toEqual({
+      width: hugeCanvas.width,
+      height: hugeCanvas.height,
+    });
+
     const frame = API.createElement({
       type: "frame",
       x: 0,
@@ -469,5 +492,38 @@ describe("export scale & image export dialog", () => {
     )!;
     fireEvent.click(onlySelectedSwitch);
     expect(dimensions.textContent).toBe("520 × 440 px");
+  });
+});
+
+describe("canvas size limit", () => {
+  it("shrinks exports that would exceed what browsers can paint", async () => {
+    const { getCanvasLimitFactor } = await import("../scene/export");
+    expect(getCanvasLimitFactor(800, 600)).toBe(1);
+    expect(getCanvasLimitFactor(32768, 100)).toBe(0.5);
+    const f = getCanvasLimitFactor(16384, 16384 * 2);
+    expect(16384 * f).toBeLessThanOrEqual(16384);
+    expect(16384 * 2 * f).toBeLessThanOrEqual(16384);
+  });
+});
+
+describe("exportScene with a huge scene", () => {
+  it("produces a canvas within browser limits", async () => {
+    const { exportScene } = await import("../scene/export");
+    const { API } = await import("./helpers/api");
+    const el = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 40000,
+      height: 30000,
+    });
+    const canvas = await exportScene({
+      type: "canvas",
+      data: { elements: [el] },
+    });
+    expect(canvas.width).toBeLessThanOrEqual(16384);
+    expect(canvas.height).toBeLessThanOrEqual(16384);
+    expect(canvas.width * canvas.height).toBeLessThanOrEqual(268_435_456);
+    expect(canvas.width / canvas.height).toBeCloseTo(4 / 3, 1);
   });
 });
