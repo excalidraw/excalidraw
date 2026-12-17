@@ -315,6 +315,8 @@
     "failedToFetchImage": "Nem sikerült lekérni a képet.",
     "cannotResolveCollabServer": "Nem sikerült csatlakozni az együttműködési szerverhez. Töltsd újra az oldalt, és próbáld újra.",
     "importLibraryError": "Nem sikerült betölteni a könyvtárat",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Nem sikerült menteni a könyvtárat a tárhelyre. Mentsd el a könyvtáradat egy helyi fájlba, hogy ne veszítsd el a módosításokat.",
     "collabSaveFailed": "Nem sikerült menteni a szerver adatbázisába. Ha a probléma továbbra is fennáll, mentsd el a fájlt helyben, hogy ne veszítsd el a munkádat.",
     "collabSaveFailed_sizeExceeded": "Nem sikerült menteni a szerver adatbázisába, úgy tűnik, túl nagy a vászon. Mentsd el a fájlt helyben, hogy ne veszítsd el a munkádat.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Előnézet nem jeleníthető meg",
+    "pngTooLarge": "",
     "canvasTooBig": "A vászon talán túl nagy.",
     "canvasTooBigTip": "Tipp: próbáld meg a legtávolabbi elemeket közelebb hozni egy máshoz."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "A kiválasztott elemek eltávolítása a könyvtárból"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "Kép exportálása",
     "label": {
       "withBackground": "Háttér",
