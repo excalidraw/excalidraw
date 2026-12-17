@@ -25,8 +25,8 @@ import { getDefaultAppState } from "../../appState";
 import * as staticSceneModule from "../../renderer/staticScene";
 import { registerFontResolvers } from "../../fonts";
 import {
+  createExportPreview,
   exportScene,
-  getExportContentSize,
   serializeSvg,
 } from "../../scene/export";
 
@@ -363,7 +363,10 @@ describe("exporting an ellipse's wedge", () => {
   it("sizes a canvas by the wedge, as the export dialog measures it", async () => {
     const elements = [createQuarterWedge()];
 
-    const contentSize = getExportContentSize({ elements, padding: 0 });
+    const contentSize = createExportPreview(
+      { elements },
+      { padding: 0 },
+    ).getSize();
     expect(contentSize).toEqual({ width: 100, height: 100, padding: 0 });
 
     const canvas = await exportScene({
