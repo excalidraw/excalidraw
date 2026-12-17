@@ -5,10 +5,19 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import { getFileHandleType, isImageFileHandleType } from "./blob";
 
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports
-import { exportCanvas, prepareElementsForExport } from ".";
+import {
+  exportCanvas,
+  prepareElementsForExport,
+  type PngExportControls,
+} from ".";
 
-import type { FontResolvers } from "../fonts";
-import type { AppState, BinaryFiles } from "../types";
+import type { AppClassProperties, AppState, BinaryFiles } from "../types";
+
+export type PngSaveEvent =
+  | { type: "start"; fileHandle: FileSystemFileHandle; cancel: () => void }
+  | { type: "progress"; fraction: number | null }
+  | { type: "write" }
+  | { type: "end"; saved: boolean };
 
 export const resaveAsImageWithScene = async (
   data: MaybePromise<{
@@ -18,7 +27,8 @@ export const resaveAsImageWithScene = async (
   }>,
   fileHandle: FileSystemFileHandle,
   filename: string,
-  fontResolvers: FontResolvers,
+  app: AppClassProperties,
+  abortController: AbortController,
 ) => {
   const fileHandleType = getFileHandleType(fileHandle);
 
@@ -41,12 +51,50 @@ export const resaveAsImageWithScene = async (
     false,
   );
 
-  await exportCanvas(fileHandleType, exportedElements, appState, files, {
-    name: filename,
-    fileHandle,
-    exportingFrame,
-    fontResolvers,
-  });
+  const { onPngSaveEmitter } = app;
+  const pngExport: PngExportControls | undefined =
+    fileHandleType === "png"
+      ? {
+          ownerWindow: app.ownerWindow,
+          signal: abortController.signal,
+          onFileSelected: () => {
+            onPngSaveEmitter.trigger({
+              type: "start",
+              fileHandle,
+              cancel: () => abortController.abort(),
+            });
+          },
+          onProgress: (fraction) => {
+            onPngSaveEmitter.trigger({ type: "progress", fraction });
+          },
+          onCommit: async () => {
+            onPngSaveEmitter.trigger({ type: "write" });
+          },
+        }
+      : undefined;
 
-  return { fileHandle };
+  let saved = false;
+  try {
+    const savedHandle = await exportCanvas(
+      fileHandleType,
+      exportedElements,
+      appState,
+      files,
+      {
+        name: filename,
+        fileHandle,
+        exportingFrame,
+        fontResolvers: app.fonts.instance.fontResolvers,
+        renderEnvironment: app.renderEnvironment,
+        pngExport,
+        allowLargeScene: fileHandleType === "png",
+      },
+    );
+    saved = true;
+    return { fileHandle: savedHandle ?? fileHandle };
+  } finally {
+    if (pngExport) {
+      onPngSaveEmitter.trigger({ type: "end", saved });
+    }
+  }
 };

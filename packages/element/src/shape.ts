@@ -83,6 +83,7 @@ import type {
   EmbedsValidationStatus,
   ElementShape,
   ElementShapes,
+  StaticCanvasRenderConfig,
   SVGPathString,
 } from "./types";
 import type { ElementsState } from "./types";
@@ -209,16 +210,21 @@ export class ShapeCache {
     T extends Exclude<ExcalidrawElement, ExcalidrawSelectionElement>,
   >(
     element: T,
-    renderConfig: {
-      isExporting: boolean;
-      canvasBackgroundColor: ElementsState["viewBackgroundColor"];
-      embedsValidationStatus: EmbedsValidationStatus;
-      theme: ElementsState["theme"];
-    } | null,
+    renderConfig: Pick<
+      StaticCanvasRenderConfig,
+      | "isExporting"
+      | "canvasBackgroundColor"
+      | "embedsValidationStatus"
+      | "theme"
+      | "exportTile"
+    > | null,
   ) => {
-    // when exporting, always regenerated to guarantee the latest shape
+    // Exports start fresh. Generate a shape just once across tile boundaries
+    // so the same stroke continues into the next tile.
     const cachedShape = renderConfig?.isExporting
-      ? undefined
+      ? (renderConfig.exportTile?.shapes.get(element) as
+          | ElementShapes[T["type"]]
+          | undefined)
       : ShapeCache.get(element, renderConfig ? renderConfig.theme : null);
 
     // `null` indicates no rc shape applicable for this element type,
@@ -242,7 +248,9 @@ export class ShapeCache {
       ? ElementShapes[T["type"]]
       : Drawable | null;
 
-    if (!renderConfig?.isExporting) {
+    if (renderConfig?.isExporting) {
+      renderConfig.exportTile?.shapes.set(element, shape);
+    } else {
       ShapeCache.cache.set(element, {
         shape,
         theme: renderConfig?.theme || THEME.LIGHT,

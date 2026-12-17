@@ -13,6 +13,13 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Large PNG exports (2026-12-16)
+
+- The editor and `exportScene({ type: "png", … })` render large drawings in tiles so the full image needn't fit on a single canvas. The editor shows progress and lets you stop a PNG export or run it in the background.
+- For PNGs, `config.onProgress` reports the fraction of rows encoded from 0 to 1 during tiled exports. Native encoding reports no progress. Embedding the scene and saving the file happen after encoding.
+- Set `config.allowLargeScene` to `true` to export a drawing over one billion pixels at 1×. The output is still limited to 2,147,483,648 pixels and 1,048,576 pixels per side.
+- PNG clipboard copies are limited to 40 megapixels after scaling and padding. The editor offers a smaller copy. `exportToClipboard` rejects oversized PNGs with `CLIPBOARD_IMAGE_TOO_BIG` even with `allowLargeScene` enabled.
+
 ### Animation scheduling (2026-12-13) [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
 
 - Editor animations now use the owning window's `requestAnimationFrame` even when `EXCALIDRAW_THROTTLE_RENDER` is disabled. Ordinary scene updates still respect the host's render setting.

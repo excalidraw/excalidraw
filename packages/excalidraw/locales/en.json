@@ -315,6 +315,8 @@
     "failedToFetchImage": "Failed to fetch image.",
     "cannotResolveCollabServer": "Couldn't connect to the collab server. Please reload the page and try again.",
     "importLibraryError": "Couldn't load library",
+    "saveFileError": "Couldn't save the file. Please try again.",
+    "exportFileChanged": "The PNG wasn't exported because the file has newer changes.",
     "saveLibraryError": "Couldn't save library to storage. Please save your library to a file locally to make sure you don't lose changes.",
     "collabSaveFailed": "Couldn't save to the backend database. If problems persist, you should save your file locally to ensure you don't lose your work.",
     "collabSaveFailed_sizeExceeded": "Couldn't save to the backend database, the canvas seems to be too big. You should save the file locally to ensure you don't lose your work.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Cannot show preview",
+    "pngTooLarge": "This PNG is too large to export. Try a smaller selection, a lower scale, or SVG.",
     "canvasTooBig": "The canvas may be too big.",
     "canvasTooBigTip": "Tip: try moving the farthest elements a bit closer together."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "Remove selected items from library"
   },
   "imageExportDialog": {
+    "pngExported": "PNG exported",
+    "cancelPng": "Cancel PNG export",
+    "cancelPngSave": "Cancel PNG save",
+    "finishingPng": "Finishing PNG export",
+    "backgroundExport": "Run in background",
+    "stopPng": {
+      "title": "Stop PNG export?",
+      "message": "The new PNG isn't finished. If you're replacing {{fileName}}, its old contents are already gone.",
+      "keep": "Keep exporting",
+      "stop": "Stop export"
+    },
+    "savePng": "Save PNG",
+    "largeClipboard": {
+      "title": "This image is too large for the clipboard",
+      "message": "Large images can use a lot of memory and fail to paste. Excalidraw limits clipboard copies to {{limit}} megapixels.",
+      "saveHint": "Copy a smaller image or save a PNG for full resolution.",
+      "copy": "Copy at {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Export a very large PNG?",
+      "overLimit": "This PNG exceeds the size limit",
+      "message": "Exporting this many pixels can take a while. Some apps may have trouble opening the image. If the size looks unexpected, check for distant elements.",
+      "reduce": "You can export this drawing at 1× instead. Your usual scale will stay the same.",
+      "atOne": "Export at 1× ({{width}} × {{height}})",
+      "proceed": "Export anyway"
+    },
     "header": "Export image",
     "label": {
       "withBackground": "Background",
