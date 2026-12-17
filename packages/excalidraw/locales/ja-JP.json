@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "アイテムをライブラリに追加できませんでした",
     "errorRemovingFromLibrary": "ライブラリからアイテムを削除できませんでした",
     "confirmAddLibrary": "{{numShapes}} 個の図形をライブラリに追加します。よろしいですか？",
-    "imageDoesNotContainScene": "この画像にはシーンデータが含まれていないようです。エクスポート時にシーンの埋め込みを有効にしましたか？",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "このイメージファイルからシーンを復元できませんでした",
     "invalidSceneUrl": "指定された URL からシーンをインポートできませんでした。不正な形式であるか、有効な Excalidraw JSON データが含まれていません。",
     "resetLibrary": "ライブラリを消去します。本当によろしいですか？",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "画像をエクスポート",
+    "header": "",
     "label": {
       "withBackground": "背景",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "選択した図形のみ",
       "darkMode": "ダークモード",
-      "embedScene": "シーンを埋め込む",
+      "embedScene": "",
       "scale": "スケール",
       "padding": "余白"
     },
     "tooltip": {
-      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。",
-      "scaleMatchesDisplay": ""
+      "embedScene": "シーンデータをエクスポートする PNG/SVG ファイルに保存し、シーンを復元できるようにします。\nファイルサイズは増加します。"
     },
     "title": {
       "exportToPng": "PNG にエクスポート",
       "exportToSvg": "SVG にエクスポート",
-      "copyPngToClipboard": "クリップボードにPNGをコピー"
+      "copyPngToClipboard": "クリップボードにPNGをコピー",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "クリップボードにコピー"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
