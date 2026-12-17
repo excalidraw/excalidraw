@@ -98,6 +98,19 @@ const clampPadding = (padding: number, targets: readonly number[]) =>
   );
 const DEFAULT_ZOOM_VALUE = 1 as NormalizedZoomValue;
 
+// Use conservative canvas limits to avoid oversized exports producing
+// blank canvases on browsers or devices with lower canvas limits.
+const MAX_CANVAS_DIMENSION = 16384;
+const MAX_CANVAS_AREA = 268_435_456;
+
+/** factor (<= 1) the export must shrink by to fit into a canvas browsers can paint */
+export const getCanvasLimitFactor = (width: number, height: number) =>
+  Math.min(
+    1,
+    MAX_CANVAS_DIMENSION / Math.max(width, height, 1),
+    Math.sqrt(MAX_CANVAS_AREA / Math.max(width * height, 1)),
+  );
+
 const truncateText = (
   element: NonDeleted<ExcalidrawTextElement>,
   maxWidth: number,
@@ -900,11 +913,11 @@ const exportToCanvas = async ({
     config: cfg,
     elements,
     normalizedPadding,
-    contentWidth: width,
-    contentHeight: height,
-    exportWidth,
-    exportHeight,
-    exportScale,
+    contentWidth: unclampedWidth,
+    contentHeight: unclampedHeight,
+    exportWidth: unclampedExportWidth,
+    exportHeight: unclampedExportHeight,
+    exportScale: unclampedExportScale,
     x,
     y,
     elementsForRender,
@@ -914,6 +927,17 @@ const exportToCanvas = async ({
     paintedBackgroundColor,
     theme,
   } = await configExportDimension({ data, config, renderEnvironment });
+
+  // shrink (rather than output a blank canvas) when the export is too large
+  const limitFactor = getCanvasLimitFactor(
+    unclampedExportWidth,
+    unclampedExportHeight,
+  );
+  const exportWidth = unclampedExportWidth * limitFactor;
+  const exportHeight = unclampedExportHeight * limitFactor;
+  const exportScale = unclampedExportScale * limitFactor;
+  const width = unclampedWidth * limitFactor;
+  const height = unclampedHeight * limitFactor;
 
   const canvas = renderEnvironment.createCanvas();
 
@@ -1341,11 +1365,16 @@ export const getExportContentSize = ({
 export const getExportSize = (
   { width, height, padding }: ExportContentSize,
   scale: number,
-): { width: number; height: number } => ({
-  // same arithmetic as `exportToCanvas` so the rounding matches
-  width: Math.max(1, Math.round(width * scale + padding * 2 * scale)),
-  height: Math.max(1, Math.round(height * scale + padding * 2 * scale)),
-});
+): { width: number; height: number } => {
+  const rawWidth = width * scale + padding * 2 * scale;
+  const rawHeight = height * scale + padding * 2 * scale;
+  const limitFactor = getCanvasLimitFactor(rawWidth, rawHeight);
+
+  return {
+    width: Math.max(1, Math.round(rawWidth * limitFactor)),
+    height: Math.max(1, Math.round(rawHeight * limitFactor)),
+  };
+};
 
 // ---------------------------------------------------------------------------
 // exportToBlob
