@@ -3,7 +3,7 @@
     $closeButtonSize: 1.2rem;
     $closeButtonPadding: 0.4rem;
 
-    animation: Toast-fade-in 0.5s;
+    animation: excalidraw-Toast-fade-in 0.5s;
     // containing block for the close button
     position: relative;
     min-width: 220px;
@@ -73,7 +73,7 @@
     }
   }
 
-  @keyframes Toast-fade-in {
+  @keyframes excalidraw-Toast-fade-in {
     from {
       opacity: 0;
     }

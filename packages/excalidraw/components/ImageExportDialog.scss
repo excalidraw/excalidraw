@@ -249,7 +249,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         // Only the first preview fades in. Later ones replace it in one go, so
         // this is never empty again.
         &:not(:empty) {
-          animation: ImageExportModal__preview__fade-in 200ms ease-out;
+          animation: excalidraw-ImageExportModal__preview__fade-in 200ms ease-out;
         }
 
         &[hidden] {
@@ -569,7 +569,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
     }
   }
 
-  @keyframes ImageExportModal__preview__fade-in {
+  @keyframes excalidraw-ImageExportModal__preview__fade-in {
     from {
       opacity: 0;
     }

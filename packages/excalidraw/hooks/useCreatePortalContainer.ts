@@ -7,6 +7,7 @@ import {
   useExcalidrawContainer,
 } from "../components/App.context";
 import { useUIAppState } from "../context/ui-appState";
+import { getLanguage, useI18n } from "../i18n";
 
 export const useCreatePortalContainer = (opts?: {
   className?: string;
@@ -16,6 +17,7 @@ export const useCreatePortalContainer = (opts?: {
 
   const editorInterface = useEditorInterface();
   const { theme } = useUIAppState();
+  const { langCode } = useI18n();
 
   const { container: excalidrawContainer } = useExcalidrawContainer();
 
@@ -28,8 +30,11 @@ export const useCreatePortalContainer = (opts?: {
         editorInterface.formFactor === "phone",
       );
       div.classList.toggle("theme--dark", theme === THEME.DARK);
+      // the editor's language, as on its container (see App)
+      div.dir = getLanguage().rtl ? "rtl" : "ltr";
+      div.lang = langCode;
     }
-  }, [div, theme, editorInterface.formFactor, opts?.className]);
+  }, [div, theme, langCode, editorInterface.formFactor, opts?.className]);
 
   useLayoutEffect(() => {
     const ownerDocument = excalidrawContainer?.ownerDocument;

@@ -6,6 +6,8 @@ import { KEYS } from "@excalidraw/common";
 
 import { useCreatePortalContainer } from "../hooks/useCreatePortalContainer";
 
+import { useExcalidrawContainer } from "./App.context";
+
 import "./Modal.scss";
 
 import type { AppState } from "../types";
@@ -24,12 +26,16 @@ export const Modal: React.FC<{
     className: "excalidraw-modal-container",
   });
 
+  const { container: excalidrawContainer } = useExcalidrawContainer();
+
+  // e.g. opened from the command palette (see CommandPalette)
   const animationsDisabled = useMemo(
     () =>
-      modalRoot?.ownerDocument.body.classList.contains(
+      !!modalRoot &&
+      !!excalidrawContainer?.classList.contains(
         "excalidraw-animations-disabled",
-      ) ?? false,
-    [modalRoot],
+      ),
+    [modalRoot, excalidrawContainer],
   );
 
   if (!modalRoot) {

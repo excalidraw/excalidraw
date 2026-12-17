@@ -47,14 +47,14 @@
       color: var(--color-success-text);
 
       transform-origin: var(--radix-popover-content-transform-origin);
-      animation: ShareableLinkDialog__popover__scaleIn 150ms ease-out;
+      animation: excalidraw-ShareableLinkDialog__popover__scaleIn 150ms ease-out;
 
       & > svg {
         width: 0.875rem;
         height: 0.875rem;
       }
 
-      @keyframes ShareableLinkDialog__popover__scaleIn {
+      @keyframes excalidraw-ShareableLinkDialog__popover__scaleIn {
         from {
           opacity: 0;
         }

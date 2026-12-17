@@ -296,7 +296,7 @@ $verticalBreakpoint: 861px;
       display: inline-block;
       margin-left: 2px;
       color: currentColor;
-      animation: blink 1s infinite;
+      animation: excalidraw-blink 1s infinite;
     }
 
     &__loading {
@@ -315,7 +315,7 @@ $verticalBreakpoint: 861px;
         border-radius: 50%;
         background: currentColor;
         opacity: 0.4;
-        animation: typing 1.4s infinite ease-in-out;
+        animation: excalidraw-typing 1.4s infinite ease-in-out;
 
         &:nth-child(1) {
           animation-delay: -0.32s;
@@ -377,7 +377,7 @@ $verticalBreakpoint: 861px;
     }
   }
 
-  @keyframes typing {
+  @keyframes excalidraw-typing {
     0%,
     80%,
     100% {
@@ -390,7 +390,7 @@ $verticalBreakpoint: 861px;
     }
   }
 
-  @keyframes blink {
+  @keyframes excalidraw-blink {
     0%,
     50% {
       opacity: 1;

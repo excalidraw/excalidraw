@@ -1,4 +1,4 @@
-import { getGlobalCSSVariable } from "@excalidraw/common";
+import { getTargetWindow } from "@excalidraw/common";
 
 import { getCommonBounds } from "@excalidraw/element";
 
@@ -17,6 +17,8 @@ export const getScrollBars = (
   viewportWidth: number,
   viewportHeight: number,
   appState: InteractiveCanvasAppState,
+  /** an element of the editor, to read its safe area insets from */
+  editorElement: Element,
 ): ScrollBars => {
   if (!elements.size) {
     return {
@@ -32,11 +34,14 @@ export const getScrollBars = (
   const viewportWidthWithZoom = viewportWidth / appState.zoom.value;
   const viewportHeightWithZoom = viewportHeight / appState.zoom.value;
 
+  const style = getTargetWindow(editorElement)?.getComputedStyle(editorElement);
+  const getInset = (name: string) =>
+    parseInt(style?.getPropertyValue(`--${name}`) ?? "") || 0;
   const safeArea = {
-    top: parseInt(getGlobalCSSVariable("sat")) || 0,
-    bottom: parseInt(getGlobalCSSVariable("sab")) || 0,
-    left: parseInt(getGlobalCSSVariable("sal")) || 0,
-    right: parseInt(getGlobalCSSVariable("sar")) || 0,
+    top: getInset("sat"),
+    bottom: getInset("sab"),
+    left: getInset("sal"),
+    right: getInset("sar"),
   };
 
   const isRTL = getLanguage().rtl;

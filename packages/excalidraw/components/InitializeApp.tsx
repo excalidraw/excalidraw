@@ -27,5 +27,12 @@ export const InitializeApp = (props: Props) => {
     updateLang();
   }, [props.langCode]);
 
-  return loading ? <LoadingMessage theme={props.theme} /> : props.children;
+  return loading ? (
+    // in place of the editor, within the scope of its styles
+    <div className="excalidraw">
+      <LoadingMessage theme={props.theme} />
+    </div>
+  ) : (
+    props.children
+  );
 };

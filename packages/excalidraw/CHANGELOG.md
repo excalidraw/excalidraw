@@ -13,6 +13,20 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### The editor no longer styles or changes the host page (2026-12-17)
+
+Breaking for hosts that relied on the editor setting their page's `dir` and `lang`, on its custom properties on `:root`, or on its classes on `<body>` and its keyframe names. The editor looks the same, apart from the fix below.
+
+- The editor no longer sets `dir` and `lang` on the host page's `<html>`: it sets them, following `langCode`, on its own container and on the containers of the dialogs it renders. A host whose page should follow the editor's language sets them itself, as excalidraw.com does.
+- Its stylesheets only match the editor's own elements. Rules that matched e.g. `.zoom-actions`, `.ProjectName`, `.footer-center`, `.visually-hidden` or `.LoadingMessage` anywhere on the page are scoped to `.excalidraw` (with `:where()`, so their specificity is unchanged).
+- The `--zIndex-*` and safe area (`--sat`, `--sab`, `--sal`, `--sar`) custom properties are defined on `.excalidraw` instead of `:root`: set them on `.excalidraw` to override them.
+- The `excalidraw-cursor-resize`, `excalidraw-top-picks-dnd-active` and `excalidraw-animations-disabled` classes are set on the editor's container instead of `<body>`.
+- Keyframe names are prefixed with `excalidraw-`, e.g. `rotate` is now `excalidraw-rotate`.
+- Leaving the editor with the pointer restores the page's own `overscroll-behavior-x` instead of setting it to `auto`.
+- While the editor loads, its loading message is inside a `.excalidraw` element.
+- Fix: the dark theme colors of the compact shape actions apply. They only did when the page's `<html>` had a `theme--dark` class.
+- A test checks that every selector of the editor's stylesheets is scoped to its elements, and that its keyframe names are prefixed.
+
 ### Export dialog: pick the file type first (2026-12-17)
 
 - The image export dialog has a file type switch (PNG or SVG) with one download button and one copy button. It can now copy SVG, and its layout adapts to tablets and phones.

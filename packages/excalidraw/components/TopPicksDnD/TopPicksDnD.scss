@@ -188,7 +188,8 @@
   }
 }
 
-body.excalidraw-top-picks-dnd-active {
+// while a drag is active (see topPicksDnD.tsx)
+.excalidraw.excalidraw-top-picks-dnd-active {
   user-select: none !important;
   -webkit-user-select: none !important;
 

@@ -41,10 +41,10 @@
       padding: 10px;
       position: absolute;
       bottom: 0;
-      [dir="ltr"] & {
+      @include dir(ltr) {
         right: 0;
       }
-      [dir="rtl"] & {
+      @include dir(rtl) {
         left: 0;
       }
       opacity: 0;
