@@ -138,6 +138,7 @@ exports[`restoreElements > should restore correctly with rectangle, ellipse and 
 exports[`restoreElements > should restore correctly with rectangle, ellipse and diamond elements 2`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "blue",
   "boundElements": [],
   "created": 1,

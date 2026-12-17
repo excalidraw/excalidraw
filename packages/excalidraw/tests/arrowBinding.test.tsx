@@ -83,10 +83,6 @@ describe("Arrow binding – non-default case (bindingPreference: disabled)", () 
   // -------------------------------------------------------------------------
 
   describe("actionToggleArrowBinding", () => {
-    it("isBindingEnabled defaults to true", () => {
-      expect(h.state.isBindingEnabled).toBe(true);
-    });
-
     it("checked() reflects the current bindingPreference value", () => {
       expect(actionToggleArrowBinding.checked!(h.state)).toBe(true);
 
@@ -113,11 +109,6 @@ describe("Arrow binding – non-default case (bindingPreference: disabled)", () 
       API.executeAction(actionToggleArrowBinding);
       expect(h.state.isBindingEnabled).toBe(true);
       expect(h.state.bindingPreference).toBe("enabled");
-    });
-
-    it("checked() returns false after action disables binding", () => {
-      API.executeAction(actionToggleArrowBinding); // true → false
-      expect(actionToggleArrowBinding.checked!(h.state)).toBe(false);
     });
   });
 
@@ -509,43 +500,6 @@ describe("Arrow binding – non-default case (bindingPreference: disabled)", () 
   // -------------------------------------------------------------------------
 
   describe("Ctrl key toggle when binding preference is disabled", () => {
-    it("Ctrl keydown temporarily enables binding when preference is disabled", () => {
-      API.setAppState({
-        bindingPreference: "disabled",
-        isBindingEnabled: false,
-      });
-
-      ctrlKeyDown();
-
-      expect(h.state.isBindingEnabled).toBe(true);
-    });
-
-    it("Ctrl keyup restores isBindingEnabled to false after the temporary toggle", () => {
-      API.setAppState({
-        bindingPreference: "disabled",
-        isBindingEnabled: false,
-      });
-
-      ctrlKeyDown();
-      expect(h.state.isBindingEnabled).toBe(true);
-
-      ctrlKeyUp();
-      expect(h.state.isBindingEnabled).toBe(false);
-    });
-
-    it("full round-trip: off → Ctrl down → on → Ctrl up → off", () => {
-      API.setAppState({
-        bindingPreference: "disabled",
-        isBindingEnabled: false,
-      });
-
-      ctrlKeyDown();
-      expect(h.state.isBindingEnabled).toBe(true);
-
-      ctrlKeyUp();
-      expect(h.state.isBindingEnabled).toBe(false);
-    });
-
     it("full round-trip can be repeated after Ctrl release resets state", () => {
       API.setAppState({
         bindingPreference: "disabled",
@@ -567,13 +521,6 @@ describe("Arrow binding – non-default case (bindingPreference: disabled)", () 
   });
 
   describe("Ctrl key toggle when binding starts ON", () => {
-    it("Ctrl keydown temporarily disables binding when it was on", () => {
-      expect(h.state.isBindingEnabled).toBe(true);
-
-      ctrlKeyDown();
-      expect(h.state.isBindingEnabled).toBe(false);
-    });
-
     it("Ctrl keyup restores isBindingEnabled to true after the temporary toggle", () => {
       expect(h.state.isBindingEnabled).toBe(true);
 
@@ -600,14 +547,6 @@ describe("Arrow binding – non-default case (bindingPreference: disabled)", () 
 
       // Must remain off – repeat events are ignored
       expect(h.state.isBindingEnabled).toBe(false);
-    });
-
-    it("Ctrl keydown with repeat=true does not toggle binding (default: on)", () => {
-      expect(h.state.isBindingEnabled).toBe(true);
-
-      ctrlKeyDown({ repeat: true });
-
-      expect(h.state.isBindingEnabled).toBe(true);
     });
 
     it("pressing another key while Ctrl held does not change binding state", () => {

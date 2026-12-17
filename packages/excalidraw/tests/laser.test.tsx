@@ -8,7 +8,8 @@ import { getLinkHandleFromCoords } from "../components/hyperlink/helpers";
 
 import { API } from "./helpers/api";
 import { Pointer } from "./helpers/ui";
-import { act, GlobalTestState, render, waitFor } from "./test-utils";
+import { act, render, waitFor } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type { Collaborator, ExcalidrawProps, SocketId } from "../types";
 
@@ -194,11 +195,43 @@ describe("laser tool interactions", () => {
     act(() => {
       h.app.updateScene({ collaborators });
     });
+    act(() => {
+      // the trail is traced as the remote cursor plays back
+      h.app.remoteCursors.frame(performance.now() + 1000);
+    });
 
     expect(svgLayer.querySelectorAll("path")).toHaveLength(1);
 
     act(() => {
       h.app.updateScene({ collaborators: new Map() });
+    });
+
+    expect(svgLayer.querySelectorAll("path")).toHaveLength(0);
+  });
+
+  it("draws no remote laser trail for the current user or a stranger", async () => {
+    await render(<Excalidraw />);
+
+    const me = "me" as SocketId;
+    const stranger = "stranger" as SocketId;
+    const svgLayer = document.querySelector(".SVGLayer svg")!;
+    const laser = {
+      pointer: { x: 10, y: 10, tool: "laser" as const },
+      button: "down" as const,
+    };
+
+    act(() => {
+      h.app.updateScene({
+        collaborators: new Map<SocketId, Collaborator>([
+          [me, { isCurrentUser: true }],
+        ]),
+      });
+    });
+    act(() => {
+      // e.g. a host whose server echoes messages back to their sender
+      h.app.updateCollaboratorPointer(me, laser);
+      h.app.updateCollaboratorPointer(stranger, laser);
+      h.app.remoteCursors.frame(performance.now() + 1000);
     });
 
     expect(svgLayer.querySelectorAll("path")).toHaveLength(0);

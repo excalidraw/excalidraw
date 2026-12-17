@@ -11,10 +11,13 @@ import {
   clamp,
   curve,
   curveCatmullRomCubicApproxPoints,
+  curveClosestPoint,
   curveOffsetPoints,
   lineSegment,
+  lineSegmentClosestParameter,
   lineSegmentIntersectionPoints,
   pointDistance,
+  pointDistanceSq,
   pointFrom,
   pointFromArray,
   pointFromVector,
@@ -29,19 +32,23 @@ import {
 
 import type { Curve, LineSegment, LocalPoint, Radians } from "@excalidraw/math";
 
-import type {
-  AppState,
-  NormalizedZoomValue,
-  Zoom,
-} from "@excalidraw/excalidraw/types";
+import type { NormalizedZoomValue, Zoom } from "@excalidraw/common";
 
 import { elementCenterPoint, getDiamondPoints } from "./bounds";
 
 import { generateLinearCollisionShape } from "./shape";
 
-import { hitElementItself, isPointInElement } from "./collision";
+import {
+  hitElementItself,
+  intersectElementWithLineSegment,
+  isPointInElement,
+} from "./collision";
 import { LinearElementEditor } from "./linearElementEditor";
-import { isElbowArrow, isRectangularElement } from "./typeChecks";
+import {
+  isElbowArrow,
+  isEllipseArcElement,
+  isRectangularElement,
+} from "./typeChecks";
 import { getBindingGap, maxBindingDistance_simple } from "./binding";
 
 import {
@@ -56,10 +63,12 @@ import type {
   ExcalidrawBindableElement,
   ExcalidrawDiamondElement,
   ExcalidrawElement,
+  ExcalidrawEllipseArcElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
 } from "./types";
+import type { ElementsState } from "./types";
 
 export type LinearPathSegment = LineSegment<GlobalPoint> | Curve<GlobalPoint>;
 
@@ -454,6 +463,148 @@ export function getDiamondBaseCorners(
  * @param offset An optional offset
  * @returns Tuple of line **unrotated** segments (0) and curves (1)
  */
+/**
+ * The outline of an ellipse's wedge (see `EllipseArc`), before the element's
+ * rotation: the two edges from the centre and the arc, as cubic curves.
+ *
+ * With an `offset` the outline is the one that far outside of the wedge: the
+ * edges moved sideways, the arc on a larger ellipse, and straight joins
+ * between them.
+ */
+export function deconstructEllipseArcElement(
+  element: ExcalidrawEllipseArcElement,
+  offset: number = 0,
+): ElementShape {
+  const cachedShape = getElementShapesCacheEntry(element, offset);
+
+  if (cachedShape) {
+    return cachedShape;
+  }
+
+  const cx = element.x + element.width / 2;
+  const cy = element.y + element.height / 2;
+  const rx = element.width / 2;
+  const ry = element.height / 2;
+  const { start, sweep } = element.arc;
+  const end = start + sweep;
+
+  const pointAt = (angle: number, extraRadius = 0) =>
+    pointFrom<GlobalPoint>(
+      cx + (rx + extraRadius) * Math.cos(angle),
+      cy + (ry + extraRadius) * Math.sin(angle),
+    );
+
+  // A cubic curve follows up to an eighth of an ellipse to within a few
+  // millionths of its radius.
+  const pieces = Math.max(1, Math.ceil(sweep / (Math.PI / 4)));
+  const step = sweep / pieces;
+  const handle = (4 / 3) * Math.tan(step / 4);
+  const curves: Curve<GlobalPoint>[] = [];
+  for (let i = 0; i < pieces; i++) {
+    const from = start + i * step;
+    const to = from + step;
+    const [fromX, fromY] = pointAt(from, offset);
+    const [toX, toY] = pointAt(to, offset);
+    curves.push(
+      curve(
+        pointFrom<GlobalPoint>(fromX, fromY),
+        pointFrom<GlobalPoint>(
+          fromX - handle * (rx + offset) * Math.sin(from),
+          fromY + handle * (ry + offset) * Math.cos(from),
+        ),
+        pointFrom<GlobalPoint>(
+          toX + handle * (rx + offset) * Math.sin(to),
+          toY - handle * (ry + offset) * Math.cos(to),
+        ),
+        pointFrom<GlobalPoint>(toX, toY),
+      ),
+    );
+  }
+
+  const center = pointFrom<GlobalPoint>(cx, cy);
+  let lines: LineSegment<GlobalPoint>[];
+
+  if (offset === 0) {
+    lines = [
+      lineSegment(center, pointAt(start)),
+      lineSegment(pointAt(end), center),
+    ];
+  } else {
+    // how far to move an edge sideways, away from the wedge: across the edge,
+    // on the side the arc doesn't run to (for the end edge: runs from)
+    const sideways = (angle: number, awayFromArc: 1 | -1) => {
+      const [x, y] = pointAt(angle);
+      const length = Math.hypot(x - cx, y - cy) || 1;
+      const across = [-(y - cy) / length, (x - cx) / length];
+      // the direction the arc runs in at this angle
+      const along = [-rx * Math.sin(angle), ry * Math.cos(angle)];
+      const sign =
+        Math.sign(across[0] * along[0] + across[1] * along[1]) * awayFromArc;
+      return [across[0] * sign * offset, across[1] * sign * offset] as const;
+    };
+    const moved = (point: GlobalPoint, by: readonly [number, number]) =>
+      pointFrom<GlobalPoint>(point[0] + by[0], point[1] + by[1]);
+
+    const startShift = sideways(start, -1);
+    const endShift = sideways(end, 1);
+    const startEdgeEnd = moved(pointAt(start), startShift);
+    const endEdgeStart = moved(pointAt(end), endShift);
+    const startCenter = moved(center, startShift);
+    const endCenter = moved(center, endShift);
+
+    lines = [
+      lineSegment(startCenter, startEdgeEnd),
+      lineSegment(startEdgeEnd, pointAt(start, offset)),
+      lineSegment(pointAt(end, offset), endEdgeStart),
+      lineSegment(endEdgeStart, endCenter),
+      lineSegment(endCenter, startCenter),
+    ];
+  }
+
+  const shape = [lines, curves] as ElementShape;
+
+  setElementShapesCacheEntry(element, shape, offset);
+
+  return shape;
+}
+
+/** the point on the outline of an ellipse's wedge that is closest to a point */
+export const getClosestPointOnEllipseArcOutline = (
+  element: ExcalidrawEllipseArcElement,
+  elementsMap: ElementsMap,
+  point: GlobalPoint,
+): GlobalPoint => {
+  const center = elementCenterPoint(element, elementsMap);
+  // against the outline as it is before the element's rotation
+  const rotatedPoint = pointRotateRads(
+    point,
+    center,
+    -element.angle as Radians,
+  );
+  const [edges, curves] = deconstructEllipseArcElement(element);
+
+  const candidates = [
+    ...edges.map(([from, to]) => {
+      const t = lineSegmentClosestParameter(
+        rotatedPoint,
+        lineSegment(from, to),
+      );
+      return pointFrom<GlobalPoint>(
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t,
+      );
+    }),
+    ...curves.map((c) => curveClosestPoint(c, rotatedPoint)),
+  ];
+  const closest = candidates.reduce((best, candidate) =>
+    pointDistance(candidate, rotatedPoint) < pointDistance(best, rotatedPoint)
+      ? candidate
+      : best,
+  );
+
+  return pointRotateRads(closest, center, element.angle);
+};
+
 export function deconstructDiamondElement(
   element: ExcalidrawDiamondElement,
   offset: number = 0,
@@ -744,6 +895,12 @@ export const getAllMidpoints = (
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
 ): GlobalPoint[] => {
+  // An ellipse's wedge has none to snap to: its ellipse's are mostly where
+  // there's nothing of it.
+  if (isEllipseArcElement(element)) {
+    return [];
+  }
+
   const center = elementCenterPoint(element, elementsMap);
 
   if (element.type === "diamond") {
@@ -770,8 +927,12 @@ export const getElbowArrowSnapMidPoint = (
   point: GlobalPoint,
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ) => {
+  if (isEllipseArcElement(element)) {
+    return undefined;
+  }
+
   const TOLERANCE = 0.05;
   const maxDistance = maxBindingDistance_simple(zoom) + element.strokeWidth / 2;
 
@@ -789,7 +950,7 @@ export const getSnapOutlineMidPoint = (
   point: GlobalPoint,
   element: ExcalidrawBindableElement,
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
   arrow: { elbowed: boolean },
 ): GlobalPoint | undefined => {
   if (arrow.elbowed) {
@@ -813,7 +974,7 @@ export const projectFixedPointOntoDiagonal = (
   element: ExcalidrawBindableElement,
   startOrEnd: "start" | "end",
   elementsMap: ElementsMap,
-  zoom: AppState["zoom"],
+  zoom: ElementsState["zoom"],
   isMidpointSnappingEnabled: boolean = true,
 ): GlobalPoint | null => {
   invariant(arrow.points.length >= 2, "Arrow must have at least two points");
@@ -869,6 +1030,46 @@ export const projectFixedPointOntoDiagonal = (
     if (otherFocusPoint) {
       a = otherFocusPoint;
     }
+  }
+
+  // An ellipse's wedge has no lines through its middle to project onto: its
+  // element's cross where the wedge's sides meet, and may well run along
+  // them. The arrow is aimed at the middle of its way through the wedge
+  // instead.
+  if (isEllipseArcElement(element)) {
+    const through = intersectElementWithLineSegment(
+      element,
+      elementsMap,
+      lineSegment<GlobalPoint>(
+        a,
+        pointFromVector<GlobalPoint>(
+          vectorScale(
+            vectorNormalize(vectorFromPoint(point, a)),
+            pointDistance(a, point) +
+              Math.max(element.width, element.height) * 2,
+          ),
+          a,
+        ),
+      ),
+    ).sort((p, q) => pointDistanceSq(p, a) - pointDistanceSq(q, a));
+
+    // (from where it goes into the wedge to where it leaves it next, which
+    // the first two of its crossings aren't when it starts in the wedge, or
+    // at a corner, which two parts of the outline share)
+    for (let index = 0; index < through.length - 1; index++) {
+      const middle = pointFrom<GlobalPoint>(
+        (through[index][0] + through[index + 1][0]) / 2,
+        (through[index][1] + through[index + 1][1]) / 2,
+      );
+      if (
+        pointDistance(through[index], through[index + 1]) > 1 &&
+        isPointInElement(middle, element, elementsMap)
+      ) {
+        return middle;
+      }
+    }
+
+    return null;
   }
 
   const b = pointFromVector<GlobalPoint>(

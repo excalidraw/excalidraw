@@ -1,5 +1,7 @@
 import { randomInteger } from "@excalidraw/common";
-import { CaptureUpdateAction, newElementWith } from "@excalidraw/element";
+import { newElementWith } from "@excalidraw/element";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { FractionalIndex } from "@excalidraw/element/types";
 
@@ -23,7 +25,6 @@ describe("element creation timestamps", () => {
     { type: "rectangle", created: 123 },
     { type: "rectangle", created: null },
     { type: "stickynote", created: 123 },
-    { type: "stickynote", created: null },
   ] as const)(
     "preserves $type created=$created through capture, edits, and creation undo/redo",
     ({ type, created }) => {

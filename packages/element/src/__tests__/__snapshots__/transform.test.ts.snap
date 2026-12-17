@@ -3,6 +3,7 @@
 exports[`Test Transform > Test arrow bindings > should bind arrows to existing shapes when start / end provided with ids 1`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "#d8f5a2",
   "boundElements": [
     {
@@ -603,6 +604,7 @@ exports[`Test Transform > Test arrow bindings > should bind arrows to shapes whe
 exports[`Test Transform > Test arrow bindings > should bind arrows to shapes when start / end provided without ids 4`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "transparent",
   "boundElements": [
     {
@@ -1108,6 +1110,7 @@ exports[`Test Transform > should transform regular shapes 1`] = `
 exports[`Test Transform > should transform regular shapes 2`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "transparent",
   "boundElements": null,
   "created": 1,
@@ -1207,6 +1210,7 @@ exports[`Test Transform > should transform regular shapes 4`] = `
 exports[`Test Transform > should transform regular shapes 5`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "#ffc9c9",
   "boundElements": null,
   "created": 1,
@@ -2371,6 +2375,7 @@ exports[`Test Transform > should transform to text containers when label provide
 exports[`Test Transform > should transform to text containers when label provided 2`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "transparent",
   "boundElements": [
     {
@@ -2523,6 +2528,7 @@ exports[`Test Transform > should transform to text containers when label provide
 exports[`Test Transform > should transform to text containers when label provided 6`] = `
 {
   "angle": 0,
+  "arc": null,
   "backgroundColor": "#ffec99",
   "boundElements": [
     {

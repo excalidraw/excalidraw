@@ -1,10 +1,11 @@
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 import {
   arrayToMap,
   type Bounds,
   invariant,
   rescalePoints,
   sizeOf,
+  getCenterForBounds,
 } from "@excalidraw/common";
 import {
   clamp,
@@ -16,9 +17,8 @@ import {
   pointRotateRads,
   vectorDot,
   vectorFromPoint,
+  pointsOnBezierCurves,
 } from "@excalidraw/math";
-import { getCurvePathOps } from "@excalidraw/utils/shape";
-import { pointsOnBezierCurves } from "points-on-curve";
 
 import type {
   Curve,
@@ -28,17 +28,23 @@ import type {
   LocalPoint,
   Radians,
 } from "@excalidraw/math";
-import type { AppState } from "@excalidraw/excalidraw/types";
 import type { Mutable } from "@excalidraw/common/utility-types";
+
+import type { Drawable, Op } from "@excalidraw/sloppy";
+
+import type { RoughPoint } from "@excalidraw/sloppy";
+
+import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
 import { ELBOW_ARROW_CORNER_RADIUS, generateRoughOptions } from "./shape";
 import { ShapeCache } from "./shape";
 import { LinearElementEditor } from "./linearElementEditor";
-import { getBoundTextElement, getContainerElement } from "./textElement";
+import { getBoundTextElement, getContainerElement } from "./boundText";
 import {
   isArrowElement,
   isBoundToContainer,
   isElbowArrow,
+  isEllipseArcElement,
   isFrameLikeElement,
   isFreeDrawElement,
   isLinearElement,
@@ -58,8 +64,6 @@ import {
   isFrameClippable,
 } from "./frame";
 
-import type { Drawable, Op } from "roughjs/bin/core";
-import type { Point as RoughPoint } from "roughjs/bin/geometry";
 import type {
   Arrowhead,
   CardinalityArrowhead,
@@ -74,6 +78,23 @@ import type {
   NonDeleted,
   NonDeletedExcalidrawElement,
 } from "./types";
+import type { ElementsState } from "./types";
+
+// moved to @excalidraw/common; re-exported for existing importers
+export { getCenterForBounds } from "@excalidraw/common";
+/**
+ * this file defines pure geometric shapes
+ *
+ * for instance, a cubic bezier curve is specified by its four control points and
+ * an ellipse is defined by its center, angle, semi major axis and semi minor axis
+ * (but in semi-width and semi-height so it's more relevant to Excalidraw)
+ *
+ * the idea with pure shapes is so that we can provide collision and other geoemtric methods not depending on
+ * the specifics of roughjs or elements in Excalidraw; instead, we can focus on the pure shapes themselves
+ *
+ * also included in this file are methods for converting an Excalidraw element or a Drawable from roughjs
+ * to pure shapes
+ */
 
 export type RectangleBox = {
   x: number;
@@ -482,6 +503,31 @@ const getSegmentsOnCurve = (
   return segments;
 };
 
+/**
+ * The bounds of what an element draws. They're the element's bounds, except
+ * for an ellipse's wedge: its element's bounds are the whole ellipse's (see
+ * `EllipseArc`), which is what wedges are aligned and resized by, while
+ * selecting goes by what's there to see.
+ */
+export const getElementVisibleBounds = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+): Bounds => {
+  if (!isEllipseArcElement(element)) {
+    return getElementBounds(element, elementsMap);
+  }
+  const bounds: Mutable<Bounds> = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const segment of getSegmentsOnEllipse(element)) {
+    for (const [x, y] of segment) {
+      bounds[0] = Math.min(bounds[0], x);
+      bounds[1] = Math.min(bounds[1], y);
+      bounds[2] = Math.max(bounds[2], x);
+      bounds[3] = Math.max(bounds[3], y);
+    }
+  }
+  return bounds;
+};
+
 const getSegmentsOnEllipse = (
   ellipse: ExcalidrawEllipseElement,
 ): LineSegment<GlobalPoint>[] => {
@@ -498,11 +544,25 @@ const getSegmentsOnEllipse = (
   const n = 90;
   const deltaT = (Math.PI * 2) / n;
 
-  for (let i = 0; i < n; i++) {
-    const t = i * deltaT;
-    const x = center[0] + a * Math.cos(t);
-    const y = center[1] + b * Math.sin(t);
-    points.push(pointRotateRads(pointFrom(x, y), center, ellipse.angle));
+  if (isEllipseArcElement(ellipse)) {
+    // the wedge: from the centre along the arc and back
+    const { start, sweep } = ellipse.arc;
+    const steps = Math.max(1, Math.ceil(sweep / deltaT));
+    points.push(center);
+    for (let i = 0; i <= steps; i++) {
+      const t = start + (i / steps) * sweep;
+      const x = center[0] + a * Math.cos(t);
+      const y = center[1] + b * Math.sin(t);
+      points.push(pointRotateRads(pointFrom(x, y), center, ellipse.angle));
+    }
+    points.push(center);
+  } else {
+    for (let i = 0; i < n; i++) {
+      const t = i * deltaT;
+      const x = center[0] + a * Math.cos(t);
+      const y = center[1] + b * Math.sin(t);
+      points.push(pointRotateRads(pointFrom(x, y), center, ellipse.angle));
+    }
   }
 
   for (let i = 0; i < points.length - 1; i++) {
@@ -1411,7 +1471,10 @@ export const getVisibleSceneBounds = ({
   width,
   height,
   zoom,
-}: AppState): SceneBounds => {
+}: Pick<
+  ElementsState,
+  "scrollX" | "scrollY" | "width" | "height" | "zoom"
+>): SceneBounds => {
   return [
     -scrollX,
     -scrollY,
@@ -1419,12 +1482,6 @@ export const getVisibleSceneBounds = ({
     -scrollY + height / zoom.value,
   ];
 };
-
-export const getCenterForBounds = (bounds: Bounds): GlobalPoint =>
-  pointFrom(
-    bounds[0] + (bounds[2] - bounds[0]) / 2,
-    bounds[1] + (bounds[3] - bounds[1]) / 2,
-  );
 
 /**
  * Get the axis-aligned bounding box for a given element
@@ -1434,6 +1491,24 @@ export const aabbForElement = (
   elementsMap: ElementsMap,
   offset?: [number, number, number, number],
 ) => {
+  // An ellipse's wedge is all there is of it for an arrow to go around, or to
+  // head for: the rest of its ellipse's box is empty.
+  if (isEllipseArcElement(element)) {
+    const [minX, minY, maxX, maxY] = getElementVisibleBounds(
+      element,
+      elementsMap,
+    );
+    const [topOffset, rightOffset, downOffset, leftOffset] = offset ?? [
+      0, 0, 0, 0,
+    ];
+    return [
+      minX - leftOffset,
+      minY - topOffset,
+      maxX + rightOffset,
+      maxY + downOffset,
+    ] as Bounds;
+  }
+
   const bbox = {
     minX: element.x,
     minY: element.y,
@@ -1537,6 +1612,7 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   excludeElementsInFrames,
   shouldIgnoreElementFromSelection,
   includeStroke = true,
+  byVisiblePart = false,
 }: {
   elements: readonly T[];
   elementsMap?: ElementsMap;
@@ -1550,6 +1626,11 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
   shouldIgnoreElementFromSelection?: (element: T) => boolean;
   /** whether elements extend by their stroke, as they render */
   includeStroke?: boolean;
+  /**
+   * whether an element counts by what it draws (see
+   * `getElementVisibleBounds()`) rather than by its own bounds
+   */
+  byVisiblePart?: boolean;
 }) => {
   if (!elementsMap) {
     elementsMap = arrayToMap(elements) as ElementsMap;
@@ -1600,7 +1681,9 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
 
     const strokeWidth = includeStroke ? element.strokeWidth : 0;
     let labelAABB: Bounds | null = null;
-    let elementAABB = getElementBounds(element, elementsMap);
+    let elementAABB = byVisiblePart
+      ? getElementVisibleBounds(element, elementsMap)
+      : getElementBounds(element, elementsMap);
 
     elementAABB = [
       elementAABB[0] - strokeWidth / 2,
@@ -1703,7 +1786,9 @@ export const elementsOverlappingBBox = <T extends ExcalidrawElement>({
 
           return pointInsideBounds(rotatedPoint, selectionBounds);
         });
-      } else {
+      } else if (!isEllipseArcElement(element)) {
+        // (not for an ellipse's wedge, which may not draw these points of
+        // its ellipse: it's left to its outline below)
         const nonRotatedElementBounds = getElementBounds(
           element,
           elementsMap,
@@ -1831,4 +1916,34 @@ export const elementCenterPoint = (
   const [x, y] = getCenterForBounds(getElementBounds(element, elementsMap));
 
   return pointFrom<GlobalPoint>(x + xOffset, y + yOffset);
+};
+
+// return the selection box for an element, possibly rotated as well
+export const getSelectionBoxShape = <Point extends GlobalPoint | LocalPoint>(
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  padding = 10,
+) => {
+  let [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
+    element,
+    elementsMap,
+    true,
+  );
+
+  x1 -= padding;
+  x2 += padding;
+  y1 -= padding;
+  y2 += padding;
+
+  //const angleInDegrees = angleToDegrees(element.angle);
+  const center = pointFrom(cx, cy);
+  const topLeft = pointRotateRads(pointFrom(x1, y1), center, element.angle);
+  const topRight = pointRotateRads(pointFrom(x2, y1), center, element.angle);
+  const bottomLeft = pointRotateRads(pointFrom(x1, y2), center, element.angle);
+  const bottomRight = pointRotateRads(pointFrom(x2, y2), center, element.angle);
+
+  return {
+    type: "polygon",
+    data: [topLeft, topRight, bottomRight, bottomLeft],
+  } as GeometricShape<Point>;
 };

@@ -1,5 +1,3 @@
-import { isRenderThrottlingEnabled } from "../reactUtils";
-
 /** String keys are shared process-wide; symbols are created per owning
  * instance, which lets concurrent instances run the same named animation
  * independently. */
@@ -12,28 +10,18 @@ export type Animation<R extends object> = (params: {
 
 type AnimationRecord = {
   animation: Animation<any>;
-  lastTime: number;
+  lastTime: number | null;
   state: any;
   scheduler: AnimationScheduler;
 };
 
 export type AnimationScheduler = Pick<
   Window,
-  | "requestAnimationFrame"
-  | "cancelAnimationFrame"
-  | "setTimeout"
-  | "clearTimeout"
+  "requestAnimationFrame" | "cancelAnimationFrame"
 >;
 
-type ScheduledFrame =
-  | { id: number; type: "raf" }
-  | { id: number; type: "timeout" };
-
 export class AnimationController {
-  private static scheduledFrames = new Map<
-    AnimationScheduler,
-    ScheduledFrame
-  >();
+  private static scheduledFrames = new Map<AnimationScheduler, number>();
   private static animations = new Map<AnimationKey, AnimationRecord>();
   private static readonly schedulerCleanups = new WeakMap<Window, void>();
 
@@ -48,7 +36,7 @@ export class AnimationController {
 
     const record: AnimationRecord = {
       animation,
-      lastTime: 0,
+      lastTime: null,
       state: undefined,
       scheduler,
     };
@@ -91,33 +79,23 @@ export class AnimationController {
     }
     AnimationController.registerSchedulerCleanup(scheduler);
 
-    if (isRenderThrottlingEnabled()) {
-      AnimationController.scheduledFrames.set(scheduler, {
-        id: scheduler.requestAnimationFrame(() =>
-          AnimationController.tick(scheduler),
-        ),
-        type: "raf",
-      });
-    } else {
-      AnimationController.scheduledFrames.set(scheduler, {
-        id: scheduler.setTimeout(() => AnimationController.tick(scheduler), 0),
-        type: "timeout",
-      });
-    }
+    // Even when a host renders scene changes synchronously, animation
+    // playback only needs one step per paint in the owning window.
+    AnimationController.scheduledFrames.set(
+      scheduler,
+      scheduler.requestAnimationFrame((now) =>
+        AnimationController.tick(scheduler, now),
+      ),
+    );
   }
 
   private static cancelScheduledFrame(scheduler: AnimationScheduler) {
     const scheduledFrame = AnimationController.scheduledFrames.get(scheduler);
-    if (!scheduledFrame) {
+    if (scheduledFrame === undefined) {
       return;
     }
 
-    if (scheduledFrame.type === "raf") {
-      scheduler.cancelAnimationFrame(scheduledFrame.id);
-    } else {
-      scheduler.clearTimeout(scheduledFrame.id);
-    }
-
+    scheduler.cancelAnimationFrame(scheduledFrame);
     AnimationController.scheduledFrames.delete(scheduler);
   }
 
@@ -155,7 +133,7 @@ export class AnimationController {
     AnimationController.schedulerCleanups.set(win, undefined);
   }
 
-  private static tick(scheduler: AnimationScheduler) {
+  private static tick(scheduler: AnimationScheduler, now: number) {
     AnimationController.scheduledFrames.delete(scheduler);
 
     const animations = [...AnimationController.animations].filter(
@@ -171,9 +149,8 @@ export class AnimationController {
           continue;
         }
 
-        const now = performance.now();
         const deltaTime =
-          animation.lastTime === 0 ? 0 : now - animation.lastTime;
+          animation.lastTime === null ? 0 : now - animation.lastTime;
 
         const state = animation.animation({
           deltaTime,

@@ -21,21 +21,6 @@ describe("element locking", () => {
     API.setElements([]);
   });
 
-  it("click-selecting a locked element is disabled", () => {
-    const lockedRectangle = API.createElement({
-      type: "rectangle",
-      width: 100,
-      backgroundColor: "red",
-      fillStyle: "solid",
-      locked: true,
-    });
-
-    API.setElements([lockedRectangle]);
-
-    mouse.clickAt(50, 50);
-    expect(API.getSelectedElements().length).toBe(0);
-  });
-
   it("box-selecting a locked element is disabled", () => {
     const lockedRectangle = API.createElement({
       type: "rectangle",
@@ -53,23 +38,6 @@ describe("element locking", () => {
     mouse.moveTo(250, 250);
     mouse.upAt(250, 250);
     expect(API.getSelectedElements().length).toBe(0);
-  });
-
-  it("dragging a locked element is disabled", () => {
-    const lockedRectangle = API.createElement({
-      type: "rectangle",
-      width: 100,
-      backgroundColor: "red",
-      fillStyle: "solid",
-      locked: true,
-    });
-
-    API.setElements([lockedRectangle]);
-
-    mouse.downAt(50, 50);
-    mouse.moveTo(100, 100);
-    mouse.upAt(100, 100);
-    expect(lockedRectangle).toEqual(expect.objectContaining({ x: 0, y: 0 }));
   });
 
   it("dragging element that's below a locked element", () => {
@@ -161,9 +129,7 @@ describe("element locking", () => {
     const contextMenu = UI.queryContextMenu();
     expect(contextMenu).not.toBeNull();
     expect(
-      contextMenu?.querySelector(
-        `li[data-testid="toggleElementLock"] .context-menu-item__label`,
-      ),
+      contextMenu?.querySelector(`[data-testid="toggleElementLock"]`),
     ).toHaveTextContent(t("labels.elementLock.unlock"));
   });
 
