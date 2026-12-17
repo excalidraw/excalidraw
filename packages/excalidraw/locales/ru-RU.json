@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Не удалось добавить объект в библиотеку",
     "errorRemovingFromLibrary": "Не удалось удалить объект из библиотеки",
     "confirmAddLibrary": "Будут добавлены фигуры ({{numShapes}}) в вашу библиотеку. Продолжить?",
-    "imageDoesNotContainScene": "Это изображение не содержит данных сцены. Вы включили встраивание сцены во время экспорта?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Сцена не может быть восстановлена из этого изображения",
     "invalidSceneUrl": "Невозможно импортировать сцену с предоставленного URL. Неверный формат, или не содержит верных Excalidraw JSON данных.",
     "resetLibrary": "Это очистит вашу библиотеку. Вы уверены?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "Экспортировать изображение",
+    "header": "",
     "label": {
       "withBackground": "Фон",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Только выделенное",
       "darkMode": "Тёмная тема",
-      "embedScene": "Встроить сцену",
+      "embedScene": "",
       "scale": "Масштаб",
       "padding": "Отступ"
     },
     "tooltip": {
-      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "Сцена будет сохранена в PNG/SVG файл так, чтобы всю сцену можно будет восстановить из этого файла. Это увеличит размер файла."
     },
     "title": {
       "exportToPng": "Экспорт в PNG",
       "exportToSvg": "Экспорт в SVG",
-      "copyPngToClipboard": "Скопировать PNG в буфер обмена"
+      "copyPngToClipboard": "Скопировать PNG в буфер обмена",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Скопировать в буфер обмена"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
