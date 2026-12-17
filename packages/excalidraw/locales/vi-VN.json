@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Không thể thêm món vào thư viện",
     "errorRemovingFromLibrary": "Không thể xoá món khỏi thư viện",
     "confirmAddLibrary": "Hình {{numShapes}} sẽ được thêm vào thư viện. Bạn chắc chứ?",
-    "imageDoesNotContainScene": "Hình ảnh này dường như không chứa bất kỳ dữ liệu cảnh nào. Bạn đã bật tính năng nhúng cảnh khi xuất chưa?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Không thể khôi phục bản vẽ từ tệp hình ảnh này.",
     "invalidSceneUrl": "Không thể nhập nội dung từ URL đã cung cấp. Đó có thể là do URL không đúng cú pháp hoặc không chứa dữ liệu JSON hợp lệ với Excalidraw.",
     "resetLibrary": "Hành động này sẽ xóa toàn bộ thư viện của bạn. Bạn chắc chắn chứ?",
@@ -570,10 +570,11 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "Xuất thành hình ảnh",
+    "header": "",
     "label": {
       "withBackground": "Nền",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Chỉ phần tử đã lựa chọn",
       "darkMode": "Chế độ tối",
       "embedScene": "",
@@ -581,18 +582,19 @@
       "padding": "Phần đệm"
     },
     "tooltip": {
-      "embedScene": "Dữ liệu của bối cảnh sẽ được lưu dưới định dạng PNG/SVG vậy nên bối cảnh có thể khôi phục lại từ nó.\nSẽ tăng kích thước của tệp được lưu.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "Dữ liệu của bối cảnh sẽ được lưu dưới định dạng PNG/SVG vậy nên bối cảnh có thể khôi phục lại từ nó.\nSẽ tăng kích thước của tệp được lưu."
     },
     "title": {
       "exportToPng": "",
       "exportToSvg": "",
-      "copyPngToClipboard": "Sao chép PNG vào bộ nhớ"
+      "copyPngToClipboard": "Sao chép PNG vào bộ nhớ",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Sao chép vào bộ nhớ tạm"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
