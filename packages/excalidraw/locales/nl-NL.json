@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Kan item niet toevoegen aan de bibliotheek",
     "errorRemovingFromLibrary": "Kan item niet uit de bibliotheek verwijderen",
     "confirmAddLibrary": "Dit zal {{numShapes}} vorm(en) toevoegen aan je bibliotheek. Weet je het zeker?",
-    "imageDoesNotContainScene": "Deze afbeelding lijkt geen scène gegevens te bevatten. Heb je scène embedding tijdens het exporteren ingeschakeld?",
+    "imageDoesNotContainScene": "Deze afbeelding lijkt geen tekengegevens te bevatten. Is \"Tekengegevens bijvoegen\" ingeschakeld bij het exporteren?",
     "cannotRestoreFromImage": "Scène kan niet worden hersteld vanuit dit afbeeldingsbestand",
     "invalidSceneUrl": "Kan scène niet importeren vanuit de opgegeven URL. Het is onjuist of bevat geen geldige Excalidraw JSON-gegevens.",
     "resetLibrary": "Dit zal je bibliotheek wissen. Weet je het zeker?",
@@ -315,8 +315,8 @@
     "failedToFetchImage": "Afbeeldingen ophalen mislukt.",
     "cannotResolveCollabServer": "Kan geen verbinding maken met de collab server. Herlaad de pagina en probeer het opnieuw.",
     "importLibraryError": "Kon bibliotheek niet laden",
-    "saveFileError": "",
-    "exportFileChanged": "",
+    "saveFileError": "Kan het bestand niet opslaan. Probeer het opnieuw.",
+    "exportFileChanged": "De PNG is niet geëxporteerd omdat het bestand nieuwere wijzigingen heeft.",
     "saveLibraryError": "Kan bibliotheek niet opslaan in opslag. Sla uw bibliotheek op lokaal bestand om ervoor te zorgen dat u geen wijzigingen verliest.",
     "collabSaveFailed": "Kan niet opslaan in de backend database. Als de problemen blijven bestaan, moet u het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
     "collabSaveFailed_sizeExceeded": "Kan de backend database niet opslaan, het canvas lijkt te groot te zijn. U moet het bestand lokaal opslaan om ervoor te zorgen dat u uw werk niet verliest.",
@@ -428,7 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Kan voorbeeld niet tonen",
-    "pngTooLarge": "",
+    "pngTooLarge": "Deze PNG is te groot om te exporteren. Probeer een kleinere selectie, een lagere schaal of SVG.",
     "canvasTooBig": "Het canvas is mogelijk te groot.",
     "canvasTooBigTip": "Tip: beweeg de verste elementen iets dichter bij elkaar."
   },
@@ -544,55 +544,57 @@
     "removeItemsFromLib": "Verwijder geselecteerde items uit bibliotheek"
   },
   "imageExportDialog": {
-    "pngExported": "",
-    "cancelPng": "",
-    "cancelPngSave": "",
-    "finishingPng": "",
-    "backgroundExport": "",
+    "pngExported": "PNG geëxporteerd",
+    "cancelPng": "PNG-export annuleren",
+    "cancelPngSave": "PNG opslaan annuleren",
+    "finishingPng": "PNG-export voltooien",
+    "backgroundExport": "Op achtergrond uitvoeren",
     "stopPng": {
-      "title": "",
-      "message": "",
-      "keep": "",
-      "stop": ""
+      "title": "PNG-export stoppen?",
+      "message": "De nieuwe PNG is niet voltooid. Als je {{fileName}} vervangt, is de oude inhoud al weg.",
+      "keep": "Doorgaan met exporteren",
+      "stop": "Exporteren stoppen"
     },
-    "savePng": "",
+    "savePng": "PNG opslaan",
     "largeClipboard": {
-      "title": "",
-      "message": "",
-      "saveHint": "",
-      "copy": ""
+      "title": "Deze afbeelding is te groot voor het klembord",
+      "message": "Grote afbeeldingen kunnen veel geheugen gebruiken en soms niet geplakt worden. Excalidraw beperkt het kopiëren naar het klembord tot {{limit}} megapixels.",
+      "saveHint": "Kopieer een kleinere afbeelding of sla een PNG op voor volledige resolutie.",
+      "copy": "Kopiëren naar {{width}} × {{height}}"
     },
     "largePng": {
-      "title": "",
-      "overLimit": "",
-      "message": "",
-      "reduce": "",
-      "atOne": "",
-      "proceed": ""
+      "title": "Een zeer grote PNG-groep exporeren?",
+      "overLimit": "Deze PNG overschrijdt de maximale grootte",
+      "message": "Het exporteren van zoveel pixels kan een tijdje duren. Sommige apps kunnen problemen hebben met het openen van de afbeelding. Als de grootte er onverwacht uitziet, controleer dan op afgelegen elementen.",
+      "reduce": "Je kunt deze tekening in plaats daarvan op 1× exporteren. Je gebruikelijke schaal blijft hetzelfde.",
+      "atOne": "Exporteer naar 1× ({{width}} × {{height}})",
+      "proceed": "Toch exporteren"
     },
-    "header": "Exporteer afbeelding",
+    "header": "Exporteren",
     "label": {
       "withBackground": "Achtergrond",
-      "yourDisplay": "jouw beeldscherm",
+      "scaleMatchesDisplay": "{{scale}}× komt overeen met dit scherm",
+      "fileType": "Bestandstype",
       "onlySelected": "Alleen geselecteerd",
       "darkMode": "Donkere modus",
-      "embedScene": "Scène embedden",
+      "embedScene": "Tekengegevens meenemen",
       "scale": "Schaal",
       "padding": "Opvulling"
     },
     "tooltip": {
-      "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen.",
-      "scaleMatchesDisplay": "Komt overeen met je weergaveschaling ({{percent}}%), zodat het lijkt op je canvas met 100% zoom."
+      "embedScene": "Scènegegevens worden opgeslagen in het geëxporteerde PNG/SVG-bestand, zodat de scène hieruit kan worden hersteld.\nDit zal de geëxporteerde bestandsgrootte verhogen."
     },
     "title": {
       "exportToPng": "Exporteer naar PNG",
       "exportToSvg": "Exporteer naar SVG",
-      "copyPngToClipboard": "Kopieer PNG naar klembord"
+      "copyPngToClipboard": "Kopieer PNG naar klembord",
+      "copySvgToClipboard": "SVG naar klembord kopiëren"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopieer naar klembord"
+      "download": "{{type}} downloaden"
+    },
+    "hint": {
+      "embedScene": "Het bestand later importeren om de tekening te bewerken"
     }
   },
   "encrypted": {
