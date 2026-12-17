@@ -315,6 +315,8 @@
     "failedToFetchImage": "ดึงรูปภาพไม่สำเร็จ",
     "cannotResolveCollabServer": "ไม่สามารถเชื่อต่อกับ collab เซิร์ฟเวอร์ได้ โปรดลองโหลดหน้านี้ใหม่และลองอีกครั้ง",
     "importLibraryError": "ไม่สามารถโหลดคลังได้",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "ไม่สามารถบันทึกคลังลงในที่เก็บข้อมูลได้ โปรดบันทึกคลังเป็นไฟล์ในเครื่องเพื่อไม่ให้การเปลี่ยนแปลงสูญหาย",
     "collabSaveFailed": "ไม่สามารถบันทึกลงในฐานข้อมูลแบ็กเอนด์ได้ หากยังมีปัญหาอยู่ คุณควรบันทึกไฟล์ลงในเครื่องของคุณเพื่อให้แน่ใจว่างานของคุณจะไม่สูญหาย",
     "collabSaveFailed_sizeExceeded": "ไม่สามารถบันทึกลงฐานข้อมูลแบ็กเอนด์ได้ เนื่องจากผืนผ้าใบดูเหมือนจะมีขนาดใหญ่เกินไป คุณควรบันทึกไฟล์ลงในเครื่องเพื่อไม่ให้งานของคุณสูญหาย",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "ไม่สามารถแสดงตัวอย่างได้",
+    "pngTooLarge": "",
     "canvasTooBig": "ผืนผ้าใบอาจมีขนาดใหญ่เกินไป",
     "canvasTooBigTip": "เคล็ดลับ: ลองเลื่อนองค์ประกอบที่อยู่ไกลที่สุดให้เข้ามาใกล้กันมากขึ้น"
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "นำรายการที่เลือกออกจากคลัง"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "ส่งออกเป็นรูปภาพ",
     "label": {
       "withBackground": "พื้นหลัง",
