@@ -594,7 +594,7 @@
       "download": "Download {{type}}"
     },
     "hint": {
-      "embedScene": "Reopen and edit the image in Excalidraw"
+      "embedScene": "Reopen and edit the download in Excalidraw"
     }
   },
   "encrypted": {

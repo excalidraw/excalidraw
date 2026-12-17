@@ -1054,6 +1054,40 @@ describe("PNG export button", () => {
     expect(run.mock.calls[0][2].exportScale).toBe(3);
   });
 
+  it("only shows a copy as done while the options it was made with are picked", async () => {
+    enablePngClipboard();
+    await render(<Excalidraw />);
+    const write = resolvablePromise<null>();
+    const run = vi.spyOn(data, "exportCanvas").mockReturnValue(write);
+    onTestFinished(() => run.mockRestore());
+    const rect = API.createElement({ type: "rectangle" });
+    API.setElements([rect]);
+    API.setSelectedElements([rect]);
+    API.setAppState({ openDialog: { name: "imageExport" } });
+    await screen.findByRole("button", { name: "Export to PNG" });
+    const copyButton = (type: string) =>
+      screen.getByRole("button", { name: `Copy ${type} to clipboard` });
+
+    // the type changes while the copy is still running
+    fireEvent.click(screen.getByRole("radio", { name: "SVG" }));
+    fireEvent.click(copyButton("SVG"));
+    fireEvent.click(screen.getByRole("radio", { name: "PNG" }));
+    await act(async () => {
+      write.resolve(null);
+    });
+    expect(copyButton("PNG")).not.toHaveClass("ExcButton--status-success");
+
+    // an option changes afterwards
+    fireEvent.click(copyButton("PNG"));
+    await waitFor(() =>
+      expect(copyButton("PNG")).toHaveClass("ExcButton--status-success"),
+    );
+    fireEvent.click(
+      document.querySelector('input[name="exportOnlySelected"]')!,
+    );
+    expect(copyButton("PNG")).toBeEnabled();
+  });
+
   it("offers a smaller copy from the copy-as-PNG shortcut", async () => {
     await render(<Excalidraw />);
     const copy = vi

@@ -167,16 +167,19 @@ const ImageExportModal = ({
 
   const { onCopy, copyStatus, resetCopyStatus } = useCopyStatus();
 
+  const copyOptionsVersion = useRef(0);
+
   useEffect(() => {
-    // if user changes setting right after export to clipboard, reset the status
-    // so they don't have to wait for the timeout to click the button again
+    // Once an option that affects the copied image changes, what's in the
+    // clipboard (or on its way there) no longer matches the dialog. Reset the
+    // status, so that the user can copy again without waiting for the timeout.
+    copyOptionsVersion.current++;
     resetCopyStatus();
   }, [
-    projectName,
+    exportSelectionOnly,
     exportWithBackground,
     exportWithDarkMode,
     exportScale,
-    embedScene,
     fileType,
     resetCopyStatus,
   ]);
@@ -237,6 +240,19 @@ const ImageExportModal = ({
       ? getReducedClipboardSize(exportContentSize, exportScale)
       : null;
 
+  const copyImage = async (
+    type: "clipboard" | "clipboard-svg",
+    options: Parameters<typeof onExportImage>[2],
+  ) => {
+    const version = copyOptionsVersion.current;
+    if (
+      (await onExportImage(type, exportedElements, options)) &&
+      version === copyOptionsVersion.current
+    ) {
+      onCopy();
+    }
+  };
+
   const exportPng = async (
     type: "png" | "clipboard",
     confirmedScale?: number,
@@ -271,22 +287,12 @@ const ImageExportModal = ({
         setConfirmType("copying");
       }
       try {
-        if (await onExportImage(type, exportedElements, options)) {
-          onCopy();
-        }
+        await copyImage(type, options);
       } finally {
         if (confirmedScale != null) {
           setConfirmType(null);
         }
       }
-    }
-  };
-
-  const copySvg = async () => {
-    if (
-      await onExportImage("clipboard-svg", exportedElements, { exportingFrame })
-    ) {
-      onCopy();
     }
   };
 
@@ -648,7 +654,9 @@ const ImageExportModal = ({
             )}
             status={copyStatus}
             onClick={
-              fileType === "svg" ? copySvg : () => exportPng("clipboard")
+              fileType === "svg"
+                ? () => copyImage("clipboard-svg", { exportingFrame })
+                : () => exportPng("clipboard")
             }
             icon={copyIcon}
           >
