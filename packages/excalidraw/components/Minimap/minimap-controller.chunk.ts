@@ -667,7 +667,7 @@ export class MinimapController {
       !this.drag &&
       this.app.isNavigationEnabled()
     ) {
-      this.app.wheel.zoomBy(event.deltaY, "center");
+      this.app.wheel.zoomBy(event, "center");
     }
   };
 

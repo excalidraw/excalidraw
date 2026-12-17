@@ -130,6 +130,86 @@ describe("wheel navigation", () => {
     expect(h.state.shouldCacheIgnoreZoom).toBe(false);
   });
 
+  describe("animated wheel zoom", () => {
+    beforeEach(() => {
+      const matchMedia = window.matchMedia;
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        ...matchMedia(query),
+        matches: query === "(prefers-reduced-motion: no-preference)",
+      }));
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("accumulates mouse notches and pins the point under the latest pointer", async () => {
+      API.setAppState({ inputDevice: "mouse" });
+      const move = (clientX: number, clientY: number) => {
+        const pointer = { clientX, clientY };
+        fireEvent.pointerMove(GlobalTestState.interactiveCanvas, pointer);
+        const scenePoint = viewportCoordsToSceneCoords(pointer, h.state);
+        return () => {
+          const current = viewportCoordsToSceneCoords(pointer, h.state);
+          expect(current.x).toBeCloseTo(scenePoint.x);
+          expect(current.y).toBeCloseTo(scenePoint.y);
+        };
+      };
+      const first = move(100, 120);
+      wheel({ deltaY: -100 });
+      expect(h.state.zoom.value).toBeGreaterThan(1);
+      expect(h.state.zoom.value).toBeLessThan(1.1);
+      first();
+
+      const second = move(250, 80);
+      wheel({ deltaY: -100 });
+      second();
+      // Above 100%, the wheel accelerates while buttons still step by 10%.
+      await waitFor(() => expect(h.state.zoom.value).toBe(1.241393));
+      expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+      second();
+    });
+
+    it.each([
+      { ctrlKey: true, deltaY: 100, target: 0.9 },
+      { metaKey: true, deltaY: 3, deltaMode: 1, target: 0.97 },
+    ])(
+      "animates modified wheel ticks to $target",
+      async ({ target, ...event }) => {
+        wheel(event);
+        expect(h.state.zoom.value).toBeLessThan(1);
+        expect(h.state.zoom.value).toBeGreaterThan(target);
+        await waitFor(() => expect(h.state.zoom.value).toBe(target));
+        expect(h.app.viewport.isAnimating).toBe(false);
+      },
+    );
+
+    it("distinguishes a small mouse notch from a pinch taking over mid-step", () => {
+      API.setAppState({ inputDevice: "mouse" });
+      wheel({ deltaY: 2 });
+      const current = h.state.zoom.value;
+      expect(h.app.viewport.isAnimating).toBe(true);
+      expect(current).toBeGreaterThan(0.98);
+      wheel({ ctrlKey: true, deltaY: -1.5 });
+      expect(h.app.viewport.isAnimating).toBe(false);
+      expect(h.state.zoom.value).toBe(getNormalizedZoom(current + 0.015));
+    });
+
+    it("keeps a wheel-button drag-pan directly coupled to the pointer", () => {
+      fireEvent.pointerDown(
+        GlobalTestState.interactiveCanvas,
+        wheelButtonPointer,
+      );
+      try {
+        wheel({ ...wheelButtonPointer, deltaY: -100 });
+        expect(h.state.zoom.value).toBe(1.1);
+        expect(h.app.viewport.isAnimating).toBe(false);
+      } finally {
+        fireEvent.pointerUp(window, { ...wheelButtonPointer, buttons: 0 });
+      }
+    });
+  });
+
   describe("wheel button held down", () => {
     it("zooms instead of panning, whatever the modifiers", () => {
       const start = getViewport();

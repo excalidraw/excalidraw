@@ -60,7 +60,8 @@ export type ViewportAnimationKeys = {
 };
 
 const DEFAULT_SCROLL_ANIMATION_DURATION = 500;
-const ZOOM_STEP_DURATION = 120;
+const ZOOM_STEP_DURATION = 220;
+const ZOOM_REPEAT_DURATION = 120;
 
 /** rubberband snap-back animation duration, in ms — kept snappier than the
  * default scroll animation so releasing an overscroll feels responsive */
@@ -83,10 +84,10 @@ export const RIGHT_SIDEBAR_WIDTH = 302;
 const STYLES_PANEL_APPROX_WIDTH = { full: 216, compact: 64 };
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;
+type ZoomAnchor = { viewportX: number; viewportY: number };
 type ViewportTransition = {
-  type: "navigation" | "zoom" | "follow";
   target: Viewport & Pick<AppState, "scrollConstraints">;
-};
+} & ({ type: "navigation" | "follow" } | { type: "zoom"; anchor: ZoomAnchor });
 
 const isSetViewportRect = (target: unknown): target is SetViewportRect => {
   if (!target || typeof target !== "object" || Array.isArray(target)) {
@@ -817,49 +818,92 @@ export class AppViewport {
       ? this.activeTransition.target
       : null;
 
-  private getZoomDuration = () =>
-    this.app.ownerWindow.matchMedia?.("(prefers-reduced-motion: no-preference)")
-      .matches
-      ? ZOOM_STEP_DURATION
-      : null;
+  private getZoomDuration = () => {
+    const motion = this.app.ownerWindow.matchMedia?.(
+      "(prefers-reduced-motion: no-preference)",
+    );
+    if (!motion?.matches) {
+      return null;
+    }
+    // Let a single notch read as motion, but catch up quickly during a spin.
+    return this.getZoomTarget() ? ZOOM_REPEAT_DURATION : ZOOM_STEP_DURATION;
+  };
 
-  zoomByStep = (
-    direction: 1 | -1 | "reset",
-    anchor: { viewportX: number; viewportY: number },
-  ) => {
-    this.app.requestUnfollow();
-    const state = this.app.state;
-    // Count each key repeat against the destination, but animate from the
-    // current frame. Taking over from a collaborator starts where we see it.
-    const base =
-      this.activeTransition?.type === "zoom"
-        ? { ...state, ...this.activeTransition.target }
-        : state;
+  // Count key repeats and wheel ticks against the pending zoom. Taking over
+  // from a collaborator starts where we see it, not at their destination.
+  private get zoomStepBase() {
+    return this.activeTransition?.type === "zoom"
+      ? this.activeTransition.target.zoom.value
+      : this.app.state.zoom.value;
+  }
+
+  zoomByStep = (direction: 1 | -1 | "reset", anchor: ZoomAnchor) => {
+    const { state } = this.app;
     const resetZoom = state.scrollConstraints?.lockZoom
       ? state.scrollConstraints.zoom
       : 1;
     const nextZoom = getNormalizedZoom(
       direction === "reset"
         ? resetZoom
-        : base.zoom.value + direction * ZOOM_STEP,
+        : this.zoomStepBase + direction * ZOOM_STEP,
     );
+    this.applyZoomStep(nextZoom, anchor, this.getZoomDuration());
+  };
+
+  /** Return false to keep the direct wheel path, including its batched
+   * scrolling, rubberband snap-back and end-of-gesture cache reset. */
+  tryAnimateWheelZoom = (
+    getNextZoom: (zoom: number) => NormalizedZoomValue,
+    anchor: ZoomAnchor,
+  ) => {
+    if (
+      this.app.state.scrollConstraints ||
+      this.isLockedTransitionPending ||
+      this.dependencies.isGestureActive()
+    ) {
+      return false;
+    }
+    const duration = this.getZoomDuration();
+    if (duration === null) {
+      return false;
+    }
+    this.applyZoomStep(getNextZoom(this.zoomStepBase), anchor, duration);
+    return true;
+  };
+
+  private applyZoomStep = (
+    nextZoom: NormalizedZoomValue,
+    anchor: ZoomAnchor,
+    duration: number | null,
+  ) => {
+    this.app.requestUnfollow();
+    // Keep using the exact destination while the anchor stays put, avoiding
+    // rounding drift from intermediate frames. When the pointer moves, pin
+    // the point now underneath it in the displayed frame.
+    const pending = this.activeTransition;
+    const base =
+      pending?.type === "zoom" &&
+      pending.anchor.viewportX === anchor.viewportX &&
+      pending.anchor.viewportY === anchor.viewportY
+        ? { ...this.app.state, ...pending.target }
+        : this.app.state;
     const target = getViewportForZoomWithScrollConstraints(
       { ...anchor, nextZoom },
       base,
     );
-    if (target.zoom.value === base.zoom.value) {
+    if (target.zoom.value === this.zoomStepBase) {
       return;
     }
     // Keep locked views on their existing path: a rubberband snap-back
     // can still be adjusting their scroll while the user zooms.
-    if (state.scrollConstraints) {
+    if (this.app.state.scrollConstraints) {
       this.stopZoom();
       this.app.setState(target);
       return;
     }
     this.transitionTo(
-      { type: "zoom", target: { ...target, scrollConstraints: null } },
-      this.getZoomDuration(),
+      { type: "zoom", anchor, target: { ...target, scrollConstraints: null } },
+      duration,
     );
   };
 

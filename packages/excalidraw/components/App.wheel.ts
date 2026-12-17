@@ -9,6 +9,17 @@ import type App from "./App";
 
 /** `MouseEvent.buttons` bit of the wheel (middle) button */
 const WHEEL_BUTTON_MASK = 4;
+const MAX_STEP = ZOOM_STEP * 100;
+
+const getWheelZoom = (zoom: number, deltaY: number, minZoom = MIN_ZOOM) => {
+  const sign = Math.sign(deltaY);
+  const absDelta = Math.abs(deltaY);
+  // Increase steps above 100%, with less amplification for small movements.
+  const step = (sign * Math.min(absDelta, MAX_STEP)) / 100;
+  const extra =
+    Math.log10(Math.max(1, zoom)) * sign * Math.min(1, absDelta / 20);
+  return getNormalizedZoom(Math.max(zoom - step - extra, minZoom));
+};
 
 /**
  * Wheel input over the editor: pans the canvas, or zooms it around the
@@ -87,7 +98,7 @@ export class AppWheel {
           (hasZoomModifier ||
             resolveInputDevice(this.app.state.inputDevice) === "mouse")));
     if (shouldZoom) {
-      this.zoomBy(deltaY);
+      this.zoomBy(event);
       return;
     }
 
@@ -124,55 +135,59 @@ export class AppWheel {
    * around the center of the viewport (when wheeling elsewhere than over
    * the canvas, e.g. over the minimap).
    */
-  zoomBy = (deltaY: number, anchor: "pointer" | "center" = "pointer") => {
+  zoomBy = (event: WheelEvent, anchor: "pointer" | "center" = "pointer") => {
     const { viewport } = this.app;
-
-    const sign = Math.sign(deltaY);
-    const MAX_STEP = ZOOM_STEP * 100;
-    const absDelta = Math.abs(deltaY);
-    let delta = deltaY;
-    if (absDelta > MAX_STEP) {
-      delta = MAX_STEP * sign;
-    }
-
+    const { deltaY } = event;
     // where the pointer is now — the updater below runs when React flushes,
     // by which time the pointer may have moved on (`lastPosition` is live)
-    const pointer = { ...viewport.lastPosition };
+    const { x, y } = viewport.lastPosition;
+    const getAnchor = (state: typeof this.app.state) =>
+      anchor === "center"
+        ? {
+            viewportX: state.width / 2 + state.offsetLeft,
+            viewportY: state.height / 2 + state.offsetTop,
+          }
+        : { viewportX: x, viewportY: y };
+
+    // A plain wheel in mouse mode can report even a single notch as a few
+    // pixels. For ctrl+wheel (also used for pinch) and trackpads, only ease
+    // line/page ticks or deltas large enough for a full zoom step.
+    const isNotch =
+      !event.deltaX &&
+      ((!event.ctrlKey && this.app.state.inputDevice === "mouse") ||
+        event.deltaMode !== 0 ||
+        Math.abs(deltaY) >= MAX_STEP);
+    if (
+      isNotch &&
+      viewport.tryAnimateWheelZoom(
+        (zoom) => getWheelZoom(zoom, deltaY),
+        getAnchor(this.app.state),
+      )
+    ) {
+      return;
+    }
 
     const didTranslate = viewport.translate(
       // computed from the state the zoom applies to, not `app.state`: wheel
       // ticks arriving before React has flushed the previous one would
       // otherwise all start from the same zoom and collapse into one step
       (state) => {
-        let newZoom = state.zoom.value - delta / 100;
-        // increase zoom steps the more zoomed-in we are (applies to >100% only)
-        newZoom +=
-          Math.log10(Math.max(1, state.zoom.value)) *
-          -sign *
-          // reduced amplification for small deltas (small movements on a trackpad)
-          Math.min(1, absDelta / 20);
-
-        const minZoom = state.scrollConstraints?.lockZoom
-          ? state.scrollConstraints.zoom
-          : MIN_ZOOM;
-        const nextZoom = getNormalizedZoom(Math.max(newZoom, minZoom));
+        const nextZoom = getWheelZoom(
+          state.zoom.value,
+          deltaY,
+          state.scrollConstraints?.lockZoom
+            ? state.scrollConstraints.zoom
+            : MIN_ZOOM,
+        );
         if (nextZoom === state.zoom.value) {
           // at a zoom limit there is nothing to do; flipping the bitmap-cache
           // flag would only redraw the scene on every tick
           return null;
         }
 
-        const { x: viewportX, y: viewportY } =
-          anchor === "center"
-            ? {
-                x: state.width / 2 + state.offsetLeft,
-                y: state.height / 2 + state.offsetTop,
-              }
-            : pointer;
-
         return {
           ...getViewportForZoomWithScrollConstraints(
-            { viewportX, viewportY, nextZoom },
+            { ...getAnchor(state), nextZoom },
             state,
           ),
           shouldCacheIgnoreZoom: true,
