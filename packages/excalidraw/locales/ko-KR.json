@@ -315,6 +315,8 @@
     "failedToFetchImage": "이미지를 가져오는데 실패했습니다.",
     "cannotResolveCollabServer": "협업 서버에 접속하는데 실패했습니다. 페이지를 새로고침하고 다시 시도해보세요.",
     "importLibraryError": "라이브러리를 불러오지 못했습니다.",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "라이브러리를 저장공간에 저장하지 못했습니다. 변경 사항들을 잃지 않으려면 라이브러리를 로컬 저장소에 저장하여 주세요.",
     "collabSaveFailed": "데이터베이스에 저장하지 못했습니다. 문제가 계속 된다면, 작업 내용을 잃지 않도록 로컬 저장소에 저장해 주세요.",
     "collabSaveFailed_sizeExceeded": "데이터베이스에 저장하지 못했습니다. 캔버스가 너무 큰 거 같습니다. 문제가 계속 된다면, 작업 내용을 잃지 않도록 로컬 저장소에 저장해 주세요.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "미리보기를 볼 수 없습니다",
+    "pngTooLarge": "",
     "canvasTooBig": "캔버스가 너무 큽니다.",
     "canvasTooBigTip": "팁: 멀리 있는 요소들을 좀 더 가까이로 붙여 보세요."
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "선택한 항목을 라이브러리에서 제거"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "이미지 내보내기",
     "label": {
       "withBackground": "배경",
