@@ -221,6 +221,23 @@ East;2,300`,
     });
   });
 
+  it("uses the semicolon delimiter when commas split the labels but not the values", () => {
+    const result = tryParseSpreadsheet(
+      `"Region, city";Revenue
+"North, Jakarta";1500
+"South, Semarang";2400`,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: "Revenue",
+        labels: ["North, Jakarta", "South, Semarang"],
+        series: [{ title: "Revenue", values: [1500, 2400] }],
+      },
+    });
+  });
+
   it("doesn't accept a value with an unclosed quote", () => {
     const result = tryParseSpreadsheet(
       `Label,Value
