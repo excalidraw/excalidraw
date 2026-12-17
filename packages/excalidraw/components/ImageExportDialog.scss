@@ -487,6 +487,15 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
           @include columns;
         }
       }
+
+      // with "Only selected" there are four, and the labels of the first and
+      // last one are too long to share a row
+      @include phonePortrait {
+        .ImageExportModal__switch:last-child,
+        .ImageExportModal__switch:nth-last-child(4) {
+          grid-column: 1 / -1;
+        }
+      }
     }
 
     &__switch {

@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Couldn't add item to the library",
     "errorRemovingFromLibrary": "Couldn't remove item from the library",
     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
-    "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
+    "imageDoesNotContainScene": "This image does not seem to contain any drawing data. Was \"Include drawing data\" turned on when it was exported?",
     "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
     "resetLibrary": "This will clear your library. Are you sure?",
@@ -577,7 +577,7 @@
       "fileType": "File type",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
-      "embedScene": "Embed scene",
+      "embedScene": "Include drawing data",
       "scale": "Scale",
       "padding": "Padding"
     },
