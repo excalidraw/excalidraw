@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "לא ניתן להוסיף פריט לספרייה",
     "errorRemovingFromLibrary": "לא ניתן להסיר פריט מהספריה",
     "confirmAddLibrary": "זה יוסיף {{numShapes}} צורה(ות) לספריה שלך. האם אתה בטוח?",
-    "imageDoesNotContainScene": "נראה שהתמונה לא מכילה מידע על הסצינה. האם אפשרת הטמעת מידע הסצינה בעת השמירה?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "לא הצלחנו לשחזר את הסצנה מקובץ התמונה",
     "invalidSceneUrl": "ייבוא מידע סצנה מהקישור שסופק כשל. או שהוא משובש, או שאינו מכיל מידע של Excalidraw בפורמט JSON.",
     "resetLibrary": "פעולה זו תנקה את כל הספריה שלך. אתה בטוח?",
@@ -570,29 +570,31 @@
       "atOne": "",
       "proceed": ""
     },
-    "header": "ייצוא תמונה",
+    "header": "",
     "label": {
       "withBackground": "רקע",
-      "yourDisplay": "",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "רק את מה שנבחר",
       "darkMode": "מצב כהה",
-      "embedScene": "הטמעת סצנה",
+      "embedScene": "",
       "scale": "קנה מידה",
       "padding": "ריפוד"
     },
     "tooltip": {
-      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא.",
-      "scaleMatchesDisplay": ""
+      "embedScene": "הייצוא יבוצע לקובץ מסוג PNG/SVG כדי שהמידע על הסצנה ישמר בו וניתן יהיה לבצע שחזור ממנו.\nיגדיל את גודל הקובץ של הייצוא."
     },
     "title": {
       "exportToPng": "ייצוא ל־PNG",
       "exportToSvg": "ייצוא ל־SVG",
-      "copyPngToClipboard": "העתקת PNG ללוח"
+      "copyPngToClipboard": "העתקת PNG ללוח",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "העתקה ללוח"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
