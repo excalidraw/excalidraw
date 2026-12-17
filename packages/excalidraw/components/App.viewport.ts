@@ -2,6 +2,7 @@ import {
   debounce,
   easeOut,
   isBounds,
+  ZOOM_STEP,
   type Bounds,
   type StylesPanelMode,
 } from "@excalidraw/common";
@@ -22,6 +23,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { getLanguage, t } from "../i18n";
+import { getNormalizedZoom } from "../scene/normalize";
 import {
   AnimationController,
   type AnimationKey,
@@ -30,6 +32,7 @@ import {
 import {
   constrainScrollState,
   DEFAULT_OVERSCROLL,
+  getViewportForZoomWithScrollConstraints,
   type SetViewportOptions,
   type SetViewportRect,
   zoomToFitBounds,
@@ -57,6 +60,7 @@ export type ViewportAnimationKeys = {
 };
 
 const DEFAULT_SCROLL_ANIMATION_DURATION = 500;
+const ZOOM_STEP_DURATION = 120;
 
 /** rubberband snap-back animation duration, in ms — kept snappier than the
  * default scroll animation so releasing an overscroll feels responsive */
@@ -79,6 +83,10 @@ export const RIGHT_SIDEBAR_WIDTH = 302;
 const STYLES_PANEL_APPROX_WIDTH = { full: 216, compact: 64 };
 
 type Viewport = Pick<AppState, "scrollX" | "scrollY" | "zoom">;
+type ViewportTransition = {
+  type: "navigation" | "zoom" | "follow";
+  target: Viewport & Pick<AppState, "scrollConstraints">;
+};
 
 const isSetViewportRect = (target: unknown): target is SetViewportRect => {
   if (!target || typeof target !== "object" || Array.isArray(target)) {
@@ -331,10 +339,10 @@ const resolveAnimationDuration = (
  * slow down other processes. */
 const animateToViewport = (
   from: Viewport,
-  target: Viewport,
+  transition: ViewportTransition,
   duration: number,
   key: AnimationKey,
-  scheduler: AnimationScheduler,
+  scheduler: Window,
   onFrame: (
     state: Pick<
       AppState,
@@ -343,12 +351,21 @@ const animateToViewport = (
   ) => void,
   onComplete: () => void,
 ) => {
+  const { target } = transition;
+  const isZoomStep = transition.type !== "navigation";
+  const start = scheduler.performance.now();
   AnimationController.start<{ elapsed: number }>(
     key,
     ({ deltaTime, state }) => {
-      const elapsed = (state?.elapsed ?? 0) + deltaTime;
+      // Start a step with visible movement on the very first paint. The
+      // controller's initial call and first scheduled tick both have dt=0.
+      const elapsed = isZoomStep
+        ? scheduler.performance.now() - start + 1000 / 60
+        : (state?.elapsed ?? 0) + deltaTime;
       const progress = Math.min(elapsed / duration, 1);
-      const factor = easeOut(clamp(progress, 0, 1));
+      const factor = isZoomStep
+        ? 1 - (1 - progress) ** 2
+        : easeOut(clamp(progress, 0, 1));
 
       if (progress < 1) {
         onFrame({
@@ -451,9 +468,7 @@ export const snapBackToConstraints = (
 export class AppViewport {
   public lastPosition = { x: 0, y: 0 };
 
-  private activeTransition: {
-    target: Viewport & Pick<AppState, "scrollConstraints">;
-  } | null = null;
+  private activeTransition: ViewportTransition | null = null;
 
   private uiLastMeasured = new Map<
     ViewportUIName,
@@ -483,7 +498,10 @@ export class AppViewport {
   /** Whether a programmatic transition into a locked viewport currently owns
    * user pan/zoom input. */
   get isLockedTransitionPending() {
-    return !!this.activeTransition?.target.scrollConstraints;
+    return (
+      this.activeTransition?.type === "navigation" &&
+      !!this.activeTransition.target.scrollConstraints
+    );
   }
 
   invalidateUIOffset = (name: ViewportUIName) => {
@@ -786,42 +804,129 @@ export class AppViewport {
       bounds,
       { fit, offsets, lock },
     );
-    const duration = resolveAnimationDuration(animation);
+    this.transitionTo(
+      { type: "navigation", target: viewportUpdate },
+      resolveAnimationDuration(animation),
+    );
+  };
+
+  /** The destination is stable across frames, including when relaying a zoom
+   * to another follower. Continuous gestures have no destination. */
+  getZoomTarget = (): Readonly<Viewport> | null =>
+    this.activeTransition && this.activeTransition.type !== "navigation"
+      ? this.activeTransition.target
+      : null;
+
+  private getZoomDuration = () =>
+    this.app.ownerWindow.matchMedia?.("(prefers-reduced-motion: no-preference)")
+      .matches
+      ? ZOOM_STEP_DURATION
+      : null;
+
+  zoomByStep = (
+    direction: 1 | -1 | "reset",
+    anchor: { viewportX: number; viewportY: number },
+  ) => {
+    this.app.requestUnfollow();
+    const state = this.app.state;
+    // Count each key repeat against the destination, but animate from the
+    // current frame. Taking over from a collaborator starts where we see it.
+    const base =
+      this.activeTransition?.type === "zoom"
+        ? { ...state, ...this.activeTransition.target }
+        : state;
+    const resetZoom = state.scrollConstraints?.lockZoom
+      ? state.scrollConstraints.zoom
+      : 1;
+    const nextZoom = getNormalizedZoom(
+      direction === "reset"
+        ? resetZoom
+        : base.zoom.value + direction * ZOOM_STEP,
+    );
+    const target = getViewportForZoomWithScrollConstraints(
+      { ...anchor, nextZoom },
+      base,
+    );
+    if (target.zoom.value === base.zoom.value) {
+      return;
+    }
+    // Keep locked views on their existing path: a rubberband snap-back
+    // can still be adjusting their scroll while the user zooms.
+    if (state.scrollConstraints) {
+      this.stopZoom();
+      this.app.setState(target);
+      return;
+    }
+    this.transitionTo(
+      { type: "zoom", target: { ...target, scrollConstraints: null } },
+      this.getZoomDuration(),
+    );
+  };
+
+  /** Follow updates do not request an unfollow, unlike local navigation. */
+  updateFollowedViewport = (bounds: Bounds, animateZoom = false) => {
+    const target = getTargetViewport(this.app.state, bounds, "contain");
+    this.transitionTo(
+      {
+        type: "follow",
+        target: {
+          ...target,
+          scrollConstraints: this.app.state.scrollConstraints,
+        },
+      },
+      animateZoom ? this.getZoomDuration() : null,
+    );
+  };
+
+  stopZoom = () => {
+    if (this.getZoomTarget()) {
+      this.cancelTransition();
+      this.app.setState({ shouldCacheIgnoreZoom: false });
+    }
+  };
+
+  stopFollowing = () => {
+    if (this.activeTransition?.type === "follow") {
+      this.stopZoom();
+    }
+  };
+
+  private transitionTo = (
+    transition: ViewportTransition,
+    duration: number | null,
+  ) => {
     const from = {
       scrollX: this.app.state.scrollX,
       scrollY: this.app.state.scrollY,
       zoom: this.app.state.zoom,
     };
 
-    // A new programmatic navigation supersedes the previous one and starts
-    // from whatever viewport its last rendered frame reached.
+    // A new transition starts from the previous one's last rendered frame.
     this.cancelTransition();
     AnimationController.cancel(this.snapBackAnimationKey);
     this.snapBackDebounced.cancel();
 
+    this.app.resetShouldCacheIgnoreZoomDebounced.cancel();
     if (duration === null) {
       this.app.setState({
-        ...viewportUpdate,
+        ...transition.target,
         shouldCacheIgnoreZoom: false,
       });
       return;
     }
 
-    const transition = {
-      target: viewportUpdate,
-    };
     this.activeTransition = transition;
 
     // The old lock has been superseded. Keep the new lock pending outside
     // AppState so it cannot constrain animation frames back toward either
     // endpoint, and install it together with the final viewport.
-    if (this.app.state.scrollConstraints) {
+    if (transition.type === "navigation" && this.app.state.scrollConstraints) {
       this.app.setState({ scrollConstraints: null });
     }
 
     animateToViewport(
       from,
-      viewportUpdate,
+      transition,
       duration,
       this.scrollToContentAnimationKey,
       this.app.ownerWindow,

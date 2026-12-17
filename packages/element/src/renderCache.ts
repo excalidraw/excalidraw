@@ -27,3 +27,53 @@ export interface ExcalidrawElementWithCanvas {
   /** the image drawn, `null` for a placeholder or an element that isn't an image */
   image: HTMLImageElement | null;
 }
+
+/**
+ * One additional resolution per canvas. Key by the current bitmap so
+ * invalidating it (shape edits, fonts, image decode, etc.) also invalidates
+ * its alternate without a second set of cache-invalidation rules.
+ */
+export class ZoomBitmaps {
+  private readonly entries = new WeakMap<
+    ExcalidrawElementWithCanvas,
+    ExcalidrawElementWithCanvas
+  >();
+
+  // Limit both backing-store pixels (~16 MiB RGBA) and tiny canvas objects.
+  private pixelsLeft = 4 * 1024 * 1024;
+  private entriesLeft = 2048;
+  zoomValue?: ExcalidrawElementWithCanvas["zoomValue"];
+
+  get(key: ExcalidrawElementWithCanvas) {
+    return this.entries.get(key);
+  }
+
+  canFit(pixels: number) {
+    return this.entriesLeft > 0 && pixels <= this.pixelsLeft;
+  }
+
+  remember(
+    key: ExcalidrawElementWithCanvas,
+    value: ExcalidrawElementWithCanvas,
+  ) {
+    const pixels = value.canvas.width * value.canvas.height;
+    if (
+      !this.canFit(pixels) ||
+      (this.zoomValue !== undefined && this.zoomValue !== value.zoomValue)
+    ) {
+      return;
+    }
+    this.zoomValue = value.zoomValue;
+    this.pixelsLeft -= pixels;
+    this.entriesLeft--;
+    this.entries.set(key, value);
+  }
+}
+
+export type ZoomBitmapFrame = {
+  prepared: ZoomBitmaps;
+  // While moving, prepare the destination without changing what is blitted.
+  shouldPrepare?: (element: ExcalidrawElement) => boolean;
+  // On the sharp frame, save the old resolution for an immediate reversal.
+  previous?: ZoomBitmaps;
+};

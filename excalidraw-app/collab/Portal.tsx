@@ -633,9 +633,10 @@ class Portal {
   };
 
   broadcastVisibleSceneBounds = (
-    payload: {
-      sceneBounds: SocketUpdateDataSource["USER_VISIBLE_SCENE_BOUNDS"]["payload"]["sceneBounds"];
-    },
+    payload: Pick<
+      SocketUpdateDataSource["USER_VISIBLE_SCENE_BOUNDS"]["payload"],
+      "sceneBounds" | "animateZoom"
+    >,
     roomId: string,
   ) => {
     if (this.socket?.id) {
@@ -644,13 +645,14 @@ class Portal {
         payload: {
           socketId: this.socket.id as SocketId,
           username: this.collab.state.username,
-          sceneBounds: payload.sceneBounds,
+          ...payload,
         },
       };
 
       return this._broadcastSocketData(
         data as SocketUpdateData,
-        true, // volatile
+        // A step only sends its destination; no later frame can replace it.
+        !payload.animateZoom,
         roomId,
       );
     }

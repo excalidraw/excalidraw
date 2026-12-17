@@ -25,6 +25,8 @@ import {
   resolveElementRenderState,
   renderElement,
   withSavedContext,
+  ZoomBitmaps,
+  isElementInViewport,
 } from "@excalidraw/element";
 
 import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
@@ -334,6 +336,82 @@ const renderLinkIcon = (
   }
 };
 
+// Use only the early part of a static paint for speculative work. Check
+// between elements; one rasterization can run past this soft deadline.
+const ZOOM_PREPARE_BUDGET_MS = 10;
+const ZOOM_RETARGET_DELAY_MS = 40;
+
+const zoomCaches = new WeakMap<
+  HTMLCanvasElement,
+  {
+    bitmaps: ZoomBitmaps;
+    pending?: { zoom: Zoom; prepareAfter: number };
+  }
+>();
+
+const getZoomBitmapFrame = (
+  canvas: HTMLCanvasElement,
+  appState: StaticCanvasAppState,
+  target: StaticCanvasRenderConfig["zoomTarget"],
+  elementsMap: ElementsMap,
+): StaticCanvasRenderConfig["zoomBitmaps"] => {
+  const cache = zoomCaches.get(canvas);
+  if (target && appState.shouldCacheIgnoreZoom) {
+    const clock = canvas.ownerDocument.defaultView?.performance;
+    if (!clock) {
+      return;
+    }
+    // Let the first frame respond immediately. On key repeat, wait a little
+    // longer to avoid preparing resolutions that will never be displayed.
+    if (cache?.pending?.zoom.value !== target.zoom.value) {
+      zoomCaches.set(canvas, {
+        bitmaps:
+          cache?.bitmaps.zoomValue === target.zoom.value
+            ? cache.bitmaps
+            : new ZoomBitmaps(),
+        pending: {
+          zoom: target.zoom,
+          prepareAfter:
+            clock.now() + (cache?.pending ? ZOOM_RETARGET_DELAY_MS : 0),
+        },
+      });
+      return;
+    }
+    if (clock.now() < cache.pending.prepareAfter) {
+      return;
+    }
+    const deadline = clock.now() + ZOOM_PREPARE_BUDGET_MS;
+    const viewport = { ...target, offsetLeft: 0, offsetTop: 0 };
+    return {
+      prepared: cache.bitmaps,
+      shouldPrepare: (element) =>
+        clock.now() < deadline &&
+        isElementInViewport(
+          element,
+          appState.width,
+          appState.height,
+          viewport,
+          elementsMap,
+        ),
+    };
+  }
+  if (cache?.pending) {
+    if (
+      appState.shouldCacheIgnoreZoom ||
+      cache.pending.zoom.value !== appState.zoom.value
+    ) {
+      // Another gesture interrupted the step.
+      zoomCaches.delete(canvas);
+      return;
+    }
+    // The final draw consumes the prepared bitmaps and keeps the ones they
+    // replace. No deferred task can outlive a cancellation or a retarget.
+    const previous = new ZoomBitmaps();
+    zoomCaches.set(canvas, { bitmaps: previous });
+    return { prepared: cache.bitmaps, previous };
+  }
+};
+
 type StaticSceneLayer = {
   elements: readonly NonDeletedExcalidrawElement[];
   draw: (element: NonDeletedExcalidrawElement) => void;
@@ -363,7 +441,7 @@ const prepareStaticScene = ({
     frameTime(canvas.ownerDocument),
     givenElementsMap,
   );
-  const renderConfig = glides?.offsets.size
+  let renderConfig = glides?.offsets.size
     ? {
         ...givenRenderConfig,
         elementRenderOverrides: addElementRenderOffsets(
@@ -418,6 +496,18 @@ const prepareStaticScene = ({
   const appState = isExporting
     ? unsnappedAppState
     : snapScrollToDevicePixels(unsnappedAppState, scale);
+
+  if (!isExporting) {
+    const zoomBitmaps = getZoomBitmapFrame(
+      canvas,
+      appState,
+      renderConfig.zoomTarget,
+      allElementsMap,
+    );
+    if (zoomBitmaps) {
+      renderConfig = { ...renderConfig, zoomBitmaps };
+    }
+  }
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,

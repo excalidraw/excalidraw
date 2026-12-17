@@ -3,7 +3,6 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   THEME,
-  ZOOM_STEP,
   CODES,
   KEYS,
 } from "@excalidraw/common";
@@ -32,17 +31,12 @@ import {
 import { useAppStateValue } from "../hooks/useAppStateValue";
 
 import { t } from "../i18n";
-import { getNormalizedZoom } from "../scene";
-import {
-  constrainScrollState,
-  getViewportForZoomWithScrollConstraints,
-  zoomToFitBounds,
-} from "../viewport";
+import { constrainScrollState, zoomToFitBounds } from "../viewport";
 import { getShortcutKey } from "../shortcut";
 
 import { register } from "./register";
 
-import type { AppState } from "../types";
+import type { AppClassProperties, AppState } from "../types";
 
 export const actionChangeViewBackgroundColor = register<Partial<AppState>>({
   name: "changeViewBackgroundColor",
@@ -151,21 +145,8 @@ export const actionZoomIn = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (_elements, appState, anchor, app) => {
-    app.requestUnfollow();
-    const nextState = {
-      ...appState,
-      ...getViewportForZoomWithScrollConstraints(
-        {
-          ...getZoomAnchor(anchor, appState),
-          nextZoom: getNormalizedZoom(appState.zoom.value + ZOOM_STEP),
-        },
-        appState,
-      ),
-    };
-    return {
-      appState: nextState,
-      captureUpdate: CaptureUpdateAction.EVENTUALLY,
-    };
+    app.viewport.zoomByStep(1, getZoomAnchor(anchor, appState));
+    return false;
   },
   PanelComponent: ({ updateData }) => {
     const zoomValue = useAppStateValue((appState) => appState.zoom.value);
@@ -204,21 +185,8 @@ export const actionZoomOut = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (_elements, appState, anchor, app) => {
-    app.requestUnfollow();
-    const nextState = {
-      ...appState,
-      ...getViewportForZoomWithScrollConstraints(
-        {
-          ...getZoomAnchor(anchor, appState),
-          nextZoom: getNormalizedZoom(appState.zoom.value - ZOOM_STEP),
-        },
-        appState,
-      ),
-    };
-    return {
-      appState: nextState,
-      captureUpdate: CaptureUpdateAction.EVENTUALLY,
-    };
+    app.viewport.zoomByStep(-1, getZoomAnchor(anchor, appState));
+    return false;
   },
   PanelComponent: ({ updateData }) => {
     const zoomValue = useAppStateValue((appState) => appState.zoom.value);
@@ -257,26 +225,8 @@ export const actionResetZoom = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (_elements, appState, anchor, app) => {
-    app.requestUnfollow();
-    // reset to 100%, unless a zoom lock floors the zoom higher — then reset to
-    // the locked minimum zoom (the lock's resting zoom level)
-    const nextZoom = appState.scrollConstraints?.lockZoom
-      ? appState.scrollConstraints.zoom
-      : 1;
-    const nextState = {
-      ...appState,
-      ...getViewportForZoomWithScrollConstraints(
-        {
-          ...getZoomAnchor(anchor, appState),
-          nextZoom: getNormalizedZoom(nextZoom),
-        },
-        appState,
-      ),
-    };
-    return {
-      appState: nextState,
-      captureUpdate: CaptureUpdateAction.EVENTUALLY,
-    };
+    app.viewport.zoomByStep("reset", getZoomAnchor(anchor, appState));
+    return false;
   },
   PanelComponent: ({ updateData }) => {
     const zoomValue = useAppStateValue((appState) => appState.zoom.value);
@@ -318,6 +268,31 @@ const getScrollConstraintsBounds = (
   ] as Bounds;
 };
 
+const fitBounds = (
+  bounds: Bounds,
+  fit: "contain" | "scale-down",
+  appState: AppState,
+  app: AppClassProperties,
+) => {
+  app.viewport.stopZoom();
+  app.requestUnfollow();
+  const result = zoomToFitBounds({
+    bounds,
+    appState,
+    fit,
+    canvasOffsets: app.viewport.getOffsets(),
+  });
+  return {
+    ...result,
+    appState: {
+      ...result.appState,
+      // Re-clamp so the fit can't escape an active scroll/zoom lock.
+      ...constrainScrollState(result.appState),
+      shouldCacheIgnoreZoom: false,
+    },
+  };
+};
+
 // Note, this action differs from actionZoomToFitSelection in that it doesn't
 // zoom beyond 100%. In other words, if the content is smaller than viewport
 // size, it won't be zoomed in.
@@ -333,27 +308,13 @@ export const actionZoomToFitSelectionInViewport = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (elements, appState, _, app) => {
-    app.requestUnfollow();
     const selectedElements = app.scene.getSelectedElements(appState);
     const bounds = selectedElements.length
       ? getCommonBounds(getNonDeletedElements(selectedElements))
       : appState.scrollConstraints
       ? getScrollConstraintsBounds(appState.scrollConstraints)
       : getCommonBounds(getNonDeletedElements(elements));
-    const result = zoomToFitBounds({
-      bounds,
-      appState,
-      fit: "scale-down",
-      canvasOffsets: app.viewport.getOffsets(),
-    });
-    return {
-      ...result,
-      // re-clamp so the fit can't escape an active scroll/zoom lock
-      appState: {
-        ...result.appState,
-        ...constrainScrollState(result.appState),
-      },
-    };
+    return fitBounds(bounds, "scale-down", appState, app);
   },
   // NOTE shift-2 should have been assigned actionZoomToFitSelection.
   // TBD on how proceed
@@ -376,27 +337,13 @@ export const actionZoomToFitSelection = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (elements, appState, _, app) => {
-    app.requestUnfollow();
     const selectedElements = app.scene.getSelectedElements(appState);
     const bounds = selectedElements.length
       ? getCommonBounds(getNonDeletedElements(selectedElements))
       : appState.scrollConstraints
       ? getScrollConstraintsBounds(appState.scrollConstraints)
       : getCommonBounds(getNonDeletedElements(elements));
-    const result = zoomToFitBounds({
-      bounds,
-      appState,
-      fit: "contain",
-      canvasOffsets: app.viewport.getOffsets(),
-    });
-    return {
-      ...result,
-      // re-clamp so the fit can't escape an active scroll/zoom lock
-      appState: {
-        ...result.appState,
-        ...constrainScrollState(result.appState),
-      },
-    };
+    return fitBounds(bounds, "contain", appState, app);
   },
   // NOTE this action should use shift-2 per figma, alas
   keyTest: (event) =>
@@ -415,25 +362,11 @@ export const actionZoomToFit = register({
   trackEvent: { category: "canvas" },
   predicate: (elements, appState, appProps, app) => app.isNavigationEnabled(),
   perform: (elements, appState, _, app) => {
-    app.requestUnfollow();
     // under a viewport lock, fits the locked box rather than the elements
     const bounds = appState.scrollConstraints
       ? getScrollConstraintsBounds(appState.scrollConstraints)
       : getCommonBounds(getNonDeletedElements(elements));
-    const result = zoomToFitBounds({
-      bounds,
-      appState,
-      fit: "scale-down",
-      canvasOffsets: app.viewport.getOffsets(),
-    });
-    return {
-      ...result,
-      // re-clamp so the fit can't escape an active scroll/zoom lock
-      appState: {
-        ...result.appState,
-        ...constrainScrollState(result.appState),
-      },
-    };
+    return fitBounds(bounds, "scale-down", appState, app);
   },
   keyTest: (event) =>
     event.code === CODES.ONE &&

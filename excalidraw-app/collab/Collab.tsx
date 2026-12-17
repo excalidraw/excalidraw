@@ -6,7 +6,6 @@ import {
   mergeByIndex,
   resolveElementPatches,
   restoreElements,
-  zoomToFitBounds,
   reconcileElements,
   throttleCollabUpdate,
   UnknownFrameFormatError,
@@ -243,14 +242,24 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       );
     });
     const throttledRelayUserViewportBounds = throttleRAF(
-      this.relayVisibleSceneBounds,
+      (target: ReturnType<ExcalidrawImperativeAPI["getZoomTarget"]>) =>
+        this.relayVisibleSceneBounds(false, target),
     );
-    const unsubOnScrollChange = this.excalidrawAPI.onScrollChange(() =>
-      throttledRelayUserViewportBounds(),
+    const unsubOnScrollChange = this.excalidrawAPI.onStateChange(
+      // Stopping a zoom in place only changes the bitmap cache flag.
+      ["scrollX", "scrollY", "zoom", "shouldCacheIgnoreZoom"],
+      () => {
+        if (this.followedBy.size) {
+          // Capture the destination with this frame. By the time the relay
+          // runs, the animation may have ended but its final render be pending.
+          throttledRelayUserViewportBounds(this.excalidrawAPI.getZoomTarget());
+        }
+      },
     );
     this.onUmmount = () => {
       unsubOnUserFollow();
       unsubOnScrollChange();
+      throttledRelayUserViewportBounds.cancel();
     };
 
     this.onOfflineStatusToggle();
@@ -816,7 +825,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         }
 
         case WS_SUBTYPES.USER_VISIBLE_SCENE_BOUNDS: {
-          const { sceneBounds, socketId } = decryptedData.payload;
+          const { sceneBounds, socketId, animateZoom } = decryptedData.payload;
 
           const userToFollow = appJotaiStore.get(userToFollowAtom);
 
@@ -834,15 +843,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             return;
           }
 
-          const appState = this.excalidrawAPI.getAppState();
-
-          this.excalidrawAPI.updateScene({
-            appState: zoomToFitBounds({
-              appState,
-              bounds: sceneBounds,
-              fit: "contain",
-            }).appState,
-          });
+          this.excalidrawAPI.updateFollowedViewport(sceneBounds, animateZoom);
 
           break;
         }
@@ -949,7 +950,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       (followedBy: SocketId[]) => {
         this.followedBy = new Set(followedBy);
 
-        this.relayVisibleSceneBounds({ force: true });
+        this.relayVisibleSceneBounds(true);
       },
     );
 
@@ -1294,12 +1295,31 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   };
 
-  relayVisibleSceneBounds = (props?: { force: boolean }) => {
-    if (this.portal.socket && (this.followedBy.size > 0 || props?.force)) {
+  private lastRelayedBounds: ReturnType<typeof getVisibleSceneBounds> | null =
+    null;
+
+  relayVisibleSceneBounds = (
+    force: boolean,
+    target = this.excalidrawAPI.getZoomTarget(),
+  ) => {
+    if (this.portal.socket && this.followedBy.size > 0) {
+      const state = this.excalidrawAPI.getAppState();
+      const sceneBounds = getVisibleSceneBounds(
+        target
+          ? { ...target, width: state.width, height: state.height }
+          : state,
+      );
+      // Send a zoom's destination once, including across its final frame.
+      // New followers always get the current destination, even mid-zoom.
+      if (
+        !force &&
+        this.lastRelayedBounds?.every((n, i) => n === sceneBounds[i])
+      ) {
+        return;
+      }
+      this.lastRelayedBounds = sceneBounds;
       this.portal.broadcastVisibleSceneBounds(
-        {
-          sceneBounds: getVisibleSceneBounds(this.excalidrawAPI.getAppState()),
-        },
+        { sceneBounds, animateZoom: target ? true : undefined },
         `follow@${this.portal.socket.id}`,
       );
     }

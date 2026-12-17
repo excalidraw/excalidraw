@@ -36,6 +36,7 @@ import {
   renderStaticScene,
   renderStaticSceneInBatches,
 } from "../renderer/staticScene";
+import { getNormalizedZoom } from "../scene/normalize";
 
 import type { StaticCanvasAppState } from "../types";
 import type {
@@ -192,6 +193,105 @@ describe("element canvas cache", () => {
       canvas.ownerDocument.defaultView!.requestAnimationFrame(resolve),
     );
     expect(getDrawImageSources(canvas)).toHaveLength(0);
+  });
+
+  const zoomScene = (element = rect()) => {
+    vi.spyOn(window.performance, "now").mockReturnValue(0);
+    const { env, canvases } = makeEnv();
+    const canvas = makeScene();
+    const draw = (zoom: number, target?: number, scale = 1) => {
+      const config = makeConfig([element], {
+        scale,
+        renderEnvironment: env,
+        canvas,
+      });
+      renderStaticScene({
+        ...config,
+        appState: {
+          ...config.appState,
+          zoom: { value: getNormalizedZoom(zoom) },
+          shouldCacheIgnoreZoom: target !== undefined,
+        },
+        renderConfig: {
+          ...config.renderConfig,
+          zoomTarget:
+            target === undefined
+              ? null
+              : {
+                  scrollX: 0,
+                  scrollY: 0,
+                  zoom: { value: getNormalizedZoom(target) },
+                },
+        },
+      });
+      return getDrawImageSources(canvas).at(-1);
+    };
+    const original = draw(1);
+    return { element, canvases, original, draw };
+  };
+
+  it("prepares the final resolution without swapping mid-step, then reuses both on reversal", () => {
+    const { canvases, original, draw } = zoomScene();
+    expect(draw(1.02, 1.1)).toBe(original);
+    expect(canvases).toHaveLength(1);
+    expect(draw(1.07, 1.1)).toBe(original);
+    expect(canvases).toHaveLength(2);
+    const prepared = canvases[1];
+    expect(draw(1.1)).toBe(prepared);
+    expect(draw(1.05, 1)).toBe(prepared);
+    expect(draw(1)).toBe(original);
+    draw(1.03, 1.1);
+    expect(draw(1.1)).toBe(prepared);
+    expect(canvases).toHaveLength(2);
+  });
+
+  it("discards a superseded target and drops the preparation on interruption", () => {
+    const { element, canvases, draw } = zoomScene();
+    draw(1.02, 1.1);
+    draw(1.07, 1.1);
+    expect(canvases).toHaveLength(2);
+    draw(1.09, 1.2);
+    const interrupted = draw(1.09);
+    expect(interrupted).not.toBe(canvases[1]);
+    expect(elementWithCanvasCache.get(element)?.zoomValue).toBe(1.09);
+  });
+
+  it("cannot bring back a stale bitmap after an edit during the reverse step", () => {
+    const { element, original, draw } = zoomScene();
+    draw(1.02, 1.1);
+    draw(1.1);
+    draw(1.03, 1);
+    ShapeCache.delete(element);
+    const edited = draw(1);
+    expect(edited).not.toBe(original);
+    expect(elementWithCanvasCache.get(element)?.canvas).toBe(edited);
+  });
+
+  it("rejects prepared bitmaps after changing device scale", () => {
+    const { canvases, draw } = zoomScene();
+    draw(1.02, 1.1);
+    draw(1.07, 1.1);
+    const displayed = draw(1.1, undefined, 2);
+    expect(displayed).not.toBe(canvases[1]);
+    expect(displayed).toMatchObject({
+      width: Math.floor((100 * 2 + 40) * 1.1),
+    });
+  });
+
+  it("skips oversized speculative canvases and still draws sharply at the destination", () => {
+    const { canvases, draw } = zoomScene(
+      newElement({
+        type: "rectangle",
+        width: 800,
+        height: 800,
+        x: 0,
+        y: 0,
+      }) as NonDeletedExcalidrawElement,
+    );
+    draw(1.02, 1.1);
+    draw(1.07, 1.1);
+    expect(canvases).toHaveLength(1);
+    expect(draw(1.1)).toMatchObject({ width: Math.floor((800 + 40) * 1.1) });
   });
 
   it("regenerates when the backing-store scale changes", () => {

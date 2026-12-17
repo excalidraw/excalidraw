@@ -734,6 +734,8 @@ class App extends React.Component<AppProps, AppState> {
       },
       selection: this.selection,
       setViewport: this.viewport.setViewport,
+      getZoomTarget: this.viewport.getZoomTarget,
+      updateFollowedViewport: this.viewport.updateFollowedViewport,
       getViewportOffsets: this.viewport.getOffsets,
       setElementRenderOverrides: this.setElementRenderOverrides,
       getSceneElements: this.getSceneElements,
@@ -2597,6 +2599,7 @@ class App extends React.Component<AppProps, AppState> {
                               isExporting: false,
                               scale: this.ownerWindow.devicePixelRatio,
                               renderEnvironment: this.renderEnvironment,
+                              zoomTarget: this.viewport.getZoomTarget(),
                               renderGrid: isGridModeEnabled(this),
                               renderLinks: this.isLinksEnabled(),
                               canvasBackgroundColor:
@@ -3554,6 +3557,7 @@ class App extends React.Component<AppProps, AppState> {
    */
   private resetScene = withBatchedUpdates(
     (opts?: { resetLoadingState: boolean }) => {
+      this.viewport.stopZoom();
       this.elementRenderOverrides = new Map();
       this.elementRenderOffsets = new Map();
       this.remoteTransforms.reset();
@@ -4332,6 +4336,11 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.handleInteractionStateChange(prevProps, prevState);
+    if (
+      prevProps.userToFollow?.socketId !== this.props.userToFollow?.socketId
+    ) {
+      this.viewport.stopFollowing();
+    }
     this.handleForcedToolChange(prevProps, prevState);
     this.host.sync(prevProps);
 
@@ -7698,6 +7707,7 @@ class App extends React.Component<AppProps, AppState> {
     // laser pointer is a presentation aid, not an edit — using it while
     // following someone shouldn't break follow
     if (this.state.activeTool.type !== "laser") {
+      this.viewport.stopZoom();
       this.requestUnfollow();
     }
 

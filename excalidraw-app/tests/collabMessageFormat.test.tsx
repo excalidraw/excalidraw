@@ -1,4 +1,5 @@
 import {
+  getVisibleSceneBounds,
   mutateElement,
   newElementWith,
   syncInvalidIndices,
@@ -8,6 +9,7 @@ import {
   encryptData,
 } from "@excalidraw/excalidraw/data/encryption";
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
+import { actionZoomIn } from "@excalidraw/excalidraw/actions/actionCanvas";
 import { act, render, waitFor } from "@excalidraw/excalidraw/tests/test-utils";
 import { vi } from "vitest";
 
@@ -795,6 +797,56 @@ describe("collaboration message formats", () => {
         ],
       ]);
     });
+  });
+
+  it("sends a single zoom destination and follows it without unfollowing", async () => {
+    await joinRoom();
+    API.setAppState({ width: 800, height: 600 });
+    mocks.trigger(WS_EVENTS.USER_FOLLOW_ROOM_CHANGE, [OTHER]);
+    await settle();
+    mocks.emitted.length = 0;
+    const allowMotion = { ...window.matchMedia(""), matches: true };
+    vi.mocked(window.matchMedia).mockReturnValueOnce(allowMotion);
+    act(() => {
+      h.app.actionManager.executeAction(actionZoomIn, "ui");
+    });
+    expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+    await waitFor(() => expect(h.state.zoom.value).toBe(1.1));
+    await settle();
+    const sent = (await takeSent()).filter(({ to }) => to === `follow@${ME}`);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].event).toBe(WS_EVENTS.SERVER);
+    const [message] = sent[0].messages;
+    expect(message).toMatchObject({
+      type: WS_SUBTYPES.USER_VISIBLE_SCENE_BOUNDS,
+      payload: {
+        sceneBounds: getVisibleSceneBounds(h.state),
+        animateZoom: true,
+      },
+    });
+
+    mocks.trigger(WS_EVENTS.USER_FOLLOW_ROOM_CHANGE, []);
+    act(() => {
+      window.collab.setUserToFollow({ socketId: OTHER, username: "Other" });
+    });
+    const zooms: number[] = [];
+    const unsubscribe = h.app.api.onScrollChange((_x, _y, zoom) =>
+      zooms.push(zoom.value),
+    );
+    vi.mocked(window.matchMedia).mockReturnValueOnce(allowMotion);
+    await receiveInFirstFormat({
+      ...message,
+      payload: {
+        ...message.payload,
+        socketId: OTHER,
+        sceneBounds: [0, 0, 400, 300],
+      },
+    });
+    await waitFor(() => expect(h.state.zoom.value).toBe(2));
+    unsubscribe();
+    expect(zooms.some((zoom) => zoom > 1.1 && zoom < 2)).toBe(true);
+    expect(h.app.props.userToFollow?.socketId).toBe(OTHER);
+    expect(h.state.shouldCacheIgnoreZoom).toBe(false);
   });
 
   describe("when the connection comes back", () => {

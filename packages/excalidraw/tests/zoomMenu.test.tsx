@@ -1,4 +1,5 @@
 import React from "react";
+import { vi } from "vitest";
 
 import { Excalidraw } from "../index";
 
@@ -7,6 +8,7 @@ import {
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
+  waitFor,
 } from "./test-utils";
 
 const { h } = window;
@@ -31,6 +33,46 @@ describe("zoom menu", () => {
 
   afterEach(() => {
     restoreOriginalGetBoundingClientRect();
+  });
+
+  it("keeps the center fixed and counts repeated zoom steps before settling", async () => {
+    await render(<Excalidraw ui={{ enabled: { zoom: true } }} />);
+    const zoomIn = document.querySelector(".zoom-in-button")!;
+    const allowMotion = { ...window.matchMedia(""), matches: true };
+    vi.mocked(window.matchMedia)
+      .mockReturnValueOnce(allowMotion)
+      .mockReturnValueOnce(allowMotion);
+
+    fireEvent.click(zoomIn);
+    expect(h.state.zoom.value).toBeGreaterThan(1);
+    expect(h.state.zoom.value).toBeLessThan(1.1);
+    expect(h.state.shouldCacheIgnoreZoom).toBe(true);
+    expect((960 + h.state.scrollX) * h.state.zoom.value).toBeCloseTo(960);
+    expect((540 + h.state.scrollY) * h.state.zoom.value).toBeCloseTo(540);
+
+    fireEvent.click(zoomIn);
+    await waitFor(() => expect(h.state.zoom.value).toBe(1.2));
+    expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+    expect((960 + h.state.scrollX) * h.state.zoom.value).toBeCloseTo(960);
+  });
+
+  it("lets a pan take over an animated zoom from the displayed frame", async () => {
+    await render(<Excalidraw ui={{ enabled: { zoom: true } }} />);
+    vi.mocked(window.matchMedia).mockReturnValueOnce({
+      ...window.matchMedia(""),
+      matches: true,
+    });
+    fireEvent.click(document.querySelector(".zoom-out-button")!);
+    const zoom = h.state.zoom.value;
+    expect(zoom).toBeGreaterThan(0.9);
+    expect(zoom).toBeLessThan(1);
+    React.act(() => {
+      h.app.viewport.translate({ scrollX: 123 });
+    });
+    expect(h.app.viewport.isAnimating).toBe(false);
+    expect(h.state.shouldCacheIgnoreZoom).toBe(false);
+    expect(h.state.zoom.value).toBe(zoom);
+    expect(h.state.scrollX).toBe(123);
   });
 
   it("lists zoom actions with shortcuts and stays open across selections", async () => {

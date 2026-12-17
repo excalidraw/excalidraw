@@ -30,7 +30,6 @@ import {
   STICKY_NOTE_FOOTER,
   TEXT_RENDERING,
   STICKY_NOTE_SHADOW_OPACITY,
-  DEFAULT_ZOOM,
 } from "@excalidraw/common";
 
 import type { Zoom } from "@excalidraw/common";
@@ -91,7 +90,7 @@ import type {
   StaticCanvasRenderConfig,
   RenderableElementsMap,
 } from "./types";
-import type { ExcalidrawElementWithCanvas } from "./renderCache";
+import type { ExcalidrawElementWithCanvas, ZoomBitmaps } from "./renderCache";
 
 const isPendingImageElement = (
   element: ExcalidrawElement,
@@ -270,16 +269,17 @@ const cappedElementCanvasSize = (
   return { width, height, scale };
 };
 
+const MAX_SPECULATIVE_BITMAP_PIXELS = 512 * 512;
+
 const generateElementCanvas = (
   element: NonDeletedExcalidrawElement,
   elementsMap: NonDeletedSceneElementsMap,
   zoom: Zoom,
   renderConfig: StaticCanvasRenderConfig,
   appState: Pick<ElementsState, "theme">,
+  preparing?: ZoomBitmaps,
 ): ExcalidrawElementWithCanvas | null => {
   const environment = getRenderEnvironment(renderConfig.renderEnvironment);
-  const canvas = environment.createCanvas();
-  const context = canvas.getContext("2d")!;
   const padding = getCanvasPadding(element);
 
   const { width, height, scale } = cappedElementCanvasSize(
@@ -293,8 +293,19 @@ const generateElementCanvas = (
     return null;
   }
 
+  // Don't spend a frame on a single large speculative rasterization.
+  if (
+    preparing &&
+    (width * height > MAX_SPECULATIVE_BITMAP_PIXELS ||
+      !preparing.canFit(width * height))
+  ) {
+    return null;
+  }
+
+  const canvas = environment.createCanvas();
   canvas.width = width;
   canvas.height = height;
+  const context = canvas.getContext("2d")!;
 
   let canvasOffsetX = -100;
   let canvasOffsetY = 0;
@@ -738,49 +749,76 @@ const generateElementWithCanvas = (
   renderConfig: StaticCanvasRenderConfig,
   appState: Pick<ElementsState, "shouldCacheIgnoreZoom" | "theme" | "zoom">,
 ) => {
-  const zoom: Zoom = renderConfig ? appState.zoom : DEFAULT_ZOOM;
+  const { zoom } = appState;
   const renderEnvironment = getRenderEnvironment(
     renderConfig.renderEnvironment,
   );
-  const prevElementWithCanvas = elementWithCanvasCache.get(element);
-  const shouldRegenerateBecauseZoom =
-    prevElementWithCanvas &&
-    prevElementWithCanvas.zoomValue !== zoom.value &&
-    !appState?.shouldCacheIgnoreZoom;
+  const previous = elementWithCanvasCache.get(element);
   const imageCrop = isImageElement(element) ? element.crop : null;
 
   const containingFrameOpacity =
     getContainingFrame(element, elementsMap)?.opacity || 100;
 
-  if (
-    !prevElementWithCanvas ||
-    shouldRegenerateBecauseZoom ||
-    prevElementWithCanvas.theme !== appState.theme ||
-    prevElementWithCanvas.deviceScale !== renderConfig.scale ||
-    prevElementWithCanvas.environment !== renderEnvironment ||
-    prevElementWithCanvas.imageCrop !== imageCrop ||
-    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+  const cached =
+    previous &&
+    previous.theme === appState.theme &&
+    previous.deviceScale === renderConfig.scale &&
+    previous.environment === renderEnvironment &&
+    previous.imageCrop === imageCrop &&
+    previous.containingFrameOpacity === containingFrameOpacity &&
     // a placeholder whose image has loaded since, whichever object it was
     // drawn for (a moved copy inherits the bitmap)
-    prevElementWithCanvas.image !== getLoadedImage(element, renderConfig)
+    previous.image === getLoadedImage(element, renderConfig)
+      ? previous
+      : null;
+
+  const { zoomBitmaps } = renderConfig;
+  const target =
+    appState.shouldCacheIgnoreZoom && renderConfig.zoomTarget?.zoom;
+  if (
+    cached &&
+    (appState.shouldCacheIgnoreZoom || cached.zoomValue === zoom.value)
   ) {
-    const elementWithCanvas = generateElementCanvas(
-      element,
-      elementsMap,
-      zoom,
-      renderConfig,
-      appState,
-    );
-
-    if (!elementWithCanvas) {
-      return null;
+    if (
+      target &&
+      cached.zoomValue !== target.value &&
+      zoomBitmaps?.shouldPrepare &&
+      !zoomBitmaps.prepared.get(cached) &&
+      zoomBitmaps.shouldPrepare(element)
+    ) {
+      const prepared = generateElementCanvas(
+        element,
+        elementsMap,
+        target,
+        renderConfig,
+        appState,
+        zoomBitmaps.prepared,
+      );
+      if (prepared) {
+        zoomBitmaps.prepared.remember(cached, prepared);
+      }
     }
-
-    elementWithCanvasCache.set(element, elementWithCanvas);
-
-    return elementWithCanvas;
+    return cached;
   }
-  return prevElementWithCanvas;
+  const prepared = cached && zoomBitmaps?.prepared.get(cached);
+  const bitmap =
+    prepared?.zoomValue === zoom.value
+      ? prepared
+      : generateElementCanvas(
+          element,
+          elementsMap,
+          // A newly exposed element on zoom-out only needs one rasterization.
+          target && target.value < zoom.value ? target : zoom,
+          renderConfig,
+          appState,
+        );
+  if (bitmap) {
+    elementWithCanvasCache.set(element, bitmap);
+    if (cached) {
+      zoomBitmaps?.previous?.remember(bitmap, cached);
+    }
+  }
+  return bitmap;
 };
 
 /**

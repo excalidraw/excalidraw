@@ -28,6 +28,7 @@ import type { Drawable } from "@excalidraw/sloppy";
 
 import type { LinearElementEditor } from "./linearElementEditor";
 import type { RenderEnvironment } from "./renderEnvironment";
+import type { ZoomBitmapFrame } from "./renderCache";
 
 export type {
   FillStyle,
@@ -829,6 +830,9 @@ export type StaticCanvasRenderConfig = {
    * `config.environment` when exporting). Defaults to the browser's.
    */
   renderEnvironment?: RenderEnvironment;
+  /** Destination of a discrete zoom step, including steps from a presenter. */
+  zoomTarget?: Pick<ElementsState, "scrollX" | "scrollY" | "zoom"> | null;
+  zoomBitmaps?: ZoomBitmapFrame;
   /** export only: clips everything drawn to this frame (square corners) */
   clipToFrame?: ExcalidrawFrameLikeElement | null;
   /** Shared only by the tiles of a single PNG export. */

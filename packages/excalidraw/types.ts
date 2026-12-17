@@ -1525,6 +1525,10 @@ export interface ExcalidrawImperativeAPI {
   getFiles: () => InstanceType<typeof App>["files"];
   getName: InstanceType<typeof App>["getName"];
   setViewport: InstanceType<typeof App>["viewport"]["setViewport"];
+  getZoomTarget: InstanceType<typeof App>["viewport"]["getZoomTarget"];
+  updateFollowedViewport: InstanceType<
+    typeof App
+  >["viewport"]["updateFollowedViewport"];
   getViewportOffsets: InstanceType<typeof App>["viewport"]["getOffsets"];
   /**
    * Atomically replaces all transient visual overrides. Values are copied;

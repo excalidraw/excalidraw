@@ -101,6 +101,8 @@ export type SocketUpdateDataSource = {
       socketId: SocketId;
       username: string;
       sceneBounds: SceneBounds;
+      /** A discrete zoom destination, rather than a live pan/pinch sample. */
+      animateZoom?: boolean;
     };
   };
   IDLE_STATUS: {
