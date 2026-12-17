@@ -47,6 +47,7 @@ import { type Mutable } from "@excalidraw/common/utility-types";
 
 import { newTextElement } from "@excalidraw/element";
 
+import type { Bounds } from "@excalidraw/common";
 import type { RenderEnvironment } from "@excalidraw/element";
 
 import type {
@@ -81,7 +82,15 @@ import {
 } from "../clipboard";
 
 import { isPngSizeSupported, renderTiledPng, shouldTilePng } from "./tiledPng";
+import {
+  getExportAttributionFontElement,
+  layoutExportAttribution,
+  renderExportAttributionToCanvas,
+  renderExportAttributionToSvg,
+} from "./exportAttribution";
 
+import type { ExportAttributionLayout } from "./exportAttribution";
+import type { ClipboardImageLink } from "../clipboard";
 import type { FontResolvers } from "../fonts";
 
 import type { RenderableElementsMap, StaticSceneRenderConfig } from "./types";
@@ -377,6 +386,17 @@ type ExportSceneBaseConfig = {
   fontResolvers?: FontResolvers;
 
   exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
+  /**
+   * Adds a small "Generated in Excalidraw" badge (logo + text). It goes in the
+   * first empty corner of the drawing (bottom-right, bottom-left, top-right,
+   * top-left), flush with its edge and never over an element, so cropping it
+   * out also trims the drawing; if every corner is taken, the export grows
+   * and the badge sits below the drawing. In SVG it's a link to
+   * excalidraw.com.
+   *
+   * @default false
+   */
+  attribution?: boolean;
   /**
    * Which frame decorations to render. Ignored when exporting a single frame
    * (`exportingFrame`), which renders neither its name nor outline, and clips
@@ -895,6 +915,91 @@ const configExportDimension = async ({
 };
 
 // ---------------------------------------------------------------------------
+// attribution badge
+// ---------------------------------------------------------------------------
+
+/**
+ * where each exported element sits in the export (in scene units, 0,0 at the
+ * export's top-left), so the badge can find an empty corner. Frame names are
+ * drawn above the frame, so that strip counts too. The frame being exported
+ * is the image border, not an obstacle.
+ */
+const getAttributionObstacles = (
+  elements: readonly NonDeletedExcalidrawElement[],
+  x: number,
+  y: number,
+  padding: number,
+  exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null | undefined,
+): Bounds[] =>
+  elements
+    .filter((element) => element.id !== exportingFrame?.id)
+    .map((element) => {
+      const [x1, y1, x2, y2] = getCommonBounds([element]);
+      const nameStrip = isFrameLikeElement(element)
+        ? FRAME_STYLE.nameFontSize * 1.5 + FRAME_STYLE.nameOffsetY
+        : 0;
+      return [
+        x1 - x + padding,
+        y1 - nameStrip - y + padding,
+        x2 - x + padding,
+        y2 - y + padding,
+      ] as const;
+    });
+
+/**
+ * Loads the badge's font and lays it out over the export (scene units). The
+ * returned width/height include the strip below the drawing when the badge
+ * falls back to it.
+ */
+const layoutAttributionForExport = async ({
+  fonts,
+  renderEnvironment,
+  elementsForRender,
+  exportingFrame,
+  x,
+  y,
+  normalizedPadding,
+  exportWidth,
+  exportHeight,
+  exportScale,
+}: {
+  fonts: Fonts;
+  renderEnvironment: RenderEnvironment;
+  elementsForRender: readonly NonDeletedExcalidrawElement[];
+  exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null | undefined;
+  x: number;
+  y: number;
+  normalizedPadding: number;
+  exportWidth: number;
+  exportHeight: number;
+  exportScale: number;
+}): Promise<ExportAttributionLayout> => {
+  try {
+    // measured and drawn with its font, which the elements may not use
+    await Fonts.loadElementsFonts(
+      [getExportAttributionFontElement(14, renderEnvironment)],
+      fonts,
+      { recordFailure: false },
+    );
+  } catch (error: any) {
+    console.error(error);
+  }
+  return layoutExportAttribution({
+    width: exportWidth / exportScale,
+    height: exportHeight / exportScale,
+    exportPadding: normalizedPadding,
+    obstacles: getAttributionObstacles(
+      elementsForRender,
+      x,
+      y,
+      normalizedPadding,
+      exportingFrame,
+    ),
+    renderEnvironment,
+  });
+};
+
+// ---------------------------------------------------------------------------
 // Canvas and raster exports
 // ---------------------------------------------------------------------------
 
@@ -921,7 +1026,30 @@ const prepareCanvasExport = async (
     backgroundColor,
     paintedBackgroundColor,
     theme,
+    fonts,
   } = await configExportDimension({ data, config, renderEnvironment, preview });
+
+  const attribution = cfg.attribution
+    ? await layoutAttributionForExport({
+        fonts,
+        renderEnvironment,
+        elementsForRender,
+        exportingFrame: cfg.exportingFrame,
+        x,
+        y,
+        normalizedPadding,
+        exportWidth,
+        exportHeight,
+        exportScale,
+      })
+    : null;
+  // the strip below the drawing, when the badge falls back to it
+  const canvasWidth = attribution
+    ? attribution.width * exportScale
+    : exportWidth;
+  const canvasHeight = attribution
+    ? attribution.height * exportScale
+    : exportHeight;
 
   const canvas = renderEnvironment.createCanvas();
 
@@ -985,19 +1113,42 @@ const prepareCanvasExport = async (
 
   // Round before choosing a render target. Assigning a fractional dimension
   // to a canvas truncates it (e.g. 28.999999999999996 loses a pixel).
+  // draws the badge over the rendered scene; offsets are the device pixels
+  // the target canvas is shifted by (tiles of a large PNG)
+  const overlay = attribution
+    ? (target: HTMLCanvasElement, offsetX = 0, offsetY = 0) =>
+        renderExportAttributionToCanvas(target, attribution, {
+          scale: exportScale,
+          offsetX,
+          offsetY,
+          exportWithDarkMode: theme === THEME.DARK,
+          exportBackground: paintedBackgroundColor !== "transparent",
+          viewBackgroundColor: backgroundColor,
+          createPath: renderEnvironment.createPath,
+        })
+    : null;
+
   return {
     scene,
-    width: Math.max(1, Math.round(exportWidth)),
-    height: Math.max(1, Math.round(exportHeight)),
+    // includes the strip below the drawing when the badge falls back to it
+    width: Math.max(1, Math.round(canvasWidth)),
+    height: Math.max(1, Math.round(canvasHeight)),
+    overlay,
   };
 };
 
 type CanvasExport = Awaited<ReturnType<typeof prepareCanvasExport>>;
 
-const renderExportCanvas = ({ scene, width, height }: CanvasExport) => {
+const renderExportCanvas = ({
+  scene,
+  width,
+  height,
+  overlay,
+}: CanvasExport) => {
   scene.canvas.width = width;
   scene.canvas.height = height;
   renderStaticScene(scene);
+  overlay?.(scene.canvas);
   return scene.canvas;
 };
 
@@ -1043,6 +1194,7 @@ type ExportToSvgConfig = Pick<
   | "frames"
   | "environment"
   | "fontResolvers"
+  | "attribution"
 > &
   ExportSizeConfig & {
     /**
@@ -1103,6 +1255,25 @@ const exportToSvg = async ({
     fonts,
   } = await configExportDimension({ data, config, renderEnvironment });
 
+  const attribution = cfg.attribution
+    ? await layoutAttributionForExport({
+        fonts,
+        renderEnvironment,
+        elementsForRender,
+        exportingFrame: cfg.exportingFrame,
+        x,
+        y,
+        normalizedPadding,
+        exportWidth,
+        exportHeight,
+        exportScale,
+      })
+    : null;
+  // in scene units; includes the strip below the drawing when the badge
+  // falls back to it
+  const viewBoxWidth = attribution?.width ?? exportWidth / exportScale;
+  const viewBoxHeight = attribution?.height ?? exportHeight / exportScale;
+
   const offsetX = -(x - normalizedPadding);
   const offsetY = -(y - normalizedPadding);
 
@@ -1116,12 +1287,9 @@ const exportToSvg = async ({
 
   svgRoot.setAttribute("version", "1.1");
   svgRoot.setAttribute("xmlns", SVG_NS);
-  svgRoot.setAttribute(
-    "viewBox",
-    `0 0 ${exportWidth / exportScale} ${exportHeight / exportScale}`,
-  );
-  svgRoot.setAttribute("width", `${exportWidth}`);
-  svgRoot.setAttribute("height", `${exportHeight}`);
+  svgRoot.setAttribute("viewBox", `0 0 ${viewBoxWidth} ${viewBoxHeight}`);
+  svgRoot.setAttribute("width", `${viewBoxWidth * exportScale}`);
+  svgRoot.setAttribute("height", `${viewBoxHeight * exportScale}`);
 
   const defsElement = ownerDocument.createElementNS(SVG_NS, "defs");
 
@@ -1207,9 +1375,19 @@ const exportToSvg = async ({
 
   const fontFaces =
     config?.skipInliningFonts !== true
-      ? await Fonts.generateFontFaceDeclarations(elements, fonts, {
-          recordFailure: false,
-        })
+      ? await Fonts.generateFontFaceDeclarations(
+          attribution
+            ? [
+                ...elements,
+                getExportAttributionFontElement(
+                  attribution.fontSize,
+                  renderEnvironment,
+                ),
+              ]
+            : elements,
+          fonts,
+          { recordFailure: false },
+        )
       : [];
 
   const delimiter = "\n      "; // 6 spaces
@@ -1231,8 +1409,8 @@ const exportToSvg = async ({
     const rect = ownerDocument.createElementNS(SVG_NS, "rect");
     rect.setAttribute("x", "0");
     rect.setAttribute("y", "0");
-    rect.setAttribute("width", `${exportWidth / exportScale}`);
-    rect.setAttribute("height", `${exportHeight / exportScale}`);
+    rect.setAttribute("width", `${viewBoxWidth}`);
+    rect.setAttribute("height", `${viewBoxHeight}`);
     rect.setAttribute(
       "fill",
       applyDarkModeFilter(paintedBackgroundColor, exportWithDarkMode),
@@ -1283,6 +1461,19 @@ const exportToSvg = async ({
       theme,
     },
   );
+
+  // ---------------------------------------------------------------------------
+  // attribution badge (outside any frame clip)
+  // ---------------------------------------------------------------------------
+
+  if (attribution) {
+    renderExportAttributionToSvg(svgRoot, attribution, {
+      exportWithDarkMode,
+      exportBackground: paintedBackgroundColor !== "transparent",
+      viewBackgroundColor: backgroundColor,
+      format: "svg",
+    });
+  }
 
   // ---------------------------------------------------------------------------
 
@@ -1400,7 +1591,7 @@ export const createExportPreview = (
       maxWidthOrHeight: number;
       withBackground: boolean;
     }) => {
-      const { scene, width, height } = await prepareCanvasExport(
+      const { scene, width, height, overlay } = await prepareCanvasExport(
         {
           data,
           config: {
@@ -1420,7 +1611,11 @@ export const createExportPreview = (
       scene.canvas.width = width;
       scene.canvas.height = height;
       await renderStaticSceneInBatches(scene, ownerWindow, signal);
-      return signal.aborted ? undefined : scene.canvas;
+      if (signal.aborted) {
+        return;
+      }
+      overlay?.(scene.canvas);
+      return scene.canvas;
     },
   };
 };
@@ -1629,12 +1824,14 @@ export const exportToClipboard = async (
     | { type: "svg"; config?: ExportToSvgConfig }
     | { type: "json"; config?: never }
   ),
+  /** PNG only: also copy a linked version, for rich-text apps */
+  link?: ClipboardImageLink,
 ) => {
   if (opts.type === "svg") {
     const svg = await exportScene(opts);
     await copyTextToSystemClipboard(serializeSvg(svg));
   } else if (opts.type === "png") {
-    await copyBlobToClipboardAsPng(exportToBlob(opts, "clipboard"));
+    await copyBlobToClipboardAsPng(exportToBlob(opts, "clipboard"), link);
   } else if (opts.type === "json") {
     await copyToClipboard(
       getNonDeletedElements(restoreElements(opts.data.elements, null)),

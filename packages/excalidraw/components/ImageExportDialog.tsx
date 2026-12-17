@@ -14,9 +14,11 @@ import {
   actionExportWithDarkMode,
   actionChangeExportBackground,
   actionChangeExportEmbedScene,
+  actionChangeExportWithAttribution,
   actionChangeExportFileType,
   actionChangeExportScale,
   actionChangeProjectName,
+  getExportAttributionLabel,
 } from "../actions/actionExport";
 import { getDeviceExportScale, getExportScales } from "../appState";
 import { probablySupportsClipboardBlob } from "../clipboard";
@@ -153,6 +155,10 @@ const ImageExportModal = ({
     appStateSnapshot.exportEmbedScene,
   );
   const [exportScale, setExportScale] = useState(appStateSnapshot.exportScale);
+  const [exportWithAttribution, setExportWithAttribution] = useState(
+    appStateSnapshot.exportWithAttribution,
+  );
+  const attributionLabel = getExportAttributionLabel();
   const confirmClipboardSize =
     appStateSnapshot.openDialog?.name === "imageExport" &&
     appStateSnapshot.openDialog.confirmClipboardSize;
@@ -181,6 +187,7 @@ const ImageExportModal = ({
     exportWithDarkMode,
     exportScale,
     fileType,
+    exportWithAttribution,
     resetCopyStatus,
   ]);
 
@@ -208,6 +215,7 @@ const ImageExportModal = ({
           exportingFrame,
           fontResolvers,
           environment: app.renderEnvironment,
+          attribution: exportWithAttribution,
         },
       ),
     [
@@ -215,6 +223,7 @@ const ImageExportModal = ({
       appStateSnapshot,
       files,
       exportWithDarkMode,
+      exportWithAttribution,
       exportingFrame,
       fontResolvers,
       app.renderEnvironment,
@@ -605,6 +614,20 @@ const ImageExportModal = ({
             onChange={(checked) => {
               actionManager.executeAction(
                 actionExportWithDarkMode,
+                "ui",
+                checked,
+              );
+            }}
+          />
+          <ExportSetting
+            label={attributionLabel.label}
+            hint={attributionLabel.tooltip}
+            name="exportAttributionSwitch"
+            checked={exportWithAttribution}
+            onChange={(checked) => {
+              setExportWithAttribution(checked);
+              actionManager.executeAction(
+                actionChangeExportWithAttribution,
                 "ui",
                 checked,
               );

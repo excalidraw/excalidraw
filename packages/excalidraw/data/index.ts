@@ -37,6 +37,12 @@ import {
 } from "../scene/export";
 import { isPngSizeSupported } from "../scene/tiledPng";
 
+import {
+  EXPORT_ATTRIBUTION_LINK_TITLE,
+  EXPORT_WATERMARK_TEXT,
+  getExportAttributionUrl,
+} from "../scene/exportAttribution";
+
 import { fileSave, stoppableFileSave } from "./filesystem";
 import { encodePngMetadata } from "./image";
 import { serializeAsJSON } from "./json";
@@ -149,6 +155,7 @@ export const exportCanvas = async (
     padding: exportPadding,
     exportingFrame,
     fontResolvers,
+    attribution: appState.exportWithAttribution,
   };
 
   if (type === "svg" || type === "clipboard-svg") {
@@ -201,7 +208,21 @@ export const exportCanvas = async (
   };
   if (type === "clipboard") {
     try {
-      await exportToClipboard(pngOptions);
+      await exportToClipboard(
+        pngOptions,
+        // with the badge on, also copy a linked version so rich-text apps
+        // paste an image that opens excalidraw.com
+        appState.exportWithAttribution
+          ? {
+              href: getExportAttributionUrl("clipboard"),
+              alt: `Diagram ${EXPORT_WATERMARK_TEXT.charAt(
+                0,
+              ).toLowerCase()}${EXPORT_WATERMARK_TEXT.slice(1)}`,
+              title: EXPORT_ATTRIBUTION_LINK_TITLE,
+              scale: appState.exportScale,
+            }
+          : undefined,
+      );
     } catch (error: any) {
       if (error.name === "CLIPBOARD_IMAGE_TOO_BIG") {
         throw new CanvasError(

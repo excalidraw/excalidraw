@@ -391,6 +391,8 @@ export interface AppState extends ElementsState {
   exportEmbedScene: boolean;
   /** file type last picked in the image export dialog */
   exportFileType: "png" | "svg";
+  /** adds the "Generated in Excalidraw" badge to image exports */
+  exportWithAttribution: boolean;
   exportWithDarkMode: boolean;
   exportScale: number;
   currentItemStickynoteStrokeColor: string;
