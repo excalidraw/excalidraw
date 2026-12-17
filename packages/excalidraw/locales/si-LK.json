@@ -315,6 +315,8 @@
     "failedToFetchImage": "පින්තූරය ලබා ගැනීමට අසමත් විය",
     "cannotResolveCollabServer": "සහයෝගිතා සේවාදායකය විසඳිය නොහැක",
     "importLibraryError": "පුස්තකාල ආයාත දෝෂය",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "",
     "collabSaveFailed": "සහයෝගිතා සුරැකීම අසාර්ථකයි",
     "collabSaveFailed_sizeExceeded": "ප්‍රමාණය ඉක්මවූ බැවින් සහයෝගිතා සුරැකීම අසාර්ථකයි",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "පූර්වදර්ශනය පෙන්විය නොහැක",
+    "pngTooLarge": "",
     "canvasTooBig": "කැන්වසය ඉතා විශාලයි",
     "canvasTooBigTip": "කැන්වසය ඉතා විශාල බවට ඉඟිය"
   },
@@ -541,6 +544,32 @@
     "removeItemsFromLib": "පුස්තකාලයෙන් අයිතම ඉවත් කිරීම තහවුරු කරන්න"
   },
   "imageExportDialog": {
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
     "header": "පින්තූර නිර්යාත සංවාදය",
     "label": {
       "withBackground": "පසුබිම සමඟ",
