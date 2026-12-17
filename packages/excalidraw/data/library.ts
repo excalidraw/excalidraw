@@ -322,6 +322,7 @@ class Library {
             !prompt ||
             window.confirm(
               t("alerts.confirmAddLibrary", {
+                count: nextItems.length,
                 numShapes: nextItems.length,
               }),
             )

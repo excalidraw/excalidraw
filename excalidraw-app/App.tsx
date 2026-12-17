@@ -863,7 +863,10 @@ const ExcalidrawWrapper = () => {
       yield {
         type: "progress",
         progress: (total - pending) / total,
-        message: `Loading images (${total - pending}/${total})...`,
+        message: t("progressDialog.loadingImages", {
+          loaded: total - pending,
+          total,
+        }),
       };
 
       // Wait for all pending images to finish
@@ -875,7 +878,10 @@ const ExcalidrawWrapper = () => {
         yield {
           type: "progress",
           progress: (nowTotal - nowPending) / nowTotal,
-          message: `Loading images (${nowTotal - nowPending}/${nowTotal})...`,
+          message: t("progressDialog.loadingImages", {
+            loaded: nowTotal - nowPending,
+            total: nowTotal,
+          }),
         };
 
         if (nowPending === 0) {

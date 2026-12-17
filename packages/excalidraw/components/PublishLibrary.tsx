@@ -534,7 +534,9 @@ const PublishLibrary = ({
           </div>
           <div className="publish-library__buttons">
             <DialogActionButton
-              label={t("buttons.saveLibNames")}
+              label={t("buttons.saveLibNames", {
+                count: libraryItems.length,
+              })}
               onClick={onDialogClose}
               data-testid="cancel-clear-canvas-button"
             />
