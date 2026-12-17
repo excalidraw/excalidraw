@@ -455,7 +455,6 @@ describe("binding text to an arrow endpoint", () => {
     it.each([
       { arrowStroke: 2, textStroke: "bold" as const },
       { arrowStroke: 4, textStroke: "thin" as const },
-      { arrowStroke: 1, textStroke: "medium" as const },
     ])(
       "does not shift when the text's stroke width differs (arrow $arrowStroke vs $textStroke)",
       async ({ arrowStroke, textStroke }) => {

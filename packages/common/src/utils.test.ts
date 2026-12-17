@@ -5,6 +5,7 @@ import { throttleRAF } from "./utils";
 
 import {
   getNearestScrollableContainer,
+  isDeepEqual,
   isInputLike,
   isInteractive,
   isToolIcon,
@@ -17,6 +18,126 @@ import {
 type RafCallback = FrameRequestCallback;
 
 describe("@excalidraw/common/utils", () => {
+  describe("isDeepEqual", () => {
+    it("compares arrays and plain objects by content, at any depth", () => {
+      expect(
+        isDeepEqual(
+          {
+            points: [
+              [0, 0],
+              [10, 5],
+            ],
+            binding: { id: "a", at: [0.5, 1] },
+          },
+          {
+            binding: { at: [0.5, 1], id: "a" },
+            points: [
+              [0, 0],
+              [10, 5],
+            ],
+          },
+        ),
+      ).toBe(true);
+      expect(
+        isDeepEqual(
+          {
+            points: [
+              [0, 0],
+              [10, 5],
+            ],
+          },
+          {
+            points: [
+              [0, 0],
+              [10, 6],
+            ],
+          },
+        ),
+      ).toBe(false);
+      expect(isDeepEqual([1, 2], [1, 2, 3])).toBe(false);
+      expect(isDeepEqual({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+      expect(isDeepEqual({ a: 1, b: 2 }, { a: 1 })).toBe(false);
+      expect(isDeepEqual([], {})).toBe(false);
+      expect(isDeepEqual(null, {})).toBe(false);
+    });
+
+    it("compares maps by content, their keys by identity", () => {
+      const key = { id: "a" };
+      expect(
+        isDeepEqual(
+          new Map<unknown, unknown>([
+            ["x", [1, 2]],
+            [key, { y: 1 }],
+          ]),
+          new Map<unknown, unknown>([
+            [key, { y: 1 }],
+            ["x", [1, 2]],
+          ]),
+        ),
+      ).toBe(true);
+      expect(
+        isDeepEqual(new Map([["x", [1, 2]]]), new Map([["x", [1, 3]]])),
+      ).toBe(false);
+      expect(
+        isDeepEqual(new Map([[{ id: "a" }, 1]]), new Map([[{ id: "a" }, 1]])),
+      ).toBe(false);
+      expect(isDeepEqual(new Map([["x", 1]]), new Map())).toBe(false);
+      expect(isDeepEqual(new Map([["x", 1]]), {})).toBe(false);
+      expect(isDeepEqual({}, new Map([["x", 1]]))).toBe(false);
+    });
+
+    it("compares sets by their members, by identity", () => {
+      expect(isDeepEqual(new Set([1, 2]), new Set([2, 1]))).toBe(true);
+      expect(isDeepEqual(new Set([1, 2]), new Set([1, 3]))).toBe(false);
+      expect(isDeepEqual(new Set([{ id: "a" }]), new Set([{ id: "a" }]))).toBe(
+        false,
+      );
+      expect(isDeepEqual(new Set([1]), [1])).toBe(false);
+    });
+
+    it("compares dates by the time they hold", () => {
+      expect(isDeepEqual(new Date(1000), new Date(1000))).toBe(true);
+      expect(isDeepEqual(new Date(1000), new Date(2000))).toBe(false);
+      expect(isDeepEqual(new Date(1000), {})).toBe(false);
+    });
+
+    it("compares everything else by identity", () => {
+      expect(isDeepEqual({ n: BigInt(1) }, { n: BigInt(1) })).toBe(true);
+      expect(isDeepEqual({ n: BigInt(1) }, { n: BigInt(2) })).toBe(false);
+      expect(isDeepEqual(1, "1")).toBe(false);
+      const fn = () => {};
+      expect(isDeepEqual({ fn }, { fn })).toBe(true);
+      expect(isDeepEqual({ fn }, { fn: () => {} })).toBe(false);
+      class Point {
+        constructor(public x: number) {}
+      }
+      const point = new Point(1);
+      expect(isDeepEqual(point, point)).toBe(true);
+      expect(isDeepEqual(new Point(1), new Point(1))).toBe(false);
+      expect(isDeepEqual(new Point(1), { x: 1 })).toBe(false);
+      expect(isDeepEqual(new Uint8Array([1]), new Uint8Array([1]))).toBe(false);
+      expect(isDeepEqual(Object.create(null), {})).toBe(true);
+    });
+
+    it("tells a key set to undefined from a missing one, unless told not to", () => {
+      expect(isDeepEqual({ a: 1, b: undefined }, { a: 1 })).toBe(false);
+      expect(isDeepEqual({ a: 1 }, { a: 1, b: undefined })).toBe(false);
+      const ignoreUndefined = { ignoreUndefined: true };
+      expect(
+        isDeepEqual({ a: 1, b: undefined }, { a: 1 }, ignoreUndefined),
+      ).toBe(true);
+      expect(
+        isDeepEqual({ a: 1 }, { a: 1, b: undefined }, ignoreUndefined),
+      ).toBe(true);
+      expect(
+        isDeepEqual({ x: [{ b: undefined }] }, { x: [{}] }, ignoreUndefined),
+      ).toBe(true);
+      expect(isDeepEqual({ a: undefined }, { b: 1 }, ignoreUndefined)).toBe(
+        false,
+      );
+    });
+  });
+
   describe("cross-document element guards", () => {
     it("uses constructors from the target element's window", () => {
       const iframe = document.createElement("iframe");

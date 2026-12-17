@@ -1,4 +1,27 @@
-import { getToolbarFoldCount, TOOLBAR_FOLD_ORDER } from "./useToolbarFolding";
+import { getFoldedTools, getToolbarFoldCount } from "./useToolbarFolding";
+
+describe("getFoldedTools", () => {
+  it("folds lower priorities first, breaking ties from the end of the toolbar", () => {
+    expect(getFoldedTools(0)).toEqual([]);
+    expect(getFoldedTools(1)).toEqual(["diamond"]);
+    expect(getFoldedTools(2)).toEqual(["diamond", "line"]);
+    expect(getFoldedTools(3)).toEqual(["diamond", "line", "stickynote"]);
+  });
+
+  it("keeps the menu in toolbar order as more tools fold", () => {
+    expect(getFoldedTools(9)).toEqual([
+      "rectangle",
+      "diamond",
+      "ellipse",
+      "arrow",
+      "line",
+      "freedraw",
+      "text",
+      "stickynote",
+      "eraser",
+    ]);
+  });
+});
 
 describe("getToolbarFoldCount", () => {
   // unfolded toolbar: 514px, each folded tool frees 38px
@@ -20,7 +43,7 @@ describe("getToolbarFoldCount", () => {
   });
 
   it("folds at most every foldable tool", () => {
-    expect(count(514 - 9 * 38)).toBe(TOOLBAR_FOLD_ORDER.length);
-    expect(count(10)).toBe(TOOLBAR_FOLD_ORDER.length);
+    expect(count(514 - 9 * 38)).toBe(9);
+    expect(count(10)).toBe(9);
   });
 });

@@ -943,3 +943,42 @@ describe("intersectElementWithLineSegment", () => {
     expect(hits[0][1]).toBeCloseTo(left[1]);
   });
 });
+
+describe("stale arrow label coordinates in eraser", () => {
+  it("erases an arrow when swiping across its label with stale stored coordinates", async () => {
+    await render(<Excalidraw />);
+    const { h } = window;
+    h.state.width = 1000;
+    h.state.height = 1000;
+
+    const label = API.createElement({
+      type: "text",
+      text: "label",
+      // stale stored coords (as after arrow movement/rerouting)
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 60,
+    });
+    const arrow = API.createElement({
+      type: "arrow",
+      x: 200,
+      y: 200,
+      width: 200,
+      height: 0,
+      points: [pointFrom(0, 0), pointFrom(200, 0)],
+      boundElements: [{ id: label.id, type: "text" }],
+    });
+    const boundLabel = { ...label, containerId: arrow.id };
+    API.setElements([arrow, boundLabel]);
+
+    // Label sits at x in [250, 350], y in [170, 230].
+    // Swipe horizontally across its lower half (y = 220), well off the arrow stroke (y = 200).
+    h.app.eraserTrail.startPath(240, 220);
+    const toErase = h.app.eraserTrail.addPointToPath(360, 220);
+    h.app.eraserTrail.endPath();
+
+    expect(toErase).toContain(boundLabel.id);
+    expect(toErase).toContain(arrow.id);
+  });
+});

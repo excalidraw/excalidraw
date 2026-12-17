@@ -562,6 +562,13 @@ export const convertElementTypes = (
           cachedElement &&
           getLinearElementSubType(cachedElement) === nextType
         ) {
+          // an older copy, with the version it had back then: without one
+          // above the current element's, the switch back isn't a change to
+          // the store, and loses to the type we're switching from on sync
+          bumpVersion(
+            cachedElement,
+            Math.max(cachedElement.version, element.version),
+          );
           nextElementsMap.set(cachedElement.id, cachedElement);
           convertedElements.push(cachedElement);
         } else {

@@ -115,6 +115,9 @@
   --color-danger-darker: #d65550;
   --color-danger-darkest: #d1413c;
   --color-danger-text: black;
+  // text and borders, unlike the shades above (backgrounds in the dark theme)
+  --color-danger-hover: #d1413c;
+  --color-danger-active: #d65550;
 
   --color-danger-background: #fff0f0;
   --color-danger-icon-background: #ffdad6;
@@ -244,6 +247,8 @@
     --color-danger-darker: #8f2625;
     --color-danger-darkest: #ac2b29;
     --color-danger-text: #fbcbcc;
+    --color-danger-hover: #ffbbb8;
+    --color-danger-active: #ffd0cc;
 
     --color-danger-background: #fbcbcc;
     --color-danger-icon-background: #672120;

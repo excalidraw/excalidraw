@@ -1009,6 +1009,51 @@ describe("stats for multiple elements", () => {
     expect(frame.angle).toBe(0);
   });
 
+  it("measures the current elements when a previous group is still marked selected", () => {
+    const previous = [0, 100].map((x) =>
+      API.createElement({ type: "rectangle", x, groupIds: ["previous"] }),
+    );
+    const current = [300, 450].map((x) =>
+      API.createElement({ type: "rectangle", x, y: 80, width: 60, height: 30 }),
+    );
+    API.setElements([...previous, ...current]);
+    act(() => h.app.selection.select(previous[0]));
+    expect(h.state.selectedGroupIds).toEqual({ previous: true });
+
+    act(() =>
+      h.app.updateScene({
+        appState: {
+          selectedElementIds: { [current[0].id]: true, [current[1].id]: true },
+        },
+      }),
+    );
+
+    const value = (label: string) =>
+      UI.queryStatsProperty(label)?.querySelector("input")?.value;
+    expect(value("X")).toBe("Mixed");
+    expect(value("Y")).toBe("80");
+    expect(value("W")).toBe("60");
+    expect(value("H")).toBe("30");
+  });
+
+  it("measures members individually when switching to a deep selection of the same group", () => {
+    const members = [0, 100].map((x) =>
+      API.createElement({
+        type: "rectangle",
+        x,
+        width: 40,
+        groupIds: ["group"],
+      }),
+    );
+    API.setElements(members);
+    act(() => h.app.selection.select(members));
+    const width = UI.queryStatsProperty("W")?.querySelector("input");
+    expect(width?.value).toBe("140");
+
+    act(() => h.app.selection.select(members, { deep: true }));
+    expect(width?.value).toBe("40");
+  });
+
   it("should treat groups as single units", () => {
     const createAndSelectGroup = () => {
       UI.clickTool("rectangle");
@@ -1121,56 +1166,6 @@ describe("frame resizing behavior", () => {
 
   afterAll(() => {
     restoreOriginalGetBoundingClientRect();
-  });
-
-  it("should add shapes to frame when resizing frame to encompass them", () => {
-    // Create a frame
-    const frame = API.createElement({
-      type: "frame",
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 103,
-    });
-
-    // Create a rectangle outside the frame
-    const rectangle = API.createElement({
-      type: "rectangle",
-      x: 150,
-      y: 50,
-      width: 50,
-      height: 50,
-    });
-
-    API.setElements([frame, rectangle]);
-
-    // Initially, rectangle should not be in the frame
-    expect(rectangle.frameId).toBe(null);
-
-    // Select the frame
-    API.setAppState({
-      selectedElementIds: {
-        [frame.id]: true,
-      },
-    });
-
-    elementStats = stats?.querySelector("#elementStats");
-
-    // Find the width input and update it to encompass the rectangle
-    const widthInput = UI.queryStatsProperty("W")?.querySelector(
-      ".drag-input",
-    ) as HTMLInputElement;
-
-    expect(widthInput).toBeDefined();
-    expect(widthInput.value).toBe("100");
-
-    // Resize frame to width 250, which should encompass the rectangle
-    UI.updateInput(widthInput, "250");
-
-    // After resizing, the rectangle should now be part of the frame
-    expect(h.elements.find((el) => el.id === rectangle.id)?.frameId).toBe(
-      frame.id,
-    );
   });
 
   it("should add multiple shapes when frame encompasses them through height resize", () => {

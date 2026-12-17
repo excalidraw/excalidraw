@@ -498,6 +498,10 @@ export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";
+export {
+  ProgressRing,
+  type ProgressRingProps,
+} from "./components/ProgressRing";
 export { Footer };
 export { Region };
 export type {
@@ -539,6 +543,28 @@ export type {
 } from "./types";
 
 export { zoomToFitBounds, DEFAULT_OVERSCROLL } from "./viewport";
+
+export {
+  COLLAB_UPDATE_INTERVAL,
+  PointerBatcher,
+  throttleCollabUpdate,
+} from "./pointerBatcher";
+export type { PointerBatch, PointerBatchDelivery } from "./pointerBatcher";
+
+export {
+  COLLAB_PROTOCOL,
+  ElementRequests,
+  LegacyPeers,
+  MessageOutbox,
+  SentElements,
+  ToldSelection,
+  UnknownFrameFormatError,
+  decodeMessages,
+  encodeMessages,
+  mergeByIndex,
+  resolveElementPatches,
+} from "./collabMessageFormat";
+export type { ElementPatch } from "./collabMessageFormat";
 
 export type {
   FontKind,

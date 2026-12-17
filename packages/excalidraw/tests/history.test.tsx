@@ -68,6 +68,7 @@ import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
 import { getTextEditor } from "./queries/dom";
 import { INITIALIZED_IMAGE_PROPS } from "./helpers/constants";
+import { mockMultipleHTMLImageElements } from "./helpers/mocks";
 import {
   act,
   assertSelectedElements,
@@ -78,7 +79,6 @@ import {
   unmountComponent,
 } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
-import { setupImageTest as _setupImageTest } from "./image.test";
 
 import type { AppState } from "../types";
 
@@ -772,8 +772,22 @@ describe("history", () => {
       ]);
     });
 
-    const setupImageTest = () =>
-      _setupImageTest([DEER_IMAGE_DIMENSIONS, SMILEY_IMAGE_DIMENSIONS]);
+    // not imported from ./image.test: importing a test file registers its
+    // tests in this file as well
+    const setupImageTest = async () => {
+      await render(
+        <Excalidraw autoFocus={true} handleKeyboardGlobally={true} />,
+      );
+
+      h.state.height = 1000;
+
+      mockMultipleHTMLImageElements(
+        [DEER_IMAGE_DIMENSIONS, SMILEY_IMAGE_DIMENSIONS].map((size) => [
+          size.width,
+          size.height,
+        ]),
+      );
+    };
 
     const assertImageTest = async () => {
       await waitFor(() => {
@@ -5251,8 +5265,6 @@ describe("history", () => {
           );
         });
       });
-
-      it("should unbind remotely deleted bindable elements from arrow when the arrow is added through the history", async () => {});
 
       it("should update bound element points when rectangle was remotely moved and arrow is added back through the history", async () => {
         // bind arrow to rect1 and rect2

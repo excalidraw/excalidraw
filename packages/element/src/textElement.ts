@@ -596,13 +596,18 @@ export const getTextElementWithAccuratePosition = <
   if (!container || !isArrowElement(container)) {
     return textElement;
   }
+  const { x, y } = LinearElementEditor.getBoundTextElementPosition(
+    container,
+    textElement as ExcalidrawTextElementWithContainer,
+    elementsMap,
+  );
+  if (textElement.x === x && textElement.y === y) {
+    return textElement;
+  }
   return {
     ...textElement,
-    ...LinearElementEditor.getBoundTextElementPosition(
-      container,
-      textElement as ExcalidrawTextElementWithContainer,
-      elementsMap,
-    ),
+    x,
+    y,
   };
 };
 

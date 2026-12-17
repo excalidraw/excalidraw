@@ -64,10 +64,10 @@
     "@braintree/sanitize-url": "6.0.2",
     "@excalidraw/laser-pointer": "workspace:*",
     "browser-fs-access": "0.38.0",
+    "crc-32": "0.3.0",
     "pako": "2.0.3",
     "perfect-freehand": "1.2.0",
     "png-chunk-text": "1.0.0",
-    "png-chunks-encode": "1.0.0",
     "png-chunks-extract": "1.0.0"
   },
   "devDependencies": {
@@ -85,7 +85,7 @@
   "repository": "https://github.com/excalidraw/excalidraw",
   "scripts": {
     "gen:types": "rimraf types && tsc",
-    "build:esm": "rimraf dist && node ../../scripts/buildUtils.js && pnpm gen:types",
-    "prepublishOnly": "node ../../scripts/ensure-pnpm-publish.js"
+    "build:esm": "rimraf dist && node ../../scripts/buildUtils.js && pnpm gen:types && node ../../scripts/finalizeUtilsTypes.js",
+    "prepublishOnly": "node ../../scripts/ensure-pnpm-publish.js && node ../../scripts/ensure-utils-fonts.js"
   }
 }

@@ -5,7 +5,7 @@ import { KEYS } from "@excalidraw/common";
 
 import { trackEvent } from "../analytics";
 import { useTunnels } from "../context/tunnels";
-import { TOOLBAR_FOLD_ORDER } from "../hooks/useToolbarFolding";
+import { getFoldedTools } from "../hooks/useToolbarFolding";
 import { t } from "../i18n";
 
 import { useEditorInterface, useStylesPanelMode } from "./App.context";
@@ -271,10 +271,7 @@ export const Toolbar = ({
   onPenModeToggle: AppClassProperties["togglePenMode"];
   onLockToggle: () => void;
   heading: React.ReactNode;
-  /**
-   * how many tools (in `TOOLBAR_FOLD_ORDER`) didn't fit the toolbar's column
-   * and render in the extra-tools dropdown instead (see `useToolbarFolding`)
-   */
+  /** how many tools to move into the extra-tools dropdown (see `useToolbarFolding`) */
   foldedCount?: number;
 }) => {
   const editorInterface = useEditorInterface();
@@ -283,14 +280,8 @@ export const Toolbar = ({
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
 
-  const folded = new Set<FoldableToolType>(
-    TOOLBAR_FOLD_ORDER.slice(0, foldedCount),
-  );
-  // in toolbar order
-  const foldedTools = [...TOOLBAR_FOLD_ORDER]
-    .reverse()
-    .filter((type) => folded.has(type));
-  const shows = (type: FoldableToolType) => !folded.has(type);
+  const foldedTools = getFoldedTools(foldedCount);
+  const shows = (type: FoldableToolType) => !foldedTools.includes(type);
 
   return (
     <Island

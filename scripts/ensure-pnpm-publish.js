@@ -8,8 +8,6 @@ const userAgent = process.env.npm_config_user_agent ?? "";
 if (!userAgent.startsWith("pnpm/")) {
   const client = userAgent.split(" ")[0] || "an unknown client";
 
-  console.error(
-    `\nPublish with pnpm, not ${client}: run \`pnpm publish\` or \`pnpm release\`.\n`,
-  );
+  console.error(`\nPublish with pnpm, not ${client}: run \`pnpm publish\`.\n`);
   process.exit(1);
 }

@@ -22,7 +22,7 @@ import type { ExcalidrawProps } from "../types";
 
 const { h } = window;
 
-export const setupImageTest = async (
+const setupImageTest = async (
   sizes: { width: number; height: number }[],
   props?: ExcalidrawProps,
 ) => {

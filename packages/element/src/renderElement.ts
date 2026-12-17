@@ -100,6 +100,17 @@ const isPendingImageElement = (
   isInitializedImageElement(element) &&
   !renderConfig.imageCache.has(element.fileId);
 
+/** the image an image element is drawn with, `null` while it's a placeholder */
+const getLoadedImage = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig,
+) => {
+  const image = isInitializedImageElement(element)
+    ? renderConfig.imageCache.get(element.fileId)?.image
+    : null;
+  return image && !(image instanceof Promise) ? image : null;
+};
+
 const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
     case "freedraw":
@@ -323,6 +334,7 @@ const generateElementCanvas = (
     containingFrameOpacity:
       getContainingFrame(element, elementsMap)?.opacity || 100,
     imageCrop: isImageElement(element) ? element.crop : null,
+    image: getLoadedImage(element, renderConfig),
   };
 };
 
@@ -564,12 +576,26 @@ const drawElementOnCanvas = (
             const tempCanvas = getRenderEnvironment(
               renderConfig.renderEnvironment,
             ).createCanvas();
-            tempCanvas.width = element.width * devicePixelRatio;
-            tempCanvas.height = element.height * devicePixelRatio;
+            // An SVG may be bigger than Safari's canvas limit on its own.
+            // In that case invert only the pixels covered by the current tile.
+            const useTile =
+              renderConfig.exportTile &&
+              (element.width * devicePixelRatio > context.canvas.width ||
+                element.height * devicePixelRatio > context.canvas.height);
+            tempCanvas.width = useTile
+              ? context.canvas.width
+              : element.width * devicePixelRatio;
+            tempCanvas.height = useTile
+              ? context.canvas.height
+              : element.height * devicePixelRatio;
             const tempContext = tempCanvas.getContext("2d");
 
             if (tempContext) {
-              tempContext.scale(devicePixelRatio, devicePixelRatio);
+              if (useTile) {
+                tempContext.setTransform(context.getTransform());
+              } else {
+                tempContext.scale(devicePixelRatio, devicePixelRatio);
+              }
               tempContext.drawImage(
                 img,
                 x,
@@ -598,17 +624,19 @@ const drawElementOnCanvas = (
               }
 
               tempContext.putImageData(imageData, 0, 0);
-              context.drawImage(
-                tempCanvas,
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+              if (useTile) {
+                context.resetTransform();
+                context.drawImage(tempCanvas, 0, 0);
+              } else {
+                context.drawImage(
+                  tempCanvas,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
+              }
+              tempCanvas.width = tempCanvas.height = 0;
             }
           } else {
             if (shouldInvertImage) {
@@ -731,7 +759,10 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.deviceScale !== renderConfig.scale ||
     prevElementWithCanvas.environment !== renderEnvironment ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
-    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity
+    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    // a placeholder whose image has loaded since, whichever object it was
+    // drawn for (a moved copy inherits the bitmap)
+    prevElementWithCanvas.image !== getLoadedImage(element, renderConfig)
   ) {
     const elementWithCanvas = generateElementCanvas(
       element,

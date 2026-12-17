@@ -1,4 +1,4 @@
-import type { UserIdleState, EditorInterface } from "@excalidraw/common";
+import type { EditorInterface } from "@excalidraw/common";
 import type {
   ExcalidrawElement,
   NonDeletedExcalidrawElement,
@@ -19,6 +19,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import type { RoughCanvas } from "@excalidraw/sloppy";
+
+import type { Renderer } from "./Renderer";
 
 import type {
   AppClassProperties,
@@ -61,11 +63,8 @@ export type SVGRenderConfig = {
 export type InteractiveCanvasRenderConfig = {
   // collab-related state
   // ---------------------------------------------------------------------------
+  // (remote cursors are read from `app.remoteCursors` on every frame)
   remoteSelectedElementIds: Map<ExcalidrawElement["id"], SocketId[]>;
-  remotePointerViewportCoords: Map<SocketId, { x: number; y: number }>;
-  remotePointerUserStates: Map<SocketId, UserIdleState>;
-  remotePointerUsernames: Map<SocketId, string>;
-  remotePointerButton: Map<SocketId, string | undefined>;
   selectionColor: string;
   lastViewportPosition: { x: number; y: number };
   // extra options passed to the renderer
@@ -78,6 +77,8 @@ export type RenderInteractiveSceneCallback = {
 };
 
 export type StaticSceneRenderConfig = {
+  /** Editor only: adjust visibility for the current animation frame. */
+  renderer?: Renderer;
   canvas: HTMLCanvasElement;
   rc: RoughCanvas;
   elementsMap: RenderableElementsMap;
@@ -90,6 +91,10 @@ export type StaticSceneRenderConfig = {
 
 export type InteractiveSceneRenderAnimationState = {
   bindingHighlight: { runtime: number } | undefined;
+  /** a remote cursor is still moving */
+  remoteCursors?: true;
+  /** A collaborator's transforms are still animating. */
+  remoteTransforms?: true;
 };
 
 export type InteractiveSceneRenderConfig = {

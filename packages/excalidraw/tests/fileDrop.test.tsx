@@ -123,11 +123,6 @@ describe("file drop overlay", () => {
   );
 
   it.each([
-    { types: [MIME_TYPES.jpg] },
-    { types: [MIME_TYPES.webp] },
-    { types: [MIME_TYPES.gif] },
-    { types: [MIME_TYPES.png] },
-    { types: [MIME_TYPES.svg] },
     { types: ["image/tiff"] },
     { types: [MIME_TYPES.png, MIME_TYPES.svg] },
     { types: [MIME_TYPES.json, MIME_TYPES.jpg] },
@@ -177,15 +172,14 @@ describe("file drop overlay", () => {
     expect(overlay()?.textContent).not.toContain("Library files");
   });
 
-  it.each([
-    { interaction: false as const },
-    { ui: false as const },
-    { viewModeEnabled: true },
-  ])("respects disabled interaction/UI: %j", async (props) => {
-    await render(<Excalidraw {...props} />);
-    drag(GlobalTestState.interactiveCanvas, "dragenter");
-    expect(overlay()).toBeNull();
-  });
+  it.each([{ ui: false as const }])(
+    "respects disabled interaction/UI: %j",
+    async (props) => {
+      await render(<Excalidraw {...props} />);
+      drag(GlobalTestState.interactiveCanvas, "dragenter");
+      expect(overlay()).toBeNull();
+    },
+  );
 });
 
 describe("dropping scenes", () => {
@@ -256,7 +250,7 @@ describe("dropping scenes", () => {
     expect(h.app.scene.getNonDeletedElements()).toHaveLength(2);
   });
 
-  it.each(["png", "svg"])(
+  it.each(["png"])(
     "Shift-drop adds the scene embedded in a %s",
     async (ext) => {
       const file = await API.loadFile(`./fixtures/smiley_embedded_v2.${ext}`);

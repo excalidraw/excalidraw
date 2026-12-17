@@ -831,6 +831,8 @@ export type StaticCanvasRenderConfig = {
   renderEnvironment?: RenderEnvironment;
   /** export only: clips everything drawn to this frame (square corners) */
   clipToFrame?: ExcalidrawFrameLikeElement | null;
+  /** Shared only by the tiles of a single PNG export. */
+  exportTile?: { shapes: Map<ExcalidrawElement, ElementShape> };
   // extra options passed to the renderer
   // ---------------------------------------------------------------------------
   imageCache: ImageCache;
@@ -846,6 +848,21 @@ export type StaticCanvasRenderConfig = {
   pendingFlowchartNodes: PendingExcalidrawElements | null;
   theme: ElementsState["theme"];
   elementRenderOverrides?: ElementRenderOverrides;
+  /**
+   * editor only: elements shown on their way to how they are. Asked for the
+   * frame and the elements being drawn: `offsets` are added to those of
+   * `elementRenderOverrides`, `elements` are drawn in place of the ones with
+   * their ids.
+   */
+  remoteTransforms?: {
+    show(
+      now: number,
+      elements: ElementsMap,
+    ): {
+      offsets: ElementRenderOffsets;
+      elements: ReadonlyMap<ExcalidrawElement["id"], ExcalidrawElement>;
+    };
+  };
   /**
    * editor only: text in a family this returns true for is left undrawn,
    * rather than drawn in the fallback font - see `AppFonts.isFontBlocked`

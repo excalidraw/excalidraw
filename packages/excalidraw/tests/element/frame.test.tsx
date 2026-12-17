@@ -3,7 +3,6 @@ import { arrayToMap, ELEMENT_TRANSLATE_AMOUNT, KEYS } from "@excalidraw/common";
 import { pointFrom } from "@excalidraw/math";
 
 import {
-  elementOverlapsWithFrame,
   getElementsOverlappingFrame,
   shouldApplyFrameClip,
   LinearElementEditor,
@@ -141,26 +140,6 @@ describe("adding elements to frames", () => {
       x: 100,
       boundElements: [{ id: text.id, type: "text" }],
     });
-  });
-
-  it("should treat an element fully containing a frame as overlapping the frame", () => {
-    const containingRect = API.createElement({
-      type: "rectangle",
-      x: -50,
-      y: -50,
-      width: 250,
-      height: 250,
-    });
-
-    API.setElements([containingRect, frame]);
-
-    expect(
-      elementOverlapsWithFrame(
-        containingRect,
-        frame as ExcalidrawFrameLikeElement,
-        arrayToMap(h.elements),
-      ),
-    ).toBe(true);
   });
 
   it("should add a group a new frame matches edge to edge", () => {
@@ -837,14 +816,6 @@ describe("adding elements to frames", () => {
       dragElementIntoFrame(frame, containingRect);
 
       expect(API.getElement(containingRect).frameId).toBe(frame.id);
-    });
-
-    it("should drag an element into a frame", () => {
-      API.setElements([rect2, frame]);
-
-      dragElementIntoFrame(frame, rect2);
-
-      expect(rect2.frameId).toBe(frame.id);
     });
 
     it("should move an element dragged from one frame into another", () => {

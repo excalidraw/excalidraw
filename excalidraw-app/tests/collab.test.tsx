@@ -60,6 +60,12 @@ vi.mock("socket.io-client", () => {
         once: () => {},
         off: () => {},
         emit: () => {},
+        // the reconnect pacing sets these
+        io: {
+          reconnectionDelay: () => {},
+          randomizationFactor: () => {},
+          reconnectionDelayMax: () => {},
+        },
       };
     },
   };

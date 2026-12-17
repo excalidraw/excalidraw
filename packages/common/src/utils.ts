@@ -813,6 +813,127 @@ export const isShallowEqual = <
   });
 };
 
+/**
+ * Whether two values hold the same data, compared by content, recursively:
+ * arrays, plain objects and `Map`s (their keys by identity, as a `Map` does),
+ * `Set`s by their members (by identity too), `Date`s by the time they hold.
+ * Anything else by identity (`===`): class instances, typed arrays... and
+ * objects made by another window's JavaScript, whose `Object`, `Map`...
+ * differ from this one's.
+ *
+ * Stops at the first difference and allocates nothing for arrays and plain
+ * objects: far cheaper than comparing `JSON.stringify()` output, and a
+ * `bigint` doesn't throw. Not for data with cycles.
+ */
+export const isDeepEqual = (
+  a: unknown,
+  b: unknown,
+  opts?: {
+    /**
+     * An object key set to `undefined` counts as missing, as it does once the
+     * object went through JSON. Default `false`: `{ a: undefined }` and `{}`
+     * differ.
+     */
+    ignoreUndefined?: boolean;
+  },
+): boolean => _isDeepEqual(a, b, opts?.ignoreUndefined ?? false);
+
+/** an object literal's, or one without a prototype */
+const isPlainObject = (value: object) => {
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+
+const _isDeepEqual = (
+  a: unknown,
+  b: unknown,
+  ignoreUndefined: boolean,
+): boolean => {
+  if (a === b) {
+    return true;
+  }
+  if (
+    typeof a !== "object" ||
+    typeof b !== "object" ||
+    a === null ||
+    b === null ||
+    Array.isArray(a) !== Array.isArray(b)
+  ) {
+    return false;
+  }
+  if (Array.isArray(a)) {
+    const arrayB = b as unknown[];
+    if (a.length !== arrayB.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+      if (!_isDeepEqual(a[i], arrayB[i], ignoreUndefined)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  // plain objects first: what data mostly holds
+  const isPlain = isPlainObject(a);
+  if (isPlain !== isPlainObject(b)) {
+    return false;
+  }
+  if (isPlain) {
+    const objectA = a as Record<string, unknown>;
+    const objectB = b as Record<string, unknown>;
+    // every key `a` has, `b` has with the same value: then `b` has no other
+    // one when it has as many
+    let keysA = 0;
+    for (const key of Object.keys(objectA)) {
+      if (ignoreUndefined && objectA[key] === undefined) {
+        continue;
+      }
+      if (
+        (!ignoreUndefined &&
+          !Object.prototype.hasOwnProperty.call(objectB, key)) ||
+        !_isDeepEqual(objectA[key], objectB[key], ignoreUndefined)
+      ) {
+        return false;
+      }
+      keysA++;
+    }
+    let keysB = 0;
+    for (const key of Object.keys(objectB)) {
+      if (!ignoreUndefined || objectB[key] !== undefined) {
+        keysB++;
+      }
+    }
+    return keysA === keysB;
+  }
+  if (a instanceof Map) {
+    if (!(b instanceof Map) || a.size !== b.size) {
+      return false;
+    }
+    for (const [key, value] of a) {
+      if (!b.has(key) || !_isDeepEqual(value, b.get(key), ignoreUndefined)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a instanceof Set) {
+    if (!(b instanceof Set) || a.size !== b.size) {
+      return false;
+    }
+    for (const value of a) {
+      if (!b.has(value)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a instanceof Date) {
+    return b instanceof Date && Object.is(a.getTime(), b.getTime());
+  }
+  // not the same object (checked first): nothing to tell their data by
+  return false;
+};
+
 // taken from Radix UI
 // https://github.com/radix-ui/primitives/blob/main/packages/core/primitive/src/primitive.tsx
 export const composeEventHandlers = <E>(

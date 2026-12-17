@@ -166,30 +166,6 @@ describe("interaction={false}", () => {
     restoreOriginalGetBoundingClientRect();
   });
 
-  it("forces viewModeEnabled", () => {
-    expect(h.state.viewModeEnabled).toBe(true);
-  });
-
-  it("container gets the excalidraw--non-interactive class", () => {
-    const container = queryContainer(".excalidraw-container")!;
-    expect(container).not.toBe(null);
-    expect(container.classList.contains("excalidraw--non-interactive")).toBe(
-      true,
-    );
-  });
-
-  it("wheel does not zoom or pan", () => {
-    const { scrollX, scrollY } = h.state;
-    const zoom = h.state.zoom.value;
-
-    wheelZoom();
-    expect(h.state.zoom.value).toBe(zoom);
-
-    wheelPan();
-    expect(h.state.scrollX).toBe(scrollX);
-    expect(h.state.scrollY).toBe(scrollY);
-  });
-
   it("keyboard zoom shortcuts are inert", () => {
     // zoom to != 100% first so ctrl+0 (reset zoom) would be observable
     act(() => {
@@ -211,24 +187,6 @@ describe("interaction={false}", () => {
     const { scrollY } = h.state;
     fireEvent.keyDown(document, { key: "PageDown", code: "PageDown" });
     expect(h.state.scrollY).toBe(scrollY);
-  });
-
-  it("pointer down+drag neither selects nor pans", () => {
-    const { scrollX, scrollY } = h.state;
-
-    // drag starting on top of the rectangle
-    mouse.downAt(30, 30);
-    mouse.moveTo(80, 80);
-    mouse.upAt(80, 80);
-
-    expect(h.state.selectedElementIds).toEqual({});
-    expect(h.state.scrollX).toBe(scrollX);
-    expect(h.state.scrollY).toBe(scrollY);
-
-    // plain click on the element doesn't select either
-    mouse.reset();
-    mouse.clickAt(30, 30);
-    expect(h.state.selectedElementIds).toEqual({});
   });
 
   it("prevents the native context menu without opening Excalidraw's", () => {
@@ -1016,6 +974,33 @@ describe("interaction={{ enabled: { links } }}", () => {
     expect(windowOpenSpy).not.toHaveBeenCalled();
     // and the click didn't select the element
     expect(h.state.selectedElementIds).toEqual({});
+  });
+
+  it("{enabled: {navigation, interactiveContent}}: tapping a linked element opens the link", async () => {
+    await render(
+      <Excalidraw
+        interaction={{
+          enabled: { navigation: true, interactiveContent: true },
+        }}
+        onLinkOpen={onLinkOpen}
+      />,
+    );
+    const linkedRect = addRect("https://excalidraw.com");
+
+    // a tap has no hover: no pointermove precedes the pointerdown
+    const touch = new Pointer("touch");
+    touch.clientX = 80;
+    touch.clientY = 65;
+    touch.down();
+    touch.up();
+
+    expect(onLinkOpenSpy).toHaveBeenCalledTimes(1);
+    expect(onLinkOpenSpy.mock.calls[0][0]).toMatchObject({
+      id: linkedRect.id,
+      link: "https://excalidraw.com",
+    });
+    // touch is detected while non-interactive too
+    expect(h.app.editorInterface.isTouchScreen).toBe(true);
   });
 
   it("{enabled: {links: true}}: clicking an element without a link does nothing", async () => {

@@ -40,6 +40,7 @@ import {
   getLineHeightInPx,
   getResizeOffsetXY,
   getStickyNoteLayout,
+  hitElementBoundText,
   hitElementItself,
   isArrowElement,
   isFrameLikeElement,
@@ -838,17 +839,22 @@ export class AppText {
       }
       const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
       const isArrow = isArrowElement(element);
-      if (
-        isArrow
-          ? // an arrow has no inside to hit
-            !hitElementItself({
-              point: pointFrom(x, y),
-              element,
-              elementsMap,
-              threshold: this.app.getElementHitThreshold(element),
-            })
-          : !(x1 < x && x < x2 && y1 < y && y < y2)
-      ) {
+      if (isArrow) {
+        const point = pointFrom<GlobalPoint>(x, y);
+        const threshold = this.app.getElementHitThreshold(element);
+        // an arrow has no inside to hit, but its label counts as a hit on it
+        if (
+          !hitElementBoundText(point, element, elementsMap, threshold / 2) &&
+          !hitElementItself({
+            point,
+            element,
+            elementsMap,
+            threshold,
+          })
+        ) {
+          continue;
+        }
+      } else if (!(x1 < x && x < x2 && y1 < y && y < y2)) {
         continue;
       }
       if (isTextBindableContainer(element, false)) {

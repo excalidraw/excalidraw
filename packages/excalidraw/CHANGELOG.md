@@ -13,6 +13,22 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Export dialog: pick the file type first (2026-12-17)
+
+- The image export dialog has a file type switch (PNG or SVG) with one download button and one copy button. It can now copy SVG, and its layout adapts to tablets and phones.
+- Added `appState.exportFileType` (`"png" | "svg"`), the type last picked in the dialog. It's kept in browser storage, like the other export settings.
+
+### Large PNG exports (2026-12-16)
+
+- The editor and `exportScene({ type: "png", … })` render large drawings in tiles so the full image needn't fit on a single canvas. The editor shows progress and lets you stop a PNG export or run it in the background.
+- For PNGs, `config.onProgress` reports the fraction of rows encoded from 0 to 1 during tiled exports. Native encoding reports no progress. Embedding the scene and saving the file happen after encoding.
+- Set `config.allowLargeScene` to `true` to export a drawing over one billion pixels at 1×. The output is still limited to 2,147,483,648 pixels and 1,048,576 pixels per side.
+- PNG clipboard copies are limited to 40 megapixels after scaling and padding. The editor offers a smaller copy. `exportToClipboard` rejects oversized PNGs with `CLIPBOARD_IMAGE_TOO_BIG` even with `allowLargeScene` enabled.
+
+### Animation scheduling (2026-12-13) [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
+
+- Editor animations now use the owning window's `requestAnimationFrame` even when `EXCALIDRAW_THROTTLE_RENDER` is disabled. Ordinary scene updates still respect the host's render setting.
+
 ### Ellipse arcs: an ellipse can be cut down to a wedge (2026-12-03)
 
 - `ellipse` elements have a new `arc: { start, sweep } | null` property. With an arc, only the wedge between the ellipse's centre and that arc is drawn: `start` is where the arc begins, clockwise from 3 o'clock, and `sweep` how far it runs, both in radians and as the ellipse's parametric angles (as in `CanvasRenderingContext2D.ellipse`). `null` is the whole ellipse. The element's `x`, `y`, `width` and `height` stay those of the whole ellipse, so the wedges of one pie share a box.
@@ -128,6 +144,18 @@ Breaking. `exportToCanvas`, `exportToBlob` and `exportToSvg` (in both `@excalidr
 
 ## Excalidraw API
 
+### `updateCollaboratorPointer`: smooth remote cursors without re-rendering (2026-12-06) [#12878](https://github.com/excalidraw/excalidraw/pull/12878)
+
+- New `excalidrawAPI.updateCollaboratorPointer(socketId, { pointer, button, samples?, withScene? })` moves a collaborator's cursor without re-rendering the editor. `samples` is the path the pointer took since the previous update, oldest first, as `{ t, x, y }` in scene coordinates, with `t` in ms on the sender's own clock: the cursor then replays that path a moment behind the sender, however irregularly the updates arrive, and comes to rest exactly on the last position. The collaborator must also be in `appState.collaborators`. New types: `CollaboratorPointerSample`, `CollaboratorPointerUpdate`.
+- New `PointerBatcher` export for the sending side. `new PointerBatcher((batch) => send(batch))`, fed with `batcher.push(pointer, button)` from `onPointerUpdate`, records the local pointer and calls back with a batch every `COLLAB_UPDATE_INTERVAL` (33 ms) while it moves (about 30 a second), each shaped as `updateCollaboratorPointer` takes it. The first move after a pause and every change of button, tool, `renderCursor` or `laserColor` are sent at once, and a stop is marked by sending the last position once more. Call `batcher.stop()` when the tab gets hidden, and `batcher.reset()` when leaving the room. New type: `PointerBatch`.
+- New `COLLAB_UPDATE_INTERVAL` and `throttleCollabUpdate` exports: the pace a collaborator's pointer and the scene changes they make are both sent at, and a throttle that keeps to it. Send scene updates through `throttleCollabUpdate((elements) => { batcher.flush(); send(elements); })`, so the pointer that made the change arrives with it. Unlike a plain throttle it sends a change made around the interval at once, with `flush()` and `cancel()` as usual. What `flush()` sends is marked `withScene: true` (a new optional field of `CollaboratorPointerUpdate`): send it along. While a button is held, receivers then show the cursor as soon as it arrives (not while drawing with the laser), so it stays on what it drags or draws instead of trailing behind. Without the mark (older clients, hosts that send scene updates apart, gestures that change nothing) the cursor keeps playing behind, smoothly.
+- `PointerBatcher`'s callback gets a second argument, `{ volatile }`: whether the batch may be dropped on the way. `false` for a batch that has to arrive: one sent by `flush()`, a change of button, tool, `renderCursor` or `laserColor`, and a stop. Send those the way scene updates go. A transport that drops what it can't send at once (socket.io's volatile messages) drops a message that comes right behind another one, which is nearly every pointer sent with a scene update: the cursor then stays behind what it drags or draws. New type: `PointerBatchDelivery`.
+- Pointers set on collaborators (`Collaborator.pointer`, via `updateScene({ collaborators })`) keep working, and are now interpolated between updates too. The cursor and a collaborator's laser trail are drawn as the pointer is played back, so they follow an update by a few tens of ms rather than jumping to it.
+- New `CollaboratorPointer.selectionBoxOrigin` and `CollaboratorPointer.lassoOrigin`: where the box or lasso selection a collaborator draws started, in scene coordinates. `onPointerUpdate` reports them while one is drawn, from when it shows (its `pointer` is now typed `CollaboratorPointer`, with what it had before), `PointerBatcher` sends one starting or ending at once, and receivers draw the box from its origin to the cursor, and the lasso from its origin along the path the cursor took, as it's played back. Hosts that pass the pointer on as they get it need no change.
+- New `animateTransforms` option for `excalidrawAPI.updateScene()` (default: `false`). Use `updateScene({ elements, animateTransforms: true })` to smooth out a collaborator's moves, resizes, rotations and changes to line points. The scene updates immediately. Only the rendering is animated. To animate the sender's held cursor with the elements, first call `updateCollaboratorPointer(collaboratorId, { ...pointerUpdate, withScene: true })`, then `updateScene({ elements, animateTransforms: { collaboratorId } })`. Passing `true` animates the elements alone. [#13014](https://github.com/excalidraw/excalidraw/pull/13014)
+  - The editor skips animation for paths it can safely identify as offscreen. If more than 128 translations remain, the whole update appears immediately.
+  - If more than 32 elements would change shape or the reshaped paths total more than 4,096 points, all shape changes appear immediately. Translations can still animate in that case.
+
 ### `setViewport` stops following a collaborator (2026-09-26) [#12184](https://github.com/excalidraw/excalidraw/pull/12184)
 
 - `setViewport` now asks to stop following a collaborator whenever it navigates (`onUserFollow` with `action: "UNFOLLOW"`, if `userToFollow` is set), as a user's pan or zoom does. `setViewport(null)` (clearing a lock) and a target that doesn't resolve don't navigate, and leave following alone.
@@ -188,7 +216,7 @@ If you style or query the editor DOM:
 - On phones, `renderTopRightUI` content renders alongside the editor's top-right controls (the default sidebar trigger, and the pen-mode button when a pen is detected), same as on desktop. Previously any host content replaced them. Render your own `<DefaultSidebar.Trigger>` to customize the trigger.
 - The toast, the scroll-back-to-content button, and the `ViewportStatusFrame` badge sit in a shared full-width overlay column, centered on the canvas rather than on the footer's asymmetric middle track, ending 0.5rem above the editor's bottom edge (plus the frame border when shown) — same as the post-#11841 UI.
 - With a docked sidebar, the UI area — and with it the `ViewportStatusFrame` border — now reaches the sidebar's visible edge instead of stopping 8px short of it (the sidebar's outer margin used to be a dead gap between the two). Right-aligned UI keeps its previous visual position.
-- At narrow widths the top row degrades in order: the collaborator list collapses to its "+N" pill first, then the toolbar shifts off-center to make room for the side clusters, then the toolbar folds tools into its "More tools" menu, from the end (eraser, sticky note, text, freedraw, line, arrow, ellipse, diamond, rectangle; lock, hand and selection always stay), and past that the top row overflows to the right, clipped at the editor edge — while the footer band and the toast/scroll-back overlay always remain bounded by the editor. Folded tools keep their keyboard shortcuts, and when one is active the "More tools" trigger shows its icon as selected. The toolbar keeps 1rem side clearance.
+- As the editor narrows, the collaborator list collapses to its "+N" pill first. The toolbar then shifts off-center to make room for the side clusters. If space is still tight, tools move into "More tools" by priority, starting with Diamond, Line and Sticky note, followed by Ellipse, Eraser, Draw, Text, Arrow and Rectangle. Lock, Hand and Selection stay in place. The menu lists folded tools in toolbar order. They keep their keyboard shortcuts, and when one is active the "More tools" trigger shows its icon as selected. The toolbar keeps 1rem side clearance. If the top row still overflows, the editor clips it at the right edge. The footer band and the toast/scroll-back overlay stay within the editor.
 
 ### Host-controlled active tool (2026-07-14) [#11665](https://github.com/excalidraw/excalidraw/pull/11665)
 

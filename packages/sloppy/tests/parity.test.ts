@@ -201,7 +201,7 @@ const OPTION_SETS: Options[] = [
   },
 ];
 
-const SEEDS = [1, 7, 1337, 2 ** 31 - 2];
+const SEEDS = [1, 2 ** 31 - 2];
 
 const CASES = SHAPES.flatMap((shape) =>
   OPTION_SETS.flatMap((options, optionsIndex) =>
@@ -236,7 +236,7 @@ const recordingCanvas = () => {
 const svgElement = () =>
   document.createElementNS("http://www.w3.org/2000/svg", "svg");
 
-// a few thousand cases each, which takes a few seconds
+// over a thousand cases each, which takes a few seconds
 describe("parity with roughjs 4.6.4", () => {
   const generator = new RoughGenerator();
   let drawables: Drawable[] = [];

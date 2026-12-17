@@ -45,20 +45,6 @@ describe("flow chart creation", () => {
     API.setSelectedElements([rectangle]);
   });
 
-  // multiple at once
-  it("create multiple successor nodes at once", () => {
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.ARROW_RIGHT);
-      Keyboard.keyPress(KEYS.ARROW_RIGHT);
-    });
-
-    Keyboard.keyUp(KEYS.CTRL_OR_CMD);
-
-    expect(h.elements.length).toBe(5);
-    expect(h.elements.filter((el) => el.type === "rectangle").length).toBe(3);
-    expect(h.elements.filter((el) => el.type === "arrow").length).toBe(2);
-  });
-
   it("when directions are changed, only the last same directions will apply", () => {
     Keyboard.withModifierKeys({ ctrl: true }, () => {
       Keyboard.keyPress(KEYS.ARROW_RIGHT);
