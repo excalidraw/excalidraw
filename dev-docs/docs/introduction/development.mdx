@@ -94,3 +94,14 @@ The Docker image is free of analytics and other tracking libraries.
 **At the moment, self-hosting your own instance doesn't support sharing or collaboration features.**
 
 We are working towards providing a full-fledged solution for self-hosting your own Excalidraw.
+
+### Spring Winter (AWS)
+
+[Spring Winter](https://springwinter.dev/) runs the Docker image in your own AWS account, on AWS Fargate behind an HTTPS address.
+
+1. [Connect your AWS account](https://docs.springwinter.dev/connect-aws) and create a project.
+2. Add a **Web server** that uses the public image `excalidraw/excalidraw:latest`.
+3. Set the port to `80` and the health path to `/`. 0.5 vCPU and 1 GB of memory is enough to start with. No environment variables or database are needed.
+4. Deploy, then open the public URL.
+
+AWS bills your account for the resources while they are running.
