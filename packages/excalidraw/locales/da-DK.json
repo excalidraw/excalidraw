@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Elementet kunne ikke føjes til biblioteket",
     "errorRemovingFromLibrary": "Elementet kunne ikke fjernes fra biblioteket",
     "confirmAddLibrary": "Dette føjer {{numShapes}} figur(er) til dit bibliotek. Er du sikker?",
-    "imageDoesNotContainScene": "",
+    "imageDoesNotContainScene": "Billedet ser ikke ud til at indeholde tegningsdata. Var »Medtag tegningsdata« slået til, da det blev eksporteret?",
     "cannotRestoreFromImage": "Scenen kunne ikke gendannes fra denne billedfil",
     "invalidSceneUrl": "Scenen kunne ikke importeres fra den angivne URL. Enten er den forkert udformet, eller den indeholder ikke gyldige Excalidraw JSON-data.",
     "resetLibrary": "Dette rydder dit bibliotek. Er du sikker?",
@@ -315,8 +315,8 @@
     "failedToFetchImage": "Billedet kunne ikke hentes.",
     "cannotResolveCollabServer": "Der kunne ikke oprettes forbindelse til samarbejdsserveren. Genindlæs siden, og prøv igen.",
     "importLibraryError": "Biblioteket kunne ikke indlæses",
-    "saveFileError": "",
-    "exportFileChanged": "",
+    "saveFileError": "Filen kunne ikke gemmes. Prøv igen.",
+    "exportFileChanged": "PNG-filen blev ikke eksporteret, fordi filen har nyere ændringer.",
     "saveLibraryError": "Biblioteket kunne ikke gemmes på lageret. Gem biblioteket i en lokal fil, så du ikke mister dine ændringer.",
     "collabSaveFailed": "Der kunne ikke gemmes i backend-databasen. Hvis problemet fortsætter, bør du gemme filen lokalt, så du ikke mister dit arbejde.",
     "collabSaveFailed_sizeExceeded": "Der kunne ikke gemmes i backend-databasen, fordi lærredet ser ud til at være for stort. Gem filen lokalt, så du ikke mister dit arbejde.",
@@ -428,7 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Forhåndsvisningen kan ikke vises",
-    "pngTooLarge": "",
+    "pngTooLarge": "PNG-filen er for stor til at blive eksporteret. Prøv en mindre markering, en lavere skalering eller SVG.",
     "canvasTooBig": "Lærredet er måske for stort.",
     "canvasTooBigTip": "Tip: Prøv at flytte de elementer, der ligger længst fra hinanden, lidt tættere sammen."
   },
@@ -544,40 +544,40 @@
     "removeItemsFromLib": "Fjern de valgte elementer fra biblioteket"
   },
   "imageExportDialog": {
-    "pngExported": "",
-    "cancelPng": "",
-    "cancelPngSave": "",
-    "finishingPng": "",
-    "backgroundExport": "",
+    "pngExported": "PNG eksporteret",
+    "cancelPng": "Annuller PNG-eksport",
+    "cancelPngSave": "Annuller gemning af PNG",
+    "finishingPng": "Afslutter PNG-eksport",
+    "backgroundExport": "Kør i baggrunden",
     "stopPng": {
-      "title": "",
-      "message": "",
-      "keep": "",
-      "stop": ""
+      "title": "Vil du stoppe PNG-eksporten?",
+      "message": "Den nye PNG er ikke færdig. Hvis du erstatter {{fileName}}, er det gamle indhold allerede væk.",
+      "keep": "Fortsæt eksporten",
+      "stop": "Stop eksporten"
     },
-    "savePng": "",
+    "savePng": "Gem PNG",
     "largeClipboard": {
-      "title": "",
-      "message": "",
-      "saveHint": "",
-      "copy": ""
+      "title": "Billedet er for stort til udklipsholderen",
+      "message": "Store billeder kan bruge meget hukommelse, og indsættelsen kan mislykkes. Excalidraw begrænser kopier til udklipsholderen til {{limit}} megapixel.",
+      "saveHint": "Kopiér et mindre billede, eller gem en PNG i fuld opløsning.",
+      "copy": "Kopiér i {{width}} × {{height}}"
     },
     "largePng": {
-      "title": "",
-      "overLimit": "",
-      "message": "",
-      "reduce": "",
-      "atOne": "",
-      "proceed": ""
+      "title": "Vil du eksportere en meget stor PNG?",
+      "overLimit": "PNG-filen overskrider størrelsesgrænsen",
+      "message": "Det kan tage et stykke tid at eksportere så mange pixel. Nogle programmer kan have svært ved at åbne billedet. Hvis størrelsen ser forkert ud, så tjek, om der er elementer langt væk.",
+      "reduce": "Du kan i stedet eksportere tegningen i 1×. Din sædvanlige skalering forbliver den samme.",
+      "atOne": "Eksportér i 1× ({{width}} × {{height}})",
+      "proceed": "Eksportér alligevel"
     },
-    "header": "",
+    "header": "Eksportér",
     "label": {
       "withBackground": "Baggrund",
-      "scaleMatchesDisplay": "",
-      "fileType": "",
+      "scaleMatchesDisplay": "{{scale}}× svarer til denne skærm",
+      "fileType": "Filtype",
       "onlySelected": "Kun det valgte",
       "darkMode": "Mørk tilstand",
-      "embedScene": "",
+      "embedScene": "Medtag tegningsdata",
       "scale": "Skalering",
       "padding": "Margen"
     },
@@ -588,13 +588,13 @@
       "exportToPng": "Eksportér til PNG",
       "exportToSvg": "Eksportér til SVG",
       "copyPngToClipboard": "Kopiér PNG til udklipsholderen",
-      "copySvgToClipboard": ""
+      "copySvgToClipboard": "Kopiér SVG til udklipsholderen"
     },
     "button": {
-      "download": ""
+      "download": "Hent {{type}}"
     },
     "hint": {
-      "embedScene": ""
+      "embedScene": "Importér filen senere for at redigere tegningen"
     }
   },
   "encrypted": {
