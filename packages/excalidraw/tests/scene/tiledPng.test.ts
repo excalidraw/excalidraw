@@ -24,6 +24,7 @@ import { isPngSizeSupported, shouldTilePng } from "../../scene/tiledPng";
 import { API } from "../helpers/api";
 
 import type { PngBand } from "../../scene/png-worker.chunk";
+import type { BinaryFiles } from "../../types";
 
 const readPng = async (blob: Blob) => {
   expect(blob.type).toBe(MIME_TYPES.png);
@@ -145,6 +146,96 @@ describe("large PNG exports", () => {
         },
       }),
     ).rejects.toMatchObject({ name: "CANVAS_ERROR" });
+  });
+
+  it("draws each image once when a band has too many to keep decoded", async () => {
+    const render = vi.spyOn(renderer, "renderStaticScene");
+    const canvases: HTMLCanvasElement[] = [];
+    const environment = {
+      createCanvas: () => {
+        const canvas = document.createElement("canvas");
+        canvases.push(canvas);
+        return canvas;
+      },
+      // jsdom doesn't load images. Decoded, each of these takes 48 MB.
+      createImage: () => {
+        const image = new Image();
+        Object.defineProperties(image, {
+          naturalWidth: { value: 4000 },
+          naturalHeight: { value: 3000 },
+          src: {
+            set: () => queueMicrotask(() => image.onload!(new Event("load"))),
+          },
+        });
+        return image;
+      },
+    };
+    const exportImages = (count: number) => {
+      const fileIds = Array.from({ length: count }, (_, i) => `image${i}`);
+      canvases.length = 0;
+      render.mockClear();
+      return exportScene({
+        type: "png",
+        data: {
+          elements: fileIds.map((fileId, i) =>
+            API.createElement({
+              type: "image",
+              fileId,
+              x: 10.5 + i * 650,
+              y: 20.25,
+              width: 600,
+              height: 450,
+            }),
+          ),
+          files: Object.fromEntries(
+            fileIds.map((id) => [id, { id, mimeType: MIME_TYPES.jpg }]),
+          ) as unknown as BinaryFiles,
+        },
+        config: {
+          x: 0,
+          y: 0,
+          width: 4550,
+          height: 475,
+          scale: 2,
+          padding: 0,
+          environment,
+        },
+      });
+    };
+    const drawn = (canvas: HTMLCanvasElement) =>
+      (canvas.getContext("2d") as any)
+        .__getDrawCalls()
+        .filter(({ type }: { type: string }) => type === "drawImage");
+
+    await exportImages(6);
+    expect(canvases.length).toBe(1);
+
+    await exportImages(7);
+    const [tile, ...copies] = canvases;
+    expect(copies.length).toBe(7);
+    for (const copy of copies) {
+      expect(
+        drawn(copy).map(({ props }: any) => props.img instanceof Image),
+      ).toEqual([true]);
+      // released once the last band with the image is drawn
+      expect(copy.width).toBe(0);
+    }
+    const copied = drawn(tile);
+    expect(copied.every(({ props }: any) => copies.includes(props.img))).toBe(
+      true,
+    );
+    // pixel for pixel, where the image is in the first tile
+    expect(copied[0]).toMatchObject({
+      transform: [1, 0, 0, 1, 0, 0],
+      props: { img: copies[0], dx: 35, dy: 54 },
+    });
+    // every other band is drawn right to left
+    expect(
+      render.mock.calls
+        .filter(([scene]) => scene.canvas === tile)
+        .slice(0, 6)
+        .map(([scene]) => scene.appState.scrollX),
+    ).toEqual([8, -2024, -4056, -4056, -2024, 8]);
   });
 
   it("reuses a shape across tiles without sharing it with another export", async () => {
