@@ -286,6 +286,7 @@ export const exportCanvas = async (
     fileHandle,
     extension: appState.exportEmbedScene ? "excalidraw.png" : "png",
     mimeTypes: [IMAGE_MIME_TYPES.png],
+    fileChangedMessage: t("errors.exportFileChanged"),
   };
   const savedHandle = pngExport
     ? await stoppableFileSave(encode, options, pngExport)
