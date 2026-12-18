@@ -7655,6 +7655,18 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerDown = (
     event: React.PointerEvent<HTMLElement>,
   ) => {
+    // some pointer types (e.g. touch) don't move focus natively, so when focus
+    // sits outside the editor (e.g. in a host input), take it so keyboard
+    // shortcuts work. preventScroll keeps a partially visible editor from
+    // scrolling mid-gesture, which would shift the pointer coords.
+    if (
+      !this.excalidrawContainerRef.current?.contains(
+        this.ownerDocument.activeElement,
+      )
+    ) {
+      this.excalidrawContainerRef.current?.focus({ preventScroll: true });
+    }
+
     if (
       !this.isInteractionEnabled() &&
       !this.isToolSupported(this.state.activeTool.type)
