@@ -17,14 +17,20 @@ interface Props extends Omit<DialogProps, "onCloseRequest"> {
   onCancel: () => void;
   confirmText?: string;
   cancelText?: string;
+  confirmActionType?: "primary" | "danger";
+  onDiscard?: () => void;
+  discardText?: string;
 }
 const ConfirmDialog = (props: Props) => {
   const {
     onConfirm,
     onCancel,
+    onDiscard,
     children,
     confirmText = t("buttons.confirm"),
     cancelText = t("buttons.cancel"),
+    discardText = "Don't Save",
+    confirmActionType = "danger",
     className = "",
     ...rest
   } = props;
@@ -57,6 +63,12 @@ const ConfirmDialog = (props: Props) => {
             container?.focus();
           }}
         />
+
+        {/* Optional discard action for project switching. */}
+        {onDiscard && (
+          <DialogActionButton label={discardText} onClick={onDiscard} />
+        )}
+
         <DialogActionButton
           label={confirmText}
           onClick={() => {
@@ -72,7 +84,7 @@ const ConfirmDialog = (props: Props) => {
 
             container?.focus();
           }}
-          actionType="danger"
+          actionType={confirmActionType}
         />
       </div>
     </Dialog>

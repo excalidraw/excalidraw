@@ -14,6 +14,161 @@ let activeFilePath: string | null = null;
 
 const LAST_PROJECT_KEY = "excalibrrr:lastProjectPath";
 
+// Automatic saving configuration.
+const AUTOSAVE_DELAY_MS = 3000;
+const AUTOSAVE_MAX_DELAY_MS = 30000;
+
+let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+let autosaveFirstChangeTime: number | null = null;
+let autosaveInProgress = false;
+
+let lastSavedDrawing: string | null = null;
+
+let pendingAutosave: {
+  filePath: string;
+  drawingJson: string;
+} | null = null;
+
+// Cancel pending automatic saves when switching projects.
+export const cancelExcalibrrrAutosave = () => {
+  if (autosaveTimer !== null) {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+
+  pendingAutosave = null;
+  autosaveFirstChangeTime = null;
+};
+
+// Write the pending drawing directly to its project file.
+export const flushExcalibrrrAutosave = async () => {
+  if (autosaveInProgress || !pendingAutosave) {
+    return;
+  }
+
+  if (autosaveTimer !== null) {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+
+  const drawingToSave = pendingAutosave;
+
+  pendingAutosave = null;
+  autosaveFirstChangeTime = null;
+
+  // Never save a pending drawing into a different project.
+  if (drawingToSave.filePath !== activeFilePath) {
+    return;
+  }
+
+  // Avoid writing an unchanged document.
+  if (drawingToSave.drawingJson === lastSavedDrawing) {
+    return;
+  }
+
+  autosaveInProgress = true;
+
+  try {
+    await invoke<void>("save_existing_project", {
+      filePath: drawingToSave.filePath,
+      drawingJson: drawingToSave.drawingJson,
+    });
+
+    if (activeFilePath === drawingToSave.filePath) {
+      lastSavedDrawing = drawingToSave.drawingJson;
+    }
+
+    console.info(
+      "[Excalibrrr] AutoSaved:",
+      drawingToSave.filePath,
+    );
+  } catch (error) {
+    console.error("[Excalibrrr] AutoSave failed:", error);
+
+    // Retain the failed snapshot unless a newer one is available.
+    if (
+      activeFilePath === drawingToSave.filePath &&
+      !pendingAutosave
+    ) {
+      pendingAutosave = drawingToSave;
+    }
+  } finally {
+    autosaveInProgress = false;
+
+    // Schedule another save if changes arrived during the write.
+    if (pendingAutosave) {
+      autosaveTimer = setTimeout(() => {
+        void flushExcalibrrrAutosave();
+      }, AUTOSAVE_DELAY_MS);
+    }
+  }
+};
+
+// Schedule an automatic save whenever the drawing changes.
+export const scheduleExcalibrrrAutosave = (
+  elements: readonly ExcalidrawElement[],
+  appState: AppState,
+  files: BinaryFiles,
+) => {
+  // Untitled drawings must first be saved manually.
+  if (!isExcalibrrr() || !activeFilePath) {
+    return;
+  }
+
+  const drawingJson = serializeAsJSON(
+    elements,
+    appState,
+    files,
+    "local",
+  );
+
+  // Ignore changes that do not affect the saved document.
+  if (
+    drawingJson === pendingAutosave?.drawingJson ||
+    (!autosaveInProgress && drawingJson === lastSavedDrawing)
+  ) {
+    if (
+      !autosaveInProgress &&
+      drawingJson === lastSavedDrawing
+    ) {
+      cancelExcalibrrrAutosave();
+    }
+
+    return;
+  }
+
+  pendingAutosave = {
+    filePath: activeFilePath,
+    drawingJson,
+  };
+
+  const currentTime = Date.now();
+
+  if (autosaveFirstChangeTime === null) {
+    autosaveFirstChangeTime = currentTime;
+  }
+
+  if (autosaveTimer !== null) {
+    clearTimeout(autosaveTimer);
+  }
+
+  // Save after inactivity, or after the maximum waiting period.
+  const elapsedTime = currentTime - autosaveFirstChangeTime;
+
+  const remainingDelay = Math.max(
+    0,
+    Math.min(
+      AUTOSAVE_DELAY_MS,
+      AUTOSAVE_MAX_DELAY_MS - elapsedTime,
+    ),
+  );
+
+  autosaveTimer = setTimeout(() => {
+    void flushExcalibrrrAutosave();
+  }, remainingDelay);
+};
+
+
 // Load the last opened project directly from disk.
 export const loadLastExcalibrrrProject = async () => {
   const filePath = getLastExcalibrrrProject();
@@ -35,22 +190,33 @@ export const loadLastExcalibrrrProject = async () => {
   });
 };
 
+
 // Remember the exact file opened by the user.
-export const setActiveExcalibrrrProject = async (filePath: string) => {
+export const setActiveExcalibrrrProject = async (
+  filePath: string,
+) => {
+  // Discard pending saves belonging to the previous project.
+  cancelExcalibrrrAutosave();
+  lastSavedDrawing = null;
+
   activeFilePath = filePath;
   projectPath = null;
 
-  // Persist the path so it can be reopened after restarting Excalibrrr.
+  // Persist the active project for session restoration.
   localStorage.setItem(LAST_PROJECT_KEY, filePath);
 
-  // Display the absolute path in the native window title.
-  await getCurrentWindow().setTitle(`Excalibrrr: ${filePath}`);
+  // Update the native window title.
+  await getCurrentWindow().setTitle(
+    `Excalibrrr: ${filePath}`,
+  );
 };
 
 // Detach the previous project when creating a new drawing.
 export const clearActiveExcalibrrrProject = async () => {
   activeFilePath = null;
   projectPath = null;
+  cancelExcalibrrrAutosave();
+  lastSavedDrawing = null;
 
   // Prevent the previous project from reopening on restart.
   localStorage.removeItem(LAST_PROJECT_KEY);
@@ -66,6 +232,32 @@ export const getLastExcalibrrrProject = (): string | null => {
 
 export const isExcalibrrr = () =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+// Create a new empty project in a user-selected directory.
+export const createExcalibrrrProject = async (
+  filename: string,
+): Promise<string> => {
+  // Ask the user where the new project should be created.
+  const selectedDirectory = await open({
+    directory: true,
+    multiple: false,
+    title: "Choose directory for new Excalibrrr project",
+  });
+
+  // Abort without modifying the currently opened project.
+  if (!selectedDirectory || typeof selectedDirectory !== "string") {
+    throw new DOMException("Project creation cancelled", "AbortError");
+  }
+
+  // Create the empty project using the native Rust backend.
+  const newFilePath = await invoke<string>("create_project", {
+    projectPath: selectedDirectory,
+    filename,
+  });
+
+  // Return the path without changing the currently active project.
+  return newFilePath;
+};
 
 export const saveExcalibrrrProject = async (
   elements: readonly ExcalidrawElement[],

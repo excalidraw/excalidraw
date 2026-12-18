@@ -47,6 +47,8 @@ import { withBatchedUpdates } from "../reactUtils";
 import { getShortcutKey } from "../shortcut";
 import { scrollBoundsIntoView } from "../viewport";
 
+import { isExcalibrrr, readExcalibrrrClipboardImage } from "../data/excalibrrr";
+
 import type React from "react";
 
 import type {
@@ -352,6 +354,23 @@ export class AppClipboard {
       // event else some browsers (FF...) will clear the clipboardData
       // (something something security)
       const dataTransferList = await parseDataTransferEvent(event);
+
+      // Fall back to the native clipboard when WebKit provides no data.
+      if (isExcalibrrr() && !isPlainPaste && dataTransferList.length === 0) {
+        const clipboardImage = await readExcalibrrrClipboardImage();
+
+        if (clipboardImage) {
+          // console.log("[Excalibrrr] Native clipboard image retrieved");
+
+          // Add the native image to Excalidraw's existing clipboard pipeline.
+          dataTransferList.push({
+            kind: "file",
+            type: "image/png",
+            file: clipboardImage,
+            fileHandle: null,
+          });
+        }
+      }
 
       const filesList = dataTransferList.getFiles();
 

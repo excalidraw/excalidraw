@@ -10771,6 +10771,11 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private handleAppOnDrop = async (event: React.DragEvent<HTMLDivElement>) => {
+	  const droppedHtml = event.dataTransfer.getData("text/html");
+	  console.log("[Excalibrrr] DROP HANDLER ENTERED", {
+		    html: event.dataTransfer.getData("text/html"),
+		      types: [...event.dataTransfer.types],
+	  });
     if (!this.isFileDropEnabled()) {
       return;
     }
@@ -10784,6 +10789,45 @@ class App extends React.Component<AppProps, AppState> {
 
     // must be retrieved first, in the same frame
     const fileItems = dataTransferList.getFiles();
+
+// Excalibrrr: WebKitGTK exposes dropped Linux files as HTML links.
+if (
+  fileItems.length === 0 &&
+  typeof window !== "undefined" &&
+  "__TAURI_INTERNALS__" in window
+) {
+  const html = droppedHtml;
+
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const uri = document.querySelector("a")?.textContent?.trim();
+
+  if (uri?.startsWith("file://")) {
+    try {
+      const path = decodeURIComponent(new URL(uri).pathname);
+
+      const { invoke } = await import("@tauri-apps/api/core");
+
+      const dataUrl = await invoke<string>("read_local_image", {
+        path,
+      });
+
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+
+      const filename = path.split("/").pop() || "image.png";
+
+      const file = new File([blob], filename, {
+        type: blob.type,
+      });
+
+      if (isSupportedImageFile(file)) {
+        return this.insertImages([file], sceneX, sceneY);
+      }
+    } catch (error) {
+      console.error("[Excalibrrr] Image drop failed:", error);
+    }
+  }
+}
 
     if (fileItems.length === 1) {
       const { file, fileHandle } = fileItems[0];

@@ -3,6 +3,80 @@ use std::fs;
 use std::path::Path;
 
 #[tauri::command]
+fn create_project(project_path: String, filename: String) -> Result<String, String> {
+    // Validate the project name using the existing naming rules.
+    if filename.trim().is_empty()
+        || !filename.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || character == '-'
+                || character == '_'
+                || character == ' '
+        })
+    {
+        return Err("Invalid project filename".into());
+    }
+
+    // Ensure the selected parent directory exists.
+    let parent_directory = Path::new(&project_path);
+
+    if !parent_directory.is_dir() {
+        return Err("Selected directory does not exist".into());
+    }
+
+    let project_directory = parent_directory.join(&filename);
+
+    // Create a new directory without overwriting an existing project.
+    fs::create_dir(&project_directory).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            format!("Project '{}' already exists", filename)
+        } else {
+            error.to_string()
+        }
+    })?;
+
+    // Define the new drawing and attachments paths.
+    let attachments_directory = project_directory.join("Attachments");
+    let drawing_path = project_directory.join(format!("{}.excalidraw", filename));
+
+    // Initialize a valid empty Excalidraw document.
+    let document = serde_json::json!({
+        "type": "excalidraw",
+        "version": 2,
+        "source": "excalibrrr",
+        "elements": [],
+        "appState": {
+            "name": filename,
+            "viewBackgroundColor": "#ffffff",
+            "gridSize": null
+        },
+        "files": {}
+    });
+
+    // Initialize the project and clean up if creation fails.
+    let creation_result = (|| -> Result<(), String> {
+        fs::create_dir(&attachments_directory).map_err(|error| error.to_string())?;
+
+        let drawing_json =
+            serde_json::to_string_pretty(&document).map_err(|error| error.to_string())?;
+
+        fs::write(&drawing_path, drawing_json).map_err(|error| error.to_string())?;
+
+        Ok(())
+    })();
+
+    if let Err(error) = creation_result {
+        let _ = fs::remove_file(&drawing_path);
+        let _ = fs::remove_dir(&attachments_directory);
+        let _ = fs::remove_dir(&project_directory);
+
+        return Err(error);
+    }
+
+    // Return the new drawing path to the frontend.
+    Ok(drawing_path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
 fn save_existing_project(file_path: String, drawing_json: String) -> Result<(), String> {
     // Ensure the destination is an existing Excalidraw file.
     let drawing = Path::new(&file_path);
@@ -191,7 +265,8 @@ pub fn run() {
             save_project,
             read_local_image,
             open_project,
-            save_existing_project
+            save_existing_project,
+            create_project
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

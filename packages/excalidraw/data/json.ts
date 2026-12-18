@@ -103,6 +103,28 @@ export const saveAsJSON = async ({
   return { fileHandle: savedFileHandle };
 };
 
+// Load a native Excalibrrr project from a known file path.
+export const loadExcalibrrrProjectFromPath = async (
+  filePath: string,
+  localAppState: AppState | null = null,
+  localElements: readonly ExcalidrawElement[] | null = null,
+) => {
+  // Read the drawing through the native Rust backend.
+  const drawingJson = await invoke<string>("open_project", {
+    path: filePath,
+  });
+
+  // Convert the JSON into a File compatible with Excalidraw.
+  const filename = filePath.split(/[\\/]/).pop() || "drawing.excalidraw";
+
+  const file = new File([drawingJson], filename, {
+    type: MIME_TYPES.excalidraw,
+  });
+
+  // Restore the document using Excalidraw's existing loading logic.
+  return loadFromBlob(file, localAppState, localElements, null);
+};
+
 export const loadFromJSON = async (
   localAppState: AppState,
   localElements: readonly ExcalidrawElement[] | null,
@@ -126,19 +148,12 @@ export const loadFromJSON = async (
       throw new DOMException("Open cancelled", "AbortError");
     }
 
-    // Read the selected project through the Rust backend.
-    const drawingJson = await invoke<string>("open_project", {
-      path: selectedPath,
-    });
-
-    // Reuse Excalidraw's existing document-loading implementation.
-    const filename = selectedPath.split(/[\\/]/).pop() || "drawing.excalidraw";
-
-    const file = new File([drawingJson], filename, {
-      type: MIME_TYPES.excalidraw,
-    });
-
-    const result = await loadFromBlob(file, localAppState, localElements, null);
+    // Load the selected project using the shared loading function.
+    const result = await loadExcalibrrrProjectFromPath(
+      selectedPath,
+      localAppState,
+      localElements,
+    );
 
     // Register the opened file only after loading succeeds.
     await setActiveExcalibrrrProject(selectedPath);

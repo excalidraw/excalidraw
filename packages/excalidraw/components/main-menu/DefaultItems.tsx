@@ -210,6 +210,29 @@ export const Help = () => {
 };
 Help.displayName = "Help";
 
+export const NewFile = () => {
+  const setActiveConfirmDialog = useSetAtom(activeConfirmDialogAtom);
+  const actionManager = useExcalidrawActionManager();
+
+  // Prevent project creation when the editor is read-only.
+  if (!actionManager.isActionEnabled(actionClearCanvas)) {
+    return null;
+  }
+
+  return (
+    <DropdownMenuItem
+      icon={emptyIcon}
+      onSelect={() => setActiveConfirmDialog("newFile")}
+      data-testid="new-file-button"
+      aria-label="New File"
+    >
+      New File
+    </DropdownMenuItem>
+  );
+};
+
+NewFile.displayName = "NewFile";
+
 export const ClearCanvas = () => {
   const { t } = useI18n();
 

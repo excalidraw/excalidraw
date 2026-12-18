@@ -84,6 +84,7 @@ import {
   loadLastExcalibrrrProject,
   setActiveExcalibrrrProject,
   getLastExcalibrrrProject,
+  scheduleExcalibrrrAutosave,
 } from "../packages/excalidraw/data/excalibrrr";
 
 import CustomStats from "./CustomStats";
@@ -752,10 +753,18 @@ const ExcalidrawWrapper = () => {
     appState: AppState,
     files: BinaryFiles,
   ) => {
+    // Automatically save native projects after drawing changes.
+    if (
+      isExcalibrrr() &&
+      !appState.isLoading &&
+      !collabAPI?.isCollaborating()
+    ) {
+      scheduleExcalibrrrAutosave(elements, appState, files);
+    }
+
     if (collabAPI?.isCollaborating()) {
       collabAPI.syncElements(elements);
     }
-
     // this check is redundant, but since this is a hot path, it's best
     // not to evaludate the nested expression every time
     if (!LocalData.isSavePaused()) {
