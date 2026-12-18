@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 // Import directly to avoid the @excalidraw/common throttleRAF mock from setupTests.ts.
-import { throttleRAF } from "./utils";
+import { memoize, throttleRAF } from "./utils";
 
 import {
   getNearestScrollableContainer,
@@ -238,6 +238,72 @@ describe("@excalidraw/common/utils", () => {
     it("should return undefined if no mapped element is found", () => {
       expect(mapFind([1, 2], () => undefined)).toBe(undefined);
       expect(mapFind([1, 2], () => null)).toBe(undefined);
+    });
+  });
+
+  describe("memoize()", () => {
+    it("recomputes when an optional argument is removed", () => {
+      const fn = vi.fn(
+        ({ prefix, suffix }: { prefix: string; suffix?: string }) =>
+          prefix + (suffix ?? ""),
+      );
+      const memoized = memoize(fn);
+
+      expect(memoized({ prefix: "text", suffix: "!" })).toBe("text!");
+      expect(memoized({ prefix: "text" })).toBe("text");
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it("recomputes when all optional arguments are removed", () => {
+      const fn = vi.fn(({ value }: { value?: string }) => value ?? "default");
+      const memoized = memoize(fn);
+
+      expect(memoized({ value: "custom" })).toBe("custom");
+      expect(memoized({})).toBe("default");
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it("distinguishes an absent argument from an explicitly undefined one", () => {
+      const fn = vi.fn((opts: { value?: string }) =>
+        Object.hasOwn(opts, "value"),
+      );
+      const memoized = memoize(fn);
+
+      expect(memoized({})).toBe(false);
+      expect(memoized({ value: undefined })).toBe(true);
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it("distinguishes different keys with undefined values", () => {
+      const fn = vi.fn((opts: { first?: string; second?: string }) =>
+        Object.keys(opts),
+      );
+      const memoized = memoize(fn);
+
+      expect(memoized({ first: undefined })).toEqual(["first"]);
+      expect(memoized({ second: undefined })).toEqual(["second"]);
+      expect(fn).toHaveBeenCalledTimes(2);
+    });
+
+    it("reuses results for equal arguments in a different key order", () => {
+      const fn = vi.fn((opts: { first: string; second: string }) => ({
+        ...opts,
+      }));
+      const memoized = memoize(fn);
+
+      const first = memoized({ first: "a", second: "b" });
+      expect(memoized({ second: "b", first: "a" })).toBe(first);
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
+    it("recomputes after clearing the cache", () => {
+      const fn = vi.fn((opts: { value: string }) => ({ ...opts }));
+      const memoized = memoize(fn);
+      const first = memoized({ value: "a" });
+
+      memoized.clear();
+      expect(memoized({ value: "a" })).not.toBe(first);
+      expect(fn).toHaveBeenCalledTimes(2);
     });
   });
 
