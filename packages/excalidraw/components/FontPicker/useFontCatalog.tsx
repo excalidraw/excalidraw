@@ -53,6 +53,7 @@ const LEADING_FONT_FAMILIES: readonly FontFamily[] = [
   FONT_FAMILY.Nunito,
   FONT_FAMILY["Comic Shanns"],
   FONT_FAMILY["Lilita One"],
+  FONT_FAMILY["LXGW WenKai"],
 ];
 
 /** shared by all providers, the rest is left to narrowing down the search */
