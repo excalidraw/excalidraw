@@ -565,6 +565,18 @@ const restoreElementWithProperties = <
     ...extra,
   } as unknown as T;
 
+  // a non-finite number (1e999 parses as Infinity, NaN comes from bad
+  // math) would break bounds, zoom-to-fit and later edits, so reset it
+  const restored = ret as Mutable<ExcalidrawElement>;
+  for (const key of ["x", "y", "width", "height"] as const) {
+    if (!isFiniteNumber(restored[key])) {
+      restored[key] = 0;
+    }
+  }
+  if (!isFiniteNumber(restored.angle)) {
+    restored.angle = 0 as Radians;
+  }
+
   // strip legacy props (migrated in previous steps)
   delete ret.strokeSharpness;
   delete ret.boundElementIds;
