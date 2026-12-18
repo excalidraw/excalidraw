@@ -267,6 +267,12 @@ describe("large PNG exports", () => {
           throw new Error("stopped");
         }
       },
+      // a copy which fails takes time as well
+      prepare: (canvas, index) => {
+        if (index) {
+          canvas.getContext = () => null;
+        }
+      },
     });
     await expect(png).rejects.toThrow("stopped");
     // the export's canvas and a single copy, both released
@@ -274,12 +280,16 @@ describe("large PNG exports", () => {
   });
 
   it("draws an image itself when its copy fails or loses its content", async () => {
+    let refused = false;
     const { canvases, png } = exportImages(7, {
       prepare: (canvas, index) => {
         if (index === 1) {
           canvas.getContext = () => {
             throw new Error("no memory");
           };
+        } else if (index === 3 && !refused) {
+          refused = true;
+          throw new Error("no more canvases");
         } else if (index === 2) {
           const context: any = canvas.getContext("2d");
           const read = context.getImageData.bind(context);
@@ -294,11 +304,11 @@ describe("large PNG exports", () => {
     const sources = [
       ...new Set(drawnImages(tile).map(({ props }: any) => props.img)),
     ];
-    expect(sources.filter((source) => source instanceof Image).length).toBe(2);
+    expect(sources.filter((source) => source instanceof Image).length).toBe(3);
     expect(
       sources.filter((source) => copies.includes(source as HTMLCanvasElement))
         .length,
-    ).toBe(5);
+    ).toBe(4);
     expect(canvases.every((canvas) => canvas.width === 0)).toBe(true);
   });
 

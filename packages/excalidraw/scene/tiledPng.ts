@@ -283,10 +283,11 @@ export const renderTiledPng = async ({
     element: typeof bounds[number]["element"],
     size: { x: number; y: number; width: number; height: number },
   ) => {
-    const copy = getRenderEnvironment(
-      scene.renderConfig.renderEnvironment,
-    ).createCanvas();
+    let copy: HTMLCanvasElement | undefined;
     try {
+      copy = getRenderEnvironment(
+        scene.renderConfig.renderEnvironment,
+      ).createCanvas();
       copy.width = size.width;
       copy.height = size.height;
       // CPU-backed, like the export canvas (see `prepareCanvasExport`).
@@ -308,6 +309,9 @@ export const renderTiledPng = async ({
       });
     } catch {
       // checked below
+    }
+    if (!copy) {
+      return null;
     }
     // Browsers can put off drawing until the pixels are needed. Reading one
     // also decodes the image here, and not while drawing a tile.
@@ -344,14 +348,14 @@ export const renderTiledPng = async ({
         continue;
       }
       const copy = copyImage(element, size);
-      if (!copy) {
+      if (copy) {
+        copies.set(element, { canvas: copy, x: size.x, y: size.y });
+        copiedBytes += bytes;
+      } else {
         image.copy = null;
-        continue;
       }
-      copies.set(element, { canvas: copy, x: size.x, y: size.y });
-      copiedBytes += bytes;
-      // Decoding can take a while. Let the page respond in between, unless
-      // it's hidden, where timers are throttled.
+      // Decoding can take a while, also for a copy which failed. Let the page
+      // respond in between, unless it's hidden, where timers are throttled.
       if (
         ownerWindow &&
         !ownerWindow.document.hidden &&
