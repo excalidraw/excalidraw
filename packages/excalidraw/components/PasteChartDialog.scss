@@ -22,7 +22,7 @@
       justify-content: center;
       border-radius: 4px;
       cursor: pointer;
-      color: var(--text-primary-color);
+      color: var(--exc-color-text);
       transition: transform 120ms ease, background-color 120ms ease,
         color 120ms ease;
       user-select: none;
@@ -78,7 +78,7 @@
         font-weight: 600;
         line-height: 1;
         text-align: center;
-        color: var(--text-primary-color);
+        color: var(--exc-color-text);
       }
       svg {
         max-height: 144px;

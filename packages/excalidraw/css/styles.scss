@@ -44,19 +44,17 @@
 }
 
 .excalidraw {
-  --ui-font: "excalidraw-Assistant", system-ui, BlinkMacSystemFont,
-    -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
   --viewport-status-frame-border-width: 0px;
 
   &.excalidraw--viewport-status-border {
     --viewport-status-frame-border-width: 4px;
   }
 
-  font-family: var(--ui-font);
+  font-family: var(--exc-font-ui);
 
   position: relative;
   overflow: hidden;
-  color: var(--text-primary-color);
+  color: var(--exc-color-text);
   display: flex;
   top: 0;
   bottom: 0;
@@ -83,7 +81,7 @@
   .excalidraw-link {
     font-weight: 500;
     text-decoration: none;
-    color: var(--link-color);
+    color: var(--exc-color-link);
     user-select: none;
     cursor: pointer;
 
@@ -179,7 +177,7 @@
       margin: 0;
       margin-bottom: 0.25rem;
       font-size: 0.75rem;
-      color: var(--text-primary-color);
+      color: var(--exc-color-text);
       font-weight: 400;
       display: block;
     }
@@ -239,7 +237,7 @@
   .exc-button-list label:focus-within,
   input:focus-visible {
     outline: transparent;
-    box-shadow: 0 0 0 1px var(--color-brand-hover);
+    box-shadow: 0 0 0 1px var(--exc-color-primary-hover);
   }
 
   // radix doesn't allow differntiating between hover and keyboard active
@@ -320,7 +318,7 @@
     bottom: 0;
     left: 50%;
     transform: translateX(-50%);
-    --bar-padding: calc(4 * var(--space-factor));
+    --bar-padding: calc(4 * var(--exc-space));
     z-index: var(--zIndex-ui-bottom);
     display: flex;
     flex-direction: column;
@@ -347,7 +345,7 @@
         --keybinding-color: #fff;
       }
       &.exc-active {
-        background-color: var(--color-primary);
+        background-color: var(--exc-color-primary);
       }
     }
   }
@@ -528,7 +526,7 @@
   // docks on the left in RTL.
   .exc-layer-ui__wrapper--sidebar-docked .exc-regions {
     inset-inline-end: calc(
-      var(--editor-container-padding) + var(--space-factor) * 2
+      var(--editor-container-padding) + var(--exc-space) * 2
     );
   }
 
@@ -550,7 +548,7 @@
     // footer band past the editor edge
     grid-template-columns: minmax(0, 1fr);
 
-    color: var(--icon-fill-color);
+    color: var(--icon-fill-color, var(--exc-color-text));
     cursor: default;
     pointer-events: none;
   }
@@ -799,10 +797,10 @@
     padding: 0;
     padding-inline-start: 0.5rem;
     padding-inline-end: 1.5rem;
-    color: var(--icon-fill-color);
-    background-color: var(--button-gray-1);
-    border-radius: var(--space-factor);
-    border: 1px solid var(--button-gray-2);
+    color: var(--icon-fill-color, var(--exc-color-text));
+    background-color: var(--exc-color-fill);
+    border-radius: var(--exc-radius-sm);
+    border: 1px solid var(--exc-color-fill-hover);
     font-size: 0.8rem;
     font-family: inherit;
     outline: none;
@@ -818,46 +816,46 @@
     background-size: 0.65em auto, 100%;
 
     &:focus {
-      box-shadow: 0 0 0 2px var(--focus-highlight-color);
+      box-shadow: 0 0 0 2px var(--exc-color-focus);
     }
 
     &:hover {
-      background-color: var(--button-gray-2);
+      background-color: var(--exc-color-fill-hover);
     }
 
     &:active {
-      background-color: var(--button-gray-2);
+      background-color: var(--exc-color-fill-hover);
     }
 
     &__language {
       height: 2rem;
-      background-color: var(--island-bg-color);
-      border-color: var(--default-border-color) !important;
+      background-color: var(--exc-color-surface);
+      border-color: var(--exc-color-border-subtle) !important;
       cursor: pointer;
 
       &:hover {
-        background-color: var(--island-bg-color);
+        background-color: var(--exc-color-surface);
       }
     }
   }
 
   .exc-scroll-back-to-content {
-    border-radius: var(--border-radius-lg);
-    background-color: var(--island-bg-color);
-    color: var(--icon-fill-color);
+    border-radius: var(--exc-radius-lg);
+    background-color: var(--exc-color-surface);
+    color: var(--icon-fill-color, var(--exc-color-text));
 
-    border: 1px solid var(--default-border-color);
+    border: 1px solid var(--exc-color-border-subtle);
     padding: 10px 20px;
     max-width: 100%;
     pointer-events: var(--ui-pointerEvents);
     font-family: inherit;
 
     &:hover {
-      background-color: var(--button-hover-bg);
+      background-color: var(--button-hover-bg, var(--exc-color-surface-hover));
     }
 
     &:active {
-      border: 1px solid var(--button-active-border);
+      border: 1px solid var(--exc-color-primary-active);
     }
   }
 
@@ -890,7 +888,7 @@
   }
 
   .exc-reset-zoom-button {
-    font-family: var(--ui-font);
+    font-family: var(--exc-font-ui);
   }
 
   .exc-finalize-button {
@@ -1011,7 +1009,7 @@
     }
 
     .exc-reset-zoom-button {
-      border-radius: var(--border-radius-lg) !important;
+      border-radius: var(--exc-radius-lg) !important;
     }
 
     // shift into the hidden zoom-out button's place
@@ -1090,22 +1088,26 @@
 
   input[type="text"],
   textarea:not(.excalidraw-wysiwyg) {
-    color: var(--text-primary-color);
-    border: 1.5px solid var(--input-border-color);
+    color: var(--exc-color-text);
+    border: 1.5px solid $color-gray-4;
+
+    @include darkTheme {
+      border: 1.5px solid #2e2e2e;
+    }
     padding: 0.75rem;
     white-space: nowrap;
-    border-radius: var(--space-factor);
-    background-color: var(--input-bg-color);
+    border-radius: var(--exc-radius-sm);
+    background-color: var(--exc-color-background);
 
     &:not(:focus) {
       &:hover {
-        border-color: var(--color-brand-hover);
+        border-color: var(--exc-color-primary-hover);
       }
     }
 
     &:focus {
       outline: none;
-      border-color: var(--color-brand-hover);
+      border-color: var(--exc-color-primary-hover);
     }
   }
 
@@ -1129,14 +1131,26 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
+    background: $color-gray-4;
+
+    @include darkTheme {
+      background: $color-gray-8;
+    }
     border-radius: 10px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
+    background: $color-gray-5;
+
+    @include darkTheme {
+      background: $color-gray-7;
+    }
   }
   ::-webkit-scrollbar-thumb:active {
-    background: var(--scrollbar-thumb);
+    background: $color-gray-4;
+
+    @include darkTheme {
+      background: $color-gray-8;
+    }
   }
 
   .exc-mobile-misc-tools-container {
@@ -1145,13 +1159,13 @@
     right: calc(var(--editor-container-padding) * -1);
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--sidebar-border-color);
-    border-top-left-radius: var(--border-radius-lg);
-    border-bottom-left-radius: var(--border-radius-lg);
+    border: 1px solid var(--exc-color-border-subtle);
+    border-top-left-radius: var(--exc-radius-lg);
+    border-bottom-left-radius: var(--exc-radius-lg);
     border-right: 0;
     overflow: hidden;
 
-    background-color: var(--island-bg-color);
+    background-color: var(--exc-color-surface);
 
     .exc-tool-icon__icon {
       width: 2rem;
@@ -1197,14 +1211,14 @@
   .exc-app-mobile-menu,
   .exc-app-menu__left {
     --button-border: transparent;
-    --button-bg: var(--color-surface-mid);
+    --button-bg: var(--exc-color-surface-subtle);
   }
 
   @at-root .excalidraw.exc-theme--dark#{&} {
     .exc-app-mobile-menu,
     .exc-app-menu__left {
       --button-hover-bg: #363541;
-      --button-bg: var(--color-surface-high);
+      --button-bg: var(--exc-color-surface-hover);
     }
   }
 
@@ -1309,7 +1323,7 @@
     background: rgba(0, 0, 0, 0.5);
     color: #fff;
     font-size: 0.875rem;
-    font-family: var(--ui-font);
+    font-family: var(--exc-font-ui);
     pointer-events: none;
 
     .exc-spinner {
@@ -1346,6 +1360,6 @@
     color: #fff;
     font-weight: 700;
     letter-spacing: 0.6px;
-    font-family: var(--ui-font);
+    font-family: var(--exc-font-ui);
   }
 }

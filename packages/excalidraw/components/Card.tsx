@@ -3,9 +3,9 @@ import "./Card.scss";
 // for open-color see https://github.com/yeun/open-color/blob/master/open-color.scss
 const COLOR_MAP = {
   primary: {
-    base: "var(--color-primary)",
-    darker: "var(--color-primary-darker)",
-    darkest: "var(--color-primary-darkest)",
+    base: "var(--exc-color-primary)",
+    darker: "var(--exc-color-primary-strong)",
+    darkest: "var(--exc-color-primary-stronger)",
   },
   lime: {
     base: "#74b816", // open-color lime[7]

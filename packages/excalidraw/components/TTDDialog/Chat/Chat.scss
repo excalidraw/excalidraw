@@ -7,13 +7,13 @@ $verticalBreakpoint: 861px;
     .exc-chat-message {
       &--assistant {
         .exc-chat-message__content {
-          background: var(--color-surface-lowest);
+          background: var(--exc-color-background);
         }
       }
 
       &--system {
         .exc-chat-message__content {
-          color: var(--color-surface-low);
+          color: var(--exc-color-surface-muted);
         }
       }
     }
@@ -39,8 +39,8 @@ $verticalBreakpoint: 861px;
       flex-direction: column;
       gap: 2rem;
       min-height: 0;
-      border-top-left-radius: var(--border-radius-lg);
-      border-top-right-radius: var(--border-radius-lg);
+      border-top-left-radius: var(--exc-radius-lg);
+      border-top-right-radius: var(--exc-radius-lg);
 
       @media screen and (max-width: $verticalBreakpoint) {
         min-height: 100px;
@@ -67,7 +67,7 @@ $verticalBreakpoint: 861px;
         p {
           margin: 0 0 0.2rem 0;
           font-size: 0.875rem;
-          color: var(--color-on-surface);
+          color: var(--exc-color-text);
         }
       }
 
@@ -97,15 +97,15 @@ $verticalBreakpoint: 861px;
       align-items: flex-end;
       gap: 0.5rem;
 
-      border: 1px solid var(--dialog-border-color);
-      border-radius: var(--border-radius-lg);
+      border: 1px solid var(--exc-color-border);
+      border-radius: var(--exc-radius-lg);
 
       padding: 0.75rem;
-      background: var(--color-surface-lowest);
+      background: var(--exc-color-background);
       transition: border-color 0.2s ease;
 
       &:focus-within {
-        border-color: var(--color-primary);
+        border-color: var(--exc-color-primary);
       }
 
       @media screen and (max-width: $verticalBreakpoint) {
@@ -124,10 +124,10 @@ $verticalBreakpoint: 861px;
       overflow-x: hidden;
       border: none !important;
       background: transparent !important;
-      color: var(--color-on-surface);
+      color: var(--exc-color-text);
 
       &::placeholder {
-        color: var(--color-gray-40);
+        color: $gray-40;
       }
 
       @media screen and (max-width: $verticalBreakpoint) {
@@ -151,8 +151,8 @@ $verticalBreakpoint: 861px;
       height: 32px;
       border: none;
       border-radius: 50%;
-      background: var(--color-primary);
-      color: var(--color-surface-lowest);
+      background: var(--exc-color-primary);
+      color: var(--exc-color-on-primary);
       cursor: pointer;
       margin-bottom: 8px;
 
@@ -163,7 +163,7 @@ $verticalBreakpoint: 861px;
       }
 
       &:hover {
-        background-color: var(--color-primary-darker);
+        background-color: var(--exc-color-primary-strong);
       }
 
       svg {
@@ -181,9 +181,9 @@ $verticalBreakpoint: 861px;
       justify-content: flex-end;
 
       .exc-chat-message__content {
-        background: var(--color-primary-light);
-        color: var(--text-primary-color);
-        border-radius: var(--border-radius-md);
+        background: var(--exc-color-primary-subtle);
+        color: var(--exc-color-text);
+        border-radius: var(--exc-radius-md);
         min-width: 6rem;
       }
     }
@@ -194,13 +194,13 @@ $verticalBreakpoint: 861px;
       align-items: flex-start;
 
       .exc-chat-message__content {
-        background: var(--color-surface-low);
-        color: var(--color-on-surface);
-        border-radius: var(--border-radius-md);
+        background: var(--exc-color-surface-muted);
+        color: var(--exc-color-text);
+        border-radius: var(--exc-radius-md);
         min-width: 6rem;
 
         .exc-chat-message__body {
-          font-family: monospace;
+          font-family: var(--exc-font-mono);
         }
       }
     }
@@ -210,13 +210,13 @@ $verticalBreakpoint: 861px;
       margin-bottom: 0;
 
       .exc-chat-message__content {
-        background: var(--color-warning);
-        color: var(--color-on-surface);
-        border-radius: var(--border-radius-md);
+        background: var(--exc-color-warning-subtle);
+        color: var(--exc-color-text);
+        border-radius: var(--exc-radius-md);
         min-width: 6rem;
 
         .exc-chat-message__body {
-          font-family: monospace;
+          font-family: var(--exc-font-mono);
         }
       }
     }
@@ -224,7 +224,7 @@ $verticalBreakpoint: 861px;
     &__content {
       max-width: 80%;
       padding: 0.75rem 1rem;
-      box-shadow: var(--chat-msg-shadow);
+      box-shadow: var(--exc-shadow-sm);
     }
 
     &__header {
@@ -258,7 +258,7 @@ $verticalBreakpoint: 861px;
       border: none;
       cursor: pointer;
       padding: 0.25rem 0;
-      color: var(--color-gray-60);
+      color: $gray-60;
       transition: color 0.2s ease;
       flex-shrink: 0;
 
@@ -268,7 +268,7 @@ $verticalBreakpoint: 861px;
       }
 
       &:hover {
-        color: var(--color-primary);
+        color: var(--exc-color-primary);
       }
 
       svg {
@@ -279,7 +279,7 @@ $verticalBreakpoint: 861px;
 
     &__action--danger {
       &:hover {
-        color: var(--color-danger);
+        color: var(--exc-color-danger);
       }
     }
 
@@ -330,7 +330,7 @@ $verticalBreakpoint: 861px;
     }
 
     &__error {
-      color: var(--color-danger);
+      color: var(--exc-color-danger);
       font-weight: 500;
       white-space: pre-wrap;
       word-wrap: break-word;
@@ -340,11 +340,11 @@ $verticalBreakpoint: 861px;
     }
 
     &__error_message {
-      background: var(--color-warning-background);
-      color: var(--color-warning-color);
+      background: var(--exc-color-warning-subtle);
+      color: var(--exc-color-on-warning-subtle);
 
       padding: 0.5rem 0.75rem;
-      border-radius: var(--border-radius-md);
+      border-radius: var(--exc-radius-md);
       margin-top: 1rem;
       font-size: 0.875rem;
     }
@@ -361,13 +361,13 @@ $verticalBreakpoint: 861px;
       margin-top: 1rem;
       text-decoration: underline;
       font-family: inherit;
-      color: var(--link-color);
+      color: var(--exc-color-link);
 
       &:hover {
-        color: var(--link-color-hover);
+        color: var(--exc-color-link-hover);
       }
       &:active {
-        color: var(--link-color-active);
+        color: var(--exc-color-link-active);
       }
 
       &:disabled {

@@ -25,8 +25,46 @@ $color-blue-6: #228be6;
 $color-blue-7: #1c7ed6;
 $color-blue-8: #1971c2;
 
+// the editor's neutral grays. Internal: components that need a gray no theme
+// token covers use these (see theme.scss)
+$gray-10: #f5f5f5;
+$gray-20: #ebebeb;
+$gray-30: #d6d6d6;
+$gray-40: #b8b8b8;
+$gray-50: #999999;
+$gray-60: #7a7a7a;
+$gray-70: #5c5c5c;
+$gray-80: #3d3d3d;
+$gray-85: #242424;
+$gray-90: #1e1e1e;
+$gray-100: #121212;
+
 @mixin isMobile() {
   @at-root .excalidraw--mobile#{&} {
+    @content;
+  }
+}
+
+// Styles for the dark theme, for a value that's local to a component (one no
+// theme token covers). Matches the selector's `.excalidraw` (or
+// `:where(.excalidraw)`) compound when it has the dark theme class.
+@mixin darkTheme {
+  $selector: selector.replace(
+    &,
+    ":where(.excalidraw)",
+    ":where(.excalidraw.exc-theme--dark)"
+  );
+  @if $selector == & {
+    $selector: selector.replace(
+      &,
+      ".excalidraw",
+      ".excalidraw.exc-theme--dark"
+    );
+  }
+  @if $selector == & {
+    @error "darkTheme() needs a selector scoped to .excalidraw, got `#{&}`";
+  }
+  @at-root #{$selector} {
     @content;
   }
 }
@@ -59,20 +97,20 @@ $color-blue-8: #1971c2;
 @mixin toolbarButtonColorStates {
   &.exc-fillable {
     &.exc-tool-icon_type_toggle.exc-tool-icon--checked .exc-tool-icon__icon {
-      --icon-fill-color: var(--color-on-primary-container);
+      --icon-fill-color: var(--exc-color-on-primary-container);
 
       svg {
-        fill: var(--icon-fill-color);
+        fill: var(--icon-fill-color, var(--exc-color-text));
       }
     }
   }
 
   &.exc-tool-icon_type_toggle.exc-tool-icon--checked .exc-tool-icon__icon {
-    background: var(--color-surface-primary-container);
-    --keybinding-color: var(--color-on-primary-container);
+    background: var(--exc-color-primary-container);
+    --keybinding-color: var(--exc-color-on-primary-container);
 
     svg {
-      color: var(--color-on-primary-container);
+      color: var(--exc-color-on-primary-container);
     }
   }
 
@@ -83,15 +121,15 @@ $color-blue-8: #1971c2;
 
   .exc-tool-icon__icon {
     &:hover {
-      background: var(--button-hover-bg);
+      background: var(--button-hover-bg, var(--exc-color-surface-hover));
     }
 
     &:active {
-      background: var(--button-hover-bg);
-      border: 1px solid var(--button-active-border);
+      background: var(--button-hover-bg, var(--exc-color-surface-hover));
+      border: 1px solid var(--exc-color-primary-active);
 
       svg {
-        color: var(--color-on-primary-container);
+        color: var(--exc-color-on-primary-container);
       }
     }
 
@@ -100,7 +138,7 @@ $color-blue-8: #1971c2;
       border: none;
 
       svg {
-        color: var(--color-disabled);
+        color: var(--exc-color-text-disabled);
       }
     }
   }
@@ -109,11 +147,11 @@ $color-blue-8: #1971c2;
   // is set) — greyed out, without hover/active affordances
   &.exc-tool-icon_type_toggle:disabled {
     cursor: default;
-    --keybinding-color: var(--color-disabled);
+    --keybinding-color: var(--exc-color-text-disabled);
 
     .exc-tool-icon__icon {
       svg {
-        color: var(--color-disabled);
+        color: var(--exc-color-text-disabled);
       }
 
       &:hover,
@@ -122,7 +160,7 @@ $color-blue-8: #1971c2;
         border: none;
 
         svg {
-          color: var(--color-disabled);
+          color: var(--exc-color-text-disabled);
         }
       }
     }
@@ -138,12 +176,12 @@ $color-blue-8: #1971c2;
   height: var(--button-height, var(--default-button-size));
   border-width: 1px;
   border-style: solid;
-  border-color: var(--button-border, var(--default-border-color));
-  border-radius: var(--border-radius-lg);
+  border-color: var(--button-border, var(--exc-color-border-subtle));
+  border-radius: var(--exc-radius-lg);
   cursor: pointer;
-  background-color: var(--button-bg, var(--island-bg-color));
-  color: var(--button-color, var(--color-on-surface));
-  font-family: var(--ui-font);
+  background-color: var(--button-bg, var(--exc-color-surface));
+  color: var(--button-color, var(--exc-color-text));
+  font-family: var(--exc-font-ui);
 
   svg {
     width: var(--button-width, var(--lg-icon-size));
@@ -151,42 +189,42 @@ $color-blue-8: #1971c2;
   }
 
   &:hover {
-    background-color: var(--button-hover-bg, var(--island-bg-color));
+    background-color: var(--button-hover-bg, var(--exc-color-surface-hover));
     border-color: var(
       --button-hover-border,
-      var(--button-border, var(--default-border-color))
+      var(--button-border, var(--exc-color-border-subtle))
     );
     color: var(
       --button-hover-color,
-      var(--button-color, var(--text-primary-color, inherit))
+      var(--button-color, var(--exc-color-text, inherit))
     );
   }
 
   &:active {
-    background-color: var(--button-active-bg, var(--island-bg-color));
-    border-color: var(--button-active-border, var(--color-primary-darkest));
+    background-color: var(--button-active-bg, var(--exc-color-surface-hover));
+    border-color: var(--exc-color-primary-active);
   }
 
   &.exc-active,
   &.exc-tool-icon--checked {
     background-color: var(
       --button-selected-bg,
-      var(--color-surface-primary-container)
+      var(--exc-color-primary-container)
     );
     border-color: var(
       --button-selected-border,
-      var(--color-surface-primary-container)
+      var(--exc-color-primary-container)
     );
 
     &:hover {
       background-color: var(
         --button-selected-hover-bg,
-        var(--color-surface-primary-container)
+        var(--exc-color-primary-container)
       );
     }
 
     svg {
-      color: var(--button-color, var(--color-on-primary-container));
+      color: var(--button-color, var(--exc-color-on-primary-container));
     }
   }
 
@@ -228,7 +266,7 @@ $color-blue-8: #1971c2;
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--color-gray-90);
+  color: $gray-90;
   flex: 0 0 auto;
 
   &:active {
@@ -252,8 +290,8 @@ $color-blue-8: #1971c2;
   }
 
   &.exc-is-followed::before {
-    border-color: var(--color-primary-hover);
-    box-shadow: 0 0 0 1px var(--color-primary-hover);
+    border-color: var(--exc-color-primary-hover);
+    box-shadow: 0 0 0 1px var(--exc-color-primary-hover);
   }
   &.exc-is-current-user {
     cursor: auto;
@@ -262,11 +300,11 @@ $color-blue-8: #1971c2;
 
 @mixin filledButtonOnCanvas {
   border: none;
-  box-shadow: 0 0 0 1px var(--color-surface-lowest);
-  background-color: var(--color-surface-low);
+  box-shadow: 0 0 0 1px var(--exc-color-background);
+  background-color: var(--exc-color-surface-muted);
 
   &:active {
-    box-shadow: 0 0 0 1px var(--color-brand-active);
+    box-shadow: 0 0 0 1px var(--exc-color-primary-active);
   }
 
   @include isMobile() {

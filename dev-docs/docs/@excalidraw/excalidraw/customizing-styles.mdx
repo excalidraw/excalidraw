@@ -1,41 +1,153 @@
 # Customizing Styles
 
-Excalidraw uses CSS variables to style certain components. To override them, you should set your own on the `.excalidraw` and `.excalidraw.exc-theme--dark` (for dark mode variables) selectors.
+Excalidraw's theming API is a set of CSS custom properties, its design tokens. Each token names a role, such as a surface, text, a border or the primary color, and the editor's components use the tokens for those roles. Override a token to restyle everything that has its role.
 
-Make sure the selector has higher specificity, e.g. by prefixing it with your app's selector:
+Set your tokens on `.excalidraw`, and on `.excalidraw.exc-theme--dark` for the dark theme. Give the selector a higher specificity than the editor's, e.g. by prefixing it with your app's selector:
 
 ```css
 .your-app .excalidraw {
-  --color-primary: red;
+  --exc-color-primary: #e64980;
 }
 .your-app .excalidraw.exc-theme--dark {
-  --color-primary: pink;
+  --exc-color-primary: #f783ac;
 }
 ```
 
-Most notably, you can customize the primary colors, by overriding these variables:
+The tokens below are the whole API. The editor's other custom properties (button sizes, z-indexes, the values of single components) are internal and may change in any release.
 
-- `--color-primary`
-- `--color-primary-darker`
-- `--color-primary-darkest`
-- `--color-primary-light`
-- `--color-primary-contrast-offset` — a slightly darker (in light mode), or lighter (in dark mode) `--color-primary` color to fix contrast issues (see [Chubb illusion](https://en.wikipedia.org/wiki/Chubb_illusion)). It will fall back to `--color-primary` if not present.
+## Colors
 
-For a complete list of variables, check [theme.scss](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/css/theme.scss), though most of them will not make sense to override.
+Each shade is its own token: when you change a color, also change its hover, active and tinted shades, and the colors of text on top of it.
+
+### Surfaces
+
+| Token | Role |
+| --- | --- |
+| `--exc-color-background` | The editor's background, and the ring that sets buttons on the canvas apart from it |
+| `--exc-color-surface` | Panels, menus, popovers, dialogs and the sidebar |
+| `--exc-color-surface-muted` | Inputs and secondary fills on a surface |
+| `--exc-color-surface-subtle` | Quieter fills, e.g. compact buttons and list rows |
+| `--exc-color-surface-hover` | Buttons and items when hovered or pressed |
+| `--exc-color-overlay` | The backdrop behind modal dialogs |
+| `--exc-color-fill` | Plain buttons and chips |
+| `--exc-color-fill-hover` | Plain buttons and chips when hovered |
+| `--exc-color-fill-active` | Plain buttons and chips when pressed |
+
+### Text
+
+| Token | Role |
+| --- | --- |
+| `--exc-color-text` | Text and icons |
+| `--exc-color-text-muted` | Secondary text, e.g. the empty library and the export dialog's descriptions |
+| `--exc-color-text-subtle` | Hints and keyboard shortcuts |
+| `--exc-color-text-disabled` | Disabled controls |
+| `--exc-color-link` | Links |
+| `--exc-color-link-hover` | Links when hovered |
+| `--exc-color-link-active` | Links when pressed |
+
+### Borders
+
+| Token | Role |
+| --- | --- |
+| `--exc-color-border` | Borders of dialogs and lists |
+| `--exc-color-border-subtle` | Dividers and borders of buttons |
+| `--exc-color-border-strong` | Borders of inputs, and switches' tracks |
+
+### Primary
+
+| Token | Role |
+| --- | --- |
+| `--exc-color-primary` | The brand color: selected tools, primary buttons, accents |
+| `--exc-color-primary-hover` | Primary buttons and accents when hovered |
+| `--exc-color-primary-active` | Primary buttons when pressed, and the border of pressed buttons |
+| `--exc-color-primary-strong` | A stronger primary, e.g. buttons on a primary card |
+| `--exc-color-primary-stronger` | The strongest primary, e.g. outlines of selected swatches |
+| `--exc-color-on-primary` | Text and icons on a primary fill |
+| `--exc-color-primary-subtle` | Highlighted items, e.g. the selected menu item |
+| `--exc-color-primary-subtle-hover` | Highlighted items when hovered |
+| `--exc-color-primary-container` | Selected buttons, e.g. the active tool |
+| `--exc-color-on-primary-container` | Text and icons on `--exc-color-primary-container` |
+| `--exc-color-selection` | Selected elements on the canvas |
+
+### Danger, warning and success
+
+| Token | Role |
+| --- | --- |
+| `--exc-color-danger` | Destructive text, icons and borders |
+| `--exc-color-danger-hover` | The same, when hovered |
+| `--exc-color-danger-active` | The same, when pressed |
+| `--exc-color-danger-fill` | Destructive buttons |
+| `--exc-color-danger-fill-hover` | Destructive buttons when hovered |
+| `--exc-color-danger-fill-active` | Destructive buttons when pressed |
+| `--exc-color-on-danger` | Text on `--exc-color-danger-fill` |
+| `--exc-color-danger-subtle` | Backgrounds of error messages and callouts |
+| `--exc-color-on-danger-subtle` | Text on `--exc-color-danger-subtle` |
+| `--exc-color-danger-container` | Backgrounds of error icons and warnings in dialogs |
+| `--exc-color-on-danger-container` | Error icons |
+| `--exc-color-warning` | Warning buttons and icons |
+| `--exc-color-warning-hover` | Warning buttons when hovered |
+| `--exc-color-warning-active` | Warning buttons when pressed, and warning text |
+| `--exc-color-warning-subtle` | Warning messages' backgrounds |
+| `--exc-color-on-warning-subtle` | Text on `--exc-color-warning-subtle` |
+| `--exc-color-success` | Success buttons and borders |
+| `--exc-color-success-hover` | Success buttons when hovered |
+| `--exc-color-success-active` | Success buttons when pressed |
+| `--exc-color-success-subtle` | Success messages' backgrounds |
+| `--exc-color-success-subtle-hover` | The same, when hovered |
+| `--exc-color-success-subtle-active` | The same, when pressed |
+| `--exc-color-on-success-subtle` | Text on `--exc-color-success-subtle` |
+
+### Focus
+
+| Token | Role |
+| --- | --- |
+| `--exc-color-focus` | The keyboard focus ring |
+
+## Shape, depth, spacing and type
+
+| Token | Role |
+| --- | --- |
+| `--exc-radius-sm` | Corners of small elements, e.g. selects and the mobile toolbar |
+| `--exc-radius-md` | Corners of buttons and inputs |
+| `--exc-radius-lg` | Corners of panels, menus and dialogs |
+| `--exc-shadow-sm` | Small raised elements, e.g. chat messages |
+| `--exc-shadow-md` | Panels, menus and popovers |
+| `--exc-shadow-lg` | Dialogs and the sidebar |
+| `--exc-space` | The spacing unit. Paddings and gaps are multiples of it |
+| `--exc-font-ui` | The UI's font family |
+| `--exc-font-mono` | The font family of code, keyboard keys and color codes |
+
+Tokens apply to elements inside `.excalidraw`. The tooltip is appended to `<body>`, outside of it, so it doesn't follow `--exc-font-ui`.
+
+The defaults are in [theme.scss](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/css/theme.scss).
+
+## Example
 
 ```css showLineNumbers
 .custom-styles .excalidraw {
-  --color-primary: #fcc6d9;
-  --color-primary-darker: #f783ac;
-  --color-primary-darkest: #e64980;
-  --color-primary-light: #f2a9c4;
+  --exc-color-primary: #e64980;
+  --exc-color-primary-hover: #d6336c;
+  --exc-color-primary-active: #c2255c;
+  --exc-color-primary-strong: #d6336c;
+  --exc-color-primary-stronger: #c2255c;
+  --exc-color-primary-subtle: #ffdeeb;
+  --exc-color-primary-subtle-hover: #fcc2d7;
+  --exc-color-primary-container: #ffdeeb;
+  --exc-color-on-primary-container: #a61e4d;
+  --exc-color-selection: #e64980;
 }
 
 .custom-styles .excalidraw.exc-theme--dark {
-  --color-primary: #d494aa;
-  --color-primary-darker: #d64c7e;
-  --color-primary-darkest: #e86e99;
-  --color-primary-light: #dcbec9;
+  --exc-color-primary: #f783ac;
+  --exc-color-primary-hover: #faa2c1;
+  --exc-color-primary-active: #fcc2d7;
+  --exc-color-primary-strong: #faa2c1;
+  --exc-color-primary-stronger: #fcc2d7;
+  --exc-color-primary-subtle: #5c2a3d;
+  --exc-color-primary-subtle-hover: #4d2333;
+  --exc-color-primary-container: #6b2d45;
+  --exc-color-on-primary-container: #ffdeeb;
+  --exc-color-selection: #f783ac;
 }
 ```
 

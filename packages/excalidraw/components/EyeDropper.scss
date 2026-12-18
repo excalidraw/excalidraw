@@ -38,14 +38,14 @@
     margin-inline-end: -4px;
     margin-inline-start: -2px;
     border-radius: 0.5rem;
-    color: var(--icon-fill-color);
+    color: var(--icon-fill-color, var(--exc-color-text));
 
     &:hover {
-      background: var(--button-hover-bg);
+      background: var(--button-hover-bg, var(--exc-color-surface-hover));
     }
     &.exc-selected {
-      color: var(--color-primary);
-      background: var(--color-primary-light);
+      color: var(--exc-color-primary);
+      background: var(--exc-color-primary-subtle);
     }
   }
 }

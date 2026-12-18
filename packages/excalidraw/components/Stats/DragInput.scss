@@ -1,12 +1,14 @@
+@use "../../css/variables.module" as *;
+
 .excalidraw {
   .exc-drag-input-container {
     display: flex;
     width: 100%;
-    border-radius: var(--border-radius-lg);
+    border-radius: var(--exc-radius-lg);
 
     &:focus-within {
-      box-shadow: 0 0 0 1px var(--color-primary-darkest);
-      border-radius: var(--border-radius-md);
+      box-shadow: 0 0 0 1px var(--exc-color-primary-stronger);
+      border-radius: var(--exc-radius-md);
       background: transparent;
     }
   }
@@ -24,7 +26,11 @@
     width: 1.5rem;
     height: 2rem;
     box-sizing: content-box;
-    color: var(--popup-text-color);
+    color: #000;
+
+    @include darkTheme {
+      color: $color-gray-4;
+    }
 
     display: flex;
     align-items: center;
@@ -56,7 +62,7 @@
     padding-left: 0.25rem;
     font-size: 0.875rem;
     letter-spacing: 0.4px;
-    color: var(--color-gray-50);
+    color: $gray-50;
 
     span {
       visibility: hidden;
@@ -69,7 +75,7 @@
     font-size: 0.875rem;
     font-family: inherit;
     background-color: transparent;
-    color: var(--text-primary-color);
+    color: var(--exc-color-text);
     border: 0;
     outline: none;
     height: 2rem;

@@ -63,7 +63,10 @@
 
       &[data-highlighted],
       &[data-state="open"] {
-        background-color: var(--button-hover-bg);
+        background-color: var(
+          --button-hover-bg,
+          var(--exc-color-surface-hover)
+        );
       }
     }
 
@@ -73,29 +76,29 @@
     }
 
     .exc-context-menu-item--dangerous {
-      color: var(--color-danger-darkest);
+      color: var(--exc-color-danger-fill-active);
 
       .exc-dropdown-menu-item__shortcut {
-        color: var(--color-on-surface);
+        color: var(--exc-color-text);
       }
 
       &[data-highlighted] {
-        background-color: var(--color-danger-background);
+        background-color: var(--exc-color-danger-subtle);
       }
 
       &:active {
-        box-shadow: 0 0 0 1px var(--color-danger-darkest);
+        box-shadow: 0 0 0 1px var(--exc-color-danger-fill-active);
       }
 
       @at-root .excalidraw.exc-theme--dark#{&} {
-        color: var(--color-danger);
+        color: var(--exc-color-danger);
 
         &[data-highlighted] {
-          background-color: var(--color-danger-dark);
+          background-color: var(--exc-color-danger-fill);
         }
 
         &:active {
-          box-shadow: 0 0 0 1px var(--color-danger);
+          box-shadow: 0 0 0 1px var(--exc-color-danger);
         }
       }
     }

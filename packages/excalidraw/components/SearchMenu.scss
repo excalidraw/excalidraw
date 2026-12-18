@@ -23,7 +23,7 @@
         background-color: #31303b;
       }
 
-      border-radius: var(--border-radius-md);
+      border-radius: var(--exc-radius-md);
       border: 0;
 
       input::placeholder {
@@ -49,7 +49,7 @@
         --button-border: transparent;
 
         &:active {
-          background-color: var(--color-surface-high);
+          background-color: var(--exc-color-surface-hover);
         }
 
         &:first-child {
@@ -109,7 +109,7 @@
     outline: none;
     font-size: 16px;
 
-    border-radius: var(--border-radius-md);
+    border-radius: var(--exc-radius-md);
 
     .exc-text-icon {
       width: 1rem;
@@ -127,14 +127,14 @@
     }
 
     &:hover {
-      background-color: var(--color-surface-high);
+      background-color: var(--exc-color-surface-hover);
     }
     &:active {
-      border-color: var(--color-primary);
+      border-color: var(--exc-color-primary);
     }
 
     &.exc-active {
-      background-color: var(--color-surface-high);
+      background-color: var(--exc-color-surface-hover);
     }
   }
 }

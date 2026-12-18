@@ -16,7 +16,7 @@ $wide-viewport-width: 1000px;
     width: 100%;
     margin-top: 0.5rem;
     text-align: center;
-    color: var(--color-gray-40);
+    color: var(--exc-color-text-subtle);
     font-size: 0.75rem;
 
     @include isMobile {
@@ -31,20 +31,11 @@ $wide-viewport-width: 1000px;
     kbd {
       display: inline-block;
       margin: 0 1px;
-      font-family: monospace;
-      border: 1px solid var(--color-gray-40);
+      font-family: var(--exc-font-mono);
+      border: 1px solid var(--exc-color-text-subtle);
       border-radius: 4px;
       padding: 1px 3px;
       font-size: 10px;
-    }
-  }
-
-  &.exc-theme--dark {
-    .exc-hint-viewer {
-      color: var(--color-gray-60);
-      kbd {
-        border-color: var(--color-gray-60);
-      }
     }
   }
 }

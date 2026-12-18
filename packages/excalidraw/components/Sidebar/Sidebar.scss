@@ -12,16 +12,16 @@
     margin: 0;
     padding: 0;
 
-    background-color: var(--sidebar-bg-color);
-    box-shadow: var(--sidebar-shadow);
+    background-color: var(--exc-color-surface);
+    box-shadow: var(--exc-shadow-lg);
 
     pointer-events: var(--ui-pointerEvents);
 
     overflow: hidden;
     border-radius: 0;
-    width: calc(var(--right-sidebar-width) - var(--space-factor) * 2);
+    width: calc(var(--right-sidebar-width) - var(--exc-space) * 2);
 
-    border-inline-start: 1px solid var(--sidebar-border-color);
+    border-inline-start: 1px solid var(--exc-color-border-subtle);
 
     &--docked {
       box-shadow: none;
@@ -42,7 +42,7 @@
       content: "";
       width: calc(100% - 1.5rem);
       height: 1px;
-      background: var(--sidebar-border-color);
+      background: var(--exc-color-border-subtle);
       position: absolute;
       bottom: -1px;
     }
@@ -69,14 +69,14 @@
       }
 
       &:hover {
-        background: var(--button-hover-bg, var(--island-bg-color));
+        background: var(--button-hover-bg, var(--exc-color-surface-hover));
       }
     }
 
     .exc-sidebar__dock.exc-selected {
       svg {
-        stroke: var(--color-primary);
-        fill: var(--color-primary);
+        stroke: var(--exc-color-primary);
+        fill: var(--exc-color-primary);
       }
     }
   }
@@ -119,16 +119,24 @@
     --button-width: auto;
     --button-bg: transparent;
     --button-hover-bg: transparent;
-    --button-active-bg: var(--color-primary);
-    --button-hover-color: var(--color-primary);
-    --button-hover-border: var(--color-primary);
+    --button-active-bg: var(--exc-color-primary);
+    --button-hover-color: var(--exc-color-primary);
+    --button-hover-border: var(--exc-color-primary);
 
     &[data-state="active"] {
-      --button-bg: var(--color-primary);
-      --button-hover-bg: var(--color-primary-darker);
-      --button-hover-color: var(--color-icon-white);
-      --button-border: var(--color-primary);
-      color: var(--color-icon-white);
+      --button-bg: var(--exc-color-primary);
+      --button-hover-bg: var(--exc-color-primary-strong);
+      --button-hover-color: #fff;
+
+      @include darkTheme {
+        --button-hover-color: #{$gray-90};
+      }
+      --button-border: var(--exc-color-primary);
+      color: #fff;
+
+      @include darkTheme {
+        color: $gray-90;
+      }
     }
   }
 
@@ -148,8 +156,8 @@
       // buttons (both from top and bototm, due to flex layout)
       margin-top: -#{$padding + $border};
       margin-bottom: -#{$padding + $border};
-      border: $border solid var(--sidebar-border-color);
-      background: var(--default-bg-color);
+      border: $border solid var(--exc-color-border-subtle);
+      background: var(--exc-color-background);
       border-radius: 0.625rem;
 
       .exc-sidebar-tab-trigger {

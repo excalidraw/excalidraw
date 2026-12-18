@@ -97,7 +97,7 @@ export const ExportToExcalidrawPlus: React.FC<{
       <div className="exc-card-icon">
         <ExcalidrawLogo
           style={{
-            [`--color-logo-icon` as any]: "#fff",
+            [`--logo-icon-color` as any]: "#fff",
             width: "2.8rem",
             height: "2.8rem",
           }}

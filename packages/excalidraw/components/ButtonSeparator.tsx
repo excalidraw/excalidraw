@@ -3,7 +3,7 @@ export const ButtonSeparator = () => (
     style={{
       width: 1,
       height: "1rem",
-      backgroundColor: "var(--default-border-color)",
+      backgroundColor: "var(--exc-color-border-subtle)",
       margin: "0 auto",
     }}
   />

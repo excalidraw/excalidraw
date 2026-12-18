@@ -11,19 +11,13 @@
   .exc-welcome-screen-decor {
     pointer-events: none;
 
-    color: var(--color-gray-40);
+    color: var(--exc-color-text-subtle);
 
     a {
-      --color: var(--color-primary);
+      --color: var(--exc-color-primary);
       color: var(--color);
       text-decoration: none;
       margin-bottom: -6px;
-    }
-  }
-
-  &.exc-theme--dark {
-    .exc-welcome-screen-decor {
-      color: var(--color-gray-60);
     }
   }
 
@@ -159,7 +153,7 @@
   .exc-welcome-screen-menu-item {
     pointer-events: var(--ui-pointerEvents);
 
-    color: var(--color-gray-50);
+    color: $gray-50;
     font-size: 0.875rem;
 
     width: 100%;
@@ -174,7 +168,7 @@
 
     padding: 0.75rem;
 
-    border-radius: var(--border-radius-md);
+    border-radius: var(--exc-radius-md);
 
     grid-template-columns: calc(var(--default-icon-size) + 0.5rem) 1fr 3rem;
 
@@ -193,49 +187,45 @@
 
     &__shortcut {
       margin-inline-start: auto;
-      color: var(--color-gray-40);
+      color: var(--exc-color-text-subtle);
       font-size: 0.75rem;
     }
   }
 
   .exc-welcome-screen-menu-item:hover {
     text-decoration: none;
-    background: var(--button-hover-bg);
+    background: var(--button-hover-bg, var(--exc-color-surface-hover));
 
     .exc-welcome-screen-menu-item__shortcut,
     .exc-welcome-screen-menu-item__icon,
     .exc-welcome-screen-menu-item__text {
-      color: var(--color-gray-100);
+      color: $gray-100;
     }
   }
 
   .exc-welcome-screen-menu-item:active {
-    background: var(--button-hover-bg);
-    border-color: var(--color-brand-active);
+    background: var(--button-hover-bg, var(--exc-color-surface-hover));
+    border-color: var(--exc-color-primary-active);
 
     .exc-welcome-screen-menu-item__shortcut,
     .exc-welcome-screen-menu-item__icon,
     .exc-welcome-screen-menu-item__text {
-      color: var(--color-gray-100);
+      color: $gray-100;
     }
   }
 
   &.exc-theme--dark {
     .exc-welcome-screen-menu-item {
-      color: var(--color-gray-60);
-
-      &__shortcut {
-        color: var(--color-gray-60);
-      }
+      color: $gray-60;
     }
 
     .exc-welcome-screen-menu-item:hover {
-      background-color: var(--color-surface-low);
+      background-color: var(--exc-color-surface-muted);
 
       .exc-welcome-screen-menu-item__icon,
       .exc-welcome-screen-menu-item__shortcut,
       .exc-welcome-screen-menu-item__text {
-        color: var(--color-gray-10);
+        color: $gray-10;
       }
     }
 
@@ -243,7 +233,7 @@
       .exc-welcome-screen-menu-item__icon,
       .exc-welcome-screen-menu-item__shortcut,
       .exc-welcome-screen-menu-item__text {
-        color: var(--color-gray-10);
+        color: $gray-10;
       }
     }
   }

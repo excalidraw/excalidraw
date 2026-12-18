@@ -6,8 +6,8 @@
     flex-direction: row;
     gap: 0.25rem;
     border-radius: 0.5rem;
-    background: var(--island-bg-color);
-    box-shadow: var(--shadow-island);
+    background: var(--exc-color-surface);
+    box-shadow: var(--exc-shadow-md);
     padding: 0.5rem;
     z-index: var(--zIndex-layerUI);
   }

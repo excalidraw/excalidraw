@@ -119,7 +119,7 @@ export const ColorInput = ({
               style={{
                 width: "1px",
                 height: "1.25rem",
-                backgroundColor: "var(--default-border-color)",
+                backgroundColor: "var(--exc-color-border-subtle)",
               }}
             />
             <div

@@ -56,7 +56,7 @@ $fullScreenModalBreakpoint: 600px;
   }
 
   .exc-ttd-dialog-tab-trigger {
-    color: var(--color-on-surface);
+    color: var(--exc-color-text);
     font-size: 0.875rem;
     margin: 0;
     padding: 0 1rem;
@@ -68,7 +68,7 @@ $fullScreenModalBreakpoint: 600px;
     letter-spacing: 0.4px;
 
     &[data-state="active"] {
-      border-bottom: 2px solid var(--color-primary);
+      border-bottom: 2px solid var(--exc-color-primary);
     }
 
     &__content {
@@ -84,13 +84,13 @@ $fullScreenModalBreakpoint: 600px;
       margin-left: 10px;
       font-size: 10px;
       border-radius: 12px;
-      background: var(--color-promo);
-      color: var(--color-surface-lowest);
+      background: var(--exc-color-primary);
+      color: var(--exc-color-on-primary);
     }
   }
 
   .exc-ttd-dialog-triggers {
-    border-bottom: 1px solid var(--color-surface-high);
+    border-bottom: 1px solid var(--exc-color-surface-hover);
     margin-bottom: 1rem;
     padding-inline: 2.5rem;
 
@@ -131,9 +131,13 @@ $fullScreenModalBreakpoint: 600px;
       max-height: min(400px, 70vh);
       height: fit-content;
       overflow-y: auto;
-      box-shadow: var(--shadow-island);
-      border-radius: var(--border-radius-lg);
-      background-color: var(--island-bg-color-alt);
+      box-shadow: var(--exc-shadow-md);
+      border-radius: var(--exc-radius-lg);
+      background-color: #fff;
+
+      @include darkTheme {
+        background-color: hsl(240, 12%, 12%);
+      }
     }
   }
 
@@ -206,11 +210,11 @@ $fullScreenModalBreakpoint: 600px;
     width: auto;
     height: 10rem;
     resize: none;
-    border-radius: var(--border-radius-lg);
-    border: 1px solid var(--dialog-border-color);
+    border-radius: var(--exc-radius-lg);
+    border: 1px solid var(--exc-color-border);
     white-space: pre-wrap;
     padding: 0.85rem;
-    font-family: monospace;
+    font-family: var(--exc-font-mono);
 
     @media screen and (min-width: $verticalBreakpoint) {
       width: 100%;
@@ -235,7 +239,7 @@ $fullScreenModalBreakpoint: 600px;
 
     .cm-editor {
       height: 100%;
-      font-family: monospace;
+      font-family: var(--exc-font-mono);
 
       &.cm-focused {
         outline: none;
@@ -256,7 +260,7 @@ $fullScreenModalBreakpoint: 600px;
     }
 
     .cm-placeholder {
-      color: var(--color-gray-40);
+      color: $gray-40;
       font-style: italic;
     }
   }
@@ -274,8 +278,8 @@ $fullScreenModalBreakpoint: 600px;
 
     background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==")
       left center;
-    border-radius: var(--border-radius-lg);
-    border: 1px solid var(--dialog-border-color);
+    border-radius: var(--exc-radius-lg);
+    border: 1px solid var(--exc-color-border);
 
     height: 400px;
     width: auto;
@@ -292,8 +296,8 @@ $fullScreenModalBreakpoint: 600px;
 
     &--error {
       background: none;
-      border: 1px solid var(--dialog-border-color);
-      border-radius: var(--border-radius-lg);
+      border: 1px solid var(--exc-color-border);
+      border-radius: var(--exc-radius-lg);
     }
 
     canvas {
@@ -352,7 +356,7 @@ $fullScreenModalBreakpoint: 600px;
     }
 
     .exc-ttd-dialog-output-error-icon {
-      color: var(--color-danger);
+      color: var(--exc-color-danger);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -367,7 +371,7 @@ $fullScreenModalBreakpoint: 600px;
     .exc-ttd-dialog-output-error-title {
       font-size: 1.25rem;
       font-weight: 600;
-      color: var(--color-danger);
+      color: var(--exc-color-danger);
       text-align: center;
       margin-top: 0.25rem;
     }
@@ -375,13 +379,13 @@ $fullScreenModalBreakpoint: 600px;
     .exc-ttd-dialog-output-error-summary {
       width: 100%;
       max-width: 640px;
-      color: var(--color-gray-50);
+      color: $gray-50;
       font-size: 0.9rem;
       text-align: start;
 
       &__headline {
         font-weight: 600;
-        color: var(--color-gray-60);
+        color: $gray-60;
       }
 
       &__label {
@@ -398,15 +402,15 @@ $fullScreenModalBreakpoint: 600px;
     .exc-ttd-dialog-output-error-message {
       text-align: start;
       font-weight: 400;
-      color: var(--color-gray-50);
+      color: $gray-50;
       word-break: break-word;
       white-space: pre-wrap;
       max-width: 640px;
       width: 100%;
-      font-family: monospace;
+      font-family: var(--exc-font-mono);
 
       &__caret {
-        color: var(--color-danger);
+        color: var(--exc-color-danger);
       }
     }
 
@@ -495,7 +499,7 @@ $fullScreenModalBreakpoint: 600px;
       white-space: nowrap;
 
       &--danger {
-        color: var(--color-danger);
+        color: var(--exc-color-danger);
       }
     }
 
@@ -516,12 +520,12 @@ $fullScreenModalBreakpoint: 600px;
     textarea {
       height: 100%;
       resize: none;
-      border-radius: var(--border-radius-lg);
-      border: 1px solid var(--dialog-border-color);
+      border-radius: var(--exc-radius-lg);
+      border: 1px solid var(--exc-color-border);
       white-space: pre-wrap;
       padding: 0.85rem;
       width: 100%;
-      font-family: monospace;
+      font-family: var(--exc-font-mono);
 
       @media screen and (max-width: $verticalBreakpoint) {
         width: auto;
@@ -559,14 +563,14 @@ $fullScreenModalBreakpoint: 600px;
 
       font-size: 12px;
       color: #fff;
-      background-color: var(--color-primary);
+      background-color: var(--exc-color-primary);
       width: 100%;
 
       &:hover {
-        background-color: var(--color-primary-darker);
+        background-color: var(--exc-color-primary-strong);
       }
       &:active {
-        background-color: var(--color-primary-darkest);
+        background-color: var(--exc-color-primary-stronger);
       }
 
       &:disabled {
@@ -574,7 +578,7 @@ $fullScreenModalBreakpoint: 600px;
         cursor: not-allowed;
 
         &:hover {
-          background-color: var(--color-primary);
+          background-color: var(--exc-color-primary);
         }
       }
 
@@ -584,7 +588,7 @@ $fullScreenModalBreakpoint: 600px;
       }
 
       @at-root .excalidraw.exc-theme--dark#{&} {
-        color: var(--color-gray-100);
+        color: $gray-100;
       }
     }
 
@@ -607,7 +611,7 @@ $fullScreenModalBreakpoint: 600px;
         --spinner-color: white;
 
         @at-root .excalidraw.exc-theme--dark#{&} {
-          --spinner-color: var(--color-gray-100);
+          --spinner-color: #{$gray-100};
         }
       }
 
@@ -638,7 +642,7 @@ $fullScreenModalBreakpoint: 600px;
     gap: 0.25rem;
     background: none;
     border: none;
-    color: var(--color-primary);
+    color: var(--exc-color-primary);
     font-weight: 500;
     font-family: inherit;
     height: 40px;
@@ -667,19 +671,19 @@ $fullScreenModalBreakpoint: 600px;
     cursor: pointer;
     position: relative;
     border: 1px solid transparent;
-    border-radius: var(--border-radius-md);
+    border-radius: var(--exc-radius-md);
     margin-top: 1px;
 
     &:hover {
-      background-color: var(--button-hover-bg);
+      background-color: var(--button-hover-bg, var(--exc-color-surface-hover));
     }
 
     &:active {
-      border: 1px solid var(--button-active-border);
+      border: 1px solid var(--exc-color-primary-active);
     }
 
     &--active {
-      background-color: var(--color-surface-primary-container);
+      background-color: var(--exc-color-primary-container);
     }
 
     .exc-ttd-chat-menu-item__title {
@@ -708,15 +712,15 @@ $fullScreenModalBreakpoint: 600px;
       visibility: hidden;
 
       &:hover {
-        color: var(--color-danger);
+        color: var(--exc-color-danger);
       }
 
       @at-root .excalidraw.exc-theme--dark#{&} {
         svg {
-          color: var(--color-on-surface);
+          color: var(--exc-color-text);
         }
         &:hover svg {
-          color: var(--color-danger);
+          color: var(--exc-color-danger);
         }
       }
 

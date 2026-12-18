@@ -9,7 +9,7 @@
     padding: 0;
     border: 0;
     background-color: transparent;
-    color: var(--color-on-surface);
+    color: var(--exc-color-text);
 
     @include isMobile {
       width: var(--mobile-action-button-size);
@@ -18,8 +18,8 @@
 
     .exc-button__contents {
       // Separate the glyphs from strokes on the canvas without a button fill.
-      filter: drop-shadow(0 0 1px var(--color-surface-lowest))
-        drop-shadow(0 0 1px var(--color-surface-lowest));
+      filter: drop-shadow(0 0 1px var(--exc-color-background))
+        drop-shadow(0 0 1px var(--exc-color-background));
     }
 
     .exc-progress-ring__icon {
@@ -41,15 +41,15 @@
     }
 
     .exc-progress-ring__ring {
-      stroke: var(--color-primary);
+      stroke: var(--exc-color-primary);
     }
 
     .exc-progress-ring__stop {
-      fill: var(--color-primary);
+      fill: var(--exc-color-primary);
     }
 
     .exc-progress-ring__check {
-      stroke: var(--color-success-contrast);
+      stroke: var(--exc-color-success);
     }
 
     @at-root .excalidraw.exc-theme--dark#{&} .exc-progress-ring__check {
@@ -81,7 +81,7 @@
   }
 
   .exc-progress-ring__check {
-    stroke: var(--color-success-text);
+    stroke: var(--exc-color-on-success-subtle);
     stroke-dashoffset: 1;
     transition: opacity 120ms, transform 160ms, stroke-dashoffset 0s 160ms;
   }

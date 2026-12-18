@@ -1,3 +1,5 @@
+@use "../../css/variables.module" as *;
+
 // top-picks drag & drop (pinning + reordering) — shared by the color and
 // font pickers. Strips opt in via `.exc-top-picks-dnd` + `.exc-top-picks-dnd__pick`.
 // -----------------------------------------------------------------------------
@@ -39,7 +41,7 @@
       width: calc(100% - 1px);
       height: calc(100% - 1px);
       fill: none;
-      stroke: var(--color-primary);
+      stroke: var(--exc-color-primary);
       stroke-width: 1;
       stroke-dasharray: 4 4;
       animation: excalidraw-top-picks-dnd-march 0.8s linear infinite;
@@ -70,11 +72,11 @@
 
   @keyframes excalidraw-top-picks-dnd-duplicate {
     from {
-      box-shadow: 0 0 0 2px var(--color-danger, #e03131);
+      box-shadow: 0 0 0 2px var(--exc-color-danger, #e03131);
       transform: scale(1);
     }
     to {
-      box-shadow: 0 0 0 3px var(--color-danger, #e03131);
+      box-shadow: 0 0 0 3px var(--exc-color-danger, #e03131);
       transform: scale(1.12);
     }
   }
@@ -84,7 +86,7 @@
     font-size: 0.6875rem;
     line-height: 1.4;
     text-align: start;
-    color: var(--color-gray-60);
+    color: $gray-60;
   }
 
   // plain-text link
@@ -94,7 +96,7 @@
     border: 0;
     background: none;
     font: inherit;
-    color: var(--color-primary);
+    color: var(--exc-color-primary);
     cursor: pointer;
 
     &:hover {
@@ -103,17 +105,17 @@
   }
 
   .exc-top-picks-dnd__context-menu {
-    background: var(--popup-bg-color);
-    border-radius: var(--border-radius-lg);
-    box-shadow: var(--shadow-island);
+    background: var(--exc-color-surface);
+    border-radius: var(--exc-radius-lg);
+    box-shadow: var(--exc-shadow-md);
     padding: 0.25rem;
   }
 
   .exc-top-picks-dnd__context-menu-item {
     font-size: 0.75rem;
     padding: 0.375rem 0.625rem;
-    border-radius: var(--border-radius-md);
-    color: var(--text-primary-color);
+    border-radius: var(--exc-radius-md);
+    color: var(--exc-color-text);
     cursor: pointer;
     outline: none;
     user-select: none;
@@ -123,7 +125,7 @@
     // under a stationary cursor)
     &[data-highlighted],
     &:not([data-disabled]):hover {
-      background: var(--button-hover-bg);
+      background: var(--button-hover-bg, var(--exc-color-surface-hover));
     }
 
     &[data-disabled] {

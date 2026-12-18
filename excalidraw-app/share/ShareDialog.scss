@@ -11,7 +11,7 @@
     }
 
     &__separator {
-      border-top: 1px solid var(--dialog-border-color);
+      border-top: 1px solid var(--exc-color-border);
       text-align: center;
       display: flex;
       justify-content: center;
@@ -19,7 +19,7 @@
       margin-top: 1em;
 
       span {
-        background: var(--island-bg-color);
+        background: var(--exc-color-surface);
         padding: 0px 0.75rem;
         transform: translateY(-1ch);
         display: inline-flex;
@@ -43,14 +43,14 @@
       border: none;
       border-radius: 0.6875rem;
 
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-style: normal;
       font-weight: 600;
       font-size: 0.75rem;
       line-height: 110%;
 
-      background: var(--color-success);
-      color: var(--color-success-text);
+      background: var(--exc-color-success-subtle);
+      color: var(--exc-color-on-success-subtle);
 
       transform-origin: var(--radix-popover-content-transform-origin);
       animation: ShareDialog__popover__scaleIn 150ms ease-out;
@@ -71,7 +71,7 @@
     }
 
     &__picker {
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
 
       &__illustration {
         display: flex;
@@ -94,7 +94,7 @@
         font-size: 1.3125rem;
         line-height: 130%;
 
-        color: var(--color-primary);
+        color: var(--exc-color-primary);
       }
 
       &__description {
@@ -104,7 +104,7 @@
 
         text-align: center;
 
-        color: var(--text-primary-color);
+        color: var(--exc-color-text);
 
         & strong {
           display: block;
@@ -160,13 +160,13 @@
         }
 
         &--loading {
-          background: var(--island-bg-color);
-          border: 1px solid var(--dialog-border-color);
+          background: var(--exc-color-surface);
+          border: 1px solid var(--exc-color-border);
         }
       }
 
       &__description {
-        border-top: 1px solid var(--color-gray-20);
+        border-top: 1px solid $gray-20;
 
         padding: 0.5rem 0.5rem 0;
         font-weight: 400;

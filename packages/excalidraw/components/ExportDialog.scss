@@ -2,13 +2,13 @@
 
 .excalidraw {
   .exc-export-dialog__preview {
-    --preview-padding: calc(var(--space-factor) * 4);
+    --preview-padding: calc(var(--exc-space) * 4);
 
     background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==")
       left center;
     text-align: center;
     padding: var(--preview-padding);
-    margin-bottom: calc(var(--space-factor) * 3);
+    margin-bottom: calc(var(--exc-space) * 3);
 
     display: flex;
     justify-content: center;
@@ -27,7 +27,7 @@
   .exc-export-dialog__actions {
     width: 100%;
     display: flex;
-    grid-gap: calc(var(--space-factor) * 2);
+    grid-gap: calc(var(--exc-space) * 2);
     align-items: top;
     justify-content: space-between;
   }
@@ -44,7 +44,7 @@
     }
 
     .exc-export-dialog__actions > * {
-      margin-bottom: calc(var(--space-factor) * 3);
+      margin-bottom: calc(var(--exc-space) * 3);
     }
 
     .exc-export-dialog__preview canvas {

@@ -19,7 +19,7 @@
       width: 1px;
       height: 1.5rem;
       align-self: center;
-      background-color: var(--default-border-color);
+      background-color: var(--exc-color-border-subtle);
     }
   }
 
@@ -29,9 +29,8 @@
     background-color: transparent;
 
     &:active {
-      background-color: var(--button-hover-bg);
-      box-shadow: 0 0 0 1px
-        var(--button-active-border, var(--color-primary-darkest)) inset;
+      background-color: var(--button-hover-bg, var(--exc-color-surface-hover));
+      box-shadow: 0 0 0 1px var(--exc-color-primary-active) inset;
     }
 
     &:hover {
@@ -41,8 +40,8 @@
     // same state colors as checked tool buttons (`exc-tool-icon--checked`)
     &--selected,
     &--selected:hover {
-      background: var(--color-surface-primary-container);
-      color: var(--color-on-primary-container);
+      background: var(--exc-color-primary-container);
+      color: var(--exc-color-on-primary-container);
     }
   }
 

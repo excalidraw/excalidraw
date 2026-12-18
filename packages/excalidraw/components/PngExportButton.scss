@@ -4,8 +4,8 @@
 
   &:disabled,
   &[data-ignore-hover]:hover:not(:active) {
-    background-color: var(--color-primary);
-    color: var(--color-surface-lowest);
+    background-color: var(--exc-color-primary);
+    color: var(--exc-color-on-primary);
   }
 
   &.exc-progress-ring--choosing {
@@ -16,7 +16,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background-color: var(--color-success);
+    background-color: var(--exc-color-success-subtle);
     clip-path: circle(0 at center);
     opacity: 0;
     transition: opacity 180ms ease-out, clip-path 0s 180ms;
@@ -50,7 +50,7 @@
 
   &.exc-progress-ring--quick-success,
   &.exc-progress-ring--success {
-    background-color: var(--color-success);
+    background-color: var(--exc-color-success-subtle);
   }
 
   &.exc-progress-ring--success {
@@ -70,11 +70,11 @@
   height: 3px;
   border-radius: 2px;
   overflow: hidden;
-  background: var(--color-surface-low);
+  background: var(--exc-color-surface-muted);
 
   & > span {
     display: block;
     height: 100%;
-    background: var(--color-primary);
+    background: var(--exc-color-primary);
   }
 }

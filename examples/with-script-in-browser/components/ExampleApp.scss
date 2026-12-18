@@ -56,10 +56,16 @@
 }
 
 .excalidraw {
-  --color-primary: #faa2c1;
-  --color-primary-darker: #f783ac;
-  --color-primary-darkest: #e64980;
-  --color-primary-light: #fcc2d7;
+  --exc-color-primary: #e64980;
+  --exc-color-primary-hover: #d6336c;
+  --exc-color-primary-active: #c2255c;
+  --exc-color-primary-strong: #d6336c;
+  --exc-color-primary-stronger: #c2255c;
+  --exc-color-primary-subtle: #ffdeeb;
+  --exc-color-primary-subtle-hover: #fcc2d7;
+  --exc-color-primary-container: #ffdeeb;
+  --exc-color-on-primary-container: #a61e4d;
+  --exc-color-selection: #e64980;
 
   button.custom-element {
     width: 2rem;

@@ -20,10 +20,10 @@
 
   .exc-font-picker__font--failed,
   .exc-font-picker__font--loading {
-    background: var(--color-danger-background);
+    background: var(--exc-color-danger-subtle);
 
     .exc-dropdown-menu-item__text {
-      color: var(--color-danger);
+      color: var(--exc-color-danger);
     }
   }
 
@@ -43,7 +43,7 @@
   .exc-font-picker__more-results {
     padding: 0.25rem 0.5rem;
     font-size: 0.75rem;
-    color: var(--color-gray-50);
+    color: $gray-50;
   }
 
   .exc-font-picker__retry-icon {
@@ -52,7 +52,7 @@
     justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
-    color: var(--color-danger);
+    color: var(--exc-color-danger);
 
     svg {
       width: 1rem;
@@ -79,7 +79,7 @@
   // slot a dragged font would replace
   .exc-font-picker__top-picks .exc-top-picks-dnd__pick.exc-is-dnd-target {
     transform: scale(1.1);
-    border-color: var(--color-primary);
+    border-color: var(--exc-color-primary);
   }
 
   // glyph sample standing in for a clashing icon (see `needsGlyphSample`)
@@ -130,9 +130,9 @@
     align-items: center;
     justify-content: center;
     border-radius: 6px;
-    background: var(--popup-bg-color);
+    background: var(--exc-color-surface);
     font-size: 0.75rem;
-    color: var(--color-primary);
+    color: var(--exc-color-primary);
     transition: background-color 0.14s ease;
 
     // the outline hugs the zone, rather than overhang it as on the strip
@@ -144,19 +144,19 @@
     }
 
     &--over {
-      background: var(--color-surface-primary-container);
+      background: var(--exc-color-primary-container);
     }
 
     &--remove {
-      color: var(--color-danger);
+      color: var(--exc-color-danger);
 
       .exc-top-picks-dnd__outline rect {
-        stroke: var(--color-danger);
+        stroke: var(--exc-color-danger);
       }
 
       &.exc-font-picker__favorites-drop-zone--over {
-        background: var(--color-danger-icon-background);
-        color: var(--color-danger-icon-color);
+        background: var(--exc-color-danger-container);
+        color: var(--exc-color-on-danger-container);
       }
     }
   }
@@ -167,7 +167,7 @@
     padding: 0.25rem 0.5rem;
     font-size: 0.75rem;
     text-align: center;
-    color: var(--color-gray-50);
+    color: $gray-50;
   }
 
   // "Browse more fonts", closing the available ones
@@ -176,11 +176,11 @@
     margin: 0.25rem auto 0;
     padding: 0.25rem 0.5rem;
     border: 0;
-    border-radius: var(--border-radius-md);
+    border-radius: var(--exc-radius-md);
     background: none;
     font: inherit;
     font-size: 0.75rem;
-    color: var(--color-primary);
+    color: var(--exc-color-primary);
     cursor: pointer;
 
     &:hover:not(:disabled) {
@@ -188,7 +188,7 @@
     }
 
     &:disabled {
-      color: var(--color-gray-50);
+      color: $gray-50;
       cursor: default;
     }
   }

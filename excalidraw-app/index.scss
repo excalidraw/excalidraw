@@ -1,12 +1,6 @@
 @use "../packages/excalidraw/css/variables.module" as *;
 
 .excalidraw {
-  --color-primary-contrast-offset: #625ee0; // to offset Chubb illusion
-
-  &.exc-theme--dark {
-    --color-primary-contrast-offset: #726dff; // to offset Chubb illusion
-  }
-
   .exc-footer-center {
     justify-content: flex-end;
     margin-top: auto;
@@ -15,8 +9,8 @@
   }
 
   .encrypted-icon {
-    border-radius: var(--space-factor);
-    color: var(--color-primary);
+    border-radius: var(--exc-radius-sm);
+    color: var(--exc-color-primary);
     margin-top: auto;
     margin-bottom: auto;
     margin-inline-start: auto;
@@ -36,7 +30,7 @@
         color: #064e3c;
       }
       &.highlighted {
-        color: var(--color-promo);
+        color: var(--exc-color-primary);
         font-weight: 700;
         .exc-dropdown-menu-item__icon g {
           stroke-width: 2;
@@ -64,18 +58,18 @@
     font-size: 0.875rem;
     text-align: center;
     line-height: 1.5;
-    border-radius: var(--border-radius-md);
+    border-radius: var(--exc-radius-md);
     z-index: 6;
     white-space: pre;
 
     &--warning {
-      background-color: var(--color-warning);
-      color: var(--color-text-warning);
+      background-color: var(--exc-color-warning-subtle);
+      color: var(--exc-color-on-warning-subtle);
     }
 
     &--danger {
-      background-color: var(--color-danger-dark);
-      color: var(--color-danger-text);
+      background-color: var(--exc-color-danger-fill);
+      color: var(--exc-color-on-danger);
     }
   }
 }
@@ -88,8 +82,8 @@
 
 .plus-banner {
   --plus-banner-bg: #f0efff;
-  --plus-banner-bg-hover: var(--color-primary-light);
-  --plus-banner-border: var(--color-primary-light-darker);
+  --plus-banner-bg-hover: var(--exc-color-primary-subtle);
+  --plus-banner-border: var(--exc-color-primary-subtle-hover);
   --plus-banner-subtitle: #8b88e0;
 
   display: flex;
@@ -98,11 +92,11 @@
   cursor: pointer;
   padding: 0 0.875rem 0 0.625rem;
   border: 1px solid var(--plus-banner-border);
-  border-radius: var(--border-radius-lg);
+  border-radius: var(--exc-radius-lg);
   background-color: var(--plus-banner-bg);
-  color: var(--color-primary) !important;
+  color: var(--exc-color-primary) !important;
   text-decoration: none !important;
-  font-family: var(--ui-font);
+  font-family: var(--exc-font-ui);
   box-sizing: border-box;
   height: var(--lg-button-size);
   white-space: nowrap;
@@ -114,7 +108,7 @@
   }
 
   &:active {
-    border-color: var(--color-brand-active);
+    border-color: var(--exc-color-primary-active);
   }
 
   &__icon {

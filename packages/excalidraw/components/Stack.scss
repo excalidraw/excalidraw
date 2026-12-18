@@ -2,7 +2,7 @@
   .exc-stack {
     --gap: 0;
     display: grid;
-    gap: calc(var(--space-factor) * var(--gap));
+    gap: calc(var(--exc-space) * var(--gap));
   }
 
   .exc-stack_vertical {

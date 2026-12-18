@@ -7,7 +7,7 @@
     align-items: center;
     padding: 0px;
     gap: 4px;
-    border-radius: var(--space-factor);
+    border-radius: var(--exc-radius-sm);
     overflow-x: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -41,7 +41,7 @@
     // …but not on checked buttons, where the sticky hover of the tap that
     // checked them would otherwise suppress the checked highlight
     &.exc-tool-icon--checked .exc-tool-icon__icon:hover {
-      background-color: var(--color-surface-primary-container);
+      background-color: var(--exc-color-primary-container);
     }
 
     svg {
@@ -58,7 +58,7 @@
   .exc-mobile-toolbar-separator {
     width: 1px;
     height: 24px;
-    background: var(--default-border-color);
+    background: var(--exc-color-border-subtle);
     margin: 0 2px;
     flex-shrink: 0;
   }

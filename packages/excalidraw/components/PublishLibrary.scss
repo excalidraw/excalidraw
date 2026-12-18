@@ -20,7 +20,7 @@
         textarea {
           width: 70%;
           padding: 0.6em;
-          font-family: var(--ui-font);
+          font-family: var(--exc-font-ui);
         }
 
         .exc-required {
@@ -113,7 +113,7 @@
       padding: 0.3rem;
       width: 7.5rem;
       height: 7.5rem;
-      border: 1px solid var(--button-gray-2);
+      border: 1px solid var(--exc-color-fill-hover);
       svg {
         width: 100%;
         height: 100%;

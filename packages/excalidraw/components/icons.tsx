@@ -13,7 +13,8 @@ import { THEME } from "@excalidraw/common";
 
 import type { Theme } from "@excalidraw/element/types";
 
-export const iconFillColor = (theme: Theme) => "var(--icon-fill-color)";
+export const iconFillColor = (theme: Theme) =>
+  "var(--icon-fill-color, var(--exc-color-text))";
 
 const handlerColor = (theme: Theme) =>
   theme === THEME.LIGHT ? "#fff" : "#1e1e1e";

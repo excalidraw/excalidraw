@@ -13,6 +13,62 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Design tokens are the theming API (2026-12-18)
+
+Breaking for hosts that override the editor's custom properties. theme.scss defined about 125 of them: raw palette values like `--color-gray-20`, values of single components and semantic colors, side by side. The docs listed five, so a host couldn't tell which were supported. Overriding even those didn't restyle the whole editor: hover and active states used other properties that kept the default purple.
+
+The editor now has a documented set of semantic tokens, all prefixed `--exc-`, for its surfaces, text, borders, primary, danger, warning and success colors, focus ring, corner radii, shadows, spacing unit and fonts. The [customizing styles](https://docs.excalidraw.com/docs/@excalidraw/excalidraw/customizing-styles) page lists them all. The editor's stylesheets and code read only these tokens, or values local to one component, so overriding a token restyles everything with its role. The editor looks the same: every token has the value of the properties it replaces.
+
+- The other custom properties are removed or internal. The palette is SCSS. The values of single components (the logo's text, the slider's track, the scrollbar) are local to them.
+- Set the tokens on `.excalidraw` and `.excalidraw.exc-theme--dark`, as before.
+- `--color-primary-contrast-offset` was documented, but nothing read it. It's gone.
+- `ExcalidrawLogo` reads its icon color from `--logo-icon-color` (default `--exc-color-primary`) instead of `--color-logo-icon`.
+- Tests check that every token is documented, that only theme.scss defines them, and that the editor reads no custom property it doesn't define. A few reads of properties that nothing defines predate this change and are listed in the test.
+
+Renamed (each takes the old one's values in both themes):
+
+| Before | After |
+| --- | --- |
+| `--island-bg-color`, `--popup-bg-color`, `--sidebar-bg-color` | `--exc-color-surface` |
+| `--default-bg-color`, `--input-bg-color`, `--color-surface-lowest` | `--exc-color-background` (or `--exc-color-on-primary` for text on a primary fill) |
+| `--color-surface-low` | `--exc-color-surface-muted` |
+| `--color-surface-mid` | `--exc-color-surface-subtle` |
+| `--color-surface-high`, `--button-hover-bg`, `--button-active-bg` | `--exc-color-surface-hover` |
+| `--overlay-bg-color` | `--exc-color-overlay` |
+| `--button-gray-1`, `--button-gray-2`, `--button-gray-3` | `--exc-color-fill`, `--exc-color-fill-hover`, `--exc-color-fill-active` |
+| `--text-primary-color`, `--color-on-surface`, `--icon-fill-color` | `--exc-color-text` |
+| `--keybinding-color` | `--exc-color-text-subtle` |
+| `--color-disabled` | `--exc-color-text-disabled` |
+| `--link-color`, `--link-color-hover`, `--link-color-active` | `--exc-color-link`, `--exc-color-link-hover`, `--exc-color-link-active` |
+| `--dialog-border-color` | `--exc-color-border` |
+| `--default-border-color`, `--sidebar-border-color` | `--exc-color-border-subtle` |
+| `--color-border-outline-variant` | `--exc-color-border-strong` |
+| `--color-primary`, `--color-promo`, `--color-logo-icon` | `--exc-color-primary` |
+| `--color-primary-hover`, `--color-brand-hover` | `--exc-color-primary-hover` |
+| `--color-brand-active`, `--button-active-border` | `--exc-color-primary-active` |
+| `--color-primary-darker`, `--color-primary-darkest` | `--exc-color-primary-strong`, `--exc-color-primary-stronger` |
+| `--color-primary-light`, `--color-primary-light-darker` | `--exc-color-primary-subtle`, `--exc-color-primary-subtle-hover` |
+| `--color-surface-primary-container`, `--color-on-primary-container` | `--exc-color-primary-container`, `--exc-color-on-primary-container` |
+| `--color-selection` | `--exc-color-selection` |
+| `--color-danger`, `--color-danger-hover`, `--color-danger-active` | `--exc-color-danger`, `--exc-color-danger-hover`, `--exc-color-danger-active` |
+| `--color-danger-dark`, `--color-danger-darker`, `--color-danger-darkest` | `--exc-color-danger-fill`, `--exc-color-danger-fill-hover`, `--exc-color-danger-fill-active` |
+| `--color-danger-text` | `--exc-color-on-danger` |
+| `--color-danger-background`, `--color-danger-color` | `--exc-color-danger-subtle`, `--exc-color-on-danger-subtle` |
+| `--color-danger-icon-background`, `--color-danger-icon-color` | `--exc-color-danger-container`, `--exc-color-on-danger-container` |
+| `--color-warning-dark`, `--color-warning-darker`, `--color-warning-darkest` | `--exc-color-warning`, `--exc-color-warning-hover`, `--exc-color-warning-active` |
+| `--color-warning`, `--color-warning-background` | `--exc-color-warning-subtle` |
+| `--color-text-warning`, `--color-warning-color` | `--exc-color-on-warning-subtle` |
+| `--color-success-contrast` (and `-hover`, `-active`) | `--exc-color-success` (and `-hover`, `-active`) |
+| `--color-success`, `--color-success-darker`, `--color-success-darkest` | `--exc-color-success-subtle`, `--exc-color-success-subtle-hover`, `--exc-color-success-subtle-active` |
+| `--color-success-text` | `--exc-color-on-success-subtle` |
+| `--focus-highlight-color` | `--exc-color-focus` |
+| `--border-radius-md`, `--border-radius-lg` | `--exc-radius-md`, `--exc-radius-lg` |
+| `--chat-msg-shadow`, `--shadow-island`, `--modal-shadow`, `--sidebar-shadow` | `--exc-shadow-sm`, `--exc-shadow-md`, `--exc-shadow-lg` |
+| `--space-factor` | `--exc-space` |
+| `--ui-font` | `--exc-font-ui` |
+
+New: `--exc-radius-sm` (0.25rem) and `--exc-font-mono` (`monospace`).
+
 ### The editor's UI font is declared as `excalidraw-Assistant` (2026-12-18)
 
 Breaking for hosts whose CSS sets `font-family: "Assistant"` and relies on the editor's `@font-face` rules to load it. Font family names are global to the page, like keyframe names: a host that loads its own Assistant either replaced the editor's faces or had its text set in them, depending on which rules came last. The editor's `fonts.css` now declares the font as `excalidraw-Assistant`.

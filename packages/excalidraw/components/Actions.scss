@@ -1,12 +1,22 @@
 @use "../css/variables.module" as *;
 
+// the glass background of the mobile action buttons, which the actions also
+// set as an inline style (`MOBILE_ACTION_BUTTON_BG`)
+.excalidraw {
+  --mobile-action-button-bg: rgba(255, 255, 255, 0.35);
+
+  @include darkTheme {
+    --mobile-action-button-bg: var(--exc-color-surface);
+  }
+}
+
 // :where() keeps these rules to the editor without raising their specificity
 :where(.excalidraw) {
   .exc-zoom-actions,
   .exc-undo-redo-buttons {
-    background-color: var(--color-surface-low);
-    border-radius: var(--border-radius-lg);
-    box-shadow: 0 0 0 1px var(--color-surface-lowest);
+    background-color: var(--exc-color-surface-muted);
+    border-radius: var(--exc-radius-lg);
+    box-shadow: 0 0 0 1px var(--exc-color-background);
   }
 
   .exc-zoom-actions {
@@ -45,7 +55,7 @@
 
   // unlike the other zoom buttons, has no .exc-tool-icon__icon to show the hover
   .exc-zoom-actions .exc-reset-zoom-button:hover:not(:active) {
-    background-color: var(--button-hover-bg);
+    background-color: var(--button-hover-bg, var(--exc-color-surface-hover));
   }
 
   // shifted left in zen mode (the wrapper rather than the button, so that the
@@ -68,8 +78,8 @@
   }
 
   .exc-zoom-out-button {
-    border-start-start-radius: var(--border-radius-lg) !important;
-    border-end-start-radius: var(--border-radius-lg) !important;
+    border-start-start-radius: var(--exc-radius-lg) !important;
+    border-end-start-radius: var(--exc-radius-lg) !important;
 
     .exc-tool-icon__icon {
       border-start-end-radius: 0 !important;
@@ -78,8 +88,8 @@
   }
 
   .exc-zoom-in-button {
-    border-start-end-radius: var(--border-radius-lg) !important;
-    border-end-end-radius: var(--border-radius-lg) !important;
+    border-start-end-radius: var(--exc-radius-lg) !important;
+    border-end-end-radius: var(--exc-radius-lg) !important;
 
     .exc-tool-icon__icon {
       border-start-start-radius: 0 !important;
@@ -92,7 +102,7 @@
 // own, outlined look: it's a part of the zoom island)
 // more specific than the editor's base styles (see css/reset.scss)
 .excalidraw .exc-reset-zoom-button {
-  color: var(--text-primary-color);
+  color: var(--exc-color-text);
 }
 
 .excalidraw .exc-zoom-actions .exc-zoom-menu-trigger {
@@ -101,21 +111,21 @@
   padding: 0 0.625rem;
   border: 0;
   background-color: transparent;
-  color: var(--text-primary-color);
+  color: var(--exc-color-text);
   font-size: 0.875rem;
 
   &:hover,
   &[data-state="open"] {
-    background-color: var(--button-hover-bg);
+    background-color: var(--button-hover-bg, var(--exc-color-surface-hover));
   }
 
   // inset, as the minimap toggle next to it would cover an outer ring's edge
   &:active {
-    box-shadow: inset 0 0 0 1px var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--exc-color-primary);
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 1px var(--color-brand-hover);
+    box-shadow: inset 0 0 0 1px var(--exc-color-primary-hover);
   }
 }
 
@@ -137,7 +147,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background-color: var(--color-primary);
+    background-color: var(--exc-color-primary);
     pointer-events: none;
 
     &::after {
@@ -145,7 +155,7 @@
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      background-color: var(--color-primary);
+      background-color: var(--exc-color-primary);
       animation: excalidraw-minimap-announcement-pulse 1.6s ease-out infinite;
 
       @media (prefers-reduced-motion: reduce) {
@@ -170,7 +180,7 @@
 
     &,
     .exc-tool-icon__icon {
-      border-radius: var(--border-radius-lg) !important;
+      border-radius: var(--exc-radius-lg) !important;
     }
   }
 }
@@ -195,8 +205,8 @@
 
   .exc-undo-redo-buttons {
     .exc-undo-button-container button {
-      border-top-left-radius: var(--border-radius-lg) !important;
-      border-bottom-left-radius: var(--border-radius-lg) !important;
+      border-top-left-radius: var(--exc-radius-lg) !important;
+      border-bottom-left-radius: var(--exc-radius-lg) !important;
       border-right: 0 !important;
 
       @include dir(rtl) {
@@ -210,8 +220,8 @@
     }
 
     .exc-redo-button-container button {
-      border-top-right-radius: var(--border-radius-lg) !important;
-      border-bottom-right-radius: var(--border-radius-lg) !important;
+      border-top-right-radius: var(--exc-radius-lg) !important;
+      border-bottom-right-radius: var(--exc-radius-lg) !important;
 
       @include dir(rtl) {
         transform: scaleX(-1);
@@ -260,8 +270,8 @@
         width: var(--mobile-action-button-size);
         height: var(--mobile-action-button-size);
         border: none;
-        border-radius: var(--border-radius-lg);
-        color: var(--color-on-surface);
+        border-radius: var(--exc-radius-lg);
+        color: var(--exc-color-text);
         cursor: pointer;
         display: flex;
         align-items: center;
@@ -277,10 +287,7 @@
         }
 
         &.exc-active {
-          background: var(
-            --color-surface-primary-container,
-            var(--mobile-action-button-bg)
-          );
+          background: var(--exc-color-primary-container);
         }
       }
 
@@ -338,7 +345,7 @@
     justify-content: space-between;
     width: 100%;
     background: transparent;
-    border-radius: var(--border-radius-lg);
+    border-radius: var(--exc-radius-lg);
     box-shadow: none;
     overflow: none;
     scrollbar-width: none;
@@ -347,11 +354,11 @@
 
   .exc-shape-actions-theme-scope {
     --button-border: transparent;
-    --button-bg: var(--color-surface-mid);
+    --button-bg: var(--exc-color-surface-subtle);
   }
 }
 
 .excalidraw.exc-theme--dark .exc-shape-actions-theme-scope {
   --button-hover-bg: #363541;
-  --button-bg: var(--color-surface-high);
+  --button-bg: var(--exc-color-surface-hover);
 }

@@ -28,11 +28,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
 }
 
 .excalidraw {
-  --ImageExportModal-muted: var(--color-gray-70);
-
-  &.exc-theme--dark {
-    --ImageExportModal-muted: var(--color-gray-40);
-  }
+  --ImageExportModal-muted: var(--exc-color-text-muted);
 
   .exc-image-export-dialog {
     --gutter: 1.5rem;
@@ -74,11 +70,11 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       inset-inline-end: 0.625rem;
       z-index: 1;
       padding: 0.625rem;
-      border-radius: var(--border-radius-lg);
+      border-radius: var(--exc-radius-lg);
       color: var(--ImageExportModal-muted);
 
       &:hover {
-        background: var(--color-surface-low);
+        background: var(--exc-color-surface-muted);
       }
     }
   }
@@ -92,8 +88,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       "preview buttons" auto / minmax(0, 1fr) 22.5rem;
     height: 100%;
 
-    font-family: var(--ui-font);
-    color: var(--color-on-surface);
+    font-family: var(--exc-font-ui);
+    color: var(--exc-color-text);
     user-select: none;
 
     @include tall {
@@ -148,7 +144,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       }
 
       input:focus-visible {
-        outline: 2px solid var(--color-primary);
+        outline: 2px solid var(--exc-color-primary);
         outline-offset: 2px;
       }
     }
@@ -193,8 +189,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       .exc-radio-group__choice {
         height: 2.75rem;
         border-radius: 0.625rem;
-        box-shadow: inset 0 0 0 1px var(--color-border-outline-variant);
-        color: var(--color-on-surface);
+        box-shadow: inset 0 0 0 1px var(--exc-color-border-strong);
+        color: var(--exc-color-text);
         font-weight: 700;
 
         svg {
@@ -202,15 +198,15 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         }
 
         &:hover {
-          background: var(--color-surface-mid);
+          background: var(--exc-color-surface-subtle);
         }
 
         &.exc-active {
-          background: var(--color-surface-high);
-          box-shadow: inset 0 0 0 2px var(--color-primary);
+          background: var(--exc-color-surface-hover);
+          box-shadow: inset 0 0 0 2px var(--exc-color-primary);
 
           svg {
-            color: var(--color-primary);
+            color: var(--exc-color-primary);
           }
         }
       }
@@ -227,7 +223,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       overflow: hidden;
       padding: 1.375rem 1.375rem 2.875rem;
 
-      background: var(--color-surface-mid);
+      background: var(--exc-color-surface-subtle);
 
       &--transparent {
         background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==")
@@ -273,8 +269,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         padding: 0.5rem;
         height: auto;
         border-radius: 50%;
-        background: var(--island-bg-color);
-        --spinner-color: var(--color-primary);
+        background: var(--exc-color-surface);
+        --spinner-color: var(--exc-color-primary);
       }
 
       &__dimensions {
@@ -285,7 +281,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
 
         padding: 2px 8px;
         border-radius: 6px;
-        background: var(--island-bg-color);
+        background: var(--exc-color-surface);
 
         font-size: 0.8125rem;
         font-weight: 600;
@@ -313,15 +309,15 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       padding: 0 0.875rem 0 0.625rem;
       white-space: nowrap;
       border-radius: 1.25rem;
-      border: 1px solid var(--default-border-color);
-      box-shadow: var(--shadow-island);
-      background-color: var(--island-bg-color);
-      color: var(--color-on-surface);
+      border: 1px solid var(--exc-color-border-subtle);
+      box-shadow: var(--exc-shadow-md);
+      background-color: var(--exc-color-surface);
+      color: var(--exc-color-text);
       font: 600 0.875rem var(--font-family);
       cursor: pointer;
 
       &:hover {
-        background-color: var(--color-surface-low);
+        background-color: var(--exc-color-surface-muted);
       }
 
       svg {
@@ -378,14 +374,14 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         // the field's 2.75rem and the border
         height: calc(2.75rem + 2 * 1px);
         padding: 0 0.75rem;
-        border: 1px solid var(--color-border-outline-variant);
+        border: 1px solid var(--exc-color-border-strong);
         border-radius: 0.625rem;
         color: var(--ImageExportModal-muted);
         direction: ltr;
 
         &:focus-within {
-          border-color: var(--color-primary);
-          box-shadow: 0 0 0 1px var(--color-primary);
+          border-color: var(--exc-color-primary);
+          box-shadow: 0 0 0 1px var(--exc-color-primary);
         }
 
         @include phoneLandscape {
@@ -402,7 +398,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         outline: none;
         box-shadow: none;
         background: none;
-        color: var(--color-on-surface);
+        color: var(--exc-color-text);
         font: inherit;
         // smaller text makes iOS zoom in on focus
         font-size: 1rem;
@@ -434,7 +430,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       .exc-radio-group {
         flex: 1;
         border: 0;
-        background: var(--color-surface-low);
+        background: var(--exc-color-surface-muted);
       }
 
       .exc-radio-group__choice {
@@ -448,8 +444,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         }
 
         &.exc-active {
-          background: var(--island-bg-color);
-          color: var(--color-on-surface);
+          background: var(--exc-color-surface);
+          color: var(--exc-color-text);
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
         }
 
@@ -459,10 +455,10 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       }
 
       @at-root .excalidraw.exc-theme--dark#{&} .exc-radio-group {
-        background: var(--color-surface-lowest);
+        background: var(--exc-color-background);
 
         .exc-radio-group__choice.exc-active {
-          background: var(--color-surface-primary-container);
+          background: var(--exc-color-primary-container);
         }
       }
     }
@@ -505,7 +501,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       gap: 1rem;
       // the row's 3rem and the border
       min-height: calc(3rem + 1px);
-      border-top: 1px solid var(--color-surface-low);
+      border-top: 1px solid var(--exc-color-surface-muted);
       font-weight: 600;
 
       label {
@@ -538,7 +534,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
       @include phonePortrait {
         position: sticky;
         bottom: 0;
-        background: var(--island-bg-color);
+        background: var(--exc-color-surface);
       }
 
       @include phoneLandscape {
@@ -560,11 +556,11 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         flex: none;
 
         &:not(.exc-button--status-success, .exc-button--status-loading) {
-          --back-color: var(--color-surface-high);
-          --text-color: var(--color-on-surface);
+          --back-color: var(--exc-color-surface-hover);
+          --text-color: var(--exc-color-text);
 
           &:hover {
-            --back-color: var(--color-surface-primary-container);
+            --back-color: var(--exc-color-primary-container);
           }
         }
       }

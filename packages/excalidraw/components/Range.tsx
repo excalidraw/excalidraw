@@ -36,7 +36,7 @@ export const Range = ({
       >
         <input
           style={{
-            ["--color-slider-track" as string]: hasCommonValue
+            ["--range-track-color" as string]: hasCommonValue
               ? undefined
               : "var(--button-bg)",
           }}

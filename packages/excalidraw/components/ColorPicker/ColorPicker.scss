@@ -2,11 +2,6 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
-  --color-outline: var(--color-gray-20);
-  &.exc-theme--dark {
-    --color-outline: var(--color-gray-80);
-  }
-
   .exc-focus-visible-none {
     &:focus-visible {
       outline: none !important;
@@ -54,7 +49,7 @@
     --size: 1.375rem;
 
     &.exc-has-outline {
-      box-shadow: 0 0 0 1px var(--color-outline);
+      box-shadow: 0 0 0 1px var(--exc-color-border);
     }
 
     padding: 0;
@@ -69,15 +64,15 @@
     font-family: inherit;
 
     &:hover:not(.exc-active).exc-color-picker__button--large {
-      box-shadow: inset 0 0 0 1px var(--color-primary);
+      box-shadow: inset 0 0 0 1px var(--exc-color-primary);
     }
     &:active {
-      box-shadow: 0 0 0 1px var(--color-primary) !important;
+      box-shadow: 0 0 0 1px var(--exc-color-primary) !important;
     }
     &:active.exc-color-picker__button--large {
       box-shadow: none !important;
       &.exc-has-outline {
-        box-shadow: 0 0 0 1px var(--color-outline) !important;
+        box-shadow: 0 0 0 1px var(--exc-color-border) !important;
       }
     }
 
@@ -86,7 +81,7 @@
       align-items: center;
       justify-content: center;
       svg {
-        color: var(--color-gray-60);
+        color: $gray-60;
         width: 1.25rem;
         height: 1.25rem;
       }
@@ -110,7 +105,7 @@
         left: var(--offset);
         right: var(--offset);
         bottom: var(--offset);
-        box-shadow: 0 0 0 1px var(--color-primary-darkest);
+        box-shadow: 0 0 0 1px var(--exc-color-primary-stronger);
         z-index: 1; // due hover state so this has preference
         border-radius: var(--radius);
       }
@@ -126,7 +121,7 @@
         right: -4px;
         bottom: -4px;
         left: -4px;
-        border: 3px solid var(--focus-highlight-color);
+        border: 3px solid var(--exc-color-focus);
         border-radius: calc(var(--radius) + 1px);
       }
 
@@ -169,7 +164,7 @@
     }
 
     &.exc-mobile-border {
-      border: 1px solid var(--default-border-color);
+      border: 1px solid var(--exc-color-border-subtle);
     }
   }
 
@@ -178,7 +173,7 @@
     right: 4px;
     bottom: 2px;
     font-size: 10px;
-    font-family: monospace;
+    font-family: var(--exc-font-mono);
     font-weight: 500;
   }
 
@@ -209,7 +204,7 @@
 
     &:focus {
       outline: none;
-      box-shadow: 0 0 0 2px var(--focus-highlight-color);
+      box-shadow: 0 0 0 2px var(--exc-color-focus);
     }
   }
 
@@ -237,8 +232,8 @@
     display: flex;
 
     &:focus-within {
-      box-shadow: 0 0 0 1px var(--color-primary-darkest);
-      border-radius: var(--border-radius-lg);
+      box-shadow: 0 0 0 1px var(--exc-color-primary-stronger);
+      border-radius: var(--exc-radius-lg);
     }
   }
 
@@ -253,21 +248,21 @@
     grid-template-columns: auto 1fr auto auto;
     gap: 8px;
     align-items: center;
-    border: 1px solid var(--default-border-color);
+    border: 1px solid var(--exc-color-border-subtle);
     border-radius: 8px;
     padding: 0 12px;
     margin: 8px;
 
     &:focus-within {
-      box-shadow: 0 0 0 1px var(--color-primary-darkest);
-      border-radius: var(--border-radius-lg);
+      box-shadow: 0 0 0 1px var(--exc-color-primary-stronger);
+      border-radius: var(--exc-radius-lg);
     }
 
     &.exc-has-error {
-      border-color: var(--color-danger, #e03131);
+      border-color: var(--exc-color-danger, #e03131);
 
       &:focus-within {
-        box-shadow: 0 0 0 1px var(--color-danger, #e03131);
+        box-shadow: 0 0 0 1px var(--exc-color-danger, #e03131);
       }
     }
 
@@ -287,7 +282,7 @@
   }
 
   .exc-color-picker__error-message {
-    color: var(--color-danger, #e03131);
+    color: var(--exc-color-danger, #e03131);
     font-size: 0.75rem;
     padding: 0 8px 4px 8px;
     text-align: start;
@@ -300,16 +295,16 @@
     font-size: 0.875rem;
     font-family: inherit;
     background-color: transparent;
-    color: var(--text-primary-color);
+    color: var(--exc-color-text);
     border: 0;
     outline: none;
     height: var(--default-button-size);
-    border: 1px solid var(--default-border-color);
+    border: 1px solid var(--exc-color-border-subtle);
     border-inline-start: 0;
     letter-spacing: 0.4px;
     border-radius: 0;
-    border-start-end-radius: var(--border-radius-lg);
-    border-end-end-radius: var(--border-radius-lg);
+    border-start-end-radius: var(--exc-radius-lg);
+    border-end-end-radius: var(--exc-radius-lg);
 
     padding: 0.5rem;
     padding-left: 0.25rem;
@@ -327,7 +322,7 @@
   // slot a dragged swatch would replace
   .exc-color-picker__button.exc-is-dnd-target {
     transform: scale(1.2);
-    box-shadow: 0 0 0 1px var(--color-primary-darkest);
+    box-shadow: 0 0 0 1px var(--exc-color-primary-stronger);
   }
 }
 

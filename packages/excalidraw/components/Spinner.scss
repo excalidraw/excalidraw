@@ -11,7 +11,7 @@ $duration: 1.6s;
     margin-left: auto;
     margin-right: auto;
 
-    --spinner-color: var(--icon-fill-color);
+    --spinner-color: var(--icon-fill-color, var(--exc-color-text));
 
     svg {
       animation: excalidraw-rotate $duration linear infinite;

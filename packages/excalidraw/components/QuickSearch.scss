@@ -1,12 +1,12 @@
-.excalidraw {
-  --list-border-color: var(--color-gray-20);
+@use "../css/variables.module" as *;
 
+.excalidraw {
   .exc-quick-search__wrapper {
     position: relative;
     // the height is the input's, without the border (which isn't always there)
     box-sizing: content-box;
     height: 2.6rem; // added +0.1 due to Safari
-    border-bottom: 1px solid var(--list-border-color);
+    border-bottom: 1px solid var(--exc-color-border);
 
     svg {
       position: absolute;
@@ -15,14 +15,12 @@
       left: 0.75rem;
       width: 1.25rem;
       height: 1.25rem;
-      color: var(--color-gray-40);
+      color: $gray-40;
       z-index: 1;
     }
   }
 
   &.exc-theme--dark {
-    --list-border-color: var(--color-gray-80);
-
     .exc-quick-search__wrapper {
       border-bottom: none;
     }
@@ -40,7 +38,7 @@
     padding-right: 0.75rem !important;
 
     &::placeholder {
-      color: var(--color-gray-40);
+      color: $gray-40;
     }
 
     &:focus {

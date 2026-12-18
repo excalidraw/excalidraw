@@ -51,7 +51,7 @@ export const ViewportStatusBadge = ({
       role="status"
       style={{
         ["--viewport-status-frame-badge-background" as string]:
-          label.background || border || "var(--color-primary)",
+          label.background || border || "var(--exc-color-primary)",
         color: label.color,
       }}
     >

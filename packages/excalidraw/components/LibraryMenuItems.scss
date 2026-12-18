@@ -1,6 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
+  --library-menu-items-hint-color: #767680;
   --container-padding-y: 1rem;
   --container-padding-x: 0.75rem;
 
@@ -13,7 +14,7 @@
 
   .exc-library-menu-items__no-items {
     text-align: center;
-    color: var(--color-gray-70);
+    color: var(--exc-color-text-muted);
     line-height: 1.5;
     font-size: 0.875rem;
     width: 100%;
@@ -25,7 +26,7 @@
     justify-content: center;
 
     &__label {
-      color: var(--color-primary);
+      color: var(--exc-color-primary);
       font-weight: 700;
       font-size: 1.125rem;
       margin-bottom: 0.25rem;
@@ -33,14 +34,12 @@
   }
 
   .exc-library-menu-items__no-items__hint {
-    color: var(--color-border-outline);
+    color: var(--library-menu-items-hint-color);
     padding: 0.75rem 1rem;
   }
 
   &.exc-theme--dark {
-    .exc-library-menu-items__no-items {
-      color: var(--color-gray-40);
-    }
+    --library-menu-items-hint-color: #8e8d9c;
   }
 
   .exc-library-menu-items-container {
@@ -87,7 +86,7 @@
       align-items: center;
       flex: 1 1 auto;
 
-      color: var(--color-primary);
+      color: var(--exc-color-primary);
       font-size: 1.125rem;
       font-weight: 700;
       margin-bottom: 0.75rem;
@@ -100,12 +99,12 @@
       &__hint {
         margin-inline-start: auto;
         font-size: 10px;
-        color: var(--color-border-outline);
+        color: var(--library-menu-items-hint-color);
         font-weight: 400;
 
         kbd {
-          font-family: monospace;
-          border: 1px solid var(--color-border-outline);
+          font-family: var(--exc-font-mono);
+          border: 1px solid var(--library-menu-items-hint-color);
           border-radius: 4px;
           padding: 1px 3px;
         }
@@ -152,7 +151,7 @@
       font-weight: 500;
       font-size: 0.9rem;
       margin: 0.6em 0.2em;
-      color: var(--text-primary-color);
+      color: var(--exc-color-text);
     }
   }
 

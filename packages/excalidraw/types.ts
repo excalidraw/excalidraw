@@ -593,9 +593,9 @@ export type ViewportStatusFrame = {
   label?: {
     label: React.ReactNode;
     icon?: React.ReactNode;
-    /** badge background; defaults to var(--color-primary-hover) */
+    /** badge background; defaults to var(--exc-color-primary-hover) */
     background?: string;
-    /** badge text color; defaults to var(--color-primary-light) */
+    /** badge text color; defaults to var(--exc-color-primary-subtle) */
     color?: string;
     /** makes the badge label interactive */
     onClick?: () => void;

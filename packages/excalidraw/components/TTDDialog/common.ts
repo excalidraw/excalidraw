@@ -124,11 +124,11 @@ export const convertMermaidToExcalidraw = async ({
       },
     });
 
-    parent.style.background = "var(--default-bg-color)";
+    parent.style.background = "var(--exc-color-background)";
     canvasNode.replaceChildren(canvas);
     return { success: true };
   } catch (err: any) {
-    parent.style.background = "var(--default-bg-color)";
+    parent.style.background = "var(--exc-color-background)";
     if (mermaidDefinition) {
       setError(err);
     }

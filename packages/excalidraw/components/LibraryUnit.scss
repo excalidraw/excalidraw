@@ -9,7 +9,7 @@
     position: relative;
     width: 55px;
     height: 55px;
-    border-radius: var(--border-radius-lg);
+    border-radius: var(--exc-radius-lg);
 
     svg {
       // to prevent clicks on links and such
@@ -17,34 +17,24 @@
     }
 
     &--hover {
-      background-color: var(--color-surface-mid);
+      background-color: var(--exc-color-surface-subtle);
     }
 
     &:active:not(:has(.exc-library-unit__checkbox:hover)),
     &--selected {
-      background-color: var(--color-surface-high);
+      background-color: var(--exc-color-surface-hover);
     }
 
     &--skeleton {
       opacity: 0.5;
-      background: linear-gradient(
-        -45deg,
-        var(--color-gray-10),
-        var(--color-gray-20),
-        var(--color-gray-10)
-      );
+      background: linear-gradient(-45deg, $gray-10, $gray-20, $gray-10);
       background-size: 200% 200%;
       animation: excalidraw-library-unit__skeleton-opacity-animation 0.2s linear;
     }
   }
 
   &.exc-theme--dark .exc-library-unit--skeleton {
-    background-image: linear-gradient(
-      -45deg,
-      var(--color-gray-100),
-      var(--color-gray-80),
-      var(--color-gray-100)
-    );
+    background-image: linear-gradient(-45deg, $gray-100, $gray-80, $gray-100);
   }
 
   .exc-library-unit__dragger {
@@ -99,7 +89,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--text-primary-color);
+    color: var(--exc-color-text);
   }
 
   .exc-library-unit__checkbox-container,
@@ -108,7 +98,7 @@
     align-items: center;
     background: none;
     border: none;
-    color: var(--icon-fill-color);
+    color: var(--icon-fill-color, var(--exc-color-text));
     display: flex;
     justify-content: center;
     margin: 0;
@@ -134,24 +124,24 @@
       width: 1rem;
       height: 1rem;
       border-radius: 4px;
-      background-color: var(--color-primary-light);
-      border: 1px solid var(--color-primary);
+      background-color: var(--exc-color-primary-subtle);
+      border: 1px solid var(--exc-color-primary);
       box-shadow: none !important;
       padding: 2px;
     }
 
     &.exc-checkbox:hover {
       .exc-checkbox-box {
-        background-color: var(--color-primary-light);
+        background-color: var(--exc-color-primary-subtle);
       }
     }
 
     &.exc-is-checked {
       .exc-checkbox-box {
-        background-color: var(--color-primary) !important;
+        background-color: var(--exc-color-primary) !important;
 
         svg {
-          color: var(--color-primary-light);
+          color: var(--exc-color-primary-subtle);
         }
       }
     }
@@ -169,8 +159,8 @@
     position: absolute;
     width: 1.5rem;
     height: 1.5rem;
-    background-color: var(--color-primary);
-    border-radius: var(--border-radius-md);
+    background-color: var(--exc-color-primary);
+    border-radius: var(--exc-radius-md);
 
     display: flex;
     justify-content: center;
@@ -179,7 +169,7 @@
     pointer-events: none;
 
     svg {
-      color: var(--color-primary-light);
+      color: var(--exc-color-primary-subtle);
       width: 1rem;
       height: 1rem;
     }

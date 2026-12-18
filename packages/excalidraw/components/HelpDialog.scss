@@ -19,7 +19,7 @@
     }
 
     &__btn {
-      --background: var(--color-surface-mid);
+      --background: var(--exc-color-surface-subtle);
 
       display: flex;
       column-gap: 0.5rem;
@@ -27,26 +27,26 @@
       background-color: var(--background);
       padding: 0.625rem 1rem;
       border: 1px solid var(--background);
-      border-radius: var(--border-radius-lg);
-      color: var(--text-primary-color);
+      border-radius: var(--exc-radius-lg);
+      color: var(--exc-color-text);
       font-weight: 600;
       font-size: 0.75rem;
       letter-spacing: 0.4px;
 
       @at-root .excalidraw.exc-theme--dark#{&} {
-        --background: var(--color-surface-high);
+        --background: var(--exc-color-surface-hover);
         &:hover {
           --background: #363541;
         }
       }
 
       &:hover {
-        --background: var(--color-surface-high);
+        --background: var(--exc-color-surface-hover);
         text-decoration: none;
       }
 
       &:active {
-        border-color: var(--color-primary);
+        border-color: var(--exc-color-primary);
       }
     }
 
@@ -89,13 +89,13 @@
       }
 
       &-content {
-        border: 1px solid var(--dialog-border-color);
-        border-radius: var(--border-radius-lg);
+        border: 1px solid var(--exc-color-border);
+        border-radius: var(--exc-radius-lg);
       }
     }
 
     &__shortcut {
-      border-bottom: 1px solid var(--dialog-border-color);
+      border-bottom: 1px solid var(--exc-color-border);
       padding: 0.375rem 0.75rem;
       display: flex;
       justify-content: space-between;
@@ -118,8 +118,8 @@
     &__key {
       display: flex;
       font-size: 0.625rem;
-      background-color: var(--color-primary-light);
-      border-radius: var(--border-radius-md);
+      background-color: var(--exc-color-primary-subtle);
+      border-radius: var(--exc-radius-md);
       padding: 0.5rem;
       word-break: keep-all;
       align-items: center;
