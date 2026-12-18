@@ -1071,6 +1071,17 @@ export const renderElement = (
     return;
   }
 
+  const tile = renderConfig.exportTile;
+  const copy = tile?.copies.get(element);
+  if (tile && copy) {
+    // The copy's pixels line up with the tile's. Don't resample them.
+    withSavedContext(context, () => {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.drawImage(copy.canvas, copy.x - tile.x, copy.y - tile.y);
+    });
+    return;
+  }
+
   const reduceAlphaForSelection =
     appState.openDialog?.name === "elementLinkSelector" &&
     !appState.selectedElementIds[element.id] &&

@@ -4,9 +4,12 @@ import { getFontString, MIME_TYPES } from "@excalidraw/common";
 import {
   getBoundTextElement,
   getCommonBounds,
+  getRenderEnvironment,
+  isInitializedImageElement,
   measureText,
   withSavedContext,
 } from "@excalidraw/element";
+import { rough } from "@excalidraw/sloppy";
 
 import type {
   ElementShape,
@@ -38,6 +41,11 @@ const MAX_PNG_PIXELS = 2 ** 31;
 // Draw past the cut so antialiasing and image sampling work at tile edges.
 const BLEED = 16;
 const TILE_SIZE = MAX_CANVAS_EDGE - 2 * BLEED;
+// Browsers keep only so many images decoded, at 4 bytes a pixel (about 500 MB
+// in Chrome). Past that, every tile decodes the images it draws once more.
+const MAX_DECODED_IMAGE_BYTES = 300 * 1024 ** 2;
+// For all the copies of images held at any time.
+const MAX_IMAGE_COPY_BYTES = 256 * 1024 ** 2;
 
 export const isPngSizeSupported = (
   width: number,
@@ -57,15 +65,58 @@ export const isPngSizeSupported = (
   );
 };
 
+// Without memory, or once lost, a canvas can read as transparent rather than
+// throw. Check that a pixel can be drawn and read back.
+const hasMemory = (context: CanvasRenderingContext2D) => {
+  context.fillRect(0, 0, 1, 1);
+  return context.getImageData(0, 0, 1, 1).data[3] !== 0;
+};
+
+const getImageSize = (
+  element: ExcalidrawElement,
+  [x1, y1, x2, y2]: readonly number[],
+  { appState, scale, renderConfig }: StaticSceneRenderConfig,
+) => {
+  const file =
+    isInitializedImageElement(element) &&
+    renderConfig.imageCache.get(element.fileId);
+  // An SVG is drawn from its shapes each time, with nothing to decode.
+  if (
+    !file ||
+    file.image instanceof Promise ||
+    file.mimeType === MIME_TYPES.svg
+  ) {
+    return null;
+  }
+  const decodedBytes = file.image.naturalWidth * file.image.naturalHeight * 4;
+  // Whole pixels, so that tiles can take them as they are. Leave room for
+  // antialiased edges.
+  const x = Math.floor((x1 + appState.scrollX) * scale) - 2;
+  const y = Math.floor((y1 + appState.scrollY) * scale) - 2;
+  const width = Math.ceil((x2 + appState.scrollX) * scale) + 2 - x;
+  const height = Math.ceil((y2 + appState.scrollY) * scale) + 2 - y;
+  return {
+    fileId: element.fileId,
+    decodedBytes,
+    // A copy near the size of the image itself would save little.
+    copy:
+      Math.max(width, height) <= MAX_CANVAS_EDGE &&
+      width * height * 4 <= decodedBytes / 2
+        ? { x, y, width, height }
+        : null,
+  };
+};
+
 const getDrawBounds = (scene: StaticSceneRenderConfig) =>
   scene.visibleElements.map((element) => {
     // The renderer draws bound text with its container, even when only
     // the text overlaps a tile. Keep the complete maps for bindings/clips.
     const label = getBoundTextElement(element, scene.elementsMap);
-    const [x1, y1, x2, y2] = getCommonBounds(
+    const elementBounds = getCommonBounds(
       label ? [element, label] : [element],
       scene.elementsMap,
     );
+    const [x1, y1, x2, y2] = elementBounds;
     // Allow room for rough strokes, arrowheads and freedraw.
     let padding = Math.max(40, element.strokeWidth * 12);
     const text = element.type === "text" ? element : label;
@@ -90,6 +141,7 @@ const getDrawBounds = (scene: StaticSceneRenderConfig) =>
       top: (y1 + scene.appState.scrollY - padding) * scene.scale,
       right: (x2 + scene.appState.scrollX + padding) * scene.scale,
       bottom: (y2 + scene.appState.scrollY + padding) * scene.scale,
+      image: getImageSize(element, elementBounds, scene),
     };
   });
 
@@ -179,9 +231,16 @@ export const renderTiledPng = async ({
     TILE_SIZE,
     Math.floor(MAX_BAND_PIXELS / width),
   );
-  const bounds = getDrawBounds(scene);
+  // Elements beside the exported area aren't drawn on any tile.
+  const bounds = getDrawBounds(scene).filter(
+    (box) => box.left <= width && box.right >= 0,
+  );
   const shapes = new Map<ExcalidrawElement, ElementShape>();
-  const renderConfig = { ...scene.renderConfig, exportTile: { shapes } };
+  const copies: NonNullable<
+    StaticSceneRenderConfig["renderConfig"]["exportTile"]
+  >["copies"] = new Map();
+  const tile = { shapes, copies, x: 0, y: 0 };
+  const renderConfig = { ...scene.renderConfig, exportTile: tile };
 
   // The renderer fills the background before applying frame clips.
   // Skip every fourth byte when all pixels are known to be opaque.
@@ -198,12 +257,141 @@ export const renderTiledPng = async ({
     throw new CanvasError();
   }
 
-  const drawBand = (y: number, buffer: ArrayBuffer): PngBand => {
+  let copiedBytes = 0;
+  const releaseCopy = (element: ExcalidrawElement) => {
+    const copy = copies.get(element);
+    if (copy) {
+      copiedBytes -= copy.canvas.width * copy.canvas.height * 4;
+      copy.canvas.width = copy.canvas.height = 0;
+      copies.delete(element);
+    }
+  };
+
+  // Whether the image is on its copy. A canvas without memory, or one which
+  // lost it since, reads as transparent or throws.
+  const isCopied = (copy: HTMLCanvasElement) => {
+    try {
+      return !!copy
+        .getContext("2d")!
+        .getImageData(copy.width >> 1, copy.height >> 1, 1, 1).data[3];
+    } catch {
+      return false;
+    }
+  };
+
+  const copyImage = (
+    element: typeof bounds[number]["element"],
+    size: { x: number; y: number; width: number; height: number },
+  ) => {
+    let copy: HTMLCanvasElement | undefined;
+    try {
+      copy = getRenderEnvironment(
+        scene.renderConfig.renderEnvironment,
+      ).createCanvas();
+      copy.width = size.width;
+      copy.height = size.height;
+      // CPU-backed, like the export canvas (see `prepareCanvasExport`).
+      copy.getContext("2d", { willReadFrequently: true });
+      renderStaticScene({
+        ...scene,
+        canvas: copy,
+        rc: rough.canvas(copy),
+        visibleElements: [element],
+        // Frames clip the copy as it's drawn on each tile.
+        renderConfig: { ...scene.renderConfig, clipToFrame: null },
+        appState: {
+          ...appState,
+          viewBackgroundColor: "transparent",
+          frameRendering: { ...appState.frameRendering, clip: false },
+          scrollX: appState.scrollX - size.x / scale,
+          scrollY: appState.scrollY - size.y / scale,
+        },
+      });
+    } catch {
+      // checked below
+    }
+    if (!copy) {
+      return null;
+    }
+    // Browsers can put off drawing until the pixels are needed. Reading one
+    // also decodes the image here, and not while drawing a tile.
+    if (isCopied(copy)) {
+      return copy;
+    }
+    copy.width = copy.height = 0;
+    return null;
+  };
+
+  let encodedRows = 0;
+  // When the images of a band are too many to stay decoded, draw each one
+  // once, at its place in the export. Any other image is drawn tile by tile,
+  // as is one whose copy failed or got lost.
+  const copyImages = async (band: typeof bounds) => {
+    // Elements showing the same file share its decoded image.
+    const decodedBytes = new Map(
+      band.map(({ image }) => [image?.fileId, image?.decodedBytes ?? 0]),
+    );
+    let total = 0;
+    decodedBytes.forEach((bytes) => (total += bytes));
+    let pausedAt = ownerWindow?.performance.now() ?? 0;
+    for (const { element, image } of band) {
+      const size = image?.copy;
+      if (!size) {
+        continue;
+      }
+      const bytes = size.width * size.height * 4;
+      if (
+        copies.has(element) ||
+        total <= MAX_DECODED_IMAGE_BYTES ||
+        copiedBytes + bytes > MAX_IMAGE_COPY_BYTES
+      ) {
+        continue;
+      }
+      const copy = copyImage(element, size);
+      if (copy) {
+        copies.set(element, { canvas: copy, x: size.x, y: size.y });
+        copiedBytes += bytes;
+      } else {
+        image.copy = null;
+      }
+      // Decoding can take a while, also for a copy which failed. Let the page
+      // respond in between, unless it's hidden, where timers are throttled.
+      if (
+        ownerWindow &&
+        !ownerWindow.document.hidden &&
+        ownerWindow.performance.now() - pausedAt >= 10
+      ) {
+        await new Promise((resolve) => ownerWindow.setTimeout(resolve, 0));
+        pausedAt = ownerWindow.performance.now();
+        // The caller can stop the export from here, by throwing.
+        onProgress?.(encodedRows / height);
+      }
+    }
+    // A canvas can lose what was drawn on it. From here on, the band is
+    // drawn without a pause.
+    for (const { element, image } of band) {
+      const copy = copies.get(element);
+      if (image && copy && !isCopied(copy.canvas)) {
+        releaseCopy(element);
+        image.copy = null;
+      }
+    }
+  };
+
+  const columns = Math.ceil(width / tileWidth);
+  const drawBand = async (y: number, buffer: ArrayBuffer): Promise<PngBand> => {
     const h = Math.min(bandHeight, height - y);
     const rows = new Uint8Array(buffer, 0, h * stride);
     const band = bounds.filter((box) => box.top <= y + h && box.bottom >= y);
-    for (let x = 0; x < width; x += tileWidth) {
+    await copyImages(band);
+    // Every other band goes right to left, starting with the images the
+    // browser decoded last. It's more likely to still have those.
+    const reverse = (y / bandHeight) % 2 === 1;
+    for (let column = 0; column < columns; column++) {
+      const x = (reverse ? columns - 1 - column : column) * tileWidth;
       const w = Math.min(tileWidth, width - x);
+      tile.x = x - BLEED;
+      tile.y = y - BLEED;
       const visibleElements = band
         .filter((box) => box.left <= x + w && box.right >= x)
         .map(({ element }) => element);
@@ -221,13 +409,9 @@ export const renderTiledPng = async ({
         }),
       );
       const { data } = context.getImageData(BLEED, BLEED, w, h);
-      // Without memory, or once lost, a canvas can read as transparent rather
-      // than throw. Check that a pixel drawn in the margin can be read back.
-      if (!data[3]) {
-        context.fillRect(0, 0, 1, 1);
-        if (!context.getImageData(0, 0, 1, 1).data[3]) {
-          throw new CanvasError();
-        }
+      // The pixel drawn for the check is in the margin.
+      if (!data[3] && !hasMemory(context)) {
+        throw new CanvasError();
       }
       for (let row = 0; row < h; row++) {
         const start = row * w * 4;
@@ -244,26 +428,26 @@ export const renderTiledPng = async ({
         }
       }
     }
-    // Keep only shapes that can be drawn again in the next band.
+    // Keep only what can be drawn again in the next band.
     for (const box of band) {
       if (box.bottom < y + h) {
         shapes.delete(box.element);
+        releaseCopy(box.element);
       }
     }
     return { rows, last: y + h === height };
   };
 
   const BlobConstructor = ownerWindow?.Blob ?? Blob;
-  let encodedRows = 0;
   const encode = async (compress: Compress) => {
     const parts: Blob[] = [];
-    let band = drawBand(0, new ArrayBuffer(bandSize));
+    let band = await drawBand(0, new ArrayBuffer(bandSize));
     let spare = new ArrayBuffer(bandSize);
     for (let y = bandHeight; ; y += bandHeight) {
       // Overlap drawing and compression, but never queue raw bands. We get
       // the previous buffer back for the following draw.
       const pending = compress(band);
-      const next = band.last ? null : drawBand(y, spare);
+      const next = band.last ? null : await drawBand(y, spare);
       const result = await pending;
       if (!result) {
         return null;
@@ -298,6 +482,7 @@ export const renderTiledPng = async ({
   try {
     // If the worker was blocked or failed partway through, start a new
     // stream from the first row. Never mix output from the two encoders.
+    // Copies of images are kept, to be drawn from again.
     const parts =
       (await encodeInWorker()) ?? (await encode(compressLocally(ownerWindow)));
     return new BlobConstructor(
@@ -308,5 +493,6 @@ export const renderTiledPng = async ({
     );
   } finally {
     canvas.width = canvas.height = 0;
+    [...copies.keys()].forEach(releaseCopy);
   }
 };

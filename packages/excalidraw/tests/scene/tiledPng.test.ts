@@ -24,6 +24,7 @@ import { isPngSizeSupported, shouldTilePng } from "../../scene/tiledPng";
 import { API } from "../helpers/api";
 
 import type { PngBand } from "../../scene/png-worker.chunk";
+import type { BinaryFiles } from "../../types";
 
 const readPng = async (blob: Blob) => {
   expect(blob.type).toBe(MIME_TYPES.png);
@@ -145,6 +146,170 @@ describe("large PNG exports", () => {
         },
       }),
     ).rejects.toMatchObject({ name: "CANVAS_ERROR" });
+  });
+
+  // jsdom doesn't load images. Decoded, each of these takes 48 MB, so seven
+  // side by side are more than a browser is expected to keep.
+  const exportImages = (
+    count: number,
+    {
+      beside = 0,
+      onProgress,
+      prepare,
+    }: {
+      /** more images, next to the exported area */
+      beside?: number;
+      onProgress?: () => void;
+      prepare?: (canvas: HTMLCanvasElement, index: number) => void;
+    } = {},
+  ) => {
+    const canvases: HTMLCanvasElement[] = [];
+    const fileIds = Array.from(
+      { length: count + beside },
+      (_, i) => `image${i}`,
+    );
+    const png = exportScene({
+      type: "png",
+      data: {
+        elements: fileIds.map((fileId, i) =>
+          API.createElement({
+            type: "image",
+            fileId,
+            x: (i < count ? 10.5 : 400) + i * 295,
+            y: 10.25,
+            width: 280,
+            height: 130,
+          }),
+        ),
+        files: Object.fromEntries(
+          fileIds.map((id) => [id, { id, mimeType: MIME_TYPES.jpg }]),
+        ) as unknown as BinaryFiles,
+      },
+      config: {
+        x: 0,
+        y: 0,
+        width: 2100,
+        height: 150,
+        scale: 2,
+        padding: 0,
+        onProgress,
+        environment: {
+          createCanvas: () => {
+            const canvas = document.createElement("canvas");
+            prepare?.(canvas, canvases.length);
+            canvases.push(canvas);
+            return canvas;
+          },
+          createImage: () => {
+            const image = new Image();
+            Object.defineProperties(image, {
+              naturalWidth: { value: 4000 },
+              naturalHeight: { value: 3000 },
+              src: {
+                set: () =>
+                  queueMicrotask(() => image.onload!(new Event("load"))),
+              },
+            });
+            return image;
+          },
+        },
+      },
+    });
+    return { canvases, png };
+  };
+  const drawnImages = (canvas: HTMLCanvasElement) =>
+    (canvas.getContext("2d") as any)
+      .__getDrawCalls()
+      .filter(({ type }: { type: string }) => type === "drawImage");
+
+  it("draws each image once when a band has too many to keep decoded", async () => {
+    const render = vi.spyOn(renderer, "renderStaticScene");
+    const few = exportImages(6, { beside: 3 });
+    await few.png;
+    expect(few.canvases.length).toBe(1);
+
+    render.mockClear();
+    const { canvases, png } = exportImages(7);
+    await png;
+    const [tile, ...copies] = canvases;
+    expect(copies.length).toBe(7);
+    for (const copy of copies) {
+      expect(
+        drawnImages(copy).map(({ props }: any) => props.img instanceof Image),
+      ).toEqual([true]);
+      expect(copy.width).toBe(0);
+    }
+    const copied = drawnImages(tile);
+    expect(copied.every(({ props }: any) => copies.includes(props.img))).toBe(
+      true,
+    );
+    // pixel for pixel, where the image is in the first tile
+    expect(copied[0]).toMatchObject({
+      transform: [1, 0, 0, 1, 0, 0],
+      props: { img: copies[0], dx: 35, dy: 34 },
+    });
+    // every other band is drawn right to left
+    expect(
+      render.mock.calls
+        .filter(([scene]) => scene.canvas === tile)
+        .map(([scene]) => scene.appState.scrollX),
+    ).toEqual([8, -2024, -2024, 8]);
+  });
+
+  it("can be stopped between the copies of images", async () => {
+    // slow enough for a pause after each copy
+    let time = 0;
+    vi.spyOn(window.performance, "now").mockImplementation(() => (time += 20));
+    let reports = 0;
+    const { canvases, png } = exportImages(7, {
+      onProgress: () => {
+        if (reports++) {
+          throw new Error("stopped");
+        }
+      },
+      // a copy which fails takes time as well
+      prepare: (canvas, index) => {
+        if (index) {
+          canvas.getContext = () => null;
+        }
+      },
+    });
+    await expect(png).rejects.toThrow("stopped");
+    // the export's canvas and a single copy, both released
+    expect(canvases.map((canvas) => canvas.width)).toEqual([0, 0]);
+  });
+
+  it("draws an image itself when its copy fails or loses its content", async () => {
+    let refused = false;
+    const { canvases, png } = exportImages(7, {
+      prepare: (canvas, index) => {
+        if (index === 1) {
+          canvas.getContext = () => {
+            throw new Error("no memory");
+          };
+        } else if (index === 3 && !refused) {
+          refused = true;
+          throw new Error("no more canvases");
+        } else if (index === 2) {
+          const context: any = canvas.getContext("2d");
+          const read = context.getImageData.bind(context);
+          let reads = 0;
+          context.getImageData = (...args: unknown[]) =>
+            reads++ ? new ImageData(1, 1) : read(...args);
+        }
+      },
+    });
+    await png;
+    const [tile, ...copies] = canvases;
+    const sources = [
+      ...new Set(drawnImages(tile).map(({ props }: any) => props.img)),
+    ];
+    expect(sources.filter((source) => source instanceof Image).length).toBe(3);
+    expect(
+      sources.filter((source) => copies.includes(source as HTMLCanvasElement))
+        .length,
+    ).toBe(4);
+    expect(canvases.every((canvas) => canvas.width === 0)).toBe(true);
   });
 
   it("reuses a shape across tiles without sharing it with another export", async () => {
