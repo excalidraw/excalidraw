@@ -158,6 +158,8 @@ const StatsDragInput = <
     //    than the smallest delta allowed, which is 0.01
     // reason: idempotent to avoid unnecessary
     if (isNaN(original) || Math.abs(rounded - original) >= SMALLEST_DELTA) {
+      // If the edit is a no-op, the value prop won't change to reset the input.
+      setInputValue(value.toString());
       stateRef.current.lastUpdatedValue = updatedValue;
       // a real snapshot (copies), like the pointer-drag path builds: the
       // callbacks derive gesture-start values from it — e.g. a sticky note's
