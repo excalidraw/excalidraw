@@ -1311,6 +1311,7 @@ export type AppClassProperties = {
   renderEnvironment: RenderEnvironment;
   api: App["api"];
   sessionExportThemeOverride: App["sessionExportThemeOverride"];
+  readonly activeConfirmDialogAtom: App["activeConfirmDialogAtom"];
   interactiveCanvas: HTMLCanvasElement | null;
   /** static canvas */
   canvas: HTMLCanvasElement;

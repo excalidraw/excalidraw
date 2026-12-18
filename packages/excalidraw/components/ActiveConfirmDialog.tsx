@@ -1,15 +1,13 @@
 import { actionClearCanvas } from "../actions";
-import { atom, useAtom } from "../editor-jotai";
+import { useAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
-import { useExcalidrawActionManager } from "./App.context";
+import { useApp, useExcalidrawActionManager } from "./App.context";
 import ConfirmDialog from "./ConfirmDialog";
-
-export const activeConfirmDialogAtom = atom<"clearCanvas" | null>(null);
 
 export const ActiveConfirmDialog = () => {
   const [activeConfirmDialog, setActiveConfirmDialog] = useAtom(
-    activeConfirmDialogAtom,
+    useApp().activeConfirmDialogAtom,
   );
   const actionManager = useExcalidrawActionManager();
 
