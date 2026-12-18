@@ -5334,6 +5334,8 @@ class App extends React.Component<AppProps, AppState> {
       if (event.key === KEYS.QUESTION_MARK) {
         this.setState({
           openDialog: { name: "help" },
+          openMenu: null,
+          openPopup: null,
         });
         return;
       } else if (
@@ -5342,7 +5344,11 @@ class App extends React.Component<AppProps, AppState> {
         event[KEYS.CTRL_OR_CMD]
       ) {
         event.preventDefault();
-        this.setState({ openDialog: { name: "imageExport" } });
+        this.setState({
+          openDialog: { name: "imageExport" },
+          openMenu: null,
+          openPopup: null,
+        });
         return;
       }
 
