@@ -1,0 +1,91 @@
+<mxfile host="app.diagrams.net" version="24.7.0">
+  <diagram id="shapes" name="Shapes">
+    <mxGraphModel dx="1000" dy="600" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="start" value="&lt;b&gt;Start&lt;/b&gt; here" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="decide" value="Ok?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="220" y="30" width="80" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="end" value="End" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="360" y="40" width="80" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e-start-decide" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;html=1;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" edge="1" parent="1" source="start" target="decide">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="190" y="55" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-label" value="flow" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];" vertex="1" connectable="0" parent="e-start-decide">
+          <mxGeometry x="-0.5" relative="1" as="geometry"><mxPoint as="offset" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-decide-end" value="yes" style="endArrow=block;endFill=0;html=1;dashed=1;" edge="1" parent="1" source="decide" target="end">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="A note" style="text;html=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="40" y="140" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="tri" value="" style="triangle;whiteSpace=wrap;html=1;direction=south;" vertex="1" parent="1">
+          <mxGeometry x="220" y="140" width="60" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="grp" value="" style="group" vertex="1" connectable="0" parent="1">
+          <mxGeometry x="360" y="140" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="g-a" value="A" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="grp">
+          <mxGeometry width="60" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="g-b" value="B" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="grp">
+          <mxGeometry x="80" width="60" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e-end-tri" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="end" target="tri">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <UserObject label="Bad link" link="javascript:alert(1)" id="bad-link">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+            <mxGeometry x="40" y="220" width="80" height="40" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="%owner%'s box" link="https://example.com/docs" owner="Ada" placeholders="1" id="good-link">
+          <mxCell style="rounded=0;whiteSpace=wrap;html=1;placeholders=1;" vertex="1" parent="1">
+            <mxGeometry x="140" y="220" width="100" height="40" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="hidden-layer" value="Hidden" parent="0" visible="0" />
+        <mxCell id="hidden-box" value="Hidden" style="rounded=0;html=1;" vertex="1" parent="hidden-layer">
+          <mxGeometry x="600" y="40" width="80" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="arch" name="Architecture">
+    <mxGraphModel dx="1000" dy="600" grid="1" gridSize="10">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="vpc" value="VPC" style="swimlane;startSize=30;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="420" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="lambda" value="Handler" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;" vertex="1" parent="vpc">
+          <mxGeometry x="40" y="70" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="station" value="" style="sketch=0;html=1;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ground_station;fillColor=#759C3E;" vertex="1" parent="vpc">
+          <mxGeometry x="200" y="70" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="cosmos" value="Cosmos" style="image;aspect=fixed;html=1;points=[];align=center;fontSize=12;image=img/lib/azure2/databases/Azure_Cosmos_DB.svg;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="vpc">
+          <mxGeometry x="320" y="70" width="48" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="pixel" value="" style="shape=image;html=1;image=data:image/png,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==;" vertex="1" parent="1">
+          <mxGeometry x="460" y="20" width="40" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="e-lambda-station" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="lambda" target="station">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-station-cosmos" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="station" target="cosmos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

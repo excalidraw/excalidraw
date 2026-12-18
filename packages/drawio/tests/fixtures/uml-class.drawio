@@ -1,0 +1,76 @@
+<mxfile host="Excalidraw tests">
+  <diagram id="classes" name="Classes">
+    <mxGraphModel dx="800" dy="600" grid="1" gridSize="10" page="1" pageWidth="850" pageHeight="1100">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="person" value="Person" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="200" y="0" width="200" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="person-fields" value="+ name: string&#xa;+ email: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="person">
+          <mxGeometry y="26" width="200" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="person-line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;" vertex="1" parent="person">
+          <mxGeometry y="64" width="200" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="person-methods" value="+ rename(name): void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="person">
+          <mxGeometry y="72" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="user" value="User" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="0" y="200" width="200" height="128" as="geometry" />
+        </mxCell>
+        <mxCell id="user-fields" value="+ habits: Habit[]&#xa;+ habitCount: int&#xa;+ coach: Coach" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="user">
+          <mxGeometry y="26" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="user-line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;" vertex="1" parent="user">
+          <mxGeometry y="82" width="200" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="user-methods" value="+ signUp(email): User&#xa;+ listHabits(): Habit[]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="user">
+          <mxGeometry y="90" width="200" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="coach" value="Coach" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="400" y="200" width="200" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="coach-fields" value="+ users: User[]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="coach">
+          <mxGeometry y="26" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="coach-line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;" vertex="1" parent="coach">
+          <mxGeometry y="46" width="200" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="coach-methods" value="+ addUser(User): bool&#xa;+ removeUser(User): bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="coach">
+          <mxGeometry y="54" width="200" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="habit" value="Habit" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="0" y="450" width="200" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="habit-fields" value="+ title: string&#xa;+ streak: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="habit">
+          <mxGeometry y="26" width="200" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="habit-line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;" vertex="1" parent="habit">
+          <mxGeometry y="64" width="200" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="habit-methods" value="+ checkIn(): void" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;" vertex="1" parent="habit">
+          <mxGeometry y="72" width="200" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="user-is-person" value="" style="endArrow=block;endSize=16;endFill=0;html=1;exitX=0.5;exitY=0;" edge="1" parent="1" source="user" target="person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="coach-is-person" value="" style="endArrow=block;endSize=16;endFill=0;html=1;exitX=0.5;exitY=0;" edge="1" parent="1" source="coach" target="person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="user-coach" value="" style="endArrow=diamondThin;endFill=0;endSize=24;html=1;exitX=0.96;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;" edge="1" parent="1" source="user-line" target="coach-fields">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="user-coach-end" value="0..*" style="text;html=1;resizable=0;points=[];autosize=1;align=left;verticalAlign=top;spacingTop=-4;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="210" y="240" width="40" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="user-habits" value="" style="endArrow=diamondThin;endFill=1;endSize=24;html=1;" edge="1" parent="1" source="habit" target="user">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="user-habits-end" value="1..*" style="text;html=1;resizable=0;points=[];autosize=1;align=left;verticalAlign=top;spacingTop=-4;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="110" y="420" width="40" height="20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
