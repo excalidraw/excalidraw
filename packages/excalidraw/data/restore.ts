@@ -33,6 +33,7 @@ import {
   STROKE_WIDTH_KEYS,
   type StrokeWidthKey,
   isTransparent,
+  normalizeInputColor,
   DEFAULT_ZOOM,
 } from "@excalidraw/common";
 
@@ -483,6 +484,10 @@ const repairBinding = <T extends ExcalidrawArrowElement>(
   return null;
 };
 
+/** the color if it's valid (normalized), otherwise the default */
+const restoreColor = (color: unknown, defaultColor: string): string =>
+  (typeof color === "string" && normalizeInputColor(color)) || defaultColor;
+
 const restoreElementWithProperties = <
   T extends Required<Omit<ExcalidrawElement, "customData">> & {
     customData?: ExcalidrawElement["customData"];
@@ -522,9 +527,16 @@ const restoreElementWithProperties = <
     angle: element.angle || (0 as Radians),
     x: extra.x ?? element.x ?? 0,
     y: extra.y ?? element.y ?? 0,
-    strokeColor: element.strokeColor || DEFAULT_ELEMENT_PROPS.strokeColor,
-    backgroundColor:
-      element.backgroundColor || DEFAULT_ELEMENT_PROPS.backgroundColor,
+    // an invalid color (e.g. #71ba0) would be drawn black, and exported as
+    // is (#3602)
+    strokeColor: restoreColor(
+      element.strokeColor,
+      DEFAULT_ELEMENT_PROPS.strokeColor,
+    ),
+    backgroundColor: restoreColor(
+      element.backgroundColor,
+      DEFAULT_ELEMENT_PROPS.backgroundColor,
+    ),
     width: element.width || 0,
     height: element.height || 0,
     seed: element.seed ?? 1,
