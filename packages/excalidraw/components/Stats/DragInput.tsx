@@ -15,6 +15,7 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { useApp, useExcalidrawSetAppState } from "../App.context";
 import { InlineIcon } from "../InlineIcon";
 import { hideTooltip, showTooltip } from "../Tooltip";
@@ -25,6 +26,31 @@ import "./DragInput.scss";
 
 import type { StatsInputProperty } from "./utils";
 import type { AppState } from "../../types";
+
+// the visible labels are single letters or icons ("X", "W", an angle icon),
+// so give each input a full name for screen readers
+const getAccessibleName = (property: StatsInputProperty) => {
+  switch (property) {
+    case "x":
+      return t("stats.xPosition");
+    case "y":
+      return t("stats.yPosition");
+    case "width":
+      return t("stats.width");
+    case "height":
+      return t("stats.height");
+    case "angle":
+      return t("stats.angle");
+    case "arcSweep":
+      return t("stats.arcSweep");
+    case "arcStart":
+      return t("stats.arcStart");
+    case "fontSize":
+      return t("labels.fontSize");
+    case "gridStep":
+      return t("stats.gridStep");
+  }
+};
 
 export type DragInputCallbackType<
   P extends StatsInputProperty,
@@ -392,6 +418,7 @@ const StatsDragInput = <
       <div className="drag-input-field">
         <input
           className="drag-input"
+          aria-label={getAccessibleName(property)}
           autoComplete="off"
           spellCheck="false"
           onKeyDown={(event) => {
