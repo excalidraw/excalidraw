@@ -186,8 +186,8 @@
     &__text {
       display: flex;
       align-items: center;
-      margin-right: auto;
-      text-align: left;
+      margin-inline-end: auto;
+      text-align: start;
       column-gap: 0.5rem;
     }
 
@@ -197,7 +197,7 @@
     }
 
     &__shortcut {
-      margin-left: auto;
+      margin-inline-start: auto;
       color: var(--color-gray-40);
       font-size: 0.75rem;
     }
