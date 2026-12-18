@@ -17,6 +17,9 @@
       flex: 0 0 auto;
       width: 1rem;
       height: 1rem;
+      padding: 0;
+      border: none;
+      background: transparent;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -33,6 +36,10 @@
 
       &:active {
         transform: scale(0.94);
+      }
+      &:focus-visible {
+        outline: 2px solid $color-blue-5;
+        outline-offset: 2px;
       }
     }
 
