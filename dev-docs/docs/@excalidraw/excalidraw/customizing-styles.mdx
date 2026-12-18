@@ -15,6 +15,8 @@ Set your tokens on `.excalidraw`, and on `.excalidraw.exc-theme--dark` for the d
 
 The tokens below are the whole API. The editor's other custom properties (button sizes, z-indexes, the values of single components) are internal and may change in any release.
 
+The dark theme is the same tokens with other values: the editor's UI applies no filters to them. `.excalidraw` sets `color-scheme` to `light` or `dark` with the theme, so native scrollbars and form controls follow it. The tokens don't apply to the drawing: in the dark theme the canvas transforms the elements' own colors, and the library's previews show items the way the canvas draws them.
+
 ## Colors
 
 Each shade is its own token: when you change a color, also change its hover, active and tinted shades, and the colors of text on top of it.

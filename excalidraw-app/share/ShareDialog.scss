@@ -73,17 +73,6 @@
     &__picker {
       font-family: var(--exc-font-ui);
 
-      &__illustration {
-        display: flex;
-        width: 100%;
-        align-items: center;
-        justify-content: center;
-
-        & svg {
-          filter: var(--theme-filter);
-        }
-      }
-
       &__header {
         display: flex;
         width: 100%;

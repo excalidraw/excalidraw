@@ -146,6 +146,9 @@
   }
 
   &__embeddable-container {
+    // embeds are scene content, not the editor's UI: an embedded page whose
+    // color scheme differs from its iframe's gets an opaque backdrop
+    color-scheme: normal;
     position: absolute;
     z-index: 2;
     transform-origin: top left;

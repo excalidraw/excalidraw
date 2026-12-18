@@ -46,7 +46,6 @@
   }
 
   .exc-library-unit__dragger > svg {
-    filter: var(--theme-filter);
     flex-grow: 1;
     max-height: 100%;
     max-width: 100%;
@@ -73,7 +72,6 @@
     justify-content: center;
 
     > svg {
-      filter: var(--theme-filter);
       width: 100%;
       height: 100%;
     }

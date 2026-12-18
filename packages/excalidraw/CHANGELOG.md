@@ -21,6 +21,8 @@ The editor now has a documented set of semantic tokens, all prefixed `--exc-`, f
 
 - The other custom properties are removed or internal. The palette is SCSS. The values of single components (the logo's text, the slider's track, the scrollbar) are local to them.
 - Set the tokens on `.excalidraw` and `.excalidraw.exc-theme--dark`, as before.
+- The dark theme is the tokens' dark values, with no filter on the UI. `--theme-filter` is gone: the library's previews are exported in the editor's theme, so their colors are the ones the canvas draws the items with.
+- `.excalidraw` sets `color-scheme` (`light`, or `dark` in the dark theme), so native scrollbars and form controls, such as Firefox's scrollbars and a `<select>`'s option list, follow the theme. Embeds keep the browser's default color scheme.
 - `--color-primary-contrast-offset` was documented, but nothing read it. It's gone.
 - `ExcalidrawLogo` reads its icon color from `--logo-icon-color` (default `--exc-color-primary`) instead of `--color-logo-icon`.
 - Tests check that every token is documented, that only theme.scss defines them, and that the editor reads no custom property it doesn't define. A few reads of properties that nothing defines predate this change and are listed in the test.
