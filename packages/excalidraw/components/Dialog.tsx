@@ -51,6 +51,57 @@ function getDialogSize(size: DialogSize): number {
   }
 }
 
+/** islands of open dialogs rendered with autofocus={false} */
+const islandsWithoutAutofocus = new WeakSet<HTMLElement>();
+
+/** what a modal focuses when it opens (see Dialog's autofocus below) */
+const getModalFocusTarget = (modal: HTMLElement): HTMLElement | null => {
+  const island = modal.querySelector<HTMLElement>(".Dialog .Island");
+  if (!island || islandsWithoutAutofocus.has(island)) {
+    return modal.querySelector<HTMLElement>(".Modal__content");
+  }
+  const focusableElements = queryFocusableElements(island);
+  // If there's an element other than close, focus it.
+  return focusableElements[1] || focusableElements[0] || null;
+};
+
+/**
+ * Moves keyboard focus after a dialog closes. If another Excalidraw modal is
+ * still open (e.g. another editor's dialog, when several editors handle the
+ * keyboard globally), `returnTo` usually sits behind that modal's backdrop,
+ * out of keyboard reach, so focus moves into the top-most remaining modal
+ * instead, unless `returnTo` is inside it. With no other modal open,
+ * `returnTo` gets focus, as before.
+ *
+ * Only modals in the same document count. "Top-most" is the last one in DOM
+ * order: each modal's portal container is appended to <body> when it mounts.
+ */
+export const restoreFocusAfterDialog = ({
+  returnTo,
+  closingModal,
+}: {
+  returnTo: Element | null | undefined;
+  closingModal: Element | null | undefined;
+}) => {
+  const ownerDocument =
+    closingModal?.ownerDocument ?? returnTo?.ownerDocument ?? document;
+  const remainingModals = Array.from(
+    ownerDocument.querySelectorAll<HTMLElement>(
+      ".excalidraw-modal-container > .Modal",
+    ),
+  ).filter((modal) => modal !== closingModal);
+  const topModal = remainingModals[remainingModals.length - 1];
+
+  if (topModal && !(returnTo && topModal.contains(returnTo))) {
+    const target = getModalFocusTarget(topModal);
+    if (target) {
+      target.focus();
+      return;
+    }
+  }
+  (returnTo as HTMLElement | null | undefined)?.focus?.();
+};
+
 export const Dialog = (props: DialogProps) => {
   const [islandNode, setIslandNode] = useCallbackRefState<HTMLDivElement>();
   const [lastActiveElement] = useState(document.activeElement);
@@ -65,6 +116,12 @@ export const Dialog = (props: DialogProps) => {
     // the modal's content, which can be focused, too
     const container = islandNode.parentElement!;
     const focusableElements = queryFocusableElements(islandNode);
+
+    if (props.autofocus === false) {
+      islandsWithoutAutofocus.add(islandNode);
+    } else {
+      islandsWithoutAutofocus.delete(islandNode);
+    }
 
     setTimeout(() => {
       if (props.autofocus === "dialog") {
@@ -110,7 +167,11 @@ export const Dialog = (props: DialogProps) => {
   const onClose = () => {
     setAppState({ openMenu: null });
     setIsLibraryMenuOpen(false);
-    (lastActiveElement as HTMLElement).focus();
+    restoreFocusAfterDialog({
+      returnTo: lastActiveElement,
+      closingModal: islandNode?.closest(".Modal"),
+    });
+    // onCloseRequest handlers shouldn't move focus again (see ErrorDialog)
     props.onCloseRequest();
   };
 
