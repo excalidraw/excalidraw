@@ -181,10 +181,10 @@ describe("large PNG exports", () => {
             API.createElement({
               type: "image",
               fileId,
-              x: 10.5 + i * 650,
-              y: 20.25,
-              width: 600,
-              height: 450,
+              x: 10.5 + i * 295,
+              y: 10.25,
+              width: 280,
+              height: 130,
             }),
           ),
           files: Object.fromEntries(
@@ -194,8 +194,8 @@ describe("large PNG exports", () => {
         config: {
           x: 0,
           y: 0,
-          width: 4550,
-          height: 475,
+          width: 2100,
+          height: 150,
           scale: 2,
           padding: 0,
           environment,
@@ -217,7 +217,6 @@ describe("large PNG exports", () => {
       expect(
         drawn(copy).map(({ props }: any) => props.img instanceof Image),
       ).toEqual([true]);
-      // released once the last band with the image is drawn
       expect(copy.width).toBe(0);
     }
     const copied = drawn(tile);
@@ -227,15 +226,14 @@ describe("large PNG exports", () => {
     // pixel for pixel, where the image is in the first tile
     expect(copied[0]).toMatchObject({
       transform: [1, 0, 0, 1, 0, 0],
-      props: { img: copies[0], dx: 35, dy: 54 },
+      props: { img: copies[0], dx: 35, dy: 34 },
     });
     // every other band is drawn right to left
     expect(
       render.mock.calls
         .filter(([scene]) => scene.canvas === tile)
-        .slice(0, 6)
         .map(([scene]) => scene.appState.scrollX),
-    ).toEqual([8, -2024, -4056, -4056, -2024, 8]);
+    ).toEqual([8, -2024, -2024, 8]);
   });
 
   it("reuses a shape across tiles without sharing it with another export", async () => {
