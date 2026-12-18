@@ -154,6 +154,7 @@ const ALLOWED_DOMAINS = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  "wordwall.net",
 ]);
 
 const ALLOW_SAME_ORIGIN = new Set([
