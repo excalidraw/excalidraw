@@ -3,6 +3,8 @@
     "signUp": "Зареєструватися",
     "signIn": "Увійти",
     "upgrade": "Оновити план",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Вставити",
     "pasteAsPlaintext": "Вставити як текст",
     "pasteCharts": "Вставити діаграми",
@@ -118,11 +120,13 @@
     "minimap": "Мінікарта",
     "zoom": "Масштаб",
     "addToLibrary": "Додати до бібліотеки",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Видалити з бібліотеки",
     "libraryLoadingMessage": "Завантаження бібліотеки…",
     "libraries": "Всі бібліотеки",
     "loadingScene": "Завантаження сцени…",
     "loadScene": "Завантажити сцену з файлу",
+    "arrange": "",
     "align": "Вирівнювання",
     "alignTop": "Вирівняти по верхньому краю",
     "alignBottom": "Вирівняти по нижньому краю",
@@ -166,6 +170,7 @@
       "breakPolygon": "Розімкнути багатокутник",
       "convertToPolygon": "Перетворити на багатокутник"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Блокувати",
       "unlock": "Розблокувати",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Збільшити до розміру перегляду",
     "zoomToFitSelection": "Збільшити, щоб відповідати виділенню",
     "zoomToFit": "Збільшити, щоб умістити всі елементи",
+    "zoomToFitEnlarge": "",
     "installPWA": "Встановити Excalidraw локально (PWA)",
     "autoResize": "Увімкнути автоматичне змінення розміру тексту",
     "toggleAutoResize": "Перемикати автоматичне змінення розміру тексту",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Не вийшло експортувати пусте полотно.",
     "couldNotCopyToClipboard": "Не вдалося скопіювати до буфера обміну.",
     "decryptFailed": "Не вдалося розшифрувати дані.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Це завантаження було захищене наскрізним шифруванням, а це означає що сервер Excalidraw та інші не зможуть прочитати вміст.",
     "loadSceneOverridePrompt": "Завантаження зовнішнього креслення замінить ваш наявний контент. Продовжити?",
     "collabStopOverridePrompt": "Зупинка сесії перезапише ваш попередній, локально збережений малюнок. Ви впевнені?\n\n(Якщо ви хочете зберегти локальний малюнок, просто закрийте замість нього вкладку браузера.)",
     "errorAddingToLibrary": "Не вдалося додати елемент до бібліотеки",
     "errorRemovingFromLibrary": "Не вдалося видалити елемент з бібліотеки",
     "confirmAddLibrary": "Це призведе до додавання {{numShapes}} фігур до вашої бібліотеки. Ви впевнені?",
-    "imageDoesNotContainScene": "Виглядає ніби зображення не містить корисної інформації. Ви увімкнули вбудовування сцени при експорті?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Сцена не може бути відновлена з цього файлу зображення",
     "invalidSceneUrl": "Не вдалося імпортувати сцену з наданого URL. Він або недоформований, або не містить дійсних даних Excalidraw JSON.",
     "resetLibrary": "Це призведе до очищення бібліотеки. Ви впевнені?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Не вдалося отримати зображення.",
     "cannotResolveCollabServer": "Не вдалося приєднатися до сервера. Перезавантажте сторінку та повторіть спробу.",
     "importLibraryError": "Не вдалося завантажити бібліотеку",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Не вдалося зберегти бібліотеку в сховище. Збережіть свою бібліотеку у файл локально, щоб не втратити зміни.",
     "collabSaveFailed": "Не вдалося зберегти у базу даних сервера. Якщо проблеми не зникнуть, Вам слід зберегти файл локально, щоб не втратити роботу.",
     "collabSaveFailed_sizeExceeded": "Полотно завелике! Не вдалося зберегти у базу даних сервера. Вам слід зберегти файл локально, щоб не втратити свою роботу.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Не вдається показати попередній перегляд",
+    "pngTooLarge": "",
     "canvasTooBig": "Полотно може бути завеликим.",
     "canvasTooBigTip": "Порада: спробуйте підсунути найвіддаленіші елементи ближче один до одного."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Видалити вибрані елементи з бібліотеки"
   },
   "imageExportDialog": {
-    "header": "Експортувати зображення",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "Тло",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Тільки вибране",
       "darkMode": "Темний режим",
-      "embedScene": "Вбудована сцена",
+      "embedScene": "",
       "scale": "Масштабування",
       "padding": "Відступ"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Експортувати в PNG",
       "exportToSvg": "Експортувати у SVG",
-      "copyPngToClipboard": "Скопіювати PNG в буфер обміну"
+      "copyPngToClipboard": "Скопіювати PNG в буфер обміну",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Копіювати в буфер обміну"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Кут",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Форми",
     "height": "Висота",
     "scene": "Сцена",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Збережено в {filename}",
     "canvas": "полотно",
     "selection": "виділення",
-    "pasteAsSingleElement": "Використайте {{shortcut}} для вставки самостійного зразка або використайте в текстовому редакторі",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Вбудування цієї url на даний час не допускається. Підніміть питання на GitHub, щоб попросити внести URL-адресу до білого списку",
     "unrecognizedLinkFormat": "Посилання, яке ви вставили, не відповідає очікуваному формату. Будь ласка, спробуйте вставити рядок \"embed\", наданий сайтом-джерелом",
     "elementLinkCopied": "Посилання скопійовано в буфер обміну"
@@ -744,9 +791,19 @@
       "old": "старий"
     },
     "sceneFonts": "На цій сцені",
+    "favoriteFonts": "",
     "availableFonts": "Доступні шрифти",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Шрифти не знайдено",
-    "topPicksTip": "Порада: перетягніть будь-який шрифт до обраних, щоб закріпити його",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Скинути до стандартного набору шрифтів"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Коліщатко"
-  },
-  "promoBanner": {
-    "presentations": "Презентації",
-    "mcp": "Малюйте з ШІ",
-    "comments": "Коментарі",
-    "teams": "Співпраця",
-    "voiceChat": "Аудіочат",
-    "withExcalidrawPlus": "в Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "для людей і ШІ"
   }
 }

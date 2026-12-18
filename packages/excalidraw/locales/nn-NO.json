@@ -3,6 +3,8 @@
     "signUp": "Registrer deg",
     "signIn": "Logg inn",
     "upgrade": "Oppgrader",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Lim inn",
     "pasteAsPlaintext": "Lim inn som rein tekst",
     "pasteCharts": "Lim inn diagram",
@@ -118,11 +120,13 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Legg til i bibliotek",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Fjern frå bibliotek",
     "libraryLoadingMessage": "Laster bibliotek…",
     "libraries": "Blad gjennom bibliotek",
     "loadingScene": "Laster scene…",
     "loadScene": "Last scene frå fil",
+    "arrange": "",
     "align": "Juster",
     "alignTop": "Juster til topp",
     "alignBottom": "Juster til botn",
@@ -166,6 +170,7 @@
       "breakPolygon": "Bryt polygon",
       "convertToPolygon": "Konverter til polygon"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Lås",
       "unlock": "Lås opp",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Skaler til å passe i visingsområdet",
     "zoomToFitSelection": "Skaler til å passe utvalet",
     "zoomToFit": "Skaler til å passe alle element",
+    "zoomToFitEnlarge": "",
     "installPWA": "Installer Excalidraw lokalt (PWA)",
     "autoResize": "Slå på automatisk storleiksendring av tekst",
     "toggleAutoResize": "",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Kan ikkje eksportere eit tomt lerret.",
     "couldNotCopyToClipboard": "Klarte ikkje kopiere til utklippstavla.",
     "decryptFailed": "Kunne ikkje dekryptere data.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Opplastinga er kryptert og er ikkje mogleg å lese av Excalidraw-serveren eller tredjepartar.",
     "loadSceneOverridePrompt": "Innlasting av ekstern teikning erstattar ditt eksisterande innhald. Ynskjer du å fortsette?",
     "collabStopOverridePrompt": "Viss du avsluttar økta overskriv du den førre, lokalt lagra teikninga di. Er du sikker?\n\n(Ønsker du å halde fram med denne? Då er det berre å lukke denne fana.)",
     "errorAddingToLibrary": "Kunne ikkje legge elementet i biblioteket",
     "errorRemovingFromLibrary": "Kunne ikkje fjerne elementet frå biblioteket",
     "confirmAddLibrary": "Dette vil legge til {{numShapes}} form(er) i biblioteket ditt. Er du sikker?",
-    "imageDoesNotContainScene": "Dette biletet ser ikkje ut til å ha noko scenedata. Har du skrutt på innbygging av scene medan eksporteringa heldt på?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Scena kunne ikkje gjenopprettast frå denne biletfila",
     "invalidSceneUrl": "Kunne ikkje hente noko scene frå den URL-en. Ho er anten øydelagd eller inneheld ikkje gyldig Excalidraw JSON-data.",
     "resetLibrary": "Dette vil fjerne alt innhald frå biblioteket. Er du sikker?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Klarte ikkje hente biletet.",
     "cannotResolveCollabServer": "Kunne ikkje kople til samarbeidsserveren. Ver vennleg å oppdatere inn sida og prøv på nytt.",
     "importLibraryError": "Klarte ikkje laste biblioteket",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Klarte ikkje lagre biblioteket i lagringa. Lagre biblioteket i ei fil lokalt, så du ikkje mistar endringar.",
     "collabSaveFailed": "Klarte ikkje lagre i databasen på tenaren. Viss problema held fram, bør du lagre fila lokalt så du ikkje mistar arbeidet.",
     "collabSaveFailed_sizeExceeded": "Klarte ikkje lagre i databasen på tenaren. Lerretet ser ut til å vere for stort. Lagre fila lokalt så du ikkje mistar arbeidet.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Kan ikkje vise førehandsvising",
+    "pngTooLarge": "",
     "canvasTooBig": "Lerretet er mogleg for stort.",
     "canvasTooBigTip": "Tips: prøv å flytte elementa som er lengst frå kvarandre, litt nærare kvarandre."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Fjern valde element frå biblioteket"
   },
   "imageExportDialog": {
-    "header": "Eksporter bilete",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "Bakgrunn",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Berre valde",
       "darkMode": "Mørk modus",
-      "embedScene": "Bygg inn scene",
+      "embedScene": "",
       "scale": "Skala",
       "padding": "Avstand"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Eksporter til PNG",
       "exportToSvg": "Eksporter til SVG",
-      "copyPngToClipboard": "Kopier PNG til utklippstavla"
+      "copyPngToClipboard": "Kopier PNG til utklippstavla",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopier til utklippstavle"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Vinkel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Former",
     "height": "Høgde",
     "scene": "Scene",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Lagra som {filename}",
     "canvas": "lerret",
     "selection": "val",
-    "pasteAsSingleElement": "Bruk {{shortcut}} for å lime inn som eitt element,\neller lim inn i eit eksisterande tekstredigeringsprogram",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Innebygging av denne nettadressa er ikkje tillate for tida. Opprett ei sak på GitHub og be om at nettadressa vert lagd på kvitlista",
     "unrecognizedLinkFormat": "Lenkja du bygde inn, har ikkje det forventa formatet. Prøv å lime inn «embed»-strengen frå kjeldenettstaden",
     "elementLinkCopied": "Lenkja er kopiert til utklippstavla"
@@ -744,9 +791,19 @@
       "old": "gammal"
     },
     "sceneFonts": "I denne scenen",
+    "favoriteFonts": "",
     "availableFonts": "Tilgjengelege skrifter",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Fann ingen skrifter",
-    "topPicksTip": "Tips: Dra ei skrift til toppvala dine for å feste henne",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Tilbakestill til standard toppval"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Mellomrom",
     "delete": "Slett",
     "mmb": "Rullehjul"
-  },
-  "promoBanner": {
-    "presentations": "Presenter",
-    "mcp": "Teikn med KI",
-    "comments": "Kommenter",
-    "teams": "Arbeid i team",
-    "voiceChat": "Taleanrop",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "for folk & KI"
   }
 }

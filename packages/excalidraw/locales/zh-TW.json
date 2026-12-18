@@ -3,6 +3,8 @@
     "signUp": "註冊",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "貼上",
     "pasteAsPlaintext": "以純文字貼上",
     "pasteCharts": "貼上圖表",
@@ -118,11 +120,13 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "加入資料庫",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "從資料庫中移除",
     "libraryLoadingMessage": "資料庫讀取中…",
     "libraries": "瀏覽資料庫",
     "loadingScene": "場景讀取中…",
     "loadScene": "從檔案載入場景",
+    "arrange": "",
     "align": "對齊",
     "alignTop": "對齊頂部",
     "alignBottom": "對齊底部",
@@ -166,6 +170,7 @@
       "breakPolygon": "解除多邊形",
       "convertToPolygon": "轉換為多邊形"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "鎖定",
       "unlock": "解鎖",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "縮放至符合 viewport",
     "zoomToFitSelection": "縮放至符合選取區",
     "zoomToFit": "縮放至顯示所有元素",
+    "zoomToFitEnlarge": "",
     "installPWA": "於本機安裝 Excalidraw (PWA)",
     "autoResize": "啟用文字自動縮放",
     "toggleAutoResize": "",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "無法輸出空白的 canvas。",
     "couldNotCopyToClipboard": "無法複製到剪貼簿",
     "decryptFailed": "無法解密資料。",
+    "collabNewerVersion": "",
     "uploadedSecurly": "上傳已通過 end-to-end 加密，Excalidraw 伺服器和第三方無法皆讀取其內容。",
     "loadSceneOverridePrompt": "讀取外部圖樣將取代目前的內容。是否要繼續？",
     "collabStopOverridePrompt": "停止連線將覆蓋您先前於本機儲存的繪圖進度，是否確認？\n\n（如要保留原有的本機繪圖進度，直接關閉瀏覽器分頁即可。）",
     "errorAddingToLibrary": "無法於此資料庫加入項目",
     "errorRemovingFromLibrary": "無法由此資料庫移除項目",
     "confirmAddLibrary": "這將會將 {{numShapes}} 個圖形加入你的資料庫，你確定嗎？",
-    "imageDoesNotContainScene": "此圖檔中未包含場景資料。輸出檔案時是否有包含場景資料？",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "無法由此檔案回復場景。",
     "invalidSceneUrl": "無法由提供的 URL 匯入場景。可能是發生異常，或未包含有效的 Excalidraw JSON 資料。",
     "resetLibrary": "這會清除您的資料庫，是否確定？",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "無法獲取圖片。",
     "cannotResolveCollabServer": "無法連結至 collab 伺服器。請重新整理後再試一次。",
     "importLibraryError": "無法載入資料庫",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "無法將資料庫存至儲存區。請將資料庫存至本機檔案以確保不會失去已變更的部分。",
     "collabSaveFailed": "無法儲存至後端資料庫。若此問題持續發生，請將檔案儲存於本機以確保資料不會遺失。",
     "collabSaveFailed_sizeExceeded": "無法儲存至後端資料庫，可能的原因為畫布尺寸過大。請將檔案儲存於本機以確保資料不會遺失。",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "無法顯示預覽",
+    "pngTooLarge": "",
     "canvasTooBig": "畫布可能過大",
     "canvasTooBigTip": "提示：可嘗試將最遠的元素移動至較集中的位置"
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "從資料庫移除所選的項目"
   },
   "imageExportDialog": {
-    "header": "匯出圖片",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "背景",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "僅選取物件",
       "darkMode": "深色模式",
-      "embedScene": "嵌入場景",
+      "embedScene": "",
       "scale": "縮放比例",
       "padding": "內間距"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "輸出成 PNG",
       "exportToSvg": "輸出成 SVG",
-      "copyPngToClipboard": "複製 PNG 至剪貼簿"
+      "copyPngToClipboard": "複製 PNG 至剪貼簿",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "複製至剪貼簿"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "角度",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "形狀",
     "height": "高度",
     "scene": "場景",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "儲存為 {filename}",
     "canvas": "畫布",
     "selection": "已選項目",
-    "pasteAsSingleElement": "使用 {{shortcut}} 以做為單一物件貼上，\n或貼上至現有的文字編輯器",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "目前不允許嵌入此網址。您可至 GitHub 提出 issue 以要求將此網址加入合格名單。",
     "unrecognizedLinkFormat": "您嵌入的連結格式不符。請嘗試貼入原網站所提供的「嵌入」字串。",
     "elementLinkCopied": "連結已複製至剪貼簿"
@@ -744,8 +791,18 @@
       "old": "舊版"
     },
     "sceneFonts": "在此場景中",
+    "favoriteFonts": "",
     "availableFonts": "可用字型",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "找不到字型",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +842,5 @@
     "spacebar": "空白鍵",
     "delete": "Delete",
     "mmb": "滾輪"
-  },
-  "promoBanner": {
-    "presentations": "簡報",
-    "mcp": "用 AI 繪圖",
-    "comments": "留言討論",
-    "teams": "團隊協作",
-    "voiceChat": "語音通話",
-    "withExcalidrawPlus": "使用 Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "為人類與 AI 打造"
   }
 }
