@@ -3,6 +3,8 @@ import { pointFrom } from "@excalidraw/math";
 import {
   ELBOW_ARROW_CORNER_RADIUS,
   generateElbowArrowShape,
+  getFreedrawFillPolygon,
+  getFreedrawOutlinePoints,
   ShapeCache,
 } from "@excalidraw/element";
 
@@ -78,4 +80,60 @@ describe("elbow arrow shapes", () => {
       ]),
     ).toBe(3);
   });
+});
+
+describe("freedraw fill shapes", () => {
+  const zigzagPoints = [
+    pointFrom<LocalPoint>(0, 0),
+    pointFrom<LocalPoint>(200, 40),
+    pointFrom<LocalPoint>(0, 80),
+    pointFrom<LocalPoint>(200, 120),
+    pointFrom<LocalPoint>(0, 160),
+    pointFrom<LocalPoint>(0, 0),
+  ];
+
+  it.each(["variable", "constant"] as const)(
+    "follows the streamline-smoothed %s stroke rather than raw corners for solid and hachure fills",
+    (variability) => {
+      for (const fillStyle of ["solid", "hachure"] as const) {
+        const element = API.createElement({
+          type: "freedraw",
+          points: zigzagPoints,
+          strokeWidth: 2,
+          roughness: 0,
+          backgroundColor: "#ffc9c9",
+          fillStyle,
+          strokeOptions: { variability, streamline: 0.5 },
+        });
+
+        const [fillShape] = ShapeCache.generateElementShape(element, null);
+        expect(typeof fillShape).not.toBe("string");
+        if (typeof fillShape === "string") {
+          throw new Error("Expected a Drawable fill shape");
+        }
+
+        const strokeMaxX = Math.max(
+          ...getFreedrawOutlinePoints(element).map(([x]) => x),
+        );
+        const fillOpsMaxX = Math.max(
+          ...fillShape.sets.flatMap((set) =>
+            set.ops.flatMap((op) => {
+              const xs: number[] = [];
+              for (let i = 0; i < op.data.length; i += 2) {
+                xs.push(op.data[i]);
+              }
+              return xs;
+            }),
+          ),
+        );
+        const fillPolyMaxX = Math.max(
+          ...getFreedrawFillPolygon(element).map(([x]) => x),
+        );
+
+        expect(strokeMaxX).toBeLessThan(150);
+        expect(fillOpsMaxX).toBeLessThanOrEqual(strokeMaxX);
+        expect(fillPolyMaxX).toBeLessThanOrEqual(strokeMaxX);
+      }
+    },
+  );
 });
