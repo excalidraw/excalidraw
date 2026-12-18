@@ -82,14 +82,7 @@
     bottom: 2px;
     font-size: 0.7em;
     color: var(--keybinding-color);
-
-    @include dir(ltr) {
-      right: 2px;
-    }
-
-    @include dir(rtl) {
-      left: 2px;
-    }
+    inset-inline-end: 2px;
     @include isMobile {
       display: none;
     }

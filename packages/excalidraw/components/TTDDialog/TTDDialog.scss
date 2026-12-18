@@ -377,7 +377,7 @@ $fullScreenModalBreakpoint: 600px;
       max-width: 640px;
       color: var(--color-gray-50);
       font-size: 0.9rem;
-      text-align: left;
+      text-align: start;
 
       &__headline {
         font-weight: 600;
@@ -391,12 +391,12 @@ $fullScreenModalBreakpoint: 600px;
 
       &__causes {
         margin: 0.35rem 0 0;
-        padding-left: 2rem;
+        padding-inline-start: 2rem;
       }
     }
 
     .exc-ttd-dialog-output-error-message {
-      text-align: left;
+      text-align: start;
       font-weight: 400;
       color: var(--color-gray-50);
       word-break: break-word;

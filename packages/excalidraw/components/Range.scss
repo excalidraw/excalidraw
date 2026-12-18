@@ -20,13 +20,19 @@
     margin-block: 2px;
     height: 4px;
     -webkit-appearance: none;
+    // filled from the start side, where the native thumb starts too
+    --range-fill-direction: to right;
     background: linear-gradient(
-      to right,
+      var(--range-fill-direction),
       var(--color-slider-track) calc(var(--range-progress) * 100%),
       var(--button-bg) calc(var(--range-progress) * 100%)
     );
     border-radius: 2px;
     outline: none;
+
+    @include dir(rtl) {
+      --range-fill-direction: to left;
+    }
   }
 
   .exc-range-input::-webkit-slider-thumb {
@@ -53,19 +59,23 @@
     position: absolute;
     bottom: 0;
     // centered on the thumb, which travels (width - thumb size)
-    left: calc(
+    inset-inline-start: calc(
       var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) *
         var(--range-progress)
     );
     transform: translateX(-50%);
     font-size: 12px;
     color: var(--text-primary-color);
+
+    @include dir(rtl) {
+      transform: translateX(50%);
+    }
   }
 
   .exc-zero-label {
     position: absolute;
     bottom: 0;
-    left: 4px;
+    inset-inline-start: 4px;
     font-size: 12px;
     color: var(--text-primary-color);
   }

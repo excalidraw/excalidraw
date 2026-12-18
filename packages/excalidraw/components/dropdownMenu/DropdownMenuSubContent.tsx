@@ -35,7 +35,11 @@ const DropdownMenuSubContent = ({
         const menuWidth = node.getBoundingClientRect().width;
 
         const viewportWidth = window.innerWidth;
-        const spaceRemaining = viewportWidth - parentRect.right;
+        // the submenu opens on the parent's end side: its left in RTL
+        const isRTL = getComputedStyle(node).direction === "rtl";
+        const spaceRemaining = isRTL
+          ? parentRect.left
+          : viewportWidth - parentRect.right;
         if (spaceRemaining < menuWidth + 20) {
           setSideOffset(spaceRemaining - menuWidth + BASE_ALIGN_OFFSET);
           setAlignOffset(BASE_ALIGN_OFFSET + 8);

@@ -14,7 +14,7 @@ import { elementsAreInSameGroup } from "@excalidraw/element";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import { t } from "../../i18n";
+import { useI18n } from "../../i18n";
 import { isGridModeEnabled } from "../../snapping";
 import {
   useExcalidrawAppState,
@@ -131,6 +131,8 @@ export const StatsInner = memo(
     appState: AppState;
     gridModeEnabled: boolean;
   }) => {
+    // re-renders on a language change, which the memo comparison leaves out
+    const { t } = useI18n();
     const scene = app.scene;
     const elements = scene.getNonDeletedElements();
     const elementsMap = scene.getNonDeletedElementsMap();

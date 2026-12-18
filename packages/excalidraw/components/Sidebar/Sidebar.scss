@@ -7,7 +7,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    right: 0;
+    inset-inline-end: 0;
     z-index: var(--zIndex-ui-library);
     margin: 0;
     padding: 0;
@@ -21,20 +21,10 @@
     border-radius: 0;
     width: calc(var(--right-sidebar-width) - var(--space-factor) * 2);
 
-    border-left: 1px solid var(--sidebar-border-color);
-
-    @include dir(rtl) {
-      left: 0;
-      right: auto;
-    }
+    border-inline-start: 1px solid var(--sidebar-border-color);
 
     &--docked {
       box-shadow: none;
-    }
-
-    @include dir(rtl) {
-      border-right: 1px solid var(--sidebar-border-color);
-      border-left: 0;
     }
   }
 
@@ -62,7 +52,7 @@
     gap: 0;
     display: flex;
     align-items: center;
-    margin-left: auto;
+    margin-inline-start: auto;
 
     button {
       @include outlineButtonStyles;

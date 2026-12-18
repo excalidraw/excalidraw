@@ -26,6 +26,24 @@ describe("Test <DropdownMenu/>", () => {
     });
   });
 
+  it("follows the editor's text direction", async () => {
+    const { container } = await render(<Excalidraw langCode="ar-SA" />);
+    await waitFor(() =>
+      expect(container.querySelector(".excalidraw")).toHaveAttribute(
+        "dir",
+        "rtl",
+      ),
+    );
+
+    fireEvent.click(getByTestId(container, "main-menu-trigger"));
+    await waitFor(() =>
+      expect(getByTestId(container, "dropdown-menu")).toHaveAttribute(
+        "dir",
+        "rtl",
+      ),
+    );
+  });
+
   it.each([
     ["main menu", '[data-testid="main-menu-trigger"]'],
     ["more tools", ".exc-app-toolbar__extra-tools-trigger"],

@@ -161,16 +161,6 @@
     user-select: none;
   }
 
-  .exc-unlocked-icon {
-    @include dir(ltr) {
-      left: 2px;
-    }
-
-    @include dir(rtl) {
-      right: 2px;
-    }
-  }
-
   .exc-app-toolbar-container {
     .exc-tool-icon__icon {
       width: var(--lg-button-size);

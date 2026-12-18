@@ -278,6 +278,9 @@ export const useTopPicksDnD = <T,>({
 
       const ghost = ownerDocument.createElement("div");
       ghost.className = GHOST_CLASS;
+      // appended to <body>, so give it the editor's language
+      ghost.dir = session.editorContainer?.dir ?? "";
+      ghost.lang = session.editorContainer?.lang ?? "";
       ghostContent.classList.add(`${GHOST_CLASS}__content`);
       ghost.appendChild(ghostContent);
       ownerDocument.body.appendChild(ghost);

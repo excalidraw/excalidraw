@@ -137,7 +137,7 @@
     z-index: 1;
     position: relative;
     &--in-heading {
-      margin-left: auto;
+      margin-inline-start: auto;
       .exc-dropdown-menu {
         top: 100%;
       }

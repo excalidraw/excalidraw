@@ -87,6 +87,8 @@ export const ColorInput = ({
           ref={activeSection === "hex" ? inputRef : undefined}
           style={{ border: 0, padding: 0 }}
           spellCheck={false}
+          // a hex code reads left-to-right in any language
+          dir="ltr"
           className="exc-color-picker-input"
           aria-label={label}
           aria-invalid={!!errorMessage}

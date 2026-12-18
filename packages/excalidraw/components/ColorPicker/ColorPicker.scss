@@ -16,13 +16,13 @@
   .exc-color-picker__title {
     padding: 0 0.5rem;
     font-size: 0.875rem;
-    text-align: left;
+    text-align: start;
   }
 
   .exc-color-picker__heading {
     padding: 0 0.5rem;
     font-size: 0.75rem;
-    text-align: left;
+    text-align: start;
   }
 
   .exc-color-picker-container {
@@ -182,22 +182,6 @@
     font-weight: 500;
   }
 
-  .exc-color-picker {
-    background: var(--popup-bg-color);
-    border: 0 solid color.adjust(#fff, $alpha: -0.75);
-    box-shadow: color.adjust(#000, $alpha: -0.75) 0 1px 4px;
-    border-radius: 4px;
-    position: absolute;
-
-    @include dir(ltr) {
-      left: -5.5px;
-    }
-
-    @include dir(rtl) {
-      right: -5.5px;
-    }
-  }
-
   .exc-color-picker-control-container {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -207,50 +191,6 @@
 
   .exc-color-picker-control-container + .exc-popover {
     position: static;
-  }
-
-  .exc-color-picker-popover-container {
-    margin-top: -0.25rem;
-
-    @include dir(ltr) {
-      margin-left: 0.5rem;
-    }
-
-    @include dir(rtl) {
-      margin-left: -3rem;
-    }
-  }
-
-  .exc-color-picker-triangle {
-    width: 0;
-    height: 0;
-    border-style: solid;
-    border-width: 0 9px 10px;
-    border-color: transparent transparent var(--popup-bg-color);
-    position: absolute;
-    top: 10px;
-
-    @include dir(ltr) {
-      transform: rotate(270deg);
-      left: -14px;
-    }
-
-    @include dir(rtl) {
-      transform: rotate(90deg);
-      right: -14px;
-    }
-  }
-
-  .exc-color-picker-triangle-shadow {
-    border-color: transparent transparent color.adjust(#000, $alpha: -0.9);
-
-    @include dir(ltr) {
-      left: -14px;
-    }
-
-    @include dir(rtl) {
-      right: -16px;
-    }
   }
 
   .exc-color-picker-content {
@@ -293,30 +233,6 @@
     grid-column: 1 / span 5;
   }
 
-  .exc-color-picker-hash {
-    height: var(--default-button-size);
-    flex-shrink: 0;
-    padding: 0.5rem 0.5rem 0.5rem 0.75rem;
-    border: 1px solid var(--default-border-color);
-    border-right: 0;
-
-    @include dir(ltr) {
-      border-radius: var(--border-radius-lg) 0 0 var(--border-radius-lg);
-    }
-
-    @include dir(rtl) {
-      border-radius: 0 var(--border-radius-lg) var(--border-radius-lg) 0;
-      border-right: 1px solid var(--default-border-color);
-      border-left: 0;
-    }
-
-    color: var(--input-label-color);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-  }
-
   .exc-color-input-container {
     display: flex;
 
@@ -354,6 +270,16 @@
         box-shadow: 0 0 0 1px var(--color-danger, #e03131);
       }
     }
+
+    // the field mirrors (the eye dropper at its end), the code doesn't: the
+    // input (left-to-right) comes first, so that "#" stays on its left
+    @include dir(rtl) {
+      grid-template-columns: 1fr auto auto auto;
+
+      .exc-color-picker-input {
+        order: -1;
+      }
+    }
   }
 
   .exc-color-picker__input-hash {
@@ -364,7 +290,7 @@
     color: var(--color-danger, #e03131);
     font-size: 0.75rem;
     padding: 0 8px 4px 8px;
-    text-align: left;
+    text-align: start;
     line-height: 1.3;
   }
 
@@ -379,18 +305,11 @@
     outline: none;
     height: var(--default-button-size);
     border: 1px solid var(--default-border-color);
-    border-left: 0;
+    border-inline-start: 0;
     letter-spacing: 0.4px;
-
-    @include dir(ltr) {
-      border-radius: 0 var(--border-radius-lg) var(--border-radius-lg) 0;
-    }
-
-    @include dir(rtl) {
-      border-radius: var(--border-radius-lg) 0 0 var(--border-radius-lg);
-      border-left: 1px solid var(--default-border-color);
-      border-right: 0;
-    }
+    border-radius: 0;
+    border-start-end-radius: var(--border-radius-lg);
+    border-end-end-radius: var(--border-radius-lg);
 
     padding: 0.5rem;
     padding-left: 0.25rem;

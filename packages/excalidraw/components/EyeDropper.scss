@@ -35,8 +35,8 @@
     height: calc(1.25rem + 2 * 4px);
     cursor: pointer;
     padding: 4px;
-    margin-right: -4px;
-    margin-left: -2px;
+    margin-inline-end: -4px;
+    margin-inline-start: -2px;
     border-radius: 0.5rem;
     color: var(--icon-fill-color);
 

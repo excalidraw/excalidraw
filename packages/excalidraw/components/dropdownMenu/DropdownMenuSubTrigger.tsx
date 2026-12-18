@@ -31,7 +31,7 @@ const DropdownMenuSubTrigger = ({
       <MenuItemContent icon={icon} shortcut={shortcut}>
         {children}
       </MenuItemContent>
-      <div className="exc-dropdown-menu__submenu-trigger-icon">
+      <div className="exc-dropdown-menu__submenu-trigger-icon exc-rtl-mirror">
         {chevronRight}
       </div>
     </DropdownMenuPrimitive.SubTrigger>

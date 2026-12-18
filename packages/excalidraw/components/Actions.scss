@@ -68,30 +68,22 @@
   }
 
   .exc-zoom-out-button {
-    border-top-left-radius: var(--border-radius-lg) !important;
-    border-bottom-left-radius: var(--border-radius-lg) !important;
-
-    @include dir(rtl) {
-      transform: scaleX(-1);
-    }
+    border-start-start-radius: var(--border-radius-lg) !important;
+    border-end-start-radius: var(--border-radius-lg) !important;
 
     .exc-tool-icon__icon {
-      border-top-right-radius: 0 !important;
-      border-bottom-right-radius: 0 !important;
+      border-start-end-radius: 0 !important;
+      border-end-end-radius: 0 !important;
     }
   }
 
   .exc-zoom-in-button {
-    border-top-right-radius: var(--border-radius-lg) !important;
-    border-bottom-right-radius: var(--border-radius-lg) !important;
-
-    @include dir(rtl) {
-      transform: scaleX(-1);
-    }
+    border-start-end-radius: var(--border-radius-lg) !important;
+    border-end-end-radius: var(--border-radius-lg) !important;
 
     .exc-tool-icon__icon {
-      border-top-left-radius: 0 !important;
-      border-bottom-left-radius: 0 !important;
+      border-start-start-radius: 0 !important;
+      border-end-start-radius: 0 !important;
     }
   }
 }

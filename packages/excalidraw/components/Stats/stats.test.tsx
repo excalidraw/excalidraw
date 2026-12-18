@@ -1,5 +1,5 @@
 import { degreesToRadians, pointFrom, pointRotateRads } from "@excalidraw/math";
-import { act, fireEvent, queryByTestId } from "@testing-library/react";
+import { act, fireEvent, queryByTestId, waitFor } from "@testing-library/react";
 import React from "react";
 import { vi } from "vitest";
 
@@ -95,6 +95,29 @@ describe("step sized value", () => {
     expect(getStepSizedValue(-3, 5)).toEqual(-5);
     expect(getStepSizedValue(-8, 15)).toEqual(-15);
     expect(getStepSizedValue(-2, 5)).toEqual(0);
+  });
+});
+
+describe("stats panel", () => {
+  it("follows a language change", async () => {
+    const { rerender } = await render(<Excalidraw langCode="en" />);
+
+    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
+      button: 2,
+      clientX: 1,
+      clientY: 1,
+    });
+    fireEvent.click(queryByTestId(UI.queryContextMenu()!, "stats")!);
+    expect(UI.queryStats()?.querySelector("h2")).toHaveTextContent(
+      "Properties",
+    );
+
+    rerender(<Excalidraw langCode="de-DE" />);
+    await waitFor(() =>
+      expect(UI.queryStats()?.querySelector("h2")).toHaveTextContent(
+        "Eigenschaften",
+      ),
+    );
   });
 });
 

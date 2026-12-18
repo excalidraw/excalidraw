@@ -47,13 +47,8 @@
     &--help {
       display: flex;
       position: absolute;
-      right: 0;
+      inset-inline-end: 0;
       bottom: 100%;
-
-      @include dir(rtl) {
-        left: 0;
-        right: auto;
-      }
 
       svg {
         margin-top: 0.5rem;
@@ -186,8 +181,8 @@
     &__text {
       display: flex;
       align-items: center;
-      margin-right: auto;
-      text-align: left;
+      margin-inline-end: auto;
+      text-align: start;
       column-gap: 0.5rem;
     }
 
@@ -197,7 +192,7 @@
     }
 
     &__shortcut {
-      margin-left: auto;
+      margin-inline-start: auto;
       color: var(--color-gray-40);
       font-size: 0.75rem;
     }

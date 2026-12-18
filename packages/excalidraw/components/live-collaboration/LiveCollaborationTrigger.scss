@@ -45,12 +45,7 @@
   }
 
   .exc-collab-button-collaborators {
-    @include dir(ltr) {
-      right: -5px;
-    }
-    @include dir(rtl) {
-      left: -5px;
-    }
+    inset-inline-end: -5px;
     min-width: 1em;
     min-height: 1em;
     line-height: 1;
