@@ -748,6 +748,101 @@ describe("charts", () => {
       }
     });
 
+    describe("negative values", () => {
+      const profit: Spreadsheet = {
+        title: "Profit",
+        labels: ["Jan", "Feb", "Mar"],
+        series: [{ title: "Profit", values: [-50, 120, -10] }],
+      };
+
+      const getBars = (chartType: "bar") =>
+        renderSpreadsheet(chartType, profit, 0, 0)!.filter(
+          (element) =>
+            element.type === "rectangle" &&
+            element.strokeWidth === 1 &&
+            element.opacity === 100 &&
+            !element.roundness,
+        );
+
+      const getTexts = (chartType: "bar" | "line", spreadsheet = profit) =>
+        renderSpreadsheet(chartType, spreadsheet, 0, 0)!
+          .filter((element) => element.type === "text")
+          .map((element) => (element as ExcalidrawTextElement).text);
+
+      it("draws negative bars below the zero line instead of clamping them to 0", () => {
+        const [jan, feb, mar] = getBars("bar");
+
+        expect(jan.height).toBeGreaterThan(0);
+        expect(mar.height).toBeGreaterThan(0);
+
+        // positive bars end at the zero line, negative bars start at it
+        const zeroLineY = feb.y + feb.height;
+        expect(jan.y).toBeCloseTo(zeroLineY);
+        expect(mar.y).toBeCloseTo(zeroLineY);
+
+        // bar heights stay proportional to their values
+        expect(jan.height / feb.height).toBeCloseTo(50 / 120);
+        expect(mar.height / feb.height).toBeCloseTo(10 / 120);
+      });
+
+      it("labels the y-axis with the minimum value and a zero line", () => {
+        const texts = getTexts("bar");
+        expect(texts).toContain("-50");
+        expect(texts).toContain("0");
+        expect(texts).toContain("120");
+      });
+
+      it("keeps line chart points inside the plot area", () => {
+        const dots = renderSpreadsheet("line", profit, 0, 0)!.filter(
+          (element) => element.type === "ellipse",
+        );
+        expect(dots).toHaveLength(3);
+        // the x-axis is drawn at y = 0, so no dot may extend below it
+        for (const dot of dots) {
+          expect(dot.y + dot.height).toBeLessThanOrEqual(0);
+        }
+        expect(getTexts("line")).toContain("-50");
+      });
+
+      it("tops all-negative charts out at 0 without an overlapping label", () => {
+        const allNegative: Spreadsheet = {
+          title: "Loss",
+          labels: ["Jan", "Feb", "Mar"],
+          series: [{ title: "Loss", values: [-50, -120, -10] }],
+        };
+        for (const chartType of ["bar", "line"] as const) {
+          const texts = getTexts(chartType, allNegative);
+          expect(texts).toContain("-120");
+          expect(texts.filter((text) => text === "0")).toHaveLength(1);
+          expect(texts).not.toContain("1");
+        }
+
+        const bars = renderSpreadsheet("bar", allNegative, 0, 0)!.filter(
+          (element) =>
+            element.type === "rectangle" &&
+            element.strokeWidth === 1 &&
+            element.opacity === 100 &&
+            !element.roundness,
+        );
+        // every bar hangs from the same top line, the tallest is -120
+        expect(new Set(bars.map((bar) => Math.round(bar.y))).size).toBe(1);
+        expect(Math.max(...bars.map((bar) => bar.height))).toBeCloseTo(
+          bars[1].height,
+        );
+      });
+
+      it("leaves charts without negative values unchanged", () => {
+        const positive: Spreadsheet = {
+          title: "Sales",
+          labels: ["Jan", "Feb"],
+          series: [{ title: "Sales", values: [5, 10] }],
+        };
+        const texts = getTexts("bar", positive);
+        expect(texts.filter((text) => text === "0")).toHaveLength(1);
+        expect(texts.some((text) => text.startsWith("-"))).toBe(false);
+      });
+    });
+
     it("renders one closed polygon line per radar series", () => {
       const spreadsheet: Spreadsheet = {
         title: "Metric",

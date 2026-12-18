@@ -15,6 +15,7 @@ import {
   getColorOffset,
   getRotatedTextElementBottom,
   getSeriesColors,
+  getZeroLineOffset,
 } from "./charts.helpers";
 
 import type { ChartElements, Spreadsheet } from "./charts.types";
@@ -28,12 +29,13 @@ export const renderBarChart = (
 ): ChartElements => {
   const series = spreadsheet.series;
   const layout = getCartesianChartLayout("bar", series.length);
-  const max = Math.max(
-    1,
-    ...series.flatMap((seriesData) =>
-      seriesData.values.map((value) => Math.max(0, value)),
-    ),
-  );
+  const allValues = series.flatMap((seriesData) => seriesData.values);
+  // Negative values extend the axis below zero instead of being clamped to 0.
+  const min = Math.min(0, ...allValues);
+  // All-negative data tops out at 0; otherwise keep the minimum scale of 1.
+  const max = min < 0 ? Math.max(0, ...allValues) : Math.max(1, ...allValues);
+  const range = max - min;
+  const zeroOffset = getZeroLineOffset(min, max, layout.chartHeight);
   const colorOffset = getColorOffset(colorSeed);
   const backgroundColor = getBackgroundColor(colorOffset);
   const seriesColors = getSeriesColors(series.length, colorOffset);
@@ -55,8 +57,9 @@ export const renderBarChart = (
 
   const bars = series[0].values.flatMap((_, categoryIndex) =>
     series.map((seriesData, seriesIndex) => {
-      const value = Math.max(0, seriesData.values[categoryIndex] ?? 0);
-      const barHeight = (value / max) * layout.chartHeight;
+      const value = seriesData.values[categoryIndex] ?? 0;
+      const barHeight = (Math.abs(value) / range) * layout.chartHeight;
+      const zeroY = y - layout.gap - zeroOffset;
       const barColor =
         series.length > 1 ? seriesColors[seriesIndex] : backgroundColor;
       return newElement({
@@ -71,7 +74,8 @@ export const renderBarChart = (
           layout.gap +
           clusterOffset +
           seriesIndex * (barWidth + interBarGap),
-        y: y - barHeight - layout.gap,
+        // positive bars grow up from the zero line, negative ones hang down
+        y: value >= 0 ? zeroY - barHeight : zeroY,
         width: barWidth,
         height: barHeight,
       });
@@ -87,6 +91,7 @@ export const renderBarChart = (
     max,
     isDevEnv(),
     renderEnvironment,
+    min,
   );
   const xLabels = chartXLabels(
     spreadsheet,
