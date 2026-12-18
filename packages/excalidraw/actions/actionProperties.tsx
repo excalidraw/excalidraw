@@ -1896,6 +1896,50 @@ export const actionChangeFontFamily = register<{
   },
 });
 
+import {
+  getTextListKind,
+  toggleListOnText,
+  type ListKind,
+} from "../wysiwyg/textListUtils";
+
+const BulletListIcon = (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    role="img"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <line x1="8" y1="6" x2="21" y2="6" />
+    <line x1="8" y1="12" x2="21" y2="12" />
+    <line x1="8" y1="18" x2="21" y2="18" />
+    <line x1="3" y1="6" x2="3.01" y2="6" />
+    <line x1="3" y1="12" x2="3.01" y2="12" />
+    <line x1="3" y1="18" x2="3.01" y2="18" />
+  </svg>
+);
+
+const ChecklistIcon = (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    role="img"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <polyline points="9 11 12 14 22 4" />
+    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+  </svg>
+);
+
 export const actionChangeTextAlign = register<TextAlign>({
   name: "changeTextAlign",
   label: "Change text alignment",
@@ -1994,6 +2038,108 @@ export const actionChangeTextAlign = register<TextAlign>({
           />
         </div>
       </fieldset>
+    );
+  },
+});
+
+const toggleTextList = (
+  elements: readonly ExcalidrawElement[],
+  appState: AppState,
+  kind: ListKind,
+  app: AppClassProperties,
+) => {
+  return {
+    elements: changeProperty(
+      elements,
+      appState,
+      (oldElement) => {
+        if (isTextElement(oldElement)) {
+          const updatedText = toggleListOnText(oldElement.originalText, kind);
+          const newElement: ExcalidrawTextElement = newElementWith(
+            oldElement,
+            {
+              text: updatedText,
+              originalText: updatedText,
+            },
+          );
+          redrawTextBoundingBox(
+            newElement,
+            app.scene.getContainerElement(oldElement),
+            app.scene,
+            app.renderEnvironment,
+          );
+          return newElement;
+        }
+        return oldElement;
+      },
+      true,
+    ),
+    appState,
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  };
+};
+
+export const actionToggleBulletList = register({
+  name: "toggleBulletList",
+  label: "Bullet list",
+  icon: BulletListIcon,
+  trackEvent: { category: "element" },
+  perform: (elements, appState, _value, app) =>
+    toggleTextList(elements, appState, "bullet", app),
+  PanelComponent: ({ elements, appState, updateData }) => {
+    const selectedTextElements = elements.filter(
+      (el) => appState.selectedElementIds[el.id] && isTextElement(el),
+    );
+    const isActive =
+      selectedTextElements.length > 0 &&
+      selectedTextElements.every(
+        (el) => isTextElement(el) && getTextListKind(el.originalText) === "bullet",
+      );
+    return (
+      <button
+        type="button"
+        className={`ToolIcon_type_button${isActive ? " active" : ""}`}
+        aria-label="Bullet list"
+        aria-pressed={isActive}
+        title="Bullet list"
+        data-testid="toggle-bullet-list"
+        onClick={() => updateData(null)}
+      >
+        {BulletListIcon}
+      </button>
+    );
+  },
+});
+
+export const actionToggleChecklist = register({
+  name: "toggleChecklist",
+  label: "Checklist",
+  icon: ChecklistIcon,
+  trackEvent: { category: "element" },
+  perform: (elements, appState, _value, app) =>
+    toggleTextList(elements, appState, "checklist", app),
+  PanelComponent: ({ elements, appState, updateData }) => {
+    const selectedTextElements = elements.filter(
+      (el) => appState.selectedElementIds[el.id] && isTextElement(el),
+    );
+    const isActive =
+      selectedTextElements.length > 0 &&
+      selectedTextElements.every(
+        (el) =>
+          isTextElement(el) && getTextListKind(el.originalText) === "checklist",
+      );
+    return (
+      <button
+        type="button"
+        className={`ToolIcon_type_button${isActive ? " active" : ""}`}
+        aria-label="Checklist"
+        aria-pressed={isActive}
+        title="Checklist"
+        data-testid="toggle-checklist"
+        onClick={() => updateData(null)}
+      >
+        {ChecklistIcon}
+      </button>
     );
   },
 });
