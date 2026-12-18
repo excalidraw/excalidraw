@@ -138,6 +138,8 @@ Log in to Excalidraw+ and it manages your workspace too: scenes, collections, sh
 - Want to contribute? Check out our [contribution guide](https://plus.excalidraw.com/docs/sdk/contributing) or let us know on [Discord](https://discord.gg/UexuTaE).
 - Want to help with translations? See the [translation guide](https://plus.excalidraw.com/docs/sdk/contributing#translating).
 
+<a href="https://world.zeroshot.sh/?style=blueprint#replay/e0104d90eb1d471b80871314"><img src="https://world.zeroshot.sh/media/e0104d90eb1d471b80871314.jpg?style=blueprint" alt="Map of the Excalidraw packages, app and documentation" width="420"><br>Explore Excalidraw’s history on an interactive map</a>
+
 ## Integrations
 
 - [npm package](https://www.npmjs.com/package/@excalidraw/excalidraw)
