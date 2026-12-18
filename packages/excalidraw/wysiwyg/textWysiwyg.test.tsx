@@ -3797,5 +3797,44 @@ describe("textWysiwyg", () => {
 
       expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
     });
+
+    it("flushes the static canvas before removing the editor on submit (#6193)", async () => {
+      const prevThrottle = window.EXCALIDRAW_THROTTLE_RENDER;
+      window.EXCALIDRAW_THROTTLE_RENDER = true;
+      const rafSpy = vi
+        .spyOn(window, "requestAnimationFrame")
+        .mockImplementation(() => 1);
+      const fillTextSpy = vi.spyOn(
+        window.CanvasRenderingContext2D.prototype,
+        "fillText",
+      );
+
+      try {
+        API.setAppState({ width: 1000, height: 1000 });
+        UI.clickTool("text");
+        mouse.clickAt(400, 400);
+        const editor = await getTextEditor();
+        updateTextEditor(editor, "no-flicker");
+
+        let renderedTextBeforeRemove = false;
+        const origRemove = editor.remove.bind(editor);
+        editor.remove = () => {
+          renderedTextBeforeRemove = fillTextSpy.mock.calls.some(
+            (call) => call[0] === "no-flicker",
+          );
+          origRemove();
+        };
+
+        fillTextSpy.mockClear();
+        Keyboard.exitTextEditor(editor);
+
+        expect(renderedTextBeforeRemove).toBe(true);
+        expect(editor.isConnected).toBe(false);
+      } finally {
+        fillTextSpy.mockRestore();
+        rafSpy.mockRestore();
+        window.EXCALIDRAW_THROTTLE_RENDER = prevThrottle;
+      }
+    });
   });
 });
