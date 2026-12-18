@@ -74,6 +74,34 @@ export const removeLastAssistantMessage = (chatHistory: TChat.ChatHistory) => {
   return chatHistory;
 };
 
+/**
+ * Removes an assistant message together with the user prompt that produced it
+ * and every message after it. Returns the history unchanged if no assistant
+ * message with the given id exists.
+ */
+export const removeAssistantMessageWithPrompt = (
+  chatHistory: TChat.ChatHistory,
+  messageId: string,
+): TChat.ChatHistory => {
+  const assistantIdx = chatHistory.messages.findIndex(
+    (msg) => msg.id === messageId && msg.type === "assistant",
+  );
+
+  if (assistantIdx === -1) {
+    return chatHistory;
+  }
+
+  const cutIdx =
+    assistantIdx > 0 && chatHistory.messages[assistantIdx - 1].type === "user"
+      ? assistantIdx - 1
+      : assistantIdx;
+
+  return {
+    ...chatHistory,
+    messages: chatHistory.messages.slice(0, cutIdx),
+  };
+};
+
 export const getMessagesForLLM = (
   chatHistory: TChat.ChatHistory,
 ): LLMMessage[] => {

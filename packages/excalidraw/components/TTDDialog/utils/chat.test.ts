@@ -2,6 +2,7 @@ import {
   addMessages,
   getLastAssistantMessage,
   getMessagesForLLM,
+  removeAssistantMessageWithPrompt,
   removeLastAssistantMessage,
   updateAssistantContent,
 } from "./chat";
@@ -653,6 +654,56 @@ describe("chat utils", () => {
           role: "user",
         }),
       );
+    });
+  });
+
+  describe("removeAssistantMessageWithPrompt", () => {
+    const msg = (
+      id: string,
+      type: "user" | "assistant",
+    ): TChat.ChatMessage => ({
+      id,
+      type,
+      content: id,
+      timestamp: new Date("2024-01-01"),
+    });
+    const chatHistory: TChat.ChatHistory = {
+      id: "chat-1",
+      currentPrompt: "",
+      messages: [
+        msg("u1", "user"),
+        msg("a1", "assistant"),
+        msg("u2", "user"),
+        msg("a2", "assistant"),
+      ],
+    };
+
+    it("removes the assistant message, its prompt and everything after", () => {
+      expect(
+        removeAssistantMessageWithPrompt(chatHistory, "a1").messages,
+      ).toEqual([]);
+      expect(
+        removeAssistantMessageWithPrompt(chatHistory, "a2").messages,
+      ).toEqual([msg("u1", "user"), msg("a1", "assistant")]);
+    });
+
+    it("returns the same history for an unknown or non-assistant id", () => {
+      expect(removeAssistantMessageWithPrompt(chatHistory, "nope")).toBe(
+        chatHistory,
+      );
+      expect(removeAssistantMessageWithPrompt(chatHistory, "u1")).toBe(
+        chatHistory,
+      );
+    });
+
+    it("doesn't drop a preceding non-user message", () => {
+      const history = {
+        ...chatHistory,
+        messages: [msg("a0", "assistant"), msg("a1", "assistant")],
+      };
+      expect(removeAssistantMessageWithPrompt(history, "a1").messages).toEqual([
+        msg("a0", "assistant"),
+      ]);
     });
   });
 });
