@@ -1250,6 +1250,361 @@ describe("adding elements to frames", () => {
       expect(h.state.editingGroupId).toBeNull();
     });
 
+    it.each(["rectangle", "arrow"] as const)(
+      "should isolate bound text when Alt-dragging a grouped %s outside its frame",
+      (type) => {
+        const containerFrame = API.createElement({
+          type: "frame",
+          x: 0,
+          y: 0,
+          width: 400,
+          height: 300,
+        });
+
+        const createPair = (id: string, y: number) => {
+          const common = {
+            id,
+            x: 60,
+            y,
+            width: 160,
+            frameId: containerFrame.id,
+            groupIds: ["g1"],
+            boundElements: [{ id: `${id}-label`, type: "text" as const }],
+          };
+
+          const container =
+            type === "arrow"
+              ? API.createElement({
+                  ...common,
+                  type: "arrow",
+                  height: 0,
+                  points: [
+                    pointFrom<LocalPoint>(0, 0),
+                    pointFrom<LocalPoint>(160, 0),
+                  ],
+                  startBinding: null,
+                  endBinding: null,
+                })
+              : API.createElement({
+                  ...common,
+                  type: "rectangle",
+                  height: 60,
+                });
+
+          const label = API.createElement({
+            id: `${id}-label`,
+            type: "text",
+            x: 120,
+            y: type === "arrow" ? y - 10 : y + 20,
+            width: 40,
+            height: 20,
+            text: id,
+            containerId: container.id,
+            frameId: containerFrame.id,
+            groupIds: ["g1"],
+          });
+
+          return { container, label };
+        };
+
+        const first = createPair("first", 60);
+        const target = createPair("target", 180);
+
+        API.setElements([
+          first.container,
+          first.label,
+          target.container,
+          target.label,
+          containerFrame,
+        ]);
+        API.setSelectedElements([target.container], "g1");
+
+        expect(h.state.editingGroupId).toBe("g1");
+        expect(API.getSelectedElements().map(({ id }) => id)).toEqual([
+          target.container.id,
+        ]);
+        expect(
+          API.getSelectedElements(true)
+            .map(({ id }) => id)
+            .sort(),
+        ).toEqual([target.container.id, target.label.id].sort());
+
+        // Start on the top border or shaft, away from text and endpoints.
+        Keyboard.withModifierKeys({ alt: true }, () => {
+          mouse.downAt(85, 180);
+          mouse.moveTo(585, 480);
+          mouse.upAt(585, 480);
+        });
+
+        const elements = h.elements.filter((element) => !element.isDeleted);
+        const containers = elements.filter((element) => element.type === type);
+        const labels = elements.filter((element) => element.type === "text");
+
+        expect(elements).toHaveLength(7);
+        expect(containers).toHaveLength(3);
+        expect(labels).toHaveLength(3);
+
+        // Identify pairs spatially without assuming original/clone identity.
+        const outsideContainers = containers.filter(
+          (element) => element.x > 400 && element.y > 300,
+        );
+        const insideContainers = containers.filter(
+          (element) => element.x < 400 && element.y < 300,
+        );
+
+        expect(outsideContainers).toHaveLength(1);
+        expect(insideContainers).toHaveLength(2);
+        expect(
+          insideContainers
+            .map(({ x, y }) => [x, y])
+            .sort((a, b) => a[1] - b[1]),
+        ).toEqual([
+          [60, 60],
+          [60, 180],
+        ]);
+
+        const outside = outsideContainers[0];
+        const outsideLabels = labels.filter(
+          (label) => label.containerId === outside.id,
+        );
+        expect(outsideLabels).toHaveLength(1);
+        const outsideLabel = outsideLabels[0];
+
+        // Arrow-label coordinates are derived from their container geometry.
+        const effectivePosition = (element: typeof h.elements[number]) => {
+          if (element.type === "text" && element.containerId) {
+            const container = h.elements.find(
+              (candidate) => candidate.id === element.containerId,
+            );
+            if (container?.type === "arrow") {
+              return LinearElementEditor.getBoundTextElementPosition(
+                container,
+                { ...element, containerId: element.containerId },
+                arrayToMap(h.elements),
+              );
+            }
+          }
+          return { x: element.x, y: element.y };
+        };
+
+        // These bounds checks apply to this unrotated, positive-size fixture.
+        for (const element of [outside, outsideLabel]) {
+          const position = effectivePosition(element);
+          expect(element.angle).toBe(0);
+          expect(element.width).toBeGreaterThanOrEqual(0);
+          expect(element.height).toBeGreaterThanOrEqual(0);
+          expect(position.x).toBeGreaterThan(
+            containerFrame.x + containerFrame.width,
+          );
+          expect(position.y).toBeGreaterThan(
+            containerFrame.y + containerFrame.height,
+          );
+          expect(element.groupIds).toEqual([]);
+          expect(element.frameId).toBeNull();
+        }
+
+        expect(outside.boundElements).toEqual([
+          { id: outsideLabel.id, type: "text" },
+        ]);
+
+        for (const container of insideContainers) {
+          const boundLabels = labels.filter(
+            (label) => label.containerId === container.id,
+          );
+          expect(boundLabels).toHaveLength(1);
+          const label = boundLabels[0];
+
+          for (const element of [container, label]) {
+            const position = effectivePosition(element);
+            expect(element.angle).toBe(0);
+            expect(element.width).toBeGreaterThanOrEqual(0);
+            expect(element.height).toBeGreaterThanOrEqual(0);
+            expect(position.x).toBeGreaterThanOrEqual(containerFrame.x);
+            expect(position.y).toBeGreaterThanOrEqual(containerFrame.y);
+            expect(position.x + element.width).toBeLessThanOrEqual(
+              containerFrame.x + containerFrame.width,
+            );
+            expect(position.y + element.height).toBeLessThanOrEqual(
+              containerFrame.y + containerFrame.height,
+            );
+            expect(element.groupIds).toEqual(["g1"]);
+            expect(element.frameId).toBe(containerFrame.id);
+          }
+
+          expect(container.boundElements).toEqual([
+            { id: label.id, type: "text" },
+          ]);
+        }
+
+        expect(h.state.editingGroupId).toBeNull();
+
+        const positions = () =>
+          new Map(
+            h.elements.map((element) => [
+              element.id,
+              effectivePosition(element),
+            ]),
+          );
+
+        const expectPositionsUnchanged = (
+          ids: string[],
+          before: ReturnType<typeof positions>,
+        ) => {
+          const after = positions();
+          for (const id of ids) {
+            expect(after.get(id)).toEqual(before.get(id));
+          }
+        };
+
+        // Select the original group through the pointer path.
+        mouse.clickAt(800, 100);
+        mouse.clickAt(85, 60);
+
+        expect(
+          API.getSelectedElements()
+            .filter((element) => element.type !== "text")
+            .map(({ id }) => id)
+            .sort(),
+        ).toEqual(insideContainers.map(({ id }) => id).sort());
+
+        const insideIds = [
+          ...insideContainers.map(({ id }) => id),
+          ...labels
+            .filter((label) => label.id !== outsideLabel.id)
+            .map(({ id }) => id),
+        ];
+
+        expect(
+          API.getSelectedElements(true)
+            .map(({ id }) => id)
+            .sort(),
+        ).toEqual([...insideIds].sort());
+
+        const beforeGroupMove = positions();
+        mouse.downAt(85, 60);
+        mouse.moveTo(115, 80);
+        mouse.upAt(115, 80);
+
+        expectPositionsUnchanged(
+          [outside.id, outsideLabel.id],
+          beforeGroupMove,
+        );
+
+        const afterGroupMove = positions();
+        for (const container of insideContainers) {
+          expect(afterGroupMove.get(container.id)).not.toEqual(
+            beforeGroupMove.get(container.id),
+          );
+        }
+
+        // Move the external element independently and retain its text binding.
+        mouse.clickAt(800, 100);
+        const beforeOutsideMove = positions();
+        const outsidePosition = beforeOutsideMove.get(outside.id)!;
+
+        mouse.downAt(outsidePosition.x + 25, outsidePosition.y);
+        mouse.moveTo(outsidePosition.x + 55, outsidePosition.y + 30);
+        mouse.up();
+
+        expectPositionsUnchanged(insideIds, beforeOutsideMove);
+        const afterOutsideMove = positions();
+        const movedPosition = afterOutsideMove.get(outside.id)!;
+        const labelBefore = beforeOutsideMove.get(outsideLabel.id)!;
+        const labelAfter = afterOutsideMove.get(outsideLabel.id)!;
+
+        expect(movedPosition).not.toEqual(outsidePosition);
+        expect(labelAfter).not.toEqual(labelBefore);
+        expect(labelAfter.x - labelBefore.x).toBeCloseTo(
+          movedPosition.x - outsidePosition.x,
+        );
+        expect(labelAfter.y - labelBefore.y).toBeCloseTo(
+          movedPosition.y - outsidePosition.y,
+        );
+
+        const movedOutside = h.elements.find(
+          (element) => element.id === outside.id,
+        );
+        const movedOutsideLabel = h.elements.find(
+          (element) => element.id === outsideLabel.id,
+        );
+
+        expect(movedOutside?.boundElements).toEqual([
+          { id: outsideLabel.id, type: "text" },
+        ]);
+        expect(movedOutsideLabel?.type).toBe("text");
+        if (!movedOutsideLabel || movedOutsideLabel.type !== "text") {
+          throw new Error("External bound text is missing");
+        }
+        expect(movedOutsideLabel.containerId).toBe(outside.id);
+        expect(movedOutside?.groupIds).toEqual([]);
+        expect(movedOutsideLabel.groupIds).toEqual([]);
+        expect(movedOutside?.frameId).toBeNull();
+        expect(movedOutsideLabel.frameId).toBeNull();
+      },
+    );
+
+    it("should remove bound text from the edited group with its container when dragged into a frame", () => {
+      const containerFrame = API.createElement({
+        type: "frame",
+        x: 300,
+        y: 0,
+        width: 200,
+        height: 200,
+      });
+      const rectA = API.createElement({
+        type: "rectangle",
+        x: 20,
+        y: 20,
+        width: 50,
+        height: 50,
+        groupIds: ["g1"],
+      });
+      const rectB = API.createElement({
+        type: "rectangle",
+        x: 20,
+        y: 100,
+        width: 50,
+        height: 50,
+        groupIds: ["g1"],
+      });
+      const container = API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 80,
+        height: 60,
+        groupIds: ["g1"],
+        boundElements: [{ id: "bound-label", type: "text" }],
+      });
+      const label = API.createElement({
+        id: "bound-label",
+        type: "text",
+        x: 110,
+        y: 120,
+        text: "Label",
+        containerId: container.id,
+        groupIds: ["g1"],
+      });
+
+      API.setElements([rectA, rectB, container, label, containerFrame]);
+      API.setSelectedElements([container], "g1");
+
+      expect(API.getSelectedElements().map((element) => element.id)).toEqual([
+        container.id,
+      ]);
+
+      mouse.downAt(container.x + 5, container.y + 5);
+      mouse.moveTo(350, 50);
+      mouse.upAt(350, 50);
+
+      expect(container.frameId).toBe(containerFrame.id);
+      expect(container.groupIds).toEqual([]);
+      expect(label.groupIds).toEqual(container.groupIds);
+      expect(label.containerId).toBe(container.id);
+      expect(rectA.groupIds).toEqual(["g1"]);
+      expect(rectB.groupIds).toEqual(["g1"]);
+    });
+
     it("should remove a group member from its group when dragging it from outside into a frame while editing group", () => {
       const containerFrame = API.createElement({
         type: "frame",
