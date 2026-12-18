@@ -13,6 +13,13 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### The editor's UI font is declared as `excalidraw-Assistant` (2026-12-18)
+
+Breaking for hosts whose CSS sets `font-family: "Assistant"` and relies on the editor's `@font-face` rules to load it. Font family names are global to the page, like keyframe names: a host that loads its own Assistant either replaced the editor's faces or had its text set in them, depending on which rules came last. The editor's `fonts.css` now declares the font as `excalidraw-Assistant`.
+
+- To use the editor's UI font in an element inside the editor, use `var(--ui-font)`. That's what the editor's own rules, and excalidraw.com's share dialog, now do instead of naming `"Assistant"`.
+- The scene fonts (Excalifont, Nunito, Virgil and the others) keep their names.
+
 ### The editor sets its own base styles (2026-12-17)
 
 The editor used to take many of its styles from the browser's defaults, so a host page's reset changed how it looked: Tailwind's preflight, Bootstrap's reboot, or `* { box-sizing: border-box }`. A new base stylesheet, `css/reset.scss`, gives the editor explicit values instead. It covers the editor's container, and also its tooltip and top picks drag ghost, which are appended to `<body>`.
@@ -40,6 +47,7 @@ Breaking for hosts that relied on the editor setting their page's `dir` and `lan
 - The editor no longer sets `dir` and `lang` on the host page's `<html>`: it sets them, following `langCode`, on its own container and on the containers of the dialogs it renders. A host whose page should follow the editor's language sets them itself, as excalidraw.com does.
 - Its stylesheets only match the editor's own elements. Rules that matched e.g. `.zoom-actions`, `.ProjectName`, `.footer-center`, `.visually-hidden` or `.LoadingMessage` anywhere on the page are scoped to `.excalidraw` (with `:where()`, so their specificity is unchanged).
 - The `--zIndex-*` and safe area (`--sat`, `--sab`, `--sal`, `--sar`) custom properties are defined on `.excalidraw` instead of `:root`: set them on `.excalidraw` to override them.
+- `getGlobalCSSVariable` is removed from `@excalidraw/common`. It read custom properties from `<html>`, where the editor no longer defines any. To read one, call `getComputedStyle(element).getPropertyValue("--name")` on an element inside the editor.
 - The `excalidraw-cursor-resize`, `excalidraw-top-picks-dnd-active` and `excalidraw-animations-disabled` classes are set on the editor's container instead of `<body>`.
 - Keyframe names are prefixed with `excalidraw-`, e.g. `rotate` is now `excalidraw-rotate`.
 - Leaving the editor with the pointer restores the page's own `overscroll-behavior-x` instead of setting it to `auto`.

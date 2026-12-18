@@ -155,6 +155,15 @@ export const FONT_FAMILY = {
   Assistant: 10,
 };
 
+/**
+ * The CSS name of the editor's UI font, Assistant, as `fonts.css` declares it
+ * (and its rewrite in the excalidraw-app build). Namespaced, as `@font-face`
+ * names are global to the page: a host loading its own Assistant would
+ * otherwise replace the editor's faces, or have its text set in them.
+ * {@link FONT_FAMILY.Assistant} refers to it by this name.
+ */
+export const UI_FONT_FAMILY = "excalidraw-Assistant";
+
 /** separates the provider id from the family name, i.e. "google:Roboto" */
 export const FONT_PROVIDER_SEPARATOR = ":";
 

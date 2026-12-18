@@ -44,8 +44,8 @@
 }
 
 .excalidraw {
-  --ui-font: Assistant, system-ui, BlinkMacSystemFont, -apple-system, Segoe UI,
-    Roboto, Helvetica, Arial, sans-serif;
+  --ui-font: "excalidraw-Assistant", system-ui, BlinkMacSystemFont,
+    -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
   --viewport-status-frame-border-width: 0px;
 
   &.excalidraw--viewport-status-border {
@@ -1309,7 +1309,7 @@
     background: rgba(0, 0, 0, 0.5);
     color: #fff;
     font-size: 0.875rem;
-    font-family: "Assistant";
+    font-family: var(--ui-font);
     pointer-events: none;
 
     .exc-spinner {
@@ -1346,6 +1346,6 @@
     color: #fff;
     font-weight: 700;
     letter-spacing: 0.6px;
-    font-family: "Assistant";
+    font-family: var(--ui-font);
   }
 }

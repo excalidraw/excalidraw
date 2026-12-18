@@ -23,43 +23,43 @@ module.exports.woff2BrowserPlugin = () => {
         return `/* WARN: The following content is generated during excalidraw-app build */
 
       @font-face {
-        font-family: "Assistant";
+        font-family: "excalidraw-Assistant";
         src: url(${OSS_FONTS_CDN}fonts/Assistant/Assistant-Regular.woff2)
             format("woff2"),
           url(./Assistant-Regular.woff2) format("woff2");
         font-weight: 400;
-        style: normal;
-        display: swap;
+        font-style: normal;
+        font-display: block;
       }
 
       @font-face {
-        font-family: "Assistant";
+        font-family: "excalidraw-Assistant";
         src: url(${OSS_FONTS_CDN}fonts/Assistant/Assistant-Medium.woff2)
             format("woff2"),
           url(./Assistant-Medium.woff2) format("woff2");
         font-weight: 500;
-        style: normal;
-        display: swap;
+        font-style: normal;
+        font-display: block;
       }
 
       @font-face {
-        font-family: "Assistant";
+        font-family: "excalidraw-Assistant";
         src: url(${OSS_FONTS_CDN}fonts/Assistant/Assistant-SemiBold.woff2)
             format("woff2"),
           url(./Assistant-SemiBold.woff2) format("woff2");
         font-weight: 600;
-        style: normal;
-        display: swap;
+        font-style: normal;
+        font-display: block;
       }
 
       @font-face {
-        font-family: "Assistant";
+        font-family: "excalidraw-Assistant";
         src: url(${OSS_FONTS_CDN}fonts/Assistant/Assistant-Bold.woff2)
             format("woff2"),
           url(./Assistant-Bold.woff2) format("woff2");
         font-weight: 700;
-        style: normal;
-        display: swap;
+        font-style: normal;
+        font-display: block;
       }`;
       }
 
