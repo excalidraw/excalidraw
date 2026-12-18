@@ -53,7 +53,6 @@ import { t } from "../../i18n";
 
 import {
   useApp,
-  useAppProps,
   useEditorInterface,
   useExcalidrawAppState,
 } from "../App.context";
@@ -138,7 +137,6 @@ export const Hyperlink = ({
   const elementsMap = scene.getNonDeletedElementsMap();
   const appState = useExcalidrawAppState();
   const app = useApp();
-  const appProps = useAppProps();
   const editorInterface = useEditorInterface();
 
   const linkVal = element.link || "";
@@ -170,7 +168,7 @@ export const Hyperlink = ({
         return;
       }
 
-      if (!embeddableURLValidator(link, appProps.validateEmbeddable)) {
+      if (!embeddableURLValidator(link, app.getValidateEmbeddable())) {
         if (link) {
           setToast({ message: t("toast.unableToEmbed"), closable: true });
         }
@@ -224,7 +222,7 @@ export const Hyperlink = ({
     element,
     scene,
     setToast,
-    appProps.validateEmbeddable,
+    app,
     appState.activeEmbeddable,
     setAppState,
     updateEmbedValidationStatus,
