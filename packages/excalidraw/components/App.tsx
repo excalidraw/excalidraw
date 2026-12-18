@@ -8306,6 +8306,7 @@ class App extends React.Component<AppProps, AppState> {
       },
       drag: {
         hasOccurred: false,
+        withAlt: false,
         offset: null,
         origin: { ...origin },
         lastOffset: { x: 0, y: 0 },

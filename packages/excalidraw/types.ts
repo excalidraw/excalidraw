@@ -1443,6 +1443,10 @@ export type PointerDownState = Readonly<{
   drag: {
     // Might change during the pointer interaction
     hasOccurred: boolean;
+    // Whether Alt was held at the moment the drag threshold was crossed.
+    // Duplication via alt-drag is only allowed when this is true, so that
+    // pressing Alt+Tab mid-drag (Windows) doesn't accidentally duplicate.
+    withAlt: boolean;
     // Might change during the pointer interaction
     offset: { x: number; y: number } | null;
     // by default same as PointerDownState.origin. On alt-duplication, reset
