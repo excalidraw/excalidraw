@@ -45,14 +45,19 @@ Excalidraw fills `100%` of the width and height of its parent. If the parent has
 
 ## Next.js / SSR frameworks
 
-Excalidraw should be rendered on the client. In SSR frameworks such as Next.js, use a client component and load it dynamically with SSR disabled.
+Excalidraw should be rendered on the client. In the Next.js App Router, put the `dynamic(..., { ssr: false })` call inside a Client Component. Next.js does not allow that option in a Server Component, even if the module it loads is a Client Component.
 
 ```tsx
 // app/components/ExcalidrawClient.tsx
 "use client";
 
-import { Excalidraw } from "@excalidraw/excalidraw";
+import dynamic from "next/dynamic";
 import "@excalidraw/excalidraw/index.css";
+
+const Excalidraw = dynamic(
+  () => import("@excalidraw/excalidraw").then((module) => module.Excalidraw),
+  { ssr: false },
+);
 
 export default function ExcalidrawClient() {
   return (
@@ -65,17 +70,14 @@ export default function ExcalidrawClient() {
 
 ```tsx
 // app/page.tsx
-import dynamic from "next/dynamic";
-
-const ExcalidrawClient = dynamic(
-  () => import("./components/ExcalidrawClient"),
-  { ssr: false },
-);
+import ExcalidrawClient from "./components/ExcalidrawClient";
 
 export default function Page() {
   return <ExcalidrawClient />;
 }
 ```
+
+The route can now stay a Server Component; only the editor is loaded without server rendering.
 
 See the local examples for complete setups:
 
@@ -88,7 +90,7 @@ If an LLM or coding agent is setting up Excalidraw, these shortcuts usually save
 
 - Start with a plain `<Excalidraw />` in a `100vh` container. Add refs, `initialData`, persistence, or custom UI only after the base embed works.
 - If the canvas is blank, check the CSS import and parent height first. Those are the two most common integration failures.
-- In Next.js or other SSR frameworks, assume client-only rendering first. Use `"use client"` and `dynamic(..., { ssr: false })` before debugging hydration or `window is not defined` errors.
+- In Next.js or other SSR frameworks, assume client-only rendering first. In the Next.js App Router, put `dynamic(..., { ssr: false })` inside a file marked `"use client"` before debugging hydration or `window is not defined` errors.
 - If imports or entrypoints are unclear, inspect `node_modules/@excalidraw/excalidraw/package.json`. The installed package exports are the source of truth.
 - Do not set `window.EXCALIDRAW_ASSET_PATH` unless you are intentionally self-hosting fonts/assets.
 - When docs and generated code drift, copy the nearest working example from this repo, especially `examples/with-nextjs` or `examples/with-script-in-browser`.
