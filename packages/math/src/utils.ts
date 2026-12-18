@@ -11,7 +11,9 @@ export const round = (
 ) => {
   const multiplier = Math.pow(10, precision);
 
-  return Math[func]((value + Number.EPSILON) * multiplier) / multiplier;
+  const adjustedValue = func === "round" ? value + Number.EPSILON : value;
+
+  return Math[func](adjustedValue * multiplier) / multiplier;
 };
 
 export const roundToStep = (
