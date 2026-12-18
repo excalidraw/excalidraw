@@ -1,4 +1,4 @@
-import { queryByText } from "@testing-library/react";
+import { queryByTestId, queryByText } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { pointFrom, pointRotateRads } from "@excalidraw/math";
@@ -3796,6 +3796,495 @@ describe("textWysiwyg", () => {
       Keyboard.undo();
 
       expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
+    });
+  });
+
+  describe("bullet and checklist editing", () => {
+    beforeEach(async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setElements([]);
+    });
+
+    it("auto-converts markdown prefixes while ignoring mid-line triggers, deletes, and IME composition", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(200, 200);
+      const editor = await getTextEditor();
+
+      // `- ` -> `• `
+      editor.value = "- ";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent.input(editor);
+      expect(editor.value).toBe("• ");
+      expect(editor.selectionStart).toBe(2);
+
+      // `* ` -> `• `
+      editor.value = "* item";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent.input(editor);
+      expect(editor.value).toBe("• item");
+      expect(editor.selectionStart).toBe(2);
+
+      // `[] ` -> `[ ] `
+      editor.value = "[] task";
+      editor.selectionStart = 3;
+      editor.selectionEnd = 3;
+      fireEvent.input(editor);
+      expect(editor.value).toBe("[ ] task");
+      expect(editor.selectionStart).toBe(4);
+
+      // Mid-line `- ` is left alone
+      editor.value = "hello - world";
+      editor.selectionStart = 8;
+      editor.selectionEnd = 8;
+      fireEvent.input(editor);
+      expect(editor.value).toBe("hello - world");
+
+      // Delete inputType should not convert `- ` back into `• `
+      editor.value = "- ";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent(
+        editor,
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "deleteContentBackward",
+        }),
+      );
+      expect(editor.value).toBe("- ");
+
+      // IME composition guards against conversion until composition ends
+      fireEvent.compositionStart(editor);
+      editor.value = "- ";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent.input(editor);
+      expect(editor.value).toBe("- ");
+      fireEvent.compositionEnd(editor);
+
+      fireEvent.input(editor);
+      expect(editor.value).toBe("• ");
+    });
+
+    it("converts `-` followed by Space across separate input events and subsequent typing", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(200, 200);
+      const editor = await getTextEditor();
+
+      const typeSequential = (target: HTMLTextAreaElement, text: string) => {
+        for (const ch of text) {
+          const start = target.selectionStart;
+          const end = target.selectionEnd;
+          const nextValue =
+            target.value.slice(0, start) + ch + target.value.slice(end);
+          const nextCaret = start + ch.length;
+
+          Keyboard.keyDown(ch, target);
+          target.value = nextValue;
+          target.selectionStart = nextCaret;
+          target.selectionEnd = nextCaret;
+          fireEvent(
+            target,
+            new InputEvent("input", {
+              bubbles: true,
+              inputType: "insertText",
+              data: ch,
+            }),
+          );
+          Keyboard.keyUp(ch, target);
+        }
+      };
+
+      typeSequential(editor, "-");
+      expect(editor.value).toBe("-");
+      expect(editor.selectionStart).toBe(1);
+
+      typeSequential(editor, " ");
+      expect(editor.value).toBe("• ");
+      expect(editor.selectionStart).toBe(2);
+
+      typeSequential(editor, "first space");
+      expect(editor.value).toBe("• first space");
+      expect(editor.selectionStart).toBe(13);
+
+      Keyboard.exitTextEditor(editor);
+      expect((h.elements[0] as ExcalidrawTextElement).originalText).toBe(
+        "• first space",
+      );
+
+      // Separate input events also preserve `* `, `[] `, mid-line spacing, and delete
+      UI.clickTool("text");
+      mouse.clickAt(300, 300);
+      const secondEditor = await getTextEditor();
+
+      typeSequential(secondEditor, "* star");
+      expect(secondEditor.value).toBe("• star");
+
+      secondEditor.value = "";
+      secondEditor.selectionStart = 0;
+      secondEditor.selectionEnd = 0;
+      typeSequential(secondEditor, "[] task");
+      expect(secondEditor.value).toBe("[ ] task");
+
+      secondEditor.value = "";
+      secondEditor.selectionStart = 0;
+      secondEditor.selectionEnd = 0;
+      typeSequential(secondEditor, "mid - dash");
+      expect(secondEditor.value).toBe("mid - dash");
+
+      // Deleting back to `- ` does not reconvert
+      secondEditor.value = "- ";
+      secondEditor.selectionStart = 2;
+      secondEditor.selectionEnd = 2;
+      fireEvent(
+        secondEditor,
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "deleteContentBackward",
+        }),
+      );
+      expect(secondEditor.value).toBe("- ");
+    });
+
+    it("converts committed list prefixes on compositionend without trailing input, while preserving delete suppression", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(200, 200);
+      const editor = await getTextEditor();
+
+      // Composition sequence matching Chromium/WebKit browsers: input fires
+      // with isComposing: true, followed by compositionend with no extra input.
+      fireEvent.compositionStart(editor);
+
+      editor.value = "-";
+      editor.selectionStart = 1;
+      editor.selectionEnd = 1;
+      fireEvent(
+        editor,
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertCompositionText",
+          data: "-",
+          isComposing: true,
+        }),
+      );
+      expect(editor.value).toBe("-");
+
+      editor.value = "- ";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent(
+        editor,
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertCompositionText",
+          data: "- ",
+          isComposing: true,
+        }),
+      );
+      expect(editor.value).toBe("- ");
+
+      fireEvent.compositionEnd(editor);
+      expect(editor.value).toBe("• ");
+      expect(editor.selectionStart).toBe(2);
+      expect(editor.selectionEnd).toBe(2);
+      expect((h.elements[0] as ExcalidrawTextElement).originalText).toBe("• ");
+
+      // Continue typing normal text after composition commits
+      editor.value = `${editor.value}first space`;
+      editor.selectionStart = editor.value.length;
+      editor.selectionEnd = editor.value.length;
+      fireEvent(
+        editor,
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertText",
+          data: "first space",
+        }),
+      );
+      expect(editor.value).toBe("• first space");
+
+      // Deletion inside composition should not convert `- ` on compositionend
+      fireEvent.compositionStart(editor);
+      editor.value = "- ";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent(
+        editor,
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "deleteCompositionText",
+          isComposing: true,
+        }),
+      );
+      fireEvent.compositionEnd(editor);
+      expect(editor.value).toBe("- ");
+
+      Keyboard.exitTextEditor(editor);
+      expect((h.elements[0] as ExcalidrawTextElement).originalText).toBe("- ");
+    });
+
+    it("continues list items on Enter, preserves Tab indentation, and exits on empty item", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(200, 200);
+      const editor = await getTextEditor();
+
+      updateTextEditor(editor, "• first");
+      editor.selectionStart = 7;
+      editor.selectionEnd = 7;
+
+      const listEnterEvent = new KeyboardEvent("keydown", {
+        key: KEYS.ENTER,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        editor.dispatchEvent(listEnterEvent);
+      });
+      expect(listEnterEvent.defaultPrevented).toBe(true);
+      expect(editor.value).toBe("• first\n• ");
+      expect(editor.selectionStart).toBe(10);
+
+      // Indent second item with Tab, then press Enter to preserve indent
+      fireEvent.keyDown(editor, { key: KEYS.TAB });
+      expect(editor.value).toBe("• first\n    • ");
+      editor.value = "• first\n    • nested";
+      editor.selectionStart = editor.value.length;
+      editor.selectionEnd = editor.value.length;
+      fireEvent.keyDown(editor, { key: KEYS.ENTER });
+      expect(editor.value).toBe("• first\n    • nested\n    • ");
+
+      // Outdent and test empty-item exit
+      fireEvent.keyDown(editor, { key: KEYS.TAB, shiftKey: true });
+      expect(editor.value).toBe("• first\n    • nested\n• ");
+      fireEvent.keyDown(editor, { key: KEYS.ENTER });
+      expect(editor.value).toBe("• first\n    • nested\n");
+
+      // Shift+Enter does not intercept as list continuation
+      updateTextEditor(editor, "[x] checked");
+      editor.selectionStart = editor.value.length;
+      editor.selectionEnd = editor.value.length;
+      const shiftEnterEvent = new KeyboardEvent("keydown", {
+        key: KEYS.ENTER,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        editor.dispatchEvent(shiftEnterEvent);
+      });
+      expect(shiftEnterEvent.defaultPrevented).toBe(false);
+      expect(editor.value).toBe("[x] checked");
+
+      // Plain Enter on checked item continues as unchecked `[ ] `
+      fireEvent.keyDown(editor, { key: KEYS.ENTER });
+      expect(editor.value).toBe("[x] checked\n[ ] ");
+
+      // Ctrl/Cmd+Enter still submits and exits the editor
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyDown(KEYS.ENTER, editor);
+      });
+      expect(h.state.editingTextElement).toBeNull();
+      expect((h.elements[0] as ExcalidrawTextElement).originalText).toBe(
+        "[x] checked\n[ ] ",
+      );
+    });
+
+    it("edits existing list text and preserves caret and focus on toolbar actions and shortcuts", async () => {
+      const text = API.createElement({
+        type: "text",
+        text: "alpha\nbeta",
+        x: 100,
+        y: 100,
+      });
+      API.setElements([text]);
+
+      mouse.doubleClickAt(text.x + 5, text.y + 5);
+      const editor = await getTextEditor();
+      editor.setSelectionRange(1, 8);
+
+      const bulletBtn = queryByTestId(document.body, "toggle-bullet-list")!;
+      const checklistBtn = queryByTestId(document.body, "toggle-checklist")!;
+      expect(bulletBtn).not.toBeNull();
+      expect(checklistBtn).not.toBeNull();
+      expect(bulletBtn).toHaveAttribute("aria-pressed", "false");
+
+      // Click toolbar button -> applies bullets and preserves focus & updated selection
+      fireEvent.click(bulletBtn);
+      await waitFor(() => expect(editor.value).toBe("• alpha\n• beta"));
+      expect(editor.selectionStart).toBe(3);
+      expect(editor.selectionEnd).toBe(12);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(document.activeElement).toBe(editor);
+      expect(
+        queryByTestId(document.body, "toggle-bullet-list"),
+      ).toHaveAttribute("aria-pressed", "true");
+
+      // Switch to checklist via Ctrl/Cmd+Shift+9 shortcut while editing
+      fireEvent.keyDown(editor, {
+        code: CODES.NINE,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("[ ] alpha\n[ ] beta");
+      expect(editor.selectionStart).toBe(5);
+      expect(editor.selectionEnd).toBe(16);
+      expect(queryByTestId(document.body, "toggle-checklist")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      // Toggle off via Ctrl/Cmd+Shift+8 -> bullet -> off
+      fireEvent.keyDown(editor, {
+        code: CODES.EIGHT,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("• alpha\n• beta");
+      fireEvent.keyDown(editor, {
+        code: CODES.EIGHT,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("alpha\nbeta");
+
+      Keyboard.exitTextEditor(editor);
+      expect(
+        (API.getSelectedElements()[0] as ExcalidrawTextElement).originalText,
+      ).toBe("alpha\nbeta");
+    });
+
+    it("supports sticky notes and single-step undo/redo when creating lists", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(300, 300);
+      const editor = await getTextEditor();
+      editor.value = "- ";
+      editor.selectionStart = 2;
+      editor.selectionEnd = 2;
+      fireEvent.input(editor);
+      editor.value = "• item 1";
+      editor.selectionStart = 8;
+      editor.selectionEnd = 8;
+      fireEvent.input(editor);
+      fireEvent.keyDown(editor, { key: KEYS.ENTER });
+      updateTextEditor(editor, "• item 1\n• item 2");
+      Keyboard.exitTextEditor(editor);
+
+      expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(1);
+      expect((h.elements[0] as ExcalidrawTextElement).originalText).toBe(
+        "• item 1\n• item 2",
+      );
+
+      Keyboard.undo();
+      expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
+
+      Keyboard.redo();
+      expect(
+        (
+          h.elements.find((el) => !el.isDeleted) as
+            | ExcalidrawTextElement
+            | undefined
+        )?.originalText,
+      ).toBe("• item 1\n• item 2");
+
+      // Sticky note list editing updates container and label geometry cleanly
+      const note = API.createElement({
+        type: "stickynote",
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 200,
+      });
+      API.setElements([note]);
+      mouse.doubleClickAt(note.x + 100, note.y + 100);
+      const noteEditor = await getTextEditor();
+      updateTextEditor(noteEditor, "[ ] step 1");
+      noteEditor.selectionStart = noteEditor.value.length;
+      noteEditor.selectionEnd = noteEditor.value.length;
+      fireEvent.keyDown(noteEditor, { key: KEYS.ENTER });
+      expect(noteEditor.value).toBe("[ ] step 1\n[ ] ");
+      Keyboard.exitTextEditor(noteEditor);
+
+      const label = h.elements.find((el) =>
+        isTextElement(el),
+      ) as ExcalidrawTextElement;
+      expect(label.containerId).toBe(note.id);
+      expect(label.originalText).toBe("[ ] step 1\n[ ] ");
+    });
+
+    it("guards list keyboard shortcuts against IME composition and keyCode 229", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(200, 200);
+      const editor = await getTextEditor();
+
+      updateTextEditor(editor, "item");
+      editor.setSelectionRange(4, 4);
+
+      // Active composition via compositionstart/end
+      fireEvent.compositionStart(editor);
+      fireEvent.keyDown(editor, {
+        code: CODES.EIGHT,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("item");
+
+      fireEvent.keyDown(editor, {
+        code: CODES.NINE,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("item");
+      fireEvent.compositionEnd(editor);
+
+      // Event-level isComposing flag
+      fireEvent.keyDown(editor, {
+        code: CODES.EIGHT,
+        ctrlKey: true,
+        shiftKey: true,
+        isComposing: true,
+      });
+      expect(editor.value).toBe("item");
+
+      fireEvent.keyDown(editor, {
+        code: CODES.NINE,
+        ctrlKey: true,
+        shiftKey: true,
+        isComposing: true,
+      });
+      expect(editor.value).toBe("item");
+
+      // keyCode 229 IME sentinel
+      fireEvent.keyDown(editor, {
+        code: CODES.EIGHT,
+        ctrlKey: true,
+        shiftKey: true,
+        keyCode: 229,
+      });
+      expect(editor.value).toBe("item");
+
+      fireEvent.keyDown(editor, {
+        code: CODES.NINE,
+        ctrlKey: true,
+        shiftKey: true,
+        keyCode: 229,
+      });
+      expect(editor.value).toBe("item");
+
+      // Both shortcuts work normally once composition has ended
+      fireEvent.keyDown(editor, {
+        code: CODES.EIGHT,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("• item");
+
+      fireEvent.keyDown(editor, {
+        code: CODES.NINE,
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      expect(editor.value).toBe("[ ] item");
     });
   });
 });

@@ -12,6 +12,7 @@ import {
   ROUNDNESS,
   STROKE_WIDTH_KEYS,
   VERTICAL_ALIGN,
+  CODES,
   KEYS,
   randomInteger,
   arrayToMap,
@@ -49,6 +50,11 @@ import {
   getBaseFontSize,
   getBaseFontSizeUpdate,
   redrawTextBoundingBox,
+  refreshTextDimensions,
+  relayoutStickyNotes,
+  getSelectionListType,
+  toggleListFormatting,
+  type TextListType,
 } from "@excalidraw/element";
 
 import {
@@ -144,6 +150,8 @@ import {
   TextAlignLeftIcon,
   TextAlignCenterIcon,
   TextAlignRightIcon,
+  BulletListIcon,
+  ChecklistIcon,
   FillZigZagIcon,
   ArrowheadTriangleOutlineIcon,
   ArrowheadCircleOutlineIcon,
@@ -177,6 +185,8 @@ import {
 } from "../hooks/useTextEditorFocus";
 
 import { getShortcutKey } from "../shortcut";
+
+import { getShortcutFromShortcutName, type ShortcutName } from "./shortcuts";
 
 import {
   getColorTargetAppStateUpdates,
@@ -1996,6 +2006,290 @@ export const actionChangeTextAlign = register<TextAlign>({
       </fieldset>
     );
   },
+});
+
+const getSelectedOrEditingTextElements = (
+  elements: readonly ExcalidrawElement[],
+  appState: Pick<AppState, "selectedElementIds" | "editingTextElement">,
+) =>
+  getSelectedElements(elements, appState, {
+    includeBoundTextElement: true,
+  }).filter((element): element is NonDeleted<ExcalidrawTextElement> =>
+    isTextElement(element),
+  );
+
+const areSelectedTextElementsInList = (
+  elements: readonly ExcalidrawElement[],
+  appState: Pick<AppState, "selectedElementIds" | "editingTextElement">,
+  targetType: TextListType,
+) => {
+  const selectedTexts = getSelectedOrEditingTextElements(elements, appState);
+  return (
+    selectedTexts.length > 0 &&
+    selectedTexts.every(
+      (element) => getSelectionListType(element.originalText) === targetType,
+    )
+  );
+};
+
+const performToggleTextList = (
+  elements: readonly ExcalidrawElement[],
+  appState: AppState,
+  app: AppClassProperties,
+  targetType: TextListType,
+) => {
+  if (appState.editingTextElement) {
+    const editable = app.ownerDocument.querySelector<HTMLTextAreaElement>(
+      ".excalidraw-wysiwyg",
+    );
+    if (!editable) {
+      return false;
+    }
+
+    const result = toggleListFormatting(
+      editable.value,
+      editable.selectionStart,
+      editable.selectionEnd,
+      targetType,
+    );
+    if (!result.changed) {
+      return false;
+    }
+
+    editable.value = result.text;
+    editable.selectionStart = result.selectionStart;
+    editable.selectionEnd = result.selectionEnd;
+    editable.dispatchEvent(new app.ownerWindow.Event("input"));
+
+    return {
+      captureUpdate: CaptureUpdateAction.NEVER,
+    };
+  }
+
+  const selectedTexts = getSelectedOrEditingTextElements(elements, appState);
+  if (!selectedTexts.length) {
+    return false;
+  }
+
+  const selectedTextIds = new Set(selectedTexts.map((element) => element.id));
+  const allAlreadyTarget = selectedTexts.every(
+    (element) => getSelectionListType(element.originalText) === targetType,
+  );
+  const elementsMap = arrayToMap(elements);
+  const stickyAffectedIds = new Set<ExcalidrawElement["id"]>();
+  const updatedTextIds = new Set<ExcalidrawElement["id"]>();
+  const nonStickyContainers = new Set<ExcalidrawElement>();
+
+  let nextElements: readonly ExcalidrawElement[] = elements.map((element) => {
+    if (
+      !selectedTextIds.has(element.id) ||
+      !isTextElement(element) ||
+      !isNonDeletedElement(element)
+    ) {
+      return element;
+    }
+
+    if (
+      !allAlreadyTarget &&
+      getSelectionListType(element.originalText) === targetType
+    ) {
+      return element;
+    }
+
+    const result = toggleListFormatting(
+      element.originalText,
+      0,
+      element.originalText.length,
+      targetType,
+    );
+    if (!result.changed) {
+      return element;
+    }
+
+    updatedTextIds.add(element.id);
+    const container = element.containerId
+      ? elementsMap.get(element.containerId) ?? null
+      : null;
+
+    if (container && isStickyNoteElement(container)) {
+      stickyAffectedIds.add(element.id);
+      return newElementWith(element, { originalText: result.text });
+    }
+
+    if (container) {
+      const nextElement = newElementWith(element, {
+        originalText: result.text,
+      });
+      redrawTextBoundingBox(
+        nextElement,
+        container,
+        app.scene,
+        app.renderEnvironment,
+      );
+      nonStickyContainers.add(container);
+      return nextElement;
+    }
+
+    return newElementWith(element, {
+      originalText: result.text,
+      ...refreshTextDimensions(
+        element,
+        null,
+        elementsMap,
+        result.text,
+        undefined,
+        app.renderEnvironment,
+      ),
+    });
+  });
+
+  if (!updatedTextIds.size) {
+    return false;
+  }
+
+  if (stickyAffectedIds.size) {
+    nextElements = relayoutStickyNotes(nextElements, stickyAffectedIds, {
+      prevElementsMap: elementsMap,
+      renderEnvironment: app.renderEnvironment,
+    });
+  }
+
+  const changedElements = new Map<string, ExcalidrawElement>();
+  for (const element of nextElements) {
+    if (elementsMap.get(element.id) !== element) {
+      changedElements.set(element.id, element);
+    }
+  }
+  for (const element of nextElements) {
+    if (
+      isNonDeletedElement(element) &&
+      (changedElements.has(element.id) || nonStickyContainers.has(element))
+    ) {
+      updateBoundElements(element, app.scene, {
+        changedElements,
+        renderEnvironment: app.renderEnvironment,
+      });
+    }
+  }
+
+  return {
+    elements: nextElements,
+    appState,
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  };
+};
+
+const createToggleTextListAction = ({
+  name,
+  label,
+  icon,
+  keywords,
+  targetType,
+  keyCode,
+  shortcutName,
+  testId,
+}: {
+  name: "toggleBulletList" | "toggleChecklist";
+  label: "labels.bulletList" | "labels.checklist";
+  icon: React.ReactNode;
+  keywords: string[];
+  targetType: TextListType;
+  keyCode: typeof CODES.EIGHT | typeof CODES.NINE;
+  shortcutName: ShortcutName;
+  testId: string;
+}) =>
+  register({
+    name,
+    label,
+    icon,
+    keywords,
+    trackEvent: { category: "element" },
+    predicate: (elements, appState, _, app) =>
+      Boolean(appState.editingTextElement) || isSomeTextSelected(appState, app),
+    perform: (elements, appState, _, app) =>
+      performToggleTextList(elements, appState, app, targetType),
+    keyTest: (event) =>
+      !event.altKey &&
+      event[KEYS.CTRL_OR_CMD] &&
+      event.shiftKey &&
+      event.code === keyCode,
+    PanelComponent: ({ elements, appState, updateData, app, data }) => {
+      const { isCompact } = getStylesPanelInfo(app);
+      const editable = appState.editingTextElement
+        ? app.ownerDocument.querySelector<HTMLTextAreaElement>(
+            ".excalidraw-wysiwyg",
+          )
+        : null;
+      const isActive = appState.editingTextElement
+        ? (editable
+            ? getSelectionListType(
+                editable.value,
+                editable.selectionStart,
+                editable.selectionEnd,
+              )
+            : getSelectionListType(
+                appState.editingTextElement.originalText,
+              )) === targetType
+        : areSelectedTextElementsInList(elements, appState, targetType);
+
+      const translatedLabel = t(label);
+      const shortcut = getShortcutFromShortcutName(shortcutName);
+
+      return (
+        <IconButton
+          type="toggle"
+          checked={isActive}
+          icon={icon}
+          title={`${translatedLabel} — ${shortcut}`}
+          aria-label={translatedLabel}
+          aria-keyshortcuts={shortcut}
+          data-testid={testId}
+          onSelect={() => {
+            if (isCompact) {
+              data?.onPreventClose?.();
+            }
+            updateData(null);
+            if (appState.editingTextElement) {
+              const liveEditable =
+                app.ownerDocument.querySelector<HTMLTextAreaElement>(
+                  ".excalidraw-wysiwyg",
+                );
+              restoreCaretPosition(
+                liveEditable
+                  ? {
+                      start: liveEditable.selectionStart,
+                      end: liveEditable.selectionEnd,
+                    }
+                  : null,
+                app.ownerDocument,
+              );
+            }
+          }}
+        />
+      );
+    },
+  });
+
+export const actionToggleBulletList = createToggleTextListAction({
+  name: "toggleBulletList",
+  label: "labels.bulletList",
+  icon: BulletListIcon,
+  keywords: ["bullet", "list", "unordered"],
+  targetType: "bullet",
+  keyCode: CODES.EIGHT,
+  shortcutName: "toggleBulletList",
+  testId: "toggle-bullet-list",
+});
+
+export const actionToggleChecklist = createToggleTextListAction({
+  name: "toggleChecklist",
+  label: "labels.checklist",
+  icon: ChecklistIcon,
+  keywords: ["checklist", "todo", "task", "list"],
+  targetType: "checklist",
+  keyCode: CODES.NINE,
+  shortcutName: "toggleChecklist",
+  testId: "toggle-checklist",
 });
 
 export const actionChangeVerticalAlign = register<VerticalAlign>({

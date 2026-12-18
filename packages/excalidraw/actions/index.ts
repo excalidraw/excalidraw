@@ -20,6 +20,8 @@ export {
   actionChangeFontFamily,
   actionChangeTextAlign,
   actionChangeVerticalAlign,
+  actionToggleBulletList,
+  actionToggleChecklist,
   actionChangeArrowProperties,
 } from "./actionProperties";
 
