@@ -96,8 +96,8 @@ export const ToolPopover = ({
             icon={icon}
             checked={currentType === type}
             disabled={isToolButtonDisabled(app, type)}
-            title={capitalizeString(type)}
-            aria-label={capitalizeString(type)}
+            title={capitalizeString(title)}
+            aria-label={capitalizeString(title)}
             data-testid={`toolbar-${type}`}
             onSelect={() => {
               if (app.state.activeTool.type !== type) {
