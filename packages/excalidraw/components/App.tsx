@@ -250,7 +250,11 @@ import type { Mutable, ValueOf } from "@excalidraw/common/utility-types";
 
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
-import { actionFinalize, actionToggleLinearEditor } from "../actions";
+import {
+  actionFinalize,
+  actionSaveToActiveFile,
+  actionToggleLinearEditor,
+} from "../actions";
 import { createRedoAction, createUndoAction } from "../actions/actionHistory";
 import { ActionManager } from "../actions/manager";
 import { actions } from "../actions/register";
@@ -5315,6 +5319,16 @@ class App extends React.Component<AppProps, AppState> {
       if (event[KEYS.CTRL_OR_CMD] && isWritableElement(event.target)) {
         if (event.code === CODES.MINUS || event.code === CODES.EQUAL) {
           event.preventDefault();
+          return;
+        }
+        // Ctrl/Cmd+S while focus is in an input (e.g. the canvas search
+        // field or a dialog) would otherwise open the browser's "save page
+        // as" dialog. Route it through the save shortcut instead. Text
+        // editing runs its own save on submit, hence the defaultPrevented
+        // guard to avoid saving twice.
+        if (!event.defaultPrevented && actionSaveToActiveFile.keyTest(event)) {
+          event.preventDefault();
+          this.actionManager.handleKeyDown(event);
           return;
         }
       }
