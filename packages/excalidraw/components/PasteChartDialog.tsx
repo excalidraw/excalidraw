@@ -195,10 +195,19 @@ export const PasteChartDialog = ({
 }) => {
   const { onInsertElements, focusContainer, renderEnvironment } = useApp();
   const [colorSeed, setColorSeed] = useState(Math.random());
+  const [shuffleCount, setShuffleCount] = useState(0);
 
   const handleReshuffleColors = React.useCallback(() => {
     setColorSeed(Math.random());
+    setShuffleCount((count) => count + 1);
   }, []);
+
+  // announce the shuffle to screen readers. The message is the same every
+  // time, so alternate a trailing non-breaking space to make sure each press
+  // changes the live region's content and gets announced again.
+  const shuffleAnnouncement = shuffleCount
+    ? `${t("labels.chartColorsShuffled")}${shuffleCount % 2 ? "" : " "}`
+    : "";
 
   const handleClose = React.useCallback(() => {
     if (onClose) {
@@ -239,6 +248,7 @@ export const PasteChartDialog = ({
             className="PasteChartDialog__reshuffleBtn"
             onClick={handleReshuffleColors}
             role="button"
+            aria-label={t("labels.shuffleChartColors")}
             tabIndex={0}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
@@ -255,6 +265,14 @@ export const PasteChartDialog = ({
       autofocus={false}
     >
       <div className={"container"}>
+        <div
+          className="visually-hidden"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {shuffleAnnouncement}
+        </div>
         {(["bar", "line", "radar"] as const).map((chartType) => {
           if (!isSpreadsheetValidForChartType(data, chartType)) {
             return null;
