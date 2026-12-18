@@ -1252,6 +1252,11 @@ export const textWysiwyg = ({
     editable.remove();
   };
 
+  // A press on an SVG icon inside a trigger also belongs to the trigger.
+  const isPropertiesTrigger = (target: EventTarget | null | undefined) =>
+    target instanceof ownerWindow.Element &&
+    !!target.closest(".properties-trigger");
+
   const bindBlurEvent = (event?: MouseEvent) => {
     ownerWindow.removeEventListener("pointerup", bindBlurEvent);
     // Deferred so that the pointerdown that initiates the wysiwyg doesn't
@@ -1260,9 +1265,6 @@ export const textWysiwyg = ({
     // in that same tick.
     const target = event?.target;
 
-    const isPropertiesTrigger =
-      target instanceof ownerWindow.HTMLElement &&
-      target.classList.contains("properties-trigger");
     const isPropertiesContent =
       (target instanceof ownerWindow.HTMLElement ||
         target instanceof ownerWindow.SVGElement) &&
@@ -1276,7 +1278,11 @@ export const textWysiwyg = ({
     ownerWindow.setTimeout(() => {
       // If we interacted within shape actions menu or its popovers/triggers,
       // keep submit disabled and don't steal focus back to textarea.
-      if (inShapeActionsMenu || isPropertiesTrigger || isPropertiesContent) {
+      if (
+        inShapeActionsMenu ||
+        isPropertiesTrigger(target) ||
+        isPropertiesContent
+      ) {
         return;
       }
 
@@ -1371,9 +1377,6 @@ export const textWysiwyg = ({
       return;
     }
 
-    const isPropertiesTrigger =
-      target instanceof ownerWindow.HTMLElement &&
-      target.classList.contains("properties-trigger");
     const isPropertiesContent =
       (target instanceof ownerWindow.HTMLElement ||
         target instanceof ownerWindow.SVGElement) &&
@@ -1387,7 +1390,7 @@ export const textWysiwyg = ({
         ) ||
           event.target.closest(".compact-shape-actions-island")) &&
         !isWritableElement(event.target)) ||
-      isPropertiesTrigger ||
+      isPropertiesTrigger(target) ||
       isPropertiesContent
     ) {
       temporarilyDisableSubmit();
