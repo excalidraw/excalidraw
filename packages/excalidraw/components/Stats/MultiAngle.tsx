@@ -5,11 +5,13 @@ import { isArrowElement } from "@excalidraw/element";
 
 import { isInGroup } from "@excalidraw/element";
 
+import { updateBoundElements } from "@excalidraw/element";
+
 import type { Degrees } from "@excalidraw/math";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
-import type { Scene } from "@excalidraw/element";
+import type { RenderEnvironment, Scene } from "@excalidraw/element";
 
 import { t } from "../../i18n";
 import { angleIcon } from "../icons";
@@ -29,6 +31,21 @@ interface MultiAngleProps {
 
 const STEP_SIZE = 15;
 
+// runs after every element is rotated, so an arrow bound to two of them
+// is re-routed against both final angles
+const updateBoundArrows = (
+  elements: readonly NonDeletedExcalidrawElement[],
+  scene: Scene,
+  renderEnvironment: RenderEnvironment,
+) => {
+  for (const element of elements) {
+    updateBoundElements(element, scene, {
+      simultaneouslyUpdated: elements,
+      renderEnvironment,
+    });
+  }
+};
+
 const handleDegreeChange: DragInputCallbackType<
   MultiAngleProps["property"]
 > = ({
@@ -38,11 +55,15 @@ const handleDegreeChange: DragInputCallbackType<
   nextValue,
   property,
   scene,
+  app,
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const editableLatestIndividualElements = originalElements
     .map((el) => elementsMap.get(el.id))
-    .filter((el) => el && !isInGroup(el) && isPropertyEditable(el, property));
+    .filter(
+      (el): el is NonNullable<typeof el> =>
+        !!el && !isInGroup(el) && isPropertyEditable(el, property),
+    );
   const editableOriginalIndividualElements = originalElements.filter(
     (el) => !isInGroup(el) && isPropertyEditable(el, property),
   );
@@ -64,6 +85,11 @@ const handleDegreeChange: DragInputCallbackType<
       }
     }
 
+    updateBoundArrows(
+      editableLatestIndividualElements,
+      scene,
+      app.renderEnvironment,
+    );
     scene.triggerUpdate();
 
     return;
@@ -97,6 +123,11 @@ const handleDegreeChange: DragInputCallbackType<
       updateBoundTextAngle(latestElement, boundTextElement, scene);
     }
   }
+  updateBoundArrows(
+    editableLatestIndividualElements,
+    scene,
+    app.renderEnvironment,
+  );
   scene.triggerUpdate();
 };
 
