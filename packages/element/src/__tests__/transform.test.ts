@@ -1739,6 +1739,30 @@ describe("Test Transform", () => {
     expect(endY).toBeCloseTo(500);
   });
 
+  it("should keep a connector between frames outside both frames", () => {
+    const elements = convertToExcalidrawElements(
+      [
+        { type: "rectangle", id: "A", x: 20, y: 40, width: 140, height: 60 },
+        { type: "rectangle", id: "B", x: 400, y: 40, width: 140, height: 60 },
+        {
+          type: "arrow",
+          id: "arrow",
+          x: 160,
+          y: 70,
+          width: 240,
+          start: { id: "A" },
+          end: { id: "B" },
+        },
+        { type: "frame", id: "left", children: ["A"] },
+        { type: "frame", id: "right", children: ["B"] },
+      ],
+      opts,
+    );
+    const arrow = elements.find((element) => element.id === "arrow");
+
+    expect(arrow?.frameId).toBeNull();
+  });
+
   it("should frame arrows unbound from a frame's children with them", () => {
     const elements = convertToExcalidrawElements(
       [
