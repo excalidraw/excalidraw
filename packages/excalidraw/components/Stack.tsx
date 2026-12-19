@@ -10,11 +10,21 @@ type StackProps = {
   justifyContent?: "center" | "space-around" | "space-between";
   className?: string | boolean;
   style?: React.CSSProperties;
+  /** stable styling hooks (see `UIPart` in types.ts) */
+  "data-exc-part"?: string;
 };
 
 const RowStack = forwardRef(
   (
-    { children, gap, align, justifyContent, className, style }: StackProps,
+    {
+      children,
+      gap,
+      align,
+      justifyContent,
+      className,
+      style,
+      "data-exc-part": part,
+    }: StackProps,
     ref: React.ForwardedRef<HTMLDivElement>,
   ) => {
     return (
@@ -26,6 +36,7 @@ const RowStack = forwardRef(
           justifyContent,
           ...style,
         }}
+        data-exc-part={part}
         ref={ref}
       >
         {children}
@@ -36,7 +47,15 @@ const RowStack = forwardRef(
 
 const ColStack = forwardRef(
   (
-    { children, gap, align, justifyContent, className, style }: StackProps,
+    {
+      children,
+      gap,
+      align,
+      justifyContent,
+      className,
+      style,
+      "data-exc-part": part,
+    }: StackProps,
     ref: React.ForwardedRef<HTMLDivElement>,
   ) => {
     return (
@@ -48,6 +67,7 @@ const ColStack = forwardRef(
           justifyContent,
           ...style,
         }}
+        data-exc-part={part}
         ref={ref}
       >
         {children}

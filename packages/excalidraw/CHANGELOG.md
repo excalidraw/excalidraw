@@ -13,6 +13,10 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Stable styling hooks: `data-exc-part` (2026-12-19)
+
+Every class the editor puts on its elements starts with `exc-`, but nothing said which ones a host could rely on. The main regions now carry a `data-exc-part` attribute, a space-separated list of parts, like the `part` attribute of shadow DOM: `island` (every floating panel), `toolbar`, `main-menu`, `context-menu`, `properties`, `sidebar` and `dialog`. Match them with `[data-exc-part~="toolbar"]`. The [customizing styles](https://docs.excalidraw.com/docs/@excalidraw/excalidraw/customizing-styles#styling-hooks) page documents them. They're stable. The editor's classes and the structure of its elements stay internal.
+
 ### Design tokens are the theming API (2026-12-18)
 
 Breaking for hosts that override the editor's custom properties. theme.scss defined about 125 of them: raw palette values like `--color-gray-20`, values of single components and semantic colors, side by side. The docs listed five, so a host couldn't tell which were supported. Overriding even those didn't restyle the whole editor: hover and active states used other properties that kept the default purple.

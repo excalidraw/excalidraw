@@ -329,6 +329,7 @@ const LayerUI = ({
           <Island
             className={clsx("exc-compact-shape-actions-island")}
             padding={0}
+            part="properties"
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
           >
@@ -344,6 +345,7 @@ const LayerUI = ({
           <Island
             className={CLASSES.SHAPE_ACTIONS_MENU}
             padding={2}
+            part="properties"
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
           >

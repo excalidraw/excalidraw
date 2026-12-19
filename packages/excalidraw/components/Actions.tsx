@@ -789,6 +789,7 @@ export const MobileShapeActions = ({
   return (
     <Island
       className="exc-compact-shape-actions exc-mobile-shape-actions"
+      part="properties"
       style={{
         flexDirection: "row",
         boxShadow: "none",

@@ -124,7 +124,7 @@ export const Dialog = (props: DialogProps) => {
       onCloseRequest={onClose}
       closeOnClickOutside={props.closeOnClickOutside}
     >
-      <Island ref={setIslandNode}>
+      <Island ref={setIslandNode} part="dialog">
         {props.title && (
           <h2 id={`${id}-dialog-title`} className="exc-dialog__title">
             <span className="exc-dialog__title-content">{props.title}</span>

@@ -41,7 +41,7 @@
   overflow: hidden;
 }
 
-.excalidraw .exc-selected-shape-actions {
+.excalidraw [data-exc-part~="properties"] {
   text-align: left;
 }
 

@@ -112,7 +112,7 @@ const ElementLinkDialog = ({
   }, [appState, onClose, handleConfirm]);
 
   return (
-    <div className="exc-element-link-dialog">
+    <div className="exc-element-link-dialog" data-exc-part="island">
       <div className="exc-element-link-dialog__header">
         <h2>{t("elementLink.title")}</h2>
         <p>{t("elementLink.desc")}</p>

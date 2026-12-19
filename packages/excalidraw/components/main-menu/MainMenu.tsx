@@ -59,6 +59,7 @@ const MainMenu = Object.assign(
                 setAppState({ openMenu: null });
               })}
               className="exc-main-menu"
+              part="main-menu"
               align="start"
             >
               {children}

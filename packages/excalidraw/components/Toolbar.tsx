@@ -290,6 +290,7 @@ export const Toolbar = ({
         "exc-zen-mode": appState.zenModeEnabled,
         "exc-app-toolbar--compact": isCompactStylesPanel,
       })}
+      part="toolbar"
       data-viewport-ui="top"
     >
       <HintViewer

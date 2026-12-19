@@ -162,3 +162,29 @@ function App() {
   );
 }
 ```
+
+## Styling hooks
+
+Tokens change a role everywhere. To style one region of the editor, target its part: the main regions carry a `data-exc-part` attribute. Like the `part` attribute of shadow DOM, its value is a space-separated list, so match a part with `~=`:
+
+```css
+.excalidraw [data-exc-part~="toolbar"] {
+  outline: 2px solid var(--exc-color-primary);
+}
+```
+
+| Part | Region |
+| --- | --- |
+| `island` | Every floating panel: the toolbar, menus, popovers, the properties panel, stats, the minimap, the sidebar and dialogs |
+| `toolbar` | The tools toolbar |
+| `main-menu` | The main menu |
+| `context-menu` | The menu that opens on right-click |
+| `properties` | The properties of the selected elements. On phones, the actions bar above the toolbar |
+| `sidebar` | The sidebar, e.g. the library |
+| `dialog` | Modal dialogs, e.g. export and help |
+
+A part is on the element that draws the region's box: its background, border, shadow and corners. The named regions are floating panels too, so the toolbar's value is `island toolbar`.
+
+The parts are the only stable selectors. Their names, and the regions they mark, don't change between releases. The editor's classes, its other attributes and the structure of its elements are internal and may change in any release.
+
+Scope your rules with `.excalidraw` rather than your app's own selector. Modal dialogs are appended to `<body>`, outside your app's elements, in a container that has the `.excalidraw` class too. Your rules then compete with the editor's on specificity, so load your stylesheet after the editor's. Where an editor rule is more specific, raise your selector's specificity.
