@@ -191,11 +191,11 @@
 
 // while a drag is active (see topPicksDnD.tsx)
 .excalidraw.excalidraw-top-picks-dnd-active {
-  user-select: none !important;
-  -webkit-user-select: none !important;
+  user-select: none;
+  -webkit-user-select: none;
 
   &,
   * {
-    cursor: grabbing !important;
+    cursor: grabbing;
   }
 }

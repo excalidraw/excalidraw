@@ -122,8 +122,8 @@ $verticalBreakpoint: 861px;
       min-height: 24px;
       max-height: 120px;
       overflow-x: hidden;
-      border: none !important;
-      background: transparent !important;
+      border: none;
+      background: transparent;
       color: var(--exc-color-text);
 
       &::placeholder {

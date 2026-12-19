@@ -10,8 +10,7 @@
   }
 }
 
-// :where() keeps these rules to the editor without raising their specificity
-:where(.excalidraw) {
+.excalidraw {
   .exc-zoom-actions,
   .exc-undo-redo-buttons {
     background-color: var(--exc-color-surface-muted);
@@ -24,17 +23,19 @@
     align-items: center;
   }
 
-  .exc-zoom-button,
-  .exc-undo-redo-buttons button,
-  .exc-minimap-toggle-button {
-    border-radius: 0 !important;
-    font-size: 0.875rem !important;
+  // the islands' buttons are square, and sharp where they meet: scoped to
+  // the islands, so they win over the tool buttons' own styles
+  .exc-zoom-actions .exc-zoom-button,
+  .exc-zoom-actions .exc-minimap-toggle-button,
+  .exc-undo-redo-buttons button {
+    border-radius: 0;
+    font-size: 0.875rem;
     width: var(--lg-button-size);
     height: var(--lg-button-size);
 
     svg {
-      width: var(--lg-icon-size) !important;
-      height: var(--lg-icon-size) !important;
+      width: var(--lg-icon-size);
+      height: var(--lg-icon-size);
     }
 
     .exc-tool-icon__icon {
@@ -45,11 +46,11 @@
 
   // the zoom out / zoom level / zoom in buttons, shown instead of the zoom menu
   // when there's no minimap toggle
-  .exc-reset-zoom-button {
-    border-left: 0 !important;
-    border-right: 0 !important;
-    padding: 0 0.625rem !important;
-    width: 3.75rem !important;
+  .exc-zoom-actions .exc-reset-zoom-button {
+    border-left: 0;
+    border-right: 0;
+    padding: 0 0.625rem;
+    width: 3.75rem;
     justify-content: center;
   }
 
@@ -77,23 +78,23 @@
     }
   }
 
-  .exc-zoom-out-button {
-    border-start-start-radius: var(--exc-radius-lg) !important;
-    border-end-start-radius: var(--exc-radius-lg) !important;
+  .exc-zoom-actions .exc-zoom-out-button {
+    border-start-start-radius: var(--exc-radius-lg);
+    border-end-start-radius: var(--exc-radius-lg);
 
     .exc-tool-icon__icon {
-      border-start-end-radius: 0 !important;
-      border-end-end-radius: 0 !important;
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
     }
   }
 
-  .exc-zoom-in-button {
-    border-start-end-radius: var(--exc-radius-lg) !important;
-    border-end-end-radius: var(--exc-radius-lg) !important;
+  .exc-zoom-actions .exc-zoom-in-button {
+    border-start-end-radius: var(--exc-radius-lg);
+    border-end-end-radius: var(--exc-radius-lg);
 
     .exc-tool-icon__icon {
-      border-start-start-radius: 0 !important;
-      border-end-start-radius: 0 !important;
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
     }
   }
 }
@@ -177,11 +178,14 @@
 
   .exc-minimap-toggle-button {
     @include toolbarButtonColorStates;
+  }
+}
 
-    &,
-    .exc-tool-icon__icon {
-      border-radius: var(--exc-radius-lg) !important;
-    }
+// rounded, unlike the zoom island's other buttons (see above)
+.excalidraw .exc-zoom-actions .exc-minimap-toggle-button {
+  &,
+  .exc-tool-icon__icon {
+    border-radius: var(--exc-radius-lg);
   }
 }
 
@@ -192,48 +196,51 @@
   border-end-end-radius: 0;
 }
 
-:where(.excalidraw) {
+.excalidraw {
   .exc-zoom-actions
     > .exc-minimap-toggle:not(:first-child)
     .exc-minimap-toggle-button {
     &,
     .exc-tool-icon__icon {
-      border-start-start-radius: 0 !important;
-      border-end-start-radius: 0 !important;
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
     }
   }
 
   .exc-undo-redo-buttons {
     .exc-undo-button-container button {
-      border-top-left-radius: var(--exc-radius-lg) !important;
-      border-bottom-left-radius: var(--exc-radius-lg) !important;
-      border-right: 0 !important;
+      border-top-left-radius: var(--exc-radius-lg);
+      border-bottom-left-radius: var(--exc-radius-lg);
+      border-right: 0;
 
       @include dir(rtl) {
         transform: scaleX(-1);
       }
 
       .exc-tool-icon__icon {
-        border-top-right-radius: 0 !important;
-        border-bottom-right-radius: 0 !important;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
       }
     }
 
     .exc-redo-button-container button {
-      border-top-right-radius: var(--exc-radius-lg) !important;
-      border-bottom-right-radius: var(--exc-radius-lg) !important;
+      border-top-right-radius: var(--exc-radius-lg);
+      border-bottom-right-radius: var(--exc-radius-lg);
 
       @include dir(rtl) {
         transform: scaleX(-1);
       }
 
       .exc-tool-icon__icon {
-        border-top-left-radius: 0 !important;
-        border-bottom-left-radius: 0 !important;
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
       }
     }
   }
+}
 
+// :where() keeps these rules to the editor without raising their specificity
+:where(.excalidraw) {
   // two separate rows (rather than a flex-wrap row break) so the panel's
   // intrinsic width is that of a single row
   .exc-align-buttons {

@@ -101,11 +101,13 @@ $scope: ":is(.excalidraw, .excalidraw-tooltip, .excalidraw-top-picks-dnd-ghost)"
   cursor: pointer;
   user-select: none;
 
-  &:hover {
+  // :where() keeps the states at the base styles' specificity, below the
+  // editor's own rules
+  &:where(:hover) {
     text-decoration: underline;
   }
 
-  &:active {
+  &:where(:active) {
     text-decoration: none;
   }
 }

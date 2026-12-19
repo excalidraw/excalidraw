@@ -40,8 +40,8 @@
 
     & + .exc-dialog__content {
       --offset: 28px;
-      height: calc(100% - var(--offset)) !important;
-      margin-top: var(--offset) !important;
+      height: calc(100% - var(--offset));
+      margin-top: var(--offset);
     }
   }
 

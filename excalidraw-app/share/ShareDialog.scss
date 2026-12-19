@@ -111,10 +111,10 @@
 
     &__active {
       &__share {
-        display: none !important;
+        display: none;
 
         @include isMobile {
-          display: flex !important;
+          display: flex;
         }
       }
 

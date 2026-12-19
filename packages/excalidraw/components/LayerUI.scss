@@ -30,7 +30,7 @@
         // disable interaction immediately, not only once faded out
         &,
         * {
-          pointer-events: none !important;
+          pointer-events: none;
         }
       }
     }
@@ -112,7 +112,7 @@
     padding: 0.5rem;
     border-radius: var(--exc-radius-lg);
     background-color: var(--exc-color-surface);
-    text-decoration: none !important;
+    text-decoration: none;
 
     font-family: var(--exc-font-ui);
     font-size: 0.8333rem;
@@ -123,7 +123,7 @@
     border: none;
     box-shadow: 0 0 0 1px var(--exc-color-background);
     background-color: var(--exc-color-surface-muted);
-    color: var(--button-color, var(--exc-color-text)) !important;
+    color: var(--button-color, var(--exc-color-text));
 
     &:active {
       box-shadow: 0 0 0 1px var(--exc-color-primary-active);
@@ -131,7 +131,7 @@
 
     &:hover {
       background-color: var(--exc-color-primary);
-      color: white !important;
+      color: white;
     }
     &:active {
       background-color: var(--exc-color-primary-strong);

@@ -57,7 +57,7 @@
     button {
       @include outlineButtonStyles;
       --button-bg: transparent;
-      border: 0 !important;
+      border: 0;
 
       width: var(--lg-button-size);
       height: var(--lg-button-size);
@@ -100,7 +100,7 @@
     }
 
     [role="tabpanel"][data-state="inactive"] {
-      display: none !important;
+      display: none;
     }
 
     [role="tablist"] {

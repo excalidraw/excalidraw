@@ -60,8 +60,8 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
     }
 
     .exc-dialog__content {
-      height: 100% !important;
-      margin: 0 !important;
+      height: 100%;
+      margin: 0;
     }
 
     .exc-dialog__close {
@@ -255,7 +255,7 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         & > canvas {
           max-width: 100%;
           max-height: 100%;
-          filter: none !important;
+          filter: none;
         }
       }
 

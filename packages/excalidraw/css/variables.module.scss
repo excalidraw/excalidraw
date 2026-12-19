@@ -92,6 +92,12 @@ $gray-100: #121212;
   }
 }
 
+// A tool icon's own look (size, color, corners, state backgrounds): for
+// `.exc-tool-icon__icon` outside of button lists and standalone icon buttons,
+// which style the button around it instead. No specificity, so the rules
+// rank as before.
+$tool-icon-own: ":where(:not(.exc-button-list *, .exc-standalone *))";
+
 // the .exc-tool-icon_type_toggle.ToolIcon--checked selectors use both classes so
 // they keep outranking the :hover/:active rules below
 @mixin toolbarButtonColorStates {
@@ -106,8 +112,11 @@ $gray-100: #121212;
   }
 
   &.exc-tool-icon_type_toggle.exc-tool-icon--checked .exc-tool-icon__icon {
-    background: var(--exc-color-primary-container);
     --keybinding-color: var(--exc-color-on-primary-container);
+
+    &#{$tool-icon-own} {
+      background: var(--exc-color-primary-container);
+    }
 
     svg {
       color: var(--exc-color-on-primary-container);
@@ -120,26 +129,26 @@ $gray-100: #121212;
   }
 
   .exc-tool-icon__icon {
-    &:hover {
+    &#{$tool-icon-own}:hover {
       background: var(--button-hover-bg, var(--exc-color-surface-hover));
     }
 
-    &:active {
+    &#{$tool-icon-own}:active {
       background: var(--button-hover-bg, var(--exc-color-surface-hover));
       border: 1px solid var(--exc-color-primary-active);
-
-      svg {
-        color: var(--exc-color-on-primary-container);
-      }
     }
 
-    &[aria-disabled="true"] {
+    &:active svg {
+      color: var(--exc-color-on-primary-container);
+    }
+
+    &#{$tool-icon-own}[aria-disabled="true"] {
       background: initial;
       border: none;
+    }
 
-      svg {
-        color: var(--exc-color-text-disabled);
-      }
+    &[aria-disabled="true"] svg {
+      color: var(--exc-color-text-disabled);
     }
   }
 
@@ -154,11 +163,14 @@ $gray-100: #121212;
         color: var(--exc-color-text-disabled);
       }
 
-      &:hover,
-      &:active {
+      &#{$tool-icon-own}:hover,
+      &#{$tool-icon-own}:active {
         background: initial;
         border: none;
+      }
 
+      &:hover,
+      &:active {
         svg {
           color: var(--exc-color-text-disabled);
         }

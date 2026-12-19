@@ -124,7 +124,7 @@
       border-radius: 4px;
       background-color: var(--exc-color-primary-subtle);
       border: 1px solid var(--exc-color-primary);
-      box-shadow: none !important;
+      box-shadow: none;
       padding: 2px;
     }
 
@@ -136,7 +136,7 @@
 
     &.exc-is-checked {
       .exc-checkbox-box {
-        background-color: var(--exc-color-primary) !important;
+        background-color: var(--exc-color-primary);
 
         svg {
           color: var(--exc-color-primary-subtle);

@@ -31,7 +31,6 @@
 
     outline: none;
     border: none;
-    box-shadow: none !important;
   }
 
   &-link {
@@ -39,10 +38,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 15rem;
-  }
-
-  button {
-    background-color: transparent !important;
   }
 
   &--remove .exc-tool-icon__icon svg {
@@ -79,5 +74,17 @@
     &.excalidraw-hyperlinkContainer--remove {
       color: $color-red-9;
     }
+  }
+}
+
+// as specific as the editor's input and tool button states they override
+.excalidraw .excalidraw-hyperlinkContainer {
+  .excalidraw-hyperlinkContainer-input {
+    box-shadow: none;
+  }
+
+  button,
+  button:active {
+    background-color: transparent;
   }
 }

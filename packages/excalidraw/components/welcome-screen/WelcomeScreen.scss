@@ -26,7 +26,7 @@
 
   .exc-welcome-screen-decor-hint {
     @media (max-height: 780px) {
-      display: none !important;
+      display: none;
     }
 
     @media (max-width: 1024px), (max-width: 800px) {

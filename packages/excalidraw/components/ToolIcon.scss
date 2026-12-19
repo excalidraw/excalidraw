@@ -10,16 +10,12 @@
     -webkit-tap-highlight-color: transparent;
     user-select: none;
 
-    &__hidden {
-      display: none !important;
-    }
-
     @include toolbarButtonColorStates;
   }
 
   .exc-tool-icon--plain {
     background-color: transparent;
-    .exc-tool-icon__icon {
+    .exc-tool-icon__icon#{$tool-icon-own} {
       width: 2rem;
       height: 2rem;
     }
@@ -43,7 +39,7 @@
     }
   }
 
-  .exc-tool-icon__icon {
+  .exc-tool-icon__icon#{$tool-icon-own} {
     width: var(--default-button-size);
     height: var(--default-button-size);
     color: var(--icon-fill-color, var(--exc-color-text));
@@ -53,7 +49,9 @@
     align-items: center;
 
     border-radius: var(--exc-radius-lg);
+  }
 
+  .exc-tool-icon__icon {
     & + .exc-tool-icon__label {
       margin-inline-start: 0;
     }
@@ -79,7 +77,7 @@
     }
   }
 
-  .exc-tool-icon_size_small .exc-tool-icon__icon {
+  .exc-tool-icon_size_small .exc-tool-icon__icon#{$tool-icon-own} {
     width: 2rem;
     height: 2rem;
     font-size: 0.8em;
@@ -120,10 +118,11 @@
     &--show {
       visibility: visible;
     }
+  }
 
-    &--hide {
-      display: none !important;
-    }
+  // both classes, to outrank the display of the button lists' buttons
+  .exc-tool-icon_type_button.exc-tool-icon_type_button--hide {
+    display: none;
   }
 
   .exc-tool-icon_type_floating {
@@ -137,7 +136,7 @@
       background-color: transparent;
     }
 
-    .exc-tool-icon__icon {
+    .exc-tool-icon__icon#{$tool-icon-own} {
       background-color: var(--exc-color-fill);
       &:hover {
         background-color: var(--exc-color-fill-hover);
@@ -162,7 +161,7 @@
   }
 
   .exc-app-toolbar-container {
-    .exc-tool-icon__icon {
+    .exc-tool-icon__icon#{$tool-icon-own} {
       width: var(--lg-button-size);
       height: var(--lg-button-size);
 
@@ -174,15 +173,17 @@
         width: 1.5rem;
         height: 1.5rem;
       }
+    }
 
+    .exc-tool-icon__icon {
       svg {
         width: var(--lg-icon-size);
         height: var(--lg-icon-size);
       }
     }
 
-    .exc-tool-icon__laser-pointer .exc-tool-icon__icon,
-    .exc-tool-icon__magic-button .exc-tool-icon__icon {
+    .exc-tool-icon__laser-pointer .exc-tool-icon__icon#{$tool-icon-own},
+    .exc-tool-icon__magic-button .exc-tool-icon__icon#{$tool-icon-own} {
       width: var(--default-button-size);
       height: var(--default-button-size);
     }

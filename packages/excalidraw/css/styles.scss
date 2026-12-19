@@ -252,13 +252,13 @@
   //
   // alas, that is left for another day
   [data-radix-collection-item]:focus-visible {
-    box-shadow: none !important;
+    box-shadow: none;
   }
 
   .exc-button-list {
     .exc-tool-icon__icon {
-      all: unset !important;
-      display: flex !important;
+      all: unset;
+      display: flex;
     }
 
     button {
@@ -278,8 +278,8 @@
     @include outlineButtonIconStyles;
 
     .exc-tool-icon__icon {
-      all: unset !important;
-      display: flex !important;
+      all: unset;
+      display: flex;
     }
 
     & > * {
@@ -833,7 +833,7 @@
     &__language {
       height: 2rem;
       background-color: var(--exc-color-surface);
-      border-color: var(--exc-color-border-subtle) !important;
+      border-color: var(--exc-color-border-subtle);
       cursor: pointer;
 
       &:hover {
@@ -991,7 +991,7 @@
     .exc-scroll-back-to-content,
     .exc-disable-zen-mode {
       &:not(:hover, :active) {
-        background-color: transparent !important;
+        background-color: transparent;
       }
     }
 
@@ -1011,8 +1011,8 @@
       }
     }
 
-    .exc-reset-zoom-button {
-      border-radius: var(--exc-radius-lg) !important;
+    .exc-zoom-actions .exc-reset-zoom-button {
+      border-radius: var(--exc-radius-lg);
     }
 
     // shift into the hidden zoom-out button's place
@@ -1039,10 +1039,6 @@
         opacity var(--zen-mode-transition-duration) ease-in-out,
         visibility var(--zen-mode-transition-duration);
     }
-  }
-
-  .exc-disable-pointer-events {
-    pointer-events: none !important;
   }
 
   &.excalidraw--non-interactive {
@@ -1079,7 +1075,7 @@
     // an allowed interaction, in which case the inline (activation-driven)
     // pointer-events apply, same as in view mode
     &:not(.excalidraw--embeds) .excalidraw__embeddable-container__inner {
-      pointer-events: none !important;
+      pointer-events: none;
     }
   }
 
@@ -1246,7 +1242,7 @@
 
   .exc-link-button {
     display: flex;
-    text-decoration: none !important;
+    text-decoration: none;
   }
 }
 

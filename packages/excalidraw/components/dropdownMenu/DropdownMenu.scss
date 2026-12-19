@@ -88,21 +88,20 @@
 
     &.exc-manual-hover {
       // disable built-in hover due to keyboard navigation
-      .exc-dropdown-menu-item {
-        &:hover {
-          background-color: transparent;
-        }
+      .exc-dropdown-menu-item:hover:not(.exc-dropdown-menu-item--hovered, .exc-dropdown-menu-item--selected) {
+        background-color: transparent;
+      }
 
-        &--hovered {
-          background-color: var(
-            --button-hover-bg,
-            var(--exc-color-surface-hover)
-          ) !important;
-        }
+      // both classes, to outrank the built-in hover
+      .exc-dropdown-menu-item.exc-dropdown-menu-item--hovered {
+        background-color: var(
+          --button-hover-bg,
+          var(--exc-color-surface-hover)
+        );
+      }
 
-        &--selected {
-          background-color: var(--exc-color-primary-subtle) !important;
-        }
+      .exc-dropdown-menu-item.exc-dropdown-menu-item--selected {
+        background-color: var(--exc-color-primary-subtle);
       }
     }
 

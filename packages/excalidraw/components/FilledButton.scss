@@ -72,8 +72,8 @@
 
       &.exc-button--variant-filled,
       &:hover {
-        --back-color: var(--exc-color-surface-muted) !important;
-        --text-color: var(--color-on-surface-variant) !important;
+        --back-color: var(--exc-color-surface-muted);
+        --text-color: var(--color-on-surface-variant);
       }
 
       &.exc-button--variant-outlined,

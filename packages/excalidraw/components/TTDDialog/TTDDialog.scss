@@ -13,7 +13,7 @@ $fullScreenModalBreakpoint: 600px;
     }
 
     .exc-island {
-      padding-inline: 0 !important;
+      padding-inline: 0;
       height: 100%;
       display: flex;
       flex-direction: column;
@@ -36,7 +36,7 @@ $fullScreenModalBreakpoint: 600px;
       flex: 1 1 auto;
 
       @media screen and (max-width: $verticalBreakpoint) {
-        margin-top: 0 !important;
+        margin-top: 0;
       }
     }
   }
@@ -125,7 +125,7 @@ $fullScreenModalBreakpoint: 600px;
     min-width: 280px;
 
     .exc-dropdown-menu-container.exc-dropdown-menu-container {
-      padding-inline: 0.5rem !important;
+      padding-inline: 0.5rem;
       padding-top: 0.5rem;
       padding-bottom: 0.5rem;
       max-height: min(400px, 70vh);
@@ -604,7 +604,7 @@ $fullScreenModalBreakpoint: 600px;
       }
 
       &.exc-spinner {
-        display: flex !important;
+        display: flex;
         position: absolute;
         inset: 0;
 

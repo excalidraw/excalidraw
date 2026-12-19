@@ -80,70 +80,74 @@
   }
 }
 
-.plus-banner {
-  --plus-banner-bg: #f0efff;
-  --plus-banner-bg-hover: var(--exc-color-primary-subtle);
-  --plus-banner-border: var(--exc-color-primary-subtle-hover);
-  --plus-banner-subtitle: #8b88e0;
+// in the editor's top right corner: as specific as the editor's own rules,
+// which win over its base styles (e.g. for links)
+.excalidraw {
+  .plus-banner {
+    --plus-banner-bg: #f0efff;
+    --plus-banner-bg-hover: var(--exc-color-primary-subtle);
+    --plus-banner-border: var(--exc-color-primary-subtle-hover);
+    --plus-banner-subtitle: #8b88e0;
 
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-  padding: 0 0.875rem 0 0.625rem;
-  border: 1px solid var(--plus-banner-border);
-  border-radius: var(--exc-radius-lg);
-  background-color: var(--plus-banner-bg);
-  color: var(--exc-color-primary) !important;
-  text-decoration: none !important;
-  font-family: var(--exc-font-ui);
-  box-sizing: border-box;
-  height: var(--lg-button-size);
-  white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-
-  &:hover {
-    background-color: var(--plus-banner-bg-hover);
-    border-color: var(--plus-banner-bg-hover);
-  }
-
-  &:active {
-    border-color: var(--exc-color-primary-active);
-  }
-
-  &__icon {
     display: flex;
-    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    padding: 0 0.875rem 0 0.625rem;
+    border: 1px solid var(--plus-banner-border);
+    border-radius: var(--exc-radius-lg);
+    background-color: var(--plus-banner-bg);
+    color: var(--exc-color-primary);
+    text-decoration: none;
+    font-family: var(--exc-font-ui);
+    box-sizing: border-box;
+    height: var(--lg-button-size);
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 
-    svg {
-      width: 1.25rem;
-      height: 1.25rem;
-      stroke-width: 1.75;
+    &:hover {
+      background-color: var(--plus-banner-bg-hover);
+      border-color: var(--plus-banner-bg-hover);
     }
 
-    g {
-      stroke-width: inherit;
+    &:active {
+      border-color: var(--exc-color-primary-active);
     }
-  }
 
-  &__text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.15;
-  }
+    &__icon {
+      display: flex;
+      flex-shrink: 0;
 
-  &__title {
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
+      svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        stroke-width: 1.75;
+      }
 
-  &__subtitle {
-    font-size: 0.75rem;
-    color: var(--plus-banner-subtitle);
+      g {
+        stroke-width: inherit;
+      }
+    }
+
+    &__text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    &__title {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    &__subtitle {
+      font-size: 0.75rem;
+      color: var(--plus-banner-subtitle);
+    }
   }
 }
 
-.exc-theme--dark {
+.excalidraw.exc-theme--dark {
   .plus-banner {
     --plus-banner-bg: #2b2a40;
     --plus-banner-border: #4f4d6f;
