@@ -194,6 +194,8 @@ export const LibraryDropdownMenuButton: React.FC<{
       <DropdownMenu open={isLibraryMenuOpen}>
         <DropdownMenu.Trigger
           onToggle={() => setIsLibraryMenuOpen(!isLibraryMenuOpen)}
+          title={t("labels.more_options")}
+          aria-label={t("labels.more_options")}
         >
           {DotsIcon}
         </DropdownMenu.Trigger>
