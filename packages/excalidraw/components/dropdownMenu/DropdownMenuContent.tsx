@@ -90,8 +90,8 @@ const MenuContent = ({
     };
   }, [callbacksRef, open, menuNode]);
 
-  const classNames = clsx(`dropdown-menu ${className}`, {
-    "dropdown-menu--mobile": editorInterface.formFactor === "phone",
+  const classNames = clsx(`exc-dropdown-menu ${className}`, {
+    "exc-dropdown-menu--mobile": editorInterface.formFactor === "phone",
   }).trim();
 
   return (
@@ -110,9 +110,11 @@ const MenuContent = ({
         {/* the zIndex ensures this menu has higher stacking order,
     see https://github.com/excalidraw/excalidraw/pull/1445 */}
         {editorInterface.formFactor === "phone" ? (
-          <Stack.Col className="dropdown-menu-container">{children}</Stack.Col>
+          <Stack.Col className="exc-dropdown-menu-container">
+            {children}
+          </Stack.Col>
         ) : (
-          <Island className="dropdown-menu-container" padding={2}>
+          <Island className="exc-dropdown-menu-container" padding={2}>
             {children}
           </Island>
         )}

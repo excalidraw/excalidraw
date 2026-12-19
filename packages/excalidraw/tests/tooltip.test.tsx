@@ -64,6 +64,28 @@ describe("Tooltip", () => {
     vi.useRealTimers();
   });
 
+  it("takes the language of the editor its item is in", () => {
+    const { container } = renderComponent(
+      <>
+        <div className="excalidraw" dir="rtl" lang="ar-SA">
+          <Harness labels={["a"]} />
+        </div>
+        <div className="excalidraw" dir="ltr" lang="en">
+          <Harness labels={["b"]} />
+        </div>
+      </>,
+    );
+
+    fireEvent.pointerEnter(wrapperOf(container, "a"));
+    expect(getTooltip()).toHaveAttribute("dir", "rtl");
+    expect(getTooltip()).toHaveAttribute("lang", "ar-SA");
+
+    fireEvent.pointerLeave(wrapperOf(container, "a"));
+    fireEvent.pointerEnter(wrapperOf(container, "b"));
+    expect(getTooltip()).toHaveAttribute("dir", "ltr");
+    expect(getTooltip()).toHaveAttribute("lang", "en");
+  });
+
   it("does not flash when the pointer only passes over", () => {
     const { container } = renderComponent(<Harness labels={["a"]} delay />);
     const wrapper = wrapperOf(container, "a");

@@ -73,7 +73,7 @@ export const RIGHT_SIDEBAR_WIDTH = 302;
  * Approximate styles panel footprints (panel width + editor edge inset),
  * used by `getOffsets` to reserve space for the panel before it was ever
  * rendered (= measured). Keep roughly in sync with the CSS
- * (`.App-menu__left` width / `.compact-shape-actions-island` min-width +
+ * (`.exc-app-menu__left` width / `.exc-compact-shape-actions-island` min-width +
  * `--editor-container-padding`).
  */
 const STYLES_PANEL_APPROX_WIDTH = { full: 216, compact: 64 };

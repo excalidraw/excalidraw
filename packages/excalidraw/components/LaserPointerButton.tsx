@@ -13,8 +13,8 @@ type LaserPointerButtonProps = {
 export const LaserPointerButton = (props: LaserPointerButtonProps) => {
   return (
     <IconButton
-      className={clsx("ToolIcon__LaserPointer", {
-        "is-mobile": props.isMobile,
+      className={clsx("exc-tool-icon__laser-pointer", {
+        "exc-is-mobile": props.isMobile,
       })}
       type="toggle"
       size="small"

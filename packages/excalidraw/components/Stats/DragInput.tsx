@@ -243,11 +243,11 @@ const StatsDragInput = <
 
   return (
     <div
-      className={clsx("drag-input-container", !editable && "disabled")}
+      className={clsx("exc-drag-input-container", !editable && "exc-disabled")}
       data-testid={label}
     >
       <div
-        className="drag-input-label"
+        className="exc-drag-input-label"
         ref={labelRef}
         onPointerDown={(event) => {
           hideTooltip();
@@ -390,9 +390,9 @@ const StatsDragInput = <
       >
         {icon ? <InlineIcon icon={icon} /> : label}
       </div>
-      <div className="drag-input-field">
+      <div className="exc-drag-input-field">
         <input
-          className="drag-input"
+          className="exc-drag-input"
           autoComplete="off"
           spellCheck="false"
           onKeyDown={(event) => {
@@ -434,7 +434,7 @@ const StatsDragInput = <
         {unit && value !== "Mixed" && (
           // laid over the input: the (hidden) value pushes the unit past the
           // input's own text
-          <div className="drag-input-unit" aria-hidden="true">
+          <div className="exc-drag-input-unit" aria-hidden="true">
             <span>{inputValue}</span>
             {unit}
           </div>

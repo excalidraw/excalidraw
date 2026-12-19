@@ -14,8 +14,7 @@
   --RadioGroup-choice-background-on-hover: var(--color-brand-hover);
   --RadioGroup-choice-background-on-active: var(--color-brand-active);
 
-  .RadioGroup {
-    box-sizing: border-box;
+  .exc-radio-group {
     display: flex;
     flex-direction: row;
     align-items: flex-start;
@@ -43,7 +42,7 @@
 
       border-radius: 8px;
 
-      font-family: "Assistant";
+      font-family: var(--ui-font);
       font-style: normal;
       font-weight: 600;
       font-size: 0.75rem;
@@ -55,11 +54,11 @@
         color: var(--RadioGroup-choice-color-off-hover);
       }
 
-      &:not(.active):active {
+      &:not(.exc-active):active {
         background: var(--RadioGroup-choice-background-off-active);
       }
 
-      &.active {
+      &.exc-active {
         color: var(--RadioGroup-choice-color-on);
         background: var(--RadioGroup-choice-background-on);
 

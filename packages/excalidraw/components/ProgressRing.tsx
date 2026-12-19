@@ -71,7 +71,7 @@ export const ProgressRing = ({
   return (
     <>
       <FilledButton
-        className={`ProgressRing ProgressRing--compact ProgressRing--${state}`}
+        className={`exc-progress-ring exc-progress-ring--compact exc-progress-ring--${state}`}
         label={title}
         title={title}
         disabled={!canCancel}
@@ -83,7 +83,7 @@ export const ProgressRing = ({
             : undefined
         }
       >
-        <span className="ProgressRing__icon" aria-hidden>
+        <span className="exc-progress-ring__icon" aria-hidden>
           {icon}
         </span>
         <ProgressRingGraphic
@@ -94,13 +94,13 @@ export const ProgressRing = ({
       </FilledButton>
       {!done && (
         <span
-          className="visually-hidden"
+          className="exc-visually-hidden"
           role="progressbar"
           aria-label={label}
           aria-valuenow={estimated ? undefined : percent}
         />
       )}
-      <span className="visually-hidden" role="status">
+      <span className="exc-visually-hidden" role="status">
         {done && successLabel}
       </span>
     </>
@@ -120,7 +120,7 @@ export const ProgressRingGraphic = ({
   const radius = compact ? 10.4 : 9;
   return (
     <svg
-      className="ProgressRing__indicator"
+      className="exc-progress-ring__indicator"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -131,10 +131,10 @@ export const ProgressRingGraphic = ({
     >
       {!quickSuccess && (
         <>
-          <g className="ProgressRing__ring">
+          <g className="exc-progress-ring__ring">
             <circle cx="12" cy="12" r={radius} opacity=".25" />
             <circle
-              className="ProgressRing__arc"
+              className="exc-progress-ring__arc"
               cx="12"
               cy="12"
               r={radius}
@@ -145,7 +145,7 @@ export const ProgressRingGraphic = ({
             />
           </g>
           <rect
-            className="ProgressRing__stop"
+            className="exc-progress-ring__stop"
             x="8"
             y="8"
             width="8"
@@ -157,7 +157,7 @@ export const ProgressRingGraphic = ({
         </>
       )}
       <path
-        className="ProgressRing__check"
+        className="exc-progress-ring__check"
         d="m5 12 4.5 4.5L19 7"
         pathLength="1"
         strokeDasharray="1"

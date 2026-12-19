@@ -14,7 +14,9 @@ type LockButtonProps = {
 export const LockButton = (props: LockButtonProps) => {
   return (
     <IconButton
-      className={clsx("ToolIcon__lock", { "is-mobile": props.isMobile })}
+      className={clsx("exc-tool-icon__lock", {
+        "exc-is-mobile": props.isMobile,
+      })}
       type="toggle"
       icon={props.checked ? LockedIcon : UnlockedIcon}
       checked={props.checked}

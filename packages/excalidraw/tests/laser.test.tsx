@@ -190,7 +190,7 @@ describe("laser tool interactions", () => {
         },
       ],
     ]);
-    const svgLayer = document.querySelector(".SVGLayer svg")!;
+    const svgLayer = document.querySelector(".exc-svg-layer svg")!;
 
     act(() => {
       h.app.updateScene({ collaborators });
@@ -214,7 +214,7 @@ describe("laser tool interactions", () => {
 
     const me = "me" as SocketId;
     const stranger = "stranger" as SocketId;
-    const svgLayer = document.querySelector(".SVGLayer svg")!;
+    const svgLayer = document.querySelector(".exc-svg-layer svg")!;
     const laser = {
       pointer: { x: 10, y: 10, tool: "laser" as const },
       button: "down" as const,

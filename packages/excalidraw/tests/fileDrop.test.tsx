@@ -47,7 +47,9 @@ const drag = (
 };
 
 const overlay = () =>
-  GlobalTestState.renderResult.container.querySelector(".file-drop-overlay");
+  GlobalTestState.renderResult.container.querySelector(
+    ".exc-file-drop-overlay",
+  );
 
 const sceneFile = () =>
   new h.app.ownerWindow.File(
@@ -349,7 +351,9 @@ it("cancels file drags over a modal so the browser doesn't open the file", async
   await render(<Excalidraw />);
   act(() => h.app.setState({ openDialog: { name: "help" } }));
   const modal = await waitFor(() => {
-    const modal = document.querySelector(".excalidraw-modal-container .Modal");
+    const modal = document.querySelector(
+      ".excalidraw-modal-container .exc-modal",
+    );
     expect(modal).not.toBeNull();
     return modal!;
   });

@@ -321,13 +321,13 @@ const LayerUI = ({
     return (
       <Section
         heading="selectedShapeActions"
-        className={clsx("selected-shape-actions zen-mode-transition", {
-          "transition-left": appState.zenModeEnabled,
+        className={clsx("exc-selected-shape-actions exc-zen-mode-transition", {
+          "exc-transition-left": appState.zenModeEnabled,
         })}
       >
         {isCompactStylesPanel ? (
           <Island
-            className={clsx("compact-shape-actions-island")}
+            className={clsx("exc-compact-shape-actions-island")}
             padding={0}
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
@@ -420,9 +420,9 @@ const LayerUI = ({
                           0,
                           <div
                             className={clsx(
-                              "selected-shape-actions-container",
+                              "exc-selected-shape-actions-container",
                               {
-                                "selected-shape-actions-container--compact":
+                                "exc-selected-shape-actions-container--compact":
                                   isCompactStylesPanel,
                               },
                             )}
@@ -477,8 +477,8 @@ const LayerUI = ({
                       <Stack.Col gap={spacing.toolbarColGap} align="start">
                         <Stack.Row
                           gap={spacing.toolbarRowGap}
-                          className={clsx("App-toolbar-container", {
-                            "zen-mode": appState.zenModeEnabled,
+                          className={clsx("exc-app-toolbar-container", {
+                            "exc-zen-mode": appState.zenModeEnabled,
                           })}
                         >
                           <Toolbar
@@ -522,9 +522,9 @@ const LayerUI = ({
           <div className="exc-region-column-right">
             <div
               className={clsx(
-                "exc-region exc-region-top-right zen-mode-transition",
+                "exc-region exc-region-top-right exc-zen-mode-transition",
                 {
-                  "transition-right": appState.zenModeEnabled,
+                  "exc-transition-right": appState.zenModeEnabled,
                   "exc-region-top-right--compact": isCompactStylesPanel,
                 },
               )}
@@ -624,8 +624,8 @@ const LayerUI = ({
           <div className="exc-region exc-region-bottom-left">
             {shouldRenderMinimap && (
               <Minimap
-                className={clsx("zen-mode-transition", {
-                  "transition-bottom": appState.zenModeEnabled,
+                className={clsx("exc-zen-mode-transition", {
+                  "exc-transition-bottom": appState.zenModeEnabled,
                 })}
               />
             )}
@@ -652,8 +652,9 @@ const LayerUI = ({
                           {defaultUIEnabled && !appState.viewModeEnabled && (
                             <UndoRedoActions
                               renderAction={actionManager.renderAction}
-                              className={clsx("zen-mode-transition", {
-                                "transition-bottom": appState.zenModeEnabled,
+                              className={clsx("exc-zen-mode-transition", {
+                                "exc-transition-bottom":
+                                  appState.zenModeEnabled,
                               })}
                             />
                           )}
@@ -669,9 +670,9 @@ const LayerUI = ({
           </div>
           <div
             className={clsx(
-              "exc-region exc-region-bottom-right zen-mode-transition",
+              "exc-region exc-region-bottom-right exc-zen-mode-transition",
               {
-                "transition-right": appState.zenModeEnabled,
+                "exc-transition-right": appState.zenModeEnabled,
               },
             )}
           >
@@ -724,7 +725,7 @@ const LayerUI = ({
               appState.scrolledOutside && (
                 <button
                   type="button"
-                  className="scroll-back-to-content"
+                  className="exc-scroll-back-to-content"
                   onClick={() => {
                     setAppState((appState) => ({
                       ...getScrollToContentState(elements, appState),
@@ -962,8 +963,8 @@ const LayerUI = ({
             />
           )}
           <div
-            className={clsx("layer-ui__wrapper", {
-              "layer-ui__wrapper--sidebar-docked": isSidebarDockedAndFits,
+            className={clsx("exc-layer-ui__wrapper", {
+              "exc-layer-ui__wrapper--sidebar-docked": isSidebarDockedAndFits,
             })}
             style={
               isSidebarDockedAndFits

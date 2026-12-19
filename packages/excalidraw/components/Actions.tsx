@@ -69,7 +69,7 @@ export {
 // Common CSS class combinations
 const PROPERTIES_CLASSES = clsx([
   CLASSES.SHAPE_ACTIONS_THEME_SCOPE,
-  "properties-content",
+  "exc-properties-content",
 ]);
 
 /**
@@ -82,7 +82,7 @@ const LayersFieldset = ({
 }) => (
   <fieldset>
     <legend>{t("labels.layers")}</legend>
-    <div className="buttonList">
+    <div className="exc-button-list">
       {renderAction("sendToBack")}
       {renderAction("sendBackward")}
       {renderAction("bringForward")}
@@ -107,8 +107,8 @@ const AlignFieldset = ({
   return (
     <fieldset>
       <legend>{t("labels.align")}</legend>
-      <div className="buttonList align-buttons">
-        <div className="align-buttons__row">
+      <div className="exc-button-list exc-align-buttons">
+        <div className="exc-align-buttons__row">
           {isRTL ? (
             <>
               {renderAction("alignRight")}
@@ -124,7 +124,7 @@ const AlignFieldset = ({
           )}
           {showDistribute && renderAction("distributeHorizontally")}
         </div>
-        <div className="align-buttons__row">
+        <div className="exc-align-buttons__row">
           {renderAction("alignTop")}
           {renderAction("alignVerticallyCentered")}
           {renderAction("alignBottom")}
@@ -162,7 +162,7 @@ export const SelectedShapeActions = ({
   // style, and opacity (shared `currentItem*` values; no stroke properties)
   if (appState.activeTool.type === "bucketfill") {
     return (
-      <div className="selected-shape-actions">
+      <div className="exc-selected-shape-actions">
         <div>{renderAction("changeBucketFillBackgroundColor")}</div>
         {renderAction("changeFillStyle")}
         {renderAction("changeOpacity")}
@@ -171,7 +171,7 @@ export const SelectedShapeActions = ({
   }
 
   return (
-    <div className="selected-shape-actions">
+    <div className="exc-selected-shape-actions">
       <div>{predicates.strokeColor && renderAction("changeStrokeColor")}</div>
       {predicates.backgroundColor && (
         <div>{renderAction("changeBackgroundColor")}</div>
@@ -214,7 +214,7 @@ export const SelectedShapeActions = ({
       {predicates.showExtraActions && (
         <fieldset>
           <legend>{t("labels.actions")}</legend>
-          <div className="buttonList">
+          <div className="exc-button-list">
             {renderAction("duplicateSelection")}
             {renderAction("deleteSelectedElements")}
             {renderAction("group")}
@@ -256,7 +256,7 @@ const CombinedShapeProperties = ({
   }
 
   return (
-    <div className="compact-action-item">
+    <div className="exc-compact-action-item">
       <Popover.Root
         open={isOpen}
         onOpenChange={(open) => {
@@ -270,9 +270,12 @@ const CombinedShapeProperties = ({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className={clsx("compact-action-button properties-trigger", {
-              active: isOpen,
-            })}
+            className={clsx(
+              "exc-compact-action-button exc-properties-trigger",
+              {
+                "exc-active": isOpen,
+              },
+            )}
             title={t("labels.stroke")}
             onClick={(e) => {
               e.preventDefault();
@@ -293,7 +296,7 @@ const CombinedShapeProperties = ({
             style={{ maxWidth: "13rem" }}
             onClose={() => {}}
           >
-            <div className="selected-shape-actions">
+            <div className="exc-selected-shape-actions">
               {predicates.fill && renderAction("changeFillStyle")}
               {predicates.strokeWidth && renderAction("changeStrokeWidth")}
               {
@@ -341,7 +344,7 @@ const CombinedArrowProperties = ({
   const isOpen = appState.openPopup === "compactArrowProperties";
 
   return (
-    <div className="compact-action-item">
+    <div className="exc-compact-action-item">
       <Popover.Root
         open={isOpen}
         onOpenChange={(open) => {
@@ -355,9 +358,12 @@ const CombinedArrowProperties = ({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className={clsx("compact-action-button properties-trigger", {
-              active: isOpen,
-            })}
+            className={clsx(
+              "exc-compact-action-button exc-properties-trigger",
+              {
+                "exc-active": isOpen,
+              },
+            )}
             title={t("labels.arrowtypes")}
             onClick={(e) => {
               e.preventDefault();
@@ -401,7 +407,7 @@ const CombinedArrowProperties = ({
         {isOpen && (
           <PropertiesPopover
             container={container}
-            className="properties-content"
+            className="exc-properties-content"
             style={{ maxWidth: "13rem" }}
             onClose={() => {}}
           >
@@ -432,7 +438,7 @@ const CombinedTextProperties = ({
   const isOpen = appState.openPopup === "compactTextProperties";
 
   return (
-    <div className="compact-action-item">
+    <div className="exc-compact-action-item">
       <Popover.Root
         open={isOpen}
         onOpenChange={(open) => {
@@ -452,9 +458,12 @@ const CombinedTextProperties = ({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className={clsx("compact-action-button properties-trigger", {
-              active: isOpen,
-            })}
+            className={clsx(
+              "exc-compact-action-button exc-properties-trigger",
+              {
+                "exc-active": isOpen,
+              },
+            )}
             title={t("labels.textAlign")}
             onClick={(e) => {
               e.preventDefault();
@@ -487,7 +496,7 @@ const CombinedTextProperties = ({
               }
             }}
           >
-            <div className="selected-shape-actions">
+            <div className="exc-selected-shape-actions">
               {predicates.text && renderAction("changeFontSize")}
               {predicates.textAlign && renderAction("changeTextAlign")}
               {predicates.verticalAlign && renderAction("changeVerticalAlign")}
@@ -523,7 +532,7 @@ const CombinedExtraActions = ({
   }
 
   return (
-    <div className="compact-action-item">
+    <div className="exc-compact-action-item">
       <Popover.Root
         open={isOpen}
         onOpenChange={(open) => {
@@ -537,9 +546,12 @@ const CombinedExtraActions = ({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className={clsx("compact-action-button properties-trigger", {
-              active: isOpen,
-            })}
+            className={clsx(
+              "exc-compact-action-button exc-properties-trigger",
+              {
+                "exc-active": isOpen,
+              },
+            )}
             title={t("labels.actions")}
             onClick={(e) => {
               e.preventDefault();
@@ -563,7 +575,7 @@ const CombinedExtraActions = ({
             }}
             onClose={() => {}}
           >
-            <div className="selected-shape-actions">
+            <div className="exc-selected-shape-actions">
               {predicates.layers && (
                 <LayersFieldset renderAction={renderAction} />
               )}
@@ -576,7 +588,7 @@ const CombinedExtraActions = ({
               )}
               <fieldset>
                 <legend>{t("labels.actions")}</legend>
-                <div className="buttonList">
+                <div className="exc-button-list">
                   {renderAction("group")}
                   {renderAction("ungroup")}
                   {predicates.linkSingleOnly && renderAction("hyperlink")}
@@ -605,7 +617,7 @@ const LinearEditorAction = ({
   }
 
   return (
-    <div className="compact-action-item">
+    <div className="exc-compact-action-item">
       {renderAction("toggleLinearEditor")}
     </div>
   );
@@ -638,17 +650,17 @@ export const CompactShapeActions = ({
   const { container } = useExcalidrawContainer();
 
   return (
-    <div className="compact-shape-actions">
+    <div className="exc-compact-shape-actions">
       {/* Stroke Color */}
       {predicates.strokeColor && (
-        <div className={clsx("compact-action-item")}>
+        <div className={clsx("exc-compact-action-item")}>
           {renderAction("changeStrokeColor")}
         </div>
       )}
 
       {/* Background Color (the bucket fill variant excludes `transparent`) */}
       {predicates.backgroundColor && (
-        <div className="compact-action-item">
+        <div className="exc-compact-action-item">
           {renderAction(
             appState.activeTool.type === "bucketfill"
               ? "changeBucketFillBackgroundColor"
@@ -659,7 +671,7 @@ export const CompactShapeActions = ({
 
       {/* Freedraw pressure: standalone button cycling the variability mode */}
       {predicates.freedrawMode && (
-        <div className="compact-action-item">
+        <div className="exc-compact-action-item">
           {renderAction("changeFreedrawMode", { cycle: true })}
         </div>
       )}
@@ -683,7 +695,7 @@ export const CompactShapeActions = ({
       />
       {/* Linear Editor */}
       {predicates.lineEditor && (
-        <div className="compact-action-item">
+        <div className="exc-compact-action-item">
           {renderAction("toggleLinearEditor")}
         </div>
       )}
@@ -691,7 +703,7 @@ export const CompactShapeActions = ({
       {/* Text Properties */}
       {predicates.text && (
         <>
-          <div className="compact-action-item">
+          <div className="exc-compact-action-item">
             {renderAction("changeFontFamily")}
           </div>
           <CombinedTextProperties
@@ -706,14 +718,14 @@ export const CompactShapeActions = ({
 
       {/* Dedicated Copy Button */}
       {predicates.showExtraActions && (
-        <div className="compact-action-item">
+        <div className="exc-compact-action-item">
           {renderAction("duplicateSelection")}
         </div>
       )}
 
       {/* Dedicated Delete Button */}
       {predicates.showExtraActions && (
-        <div className="compact-action-item">
+        <div className="exc-compact-action-item">
           {renderAction("deleteSelectedElements")}
         </div>
       )}
@@ -776,7 +788,7 @@ export const MobileShapeActions = ({
 
   return (
     <Island
-      className="compact-shape-actions mobile-shape-actions"
+      className="exc-compact-shape-actions exc-mobile-shape-actions"
       style={{
         flexDirection: "row",
         boxShadow: "none",
@@ -800,13 +812,13 @@ export const MobileShapeActions = ({
         }}
       >
         {predicates.strokeColor && (
-          <div className={clsx("compact-action-item")}>
+          <div className={clsx("exc-compact-action-item")}>
             {renderAction("changeStrokeColor")}
           </div>
         )}
         {/* Background Color (the bucket fill variant excludes `transparent`) */}
         {predicates.backgroundColor && (
-          <div className="compact-action-item">
+          <div className="exc-compact-action-item">
             {renderAction(
               appState.activeTool.type === "bucketfill"
                 ? "changeBucketFillBackgroundColor"
@@ -839,7 +851,7 @@ export const MobileShapeActions = ({
         {/* Text Properties */}
         {predicates.text && (
           <>
-            <div className="compact-action-item">
+            <div className="exc-compact-action-item">
               {renderAction("changeFontFamily")}
             </div>
             <CombinedTextProperties
@@ -870,15 +882,15 @@ export const MobileShapeActions = ({
           gap: GAP,
         }}
       >
-        <div className="compact-action-item">{renderAction("undo")}</div>
-        <div className="compact-action-item">{renderAction("redo")}</div>
+        <div className="exc-compact-action-item">{renderAction("undo")}</div>
+        <div className="exc-compact-action-item">{renderAction("redo")}</div>
         {showDuplicateOutside && (
-          <div className="compact-action-item">
+          <div className="exc-compact-action-item">
             {renderAction("duplicateSelection")}
           </div>
         )}
         {showDeleteOutside && (
-          <div className="compact-action-item">
+          <div className="exc-compact-action-item">
             {renderAction("deleteSelectedElements")}
           </div>
         )}
@@ -916,8 +928,8 @@ export const ZoomActions = ({
       ))}
     {minimapUIEnabled && (
       <div
-        className={clsx("minimap-toggle zen-mode-transition", {
-          "transition-bottom": zenModeEnabled,
+        className={clsx("exc-minimap-toggle exc-zen-mode-transition", {
+          "exc-transition-bottom": zenModeEnabled,
         })}
       >
         {actionManager.renderAction("minimap")}
@@ -959,7 +971,7 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
   return (
     <DropdownMenu open={isOpen}>
       <DropdownMenu.Trigger
-        className="zoom-menu-trigger"
+        className="exc-zoom-menu-trigger"
         aria-label={`${t("labels.zoom")}: ${zoomLevel}`}
         data-testid="zoom-menu-trigger"
         onToggle={() => {
@@ -970,7 +982,7 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
         {zoomLevel}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
-        className="zoom-menu"
+        className="exc-zoom-menu"
         align="start"
         onClickOutside={() => setIsOpen(false)}
       >
@@ -1003,13 +1015,13 @@ export const UndoRedoActions = ({
   renderAction: ActionManager["renderAction"];
   className?: string;
 }) => (
-  <div className={`undo-redo-buttons ${className}`}>
-    <div className="undo-button-container">
+  <div className={`exc-undo-redo-buttons ${className}`}>
+    <div className="exc-undo-button-container">
       <Tooltip label={t("buttons.undo")} delay>
         {renderAction("undo")}
       </Tooltip>
     </div>
-    <div className="redo-button-container">
+    <div className="exc-redo-button-container">
       <Tooltip label={t("buttons.redo")} delay>
         {renderAction("redo")}
       </Tooltip>
@@ -1026,8 +1038,8 @@ export const ExitZenModeButton = ({
 }) => (
   <button
     type="button"
-    className={clsx("disable-zen-mode", {
-      "disable-zen-mode--visible": showExitZenModeBtn,
+    className={clsx("exc-disable-zen-mode", {
+      "exc-disable-zen-mode--visible": showExitZenModeBtn,
     })}
     onClick={() => actionManager.executeAction(actionToggleZenMode)}
   >
@@ -1042,7 +1054,7 @@ export const ExitViewModeButton = ({
 }) => (
   <button
     type="button"
-    className="disable-view-mode"
+    className="exc-disable-view-mode"
     onClick={() => actionManager.executeAction(actionToggleViewMode)}
   >
     {pencilIcon}

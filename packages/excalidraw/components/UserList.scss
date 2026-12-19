@@ -11,7 +11,7 @@
   --userlist-collaborators-border-color: var(--color-gray-20);
   --userlist-pill-border-color: var(--color-gray-20);
 
-  &.theme--dark {
+  &.exc-theme--dark {
     --userlist-hint-bg-color: var(--color-gray-90);
     --userlist-hint-heading-color: var(--color-gray-30);
     --userlist-hint-text-color: var(--color-gray-40);
@@ -19,7 +19,7 @@
     --userlist-pill-border-color: transparent;
   }
 
-  .UserList__wrapper {
+  .exc-user-list__wrapper {
     display: flex;
     width: 100%;
     // as tall as the buttons it shares a row with — the list's padding makes
@@ -31,7 +31,7 @@
     pointer-events: none !important;
   }
 
-  .UserList {
+  .exc-user-list {
     pointer-events: none;
     padding: var(--userList-padding);
     display: flex;
@@ -42,8 +42,6 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--avatarList-gap);
-
-    box-sizing: border-box;
 
     --max-size: calc(
       var(--avatar-size) * var(--max-avatars, 2) + var(--avatarList-gap) *
@@ -57,11 +55,11 @@
     // Tweak in 30px increments to fit more/fewer avatars in a row/column ^^
   }
 
-  .UserList > * {
+  .exc-user-list > * {
     pointer-events: var(--ui-pointerEvents);
   }
 
-  .UserList_mobile {
+  .exc-user-list_mobile {
     flex-direction: column;
     align-items: stretch;
     padding: 0;
@@ -71,24 +69,24 @@
     max-height: none;
   }
 
-  .UserList_mobile__avatars {
+  .exc-user-list_mobile__avatars {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--avatarList-gap);
 
-    > .is-current-user {
+    > .exc-is-current-user {
       order: -1;
     }
   }
 
-  .UserList__collaborator-name {
+  .exc-user-list__collaborator-name {
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
   }
 
-  .UserList__pill {
+  .exc-user-list__pill {
     display: flex;
     align-items: center;
     padding: 0 0.25rem 0 0;
@@ -103,7 +101,7 @@
     }
   }
 
-  .UserList__pill-chevron {
+  .exc-user-list__pill-chevron {
     display: flex;
     align-items: center;
     color: var(--color-gray-50);
@@ -116,11 +114,11 @@
     }
   }
 
-  .UserList__collaborator--avatar-only {
+  .exc-user-list__collaborator--avatar-only {
     position: relative;
     display: flex;
     flex: 0 0 auto;
-    .UserList__collaborator-status-icon {
+    .exc-user-list__collaborator-status-icon {
       --size: 14px;
       position: absolute;
       display: flex;
@@ -137,8 +135,8 @@
     }
   }
 
-  .UserList__collaborator-status-icons {
-    margin-left: auto;
+  .exc-user-list__collaborator-status-icons {
+    margin-inline-start: auto;
     flex: 0 0 auto;
     min-width: 2.25rem;
     gap: 0.25rem;
@@ -148,24 +146,23 @@
 
   // the current user's own row in the "who's here" list isn't clickable —
   // no hover/active background, no focus ring, no pointer cursor
-  .UserList__collaborator.is-current-user {
+  .exc-user-list__collaborator.exc-is-current-user {
     pointer-events: none;
   }
 
-  .UserList__collaborator.is-muted
-    .UserList__collaborator-status-icon-microphone-muted {
+  .exc-user-list__collaborator.exc-is-muted
+    .exc-user-list__collaborator-status-icon-microphone-muted {
     color: var(--color-danger);
     filter: drop-shadow(0px 0px 0px rgba(0, 0, 0, 0.5));
   }
 
-  .UserList__collaborator-status-icon-speaking-indicator {
+  .exc-user-list__collaborator-status-icon-speaking-indicator {
     display: flex;
     flex-flow: row nowrap;
     align-items: center;
     justify-content: space-between;
     width: 1rem;
     padding: 0 3px;
-    box-sizing: border-box;
 
     div {
       width: 0.125rem;
@@ -198,7 +195,7 @@
     }
   }
 
-  .UserList__collaborators {
+  .exc-user-list__collaborators {
     display: flex;
     flex-direction: column;
     top: auto;
@@ -208,18 +205,17 @@
     // cuts the ring off flush against the container's edges: sideways for
     // every row, and top/bottom for the first/last one
     padding: 2px;
-    box-sizing: border-box;
 
-    > .hint {
+    > .exc-hint {
       order: -2;
     }
 
-    > .is-current-user {
+    > .exc-is-current-user {
       order: -1;
     }
   }
 
-  .UserList__menu-divider {
+  .exc-user-list__menu-divider {
     height: 1px;
     background-color: var(--userlist-collaborators-border-color);
     margin: 0.25rem 0;

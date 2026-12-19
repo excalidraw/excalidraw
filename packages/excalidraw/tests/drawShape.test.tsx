@@ -773,7 +773,7 @@ describe("autoshape tool activation", () => {
   it("activates from the extra tools dropdown", () => {
     fireEvent.click(
       GlobalTestState.renderResult.container.querySelector(
-        ".App-toolbar__extra-tools-trigger",
+        ".exc-app-toolbar__extra-tools-trigger",
       )!,
     );
 
@@ -806,7 +806,7 @@ describe("autoshape compact toolbar placement", () => {
 
       const drawShapeOption = await waitFor(() => {
         const option = document.querySelector<HTMLButtonElement>(
-          '.tool-popover-content [data-testid="toolbar-autoshape"]',
+          '.exc-tool-popover-content [data-testid="toolbar-autoshape"]',
         );
         expect(option).not.toBeNull();
         return option!;
@@ -816,16 +816,16 @@ describe("autoshape compact toolbar placement", () => {
       expect(freedrawTrigger).toHaveAttribute("aria-pressed", "true");
 
       const extraToolsTrigger = container.querySelector(
-        ".App-toolbar__extra-tools-trigger",
+        ".exc-app-toolbar__extra-tools-trigger",
       )!;
       expect(extraToolsTrigger).not.toHaveClass(
-        "App-toolbar__extra-tools-trigger--selected",
+        "exc-app-toolbar__extra-tools-trigger--selected",
       );
 
       fireEvent.click(extraToolsTrigger);
       const extraTools = await waitFor(() => {
         const menu = document.querySelector(
-          ".App-toolbar__extra-tools-dropdown",
+          ".exc-app-toolbar__extra-tools-dropdown",
         );
         expect(menu).not.toBeNull();
         return menu!;

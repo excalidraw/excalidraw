@@ -27,7 +27,7 @@ export const ActiveConfirmDialog = () => {
         onCancel={() => setActiveConfirmDialog(null)}
         title={t("clearCanvasDialog.title")}
       >
-        <p className="clear-canvas__content"> {t("alerts.clearReset")}</p>
+        <p className="exc-clear-canvas__content"> {t("alerts.clearReset")}</p>
       </ConfirmDialog>
     );
   }

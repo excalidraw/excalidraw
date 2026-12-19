@@ -479,7 +479,7 @@ export const FontPickerList = React.memo(
       canLoadMoreFonts ? (
         <button
           type="button"
-          className="FontPicker__load-more"
+          className="exc-font-picker__load-more"
           disabled={isLoadingMoreFonts}
           // keeps the focus where it is (the search), and with it the
           // picker's keyboard handling
@@ -496,7 +496,7 @@ export const FontPickerList = React.memo(
         </button>
       ) : (
         hasSearchForMore && (
-          <div className="FontPicker__search-for-more">
+          <div className="exc-font-picker__search-for-more">
             {t("fontList.searchForMore")}
           </div>
         )
@@ -507,7 +507,7 @@ export const FontPickerList = React.memo(
       "group_search",
       searchMatches,
       hiddenSearchMatchCount > 0 && (
-        <div className="FontPicker__more-results">
+        <div className="exc-font-picker__more-results">
           {t("fontList.moreResults", { count: hiddenSearchMatchCount })}
         </div>
       ),
@@ -516,7 +516,7 @@ export const FontPickerList = React.memo(
 
     return (
       <PropertiesPopover
-        className="properties-content"
+        className="exc-properties-content"
         container={container}
         style={{ width: "15rem" }}
         onClose={() => {
@@ -539,7 +539,7 @@ export const FontPickerList = React.memo(
         preventAutoFocusOnTouch={!!app.state.editingTextElement}
       >
         {isSearchShown && (
-          <div className="FontPicker__search">
+          <div className="exc-font-picker__search">
             <QuickSearch
               ref={inputRef}
               placeholder={t("quickSearch.placeholder")}
@@ -553,10 +553,10 @@ export const FontPickerList = React.memo(
             {fontFavorites && dnd?.dragState && (
               <div
                 ref={dnd.setDropZoneEl}
-                className={clsx("FontPicker__favorites-drop-zone", {
-                  "FontPicker__favorites-drop-zone--over":
+                className={clsx("exc-font-picker__favorites-drop-zone", {
+                  "exc-font-picker__favorites-drop-zone--over":
                     dnd.dragState.isOverDropZone,
-                  "FontPicker__favorites-drop-zone--remove":
+                  "exc-font-picker__favorites-drop-zone--remove":
                     favoriteFamilies.has(dnd.dragState.value),
                 })}
               >
@@ -572,18 +572,21 @@ export const FontPickerList = React.memo(
         )}
         <ScrollableList
           ref={setScrollContainerRef}
-          className="dropdown-menu fonts manual-hover"
+          className="exc-dropdown-menu exc-fonts exc-manual-hover"
           placeholder={t(isSearching ? "fontList.searching" : "fontList.empty")}
         >
           {groups}
         </ScrollableList>
         {dnd && (
           <TopPicksTip
-            className="FontPicker__tip"
+            className="exc-font-picker__tip"
             tip={
               fontPickerTip === undefined ? (
                 <>
-                  <span className="FontPicker__tip-icon" aria-hidden="true">
+                  <span
+                    className="exc-font-picker__tip-icon"
+                    aria-hidden="true"
+                  >
                     {DragDropIcon}
                   </span>
                   {t("fontList.topPicksTip")}

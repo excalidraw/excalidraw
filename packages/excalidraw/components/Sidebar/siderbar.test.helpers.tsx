@@ -17,7 +17,7 @@ export const assertSidebarDockButton = async <T extends boolean>(
 > => {
   const sidebar =
     GlobalTestState.renderResult.container.querySelector<HTMLElement>(
-      ".sidebar",
+      ".exc-sidebar",
     );
   expect(sidebar).not.toBe(null);
   const dockButton = queryByTestId(sidebar!, "sidebar-dock");

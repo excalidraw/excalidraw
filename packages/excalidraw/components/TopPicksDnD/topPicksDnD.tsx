@@ -147,7 +147,7 @@ export const getTopPickReorderOffset = (
 /** "marching ants" outline hinting that the strip accepts the drop — SVG
  * because CSS dashed outlines/borders can't animate their dash offset */
 export const TopPicksDnDOutline = () => (
-  <svg className="top-picks-dnd__outline" aria-hidden="true">
+  <svg className="exc-top-picks-dnd__outline" aria-hidden="true">
     <rect />
   </svg>
 );
@@ -278,6 +278,9 @@ export const useTopPicksDnD = <T,>({
 
       const ghost = ownerDocument.createElement("div");
       ghost.className = GHOST_CLASS;
+      // appended to <body>, so give it the editor's language
+      ghost.dir = session.editorContainer?.dir ?? "";
+      ghost.lang = session.editorContainer?.lang ?? "";
       ghostContent.classList.add(`${GHOST_CLASS}__content`);
       ghost.appendChild(ghostContent);
       ownerDocument.body.appendChild(ghost);

@@ -13,8 +13,8 @@ export const ElementCanvasButton = (props: {
 }) => {
   return (
     <IconButton
-      className={clsx("ToolIcon__MagicButton", {
-        "is-mobile": props.isMobile,
+      className={clsx("exc-tool-icon__magic-button", {
+        "exc-is-mobile": props.isMobile,
       })}
       type="toggle"
       size="small"

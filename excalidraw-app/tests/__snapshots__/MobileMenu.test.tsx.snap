@@ -2,16 +2,16 @@
 
 exports[`Test MobileMenu > should initialize with welcome screen and hide once user interacts 1`] = `
 <div
-  class="welcome-screen-center"
+  class="exc-welcome-screen-center"
 >
   <div
-    class="welcome-screen-center__logo excalifont welcome-screen-decor"
+    class="exc-welcome-screen-center__logo exc-excalifont exc-welcome-screen-decor"
   >
     <div
-      class="ExcalidrawLogo is-small"
+      class="exc-excalidraw-logo exc-is-small"
     >
       <svg
-        class="ExcalidrawLogo-icon"
+        class="exc-excalidraw-logo-icon"
         fill="none"
         viewBox="0 0 40 40"
         xmlns="http://www.w3.org/2000/svg"
@@ -22,7 +22,7 @@ exports[`Test MobileMenu > should initialize with welcome screen and hide once u
         />
       </svg>
       <svg
-        class="ExcalidrawLogo-text"
+        class="exc-excalidraw-logo-text"
         fill="none"
         viewBox="0 0 450 55"
         xmlns="http://www.w3.org/2000/svg"
@@ -48,19 +48,19 @@ exports[`Test MobileMenu > should initialize with welcome screen and hide once u
     </div>
   </div>
   <div
-    class="welcome-screen-center__heading welcome-screen-decor excalifont"
+    class="exc-welcome-screen-center__heading exc-welcome-screen-decor exc-excalifont"
   >
     Diagrams. Made. Simple.
   </div>
   <div
-    class="welcome-screen-menu"
+    class="exc-welcome-screen-menu"
   >
     <button
-      class="welcome-screen-menu-item "
+      class="exc-welcome-screen-menu-item "
       type="button"
     >
       <div
-        class="welcome-screen-menu-item__icon"
+        class="exc-welcome-screen-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -80,22 +80,22 @@ exports[`Test MobileMenu > should initialize with welcome screen and hide once u
         </svg>
       </div>
       <div
-        class="welcome-screen-menu-item__text"
+        class="exc-welcome-screen-menu-item__text"
       >
         Open
       </div>
       <div
-        class="welcome-screen-menu-item__shortcut"
+        class="exc-welcome-screen-menu-item__shortcut"
       >
         Ctrl+O
       </div>
     </button>
     <button
-      class="welcome-screen-menu-item "
+      class="exc-welcome-screen-menu-item "
       type="button"
     >
       <div
-        class="welcome-screen-menu-item__icon"
+        class="exc-welcome-screen-menu-item__icon"
       >
         <svg
           aria-hidden="true"
@@ -135,12 +135,12 @@ exports[`Test MobileMenu > should initialize with welcome screen and hide once u
         </svg>
       </div>
       <div
-        class="welcome-screen-menu-item__text"
+        class="exc-welcome-screen-menu-item__text"
       >
         Help
       </div>
       <div
-        class="welcome-screen-menu-item__shortcut"
+        class="exc-welcome-screen-menu-item__shortcut"
       >
         ?
       </div>

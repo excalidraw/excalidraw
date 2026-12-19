@@ -120,7 +120,7 @@ export const ContextMenu = React.memo(
               >
                 {t(item.label)}
               </DropdownMenu.Sub.Trigger>
-              <DropdownMenu.Sub.Content className="context-menu-submenu">
+              <DropdownMenu.Sub.Content className="exc-context-menu-submenu">
                 {renderItems(item.items)}
               </DropdownMenu.Sub.Content>
             </DropdownMenu.Sub>
@@ -153,7 +153,7 @@ export const ContextMenu = React.memo(
             data-testid={actionName}
             className={
               actionName === "deleteSelectedElements"
-                ? "context-menu-item--dangerous"
+                ? "exc-context-menu-item--dangerous"
                 : undefined
             }
             icon={icon ? <>{icon}</> : emptyIcon}
@@ -182,7 +182,7 @@ export const ContextMenu = React.memo(
 
     return (
       <div
-        className="context-menu-container"
+        className="exc-context-menu-container"
         onContextMenu={(event) => event.preventDefault()}
         // the menu handles its own keys (navigation, typeahead), which
         // mustn't reach the editor's shortcuts
@@ -194,13 +194,13 @@ export const ContextMenu = React.memo(
           {/* a virtual trigger that anchors the menu to the pointer position */}
           <DropdownMenuPrimitive.Trigger asChild>
             <span
-              className="context-menu-anchor"
+              className="exc-context-menu-anchor"
               style={{ top, left }}
               aria-hidden="true"
             />
           </DropdownMenuPrimitive.Trigger>
           <DropdownMenu.Content
-            className="context-menu"
+            className="exc-context-menu"
             onClickOutside={() => onClose()}
             side="right"
             align="start"

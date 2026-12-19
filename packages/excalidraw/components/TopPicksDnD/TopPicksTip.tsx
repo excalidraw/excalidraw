@@ -21,14 +21,14 @@ export const TopPicksTip = ({
   onReset?: () => void;
   resetTitle: string;
 }) => (
-  <div className={clsx("top-picks-dnd__tip", className)}>
+  <div className={clsx("exc-top-picks-dnd__tip", className)}>
     {tip}
     {onReset && (
       <>
         {tip != null && tip !== false && tip !== "" && " · "}
         <button
           type="button"
-          className="top-picks-dnd__tip-reset"
+          className="exc-top-picks-dnd__tip-reset"
           title={resetTitle}
           // the link unmounts on reset — don't let it take the focus
           // (it'd drop to <body>, killing the picker's keyboard handling)

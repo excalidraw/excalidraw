@@ -4,6 +4,8 @@ import { vi } from "vitest";
 import { throttleRAF } from "./utils";
 
 import {
+  FONT_FAMILY,
+  getFontFamilyString,
   getNearestScrollableContainer,
   isDeepEqual,
   isInputLike,
@@ -13,6 +15,7 @@ import {
   isWritableElement,
   mapFind,
   reduceToCommonValue,
+  UI_FONT_FAMILY,
 } from "./index";
 
 type RafCallback = FrameRequestCallback;
@@ -148,7 +151,7 @@ describe("@excalidraw/common/utils", () => {
       const textarea = iframeDocument.createElement("textarea");
       const button = iframeDocument.createElement("button");
       const toolIcon = iframeDocument.createElement("div");
-      toolIcon.className = "ToolIcon__icon";
+      toolIcon.className = "exc-tool-icon__icon";
 
       expect(textarea).not.toBeInstanceOf(HTMLTextAreaElement);
       expect(textarea).toBeInstanceOf(
@@ -163,6 +166,21 @@ describe("@excalidraw/common/utils", () => {
       expect(getNearestScrollableContainer(textarea)).toBe(iframeDocument);
 
       iframe.remove();
+    });
+  });
+
+  describe("getFontFamilyString()", () => {
+    it("refers to the UI font by its namespaced name", () => {
+      expect(UI_FONT_FAMILY).toBe("excalidraw-Assistant");
+      expect(getFontFamilyString({ fontFamily: FONT_FAMILY.Assistant })).toBe(
+        `${UI_FONT_FAMILY}, sans-serif, Segoe UI Emoji`,
+      );
+    });
+
+    it("refers to the other built-ins by their names", () => {
+      expect(getFontFamilyString({ fontFamily: FONT_FAMILY.Nunito })).toBe(
+        "Nunito, sans-serif, Segoe UI Emoji",
+      );
     });
   });
 

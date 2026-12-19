@@ -37,9 +37,9 @@ export const ShareableLinkDialog = ({
   const { onCopy, copyStatus } = useCopyStatus();
   return (
     <Dialog onCloseRequest={onCloseRequest} title={false} size="small">
-      <div className="ShareableLinkDialog">
+      <div className="exc-shareable-link-dialog">
         <h3>Shareable link</h3>
-        <div className="ShareableLinkDialog__linkRow">
+        <div className="exc-shareable-link-dialog__link-row">
           <TextField
             ref={ref}
             label="Link"
@@ -60,7 +60,7 @@ export const ShareableLinkDialog = ({
             }}
           />
         </div>
-        <div className="ShareableLinkDialog__description">
+        <div className="exc-shareable-link-dialog__description">
           🔒 {t("alerts.uploadedSecurly")}
         </div>
       </div>

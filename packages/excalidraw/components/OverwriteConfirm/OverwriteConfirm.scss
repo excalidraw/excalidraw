@@ -1,7 +1,7 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
-  .OverwriteConfirm {
+  .exc-overwrite-confirm {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -19,9 +19,7 @@
       color: var(--text-primary-color);
     }
 
-    &__Description {
-      box-sizing: border-box;
-
+    &__description {
       display: flex;
       flex-direction: row;
       align-items: center;
@@ -38,7 +36,7 @@
       background: var(--color-danger-background);
       border-radius: 0.5rem;
 
-      font-family: "Assistant";
+      font-family: var(--ui-font);
       font-style: normal;
       font-weight: 400;
       font-size: 1rem;
@@ -51,7 +49,6 @@
       }
 
       &__icon {
-        box-sizing: border-box;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -69,11 +66,11 @@
         }
       }
 
-      &.OverwriteConfirm__Description--color-warning {
+      &.exc-overwrite-confirm__description--color-warning {
         background: var(--color-warning-background);
         color: var(--color-warning-color);
 
-        .OverwriteConfirm__Description__icon {
+        .exc-overwrite-confirm__description__icon {
           background: var(--color-warning-icon-background);
           flex: 0 0 auto;
 
@@ -84,7 +81,7 @@
       }
     }
 
-    &__Actions {
+    &__actions {
       display: flex;
       flex-direction: row;
       align-items: stretch;
@@ -96,7 +93,7 @@
         flex-direction: column;
       }
 
-      &__Action {
+      &__action {
         display: flex;
         flex-direction: column;
         align-items: center;

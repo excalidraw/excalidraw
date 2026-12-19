@@ -98,19 +98,19 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
 
     return (
       <div
-        className={clsx("ExcTextField", className, {
-          "ExcTextField--fullWidth": fullWidth,
-          "ExcTextField--hasIcon": !!icon,
+        className={clsx("exc-text-field", className, {
+          "exc-text-field--full-width": fullWidth,
+          "exc-text-field--has-icon": !!icon,
         })}
         onClick={() => {
           innerRef.current?.focus();
         }}
       >
         {icon}
-        {label && <div className="ExcTextField__label">{label}</div>}
+        {label && <div className="exc-text-field__label">{label}</div>}
         <div
-          className={clsx("ExcTextField__input", {
-            "ExcTextField__input--readonly": readonly,
+          className={clsx("exc-text-field__input", {
+            "exc-text-field__input--readonly": readonly,
           })}
           onMouseDown={(event) => {
             if (readonly && event.button === 0 && selectAllOnClickRef.current) {
@@ -124,7 +124,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
         >
           <input
             className={clsx({
-              "is-redacted":
+              "exc-is-redacted":
                 "value" in rest &&
                 rest.value &&
                 isRedacted &&

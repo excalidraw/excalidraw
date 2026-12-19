@@ -1,7 +1,7 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
-  .sidebar-trigger {
+  .exc-sidebar-trigger {
     @include outlineButtonStyles;
     @include filledButtonOnCanvas;
 
@@ -23,7 +23,7 @@
     }
 
     // the <button> wrapper — resets the native button chrome (the visual
-    // styling lives on the inner .sidebar-trigger)
+    // styling lives on the inner .exc-sidebar-trigger)
     &__label-element {
       align-self: flex-start;
       appearance: none;
@@ -37,12 +37,14 @@
     }
   }
 
-  .default-sidebar-trigger .sidebar-trigger__label {
+  .exc-default-sidebar-trigger .exc-sidebar-trigger__label {
     display: block;
     white-space: nowrap;
   }
 
-  &.excalidraw--mobile .default-sidebar-trigger .sidebar-trigger__label {
+  &.excalidraw--mobile
+    .exc-default-sidebar-trigger
+    .exc-sidebar-trigger__label {
     display: none;
   }
 }

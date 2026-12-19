@@ -33,12 +33,12 @@ const FONT_DESCRIPTOR_KEYS: readonly (keyof FontDescriptor)[] = [
 ];
 
 const getFontStatusClassName = (status: FontDescriptor["status"]) =>
-  status ? ` FontPicker__font--${status}` : "";
+  status ? ` exc-font-picker__font--${status}` : "";
 
 const renderRetryIcon = (isLoading: boolean) => (
   <span
-    className={`FontPicker__retry-icon${
-      isLoading ? " FontPicker__retry-icon--loading" : ""
+    className={`exc-font-picker__retry-icon${
+      isLoading ? " exc-font-picker__retry-icon--loading" : ""
     }`}
     aria-hidden="true"
   >

@@ -1,7 +1,7 @@
 @use "../css/variables.module.scss" as *;
 
 .excalidraw {
-  .Card {
+  .exc-card {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -12,7 +12,7 @@
 
     text-align: center;
 
-    .Card-icon {
+    .exc-card-icon {
       font-size: 2.6em;
       display: flex;
       flex: 0 0 auto;
@@ -27,14 +27,14 @@
       }
     }
 
-    .Card-details {
+    .exc-card-details {
       font-size: 0.96em;
       min-height: 90px;
       padding: 0 1em;
       margin-bottom: auto;
     }
 
-    & .Card-button.ToolIcon_type_button {
+    & .exc-card-button.exc-tool-icon_type_button {
       height: 2.5rem;
       margin-top: 1em;
       margin-bottom: 0.3em;
@@ -45,11 +45,11 @@
       &:active {
         background-color: var(--card-color-darkest);
       }
-      .ToolIcon__label {
+      .exc-tool-icon__label {
         color: #fff;
       }
 
-      .Spinner {
+      .exc-spinner {
         --spinner-color: #fff;
       }
     }

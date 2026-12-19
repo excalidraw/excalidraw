@@ -1,19 +1,19 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .PasteChartDialog {
-    .PasteChartDialog__title {
+  .exc-paste-chart-dialog {
+    .exc-paste-chart-dialog__title {
       display: flex;
       align-items: center;
       gap: 0.5rem;
     }
 
-    .PasteChartDialog__titleText {
+    .exc-paste-chart-dialog__title-text {
       min-width: 0;
     }
 
-    .PasteChartDialog__reshuffleBtn {
-      margin-left: auto;
+    .exc-paste-chart-dialog__reshuffle-btn {
+      margin-inline-start: auto;
       flex: 0 0 auto;
       width: 1rem;
       height: 1rem;
@@ -37,12 +37,12 @@
     }
 
     @include isMobile {
-      .Island {
+      .exc-island {
         display: flex;
         flex-direction: column;
       }
     }
-    .container {
+    .exc-container {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -54,7 +54,7 @@
         align-items: stretch;
       }
     }
-    .ChartPreview {
+    .exc-chart-preview {
       width: 260px;
       min-height: 190px;
       border-radius: 8px;
@@ -66,14 +66,14 @@
       justify-content: flex-start;
       gap: 10px;
       background: transparent;
-      .ChartPreview__canvas {
+      .exc-chart-preview__canvas {
         display: flex;
         flex: 1;
         align-items: center;
         justify-content: center;
         overflow: hidden;
       }
-      .ChartPreview__label {
+      .exc-chart-preview__label {
         font-size: 0.875rem;
         font-weight: 600;
         line-height: 1;

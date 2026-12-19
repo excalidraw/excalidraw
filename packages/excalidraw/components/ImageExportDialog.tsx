@@ -360,7 +360,7 @@ const ImageExportModal = ({
   }, [app, preview, exportWithBackground]);
 
   return (
-    <div className="ImageExportModal">
+    <div className="exc-image-export-modal">
       {showClipboardWarning && exportDimensions && (
         <ExportPrompt
           title={t("imageExportDialog.largeClipboard.title")}
@@ -398,7 +398,7 @@ const ImageExportModal = ({
             </>
           }
         >
-          <strong className="ExportPrompt__size">
+          <strong className="exc-export-prompt__size">
             {exportDimensions.width} × {exportDimensions.height} px
           </strong>{" "}
           {t("imageExportDialog.largeClipboard.message", {
@@ -447,7 +447,7 @@ const ImageExportModal = ({
             </>
           }
         >
-          <strong className="ExportPrompt__size">
+          <strong className="exc-export-prompt__size">
             {exportDimensions.width} × {exportDimensions.height} px
           </strong>{" "}
           {t(
@@ -457,11 +457,11 @@ const ImageExportModal = ({
           )}
         </ExportPrompt>
       )}
-      <h2 className="ImageExportModal__title">
+      <h2 className="exc-image-export-modal__title">
         {t("imageExportDialog.header")}
       </h2>
       <div
-        className="ImageExportModal__types"
+        className="exc-image-export-modal__types"
         role="radiogroup"
         aria-label={t("imageExportDialog.label.fileType")}
       >
@@ -486,28 +486,28 @@ const ImageExportModal = ({
         />
       </div>
       <div
-        className={clsx("ImageExportModal__preview", {
-          "ImageExportModal__preview--transparent": !exportWithBackground,
+        className={clsx("exc-image-export-modal__preview", {
+          "exc-image-export-modal__preview--transparent": !exportWithBackground,
         })}
         ref={previewContainerRef}
         aria-busy={previewLoading}
       >
         <div
-          className="ImageExportModal__preview__content"
+          className="exc-image-export-modal__preview__content"
           ref={previewRef}
           hidden={renderError}
         />
         {previewLoading && (
           <Spinner
             size="1.75rem"
-            className="ImageExportModal__preview__spinner"
+            className="exc-image-export-modal__preview__spinner"
           />
         )}
         {renderError && <ErrorCanvasPreview />}
         {png.canRunInBackground && (
           <button
             type="button"
-            className="ImageExportModal__backgroundExport"
+            className="exc-image-export-modal__background-export"
             onClick={() => setAppState({ openDialog: null })}
           >
             {chevronDownIcon}
@@ -516,23 +516,23 @@ const ImageExportModal = ({
         )}
         {!renderError && exportDimensions && exportedElements.length > 0 && (
           <div
-            className="ImageExportModal__preview__dimensions"
+            className="exc-image-export-modal__preview__dimensions"
             data-testid="image-export-dimensions"
           >
             {`${exportDimensions.width} \u00d7 ${exportDimensions.height} px`}
           </div>
         )}
       </div>
-      <div className="ImageExportModal__settings">
+      <div className="exc-image-export-modal__settings">
         {!nativeFileSystemSupported && (
-          <label className="ImageExportModal__filename">
-            <span className="ImageExportModal__label">
+          <label className="exc-image-export-modal__filename">
+            <span className="exc-image-export-modal__label">
               {t("labels.fileTitle")}
             </span>
-            <span className="ImageExportModal__filename__field">
+            <span className="exc-image-export-modal__filename__field">
               <input
                 type="text"
-                className="TextInput"
+                className="exc-text-input"
                 value={projectName}
                 onChange={(event) => {
                   setProjectName(event.target.value);
@@ -547,8 +547,8 @@ const ImageExportModal = ({
             </span>
           </label>
         )}
-        <div className="ImageExportModal__scale">
-          <div className="ImageExportModal__label">
+        <div className="exc-image-export-modal__scale">
+          <div className="exc-image-export-modal__label">
             {t("imageExportDialog.label.scale")}
             {deviceExportScale !== null && (
               <small>
@@ -576,7 +576,7 @@ const ImageExportModal = ({
             }))}
           />
         </div>
-        <div className="ImageExportModal__switches">
+        <div className="exc-image-export-modal__switches">
           {hasSelection && (
             <ExportSetting
               label={t("imageExportDialog.label.onlySelected")}
@@ -626,7 +626,7 @@ const ImageExportModal = ({
           />
         </div>
       </div>
-      <div className="ImageExportModal__buttons">
+      <div className="exc-image-export-modal__buttons">
         {fileType === "png" ? (
           <PngExportButton
             onExport={() => void exportPng(EXPORT_IMAGE_TYPES.png)}
@@ -646,7 +646,7 @@ const ImageExportModal = ({
         )}
         {(fileType === "svg" || probablySupportsClipboardBlob || isFirefox) && (
           <FilledButton
-            className="ImageExportModal__copy"
+            className="exc-image-export-modal__copy"
             label={t(
               fileType === "svg"
                 ? "imageExportDialog.title.copySvgToClipboard"
@@ -681,7 +681,7 @@ const ExportSetting = ({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) => (
-  <div className="ImageExportModal__switch">
+  <div className="exc-image-export-modal__switch">
     <label htmlFor={name}>
       {label}
       {hint && <small>{hint}</small>}
@@ -721,7 +721,7 @@ export const ImageExportDialog = ({
   return (
     <Dialog
       onCloseRequest={onCloseRequest}
-      className="ImageExportDialog"
+      className="exc-image-export-dialog"
       size={1080}
       title={false}
       showCloseButton

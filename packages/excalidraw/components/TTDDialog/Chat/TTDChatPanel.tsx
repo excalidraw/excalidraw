@@ -84,7 +84,7 @@ export const TTDChatPanel = ({
         variant: "rateLimit",
         className:
           rateLimits.rateLimitRemaining < 5
-            ? "ttd-dialog-panel__rate-limit--danger"
+            ? "exc-ttd-dialog-panel__rate-limit--danger"
             : "",
       });
     }
@@ -116,9 +116,9 @@ export const TTDChatPanel = ({
   return (
     <TTDDialogPanel
       label={
-        <div className="ttd-dialog-panel__label-wrapper">
-          <div className="ttd-dialog-panel__label-group"></div>
-          <div className="ttd-dialog-panel__header-right">
+        <div className="exc-ttd-dialog-panel__label-wrapper">
+          <div className="exc-ttd-dialog-panel__label-group"></div>
+          <div className="exc-ttd-dialog-panel__header-right">
             <ChatHistoryMenu
               isNewChatBtnVisible={!!messages.length}
               isOpen={isMenuOpen}
@@ -134,7 +134,7 @@ export const TTDChatPanel = ({
           </div>
         </div>
       }
-      className="ttd-dialog-chat-panel"
+      className="exc-ttd-dialog-chat-panel"
       panelActionJustifyContent={getPanelActionFlexProp()}
       panelActions={actions}
     >

@@ -187,7 +187,7 @@ describe("multi-window editors", () => {
     );
     await waitFor(() =>
       expect(
-        renderResult.container.querySelector("canvas.interactive"),
+        renderResult.container.querySelector("canvas.exc-interactive"),
       ).not.toBeNull(),
     );
     return { renderResult, app: window.h.app as InstanceType<typeof App> };

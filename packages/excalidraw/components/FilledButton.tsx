@@ -88,12 +88,12 @@ export const FilledButton = forwardRef<HTMLButtonElement, FilledButtonProps>(
     return (
       <button
         className={clsx(
-          "ExcButton",
-          `ExcButton--color-${color}`,
-          `ExcButton--variant-${variant}`,
-          `ExcButton--size-${size}`,
-          `ExcButton--status-${_status}`,
-          { "ExcButton--fullWidth": fullWidth },
+          "exc-button",
+          `exc-button--color-${color}`,
+          `exc-button--variant-${variant}`,
+          `exc-button--size-${size}`,
+          `exc-button--status-${_status}`,
+          { "exc-button--full-width": fullWidth },
           className,
         )}
         onClick={_onClick}
@@ -104,16 +104,16 @@ export const FilledButton = forwardRef<HTMLButtonElement, FilledButtonProps>(
         ref={ref}
         disabled={disabled || _status === "loading" || _status === "success"}
       >
-        <div className="ExcButton__contents">
+        <div className="exc-button__contents">
           {_status === "loading" ? (
-            <Spinner className="ExcButton__statusIcon" />
+            <Spinner className="exc-button__status-icon" />
           ) : (
             _status === "success" && (
-              <div className="ExcButton__statusIcon">{tablerCheckIcon}</div>
+              <div className="exc-button__status-icon">{tablerCheckIcon}</div>
             )
           )}
           {icon && (
-            <div className="ExcButton__icon" aria-hidden>
+            <div className="exc-button__icon" aria-hidden>
               {icon}
             </div>
           )}

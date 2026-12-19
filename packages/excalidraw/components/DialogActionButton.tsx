@@ -23,11 +23,11 @@ const DialogActionButton = ({
   isLoading,
   ...rest
 }: DialogActionButtonProps & React.ButtonHTMLAttributes<HTMLButtonElement>) => {
-  const cs = actionType ? `Dialog__action-button--${actionType}` : "";
+  const cs = actionType ? `exc-dialog__action-button--${actionType}` : "";
 
   return (
     <button
-      className={clsx("Dialog__action-button", cs, className)}
+      className={clsx("exc-dialog__action-button", cs, className)}
       type={type}
       aria-label={label}
       onClick={onClick}

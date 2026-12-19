@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .ExportDialog__preview {
+  .exc-export-dialog__preview {
     --preview-padding: calc(var(--space-factor) * 4);
 
     background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVQ4T2NkYGAQYcAP3uCTZhw1gGGYhAGBZIA/nYDCgBDAm9BGDWAAJyRCgLaBCAAgXwixzAS0pgAAAABJRU5ErkJggg==")
@@ -15,16 +15,16 @@
     align-items: center;
   }
 
-  .ExportDialog__preview canvas {
+  .exc-export-dialog__preview canvas {
     max-width: calc(100% - var(--preview-padding) * 2);
     max-height: 25rem;
   }
 
-  &.theme--dark .ExportDialog__preview canvas {
+  &.exc-theme--dark .exc-export-dialog__preview canvas {
     filter: none;
   }
 
-  .ExportDialog__actions {
+  .exc-export-dialog__actions {
     width: 100%;
     display: flex;
     grid-gap: calc(var(--space-factor) * 2);
@@ -33,37 +33,36 @@
   }
 
   @include isMobile {
-    .ExportDialog {
+    .exc-export-dialog {
       display: flex;
       flex-direction: column;
     }
 
-    .ExportDialog__actions {
+    .exc-export-dialog__actions {
       flex-direction: column;
       align-items: center;
     }
 
-    .ExportDialog__actions > * {
+    .exc-export-dialog__actions > * {
       margin-bottom: calc(var(--space-factor) * 3);
     }
 
-    .ExportDialog__preview canvas {
+    .exc-export-dialog__preview canvas {
       max-height: 30vh;
     }
 
-    .ExportDialog__dialog,
-    .ExportDialog__dialog .Island {
+    .exc-export-dialog__dialog,
+    .exc-export-dialog__dialog .exc-island {
       height: 100%;
-      box-sizing: border-box;
     }
 
-    .ExportDialog__dialog .Island {
+    .exc-export-dialog__dialog .exc-island {
       overflow-y: auto;
     }
   }
 
-  .ExportDialog--json {
-    .ExportDialog-cards {
+  .exc-export-dialog--json {
+    .exc-export-dialog-cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       justify-items: center;
@@ -71,30 +70,30 @@
 
       @media (max-width: 460px) {
         grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        .Card-details {
+        .exc-card-details {
           min-height: 40px;
         }
       }
 
-      .ProjectName {
+      .exc-project-name {
         width: fit-content;
         margin: 1em auto;
         align-items: flex-start;
         flex-direction: column;
 
-        .TextInput {
+        .exc-text-input {
           width: auto;
         }
       }
 
-      .ProjectName-label {
+      .exc-project-name-label {
         margin: 0.625em 0;
         font-weight: bold;
       }
     }
   }
 
-  button.ExportDialog-imageExportButton {
+  button.exc-export-dialog-image-export-button {
     border: 0;
 
     width: 5rem;

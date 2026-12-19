@@ -48,7 +48,7 @@ export const TTDDialogPanel = ({
       return (
         <button
           className={clsx(
-            "ttd-dialog-panel-action-link",
+            "exc-ttd-dialog-panel-action-link",
             panelAction.className,
           )}
           onClick={panelAction.action}
@@ -57,7 +57,7 @@ export const TTDDialogPanel = ({
         >
           {panelAction.label}
           {panelAction.icon && (
-            <span className="ttd-dialog-panel-action-link__icon">
+            <span className="exc-ttd-dialog-panel-action-link__icon">
               {panelAction.icon}
             </span>
           )}
@@ -68,11 +68,11 @@ export const TTDDialogPanel = ({
     if (panelAction?.variant === "button") {
       return (
         <Button
-          className={clsx("ttd-dialog-panel-button", panelAction.className)}
+          className={clsx("exc-ttd-dialog-panel-button", panelAction.className)}
           onSelect={panelAction.action ? panelAction.action : () => {}}
           disabled={panelAction?.disabled || onTextSubmitInProgess}
         >
-          <div className={clsx({ invisible: onTextSubmitInProgess })}>
+          <div className={clsx({ "exc-invisible": onTextSubmitInProgess })}>
             {panelAction?.label}
             {panelAction?.icon && <span>{panelAction.icon}</span>}
           </div>
@@ -85,7 +85,7 @@ export const TTDDialogPanel = ({
       return (
         <div
           className={clsx(
-            "ttd-dialog-panel__rate-limit",
+            "exc-ttd-dialog-panel__rate-limit",
             panelAction.className,
           )}
         >
@@ -96,17 +96,17 @@ export const TTDDialogPanel = ({
   };
 
   return (
-    <div className={clsx("ttd-dialog-panel", className)}>
+    <div className={clsx("exc-ttd-dialog-panel", className)}>
       {(label || renderTopRight) && (
-        <div className="ttd-dialog-panel__header">
+        <div className="exc-ttd-dialog-panel__header">
           {typeof label === "string" ? <label>{label}</label> : label}
           {renderTopRight?.()}
         </div>
       )}
       {children}
       <div
-        className={clsx("ttd-dialog-panel-button-container", {
-          invisible: !panelActions.length,
+        className={clsx("exc-ttd-dialog-panel-button-container", {
+          "exc-invisible": !panelActions.length,
         })}
         style={{
           justifyContent: panelActionJustifyContent,

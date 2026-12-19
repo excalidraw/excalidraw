@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .ShareableLinkDialog {
+  .exc-shareable-link-dialog {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
@@ -13,7 +13,7 @@
     }
 
     h3 {
-      font-family: "Assistant";
+      font-family: var(--ui-font);
       font-weight: 700;
       font-size: 1.313rem;
       line-height: 130%;
@@ -22,7 +22,6 @@
     }
 
     &__popover {
-      box-sizing: border-box;
       z-index: 100;
 
       display: flex;
@@ -37,7 +36,7 @@
       border: none;
       border-radius: 0.6875rem;
 
-      font-family: "Assistant";
+      font-family: var(--ui-font);
       font-style: normal;
       font-weight: 600;
       font-size: 0.75rem;
@@ -64,7 +63,7 @@
       }
     }
 
-    &__linkRow {
+    &__link-row {
       display: flex;
       flex-direction: row;
       align-items: flex-end;

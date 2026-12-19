@@ -3,7 +3,7 @@
 .excalidraw {
   --slider-thumb-size: 16px;
 
-  .range-wrapper {
+  .exc-range-wrapper {
     // 0..1, set from the value
     --range-progress: 0;
 
@@ -12,22 +12,30 @@
     padding-bottom: 25px;
   }
 
-  .range-input {
+  .exc-range-input {
     width: 100%;
     // UA default margin would offset the track from the value bubble
     margin-inline: 0;
+    // the browser's default, which the control's height includes
+    margin-block: 2px;
     height: 4px;
     -webkit-appearance: none;
+    // filled from the start side, where the native thumb starts too
+    --range-fill-direction: to right;
     background: linear-gradient(
-      to right,
+      var(--range-fill-direction),
       var(--color-slider-track) calc(var(--range-progress) * 100%),
       var(--button-bg) calc(var(--range-progress) * 100%)
     );
     border-radius: 2px;
     outline: none;
+
+    @include dir(rtl) {
+      --range-fill-direction: to left;
+    }
   }
 
-  .range-input::-webkit-slider-thumb {
+  .exc-range-input::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: var(--slider-thumb-size);
@@ -38,7 +46,7 @@
     border: none;
   }
 
-  .range-input::-moz-range-thumb {
+  .exc-range-input::-moz-range-thumb {
     width: var(--slider-thumb-size);
     height: var(--slider-thumb-size);
     background: var(--color-slider-thumb);
@@ -47,23 +55,27 @@
     border: none;
   }
 
-  .value-bubble {
+  .exc-value-bubble {
     position: absolute;
     bottom: 0;
     // centered on the thumb, which travels (width - thumb size)
-    left: calc(
+    inset-inline-start: calc(
       var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) *
         var(--range-progress)
     );
     transform: translateX(-50%);
     font-size: 12px;
     color: var(--text-primary-color);
+
+    @include dir(rtl) {
+      transform: translateX(50%);
+    }
   }
 
-  .zero-label {
+  .exc-zero-label {
     position: absolute;
     bottom: 0;
-    left: 4px;
+    inset-inline-start: 4px;
     font-size: 12px;
     color: var(--text-primary-color);
   }

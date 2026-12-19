@@ -42,7 +42,7 @@ export const Minimap = ({ className }: { className?: string }) => {
   return (
     <div
       ref={containerRef}
-      className={clsx("minimap", className)}
+      className={clsx("exc-minimap", className)}
       role="img"
       aria-label={t("labels.minimap")}
     />

@@ -39,7 +39,7 @@ export const TTDPreviewPanel = ({
     <TTDDialogPanel
       panelActionJustifyContent="flex-end"
       panelActions={actions}
-      className="ttd-dialog-preview-panel"
+      className="exc-ttd-dialog-preview-panel"
     >
       <TTDDialogOutput
         canvasRef={canvasRef}

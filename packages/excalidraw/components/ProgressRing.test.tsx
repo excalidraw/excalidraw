@@ -17,7 +17,7 @@ describe("ProgressRing", () => {
     const button = screen.getByRole("button", { name: upload.label });
     expect(button).toBeDisabled();
     expect(button).toContainElement(screen.getByTestId("upload-icon"));
-    expect(button.querySelector(".ProgressRing__arc")).toHaveAttribute(
+    expect(button.querySelector(".exc-progress-ring__arc")).toHaveAttribute(
       "stroke-dashoffset",
       "58",
     );
@@ -43,7 +43,7 @@ describe("ProgressRing", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Drawing uploaded");
     expect(button).toBeDisabled();
-    expect(button).toHaveClass("ProgressRing--success");
+    expect(button).toHaveClass("exc-progress-ring--success");
     fireEvent.click(button);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
@@ -51,11 +51,11 @@ describe("ProgressRing", () => {
   it("skips the ring for an already completed upload", () => {
     const { rerender } = render(<ProgressRing {...upload} progress={1} />);
     const button = screen.getByRole("button");
-    expect(button.querySelector(".ProgressRing__ring")).toBeNull();
-    expect(button.querySelector(".ProgressRing__check")).toBeTruthy();
+    expect(button.querySelector(".exc-progress-ring__ring")).toBeNull();
+    expect(button.querySelector(".exc-progress-ring__check")).toBeTruthy();
 
     rerender(<ProgressRing {...upload} />);
     rerender(<ProgressRing {...upload} progress={1} />);
-    expect(button).toHaveClass("ProgressRing--success");
+    expect(button).toHaveClass("exc-progress-ring--success");
   });
 });

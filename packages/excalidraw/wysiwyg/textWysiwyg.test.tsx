@@ -773,7 +773,7 @@ describe("textWysiwyg", () => {
       const root = textarea.closest<HTMLElement>(".excalidraw")!;
       root.getBoundingClientRect = domRect(0, 800);
       const sidebar = document.createElement("div");
-      sidebar.className = "sidebar sidebar--docked";
+      sidebar.className = "exc-sidebar exc-sidebar--docked";
       sidebar.dataset.viewportUi = "side";
       sidebar.dataset.viewportUiName = "sidebar";
       sidebar.getBoundingClientRect = domRect(left, width);
@@ -1914,7 +1914,7 @@ describe("textWysiwyg", () => {
         clientX: 20,
         clientY: 30,
       });
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(
         queryByText(contextMenu as HTMLElement, "Bind text to the container")!,
       );
@@ -2046,7 +2046,7 @@ describe("textWysiwyg", () => {
         clientX: 20,
         clientY: 30,
       });
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(queryByText(contextMenu as HTMLElement, "Unbind text")!);
       expect(h.elements[0].boundElements).toEqual([]);
       expect((h.elements[1] as ExcalidrawTextElement).containerId).toEqual(
@@ -2297,7 +2297,7 @@ describe("textWysiwyg", () => {
         clientX: 20,
         clientY: 30,
       });
-      let contextMenu = document.querySelector(".context-menu");
+      let contextMenu = document.querySelector(".exc-context-menu");
 
       fireEvent.click(
         queryByText(contextMenu as HTMLElement, "Bind text to the container")!,
@@ -2311,7 +2311,7 @@ describe("textWysiwyg", () => {
         clientX: 20,
         clientY: 30,
       });
-      contextMenu = document.querySelector(".context-menu");
+      contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(queryByText(contextMenu as HTMLElement, "Unbind text")!);
       expect(h.elements[0].boundElements).toEqual([]);
       expect(getOriginalContainerHeightFromCache(container.id)).toBe(null);
@@ -2471,7 +2471,7 @@ describe("textWysiwyg", () => {
         clientY: 30,
       });
 
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(
         queryByText(contextMenu as HTMLElement, "Wrap text in a container")!,
       );
@@ -3592,7 +3592,8 @@ describe("textWysiwyg", () => {
 
     it("hints at Alt+W for a selected wrapped text, and while editing a text", async () => {
       const hint = () =>
-        h.app.ownerDocument.querySelector(".HintViewer")?.textContent ?? "";
+        h.app.ownerDocument.querySelector(".exc-hint-viewer")?.textContent ??
+        "";
       const toggleHint = "to toggle text auto-resize";
 
       API.setElements([wrappedText()]);

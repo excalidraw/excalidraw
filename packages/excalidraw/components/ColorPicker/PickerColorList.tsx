@@ -64,7 +64,7 @@ const PickerColorList = ({
   }, [colorObj?.colorName, activeColorPickerSection]);
 
   return (
-    <div className="color-picker-content--default">
+    <div className="exc-color-picker-content--default">
       {Object.entries(palette).map(([key, value], index) => {
         const color =
           (Array.isArray(value) ? value[activeShade] : value) || "transparent";
@@ -75,7 +75,7 @@ const PickerColorList = ({
           return (
             <div
               key={key}
-              className="color-picker__button color-picker__button--large"
+              className="exc-color-picker__button exc-color-picker__button--large"
               style={{ visibility: "hidden" }}
               aria-hidden="true"
             />
@@ -96,11 +96,11 @@ const PickerColorList = ({
             tabIndex={-1}
             type="button"
             className={clsx(
-              "color-picker__button color-picker__button--large",
+              "exc-color-picker__button exc-color-picker__button--large",
               {
-                "has-outline": !isColorDark(color, 255),
-                active: colorObj?.colorName === key,
-                "is-transparent": color === "transparent" || !color,
+                "exc-has-outline": !isColorDark(color, 255),
+                "exc-active": colorObj?.colorName === key,
+                "exc-is-transparent": color === "transparent" || !color,
               },
             )}
             onClick={() => {
@@ -118,7 +118,7 @@ const PickerColorList = ({
             data-testid={`color-${key}`}
             key={key}
           >
-            <div className="color-picker__button-outline" />
+            <div className="exc-color-picker__button-outline" />
             {showHotKey && (
               <HotkeyLabel color={displayColor} keyLabel={keybinding} />
             )}

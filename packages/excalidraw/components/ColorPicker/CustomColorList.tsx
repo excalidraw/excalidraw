@@ -40,7 +40,7 @@ export const CustomColorList = ({
   }, [color, activeColorPickerSection]);
 
   return (
-    <div className="color-picker-content--default">
+    <div className="exc-color-picker-content--default">
       {colors.map((c, i) => {
         const displayColor = applyDarkModeFilter(c, theme === THEME.DARK);
         return (
@@ -49,10 +49,10 @@ export const CustomColorList = ({
             tabIndex={-1}
             type="button"
             className={clsx(
-              "color-picker__button color-picker__button--large has-outline",
+              "exc-color-picker__button exc-color-picker__button--large exc-has-outline",
               {
-                active: color === c,
-                "is-transparent": c === "transparent" || !c,
+                "exc-active": color === c,
+                "exc-is-transparent": c === "transparent" || !c,
               },
             )}
             onClick={() => {
@@ -67,7 +67,7 @@ export const CustomColorList = ({
             style={{ "--swatch-color": displayColor }}
             key={i}
           >
-            <div className="color-picker__button-outline" />
+            <div className="exc-color-picker__button-outline" />
             <HotkeyLabel color={displayColor} keyLabel={i + 1} />
           </button>
         );

@@ -11,9 +11,9 @@ export const getDropdownMenuItemClassName = (
   selected = false,
   hovered = false,
 ) => {
-  return `dropdown-menu-item dropdown-menu-item-base ${className} ${
-    selected ? "dropdown-menu-item--selected" : ""
-  } ${hovered ? "dropdown-menu-item--hovered" : ""}`.trim();
+  return `exc-dropdown-menu-item exc-dropdown-menu-item-base ${className} ${
+    selected ? "exc-dropdown-menu-item--selected" : ""
+  } ${hovered ? "exc-dropdown-menu-item--hovered" : ""}`.trim();
 };
 
 export const useHandleDropdownMenuItemSelect = (

@@ -1,5 +1,5 @@
 .excalidraw {
-  .drag-input-container {
+  .exc-drag-input-container {
     display: flex;
     width: 100%;
     border-radius: var(--border-radius-lg);
@@ -11,12 +11,12 @@
     }
   }
 
-  .disabled {
+  .exc-disabled {
     opacity: 0.5;
     pointer-events: none;
   }
 
-  .drag-input-label {
+  .exc-drag-input-label {
     flex-shrink: 0;
     border: 0;
     padding: 0 0.5rem 0 0.25rem;
@@ -32,7 +32,7 @@
     position: relative;
   }
 
-  .drag-input-field {
+  .exc-drag-input-field {
     position: relative;
     display: flex;
     flex: 1 1 auto;
@@ -40,7 +40,7 @@
   }
 
   // the value's unit, laid over the input right after its text
-  .drag-input-unit {
+  .exc-drag-input-unit {
     position: absolute;
     top: 0;
     left: 0;
@@ -63,8 +63,7 @@
     }
   }
 
-  .drag-input {
-    box-sizing: border-box;
+  .exc-drag-input {
     width: 100%;
     margin: 0;
     font-size: 0.875rem;

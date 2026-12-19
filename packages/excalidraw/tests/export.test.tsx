@@ -445,7 +445,9 @@ describe("export scale & image export dialog", () => {
     API.setAppState({ openDialog: { name: "imageExport" } });
     await waitFor(() =>
       expect(
-        document.querySelector(".ImageExportModal__preview__content canvas"),
+        document.querySelector(
+          ".exc-image-export-modal__preview__content canvas",
+        ),
       ).toBeTruthy(),
     );
     expect(screen.queryByTestId("image-export-dimensions")).toBeNull();
@@ -494,7 +496,7 @@ describe("export scale & image export dialog", () => {
     // 1.5× matches the display, is marked, and is active by default
     const marked = () => choices.filter((el) => el.querySelector("svg"));
     expect(marked()).toEqual([choices[1]]);
-    expect(choices[1]).toHaveClass("active");
+    expect(choices[1]).toHaveClass("exc-active");
     expect(screen.getByText("1.5× matches this screen")).toBeTruthy();
 
     // initial dimensions: onlySelected is true (smallRect 40x60 + 20px padding = 60x80) at 1.5× -> 90 × 120 px
@@ -506,7 +508,7 @@ describe("export scale & image export dialog", () => {
     expect(dimensions.textContent).toBe("120 × 160 px");
     // 1.5× stays marked even when inactive
     expect(marked()).toEqual([choices[1]]);
-    expect(choices[1]).not.toHaveClass("active");
+    expect(choices[1]).not.toHaveClass("exc-active");
 
     // toggling "Only selected" off expands bounds to both rects (240x200 + 20px padding = 260x220) at 2× -> 520 × 440 px
     const onlySelectedSwitch = document.querySelector<HTMLInputElement>(
@@ -526,7 +528,7 @@ describe("export scale & image export dialog", () => {
 
     const content = await waitFor(() => {
       const content = document.querySelector<HTMLElement>(
-        ".ImageExportDialog .Modal__content",
+        ".exc-image-export-dialog .exc-modal__content",
       )!;
       expect(content).toHaveFocus();
       return content;
@@ -555,7 +557,7 @@ describe("export scale & image export dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export to SVG" }));
     const copy = screen.getByRole("button", { name: "Copy SVG to clipboard" });
     fireEvent.click(copy);
-    await waitFor(() => expect(copy).toHaveClass("ExcButton--status-success"));
+    await waitFor(() => expect(copy).toHaveClass("exc-button--status-success"));
     expect(run.mock.calls.map(([type]) => type)).toEqual([
       "svg",
       "clipboard-svg",
@@ -690,7 +692,7 @@ describe("PNG export button", () => {
     vi.useFakeTimers();
     fireEvent.click(button);
     expect(screen.queryByText("Run in background")).toBeNull();
-    expect(button.querySelector(".ProgressRing__ring")).toBeTruthy();
+    expect(button.querySelector(".exc-progress-ring__ring")).toBeTruthy();
     await runInBackground();
     const stop = await screen.findByRole("button", {
       name: "Cancel PNG export",
@@ -698,7 +700,7 @@ describe("PNG export button", () => {
     expect(stop.closest(".exc-region-top-right-content")).toBeTruthy();
     expect(stop).toHaveAttribute("title", "Cancel PNG export");
     expect(stop.textContent).toBe("");
-    expect(stop.querySelector(".ProgressRing__arc")).toHaveAttribute(
+    expect(stop.querySelector(".exc-progress-ring__arc")).toHaveAttribute(
       "stroke-dashoffset",
       "10",
     );
@@ -810,21 +812,21 @@ describe("PNG export button", () => {
       act(() => {
         vi.advanceTimersByTime(5000);
       });
-      expect(button).toHaveClass("ProgressRing--choosing");
+      expect(button).toHaveClass("exc-progress-ring--choosing");
       await act(async () => {
         picked.resolve();
       });
       act(() => {
         vi.advanceTimersByTime(150);
       });
-      expect(button).toHaveClass("ProgressRing--choosing");
+      expect(button).toHaveClass("exc-progress-ring--choosing");
       expect(screen.queryByText("Run in background")).toBeNull();
       expect(screen.queryByText("PNG exported")).toBeNull();
       if (speed === "slow") {
         act(() => {
           vi.advanceTimersByTime(100);
         });
-        expect(button).toHaveClass("ProgressRing--finishing");
+        expect(button).toHaveClass("exc-progress-ring--finishing");
         expect(button).toBeDisabled();
         act(() => {
           vi.advanceTimersByTime(3000 - 250 - 1);
@@ -840,8 +842,8 @@ describe("PNG export button", () => {
       });
       expect(screen.getByText("PNG exported")).toBeTruthy();
       expect(screen.queryByText("Run in background")).toBeNull();
-      expect(button.querySelector(".ProgressRing__check")).toBeTruthy();
-      const ring = button.querySelector(".ProgressRing__ring");
+      expect(button.querySelector(".exc-progress-ring__check")).toBeTruthy();
+      const ring = button.querySelector(".exc-progress-ring__ring");
       if (speed === "quick") {
         expect(ring).toBeNull();
       } else {
@@ -850,7 +852,7 @@ describe("PNG export button", () => {
       act(() => {
         vi.advanceTimersByTime(1200);
       });
-      expect(button).toHaveClass("ProgressRing--idle");
+      expect(button).toHaveClass("exc-progress-ring--idle");
       expect(button).toBeEnabled();
     },
   );
@@ -880,7 +882,7 @@ describe("PNG export button", () => {
         });
       onTestFinished(() => save.mockRestore());
       fireEvent.click(button);
-      expect(button).toHaveClass("ProgressRing--choosing");
+      expect(button).toHaveClass("exc-progress-ring--choosing");
       expect(button).toBeDisabled();
       expect(screen.queryByRole("progressbar")).toBeNull();
       const background = choice === "Stop export";
@@ -998,7 +1000,7 @@ describe("PNG export button", () => {
     );
     expect(
       button
-        .querySelector(".ProgressRing__arc")
+        .querySelector(".exc-progress-ring__arc")
         ?.getAttribute("stroke-dashoffset"),
     ).toBe("10");
     await act(async () => {
@@ -1018,7 +1020,7 @@ describe("PNG export button", () => {
         return write;
       });
     onTestFinished(() => save.mockRestore());
-    const arc = button.querySelector(".ProgressRing__arc")!;
+    const arc = button.querySelector(".exc-progress-ring__arc")!;
     const offset = () => Number(arc.getAttribute("stroke-dashoffset"));
     vi.useFakeTimers();
     const exportOnce = async () => {
@@ -1106,12 +1108,12 @@ describe("PNG export button", () => {
     await act(async () => {
       write.resolve(null);
     });
-    expect(copyButton("PNG")).not.toHaveClass("ExcButton--status-success");
+    expect(copyButton("PNG")).not.toHaveClass("exc-button--status-success");
 
     // an option changes afterwards
     fireEvent.click(copyButton("PNG"));
     await waitFor(() =>
-      expect(copyButton("PNG")).toHaveClass("ExcButton--status-success"),
+      expect(copyButton("PNG")).toHaveClass("exc-button--status-success"),
     );
     fireEvent.click(
       document.querySelector('input[name="exportOnlySelected"]')!,
@@ -1158,7 +1160,7 @@ describe("PNG export button", () => {
     expect(screen.getByText(/save a PNG for full resolution/)).toBeTruthy();
     fireEvent.click(reduced);
     expect(reduced).toBeDisabled();
-    expect(reduced.querySelector(".Spinner")).toBeTruthy();
+    expect(reduced.querySelector(".exc-spinner")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save PNG" })).toBeDisabled();
     fireEvent.click(reduced);
@@ -1167,7 +1169,7 @@ describe("PNG export button", () => {
       write.resolve(null);
     });
     expect(reduced).not.toBeInTheDocument();
-    expect(copy).toHaveClass("ExcButton--status-success");
+    expect(copy).toHaveClass("exc-button--status-success");
   });
 
   it("only suggests actions available for an oversized clipboard image", async () => {
@@ -1255,7 +1257,7 @@ describe("PNG export button", () => {
       expect(resave.mock.calls[0][1]).toMatchObject({
         extensions: [".excalidraw.png"],
       });
-      expect(document.querySelector(".ProgressRing--active")).toBeNull();
+      expect(document.querySelector(".exc-progress-ring--active")).toBeNull();
       expect(h.state.exportScale).toBe(scale);
     },
   );
@@ -1323,7 +1325,7 @@ describe("PNG export button", () => {
       const button = screen.getByRole("button", { name: "Cancel PNG save" });
       expect(button.closest(".exc-region-top-right-content")).toBeTruthy();
       expect(button.textContent).toBe("");
-      const arc = button.querySelector(".ProgressRing__arc");
+      const arc = button.querySelector(".exc-progress-ring__arc");
       expect(arc).toHaveAttribute("stroke-dashoffset", "55");
       expect(screen.getByRole("progressbar")).toHaveAttribute(
         "aria-valuenow",
@@ -1357,16 +1359,20 @@ describe("PNG export button", () => {
         onTestFinished(() => log.mockRestore());
         await act(async () => write.reject(new Error("Disk full")));
         expect(h.state.errorMessage).toBe("Disk full");
-        expect(document.querySelector(".ProgressRing--compact")).toBeNull();
+        expect(
+          document.querySelector(".exc-progress-ring--compact"),
+        ).toBeNull();
         return;
       }
       await act(async () => write.resolve(handle));
       if (outcome === "switched") {
         expect(h.state.toast).toBeNull();
-        expect(document.querySelector(".ProgressRing--compact")).toBeNull();
+        expect(
+          document.querySelector(".exc-progress-ring--compact"),
+        ).toBeNull();
       } else {
         expect(h.state.toast?.message).toMatch(/Saved to/);
-        expect(button).toHaveClass("ProgressRing--success");
+        expect(button).toHaveClass("exc-progress-ring--success");
         expect(arc).toHaveAttribute("stroke-dashoffset", "0");
       }
     },

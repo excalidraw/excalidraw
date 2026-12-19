@@ -77,7 +77,7 @@ const renderApp: TestRenderFn = async (ui, options) => {
     // child App component isn't likely mounted yet (and thus canvas not
     // present in DOM)
     get() {
-      return renderResult.container.querySelector("canvas.static")!;
+      return renderResult.container.querySelector("canvas.exc-static")!;
     },
   });
 
@@ -86,18 +86,19 @@ const renderApp: TestRenderFn = async (ui, options) => {
     // child App component isn't likely mounted yet (and thus canvas not
     // present in DOM)
     get() {
-      return renderResult.container.querySelector("canvas.interactive")!;
+      return renderResult.container.querySelector("canvas.exc-interactive")!;
     },
   });
 
   await waitFor(() => {
-    const canvas = renderResult.container.querySelector("canvas.static");
+    const canvas = renderResult.container.querySelector("canvas.exc-static");
     if (!canvas) {
       throw new Error("not initialized yet");
     }
 
-    const interactiveCanvas =
-      renderResult.container.querySelector("canvas.interactive");
+    const interactiveCanvas = renderResult.container.querySelector(
+      "canvas.exc-interactive",
+    );
     if (!interactiveCanvas) {
       throw new Error("not initialized yet");
     }
@@ -219,7 +220,7 @@ export const assertSelectedElements = (
 
 export const toggleMenu = (container: HTMLElement) => {
   // open menu
-  fireEvent.click(container.querySelector(".dropdown-menu-button")!);
+  fireEvent.click(container.querySelector(".exc-dropdown-menu-button")!);
 };
 
 export const togglePopover = (label: string) => {

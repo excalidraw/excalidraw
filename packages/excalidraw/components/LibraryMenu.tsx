@@ -56,7 +56,7 @@ import type {
 import type Library from "../data/library";
 
 const LibraryMenuWrapper = ({ children }: { children: React.ReactNode }) => {
-  return <div className="layer-ui__library">{children}</div>;
+  return <div className="exc-layer-ui__library">{children}</div>;
 };
 
 const LibraryMenuContent = memo(
@@ -129,7 +129,7 @@ const LibraryMenuContent = memo(
     ) {
       return (
         <LibraryMenuWrapper>
-          <div className="layer-ui__library-message">
+          <div className="exc-layer-ui__library-message">
             <div>
               <Spinner size="2em" />
               <span>{t("labels.libraryLoadingMessage")}</span>
@@ -158,7 +158,7 @@ const LibraryMenuContent = memo(
         />
         {showBtn && (
           <LibraryMenuControlButtons
-            className="library-menu-control-buttons--at-bottom"
+            className="exc-library-menu-control-buttons--at-bottom"
             style={{ padding: "16px 12px 0 12px" }}
             id={id}
             libraryReturnUrl={libraryReturnUrl}

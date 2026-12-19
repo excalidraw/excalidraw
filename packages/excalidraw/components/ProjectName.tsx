@@ -39,13 +39,13 @@ export const ProjectName = (props: Props) => {
   };
 
   return (
-    <div className="ProjectName">
-      <label className="ProjectName-label" htmlFor="filename">
+    <div className="exc-project-name">
+      <label className="exc-project-name-label" htmlFor="filename">
         {`${props.label}:`}
       </label>
       <input
         type="text"
-        className="TextInput"
+        className="exc-text-input"
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         id={`${id}-filename`}

@@ -1,7 +1,7 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .library-unit {
+  .exc-library-unit {
     align-items: center;
     border: 1px solid transparent;
     display: flex;
@@ -9,7 +9,6 @@
     position: relative;
     width: 55px;
     height: 55px;
-    box-sizing: border-box;
     border-radius: var(--border-radius-lg);
 
     svg {
@@ -21,7 +20,7 @@
       background-color: var(--color-surface-mid);
     }
 
-    &:active:not(:has(.library-unit__checkbox:hover)),
+    &:active:not(:has(.exc-library-unit__checkbox:hover)),
     &--selected {
       background-color: var(--color-surface-high);
     }
@@ -39,7 +38,7 @@
     }
   }
 
-  &.theme--dark .library-unit--skeleton {
+  &.exc-theme--dark .exc-library-unit--skeleton {
     background-image: linear-gradient(
       -45deg,
       var(--color-gray-100),
@@ -48,7 +47,7 @@
     );
   }
 
-  .library-unit__dragger {
+  .exc-library-unit__dragger {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -56,27 +55,26 @@
     width: 100%;
   }
 
-  .library-unit__dragger > svg {
+  .exc-library-unit__dragger > svg {
     filter: var(--theme-filter);
     flex-grow: 1;
     max-height: 100%;
     max-width: 100%;
   }
 
-  .library-unit--named {
+  .exc-library-unit--named {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
 
-    .library-unit__dragger {
+    .exc-library-unit__dragger {
       flex-direction: column;
       gap: 0.25rem;
       padding: 0.5rem;
-      box-sizing: border-box;
     }
   }
 
-  .library-unit__preview {
+  .exc-library-unit__preview {
     flex: 1 1 0;
     min-height: 0;
     width: 100%;
@@ -91,7 +89,7 @@
     }
   }
 
-  .library-unit__name {
+  .exc-library-unit__name {
     flex: none;
     width: 100%;
     font-size: 0.75rem;
@@ -104,9 +102,9 @@
     color: var(--text-primary-color);
   }
 
-  .library-unit__checkbox-container,
-  .library-unit__checkbox-container:hover,
-  .library-unit__checkbox-container:active {
+  .exc-library-unit__checkbox-container,
+  .exc-library-unit__checkbox-container:hover,
+  .exc-library-unit__checkbox-container:active {
     align-items: center;
     background: none;
     border: none;
@@ -125,13 +123,13 @@
     }
   }
 
-  .library-unit__checkbox {
+  .exc-library-unit__checkbox {
     position: absolute;
     top: 0.125rem;
     right: 0.125rem;
     margin: 0;
 
-    .Checkbox-box {
+    .exc-checkbox-box {
       margin: 0;
       width: 1rem;
       height: 1rem;
@@ -142,14 +140,14 @@
       padding: 2px;
     }
 
-    &.Checkbox:hover {
-      .Checkbox-box {
+    &.exc-checkbox:hover {
+      .exc-checkbox-box {
         background-color: var(--color-primary-light);
       }
     }
 
-    &.is-checked {
-      .Checkbox-box {
+    &.exc-is-checked {
+      .exc-checkbox-box {
         background-color: var(--color-primary) !important;
 
         svg {
@@ -159,12 +157,12 @@
     }
   }
 
-  .library-unit__removeFromLibrary > svg {
+  .exc-library-unit__remove-from-library > svg {
     height: 16px;
     width: 16px;
   }
 
-  .library-unit__adder {
+  .exc-library-unit__adder {
     transform: scale(1);
     animation: excalidraw-library-unit__adder-animation 1s ease-in infinite;
 
@@ -187,12 +185,12 @@
     }
   }
 
-  .library-unit:active .library-unit__adder {
+  .exc-library-unit:active .exc-library-unit__adder {
     animation: none;
     transform: scale(0.8);
   }
 
-  .library-unit__active {
+  .exc-library-unit__active {
     cursor: pointer;
   }
 

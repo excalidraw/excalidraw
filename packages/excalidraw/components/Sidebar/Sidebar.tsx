@@ -99,7 +99,7 @@ export const SidebarInner = forwardRef(
     const editorInterface = useEditorInterface();
 
     const closeLibrary = useCallback(() => {
-      const isDialogOpen = !!document.querySelector(".Dialog");
+      const isDialogOpen = !!document.querySelector(".exc-dialog");
 
       // Prevent closing if any dialog is open
       if (isDialogOpen) {
@@ -114,7 +114,7 @@ export const SidebarInner = forwardRef(
         (event) => {
           // If click on the library icon, do nothing so that LibraryButton
           // can toggle library menu
-          if ((event.target as Element).closest(".sidebar-trigger")) {
+          if ((event.target as Element).closest(".exc-sidebar-trigger")) {
             return;
           }
           if (!docked || !editorInterface.canFitSidebar) {
@@ -145,7 +145,7 @@ export const SidebarInner = forwardRef(
         {...rest}
         className={clsx(
           CLASSES.SIDEBAR,
-          { "sidebar--docked": docked },
+          { "exc-sidebar--docked": docked },
           className,
         )}
         // on mobile the sidebar shouldn't push the viewport around even

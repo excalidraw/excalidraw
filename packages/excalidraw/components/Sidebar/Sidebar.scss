@@ -1,17 +1,16 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
-  .sidebar {
+  .exc-sidebar {
     display: flex;
     flex-direction: column;
     position: absolute;
     top: 0;
     bottom: 0;
-    right: 0;
+    inset-inline-end: 0;
     z-index: var(--zIndex-ui-library);
     margin: 0;
     padding: 0;
-    box-sizing: border-box;
 
     background-color: var(--sidebar-bg-color);
     box-shadow: var(--sidebar-shadow);
@@ -22,27 +21,16 @@
     border-radius: 0;
     width: calc(var(--right-sidebar-width) - var(--space-factor) * 2);
 
-    border-left: 1px solid var(--sidebar-border-color);
-
-    @include dir(rtl) {
-      left: 0;
-      right: auto;
-    }
+    border-inline-start: 1px solid var(--sidebar-border-color);
 
     &--docked {
       box-shadow: none;
-    }
-
-    @include dir(rtl) {
-      border-right: 1px solid var(--sidebar-border-color);
-      border-left: 0;
     }
   }
 
   // ---------------------------- sidebar header ------------------------------
 
-  .sidebar__header {
-    box-sizing: border-box;
+  .exc-sidebar__header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -60,11 +48,11 @@
     }
   }
 
-  .sidebar__header__buttons {
+  .exc-sidebar__header__buttons {
     gap: 0;
     display: flex;
     align-items: center;
-    margin-left: auto;
+    margin-inline-start: auto;
 
     button {
       @include outlineButtonStyles;
@@ -85,7 +73,7 @@
       }
     }
 
-    .sidebar__dock.selected {
+    .exc-sidebar__dock.exc-selected {
       svg {
         stroke: var(--color-primary);
         fill: var(--color-primary);
@@ -95,7 +83,7 @@
 
   // ---------------------------- sidebar tabs ------------------------------
 
-  .sidebar-tabs-root {
+  .exc-sidebar-tabs-root {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -122,12 +110,12 @@
     }
   }
 
-  .sidebar-tabs-root > .sidebar__header {
+  .exc-sidebar-tabs-root > .exc-sidebar__header {
     padding-top: 0;
     padding-bottom: 1rem;
   }
 
-  .sidebar-tab-trigger {
+  .exc-sidebar-tab-trigger {
     --button-width: auto;
     --button-bg: transparent;
     --button-hover-bg: transparent;
@@ -146,11 +134,11 @@
 
   // ---------------------------- default sidebar ------------------------------
 
-  .default-sidebar {
+  .exc-default-sidebar {
     display: flex;
     flex-direction: column;
 
-    .sidebar-triggers {
+    .exc-sidebar-triggers {
       $padding: 2px;
       $border: 1px;
       display: flex;
@@ -164,7 +152,7 @@
       background: var(--default-bg-color);
       border-radius: 0.625rem;
 
-      .sidebar-tab-trigger {
+      .exc-sidebar-tab-trigger {
         height: var(--lg-button-size);
         width: var(--lg-button-size);
 

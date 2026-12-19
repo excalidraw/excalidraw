@@ -28,7 +28,7 @@ export const SVGLayer = ({ trails }: SVGLayerProps) => {
   }, trails);
 
   return (
-    <div className="SVGLayer">
+    <div className="exc-svg-layer">
       <svg ref={svgRef} />
     </div>
   );

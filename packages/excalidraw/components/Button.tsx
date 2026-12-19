@@ -37,7 +37,9 @@ export const Button = ({
         onSelect();
       })}
       type={type}
-      className={clsx("excalidraw-button", className, { selected })}
+      className={clsx("excalidraw-button", className, {
+        "exc-selected": selected,
+      })}
       {...rest}
     >
       {children}

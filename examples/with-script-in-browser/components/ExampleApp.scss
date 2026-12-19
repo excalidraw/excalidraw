@@ -41,7 +41,7 @@
   overflow: hidden;
 }
 
-.excalidraw .selected-shape-actions {
+.excalidraw .exc-selected-shape-actions {
   text-align: left;
 }
 
@@ -72,7 +72,7 @@
     margin: 0 8px;
   }
   // till its merged in OSS
-  .App-toolbar-container .mobile-misc-tools-container {
+  .exc-app-toolbar-container .exc-mobile-misc-tools-container {
     position: absolute;
   }
 }

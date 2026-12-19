@@ -211,10 +211,10 @@ const TextToDiagramContent = ({
 
   return (
     <div
-      className={`ttd-dialog-layout ${
+      className={`exc-ttd-dialog-layout ${
         showPreview
-          ? "ttd-dialog-layout--split"
-          : "ttd-dialog-layout--chat-only"
+          ? "exc-ttd-dialog-layout--split"
+          : "exc-ttd-dialog-layout--chat-only"
       }`}
     >
       <TTDChatPanel

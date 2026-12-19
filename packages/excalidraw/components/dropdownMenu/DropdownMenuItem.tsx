@@ -42,7 +42,7 @@ const DropdownMenuItem = ({
 
   return (
     <DropdownMenuPrimitive.Item
-      className="radix-menu-item"
+      className="exc-radix-menu-item"
       onSelect={handleSelect}
       asChild
     >
@@ -107,7 +107,7 @@ export const DropDownMenuItemBadge = ({
   }
 
   return (
-    <div className="DropDownMenuItemBadge" style={style}>
+    <div className="exc-drop-down-menu-item-badge" style={style}>
       {children}
     </div>
   );

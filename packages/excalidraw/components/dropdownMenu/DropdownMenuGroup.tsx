@@ -12,8 +12,8 @@ const MenuGroup = ({
   title?: string;
 }) => {
   return (
-    <div className={`dropdown-menu-group ${className}`} style={style}>
-      {title && <p className="dropdown-menu-group-title">{title}</p>}
+    <div className={`exc-dropdown-menu-group ${className}`} style={style}>
+      {title && <p className="exc-dropdown-menu-group-title">{title}</p>}
       {children}
     </div>
   );

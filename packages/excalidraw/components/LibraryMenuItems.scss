@@ -4,14 +4,14 @@
   --container-padding-y: 1rem;
   --container-padding-x: 0.75rem;
 
-  .library-menu-items-header {
+  .exc-library-menu-items-header {
     display: flex;
     padding-top: 1rem;
     padding-bottom: 0.5rem;
     gap: 0.5rem;
   }
 
-  .library-menu-items__no-items {
+  .exc-library-menu-items__no-items {
     text-align: center;
     color: var(--color-gray-70);
     line-height: 1.5;
@@ -32,18 +32,18 @@
     }
   }
 
-  .library-menu-items__no-items__hint {
+  .exc-library-menu-items__no-items__hint {
     color: var(--color-border-outline);
     padding: 0.75rem 1rem;
   }
 
-  &.theme--dark {
-    .library-menu-items__no-items {
+  &.exc-theme--dark {
+    .exc-library-menu-items__no-items {
       color: var(--color-gray-40);
     }
   }
 
-  .library-menu-items-container {
+  .exc-library-menu-items-container {
     width: 100%;
     display: flex;
     flex-grow: 1;
@@ -92,14 +92,13 @@
       font-weight: 700;
       margin-bottom: 0.75rem;
       width: 100%;
-      box-sizing: border-box;
 
       &--excal {
         margin-top: 2rem;
       }
 
       &__hint {
-        margin-left: auto;
+        margin-inline-start: auto;
         font-size: 10px;
         color: var(--color-border-outline);
         font-weight: 400;
@@ -132,21 +131,21 @@
       flex: 1 1 auto;
       margin: 0;
 
-      .ExcTextField__input {
+      .exc-text-field__input {
         height: var(--lg-button-size);
         input {
           font-size: 0.875rem;
         }
       }
 
-      &.hideCancelButton input::-webkit-search-cancel-button {
+      &.exc-hide-cancel-button input::-webkit-search-cancel-button {
         -webkit-appearance: none;
         appearance: none;
         display: none;
       }
     }
 
-    .separator {
+    .exc-separator {
       width: 100%;
       display: flex;
       align-items: center;
@@ -157,7 +156,7 @@
     }
   }
 
-  .library-menu-items-private-library-container {
+  .exc-library-menu-items-private-library-container {
     // so that when you toggle between pending item and no items, there's
     // no layout shift (this is hardcoded and works only with ENG locale)
     min-height: 3.75rem;

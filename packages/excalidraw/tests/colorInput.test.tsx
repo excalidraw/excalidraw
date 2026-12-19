@@ -146,12 +146,14 @@ describe("ColorInput error handling", () => {
     // Wait for color picker to open
     await waitFor(() => {
       const colorInput = container.querySelector(
-        ".color-picker-input",
+        ".exc-color-picker-input",
       ) as HTMLInputElement;
       expect(colorInput).toBeTruthy();
     });
 
-    return container.querySelector(".color-picker-input") as HTMLInputElement;
+    return container.querySelector(
+      ".exc-color-picker-input",
+    ) as HTMLInputElement;
   };
 
   it("shows error for invalid hex length (too short)", async () => {
@@ -163,7 +165,7 @@ describe("ColorInput error handling", () => {
     // Check error message appears
     await waitFor(() => {
       const errorMessage = document.querySelector(
-        ".color-picker__error-message",
+        ".exc-color-picker__error-message",
       ) as HTMLElement;
       expect(errorMessage).toBeTruthy();
       expect(errorMessage.textContent).toContain(
@@ -181,7 +183,7 @@ describe("ColorInput error handling", () => {
     // Check error message appears
     await waitFor(() => {
       const errorMessage = document.querySelector(
-        ".color-picker__error-message",
+        ".exc-color-picker__error-message",
       ) as HTMLElement;
       expect(errorMessage).toBeTruthy();
       expect(errorMessage.textContent).toContain(
@@ -199,7 +201,7 @@ describe("ColorInput error handling", () => {
     // Check error message appears
     await waitFor(() => {
       const errorMessage = document.querySelector(
-        ".color-picker__error-message",
+        ".exc-color-picker__error-message",
       ) as HTMLElement;
       expect(errorMessage).toBeTruthy();
       expect(errorMessage.textContent).toContain("Not a valid color");
@@ -214,7 +216,7 @@ describe("ColorInput error handling", () => {
     await waitFor(() => {
       expect(colorInput.value).toBe("transparent");
       expect(
-        document.querySelector(".color-picker__error-message"),
+        document.querySelector(".exc-color-picker__error-message"),
       ).toBeFalsy();
     });
   });
@@ -228,7 +230,7 @@ describe("ColorInput error handling", () => {
     // Check error message appears
     await waitFor(() => {
       const errorMessage = document.querySelector(
-        ".color-picker__error-message",
+        ".exc-color-picker__error-message",
       ) as HTMLElement;
       expect(errorMessage).toBeTruthy();
     });
@@ -239,7 +241,7 @@ describe("ColorInput error handling", () => {
     // Check error message disappears
     await waitFor(() => {
       const errorMessage = document.querySelector(
-        ".color-picker__error-message",
+        ".exc-color-picker__error-message",
       ) as HTMLElement;
       expect(errorMessage).toBeFalsy();
     });
@@ -258,7 +260,7 @@ describe("ColorInput error handling", () => {
     await waitFor(() => {
       expect(colorInput.value).toBe("ff000");
       expect(
-        document.querySelector(".color-picker__error-message"),
+        document.querySelector(".exc-color-picker__error-message"),
       ).toBeTruthy();
     });
 
@@ -268,7 +270,7 @@ describe("ColorInput error handling", () => {
     await waitFor(() => {
       expect(colorInput.value).toBe("ff0000");
       expect(
-        document.querySelector(".color-picker__error-message"),
+        document.querySelector(".exc-color-picker__error-message"),
       ).toBeFalsy();
     });
   });
@@ -288,7 +290,9 @@ describe("ColorInput error handling", () => {
       });
     }
 
-    expect(document.querySelector(".color-picker__error-message")).toBeFalsy();
+    expect(
+      document.querySelector(".exc-color-picker__error-message"),
+    ).toBeFalsy();
   });
 
   it("input has aria-invalid attribute when error is shown", async () => {

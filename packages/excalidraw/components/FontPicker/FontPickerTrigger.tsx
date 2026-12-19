@@ -33,13 +33,13 @@ export const FontPickerTrigger = ({
 
   return (
     <Popover.Trigger asChild>
-      <div data-openpopup="fontFamily" className="properties-trigger">
+      <div data-openpopup="fontFamily" className="exc-properties-trigger">
         <IconButton
           type="toggle"
           icon={TextIcon}
           title={t("labels.showFonts")}
           aria-label={t("labels.showFonts")}
-          className="standalone properties-trigger"
+          className="exc-standalone exc-properties-trigger"
           data-testid="font-family-show-fonts"
           checked={isOpened}
           onSelect={() => {

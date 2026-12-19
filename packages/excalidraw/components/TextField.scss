@@ -12,11 +12,11 @@
   --ExcTextField--border-active: var(--color-brand-active);
   --ExcTextField--placeholder: var(--color-border-outline-variant);
 
-  &.theme--dark {
+  &.exc-theme--dark {
     --ExcTextField--border: var(--color-border-outline-variant);
   }
 
-  .ExcTextField {
+  .exc-text-field {
     position: relative;
 
     svg {
@@ -30,13 +30,13 @@
       z-index: 1;
     }
 
-    &--fullWidth {
+    &--full-width {
       width: 100%;
       flex-grow: 1;
     }
 
     &__label {
-      font-family: "Assistant";
+      font-family: var(--ui-font);
       font-style: normal;
       font-weight: 600;
       font-size: 0.875rem;
@@ -49,8 +49,6 @@
     }
 
     &__input {
-      box-sizing: border-box;
-
       display: flex;
       flex-direction: row;
       align-items: center;
@@ -87,7 +85,7 @@
 
         color: var(--ExcTextField--color);
 
-        font-family: "Assistant";
+        font-family: var(--ui-font);
         font-style: normal;
         font-weight: 400;
         font-size: 1rem;
@@ -120,7 +118,7 @@
       }
     }
 
-    &--hasIcon .ExcTextField__input {
+    &--has-icon .exc-text-field__input {
       padding-left: 2.5rem;
     }
   }

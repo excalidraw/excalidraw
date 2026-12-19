@@ -20,13 +20,13 @@ const MenuItemContent = ({
   const editorInterface = useEditorInterface();
   return (
     <>
-      {icon && <div className="dropdown-menu-item__icon">{icon}</div>}
-      <div style={textStyle} className="dropdown-menu-item__text">
+      {icon && <div className="exc-dropdown-menu-item__icon">{icon}</div>}
+      <div style={textStyle} className="exc-dropdown-menu-item__text">
         <Ellipsify>{children}</Ellipsify>
       </div>
-      {badge && <div className="dropdown-menu-item__badge">{badge}</div>}
+      {badge && <div className="exc-dropdown-menu-item__badge">{badge}</div>}
       {shortcut && editorInterface.formFactor !== "phone" && (
-        <div className="dropdown-menu-item__shortcut">{shortcut}</div>
+        <div className="exc-dropdown-menu-item__shortcut">{shortcut}</div>
       )}
     </>
   );

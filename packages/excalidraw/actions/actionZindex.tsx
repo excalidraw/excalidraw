@@ -41,7 +41,7 @@ export const actionSendBackward = register({
   PanelComponent: ({ updateData, appState }) => (
     <button
       type="button"
-      className="zIndexButton"
+      className="exc-z-index-button"
       onClick={() => updateData(null)}
       title={`${t("labels.sendBackward")} — ${getShortcutKey("CtrlOrCmd+[")}`}
     >
@@ -71,7 +71,7 @@ export const actionBringForward = register({
   PanelComponent: ({ updateData, appState }) => (
     <button
       type="button"
-      className="zIndexButton"
+      className="exc-z-index-button"
       onClick={() => updateData(null)}
       title={`${t("labels.bringForward")} — ${getShortcutKey("CtrlOrCmd+]")}`}
     >
@@ -104,7 +104,7 @@ export const actionSendToBack = register({
   PanelComponent: ({ updateData, appState }) => (
     <button
       type="button"
-      className="zIndexButton"
+      className="exc-z-index-button"
       onClick={() => updateData(null)}
       title={`${t("labels.sendToBack")} — ${
         isDarwin
@@ -142,7 +142,7 @@ export const actionBringToFront = register({
   PanelComponent: ({ updateData, appState }) => (
     <button
       type="button"
-      className="zIndexButton"
+      className="exc-z-index-button"
       onClick={(event) => updateData(null)}
       title={`${t("labels.bringToFront")} — ${
         isDarwin

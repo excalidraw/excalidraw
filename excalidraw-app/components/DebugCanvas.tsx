@@ -472,14 +472,14 @@ export const DebugFooter = ({ onChange }: { onChange: () => void }) => {
   return (
     <>
       <button
-        className="ToolIcon_type_button"
+        className="exc-tool-icon_type_button"
         data-testid="debug-forward"
         aria-label="Move forward"
         type="button"
         onClick={trashFrames}
       >
         <div
-          className="ToolIcon__icon"
+          className="exc-tool-icon__icon"
           aria-hidden="true"
           aria-disabled="false"
         >
@@ -487,14 +487,14 @@ export const DebugFooter = ({ onChange }: { onChange: () => void }) => {
         </div>
       </button>
       <button
-        className="ToolIcon_type_button"
+        className="exc-tool-icon_type_button"
         data-testid="debug-forward"
         aria-label="Move forward"
         type="button"
         onClick={moveBackward}
       >
         <div
-          className="ToolIcon__icon"
+          className="exc-tool-icon__icon"
           aria-hidden="true"
           aria-disabled="false"
         >
@@ -502,14 +502,14 @@ export const DebugFooter = ({ onChange }: { onChange: () => void }) => {
         </div>
       </button>
       <button
-        className="ToolIcon_type_button"
+        className="exc-tool-icon_type_button"
         data-testid="debug-forward"
         aria-label="Move forward"
         type="button"
         onClick={reset}
       >
         <div
-          className="ToolIcon__icon"
+          className="exc-tool-icon__icon"
           aria-hidden="true"
           aria-disabled="false"
         >
@@ -517,14 +517,14 @@ export const DebugFooter = ({ onChange }: { onChange: () => void }) => {
         </div>
       </button>
       <button
-        className="ToolIcon_type_button"
+        className="exc-tool-icon_type_button"
         data-testid="debug-backward"
         aria-label="Move backward"
         type="button"
         onClick={moveForward}
       >
         <div
-          className="ToolIcon__icon"
+          className="exc-tool-icon__icon"
           aria-hidden="true"
           aria-disabled="false"
         >

@@ -101,7 +101,9 @@ export const useToolbarFolding = (
     const region = columns?.querySelector<HTMLElement>(
       ".exc-region-top-center",
     );
-    const row = region?.querySelector<HTMLElement>(".App-toolbar-container");
+    const row = region?.querySelector<HTMLElement>(
+      ".exc-app-toolbar-container",
+    );
 
     if (!enabled || !columns || !ResizeObserver || !region || !row) {
       setFoldedCount(0);

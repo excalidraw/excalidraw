@@ -267,18 +267,18 @@ export default function LibraryMenuItems({
   const JSX_whenNotSearching = !IS_SEARCHING && (
     <>
       {!IS_LIBRARY_EMPTY && (
-        <div className="library-menu-items-container__header">
+        <div className="exc-library-menu-items-container__header">
           {t("labels.personalLib")}
         </div>
       )}
       {!pendingElements.length && !unpublishedItems.length ? (
-        <div className="library-menu-items__no-items">
+        <div className="exc-library-menu-items__no-items">
           {!publishedItems.length && (
-            <div className="library-menu-items__no-items__label">
+            <div className="exc-library-menu-items__no-items__label">
               {t("library.noItems")}
             </div>
           )}
-          <div className="library-menu-items__no-items__hint">
+          <div className="exc-library-menu-items__no-items__hint">
             {publishedItems.length > 0
               ? t("library.hint_emptyPrivateLibrary")
               : t("library.hint_emptyLibrary")}
@@ -311,7 +311,7 @@ export default function LibraryMenuItems({
 
       {publishedItems.length > 0 && (
         <div
-          className="library-menu-items-container__header"
+          className="exc-library-menu-items-container__header"
           style={{ marginTop: "0.75rem" }}
         >
           {t("labels.excalidrawLib")}
@@ -335,11 +335,11 @@ export default function LibraryMenuItems({
 
   const JSX_whenSearching = IS_SEARCHING && (
     <>
-      <div className="library-menu-items-container__header">
+      <div className="exc-library-menu-items-container__header">
         {t("library.search.heading")}
         {!isLoading && (
           <div
-            className="library-menu-items-container__header__hint"
+            className="exc-library-menu-items-container__header__hint"
             style={{ cursor: "pointer" }}
             onPointerDown={(e) => e.preventDefault()}
             onClick={(event) => {
@@ -364,8 +364,8 @@ export default function LibraryMenuItems({
           />
         </LibraryMenuSectionGrid>
       ) : (
-        <div className="library-menu-items__no-items">
-          <div className="library-menu-items__no-items__hint">
+        <div className="exc-library-menu-items__no-items">
+          <div className="exc-library-menu-items__no-items__hint">
             {t("library.search.noResults")}
           </div>
           <Button
@@ -384,7 +384,7 @@ export default function LibraryMenuItems({
 
   return (
     <div
-      className="library-menu-items-container"
+      className="exc-library-menu-items-container"
       style={
         pendingElements.length ||
         unpublishedItems.length ||
@@ -393,13 +393,13 @@ export default function LibraryMenuItems({
           : { borderBottom: 0 }
       }
     >
-      <div className="library-menu-items-header">
+      <div className="exc-library-menu-items-header">
         {!IS_LIBRARY_EMPTY && (
           <TextField
             ref={searchInputRef}
             type="search"
-            className={clsx("library-menu-items-container__search", {
-              hideCancelButton: editorInterface.formFactor !== "phone",
+            className={clsx("exc-library-menu-items-container__search", {
+              "exc-hide-cancel-button": editorInterface.formFactor !== "phone",
             })}
             placeholder={t("library.search.inputPlaceholder")}
             value={searchInputValue}
@@ -418,11 +418,11 @@ export default function LibraryMenuItems({
         <LibraryDropdownMenu
           selectedItems={selectedItems}
           onSelectItems={onSelectItems}
-          className="library-menu-dropdown-container--in-heading"
+          className="exc-library-menu-dropdown-container--in-heading"
         />
       </div>
       <Stack.Col
-        className="library-menu-items-container__items"
+        className="exc-library-menu-items-container__items"
         align="start"
         gap={1}
         style={{

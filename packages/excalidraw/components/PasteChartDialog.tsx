@@ -108,7 +108,7 @@ const ChartPreviewBtn = (props: {
   return (
     <button
       type="button"
-      className="ChartPreview"
+      className="exc-chart-preview"
       aria-label={chartTypeLabel}
       onClick={() => {
         if (chartElements) {
@@ -116,8 +116,8 @@ const ChartPreviewBtn = (props: {
         }
       }}
     >
-      <div className="ChartPreview__canvas" ref={previewRef} />
-      <div className="ChartPreview__label">{chartTypeLabel}</div>
+      <div className="exc-chart-preview__canvas" ref={previewRef} />
+      <div className="exc-chart-preview__label">{chartTypeLabel}</div>
     </button>
   );
 };
@@ -170,14 +170,14 @@ const PlainTextPreviewBtn = (props: {
   return (
     <button
       type="button"
-      className="ChartPreview"
+      className="exc-chart-preview"
       aria-label={t("labels.chartType_plaintext")}
       onClick={() => {
         props.onClick(props.rawText);
       }}
     >
-      <div className="ChartPreview__canvas" ref={previewRef} />
-      <div className="ChartPreview__label">
+      <div className="exc-chart-preview__canvas" ref={previewRef} />
+      <div className="exc-chart-preview__label">
         {t("labels.chartType_plaintext")}
       </div>
     </button>
@@ -231,12 +231,12 @@ export const PasteChartDialog = ({
       size="regular"
       onCloseRequest={handleClose}
       title={
-        <div className="PasteChartDialog__title">
-          <div className="PasteChartDialog__titleText">
+        <div className="exc-paste-chart-dialog__title">
+          <div className="exc-paste-chart-dialog__title-text">
             {t("labels.pasteCharts")}
           </div>
           <div
-            className="PasteChartDialog__reshuffleBtn"
+            className="exc-paste-chart-dialog__reshuffle-btn"
             onClick={handleReshuffleColors}
             role="button"
             tabIndex={0}
@@ -251,10 +251,10 @@ export const PasteChartDialog = ({
           </div>
         </div>
       }
-      className={"PasteChartDialog"}
+      className={"exc-paste-chart-dialog"}
       autofocus={false}
     >
-      <div className={"container"}>
+      <div className={"exc-container"}>
         {(["bar", "line", "radar"] as const).map((chartType) => {
           if (!isSpreadsheetValidForChartType(data, chartType)) {
             return null;

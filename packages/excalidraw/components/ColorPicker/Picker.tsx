@@ -173,11 +173,11 @@ export const Picker = React.forwardRef(
               event.stopPropagation();
             }
           }}
-          className="color-picker-content properties-content"
+          className="exc-color-picker-content exc-properties-content"
           // to allow focusing by clicking but not by tabbing
           tabIndex={-1}
         >
-          {title && <div className="color-picker__title">{title}</div>}
+          {title && <div className="exc-color-picker__title">{title}</div>}
 
           {!!customColors.length && (
             <div>

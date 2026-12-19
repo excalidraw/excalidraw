@@ -24,7 +24,7 @@ const MINIMAP_HEIGHT = 140;
 // see minimap-shared.chunk.ts
 const MINIMAP_PADDING = 8;
 
-const getMinimap = () => document.querySelector<HTMLElement>(".minimap");
+const getMinimap = () => document.querySelector<HTMLElement>(".exc-minimap");
 const getToggle = () =>
   document.querySelector<HTMLElement>("[data-testid='button-minimap']")!;
 
@@ -54,7 +54,8 @@ describe("minimap", () => {
   });
 
   describe("announcement dot (temporary)", () => {
-    const getDot = () => document.querySelector(".minimap-announcement-dot");
+    const getDot = () =>
+      document.querySelector(".exc-minimap-announcement-dot");
     const withContent = {
       elements: [API.createElement({ type: "rectangle" })],
     };
@@ -114,7 +115,7 @@ describe("minimap", () => {
       false,
     );
     // the rest of the default UI stays
-    expect(document.querySelector(".main-menu-trigger")).not.toBe(null);
+    expect(document.querySelector(".exc-main-menu-trigger")).not.toBe(null);
   });
 
   it("is toggled by the footer button", async () => {
@@ -159,7 +160,7 @@ describe("minimap", () => {
     // inside of the viewport (wait until the minimap is rendered)
     await waitFor(() => {
       fireEvent.pointerDown(minimap, { clientX: 50, clientY: 30, button: 0 });
-      expect(minimap.classList.contains("minimap--dragging")).toBe(true);
+      expect(minimap.classList.contains("exc-minimap--dragging")).toBe(true);
     });
     expect(h.state.scrollX).toBe(0);
     expect(h.state.scrollY).toBe(0);
@@ -169,7 +170,7 @@ describe("minimap", () => {
     expect(h.state.scrollY).toBeCloseTo(-10 / scale);
 
     fireEvent.pointerUp(minimap, { clientX: 70, clientY: 40 });
-    expect(minimap.classList.contains("minimap--dragging")).toBe(false);
+    expect(minimap.classList.contains("exc-minimap--dragging")).toBe(false);
 
     // outside of the viewport: centers it on the pointer
     fireEvent.pointerDown(minimap, { clientX: 180, clientY: 120, button: 0 });
@@ -228,7 +229,7 @@ describe("minimap", () => {
 
     let wasDarkWhenNotified: boolean | null = null;
     h.app.onStateChange("theme", () => {
-      wasDarkWhenNotified = editor.classList.contains("theme--dark");
+      wasDarkWhenNotified = editor.classList.contains("exc-theme--dark");
     });
     act(() => {
       h.setState({ theme: THEME.DARK });
@@ -263,7 +264,7 @@ describe("minimap", () => {
     const minimap = getMinimap()!;
     await waitFor(() => {
       fireEvent.pointerDown(minimap, { clientX: 50, clientY: 30, button: 0 });
-      expect(minimap.classList.contains("minimap--dragging")).toBe(true);
+      expect(minimap.classList.contains("exc-minimap--dragging")).toBe(true);
     });
 
     // far past the bottom-right corner: the content ends up just out of view
@@ -295,7 +296,7 @@ describe("minimap", () => {
     const minimap = getMinimap()!;
     await waitFor(() => {
       fireEvent.pointerDown(minimap, { clientX: 50, clientY: 30, button: 0 });
-      expect(minimap.classList.contains("minimap--dragging")).toBe(true);
+      expect(minimap.classList.contains("exc-minimap--dragging")).toBe(true);
     });
 
     // inside of the minimap: stays where it was dragged to
@@ -349,7 +350,7 @@ describe("minimap", () => {
     const minimap = getMinimap()!;
     await waitFor(() => {
       fireEvent.pointerDown(minimap, { clientX: 100, clientY: 70, button: 0 });
-      expect(minimap.classList.contains("minimap--dragging")).toBe(true);
+      expect(minimap.classList.contains("exc-minimap--dragging")).toBe(true);
     });
 
     // past the left edge, into the overscroll zone
@@ -410,7 +411,7 @@ describe("minimap", () => {
     const minimap = getMinimap()!;
     await waitFor(() => {
       fireEvent.pointerDown(minimap, { clientX: 100, clientY: 70, button: 0 });
-      expect(minimap.classList.contains("minimap--dragging")).toBe(true);
+      expect(minimap.classList.contains("exc-minimap--dragging")).toBe(true);
     });
     // past the left edge, into the overscroll zone
     fireEvent.pointerMove(minimap, { clientX: 10, clientY: 70 });
@@ -463,7 +464,7 @@ describe("minimap", () => {
     );
 
     // (the footer itself is rendered)
-    expect(document.querySelector(".zoom-actions")).not.toBe(null);
+    expect(document.querySelector(".exc-zoom-actions")).not.toBe(null);
     expect(getToggle()).toBe(null);
     expect(getMinimap()).toBe(null);
   });

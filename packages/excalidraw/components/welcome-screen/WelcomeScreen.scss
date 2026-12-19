@@ -1,14 +1,14 @@
 @use "../../css/variables.module" as *;
 
 .excalidraw {
-  .excalifont {
+  .exc-excalifont {
     font-family: "Excalifont", "Xiaolai";
   }
 
   // WelcomeSreen common
   // ---------------------------------------------------------------------------
 
-  .welcome-screen-decor {
+  .exc-welcome-screen-decor {
     pointer-events: none;
 
     color: var(--color-gray-40);
@@ -21,8 +21,8 @@
     }
   }
 
-  &.theme--dark {
-    .welcome-screen-decor {
+  &.exc-theme--dark {
+    .exc-welcome-screen-decor {
       color: var(--color-gray-60);
     }
   }
@@ -30,13 +30,13 @@
   // WelcomeScreen.Hints
   // ---------------------------------------------------------------------------
 
-  .welcome-screen-decor-hint {
+  .exc-welcome-screen-decor-hint {
     @media (max-height: 780px) {
       display: none !important;
     }
 
     @media (max-width: 1024px), (max-width: 800px) {
-      .welcome-screen-decor {
+      .exc-welcome-screen-decor {
         &--help,
         &--menu {
           display: none;
@@ -47,13 +47,8 @@
     &--help {
       display: flex;
       position: absolute;
-      right: 0;
+      inset-inline-end: 0;
       bottom: 100%;
-
-      @include dir(rtl) {
-        left: 0;
-        right: auto;
-      }
 
       svg {
         margin-top: 0.5rem;
@@ -77,7 +72,7 @@
       display: flex;
       align-items: baseline;
 
-      .welcome-screen-decor-hint__label {
+      .exc-welcome-screen-decor-hint__label {
         width: 120px;
         position: relative;
         top: -0.5rem;
@@ -116,7 +111,7 @@
       }
 
       @media (max-width: 860px) {
-        .welcome-screen-decor-hint__label {
+        .exc-welcome-screen-decor-hint__label {
           max-width: 160px;
         }
       }
@@ -126,7 +121,7 @@
   // WelcomeSreen.Center
   // ---------------------------------------------------------------------------
 
-  .welcome-screen-center {
+  .exc-welcome-screen-center {
     display: flex;
     flex-direction: column;
     gap: 2rem;
@@ -140,20 +135,20 @@
     bottom: 1rem;
   }
 
-  .welcome-screen-center__logo {
+  .exc-welcome-screen-center__logo {
     display: flex;
     align-items: center;
     column-gap: 0.75rem;
     font-size: 2.25rem;
   }
 
-  .welcome-screen-center__heading {
+  .exc-welcome-screen-center__heading {
     font-size: 1.125rem;
     text-align: center;
     line-height: 1.35rem;
   }
 
-  .welcome-screen-menu {
+  .exc-welcome-screen-menu {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -161,9 +156,7 @@
     align-items: center;
   }
 
-  .welcome-screen-menu-item {
-    box-sizing: border-box;
-
+  .exc-welcome-screen-menu-item {
     pointer-events: var(--ui-pointerEvents);
 
     color: var(--color-gray-50);
@@ -188,8 +181,8 @@
     &__text {
       display: flex;
       align-items: center;
-      margin-right: auto;
-      text-align: left;
+      margin-inline-end: auto;
+      text-align: start;
       column-gap: 0.5rem;
     }
 
@@ -199,36 +192,36 @@
     }
 
     &__shortcut {
-      margin-left: auto;
+      margin-inline-start: auto;
       color: var(--color-gray-40);
       font-size: 0.75rem;
     }
   }
 
-  .welcome-screen-menu-item:hover {
+  .exc-welcome-screen-menu-item:hover {
     text-decoration: none;
     background: var(--button-hover-bg);
 
-    .welcome-screen-menu-item__shortcut,
-    .welcome-screen-menu-item__icon,
-    .welcome-screen-menu-item__text {
+    .exc-welcome-screen-menu-item__shortcut,
+    .exc-welcome-screen-menu-item__icon,
+    .exc-welcome-screen-menu-item__text {
       color: var(--color-gray-100);
     }
   }
 
-  .welcome-screen-menu-item:active {
+  .exc-welcome-screen-menu-item:active {
     background: var(--button-hover-bg);
     border-color: var(--color-brand-active);
 
-    .welcome-screen-menu-item__shortcut,
-    .welcome-screen-menu-item__icon,
-    .welcome-screen-menu-item__text {
+    .exc-welcome-screen-menu-item__shortcut,
+    .exc-welcome-screen-menu-item__icon,
+    .exc-welcome-screen-menu-item__text {
       color: var(--color-gray-100);
     }
   }
 
-  &.theme--dark {
-    .welcome-screen-menu-item {
+  &.exc-theme--dark {
+    .exc-welcome-screen-menu-item {
       color: var(--color-gray-60);
 
       &__shortcut {
@@ -236,33 +229,33 @@
       }
     }
 
-    .welcome-screen-menu-item:hover {
+    .exc-welcome-screen-menu-item:hover {
       background-color: var(--color-surface-low);
 
-      .welcome-screen-menu-item__icon,
-      .welcome-screen-menu-item__shortcut,
-      .welcome-screen-menu-item__text {
+      .exc-welcome-screen-menu-item__icon,
+      .exc-welcome-screen-menu-item__shortcut,
+      .exc-welcome-screen-menu-item__text {
         color: var(--color-gray-10);
       }
     }
 
-    .welcome-screen-menu-item:active {
-      .welcome-screen-menu-item__icon,
-      .welcome-screen-menu-item__shortcut,
-      .welcome-screen-menu-item__text {
+    .exc-welcome-screen-menu-item:active {
+      .exc-welcome-screen-menu-item__icon,
+      .exc-welcome-screen-menu-item__shortcut,
+      .exc-welcome-screen-menu-item__text {
         color: var(--color-gray-10);
       }
     }
   }
 
   &.excalidraw--mobile {
-    .welcome-screen-center {
+    .exc-welcome-screen-center {
       margin-bottom: 2rem;
     }
   }
 
   @media (max-height: 500px), (max-width: 320px) {
-    .welcome-screen-center {
+    .exc-welcome-screen-center {
       display: none;
     }
   }

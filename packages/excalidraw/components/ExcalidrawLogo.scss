@@ -1,5 +1,5 @@
 .excalidraw {
-  .ExcalidrawLogo {
+  .exc-excalidraw-logo {
     --logo-icon--mobile: 1rem;
     --logo-text--mobile: 0.75rem;
 
@@ -22,64 +22,64 @@
       flex: 0 0 auto;
     }
 
-    .ExcalidrawLogo-icon {
+    .exc-excalidraw-logo-icon {
       width: auto;
       color: var(--color-logo-icon);
     }
 
-    .ExcalidrawLogo-text {
+    .exc-excalidraw-logo-text {
       margin-left: 0.75rem;
       width: auto;
       color: var(--color-logo-text);
     }
 
-    &.is-mobile {
-      .ExcalidrawLogo-icon {
+    &.exc-is-mobile {
+      .exc-excalidraw-logo-icon {
         height: var(--logo-icon--mobile);
       }
 
-      .ExcalidrawLogo-text {
+      .exc-excalidraw-logo-text {
         height: var(--logo-text--mobile);
         margin-left: 0.5rem;
       }
     }
 
-    &.is-xs {
-      .ExcalidrawLogo-icon {
+    &.exc-is-xs {
+      .exc-excalidraw-logo-icon {
         height: var(--logo-icon--xs);
       }
 
-      .ExcalidrawLogo-text {
+      .exc-excalidraw-logo-text {
         height: var(--logo-text--xs);
       }
     }
 
-    &.is-small {
-      .ExcalidrawLogo-icon {
+    &.exc-is-small {
+      .exc-excalidraw-logo-icon {
         height: var(--logo-icon--small);
       }
 
-      .ExcalidrawLogo-text {
+      .exc-excalidraw-logo-text {
         height: var(--logo-text--small);
       }
     }
 
-    &.is-normal {
-      .ExcalidrawLogo-icon {
+    &.exc-is-normal {
+      .exc-excalidraw-logo-icon {
         height: var(--logo-icon--normal);
       }
 
-      .ExcalidrawLogo-text {
+      .exc-excalidraw-logo-text {
         height: var(--logo-text--normal);
       }
     }
 
-    &.is-large {
-      .ExcalidrawLogo-icon {
+    &.exc-is-large {
+      .exc-excalidraw-logo-icon {
         height: var(--logo-icon--large);
       }
 
-      .ExcalidrawLogo-text {
+      .exc-excalidraw-logo-text {
         height: var(--logo-text--large);
       }
     }

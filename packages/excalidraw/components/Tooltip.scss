@@ -2,15 +2,14 @@
 
 // container in body where the actual tooltip is appended to
 .excalidraw-tooltip {
-  --ui-font: Assistant, system-ui, BlinkMacSystemFont, -apple-system, Segoe UI,
-    Roboto, Helvetica, Arial, sans-serif;
+  --ui-font: "excalidraw-Assistant", system-ui, BlinkMacSystemFont,
+    -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
   font-family: var(--ui-font);
   position: fixed;
   z-index: var(--zIndex-popup);
 
   padding: 8px;
   border-radius: 6px;
-  box-sizing: border-box;
   pointer-events: none;
   word-wrap: break-word;
 
@@ -37,7 +36,7 @@
 .excalidraw-tooltip-icon {
   width: 0.9em;
   height: 0.9em;
-  margin-left: 5px;
+  margin-inline-start: 5px;
   margin-top: 1px;
   display: flex;
 

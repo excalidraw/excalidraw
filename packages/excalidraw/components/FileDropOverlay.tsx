@@ -125,13 +125,13 @@ export const FileDropOverlay = () => {
 
   return (
     <div
-      className={clsx("file-drop-overlay", {
-        "file-drop-overlay--keep": keepsContent,
+      className={clsx("exc-file-drop-overlay", {
+        "exc-file-drop-overlay--keep": keepsContent,
       })}
     >
-      <div className="file-drop-overlay__card">
+      <div className="exc-file-drop-overlay__card">
         <div role="status" aria-live="polite" aria-atomic="true">
-          <div className="file-drop-overlay__title">
+          <div className="exc-file-drop-overlay__title">
             {t(
               dragState.kind === "library"
                 ? "fileDrop.importLibrary"
@@ -140,7 +140,7 @@ export const FileDropOverlay = () => {
                 : "fileDrop.replace",
             )}
           </div>
-          <div className="file-drop-overlay__hint">
+          <div className="exc-file-drop-overlay__hint">
             {keepsContent ? (
               t("fileDrop.keepHint")
             ) : (
@@ -151,31 +151,31 @@ export const FileDropOverlay = () => {
             )}
           </div>
           {dragState.kind === "unknown" && (
-            <div className="file-drop-overlay__hint file-drop-overlay__hint--secondary">
+            <div className="exc-file-drop-overlay__hint exc-file-drop-overlay__hint--secondary">
               ({t("fileDrop.libraryHint")})
             </div>
           )}
         </div>
-        <div className="file-drop-overlay__illustration" aria-hidden="true">
+        <div className="exc-file-drop-overlay__illustration" aria-hidden="true">
           {(["back", "front"] as const).map((position) => (
             <svg
               key={position}
-              className={`file-drop-overlay__file file-drop-overlay__file--${position}`}
+              className={`exc-file-drop-overlay__file exc-file-drop-overlay__file--${position}`}
               viewBox="0 0 100 128"
               fill="none"
             >
               <path
-                className="file-drop-overlay__paper"
+                className="exc-file-drop-overlay__paper"
                 d="M16 3h43l28 28v81c0 7-4 12-12 12H16c-8 0-12-5-12-12V15C4 7 8 3 16 3Z"
               />
               <path d="M59 3v20c0 6 3 8 9 8h19" />
               <path
-                className="file-drop-overlay__lines"
+                className="exc-file-drop-overlay__lines"
                 d="M24 61h43M24 77h43M24 93h26"
               />
               {position === "back" && (
                 <path
-                  className="file-drop-overlay__cross"
+                  className="exc-file-drop-overlay__cross"
                   d="M18 44l24 24M42 44L18 68"
                 />
               )}

@@ -157,7 +157,7 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
 
   return (
     <div
-      className="mobile-toolbar"
+      className="exc-mobile-toolbar"
       ref={(div) => {
         if (div) {
           setToolbarWidth(div.getBoundingClientRect().width);
@@ -232,9 +232,9 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
       <DropdownMenu open={isOtherShapesMenuOpen}>
         <DropdownMenu.Trigger
           className={clsx(
-            "App-toolbar__extra-tools-trigger App-toolbar__extra-tools-trigger--mobile",
+            "exc-app-toolbar__extra-tools-trigger exc-app-toolbar__extra-tools-trigger--mobile",
             {
-              "App-toolbar__extra-tools-trigger--selected":
+              "exc-app-toolbar__extra-tools-trigger--selected":
                 extraToolSelected || isOtherShapesMenuOpen,
             },
           )}
@@ -256,7 +256,7 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
         <DropdownMenu.Content
           onClickOutside={() => setIsOtherShapesMenuOpen(false)}
           onSelect={() => setIsOtherShapesMenuOpen(false)}
-          className="App-toolbar__extra-tools-dropdown"
+          className="exc-app-toolbar__extra-tools-dropdown"
           align="start"
         >
           {!showTextToolOutside && (

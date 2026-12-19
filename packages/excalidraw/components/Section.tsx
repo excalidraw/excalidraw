@@ -11,7 +11,7 @@ export const Section: React.FC<{
 }> = ({ heading, children, ...props }) => {
   const { id } = useExcalidrawContainer();
   const header = (
-    <h2 className="visually-hidden" id={`${id}-${heading}-title`}>
+    <h2 className="exc-visually-hidden" id={`${id}-${heading}-title`}>
       {t(`headings.${heading}`)}
     </h2>
   );

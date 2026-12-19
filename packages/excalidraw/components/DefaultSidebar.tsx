@@ -34,7 +34,7 @@ const DefaultSidebarTrigger = withInternalFallback(
       <DefaultSidebarTriggerTunnel.In>
         <Sidebar.Trigger
           {...props}
-          className="default-sidebar-trigger"
+          className="exc-default-sidebar-trigger"
           name={DEFAULT_SIDEBAR.name}
         />
       </DefaultSidebarTriggerTunnel.In>
@@ -81,7 +81,7 @@ export const DefaultSidebar = Object.assign(
           {...rest}
           name="default"
           key="default"
-          className={clsx("default-sidebar", className)}
+          className={clsx("exc-default-sidebar", className)}
           docked={
             isForceDocked || (docked ?? appState.defaultSidebarDockedPreference)
           }

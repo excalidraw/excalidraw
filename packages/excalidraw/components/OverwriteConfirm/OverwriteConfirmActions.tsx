@@ -23,9 +23,9 @@ export const Action = ({
   onClick,
 }: ActionProps) => {
   return (
-    <div className="OverwriteConfirm__Actions__Action">
+    <div className="exc-overwrite-confirm__actions__action">
       <h4>{title}</h4>
-      <div className="OverwriteConfirm__Actions__Action__content">
+      <div className="exc-overwrite-confirm__actions__action__content">
         {children}
       </div>
       <FilledButton
@@ -78,7 +78,7 @@ export const SaveToDisk = () => {
 
 const Actions = Object.assign(
   ({ children }: { children: React.ReactNode }) => {
-    return <div className="OverwriteConfirm__Actions">{children}</div>;
+    return <div className="exc-overwrite-confirm__actions">{children}</div>;
   },
   {
     ExportToImage,

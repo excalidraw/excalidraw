@@ -40,10 +40,10 @@ const ConfirmDialog = (props: Props) => {
       onCloseRequest={onCancel}
       size="small"
       {...rest}
-      className={`confirm-dialog ${className}`}
+      className={`exc-confirm-dialog ${className}`}
     >
       {children}
-      <div className="confirm-dialog-buttons">
+      <div className="exc-confirm-dialog-buttons">
         <DialogActionButton
           label={cancelText}
           onClick={() => {

@@ -26,14 +26,14 @@ export const SidebarTrigger = ({
     <button
       type="button"
       title={title}
-      className="sidebar-trigger__label-element"
+      className="exc-sidebar-trigger__label-element"
       aria-label={title}
       aria-keyshortcuts="0"
       aria-pressed={isOpen}
       onClick={() => {
         document
-          .querySelector(".layer-ui__wrapper")
-          ?.classList.remove("animate");
+          .querySelector(".exc-layer-ui__wrapper")
+          ?.classList.remove("exc-animate");
         const nextOpen = !isOpen;
         setAppState({
           openSidebar: nextOpen ? { name, tab } : null,
@@ -43,9 +43,11 @@ export const SidebarTrigger = ({
         onToggle?.(nextOpen);
       }}
     >
-      <div className={clsx("sidebar-trigger", className)} style={style}>
+      <div className={clsx("exc-sidebar-trigger", className)} style={style}>
         {icon && <div>{icon}</div>}
-        {children && <div className="sidebar-trigger__label">{children}</div>}
+        {children && (
+          <div className="exc-sidebar-trigger__label">{children}</div>
+        )}
       </div>
     </button>
   );

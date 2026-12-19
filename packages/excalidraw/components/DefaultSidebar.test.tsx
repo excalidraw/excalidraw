@@ -29,13 +29,13 @@ describe("DefaultSidebar", () => {
         fireEvent.click(dockButton);
         await waitFor(() => {
           expect(h.state.defaultSidebarDockedPreference).toBe(true);
-          expect(dockButton).toHaveClass("selected");
+          expect(dockButton).toHaveClass("exc-selected");
         });
 
         fireEvent.click(dockButton);
         await waitFor(() => {
           expect(h.state.defaultSidebarDockedPreference).toBe(false);
-          expect(dockButton).not.toHaveClass("selected");
+          expect(dockButton).not.toHaveClass("exc-selected");
         });
       },
     );
@@ -53,13 +53,13 @@ describe("DefaultSidebar", () => {
         fireEvent.click(dockButton);
         await waitFor(() => {
           expect(h.state.defaultSidebarDockedPreference).toBe(true);
-          expect(dockButton).toHaveClass("selected");
+          expect(dockButton).toHaveClass("exc-selected");
         });
 
         fireEvent.click(dockButton);
         await waitFor(() => {
           expect(h.state.defaultSidebarDockedPreference).toBe(false);
-          expect(dockButton).not.toHaveClass("selected");
+          expect(dockButton).not.toHaveClass("exc-selected");
         });
       },
     );
@@ -90,7 +90,7 @@ describe("DefaultSidebar", () => {
         expect(h.state.defaultSidebarDockedPreference).toBe(false);
 
         const { sidebar } = await assertSidebarDockButton(false);
-        expect(sidebar).toHaveClass("sidebar--docked");
+        expect(sidebar).toHaveClass("exc-sidebar--docked");
       },
     );
   });
@@ -103,7 +103,7 @@ describe("DefaultSidebar", () => {
         expect(h.state.defaultSidebarDockedPreference).toBe(false);
 
         const { sidebar } = await assertSidebarDockButton(false);
-        expect(sidebar).toHaveClass("sidebar--docked");
+        expect(sidebar).toHaveClass("exc-sidebar--docked");
       },
     );
   });
@@ -116,7 +116,7 @@ describe("DefaultSidebar", () => {
         expect(h.state.defaultSidebarDockedPreference).toBe(false);
 
         const { sidebar } = await assertSidebarDockButton(false);
-        expect(sidebar).not.toHaveClass("sidebar--docked");
+        expect(sidebar).not.toHaveClass("exc-sidebar--docked");
       },
     );
   });

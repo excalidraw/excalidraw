@@ -1,26 +1,26 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .Dialog {
+  .exc-dialog {
     user-select: text;
     cursor: auto;
   }
 
-  .Dialog__title {
+  .exc-dialog__title {
     margin: 0;
-    text-align: left;
+    text-align: start;
     font-size: 1.25rem;
     border-bottom: 1px solid var(--dialog-border-color);
     padding: 0 0 0.75rem;
     margin-bottom: 1.5rem;
   }
 
-  .Dialog__close {
+  .exc-dialog__close {
     color: var(--color-gray-40);
     margin: 0;
     position: absolute;
     top: 0.75rem;
-    right: 0.5rem;
+    inset-inline-end: 0.5rem;
     border: 0;
     background-color: transparent;
     line-height: 0;
@@ -38,17 +38,17 @@
       height: 1.5rem;
     }
 
-    & + .Dialog__content {
+    & + .exc-dialog__content {
       --offset: 28px;
       height: calc(100% - var(--offset)) !important;
       margin-top: var(--offset) !important;
     }
   }
 
-  .Dialog--fullscreen {
-    .Dialog__close {
+  .exc-dialog--fullscreen {
+    .exc-dialog__close {
       top: 1.25rem;
-      right: 1.25rem;
+      inset-inline-end: 1.25rem;
     }
   }
 }

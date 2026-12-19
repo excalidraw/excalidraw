@@ -47,7 +47,7 @@ export const PropertiesPopover = React.forwardRef<
       <Popover.Portal container={container}>
         <Popover.Content
           ref={ref}
-          className={clsx("focus-visible-none", className)}
+          className={clsx("exc-focus-visible-none", className)}
           data-prevent-outside-click
           side={isMobilePortrait ? "bottom" : "right"}
           align={isMobilePortrait ? "center" : "start"}

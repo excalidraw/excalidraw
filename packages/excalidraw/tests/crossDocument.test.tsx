@@ -103,11 +103,11 @@ describe("cross-document rendering", () => {
         });
       });
 
-      const canvas = editor.container.querySelector("canvas.interactive")!;
+      const canvas = editor.container.querySelector("canvas.exc-interactive")!;
       fireEvent.keyDown(canvas, { key: "s" });
 
       await waitFor(() => {
-        const picker = ownerDocument.querySelector(".color-picker-content");
+        const picker = ownerDocument.querySelector(".exc-color-picker-content");
         expect(picker).not.toBeNull();
         expect(picker!.contains(ownerDocument.activeElement)).toBe(true);
       });
@@ -262,7 +262,9 @@ describe("cross-document rendering", () => {
       const { container } = renderResult;
 
       await waitFor(() =>
-        expect(container.querySelector("canvas.interactive")).not.toBeNull(),
+        expect(
+          container.querySelector("canvas.exc-interactive"),
+        ).not.toBeNull(),
       );
       expect(api).not.toBeNull();
       await waitFor(() => expect(api!.getAppState().isLoading).toBe(false));
@@ -331,8 +333,8 @@ describe("cross-document rendering", () => {
         ).not.toBeNull(),
       );
       expect(document.querySelector(".excalidraw-modal-container")).toBeNull();
-      expect(ownerDocument.querySelector(".Modal")).toHaveClass(
-        "animations-disabled",
+      expect(ownerDocument.querySelector(".exc-modal")).toHaveClass(
+        "exc-animations-disabled",
       );
     } finally {
       unmount?.();
@@ -348,7 +350,7 @@ describe("cross-document rendering", () => {
       for (const editor of [defaultFontEditor, nunitoEditor]) {
         await waitFor(() =>
           expect(
-            editor.container.querySelector("canvas.interactive"),
+            editor.container.querySelector("canvas.exc-interactive"),
           ).not.toBeNull(),
         );
         await waitFor(() =>

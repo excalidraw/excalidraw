@@ -1,4 +1,5 @@
 @use "./variables.module" as *;
+@use "./reset";
 @use "./theme";
 
 // on the editor's own elements rather than the host page's :root (the tooltip
@@ -43,8 +44,8 @@
 }
 
 .excalidraw {
-  --ui-font: Assistant, system-ui, BlinkMacSystemFont, -apple-system, Segoe UI,
-    Roboto, Helvetica, Arial, sans-serif;
+  --ui-font: "excalidraw-Assistant", system-ui, BlinkMacSystemFont,
+    -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
   --viewport-status-frame-border-width: 0px;
 
   &.excalidraw--viewport-status-border {
@@ -64,19 +65,8 @@
   height: 100%;
   width: 100%;
 
-  button {
-    // browser default. Looks kinda good on low-dpi.
-    font-size: 0.8333rem;
-  }
-
-  button,
   label {
     @include buttonNoHighlight;
-  }
-
-  button {
-    cursor: pointer;
-    user-select: none;
   }
 
   &:focus {
@@ -90,8 +80,7 @@
   //    component (e.g. if you select text in a sidebar)
   user-select: none;
 
-  .excalidraw-link,
-  a {
+  .excalidraw-link {
     font-weight: 500;
     text-decoration: none;
     color: var(--link-color);
@@ -118,7 +107,7 @@
 
     z-index: var(--zIndex-canvas);
 
-    &.interactive {
+    &.exc-interactive {
       z-index: var(--zIndex-interactiveCanvas);
     }
 
@@ -127,7 +116,7 @@
   }
 
   &__canvas-wrapper,
-  &__canvas.static {
+  &__canvas.exc-static {
     pointer-events: none;
   }
 
@@ -165,19 +154,19 @@
     pointer-events: none;
   }
 
-  .FixedSideContainer {
+  .exc-fixed-side-container {
     padding-top: var(--sat, 0);
     padding-right: var(--sar, 0);
     padding-bottom: var(--sab, 0);
     padding-left: var(--sal, 0);
   }
 
-  .panelRow {
+  .exc-panel-row {
     display: flex;
     justify-content: space-between;
   }
 
-  .selected-shape-actions {
+  .exc-selected-shape-actions {
     display: flex;
     flex-direction: column;
     row-gap: 0.5rem;
@@ -186,7 +175,7 @@
 
     h3,
     legend,
-    .control-label {
+    .exc-control-label {
       margin: 0;
       margin-bottom: 0.25rem;
       font-size: 0.75rem;
@@ -195,7 +184,7 @@
       display: block;
     }
 
-    .control-label input {
+    .exc-control-label input {
       display: block;
       width: 100%;
     }
@@ -204,12 +193,12 @@
       padding: 0;
     }
 
-    .iconSelectList {
+    .exc-icon-select-list {
       flex-wrap: wrap;
       position: relative;
     }
 
-    .buttonList {
+    .exc-button-list {
       flex-wrap: wrap;
       display: flex;
       column-gap: 0.5rem;
@@ -226,7 +215,7 @@
         pointer-events: none;
       }
 
-      .iconRow {
+      .exc-icon-row {
         margin-top: 8px;
       }
     }
@@ -238,16 +227,16 @@
     }
   }
 
-  .divider {
+  .exc-divider {
     width: 1px;
     background-color: $color-gray-2;
     margin: 1px;
   }
 
-  .welcome-screen-menu-item:focus-visible,
-  .dropdown-menu-item:focus-visible,
+  .exc-welcome-screen-menu-item:focus-visible,
+  .exc-dropdown-menu-item:focus-visible,
   button:focus-visible,
-  .buttonList label:focus-within,
+  .exc-button-list label:focus-within,
   input:focus-visible {
     outline: transparent;
     box-shadow: 0 0 0 1px var(--color-brand-hover);
@@ -265,8 +254,8 @@
     box-shadow: none !important;
   }
 
-  .buttonList {
-    .ToolIcon__icon {
+  .exc-button-list {
+    .exc-tool-icon__icon {
       all: unset !important;
       display: flex !important;
     }
@@ -277,17 +266,17 @@
 
     label,
     button,
-    .zIndexButton {
+    .exc-z-index-button {
       @include outlineButtonIconStyles;
     }
   }
 
-  // an icon button rendered outside a .buttonList context (e.g. the font
+  // an icon button rendered outside a .exc-button-list context (e.g. the font
   // picker trigger)
-  button.standalone {
+  button.exc-standalone {
     @include outlineButtonIconStyles;
 
-    .ToolIcon__icon {
+    .exc-tool-icon__icon {
       all: unset !important;
       display: flex !important;
     }
@@ -299,7 +288,7 @@
     }
   }
 
-  .App-top-bar {
+  .exc-app-top-bar {
     z-index: var(--zIndex-ui-top);
     display: flex;
     flex-direction: column;
@@ -308,7 +297,7 @@
   // mobile-only: pinned near the very top of the viewport (just below the
   // viewport-status-frame border), independent of the top icon row's
   // height, rather than competing for space with the bottom toolbar.
-  .viewport-status-frame__badge-row {
+  .exc-viewport-status-frame__badge-row {
     position: absolute;
     top: calc(var(--viewport-status-frame-border-width) + 0.5rem);
     left: 50%;
@@ -319,11 +308,11 @@
     pointer-events: none;
   }
 
-  .App-welcome-screen {
+  .exc-app-welcome-screen {
     z-index: var(--zIndex-layerUI);
   }
 
-  .App-bottom-bar {
+  .exc-app-bottom-bar {
     position: absolute;
     // account for margins
     width: calc(100% - 28px);
@@ -339,8 +328,7 @@
     pointer-events: none;
     justify-content: center;
 
-    > .Island {
-      box-sizing: border-box;
+    > .exc-island {
       max-height: 100%;
       padding: 4px;
       display: flex;
@@ -349,16 +337,16 @@
     }
   }
 
-  .App-toolbar {
+  .exc-app-toolbar {
     display: flex;
     justify-content: center;
 
-    .eraser {
-      &.ToolIcon:hover {
+    .exc-eraser {
+      &.exc-tool-icon:hover {
         --icon-fill-color: #fff;
         --keybinding-color: #fff;
       }
-      &.active {
+      &.exc-active {
         background-color: var(--color-primary);
       }
     }
@@ -409,11 +397,11 @@
 
   // The dropdown wrapper uses `display: contents`, so its children participate
   // in the cluster's flex layout directly.
-  .exc-region-top-left-content > .dropdown-menu-event-wrapper > * {
+  .exc-region-top-left-content > .exc-dropdown-menu-event-wrapper > * {
     flex: 0 0 auto;
   }
 
-  .App-toolbar-content {
+  .exc-app-toolbar-content {
     display: flex;
     flex-direction: column;
 
@@ -424,14 +412,13 @@
     }
   }
 
-  .App-mobile-menu {
+  .exc-app-mobile-menu {
     width: 100%;
     overflow-x: visible;
     overflow-y: auto;
-    box-sizing: border-box;
     margin-bottom: var(--bar-padding);
 
-    .selected-shape-actions {
+    .exc-selected-shape-actions {
       padding: 8px 8px 0 8px;
     }
   }
@@ -539,7 +526,7 @@
   // when the wrapper stopped at the reserved column instead (this also
   // keeps the stack/toast center unchanged). Logical, because the sidebar
   // docks on the left in RTL.
-  .layer-ui__wrapper--sidebar-docked .exc-regions {
+  .exc-layer-ui__wrapper--sidebar-docked .exc-regions {
     inset-inline-end: calc(
       var(--editor-container-padding) + var(--space-factor) * 2
     );
@@ -754,7 +741,7 @@
   // Status UI stays tied to the canvas center instead of the center track of
   // the inner footer grid, which shifts when the side controls have different
   // widths. It deliberately overlays the bottom band.
-  .exc-regions > .floating-status-stack {
+  .exc-regions > .exc-floating-status-stack {
     position: absolute;
     // kept clear of the footer's left/right controls — symmetrically, so it
     // stays centered — or, when they leave too little room, moved above the
@@ -769,7 +756,7 @@
     bottom: var(--exc-status-bottom, var(--sab, 0px));
 
     // measured at its natural width (see FloatingStatusStack)
-    & > .scroll-back-to-content {
+    & > .exc-scroll-back-to-content {
       white-space: nowrap;
       // same height as the footer controls it lines up with
       height: var(--lg-button-size);
@@ -777,14 +764,14 @@
     }
 
     // the toast is click-through (only its close button is interactive)
-    & > .Toast {
+    & > .exc-toast {
       pointer-events: none;
     }
   }
 
   // the styles panel is bounded by its region, and scrolls past it (the
   // `min-height: 0`s let the panel shrink below its content height)
-  .selected-shape-actions-container {
+  .exc-selected-shape-actions-container {
     display: flex;
     flex-direction: column;
     width: fit-content;
@@ -800,15 +787,14 @@
     }
   }
 
-  .App-menu__left {
+  .exc-app-menu__left {
     overflow-y: auto;
     padding: 0.75rem;
     max-width: 12.5rem;
-    box-sizing: border-box;
     min-height: 0;
   }
 
-  .dropdown-select {
+  .exc-dropdown-select {
     height: 1.5rem;
     padding: 0;
     padding-inline-start: 0.5rem;
@@ -855,14 +841,13 @@
     }
   }
 
-  .scroll-back-to-content {
+  .exc-scroll-back-to-content {
     border-radius: var(--border-radius-lg);
     background-color: var(--island-bg-color);
     color: var(--icon-fill-color);
 
     border: 1px solid var(--default-border-color);
     padding: 10px 20px;
-    box-sizing: border-box;
     max-width: 100%;
     pointer-events: var(--ui-pointerEvents);
     font-family: inherit;
@@ -880,7 +865,7 @@
   // badge] — children are centered/spaced via flex. The desktop stack is
   // placed by `.exc-regions` above; mobile positioning is applied in the
   // mobile block below.
-  .floating-status-stack {
+  .exc-floating-status-stack {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -891,7 +876,7 @@
     max-width: calc(100% - 2 * var(--viewport-status-frame-border-width));
   }
 
-  .help-icon {
+  .exc-help-icon {
     @include outlineButtonStyles;
     @include filledButtonOnCanvas;
 
@@ -904,11 +889,11 @@
     }
   }
 
-  .reset-zoom-button {
+  .exc-reset-zoom-button {
     font-family: var(--ui-font);
   }
 
-  .finalize-button {
+  .exc-finalize-button {
     display: grid;
     grid-auto-flow: column;
     gap: 0.4em;
@@ -917,8 +902,8 @@
     margin-inline-start: 0.6em;
   }
 
-  .undo-redo-buttons,
-  .eraser-buttons {
+  .exc-undo-redo-buttons,
+  .exc-eraser-buttons {
     display: grid;
     grid-auto-flow: column;
     margin-top: auto;
@@ -934,7 +919,7 @@
     // the base rule is grid-placed by `.exc-regions` (desktop only) — the
     // standalone mobile stack (view mode / no bottom bar) is positioned
     // against the viewport instead, full-width so flex centers the children
-    .floating-status-stack {
+    .exc-floating-status-stack {
       position: absolute;
       left: var(--viewport-status-frame-border-width);
       right: var(--viewport-status-frame-border-width);
@@ -944,10 +929,10 @@
 
     // …but when the default bottom toolbar renders, the stack is a normal
     // (in-flow) row above MobileShapeActions/the toolbar Island inside
-    // .App-bottom-bar instead of being independently viewport-positioned —
+    // .exc-app-bottom-bar instead of being independently viewport-positioned —
     // self-sizing regardless of whether MobileShapeActions is showing, with
     // no magic-number height math needed to clear the toolbar.
-    .App-bottom-bar > .floating-status-stack {
+    .exc-app-bottom-bar > .exc-floating-status-stack {
       position: static;
       left: auto;
       right: auto;
@@ -960,20 +945,20 @@
     }
   }
 
-  .rtl-mirror {
+  .exc-rtl-mirror {
     @include dir(rtl) {
       transform: scaleX(-1);
     }
   }
 
-  .zen-mode-visibility {
+  .exc-zen-mode-visibility {
     visibility: visible;
     opacity: 1;
     height: auto;
     width: auto;
     transition: opacity 0.5s;
 
-    &.zen-mode-visibility--hidden {
+    &.exc-zen-mode-visibility--hidden {
       visibility: hidden;
       opacity: 0;
       height: 0;
@@ -985,25 +970,25 @@
   // in zen mode, canvas controls render without background/border/shadow
   // (hover/active states still apply). Popups & dialogs are unaffected.
   &.excalidraw--zen-mode {
-    .App-toolbar,
-    .zoom-actions {
+    .exc-app-toolbar,
+    .exc-zoom-actions {
       background-color: transparent;
       box-shadow: none;
     }
 
     // :focus-visible excluded: the keyboard focus ring is a box-shadow
-    .main-menu-trigger,
-    .scroll-back-to-content,
-    .disable-zen-mode {
+    .exc-main-menu-trigger,
+    .exc-scroll-back-to-content,
+    .exc-disable-zen-mode {
       &:not(:active, :focus-visible) {
         border-color: transparent;
         box-shadow: none;
       }
     }
 
-    .main-menu-trigger,
-    .scroll-back-to-content,
-    .disable-zen-mode {
+    .exc-main-menu-trigger,
+    .exc-scroll-back-to-content,
+    .exc-disable-zen-mode {
       &:not(:hover, :active) {
         background-color: transparent !important;
       }
@@ -1012,25 +997,25 @@
     // zoom buttons (no zoom menu): only show the zoom level (fade out in
     // place, same as other zen-hidden UI). Hides the tooltip wrappers so they
     // don't show tooltips either.
-    .zoom-out-button-wrapper,
-    .zoom-in-button-wrapper {
+    .exc-zoom-out-button-wrapper,
+    .exc-zoom-in-button-wrapper {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
 
       // the buttons set their own `visibility: visible`
-      // (.ToolIcon_type_button--show), which would keep them focusable
-      .zoom-button {
+      // (.exc-tool-icon_type_button--show), which would keep them focusable
+      .exc-zoom-button {
         visibility: hidden;
       }
     }
 
-    .reset-zoom-button {
+    .exc-reset-zoom-button {
       border-radius: var(--border-radius-lg) !important;
     }
 
     // shift into the hidden zoom-out button's place
-    .reset-zoom-button-wrapper {
+    .exc-reset-zoom-button-wrapper {
       transform: translateX(calc(-1 * var(--lg-button-size)));
 
       @include dir(rtl) {
@@ -1042,10 +1027,10 @@
   // fade the chrome in/out only while toggling zen mode (see
   // App.markZenModeTransition) so hover transitions stay instant
   &[data-zen-mode-transition] {
-    .App-toolbar,
-    .zoom-actions,
-    .main-menu-trigger,
-    .scroll-back-to-content {
+    .exc-app-toolbar,
+    .exc-zoom-actions,
+    .exc-main-menu-trigger,
+    .exc-scroll-back-to-content {
       transition: background-color var(--zen-mode-transition-duration)
           ease-in-out,
         border-color var(--zen-mode-transition-duration) ease-in-out,
@@ -1055,7 +1040,7 @@
     }
   }
 
-  .disable-pointerEvents {
+  .exc-disable-pointer-events {
     pointer-events: none !important;
   }
 
@@ -1097,7 +1082,7 @@
     }
   }
 
-  input.is-redacted {
+  input.exc-is-redacted {
     // we don't use type=password because browsers (chrome?) prompt
     // you to save it which is annoying
     -webkit-text-security: disc;
@@ -1125,9 +1110,9 @@
   }
 
   @media print {
-    .App-bottom-bar,
-    .FixedSideContainer,
-    .layer-ui__wrapper {
+    .exc-app-bottom-bar,
+    .exc-fixed-side-container,
+    .exc-layer-ui__wrapper {
       display: none;
     }
   }
@@ -1154,7 +1139,7 @@
     background: var(--scrollbar-thumb);
   }
 
-  .mobile-misc-tools-container {
+  .exc-mobile-misc-tools-container {
     position: absolute;
     top: calc(5rem - var(--editor-container-padding));
     right: calc(var(--editor-container-padding) * -1);
@@ -1168,30 +1153,30 @@
 
     background-color: var(--island-bg-color);
 
-    .ToolIcon__icon {
+    .exc-tool-icon__icon {
       width: 2rem;
       height: 2rem;
       border-radius: 0;
     }
 
-    .default-sidebar-trigger {
+    .exc-default-sidebar-trigger {
       border: 0;
     }
   }
 
-  .App-toolbar--mobile {
+  .exc-app-toolbar--mobile {
     overflow: visible;
     max-width: 98vw;
 
-    .ToolIcon__keybinding {
+    .exc-tool-icon__keybinding {
       display: none;
     }
   }
-  .UserList-Wrapper {
+  .exc-user-list-wrapper {
     margin: 0;
     padding: 0;
     border: none;
-    text-align: left;
+    text-align: start;
 
     legend {
       display: block;
@@ -1202,29 +1187,29 @@
     }
   }
 
-  .main-menu {
+  .exc-main-menu {
     z-index: var(--zIndex-ui-main-menu);
   }
-  .main-menu-trigger {
+  .exc-main-menu-trigger {
     @include filledButtonOnCanvas;
   }
 
-  .App-mobile-menu,
-  .App-menu__left {
+  .exc-app-mobile-menu,
+  .exc-app-menu__left {
     --button-border: transparent;
     --button-bg: var(--color-surface-mid);
   }
 
-  @at-root .excalidraw.theme--dark#{&} {
-    .App-mobile-menu,
-    .App-menu__left {
+  @at-root .excalidraw.exc-theme--dark#{&} {
+    .exc-app-mobile-menu,
+    .exc-app-menu__left {
       --button-hover-bg: #363541;
       --button-bg: var(--color-surface-high);
     }
   }
 
-  .App-menu__left {
-    .buttonList {
+  .exc-app-menu__left {
+    .exc-button-list {
       padding: 0.25rem 0;
     }
   }
@@ -1233,7 +1218,7 @@
     margin: 1rem 0;
   }
 
-  .Modal__content {
+  .exc-modal__content {
     .excalidraw__paragraph:first-child {
       margin-top: 0;
     }
@@ -1242,13 +1227,13 @@
     }
   }
 
-  .link-button {
+  .exc-link-button {
     display: flex;
     text-decoration: none !important;
   }
 }
 
-.ErrorSplash.excalidraw {
+.exc-error-splash.excalidraw {
   min-height: 100vh;
   padding: 20px 0;
   overflow: auto;
@@ -1257,7 +1242,7 @@
   justify-content: center;
   user-select: text;
 
-  .ErrorSplash-messageContainer {
+  .exc-error-splash-message-container {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1268,26 +1253,26 @@
     border: 3px solid $color-red-9;
   }
 
-  .ErrorSplash-paragraph {
+  .exc-error-splash-paragraph {
     margin: 15px 0;
     max-width: 600px;
 
-    &.align-center {
+    &.exc-align-center {
       text-align: center;
     }
   }
 
-  .bigger,
-  .bigger button {
+  .exc-bigger,
+  .exc-bigger button {
     font-size: 1.1em;
   }
 
-  .smaller,
-  .smaller button {
+  .exc-smaller,
+  .exc-smaller button {
     font-size: 0.9em;
   }
 
-  .ErrorSplash-details {
+  .exc-error-splash-details {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -1324,10 +1309,10 @@
     background: rgba(0, 0, 0, 0.5);
     color: #fff;
     font-size: 0.875rem;
-    font-family: "Assistant";
+    font-family: var(--ui-font);
     pointer-events: none;
 
-    .Spinner {
+    .exc-spinner {
       --spinner-color: #fff;
 
       flex: 0 0 auto;
@@ -1361,6 +1346,6 @@
     color: #fff;
     font-weight: 700;
     letter-spacing: 0.6px;
-    font-family: "Assistant";
+    font-family: var(--ui-font);
   }
 }

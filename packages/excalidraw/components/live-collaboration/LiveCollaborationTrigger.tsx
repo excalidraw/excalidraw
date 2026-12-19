@@ -36,7 +36,7 @@ const LiveCollaborationTrigger = ({
   return (
     <Button
       {...rest}
-      className={clsx("collab-button", { active: isCollaborating })}
+      className={clsx("exc-collab-button", { "exc-active": isCollaborating })}
       type="button"
       onSelect={onSelect}
       style={{ position: "relative", width: showIconOnly ? undefined : "auto" }}
@@ -44,7 +44,7 @@ const LiveCollaborationTrigger = ({
     >
       {showIconOnly ? share : t("labels.share")}
       {appState.collaborators.size > 0 && (
-        <div className="CollabButton-collaborators">
+        <div className="exc-collab-button-collaborators">
           {appState.collaborators.size}
         </div>
       )}

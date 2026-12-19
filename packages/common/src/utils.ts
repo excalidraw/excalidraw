@@ -9,6 +9,7 @@ import {
   getFontFamilyFallbacks,
   getCustomFontCSSFamily,
   isCustomFontFamily,
+  UI_FONT_FAMILY,
   WINDOWS_EMOJI_FALLBACK_FONT,
 } from "./constants";
 
@@ -69,7 +70,7 @@ export const isToolIcon = (
   return (
     !!targetWindow &&
     target instanceof targetWindow.HTMLElement &&
-    target.className.includes("ToolIcon")
+    target.className.includes("exc-tool-icon")
   );
 };
 
@@ -140,6 +141,13 @@ export const getFontFamilyString = ({
   if (isCustomFontFamily(fontFamily)) {
     const fallbacks = getFontFamilyFallbacks(fontFamily);
     return `${getCustomFontCSSFamily(fontFamily)}${fallbacks
+      .map((x) => `, ${x}`)
+      .join("")}`;
+  }
+
+  // the UI font goes by its namespaced name (see `UI_FONT_FAMILY`)
+  if (fontFamily === FONT_FAMILY.Assistant) {
+    return `${UI_FONT_FAMILY}${getFontFamilyFallbacks(fontFamily)
       .map((x) => `, ${x}`)
       .join("")}`;
   }
@@ -345,9 +353,6 @@ export const sceneCoordsToViewportCoords = (
   const y = (sceneY + scrollY) * zoom.value + offsetTop;
   return { x, y };
 };
-
-export const getGlobalCSSVariable = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
 
 const RS_LTR_CHARS =
   "A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02B8\u0300-\u0590\u0800-\u1FFF" +

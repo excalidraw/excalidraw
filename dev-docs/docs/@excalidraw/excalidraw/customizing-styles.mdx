@@ -1,6 +1,6 @@
 # Customizing Styles
 
-Excalidraw uses CSS variables to style certain components. To override them, you should set your own on the `.excalidraw` and `.excalidraw.theme--dark` (for dark mode variables) selectors.
+Excalidraw uses CSS variables to style certain components. To override them, you should set your own on the `.excalidraw` and `.excalidraw.exc-theme--dark` (for dark mode variables) selectors.
 
 Make sure the selector has higher specificity, e.g. by prefixing it with your app's selector:
 
@@ -8,7 +8,7 @@ Make sure the selector has higher specificity, e.g. by prefixing it with your ap
 .your-app .excalidraw {
   --color-primary: red;
 }
-.your-app .excalidraw.theme--dark {
+.your-app .excalidraw.exc-theme--dark {
   --color-primary: pink;
 }
 ```
@@ -31,13 +31,14 @@ For a complete list of variables, check [theme.scss](https://github.com/excalidr
   --color-primary-light: #f2a9c4;
 }
 
-.custom-styles .excalidraw.theme--dark {
+.custom-styles .excalidraw.exc-theme--dark {
   --color-primary: #d494aa;
   --color-primary-darker: #d64c7e;
   --color-primary-darkest: #e86e99;
   --color-primary-light: #dcbec9;
 }
 ```
+
 ```tsx live
 function App() {
   return (

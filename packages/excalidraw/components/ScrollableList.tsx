@@ -16,10 +16,10 @@ export const ScrollableList = forwardRef<HTMLDivElement, ScrollableListProps>(
     return (
       <div
         ref={ref}
-        className={clsx("ScrollableList__wrapper", className)}
+        className={clsx("exc-scrollable-list__wrapper", className)}
         role="menu"
       >
-        {isEmpty ? <div className="empty">{placeholder}</div> : children}
+        {isEmpty ? <div className="exc-empty">{placeholder}</div> : children}
       </div>
     );
   },

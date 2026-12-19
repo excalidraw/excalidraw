@@ -20,7 +20,7 @@ const TTDDialogTabs = (
   return (
     <RadixTabs.Root
       ref={rootRef}
-      className="ttd-dialog-tabs-root"
+      className="exc-ttd-dialog-tabs-root"
       value={props.tab}
       onValueChange={(
         // at least in test enviros, `tab` can be `undefined`
@@ -29,8 +29,9 @@ const TTDDialogTabs = (
         if (!tab) {
           return;
         }
-        const modalContentNode =
-          rootRef.current?.closest<HTMLElement>(".Modal__content");
+        const modalContentNode = rootRef.current?.closest<HTMLElement>(
+          ".exc-modal__content",
+        );
         if (modalContentNode) {
           const currHeight = modalContentNode.offsetHeight || 0;
           if (currHeight > minHeightRef.current) {

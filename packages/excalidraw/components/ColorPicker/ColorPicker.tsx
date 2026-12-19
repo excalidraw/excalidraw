@@ -144,7 +144,7 @@ const ColorPickerPopupContent = ({
         // `data-highlighted` styling and break its keyboard navigation)
         if (
           target instanceof app.ownerWindow.HTMLElement &&
-          target.closest(".top-picks-dnd__context-menu")
+          target.closest(".exc-top-picks-dnd__context-menu")
         ) {
           event.preventDefault();
           return;
@@ -309,13 +309,16 @@ const ColorPickerTrigger = ({
   return (
     <Popover.Trigger
       type="button"
-      className={clsx("color-picker__button active-color properties-trigger", {
-        "is-transparent": !color || color === "transparent",
-        "has-outline":
-          !color || !isColorDark(color, COLOR_OUTLINE_CONTRAST_THRESHOLD),
-        "compact-sizing": isCompactMode,
-        "mobile-border": isMobileMode,
-      })}
+      className={clsx(
+        "exc-color-picker__button exc-active-color exc-properties-trigger",
+        {
+          "exc-is-transparent": !color || color === "transparent",
+          "exc-has-outline":
+            !color || !isColorDark(color, COLOR_OUTLINE_CONTRAST_THRESHOLD),
+          "exc-compact-sizing": isCompactMode,
+          "exc-mobile-border": isMobileMode,
+        },
+      )}
       aria-label={label}
       style={displayColor ? { "--swatch-color": displayColor } : undefined}
       title={
@@ -331,9 +334,11 @@ const ColorPickerTrigger = ({
         dnd ? (event) => dnd.startSourceDrag(event, color) : undefined
       }
     >
-      <div className="color-picker__button-outline">{!color && slashIcon}</div>
+      <div className="exc-color-picker__button-outline">
+        {!color && slashIcon}
+      </div>
       {isCompactMode && color && mode === "stroke" && (
-        <div className="color-picker__button-background">
+        <div className="exc-color-picker__button-background">
           <span
             style={{
               color:
@@ -423,8 +428,8 @@ const ColorPickerComponent = ({
       <div
         role="dialog"
         aria-modal="true"
-        className={clsx("color-picker-container", {
-          "color-picker-container--no-top-picks": isCompactMode,
+        className={clsx("exc-color-picker-container", {
+          "exc-color-picker-container--no-top-picks": isCompactMode,
         })}
       >
         {!isCompactMode && (

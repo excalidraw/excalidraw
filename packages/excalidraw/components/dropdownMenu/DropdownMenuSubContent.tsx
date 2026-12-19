@@ -20,19 +20,26 @@ const DropdownMenuSubContent = ({
 }) => {
   const editorInterface = useEditorInterface();
 
-  const classNames = clsx(`dropdown-menu dropdown-submenu ${className}`, {
-    "dropdown-menu--mobile": editorInterface.formFactor === "phone",
-  }).trim();
+  const classNames = clsx(
+    `exc-dropdown-menu exc-dropdown-submenu ${className}`,
+    {
+      "exc-dropdown-menu--mobile": editorInterface.formFactor === "phone",
+    },
+  ).trim();
 
   const callbacksRef = useCallback((node: HTMLDivElement | null) => {
     if (node) {
-      const parentContainer = node.closest(".dropdown-menu-container");
+      const parentContainer = node.closest(".exc-dropdown-menu-container");
       const parentRect = parentContainer?.getBoundingClientRect();
       if (parentRect) {
         const menuWidth = node.getBoundingClientRect().width;
 
         const viewportWidth = window.innerWidth;
-        const spaceRemaining = viewportWidth - parentRect.right;
+        // the submenu opens on the parent's end side: its left in RTL
+        const isRTL = getComputedStyle(node).direction === "rtl";
+        const spaceRemaining = isRTL
+          ? parentRect.left
+          : viewportWidth - parentRect.right;
         if (spaceRemaining < menuWidth + 20) {
           setSideOffset(spaceRemaining - menuWidth + BASE_ALIGN_OFFSET);
           setAlignOffset(BASE_ALIGN_OFFSET + 8);
@@ -53,10 +60,12 @@ const DropdownMenuSubContent = ({
       ref={callbacksRef}
     >
       {editorInterface.formFactor === "phone" ? (
-        <Stack.Col className="dropdown-menu-container">{children}</Stack.Col>
+        <Stack.Col className="exc-dropdown-menu-container">
+          {children}
+        </Stack.Col>
       ) : (
         <Island
-          className="dropdown-menu-container"
+          className="exc-dropdown-menu-container"
           padding={2}
           style={{ zIndex: 1 }}
         >

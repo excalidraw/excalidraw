@@ -17,7 +17,7 @@ const Spinner = ({
   const mountDelay = -(mountTime.current % 1600);
 
   return (
-    <div className={`Spinner ${className}`}>
+    <div className={`exc-spinner ${className}`}>
       <svg
         viewBox="0 0 100 100"
         style={{

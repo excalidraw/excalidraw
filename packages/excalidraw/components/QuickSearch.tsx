@@ -14,11 +14,11 @@ interface QuickSearchProps {
 export const QuickSearch = React.forwardRef<HTMLInputElement, QuickSearchProps>(
   ({ className, placeholder, onChange }, ref) => {
     return (
-      <div className={clsx("QuickSearch__wrapper", className)}>
+      <div className={clsx("exc-quick-search__wrapper", className)}>
         {searchIcon}
         <input
           ref={ref}
-          className="QuickSearch__input"
+          className="exc-quick-search__input"
           type="text"
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value.trim())}

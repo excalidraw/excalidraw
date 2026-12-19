@@ -59,7 +59,7 @@ export const ShadeList = ({
 
     if (Array.isArray(shades)) {
       return (
-        <div className="color-picker-content--default shades">
+        <div className="exc-color-picker-content--default exc-shades">
           {shades.map((color, i) => {
             const displayColor = applyDarkModeFilter(
               color,
@@ -76,9 +76,9 @@ export const ShadeList = ({
                 key={i}
                 type="button"
                 className={clsx(
-                  "color-picker__button color-picker__button--large",
+                  "exc-color-picker__button exc-color-picker__button--large",
                   {
-                    active: i === shade,
+                    "exc-active": i === shade,
                   },
                 )}
                 aria-label="Shade"
@@ -92,7 +92,7 @@ export const ShadeList = ({
                   dnd ? (event) => dnd.startSourceDrag(event, color) : undefined
                 }
               >
-                <div className="color-picker__button-outline" />
+                <div className="exc-color-picker__button-outline" />
                 {showHotKey && (
                   <HotkeyLabel color={displayColor} keyLabel={i + 1} isShade />
                 )}
@@ -106,14 +106,14 @@ export const ShadeList = ({
 
   return (
     <div
-      className="color-picker-content--default"
+      className="exc-color-picker-content--default"
       style={{ position: "relative" }}
       tabIndex={-1}
     >
       <button
         type="button"
         tabIndex={-1}
-        className="color-picker__button color-picker__button--large color-picker__button--no-focus-visible"
+        className="exc-color-picker__button exc-color-picker__button--large exc-color-picker__button--no-focus-visible"
       />
       <div
         tabIndex={-1}

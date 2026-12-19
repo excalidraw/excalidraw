@@ -37,7 +37,7 @@ const { h } = window;
 describe("move element", () => {
   it("rectangle", async () => {
     const { getByToolName, container } = await render(<Excalidraw />);
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
 
     {
       // create element
@@ -170,7 +170,7 @@ describe("move element", () => {
 describe("duplicate element on move when ALT is clicked", () => {
   it("rectangle", async () => {
     const { getByToolName, container } = await render(<Excalidraw />);
-    const canvas = container.querySelector("canvas.interactive")!;
+    const canvas = container.querySelector("canvas.exc-interactive")!;
 
     {
       // create element

@@ -114,14 +114,14 @@ export const ENV = {
 };
 
 export const CLASSES = {
-  SIDEBAR: "sidebar",
-  SHAPE_ACTIONS_MENU: "App-menu__left",
-  ZOOM_ACTIONS: "zoom-actions",
-  SEARCH_MENU_INPUT_WRAPPER: "layer-ui__search-inputWrapper",
-  CONVERT_ELEMENT_TYPE_POPUP: "ConvertElementTypePopup",
-  SHAPE_ACTIONS_THEME_SCOPE: "shape-actions-theme-scope",
-  FRAME_NAME: "frame-name",
-  DROPDOWN_MENU_EVENT_WRAPPER: "dropdown-menu-event-wrapper",
+  SIDEBAR: "exc-sidebar",
+  SHAPE_ACTIONS_MENU: "exc-app-menu__left",
+  ZOOM_ACTIONS: "exc-zoom-actions",
+  SEARCH_MENU_INPUT_WRAPPER: "exc-layer-ui__search-input-wrapper",
+  CONVERT_ELEMENT_TYPE_POPUP: "exc-convert-element-type-popup",
+  SHAPE_ACTIONS_THEME_SCOPE: "exc-shape-actions-theme-scope",
+  FRAME_NAME: "exc-frame-name",
+  DROPDOWN_MENU_EVENT_WRAPPER: "exc-dropdown-menu-event-wrapper",
 };
 
 export const FONT_SIZES = {
@@ -154,6 +154,15 @@ export const FONT_FAMILY = {
   "Liberation Sans": 9,
   Assistant: 10,
 };
+
+/**
+ * The CSS name of the editor's UI font, Assistant, as `fonts.css` declares it
+ * (and its rewrite in the excalidraw-app build). Namespaced, as `@font-face`
+ * names are global to the page: a host loading its own Assistant would
+ * otherwise replace the editor's faces, or have its text set in them.
+ * {@link FONT_FAMILY.Assistant} refers to it by this name.
+ */
+export const UI_FONT_FAMILY = "excalidraw-Assistant";
 
 /** separates the provider id from the family name, i.e. "google:Roboto" */
 export const FONT_PROVIDER_SEPARATOR = ":";

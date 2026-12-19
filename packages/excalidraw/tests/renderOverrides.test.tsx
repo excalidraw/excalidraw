@@ -326,7 +326,7 @@ describe("setElementRenderOverrides", () => {
         selector,
       );
     const nameElement = await waitFor(() => {
-      const element = query(".frame-name");
+      const element = query(".exc-frame-name");
       expect(element?.querySelector("input")).not.toBe(null);
       return element!;
     });
@@ -339,12 +339,12 @@ describe("setElementRenderOverrides", () => {
     expect(h.state.editingFrame).toBe(frame.id);
     expect(API.getElement(frame).name).toBe("  Draft  ");
     expect(onChange).not.toHaveBeenCalled();
-    expect(query(".frame-name input")).not.toBe(null);
-    expect(query(".frame-name")!.style.left).toBe(documentLeft);
+    expect(query(".exc-frame-name input")).not.toBe(null);
+    expect(query(".exc-frame-name")!.style.left).toBe(documentLeft);
 
     // Back to being a decoration, the name follows the offset and is culled.
     act(() => h.setState({ editingFrame: null }));
-    expect(query(".frame-name")).toBe(null);
+    expect(query(".exc-frame-name")).toBe(null);
   });
 
   it.each([
@@ -387,7 +387,7 @@ describe("setElementRenderOverrides", () => {
       const title = await waitFor(() => {
         const element =
           GlobalTestState.renderResult.container.querySelector<HTMLElement>(
-            ".frame-name",
+            ".exc-frame-name",
           );
         expect(element).not.toBe(null);
         return element!;

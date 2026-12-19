@@ -11,22 +11,13 @@
     max-height: 100%;
     min-height: 0;
 
-    & > .Island {
+    & > .exc-island {
       min-height: 0;
       overflow-y: auto;
     }
 
-    h2 {
-      font-size: 1.5em;
-      margin-block-start: 0.83em;
-      margin-block-end: 0.83em;
-      font-weight: bold;
-    }
     h3 {
       white-space: nowrap;
-      font-size: 1.17em;
-      margin: 0;
-      font-weight: bold;
     }
 
     &__rows {
@@ -44,7 +35,7 @@
       gap: 4px;
 
       div + div {
-        text-align: right;
+        text-align: end;
       }
 
       &:empty {
@@ -58,7 +49,7 @@
       margin: 0.25rem 0;
     }
 
-    .title {
+    .exc-title {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -69,7 +60,7 @@
       }
     }
 
-    .close {
+    .exc-close {
       height: 16px;
       width: 16px;
       cursor: pointer;
@@ -79,4 +70,10 @@
       }
     }
   }
+}
+
+// more specific than the editor's base styles (see css/reset.scss), which
+// give the headings their sizes and weight
+.excalidraw .exc-stats h3 {
+  margin: 0;
 }

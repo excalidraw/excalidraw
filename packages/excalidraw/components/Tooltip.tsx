@@ -140,6 +140,11 @@ const updateTooltip = (
   tooltip.style.maxWidth = long ? "50ch" : "15ch";
 
   tooltip.textContent = label;
+  // it's outside the editor (in <body>), so it doesn't inherit the editor's
+  // language: take it from the editor (or its portal container) the item is in
+  const editor = item.closest<HTMLElement>(".excalidraw[dir]");
+  tooltip.dir = editor?.dir ?? "";
+  tooltip.lang = editor?.lang ?? "";
 
   const itemRect = item.getBoundingClientRect();
   updateTooltipPosition(tooltip, itemRect, position);

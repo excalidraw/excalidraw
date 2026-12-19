@@ -41,7 +41,7 @@ export const createIcon = (
       focusable="false"
       role="img"
       viewBox={`0 0 ${width} ${height}`}
-      className={clsx({ "rtl-mirror": mirror })}
+      className={clsx({ "exc-rtl-mirror": mirror })}
       style={style}
       {...rest}
     >

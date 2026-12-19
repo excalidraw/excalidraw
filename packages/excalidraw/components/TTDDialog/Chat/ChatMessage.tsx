@@ -65,16 +65,18 @@ export const ChatMessage: React.FC<{
   if (message.type === "warning") {
     const customOverride = renderWarning?.(message);
     return (
-      <div className="chat-message chat-message--system">
-        <div className="chat-message__content">
-          <div className="chat-message__header">
-            <span className="chat-message__role">{t("chat.role.system")}</span>
-            <span className="chat-message__timestamp">
+      <div className="exc-chat-message exc-chat-message--system">
+        <div className="exc-chat-message__content">
+          <div className="exc-chat-message__header">
+            <span className="exc-chat-message__role">
+              {t("chat.role.system")}
+            </span>
+            <span className="exc-chat-message__timestamp">
               {formatTime(message.timestamp)}
             </span>
           </div>
-          <div className="chat-message__body">
-            <div className="chat-message__text">
+          <div className="exc-chat-message__body">
+            <div className="exc-chat-message__text">
               {customOverride ? (
                 customOverride
               ) : message.warningType === "messageLimitExceeded" ? (
@@ -107,34 +109,34 @@ export const ChatMessage: React.FC<{
   }
 
   return (
-    <div className={`chat-message chat-message--${message.type}`}>
-      <div className="chat-message__content">
-        <div className="chat-message__header">
-          <span className="chat-message__role">
+    <div className={`exc-chat-message exc-chat-message--${message.type}`}>
+      <div className="exc-chat-message__content">
+        <div className="exc-chat-message__header">
+          <span className="exc-chat-message__role">
             {message.type === "user"
               ? t("chat.role.user")
               : t("chat.role.assistant")}
           </span>
-          <span className="chat-message__timestamp">
+          <span className="exc-chat-message__timestamp">
             {formatTime(message.timestamp)}
           </span>
         </div>
-        <div className="chat-message__body">
+        <div className="exc-chat-message__body">
           {message.error ? (
             <>
-              <div className="chat-message__error">{message.content}</div>
+              <div className="exc-chat-message__error">{message.content}</div>
               {message.errorType !== "parse" && (
-                <div className="chat-message__error_message">
+                <div className="exc-chat-message__error_message">
                   Error: {message.error || t("chat.errors.generationFailed")}
                 </div>
               )}
               {message.errorType === "parse" && allowFixingParseError && (
-                <div className="chat-message__error_message">
+                <div className="exc-chat-message__error_message">
                   <p>{t("chat.errors.invalidDiagram")}</p>
-                  <div className="chat-message__error-actions">
+                  <div className="exc-chat-message__error-actions">
                     {onMermaidTabClick && (
                       <button
-                        className="chat-message__error-link"
+                        className="exc-chat-message__error-link"
                         onClick={() => onMermaidTabClick(message)}
                         type="button"
                       >
@@ -143,7 +145,7 @@ export const ChatMessage: React.FC<{
                     )}
                     {onAiRepairClick && (
                       <button
-                        className="chat-message__error-link"
+                        className="exc-chat-message__error-link"
                         onClick={() => onAiRepairClick(message)}
                         disabled={rateLimitRemaining === 0}
                         type="button"
@@ -156,20 +158,20 @@ export const ChatMessage: React.FC<{
               )}
             </>
           ) : (
-            <div className="chat-message__text">
+            <div className="exc-chat-message__text">
               {message.content}
               {message.isGenerating && (
-                <span className="chat-message__cursor">▋</span>
+                <span className="exc-chat-message__cursor">▋</span>
               )}
             </div>
           )}
         </div>
       </div>
       {message.type === "assistant" && !message.isGenerating && (
-        <div className="chat-message__actions">
+        <div className="exc-chat-message__actions">
           {!message.error && onInsertMessage && (
             <button
-              className="chat-message__action"
+              className="exc-chat-message__action"
               onClick={() => onInsertMessage(message)}
               type="button"
               aria-label={t("chat.insert")}
@@ -180,7 +182,7 @@ export const ChatMessage: React.FC<{
           )}
           {onMermaidTabClick && message.content && (
             <button
-              className="chat-message__action"
+              className="exc-chat-message__action"
               onClick={() => onMermaidTabClick(message)}
               type="button"
               aria-label={t("chat.viewAsMermaid")}
@@ -191,7 +193,7 @@ export const ChatMessage: React.FC<{
           )}
           {onDeleteMessage && message.errorType !== "network" && (
             <button
-              className="chat-message__action chat-message__action--danger"
+              className="exc-chat-message__action exc-chat-message__action--danger"
               onClick={() => onDeleteMessage(message.id)}
               type="button"
               aria-label={t("chat.deleteMessage")}
@@ -202,7 +204,9 @@ export const ChatMessage: React.FC<{
           )}
           {message.errorType === "network" && onRetry && isLastMessage && (
             <button
-              className={clsx("chat-message__action", { invisible: !canRetry })}
+              className={clsx("exc-chat-message__action", {
+                "exc-invisible": !canRetry,
+              })}
               onClick={() => onRetry(message)}
               type="button"
               aria-label={t("chat.retry")}

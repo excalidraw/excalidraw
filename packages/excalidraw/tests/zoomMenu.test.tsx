@@ -13,7 +13,7 @@ const { h } = window;
 
 const getTrigger = () =>
   document.querySelector<HTMLElement>("[data-testid='zoom-menu-trigger']")!;
-const getMenu = () => document.querySelector<HTMLElement>(".zoom-menu");
+const getMenu = () => document.querySelector<HTMLElement>(".exc-zoom-menu");
 
 describe("zoom menu", () => {
   beforeEach(() => {
@@ -82,14 +82,14 @@ describe("zoom menu", () => {
 
       expect(getTrigger()).toBe(null);
       const getResetButton = () =>
-        document.querySelector<HTMLElement>(".reset-zoom-button")!;
+        document.querySelector<HTMLElement>(".exc-reset-zoom-button")!;
       expect(getResetButton().textContent).toBe("100%");
 
-      fireEvent.click(document.querySelector(".zoom-in-button")!);
+      fireEvent.click(document.querySelector(".exc-zoom-in-button")!);
       expect(getResetButton().textContent).toBe("110%");
 
-      fireEvent.click(document.querySelector(".zoom-out-button")!);
-      fireEvent.click(document.querySelector(".zoom-out-button")!);
+      fireEvent.click(document.querySelector(".exc-zoom-out-button")!);
+      fireEvent.click(document.querySelector(".exc-zoom-out-button")!);
       expect(getResetButton().textContent).toBe("90%");
 
       fireEvent.click(getResetButton());

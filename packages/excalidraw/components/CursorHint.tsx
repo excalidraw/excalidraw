@@ -198,8 +198,8 @@ export const CursorHint = () => {
   return (
     <div
       ref={hintRef}
-      className={clsx("CursorHint", {
-        "CursorHint--fade-out": isFadingOut,
+      className={clsx("exc-cursor-hint", {
+        "exc-cursor-hint--fade-out": isFadingOut,
       })}
       data-testid="cursor-hint"
     >

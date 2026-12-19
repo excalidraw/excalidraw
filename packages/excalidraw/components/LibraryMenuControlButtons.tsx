@@ -21,7 +21,7 @@ export const LibraryMenuControlButtons = ({
 }) => {
   return (
     <div
-      className={clsx("library-menu-control-buttons", className)}
+      className={clsx("exc-library-menu-control-buttons", className)}
       style={style}
     >
       <LibraryMenuBrowseButton

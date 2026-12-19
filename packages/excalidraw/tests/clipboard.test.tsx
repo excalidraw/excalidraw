@@ -144,7 +144,8 @@ describe("general paste behavior", () => {
 /** the toast's button, once it's shown */
 const getToastAction = () =>
   waitFor(() => {
-    const button = document.querySelector<HTMLButtonElement>(".Toast__action");
+    const button =
+      document.querySelector<HTMLButtonElement>(".exc-toast__action");
     expect(button).not.toBe(null);
     return button!;
   });

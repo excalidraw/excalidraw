@@ -13,7 +13,7 @@ const HotkeyLabel = ({
 }: HotkeyLabelProps) => {
   return (
     <div
-      className="color-picker__button__hotkey-label"
+      className="exc-color-picker__button__hotkey-label"
       style={{
         color: isColorDark(color) ? "#fff" : "#000",
       }}

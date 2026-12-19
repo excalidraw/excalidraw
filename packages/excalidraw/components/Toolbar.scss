@@ -1,16 +1,16 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .App-toolbar {
-    &.zen-mode {
-      .ToolIcon__keybinding,
-      .HintViewer {
+  .exc-app-toolbar {
+    &.exc-zen-mode {
+      .exc-tool-icon__keybinding,
+      .exc-hint-viewer {
         display: none;
       }
     }
 
     &--compact {
-      .ToolIcon__keybinding {
+      .exc-tool-icon__keybinding {
         display: none;
       }
     }
@@ -23,7 +23,7 @@
     }
   }
 
-  .App-toolbar__extra-tools-trigger {
+  .exc-app-toolbar__extra-tools-trigger {
     box-shadow: none;
     border: 0;
     background-color: transparent;
@@ -38,7 +38,7 @@
       background-color: transparent;
     }
 
-    // same state colors as checked tool buttons (`ToolIcon--checked`)
+    // same state colors as checked tool buttons (`exc-tool-icon--checked`)
     &--selected,
     &--selected:hover {
       background: var(--color-surface-primary-container);
@@ -46,7 +46,7 @@
     }
   }
 
-  .App-toolbar__extra-tools-dropdown {
+  .exc-app-toolbar__extra-tools-dropdown {
     margin-top: 0.375rem;
     right: 0;
     min-width: 11.875rem;

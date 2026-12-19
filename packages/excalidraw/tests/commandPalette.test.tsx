@@ -29,10 +29,10 @@ vi.mock("../data/filesystem", async (importOriginal) => ({
 
 const confirmOverwrite = async () => {
   await waitFor(() =>
-    expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+    expect(document.querySelector(".exc-overwrite-confirm")).not.toBeNull(),
   );
   fireEvent.click(
-    document.querySelector(".OverwriteConfirm__Description button")!,
+    document.querySelector(".exc-overwrite-confirm__description button")!,
   );
 };
 
@@ -41,17 +41,19 @@ const openCommandPalette = async () => {
     API.setAppState({ openDialog: { name: "commandPalette" } });
   });
   await waitFor(() =>
-    expect(document.querySelector(".command-palette-dialog")).not.toBeNull(),
+    expect(
+      document.querySelector(".exc-command-palette-dialog"),
+    ).not.toBeNull(),
   );
 };
 
 const getCommandItem = (label: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(".command-item")).find(
-    (item) => item.querySelector(".name")?.textContent === label,
+  Array.from(document.querySelectorAll<HTMLElement>(".exc-command-item")).find(
+    (item) => item.querySelector(".exc-name")?.textContent === label,
   );
 
 const getCommandNames = () =>
-  Array.from(document.querySelectorAll(".command-item .name")).map(
+  Array.from(document.querySelectorAll(".exc-command-item .exc-name")).map(
     (name) => name.textContent,
   );
 
@@ -62,14 +64,14 @@ const runCommand = async (label: string) => {
 
 const getRecentItems = () => {
   const recents = Array.from(
-    document.querySelectorAll(".commands .command-category"),
+    document.querySelectorAll(".exc-commands .exc-command-category"),
   ).find(
     (category) =>
-      category.querySelector(".command-category-title")?.textContent ===
+      category.querySelector(".exc-command-category-title")?.textContent ===
       "Recently used",
   );
-  return Array.from(recents?.querySelectorAll(".command-item") ?? []).map(
-    (item) => item.querySelector(".name")?.textContent,
+  return Array.from(recents?.querySelectorAll(".exc-command-item") ?? []).map(
+    (item) => item.querySelector(".exc-name")?.textContent,
   );
 };
 
@@ -320,7 +322,7 @@ describe("command palette", () => {
       await openCommandPalette();
       await runCommand("Open");
       await waitFor(() =>
-        expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+        expect(document.querySelector(".exc-overwrite-confirm")).not.toBeNull(),
       );
       expect(fileOpen).not.toHaveBeenCalled();
 
@@ -333,7 +335,7 @@ describe("command palette", () => {
         Keyboard.keyPress("o");
       });
       await waitFor(() =>
-        expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+        expect(document.querySelector(".exc-overwrite-confirm")).not.toBeNull(),
       );
       expect(fileOpen).not.toHaveBeenCalled();
     });
@@ -342,14 +344,14 @@ describe("command palette", () => {
       await openCommandPalette();
       await runCommand("Open");
       await waitFor(() =>
-        expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+        expect(document.querySelector(".exc-overwrite-confirm")).not.toBeNull(),
       );
       API.setAppState({ viewModeEnabled: true });
       await waitFor(() => expect(h.state.viewModeEnabled).toBe(true));
 
       await confirmOverwrite();
       await waitFor(() =>
-        expect(document.querySelector(".OverwriteConfirm")).toBeNull(),
+        expect(document.querySelector(".exc-overwrite-confirm")).toBeNull(),
       );
       expect(fileOpen).not.toHaveBeenCalled();
     });
@@ -375,7 +377,7 @@ describe("command palette", () => {
     );
     const search = () => {
       fireEvent.change(
-        document.querySelector(".command-palette-dialog input")!,
+        document.querySelector(".exc-command-palette-dialog input")!,
         { target: { value: "sprocket" } },
       );
     };
@@ -392,7 +394,7 @@ describe("command palette", () => {
     await openCommandPalette();
     search();
     await waitFor(() =>
-      expect(document.querySelector(".no-match")).not.toBeNull(),
+      expect(document.querySelector(".exc-no-match")).not.toBeNull(),
     );
     expect(getCommandNames()).not.toContain("Sprocket");
   });
@@ -450,7 +452,7 @@ describe("command palette", () => {
       await waitFor(() => expect(h.state.openDialog).toBe(null));
 
       const getSelectedName = () =>
-        document.querySelector(".command-item.item-selected .name")
+        document.querySelector(".exc-command-item.exc-item-selected .exc-name")
           ?.textContent;
 
       // most recent first, up to three
@@ -508,7 +510,7 @@ describe("command palette", () => {
       await waitFor(() => expect(h.state.openDialog).toBe(null));
 
       const getSelectedName = () =>
-        document.querySelector(".command-item.item-selected .name")
+        document.querySelector(".exc-command-item.exc-item-selected .exc-name")
           ?.textContent;
 
       const zoomToFitEnlarge = "Zoom to fit all elements (enlarge)";
@@ -552,7 +554,7 @@ describe("command palette", () => {
 
       await openCommandPalette();
       fireEvent.change(
-        document.querySelector(".command-palette-dialog input")!,
+        document.querySelector(".exc-command-palette-dialog input")!,
         { target: { value: "sprocket" } },
       );
       await runCommand("Sprocket");
@@ -563,7 +565,7 @@ describe("command palette", () => {
       const { gridModeEnabled } = h.state;
 
       const getSelectedName = () =>
-        document.querySelector(".command-item.item-selected .name")
+        document.querySelector(".exc-command-item.exc-item-selected .exc-name")
           ?.textContent;
 
       await openCommandPalette();

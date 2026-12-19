@@ -25,10 +25,14 @@ export const Avatar = ({
   const loadImg = !error && src;
   const style = loadImg ? undefined : { background: color };
   return (
-    <div className={clsx("Avatar", className)} style={style} onClick={onClick}>
+    <div
+      className={clsx("exc-avatar", className)}
+      style={style}
+      onClick={onClick}
+    >
       {loadImg ? (
         <img
-          className="Avatar-img"
+          className="exc-avatar-img"
           src={src}
           alt={shortName}
           referrerPolicy="no-referrer"

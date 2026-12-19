@@ -15,7 +15,7 @@ const { h } = window;
 
 describe("<Excalidraw/>", () => {
   afterEach(() => {
-    const menu = document.querySelector(".dropdown-menu");
+    const menu = document.querySelector(".exc-dropdown-menu");
     if (menu) {
       toggleMenu(document.querySelector(".excalidraw")!);
     }
@@ -25,7 +25,8 @@ describe("<Excalidraw/>", () => {
     it('should show exit zen mode button when zen mode is set and zen mode option in context menu when zenModeEnabled is "undefined"', async () => {
       const { container } = await render(<Excalidraw />);
       expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
+        container.getElementsByClassName("exc-disable-zen-mode--visible")
+          .length,
       ).toBe(0);
       expect(h.state.zenModeEnabled).toBe(false);
 
@@ -34,21 +35,23 @@ describe("<Excalidraw/>", () => {
         clientX: 1,
         clientY: 1,
       });
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(queryByText(contextMenu as HTMLElement, "Zen mode")!);
       expect(h.state.zenModeEnabled).toBe(true);
       expect(container.querySelector(".excalidraw")).toHaveClass(
         "excalidraw--zen-mode",
       );
       expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
+        container.getElementsByClassName("exc-disable-zen-mode--visible")
+          .length,
       ).toBe(1);
     });
 
     it("should not show exit zen mode button and zen mode option in context menu when zenModeEnabled is set", async () => {
       const { container } = await render(<Excalidraw zenModeEnabled={true} />);
       expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
+        container.getElementsByClassName("exc-disable-zen-mode--visible")
+          .length,
       ).toBe(0);
       expect(h.state.zenModeEnabled).toBe(true);
 
@@ -57,11 +60,12 @@ describe("<Excalidraw/>", () => {
         clientX: 1,
         clientY: 1,
       });
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       expect(queryByText(contextMenu as HTMLElement, "Zen mode")).toBe(null);
       expect(h.state.zenModeEnabled).toBe(true);
       expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
+        container.getElementsByClassName("exc-disable-zen-mode--visible")
+          .length,
       ).toBe(0);
     });
   });
@@ -73,7 +77,7 @@ describe("<Excalidraw/>", () => {
         <div>This is a custom footer</div>
       </Excalidraw>,
     );
-    expect(container.querySelector(".footer-center")).toBe(null);
+    expect(container.querySelector(".exc-footer-center")).toBe(null);
 
     // Footer passed hence it will render the footer
     ({ container } = await render(
@@ -83,13 +87,13 @@ describe("<Excalidraw/>", () => {
         </Footer>
       </Excalidraw>,
     ));
-    const footerCenter = container.querySelector(".footer-center");
+    const footerCenter = container.querySelector(".exc-footer-center");
     expect(footerCenter?.parentElement).toHaveClass("exc-region-bottom-center");
     expect(footerCenter?.closest("footer.exc-region-bottom")).not.toBe(null);
     expect(footerCenter).toMatchInlineSnapshot(
       `
       <div
-        class="footer-center zen-mode-transition"
+        class="exc-footer-center exc-zen-mode-transition"
       >
         <div>
           This is a custom footer
@@ -105,14 +109,15 @@ describe("<Excalidraw/>", () => {
       expect(h.state.gridModeEnabled).toBe(false);
 
       expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
+        container.getElementsByClassName("exc-disable-zen-mode--visible")
+          .length,
       ).toBe(0);
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
         button: 2,
         clientX: 1,
         clientY: 1,
       });
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       fireEvent.click(queryByText(contextMenu as HTMLElement, "Toggle grid")!);
       expect(h.state.gridModeEnabled).toBe(true);
     });
@@ -124,14 +129,15 @@ describe("<Excalidraw/>", () => {
       expect(h.state.gridModeEnabled).toBe(false);
 
       expect(
-        container.getElementsByClassName("disable-zen-mode--visible").length,
+        container.getElementsByClassName("exc-disable-zen-mode--visible")
+          .length,
       ).toBe(0);
       fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
         button: 2,
         clientX: 1,
         clientY: 1,
       });
-      const contextMenu = document.querySelector(".context-menu");
+      const contextMenu = document.querySelector(".exc-context-menu");
       expect(queryByText(contextMenu as HTMLElement, "Show grid")).toBe(null);
       expect(h.state.gridModeEnabled).toBe(false);
     });
@@ -297,7 +303,7 @@ describe("<Excalidraw/>", () => {
       toggleMenu(container);
       fireEvent.click(queryByTestId(container, "image-export-button")!);
       const textInput: HTMLInputElement | null = document.querySelector(
-        ".ImageExportModal .ImageExportModal__filename .TextInput",
+        ".exc-image-export-modal .exc-image-export-modal__filename .exc-text-input",
       );
       expect(textInput?.value).toContain(`${t("labels.untitled")}`);
       expect(textInput?.nodeName).toBe("INPUT");
@@ -310,7 +316,7 @@ describe("<Excalidraw/>", () => {
       toggleMenu(container);
       await fireEvent.click(queryByTestId(container, "image-export-button")!);
       const textInput = document.querySelector(
-        ".ImageExportModal .ImageExportModal__filename .TextInput",
+        ".exc-image-export-modal .exc-image-export-modal__filename .exc-text-input",
       ) as HTMLInputElement;
       expect(textInput?.value).toEqual(name);
       expect(textInput?.nodeName).toBe("INPUT");
@@ -443,7 +449,9 @@ describe("<Excalidraw/>", () => {
         );
         API.setAppState({ openDialog: { name: "jsonExport" } });
 
-        expect(document.querySelector(".ExportDialog--json")).not.toBeNull();
+        expect(
+          document.querySelector(".exc-export-dialog--json"),
+        ).not.toBeNull();
         expect(
           !!document.querySelector(
             `[aria-label="${t("exportDialog.disk_button")}"]`,

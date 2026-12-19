@@ -59,7 +59,7 @@ const UnlockPopup = ({
 
   return (
     <div
-      className="UnlockPopup"
+      className="exc-unlock-popup"
       style={{
         bottom: `${app.state.height + 12 - viewY + app.state.offsetTop}px`,
         left: `${viewX - app.state.offsetLeft}px`,

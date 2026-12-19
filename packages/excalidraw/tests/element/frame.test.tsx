@@ -1674,7 +1674,7 @@ describe("arrows in frames", () => {
 
     API.setAppState({ stats: { ...h.state.stats, open: true } });
     UI.updateInput(
-      UI.queryStatsProperty("X")!.querySelector(".drag-input")!,
+      UI.queryStatsProperty("X")!.querySelector(".exc-drag-input")!,
       "350",
     );
 
@@ -1799,7 +1799,7 @@ describe("arrows in frames", () => {
     API.setSelectedElements([frameA]);
     API.setAppState({ stats: { ...h.state.stats, open: true } });
     UI.updateInput(
-      UI.queryStatsProperty("Y")!.querySelector(".drag-input")!,
+      UI.queryStatsProperty("Y")!.querySelector(".exc-drag-input")!,
       "100",
     );
 

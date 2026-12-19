@@ -276,7 +276,7 @@ const createToolButton = (
 
     return (
       <IconButton
-        className={clsx({ fillable: config.fillable })}
+        className={clsx({ "exc-fillable": config.fillable })}
         type="toggle"
         icon={config.icon}
         checked={activeTool.type === type}

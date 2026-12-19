@@ -22,7 +22,10 @@ export const ButtonIconCycle = <T extends any>({
   };
 
   return (
-    <label key={group} className={clsx({ active: current!.value !== null })}>
+    <label
+      key={group}
+      className={clsx({ "exc-active": current!.value !== null })}
+    >
       <input type="button" name={group} onClick={cycle} />
       {current!.icon}
     </label>

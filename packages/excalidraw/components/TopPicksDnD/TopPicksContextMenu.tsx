@@ -33,11 +33,11 @@ export const TopPicksContextMenu = ({
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal container={container}>
         <ContextMenu.Content
-          className="top-picks-dnd__context-menu"
+          className="exc-top-picks-dnd__context-menu"
           style={{ zIndex: "var(--zIndex-ui-styles-popup)" }}
         >
           <ContextMenu.Item
-            className="top-picks-dnd__context-menu-item"
+            className="exc-top-picks-dnd__context-menu-item"
             disabled={!isCustomized}
             onSelect={onReset}
           >

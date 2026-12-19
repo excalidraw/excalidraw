@@ -47,19 +47,19 @@ const JSONExportModal = ({
 }) => {
   const { onExportToBackend } = exportOpts;
   return (
-    <div className="ExportDialog ExportDialog--json">
-      <div className="ExportDialog-cards">
+    <div className="exc-export-dialog exc-export-dialog--json">
+      <div className="exc-export-dialog-cards">
         {exportOpts.saveFileToDisk && (
           <Card color="lime">
-            <div className="Card-icon">{exportToFileIcon}</div>
+            <div className="exc-card-icon">{exportToFileIcon}</div>
             <h2>{t("exportDialog.disk_title")}</h2>
-            <div className="Card-details">
+            <div className="exc-card-details">
               {t("exportDialog.disk_details")}
               {!nativeFileSystemSupported &&
                 actionManager.renderAction("changeProjectName")}
             </div>
             <IconButton
-              className="Card-button"
+              className="exc-card-button"
               type="button"
               title={t("exportDialog.disk_button")}
               aria-label={t("exportDialog.disk_button")}
@@ -72,11 +72,13 @@ const JSONExportModal = ({
         )}
         {onExportToBackend && (
           <Card color="pink">
-            <div className="Card-icon">{LinkIcon}</div>
+            <div className="exc-card-icon">{LinkIcon}</div>
             <h2>{t("exportDialog.link_title")}</h2>
-            <div className="Card-details">{t("exportDialog.link_details")}</div>
+            <div className="exc-card-details">
+              {t("exportDialog.link_details")}
+            </div>
             <IconButton
-              className="Card-button"
+              className="exc-card-button"
               type="button"
               title={t("exportDialog.link_button")}
               aria-label={t("exportDialog.link_button")}

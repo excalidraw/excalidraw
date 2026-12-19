@@ -1,23 +1,23 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  .FixedSideContainer {
+  .exc-fixed-side-container {
     position: absolute;
     pointer-events: none;
   }
 
-  .FixedSideContainer > * {
+  .exc-fixed-side-container > * {
     pointer-events: var(--ui-pointerEvents);
   }
 
-  .FixedSideContainer_side_top {
+  .exc-fixed-side-container_side_top {
     left: var(--editor-container-padding);
     top: var(--editor-container-padding);
     right: var(--editor-container-padding);
     bottom: var(--editor-container-padding);
   }
 
-  .FixedSideContainer_side_top.zen-mode {
+  .exc-fixed-side-container_side_top.exc-zen-mode {
     right: 42px;
   }
 }

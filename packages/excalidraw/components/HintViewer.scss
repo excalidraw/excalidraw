@@ -4,9 +4,8 @@
 $wide-viewport-width: 1000px;
 
 .excalidraw {
-  .HintViewer {
+  .exc-hint-viewer {
     pointer-events: none;
-    box-sizing: border-box;
     position: absolute;
     display: flex;
     flex-direction: column;
@@ -40,8 +39,8 @@ $wide-viewport-width: 1000px;
     }
   }
 
-  &.theme--dark {
-    .HintViewer {
+  &.exc-theme--dark {
+    .exc-hint-viewer {
       color: var(--color-gray-60);
       kbd {
         border-color: var(--color-gray-60);

@@ -1733,7 +1733,7 @@ describe("history", () => {
         fireEvent.contextMenu(GlobalTestState.interactiveCanvas);
         fireEvent.click(
           queryByText(
-            document.querySelector(".context-menu") as HTMLElement,
+            document.querySelector(".exc-context-menu") as HTMLElement,
             "Bind text to the container",
           )!,
         );

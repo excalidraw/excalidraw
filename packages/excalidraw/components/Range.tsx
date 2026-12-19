@@ -28,10 +28,10 @@ export const Range = ({
   const progress = (value - min) / (max - min || 1);
 
   return (
-    <label className="control-label">
+    <label className="exc-control-label">
       {label}
       <div
-        className="range-wrapper"
+        className="exc-range-wrapper"
         style={{ ["--range-progress" as string]: progress }}
       >
         <input
@@ -48,11 +48,11 @@ export const Range = ({
             onChange(+event.target.value);
           }}
           value={value}
-          className="range-input"
+          className="exc-range-input"
           data-testid={testId}
         />
-        <div className="value-bubble">{value !== min ? value : null}</div>
-        <div className="zero-label">{minLabel}</div>
+        <div className="exc-value-bubble">{value !== min ? value : null}</div>
+        <div className="exc-zero-label">{minLabel}</div>
       </div>
     </label>
   );

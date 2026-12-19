@@ -153,18 +153,18 @@ const SingleLibraryItem = ({
   }, [libItem.elements, appState]);
 
   return (
-    <div className="single-library-item">
+    <div className="exc-single-library-item">
       {libItem.status === "published" && (
-        <span className="single-library-item-status">
+        <span className="exc-single-library-item-status">
           {t("labels.statusPublished")}
         </span>
       )}
-      <div ref={svgRef} className="single-library-item__svg" />
+      <div ref={svgRef} className="exc-single-library-item__svg" />
       <IconButton
         aria-label={t("buttons.remove")}
         type="button"
         icon={CloseIcon}
-        className="single-library-item--remove"
+        className="exc-single-library-item--remove"
         onClick={onRemove.bind(null, libItem.id)}
         title={t("buttons.remove")}
       />
@@ -189,7 +189,7 @@ const SingleLibraryItem = ({
             <span style={{ fontWeight: 500, color: "#868e96" }}>
               {t("publishDialog.itemName")}
             </span>
-            <span aria-hidden="true" className="required">
+            <span aria-hidden="true" className="exc-required">
               *
             </span>
           </div>
@@ -204,7 +204,7 @@ const SingleLibraryItem = ({
             }}
           />
         </label>
-        <span className="error">{libItem.error}</span>
+        <span className="exc-error">{libItem.error}</span>
       </div>
     </div>
   );
@@ -360,7 +360,7 @@ const PublishLibrary = ({
     const items: ReactNode[] = [];
     clonedLibItems.forEach((libItem, index) => {
       items.push(
-        <div className="single-library-item-wrapper" key={index}>
+        <div className="exc-single-library-item-wrapper" key={index}>
           <SingleLibraryItem
             libItem={libItem}
             appState={appState}
@@ -375,7 +375,7 @@ const PublishLibrary = ({
         </div>,
       );
     });
-    return <div className="selected-library-items">{items}</div>;
+    return <div className="exc-selected-library-items">{items}</div>;
   };
 
   const onDialogClose = useCallback(() => {
@@ -394,11 +394,11 @@ const PublishLibrary = ({
     <Dialog
       onCloseRequest={onDialogClose}
       title={t("publishDialog.title")}
-      className="publish-library"
+      className="exc-publish-library"
     >
       {shouldRenderForm ? (
         <form onSubmit={onSubmit}>
-          <div className="publish-library-note">
+          <div className="exc-publish-library-note">
             <Trans
               i18nKey="publishDialog.noteDescription"
               link={(el) => (
@@ -412,7 +412,7 @@ const PublishLibrary = ({
               )}
             />
           </div>
-          <span className="publish-library-note">
+          <span className="exc-publish-library-note">
             <Trans
               i18nKey="publishDialog.noteGuidelines"
               link={(el) => (
@@ -427,20 +427,20 @@ const PublishLibrary = ({
             />
           </span>
 
-          <div className="publish-library-note">
+          <div className="exc-publish-library-note">
             {t("publishDialog.noteItems")}
           </div>
           {containsPublishedItems && (
-            <span className="publish-library-note publish-library-warning">
+            <span className="exc-publish-library-note exc-publish-library-warning">
               {t("publishDialog.republishWarning")}
             </span>
           )}
           {renderLibraryItems()}
-          <div className="publish-library__fields">
+          <div className="exc-publish-library__fields">
             <label>
               <div>
                 <span>{t("publishDialog.libraryName")}</span>
-                <span aria-hidden="true" className="required">
+                <span aria-hidden="true" className="exc-required">
                   *
                 </span>
               </div>
@@ -456,7 +456,7 @@ const PublishLibrary = ({
             <label style={{ alignItems: "flex-start" }}>
               <div>
                 <span>{t("publishDialog.libraryDesc")}</span>
-                <span aria-hidden="true" className="required">
+                <span aria-hidden="true" className="exc-required">
                   *
                 </span>
               </div>
@@ -472,7 +472,7 @@ const PublishLibrary = ({
             <label>
               <div>
                 <span>{t("publishDialog.authorName")}</span>
-                <span aria-hidden="true" className="required">
+                <span aria-hidden="true" className="exc-required">
                   *
                 </span>
               </div>
@@ -517,7 +517,7 @@ const PublishLibrary = ({
                 placeholder={t("publishDialog.placeholder.website")}
               />
             </label>
-            <span className="publish-library-note">
+            <span className="exc-publish-library-note">
               <Trans
                 i18nKey="publishDialog.noteLicense"
                 link={(el) => (
@@ -532,7 +532,7 @@ const PublishLibrary = ({
               />
             </span>
           </div>
-          <div className="publish-library__buttons">
+          <div className="exc-publish-library__buttons">
             <DialogActionButton
               label={t("buttons.saveLibNames")}
               onClick={onDialogClose}

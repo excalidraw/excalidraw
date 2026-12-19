@@ -66,7 +66,7 @@ export const ToolPopover = ({
     <Popover.Root open={isPopupOpen}>
       <Popover.Trigger asChild>
         <IconButton
-          className={clsx({ fillable: displayedOption.fillable })}
+          className={clsx({ "exc-fillable": displayedOption.fillable })}
           type="toggle"
           icon={displayedOption.icon}
           checked={isActive}
@@ -84,13 +84,13 @@ export const ToolPopover = ({
       </Popover.Trigger>
 
       <Popover.Content
-        className="tool-popover-content"
+        className="exc-tool-popover-content"
         sideOffset={SIDE_OFFSET}
         collisionBoundary={container ?? undefined}
       >
         {options.map(({ type, icon, title, fillable }) => (
           <IconButton
-            className={clsx({ fillable })}
+            className={clsx({ "exc-fillable": fillable })}
             key={type}
             type="toggle"
             icon={icon}

@@ -34,7 +34,7 @@ const SidebarPromoCopy = (props: SidebarPromoCopyProps) => {
           />
         </svg>
 
-        <div className="app-sidebar-promo-trial-note excalifont">
+        <div className="app-sidebar-promo-trial-note exc-excalifont">
           14 days of
           <br />
           free trial

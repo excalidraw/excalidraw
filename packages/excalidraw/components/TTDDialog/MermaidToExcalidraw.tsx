@@ -262,7 +262,7 @@ const MermaidToExcalidraw = ({
 
   return (
     <>
-      <div className="ttd-dialog-desc">
+      <div className="exc-ttd-dialog-desc">
         <Trans
           i18nKey="mermaid.description"
           flowchartLink={mermaidSyntaxLink("flowchart")}

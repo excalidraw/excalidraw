@@ -338,7 +338,7 @@ export const HintViewer = ({
   });
 
   return (
-    <div className="HintViewer">
+    <div className="exc-hint-viewer">
       <span>{hintJSX}</span>
     </div>
   );
