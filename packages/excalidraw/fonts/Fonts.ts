@@ -399,6 +399,9 @@ export class Fonts {
       return false;
     }
     const registeredFont = this.registry.registered.get(family);
+    if (registeredFont?.metadata.local) {
+      return false;
+    }
     if (
       !registeredFont?.fontFaces.some(
         ({ fontFace }) => fontFace.status === "error",
