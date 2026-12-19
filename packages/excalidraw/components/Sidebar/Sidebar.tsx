@@ -148,6 +148,7 @@ export const SidebarInner = forwardRef(
           { "exc-sidebar--docked": docked },
           className,
         )}
+        part="sidebar"
         // on mobile the sidebar shouldn't push the viewport around even
         // when opened (it's treated as a temporary overlay)
         data-viewport-ui={

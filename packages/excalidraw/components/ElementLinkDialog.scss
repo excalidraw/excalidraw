@@ -14,8 +14,8 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    box-shadow: var(--shadow-island);
-    background-color: var(--island-bg-color);
+    box-shadow: var(--exc-shadow-md);
+    background-color: var(--exc-color-surface);
 
     @include isMobile {
       left: 0;

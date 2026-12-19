@@ -188,7 +188,7 @@ export const MobileMenu = ({
             setAppState={setAppState}
           />
 
-          <Island className="exc-app-toolbar">
+          <Island className="exc-app-toolbar" part="toolbar">
             {appState.openDialog?.name !== "elementLinkSelector" &&
               renderToolbar()}
           </Island>

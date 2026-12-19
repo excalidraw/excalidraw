@@ -8,17 +8,17 @@
     position: relative;
     min-width: 220px;
     max-width: min(360px, calc(100vw - 32px));
-    border-radius: var(--border-radius-lg);
-    border: 1px solid var(--default-border-color);
-    background-color: var(--island-bg-color);
-    color: var(--text-primary-color);
+    border-radius: var(--exc-radius-lg);
+    border: 1px solid var(--exc-color-border-subtle);
+    background-color: var(--exc-color-surface);
+    color: var(--exc-color-text);
     padding: 0.5rem 0.75rem;
-    box-shadow: 0 0 0 1px var(--color-surface-lowest);
+    box-shadow: 0 0 0 1px var(--exc-color-background);
     cursor: default;
     pointer-events: none;
 
     .exc-toast__message {
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-size: 0.75rem;
       line-height: 1.25rem;
       text-align: center;
@@ -28,7 +28,7 @@
 
     .exc-toast__action {
       all: unset;
-      color: var(--color-primary);
+      color: var(--exc-color-primary);
       font-weight: 600;
       cursor: pointer;
       pointer-events: auto;
@@ -38,7 +38,7 @@
       }
 
       &:focus-visible {
-        outline: 1px solid var(--color-primary);
+        outline: 1px solid var(--exc-color-primary);
         border-radius: 2px;
       }
     }
@@ -48,14 +48,14 @@
       width: 100%;
       height: 4px;
       border-radius: 999px;
-      background-color: var(--button-gray-2);
+      background-color: var(--exc-color-fill-hover);
       overflow: hidden;
     }
 
     .exc-toast__progress-bar-fill {
       height: 100%;
       border-radius: inherit;
-      background-color: var(--color-primary);
+      background-color: var(--exc-color-primary);
     }
 
     .exc-close {

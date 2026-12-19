@@ -18,7 +18,7 @@
     pointer-events: all;
 
     background-color: var(--viewport-status-frame-badge-background);
-    color: var(--color-primary-light);
+    color: var(--exc-color-primary-subtle);
     border-radius: 0.5rem;
     font-size: 0.75rem;
     display: flex;
@@ -32,7 +32,7 @@
           var(--viewport-status-frame-badge-background),
           var(--viewport-status-frame-badge-background)
         ),
-        var(--island-bg-color);
+        var(--exc-color-surface);
     }
   }
 
@@ -89,11 +89,11 @@
     position: relative;
 
     &:hover {
-      background-color: var(--color-primary-darker);
+      background-color: var(--exc-color-primary-strong);
     }
 
     &:active {
-      background-color: var(--color-primary-darkest);
+      background-color: var(--exc-color-primary-stronger);
     }
 
     svg {

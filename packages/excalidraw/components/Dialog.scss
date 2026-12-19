@@ -10,13 +10,13 @@
     margin: 0;
     text-align: start;
     font-size: 1.25rem;
-    border-bottom: 1px solid var(--dialog-border-color);
+    border-bottom: 1px solid var(--exc-color-border);
     padding: 0 0 0.75rem;
     margin-bottom: 1.5rem;
   }
 
   .exc-dialog__close {
-    color: var(--color-gray-40);
+    color: $gray-40;
     margin: 0;
     position: absolute;
     top: 0.75rem;
@@ -27,10 +27,10 @@
     cursor: pointer;
 
     &:hover {
-      color: var(--color-gray-60);
+      color: $gray-60;
     }
     &:active {
-      color: var(--color-gray-40);
+      color: $gray-40;
     }
 
     svg {
@@ -40,8 +40,8 @@
 
     & + .exc-dialog__content {
       --offset: 28px;
-      height: calc(100% - var(--offset)) !important;
-      margin-top: var(--offset) !important;
+      height: calc(100% - var(--offset));
+      margin-top: var(--offset);
     }
   }
 

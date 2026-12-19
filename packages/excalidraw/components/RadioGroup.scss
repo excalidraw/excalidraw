@@ -1,18 +1,18 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  --RadioGroup-background: var(--island-bg-color);
-  --RadioGroup-border: var(--color-surface-high);
+  --RadioGroup-background: var(--exc-color-surface);
+  --RadioGroup-border: var(--exc-color-surface-hover);
 
-  --RadioGroup-choice-color-off: var(--color-primary);
-  --RadioGroup-choice-color-off-hover: var(--color-brand-hover);
-  --RadioGroup-choice-background-off: var(--island-bg-color);
-  --RadioGroup-choice-background-off-active: var(--color-surface-high);
+  --RadioGroup-choice-color-off: var(--exc-color-primary);
+  --RadioGroup-choice-color-off-hover: var(--exc-color-primary-hover);
+  --RadioGroup-choice-background-off: var(--exc-color-surface);
+  --RadioGroup-choice-background-off-active: var(--exc-color-surface-hover);
 
-  --RadioGroup-choice-color-on: var(--color-surface-lowest);
-  --RadioGroup-choice-background-on: var(--color-primary);
-  --RadioGroup-choice-background-on-hover: var(--color-brand-hover);
-  --RadioGroup-choice-background-on-active: var(--color-brand-active);
+  --RadioGroup-choice-color-on: var(--exc-color-background);
+  --RadioGroup-choice-background-on: var(--exc-color-primary);
+  --RadioGroup-choice-background-on-hover: var(--exc-color-primary-hover);
+  --RadioGroup-choice-background-on-active: var(--exc-color-primary-active);
 
   .exc-radio-group {
     display: flex;
@@ -42,7 +42,7 @@
 
       border-radius: 8px;
 
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-style: normal;
       font-weight: 600;
       font-size: 0.75rem;

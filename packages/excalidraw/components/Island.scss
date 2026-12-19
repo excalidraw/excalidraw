@@ -1,10 +1,10 @@
 .excalidraw {
   .exc-island {
     --padding: 0;
-    background-color: var(--island-bg-color);
-    box-shadow: var(--shadow-island);
-    border-radius: var(--border-radius-lg);
-    padding: calc(var(--padding) * var(--space-factor));
+    background-color: var(--exc-color-surface);
+    box-shadow: var(--exc-shadow-md);
+    border-radius: var(--exc-radius-lg);
+    padding: calc(var(--padding) * var(--exc-space));
     position: relative;
 
     &.exc-zen-mode {

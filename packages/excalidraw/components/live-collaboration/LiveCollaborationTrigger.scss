@@ -2,19 +2,19 @@
 
 .excalidraw {
   .exc-collab-button {
-    --button-bg: var(--color-primary);
-    --button-color: var(--color-surface-lowest);
-    --button-border: var(--color-primary);
+    --button-bg: var(--exc-color-primary);
+    --button-color: var(--exc-color-on-primary);
+    --button-border: var(--exc-color-primary);
 
     --button-width: var(--lg-button-size);
     --button-height: var(--lg-button-size);
 
-    --button-hover-bg: var(--color-primary-darker);
-    --button-hover-border: var(--color-primary-darker);
+    --button-hover-bg: var(--exc-color-primary-strong);
+    --button-hover-border: var(--exc-color-primary-strong);
 
-    --button-active-bg: var(--color-primary-darker);
+    --button-active-bg: var(--exc-color-primary-strong);
 
-    box-shadow: 0 0 0 1px var(--color-surface-lowest);
+    box-shadow: 0 0 0 1px var(--exc-color-background);
 
     flex-shrink: 0;
 
@@ -36,11 +36,19 @@
   }
 
   .exc-collab-button.exc-is-collaborating {
-    background-color: var(--button-special-active-bg-color);
+    background-color: $color-green-0;
+
+    @include darkTheme {
+      background-color: #204624;
+    }
 
     .exc-tool-icon__icon svg,
     .exc-tool-icon__label {
-      color: var(--icon-green-fill-color);
+      color: $color-green-9;
+
+      @include darkTheme {
+        color: $color-green-4;
+      }
     }
   }
 

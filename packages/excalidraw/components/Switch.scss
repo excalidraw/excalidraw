@@ -7,7 +7,7 @@
     width: 2.875rem;
     height: 1.75rem;
     border-radius: 0.875rem;
-    background: var(--color-border-outline-variant);
+    background: var(--exc-color-border-strong);
     transition: background 150ms ease-out;
 
     &::before {
@@ -25,7 +25,7 @@
     }
 
     &.exc-toggled {
-      background: var(--color-primary);
+      background: var(--exc-color-primary);
 
       &::before {
         transform: translateX(1.125rem);
@@ -46,7 +46,7 @@
       cursor: pointer;
 
       &:focus-visible {
-        outline: 2px solid var(--color-primary);
+        outline: 2px solid var(--exc-color-primary);
         outline-offset: 2px;
       }
 

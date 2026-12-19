@@ -58,19 +58,23 @@ $verticalBreakpoint: 861px;
         display: flex;
         justify-content: center;
         align-items: center;
-        background-color: var(--color-primary-light);
+        background-color: var(--exc-color-primary-subtle);
       }
 
       .exc-shortcut-desc {
         margin-left: 4px;
-        color: var(--color-gray-50);
+        color: $gray-50;
       }
     }
 
     .exc-commands {
       overflow-y: auto;
       margin-top: 12px;
-      color: var(--popup-text-color);
+      color: #000;
+
+      @include darkTheme {
+        color: $color-gray-4;
+      }
       user-select: none;
 
       .exc-command-category {
@@ -89,13 +93,17 @@ $verticalBreakpoint: 861px;
       }
 
       .exc-command-item {
-        color: var(--popup-text-color);
+        color: #000;
+
+        @include darkTheme {
+          color: $color-gray-4;
+        }
         height: 2.5rem;
         display: flex;
         justify-content: space-between;
         align-items: center;
         padding: 0 0.5rem;
-        border-radius: var(--border-radius-lg);
+        border-radius: var(--exc-radius-lg);
         cursor: pointer;
 
         --icon-size: 1rem;
@@ -112,7 +120,7 @@ $verticalBreakpoint: 861px;
         }
 
         &:active {
-          background-color: var(--color-surface-low);
+          background-color: var(--exc-color-surface-muted);
         }
 
         .exc-name {
@@ -124,7 +132,7 @@ $verticalBreakpoint: 861px;
       }
 
       .exc-item-selected {
-        background-color: var(--color-surface-mid);
+        background-color: var(--exc-color-surface-subtle);
       }
 
       .exc-item-disabled {

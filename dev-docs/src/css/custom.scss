@@ -64,17 +64,29 @@ pre a {
 }
 
 .custom-styles .excalidraw {
-  --color-primary: #fcc6d9;
-  --color-primary-darker: #f783ac;
-  --color-primary-darkest: #e64980;
-  --color-primary-light: #f2a9c4;
+  --exc-color-primary: #e64980;
+  --exc-color-primary-hover: #d6336c;
+  --exc-color-primary-active: #c2255c;
+  --exc-color-primary-strong: #d6336c;
+  --exc-color-primary-stronger: #c2255c;
+  --exc-color-primary-subtle: #ffdeeb;
+  --exc-color-primary-subtle-hover: #fcc2d7;
+  --exc-color-primary-container: #ffdeeb;
+  --exc-color-on-primary-container: #a61e4d;
+  --exc-color-selection: #e64980;
 }
 
 .custom-styles .excalidraw.exc-theme--dark {
-  --color-primary: #d494aa;
-  --color-primary-darker: #d64c7e;
-  --color-primary-darkest: #e86e99;
-  --color-primary-light: #dcbec9;
+  --exc-color-primary: #f783ac;
+  --exc-color-primary-hover: #faa2c1;
+  --exc-color-primary-active: #fcc2d7;
+  --exc-color-primary-strong: #faa2c1;
+  --exc-color-primary-stronger: #fcc2d7;
+  --exc-color-primary-subtle: #5c2a3d;
+  --exc-color-primary-subtle-hover: #4d2333;
+  --exc-color-primary-container: #6b2d45;
+  --exc-color-on-primary-container: #ffdeeb;
+  --exc-color-selection: #f783ac;
 }
 
 /* The global css conflicts with Excal css hence overriding */

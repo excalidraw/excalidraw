@@ -7,8 +7,8 @@
   position: absolute;
   box-shadow: 0px 2px 4px 0 rgb(0 0 0 / 30%);
   z-index: var(--zIndex-hyperlinkContainer);
-  background: var(--island-bg-color);
-  border-radius: var(--border-radius-md);
+  background: var(--exc-color-surface);
+  border-radius: var(--exc-radius-md);
   // to account for LS due to rendering icons after new link created
   min-height: 42px;
 
@@ -31,7 +31,6 @@
 
     outline: none;
     border: none;
-    box-shadow: none !important;
   }
 
   &-link {
@@ -39,10 +38,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 15rem;
-  }
-
-  button {
-    background-color: transparent !important;
   }
 
   &--remove .exc-tool-icon__icon svg {
@@ -66,11 +61,11 @@
     line-height: 24px;
     font-size: 0.9rem;
     font-weight: 500;
-    font-family: var(--ui-font);
+    font-family: var(--exc-font-ui);
   }
 
   &-input {
-    color: var(--text-primary-color);
+    color: var(--exc-color-text);
   }
 
   button {
@@ -79,5 +74,17 @@
     &.excalidraw-hyperlinkContainer--remove {
       color: $color-red-9;
     }
+  }
+}
+
+// as specific as the editor's input and tool button states they override
+.excalidraw .excalidraw-hyperlinkContainer {
+  .excalidraw-hyperlinkContainer-input {
+    box-shadow: none;
+  }
+
+  button,
+  button:active {
+    background-color: transparent;
   }
 }

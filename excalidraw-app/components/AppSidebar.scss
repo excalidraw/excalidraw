@@ -8,7 +8,7 @@
     flex: 1 1 auto;
 
     .exc-link-button {
-      margin: 0 auto !important;
+      margin: 0 auto;
       width: 100%;
       button {
         width: 100%;
@@ -24,13 +24,13 @@
     background-position: center;
     background-repeat: no-repeat;
     background-size: calc(
-      var(--right-sidebar-width, 100%) - var(--space-factor) * 2
+      var(--right-sidebar-width, 100%) - var(--exc-space) * 2
     );
 
     background-image: radial-gradient(
         circle,
         transparent 0%,
-        var(--sidebar-bg-color) 100%
+        var(--exc-color-surface) 100%
       ),
       var(--image-source);
 
@@ -73,7 +73,7 @@
       transform: translateX(-56%) rotate(-7deg);
       font-size: 1rem;
       line-height: 1.15;
-      color: var(--color-primary);
+      color: var(--exc-color-primary);
 
       white-space: nowrap;
     }
@@ -85,7 +85,7 @@
       width: 4.5rem;
       height: 3rem;
       transform: translateX(1.75rem) rotate(10deg);
-      color: var(--color-primary);
+      color: var(--exc-color-primary);
       overflow: visible;
     }
   }

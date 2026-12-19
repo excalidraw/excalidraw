@@ -330,6 +330,7 @@ const Panel = ({
         zIndex: 2,
       }}
       className={CLASSES.CONVERT_ELEMENT_TYPE_POPUP}
+      data-exc-part="island"
     >
       {SHAPES.map(([type, icon]) => {
         const isSelected =

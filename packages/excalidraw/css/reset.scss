@@ -95,17 +95,19 @@ $scope: ":is(.excalidraw, .excalidraw-tooltip, .excalidraw-top-picks-dnd-ghost)"
 }
 
 #{$scope} a {
-  color: var(--link-color);
+  color: var(--exc-color-link);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
   user-select: none;
 
-  &:hover {
+  // :where() keeps the states at the base styles' specificity, below the
+  // editor's own rules
+  &:where(:hover) {
     text-decoration: underline;
   }
 
-  &:active {
+  &:where(:active) {
     text-decoration: none;
   }
 }

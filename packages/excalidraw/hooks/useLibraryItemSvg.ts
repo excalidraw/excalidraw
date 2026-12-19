@@ -4,13 +4,26 @@ import { exportScene } from "../scene/export";
 
 import { atom, useAtom } from "../editor-jotai";
 
-import type { LibraryItem } from "../types";
+import { useAppStateValue } from "./useAppStateValue";
 
-export type SvgCache = Map<LibraryItem["id"], SVGSVGElement>;
+import type { AppState, LibraryItem } from "../types";
+
+/** previews are exported in one theme, and re-exported when it changes */
+export type SvgCache = Map<
+  LibraryItem["id"],
+  { theme: AppState["theme"]; svg: SVGSVGElement }
+>;
 
 export const libraryItemSvgsCache = atom<SvgCache>(new Map());
 
-const exportLibraryItemToSvg = async (elements: LibraryItem["elements"]) => {
+/**
+ * Exports in the editor's theme, so a dark preview's colors are the ones the
+ * canvas draws the item with.
+ */
+const exportLibraryItemToSvg = async (
+  elements: LibraryItem["elements"],
+  theme: AppState["theme"],
+) => {
   return await exportScene({
     type: "svg",
     data: {
@@ -18,6 +31,7 @@ const exportLibraryItemToSvg = async (elements: LibraryItem["elements"]) => {
       files: null,
     },
     config: {
+      theme,
       skipInliningFonts: true,
       canvasBackgroundColor: false,
     },
@@ -31,24 +45,25 @@ export const useLibraryItemSvg = (
   ref: React.RefObject<HTMLDivElement | null>,
 ): SVGSVGElement | undefined => {
   const [svg, setSvg] = useState<SVGSVGElement>();
+  const theme = useAppStateValue("theme");
 
   useEffect(() => {
     if (elements) {
       if (id) {
         // Try to load cached svg
-        const cachedSvg = svgCache.get(id);
+        const cached = svgCache.get(id);
 
-        if (cachedSvg) {
-          setSvg(cachedSvg);
+        if (cached?.theme === theme) {
+          setSvg(cached.svg);
         } else {
           // When there is no svg in cache export it and save to cache
           (async () => {
-            const exportedSvg = await exportLibraryItemToSvg(elements);
+            const exportedSvg = await exportLibraryItemToSvg(elements, theme);
             // TODO: should likely be removed for custom fonts
             exportedSvg.querySelector(".style-fonts")?.remove();
 
             if (exportedSvg) {
-              svgCache.set(id, exportedSvg);
+              svgCache.set(id, { theme, svg: exportedSvg });
               setSvg(exportedSvg);
             }
           })();
@@ -56,12 +71,12 @@ export const useLibraryItemSvg = (
       } else {
         // When we have no id (usualy selected items from canvas) just export the svg
         (async () => {
-          const exportedSvg = await exportLibraryItemToSvg(elements);
+          const exportedSvg = await exportLibraryItemToSvg(elements, theme);
           setSvg(exportedSvg);
         })();
       }
     }
-  }, [id, elements, svgCache, setSvg]);
+  }, [id, elements, svgCache, setSvg, theme]);
 
   useEffect(() => {
     const node = ref.current;

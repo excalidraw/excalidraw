@@ -306,7 +306,7 @@ export const UserList = React.memo(
                 width={20}
                 height={10}
                 style={{
-                  fill: "var(--popup-bg-color)",
+                  fill: "var(--exc-color-surface)",
                   filter: "drop-shadow(rgba(0, 0, 0, 0.05) 0px 3px 2px)",
                 }}
               />

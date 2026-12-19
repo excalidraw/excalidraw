@@ -1,19 +1,19 @@
 @use "../css/variables.module" as *;
 
 .excalidraw {
-  --ExcTextField--color: var(--color-on-surface);
-  --ExcTextField--label-color: var(--color-on-surface);
-  --ExcTextField--background: var(--color-surface-low);
-  --ExcTextField--readonly--background: var(--color-surface-high);
-  --ExcTextField--readonly--color: var(--color-on-surface);
-  --ExcTextField--border: var(--color-gray-20);
-  --ExcTextField--readonly--border: var(--color-border-outline-variant);
-  --ExcTextField--border-hover: var(--color-brand-hover);
-  --ExcTextField--border-active: var(--color-brand-active);
-  --ExcTextField--placeholder: var(--color-border-outline-variant);
+  --ExcTextField--color: var(--exc-color-text);
+  --ExcTextField--label-color: var(--exc-color-text);
+  --ExcTextField--background: var(--exc-color-surface-muted);
+  --ExcTextField--readonly--background: var(--exc-color-surface-hover);
+  --ExcTextField--readonly--color: var(--exc-color-text);
+  --ExcTextField--border: #{$gray-20};
+  --ExcTextField--readonly--border: var(--exc-color-border-strong);
+  --ExcTextField--border-hover: var(--exc-color-primary-hover);
+  --ExcTextField--border-active: var(--exc-color-primary-active);
+  --ExcTextField--placeholder: var(--exc-color-border-strong);
 
   &.exc-theme--dark {
-    --ExcTextField--border: var(--color-border-outline-variant);
+    --ExcTextField--border: var(--exc-color-border-strong);
   }
 
   .exc-text-field {
@@ -26,7 +26,7 @@
       left: 0.75rem;
       width: 1.25rem;
       height: 1.25rem;
-      color: var(--color-gray-40);
+      color: $gray-40;
       z-index: 1;
     }
 
@@ -36,7 +36,7 @@
     }
 
     &__label {
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-style: normal;
       font-weight: 600;
       font-size: 0.875rem;
@@ -85,7 +85,7 @@
 
         color: var(--ExcTextField--color);
 
-        font-family: var(--ui-font);
+        font-family: var(--exc-font-ui);
         font-style: normal;
         font-weight: 400;
         font-size: 1rem;

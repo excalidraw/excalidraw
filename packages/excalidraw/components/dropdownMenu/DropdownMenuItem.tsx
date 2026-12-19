@@ -88,8 +88,8 @@ export const DropDownMenuItemBadge = ({
   switch (type) {
     case DropDownMenuItemBadgeType.GREEN:
       Object.assign(style, {
-        backgroundColor: "var(--background-color-badge)",
-        color: "var(--color-badge)",
+        backgroundColor: "#d3ffd2",
+        color: "#0b6513",
       });
       break;
     case DropDownMenuItemBadgeType.RED:
@@ -101,8 +101,8 @@ export const DropDownMenuItemBadge = ({
     case DropDownMenuItemBadgeType.BLUE:
     default:
       Object.assign(style, {
-        background: "var(--color-promo)",
-        color: "var(--color-surface-lowest)",
+        background: "var(--exc-color-primary)",
+        color: "var(--exc-color-on-primary)",
       });
   }
 

@@ -9,8 +9,8 @@
   }
 
   .exc-library-actions-counter {
-    background-color: var(--color-primary);
-    color: var(--color-primary-light);
+    background-color: var(--exc-color-primary);
+    color: var(--exc-color-primary-subtle);
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -73,7 +73,7 @@
       height: 1px;
       position: absolute;
       top: -1px;
-      background: var(--sidebar-border-color);
+      background: var(--exc-color-border-subtle);
     }
   }
 
@@ -88,27 +88,27 @@
     overflow: hidden;
     position: relative;
 
-    border-radius: var(--border-radius-lg);
-    background-color: var(--color-primary);
+    border-radius: var(--exc-radius-lg);
+    background-color: var(--exc-color-primary);
     color: #fff;
     text-align: center;
     white-space: nowrap;
-    text-decoration: none !important;
+    text-decoration: none;
 
     font-weight: 600;
     font-size: 0.75rem;
 
     &:hover {
-      background-color: var(--color-brand-hover);
+      background-color: var(--exc-color-primary-hover);
     }
     &:active {
-      background-color: var(--color-brand-active);
+      background-color: var(--exc-color-primary-active);
     }
   }
 
   &.exc-theme--dark {
     .exc-library-menu-browse-button {
-      color: var(--color-gray-100);
+      color: $gray-100;
     }
   }
 
@@ -126,10 +126,12 @@
 
     .exc-dropdown-menu-container {
       width: 196px;
-      border-radius: var(--border-radius-lg);
+      border-radius: var(--exc-radius-lg);
       padding: 0.25rem 0.5rem;
 
-      --box-shadow: var(--library-dropdown-shadow);
+      --box-shadow: 0px 15px 6px rgba(0, 0, 0, 0.01),
+        0px 8px 5px rgba(0, 0, 0, 0.05), 0px 4px 4px rgba(0, 0, 0, 0.09),
+        0px 1px 2px rgba(0, 0, 0, 0.1), 0px 0px 0px rgba(0, 0, 0, 0.1);
     }
   }
 

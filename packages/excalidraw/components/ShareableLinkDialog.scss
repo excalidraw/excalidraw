@@ -6,14 +6,14 @@
     flex-direction: column;
     gap: 1.5rem;
 
-    color: var(--text-primary-color);
+    color: var(--exc-color-text);
 
     ::selection {
-      background: var(--color-primary-light-darker);
+      background: var(--exc-color-primary-subtle-hover);
     }
 
     h3 {
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-weight: 700;
       font-size: 1.313rem;
       line-height: 130%;
@@ -36,14 +36,14 @@
       border: none;
       border-radius: 0.6875rem;
 
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-style: normal;
       font-weight: 600;
       font-size: 0.75rem;
       line-height: 110%;
 
-      background: var(--color-success);
-      color: var(--color-success-text);
+      background: var(--exc-color-success-subtle);
+      color: var(--exc-color-on-success-subtle);
 
       transform-origin: var(--radix-popover-content-transform-origin);
       animation: excalidraw-ShareableLinkDialog__popover__scaleIn 150ms ease-out;
@@ -71,7 +71,7 @@
     }
 
     &__description {
-      border-top: 1px solid var(--color-gray-20);
+      border-top: 1px solid $gray-20;
 
       padding: 0.5rem 0.5rem 0;
       font-weight: 400;

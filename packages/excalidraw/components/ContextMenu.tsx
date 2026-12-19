@@ -201,6 +201,7 @@ export const ContextMenu = React.memo(
           </DropdownMenuPrimitive.Trigger>
           <DropdownMenu.Content
             className="exc-context-menu"
+            part="context-menu"
             onClickOutside={() => onClose()}
             side="right"
             align="start"

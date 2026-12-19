@@ -2211,8 +2211,8 @@ class App extends React.Component<AppProps, AppState> {
               display: "block",
               padding: `${FRAME_NAME_EDIT_PADDING}px`,
               borderRadius: 4,
-              boxShadow: "inset 0 0 0 1px var(--color-primary)",
-              fontFamily: "var(--ui-font)",
+              boxShadow: "inset 0 0 0 1px var(--exc-color-primary)",
+              fontFamily: "var(--exc-font-ui)",
               fontSize: `${FRAME_STYLE.nameFontSize}px`,
               transform: `translate(-${FRAME_NAME_EDIT_PADDING}px, ${FRAME_NAME_EDIT_PADDING}px)`,
               color: isDarkTheme

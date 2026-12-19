@@ -1,3 +1,5 @@
+@use "../../css/variables.module" as *;
+
 .excalidraw {
   // (the styles panel's region stops above height + gap, see
   // `.exc-regions--minimap` in styles.scss)
@@ -5,9 +7,9 @@
   --minimap-gap: 12px;
 
   .exc-minimap {
-    --minimap-element-color: var(--color-gray-40);
+    --minimap-element-color: #{$gray-40};
     // (drawn translucent, unless the viewport is small)
-    --minimap-viewport-color: var(--color-primary);
+    --minimap-viewport-color: var(--exc-color-primary);
 
     // floats above the canvas actions (zoom, undo/redo), without affecting
     // the footer layout
@@ -18,9 +20,9 @@
     height: var(--minimap-height);
     overflow: hidden;
 
-    background-color: var(--island-bg-color);
-    box-shadow: var(--shadow-island);
-    border-radius: var(--border-radius-lg);
+    background-color: var(--exc-color-surface);
+    box-shadow: var(--exc-shadow-md);
+    border-radius: var(--exc-radius-lg);
 
     cursor: auto;
     // the minimap handles the pointer gestures itself
@@ -35,6 +37,6 @@
   }
 
   &.exc-theme--dark .exc-minimap {
-    --minimap-element-color: var(--color-gray-70);
+    --minimap-element-color: #{$gray-70};
   }
 }

@@ -329,6 +329,7 @@ const LayerUI = ({
           <Island
             className={clsx("exc-compact-shape-actions-island")}
             padding={0}
+            part="properties"
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
           >
@@ -344,6 +345,7 @@ const LayerUI = ({
           <Island
             className={CLASSES.SHAPE_ACTIONS_MENU}
             padding={2}
+            part="properties"
             data-viewport-ui="side"
             data-viewport-ui-name="stylesPanel"
           >
@@ -399,7 +401,7 @@ const LayerUI = ({
           {
             // gap between vertically stacked regions, e.g. between the
             // top-left menu and the styles panel below it
-            "--exc-regions-row-gap": `calc(var(--space-factor) * ${spacing.menuTopGap})`,
+            "--exc-regions-row-gap": `calc(var(--exc-space) * ${spacing.menuTopGap})`,
           } as React.CSSProperties
         }
       >
@@ -956,7 +958,7 @@ const LayerUI = ({
                       // just the --right-sidebar-width column it reserves
                       // (which includes the sidebar's own outer margin).
                       // Logical: the sidebar docks on the left in RTL.
-                      insetInlineEnd: `calc(var(--right-sidebar-width) - var(--space-factor) * 2)`,
+                      insetInlineEnd: `calc(var(--right-sidebar-width) - var(--exc-space) * 2)`,
                     }
                   : undefined
               }
@@ -974,7 +976,7 @@ const LayerUI = ({
                     // column it reserves — the 8px difference is the
                     // sidebar's own outer margin, which would otherwise be
                     // a dead gap between the UI area and the sidebar
-                    width: `calc(100% - (var(--right-sidebar-width) - var(--space-factor) * 2))`,
+                    width: `calc(100% - (var(--right-sidebar-width) - var(--exc-space) * 2))`,
                   }
                 : {}
             }

@@ -593,9 +593,9 @@ export type ViewportStatusFrame = {
   label?: {
     label: React.ReactNode;
     icon?: React.ReactNode;
-    /** badge background; defaults to var(--color-primary-hover) */
+    /** badge background; defaults to var(--exc-color-primary-hover) */
     background?: string;
-    /** badge text color; defaults to var(--color-primary-light) */
+    /** badge text color; defaults to var(--exc-color-primary-subtle) */
     color?: string;
     /** makes the badge label interactive */
     onClick?: () => void;
@@ -1649,6 +1649,25 @@ export type GenerateDiagramToCode = (props: {
    */
   onPartial?: (html: string) => void;
 }) => MaybePromise<{ html: string }>;
+
+/**
+ * A stable styling hook for hosts: a name in the space-separated list of
+ * the `data-exc-part` attribute, matched with `[data-exc-part~="toolbar"]`.
+ * The customizing styles docs list them all; the editor's classes and its
+ * other attributes are internal.
+ *
+ * A part is on the element that draws the region's box (its background,
+ * border, shadow and corners). Every floating panel is an `island`, so the
+ * named regions are islands too.
+ */
+export type UIPart =
+  | "island"
+  | "toolbar"
+  | "main-menu"
+  | "context-menu"
+  | "properties"
+  | "sidebar"
+  | "dialog";
 
 /**
  * Value of the `data-viewport-ui` attribute, marking a DOM node as a UI

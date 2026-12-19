@@ -3,19 +3,18 @@
 .excalidraw {
   --avatar-size: 1.75rem;
   --avatarList-gap: 0.625rem;
-  --userList-padding: var(--space-factor);
+  --userList-padding: var(--exc-space);
 
-  --userlist-hint-bg-color: var(--color-gray-10);
-  --userlist-hint-heading-color: var(--color-gray-80);
-  --userlist-hint-text-color: var(--color-gray-60);
-  --userlist-collaborators-border-color: var(--color-gray-20);
-  --userlist-pill-border-color: var(--color-gray-20);
+  --userlist-hint-bg-color: #{$gray-10};
+  --userlist-hint-heading-color: #{$gray-80};
+  --userlist-hint-text-color: #{$gray-60};
+  --userlist-collaborators-border-color: var(--exc-color-border);
+  --userlist-pill-border-color: #{$gray-20};
 
   &.exc-theme--dark {
-    --userlist-hint-bg-color: var(--color-gray-90);
-    --userlist-hint-heading-color: var(--color-gray-30);
-    --userlist-hint-text-color: var(--color-gray-40);
-    --userlist-collaborators-border-color: var(--color-gray-80);
+    --userlist-hint-bg-color: #{$gray-90};
+    --userlist-hint-heading-color: #{$gray-30};
+    --userlist-hint-text-color: #{$gray-40};
     --userlist-pill-border-color: transparent;
   }
 
@@ -28,7 +27,7 @@
     height: var(--lg-button-size);
     justify-content: flex-end;
     align-items: center;
-    pointer-events: none !important;
+    pointer-events: none;
   }
 
   .exc-user-list {
@@ -91,20 +90,20 @@
     align-items: center;
     padding: 0 0.25rem 0 0;
     border-radius: 1.25rem;
-    background-color: var(--color-surface-low);
+    background-color: var(--exc-color-surface-muted);
     border: 1px solid var(--userlist-pill-border-color);
     cursor: pointer;
     pointer-events: var(--ui-pointerEvents);
 
     &:hover {
-      background-color: var(--color-surface-high);
+      background-color: var(--exc-color-surface-hover);
     }
   }
 
   .exc-user-list__pill-chevron {
     display: flex;
     align-items: center;
-    color: var(--color-gray-50);
+    color: $gray-50;
     width: 15px;
     height: 15px;
 
@@ -152,7 +151,7 @@
 
   .exc-user-list__collaborator.exc-is-muted
     .exc-user-list__collaborator-status-icon-microphone-muted {
-    color: var(--color-danger);
+    color: var(--exc-color-danger);
     filter: drop-shadow(0px 0px 0px rgba(0, 0, 0, 0.5));
   }
 

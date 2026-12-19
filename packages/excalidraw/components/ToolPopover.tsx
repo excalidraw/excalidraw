@@ -85,6 +85,7 @@ export const ToolPopover = ({
 
       <Popover.Content
         className="exc-tool-popover-content"
+        data-exc-part="island"
         sideOffset={SIDE_OFFSET}
         collisionBoundary={container ?? undefined}
       >

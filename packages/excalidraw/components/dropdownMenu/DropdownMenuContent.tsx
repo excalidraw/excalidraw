@@ -9,10 +9,12 @@ import { useCallbackRefState } from "../../hooks/useCallbackRefState";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
 import { useStable } from "../../hooks/useStable";
 import { useEditorInterface } from "../App.context";
-import { Island } from "../Island";
+import { Island, islandParts } from "../Island";
 import Stack from "../Stack";
 
 import { DropdownMenuContentPropsContext } from "./common";
+
+import type { UIPart } from "../../types";
 
 const MenuContent = ({
   children,
@@ -25,6 +27,7 @@ const MenuContent = ({
   sideOffset = 8,
   collisionPadding,
   style,
+  part,
 }: {
   children?: React.ReactNode;
   onClickOutside?: () => void;
@@ -39,6 +42,8 @@ const MenuContent = ({
   side?: "top" | "right" | "bottom" | "left";
   sideOffset?: number;
   collisionPadding?: number;
+  /** the region this menu is, a stable styling hook (see {@link UIPart}) */
+  part?: UIPart;
 }) => {
   const editorInterface = useEditorInterface();
   const [menuNode, setMenuNode] = useCallbackRefState<HTMLDivElement>();
@@ -110,11 +115,18 @@ const MenuContent = ({
         {/* the zIndex ensures this menu has higher stacking order,
     see https://github.com/excalidraw/excalidraw/pull/1445 */}
         {editorInterface.formFactor === "phone" ? (
-          <Stack.Col className="exc-dropdown-menu-container">
+          <Stack.Col
+            className="exc-dropdown-menu-container"
+            data-exc-part={islandParts(part)}
+          >
             {children}
           </Stack.Col>
         ) : (
-          <Island className="exc-dropdown-menu-container" padding={2}>
+          <Island
+            className="exc-dropdown-menu-container"
+            padding={2}
+            part={part}
+          >
             {children}
           </Island>
         )}

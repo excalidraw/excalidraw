@@ -146,9 +146,7 @@ export const ChatInterface = ({
           <div
             className="exc-chat-interface__input-wrapper"
             style={{
-              borderColor: isGenerating
-                ? "var(--dialog-border-color)"
-                : undefined,
+              borderColor: isGenerating ? "var(--exc-color-border)" : undefined,
             }}
           >
             <textarea

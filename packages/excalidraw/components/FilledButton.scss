@@ -37,7 +37,7 @@
     }
 
     .exc-spinner {
-      --spinner-color: var(--color-surface-lowest);
+      --spinner-color: var(--exc-color-on-primary);
     }
 
     .exc-button__status-icon {
@@ -62,8 +62,8 @@
 
     // the button is disabled meanwhile, which would override --text-color
     &.exc-button--status-success {
-      background-color: var(--color-success);
-      color: var(--color-success-text);
+      background-color: var(--exc-color-success-subtle);
+      color: var(--exc-color-on-success-subtle);
     }
 
     // Loading disables clicks but keeps the button's colors for the spinner.
@@ -72,14 +72,14 @@
 
       &.exc-button--variant-filled,
       &:hover {
-        --back-color: var(--color-surface-low) !important;
-        --text-color: var(--color-on-surface-variant) !important;
+        --back-color: var(--exc-color-surface-muted);
+        --text-color: var(--color-on-surface-variant);
       }
 
       &.exc-button--variant-outlined,
       &.exc-button--variant-icon {
         --text-color: var(--color-on-surface-variant);
-        --border-color: var(--color-surface-high);
+        --border-color: var(--exc-color-surface-hover);
       }
     }
 
@@ -96,26 +96,26 @@
 
     &--color-primary {
       &.exc-button--variant-filled {
-        --text-color: var(--color-surface-lowest);
-        --back-color: var(--color-primary);
+        --text-color: var(--exc-color-on-primary);
+        --back-color: var(--exc-color-primary);
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --back-color: var(--color-brand-hover);
+          --back-color: var(--exc-color-primary-hover);
         }
 
         &:active {
-          --back-color: var(--color-brand-active);
+          --back-color: var(--exc-color-primary-active);
         }
       }
 
       &.exc-button--variant-outlined,
       &.exc-button--variant-icon {
-        --text-color: var(--color-primary);
-        --border-color: var(--color-primary);
+        --text-color: var(--exc-color-primary);
+        --border-color: var(--exc-color-primary);
         --back-color: transparent;
 
         .exc-spinner {
@@ -123,39 +123,39 @@
         }
 
         &:hover {
-          --text-color: var(--color-brand-hover);
-          --border-color: var(--color-brand-hover);
+          --text-color: var(--exc-color-primary-hover);
+          --border-color: var(--exc-color-primary-hover);
         }
 
         &:active {
-          --text-color: var(--color-brand-active);
-          --border-color: var(--color-brand-active);
+          --text-color: var(--exc-color-primary-active);
+          --border-color: var(--exc-color-primary-active);
         }
       }
     }
 
     &--color-danger {
       &.exc-button--variant-filled {
-        --text-color: var(--color-danger-text);
-        --back-color: var(--color-danger-dark);
+        --text-color: var(--exc-color-on-danger);
+        --back-color: var(--exc-color-danger-fill);
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --back-color: var(--color-danger-darker);
+          --back-color: var(--exc-color-danger-fill-hover);
         }
 
         &:active {
-          --back-color: var(--color-danger-darkest);
+          --back-color: var(--exc-color-danger-fill-active);
         }
       }
 
       &.exc-button--variant-outlined,
       &.exc-button--variant-icon {
-        --text-color: var(--color-danger);
-        --border-color: var(--color-danger);
+        --text-color: var(--exc-color-danger);
+        --border-color: var(--exc-color-danger);
         --back-color: transparent;
 
         .exc-spinner {
@@ -163,93 +163,107 @@
         }
 
         &:hover {
-          --text-color: var(--color-danger-hover);
-          --border-color: var(--color-danger-hover);
+          --text-color: var(--exc-color-danger-hover);
+          --border-color: var(--exc-color-danger-hover);
         }
 
         &:active {
-          --text-color: var(--color-danger-active);
-          --border-color: var(--color-danger-active);
+          --text-color: var(--exc-color-danger-active);
+          --border-color: var(--exc-color-danger-active);
         }
       }
     }
 
     &--color-success {
       &.exc-button--variant-filled {
-        --text-color: var(--color-success-text);
-        --back-color: var(--color-success);
+        --text-color: var(--exc-color-on-success-subtle);
+        --back-color: var(--exc-color-success-subtle);
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --back-color: var(--color-success-darker);
+          --back-color: var(--exc-color-success-subtle-hover);
         }
 
         &:active {
-          --back-color: var(--color-success-darkest);
+          --back-color: var(--exc-color-success-subtle-active);
         }
       }
 
       &.exc-button--variant-outlined,
       &.exc-button--variant-icon {
-        --text-color: var(--color-success-contrast);
-        --border-color: var(--color-success-contrast);
+        --text-color: var(--exc-color-success);
+        --border-color: var(--exc-color-success);
         --back-color: transparent;
 
         .exc-spinner {
-          --spinner-color: var(--color-success-contrast);
+          --spinner-color: var(--exc-color-success);
         }
 
         &:hover {
-          --text-color: var(--color-success-contrast-hover);
-          --border-color: var(--color-success-contrast-hover);
+          --text-color: var(--exc-color-success-hover);
+          --border-color: var(--exc-color-success-hover);
         }
 
         &:active {
-          --text-color: var(--color-success-contrast-active);
-          --border-color: var(--color-success-contrast-active);
+          --text-color: var(--exc-color-success-active);
+          --border-color: var(--exc-color-success-active);
         }
       }
     }
 
     &--color-muted {
       &.exc-button--variant-filled {
-        --text-color: var(--island-bg-color);
-        --back-color: var(--color-gray-50);
+        --text-color: var(--exc-color-surface);
+        --back-color: #{$gray-50};
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --back-color: var(--color-gray-60);
+          --back-color: #{$gray-60};
         }
 
         &:active {
-          --back-color: var(--color-gray-80);
+          --back-color: #{$gray-80};
         }
       }
 
       &.exc-button--variant-outlined,
       &.exc-button--variant-icon {
-        --text-color: var(--color-muted-background);
-        --border-color: var(--color-muted);
-        --back-color: var(--island-bg-color);
+        --text-color: #{$gray-80};
+        --border-color: #{$gray-30};
+        --back-color: var(--exc-color-surface);
+
+        @include darkTheme {
+          --text-color: #{$gray-40};
+          --border-color: #{$gray-80};
+        }
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --text-color: var(--color-muted-background-darker);
-          --border-color: var(--color-muted-darker);
+          --text-color: #{$gray-100};
+          --border-color: #{$gray-60};
+
+          @include darkTheme {
+            --text-color: #{$gray-20};
+          }
         }
 
         &:active {
-          --text-color: var(--color-muted-background-darker);
-          --border-color: var(--color-muted-darkest);
+          --text-color: #{$gray-100};
+          --border-color: #{$gray-100};
+
+          @include darkTheme {
+            --text-color: #{$gray-20};
+            --border-color: #{$gray-20};
+          }
         }
       }
     }
@@ -257,39 +271,39 @@
     &--color-warning {
       &.exc-button--variant-filled {
         --text-color: black;
-        --back-color: var(--color-warning-dark);
+        --back-color: var(--exc-color-warning);
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --back-color: var(--color-warning-darker);
+          --back-color: var(--exc-color-warning-hover);
         }
 
         &:active {
-          --back-color: var(--color-warning-darkest);
+          --back-color: var(--exc-color-warning-active);
         }
       }
 
       &.exc-button--variant-outlined,
       &.exc-button--variant-icon {
-        --text-color: var(--color-warning-dark);
-        --border-color: var(--color-warning-dark);
-        --back-color: var(--input-bg-color);
+        --text-color: var(--exc-color-warning);
+        --border-color: var(--exc-color-warning);
+        --back-color: var(--exc-color-background);
 
         .exc-spinner {
           --spinner-color: var(--text-color);
         }
 
         &:hover {
-          --text-color: var(--color-warning-darker);
-          --border-color: var(--color-warning-darker);
+          --text-color: var(--exc-color-warning-hover);
+          --border-color: var(--exc-color-warning-hover);
         }
 
         &:active {
-          --text-color: var(--color-warning-darkest);
-          --border-color: var(--color-warning-darkest);
+          --text-color: var(--exc-color-warning-active);
+          --border-color: var(--exc-color-warning-active);
         }
       }
     }

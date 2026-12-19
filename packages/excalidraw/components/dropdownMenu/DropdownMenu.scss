@@ -12,7 +12,10 @@
     &__submenu-trigger {
       &[aria-expanded="true"] {
         .exc-dropdown-menu-item {
-          background-color: var(--button-hover-bg);
+          background-color: var(
+            --button-hover-bg,
+            var(--exc-color-surface-hover)
+          );
         }
       }
     }
@@ -42,7 +45,7 @@
 
       .exc-dropdown-menu-container {
         padding: 8px 8px;
-        border-radius: var(--border-radius-lg);
+        border-radius: var(--exc-radius-lg);
         position: relative;
         transition: box-shadow 0.5s ease-in-out;
         display: flex;
@@ -56,18 +59,18 @@
     }
 
     .exc-dropdown-menu-container {
-      background-color: var(--island-bg-color);
+      background-color: var(--exc-color-surface);
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 1px;
 
-      box-shadow: var(--box-shadow, var(--shadow-island));
+      box-shadow: var(--box-shadow, var(--exc-shadow-md));
 
       max-height: calc(100svh - var(--editor-container-padding) * 2 - 2.25rem);
 
       @at-root .excalidraw.exc-theme--dark#{&} {
-        box-shadow: var(--box-shadow, var(--shadow-island)),
+        box-shadow: var(--box-shadow, var(--exc-shadow-md)),
           0 0 0 1px rgba(0, 0, 0, 0.15);
       }
     }
@@ -77,7 +80,7 @@
       column-gap: 0.625rem;
       padding: 0 0.5rem;
       font-size: 0.875rem;
-      color: var(--color-on-surface);
+      color: var(--exc-color-text);
       width: 100%;
       font-weight: 400;
       font-family: inherit;
@@ -85,18 +88,20 @@
 
     &.exc-manual-hover {
       // disable built-in hover due to keyboard navigation
-      .exc-dropdown-menu-item {
-        &:hover {
-          background-color: transparent;
-        }
+      .exc-dropdown-menu-item:hover:not(.exc-dropdown-menu-item--hovered, .exc-dropdown-menu-item--selected) {
+        background-color: transparent;
+      }
 
-        &--hovered {
-          background-color: var(--button-hover-bg) !important;
-        }
+      // both classes, to outrank the built-in hover
+      .exc-dropdown-menu-item.exc-dropdown-menu-item--hovered {
+        background-color: var(
+          --button-hover-bg,
+          var(--exc-color-surface-hover)
+        );
+      }
 
-        &--selected {
-          background-color: var(--color-primary-light) !important;
-        }
+      .exc-dropdown-menu-item.exc-dropdown-menu-item--selected {
+        background-color: var(--exc-color-primary-subtle);
       }
     }
 
@@ -119,11 +124,11 @@
       // inset, so the focus/pressed rings are neither clipped by the scroll
       // container nor covered by the adjacent item
       .exc-dropdown-menu-item:focus-visible {
-        box-shadow: inset 0 0 0 1px var(--color-brand-hover);
+        box-shadow: inset 0 0 0 1px var(--exc-color-primary-hover);
       }
 
       .exc-dropdown-menu-item:active {
-        box-shadow: inset 0 0 0 1px var(--color-brand-active);
+        box-shadow: inset 0 0 0 1px var(--exc-color-primary-active);
       }
 
       .exc-dropdown-menu-group:not(:first-child) {
@@ -146,7 +151,7 @@
       border: none;
       align-items: center;
       cursor: pointer;
-      border-radius: var(--border-radius-md);
+      border-radius: var(--exc-radius-md);
       flex: 1 0 auto;
 
       @media screen and (min-width: 1921px) {
@@ -175,18 +180,24 @@
       }
 
       &--selected {
-        background: var(--color-primary-light);
-        --icon-fill-color: var(--color-primary-darker);
+        background: var(--exc-color-primary-subtle);
+        --icon-fill-color: var(--exc-color-primary-strong);
       }
 
       &:hover {
-        background-color: var(--button-hover-bg);
+        background-color: var(
+          --button-hover-bg,
+          var(--exc-color-surface-hover)
+        );
         text-decoration: none;
       }
 
       &:active {
-        background-color: var(--button-hover-bg);
-        box-shadow: 0 0 0 1px var(--color-brand-active);
+        background-color: var(
+          --button-hover-bg,
+          var(--exc-color-surface-hover)
+        );
+        box-shadow: 0 0 0 1px var(--exc-color-primary-active);
       }
 
       &[disabled] {
@@ -244,32 +255,32 @@
     width: var(--lg-button-size);
     height: var(--lg-button-size);
 
-    --background: var(--color-surface-mid);
+    --background: var(--exc-color-surface-subtle);
 
     background-color: var(--background);
 
     @at-root .excalidraw.exc-theme--dark#{&} {
-      --background: var(--color-surface-high);
+      --background: var(--exc-color-surface-hover);
       &:hover {
         --background: #363541;
       }
     }
 
     &:hover {
-      --background: var(--color-surface-high);
+      --background: var(--exc-color-surface-hover);
       background-color: var(--background);
       text-decoration: none;
     }
 
     &:active {
-      box-shadow: 0 0 0 1px var(--color-primary);
+      box-shadow: 0 0 0 1px var(--exc-color-primary);
     }
 
     &[disabled] {
       cursor: not-allowed;
 
       &:hover {
-        --background: var(--color-surface-mid);
+        --background: var(--exc-color-surface-subtle);
         background-color: var(--background);
       }
 
@@ -279,7 +290,7 @@
 
       @at-root .excalidraw.exc-theme--dark#{&} {
         &:hover {
-          --background: var(--color-surface-high);
+          --background: var(--exc-color-surface-hover);
         }
       }
     }

@@ -30,7 +30,7 @@
         // disable interaction immediately, not only once faded out
         &,
         * {
-          pointer-events: none !important;
+          pointer-events: none;
         }
       }
     }
@@ -44,21 +44,24 @@
       visibility: hidden;
       transition: visibility 0s linear 0s, opacity 0.5s;
 
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-size: 0.75rem;
       font-weight: 500;
       line-height: 1;
 
-      border-radius: var(--border-radius-lg);
-      border: 1px solid var(--default-border-color);
-      background-color: var(--island-bg-color);
-      color: var(--text-primary-color);
+      border-radius: var(--exc-radius-lg);
+      border: 1px solid var(--exc-color-border-subtle);
+      background-color: var(--exc-color-surface);
+      color: var(--exc-color-text);
 
       &:hover {
-        background-color: var(--button-hover-bg);
+        background-color: var(
+          --button-hover-bg,
+          var(--exc-color-surface-hover)
+        );
       }
       &:active {
-        border-color: var(--color-primary);
+        border-color: var(--exc-color-primary);
       }
 
       &--visible {
@@ -90,8 +93,8 @@
     .exc-tool-icon__icon {
       width: var(--lg-button-size);
       height: var(--lg-button-size);
-      background-color: var(--island-bg-color);
-      box-shadow: var(--shadow-island);
+      background-color: var(--exc-color-surface);
+      box-shadow: var(--exc-shadow-md);
     }
 
     // no shadow while pen mode is active (the active fill is enough)
@@ -105,33 +108,33 @@
     justify-content: center;
     cursor: pointer;
     align-items: center;
-    border: 1px solid var(--color-primary);
+    border: 1px solid var(--exc-color-primary);
     padding: 0.5rem;
-    border-radius: var(--border-radius-lg);
-    background-color: var(--island-bg-color);
-    text-decoration: none !important;
+    border-radius: var(--exc-radius-lg);
+    background-color: var(--exc-color-surface);
+    text-decoration: none;
 
-    font-family: var(--ui-font);
+    font-family: var(--exc-font-ui);
     font-size: 0.8333rem;
 
     width: var(--mobile-action-button-size, var(--default-button-size));
     height: var(--mobile-action-button-size, var(--default-button-size));
 
     border: none;
-    box-shadow: 0 0 0 1px var(--color-surface-lowest);
-    background-color: var(--color-surface-low);
-    color: var(--button-color, var(--color-on-surface)) !important;
+    box-shadow: 0 0 0 1px var(--exc-color-background);
+    background-color: var(--exc-color-surface-muted);
+    color: var(--button-color, var(--exc-color-text));
 
     &:active {
-      box-shadow: 0 0 0 1px var(--color-brand-active);
+      box-shadow: 0 0 0 1px var(--exc-color-primary-active);
     }
 
     &:hover {
-      background-color: var(--color-primary);
-      color: white !important;
+      background-color: var(--exc-color-primary);
+      color: white;
     }
     &:active {
-      background-color: var(--color-primary-darker);
+      background-color: var(--exc-color-primary-strong);
     }
 
     svg {

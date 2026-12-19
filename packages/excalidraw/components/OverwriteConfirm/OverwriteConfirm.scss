@@ -16,7 +16,7 @@
       line-height: 130%;
       align-self: flex-start;
 
-      color: var(--text-primary-color);
+      color: var(--exc-color-text);
     }
 
     &__description {
@@ -33,16 +33,16 @@
 
       padding: 2.5rem;
 
-      background: var(--color-danger-background);
+      background: var(--exc-color-danger-subtle);
       border-radius: 0.5rem;
 
-      font-family: var(--ui-font);
+      font-family: var(--exc-font-ui);
       font-style: normal;
       font-weight: 400;
       font-size: 1rem;
       line-height: 150%;
 
-      color: var(--color-danger-color);
+      color: var(--exc-color-on-danger-subtle);
 
       &__spacer {
         flex-grow: 1;
@@ -53,29 +53,29 @@
         align-items: center;
         justify-content: center;
         border-radius: 2.5rem;
-        background: var(--color-danger-icon-background);
+        background: var(--exc-color-danger-container);
         width: 3.5rem;
         height: 3.5rem;
 
         padding: 0.75rem;
 
         svg {
-          color: var(--color-danger-icon-color);
+          color: var(--exc-color-on-danger-container);
           width: 1.5rem;
           height: 1.5rem;
         }
       }
 
       &.exc-overwrite-confirm__description--color-warning {
-        background: var(--color-warning-background);
-        color: var(--color-warning-color);
+        background: var(--exc-color-warning-subtle);
+        color: var(--exc-color-on-warning-subtle);
 
         .exc-overwrite-confirm__description__icon {
-          background: var(--color-warning-icon-background);
+          background: var(--exc-color-warning);
           flex: 0 0 auto;
 
           svg {
-            color: var(--color-warning-icon-color);
+            color: var(--exc-color-on-warning-subtle);
           }
         }
       }
@@ -115,7 +115,7 @@
 
           margin: 0;
 
-          color: var(--text-primary-color);
+          color: var(--exc-color-text);
         }
       }
     }

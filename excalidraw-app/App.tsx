@@ -418,7 +418,7 @@ const ExcalidrawWrapper = () => {
     () =>
       userToFollow
         ? {
-            border: "var(--color-primary-hover)",
+            border: "var(--exc-color-primary-hover)",
             label: {
               label: (
                 <>

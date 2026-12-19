@@ -1,3 +1,5 @@
+@use "../css/variables.module" as *;
+
 .excalidraw {
   .exc-dialog__action-button {
     position: relative;
@@ -5,10 +7,10 @@
     column-gap: 0.5rem;
     align-items: center;
     padding: 0.5rem 1.5rem;
-    border: 1px solid var(--default-border-color);
+    border: 1px solid var(--exc-color-border-subtle);
     background-color: transparent;
     height: 3rem;
-    border-radius: var(--border-radius-lg);
+    border-radius: var(--exc-radius-lg);
     letter-spacing: 0.4px;
     color: inherit;
     font-family: inherit;
@@ -23,25 +25,25 @@
     }
 
     &--danger {
-      background-color: var(--color-danger);
-      border-color: var(--color-danger);
+      background-color: var(--exc-color-danger);
+      border-color: var(--exc-color-danger);
       color: #fff;
     }
 
     &--primary {
-      background-color: var(--color-primary);
-      border-color: var(--color-primary);
+      background-color: var(--exc-color-primary);
+      border-color: var(--exc-color-primary);
       color: #fff;
     }
   }
 
   &.exc-theme--dark {
     .exc-dialog__action-button--danger {
-      color: var(--color-gray-100);
+      color: $gray-100;
     }
 
     .exc-dialog__action-button--primary {
-      color: var(--color-gray-100);
+      color: $gray-100;
     }
   }
 }

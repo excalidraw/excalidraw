@@ -15,8 +15,8 @@
     // over the mostly-light canvas)
     background-color: #232329;
     color: #e3e3e8;
-    box-shadow: var(--shadow-island);
-    border-radius: var(--border-radius-md);
+    box-shadow: var(--exc-shadow-md);
+    border-radius: var(--exc-radius-md);
 
     animation: excalidraw-CursorHint-fade-in 100ms ease-out;
     // fade-out duration (keep in sync with CursorHint.tsx)

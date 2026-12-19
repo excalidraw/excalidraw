@@ -19,6 +19,7 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
 >
   <div
     class="exc-island exc-dropdown-menu-container"
+    data-exc-part="island main-menu"
     style="--padding: 2;"
   >
     <button
@@ -155,6 +156,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
 >
   <div
     class="exc-island exc-dropdown-menu-container"
+    data-exc-part="island main-menu"
     style="--padding: 2;"
   >
     <button
