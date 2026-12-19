@@ -180,4 +180,74 @@ describe("search", () => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
   });
+
+  it("should update search results when a frame is renamed in place", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const textEl = API.createElement({ type: "text", text: "test 1" });
+    const frameEl = API.createElement({ type: "frame" });
+
+    API.setElements([textEl, frameEl]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "test");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(1);
+      expect(h.app.state.searchMatches?.matches[0].id).toBe(textEl.id);
+    });
+
+    act(() => {
+      h.app.scene.mutateElement(frameEl, { name: "test frame" });
+    });
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(2);
+      expect(
+        h.app.state.searchMatches?.matches.some((m) => m.id === frameEl.id),
+      ).toBe(true);
+    });
+
+    act(() => {
+      h.app.scene.mutateElement(frameEl, { name: "draft" });
+    });
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(1);
+      expect(h.app.state.searchMatches?.matches[0].id).toBe(textEl.id);
+    });
+  });
+
+  it("should preserve match focus when scene changes while search query is empty", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+
+    const textEl = API.createElement({ type: "text", text: "test focus" });
+    API.setElements([textEl]);
+
+    updateTextEditor(searchInput, "test");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(1);
+    });
+
+    Keyboard.keyPress(KEYS.ENTER, searchInput);
+    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+
+    await new Promise((resolve) => setTimeout(resolve, 450));
+
+    expect(h.app.state.searchMatches?.focusedId).toBe(textEl.id);
+    expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+  });
 });
