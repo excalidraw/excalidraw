@@ -13,6 +13,7 @@ import {
   chartBaseElements,
   chartXLabels,
   createSeriesLegend,
+  createValueLabel,
   getBackgroundColor,
   getCartesianChartLayout,
   getChartDimensions,
@@ -21,7 +22,7 @@ import {
   getSeriesColors,
 } from "./charts.helpers";
 
-import type { ChartElements, Spreadsheet } from "./charts.types";
+import type { ChartElements, ChartOptions, Spreadsheet } from "./charts.types";
 
 export const renderLineChart = (
   spreadsheet: Spreadsheet,
@@ -29,6 +30,7 @@ export const renderLineChart = (
   y: number,
   colorSeed?: number,
   renderEnvironment?: RenderEnvironment,
+  options?: ChartOptions,
 ): ChartElements => {
   const series = spreadsheet.series;
   const layout = getCartesianChartLayout("line", series.length);
@@ -138,5 +140,44 @@ export const renderLineChart = (
     renderEnvironment,
   );
 
-  return [...baseElements, ...lines, ...guides, ...dots, ...seriesLegend];
+  // the highest point in each column is labelled above, the others below,
+  // so labels don't land on another series' line
+  const valueLabels = options?.showValues
+    ? series.flatMap((seriesData, seriesIndex) =>
+        seriesData.values.map((value, valueIndex) => {
+          const dot = dots[seriesIndex * seriesData.values.length + valueIndex];
+          const highest = Math.max(
+            ...series.map((other) => other.values[valueIndex] ?? -Infinity),
+          );
+          const isHighest =
+            value === highest &&
+            series.findIndex(
+              (other) => other.values[valueIndex] === highest,
+            ) === seriesIndex;
+          return isHighest
+            ? createValueLabel(
+                value,
+                dot.x + dot.width / 2,
+                dot.y,
+                renderEnvironment,
+              )
+            : createValueLabel(
+                value,
+                dot.x + dot.width / 2,
+                dot.y + dot.height,
+                renderEnvironment,
+                true,
+              );
+        }),
+      )
+    : [];
+
+  return [
+    ...baseElements,
+    ...lines,
+    ...guides,
+    ...dots,
+    ...valueLabels,
+    ...seriesLegend,
+  ];
 };

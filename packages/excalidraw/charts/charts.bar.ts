@@ -9,6 +9,7 @@ import {
   chartBaseElements,
   chartXLabels,
   createSeriesLegend,
+  createValueLabel,
   getBackgroundColor,
   getCartesianChartLayout,
   getChartDimensions,
@@ -17,7 +18,7 @@ import {
   getSeriesColors,
 } from "./charts.helpers";
 
-import type { ChartElements, Spreadsheet } from "./charts.types";
+import type { ChartElements, ChartOptions, Spreadsheet } from "./charts.types";
 
 export const renderBarChart = (
   spreadsheet: Spreadsheet,
@@ -25,6 +26,7 @@ export const renderBarChart = (
   y: number,
   colorSeed?: number,
   renderEnvironment?: RenderEnvironment,
+  options?: ChartOptions,
 ): ChartElements => {
   const series = spreadsheet.series;
   const layout = getCartesianChartLayout("bar", series.length);
@@ -111,5 +113,19 @@ export const renderBarChart = (
     renderEnvironment,
   );
 
-  return [...baseElements, ...bars, ...seriesLegend];
+  const valueLabels = options?.showValues
+    ? series[0].values.flatMap((_, categoryIndex) =>
+        series.map((seriesData, seriesIndex) => {
+          const bar = bars[categoryIndex * series.length + seriesIndex];
+          return createValueLabel(
+            seriesData.values[categoryIndex] ?? 0,
+            bar.x + bar.width / 2,
+            bar.y,
+            renderEnvironment,
+          );
+        }),
+      )
+    : [];
+
+  return [...baseElements, ...bars, ...valueLabels, ...seriesLegend];
 };
