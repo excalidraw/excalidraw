@@ -1285,7 +1285,10 @@ export const textWysiwyg = ({
       // viewport, revealing the caret the textarea has until the click's is
       // placed (the end of the value) would pan the canvas there.
       editable.onblur = handleBlur;
-      editable.focus({ preventScroll: true });
+      // Refocusing an already-focused editor can suppress the iOS keyboard.
+      if (ownerDocument.activeElement !== editable) {
+        editable.focus({ preventScroll: true });
+      }
       if (pendingInitialSelection) {
         editable.setSelectionRange(
           pendingInitialSelection.start,
@@ -1450,7 +1453,7 @@ export const textWysiwyg = ({
     const isPopupOpened = !!ownerDocument.activeElement?.closest(
       ".properties-content",
     );
-    if (!isPopupOpened) {
+    if (!isPopupOpened && ownerDocument.activeElement !== editable) {
       editable.focus({ preventScroll: true });
     }
   });
