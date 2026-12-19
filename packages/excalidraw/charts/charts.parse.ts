@@ -160,7 +160,11 @@ const parseDelimitedText = (
   return rows.filter((row) => row.some((cell) => cell));
 };
 
-export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
+/**
+ * Splits pasted table text into rows of cells, picking the delimiter (tab,
+ * comma or semicolon) that gives the most consistent columns.
+ */
+export const splitSpreadsheetText = (text: string): string[][] => {
   // Copy/paste from excel, spreadsheets, TSV, CSV, semicolon-separated.
   const normalizedText = text.replace(/\r\n?/g, "\n");
   const parseDelimitedLines = (delimiter: "\t" | "," | ";") =>
@@ -183,7 +187,11 @@ export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
     candidates.find((c) => c.isConsistent) ??
     candidates[0];
 
-  const lines = best.parsed;
+  return best.parsed;
+};
+
+export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
+  const lines = splitSpreadsheetText(text);
 
   if (lines.length === 0) {
     return { ok: false, reason: "No values" };
