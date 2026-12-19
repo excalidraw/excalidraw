@@ -395,11 +395,14 @@ export class AppText {
         }
 
         if (!isDeleted) {
-          // measured just now - in the fallback font, if a font face for what
-          // got typed is still on its way
-          this.app.fonts.repairTextOnFontLoad([element], {
-            keepLineHeight: true,
-          });
+          const latestElement = this.app.scene.getNonDeletedElement(element.id);
+          if (latestElement) {
+            // measured just now - in the fallback font, if a font face for what
+            // got typed is still on its way
+            this.app.fonts.repairTextOnFontLoad([latestElement], {
+              keepLineHeight: true,
+            });
+          }
         }
 
         flushSync(() => {
