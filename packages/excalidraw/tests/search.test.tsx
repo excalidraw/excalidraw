@@ -17,7 +17,7 @@ import { Excalidraw } from "../index";
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { updateTextEditor } from "./queries/dom";
-import { act, render, waitFor } from "./test-utils";
+import { act, fireEvent, render, waitFor } from "./test-utils";
 
 const { h } = window;
 
@@ -178,6 +178,125 @@ describe("search", () => {
 
     await waitFor(() => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
+    });
+  });
+
+  it("should keep the results order stable while elements move on canvas", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+
+    const first = API.createElement({ type: "text", text: "test 1", y: 0 });
+    const second = API.createElement({ type: "text", text: "test 2", y: 100 });
+    API.setElements([first, second]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "test");
+
+    const getMatchIds = () =>
+      h.app.state.searchMatches?.matches.map((match) => match.id);
+
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([first.id, second.id]);
+    });
+
+    // move the first result below the second one and add a new match: the
+    // results the user is already looking at must keep their order
+    API.updateElement(h.elements[0], { y: 300 });
+    const third = API.createElement({ type: "text", text: "test 3", y: 200 });
+    API.setElements([...h.elements, third]);
+
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([first.id, second.id, third.id]);
+    });
+
+    // a new query starts over in canvas order
+    updateTextEditor(searchInput, "tes");
+
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([second.id, third.id, first.id]);
+    });
+  });
+
+  it("should keep result rows and focus in sync when a frame match appears mid-search", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+
+    const first = API.createElement({ type: "text", text: "test 1", y: 0 });
+    const second = API.createElement({ type: "text", text: "test 2", y: 100 });
+    API.setElements([first, second]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "test");
+
+    const getMatchIds = () =>
+      h.app.state.searchMatches?.matches.map((match) => match.id);
+
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([first.id, second.id]);
+    });
+
+    // a frame matching the query shows up mid-search: frames render first, so
+    // the combined list must stay grouped for the rows to map correctly
+    const frame = API.createElement({ type: "frame", y: 50 });
+    API.setElements([...h.elements, frame]);
+    API.updateElement(frame as ExcalidrawFrameLikeElement, {
+      name: "test frame",
+    });
+
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([frame.id, first.id, second.id]);
+    });
+
+    // rows render as: frame, "test 1", "test 2" — clicking "test 1" must
+    // focus "test 1" on canvas
+    const rows = h.app.excalidrawContainerValue.container?.querySelectorAll(
+      ".layer-ui__result-item",
+    );
+    expect(rows?.length).toBe(3);
+    fireEvent.click(rows![1]);
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.focusedId).toBe(first.id);
+    });
+  });
+
+  it("should return a match that disappeared and came back to its old slot", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+
+    const first = API.createElement({ type: "text", text: "test 1", y: 0 });
+    const second = API.createElement({ type: "text", text: "test 2", y: 100 });
+    API.setElements([first, second]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "test");
+
+    const getMatchIds = () =>
+      h.app.state.searchMatches?.matches.map((match) => match.id);
+
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([first.id, second.id]);
+    });
+
+    // the first match disappears...
+    API.setElements([second]);
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([second.id]);
+    });
+
+    // ...and comes back: it must return to its old slot, not to the end
+    API.setElements([first, second]);
+    await waitFor(() => {
+      expect(getMatchIds()).toEqual([first.id, second.id]);
     });
   });
 });
