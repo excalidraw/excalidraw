@@ -90,6 +90,16 @@ export const isSpreadsheetValidForChartType = (
     return dimensionCount >= 3;
   }
 
+  if (chartType === "pie" || chartType === "donut") {
+    // one series of parts of a whole: nothing negative, something positive
+    const [series, ...rest] = spreadsheet.series;
+    return (
+      !rest.length &&
+      series.values.every((value) => value >= 0) &&
+      series.values.filter((value) => value > 0).length >= 2
+    );
+  }
+
   return true;
 };
 
