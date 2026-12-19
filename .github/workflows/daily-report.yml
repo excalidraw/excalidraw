@@ -1,0 +1,48 @@
+# 每日工具调用日报：北京时间 23:00（UTC 15:00）定时触发，可手动触发。
+# 真实 MCP/模型调用与提交推送只发生在 GitHub Actions 运行中；
+# 本文件只引用 secrets，不包含任何真实值。
+# 定时触发在默认分支上运行（默认分支名称尚待只读确认）。
+name: Daily Report
+
+on:
+  schedule:
+    # 北京时间每晚 23:00（UTC 15:00）
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 并发组不取消：避免并行运行产生重复/竞态报告
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Generate and commit daily report
+        timeout-minutes: 10
+        env:
+          MCP_URL: ${{ secrets.MCP_URL }}
+          MCP_KEY: ${{ secrets.MCP_KEY }}
+          CHAT_API_URL: ${{ secrets.CHAT_API_URL }}
+          CHAT_API_KEY: ${{ secrets.CHAT_API_KEY }}
+          CHAT_MODEL: ${{ secrets.CHAT_MODEL }}
+          REPORT_BRANCH: ${{ github.ref_name }}
+        run: node scripts/daily-report.mjs
