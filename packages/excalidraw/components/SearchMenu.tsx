@@ -80,6 +80,20 @@ type SearchMatches = {
 
 type SearchQuery = string & { _brand: "SearchQuery" };
 
+// remembers the order in which matches were last shown for the current
+// query, so that scene changes don't reshuffle the list under the user
+type OrderMemory = {
+  query: SearchQuery | null;
+  ranks: Map<string, number>;
+  nextRank: number;
+};
+
+const createOrderMemory = (): OrderMemory => ({
+  query: null,
+  ranks: new Map(),
+  nextRank: 0,
+});
+
 export const SearchMenu = () => {
   const app = useApp();
   const setAppState = useExcalidrawSetAppState();
@@ -97,6 +111,7 @@ export const SearchMenu = () => {
   });
   const searchedQueryRef = useRef<SearchQuery | null>(null);
   const lastSceneNonceRef = useRef<number | undefined>(undefined);
+  const orderMemoryRef = useRef<OrderMemory>(createOrderMemory());
 
   const [focusIndex, setFocusIndex] = useAtom(searchItemInFocusAtom);
   const elementsMap = app.scene.getNonDeletedElementsMap();
@@ -110,26 +125,31 @@ export const SearchMenu = () => {
       app.scene.getSceneNonce() !== lastSceneNonceRef.current
     ) {
       searchedQueryRef.current = null;
-      handleSearch(searchQuery, app, (matchItems, index) => {
-        setSearchMatches({
-          nonce: randomInteger(),
-          items: matchItems,
-        });
-        searchedQueryRef.current = searchQuery;
-        lastSceneNonceRef.current = app.scene.getSceneNonce();
-        setAppState({
-          searchMatches: matchItems.length
-            ? {
-                focusedId: null,
-                matches: matchItems.map((searchMatch) => ({
-                  id: searchMatch.element.id,
-                  focus: false,
-                  matchedLines: searchMatch.matchedLines,
-                })),
-              }
-            : null,
-        });
-      });
+      handleSearch(
+        searchQuery,
+        app,
+        (matchItems, index) => {
+          setSearchMatches({
+            nonce: randomInteger(),
+            items: matchItems,
+          });
+          searchedQueryRef.current = searchQuery;
+          lastSceneNonceRef.current = app.scene.getSceneNonce();
+          setAppState({
+            searchMatches: matchItems.length
+              ? {
+                  focusedId: null,
+                  matches: matchItems.map((searchMatch) => ({
+                    id: searchMatch.element.id,
+                    focus: false,
+                    matchedLines: searchMatch.matchedLines,
+                  })),
+                }
+              : null,
+          });
+        },
+        orderMemoryRef.current,
+      );
     }
   }, [
     isSearching,
@@ -355,29 +375,34 @@ export const SearchMenu = () => {
             setInputValue(value);
             setIsSearching(true);
             const searchQuery = value.trim() as SearchQuery;
-            handleSearch(searchQuery, app, (matchItems, index) => {
-              setSearchMatches({
-                nonce: randomInteger(),
-                items: matchItems,
-              });
-              setFocusIndex(index);
-              searchedQueryRef.current = searchQuery;
-              lastSceneNonceRef.current = app.scene.getSceneNonce();
-              setAppState({
-                searchMatches: matchItems.length
-                  ? {
-                      focusedId: null,
-                      matches: matchItems.map((searchMatch) => ({
-                        id: searchMatch.element.id,
-                        focus: false,
-                        matchedLines: searchMatch.matchedLines,
-                      })),
-                    }
-                  : null,
-              });
+            handleSearch(
+              searchQuery,
+              app,
+              (matchItems, index) => {
+                setSearchMatches({
+                  nonce: randomInteger(),
+                  items: matchItems,
+                });
+                setFocusIndex(index);
+                searchedQueryRef.current = searchQuery;
+                lastSceneNonceRef.current = app.scene.getSceneNonce();
+                setAppState({
+                  searchMatches: matchItems.length
+                    ? {
+                        focusedId: null,
+                        matches: matchItems.map((searchMatch) => ({
+                          id: searchMatch.element.id,
+                          focus: false,
+                          matchedLines: searchMatch.matchedLines,
+                        })),
+                      }
+                    : null,
+                });
 
-              setIsSearching(false);
-            });
+                setIsSearching(false);
+              },
+              orderMemoryRef.current,
+            );
           }}
           selectOnRender
         />
@@ -789,12 +814,61 @@ const escapeSpecialCharacters = (string: string) => {
   return string.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 };
 
+// identifies a match across searches by its element and its ordinal within
+// that element, so edits to the text don't change its identity
+const getMatchKey = (item: SearchMatchItem, ordinals: Map<string, number>) => {
+  const ordinal = ordinals.get(item.element.id) ?? 0;
+  ordinals.set(item.element.id, ordinal + 1);
+  return `${item.element.id}:${ordinal}`;
+};
+
+// keeps the matches the user is already looking at in their current order so
+// that moving elements around doesn't reshuffle the list, appends matches
+// that are new, and returns a match that disappeared and came back to its
+// old slot
+const stabilizeMatchOrder = (
+  items: SearchMatchItem[],
+  orderMemory: OrderMemory,
+) => {
+  const ordinals = new Map<string, number>();
+  const ranked = items.map((item) => {
+    const key = getMatchKey(item, ordinals);
+    let rank = orderMemory.ranks.get(key);
+    if (rank === undefined) {
+      rank = orderMemory.nextRank++;
+      orderMemory.ranks.set(key, rank);
+    }
+    return { item, rank };
+  });
+
+  ranked.sort((a, b) => a.rank - b.rank);
+
+  const ordered = ranked.map(({ item }) => item);
+
+  // the sidebar renders frame matches before text matches and maps each row
+  // to its index within the combined list, so newly added frame matches must
+  // stay with the frames for the rows and the focus to agree
+  return [
+    ...ordered.filter((match) => isFrameLikeElement(match.element)),
+    ...ordered.filter((match) => isTextElement(match.element)),
+  ];
+};
+
 const handleSearch = debounce(
   (
     searchQuery: SearchQuery,
     app: AppClassProperties,
     cb: (matchItems: SearchMatchItem[], focusIndex: number | null) => void,
+    orderMemory: OrderMemory,
   ) => {
+    // a new query starts over in canvas order; within the same query the
+    // order the user is already looking at is preserved
+    if (orderMemory.query !== searchQuery) {
+      orderMemory.query = searchQuery;
+      orderMemory.ranks.clear();
+      orderMemory.nextRank = 0;
+    }
+
     if (!searchQuery || searchQuery === "") {
       cb([], null);
       return;
@@ -873,8 +947,11 @@ const handleSearch = debounce(
       app.visibleElements.map((visibleElement) => visibleElement.id),
     );
 
-    // putting frame matches first
-    const matchItems: SearchMatchItem[] = [...frameMatches, ...textMatches];
+    // putting frame matches first, keeping the order they were last shown in
+    const matchItems: SearchMatchItem[] = stabilizeMatchOrder(
+      [...frameMatches, ...textMatches],
+      orderMemory,
+    );
 
     const focusIndex =
       matchItems.findIndex((matchItem) =>
