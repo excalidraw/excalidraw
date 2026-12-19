@@ -409,6 +409,29 @@ describe("<Excalidraw/>", () => {
   });
 
   // after the <MainMenu/> snapshot: every render shifts the `useId` values in it
+  describe("Test langCode prop", () => {
+    it("sets the language on the editor's containers, not on the host page", async () => {
+      document.documentElement.dir = "ltr";
+      document.documentElement.lang = "en";
+
+      const { container } = await render(<Excalidraw langCode="ar-SA" />);
+      const editor = container.querySelector(".excalidraw")!;
+      await waitFor(() => expect(editor).toHaveAttribute("dir", "rtl"));
+      expect(editor).toHaveAttribute("lang", "ar-SA");
+
+      // and on the containers of what it renders outside of its own
+      API.setAppState({ openDialog: { name: "help" } });
+      const modalContainer = document.querySelector(
+        ".excalidraw-modal-container",
+      );
+      expect(modalContainer).toHaveAttribute("dir", "rtl");
+      expect(modalContainer).toHaveAttribute("lang", "ar-SA");
+
+      expect(document.documentElement.dir).toBe("ltr");
+      expect(document.documentElement.lang).toBe("en");
+    });
+  });
+
   describe("Test UIOptions save actions", () => {
     it.each([true, false])(
       "should offer saving to a file in the save dialog only when `export.saveFileToDisk` is true (%s)",

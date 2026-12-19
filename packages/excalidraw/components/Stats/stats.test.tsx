@@ -229,6 +229,20 @@ describe("stats for a generic element", () => {
     testInputProperty(rectangle, "angle", "A", 0, 45);
   });
 
+  it("shows the resize cursor on the editor, not the host page, while dragging a value", () => {
+    const editor = h.app.excalidrawContainerValue.container!;
+    const pointer = { pointerType: "mouse", clientY: 100, buttons: 1 };
+    fireEvent.pointerDown(
+      UI.queryStatsProperty("X")!.querySelector(".drag-input-label")!,
+      { ...pointer, clientX: 200 },
+    );
+    expect(editor).toHaveClass("excalidraw-cursor-resize");
+    expect(document.body).not.toHaveClass("excalidraw-cursor-resize");
+
+    fireEvent.pointerUp(window, { ...pointer, clientX: 200, buttons: 0 });
+    expect(editor).not.toHaveClass("excalidraw-cursor-resize");
+  });
+
   it("should keep only two decimal places", () => {
     const rectangle = h.elements[0];
     const rectangleId = rectangle.id;

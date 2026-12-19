@@ -24,7 +24,7 @@
 
     border-left: 1px solid var(--sidebar-border-color);
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       left: 0;
       right: auto;
     }
@@ -33,7 +33,7 @@
       box-shadow: none;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       border-right: 1px solid var(--sidebar-border-color);
       border-left: 0;
     }

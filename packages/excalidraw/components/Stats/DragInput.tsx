@@ -101,7 +101,6 @@ const StatsDragInput = <
   dragFinishedCallback,
 }: StatsDragInputProps<T, E>) => {
   const app = useApp();
-  const ownerDocument = app.ownerDocument;
   const ownerWindow = app.ownerWindow;
   const setAppState = useExcalidrawSetAppState();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -253,7 +252,9 @@ const StatsDragInput = <
         onPointerDown={(event) => {
           hideTooltip();
           if (inputRef.current && editable) {
-            ownerDocument.body.classList.add("excalidraw-cursor-resize");
+            // the resize cursor for the whole editor while dragging
+            const editorContainer = app.excalidrawContainerValue.container;
+            editorContainer?.classList.add("excalidraw-cursor-resize");
 
             let startValue = Number(inputRef.current.value);
             if (isNaN(startValue)) {
@@ -352,7 +353,7 @@ const StatsDragInput = <
               originalElements = null;
               originalElementsMap = null;
 
-              ownerDocument.body.classList.remove("excalidraw-cursor-resize");
+              editorContainer?.classList.remove("excalidraw-cursor-resize");
 
               ownerWindow.removeEventListener(
                 EVENT.POINTER_UP,

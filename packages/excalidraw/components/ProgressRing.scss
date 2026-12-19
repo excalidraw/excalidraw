@@ -143,7 +143,7 @@
     }
 
     .ProgressRing__ring {
-      animation: progress-ring-finish 390ms ease-out forwards;
+      animation: excalidraw-progress-ring-finish 390ms ease-out forwards;
     }
 
     .ProgressRing__check {
@@ -161,7 +161,7 @@
   }
 }
 
-@keyframes progress-ring-finish {
+@keyframes excalidraw-progress-ring-finish {
   0%,
   55% {
     opacity: 1;
