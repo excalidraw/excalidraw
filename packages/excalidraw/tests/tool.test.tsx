@@ -12,7 +12,7 @@ import { updateActiveTool } from "../appState";
 
 import { API } from "./helpers/api";
 import { Pointer } from "./helpers/ui";
-import { act, fireEvent, render } from "./test-utils";
+import { act, fireEvent, render, waitFor } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 
 import type { AppClassProperties, ExcalidrawImperativeAPI } from "../types";
@@ -381,6 +381,34 @@ describe("toolbar", () => {
     expect(queryTool("image")).toBe(null);
     expect(queryTool("frame")).not.toBe(null);
   });
+
+  it.each(["desktop", "phone"] as const)(
+    "gives every extra-tools menu item its own test id on %s",
+    async (formFactor) => {
+      await render(
+        <Excalidraw UIOptions={{ getFormFactor: () => formFactor }} />,
+      );
+      fireEvent.resize(window);
+      await waitFor(() =>
+        expect(window.h.app.editorInterface.formFactor).toBe(formFactor),
+      );
+      openExtraTools();
+      const ids = [
+        ...document.querySelectorAll(
+          ".App-toolbar__extra-tools-dropdown [data-testid]",
+        ),
+      ].map((el) => el.getAttribute("data-testid"));
+      expect(ids).toContain("toolbar-embeddable");
+      expect(ids).toContain("toolbar-mermaid");
+      expect(new Set(ids).size).toBe(ids.length);
+
+      fireEvent.click(queryTool("mermaid")!);
+      expect(window.h.state.openDialog).toEqual({
+        name: "ttd",
+        tab: "mermaid",
+      });
+    },
+  );
 
   it("badges tools with their letter shortcut", async () => {
     await render(<Excalidraw />);
