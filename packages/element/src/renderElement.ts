@@ -576,12 +576,26 @@ const drawElementOnCanvas = (
             const tempCanvas = getRenderEnvironment(
               renderConfig.renderEnvironment,
             ).createCanvas();
-            tempCanvas.width = element.width * devicePixelRatio;
-            tempCanvas.height = element.height * devicePixelRatio;
+            // An SVG may be bigger than Safari's canvas limit on its own.
+            // In that case invert only the pixels covered by the current tile.
+            const useTile =
+              renderConfig.exportTile &&
+              (element.width * devicePixelRatio > context.canvas.width ||
+                element.height * devicePixelRatio > context.canvas.height);
+            tempCanvas.width = useTile
+              ? context.canvas.width
+              : element.width * devicePixelRatio;
+            tempCanvas.height = useTile
+              ? context.canvas.height
+              : element.height * devicePixelRatio;
             const tempContext = tempCanvas.getContext("2d");
 
             if (tempContext) {
-              tempContext.scale(devicePixelRatio, devicePixelRatio);
+              if (useTile) {
+                tempContext.setTransform(context.getTransform());
+              } else {
+                tempContext.scale(devicePixelRatio, devicePixelRatio);
+              }
               tempContext.drawImage(
                 img,
                 x,
@@ -610,17 +624,19 @@ const drawElementOnCanvas = (
               }
 
               tempContext.putImageData(imageData, 0, 0);
-              context.drawImage(
-                tempCanvas,
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+              if (useTile) {
+                context.resetTransform();
+                context.drawImage(tempCanvas, 0, 0);
+              } else {
+                context.drawImage(
+                  tempCanvas,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
+              }
+              tempCanvas.width = tempCanvas.height = 0;
             }
           } else {
             if (shouldInvertImage) {
@@ -1052,6 +1068,17 @@ export const renderElement = (
     !renderConfig.isExporting &&
     renderConfig.isFontBlocked?.(element.fontFamily)
   ) {
+    return;
+  }
+
+  const tile = renderConfig.exportTile;
+  const copy = tile?.copies.get(element);
+  if (tile && copy) {
+    // The copy's pixels line up with the tile's. Don't resample them.
+    withSavedContext(context, () => {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.drawImage(copy.canvas, copy.x - tile.x, copy.y - tile.y);
+    });
     return;
   }
 

@@ -298,7 +298,7 @@
     "errorAddingToLibrary": "Couldn't add item to the library",
     "errorRemovingFromLibrary": "Couldn't remove item from the library",
     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
-    "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
+    "imageDoesNotContainScene": "This image does not seem to contain any drawing data. Was \"Include drawing data\" turned on when it was exported?",
     "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
     "resetLibrary": "This will clear your library. Are you sure?",
@@ -315,6 +315,8 @@
     "failedToFetchImage": "Failed to fetch image.",
     "cannotResolveCollabServer": "Couldn't connect to the collab server. Please reload the page and try again.",
     "importLibraryError": "Couldn't load library",
+    "saveFileError": "Couldn't save the file. Please try again.",
+    "exportFileChanged": "The PNG wasn't exported because the file has newer changes.",
     "saveLibraryError": "Couldn't save library to storage. Please save your library to a file locally to make sure you don't lose changes.",
     "collabSaveFailed": "Couldn't save to the backend database. If problems persist, you should save your file locally to ensure you don't lose your work.",
     "collabSaveFailed_sizeExceeded": "Couldn't save to the backend database, the canvas seems to be too big. You should save the file locally to ensure you don't lose your work.",
@@ -426,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Cannot show preview",
+    "pngTooLarge": "This PNG is too large to export. Try a smaller selection, a lower scale, or SVG.",
     "canvasTooBig": "The canvas may be too big.",
     "canvasTooBigTip": "Tip: try moving the farthest elements a bit closer together."
   },
@@ -541,29 +544,57 @@
     "removeItemsFromLib": "Remove selected items from library"
   },
   "imageExportDialog": {
-    "header": "Export image",
+    "pngExported": "PNG exported",
+    "cancelPng": "Cancel PNG export",
+    "cancelPngSave": "Cancel PNG save",
+    "finishingPng": "Finishing PNG export",
+    "backgroundExport": "Run in background",
+    "stopPng": {
+      "title": "Stop PNG export?",
+      "message": "The new PNG isn't finished. If you're replacing {{fileName}}, its old contents are already gone.",
+      "keep": "Keep exporting",
+      "stop": "Stop export"
+    },
+    "savePng": "Save PNG",
+    "largeClipboard": {
+      "title": "This image is too large for the clipboard",
+      "message": "Large images can use a lot of memory and fail to paste. Excalidraw limits clipboard copies to {{limit}} megapixels.",
+      "saveHint": "Copy a smaller image or save a PNG for full resolution.",
+      "copy": "Copy at {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Export a very large PNG?",
+      "overLimit": "This PNG exceeds the size limit",
+      "message": "Exporting this many pixels can take a while. Some apps may have trouble opening the image. If the size looks unexpected, check for distant elements.",
+      "reduce": "You can export this drawing at 1× instead. Your usual scale will stay the same.",
+      "atOne": "Export at 1× ({{width}} × {{height}})",
+      "proceed": "Export anyway"
+    },
+    "header": "Export",
     "label": {
       "withBackground": "Background",
-      "yourDisplay": "your display",
+      "scaleMatchesDisplay": "{{scale}}× matches this screen",
+      "fileType": "File type",
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
-      "embedScene": "Embed scene",
+      "embedScene": "Include drawing data",
       "scale": "Scale",
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
-      "scaleMatchesDisplay": "Matches your display scaling ({{percent}}%), so it looks like your canvas at 100% zoom."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
     },
     "title": {
       "exportToPng": "Export to PNG",
       "exportToSvg": "Export to SVG",
-      "copyPngToClipboard": "Copy PNG to clipboard"
+      "copyPngToClipboard": "Copy PNG to clipboard",
+      "copySvgToClipboard": "Copy SVG to clipboard"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copy to clipboard"
+      "download": "Download {{type}}"
+    },
+    "hint": {
+      "embedScene": "Import the file later to edit the drawing"
     }
   },
   "encrypted": {

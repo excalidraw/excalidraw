@@ -831,6 +831,21 @@ export type StaticCanvasRenderConfig = {
   renderEnvironment?: RenderEnvironment;
   /** export only: clips everything drawn to this frame (square corners) */
   clipToFrame?: ExcalidrawFrameLikeElement | null;
+  /** Shared only by the tiles of a single PNG export. */
+  exportTile?: {
+    shapes: Map<ExcalidrawElement, ElementShape>;
+    /** Where the tile being drawn is in the export, in pixels. */
+    x: number;
+    y: number;
+    /**
+     * Images already drawn as exported (rotated, cropped, with their
+     * opacity), for tiles to copy. Positioned in the export, in pixels.
+     */
+    copies: Map<
+      ExcalidrawElement,
+      { canvas: HTMLCanvasElement; x: number; y: number }
+    >;
+  };
   // extra options passed to the renderer
   // ---------------------------------------------------------------------------
   imageCache: ImageCache;

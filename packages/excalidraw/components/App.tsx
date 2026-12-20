@@ -58,7 +58,6 @@ import {
   wrapEvent,
   updateObject,
   isTransparent,
-  muteFSAbortError,
   isTestEnv,
   isDevEnv,
   updateStable,
@@ -413,7 +412,8 @@ import type {
   ScrollBars,
 } from "../scene/types";
 
-import type { ExportedElements } from "../data";
+import type { ExportedElements, PngExportControls } from "../data";
+import type { PngSaveEvent } from "../data/resave";
 
 import type {
   AppClassProperties,
@@ -527,6 +527,7 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public scene: Scene;
+  private sceneGeneration = 0;
   public fonts: AppFonts;
   public renderer: Renderer;
   public visibleElements: readonly NonDeletedExcalidrawElement[];
@@ -683,6 +684,7 @@ class App extends React.Component<AppProps, AppState> {
     ]
   >();
   onUserFollowEmitter = new Emitter<[payload: OnUserFollowedPayload]>();
+  onPngSaveEmitter = new Emitter<[PngSaveEvent]>();
   onScrollChangeEmitter = new Emitter<
     [scrollX: number, scrollY: number, zoom: AppState["zoom"]]
   >();
@@ -2736,35 +2738,69 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   public onExportImage = async (
-    type: keyof typeof EXPORT_IMAGE_TYPES,
+    type: keyof typeof EXPORT_IMAGE_TYPES | "clipboard-svg",
     elements: ExportedElements,
-    opts: { exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null },
+    opts: {
+      exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null;
+      pngExport?: PngExportControls;
+      exportScale?: number;
+      allowLargeScene?: boolean;
+    },
   ) => {
     trackEvent("export", type, "ui");
-    const fileHandle = await exportCanvas(
-      type,
-      elements,
-      this.state,
-      this.files,
-      {
+    // A background job can finish after a reset or import, even when both
+    // documents have a null file handle. Keep the original live references.
+    const sceneGeneration = this.sceneGeneration;
+    const originalElements = this.scene.getNonDeletedElements();
+    const state =
+      opts.exportScale == null
+        ? this.state
+        : {
+            ...this.state,
+            exportScale: opts.exportScale,
+          };
+    try {
+      const fileHandle = await exportCanvas(type, elements, state, this.files, {
         name: this.getName(),
         exportingFrame: opts.exportingFrame,
+        pngExport: opts.pngExport,
+        allowLargeScene: opts.allowLargeScene,
         fontResolvers: this.fonts.instance.fontResolvers,
         renderEnvironment: this.renderEnvironment,
-      },
-    )
-      .catch(muteFSAbortError)
-      .catch((error) => {
+      });
+      if (
+        state.exportEmbedScene &&
+        fileHandle &&
+        isImageFileHandle(fileHandle)
+      ) {
+        this.setState((current) =>
+          sceneGeneration === this.sceneGeneration &&
+          state.fileHandle === current.fileHandle &&
+          originalElements.some(
+            (element) =>
+              this.scene.getNonDeletedElement(element.id) === element,
+          )
+            ? { fileHandle }
+            : null,
+        );
+      }
+      // A download can succeed without returning a file handle.
+      return true;
+    } catch (error: any) {
+      if (!opts.pngExport?.signal.aborted && error?.name !== "AbortError") {
         console.error(error);
         this.setState({ errorMessage: error.message });
+      }
+      // Stopping may have deleted the very file we have open.
+      const { fileHandle } = this.state;
+      await fileHandle?.getFile().catch((error) => {
+        if (error?.name === "NotFoundError") {
+          this.setState((current) =>
+            current.fileHandle === fileHandle ? { fileHandle: null } : null,
+          );
+        }
       });
-
-    if (
-      this.state.exportEmbedScene &&
-      fileHandle &&
-      isImageFileHandle(fileHandle)
-    ) {
-      this.setState({ fileHandle });
+      return false;
     }
   };
 
@@ -3507,6 +3543,8 @@ class App extends React.Component<AppProps, AppState> {
   };
 
   private resetStore = () => {
+    // A host can reset and reuse some of the very same elements.
+    this.sceneGeneration++;
     this.store.clear();
   };
 
@@ -5146,6 +5184,15 @@ class App extends React.Component<AppProps, AppState> {
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
       if (!this.isInteractionEnabled()) {
+        return;
+      }
+
+      // Keys like Delete pressed in a dialog mustn't reach the canvas behind
+      // it. Ctrl/Cmd shortcuts still do, e.g. to save.
+      if (
+        (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
+        (event.target as Element | null)?.closest?.('[aria-modal="true"]')
+      ) {
         return;
       }
 

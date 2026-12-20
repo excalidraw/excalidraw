@@ -498,6 +498,10 @@ export { parseLibraryTokensFromUrl, useHandleLibrary } from "./data/library";
 
 export { Sidebar } from "./components/Sidebar/Sidebar";
 export { Button } from "./components/Button";
+export {
+  ProgressRing,
+  type ProgressRingProps,
+} from "./components/ProgressRing";
 export { Footer };
 export { Region };
 export type {

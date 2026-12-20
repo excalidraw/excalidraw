@@ -61,6 +61,18 @@ export const actionChangeProjectName = register<AppState["name"]>({
   ),
 });
 
+export const actionChangeExportFileType = register<AppState["exportFileType"]>({
+  name: "changeExportFileType",
+  label: "imageExportDialog.label.fileType",
+  trackEvent: { category: "export", action: "fileType" },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportFileType: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
 export const actionChangeExportScale = register<AppState["exportScale"]>({
   name: "changeExportScale",
   label: "imageExportDialog.scale",
@@ -199,7 +211,7 @@ function prepareDataForJSONExport(
   files: BinaryFiles,
   app: AppClassProperties,
 ): { abortController: AbortController; data: Promise<JSONExportData> } {
-  const abortController = new AbortController();
+  const abortController = new app.ownerWindow.AbortController();
   const signal = abortController.signal;
 
   const dataPromise = new Promise<JSONExportData>(async (resolve) => {
@@ -287,7 +299,8 @@ export const actionSaveToActiveFile = register({
             exportedDataPromise,
             previousFileHandle,
             filename,
-            app.fonts.instance.fontResolvers,
+            app,
+            abortController,
           )
         : await saveAsJSON({
             data: exportedDataPromise,
@@ -295,6 +308,9 @@ export const actionSaveToActiveFile = register({
             fileHandle: previousFileHandle,
           });
 
+      if (app.state.fileHandle !== previousFileHandle) {
+        return false;
+      }
       return {
         captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
@@ -314,15 +330,21 @@ export const actionSaveToActiveFile = register({
     } catch (error: any) {
       abortController.abort();
 
-      if (error?.name !== "AbortError") {
-        console.error(error);
-      } else {
-        console.warn(error);
+      if (error?.name === "AbortError") {
+        return {
+          captureUpdate: CaptureUpdateAction.NEVER,
+          appState: { toast: null },
+        };
       }
+      console.error(error);
       return {
         captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
           toast: null,
+          errorMessage:
+            error?.name === "CANVAS_POSSIBLY_TOO_BIG"
+              ? t("canvasError.pngTooLarge")
+              : error?.message || t("errors.saveFileError"),
         },
       };
     } finally {

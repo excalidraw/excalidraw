@@ -32,7 +32,10 @@ import type {
 } from "@excalidraw/element/types";
 
 import { getDefaultAppState } from "../appState";
-import { renderStaticScene } from "../renderer/staticScene";
+import {
+  renderStaticScene,
+  renderStaticSceneInBatches,
+} from "../renderer/staticScene";
 
 import type { StaticCanvasAppState } from "../types";
 import type {
@@ -143,6 +146,37 @@ describe("element canvas cache", () => {
       width: 100,
       height: 50,
     }) as NonDeletedExcalidrawElement;
+
+  it.each([true, false])(
+    "yields between preview elements and respects cancellation (abort: %s)",
+    async (abort) => {
+      const { env } = makeEnv();
+      const config = makeConfig([rect(), rect()], {
+        scale: 1,
+        renderEnvironment: env,
+      });
+      config.renderConfig.isExporting = true;
+      const controller = new AbortController();
+      const draw = vi.spyOn(ShapeCache, "generateElementShape");
+      // Simulate the first element using up the time budget.
+      vi.spyOn(window.performance, "now").mockImplementation(() =>
+        draw.mock.calls.length ? 20 : 0,
+      );
+      const done = renderStaticSceneInBatches(
+        config,
+        window,
+        controller.signal,
+      );
+      expect(draw).toHaveBeenCalledTimes(1);
+      if (abort) {
+        controller.abort();
+      }
+      await done;
+      expect(draw.mock.calls.map(([element]) => element.id)).toEqual(
+        config.visibleElements.slice(0, abort ? 1 : 2).map((el) => el.id),
+      );
+    },
+  );
 
   it("doesn't repaint a stale scene after an immediate draw on the same canvas", async () => {
     // The global test stub runs throttled paints immediately.

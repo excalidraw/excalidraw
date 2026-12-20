@@ -390,6 +390,8 @@ export interface AppState extends ElementsState {
 
   exportBackground: boolean;
   exportEmbedScene: boolean;
+  /** file type last picked in the image export dialog */
+  exportFileType: "png" | "svg";
   exportWithDarkMode: boolean;
   exportScale: number;
   currentItemStickynoteStrokeColor: string;
@@ -420,7 +422,8 @@ export interface AppState extends ElementsState {
   openSidebar: { name: SidebarName; tab?: SidebarTabName } | null;
   openDialog:
     | null
-    | { name: "imageExport" | "help" | "jsonExport" }
+    | { name: "imageExport"; confirmClipboardSize?: boolean }
+    | { name: "help" | "jsonExport" }
     | { name: "ttd"; tab: "text-to-diagram" | "mermaid" }
     | { name: "commandPalette" }
     | { name: "settings" }
@@ -1323,6 +1326,7 @@ export type AppClassProperties = {
   id: App["id"];
   onInsertElements: App["onInsertElements"];
   onExportImage: App["onExportImage"];
+  onPngSaveEmitter: App["onPngSaveEmitter"];
   viewport: App["viewport"];
   wheel: App["wheel"];
   addFiles: App["addFiles"];
