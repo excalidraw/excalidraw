@@ -1,15 +1,5 @@
-import { pointsOnBezierCurves, simplify } from "points-on-curve";
 import { getStroke, getStrokePoints } from "perfect-freehand";
 import { LaserPointer } from "@excalidraw/laser-pointer";
-
-import {
-  type GeometricShape,
-  getClosedCurveShape,
-  getCurveShape,
-  getEllipseShape,
-  getFreedrawShape,
-  getPolygonShape,
-} from "@excalidraw/utils/shape";
 
 import {
   pointFrom,
@@ -17,6 +7,8 @@ import {
   type LocalPoint,
   pointRotateRads,
   polygonFromPoints,
+  pointsOnBezierCurves,
+  simplify,
 } from "@excalidraw/math";
 import {
   ROUGHNESS,
@@ -27,32 +19,38 @@ import {
   LINE_POLYGON_POINT_MERGE_DISTANCE,
   applyDarkModeFilter,
   DEFAULT_STROKE_STREAMLINE,
+  isDeepEqual,
 } from "@excalidraw/common";
 
-import { RoughGenerator } from "roughjs/bin/generator";
+import { RoughGenerator } from "@excalidraw/sloppy";
 
 import type { GlobalPoint, Polygon } from "@excalidraw/math";
 
 import type { Mutable } from "@excalidraw/common/utility-types";
 
-import type {
-  AppState,
-  EmbedsValidationStatus,
-} from "@excalidraw/excalidraw/types";
-import type {
-  ElementShape,
-  ElementShapes,
-  SVGPathString,
-} from "@excalidraw/excalidraw/scene/types";
+import type { Drawable, Options } from "@excalidraw/sloppy";
 
-import { elementWithCanvasCache } from "./renderElement";
+import type { RoughPoint } from "@excalidraw/sloppy";
+
+import {
+  type GeometricShape,
+  getClosedCurveShape,
+  getCurveShape,
+  getEllipseShape,
+  getFreedrawShape,
+  getPolygonShape,
+} from "./geometricShapes";
+
+import { elementWithCanvasCache } from "./renderCache";
 
 import {
   canBecomePolygon,
   isElbowArrow,
+  isEllipseArcElement,
   isEmbeddableElement,
   isIframeElement,
   isIframeLikeElement,
+  isImageElement,
   isLinearElement,
 } from "./typeChecks";
 import { getCornerRadius, isPathALoop } from "./utils";
@@ -60,6 +58,10 @@ import { headingForPointIsHorizontal } from "./heading";
 
 import { canChangeRoundness } from "./comparisons";
 import {
+  CARDINALITY_INNER_BAR_OFFSET,
+  CARDINALITY_ONE_OR_MANY_BAR_OFFSET,
+  CARDINALITY_ZERO_CIRCLE_OFFSET,
+  CARDINALITY_ZERO_CIRCLE_SCALE,
   elementCenterPoint,
   getArrowheadPoints,
   getDiamondPoints,
@@ -77,14 +79,74 @@ import type {
   Arrowhead,
 } from "./types";
 
-import type { Drawable, Options } from "roughjs/bin/core";
-import type { Point as RoughPoint } from "roughjs/bin/geometry";
+import type {
+  EmbedsValidationStatus,
+  ElementShape,
+  ElementShapes,
+  StaticCanvasRenderConfig,
+  SVGPathString,
+} from "./types";
+import type { ElementsState } from "./types";
+
+/**
+ * What doesn't show in what's cached for an element: where it is, which
+ * revision it is, and the host's own data. Nothing draws from `customData`
+ * into the cache (a host that animates elements by it does so with render
+ * overrides, applied when the cache is drawn): a property that does has to be
+ * compared.
+ */
+const NOT_DRAWN_KEYS = new Set<string>([
+  "x",
+  "y",
+  "version",
+  "versionNonce",
+  "updated",
+  "index",
+  "customData",
+]);
+
+/**
+ * Points, bindings, group ids... of a replacement never share objects with
+ * what it replaces: compared by content. An element that went through JSON
+ * has no key for what isn't set.
+ */
+const SAME_DATA = { ignoreUndefined: true } as const;
+
+/**
+ * Whether two objects for the same element differ in nothing that shows in
+ * what's cached for them: shapes and bitmaps are relative to the element's
+ * own position.
+ */
+export const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
+  const propsA = a as Record<string, unknown>;
+  const propsB = b as Record<string, unknown>;
+  for (const key of Object.keys(propsB)) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !isDeepEqual(propsA[key], propsB[key], SAME_DATA)
+    ) {
+      return false;
+    }
+  }
+  // a property only `a` has: an element that went through JSON has none for
+  // what isn't set
+  for (const key of Object.keys(propsA)) {
+    if (
+      !NOT_DRAWN_KEYS.has(key) &&
+      !(key in propsB) &&
+      propsA[key] !== undefined
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
 
 export class ShapeCache {
   private static rg = new RoughGenerator();
   private static cache = new WeakMap<
     ExcalidrawElement,
-    { shape: ElementShape; theme: AppState["theme"] }
+    { shape: ElementShape; theme: ElementsState["theme"] }
   >();
 
   /**
@@ -93,7 +155,7 @@ export class ShapeCache {
    */
   public static get = <T extends ExcalidrawElement>(
     element: T,
-    theme: AppState["theme"] | null,
+    theme: ElementsState["theme"] | null,
   ) => {
     const cached = ShapeCache.cache.get(element);
     if (cached && (theme === null || cached.theme === theme)) {
@@ -109,6 +171,33 @@ export class ShapeCache {
     elementWithCanvasCache.delete(element);
   };
 
+  /**
+   * Hands what's cached for `from` over to `to`, another object for the same
+   * element, when both are drawn the same: `to` only is somewhere else, or
+   * another revision. An element replaced by a moved copy of itself (e.g. one
+   * a collaborator drags) then keeps its shape and its bitmap, instead of
+   * generating both again every time it moves.
+   */
+  public static inherit = (from: ExcalidrawElement, to: ExcalidrawElement) => {
+    const shape = ShapeCache.cache.get(from);
+    const withCanvas = elementWithCanvasCache.get(from);
+    if (from === to || (!shape && !withCanvas) || !isDrawnTheSame(from, to)) {
+      return;
+    }
+    if (shape && !ShapeCache.cache.has(to)) {
+      ShapeCache.cache.set(to, shape);
+    }
+    if (withCanvas && !elementWithCanvasCache.has(to)) {
+      // the bitmap is never drawn to again, so both can refer to it
+      elementWithCanvasCache.set(to, {
+        ...withCanvas,
+        element: to,
+        // the renderer goes by the crop object, and `to` has its own
+        imageCrop: isImageElement(to) ? to.crop : null,
+      });
+    }
+  };
+
   public static destroy = () => {
     ShapeCache.cache = new WeakMap();
   };
@@ -121,16 +210,21 @@ export class ShapeCache {
     T extends Exclude<ExcalidrawElement, ExcalidrawSelectionElement>,
   >(
     element: T,
-    renderConfig: {
-      isExporting: boolean;
-      canvasBackgroundColor: AppState["viewBackgroundColor"];
-      embedsValidationStatus: EmbedsValidationStatus;
-      theme: AppState["theme"];
-    } | null,
+    renderConfig: Pick<
+      StaticCanvasRenderConfig,
+      | "isExporting"
+      | "canvasBackgroundColor"
+      | "embedsValidationStatus"
+      | "theme"
+      | "exportTile"
+    > | null,
   ) => {
-    // when exporting, always regenerated to guarantee the latest shape
+    // Exports start fresh. Generate a shape just once across tile boundaries
+    // so the same stroke continues into the next tile.
     const cachedShape = renderConfig?.isExporting
-      ? undefined
+      ? (renderConfig.exportTile?.shapes.get(element) as
+          | ElementShapes[T["type"]]
+          | undefined)
       : ShapeCache.get(element, renderConfig ? renderConfig.theme : null);
 
     // `null` indicates no rc shape applicable for this element type,
@@ -154,7 +248,9 @@ export class ShapeCache {
       ? ElementShapes[T["type"]]
       : Drawable | null;
 
-    if (!renderConfig?.isExporting) {
+    if (renderConfig?.isExporting) {
+      renderConfig.exportTile?.shapes.set(element, shape);
+    } else {
       ShapeCache.cache.set(element, {
         shape,
         theme: renderConfig?.theme || THEME.LIGHT,
@@ -357,15 +453,41 @@ const generateArrowheadOutlineCircle = (
   const [x, y, diameter] = arrowheadPoints;
   const circleOptions = {
     ...options,
-    fill,
-    fillStyle: "solid" as const,
     stroke: strokeColor,
     roughness: Math.min(0.5, options.roughness || 0),
+    // a second stroke would stray from the fill
+    disableMultiStroke: true,
   };
 
   delete circleOptions.strokeLineDash;
 
-  return [generator.circle(x, y, diameter * diameterScale, circleOptions)];
+  return [
+    fillArrowheadOutline(
+      generator.circle(x, y, diameter * diameterScale, circleOptions),
+      fill,
+    ),
+  ];
+};
+
+/**
+ * Fills an arrowhead's outline (a polygon or circle drawn as a single rough
+ * stroke) along that stroke. rough.js' own solid fill is jittered separately
+ * from the outline, by up to 2px, which shows on shapes as small as
+ * arrowheads.
+ */
+const fillArrowheadOutline = (outline: Drawable, fill: string): Drawable => {
+  // polygons are drawn edge by edge, each starting with a move
+  const ops = outline.sets
+    .flatMap((set) => set.ops)
+    .map((op, index) =>
+      index > 0 && op.op === "move" ? { ...op, op: "lineTo" as const } : op,
+    );
+
+  return {
+    ...outline,
+    options: { ...outline.options, fill },
+    sets: [{ type: "fillPath", ops }, ...outline.sets],
+  };
 };
 
 const getArrowheadShapes = (
@@ -387,9 +509,6 @@ const getArrowheadShapes = (
     canvasBackgroundColor,
     isDarkMode,
   );
-  const cardinalityOneOrManyOffset = -0.25;
-  const cardinalityZeroCircleScale = 0.8;
-
   switch (arrowhead) {
     case "circle":
     case "circle_outline": {
@@ -417,24 +536,27 @@ const getArrowheadShapes = (
       const [x, y, x2, y2, x3, y3] = arrowheadPoints;
       const triangleOptions = {
         ...options,
-        fill:
-          arrowhead === "triangle_outline" ? backgroundFillColor : strokeColor,
-        fillStyle: "solid" as const,
         roughness: Math.min(1, options.roughness || 0),
+        // a second stroke would stray from the fill
+        disableMultiStroke: true,
+        // keep the corners of the small polygon in place, only bow the edges
+        preserveVertices: true,
       };
 
       // always use solid stroke for arrowhead
       delete triangleOptions.strokeLineDash;
 
       return [
-        generator.polygon(
-          [
-            [x, y],
-            [x2, y2],
-            [x3, y3],
-            [x, y],
-          ],
-          triangleOptions,
+        fillArrowheadOutline(
+          generator.polygon(
+            [
+              [x, y],
+              [x2, y2],
+              [x3, y3],
+            ],
+            triangleOptions,
+          ),
+          arrowhead === "triangle_outline" ? backgroundFillColor : strokeColor,
         ),
       ];
     }
@@ -454,25 +576,28 @@ const getArrowheadShapes = (
       const [x, y, x2, y2, x3, y3, x4, y4] = arrowheadPoints;
       const diamondOptions = {
         ...options,
-        fill:
-          arrowhead === "diamond_outline" ? backgroundFillColor : strokeColor,
-        fillStyle: "solid" as const,
         roughness: Math.min(1, options.roughness || 0),
+        // a second stroke would stray from the fill
+        disableMultiStroke: true,
+        // keep the corners of the small polygon in place, only bow the edges
+        preserveVertices: true,
       };
 
       // always use solid stroke for arrowhead
       delete diamondOptions.strokeLineDash;
 
       return [
-        generator.polygon(
-          [
-            [x, y],
-            [x2, y2],
-            [x3, y3],
-            [x4, y4],
-            [x, y],
-          ],
-          diamondOptions,
+        fillArrowheadOutline(
+          generator.polygon(
+            [
+              [x, y],
+              [x2, y2],
+              [x3, y3],
+              [x4, y4],
+            ],
+            diamondOptions,
+          ),
+          arrowhead === "diamond_outline" ? backgroundFillColor : strokeColor,
         ),
       ];
     }
@@ -504,7 +629,7 @@ const getArrowheadShapes = (
             shape,
             position,
             "cardinality_one",
-            cardinalityOneOrManyOffset,
+            CARDINALITY_ONE_OR_MANY_BAR_OFFSET,
           ),
           lineOptions,
         ),
@@ -516,7 +641,13 @@ const getArrowheadShapes = (
       return [
         ...generateArrowheadCardinalityOne(
           generator,
-          getArrowheadPoints(element, shape, position, "cardinality_one", -0.5),
+          getArrowheadPoints(
+            element,
+            shape,
+            position,
+            "cardinality_one",
+            CARDINALITY_INNER_BAR_OFFSET,
+          ),
           lineOptions,
         ),
         ...generateArrowheadCardinalityOne(
@@ -534,13 +665,25 @@ const getArrowheadShapes = (
           generator,
           options,
           strokeColor,
-          getArrowheadPoints(element, shape, position, "circle_outline", 1.5),
+          getArrowheadPoints(
+            element,
+            shape,
+            position,
+            "circle_outline",
+            CARDINALITY_ZERO_CIRCLE_OFFSET,
+          ),
           backgroundFillColor,
-          cardinalityZeroCircleScale,
+          CARDINALITY_ZERO_CIRCLE_SCALE,
         ),
         ...generateArrowheadCardinalityOne(
           generator,
-          getArrowheadPoints(element, shape, position, "cardinality_one", -0.5),
+          getArrowheadPoints(
+            element,
+            shape,
+            position,
+            "cardinality_one",
+            CARDINALITY_INNER_BAR_OFFSET,
+          ),
           lineOptions,
         ),
       ];
@@ -558,9 +701,15 @@ const getArrowheadShapes = (
           generator,
           options,
           strokeColor,
-          getArrowheadPoints(element, shape, position, "circle_outline", 1.5),
+          getArrowheadPoints(
+            element,
+            shape,
+            position,
+            "circle_outline",
+            CARDINALITY_ZERO_CIRCLE_OFFSET,
+          ),
           backgroundFillColor,
-          cardinalityZeroCircleScale,
+          CARDINALITY_ZERO_CIRCLE_SCALE,
         ),
       ];
     }
@@ -645,8 +794,10 @@ export const generateLinearCollisionShape = (
         : [pointFrom<LocalPoint>(0, 0)];
 
       if (isElbowArrow(element)) {
-        return generator.path(generateElbowArrowShape(points, 16), options)
-          .sets[0].ops;
+        return generator.path(
+          generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),
+          options,
+        ).sets[0].ops;
       } else if (!element.roundness) {
         return points.map((point, idx) => {
           const p = pointRotateRads(
@@ -779,7 +930,7 @@ const _generateElementShape = (
     isExporting: boolean;
     canvasBackgroundColor: string;
     embedsValidationStatus: EmbedsValidationStatus | null;
-    theme?: AppState["theme"];
+    theme?: ElementsState["theme"];
   },
 ): ElementShape => {
   const isDarkMode = theme === THEME.DARK;
@@ -878,13 +1029,26 @@ const _generateElementShape = (
       return shape;
     }
     case "ellipse": {
-      const shape: ElementShapes[typeof element.type] = generator.ellipse(
-        element.width / 2,
-        element.height / 2,
-        element.width,
-        element.height,
-        generateRoughOptions(element, false, isDarkMode),
-      );
+      const options = generateRoughOptions(element, false, isDarkMode);
+      const shape: ElementShapes[typeof element.type] = isEllipseArcElement(
+        element,
+      )
+        ? generator.ellipseArc(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            element.arc.start,
+            element.arc.sweep,
+            options,
+          )
+        : generator.ellipse(
+            element.width / 2,
+            element.height / 2,
+            element.width,
+            element.height,
+            options,
+          );
       return shape;
     }
     case "line":
@@ -914,7 +1078,7 @@ const _generateElementShape = (
         } else {
           shape = [
             generator.path(
-              generateElbowArrowShape(points, 16),
+              generateElbowArrowShape(points, ELBOW_ARROW_CORNER_RADIUS),
               generateRoughOptions(element, true, isDarkMode),
             ),
           ];
@@ -1015,10 +1179,30 @@ const _generateElementShape = (
   }
 };
 
-const generateElbowArrowShape = (
-  points: readonly LocalPoint[],
+export const ELBOW_ARROW_CORNER_RADIUS = 16;
+
+export const generateElbowArrowShape = (
+  routePoints: readonly LocalPoint[],
   radius: number,
 ) => {
+  // a jog too short to see (e.g. a fixed segment lined up with the ones
+  // around it, while dragging an element the arrow is bound to) is drawn
+  // straight, as rough.js draws its two corners as a knot: a segment shorter
+  // than 1px between two longer ones heading the same way (not a U-turn, nor
+  // a corner of short segments)
+  const isJog = (i: number) => {
+    if (i < 2 || i > routePoints.length - 2) {
+      return false;
+    }
+    const [a, b, c, d] = routePoints.slice(i - 2, i + 2);
+    return (
+      pointDistance(b, c) < 1 &&
+      pointDistance(a, b) >= 1 &&
+      pointDistance(c, d) >= 1 &&
+      (b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) > 0
+    );
+  };
+  const points = routePoints.filter((_, i) => !isJog(i) && !isJog(i + 1));
   const subpoints = [] as [number, number][];
   for (let i = 1; i < points.length - 1; i += 1) {
     const prev = points[i - 1];

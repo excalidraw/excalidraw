@@ -16,6 +16,7 @@ import {
 import {
   elementOverlapsWithFrame,
   getTargetFrame,
+  isFrameClippable,
   shouldApplyFrameClip,
 } from "@excalidraw/element";
 
@@ -23,9 +24,14 @@ import {
   getRenderElementWithPositionOverride,
   resolveElementRenderState,
   renderElement,
+  withSavedContext,
 } from "@excalidraw/element";
 
+import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
+
 import { getElementAbsoluteCoords } from "@excalidraw/element";
+
+import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import type { ElementRenderState } from "@excalidraw/element";
 
@@ -37,10 +43,12 @@ import type {
 } from "@excalidraw/element/types";
 
 import {
-  EXTERNAL_LINK_IMG,
-  ELEMENT_LINK_IMG,
+  getExternalLinkImg,
+  getElementLinkImg,
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
+import { frameTime, withShownElements } from "../remoteTransforms";
+import { addElementRenderOffsets } from "../renderOverrides";
 
 import {
   bootstrapCanvas,
@@ -53,6 +61,25 @@ import type {
   StaticSceneRenderConfig,
 } from "../scene/types";
 import type { StaticCanvasAppState, Zoom } from "../types";
+
+/**
+ * A render failure is per-element on purpose, on export too: one bad element
+ * must not blank the canvas or fail the export, the rest of the scene
+ * survives it.
+ */
+const logElementRenderError = (
+  error: unknown,
+  element: NonDeletedExcalidrawElement,
+) => {
+  console.error(
+    error,
+    element.id,
+    element.x,
+    element.y,
+    element.width,
+    element.height,
+  );
+};
 
 const GridLineColor = {
   [THEME.LIGHT]: {
@@ -188,15 +215,20 @@ export const frameClip = (
   );
 };
 
-type LinkIconCanvas = HTMLCanvasElement & { zoom: number };
+type LinkIconCanvasCacheType = "regularLink" | "elementLink";
 
-const linkIconCanvasCache: {
-  regularLink: LinkIconCanvas | null;
-  elementLink: LinkIconCanvas | null;
-} = {
-  regularLink: null,
-  elementLink: null,
-};
+const linkIconCanvasCache = new WeakMap<
+  RenderEnvironment,
+  Map<string, HTMLCanvasElement>
+>();
+const LINK_ICON_CACHE_MAX_ENTRIES = 8;
+
+const getLinkIconCacheKey = (
+  type: LinkIconCanvasCacheType,
+  canvasWidth: number,
+  canvasHeight: number,
+  backgroundColor: string,
+) => `${type}:${canvasWidth}x${canvasHeight}:${backgroundColor}`;
 
 const renderLinkIcon = (
   element: NonDeletedExcalidrawElement,
@@ -204,6 +236,9 @@ const renderLinkIcon = (
   appState: StaticCanvasAppState,
   elementsMap: ElementsMap,
   renderState: ElementRenderState,
+  /** backing-store scale, see StaticCanvasRenderConfig["scale"] */
+  scale: number,
+  renderEnvironment: RenderEnvironment,
 ) => {
   if (element.link && !appState.selectedElementIds[element.id]) {
     const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
@@ -223,46 +258,73 @@ const renderLinkIcon = (
     context.translate(appState.scrollX + centerX, appState.scrollY + centerY);
     context.rotate(element.angle);
 
-    const canvasKey = isElementLink(element.link)
+    const canvasKey: LinkIconCanvasCacheType = isElementLink(element.link)
       ? "elementLink"
       : "regularLink";
 
-    let linkCanvas = linkIconCanvasCache[canvasKey];
+    const linkImg =
+      canvasKey === "elementLink"
+        ? getElementLinkImg(renderEnvironment)
+        : getExternalLinkImg(renderEnvironment);
 
-    if (!linkCanvas || linkCanvas.zoom !== appState.zoom.value) {
-      linkCanvas = Object.assign(document.createElement("canvas"), {
-        zoom: appState.zoom.value,
-      });
-      linkCanvas.width = width * window.devicePixelRatio * appState.zoom.value;
-      linkCanvas.height =
-        height * window.devicePixelRatio * appState.zoom.value;
-      linkIconCanvasCache[canvasKey] = linkCanvas;
+    if (linkImg.status !== "decoded") {
+      context.restore();
+      return;
+    }
+
+    const canvasWidth = Math.max(
+      1,
+      Math.floor(width * scale * appState.zoom.value),
+    );
+    const canvasHeight = Math.max(
+      1,
+      Math.floor(height * scale * appState.zoom.value),
+    );
+    const backgroundColor = appState.viewBackgroundColor || COLOR_WHITE;
+    const cacheKey = getLinkIconCacheKey(
+      canvasKey,
+      canvasWidth,
+      canvasHeight,
+      backgroundColor,
+    );
+
+    let cache = linkIconCanvasCache.get(renderEnvironment);
+    if (!cache) {
+      cache = new Map();
+      linkIconCanvasCache.set(renderEnvironment, cache);
+    }
+
+    let linkCanvas = cache.get(cacheKey);
+
+    if (linkCanvas) {
+      cache.delete(cacheKey);
+      cache.set(cacheKey, linkCanvas);
+    } else {
+      linkCanvas = renderEnvironment.createCanvas();
+      linkCanvas.width = canvasWidth;
+      linkCanvas.height = canvasHeight;
+      cache.set(cacheKey, linkCanvas);
+      if (cache.size > LINK_ICON_CACHE_MAX_ENTRIES) {
+        const lruKey = cache.keys().next().value;
+        if (lruKey !== undefined) {
+          cache.delete(lruKey);
+        }
+      }
 
       const linkCanvasCacheContext = linkCanvas.getContext("2d")!;
       linkCanvasCacheContext.scale(
-        window.devicePixelRatio * appState.zoom.value,
-        window.devicePixelRatio * appState.zoom.value,
+        scale * appState.zoom.value,
+        scale * appState.zoom.value,
       );
 
       // Seed a sane default so a corrupted color (silently rejected by the
       // canvas) falls back to white instead of a stale fillStyle.
       linkCanvasCacheContext.fillStyle = COLOR_WHITE;
-      linkCanvasCacheContext.fillStyle =
-        appState.viewBackgroundColor || COLOR_WHITE;
+      linkCanvasCacheContext.fillStyle = backgroundColor;
 
       linkCanvasCacheContext.fillRect(0, 0, width, height);
 
-      if (canvasKey === "elementLink") {
-        linkCanvasCacheContext.drawImage(ELEMENT_LINK_IMG, 0, 0, width, height);
-      } else {
-        linkCanvasCacheContext.drawImage(
-          EXTERNAL_LINK_IMG,
-          0,
-          0,
-          width,
-          height,
-        );
-      }
+      linkCanvasCacheContext.drawImage(linkImg.img, 0, 0, width, height);
 
       linkCanvasCacheContext.restore();
     }
@@ -271,18 +333,84 @@ const renderLinkIcon = (
     context.restore();
   }
 };
-const _renderStaticScene = ({
+
+type StaticSceneLayer = {
+  elements: readonly NonDeletedExcalidrawElement[];
+  draw: (element: NonDeletedExcalidrawElement) => void;
+};
+
+// Keep one canvas, clip and set of binding maps for the entire draw. The
+// preview can pause between elements without changing their paint order.
+const prepareStaticScene = ({
   canvas,
   rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
+  elementsMap: givenElementsMap,
+  allElementsMap: givenAllElementsMap,
+  visibleElements: givenVisibleElements,
+  renderer,
   scale,
   appState: unsnappedAppState,
-  renderConfig,
-}: StaticSceneRenderConfig) => {
+  renderConfig: givenRenderConfig,
+}: StaticSceneRenderConfig): StaticSceneLayer[] => {
   if (canvas === null) {
-    return;
+    return [];
+  }
+
+  // What glides is drawn as it is shown in this frame. Asked for here and not
+  // by the caller: a throttled draw runs a frame after it was asked for. And
+  // for the elements drawn here, which can be from before the newest step.
+  const glides = givenRenderConfig.remoteTransforms?.show(
+    frameTime(canvas.ownerDocument),
+    givenElementsMap,
+  );
+  const renderConfig = glides?.offsets.size
+    ? {
+        ...givenRenderConfig,
+        elementRenderOverrides: addElementRenderOffsets(
+          givenRenderConfig.elementRenderOverrides,
+          glides.offsets,
+        ),
+      }
+    : givenRenderConfig;
+  // an element on its way to another size or shape is drawn as another one,
+  // and is that one to everything drawn with it: its label, what it clips
+  const reshaped = glides?.elements.size ? glides.elements : null;
+  const elementsMap = reshaped
+    ? withShownElements(givenElementsMap, reshaped)
+    : givenElementsMap;
+  const allElementsMap = reshaped
+    ? withShownElements(givenAllElementsMap, reshaped)
+    : givenAllElementsMap;
+  // The destination may be off screen while the element is still in view.
+  // Recheck only the gliding elements, in their current shape and position,
+  // keeping scene order and the host's own render offsets.
+  let visibleElements = givenVisibleElements;
+  if (renderer && glides && (glides.offsets.size || reshaped)) {
+    const offsets = new Map<string, { x: number; y: number }>();
+    for (const changed of [glides.offsets, glides.elements]) {
+      for (const id of changed.keys()) {
+        offsets.set(
+          id,
+          renderConfig.elementRenderOverrides?.get(id)?.offset ?? {
+            x: 0,
+            y: 0,
+          },
+        );
+      }
+    }
+    visibleElements = renderer.getVisibleElementsWithRenderOffsets(
+      givenVisibleElements,
+      givenElementsMap,
+      unsnappedAppState,
+      offsets,
+      elementsMap,
+    );
+  }
+  if (reshaped) {
+    visibleElements = visibleElements.map(
+      (element) =>
+        (reshaped.get(element.id) as typeof element | undefined) ?? element,
+    );
   }
 
   const { renderGrid = true, isExporting } = renderConfig;
@@ -325,6 +453,18 @@ const _renderStaticScene = ({
     );
   }
 
+  if (renderConfig.clipToFrame) {
+    const frame = renderConfig.clipToFrame;
+    context.beginPath();
+    context.rect(
+      frame.x + appState.scrollX,
+      frame.y + appState.scrollY,
+      frame.width,
+      frame.height,
+    );
+    context.clip();
+  }
+
   const groupsToBeAddedToFrame = new Set<string>();
 
   visibleElements.forEach((element) => {
@@ -362,7 +502,8 @@ const _renderStaticScene = ({
     if (
       !(element.frameId || appState.frameToHighlight?.id) ||
       !appState.frameRendering.enabled ||
-      !appState.frameRendering.clip
+      !appState.frameRendering.clip ||
+      !isFrameClippable(element, elementsMap)
     ) {
       return;
     }
@@ -392,10 +533,9 @@ const _renderStaticScene = ({
     }
   };
 
-  // Paint visible elements
-  visibleElements
-    .filter((el) => !isIframeLikeElement(el))
-    .forEach((element) => {
+  const content: StaticSceneLayer = {
+    elements: visibleElements.filter((el) => !isIframeLikeElement(el)),
+    draw: (element) => {
       try {
         if (
           isTextElement(element) &&
@@ -406,59 +546,122 @@ const _renderStaticScene = ({
           return;
         }
 
-        context.save();
         const boundTextElement = getBoundTextElement(element, elementsMap);
 
         const renderState = getRenderState(element);
-        clipElementToFrame(element, renderState);
-        renderElement(
-          element,
-          elementsMap,
-          allElementsMap,
-          rc,
-          context,
-          renderConfig,
-          appState,
-          renderState,
-        );
-
-        if (boundTextElement) {
+        withSavedContext(context, () => {
+          clipElementToFrame(element, renderState);
           renderElement(
-            boundTextElement,
+            element,
             elementsMap,
             allElementsMap,
             rc,
             context,
             renderConfig,
             appState,
+            renderState,
           );
-        }
 
-        context.restore();
+          if (boundTextElement) {
+            renderElement(
+              boundTextElement,
+              elementsMap,
+              allElementsMap,
+              rc,
+              context,
+              renderConfig,
+              appState,
+            );
+          }
+        });
 
         if (!isExporting && renderConfig.renderLinks !== false) {
-          renderLinkIcon(element, context, appState, elementsMap, renderState);
+          renderLinkIcon(
+            element,
+            context,
+            appState,
+            elementsMap,
+            renderState,
+            scale,
+            getRenderEnvironment(renderConfig.renderEnvironment),
+          );
         }
       } catch (error: any) {
-        console.error(
-          error,
-          element.id,
-          element.x,
-          element.y,
-          element.width,
-          element.height,
-        );
+        logElementRenderError(error, element);
       }
-    });
+    },
+  };
 
   // render embeddables on top
-  visibleElements
-    .filter((el) => isIframeLikeElement(el))
-    .forEach((element) => {
+  const embeds: StaticSceneLayer = {
+    elements: visibleElements.filter(isIframeLikeElement),
+    draw: (element) => {
       try {
         const renderState = getRenderState(element);
-        context.save();
-        clipElementToFrame(element, renderState);
+        withSavedContext(context, () => {
+          clipElementToFrame(element, renderState);
+          renderElement(
+            element,
+            elementsMap,
+            allElementsMap,
+            rc,
+            context,
+            renderConfig,
+            appState,
+            renderState,
+          );
+
+          if (
+            isIframeLikeElement(element) &&
+            (isExporting ||
+              (isEmbeddableElement(element) &&
+                renderConfig.embedsValidationStatus.get(element.id) !==
+                  true)) &&
+            element.width &&
+            element.height
+          ) {
+            const label = {
+              ...createPlaceholderEmbeddableLabel(
+                element,
+                renderConfig.renderEnvironment,
+              ),
+              // Synthetic visual: resolve overrides and frame opacity through
+              // its owner, without creating another animation target.
+              id: element.id,
+              frameId: element.frameId,
+            };
+            renderElement(
+              label,
+              elementsMap,
+              allElementsMap,
+              rc,
+              context,
+              renderConfig,
+              appState,
+            );
+          }
+          if (!isExporting && renderConfig.renderLinks !== false) {
+            renderLinkIcon(
+              element,
+              context,
+              appState,
+              elementsMap,
+              renderState,
+              scale,
+              getRenderEnvironment(renderConfig.renderEnvironment),
+            );
+          }
+        });
+      } catch (error: any) {
+        logElementRenderError(error, element);
+      }
+    },
+  };
+
+  const pending: StaticSceneLayer = {
+    elements: renderConfig.pendingFlowchartNodes ?? [],
+    draw: (element) => {
+      try {
         renderElement(
           element,
           elementsMap,
@@ -467,67 +670,90 @@ const _renderStaticScene = ({
           context,
           renderConfig,
           appState,
-          renderState,
         );
-
-        if (
-          isIframeLikeElement(element) &&
-          (isExporting ||
-            (isEmbeddableElement(element) &&
-              renderConfig.embedsValidationStatus.get(element.id) !== true)) &&
-          element.width &&
-          element.height
-        ) {
-          const label = {
-            ...createPlaceholderEmbeddableLabel(element),
-            // Synthetic visual: resolve overrides and frame opacity through
-            // its owner, without creating another animation target.
-            id: element.id,
-            frameId: element.frameId,
-          };
-          renderElement(
-            label,
-            elementsMap,
-            allElementsMap,
-            rc,
-            context,
-            renderConfig,
-            appState,
-          );
-        }
-        if (!isExporting && renderConfig.renderLinks !== false) {
-          renderLinkIcon(element, context, appState, elementsMap, renderState);
-        }
-        context.restore();
-      } catch (error: any) {
-        console.error(error);
+      } catch (error) {
+        logElementRenderError(error, element);
       }
-    });
-
-  // render pending nodes for flowcharts
-  renderConfig.pendingFlowchartNodes?.forEach((element) => {
-    try {
-      renderElement(
-        element,
-        elementsMap,
-        allElementsMap,
-        rc,
-        context,
-        renderConfig,
-        appState,
-      );
-    } catch (error) {
-      console.error(error);
-    }
-  });
+    },
+  };
+  return [content, embeds, pending];
 };
 
-/** throttled to animation framerate */
-export const renderStaticSceneThrottled = throttleRAF(
-  (config: StaticSceneRenderConfig) => {
-    _renderStaticScene(config);
-  },
-);
+const _renderStaticScene = (config: StaticSceneRenderConfig) => {
+  for (const { elements, draw } of prepareStaticScene(config)) {
+    elements.forEach(draw);
+  }
+};
+
+export const renderStaticSceneInBatches = async (
+  config: StaticSceneRenderConfig,
+  ownerWindow: Window,
+  signal: AbortSignal,
+) => {
+  const { performance } = ownerWindow;
+  // Leave time in each frame for input, layout and paint.
+  const budget = 10;
+  let start = performance.now();
+  for (const { elements, draw } of prepareStaticScene(config)) {
+    for (const element of elements) {
+      if (performance.now() - start >= budget) {
+        await new Promise((resolve) => ownerWindow.setTimeout(resolve, 0));
+        if (signal.aborted) {
+          return;
+        }
+        start = performance.now();
+      }
+      draw(element);
+    }
+  }
+};
+
+type StaticSceneThrottle = ReturnType<typeof throttleRAF>;
+
+const staticSceneThrottles = new WeakMap<
+  HTMLCanvasElement,
+  { throttle: StaticSceneThrottle; ownerWindow: Window }
+>();
+
+const getStaticSceneThrottle = (canvas: HTMLCanvasElement) => {
+  const ownerWindow = canvas.ownerDocument.defaultView ?? window;
+  let entry = staticSceneThrottles.get(canvas);
+  // the owner window is captured when the throttle is built, so a canvas
+  // adopted into another document (moved rather than remounted) would keep
+  // scheduling on the old window's rAF -- which never fires once that window
+  // is closed. rebuild whenever the owner window no longer matches.
+  if (entry && entry.ownerWindow !== ownerWindow) {
+    entry.throttle.cancel();
+    entry = undefined;
+  }
+  if (!entry) {
+    entry = {
+      throttle: throttleRAF((config: StaticSceneRenderConfig) => {
+        _renderStaticScene(config);
+      }, ownerWindow),
+      ownerWindow,
+    };
+    staticSceneThrottles.set(canvas, entry);
+  }
+  return entry.throttle;
+};
+
+/**
+ * Throttled to animation framerate, one throttle per canvas. A shared
+ * throttle drops all but the last caller's pending frame when multiple
+ * editors render in the same frame, and a module-realm scheduler would run
+ * popout renders on the main window's rAF, which freezes while that window
+ * is hidden.
+ */
+export const renderStaticSceneThrottled = (config: StaticSceneRenderConfig) => {
+  getStaticSceneThrottle(config.canvas)(config);
+};
+
+/** Drops the canvas' pending frame; the throttle itself is dropped with the
+ * canvas. */
+export const cancelStaticSceneThrottle = (canvas: HTMLCanvasElement) => {
+  staticSceneThrottles.get(canvas)?.throttle.cancel();
+};
 
 /**
  * Static scene is the non-ui canvas where we render elements.
@@ -541,5 +767,7 @@ export const renderStaticScene = (
     return;
   }
 
+  // An immediate draw supersedes any queued frame for the same canvas.
+  cancelStaticSceneThrottle(renderConfig.canvas);
   _renderStaticScene(renderConfig);
 };

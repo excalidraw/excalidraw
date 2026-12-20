@@ -1,6 +1,6 @@
 import { degreesToRadians, radiansToDegrees } from "@excalidraw/math";
 
-import { getBoundTextElement } from "@excalidraw/element";
+import { getBoundTextElement, updateBoundTextAngle } from "@excalidraw/element";
 import { isArrowElement, isElbowArrow } from "@excalidraw/element";
 
 import { updateBindings } from "@excalidraw/element";
@@ -11,6 +11,7 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { angleIcon } from "../icons";
 
 import DragInput from "./DragInput";
@@ -49,11 +50,13 @@ const handleDegreeChange: DragInputCallbackType<AngleProps["property"]> = ({
       scene.mutateElement(latestElement, {
         angle: nextAngle,
       });
-      updateBindings(latestElement, scene, app.state);
+      updateBindings(latestElement, scene, app.state, {
+        renderEnvironment: app.renderEnvironment,
+      });
 
       const boundTextElement = getBoundTextElement(latestElement, elementsMap);
       if (boundTextElement && !isArrowElement(latestElement)) {
-        scene.mutateElement(boundTextElement, { angle: nextAngle });
+        updateBoundTextAngle(latestElement, boundTextElement, scene);
       }
 
       return;
@@ -75,11 +78,13 @@ const handleDegreeChange: DragInputCallbackType<AngleProps["property"]> = ({
     scene.mutateElement(latestElement, {
       angle: nextAngle,
     });
-    updateBindings(latestElement, scene, app.state);
+    updateBindings(latestElement, scene, app.state, {
+      renderEnvironment: app.renderEnvironment,
+    });
 
     const boundTextElement = getBoundTextElement(latestElement, elementsMap);
     if (boundTextElement && !isArrowElement(latestElement)) {
-      scene.mutateElement(boundTextElement, { angle: nextAngle });
+      updateBoundTextAngle(latestElement, boundTextElement, scene);
     }
   }
 };
@@ -89,6 +94,7 @@ const Angle = ({ element, scene, appState, property }: AngleProps) => {
     <DragInput
       label="A"
       icon={angleIcon}
+      tooltip={t("stats.angle")}
       value={Math.round((radiansToDegrees(element.angle) % 360) * 100) / 100}
       elements={[element]}
       dragInputCallback={handleDegreeChange}

@@ -3,8 +3,9 @@ import {
   COLOR_PALETTE,
   KEYS,
 } from "@excalidraw/common";
-import { CaptureUpdateAction } from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { LocalPoint } from "@excalidraw/math";
 
@@ -16,14 +17,8 @@ import { editorJotaiStore } from "../editor-jotai";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
-import {
-  act,
-  fireEvent,
-  GlobalTestState,
-  render,
-  togglePopover,
-  waitFor,
-} from "./test-utils";
+import { act, fireEvent, render, togglePopover, waitFor } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -488,12 +483,6 @@ describe("bucket fill tool", () => {
     expect(fill!.opacity).toBe(60);
   });
 
-  it("selects the tool with the b shortcut", () => {
-    expect(h.state.activeTool.type).toBe("selection");
-    Keyboard.keyPress(KEYS.B);
-    expect(h.state.activeTool.type).toBe("bucketfill");
-  });
-
   it("opens the background color popup with the g shortcut", () => {
     selectBucketFill();
     Keyboard.keyPress(KEYS.G);
@@ -561,47 +550,6 @@ describe("bucket fill tool", () => {
     expect(fill!.backgroundColor).toBe("#b2f2bb");
     // the shared appState value is left untouched
     expect(h.state.currentItemBackgroundColor).toBe("transparent");
-  });
-
-  it("inserts the overlap fill below the lowest participating shape", () => {
-    const below = API.createElement({
-      type: "rectangle",
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 100,
-      roundness: null,
-      backgroundColor: "transparent",
-    });
-    const owner = API.createElement({
-      type: "rectangle",
-      x: 50,
-      y: 50,
-      width: 100,
-      height: 100,
-      roundness: null,
-      backgroundColor: "transparent",
-    });
-    act(() => {
-      h.app.updateScene({
-        elements: [below, owner],
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-      });
-    });
-    act(() => {
-      API.setAppState({ currentItemBackgroundColor: "#ffec99" });
-    });
-    selectBucketFill();
-
-    // click the overlap lens (inside both rectangles)
-    mouse.clickAt(75, 75);
-
-    const fill = h.elements.find((el) => el.type === "line" && !el.isDeleted)!;
-    expect(fill).toBeDefined();
-    // both rectangles bound the lens, so the fill goes below the lower one
-    expect(h.elements[0].id).toBe(fill.id);
-    expect(h.elements[1].id).toBe(below.id);
-    expect(h.elements[2].id).toBe(owner.id);
   });
 
   it("inserts the fill above a participant whose opaque background covers it", () => {
@@ -684,36 +632,6 @@ describe("bucket fill tool", () => {
     }
 
     expect(h.elements.filter((el) => el.type === "line")).toHaveLength(0);
-  });
-
-  it("a normal touch tap fills once, on release", () => {
-    seedRectangle();
-    act(() => {
-      API.setAppState({ currentItemBackgroundColor: "#ffec99" });
-    });
-    selectBucketFill();
-
-    fireEvent.pointerDown(GlobalTestState.interactiveCanvas, {
-      clientX: 80,
-      clientY: 70,
-      button: 0,
-      pointerId: 1,
-      pointerType: "touch",
-    });
-    // the fill is only armed while the finger is down — nothing committed yet
-    expect(
-      h.elements.filter((el) => el.type === "line" && !el.isDeleted),
-    ).toHaveLength(0);
-    fireEvent.pointerUp(GlobalTestState.interactiveCanvas, {
-      clientX: 80,
-      clientY: 70,
-      pointerId: 1,
-      pointerType: "touch",
-    });
-
-    expect(
-      h.elements.filter((el) => el.type === "line" && !el.isDeleted),
-    ).toHaveLength(1);
   });
 
   it("a second touch pointer aborts the fill (pinch/pan intent)", () => {

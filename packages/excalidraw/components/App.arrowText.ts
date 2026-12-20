@@ -154,6 +154,7 @@ export class AppArrowText {
       pointerX: pointerCoords.x,
       zoom: this.app.state.zoom.value,
       scene: this.app.scene,
+      renderEnvironment: this.app.renderEnvironment,
     });
 
     return true;
@@ -175,6 +176,7 @@ export class AppArrowText {
         pointFrom(x, y),
         element,
         this.app.scene.getNonDeletedElementsMap(),
+        this.app.getElementHitThreshold(element) / 2,
       )
     ) {
       return false;

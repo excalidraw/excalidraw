@@ -12,6 +12,10 @@ import "./TopPicksDnD.scss";
  *
  * The strip must be registered via `setStripEl`, and render its picks with
  * `data-top-pick-index` (hit-testing and the drop animation measure these).
+ *
+ * A picker may register one more drop target beside the strip, via
+ * `setDropZoneEl` (e.g. the font picker's favorites) - a dragged value
+ * dropped there is handed to `onDropZoneDrop`, leaving the picks alone.
  */
 
 const GHOST_CLASS = "excalidraw-top-picks-dnd-ghost";
@@ -38,10 +42,12 @@ export type TopPicksDragState<T> = {
   duplicateIndex: number | null;
   /** signed distance between strip slot centers (for reorder preview) */
   slotSpan: number;
+  /** the pointer is over the extra drop zone (see `setDropZoneEl`) */
+  isOverDropZone: boolean;
 } | null;
 
 export type TopPicksGhost = {
-  /** the ghost's visual. Rendered into `document.body` — outside the
+  /** the ghost's visual. Rendered into the source's `document.body` — outside the
    * editor's CSS scope, so theme-dependent styling must be resolved from the
    * rendered DOM (computed styles) rather than CSS variables */
   content: HTMLElement;
@@ -60,6 +66,8 @@ export type CreateTopPicksGhost<T> = (args: {
 }) => TopPicksGhost;
 
 type DragSession<T> = {
+  ownerDocument: Document;
+  ownerWindow: Window;
   pointerId: number;
   startX: number;
   startY: number;
@@ -84,6 +92,7 @@ type DragSession<T> = {
   hitRect: { left: number; right: number; top: number; bottom: number } | null;
   overIndex: number | null;
   duplicateIndex: number | null;
+  isOverDropZone: boolean;
 };
 
 export type TopPicksDnD<T> = {
@@ -91,6 +100,11 @@ export type TopPicksDnD<T> = {
   startSourceDrag: (event: React.PointerEvent, value: T | null) => void;
   startPickDrag: (event: React.PointerEvent, index: number, value: T) => void;
   setStripEl: (el: HTMLDivElement | null) => void;
+  /**
+   * An extra drop target beside the strip. May mount only once a drag is in
+   * flight (it's measured on every move), i.e. to replace other UI meanwhile.
+   */
+  setDropZoneEl: (el: HTMLElement | null) => void;
 };
 
 /**
@@ -141,6 +155,7 @@ export const useTopPicksDnD = <T,>({
   onPicksChange,
   isSamePick = (a, b) => a === b,
   createGhost,
+  onDropZoneDrop,
 }: {
   enabled: boolean;
   picks: readonly T[];
@@ -148,9 +163,12 @@ export const useTopPicksDnD = <T,>({
   /** value-equality — pins identical to an existing pick are refused */
   isSamePick?: (a: T, b: T) => boolean;
   createGhost: CreateTopPicksGhost<T>;
+  /** a value got dropped on the extra drop zone (see `setDropZoneEl`) */
+  onDropZoneDrop?: (value: T) => void;
 }): TopPicksDnD<T> => {
   const [dragState, setDragState] = useState<TopPicksDragState<T>>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const dropZoneRef = useRef<HTMLElement | null>(null);
 
   const latestRef = useRef({
     enabled,
@@ -158,6 +176,7 @@ export const useTopPicksDnD = <T,>({
     onPicksChange,
     isSamePick,
     createGhost,
+    onDropZoneDrop,
   });
   latestRef.current = {
     enabled,
@@ -165,6 +184,7 @@ export const useTopPicksDnD = <T,>({
     onPicksChange,
     isSamePick,
     createGhost,
+    onDropZoneDrop,
   };
 
   const controller = useMemo(() => {
@@ -178,6 +198,7 @@ export const useTopPicksDnD = <T,>({
           overIndex: session.overIndex,
           duplicateIndex: session.duplicateIndex,
           slotSpan: session.slotSpan,
+          isOverDropZone: session.isOverDropZone,
         });
       } else {
         setDragState(null);
@@ -245,13 +266,18 @@ export const useTopPicksDnD = <T,>({
       if (!session) {
         return;
       }
-      const { ghostContent, homeRect: rect } = session;
+      const {
+        ownerDocument,
+        ownerWindow,
+        ghostContent,
+        homeRect: rect,
+      } = session;
 
-      const ghost = document.createElement("div");
+      const ghost = ownerDocument.createElement("div");
       ghost.className = GHOST_CLASS;
       ghostContent.classList.add(`${GHOST_CLASS}__content`);
       ghost.appendChild(ghostContent);
-      document.body.appendChild(ghost);
+      ownerDocument.body.appendChild(ghost);
 
       session.ghost = ghost;
       session.ghostW = rect.width;
@@ -260,7 +286,7 @@ export const useTopPicksDnD = <T,>({
       ghost.style.height = `${rect.height}px`;
       positionGhost(x, y);
       // let the spawn frame paint at rest, then "lift" (scale-up transition)
-      requestAnimationFrame(() => {
+      ownerWindow.requestAnimationFrame(() => {
         // unless the drag already ended — don't restyle a ghost that's
         // mid-flight in its release animation (or already removed)
         if (session?.ghost === ghost) {
@@ -268,7 +294,7 @@ export const useTopPicksDnD = <T,>({
         }
       });
 
-      document.body.classList.add(BODY_CLASS);
+      ownerDocument.body.classList.add(BODY_CLASS);
       session.activated = true;
       publish();
     };
@@ -311,16 +337,37 @@ export const useTopPicksDnD = <T,>({
         }
       }
 
+      // the extra drop zone - measured live, as it may mount mid-drag
+      let isOverDropZone = false;
+      const dropZoneRect =
+        overIndex === null && duplicateIndex === null
+          ? dropZoneRef.current?.getBoundingClientRect()
+          : null;
+      if (
+        dropZoneRect &&
+        x >= dropZoneRect.left &&
+        x <= dropZoneRect.right &&
+        y >= dropZoneRect.top &&
+        y <= dropZoneRect.bottom
+      ) {
+        isOverDropZone = true;
+      }
+
       if (
         overIndex !== session.overIndex ||
-        duplicateIndex !== session.duplicateIndex
+        duplicateIndex !== session.duplicateIndex ||
+        isOverDropZone !== session.isOverDropZone
       ) {
         session.overIndex = overIndex;
         session.duplicateIndex = duplicateIndex;
+        session.isOverDropZone = isOverDropZone;
 
         const { ghost } = session;
         if (ghost) {
-          ghost.classList.toggle(`${GHOST_CLASS}--over`, overIndex !== null);
+          ghost.classList.toggle(
+            `${GHOST_CLASS}--over`,
+            overIndex !== null || isOverDropZone,
+          );
           ghost.classList.toggle(
             `${GHOST_CLASS}--blocked`,
             duplicateIndex !== null,
@@ -342,7 +389,7 @@ export const useTopPicksDnD = <T,>({
       if (!session?.ghost) {
         return;
       }
-      const { ghost } = session;
+      const { ghost, ownerWindow } = session;
       session.ghost = null;
       ghost.classList.add(`${GHOST_CLASS}--dropping`);
       const rect = target.rect;
@@ -351,10 +398,10 @@ export const useTopPicksDnD = <T,>({
         ghost.style.height = `${rect.height}px`;
         ghost.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
       }
-      window.setTimeout(() => {
+      ownerWindow.setTimeout(() => {
         ghost.classList.add(`${GHOST_CLASS}--fade`);
       }, 160);
-      window.setTimeout(() => {
+      ownerWindow.setTimeout(() => {
         ghost.remove();
       }, 340);
     };
@@ -388,28 +435,43 @@ export const useTopPicksDnD = <T,>({
     };
 
     const suppressNextClick = () => {
+      if (!session) {
+        return;
+      }
+      const { ownerWindow } = session;
       const suppress = (event: MouseEvent) => {
         event.preventDefault();
         event.stopPropagation();
       };
-      window.addEventListener("click", suppress, { capture: true, once: true });
-      window.setTimeout(() => {
-        window.removeEventListener("click", suppress, { capture: true });
+      ownerWindow.addEventListener("click", suppress, {
+        capture: true,
+        once: true,
+      });
+      ownerWindow.setTimeout(() => {
+        ownerWindow.removeEventListener("click", suppress, { capture: true });
       }, 100);
     };
 
     const removeListeners = () => {
-      window.removeEventListener("pointermove", onPointerMove, true);
-      window.removeEventListener("pointerup", onPointerUp, true);
-      window.removeEventListener("pointercancel", onPointerCancel, true);
-      window.removeEventListener("keydown", onKeyDown, true);
+      session?.ownerWindow.removeEventListener(
+        "pointermove",
+        onPointerMove,
+        true,
+      );
+      session?.ownerWindow.removeEventListener("pointerup", onPointerUp, true);
+      session?.ownerWindow.removeEventListener(
+        "pointercancel",
+        onPointerCancel,
+        true,
+      );
+      session?.ownerWindow.removeEventListener("keydown", onKeyDown, true);
     };
 
     const dispose = () => {
       removeListeners();
-      document.body.classList.remove(BODY_CLASS);
+      session?.ownerDocument.body.classList.remove(BODY_CLASS);
       if (session?.activationTimer != null) {
-        window.clearTimeout(session.activationTimer);
+        session.ownerWindow.clearTimeout(session.activationTimer);
       }
       session = null;
       setDragState(null);
@@ -460,18 +522,19 @@ export const useTopPicksDnD = <T,>({
           // while we were beyond it no longer applies (wiggle-and-return
           // must stay a click)
           if (session.activationTimer !== null) {
-            window.clearTimeout(session.activationTimer);
+            session.ownerWindow.clearTimeout(session.activationTimer);
             session.activationTimer = null;
           }
           return;
         }
-        const elapsed = performance.now() - session.startTime;
+        const elapsed =
+          session.ownerWindow.performance.now() - session.startTime;
         if (elapsed < DRAG_TIME_THRESHOLD_MS) {
           // spatial threshold crossed, temporal not yet — likely a fast
           // sloppy click. Wait out the rest of the grace period; the timeout
           // covers "flick then hold still", where no further moves fire
           if (session.activationTimer === null) {
-            session.activationTimer = window.setTimeout(() => {
+            session.activationTimer = session.ownerWindow.setTimeout(() => {
               if (session) {
                 session.activationTimer = null;
                 // the pointer may have returned inside the tolerance after
@@ -512,8 +575,12 @@ export const useTopPicksDnD = <T,>({
       event.stopPropagation();
       suppressNextClick();
 
-      const { overIndex, origin, value, slotRects } = session;
-      const { picks, onPicksChange, isSamePick } = latestRef.current;
+      const { overIndex, origin, value, slotRects, isOverDropZone } = session;
+      const { picks, onPicksChange, isSamePick, onDropZoneDrop } =
+        latestRef.current;
+      const dropZoneRect = isOverDropZone
+        ? dropZoneRef.current?.getBoundingClientRect()
+        : null;
 
       settleStripInstantly();
 
@@ -531,6 +598,17 @@ export const useTopPicksDnD = <T,>({
           onPicksChange(next);
         }
         releaseGhost({ rect: slotRects[overIndex] });
+      } else if (dropZoneRect && onDropZoneDrop) {
+        onDropZoneDrop(value);
+        // lands in the middle of the zone, at its own size
+        releaseGhost({
+          rect: new DOMRect(
+            dropZoneRect.left + (dropZoneRect.width - session.ghostW) / 2,
+            dropZoneRect.top + (dropZoneRect.height - session.ghostH) / 2,
+            session.ghostW,
+            session.ghostH,
+          ),
+        });
       } else {
         releaseGhost({ rect: session.homeRect });
       }
@@ -564,6 +642,12 @@ export const useTopPicksDnD = <T,>({
       ) {
         return;
       }
+      const sourceEl = event.currentTarget as HTMLElement;
+      const ownerDocument = sourceEl.ownerDocument;
+      const ownerWindow = ownerDocument.defaultView;
+      if (!ownerWindow) {
+        return;
+      }
       const stripEl = stripRef.current;
       if (!stripEl) {
         return;
@@ -576,14 +660,16 @@ export const useTopPicksDnD = <T,>({
       const { content: ghostContent, rect: homeRect } =
         latestRef.current.createGhost({
           value,
-          sourceEl: event.currentTarget as HTMLElement,
+          sourceEl,
           stripEl,
         });
       session = {
+        ownerDocument,
+        ownerWindow,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        startTime: performance.now(),
+        startTime: ownerWindow.performance.now(),
         lastX: event.clientX,
         lastY: event.clientY,
         activationTimer: null,
@@ -600,11 +686,12 @@ export const useTopPicksDnD = <T,>({
         hitRect: null,
         overIndex: null,
         duplicateIndex: null,
+        isOverDropZone: false,
       };
-      window.addEventListener("pointermove", onPointerMove, true);
-      window.addEventListener("pointerup", onPointerUp, true);
-      window.addEventListener("pointercancel", onPointerCancel, true);
-      window.addEventListener("keydown", onKeyDown, true);
+      ownerWindow.addEventListener("pointermove", onPointerMove, true);
+      ownerWindow.addEventListener("pointerup", onPointerUp, true);
+      ownerWindow.addEventListener("pointercancel", onPointerCancel, true);
+      ownerWindow.addEventListener("keydown", onKeyDown, true);
     };
 
     return {
@@ -626,6 +713,9 @@ export const useTopPicksDnD = <T,>({
         controller.begin(event, value, { kind: "pick", index }),
       setStripEl: (el) => {
         stripRef.current = el;
+      },
+      setDropZoneEl: (el) => {
+        dropZoneRef.current = el;
       },
     }),
     [dragState, controller],

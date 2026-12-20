@@ -2,7 +2,6 @@ import {
   CURSOR_TYPE,
   DRAGGING_THRESHOLD,
   getGridPoint,
-  isSelectionLikeTool,
   KEYS,
   shouldMaintainAspectRatio,
   shouldResizeFromCenter,
@@ -44,6 +43,7 @@ import {
   transformElements,
   uncropElementSides,
   updateBoundElements,
+  removeArrowsWithoutEndInFrame,
   updateFrameMembershipOfSelectedElements,
 } from "@excalidraw/element";
 import {
@@ -77,11 +77,20 @@ import {
 
 import { snapDraggedElements, snapResizingElements } from "../snapping";
 
+import { isSelectionLikeTool } from "../appState";
+
 import { selectGroupsForSelectedElements } from "./App.selection";
 
 import type React from "react";
 import type { PointerDownState } from "../types";
 import type App from "./App";
+
+/** how far (px) the pointer moves before a quick press drags the selection */
+const QUICK_DRAG_THRESHOLD = 2;
+/** as above, for a press held for longer than `DRAG_HOLD_DURATION` */
+const HELD_DRAG_THRESHOLD = 1;
+/** ms */
+const DRAG_HOLD_DURATION = 100;
 
 /**
  * The selection tool's (and the lasso's) selection: what a pointer down
@@ -171,6 +180,7 @@ export class AppSelectionTool {
             pointerDownState.origin,
             linearElementEditor,
             this.app.scene,
+            this.app.props.UIOptions.canvasHandleScale,
           );
 
           if (ret.hitElement) {
@@ -509,7 +519,9 @@ export class AppSelectionTool {
           ),
         );
 
-        updateBoundElements(croppingElement, this.app.scene);
+        updateBoundElements(croppingElement, this.app.scene, {
+          renderEnvironment: this.app.renderEnvironment,
+        });
 
         this.app.setState({
           isCropping: true,
@@ -555,7 +567,9 @@ export class AppSelectionTool {
     if (updates) {
       this.app.store.scheduleCapture();
       this.app.scene.mutateElement(image, updates);
-      updateBoundElements(image, this.app.scene);
+      updateBoundElements(image, this.app.scene, {
+        renderEnvironment: this.app.renderEnvironment,
+      });
     }
     return true;
   };
@@ -701,6 +715,7 @@ export class AppSelectionTool {
         resizeY,
         pointerDownState.resize.center.x,
         pointerDownState.resize.center.y,
+        this.app.renderEnvironment,
       )
     ) {
       const elementsToHighlight = new Set<NonDeletedExcalidrawElement>();
@@ -769,19 +784,26 @@ export class AppSelectionTool {
         return true;
       }
 
-      // an alt-drag duplicates only once it's a deliberate drag, leaving
-      // alt-clicks to cycle the selection
-      if (
-        event.altKey &&
-        !pointerDownState.drag.hasOccurred &&
-        pointDistance(
-          pointFrom(pointerDownState.origin.x, pointerDownState.origin.y),
-          pointFrom(pointerCoords.x, pointerCoords.y),
-        ) *
-          this.app.state.zoom.value <
-          DRAGGING_THRESHOLD
-      ) {
-        return true;
+      // A press isn't a drag until the pointer moves far enough (in screen
+      // pixels, at any zoom), so that a click which wobbles stays a click
+      // for pointerup. A quick press gets more leeway than a held one, which
+      // drags from the first pixel, for precise placement. Alt-clicks get
+      // the most, to cycle the selection before the duplication starts.
+      const start = this.app.lastPointerDownEvent;
+      if (!pointerDownState.drag.hasOccurred && start) {
+        const threshold = event.altKey
+          ? DRAGGING_THRESHOLD
+          : event.timeStamp - start.timeStamp > DRAG_HOLD_DURATION
+          ? HELD_DRAG_THRESHOLD
+          : QUICK_DRAG_THRESHOLD;
+        if (
+          Math.hypot(
+            event.clientX - start.clientX,
+            event.clientY - start.clientY,
+          ) < threshold
+        ) {
+          return true;
+        }
       }
 
       const selectedElementsHasAFrame = selectedElements.some((e) =>
@@ -990,6 +1012,7 @@ export class AppSelectionTool {
             this.app.scene,
             snapOffset,
             event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
+            this.app.renderEnvironment,
           );
         }
 
@@ -1186,7 +1209,11 @@ export class AppSelectionTool {
       );
 
       if (this.app.state.editingGroupId) {
-        updateGroupIdsAfterEditingGroup(elementsToAdd);
+        updateGroupIdsAfterEditingGroup(
+          elementsToAdd.filter(
+            (element) => element.frameId !== topLayerFrame.id,
+          ),
+        );
       }
 
       nextElements = addElementsToFrame(
@@ -1211,6 +1238,8 @@ export class AppSelectionTool {
       this.app.state,
       this.app,
     );
+    // the dragged arrows, and those bound to the dragged elements
+    removeArrowsWithoutEndInFrame(selectedElements, nextElements);
 
     this.app.scene.replaceAllElements(nextElements);
   };
@@ -1221,8 +1250,9 @@ export class AppSelectionTool {
    *
    * A lone selected element has none while the line editor is open or one of
    * its line points is hovered, nor does an elbow arrow, a two-point line or
-   * arrow, or (on mobile devices) any line or arrow. The selection has none in
-   * the element link selector.
+   * arrow, (on mobile devices) any line or arrow, or the text being edited
+   * (none are drawn for it; see `AppText.getEditedTextResizeHandleAt()` for
+   * its sides). The selection has none in the element link selector.
    */
   getTransformHandleAt(
     selectedElements: readonly NonDeletedExcalidrawElement[],
@@ -1245,6 +1275,7 @@ export class AppSelectionTool {
         (state.selectedLinearElement &&
           state.selectedLinearElement.hoverPointIndex !== -1) ||
         isElbowArrow(element) ||
+        element.id === state.editingTextElement?.id ||
         // HACK: Disable transform handles for linear elements on mobile until a
         // better way of showing them is found
         (isLinearElement(element) &&
@@ -1302,6 +1333,12 @@ export class AppSelectionTool {
     pointerDownState: PointerDownState,
     elementsMap: NonDeletedSceneElementsMap,
   ): boolean => {
+    // a press which opened the context menu (a long-press on touch devices)
+    // is not a click: the menu is for the selection as it is
+    if (this.app.state.contextMenu) {
+      return false;
+    }
+
     const hitElement = pointerDownState.hit.element;
 
     // alt-click: select the element below the selected one

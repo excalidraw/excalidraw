@@ -6,23 +6,18 @@ import {
   DRAGGING_THRESHOLD,
 } from "@excalidraw/common";
 
-import type {
-  AppState,
-  NormalizedZoomValue,
-  NullableGridSize,
-  PointerDownState,
-} from "@excalidraw/excalidraw/types";
-
-import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+import type { NormalizedZoomValue, NullableGridSize } from "@excalidraw/common";
 
 import {
+  getFrameArrowIdsToReattach,
   getSimultaneouslyUpdatedElementIds,
+  moveFrameArrows,
   unbindBindingElement,
   updateBoundElements,
 } from "./binding";
 import { getCommonBounds } from "./bounds";
 import { getPerfectElementSize } from "./sizeHelpers";
-import { getBoundTextElement } from "./textElement";
+import { getBoundTextElement } from "./boundText";
 import { getMinTextElementWidth } from "./textMeasurements";
 import {
   isArrowElement,
@@ -32,12 +27,17 @@ import {
   isTextElement,
 } from "./typeChecks";
 
+import type { NonDeletedExcalidrawElement } from "./types";
+
+import type { RenderEnvironment } from "./renderEnvironment";
 import type { Scene } from "./Scene";
 
 import type { ExcalidrawElement, ExcalidrawTextElement } from "./types";
+import type { ElementsState } from "./types";
+import type { OriginalElementsMap } from "./types";
 
 export const dragSelectedElements = (
-  pointerDownState: PointerDownState,
+  pointerDownState: { originalElements: OriginalElementsMap },
   _selectedElements: NonDeletedExcalidrawElement[],
   offset: { x: number; y: number },
   scene: Scene,
@@ -46,6 +46,8 @@ export const dragSelectedElements = (
     y: number;
   },
   gridSize: NullableGridSize,
+  /** measures the labels of the bound arrows the drag moves */
+  renderEnvironment?: RenderEnvironment,
 ) => {
   if (
     _selectedElements.length === 1 &&
@@ -113,8 +115,13 @@ export const dragSelectedElements = (
   const elementsToUpdateIds = getSimultaneouslyUpdatedElementIds(
     elementsToUpdateArray,
   );
+  const frameArrowIds = getFrameArrowIdsToReattach(elementsToUpdateArray);
 
   elementsToUpdate.forEach((element) => {
+    if (frameArrowIds.has(element.id)) {
+      // moved with their frame once the rest has (below)
+      return;
+    }
     if (!isArrowElement(element)) {
       updateElementCoords(pointerDownState, element, scene, adjustedOffset);
 
@@ -133,6 +140,7 @@ export const dragSelectedElements = (
       }
       updateBoundElements(element, scene, {
         simultaneouslyUpdated: elementsToUpdateArray,
+        renderEnvironment,
       });
     } else if (
       // NOTE: Add a little initial drag to the arrow dragging when the arrow
@@ -164,6 +172,11 @@ export const dragSelectedElements = (
         }
       }
     }
+  });
+
+  moveFrameArrows(frameArrowIds, adjustedOffset, scene, {
+    originalElements: pointerDownState.originalElements,
+    renderEnvironment,
   });
 };
 
@@ -199,7 +212,7 @@ const calculateOffset = (
 };
 
 const updateElementCoords = (
-  pointerDownState: PointerDownState,
+  pointerDownState: { originalElements: OriginalElementsMap },
   element: ExcalidrawElement,
   scene: Scene,
   dragOffset: { x: number; y: number },
@@ -247,6 +260,7 @@ export const dragNewTextElement = ({
   nextY,
   zoom,
   scene,
+  renderEnvironment,
   informMutation = true,
 }: {
   newElement: ExcalidrawTextElement;
@@ -258,6 +272,7 @@ export const dragNewTextElement = ({
   nextY?: number;
   zoom: NormalizedZoomValue;
   scene: Scene;
+  renderEnvironment?: RenderEnvironment;
   informMutation?: boolean;
 }) => {
   const offset = pointerX - anchorX;
@@ -276,6 +291,7 @@ export const dragNewTextElement = ({
         fontFamily: newElement.fontFamily,
       }),
       newElement.lineHeight,
+      renderEnvironment,
     ),
   );
 
@@ -304,12 +320,13 @@ export const dragNewElement = ({
   shouldResizeFromCenter,
   zoom,
   scene,
+  renderEnvironment,
   widthAspectRatio = null,
   originOffset = null,
   informMutation = true,
 }: {
   newElement: NonDeletedExcalidrawElement;
-  elementType: AppState["activeTool"]["type"];
+  elementType: ElementsState["activeTool"]["type"];
   originX: number;
   originY: number;
   x: number;
@@ -320,6 +337,7 @@ export const dragNewElement = ({
   shouldResizeFromCenter: boolean;
   zoom: NormalizedZoomValue;
   scene: Scene;
+  renderEnvironment?: RenderEnvironment;
   /** whether to keep given aspect ratio when `isResizeWithSidesSameLength` is
       true */
   widthAspectRatio?: number | null;
@@ -367,6 +385,7 @@ export const dragNewElement = ({
       nextY: originY + (originOffset?.y ?? 0),
       zoom,
       scene,
+      renderEnvironment,
       informMutation,
     });
     return;

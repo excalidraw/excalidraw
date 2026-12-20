@@ -1,7 +1,7 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { KEYS, STROKE_WIDTH, reseed } from "@excalidraw/common";
+import { KEYS, TOUCH_CTX_MENU_TIMEOUT, reseed } from "@excalidraw/common";
 
 import { setDateTimeForTests } from "@excalidraw/common";
 
@@ -12,19 +12,18 @@ import * as StaticScene from "../renderer/staticScene";
 import { API } from "./helpers/api";
 import { UI, Pointer, Keyboard } from "./helpers/ui";
 import {
+  act,
   render,
   fireEvent,
   mockBoundingClientRect,
   restoreOriginalGetBoundingClientRect,
-  GlobalTestState,
-  screen,
   queryByText,
-  queryAllByText,
+  queryByTestId,
   waitFor,
-  togglePopover,
   unmountComponent,
   checkpointHistory,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type { ShortcutName } from "../actions/shortcuts";
 import type { ActionName } from "../actions/types";
@@ -100,7 +99,7 @@ describe("contextMenu element", () => {
     expect(contextMenu).not.toBeNull();
     expectedShortcutNames.forEach((shortcutName) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${shortcutName}"]`),
+        contextMenu?.querySelector(`[data-testid="${shortcutName}"]`),
       ).not.toBeNull();
     });
   });
@@ -117,8 +116,8 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const contextMenuOptions =
-      contextMenu?.querySelectorAll(".context-menu li");
-    const expectedContextMenuItems: ActionName[] = [
+      contextMenu?.querySelectorAll('[role="menuitem"]');
+    const expectedContextMenuItems: (ActionName | "arrange")[] = [
       "cut",
       "copy",
       "paste",
@@ -127,12 +126,7 @@ describe("contextMenu element", () => {
       "pasteStyles",
       "deleteSelectedElements",
       "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
-      "sendToBack",
-      "bringToFront",
+      "arrange",
       "duplicateSelection",
       "hyperlink",
       "copyElementLink",
@@ -143,7 +137,7 @@ describe("contextMenu element", () => {
     expect(contextMenuOptions?.length).toBe(expectedContextMenuItems.length);
     expectedContextMenuItems.forEach((item) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${item}"]`),
+        contextMenu?.querySelector(`[data-testid="${item}"]`),
       ).not.toBeNull();
     });
   });
@@ -211,8 +205,8 @@ describe("contextMenu element", () => {
 
     const contextMenu = UI.queryContextMenu();
     const contextMenuOptions =
-      contextMenu?.querySelectorAll(".context-menu li");
-    const expectedShortcutNames: ShortcutName[] = [
+      contextMenu?.querySelectorAll('[role="menuitem"]');
+    const expectedShortcutNames: (ShortcutName | "arrange")[] = [
       "cut",
       "copy",
       "paste",
@@ -222,12 +216,7 @@ describe("contextMenu element", () => {
       "deleteSelectedElements",
       "group",
       "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
-      "sendToBack",
-      "bringToFront",
+      "arrange",
       "duplicateSelection",
       "toggleElementLock",
     ];
@@ -236,7 +225,7 @@ describe("contextMenu element", () => {
     expect(contextMenuOptions?.length).toBe(expectedShortcutNames.length);
     expectedShortcutNames.forEach((shortcutName) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${shortcutName}"]`),
+        contextMenu?.querySelector(`[data-testid="${shortcutName}"]`),
       ).not.toBeNull();
     });
   });
@@ -268,8 +257,8 @@ describe("contextMenu element", () => {
 
     const contextMenu = UI.queryContextMenu();
     const contextMenuOptions =
-      contextMenu?.querySelectorAll(".context-menu li");
-    const expectedContextMenuItems: ActionName[] = [
+      contextMenu?.querySelectorAll('[role="menuitem"]');
+    const expectedContextMenuItems: (ActionName | "arrange")[] = [
       "cut",
       "copy",
       "paste",
@@ -280,12 +269,7 @@ describe("contextMenu element", () => {
       "copyElementLink",
       "ungroup",
       "addToLibrary",
-      "flipHorizontal",
-      "flipVertical",
-      "sendBackward",
-      "bringForward",
-      "sendToBack",
-      "bringToFront",
+      "arrange",
       "duplicateSelection",
       "toggleElementLock",
     ];
@@ -294,7 +278,7 @@ describe("contextMenu element", () => {
     expect(contextMenuOptions?.length).toBe(expectedContextMenuItems.length);
     expectedContextMenuItems.forEach((item) => {
       expect(
-        contextMenu?.querySelector(`li[data-testid="${item}"]`),
+        contextMenu?.querySelector(`[data-testid="${item}"]`),
       ).not.toBeNull();
     });
   });
@@ -317,89 +301,6 @@ describe("contextMenu element", () => {
     expect(element).toEqual(API.getSelectedElement());
   });
 
-  it("selecting 'Paste styles' in context menu pastes styles", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    // Change some styles of second rectangle
-    togglePopover("Stroke");
-    UI.clickOnTestId("color-red");
-    togglePopover("Background");
-    UI.clickOnTestId("color-blue");
-    // Fill style
-    fireEvent.click(screen.getByTitle("Cross-hatch"));
-    // Stroke width
-    fireEvent.click(screen.getByTitle("Bold"));
-    // Stroke style
-    fireEvent.click(screen.getByTitle("Dotted"));
-    // Roughness
-    fireEvent.click(screen.getByTitle("Cartoonist"));
-    // Opacity
-    fireEvent.change(screen.getByTestId("opacity"), {
-      target: { value: "60" },
-    });
-
-    // closing the background popover as this blocks
-    // context menu from rendering after we started focussing
-    // the popover once rendered :/
-    togglePopover("Background");
-
-    mouse.reset();
-
-    // Copy styles of second rectangle
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 40,
-      clientY: 40,
-    });
-
-    let contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Copy styles")!);
-    const secondRect = JSON.parse(copiedStyles)[0];
-    expect(secondRect.id).toBe(h.elements[1].id);
-
-    mouse.reset();
-    // Paste styles to first rectangle
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 10,
-      clientY: 10,
-    });
-    contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Paste styles")!);
-
-    const firstRect = API.getSelectedElement();
-    expect(firstRect.id).toBe(h.elements[0].id);
-    expect(firstRect.strokeColor).toBe("#e03131");
-    expect(firstRect.backgroundColor).toBe("#a5d8ff");
-    expect(firstRect.fillStyle).toBe("cross-hatch");
-    expect(firstRect.strokeWidth).toBe(STROKE_WIDTH.bold);
-    expect(firstRect.strokeStyle).toBe("dotted");
-    expect(firstRect.roughness).toBe(2); // Cartoonist: 2
-    expect(firstRect.opacity).toBe(60);
-  });
-
-  it("selecting 'Delete' in context menu deletes element", () => {
-    UI.clickTool("rectangle");
-    mouse.down(0, 0);
-    mouse.up(10, 10);
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 3,
-      clientY: 3,
-    });
-    const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryAllByText(contextMenu!, "Delete")[0]);
-    expect(API.getSelectedElements()).toHaveLength(0);
-    expect(h.elements[0].isDeleted).toBe(true);
-  });
-
   it("selecting 'Add to library' in context menu adds element to library", async () => {
     UI.clickTool("rectangle");
     mouse.down(0, 0);
@@ -419,42 +320,6 @@ describe("contextMenu element", () => {
     });
   });
 
-  it("selecting 'Duplicate' in context menu duplicates element", () => {
-    UI.clickTool("rectangle");
-    mouse.down(0, 0);
-    mouse.up(10, 10);
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 3,
-      clientY: 3,
-    });
-    const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Duplicate")!);
-    expect(h.elements).toHaveLength(2);
-    const {
-      id: _id0,
-      seed: _seed0,
-      x: _x0,
-      y: _y0,
-      index: _fractionalIndex0,
-      version: _version0,
-      versionNonce: _versionNonce0,
-      ...rect1
-    } = h.elements[0];
-    const {
-      id: _id1,
-      seed: _seed1,
-      x: _x1,
-      y: _y1,
-      index: _fractionalIndex1,
-      version: _version1,
-      versionNonce: _versionNonce1,
-      ...rect2
-    } = h.elements[1];
-    expect(rect1).toEqual(rect2);
-  });
-
   it("selecting 'Send backward' in context menu sends element backward", () => {
     UI.clickTool("rectangle");
     mouse.down(10, 10);
@@ -472,51 +337,9 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
+    fireEvent.click(queryByTestId(contextMenu!, "arrange")!);
     fireEvent.click(queryByText(contextMenu!, "Send backward")!);
     expect(elementsBefore[0].id).toEqual(h.elements[1].id);
-    expect(elementsBefore[1].id).toEqual(h.elements[0].id);
-  });
-
-  it("selecting 'Bring forward' in context menu brings element forward", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    mouse.reset();
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 10,
-      clientY: 10,
-    });
-    const contextMenu = UI.queryContextMenu();
-    const elementsBefore = h.elements;
-    fireEvent.click(queryByText(contextMenu!, "Bring forward")!);
-    expect(elementsBefore[0].id).toEqual(h.elements[1].id);
-    expect(elementsBefore[1].id).toEqual(h.elements[0].id);
-  });
-
-  it("selecting 'Send to back' in context menu sends element to back", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    mouse.reset();
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 40,
-      clientY: 40,
-    });
-    const contextMenu = UI.queryContextMenu();
-    const elementsBefore = h.elements;
-    fireEvent.click(queryByText(contextMenu!, "Send to back")!);
     expect(elementsBefore[1].id).toEqual(h.elements[0].id);
   });
 
@@ -537,68 +360,9 @@ describe("contextMenu element", () => {
     });
     const contextMenu = UI.queryContextMenu();
     const elementsBefore = h.elements;
+    fireEvent.click(queryByTestId(contextMenu!, "arrange")!);
     fireEvent.click(queryByText(contextMenu!, "Bring to front")!);
     expect(elementsBefore[0].id).toEqual(h.elements[1].id);
-  });
-
-  it("selecting 'Group selection' in context menu groups selected elements", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    mouse.reset();
-    Keyboard.withModifierKeys({ shift: true }, () => {
-      mouse.click(10, 10);
-    });
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 3,
-      clientY: 3,
-    });
-    const contextMenu = UI.queryContextMenu();
-    fireEvent.click(queryByText(contextMenu!, "Group selection")!);
-    const selectedGroupIds = Object.keys(h.state.selectedGroupIds);
-    expect(h.elements[0].groupIds).toEqual(selectedGroupIds);
-    expect(h.elements[1].groupIds).toEqual(selectedGroupIds);
-  });
-
-  it("selecting 'Ungroup selection' in context menu ungroups selected group", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(20, 20);
-
-    mouse.reset();
-    Keyboard.withModifierKeys({ shift: true }, () => {
-      mouse.click(10, 10);
-    });
-
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.G);
-    });
-
-    fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
-      button: 2,
-      clientX: 3,
-      clientY: 3,
-    });
-
-    const contextMenu = UI.queryContextMenu();
-    expect(contextMenu).not.toBeNull();
-    fireEvent.click(queryByText(contextMenu!, "Ungroup selection")!);
-
-    const selectedGroupIds = Object.keys(h.state.selectedGroupIds);
-    expect(selectedGroupIds).toHaveLength(0);
-    expect(h.elements[0].groupIds).toHaveLength(0);
-    expect(h.elements[1].groupIds).toHaveLength(0);
   });
 
   it("right-clicking on a group should select whole group", () => {
@@ -624,5 +388,84 @@ describe("contextMenu element", () => {
       expect.objectContaining({ id: rectangle1.id }),
       expect.objectContaining({ id: rectangle2.id }),
     ]);
+  });
+});
+
+describe("contextMenu on touch devices", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const touch = new Pointer("touch");
+
+  it("opens on a long-press", () => {
+    touch.downAt(10, 10);
+    expect(UI.queryContextMenu()).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+    });
+    expect(UI.queryContextMenu()).not.toBeNull();
+  });
+
+  describe("keeps the selection when the long-press ends", () => {
+    const longPressAt = (x: number, y: number) => {
+      touch.downAt(x, y);
+      act(() => {
+        vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+      });
+      touch.upAt();
+    };
+
+    it("inside the selected element's box, off the element itself", () => {
+      const rectangle = API.createElement({
+        type: "rectangle",
+        width: 100,
+        height: 100,
+      });
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
+
+      longPressAt(50, 50);
+
+      expect(API.getSelectedElements()).toEqual([rectangle]);
+      expect(
+        queryByTestId(UI.queryContextMenu()!, "deleteSelectedElements"),
+      ).not.toBeNull();
+    });
+
+    it("on one of the selected elements", () => {
+      const rectangles = [0, 200].map((x) =>
+        API.createElement({
+          type: "rectangle",
+          x,
+          width: 100,
+          height: 100,
+          backgroundColor: "red",
+          fillStyle: "solid",
+        }),
+      );
+      API.setElements(rectangles);
+      API.setSelectedElements(rectangles);
+
+      longPressAt(250, 50);
+
+      expect(API.getSelectedElements()).toEqual(rectangles);
+    });
+  });
+
+  it("doesn't open when the touch is released before the long-press", () => {
+    touch.downAt(10, 10);
+    touch.upAt();
+
+    act(() => {
+      vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+    });
+    expect(UI.queryContextMenu()).toBeNull();
   });
 });

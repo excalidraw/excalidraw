@@ -16,6 +16,7 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { fontSizeIcon } from "../icons";
 
 import StatsDragInput from "./DragInput";
@@ -71,6 +72,7 @@ const handleFontSizeChange: DragInputCallbackType<
   shouldChangeByStepSize,
   nextValue,
   scene,
+  app,
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const latestTextElements = originalElements.map((el) =>
@@ -92,6 +94,7 @@ const handleFontSizeChange: DragInputCallbackType<
         textElement,
         scene.getContainerElement(textElement),
         scene,
+        app.renderEnvironment,
       );
     }
 
@@ -123,6 +126,7 @@ const handleFontSizeChange: DragInputCallbackType<
         latestElement,
         scene.getContainerElement(latestElement),
         scene,
+        app.renderEnvironment,
       );
     }
 
@@ -153,6 +157,7 @@ const MultiFontSize = ({
     <StatsDragInput
       label="F"
       icon={fontSizeIcon}
+      tooltip={t("labels.fontSize")}
       elements={latestTextElements}
       dragInputCallback={handleFontSizeChange}
       value={value}

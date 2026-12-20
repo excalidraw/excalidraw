@@ -1,14 +1,18 @@
 import { getNonDeletedElements } from "@excalidraw/element";
 import { bindOrUnbindBindingElements } from "@excalidraw/element";
-import { getCommonBoundingBox } from "@excalidraw/element";
+import { getCommonBoundingBox, isEllipseArcLabel } from "@excalidraw/element";
 import { newElementWith } from "@excalidraw/element";
 import { deepCopyElement } from "@excalidraw/element";
 import { resizeMultipleElements } from "@excalidraw/element";
-import { isArrowElement, isElbowArrow } from "@excalidraw/element";
+import {
+  isArrowElement,
+  isElbowArrow,
+  updateElbowArrowRoute,
+} from "@excalidraw/element";
 import { updateFrameMembershipOfSelectedElements } from "@excalidraw/element";
 import { CODES, KEYS, arrayToMap } from "@excalidraw/common";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type {
   ExcalidrawArrowElement,
@@ -121,14 +125,26 @@ const flipElements = (
   ) {
     return selectedElements.map((element) => {
       const _element = element as ExcalidrawArrowElement;
-      return newElementWith(_element, {
+      const flipped = newElementWith(_element, {
         startArrowhead: _element.endArrowhead,
         endArrowhead: _element.startArrowhead,
       });
+      return isElbowArrow(flipped)
+        ? newElementWith(flipped, updateElbowArrowRoute(flipped, elementsMap))
+        : flipped;
     });
   }
 
-  const { midX, midY } = getCommonBoundingBox(selectedElements);
+  // (without the labels of wedges, which aren't a part of what's flipped:
+  // they're outside of their ellipses, on the other side once flipped)
+  const getSelectionBox = () =>
+    getCommonBoundingBox(
+      selectedElements.filter(
+        (element) =>
+          !isEllipseArcLabel(element, app.scene.getNonDeletedElementsMap()),
+      ),
+    );
+  const { midX, midY } = getSelectionBox();
 
   resizeMultipleElements(
     selectedElements,
@@ -146,6 +162,7 @@ const flipElements = (
       flipByY: flipDirection === "vertical",
       shouldResizeFromCenter: true,
       shouldMaintainAspectRatio: true,
+      renderEnvironment: app.renderEnvironment,
     },
   );
 
@@ -175,8 +192,7 @@ const flipElements = (
     { elbowArrows: [], otherElements: [] },
   );
 
-  const { midX: newMidX, midY: newMidY } =
-    getCommonBoundingBox(selectedElements);
+  const { midX: newMidX, midY: newMidY } = getSelectionBox();
   const [diffX, diffY] = [midX - newMidX, midY - newMidY];
   otherElements.forEach((element) =>
     app.scene.mutateElement(element, {
