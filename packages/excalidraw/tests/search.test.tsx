@@ -180,4 +180,46 @@ describe("search", () => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
   });
+
+  it("should keep the order of results stable when matched elements move", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const first = API.createElement({ type: "text", text: "test 1", y: 0 });
+    const second = API.createElement({ type: "text", text: "test 2", y: 100 });
+    API.setElements([first, second]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "test");
+
+    await waitFor(() => {
+      expect(
+        h.app.state.searchMatches?.matches.map((match) => match.id),
+      ).toEqual([first.id, second.id]);
+    });
+
+    // move the first element below the second one (as when a drag ends)
+    API.updateElement(h.elements[0] as ExcalidrawTextElement, { y: 500 });
+    API.setElements([...h.elements]);
+
+    // let the debounced search re-run for the changed scene
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+
+    expect(h.app.state.searchMatches?.matches.map((match) => match.id)).toEqual(
+      [first.id, second.id],
+    );
+
+    // a new query is ordered by position again
+    updateTextEditor(searchInput, "tes");
+
+    await waitFor(() => {
+      expect(
+        h.app.state.searchMatches?.matches.map((match) => match.id),
+      ).toEqual([second.id, first.id]);
+    });
+  });
 });
