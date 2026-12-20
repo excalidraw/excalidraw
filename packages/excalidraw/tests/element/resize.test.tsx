@@ -860,8 +860,7 @@ describe("text element", () => {
     expect(text.fontSize).toBeCloseTo(fontSize * scale);
   });
 
-  // TODO enable this test after fixing text resizing from center
-  it.skip("resizes from center", async () => {
+  it("resizes from center", async () => {
     const text = UI.createElement("text");
     await UI.editText(text, "hello\nworld");
     const { x, y, width, height, fontSize } = text;
