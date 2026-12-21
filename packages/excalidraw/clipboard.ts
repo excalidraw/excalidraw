@@ -38,6 +38,8 @@ import type { BinaryFiles } from "./types";
 
 type ElementsClipboard = {
   type: typeof EXPORT_DATA_TYPES.excalidrawClipboard;
+  /** excalidraw.com link, added while the credit and its link are on */
+  source?: string;
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles | undefined;
 };
@@ -143,9 +145,12 @@ export const createPasteEvent = ({
 export const serializeAsClipboardJSON = ({
   elements,
   files,
+  source,
 }: {
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles | null;
+  /** link to include in the copied data (ignored when pasting) */
+  source?: string;
 }) => {
   const elementsMap = arrayToMap(elements);
   const framesToCopy = new Set<ExcalidrawFrameLikeElement>(
@@ -172,6 +177,7 @@ export const serializeAsClipboardJSON = ({
   // select bound text elements when copying
   const contents: ElementsClipboard = {
     type: EXPORT_DATA_TYPES.excalidrawClipboard,
+    ...(source ? { source } : {}),
     elements: elements.map((element) => {
       if (
         getContainingFrame(element, elementsMap) &&
@@ -197,8 +203,13 @@ export const copyToClipboard = async (
   files: BinaryFiles | null,
   /** supply if available to make the operation more certain to succeed */
   clipboardEvent?: ClipboardEvent | null,
+  opts?: { source?: string },
 ) => {
-  const json = serializeAsClipboardJSON({ elements, files });
+  const json = serializeAsClipboardJSON({
+    elements,
+    files,
+    source: opts?.source,
+  });
 
   await copyTextToSystemClipboard(
     {

@@ -88,6 +88,7 @@ export type ActionName =
   | "changeExportWithAttribution"
   | "changeExportAttributionStyle"
   | "changeExportAttributionStrength"
+  | "changeExportAttributionLink"
   | "changeExportScale"
   | "saveToActiveFile"
   | "saveFileToDisk"

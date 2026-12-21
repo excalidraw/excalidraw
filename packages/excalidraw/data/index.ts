@@ -158,6 +158,7 @@ export const exportCanvas = async (
     attribution: appState.exportWithAttribution,
     attributionStyle: appState.exportAttributionStyle,
     attributionStrength: appState.exportAttributionStrength,
+    attributionLink: appState.exportAttributionLink !== false,
   };
 
   if (type === "svg" || type === "clipboard-svg") {
@@ -214,7 +215,8 @@ export const exportCanvas = async (
         pngOptions,
         // with the badge on, also copy a linked version so rich-text apps
         // paste an image that opens excalidraw.com
-        appState.exportWithAttribution
+        appState.exportWithAttribution &&
+          appState.exportAttributionLink !== false
           ? {
               href: getExportAttributionUrl(
                 "clipboard",

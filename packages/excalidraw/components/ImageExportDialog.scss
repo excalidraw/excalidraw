@@ -277,6 +277,20 @@ $phone-landscape: "(orientation: landscape) and (max-height: 499px)";
         --spinner-color: var(--color-primary);
       }
 
+      &__link {
+        position: absolute;
+        top: 0.625rem;
+        left: 0.625rem;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: var(--island-bg-color);
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--color-primary);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
       &__dimensions {
         position: absolute;
         bottom: 0.625rem;

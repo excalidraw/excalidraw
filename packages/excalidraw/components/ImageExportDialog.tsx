@@ -15,6 +15,7 @@ import {
   actionChangeExportBackground,
   actionChangeExportEmbedScene,
   actionChangeExportWithAttribution,
+  actionChangeExportAttributionLink,
   actionChangeExportAttributionStrength,
   actionChangeExportAttributionStyle,
   actionChangeExportFileType,
@@ -52,6 +53,7 @@ import {
 } from "./icons";
 import { Dialog } from "./Dialog";
 import { RadioGroup } from "./RadioGroup";
+import { LedSwitch } from "./LedSwitch";
 import { Switch } from "./Switch";
 import Spinner from "./Spinner";
 import { FilledButton } from "./FilledButton";
@@ -167,6 +169,9 @@ const ImageExportModal = ({
   const [attributionStrength, setAttributionStrength] = useState(
     appStateSnapshot.exportAttributionStrength,
   );
+  const [attributionLink, setAttributionLink] = useState(
+    appStateSnapshot.exportAttributionLink !== false,
+  );
   const attributionLabel = getExportAttributionLabel();
   const confirmClipboardSize =
     appStateSnapshot.openDialog?.name === "imageExport" &&
@@ -199,6 +204,7 @@ const ImageExportModal = ({
     exportWithAttribution,
     attributionStyle,
     attributionStrength,
+    attributionLink,
     resetCopyStatus,
   ]);
 
@@ -229,9 +235,11 @@ const ImageExportModal = ({
           attribution: exportWithAttribution,
           attributionStyle,
           attributionStrength,
+          attributionLink,
         },
       ),
     [
+      attributionLink,
       attributionStyle,
       attributionStrength,
       exportedElements,
@@ -528,6 +536,15 @@ const ImageExportModal = ({
           />
         )}
         {renderError && <ErrorCanvasPreview />}
+        {exportWithAttribution && attributionLink && (
+          <div
+            className="ImageExportModal__preview__link"
+            data-testid="export-attribution-link-note"
+          >
+            <span aria-hidden="true">↗</span>{" "}
+            {t("imageExportDialog.attributionLinkNote")}
+          </div>
+        )}
         {png.canRunInBackground && (
           <button
             type="button"
@@ -789,6 +806,28 @@ const ImageExportModal = ({
                 />
               </div>
             )}
+            <div className="ImageExportModal__attribution__option">
+              <span
+                className="ImageExportModal__attribution__optionLabel"
+                title={t("imageExportDialog.tooltip.attributionLink")}
+              >
+                {t("imageExportDialog.label.attributionLink")}
+              </span>
+              <LedSwitch
+                name="exportAttributionLink"
+                label="LINK"
+                ariaLabel={t("imageExportDialog.label.attributionLink")}
+                checked={attributionLink}
+                onChange={(checked) => {
+                  setAttributionLink(checked);
+                  actionManager.executeAction(
+                    actionChangeExportAttributionLink,
+                    "ui",
+                    checked,
+                  );
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>

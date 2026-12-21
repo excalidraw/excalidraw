@@ -195,6 +195,24 @@ export const actionChangeExportAttributionStrength = register<
   },
 });
 
+export const actionChangeExportAttributionLink = register<
+  AppState["exportAttributionLink"]
+>({
+  name: "changeExportAttributionLink",
+  label: "imageExportDialog.label.attributionLink",
+  trackEvent: {
+    category: "export",
+    action: "attributionLink",
+    getLabelSuffix: (_appState, value) => `link:${value ? "on" : "off"}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportAttributionLink: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
 export const actionChangeExportWithAttribution = register<
   AppState["exportWithAttribution"]
 >({

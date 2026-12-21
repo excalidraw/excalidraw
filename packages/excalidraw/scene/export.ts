@@ -418,6 +418,13 @@ type ExportSceneBaseConfig = {
    */
   attributionStrength?: ExportAttributionStrength;
   /**
+   * With `attribution`: false keeps the mark but drops its excalidraw.com
+   * link in SVGs.
+   *
+   * @default true
+   */
+  attributionLink?: boolean;
+  /**
    * Which frame decorations to render. Ignored when exporting a single frame
    * (`exportingFrame`), which renders neither its name nor outline, and clips
    * to it.
@@ -1283,6 +1290,7 @@ type ExportToSvgConfig = Pick<
   | "attribution"
   | "attributionStyle"
   | "attributionStrength"
+  | "attributionLink"
 > &
   ExportSizeConfig & {
     /**
@@ -1536,6 +1544,7 @@ const exportToSvg = async ({
       viewBackgroundColor: backgroundColor,
       strength: cfg.attributionStrength,
       format: "svg",
+      link: cfg.attributionLink !== false,
     });
   }
 
@@ -1593,6 +1602,7 @@ const exportToSvg = async ({
       exportBackground: paintedBackgroundColor !== "transparent",
       viewBackgroundColor: backgroundColor,
       format: "svg",
+      link: cfg.attributionLink !== false,
     });
   }
 
