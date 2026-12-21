@@ -196,6 +196,7 @@ export const SelectedShapeActions = ({
           {renderAction("changeFontSize")}
           {predicates.textAlign && renderAction("changeTextAlign")}
           <fieldset>
+            <legend>List</legend>
             <div className="buttonList">
               {renderAction("toggleBulletList")}
               {renderAction("toggleChecklist")}
@@ -497,6 +498,7 @@ const CombinedTextProperties = ({
               {predicates.text && renderAction("changeFontSize")}
               {predicates.textAlign && renderAction("changeTextAlign")}
           <fieldset>
+            <legend>List</legend>
             <div className="buttonList">
               {renderAction("toggleBulletList")}
               {renderAction("toggleChecklist")}
