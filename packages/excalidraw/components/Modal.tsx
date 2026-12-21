@@ -16,6 +16,7 @@ export const Modal: React.FC<{
   maxWidth?: number;
   onCloseRequest(): void;
   labelledBy?: string;
+  /** names a dialog that has no visible title */
   ariaLabel?: string;
   theme?: AppState["theme"];
   closeOnClickOutside?: boolean;

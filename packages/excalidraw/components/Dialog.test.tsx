@@ -36,7 +36,7 @@ describe("Dialog", () => {
     await waitFor(() => expect(getDialog()).not.toBeNull());
 
     const dialog = getDialog()!;
-    expect(dialog.getAttribute("aria-label")).toBe("Dialog");
+    expect(dialog.getAttribute("aria-label")).toBe("Text to diagram");
     expect(dialog.getAttribute("aria-labelledby")).toBeNull();
   });
 });

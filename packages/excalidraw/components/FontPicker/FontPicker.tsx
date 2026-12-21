@@ -339,9 +339,6 @@ export const FontPicker = React.memo(
         value={isTopPicksCustomizable ? dnd : null}
       >
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("labels.fontFamily")}
           className={clsx("FontPicker__container", {
             "FontPicker__container--compact": compactMode,
           })}

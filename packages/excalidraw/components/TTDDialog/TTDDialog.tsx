@@ -207,6 +207,7 @@ const TTDDialogBase = withInternalFallback(
         }}
         size={1520}
         title={false}
+        label={t("labels.textToDiagram")}
         {...rest}
         autofocus={false}
       >

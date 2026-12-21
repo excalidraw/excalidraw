@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import React, { useCallback, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { CLASSES, EVENT, KEYS } from "@excalidraw/common";
 
@@ -65,16 +65,29 @@ const MenuContent = ({
     ),
   );
 
+  // to hand focus back to the trigger once a keyboard user closes the menu
+  const usedKeyboardRef = useRef(false);
+  const wrapperRef = useRef<Element | null>(null);
+
   useEffect(() => {
     if (!open || !menuNode) {
       return;
     }
+    wrapperRef.current = menuNode.closest(
+      `.${CLASSES.DROPDOWN_MENU_EVENT_WRAPPER}`,
+    );
+
     const onKeyDown = (event: KeyboardEvent) => {
+      usedKeyboardRef.current = true;
       if (event.key === KEYS.ESCAPE) {
         event.preventDefault();
         event.stopImmediatePropagation();
         callbacksRef.onClickOutside?.();
       }
+    };
+
+    const onPointerDown = () => {
+      usedKeyboardRef.current = false;
     };
 
     const option = {
@@ -85,7 +98,13 @@ const MenuContent = ({
 
     const ownerDocument = menuNode.ownerDocument;
     ownerDocument.addEventListener(EVENT.KEYDOWN, onKeyDown, option);
+    ownerDocument.addEventListener(EVENT.POINTER_DOWN, onPointerDown, option);
     return () => {
+      ownerDocument.removeEventListener(
+        EVENT.POINTER_DOWN,
+        onPointerDown,
+        option,
+      );
       ownerDocument.removeEventListener(EVENT.KEYDOWN, onKeyDown, option);
     };
   }, [callbacksRef, open, menuNode]);
@@ -105,7 +124,14 @@ const MenuContent = ({
         side={side}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
-        onCloseAutoFocus={(event: Event) => event.preventDefault()}
+        onCloseAutoFocus={(event: Event) => {
+          event.preventDefault();
+          if (usedKeyboardRef.current) {
+            wrapperRef.current
+              ?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+              ?.focus();
+          }
+        }}
       >
         {/* the zIndex ensures this menu has higher stacking order,
     see https://github.com/excalidraw/excalidraw/pull/1445 */}

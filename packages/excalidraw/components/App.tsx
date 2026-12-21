@@ -47,9 +47,9 @@ import {
   getGridPoint,
   debounce,
   distance,
+  getFocusableControl,
   getFontString,
   getNearestScrollableContainer,
-  isActivatableControl,
   isInputLike,
   isToolIcon,
   isWritableElement,
@@ -2384,7 +2384,11 @@ class App extends React.Component<AppProps, AppState> {
           ["--zen-mode-transition-duration" as any]: `${ZEN_MODE_TRANSITION_DURATION}ms`,
         }}
         ref={this.excalidrawContainerRef}
-        onPointerDownCapture={this.detectTouchScreen}
+        onPointerDownCapture={this.onPointerDownCapture}
+        onBlur={this.onContainerBlur}
+        role="group"
+        aria-label={t("labels.editorName")}
+        aria-describedby={`${this.id}-editor-description`}
         onDrop={this.isFileDropEnabled() ? this.handleAppOnDrop : undefined}
         tabIndex={0}
         onKeyDown={
@@ -2403,6 +2407,9 @@ class App extends React.Component<AppProps, AppState> {
             : undefined
         }
       >
+        <span id={`${this.id}-editor-description`} hidden>
+          {t("labels.editorDescription")}
+        </span>
         <ExcalidrawAPIContext.Provider value={this.api}>
           <AppContext.Provider value={this}>
             <AppPropsContext.Provider value={this.props}>
@@ -3265,7 +3272,11 @@ class App extends React.Component<AppProps, AppState> {
   private maybeHandlePageScrollKeyDown = (
     event: KeyboardEvent | React.KeyboardEvent,
   ): boolean => {
-    if (event.key !== KEYS.PAGE_UP && event.key !== KEYS.PAGE_DOWN) {
+    if (
+      (event.key !== KEYS.PAGE_UP && event.key !== KEYS.PAGE_DOWN) ||
+      // sliders page through their values
+      (event.target as HTMLInputElement | null)?.type === "range"
+    ) {
       return false;
     }
     let offset =
@@ -5182,6 +5193,62 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   // Input handling
+  /** the control last pressed with a pointer, for as long as it has focus */
+  private pointerFocusedControl: Element | null = null;
+
+  private onPointerDownCapture = (
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    this.pointerFocusedControl = getFocusableControl(event.target);
+    this.detectTouchScreen(event);
+  };
+
+  private onContainerBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    // the window losing focus blurs, too, but leaves the element active
+    if (
+      event.target === this.pointerFocusedControl &&
+      this.ownerDocument.activeElement !== event.target
+    ) {
+      this.pointerFocusedControl = null;
+    }
+  };
+
+  /**
+   * Whether the key is meant for a control the user got to by keyboard, and so
+   * must not reach the canvas. A control clicked with a pointer keeps focus,
+   * but the user is still working on the canvas, so its keys aren't its own.
+   */
+  private isKeyForFocusedControl = (
+    event: React.KeyboardEvent | KeyboardEvent,
+  ) => {
+    const target = event.target as Element | null;
+    if (
+      !target ||
+      getFocusableControl(target) !== target ||
+      target === this.pointerFocusedControl ||
+      event.key === KEYS.ESCAPE ||
+      event.key === KEYS.TAB
+    ) {
+      return false;
+    }
+    // Controls don't use letters, digits and symbols, so shortcuts like R and ?
+    // still work. Except in menus and lists, where typing finds an item.
+    if (
+      event.key.length === 1 &&
+      event.key !== KEYS.SPACE &&
+      !target.closest('select, [role="menu"], [role="listbox"]')
+    ) {
+      return false;
+    }
+    // app shortcuts (e.g. save, undo) still work
+    return (
+      !(event[KEYS.CTRL_OR_CMD] || event.altKey) ||
+      isArrowKey(event.key) ||
+      event.key === KEYS.DELETE ||
+      event.key === KEYS.BACKSPACE
+    );
+  };
+
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
       if (!this.isInteractionEnabled()) {
@@ -5194,6 +5261,10 @@ class App extends React.Component<AppProps, AppState> {
         (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
         (event.target as Element | null)?.closest?.('[aria-modal="true"]')
       ) {
+        return;
+      }
+
+      if (this.isKeyForFocusedControl(event)) {
         return;
       }
 
@@ -5220,15 +5291,6 @@ class App extends React.Component<AppProps, AppState> {
               : value;
           },
         });
-      }
-
-      // Enter/Space on a focused button belongs to the button: let the browser
-      // activate it instead of starting text editing or space-panning (#12963)
-      if (
-        (event.key === KEYS.ENTER || event.key === KEYS.SPACE) &&
-        isActivatableControl(event.target)
-      ) {
-        return;
       }
 
       if (!isInputLike(event.target)) {
@@ -5267,6 +5329,8 @@ class App extends React.Component<AppProps, AppState> {
           return;
         } else if (
           event.key === KEYS.TAB &&
+          // with nothing to convert, Tab moves focus as usual
+          getConversionTypeFromElements(selectedElements) &&
           (this.ownerDocument.activeElement ===
             this.excalidrawContainerRef?.current ||
             this.ownerDocument.activeElement?.classList.contains(
@@ -5464,6 +5528,14 @@ class App extends React.Component<AppProps, AppState> {
             });
           } else {
             this.setActiveTool({ type: shape }, { toggle: true });
+          }
+
+          // the next keys are for drawing, wherever in the editor focus was
+          // (but don't take it from the host's own controls)
+          if (
+            this.excalidrawContainerRef.current?.contains(event.target as Node)
+          ) {
+            this.focusContainer();
           }
 
           event.stopPropagation();
@@ -5708,7 +5780,7 @@ class App extends React.Component<AppProps, AppState> {
     if (!this.isInteractionEnabled()) {
       return;
     }
-    if (event.key === KEYS.SPACE) {
+    if (event.key === KEYS.SPACE && this.pan.isSpaceHeld()) {
       if (
         (this.state.viewModeEnabled &&
           this.state.activeTool.type !== "laser") ||

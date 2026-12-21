@@ -12,7 +12,8 @@ export default defineConfig({
   //@ts-ignore
   test: {
     // git worktrees created inside this checkout have their own test runs
-    exclude: [...configDefaults.exclude, "worktree-*/**"],
+    // e2e/ holds the Playwright browser tests (`pnpm test:e2e`)
+    exclude: [...configDefaults.exclude, "worktree-*/**", "e2e/**"],
     // Since hooks are running in stack in v2, which means all hooks run serially whereas
     // we need to run them in parallel
     sequence: {

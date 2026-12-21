@@ -109,14 +109,27 @@ const ACTIVATABLE_CONTROL_SELECTOR = [
   '[role="switch"]',
 ].join(", ");
 
-export const isActivatableControl = (
+// controls that own keys like Enter, Delete and the arrows while focused by
+// keyboard, including inputs which aren't writable (those are handled by
+// `isWritableElement`)
+const FOCUSABLE_CONTROL_SELECTOR = [
+  ACTIVATABLE_CONTROL_SELECTOR,
+  "select",
+  'input:is([type="button"], [type="checkbox"], [type="radio"], [type="range"])',
+  '[role="slider"]',
+].join(", ");
+
+/** the control the target is (or is inside of), a label standing for its input */
+export const getFocusableControl = (
   target: Element | EventTarget | null,
-): target is HTMLElement => {
+): Element | null => {
   const targetWindow = getTargetWindow(target);
+  if (!targetWindow || !(target instanceof targetWindow.Element)) {
+    return null;
+  }
   return (
-    !!targetWindow &&
-    target instanceof targetWindow.HTMLElement &&
-    !!target.closest(ACTIVATABLE_CONTROL_SELECTOR)
+    target.closest("label")?.control ??
+    target.closest(FOCUSABLE_CONTROL_SELECTOR)
   );
 };
 

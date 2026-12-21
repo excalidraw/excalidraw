@@ -20,6 +20,6 @@
     "baseUrl": ".",
     "customConditions": ["excalidraw-source"]
   },
-  "include": ["packages", "excalidraw-app"],
+  "include": ["packages", "excalidraw-app", "e2e", "playwright.config.ts"],
   "exclude": ["examples", "dist", "types", "tests"]
 }

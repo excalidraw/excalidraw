@@ -27,6 +27,8 @@ export interface DialogProps {
   size?: DialogSize;
   onCloseRequest(): void;
   title: React.ReactNode | false;
+  /** accessible name of a dialog without a title */
+  label?: string;
   /** `true` focuses the first control (after the close button), "dialog" the
    * dialog itself */
   autofocus?: boolean | "dialog";
@@ -54,7 +56,7 @@ function getDialogSize(size: DialogSize): number {
 export const Dialog = (props: DialogProps) => {
   const [islandNode, setIslandNode] = useCallbackRefState<HTMLDivElement>();
   const [lastActiveElement] = useState(document.activeElement);
-  const { id } = useExcalidrawContainer();
+  const { id, container: editorContainer } = useExcalidrawContainer();
   const isFullscreen = useEditorInterface().formFactor === "phone";
 
   useEffect(() => {
@@ -110,7 +112,11 @@ export const Dialog = (props: DialogProps) => {
   const onClose = () => {
     setAppState({ openMenu: null });
     setIsLibraryMenuOpen(false);
-    (lastActiveElement as HTMLElement).focus();
+    // it may be gone by now, e.g. an item of a menu which has since closed
+    const focusTarget = lastActiveElement?.isConnected
+      ? (lastActiveElement as HTMLElement)
+      : editorContainer;
+    focusTarget?.focus();
     props.onCloseRequest();
   };
 
@@ -120,7 +126,7 @@ export const Dialog = (props: DialogProps) => {
         "Dialog--fullscreen": isFullscreen,
       })}
       labelledBy={props.title ? `${id}-dialog-title` : undefined}
-      ariaLabel={props.title ? undefined : t("labels.dialog")}
+      ariaLabel={props.title ? undefined : props.label ?? t("labels.dialog")}
       maxWidth={getDialogSize(props.size)}
       onCloseRequest={onClose}
       closeOnClickOutside={props.closeOnClickOutside}
