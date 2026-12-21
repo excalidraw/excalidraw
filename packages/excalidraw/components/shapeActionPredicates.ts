@@ -176,6 +176,10 @@ export const getShapeActionPredicates = (
     // the two flags below.
     link: singleSelected || isSingleElementBoundContainer,
     linkSingleOnly: singleSelected,
+    imageDarkMode:
+      !appState.croppingElementId &&
+      singleSelected &&
+      isImageElement(targetElements[0]),
     cropEditor:
       !appState.croppingElementId &&
       singleSelected &&
