@@ -124,6 +124,12 @@ const findPartsForData = (data: any, parts: string[]) => {
   return data;
 };
 
+// The test language intentionally renders translation keys rather than text.
+export const getFallbackTranslation = (path: TranslationKeys) =>
+  currentLang.code.startsWith(TEST_LANG_CODE)
+    ? undefined
+    : findPartsForData(fallbackLangData, path.split("."));
+
 export const t = (
   path: NestedKeyOf<typeof fallbackLangData>,
   replacement?: { [key: string]: string | number } | null,
