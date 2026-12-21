@@ -1044,6 +1044,8 @@ export const ExitViewModeButton = ({
     type="button"
     className="disable-view-mode"
     onClick={() => actionManager.executeAction(actionToggleViewMode)}
+    aria-label={t("labels.viewMode")}
+    title={t("labels.viewMode")}
   >
     {pencilIcon}
   </button>
