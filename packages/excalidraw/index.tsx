@@ -611,6 +611,8 @@ export { setCustomTextMetricsProvider } from "@excalidraw/element";
 export type { RenderEnvironment } from "@excalidraw/element";
 
 export { CommandPalette } from "./components/CommandPalette/CommandPalette";
+export { DEFAULT_CATEGORIES as DEFAULT_COMMAND_PALETTE_CATEGORIES } from "./components/CommandPalette/categories";
+export type { CommandPaletteItem } from "./components/CommandPalette/types";
 
 export {
   renderSpreadsheet,

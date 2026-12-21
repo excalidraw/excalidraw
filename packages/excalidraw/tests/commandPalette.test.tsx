@@ -115,7 +115,8 @@ describe("command palette", () => {
     await render(
       <Excalidraw>
         <CommandPalette
-          customCommandPaletteItems={[
+          items={(defaultItems) => [
+            ...defaultItems,
             {
               label: "Throwing command",
               category: "App",
@@ -396,13 +397,46 @@ describe("command palette", () => {
     expect(getCommandNames()).not.toContain("Sprocket");
   });
 
+  describe("items", () => {
+    it("lists only the host's items", async () => {
+      await render(
+        <Excalidraw>
+          <CommandPalette
+            items={[
+              { label: "Host command", category: "App", perform: () => {} },
+            ]}
+          />
+        </Excalidraw>,
+      );
+
+      await openCommandPalette();
+      await waitFor(() => expect(getCommandNames()).toEqual(["Host command"]));
+    });
+
+    it("lets the host pick from the built-in items", async () => {
+      await render(
+        <Excalidraw>
+          <CommandPalette
+            items={(defaultItems) =>
+              defaultItems.filter((item) => item.id === "toggleTheme")
+            }
+          />
+        </Excalidraw>,
+      );
+
+      await openCommandPalette();
+      await waitFor(() => expect(getCommandNames()).toEqual(["Dark mode"]));
+    });
+  });
+
   it("doesn't run a command which became unavailable while open", async () => {
     const perform = vi.fn();
     let available = true;
     await render(
       <Excalidraw>
         <CommandPalette
-          customCommandPaletteItems={[
+          items={(defaultItems) => [
+            ...defaultItems,
             {
               label: "Custom command",
               category: "App",
