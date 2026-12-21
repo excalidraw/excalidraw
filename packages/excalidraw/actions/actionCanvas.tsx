@@ -280,6 +280,7 @@ export const actionResetZoom = register({
   },
   PanelComponent: ({ updateData }) => {
     const zoomValue = useAppStateValue((appState) => appState.zoom.value);
+    const zoomPercent = `${(zoomValue * 100).toFixed(0)}%`;
     return (
       <Tooltip
         label={t("buttons.resetZoom")}
@@ -290,12 +291,14 @@ export const actionResetZoom = register({
         <IconButton
           type="button"
           className="reset-zoom-button zoom-button"
-          aria-label={t("buttons.resetZoom")}
+          // WCAG 2.5.3 (Label in Name): the accessible name must contain the
+          // visible text, so prefix it with the displayed zoom percentage
+          aria-label={`${zoomPercent} ${t("buttons.resetZoom")}`}
           onClick={() => {
             updateData(null);
           }}
         >
-          {(zoomValue * 100).toFixed(0)}%
+          {zoomPercent}
         </IconButton>
       </Tooltip>
     );
