@@ -97,3 +97,5 @@ export { actionToggleSearchMenu } from "./actionToggleSearchMenu";
 export { actionToggleCropEditor } from "./actionCropEditor";
 
 export { actionConvertToPieSlice } from "./actionPieSlice";
+export { actionEditChart } from "./actionEditChart";
+export { actionCopyChartData } from "./actionCopyChartData";
