@@ -257,7 +257,12 @@ export class ExcalidrawFontFace {
     }
 
     // fallback url for bundled fonts
-    urls.push(new URL(assetUrl, ExcalidrawFontFace.ASSETS_FALLBACK_URL));
+    if (
+      typeof window === "undefined" ||
+      !window.EXCALIDRAW_DISABLE_FONT_CDN_FALLBACK
+    ) {
+      urls.push(new URL(assetUrl, ExcalidrawFontFace.ASSETS_FALLBACK_URL));
+    }
 
     return urls;
   }

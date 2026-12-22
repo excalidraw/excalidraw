@@ -9,6 +9,8 @@ import { createHtmlPlugin } from "vite-plugin-html";
 import Sitemap from "vite-plugin-sitemap";
 import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
+import { canvasApi } from "./local-file-sync/files.mjs";
+
 import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
 
@@ -139,6 +141,75 @@ const lazyChunksPlugin = (
 export default defineConfig(({ mode }) => {
   // To load .env variables
   const envVars = loadEnv(mode, `../`);
+  const localFiles = mode === "local-files";
+  const loopbackHost = "127.0.0.1";
+  const localPort = Number(envVars.VITE_APP_PORT || 4327);
+  const origin = "http://" + loopbackHost + ":" + localPort;
+  const storage = localFiles ? process.env.EXCALIDRAW_CANVAS_DIR : undefined;
+  const localPolicy = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' data: blob: ws://" + loopbackHost + ":" + localPort,
+    "worker-src 'self' blob:",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'none'",
+  ].join("; ");
+  const localFilesPlugin: Plugin = {
+    name: "excalidraw-local-file-sync",
+    config(_, { command }) {
+      if (command !== "serve") {
+        throw new Error(
+          "The local-files mode requires the Vite development server.",
+        );
+      }
+    },
+    configurePreviewServer() {
+      throw new Error("The local-files mode does not support Vite preview.");
+    },
+    configureServer(server) {
+      if (!storage || !path.isAbsolute(storage)) {
+        throw new Error(
+          "Local file sync requires an absolute EXCALIDRAW_CANVAS_DIR.",
+        );
+      }
+      if (
+        server.config.server.host !== loopbackHost ||
+        server.config.server.port !== localPort
+      ) {
+        throw new Error(
+          "Local file sync must use its configured IPv4 loopback address and port.",
+        );
+      }
+      server.middlewares.use((req, res, next) => {
+        if (req.headers.host !== loopbackHost + ":" + localPort) {
+          res.statusCode = 403;
+          res.end("Use the configured loopback URL.");
+          return;
+        }
+        try {
+          const url = new URL(req.url || "/", origin);
+          if (url.pathname === "/_workspace/canvas") {
+            void canvasApi(req, res, { port: localPort }, url, storage);
+            return;
+          }
+          if (url.pathname === "/" || url.pathname === "/index.html") {
+            req.url = "/local-file-sync/index.html";
+          }
+          next();
+        } catch {
+          res.statusCode = 400;
+          res.end("Invalid URL.");
+        }
+      });
+    },
+  };
   // mermaid (+ its many deps & per-diagram chunks) is lazy-loaded and large,
   // so we don't precache it (the app caches it once the TTD dialog is opened,
   // see `cacheMermaidChunks`). Populated at build time by `lazyChunksPlugin`.
@@ -153,11 +224,29 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    server: {
-      port: Number(envVars.VITE_APP_PORT || 3000),
-      // open the browser
-      open: true,
-    },
+    server: localFiles
+      ? {
+          host: loopbackHost,
+          port: localPort,
+          strictPort: true,
+          open: false,
+          headers: { "Content-Security-Policy": localPolicy },
+          fs: {
+            deny: [
+              ".env",
+              ".env.*",
+              "*.{crt,pem}",
+              "**/.git/**",
+              "**/*.excalidraw",
+              "**/.sync-*.tmp",
+            ],
+          },
+        }
+      : {
+          port: Number(envVars.VITE_APP_PORT || 3000),
+          // open the browser
+          open: true,
+        },
     // We need to specify the envDir since now there are no
     //more located in parallel with the vite.config.ts file but in parent dir
     envDir: "../",
@@ -215,6 +304,7 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     plugins: [
+      ...(localFiles ? [localFilesPlugin] : []),
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",
@@ -244,6 +334,7 @@ export default defineConfig(({ mode }) => {
       svgrPlugin(),
       ViteEjsPlugin(),
       VitePWA({
+        disable: localFiles,
         registerType: "autoUpdate",
         devOptions: {
           /* set this flag to true to enable in Development mode */

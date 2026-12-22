@@ -1,0 +1,44 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.workspace-file-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  background: #eef2f7;
+  color: #1f2937;
+  font: 13px system-ui, sans-serif;
+  border-bottom: 1px solid #cbd5e1;
+}
+.workspace-file-controls button,
+.workspace-file-controls select {
+  font: inherit;
+  padding: 0.22rem 0.35rem;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+}
+.workspace-file-controls span {
+  overflow-wrap: anywhere;
+}
+.workspace-local-files {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.workspace-editor {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+/* The SDK's public library catalog navigates outside the local workspace. */
+.workspace-editor .library-menu-browse-button {
+  display: none;
+}
