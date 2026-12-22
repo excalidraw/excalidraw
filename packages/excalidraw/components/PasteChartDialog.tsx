@@ -1,17 +1,23 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { newTextElement } from "@excalidraw/element";
 
 import type { ChartType } from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
-import { isSpreadsheetValidForChartType, renderSpreadsheet } from "../charts";
+import {
+  isSpreadsheetValidForChartType,
+  renderSpreadsheet,
+  tagChartElements,
+  tryParseSpreadsheet,
+} from "../charts";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
 
 import { useUIAppState } from "../context/ui-appState";
 
 import { useApp } from "./App.context";
+import { CheckboxItem } from "./CheckboxItem";
 import { Dialog } from "./Dialog";
 
 import "./PasteChartDialog.scss";
@@ -42,6 +48,9 @@ const ChartPreviewBtn = (props: {
   chartType: ChartType;
   colorSeed: number;
   onClick: OnInsertChart;
+  /** the type of the chart being edited */
+  isCurrent?: boolean;
+  showValues?: boolean;
 }) => {
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [chartElements, setChartElements] = useState<ChartElements | null>(
@@ -63,6 +72,7 @@ const ChartPreviewBtn = (props: {
       0,
       props.colorSeed,
       renderEnvironment,
+      { showValues: props.showValues },
     );
     if (!elements) {
       setChartElements(null);
@@ -99,6 +109,7 @@ const ChartPreviewBtn = (props: {
     props.spreadsheet,
     props.chartType,
     props.colorSeed,
+    props.showValues,
     theme,
     renderEnvironment,
   ]);
@@ -108,8 +119,11 @@ const ChartPreviewBtn = (props: {
   return (
     <button
       type="button"
-      className="ChartPreview"
+      className={`ChartPreview${
+        props.isCurrent ? " ChartPreview--current" : ""
+      }`}
       aria-label={chartTypeLabel}
+      aria-pressed={props.isCurrent}
       onClick={() => {
         if (chartElements) {
           props.onClick(props.chartType, chartElements);
@@ -187,14 +201,37 @@ const PlainTextPreviewBtn = (props: {
 export const PasteChartDialog = ({
   data,
   rawText,
+  editing,
   onClose,
 }: {
   data: Spreadsheet;
   rawText: string;
+  /** an existing chart to redraw, instead of inserting a new one */
+  editing?: {
+    groupId: string;
+    chartType: ChartType;
+    colorSeed: number;
+    showValues?: boolean;
+  };
   onClose: () => void;
 }) => {
-  const { onInsertElements, focusContainer, renderEnvironment } = useApp();
-  const [colorSeed, setColorSeed] = useState(Math.random());
+  const { onInsertElements, replaceChart, focusContainer, renderEnvironment } =
+    useApp();
+  const [colorSeed, setColorSeed] = useState(
+    () => editing?.colorSeed ?? Math.random(),
+  );
+  const [showValues, setShowValues] = useState(!!editing?.showValues);
+  // the table being edited, and the last version of it that could be charted
+  const [text, setText] = useState(rawText);
+  const [chartable, setChartable] = useState({ text: rawText, data });
+  const parsed = useMemo(
+    () => (editing ? tryParseSpreadsheet(text) : null),
+    [editing, text],
+  );
+  if (parsed?.ok && chartable.text !== text) {
+    setChartable({ text, data: parsed.data });
+  }
+  const spreadsheet = editing ? chartable.data : data;
 
   const handleReshuffleColors = React.useCallback(() => {
     setColorSeed(Math.random());
@@ -207,8 +244,19 @@ export const PasteChartDialog = ({
   }, [onClose]);
 
   const handleChartClick = (chartType: ChartType, elements: ChartElements) => {
-    onInsertElements(elements);
-    trackEvent("paste", "chart", chartType);
+    const chartData = {
+      rawText: editing ? chartable.text : rawText,
+      chartType,
+      colorSeed,
+      ...(showValues && { showValues }),
+    };
+    if (editing) {
+      replaceChart(editing.groupId, elements, chartData);
+      trackEvent("element", "editChart", chartType);
+    } else {
+      onInsertElements(tagChartElements(elements, chartData));
+      trackEvent("paste", "chart", chartType);
+    }
     onClose();
     focusContainer();
   };
@@ -233,7 +281,7 @@ export const PasteChartDialog = ({
       title={
         <div className="PasteChartDialog__title">
           <div className="PasteChartDialog__titleText">
-            {t("labels.pasteCharts")}
+            {editing ? t("labels.editChart") : t("labels.pasteCharts")}
           </div>
           <div
             className="PasteChartDialog__reshuffleBtn"
@@ -254,9 +302,37 @@ export const PasteChartDialog = ({
       className={"PasteChartDialog"}
       autofocus={false}
     >
+      {editing && (
+        <div className="PasteChartDialog__data">
+          <textarea
+            className="PasteChartDialog__dataInput"
+            aria-label={t("labels.chartData")}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            spellCheck={false}
+            rows={Math.min(10, Math.max(4, text.split("\n").length + 1))}
+          />
+          <div
+            className={`PasteChartDialog__dataHint${
+              parsed && !parsed.ok ? " PasteChartDialog__dataHint--error" : ""
+            }`}
+          >
+            {parsed && !parsed.ok
+              ? t("labels.chartDataInvalid")
+              : t("labels.chartDataHint")}
+          </div>
+        </div>
+      )}
+      <CheckboxItem
+        className="PasteChartDialog__showValues"
+        checked={showValues}
+        onChange={setShowValues}
+      >
+        {t("labels.chartShowValues")}
+      </CheckboxItem>
       <div className={"container"}>
         {(["bar", "line", "radar"] as const).map((chartType) => {
-          if (!isSpreadsheetValidForChartType(data, chartType)) {
+          if (!isSpreadsheetValidForChartType(spreadsheet, chartType)) {
             return null;
           }
 
@@ -264,13 +340,15 @@ export const PasteChartDialog = ({
             <ChartPreviewBtn
               key={chartType}
               chartType={chartType}
-              spreadsheet={data}
+              spreadsheet={spreadsheet}
               colorSeed={colorSeed}
               onClick={handleChartClick}
+              isCurrent={editing?.chartType === chartType}
+              showValues={showValues}
             />
           );
         })}
-        {rawText && (
+        {rawText && !editing && (
           <PlainTextPreviewBtn
             rawText={rawText}
             onClick={handlePlainTextClick}

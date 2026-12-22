@@ -23,6 +23,8 @@ export const CARTESIAN_LABEL_ROTATED_WIDTH_BUFFER = 10;
 export const CARTESIAN_LABEL_OVERFLOW_PREFERENCE_BUFFER = 8;
 
 export const BAR_GAP = 12;
+/** space between a value label and the bar or point it labels */
+export const VALUE_LABEL_GAP = 4;
 export const BAR_HEIGHT = 256;
 export const GRID_OPACITY = 10;
 
