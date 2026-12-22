@@ -332,6 +332,7 @@ export const THEME = {
 } as const;
 
 export const DARK_THEME_FILTER = "invert(93%) hue-rotate(180deg)";
+export const EXCALIDRAW_SVG_THEME_ATTRIBUTE = "data-excalidraw-theme";
 
 export const FRAME_STYLE = {
   strokeColor: "#bbb" as string,

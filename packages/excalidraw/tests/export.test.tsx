@@ -3,10 +3,12 @@ import * as browserFs from "browser-fs-access";
 import { onTestFinished } from "vitest";
 
 import {
+  DARK_THEME_FILTER,
   KEYS,
   MIME_TYPES,
   resolvablePromise,
   SVG_NS,
+  THEME,
 } from "@excalidraw/common";
 
 import type { FileId, FractionalIndex } from "@excalidraw/element/types";
@@ -21,7 +23,7 @@ import { actionCopyAsPng } from "../actions/actionClipboard";
 import { actionSaveToActiveFile } from "../actions/actionExport";
 import * as data from "../data";
 import { exportCanvas, prepareElementsForExport } from "../data";
-import { getDataURL } from "../data/blob";
+import { getDataURL, SVGStringToFile } from "../data/blob";
 import * as filesystem from "../data/filesystem";
 import * as restore from "../data/restore";
 import { encodePngMetadata } from "../data/image";
@@ -316,6 +318,61 @@ describe("export", () => {
     // in case of regressions, save the SVG to a file and visually compare to:
     // src/tests/fixtures/svg-image-exporting-reference.svg
     expect(svgText).toMatchSnapshot(`svg export output`);
+  });
+
+  it("does not invert a dark clipboard SVG again when it is exported as an image", async () => {
+    const copySpy = vi
+      .spyOn(clipboardModule, "copyTextToSystemClipboard")
+      .mockResolvedValue();
+    const appState = { ...h.state, exportWithDarkMode: true };
+    const { exportedElements } = prepareElementsForExport(
+      testElements,
+      appState,
+      false,
+    );
+    await exportCanvas(
+      "clipboard-svg",
+      exportedElements,
+      appState,
+      {},
+      {
+        exportingFrame: null,
+      },
+    );
+    const pastedSvg = copySpy.mock.lastCall![0];
+    copySpy.mockRestore();
+    if (typeof pastedSvg !== "string") {
+      throw new Error("Expected SVG text in the clipboard");
+    }
+
+    const fileId = "clipboard-svg" as FileId;
+    const files = {
+      [fileId]: {
+        id: fileId,
+        dataURL: await getDataURL(SVGStringToFile(pastedSvg)),
+        mimeType: MIME_TYPES.svg,
+        created: Date.now(),
+      },
+    };
+    const image = API.createElement({
+      type: "image",
+      id: "dark-clipboard-image",
+      fileId,
+      status: "saved",
+    });
+    const exportImageIn = (theme: typeof THEME[keyof typeof THEME]) =>
+      exportScene({
+        type: "svg",
+        data: { elements: [image], appState, files },
+        config: { theme },
+      });
+
+    expect(
+      (await exportImageIn(THEME.DARK)).querySelector("use")?.parentElement,
+    ).not.toHaveAttribute("filter");
+    expect(
+      (await exportImageIn(THEME.LIGHT)).querySelector("use")?.parentElement,
+    ).toHaveAttribute("filter", DARK_THEME_FILTER);
   });
 });
 

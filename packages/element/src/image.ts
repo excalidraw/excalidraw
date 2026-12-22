@@ -2,7 +2,12 @@
 // ExcalidrawImageElement & related helpers
 // -----------------------------------------------------------------------------
 
-import { MIME_TYPES, SVG_NS } from "@excalidraw/common";
+import {
+  EXCALIDRAW_SVG_THEME_ATTRIBUTE,
+  MIME_TYPES,
+  SVG_NS,
+  THEME,
+} from "@excalidraw/common";
 
 import { getRenderEnvironment } from "./renderEnvironment";
 import { isInitializedImageElement } from "./typeChecks";
@@ -29,6 +34,25 @@ export const loadHTMLImageElement = (
     };
     image.src = dataURL;
   });
+};
+
+/** Excalidraw writes the theme on the root tag, before any image or scene data. */
+export const isDarkSvgExport = (dataURL: DataURL): boolean => {
+  const comma = dataURL.indexOf(",");
+  if (comma === -1 || !dataURL.slice(0, comma).endsWith(";base64")) {
+    return false;
+  }
+  // The generated root is short; don't decode the full image or embedded scene.
+  const header = dataURL.slice(comma + 1, comma + 1 + 1024);
+  try {
+    const root = /^\s*<svg\b[^>]*>/.exec(atob(header))?.[0];
+    return (
+      root?.includes(` ${EXCALIDRAW_SVG_THEME_ATTRIBUTE}="${THEME.DARK}"`) ??
+      false
+    );
+  } catch {
+    return false;
+  }
 };
 
 /** NOTE: updates cache even if already populated with given image. Thus,
@@ -68,6 +92,9 @@ export const updateImageCache = async ({
               const data = {
                 image: imagePromise,
                 mimeType: fileData.mimeType,
+                isDarkSvg:
+                  fileData.mimeType === MIME_TYPES.svg &&
+                  isDarkSvgExport(fileData.dataURL),
               } as const;
               // store the promise immediately to indicate there's an in-progress
               // initialization
