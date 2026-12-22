@@ -59,11 +59,13 @@ import {
   isMagicFrameElement,
   isFrameLikeElement,
   isImageElement,
+  isSpreadsheetElement,
 } from "./typeChecks";
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
-import { ShapeCache } from "./shape";
+import { ShapeCache, getStrokeDashArray } from "./shape";
+import { getSpreadsheetGridLines } from "./spreadsheetGrid";
 import {
   getStickyNoteFooter,
   getStickyNotePathCommands,
@@ -1094,7 +1096,9 @@ export const renderElement = (
   // Cached bitmaps apply the offset before pixel snapping. Moving it into
   // the canvas transform first loses precision at half-device-pixel ties.
   if (
-    (renderConfig.isExporting || isFrameLikeElement(element)) &&
+    (renderConfig.isExporting ||
+      isFrameLikeElement(element) ||
+      isSpreadsheetElement(element)) &&
     (renderState.offset.x || renderState.offset.y)
   ) {
     context.translate(renderState.offset.x, renderState.offset.y);
@@ -1175,6 +1179,33 @@ const drawElement = (
           }
         });
       }
+      break;
+    }
+    case "spreadsheet": {
+      // drawn right away, not from a bitmap of its own: large ones would
+      // exceed the largest there can be, and get blurry
+      const lines = getSpreadsheetGridLines(element, elementsMap);
+      withSavedContext(context, () => {
+        context.translate(
+          element.x + appState.scrollX,
+          element.y + appState.scrollY,
+        );
+        context.lineWidth = element.strokeWidth;
+        context.lineCap = element.strokeStyle === "dotted" ? "round" : "square";
+        context.setLineDash(getStrokeDashArray(element) ?? []);
+        context.strokeStyle = applyDarkModeFilter(
+          element.strokeColor,
+          renderConfig.theme === THEME.DARK,
+        );
+        // (as one path, or the lines would show through each other where they
+        // cross if they're translucent)
+        context.beginPath();
+        for (const [x1, y1, x2, y2] of lines) {
+          context.moveTo(x1, y1);
+          context.lineTo(x2, y2);
+        }
+        context.stroke();
+      });
       break;
     }
     case "freedraw": {

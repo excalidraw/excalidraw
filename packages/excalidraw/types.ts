@@ -1340,6 +1340,7 @@ export type AppClassProperties = {
   getName: App["getName"];
   dismissLinearEditor: App["dismissLinearEditor"];
   flowchart: App["flowchart"];
+  spreadsheet: App["spreadsheet"];
   drawShape: App["drawShape"];
   arrowText: App["arrowText"];
   text: App["text"];

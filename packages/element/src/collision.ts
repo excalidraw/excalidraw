@@ -47,6 +47,7 @@ import {
   isFreeDrawElement,
   isIframeLikeElement,
   isImageElement,
+  isSpreadsheetElement,
   isLinearElement,
   isTextElement,
 } from "./typeChecks";
@@ -106,7 +107,11 @@ export const shouldTestInside = (element: ExcalidrawElement) => {
     return isDraggableFromInside && isPathALoop(element.points);
   }
 
-  return isDraggableFromInside || isImageElement(element);
+  return (
+    isDraggableFromInside ||
+    isImageElement(element) ||
+    isSpreadsheetElement(element)
+  );
 };
 
 export type HitTestArgs = {
@@ -648,6 +653,7 @@ export const intersectElementWithLineSegment = (
       );
     case "rectangle":
     case "stickynote":
+    case "spreadsheet":
     case "image":
     case "iframe":
     case "embeddable":

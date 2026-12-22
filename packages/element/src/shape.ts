@@ -265,6 +265,17 @@ const getDashArrayDashed = (strokeWidth: number) => [8, 8 + strokeWidth];
 
 const getDashArrayDotted = (strokeWidth: number) => [1.5, 6 + strokeWidth];
 
+/** the dashes of the element's stroke, `null` for a solid one */
+export const getStrokeDashArray = ({
+  strokeStyle,
+  strokeWidth,
+}: Pick<ExcalidrawElement, "strokeStyle" | "strokeWidth">) =>
+  strokeStyle === "dashed"
+    ? getDashArrayDashed(strokeWidth)
+    : strokeStyle === "dotted"
+    ? getDashArrayDotted(strokeWidth)
+    : null;
+
 function adjustRoughness(element: ExcalidrawElement): number {
   const roughness = element.roughness;
 
@@ -1158,8 +1169,10 @@ const _generateElementShape = (
       return shapes;
     }
     // sticky notes are painted directly (canvas + SVG) from
-    // `getStickyNoteRenderPoints`, never through roughjs
+    // `getStickyNoteRenderPoints`, never through roughjs, and so are
+    // spreadsheets, from `getSpreadsheetGridLines`
     case "stickynote":
+    case "spreadsheet":
     case "frame":
     case "magicframe":
     case "text":
@@ -1275,6 +1288,7 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
   switch (element.type) {
     case "rectangle":
     case "stickynote":
+    case "spreadsheet":
     case "diamond":
     case "frame":
     case "magicframe":

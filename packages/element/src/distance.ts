@@ -45,6 +45,7 @@ export const distanceToElement = (
     case "selection":
     case "rectangle":
     case "stickynote":
+    case "spreadsheet":
     case "image":
     case "iframe":
     case "embeddable":

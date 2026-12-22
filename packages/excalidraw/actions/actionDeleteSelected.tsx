@@ -8,7 +8,7 @@ import { getContainerElement } from "@excalidraw/element";
 import { isBoundToContainer, isElbowArrow } from "@excalidraw/element";
 import { getFrameLikeElements } from "@excalidraw/element";
 
-import { getElementsInGroup } from "@excalidraw/element";
+import { getElementsInGroup, getSpreadsheetOfGroup } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -91,7 +91,12 @@ const deleteSelectedElements = (
   let nextEditingGroupId = appState.editingGroupId;
 
   // select next eligible element in currently editing group or supergroup
-  if (shouldSelectEditingGroup && appState.editingGroupId) {
+  if (
+    shouldSelectEditingGroup &&
+    appState.editingGroupId &&
+    // (a spreadsheet stays focused, with nothing in its cells too)
+    !app.spreadsheet.focused
+  ) {
     const elems = getElementsInGroup(
       nextElements,
       appState.editingGroupId,
@@ -151,7 +156,10 @@ const handleGroupEditingState = (
   appState: AppState,
   elements: readonly ExcalidrawElement[],
 ): AppState => {
-  if (appState.editingGroupId) {
+  if (
+    appState.editingGroupId &&
+    !getSpreadsheetOfGroup(elements, appState.editingGroupId)
+  ) {
     const siblingElements = getElementsInGroup(
       getNonDeletedElements(elements),
       appState.editingGroupId!,

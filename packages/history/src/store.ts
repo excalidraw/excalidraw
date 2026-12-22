@@ -62,6 +62,14 @@ export class Store {
   }
 
   /**
+   * Whether what changed since the last commit is going to be captured by the
+   * next one.
+   */
+  public get isCaptureScheduled() {
+    return this.scheduledMacroActions.has(CaptureUpdateAction.IMMEDIATELY);
+  }
+
+  /**
    * Use to schedule a delta calculation, which will consquentially be emitted as `DurableStoreIncrement` and pushed in the undo stack.
    */
   // TODO: Suspicious that this is called so many places. Seems error-prone.
@@ -260,7 +268,11 @@ export class Store {
     return nextSnapshot;
   }
 
-  private flushMicroActions() {
+  /**
+   * Performs what's scheduled ahead of the next commit (which does so itself):
+   * the snapshot has e.g. the remote changes from then on.
+   */
+  public flushMicroActions() {
     for (const microAction of this.scheduledMicroActions) {
       try {
         microAction();

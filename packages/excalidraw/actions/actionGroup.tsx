@@ -18,6 +18,7 @@ import { KEYS, randomId, arrayToMap } from "@excalidraw/common";
 
 import {
   getSelectedGroupIds,
+  getSpreadsheetOfGroup,
   selectGroup,
   getElementsInGroup,
   addToGroup,
@@ -48,7 +49,7 @@ import { selectGroupsForSelectedElements } from "../components/App.selection";
 
 import { register } from "./register";
 
-import type { AppClassProperties, UIAppState } from "../types";
+import type { AppClassProperties, AppState, UIAppState } from "../types";
 
 const allElementsInSameGroup = (
   elements: readonly ExcalidrawElement[],
@@ -215,13 +216,25 @@ export const actionGroup = register({
   ),
 });
 
+/**
+ * The selected groups, but for those of spreadsheets: what's in the cells of
+ * one isn't without it.
+ */
+const getSelectedUngroupableGroupIds = (
+  elements: readonly ExcalidrawElement[],
+  appState: Pick<AppState, "selectedGroupIds">,
+) =>
+  getSelectedGroupIds(appState).filter(
+    (groupId) => !getSpreadsheetOfGroup(elements, groupId),
+  );
+
 export const actionUngroup = register({
   name: "ungroup",
   label: "labels.ungroup",
   icon: (appState) => <UngroupIcon theme={appState.theme} />,
   trackEvent: { category: "element" },
   perform: (elements, appState, _, app) => {
-    const groupIds = getSelectedGroupIds(appState);
+    const groupIds = getSelectedUngroupableGroupIds(elements, appState);
     const elementsMap = arrayToMap(elements);
 
     if (groupIds.length === 0) {
@@ -241,7 +254,7 @@ export const actionUngroup = register({
       }
       const nextGroupIds = removeFromSelectedGroups(
         element.groupIds,
-        appState.selectedGroupIds,
+        Object.fromEntries(groupIds.map((groupId) => [groupId, true])),
       );
       if (nextGroupIds.length === element.groupIds.length) {
         return element;
@@ -308,12 +321,13 @@ export const actionUngroup = register({
     event.shiftKey &&
     event[KEYS.CTRL_OR_CMD] &&
     event.key === KEYS.G.toUpperCase(),
-  predicate: (elements, appState) => getSelectedGroupIds(appState).length > 0,
+  predicate: (elements, appState) =>
+    getSelectedUngroupableGroupIds(elements, appState).length > 0,
 
   PanelComponent: ({ elements, appState, updateData }) => (
     <IconButton
       type="button"
-      hidden={getSelectedGroupIds(appState).length === 0}
+      hidden={getSelectedUngroupableGroupIds(elements, appState).length === 0}
       icon={<UngroupIcon theme={appState.theme} />}
       onClick={() => updateData(null)}
       title={`${t("labels.ungroup")} — ${getShortcutKey("CtrlOrCmd+Shift+G")}`}

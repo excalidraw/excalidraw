@@ -8,6 +8,7 @@ import {
   getCommonBounds,
   getSelectedElements,
   getSelectedGroupForElement,
+  getSpreadsheetOfGroup,
   isBoundToContainer,
   isEmbeddableElement,
   isFrameLikeElement,
@@ -32,6 +33,23 @@ import type {
   InteractiveCanvasAppState,
 } from "../types";
 import type App from "./App";
+
+/**
+ * The selection without the spreadsheet whose group is being edited: from
+ * within, it's what the elements in its cells are on, not one next to them.
+ */
+const withoutEditedSpreadsheet = <T extends AppState["selectedElementIds"]>(
+  selectedElementIds: T,
+  elements: readonly NonDeletedExcalidrawElement[],
+  editingGroupId: AppState["editingGroupId"],
+): T => {
+  const sheet = getSpreadsheetOfGroup(elements, editingGroupId);
+  if (!sheet || !selectedElementIds[sheet.id]) {
+    return selectedElementIds;
+  }
+  const { [sheet.id]: _, ...rest } = selectedElementIds;
+  return rest as T;
+};
 
 export const selectGroupsForSelectedElements = (function () {
   type SelectGroupsReturnType = Pick<
@@ -117,10 +135,14 @@ export const selectGroupsForSelectedElements = (function () {
       editingGroupId: appState.editingGroupId,
       selectedGroupIds,
       selectedElementIds: makeNextSelectedElementIds(
-        {
-          ...appState.selectedElementIds,
-          ...selectedElementIdsInGroups,
-        },
+        withoutEditedSpreadsheet(
+          {
+            ...appState.selectedElementIds,
+            ...selectedElementIdsInGroups,
+          },
+          elements,
+          appState.editingGroupId,
+        ),
         prevAppState,
       ),
     };
@@ -158,7 +180,10 @@ export const selectGroupsForSelectedElements = (function () {
     if (!selectedElements.length) {
       return {
         selectedGroupIds: {},
-        editingGroupId: null,
+        // (a spreadsheet stays focused with nothing selected in it)
+        editingGroupId: getSpreadsheetOfGroup(elements, appState.editingGroupId)
+          ? appState.editingGroupId
+          : null,
         selectedElementIds: makeNextSelectedElementIds(
           appState.selectedElementIds,
           prevAppState,
@@ -317,7 +342,11 @@ export const getSelectionStateForElements = (
     deep
       ? {
           selectedElementIds: makeNextSelectedElementIds(
-            selectedElementIds,
+            withoutEditedSpreadsheet(
+              selectedElementIds,
+              allElements,
+              editingGroupId,
+            ),
             appState,
           ),
           selectedGroupIds: {},
@@ -607,11 +636,16 @@ export class AppSelection {
   };
 
   /**
-   * Clears the selection, leaving the edited group and ending cropping.
+   * Clears the selection, leaving the edited group (for `editingGroupId`) and
+   * ending cropping.
    *
    * (Doesn't end text editing: starting it clears the selection.)
    */
-  clear = (opts: SelectionChangeOptions = {}) => {
+  clear = (
+    opts: SelectionChangeOptions & {
+      editingGroupId?: AppState["editingGroupId"];
+    } = {},
+  ) => {
     this.app.finishImageCropping();
     if (opts.captureUpdate) {
       this.app.store.scheduleAction(opts.captureUpdate);
@@ -619,7 +653,7 @@ export class AppSelection {
     this.app.setState({
       selectedElementIds: makeNextSelectedElementIds({}, this.app.state),
       selectedGroupIds: {},
-      editingGroupId: null,
+      editingGroupId: opts.editingGroupId ?? null,
       activeEmbeddable: null,
       showHyperlinkPopup: false,
     });

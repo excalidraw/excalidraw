@@ -53,6 +53,13 @@ export type BoundElement = Readonly<{
   type: "arrow" | "text";
 }>;
 
+/** An element in a spreadsheet, and the cell it's in (both counted from 0) */
+export type SpreadsheetCell = Readonly<{
+  id: ExcalidrawElement["id"];
+  row: number;
+  col: number;
+}>;
+
 type _ExcalidrawElementBase = Readonly<{
   id: string;
   x: number;
@@ -118,6 +125,26 @@ export type ExcalidrawStickyNoteElement = _ExcalidrawElementBase &
      * note grows above it to fit its label and never shrinks below it
      */
     baseHeight: number;
+  }>;
+
+/**
+ * A grid of cells. What's in them are elements of the scene like any other,
+ * which are in the spreadsheet's group.
+ *
+ * How large its rows and columns are isn't stored, but follows from what's in
+ * them: see `getSpreadsheetGrid()`.
+ */
+export type ExcalidrawSpreadsheetElement = _ExcalidrawElementBase &
+  Readonly<{
+    type: "spreadsheet";
+    rowCount: number;
+    columnCount: number;
+    /**
+     * What's in the cells, in no particular order: only what there is, so none
+     * for empty cells, and several for a cell with several elements. Without
+     * bound text, which is where its container is.
+     */
+    cells: readonly SpreadsheetCell[];
   }>;
 
 export type ExcalidrawDiamondElement = _ExcalidrawElementBase & {
@@ -249,6 +276,7 @@ export type ExcalidrawFlowchartNodeElement =
 export type ExcalidrawRectanguloidElement =
   | ExcalidrawRectangleElement
   | ExcalidrawStickyNoteElement
+  | ExcalidrawSpreadsheetElement
   | ExcalidrawImageElement
   | ExcalidrawTextElement
   | ExcalidrawFreeDrawElement
@@ -265,6 +293,7 @@ export type ExcalidrawRectanguloidElement =
 export type ExcalidrawElement =
   | ExcalidrawGenericElement
   | ExcalidrawStickyNoteElement
+  | ExcalidrawSpreadsheetElement
   | ExcalidrawTextElement
   | ExcalidrawLinearElement
   | ExcalidrawArrowElement
@@ -645,6 +674,7 @@ export type ElementShapes = {
   line: Drawable[];
   text: null;
   stickynote: null;
+  spreadsheet: null;
   image: null;
   frame: null;
   magicframe: null;

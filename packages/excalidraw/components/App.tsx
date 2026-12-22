@@ -357,6 +357,7 @@ import { AppDrawShape } from "./App.drawshape";
 import { AppContextMenu } from "./App.contextMenu";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
+import { AppSpreadsheet } from "./App.spreadsheet";
 import { AppFonts } from "./App.fonts";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
@@ -609,6 +610,7 @@ class App extends React.Component<AppProps, AppState> {
   public selection: AppSelection = new AppSelection(this);
   public selectionTool: AppSelectionTool = new AppSelectionTool(this);
   public wrap: AppWrap = new AppWrap(this);
+  public spreadsheet: AppSpreadsheet = new AppSpreadsheet(this);
   public contextMenu: AppContextMenu = new AppContextMenu(this, {
     getContainer: () => this.excalidrawContainerRef.current,
   });
@@ -4345,6 +4347,7 @@ class App extends React.Component<AppProps, AppState> {
     this.appStateObserver.flush(prevState);
 
     this.updateEmbeddables();
+    this.spreadsheet.settle();
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
@@ -4597,7 +4600,9 @@ class App extends React.Component<AppProps, AppState> {
       if (distance <= DOUBLE_TAP_POSITION_THRESHOLD) {
         // end lasso trail and deselect elements just in case
         this.lassoTrail.endPath();
-        this.selection.clear();
+        this.selection.clear({
+          editingGroupId: this.spreadsheet.getFocusedGroupId(),
+        });
 
         this.handleCanvasDoubleClick({
           clientX: touch.clientX,
@@ -5946,7 +5951,12 @@ class App extends React.Component<AppProps, AppState> {
           activeTool: nextActiveTool,
           selectedElementIds: makeNextSelectedElementIds({}, prevState),
           selectedGroupIds: makeNextSelectedElementIds({}, prevState),
-          editingGroupId: null,
+          editingGroupId:
+            // (the eraser erases whole groups)
+            nextActiveTool.type === TOOL_TYPE.eraser
+              ? null
+              : // what's drawn on a focused spreadsheet goes in its cells
+                this.spreadsheet.getFocusedGroupId(),
           multiElement: null,
         };
       }
@@ -6142,6 +6152,7 @@ class App extends React.Component<AppProps, AppState> {
     },
   ): NonDeleted<ExcalidrawElement>[] {
     const iframeLikes: Ordered<NonDeleted<ExcalidrawIframeLikeElement>>[] = [];
+    const focusedSpreadsheetId = this.spreadsheet.focused?.id;
 
     const elements = (
       opts?.includeBoundTextElement && opts?.includeLockedElements
@@ -6156,6 +6167,8 @@ class App extends React.Component<AppProps, AppState> {
             )
     )
       .filter((el) => this.hitElement(x, y, el))
+      // while a spreadsheet is focused, it's the canvas for what's in it
+      .filter((element) => element.id !== focusedSpreadsheetId)
       .filter((element) => !this.isClippedByFrameAt(x, y, element))
       .filter((el) => {
         // The parameter elements comes ordered from lower z-index to higher.
@@ -6495,6 +6508,10 @@ class App extends React.Component<AppProps, AppState> {
 
     this.cursor.reset();
     if (!this.state.viewModeEnabled) {
+      if (this.spreadsheet.handleDoubleClick(sceneX, sceneY)) {
+        return;
+      }
+
       const hitElement = this.getElementAtPosition(sceneX, sceneY);
 
       if (isIframeLikeElement(hitElement)) {
@@ -7927,7 +7944,9 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    this.selectionTool.clearSelectionIfNotUsingSelection();
+    this.selectionTool.clearSelectionIfNotUsingSelection(
+      pointerDownState.origin,
+    );
 
     if (
       this.selectionTool.handleSelectionOnPointerDown(event, pointerDownState)
@@ -10881,8 +10900,14 @@ class App extends React.Component<AppProps, AppState> {
         ),
       },
       elements: nextElements,
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      captureUpdate: this.spreadsheet.focused
+        ? undefined
+        : CaptureUpdateAction.IMMEDIATELY,
     });
+    if (this.spreadsheet.focused) {
+      // captured once they're in its cells
+      this.store.scheduleCapture();
+    }
 
     this.setState({}, () => {
       // actionFinalize after all state values have been updated

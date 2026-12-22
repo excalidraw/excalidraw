@@ -22,13 +22,14 @@ import { getFrameChildren } from "./frameChildren";
 
 import { normalizeElementOrder } from "./sortElements";
 
-import { bumpVersion } from "./mutateElement";
+import { bumpVersion, mutateElement } from "./mutateElement";
 
 import {
   hasBoundTextElement,
   isArrowElement,
   isBoundToContainer,
   isFrameLikeElement,
+  isSpreadsheetElement,
 } from "./typeChecks";
 
 import { getBoundTextElement, getContainerElement } from "./boundText";
@@ -447,6 +448,12 @@ export const duplicateElements = (
     origIdToDuplicateId,
   );
 
+  updateSpreadsheetCellsAfterDuplication(
+    duplicatedElements,
+    origIdToDuplicateId,
+    elementsMap,
+  );
+
   if (opts.overrides) {
     for (const duplicateElement of duplicatedElements) {
       const origElement = origElementsMap.get(
@@ -473,6 +480,27 @@ export const duplicateElements = (
     origIdToDuplicateId,
     duplicateIdToOrigId,
   };
+};
+
+/** What's in the cells of a duplicated spreadsheet are the duplicates */
+const updateSpreadsheetCellsAfterDuplication = (
+  duplicatedElements: readonly ExcalidrawElement[],
+  origIdToDuplicateId: ReadonlyMap<
+    ExcalidrawElement["id"],
+    ExcalidrawElement["id"]
+  >,
+  elementsMap: ElementsMap,
+) => {
+  for (const element of duplicatedElements) {
+    if (isSpreadsheetElement(element)) {
+      mutateElement(element, elementsMap, {
+        cells: element.cells.flatMap((cell) => {
+          const id = origIdToDuplicateId.get(cell.id);
+          return id ? { ...cell, id } : [];
+        }),
+      });
+    }
+  }
 };
 
 /**

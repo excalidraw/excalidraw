@@ -21,8 +21,11 @@ import {
   isArrowElement,
   isBindableElement,
   isBoundToContainer,
+  isSpreadsheetElement,
   isTextElement,
   getNonDeletedGroupIds,
+  getSpreadsheetsOfElements,
+  updateSpreadsheetLayout,
   orderByFractionalIndex,
   syncMovedIndices,
   Scene,
@@ -39,12 +42,14 @@ import type {
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
+  ExcalidrawSpreadsheetElement,
   ExcalidrawTextElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
   Ordered,
   OrderedExcalidrawElement,
   SceneElementsMap,
+  SpreadsheetCell,
 } from "@excalidraw/element/types";
 
 import type {
@@ -587,6 +592,9 @@ export class AppStateDelta implements DeltaContainer<HistoryAppState> {
 type ElementPartial<TElement extends ExcalidrawElement = ExcalidrawElement> =
   Omit<Partial<Ordered<TElement>>, "id" | "updated" | "seed">;
 
+/** (an element which has moved to another cell is another entry) */
+const getCellKey = ({ id, row, col }: SpreadsheetCell) => `${id}:${row}:${col}`;
+
 export type ApplyToOptions = {
   excludedProperties?: Set<keyof ElementPartial>;
   /**
@@ -909,9 +917,10 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
 
         for (const key of Object.keys(partial) as Array<keyof typeof partial>) {
           // do not update following props:
-          // - `boundElements`, as it is a reference value which is postprocessed to contain only deleted/inserted keys
-          switch (key) {
+          // - `boundElements` and a spreadsheet's `cells`, as they are reference values which are postprocessed to contain only deleted/inserted keys
+          switch (key as string) {
             case "boundElements":
+            case "cells":
               latestPartial[key] = partial[key];
               break;
             default:
@@ -1028,11 +1037,18 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       //
       // `idsToCheck` is every element whose "before" and "after" get
       // compared: the changed elements plus what layout can move for them —
-      // a text's container, and everything in `boundElements` (a container's
-      // label and arrows). The set is walked as it grows, so an arrow added
-      // for its container brings in its own label in turn. The dev/test
-      // assertion after the redraw verifies the set is complete.
+      // a text's container, everything in `boundElements` (a container's
+      // label and arrows), and a spreadsheet with all that's in its cells. The
+      // set is walked as it grows, so an arrow added for its container brings
+      // in its own label in turn. The dev/test assertion after the redraw
+      // verifies the set is complete.
       const idsToCheck = new Set(changedElements.keys());
+      for (const sheet of getSpreadsheetsOfElements(
+        changedElements.values(),
+        nextElements,
+      )) {
+        idsToCheck.add(sheet.id);
+      }
       // Unchanged elements are shared between `elements` and `nextElements`,
       // and layout mutates them in place — their "before" must be a shallow
       // copy taken now. Changed elements already have a fresh instance in
@@ -1049,6 +1065,11 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
             }
             for (const binding of element.boundElements ?? []) {
               idsToCheck.add(binding.id);
+            }
+            if (isSpreadsheetElement(element)) {
+              for (const { id } of element.cells) {
+                idsToCheck.add(id);
+              }
             }
           }
         }
@@ -1176,13 +1197,59 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       );
     };
 
+    const mergeCells = (
+      prevDelta: Delta<ElementPartial<ExcalidrawSpreadsheetElement>>,
+      nextDelta: Delta<ElementPartial<ExcalidrawSpreadsheetElement>>,
+    ) => {
+      const { deleted: prevDeleted, inserted: prevInserted } = prevDelta;
+      const { deleted: nextDeleted, inserted: nextInserted } = nextDelta;
+
+      if (
+        ![prevDelta, nextDelta].some((d) => d.deleted.cells || d.inserted.cells)
+      ) {
+        return;
+      }
+
+      // (without the cells in between: an element is in one at a time)
+      return Delta.create<ElementPartial<ExcalidrawSpreadsheetElement>>(
+        {
+          cells: Delta.mergeArrays(
+            nextDeleted.cells ?? [],
+            prevDeleted.cells,
+            prevInserted.cells,
+            getCellKey,
+          ),
+        },
+        {
+          cells: Delta.mergeArrays(
+            prevInserted.cells ?? [],
+            nextInserted.cells,
+            nextDeleted.cells,
+            getCellKey,
+          ),
+        },
+      );
+    };
+
+    const mergeArrayProps = (
+      prevDelta: Delta<ElementPartial>,
+      nextDelta: Delta<ElementPartial>,
+    ) =>
+      Delta.merge<ElementPartial>(
+        mergeBoundElements(prevDelta, nextDelta) ?? Delta.empty(),
+        mergeCells(
+          prevDelta as Delta<ElementPartial<ExcalidrawSpreadsheetElement>>,
+          nextDelta as Delta<ElementPartial<ExcalidrawSpreadsheetElement>>,
+        ) ?? Delta.empty(),
+      );
+
     for (const [id, nextDelta] of Object.entries(added)) {
       const prevDelta = this.added[id] ?? this.removed[id] ?? this.updated[id];
 
       if (!prevDelta) {
         this.added[id] = nextDelta;
       } else {
-        const mergedDelta = mergeBoundElements(prevDelta, nextDelta);
+        const mergedDelta = mergeArrayProps(prevDelta, nextDelta);
         delete this.removed[id];
         delete this.updated[id];
 
@@ -1196,7 +1263,7 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       if (!prevDelta) {
         this.removed[id] = nextDelta;
       } else {
-        const mergedDelta = mergeBoundElements(prevDelta, nextDelta);
+        const mergedDelta = mergeArrayProps(prevDelta, nextDelta);
         delete this.added[id];
         delete this.updated[id];
 
@@ -1210,7 +1277,7 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       if (!prevDelta) {
         this.updated[id] = nextDelta;
       } else {
-        const mergedDelta = mergeBoundElements(prevDelta, nextDelta);
+        const mergedDelta = mergeArrayProps(prevDelta, nextDelta);
         const updatedDelta = Delta.merge(prevDelta, nextDelta, mergedDelta);
 
         if (prevDelta === this.added[id]) {
@@ -1317,12 +1384,12 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
     const directlyApplicablePartial: Mutable<ElementPartial> = {};
 
     // some properties are not directly applicable, such as:
-    // - boundElements which contains only diff)
+    // - boundElements and a spreadsheet's cells, which contain only diffs
     // - version & versionNonce, if we don't want to return to previous versions
     for (const key of Object.keys(delta.inserted) as Array<
       keyof typeof delta.inserted
     >) {
-      if (key === "boundElements") {
+      if (key === "boundElements" || (key as string) === "cells") {
         continue;
       }
 
@@ -1348,6 +1415,25 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       Object.assign(directlyApplicablePartial, {
         boundElements: mergedBoundElements,
       });
+    }
+
+    if (isSpreadsheetElement(element)) {
+      const { cells: deletedCells } =
+        delta.deleted as ElementPartial<ExcalidrawSpreadsheetElement>;
+      const { cells: insertedCells } =
+        delta.inserted as ElementPartial<ExcalidrawSpreadsheetElement>;
+
+      if (deletedCells?.length || insertedCells?.length) {
+        // so that what others have put in the cells since stays there
+        Object.assign(directlyApplicablePartial, {
+          cells: Delta.mergeArrays(
+            element.cells,
+            insertedCells,
+            deletedCells,
+            getCellKey,
+          ),
+        });
+      }
     }
 
     // visibility is not decided here: `applyTo` compares the applied result
@@ -1378,6 +1464,8 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
    *   empty labels dropped, so adding or removing an empty label's reference
    *   is not visible on its own, and binding repair that rebuilt equal
    *   objects is not either;
+   * - a spreadsheet's `cells` only say where its content is, which shows in
+   *   the content;
    * - everything else counts. Nested arrays (`points`, binding fixed points)
    *   compare by reference, which can only over-report a change — the safe
    *   direction, where undo stops one entry early.
@@ -1434,13 +1522,14 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
         .map(({ id, type }) => `${type}:${id}`);
 
     return Delta.getDifferences(before, after).some((key) => {
-      switch (key) {
+      switch (key as string) {
         // Ordering is checked separately; the remaining fields are metadata.
         case "index":
         case "version":
         case "versionNonce":
         case "updated":
         case "created":
+        case "cells":
           return false;
         case "boundElements":
           return !isShallowEqual(
@@ -1627,6 +1716,12 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
         renderEnvironment,
       );
 
+      ElementsDelta.redrawSpreadsheets(
+        tempScene,
+        changedElements,
+        renderEnvironment,
+      );
+
       // needs ordered nextElements to avoid z-index binding issues
       ElementsDelta.redrawBoundArrows(
         tempScene,
@@ -1690,6 +1785,20 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       }
 
       redrawTextBoundingBox(boundText, container, scene, renderEnvironment);
+    }
+  }
+
+  private static redrawSpreadsheets(
+    scene: Scene,
+    changed: Map<string, OrderedExcalidrawElement>,
+    renderEnvironment?: RenderEnvironment,
+  ) {
+    const sheets = getSpreadsheetsOfElements(
+      changed.values(),
+      scene.getElementsMapIncludingDeleted(),
+    );
+    for (const sheet of sheets) {
+      updateSpreadsheetLayout(sheet, scene, { renderEnvironment });
     }
   }
 
@@ -1787,6 +1896,12 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
   ): [ElementPartial, ElementPartial] {
     try {
       Delta.diffArrays(deleted, inserted, "boundElements", (x) => x.id);
+      Delta.diffArrays(
+        deleted as ElementPartial<ExcalidrawSpreadsheetElement>,
+        inserted as ElementPartial<ExcalidrawSpreadsheetElement>,
+        "cells",
+        getCellKey,
+      );
 
       // don't diff the points as:
       // - we can't ensure the multiplayer order consistency without fractional index on each point

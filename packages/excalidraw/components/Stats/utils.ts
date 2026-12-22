@@ -8,7 +8,7 @@ import {
   isNonDeletedElement,
   unbindBindingElement,
 } from "@excalidraw/element";
-import { isFrameLikeElement } from "@excalidraw/element";
+import { isFrameLikeElement, isSpreadsheetElement } from "@excalidraw/element";
 
 import { getFrameChildren } from "@excalidraw/element";
 
@@ -52,7 +52,10 @@ export const isPropertyEditable = (
   element: ExcalidrawElement,
   property: keyof ExcalidrawElement,
 ) => {
-  if (property === "angle" && isFrameLikeElement(element)) {
+  if (
+    property === "angle" &&
+    (isFrameLikeElement(element) || isSpreadsheetElement(element))
+  ) {
     return false;
   }
   return true;

@@ -31,6 +31,11 @@ import {
   normalizeStickyNoteStrokeColor,
 } from "./stickyNote";
 import { normalizeEllipseArc } from "./ellipseArc";
+import {
+  SPREADSHEET_COLUMN_WIDTH,
+  SPREADSHEET_ROW_HEIGHT,
+  getSpreadsheetGridSize,
+} from "./spreadsheetCells";
 import { getBoundTextMaxWidth } from "./textElement";
 import { normalizeText, measureText } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
@@ -61,6 +66,7 @@ import type {
   ExcalidrawElbowArrowElement,
   ExcalidrawLineElement,
   ExcalidrawStickyNoteElement,
+  ExcalidrawSpreadsheetElement,
 } from "./types";
 
 export type ElementConstructorOpts = MarkOptional<
@@ -254,6 +260,30 @@ export const newStickyNoteElement = (
     ...base,
     baseHeight: opts.baseHeight ?? base.height,
   });
+};
+
+export const newSpreadsheetElement = ({
+  rowCount,
+  columnCount,
+  ...opts
+}: {
+  /** (as many as there can be: see `SPREADSHEET_MAX_CELLS`) */
+  rowCount: number;
+  columnCount: number;
+} & ElementConstructorOpts): NonDeleted<ExcalidrawSpreadsheetElement> => {
+  const size = getSpreadsheetGridSize(rowCount, columnCount);
+  return {
+    ..._newElementBase<ExcalidrawSpreadsheetElement>("spreadsheet", {
+      ...opts,
+      width: size.columnCount * SPREADSHEET_COLUMN_WIDTH,
+      height: size.rowCount * SPREADSHEET_ROW_HEIGHT,
+      // what's put in its cells joins its group
+      groupIds: opts.groupIds?.length ? opts.groupIds : [randomId()],
+    }),
+    type: "spreadsheet",
+    ...size,
+    cells: [],
+  };
 };
 
 export const newEmbeddableElement = (
