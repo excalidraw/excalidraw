@@ -7374,6 +7374,7 @@ class App extends React.Component<AppProps, AppState> {
           this.state.selectedLinearElement,
           scenePointerX,
           scenePointerY,
+          event,
         );
       }
 
@@ -7487,6 +7488,7 @@ class App extends React.Component<AppProps, AppState> {
           this.state.selectedLinearElement,
           scenePointerX,
           scenePointerY,
+          event,
         );
       }
     }
@@ -7540,6 +7542,7 @@ class App extends React.Component<AppProps, AppState> {
     linearElementEditor: LinearElementEditor,
     scenePointerX: number,
     scenePointerY: number,
+    event: Pick<PointerEvent, "altKey" | "ctrlKey" | "metaKey">,
   ) {
     const elementsMap = this.scene.getNonDeletedElementsMap();
 
@@ -7569,14 +7572,20 @@ class App extends React.Component<AppProps, AppState> {
         element,
         hoverPointIndex,
       );
-      const segmentMidPointHoveredCoords = isHoveringAPointHandle
-        ? null
-        : LinearElementEditor.getSegmentMidpointHitCoords(
-            linearElementEditor,
-            { x: scenePointerX, y: scenePointerY },
-            this.state,
-            elementsMap,
-          );
+      const segmentMidPointHoveredCoords =
+        isHoveringAPointHandle ||
+        LinearElementEditor.shouldIgnoreSegmentMidpoint(
+          event,
+          element,
+          this.state,
+        )
+          ? null
+          : LinearElementEditor.getSegmentMidpointHitCoords(
+              linearElementEditor,
+              { x: scenePointerX, y: scenePointerY },
+              this.state,
+              elementsMap,
+            );
 
       if (isHoveringAPointHandle || segmentMidPointHoveredCoords) {
         this.cursor.set(CURSOR_TYPE.POINTER);
@@ -9238,6 +9247,43 @@ class App extends React.Component<AppProps, AppState> {
         }
       }
       const elementsMap = this.scene.getNonDeletedElementsMap();
+
+      // alt pressed only after grabbing the segment midpoint: let go of it for
+      // good (alt may be released mid-drag) so that the drag duplicates.
+      // Cmd/ctrl isn't handled here, as at this point it only bypasses the grid.
+      if (
+        event.altKey &&
+        this.state.selectedLinearElement &&
+        this.state.selectedLinearElement.initialState.segmentMidpoint.value &&
+        !this.state.selectedLinearElement.initialState.segmentMidpoint.added
+      ) {
+        const element = LinearElementEditor.getElement(
+          this.state.selectedLinearElement.elementId,
+          elementsMap,
+        );
+
+        if (
+          element &&
+          LinearElementEditor.shouldIgnoreSegmentMidpoint(
+            event,
+            element,
+            this.state,
+          )
+        ) {
+          flushSync(() => {
+            this.setState(({ selectedLinearElement }) => ({
+              selectedLinearElement: selectedLinearElement && {
+                ...selectedLinearElement,
+                segmentMidPointHoveredCoords: null,
+                initialState: {
+                  ...selectedLinearElement.initialState,
+                  segmentMidpoint: { value: null, index: null, added: false },
+                },
+              },
+            }));
+          });
+        }
+      }
 
       if (this.state.selectedLinearElement) {
         const linearElementEditor = this.state.selectedLinearElement;
