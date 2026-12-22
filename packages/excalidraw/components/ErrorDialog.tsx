@@ -22,7 +22,19 @@ export const ErrorDialog = ({
       onClose();
     }
     // TODO: Fix the A11y issues so this is never needed since we should always focus on last active element
-    excalidrawContainer?.focus();
+    // Dialog has already moved focus into another open modal, if any (e.g.
+    // another editor's dialog): don't pull it back behind that modal. (This
+    // dialog is still mounted here, so "another" means more than one.)
+    const ownerDocument = excalidrawContainer?.ownerDocument;
+    const anotherModalIsOpen =
+      (ownerDocument?.querySelectorAll(".excalidraw-modal-container > .Modal")
+        .length ?? 0) > 1;
+    if (
+      !anotherModalIsOpen ||
+      !ownerDocument?.activeElement?.closest(".Modal")
+    ) {
+      excalidrawContainer?.focus();
+    }
   }, [onClose, excalidrawContainer]);
 
   return (
