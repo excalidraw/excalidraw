@@ -163,7 +163,7 @@ try {
   $bytes = $reader.ReadBytes($length)
   if ($bytes.Length -ne $length -or $inputFile.ReadByte() -ne -1) { exit 3 }
   $sha = [Security.Cryptography.SHA256]::Create()
-  try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') } finally { $sha.Dispose() }
+  try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
   if ($hash -ne $env:EXCALIDRAW_REVISION) { exit 3 }
 } finally { $inputFile.Dispose() }
 [IO.File]::Replace($env:EXCALIDRAW_STAGE, $env:EXCALIDRAW_DEST, [NullString]::Value, $false)
