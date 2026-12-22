@@ -45,10 +45,10 @@
   }
 
   .CollabButton-collaborators {
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       right: -5px;
     }
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       left: -5px;
     }
     min-width: 1em;

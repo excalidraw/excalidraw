@@ -190,11 +190,11 @@
     border-radius: 4px;
     position: absolute;
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       left: -5.5px;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       right: -5.5px;
     }
   }
@@ -213,11 +213,11 @@
   .color-picker-popover-container {
     margin-top: -0.25rem;
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       margin-left: 0.5rem;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       margin-left: -3rem;
     }
   }
@@ -231,12 +231,12 @@
     position: absolute;
     top: 10px;
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       transform: rotate(270deg);
       left: -14px;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       transform: rotate(90deg);
       right: -14px;
     }
@@ -245,11 +245,11 @@
   .color-picker-triangle-shadow {
     border-color: transparent transparent color.adjust(#000, $alpha: -0.9);
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       left: -14px;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       right: -16px;
     }
   }
@@ -302,11 +302,11 @@
     border-right: 0;
     box-sizing: border-box;
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       border-radius: var(--border-radius-lg) 0 0 var(--border-radius-lg);
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       border-radius: 0 var(--border-radius-lg) var(--border-radius-lg) 0;
       border-right: 1px solid var(--default-border-color);
       border-left: 0;
@@ -386,11 +386,11 @@
     border-left: 0;
     letter-spacing: 0.4px;
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       border-radius: 0 var(--border-radius-lg) var(--border-radius-lg) 0;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       border-radius: var(--border-radius-lg) 0 0 var(--border-radius-lg);
       border-left: 1px solid var(--default-border-color);
       border-right: 0;

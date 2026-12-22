@@ -1,3 +1,5 @@
+@use "../../css/variables.module" as *;
+
 .excalidraw {
   .excalifont {
     font-family: "Excalifont", "Xiaolai";
@@ -48,7 +50,7 @@
       right: 0;
       bottom: 100%;
 
-      :root[dir="rtl"] & {
+      @include dir(rtl) {
         left: 0;
         right: auto;
       }
@@ -60,7 +62,7 @@
 
         transform: scaleX(-1) rotate(80deg);
 
-        :root[dir="rtl"] & {
+        @include dir(rtl) {
           transform: rotate(80deg);
         }
       }
@@ -85,7 +87,7 @@
         width: 38px;
         height: 78px;
 
-        :root[dir="rtl"] & {
+        @include dir(rtl) {
           transform: scaleX(-1);
         }
       }
@@ -108,7 +110,7 @@
         width: 41px;
         height: 94px;
 
-        :root[dir="rtl"] & {
+        @include dir(rtl) {
           transform: scaleX(-1);
         }
       }

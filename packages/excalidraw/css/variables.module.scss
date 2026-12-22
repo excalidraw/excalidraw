@@ -1,3 +1,5 @@
+@use "sass:selector";
+
 $color-red-1: #ffe3e3;
 $color-red-3: #ffa8a8;
 $color-red-6: #fa5252;
@@ -25,6 +27,29 @@ $color-blue-8: #1971c2;
 
 @mixin isMobile() {
   @at-root .excalidraw--mobile#{&} {
+    @content;
+  }
+}
+
+// Styles for one text direction ("ltr" or "rtl"). The editor sets `dir` on
+// its own container (and on its portal containers), not on the host page's
+// <html>, so this matches the `dir` of the selector's `.excalidraw` (or
+// `:where(.excalidraw)`) compound. The attribute is doubled so the specificity
+// stays that of the `:root[dir]` selector this replaces.
+@mixin dir($dir) {
+  $attrs: "[dir][dir='#{$dir}']";
+  $selector: selector.replace(
+    &,
+    ":where(.excalidraw)",
+    ":where(.excalidraw)#{$attrs}"
+  );
+  @if $selector == & {
+    $selector: selector.replace(&, ".excalidraw", ".excalidraw#{$attrs}");
+  }
+  @if $selector == & {
+    @error "dir() needs a selector scoped to .excalidraw, got `#{&}`";
+  }
+  @at-root #{$selector} {
     @content;
   }
 }

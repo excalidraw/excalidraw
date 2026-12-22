@@ -10,7 +10,7 @@
     box-sizing: border-box;
     pointer-events: none;
     background: var(--overlay-bg-color);
-    animation: file-drop-overlay-appear 120ms ease-out;
+    animation: excalidraw-file-drop-overlay-appear 120ms ease-out;
   }
 
   .file-drop-overlay__card {
@@ -72,7 +72,7 @@
     stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
-    animation: file-drop-overlay-float 3.6s ease-in-out infinite;
+    animation: excalidraw-file-drop-overlay-float 3.6s ease-in-out infinite;
 
     &--back {
       --file-x: -1.5rem;
@@ -117,7 +117,7 @@
     }
   }
 
-  @keyframes file-drop-overlay-appear {
+  @keyframes excalidraw-file-drop-overlay-appear {
     from {
       opacity: 0;
     }
@@ -126,7 +126,7 @@
     }
   }
 
-  @keyframes file-drop-overlay-float {
+  @keyframes excalidraw-file-drop-overlay-float {
     0%,
     100% {
       transform: translate(var(--file-x), 0) rotate(var(--file-angle));

@@ -163,11 +163,11 @@
   }
 
   .unlocked-icon {
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       left: 2px;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       right: 2px;
     }
   }

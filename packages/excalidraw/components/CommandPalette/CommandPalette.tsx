@@ -765,7 +765,9 @@ function CommandPaletteInner({
     if (uiAppState.openDialog?.name === "commandPalette") {
       event.stopPropagation();
       event.preventDefault();
-      document.body.classList.add("excalidraw-animations-disabled");
+      // read by a modal the command opens (see Modal)
+      const editorContainer = app.excalidrawContainerValue.container;
+      editorContainer?.classList.add("excalidraw-animations-disabled");
       closeCommandPalette(() => {
         try {
           // the scene may have changed while the palette was open
@@ -782,7 +784,7 @@ function CommandPaletteInner({
           }
         } finally {
           requestAnimationFrame(() => {
-            document.body.classList.remove("excalidraw-animations-disabled");
+            editorContainer?.classList.remove("excalidraw-animations-disabled");
           });
         }
       });

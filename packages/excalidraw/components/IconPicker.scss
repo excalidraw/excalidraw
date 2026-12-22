@@ -8,7 +8,7 @@
     border: 0 solid color.adjust(#fff, $alpha: -0.75);
     box-shadow: var(--shadow-island-stronger);
     border-radius: 4px;
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       padding: 0.4rem;
     }
   }
@@ -83,11 +83,11 @@
     font-size: 0.7em;
     color: var(--keybinding-color);
 
-    :root[dir="ltr"] & {
+    @include dir(ltr) {
       right: 2px;
     }
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       left: 2px;
     }
     @include isMobile {

@@ -19,7 +19,8 @@ import "./TopPicksDnD.scss";
  */
 
 const GHOST_CLASS = "excalidraw-top-picks-dnd-ghost";
-const BODY_CLASS = "excalidraw-top-picks-dnd-active";
+/** on the editor container while a drag is active (see TopPicksDnD.scss) */
+const ACTIVE_CLASS = "excalidraw-top-picks-dnd-active";
 const DRAG_THRESHOLD = 10;
 /** a fast sloppy click can travel many px — releases faster than this stay
  * clicks; the drag only starts once the pointer is held this long */
@@ -68,6 +69,8 @@ export type CreateTopPicksGhost<T> = (args: {
 type DragSession<T> = {
   ownerDocument: Document;
   ownerWindow: Window;
+  /** the editor container the drag started in, styled while it's active */
+  editorContainer: HTMLElement | null;
   pointerId: number;
   startX: number;
   startY: number;
@@ -294,7 +297,7 @@ export const useTopPicksDnD = <T,>({
         }
       });
 
-      ownerDocument.body.classList.add(BODY_CLASS);
+      session.editorContainer?.classList.add(ACTIVE_CLASS);
       session.activated = true;
       publish();
     };
@@ -469,7 +472,7 @@ export const useTopPicksDnD = <T,>({
 
     const dispose = () => {
       removeListeners();
-      session?.ownerDocument.body.classList.remove(BODY_CLASS);
+      session?.editorContainer?.classList.remove(ACTIVE_CLASS);
       if (session?.activationTimer != null) {
         session.ownerWindow.clearTimeout(session.activationTimer);
       }
@@ -666,6 +669,11 @@ export const useTopPicksDnD = <T,>({
       session = {
         ownerDocument,
         ownerWindow,
+        // the editor's own container, else the portal container (e.g. a
+        // modal) the source is rendered into
+        editorContainer:
+          sourceEl.closest<HTMLElement>(".excalidraw-container") ??
+          sourceEl.closest<HTMLElement>(".excalidraw"),
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,

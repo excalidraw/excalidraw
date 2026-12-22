@@ -14,25 +14,25 @@ $duration: 1.6s;
     --spinner-color: var(--icon-fill-color);
 
     svg {
-      animation: rotate $duration linear infinite;
+      animation: excalidraw-rotate $duration linear infinite;
       animation-delay: var(--spinner-delay);
       transform-origin: center center;
     }
 
     circle {
       stroke: var(--spinner-color);
-      animation: dash $duration linear 0s infinite;
+      animation: excalidraw-dash $duration linear 0s infinite;
       stroke-linecap: round;
     }
   }
 
-  @keyframes rotate {
+  @keyframes excalidraw-rotate {
     100% {
       transform: rotate(360deg);
     }
   }
 
-  @keyframes dash {
+  @keyframes excalidraw-dash {
     0% {
       stroke-dasharray: 1, 300;
       stroke-dashoffset: 0;

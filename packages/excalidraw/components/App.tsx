@@ -2280,12 +2280,28 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
+  /** the host page's own inline value, while the pointer is in the editor */
+  private hostOverscrollBehaviorX: string | null = null;
+
   private toggleOverscrollBehavior = (event: React.PointerEvent) => {
     // when pointer inside editor, disable overscroll behavior to prevent
     // panning to trigger history back/forward on MacOS Chrome
-    this.ownerDocument.documentElement.style.overscrollBehaviorX =
-      event.type === "pointerenter" ? "none" : "auto";
+    if (event.type === "pointerenter") {
+      const { style } = this.ownerDocument.documentElement;
+      this.hostOverscrollBehaviorX ??= style.overscrollBehaviorX;
+      style.overscrollBehaviorX = "none";
+    } else {
+      this.restoreOverscrollBehavior();
+    }
   };
+
+  private restoreOverscrollBehavior() {
+    if (this.hostOverscrollBehaviorX !== null) {
+      this.ownerDocument.documentElement.style.overscrollBehaviorX =
+        this.hostOverscrollBehaviorX;
+      this.hostOverscrollBehaviorX = null;
+    }
+  }
 
   public render() {
     const selectedElements = this.scene.getSelectedElements(this.state);
@@ -2345,6 +2361,9 @@ class App extends React.Component<AppProps, AppState> {
     return (
       <div
         translate="no"
+        // the editor's language, set here rather than on the host's <html>
+        dir={getLanguage().rtl ? "rtl" : "ltr"}
+        lang={getLanguage().code}
         className={clsx(
           "excalidraw excalidraw-container notranslate",
           this.props.className,
@@ -3992,7 +4011,7 @@ class App extends React.Component<AppProps, AppState> {
     this.contextMenu.resetLongPress();
     isSomeElementSelected.clearCache();
     selectGroupsForSelectedElements.clearCache();
-    this.ownerDocument.documentElement.style.overscrollBehaviorX = "";
+    this.restoreOverscrollBehavior();
   }
 
   private onResize = withBatchedUpdates(() => {

@@ -60,11 +60,11 @@
     }
 
     &--loading svg {
-      animation: FontPicker-retry-spin 0.8s linear infinite;
+      animation: excalidraw-FontPicker-retry-spin 0.8s linear infinite;
     }
   }
 
-  @keyframes FontPicker-retry-spin {
+  @keyframes excalidraw-FontPicker-retry-spin {
     to {
       transform: rotate(360deg);
     }
