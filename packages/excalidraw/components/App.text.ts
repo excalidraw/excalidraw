@@ -44,7 +44,6 @@ import {
   hitElementItself,
   isArrowElement,
   isFrameLikeElement,
-  isNonDeletedElement,
   isOpaqueForBinding,
   isStickyNoteElement,
   isTextBindableContainer,
@@ -343,8 +342,9 @@ export class AppText {
       },
       onChange: withBatchedUpdates((nextOriginalText) => {
         updateElement(nextOriginalText, false);
-        if (isNonDeletedElement(element)) {
-          updateBoundElements(element, this.app.scene, {
+        const latestElement = this.app.scene.getNonDeletedElement(element.id);
+        if (latestElement) {
+          updateBoundElements(latestElement, this.app.scene, {
             renderEnvironment: this.app.renderEnvironment,
           });
         }
