@@ -14,6 +14,13 @@ import type {
 } from "./types";
 import type { DataURL, BinaryFiles, ImageCache } from "./types";
 
+export const shouldInvertImageInDarkMode = (
+  invertInDarkMode: boolean | null | undefined,
+  mimeType: string | undefined,
+): boolean => {
+  return invertInDarkMode ?? mimeType === MIME_TYPES.svg;
+};
+
 export const loadHTMLImageElement = (
   dataURL: DataURL,
   createImage: () => HTMLImageElement = () =>

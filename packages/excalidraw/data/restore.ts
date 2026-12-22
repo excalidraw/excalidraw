@@ -658,6 +658,10 @@ export const restoreElement = (
         fileId: element.fileId,
         scale: element.scale || [1, 1],
         crop: element.crop ?? null,
+        invertInDarkMode:
+          typeof element.invertInDarkMode === "boolean"
+            ? element.invertInDarkMode
+            : undefined,
       });
     case "line":
     // @ts-ignore LEGACY type

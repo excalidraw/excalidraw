@@ -23,6 +23,7 @@ export interface ExcalidrawElementWithCanvas {
   canvasOffsetX: number;
   canvasOffsetY: number;
   imageCrop: ExcalidrawImageElement["crop"] | null;
+  imageInvertInDarkMode: ExcalidrawImageElement["invertInDarkMode"];
   containingFrameOpacity: number;
   /** the image drawn, `null` for a placeholder or an element that isn't an image */
   image: HTMLImageElement | null;

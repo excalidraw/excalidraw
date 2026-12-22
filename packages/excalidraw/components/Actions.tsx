@@ -201,6 +201,8 @@ export const SelectedShapeActions = ({
       {predicates.verticalAlign && renderAction("changeVerticalAlign")}
       {predicates.arrowheads && <>{renderAction("changeArrowhead")}</>}
 
+      {predicates.imageDarkMode && renderAction("changeImageDarkMode")}
+
       {predicates.opacity && renderAction("changeOpacity")}
 
       {predicates.layers && <LayersFieldset renderAction={renderAction} />}
@@ -308,6 +310,7 @@ const CombinedShapeProperties = ({
               )}
               {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
               {predicates.roundness && renderAction("changeRoundness")}
+              {predicates.imageDarkMode && renderAction("changeImageDarkMode")}
               {predicates.opacity && renderAction("changeOpacity")}
             </div>
           </PropertiesPopover>

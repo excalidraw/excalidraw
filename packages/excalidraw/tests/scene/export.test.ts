@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+  DARK_THEME_FILTER,
+  MIME_TYPES,
   applyDarkModeFilter,
   BOUND_TEXT_PADDING,
   FONT_FAMILY,
@@ -13,6 +15,8 @@ import {
 import { pointFrom } from "@excalidraw/math";
 
 import type {
+  DataURL,
+  FileId,
   ExcalidrawTextElement,
   FractionalIndex,
   NonDeleted,
@@ -159,6 +163,53 @@ describe("exportToSvg", () => {
       );
     });
   });
+
+  it.each([THEME.DARK, THEME.LIGHT])(
+    "respects per-image inversion preferences in %s mode",
+    async (theme) => {
+      const fileId = "file_A" as FileId;
+
+      const elements = [true, false].map((invertInDarkMode, index) => ({
+        ...API.createElement({
+          type: "image",
+          x: index * 120,
+          width: 100,
+          height: 100,
+        }),
+        fileId,
+        invertInDarkMode,
+      }));
+
+      const svgElement = await exportScene({
+        type: "svg",
+        data: {
+          elements,
+          appState: DEFAULT_APP_STATE,
+          files: {
+            [fileId]: {
+              id: fileId,
+              mimeType: MIME_TYPES.png,
+              dataURL:
+                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" as DataURL,
+              created: 1,
+            },
+          },
+        },
+        config: {
+          canvasBackgroundColor: false,
+          theme,
+        },
+      });
+
+      const images = svgElement.querySelectorAll("use");
+
+      expect(images).toHaveLength(2);
+      expect(images[0].parentElement?.getAttribute("filter")).toBe(
+        theme === THEME.DARK ? DARK_THEME_FILTER : null,
+      );
+      expect(images[1].parentElement?.getAttribute("filter")).toBeNull();
+    },
+  );
 
   it("with exportPadding", async () => {
     const svgElement = await exportScene({
