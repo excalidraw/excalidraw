@@ -129,7 +129,10 @@ import {
   LocalData,
   localStorageQuotaExceededAtom,
 } from "./data/LocalData";
-import { isBrowserStorageStateNewer } from "./data/tabSync";
+import {
+  isBrowserStorageStateNewer,
+  syncLocalStateVersions,
+} from "./data/tabSync";
 import { ShareDialog, shareDialogStateAtom } from "./share/ShareDialog";
 import CollabError, { collabErrorIndicatorAtom } from "./collab/CollabError";
 import { useHandleAppTheme } from "./useHandleAppTheme";
@@ -563,10 +566,22 @@ const ExcalidrawWrapper = () => {
       return;
     }
 
-    initializeScene({ collabAPI, excalidrawAPI }).then(async (data) => {
-      loadImages(data, /* isInitialLoad */ true);
-      initialStatePromiseRef.current.promise.resolve(data.scene);
-    });
+    let activeSceneLoads = 1;
+
+    const isSceneLoading = () =>
+      activeSceneLoads > 0 || excalidrawAPI.getAppState().isLoading;
+
+    initializeScene({ collabAPI, excalidrawAPI })
+      .then(async (data) => {
+        loadImages(data, /* isInitialLoad */ true);
+        if (!collabAPI?.isCollaborating()) {
+          syncLocalStateVersions();
+        }
+        initialStatePromiseRef.current.promise.resolve(data.scene);
+      })
+      .finally(() => {
+        activeSceneLoads -= 1;
+      });
 
     const onHashChange = async (event: HashChangeEvent) => {
       event.preventDefault();
@@ -578,25 +593,36 @@ const ExcalidrawWrapper = () => {
         ) {
           collabAPI.stopCollaboration(false);
         }
+        syncData.cancel();
+        activeSceneLoads += 1;
         excalidrawAPI.updateScene({ appState: { isLoading: true } });
 
-        initializeScene({ collabAPI, excalidrawAPI }).then((data) => {
-          loadImages(data);
-          if (data.scene) {
-            excalidrawAPI.updateScene({
-              elements: restoreElements(data.scene.elements, null, {
-                repairBindings: true,
-              }),
-              appState: restoreAppState(data.scene.appState, null),
-              captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-            });
-          }
-        });
+        initializeScene({ collabAPI, excalidrawAPI })
+          .then((data) => {
+            loadImages(data);
+            if (data.scene) {
+              if (!collabAPI?.isCollaborating()) {
+                syncLocalStateVersions();
+              }
+              excalidrawAPI.updateScene({
+                elements: restoreElements(data.scene.elements, null, {
+                  repairBindings: true,
+                }),
+                appState: restoreAppState(data.scene.appState, null),
+                captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+              });
+            } else {
+              excalidrawAPI.updateScene({ appState: { isLoading: false } });
+            }
+          })
+          .finally(() => {
+            activeSceneLoads -= 1;
+          });
       }
     };
 
     const syncData = debounce(() => {
-      if (isTestEnv()) {
+      if (isTestEnv() || isSceneLoading()) {
         return;
       }
       if (
@@ -670,8 +696,8 @@ const ExcalidrawWrapper = () => {
         LocalData.flushSave();
       }
       if (
-        event.type === EVENT.VISIBILITY_CHANGE ||
-        event.type === EVENT.FOCUS
+        !isSceneLoading() &&
+        (event.type === EVENT.VISIBILITY_CHANGE || event.type === EVENT.FOCUS)
       ) {
         syncData();
       }
@@ -683,6 +709,7 @@ const ExcalidrawWrapper = () => {
     document.addEventListener(EVENT.VISIBILITY_CHANGE, visibilityChange, false);
     window.addEventListener(EVENT.FOCUS, visibilityChange, false);
     return () => {
+      syncData.cancel();
       window.removeEventListener(EVENT.HASHCHANGE, onHashChange, false);
       window.removeEventListener(EVENT.UNLOAD, onUnload, false);
       window.removeEventListener(EVENT.BLUR, visibilityChange, false);
