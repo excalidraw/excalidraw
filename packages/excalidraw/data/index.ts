@@ -23,21 +23,28 @@ import type {
 } from "@excalidraw/element/types";
 import type { RenderEnvironment } from "@excalidraw/element";
 
-import {
-  copyBlobToClipboardAsPng,
-  copyTextToSystemClipboard,
-} from "../clipboard";
+import { copyTextToSystemClipboard } from "../clipboard";
 
+import { AbortError, CanvasError } from "../errors";
 import { t } from "../i18n";
 import { getSelectedElements, isSomeElementSelected } from "../scene";
-import { exportScene, getExportConfigFromAppState } from "../scene/export";
+import {
+  exportScene,
+  exportToClipboard,
+  MAX_CLIPBOARD_PIXELS,
+  getExportConfigFromAppState,
+  serializeSvg,
+} from "../scene/export";
+import { isPngSizeSupported } from "../scene/tiledPng";
 
-import { canvasToBlob } from "./blob";
-import { fileSave } from "./filesystem";
+import { fileSave, stoppableFileSave } from "./filesystem";
+import { encodePngMetadata } from "./image";
 import { serializeAsJSON } from "./json";
 
+import type { FontResolvers } from "../fonts";
 import type { ExportType } from "../scene/types";
 import type { AppState, BinaryFiles } from "../types";
+import type { StoppableSave } from "./filesystem";
 
 export { loadFromBlob } from "./blob";
 export { loadFromJSON, saveAsJSON } from "./json";
@@ -46,13 +53,18 @@ export type ExportedElements = readonly NonDeletedExcalidrawElement[] & {
   _brand: "exportedElements";
 };
 
+/** Null means indeterminate progress. */
+export type PngExportControls = StoppableSave & {
+  onProgress: (fraction: number | null) => void;
+};
+
 export const prepareElementsForExport = (
   allElements: readonly ExcalidrawElement[],
   { selectedElementIds }: Pick<AppState, "selectedElementIds">,
   exportSelectionOnly: boolean,
+  { alreadyCloned = false } = {},
 ) => {
   const elements = getNonDeletedElements(allElements);
-  const elementsMap = arrayToMap(elements);
 
   const isExportingSelection =
     exportSelectionOnly &&
@@ -76,7 +88,7 @@ export const prepareElementsForExport = (
       exportedElements = getElementsOverlappingFrame(
         elements,
         firstElement,
-        elementsMap,
+        arrayToMap(elements),
       );
     } else if (exportedElements.length > 1) {
       exportedElements = getSelectedElements(
@@ -92,9 +104,15 @@ export const prepareElementsForExport = (
 
   return {
     exportingFrame,
-    exportedElements: cloneJSON(exportedElements) as ExportedElements,
+    // The export dialog already took a snapshot of the whole drawing.
+    exportedElements: (alreadyCloned
+      ? exportedElements
+      : cloneJSON(exportedElements)) as ExportedElements,
   };
 };
+
+// Remember a one-off export scale for subsequent saves to the same file.
+const pngSaveScales = new WeakMap<FileSystemFileHandle, number>();
 
 export const exportCanvas = async (
   type: Omit<ExportType, "backend">,
@@ -107,6 +125,9 @@ export const exportCanvas = async (
     fileHandle = null,
     exportingFrame = null,
     renderEnvironment,
+    fontResolvers,
+    pngExport,
+    allowLargeScene,
   }: {
     exportPadding?: number;
     /** filename, if applicable */
@@ -114,6 +135,9 @@ export const exportCanvas = async (
     fileHandle?: FileSystemFileHandle | null;
     exportingFrame: NonDeleted<ExcalidrawFrameLikeElement> | null;
     renderEnvironment?: RenderEnvironment;
+    fontResolvers?: FontResolvers;
+    pngExport?: PngExportControls;
+    allowLargeScene?: boolean;
   },
 ) => {
   if (elements.length === 0) {
@@ -124,6 +148,7 @@ export const exportCanvas = async (
     ...getExportConfigFromAppState(appState),
     padding: exportPadding,
     exportingFrame,
+    fontResolvers,
   };
 
   if (type === "svg" || type === "clipboard-svg") {
@@ -146,7 +171,7 @@ export const exportCanvas = async (
         svgPromise.then((svg) => {
           // adding SVG preamble so that older software parse the SVG file
           // properly
-          return new Blob([SVG_DOCUMENT_PREAMBLE + svg.outerHTML], {
+          return new Blob([SVG_DOCUMENT_PREAMBLE + serializeSvg(svg)], {
             type: MIME_TYPES.svg,
           });
         }),
@@ -159,7 +184,7 @@ export const exportCanvas = async (
         },
       );
     } else if (type === "clipboard-svg") {
-      const svg = await svgPromise.then((svg) => svg.outerHTML);
+      const svg = await svgPromise.then(serializeSvg);
       try {
         await copyTextToSystemClipboard(svg);
       } catch (e) {
@@ -169,42 +194,23 @@ export const exportCanvas = async (
     }
   }
 
-  const tempCanvas = exportScene({
-    type: "canvas",
-    data: {
-      elements,
-      appState,
-      files,
-    },
+  const pngOptions = {
+    type: "png" as const,
+    data: { elements, appState, files },
     config: { ...config, environment: renderEnvironment },
-  });
-
-  if (type === "png") {
-    let blob = canvasToBlob(tempCanvas);
-
-    if (appState.exportEmbedScene) {
-      blob = blob.then((blob) =>
-        import("./image").then(({ encodePngMetadata }) =>
-          encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(elements, appState, files, "local"),
-          }),
-        ),
-      );
-    }
-
-    return fileSave(blob, {
-      description: "Export to PNG",
-      name,
-      extension: appState.exportEmbedScene ? "excalidraw.png" : "png",
-      mimeTypes: [IMAGE_MIME_TYPES.png],
-      fileHandle,
-    });
-  } else if (type === "clipboard") {
+  };
+  if (type === "clipboard") {
     try {
-      const blob = canvasToBlob(tempCanvas);
-      await copyBlobToClipboardAsPng(blob);
+      await exportToClipboard(pngOptions);
     } catch (error: any) {
+      if (error.name === "CLIPBOARD_IMAGE_TOO_BIG") {
+        throw new CanvasError(
+          t("imageExportDialog.largeClipboard.message", {
+            limit: MAX_CLIPBOARD_PIXELS / 1_000_000,
+          }),
+          "CLIPBOARD_IMAGE_TOO_BIG",
+        );
+      }
       console.warn(error);
       if (error.name === "CANVAS_POSSIBLY_TOO_BIG") {
         throw new Error(t("canvasError.canvasTooBig"));
@@ -221,8 +227,71 @@ export const exportCanvas = async (
         throw new Error(t("alerts.couldNotCopyToClipboard"));
       }
     }
-  } else {
-    // shouldn't happen
+    return;
+  }
+  if (type !== "png") {
     throw new Error("Unsupported export type");
   }
+
+  let scale = (fileHandle && pngSaveScales.get(fileHandle)) ?? config.scale;
+  // A reopened PNG has a new handle. Check the current scale against the
+  // padded dimensions during layout so we don't have to measure twice.
+  const resaveScale = (width: number, height: number) => {
+    if (
+      !isPngSizeSupported(
+        Math.round(width * scale),
+        Math.round(height * scale),
+        scale,
+        allowLargeScene,
+      )
+    ) {
+      scale = 1;
+    }
+    return scale;
+  };
+  const encode = async () => {
+    const checkStopped = () => {
+      if (pngExport?.signal.aborted) {
+        throw new AbortError();
+      }
+    };
+    pngExport?.onProgress(null);
+    const blob = await exportScene({
+      ...pngOptions,
+      config: {
+        ...pngOptions.config,
+        scale: fileHandle ? resaveScale : scale,
+        allowLargeScene,
+        onProgress: (fraction) => {
+          checkStopped();
+          pngExport?.onProgress(fraction);
+        },
+      },
+    });
+    // the browser's own encoder can't be stopped midway
+    checkStopped();
+    if (!appState.exportEmbedScene) {
+      return blob;
+    }
+    // Don't leave this to `exportScene`, which restores the elements first.
+    // That alters the ones we can't render, such as extremely long lines.
+    return encodePngMetadata({
+      blob,
+      metadata: serializeAsJSON(elements, appState, files, "local"),
+    });
+  };
+  const options: Parameters<typeof stoppableFileSave>[1] = {
+    description: "Export to PNG",
+    name,
+    fileHandle,
+    extension: appState.exportEmbedScene ? "excalidraw.png" : "png",
+    mimeTypes: [IMAGE_MIME_TYPES.png],
+  };
+  const savedHandle = pngExport
+    ? await stoppableFileSave(encode, options, pngExport)
+    : await fileSave(await encode(), options);
+  if (savedHandle && appState.exportEmbedScene) {
+    pngSaveScales.set(savedHandle, scale);
+  }
+  return savedHandle;
 };

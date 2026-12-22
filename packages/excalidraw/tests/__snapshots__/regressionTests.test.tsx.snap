@@ -51,6 +51,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -76,6 +77,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -119,6 +121,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -493,6 +496,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -518,6 +522,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -558,6 +563,7 @@ exports[`given element A and group of elements B and given both are selected whe
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -915,6 +921,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -940,6 +947,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -976,6 +984,7 @@ exports[`regression tests > Cmd/Ctrl-click exclusively select element under poin
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -1497,6 +1506,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -1522,6 +1532,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -1558,6 +1569,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -1603,6 +1615,7 @@ exports[`regression tests > Drags selected element when hitting only bounding bo
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -1718,6 +1731,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -1743,6 +1757,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -1784,6 +1799,7 @@ exports[`regression tests > adjusts z order when grouping > [end of test] appSta
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -2067,266 +2083,6 @@ exports[`regression tests > adjusts z order when grouping > [end of test] undo s
 ]
 `;
 
-exports[`regression tests > alt-drag duplicates an element > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id0": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id4": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > alt-drag duplicates an element > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > alt-drag duplicates an element > [end of test] number of renders 1`] = `8`;
-
-exports[`regression tests > alt-drag duplicates an element > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > alt-drag duplicates an element > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id4": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id4": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 6,
-            "width": 10,
-            "x": 20,
-            "y": 20,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 5,
-          },
-        },
-      },
-      "updated": {
-        "id0": {
-          "deleted": {
-            "version": 5,
-          },
-          "inserted": {
-            "version": 3,
-          },
-        },
-      },
-    },
-    "id": "id6",
-  },
-]
-`;
-
 exports[`regression tests > arrow keys > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -2378,6 +2134,7 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -2403,6 +2160,7 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -2439,6 +2197,7 @@ exports[`regression tests > arrow keys > [end of test] appState 1`] = `
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -2572,6 +2331,7 @@ exports[`regression tests > can drag element that covers another element, while 
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -2597,6 +2357,7 @@ exports[`regression tests > can drag element that covers another element, while 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -2635,6 +2396,7 @@ exports[`regression tests > can drag element that covers another element, while 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -2790,6 +2552,7 @@ exports[`regression tests > can drag element that covers another element, while 
         "id6": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -2862,1384 +2625,6 @@ exports[`regression tests > can drag element that covers another element, while 
 ]
 `;
 
-exports[`regression tests > change the properties of a shape > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "#ffc9c9",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1971c2",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": "elementStroke",
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > change the properties of a shape > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > change the properties of a shape > [end of test] number of renders 1`] = `9`;
-
-exports[`regression tests > change the properties of a shape > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > change the properties of a shape > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "backgroundColor": "#ffec99",
-            "version": 4,
-          },
-          "inserted": {
-            "backgroundColor": "transparent",
-            "version": 3,
-          },
-        },
-      },
-    },
-    "id": "id4",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "backgroundColor": "#ffc9c9",
-            "version": 5,
-          },
-          "inserted": {
-            "backgroundColor": "#ffec99",
-            "version": 4,
-          },
-        },
-      },
-    },
-    "id": "id6",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "strokeColor": "#1971c2",
-            "version": 6,
-          },
-          "inserted": {
-            "strokeColor": "#1e1e1e",
-            "version": 5,
-          },
-        },
-      },
-    },
-    "id": "id8",
-  },
-]
-`;
-
-exports[`regression tests > click on an element and drag it > [dragged] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id0": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > click on an element and drag it > [dragged] element 0 1`] = `
-{
-  "angle": 0,
-  "backgroundColor": "transparent",
-  "boundElements": null,
-  "created": 1,
-  "customData": undefined,
-  "fillStyle": "solid",
-  "frameId": null,
-  "groupIds": [],
-  "height": 10,
-  "id": "id0",
-  "index": "a0",
-  "isDeleted": false,
-  "link": null,
-  "locked": false,
-  "opacity": 100,
-  "roughness": 1,
-  "roundness": null,
-  "seed": 1278240551,
-  "strokeColor": "#1e1e1e",
-  "strokeStyle": "solid",
-  "strokeWidth": 2,
-  "type": "rectangle",
-  "updated": 1,
-  "version": 4,
-  "versionNonce": 1014066025,
-  "width": 10,
-  "x": 20,
-  "y": 20,
-}
-`;
-
-exports[`regression tests > click on an element and drag it > [dragged] number of elements 1`] = `1`;
-
-exports[`regression tests > click on an element and drag it > [dragged] number of renders 1`] = `8`;
-
-exports[`regression tests > click on an element and drag it > [dragged] redo stack 1`] = `[]`;
-
-exports[`regression tests > click on an element and drag it > [dragged] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "version": 4,
-            "x": 20,
-            "y": 20,
-          },
-          "inserted": {
-            "version": 3,
-            "x": 10,
-            "y": 10,
-          },
-        },
-      },
-    },
-    "id": "id5",
-  },
-]
-`;
-
-exports[`regression tests > click on an element and drag it > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id0": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > click on an element and drag it > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > click on an element and drag it > [end of test] number of renders 1`] = `10`;
-
-exports[`regression tests > click on an element and drag it > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > click on an element and drag it > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "version": 4,
-            "x": 20,
-            "y": 20,
-          },
-          "inserted": {
-            "version": 3,
-            "x": 10,
-            "y": 10,
-          },
-        },
-      },
-    },
-    "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "version": 5,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "version": 4,
-            "x": 20,
-            "y": 20,
-          },
-        },
-      },
-    },
-    "id": "id8",
-  },
-]
-`;
-
-exports[`regression tests > click to select a shape > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id3": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > click to select a shape > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > click to select a shape > [end of test] number of renders 1`] = `10`;
-
-exports[`regression tests > click to select a shape > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > click to select a shape > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id3": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 30,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-]
-`;
-
-exports[`regression tests > click-drag to select a group > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id6": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-    "id3": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > click-drag to select a group > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > click-drag to select a group > [end of test] number of renders 1`] = `14`;
-
-exports[`regression tests > click-drag to select a group > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > click-drag to select a group > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id3": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 30,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id6": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a2",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 50,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-]
-`;
-
 exports[`regression tests > deleting last but one element in editing group should unselect the group > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -4291,6 +2676,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -4316,6 +2702,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -4354,6 +2741,7 @@ exports[`regression tests > deleting last but one element in editing group shoul
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -4742,6 +3130,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -4767,6 +3156,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -4833,6 +3223,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -4933,6 +3324,7 @@ exports[`regression tests > deselects group of selected elements on pointer down
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -5041,6 +3433,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -5066,6 +3459,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -5103,6 +3497,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -5203,6 +3598,7 @@ exports[`regression tests > deselects group of selected elements on pointer up w
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -5332,6 +3728,7 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -5357,6 +3754,7 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -5422,6 +3820,7 @@ exports[`regression tests > deselects selected element on pointer down when poin
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -5555,6 +3954,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -5580,6 +3980,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -5616,6 +4017,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -5661,6 +4063,7 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -5718,415 +4121,6 @@ exports[`regression tests > deselects selected element, on pointer up, when clic
 ]
 `;
 
-exports[`regression tests > double click to edit a group > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": "id11",
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id6": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > double click to edit a group > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > double click to edit a group > [end of test] number of renders 1`] = `15`;
-
-exports[`regression tests > double click to edit a group > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > double click to edit a group > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id3": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 30,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id6": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a2",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 50,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id10",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedGroupIds": {
-            "id11": true,
-          },
-        },
-        "inserted": {
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "groupIds": [
-              "id11",
-            ],
-            "version": 4,
-          },
-          "inserted": {
-            "groupIds": [],
-            "version": 3,
-          },
-        },
-        "id3": {
-          "deleted": {
-            "groupIds": [
-              "id11",
-            ],
-            "version": 4,
-          },
-          "inserted": {
-            "groupIds": [],
-            "version": 3,
-          },
-        },
-        "id6": {
-          "deleted": {
-            "groupIds": [
-              "id11",
-            ],
-            "version": 4,
-          },
-          "inserted": {
-            "groupIds": [],
-            "version": 3,
-          },
-        },
-      },
-    },
-    "id": "id13",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "editingGroupId": "id11",
-          "selectedElementIds": {},
-          "selectedGroupIds": {},
-        },
-        "inserted": {
-          "editingGroupId": null,
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-          "selectedGroupIds": {
-            "id11": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id15",
-  },
-]
-`;
-
 exports[`regression tests > drags selected elements from point inside common bounding box that doesn't hit any element and keeps elements selected after dragging > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -6178,6 +4172,7 @@ exports[`regression tests > drags selected elements from point inside common bou
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -6203,6 +4198,7 @@ exports[`regression tests > drags selected elements from point inside common bou
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -6243,6 +4239,7 @@ exports[`regression tests > drags selected elements from point inside common bou
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -6343,6 +4340,7 @@ exports[`regression tests > drags selected elements from point inside common bou
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -6490,6 +4488,7 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -6515,6 +4514,7 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -6549,6 +4549,7 @@ exports[`regression tests > draw every type of shape > [end of test] appState 1`
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -6704,6 +4705,7 @@ exports[`regression tests > draw every type of shape > [end of test] undo stack 
         "id6": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -7303,6 +5305,7 @@ exports[`regression tests > given a group of selected elements with an element t
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -7328,6 +5331,7 @@ exports[`regression tests > given a group of selected elements with an element t
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -7367,6 +5371,7 @@ exports[`regression tests > given a group of selected elements with an element t
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -7467,6 +5472,7 @@ exports[`regression tests > given a group of selected elements with an element t
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -7653,6 +5659,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -7678,6 +5685,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -7717,6 +5725,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -7817,6 +5826,7 @@ exports[`regression tests > given a selected element A and a not selected elemen
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "#ffc9c9",
             "boundElements": null,
             "created": 1,
@@ -7947,6 +5957,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -7972,6 +5983,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -8010,6 +6022,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -8197,6 +6210,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -8222,6 +6236,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -8260,6 +6275,7 @@ exports[`regression tests > given selected element A with lower z-index than uns
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -8452,6 +6468,7 @@ exports[`regression tests > key 2 selects rectangle tool > [end of test] appStat
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -8477,6 +6494,7 @@ exports[`regression tests > key 2 selects rectangle tool > [end of test] appStat
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -8513,6 +6531,7 @@ exports[`regression tests > key 2 selects rectangle tool > [end of test] appStat
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -8595,886 +6614,6 @@ exports[`regression tests > key 2 selects rectangle tool > [end of test] undo st
 ]
 `;
 
-exports[`regression tests > key 3 selects diamond tool > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > key 3 selects diamond tool > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > key 3 selects diamond tool > [end of test] number of renders 1`] = `6`;
-
-exports[`regression tests > key 3 selects diamond tool > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > key 3 selects diamond tool > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 30,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "diamond",
-            "version": 3,
-            "width": 30,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-]
-`;
-
-exports[`regression tests > key 4 selects ellipse tool > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > key 4 selects ellipse tool > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > key 4 selects ellipse tool > [end of test] number of renders 1`] = `6`;
-
-exports[`regression tests > key 4 selects ellipse tool > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > key 4 selects ellipse tool > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 30,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "ellipse",
-            "version": 3,
-            "width": 30,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-]
-`;
-
-exports[`regression tests > key 5 selects arrow tool > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": LinearElementEditor {
-    "customLineAngle": null,
-    "draggedFocusPointBinding": null,
-    "elbowed": false,
-    "elementId": "id0",
-    "hoverPointIndex": -1,
-    "hoveredFocusPointBinding": null,
-    "initialState": {
-      "altFocusPoint": null,
-      "arrowOtherEndpointInitialBinding": null,
-      "arrowStartIsInside": false,
-      "lastClickedPoint": -1,
-      "origin": null,
-      "prevSelectedPointsIndices": null,
-      "segmentMidpoint": {
-        "added": false,
-        "index": null,
-        "value": null,
-      },
-    },
-    "isDragging": false,
-    "isEditing": false,
-    "lastCommittedPoint": null,
-    "lastUncommittedPoint": null,
-    "pointerDownState": undefined,
-    "pointerOffset": {
-      "x": 0,
-      "y": 0,
-    },
-    "segmentMidPointHoveredCoords": null,
-    "selectedPointsIndices": null,
-  },
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > key 5 selects arrow tool > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > key 5 selects arrow tool > [end of test] number of renders 1`] = `6`;
-
-exports[`regression tests > key 5 selects arrow tool > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > key 5 selects arrow tool > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id0",
-            "isEditing": false,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedLinearElement": null,
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "elbowed": false,
-            "endArrowhead": "arrow",
-            "endBinding": null,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 30,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                30,
-                30,
-              ],
-            ],
-            "roughness": 1,
-            "roundness": {
-              "type": 2,
-            },
-            "startArrowhead": null,
-            "startBinding": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "arrow",
-            "version": 4,
-            "width": 30,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 3,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-]
-`;
-
-exports[`regression tests > key 6 selects line tool > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": LinearElementEditor {
-    "customLineAngle": null,
-    "draggedFocusPointBinding": null,
-    "elbowed": false,
-    "elementId": "id0",
-    "hoverPointIndex": -1,
-    "hoveredFocusPointBinding": null,
-    "initialState": {
-      "altFocusPoint": null,
-      "arrowOtherEndpointInitialBinding": null,
-      "arrowStartIsInside": false,
-      "lastClickedPoint": -1,
-      "origin": null,
-      "prevSelectedPointsIndices": null,
-      "segmentMidpoint": {
-        "added": false,
-        "index": null,
-        "value": null,
-      },
-    },
-    "isDragging": false,
-    "isEditing": false,
-    "lastCommittedPoint": null,
-    "lastUncommittedPoint": null,
-    "pointerDownState": undefined,
-    "pointerOffset": {
-      "x": 0,
-      "y": 0,
-    },
-    "segmentMidPointHoveredCoords": null,
-    "selectedPointsIndices": null,
-  },
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > key 6 selects line tool > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > key 6 selects line tool > [end of test] number of renders 1`] = `6`;
-
-exports[`regression tests > key 6 selects line tool > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > key 6 selects line tool > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id0",
-            "isEditing": false,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedLinearElement": null,
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "endArrowhead": null,
-            "endBinding": null,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 30,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                30,
-                30,
-              ],
-            ],
-            "polygon": false,
-            "roughness": 1,
-            "roundness": null,
-            "startArrowhead": null,
-            "startBinding": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "line",
-            "version": 4,
-            "width": 30,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 3,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-]
-`;
-
 exports[`regression tests > key 7 selects freedraw tool > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -9526,6 +6665,7 @@ exports[`regression tests > key 7 selects freedraw tool > [end of test] appState
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -9551,6 +6691,7 @@ exports[`regression tests > key 7 selects freedraw tool > [end of test] appState
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -9585,6 +6726,7 @@ exports[`regression tests > key 7 selects freedraw tool > [end of test] appState
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -9685,253 +6827,6 @@ exports[`regression tests > key 7 selects freedraw tool > [end of test] undo sta
 ]
 `;
 
-exports[`regression tests > key a selects arrow tool > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": LinearElementEditor {
-    "customLineAngle": null,
-    "draggedFocusPointBinding": null,
-    "elbowed": false,
-    "elementId": "id0",
-    "hoverPointIndex": -1,
-    "hoveredFocusPointBinding": null,
-    "initialState": {
-      "altFocusPoint": null,
-      "arrowOtherEndpointInitialBinding": null,
-      "arrowStartIsInside": false,
-      "lastClickedPoint": -1,
-      "origin": null,
-      "prevSelectedPointsIndices": null,
-      "segmentMidpoint": {
-        "added": false,
-        "index": null,
-        "value": null,
-      },
-    },
-    "isDragging": false,
-    "isEditing": false,
-    "lastCommittedPoint": null,
-    "lastUncommittedPoint": null,
-    "pointerDownState": undefined,
-    "pointerOffset": {
-      "x": 0,
-      "y": 0,
-    },
-    "segmentMidPointHoveredCoords": null,
-    "selectedPointsIndices": null,
-  },
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > key a selects arrow tool > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > key a selects arrow tool > [end of test] number of renders 1`] = `6`;
-
-exports[`regression tests > key a selects arrow tool > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > key a selects arrow tool > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id0",
-            "isEditing": false,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedLinearElement": null,
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "elbowed": false,
-            "endArrowhead": "arrow",
-            "endBinding": null,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 30,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                30,
-                30,
-              ],
-            ],
-            "roughness": 1,
-            "roundness": {
-              "type": 2,
-            },
-            "startArrowhead": null,
-            "startBinding": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "arrow",
-            "version": 4,
-            "width": 30,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 3,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-]
-`;
-
 exports[`regression tests > key d selects diamond tool > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -9983,6 +6878,7 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -10008,6 +6904,7 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -10044,6 +6941,7 @@ exports[`regression tests > key d selects diamond tool > [end of test] appState 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10126,251 +7024,6 @@ exports[`regression tests > key d selects diamond tool > [end of test] undo stac
 ]
 `;
 
-exports[`regression tests > key l selects line tool > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": LinearElementEditor {
-    "customLineAngle": null,
-    "draggedFocusPointBinding": null,
-    "elbowed": false,
-    "elementId": "id0",
-    "hoverPointIndex": -1,
-    "hoveredFocusPointBinding": null,
-    "initialState": {
-      "altFocusPoint": null,
-      "arrowOtherEndpointInitialBinding": null,
-      "arrowStartIsInside": false,
-      "lastClickedPoint": -1,
-      "origin": null,
-      "prevSelectedPointsIndices": null,
-      "segmentMidpoint": {
-        "added": false,
-        "index": null,
-        "value": null,
-      },
-    },
-    "isDragging": false,
-    "isEditing": false,
-    "lastCommittedPoint": null,
-    "lastUncommittedPoint": null,
-    "pointerDownState": undefined,
-    "pointerOffset": {
-      "x": 0,
-      "y": 0,
-    },
-    "segmentMidPointHoveredCoords": null,
-    "selectedPointsIndices": null,
-  },
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > key l selects line tool > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > key l selects line tool > [end of test] number of renders 1`] = `6`;
-
-exports[`regression tests > key l selects line tool > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > key l selects line tool > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id0",
-            "isEditing": false,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-          "selectedLinearElement": null,
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "endArrowhead": null,
-            "endBinding": null,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 30,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                30,
-                30,
-              ],
-            ],
-            "polygon": false,
-            "roughness": 1,
-            "roundness": null,
-            "startArrowhead": null,
-            "startBinding": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "line",
-            "version": 4,
-            "width": 30,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 3,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-]
-`;
-
 exports[`regression tests > key o selects ellipse tool > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -10422,6 +7075,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -10447,6 +7101,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -10483,6 +7138,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] appState 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10528,6 +7184,7 @@ exports[`regression tests > key o selects ellipse tool > [end of test] undo stac
         "id0": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -10616,6 +7273,7 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -10641,6 +7299,7 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -10675,6 +7334,7 @@ exports[`regression tests > key p selects freedraw tool > [end of test] appState
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10826,6 +7486,7 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -10851,6 +7512,7 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -10887,6 +7549,7 @@ exports[`regression tests > key r selects rectangle tool > [end of test] appStat
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -10969,556 +7632,6 @@ exports[`regression tests > key r selects rectangle tool > [end of test] undo st
 ]
 `;
 
-exports[`regression tests > make a group and duplicate it > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id0": true,
-    "id3": true,
-    "id6": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id16": true,
-    "id18": true,
-    "id19": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {
-    "id17": true,
-  },
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > make a group and duplicate it > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > make a group and duplicate it > [end of test] number of renders 1`] = `17`;
-
-exports[`regression tests > make a group and duplicate it > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > make a group and duplicate it > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id3": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 30,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id6": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a2",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 50,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedGroupIds": {
-            "id12": true,
-          },
-        },
-        "inserted": {
-          "selectedGroupIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "groupIds": [
-              "id12",
-            ],
-            "version": 4,
-          },
-          "inserted": {
-            "groupIds": [],
-            "version": 3,
-          },
-        },
-        "id3": {
-          "deleted": {
-            "groupIds": [
-              "id12",
-            ],
-            "version": 4,
-          },
-          "inserted": {
-            "groupIds": [],
-            "version": 3,
-          },
-        },
-        "id6": {
-          "deleted": {
-            "groupIds": [
-              "id12",
-            ],
-            "version": 4,
-          },
-          "inserted": {
-            "groupIds": [],
-            "version": 3,
-          },
-        },
-      },
-    },
-    "id": "id14",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id16": true,
-            "id18": true,
-            "id19": true,
-          },
-          "selectedGroupIds": {
-            "id17": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-            "id3": true,
-            "id6": true,
-          },
-          "selectedGroupIds": {
-            "id12": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id16": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [
-              "id17",
-            ],
-            "height": 10,
-            "index": "a3",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 7,
-            "width": 10,
-            "x": 20,
-            "y": 20,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 6,
-          },
-        },
-        "id18": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [
-              "id17",
-            ],
-            "height": 10,
-            "index": "a4",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 7,
-            "width": 10,
-            "x": 40,
-            "y": 20,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 6,
-          },
-        },
-        "id19": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [
-              "id17",
-            ],
-            "height": 10,
-            "index": "a5",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 7,
-            "width": 10,
-            "x": 60,
-            "y": 20,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 6,
-          },
-        },
-      },
-      "updated": {
-        "id0": {
-          "deleted": {
-            "version": 6,
-          },
-          "inserted": {
-            "version": 4,
-          },
-        },
-        "id3": {
-          "deleted": {
-            "version": 6,
-          },
-          "inserted": {
-            "version": 4,
-          },
-        },
-        "id6": {
-          "deleted": {
-            "version": 6,
-          },
-          "inserted": {
-            "version": 4,
-          },
-        },
-      },
-    },
-    "id": "id21",
-  },
-]
-`;
-
 exports[`regression tests > noop interaction after undo shouldn't create history entry > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -11570,6 +7683,7 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -11595,6 +7709,7 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -11633,6 +7748,7 @@ exports[`regression tests > noop interaction after undo shouldn't create history
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -11865,6 +7981,7 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -11890,6 +8007,7 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "isRotating": false,
   "lastPointerDownWith": "touch",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -11924,6 +8042,7 @@ exports[`regression tests > pinch-to-zoom works > [end of test] appState 1`] = `
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -12001,6 +8120,7 @@ exports[`regression tests > shift click on selected element should deselect it o
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -12026,6 +8146,7 @@ exports[`regression tests > shift click on selected element should deselect it o
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -12062,6 +8183,7 @@ exports[`regression tests > shift click on selected element should deselect it o
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -12164,340 +8286,6 @@ exports[`regression tests > shift click on selected element should deselect it o
 ]
 `;
 
-exports[`regression tests > shift-click to multiselect, then drag > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {
-    "id0": true,
-    "id3": true,
-  },
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id0": true,
-    "id3": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > shift-click to multiselect, then drag > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > shift-click to multiselect, then drag > [end of test] number of renders 1`] = `13`;
-
-exports[`regression tests > shift-click to multiselect, then drag > [end of test] redo stack 1`] = `[]`;
-
-exports[`regression tests > shift-click to multiselect, then drag > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 10,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id3": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 10,
-            "x": 30,
-            "y": 10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id5",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id8",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id0": {
-          "deleted": {
-            "version": 4,
-            "x": 20,
-            "y": 20,
-          },
-          "inserted": {
-            "version": 3,
-            "x": 10,
-            "y": 10,
-          },
-        },
-        "id3": {
-          "deleted": {
-            "version": 4,
-            "x": 40,
-            "y": 20,
-          },
-          "inserted": {
-            "version": 3,
-            "x": 30,
-            "y": 10,
-          },
-        },
-      },
-    },
-    "id": "id14",
-  },
-]
-`;
-
 exports[`regression tests > should group elements and ungroup them > [end of test] appState 1`] = `
 {
   "activeEmbeddable": null,
@@ -12549,6 +8337,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -12574,6 +8363,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -12616,6 +8406,7 @@ exports[`regression tests > should group elements and ungroup them > [end of tes
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -12994,6 +8785,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -13019,6 +8811,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -13065,6 +8858,7 @@ exports[`regression tests > single-clicking on a subgroup of a selected group sh
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -13651,6 +9445,7 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -13676,6 +9471,7 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -13713,6 +9509,7 @@ exports[`regression tests > spacebar + drag scrolls the canvas > [end of test] a
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -13790,6 +9587,7 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -13815,6 +9613,7 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -13853,6 +9652,7 @@ exports[`regression tests > supports nested groups > [end of test] appState 1`] 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -14437,6 +10237,7 @@ exports[`regression tests > switches from group of selected elements to another 
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -14462,6 +10263,7 @@ exports[`regression tests > switches from group of selected elements to another 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -14530,6 +10332,7 @@ exports[`regression tests > switches from group of selected elements to another 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -14630,6 +10433,7 @@ exports[`regression tests > switches from group of selected elements to another 
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -14793,6 +10597,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -14818,6 +10623,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -14885,6 +10691,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -14985,6 +10792,7 @@ exports[`regression tests > switches selected element on pointer down > [end of 
         "id3": {
           "deleted": {
             "angle": 0,
+            "arc": null,
             "backgroundColor": "transparent",
             "boundElements": null,
             "created": 1,
@@ -15073,6 +10881,7 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -15098,6 +10907,7 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "isRotating": false,
   "lastPointerDownWith": "touch",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -15132,6 +10942,7 @@ exports[`regression tests > two-finger scroll works > [end of test] appState 1`]
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -15157,386 +10968,6 @@ exports[`regression tests > two-finger scroll works > [end of test] number of re
 exports[`regression tests > two-finger scroll works > [end of test] redo stack 1`] = `[]`;
 
 exports[`regression tests > two-finger scroll works > [end of test] undo stack 1`] = `[]`;
-
-exports[`regression tests > undo/redo drawing an element > [end of test] appState 1`] = `
-{
-  "activeEmbeddable": null,
-  "activeLockedId": null,
-  "activeTool": {
-    "customType": null,
-    "fromSelection": false,
-    "lastActiveTool": null,
-    "locked": false,
-    "type": "selection",
-  },
-  "bindMode": "orbit",
-  "bindingPreference": "enabled",
-  "boxSelectionMode": "contain",
-  "collaborators": Map {},
-  "colorTopPicks": {
-    "bucketFill": null,
-    "elementBackground": null,
-    "elementStroke": null,
-    "stickyNoteBackground": null,
-    "stickyNoteStroke": null,
-  },
-  "contextMenu": null,
-  "croppingElementId": null,
-  "currentHoveredFontFamily": null,
-  "currentItemArrowType": "round",
-  "currentItemBackgroundColor": "transparent",
-  "currentItemEndArrowhead": "arrow",
-  "currentItemFillStyle": "solid",
-  "currentItemFontFamily": 5,
-  "currentItemFontSize": 20,
-  "currentItemOpacity": 100,
-  "currentItemRoughness": 1,
-  "currentItemRoundness": "sharp",
-  "currentItemStartArrowhead": null,
-  "currentItemStickynoteBackgroundColor": "#ffdf6b",
-  "currentItemStickynoteStrokeColor": "#1e1e1e",
-  "currentItemStrokeColor": "#1e1e1e",
-  "currentItemStrokeStyle": "solid",
-  "currentItemStrokeVariability": "constant",
-  "currentItemStrokeWidthKey": "medium",
-  "currentItemTextAlign": "left",
-  "cursorButton": "up",
-  "defaultSidebarDockedPreference": false,
-  "editingFrame": null,
-  "editingGroupId": null,
-  "editingTextElement": null,
-  "elementsToHighlight": null,
-  "errorMessage": null,
-  "exportBackground": true,
-  "exportEmbedScene": false,
-  "exportScale": 1,
-  "exportWithDarkMode": false,
-  "fileHandle": null,
-  "fontTopPicks": null,
-  "frameRendering": {
-    "clip": true,
-    "enabled": true,
-    "name": true,
-    "outline": true,
-  },
-  "frameToHighlight": null,
-  "gridModeEnabled": false,
-  "gridSize": 20,
-  "gridStep": 5,
-  "height": 768,
-  "hoveredElementIds": {},
-  "inputDevice": "auto",
-  "isBindingEnabled": true,
-  "isCropping": false,
-  "isLoading": false,
-  "isMidpointSnappingEnabled": true,
-  "isResizing": false,
-  "isRotating": false,
-  "lastPointerDownWith": "mouse",
-  "lockedMultiSelections": {},
-  "multiElement": null,
-  "name": "Untitled-201933152653",
-  "newElement": null,
-  "objectsSnapModeEnabled": false,
-  "offsetLeft": 0,
-  "offsetTop": 0,
-  "openDialog": null,
-  "openMenu": null,
-  "openPopup": null,
-  "openSidebar": null,
-  "originSnapOffset": null,
-  "penDetected": false,
-  "penMode": false,
-  "preferredSelectionTool": {
-    "initialized": true,
-    "type": "selection",
-  },
-  "previousSelectedElementIds": {},
-  "resizingElement": null,
-  "scrollConstraints": null,
-  "scrollX": 0,
-  "scrollY": 0,
-  "scrolledOutside": false,
-  "searchMatches": null,
-  "selectedElementIds": {
-    "id3": true,
-  },
-  "selectedElementsAreBeingDragged": false,
-  "selectedGroupIds": {},
-  "selectedLinearElement": null,
-  "selectionElement": null,
-  "shouldCacheIgnoreZoom": false,
-  "showHints": true,
-  "showHyperlinkPopup": false,
-  "showWelcomeScreen": true,
-  "snapLines": [],
-  "stats": {
-    "open": false,
-    "panels": 3,
-  },
-  "suggestedBinding": null,
-  "textToolHover": null,
-  "theme": "light",
-  "toast": null,
-  "viewBackgroundColor": "#ffffff",
-  "viewModeEnabled": false,
-  "width": 1440,
-  "zenModeEnabled": false,
-  "zoom": {
-    "value": 1,
-  },
-}
-`;
-
-exports[`regression tests > undo/redo drawing an element > [end of test] number of elements 1`] = `0`;
-
-exports[`regression tests > undo/redo drawing an element > [end of test] number of renders 1`] = `18`;
-
-exports[`regression tests > undo/redo drawing an element > [end of test] redo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {},
-        "inserted": {},
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {},
-      "updated": {
-        "id6": {
-          "deleted": {
-            "height": 10,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                60,
-                10,
-              ],
-            ],
-            "version": 6,
-            "width": 60,
-          },
-          "inserted": {
-            "height": 20,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                60,
-                10,
-              ],
-              [
-                100,
-                20,
-              ],
-            ],
-            "version": 5,
-            "width": 100,
-          },
-        },
-      },
-    },
-    "id": "id11",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-          "selectedLinearElement": null,
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id6": true,
-          },
-          "selectedLinearElement": {
-            "elementId": "id6",
-            "isEditing": false,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {
-        "id6": {
-          "deleted": {
-            "isDeleted": true,
-            "version": 7,
-          },
-          "inserted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "elbowed": false,
-            "endArrowhead": "arrow",
-            "endBinding": null,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a2",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "points": [
-              [
-                0,
-                0,
-              ],
-              [
-                60,
-                10,
-              ],
-            ],
-            "roughness": 1,
-            "roundness": {
-              "type": 2,
-            },
-            "startArrowhead": null,
-            "startBinding": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "arrow",
-            "version": 6,
-            "width": 60,
-            "x": 130,
-            "y": 10,
-          },
-        },
-      },
-      "removed": {},
-      "updated": {},
-    },
-    "id": "id12",
-  },
-]
-`;
-
-exports[`regression tests > undo/redo drawing an element > [end of test] undo stack 1`] = `
-[
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {},
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id0": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 10,
-            "index": "a0",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 3,
-            "width": 20,
-            "x": 10,
-            "y": -10,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 2,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id2",
-  },
-  {
-    "appState": AppStateDelta {
-      "delta": Delta {
-        "deleted": {
-          "selectedElementIds": {
-            "id3": true,
-          },
-        },
-        "inserted": {
-          "selectedElementIds": {
-            "id0": true,
-          },
-        },
-      },
-    },
-    "elements": {
-      "added": {},
-      "removed": {
-        "id3": {
-          "deleted": {
-            "angle": 0,
-            "backgroundColor": "transparent",
-            "boundElements": null,
-            "created": 1,
-            "customData": undefined,
-            "fillStyle": "solid",
-            "frameId": null,
-            "groupIds": [],
-            "height": 20,
-            "index": "a1",
-            "isDeleted": false,
-            "link": null,
-            "locked": false,
-            "opacity": 100,
-            "roughness": 1,
-            "roundness": null,
-            "strokeColor": "#1e1e1e",
-            "strokeStyle": "solid",
-            "strokeWidth": 2,
-            "type": "rectangle",
-            "version": 5,
-            "width": 30,
-            "x": 40,
-            "y": 0,
-          },
-          "inserted": {
-            "isDeleted": true,
-            "version": 4,
-          },
-        },
-      },
-      "updated": {},
-    },
-    "id": "id14",
-  },
-]
-`;
 
 exports[`regression tests > updates fontSize & fontFamily appState > [end of test] appState 1`] = `
 {
@@ -15589,6 +11020,7 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -15614,6 +11046,7 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -15648,6 +11081,7 @@ exports[`regression tests > updates fontSize & fontFamily appState > [end of tes
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,
@@ -15725,6 +11159,7 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "errorMessage": null,
   "exportBackground": true,
   "exportEmbedScene": false,
+  "exportFileType": "png",
   "exportScale": 1,
   "exportWithDarkMode": false,
   "fileHandle": null,
@@ -15750,6 +11185,7 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "isRotating": false,
   "lastPointerDownWith": "mouse",
   "lockedMultiSelections": {},
+  "minimapEnabled": false,
   "multiElement": null,
   "name": "Untitled-201933152653",
   "newElement": null,
@@ -15787,6 +11223,7 @@ exports[`regression tests > zoom hotkeys > [end of test] appState 1`] = `
   "showHyperlinkPopup": false,
   "showWelcomeScreen": true,
   "snapLines": [],
+  "splitOnPaste": false,
   "stats": {
     "open": false,
     "panels": 3,

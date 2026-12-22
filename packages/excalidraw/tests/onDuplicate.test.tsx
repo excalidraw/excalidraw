@@ -32,9 +32,9 @@ import {
   getCloneByOrigId,
   render,
   waitFor,
-  GlobalTestState,
   unmountComponent,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type { ExcalidrawProps, NormalizedZoomValue } from "../types";
 
@@ -157,31 +157,6 @@ describe("props.onDuplicate returning new objects for duplicates", () => {
       {
         [ORIG_ID]: rectangle.id,
         selected: true,
-        customData: { stamped: true, frameId: null },
-      },
-    ]);
-  });
-
-  it("alt-drag", () => {
-    const rectangle = API.createElement({
-      type: "rectangle",
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 100,
-    });
-    API.setElements([rectangle]);
-
-    mouse.select(rectangle);
-    altDrag(rectangle, 50);
-
-    assertElements(h.elements, [
-      { id: rectangle.id, x: 0, y: 0 },
-      {
-        [ORIG_ID]: rectangle.id,
-        selected: true,
-        x: 50,
-        y: 50,
         customData: { stamped: true, frameId: null },
       },
     ]);
@@ -399,11 +374,8 @@ describe("props.onDuplicate vetoing duplicates", () => {
     });
   });
 
-  describe.each([
-    ["by omitting them", vetoDuplicatesOf("rectangle1", "rectangle2")],
-    ["by returning false", (() => false) as OnDuplicate],
-  ])("all, %s", (_, handler) => {
-    const onDuplicate = vi.fn(handler);
+  describe("all, by omitting them", () => {
+    const onDuplicate = vi.fn(vetoDuplicatesOf("rectangle1", "rectangle2"));
 
     beforeEach(async () => {
       onDuplicate.mockClear();

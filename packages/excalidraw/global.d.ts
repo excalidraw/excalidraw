@@ -32,7 +32,10 @@ interface Clipboard extends EventTarget {
 
 // PNG encoding/decoding
 // -----------------------------------------------------------------------------
-type TEXtChunk = { name: "tEXt"; data: Uint8Array };
+declare module "crc-32" {
+  const CRC32: { buf: (data: Uint8Array) => number };
+  export = CRC32;
+}
 
 declare module "png-chunk-text" {
   function encode(
@@ -41,12 +44,8 @@ declare module "png-chunk-text" {
   ): { name: "tEXt"; data: Uint8Array };
   function decode(data: Uint8Array): { keyword: string; text: string };
 }
-declare module "png-chunks-encode" {
-  function encode(chunks: TEXtChunk[]): Uint8Array<ArrayBuffer>;
-  export = encode;
-}
 declare module "png-chunks-extract" {
-  function extract(buffer: Uint8Array): TEXtChunk[];
+  function extract(buffer: Uint8Array): { name: string; data: Uint8Array }[];
   export = extract;
 }
 // -----------------------------------------------------------------------------

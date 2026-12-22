@@ -413,6 +413,15 @@ const calculateContrast = (r: number, g: number, b: number): number => {
 };
 
 // YIQ algo, inspiration from https://stackoverflow.com/a/11868398
+/**
+ * The color, of the ones given, that reads best on the background: the one
+ * of the highest contrast to it, as WCAG counts it.
+ */
+export const getMostReadableColor = (
+  background: string,
+  colors: readonly string[],
+): string => tinycolor.mostReadable(background, [...colors]).toHexString();
+
 export const isColorDark = (color: string, threshold = 160): boolean => {
   // no color ("") -> assume it default to black
   if (!color) {

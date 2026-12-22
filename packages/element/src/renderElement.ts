@@ -1,4 +1,4 @@
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import {
   clamp,
@@ -28,23 +28,14 @@ import {
   STICKY_NOTE_EDGE_SHADOW_OPACITY,
   STICKY_NOTE_EDGE_SHADOW_WIDTH,
   STICKY_NOTE_FOOTER,
+  TEXT_RENDERING,
   STICKY_NOTE_SHADOW_OPACITY,
   DEFAULT_ZOOM,
 } from "@excalidraw/common";
 
-import type {
-  AppState,
-  StaticCanvasAppState,
-  Zoom,
-  InteractiveCanvasAppState,
-  ElementRenderOverrides,
-} from "@excalidraw/excalidraw/types";
+import type { Zoom } from "@excalidraw/common";
 
-import type {
-  StaticCanvasRenderConfig,
-  RenderableElementsMap,
-  InteractiveCanvasRenderConfig,
-} from "@excalidraw/excalidraw/scene/types";
+import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
 
@@ -52,12 +43,11 @@ import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
 import { getUncroppedImageElement } from "./cropElement";
 import { LinearElementEditor } from "./linearElementEditor";
 import {
-  getBoundTextElement,
   getContainerCoords,
-  getContainerElement,
   getBoundTextMaxHeight,
   getBoundTextMaxWidth,
 } from "./textElement";
+import { getBoundTextElement, getContainerElement } from "./boundText";
 import { getLineHeightInPx } from "./textMeasurements";
 import {
   isTextElement,
@@ -80,11 +70,12 @@ import {
   type StickyNotePathCommand,
 } from "./stickyNote";
 
+import { elementWithCanvasCache } from "./renderCache";
+
 import type { RenderEnvironment } from "./renderEnvironment";
 
 import type {
   ExcalidrawElement,
-  ExcalidrawTextElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
   ExcalidrawFreeDrawElement,
@@ -94,7 +85,13 @@ import type {
   ElementsMap,
 } from "./types";
 
-import type { RoughCanvas } from "roughjs/bin/canvas";
+import type { ElementsState } from "./types";
+import type {
+  ElementRenderOverrides,
+  StaticCanvasRenderConfig,
+  RenderableElementsMap,
+} from "./types";
+import type { ExcalidrawElementWithCanvas } from "./renderCache";
 
 const isPendingImageElement = (
   element: ExcalidrawElement,
@@ -102,6 +99,17 @@ const isPendingImageElement = (
 ) =>
   isInitializedImageElement(element) &&
   !renderConfig.imageCache.has(element.fileId);
+
+/** the image an image element is drawn with, `null` while it's a placeholder */
+const getLoadedImage = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig,
+) => {
+  const image = isInitializedImageElement(element)
+    ? renderConfig.imageCache.get(element.fileId)?.image
+    : null;
+  return image && !(image instanceof Promise) ? image : null;
+};
 
 const getCanvasPadding = (element: ExcalidrawElement) => {
   switch (element.type) {
@@ -205,21 +213,6 @@ export const resolveElementRenderState = (
   return { opacity, offset: offset ?? ZERO_RENDER_OFFSET };
 };
 
-export interface ExcalidrawElementWithCanvas {
-  element: ExcalidrawElement | ExcalidrawTextElement;
-  canvas: HTMLCanvasElement;
-  theme: AppState["theme"];
-  scale: number;
-  /** backing-store scale the bitmap was rasterized at, see StaticCanvasRenderConfig["scale"] */
-  deviceScale: number;
-  environment: RenderEnvironment;
-  zoomValue: AppState["zoom"]["value"];
-  canvasOffsetX: number;
-  canvasOffsetY: number;
-  imageCrop: ExcalidrawImageElement["crop"] | null;
-  containingFrameOpacity: number;
-}
-
 const cappedElementCanvasSize = (
   element: NonDeletedExcalidrawElement,
   elementsMap: ElementsMap,
@@ -282,7 +275,7 @@ const generateElementCanvas = (
   elementsMap: NonDeletedSceneElementsMap,
   zoom: Zoom,
   renderConfig: StaticCanvasRenderConfig,
-  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  appState: Pick<ElementsState, "theme">,
 ): ExcalidrawElementWithCanvas | null => {
   const environment = getRenderEnvironment(renderConfig.renderEnvironment);
   const canvas = environment.createCanvas();
@@ -341,6 +334,7 @@ const generateElementCanvas = (
     containingFrameOpacity:
       getContainingFrame(element, elementsMap)?.opacity || 100,
     imageCrop: isImageElement(element) ? element.crop : null,
+    image: getLoadedImage(element, renderConfig),
   };
 };
 
@@ -582,12 +576,26 @@ const drawElementOnCanvas = (
             const tempCanvas = getRenderEnvironment(
               renderConfig.renderEnvironment,
             ).createCanvas();
-            tempCanvas.width = element.width * devicePixelRatio;
-            tempCanvas.height = element.height * devicePixelRatio;
+            // An SVG may be bigger than Safari's canvas limit on its own.
+            // In that case invert only the pixels covered by the current tile.
+            const useTile =
+              renderConfig.exportTile &&
+              (element.width * devicePixelRatio > context.canvas.width ||
+                element.height * devicePixelRatio > context.canvas.height);
+            tempCanvas.width = useTile
+              ? context.canvas.width
+              : element.width * devicePixelRatio;
+            tempCanvas.height = useTile
+              ? context.canvas.height
+              : element.height * devicePixelRatio;
             const tempContext = tempCanvas.getContext("2d");
 
             if (tempContext) {
-              tempContext.scale(devicePixelRatio, devicePixelRatio);
+              if (useTile) {
+                tempContext.setTransform(context.getTransform());
+              } else {
+                tempContext.scale(devicePixelRatio, devicePixelRatio);
+              }
               tempContext.drawImage(
                 img,
                 x,
@@ -616,17 +624,19 @@ const drawElementOnCanvas = (
               }
 
               tempContext.putImageData(imageData, 0, 0);
-              context.drawImage(
-                tempCanvas,
-                0,
-                0,
-                tempCanvas.width,
-                tempCanvas.height,
-                0,
-                0,
-                element.width,
-                element.height,
-              );
+              if (useTile) {
+                context.resetTransform();
+                context.drawImage(tempCanvas, 0, 0);
+              } else {
+                context.drawImage(
+                  tempCanvas,
+                  0,
+                  0,
+                  element.width,
+                  element.height,
+                );
+              }
+              tempCanvas.width = tempCanvas.height = 0;
             }
           } else {
             if (shouldInvertImage) {
@@ -676,6 +686,7 @@ const drawElementOnCanvas = (
         }
         withSavedContext(context, () => {
           context.font = getFontString(element);
+          context.textRendering = TEXT_RENDERING;
           context.fillStyle = applyDarkModeFilter(
             element.strokeColor,
             renderConfig.theme === THEME.DARK,
@@ -721,16 +732,11 @@ const drawElementOnCanvas = (
   }
 };
 
-export const elementWithCanvasCache = new WeakMap<
-  ExcalidrawElement,
-  ExcalidrawElementWithCanvas
->();
-
 const generateElementWithCanvas = (
   element: NonDeletedExcalidrawElement,
   elementsMap: NonDeletedSceneElementsMap,
   renderConfig: StaticCanvasRenderConfig,
-  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  appState: Pick<ElementsState, "shouldCacheIgnoreZoom" | "theme" | "zoom">,
 ) => {
   const zoom: Zoom = renderConfig ? appState.zoom : DEFAULT_ZOOM;
   const renderEnvironment = getRenderEnvironment(
@@ -753,7 +759,10 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.deviceScale !== renderConfig.scale ||
     prevElementWithCanvas.environment !== renderEnvironment ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
-    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity
+    prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
+    // a placeholder whose image has loaded since, whichever object it was
+    // drawn for (a moved copy inherits the bitmap)
+    prevElementWithCanvas.image !== getLoadedImage(element, renderConfig)
   ) {
     const elementWithCanvas = generateElementCanvas(
       element,
@@ -793,7 +802,7 @@ const generateElementWithCanvas = (
  */
 const canSnapElement = (
   element: ExcalidrawElement,
-  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  appState: Pick<ElementsState, "shouldCacheIgnoreZoom">,
 ) =>
   !appState?.shouldCacheIgnoreZoom &&
   (!element.angle || isRightAngleRads(element.angle));
@@ -810,7 +819,10 @@ const drawElementFromCanvas = (
   elementWithCanvas: ExcalidrawElementWithCanvas,
   context: CanvasRenderingContext2D,
   renderConfig: StaticCanvasRenderConfig,
-  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  appState: Pick<
+    ElementsState,
+    "scrollX" | "scrollY" | "shouldCacheIgnoreZoom"
+  >,
   allElementsMap: NonDeletedSceneElementsMap,
   positionOffset: RenderPositionOffset,
 ) => {
@@ -896,9 +908,11 @@ const drawElementFromCanvas = (
     let drawY =
       (y1 + positionOffset.y + appState.scrollY) * devicePixelRatio - padding;
 
-    const transform = context.getTransform();
+    const transform = canSnapElement(element, appState)
+      ? context.getTransform()
+      : null;
 
-    if (canSnapElement(element, appState)) {
+    if (transform) {
       // blit the cached bitmap on whole device pixels. Nearest-neighbor at a
       // fractional offset is a pixel-exact copy shifted to the nearest pixel
       // — except at an exact half pixel, where a GPU-accelerated canvas
@@ -964,13 +978,16 @@ const drawElementFromCanvas = (
       elementWithCanvas.canvas!.height / elementWithCanvas.scale,
     );
 
-    context.setTransform(transform);
-
     if (
       import.meta.env.VITE_APP_DEBUG_ENABLE_TEXT_CONTAINER_BOUNDING_BOX ===
         "true" &&
       hasBoundTextElement(element)
     ) {
+      // undo the snap so the overlay is drawn in the element's frame. The
+      // normal path relies on withSavedContext to restore the transform.
+      if (transform) {
+        context.setTransform(transform);
+      }
       const textElement = getBoundTextElement(
         element,
         allElementsMap,
@@ -993,8 +1010,8 @@ const drawElementFromCanvas = (
 export const renderSelectionElement = (
   element: NonDeletedExcalidrawElement,
   context: CanvasRenderingContext2D,
-  appState: InteractiveCanvasAppState,
-  selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
+  appState: Pick<ElementsState, "scrollX" | "scrollY" | "theme" | "zoom">,
+  selectionColor: string,
 ) => {
   context.save();
   context.translate(element.x + appState.scrollX, element.y + appState.scrollY);
@@ -1024,7 +1041,19 @@ export const renderElement = (
   rc: RoughCanvas,
   context: CanvasRenderingContext2D,
   renderConfig: StaticCanvasRenderConfig,
-  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  appState: Pick<
+    ElementsState,
+    | "croppingElementId"
+    | "frameRendering"
+    | "hoveredElementIds"
+    | "openDialog"
+    | "scrollX"
+    | "scrollY"
+    | "selectedElementIds"
+    | "shouldCacheIgnoreZoom"
+    | "theme"
+    | "zoom"
+  >,
   renderState = resolveElementRenderState(
     element,
     elementsMap,
@@ -1032,6 +1061,27 @@ export const renderElement = (
     allElementsMap,
   ),
 ) => {
+  // its font is still loading - drawn once it arrives (or its block period
+  // runs out), instead of flashing in the fallback font first
+  if (
+    isTextElement(element) &&
+    !renderConfig.isExporting &&
+    renderConfig.isFontBlocked?.(element.fontFamily)
+  ) {
+    return;
+  }
+
+  const tile = renderConfig.exportTile;
+  const copy = tile?.copies.get(element);
+  if (tile && copy) {
+    // The copy's pixels line up with the tile's. Don't resample them.
+    withSavedContext(context, () => {
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.drawImage(copy.canvas, copy.x - tile.x, copy.y - tile.y);
+    });
+    return;
+  }
+
   const reduceAlphaForSelection =
     appState.openDialog?.name === "elementLinkSelector" &&
     !appState.selectedElementIds[element.id] &&
@@ -1072,7 +1122,16 @@ const drawElement = (
   rc: RoughCanvas,
   context: CanvasRenderingContext2D,
   renderConfig: StaticCanvasRenderConfig,
-  appState: StaticCanvasAppState | InteractiveCanvasAppState,
+  appState: Pick<
+    ElementsState,
+    | "croppingElementId"
+    | "frameRendering"
+    | "scrollX"
+    | "scrollY"
+    | "shouldCacheIgnoreZoom"
+    | "theme"
+    | "zoom"
+  >,
   renderState: ElementRenderState,
 ) => {
   switch (element.type) {
