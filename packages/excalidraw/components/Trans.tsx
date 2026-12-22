@@ -1,6 +1,6 @@
 import React from "react";
 
-import { useI18n } from "../i18n";
+import { getFallbackTranslation, useI18n } from "../i18n";
 
 import type { TranslationKeys } from "../i18n";
 
@@ -22,7 +22,9 @@ const getTransChildren = (
   props: {
     [key: string]: React.ReactNode | ((el: React.ReactNode) => React.ReactNode);
   },
-): React.ReactNode[] => {
+) => {
+  const renderedComponents = new Set<string>();
+  let malformed = false;
   const stack: { name: string; children: React.ReactNode[] }[] = [
     {
       name: "",
@@ -73,8 +75,16 @@ const getTransChildren = (
           const fn = props[item.name];
           if (typeof fn === "function") {
             stack[stack.length - 1].children.push(fn(itemChildren));
+            if (
+              item.children.some(
+                (child) => typeof child !== "string" || child.trim(),
+              )
+            ) {
+              renderedComponents.add(item.name);
+            }
           }
         } else {
+          malformed = true;
           console.warn(
             `Trans: unexpected end tag ${match} for interpolating ${format}`,
           );
@@ -104,7 +114,11 @@ const getTransChildren = (
     console.warn(`Trans: stack not empty for interpolating ${format}`);
   }
 
-  return stack[0].children;
+  return {
+    children: stack[0].children,
+    renderedComponents,
+    malformed: malformed || stack.length !== 1,
+  };
 };
 
 /*
@@ -160,12 +174,25 @@ const Trans = ({
 }) => {
   const { t } = useI18n();
 
+  const format = t(i18nKey);
+  let result = getTransChildren(format, props);
+  const fallback = getFallbackTranslation(i18nKey);
+  // A malformed or incomplete translation can otherwise hide a required action.
+  if (
+    fallback &&
+    fallback !== format &&
+    Object.entries(props).some(
+      ([name, value]) =>
+        typeof value === "function" &&
+        fallback.includes(`<${name}>`) &&
+        (result.malformed || !result.renderedComponents.has(name)),
+    )
+  ) {
+    result = getTransChildren(fallback, props);
+  }
+
   // This is needed to avoid unique key error in list which gets rendered from getTransChildren
-  return React.createElement(
-    React.Fragment,
-    {},
-    ...getTransChildren(t(i18nKey), props),
-  );
+  return React.createElement(React.Fragment, {}, ...result.children);
 };
 
 export default Trans;
