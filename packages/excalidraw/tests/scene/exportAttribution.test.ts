@@ -7,6 +7,7 @@ import { copyBlobToClipboardAsPng } from "../../clipboard";
 import { exportScene } from "../../scene/export";
 import {
   CENTER_WATERMARK_TEXT,
+  CORNER_WATERMARK_OPACITY,
   EXPORT_ATTRIBUTION_LINK_TITLE,
   EXPORT_ATTRIBUTION_TEXT,
   EXPORT_WATERMARK_TEXT,
@@ -61,8 +62,8 @@ describe("export attribution badge", () => {
     expect(getBadge(svg)).toBeNull();
   });
 
-  it("reads Generated in Excalidraw", () => {
-    expect(EXPORT_WATERMARK_TEXT).toBe("Generated in Excalidraw");
+  it("reads Made with Excalidraw", () => {
+    expect(EXPORT_WATERMARK_TEXT).toBe("Made with Excalidraw");
     expect(EXPORT_ATTRIBUTION_TEXT).toBe("excalidraw.com");
   });
 
@@ -121,9 +122,16 @@ describe("export attribution badge", () => {
         theme: THEME.DARK,
       });
 
-      expect(getBadgeText(light)!.getAttribute("fill")).toBe("#46464f");
+      expect(getBadgeText(light)!.getAttribute("fill")).toBe("#6b6b75");
       expect(getBadgeText(dark)!.getAttribute("fill")).toBe(
-        applyDarkModeFilter("#46464f"),
+        applyDarkModeFilter("#6b6b75"),
+      );
+    });
+
+    it("is a faint, see-through watermark", async () => {
+      const svg = await exportSvg([rectangle(0, 0)], { attribution: true });
+      expect(getBadge(svg)!.getAttribute("opacity")).toBe(
+        `${CORNER_WATERMARK_OPACITY}`,
       );
     });
 
@@ -297,12 +305,13 @@ describe("export attribution badge", () => {
         "attribution:on | style:corner",
       );
       expect(suffix(actionCopyAsSvg, false)).toBe("attribution:off");
+      // the Center style was dropped, so an old saved "center" counts as corner
       expect(
         getAttributionTrackingLabel({
           exportWithAttribution: true,
           exportAttributionStyle: "center",
         }),
-      ).toBe("attribution:on | style:center");
+      ).toBe("attribution:on | style:corner");
       expect(suffix(actionChangeExportWithAttribution, true, true)).toBe(
         "attribution:on",
       );

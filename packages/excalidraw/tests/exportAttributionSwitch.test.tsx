@@ -48,7 +48,7 @@ describe("export dialog: attribution switch", () => {
     );
 
     const caption = document.getElementById("exportAttributionCaption")!;
-    expect(caption.textContent).toContain("Generated in Excalidraw");
+    expect(caption.textContent).toContain("Made with Excalidraw");
 
     // the other captions are reserved (hidden) so the card keeps its height
     const getSpacers = () =>
@@ -76,7 +76,7 @@ describe("export dialog: attribution switch", () => {
     );
     expect(
       getSpacers().some((el) =>
-        el.textContent?.includes("Generated in Excalidraw"),
+        el.textContent?.includes("Made with Excalidraw"),
       ),
     ).toBe(true);
     expect(h.state.exportWithAttribution).toBe(false);

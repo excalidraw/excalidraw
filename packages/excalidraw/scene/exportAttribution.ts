@@ -15,7 +15,7 @@ import type { Bounds } from "@excalidraw/common";
 import type { FontString } from "@excalidraw/element/types";
 
 /**
- * "Generated in Excalidraw" badge (logo + text) that can be added to image
+ * "Made with Excalidraw" badge (logo + text) that can be added to image
  * exports (PNG, SVG, clipboard). It goes in an empty corner of the drawing
  * area, so cropping it out also trims the drawing, and never covers any
  * element. When no corner is free it sits below the drawing instead. In SVG
@@ -26,7 +26,7 @@ import type { FontString } from "@excalidraw/element/types";
 export const EXPORT_ATTRIBUTION_TEXT = "excalidraw.com";
 
 /** text of the badge added to exported images */
-export const EXPORT_WATERMARK_TEXT = "Generated in Excalidraw";
+export const EXPORT_WATERMARK_TEXT = "Made with Excalidraw";
 
 /** tooltip shown when hovering the badge link (SVG and pasted images) */
 export const EXPORT_ATTRIBUTION_LINK_TITLE = "Open in Excalidraw";
@@ -55,8 +55,9 @@ export const getAttributionTrackingLabel = (appState: {
   exportWithAttribution: boolean;
   exportAttributionStyle?: "corner" | "center";
 }) =>
+  // the Center style was dropped, so every credit is a corner credit now
   appState.exportWithAttribution
-    ? `attribution:on | style:${appState.exportAttributionStyle ?? "corner"}`
+    ? "attribution:on | style:corner"
     : "attribution:off";
 
 /** Excalidraw logo mark (pencil), drawn in a 40×40 box */
@@ -66,15 +67,22 @@ export const EXCALIDRAW_LOGO_ICON_PATH =
 
 const TEXT_COLOR = "#46464f";
 const LOGO_COLOR = "#6965db";
+/**
+ * the corner credit is drawn like a watermark: one grey for the logo and the
+ * text, partly see-through so it sits quietly on the drawing
+ */
+const CORNER_WATERMARK_COLOR = "#6b6b75";
+export const CORNER_WATERMARK_OPACITY = 0.45;
 const FONT_FAMILY_ID = FONT_FAMILY.Excalifont;
 
-const MIN_FONT_SIZE = 12;
-const MAX_FONT_SIZE = 32;
+// slightly smaller than before (12–32px, 1.5%): it's a quiet watermark now
+const MIN_FONT_SIZE = 10;
+const MAX_FONT_SIZE = 28;
 /**
  * badge text grows with big diagrams so it stays readable when shrunk, but
  * stays small next to the drawing (testers found the first size too loud)
  */
-const FONT_SIZE_TO_CONTENT_RATIO = 0.015;
+const FONT_SIZE_TO_CONTENT_RATIO = 0.013;
 
 export type ExportAttributionPlacement =
   | "bottom-right"
@@ -253,6 +261,7 @@ const getAttributionColors = ({
     return {
       text: applyDarkModeFilter(TEXT_COLOR, exportWithDarkMode),
       logo: applyDarkModeFilter(LOGO_COLOR, exportWithDarkMode),
+      mark: applyDarkModeFilter(CORNER_WATERMARK_COLOR, exportWithDarkMode),
       // transparent exports can land on any page colour, so give the badge a
       // thin contrasting outline to keep it readable on light and dark pages
       halo: exportWithDarkMode
@@ -268,6 +277,7 @@ const getAttributionColors = ({
   return {
     text: applyDarkModeFilter(TEXT_COLOR, onDarkBackground),
     logo: applyDarkModeFilter(LOGO_COLOR, onDarkBackground),
+    mark: applyDarkModeFilter(CORNER_WATERMARK_COLOR, onDarkBackground),
     halo: null,
   };
 };
@@ -307,6 +317,7 @@ export const renderExportAttributionToCanvas = (
     -(opts.offsetX ?? 0),
     -(opts.offsetY ?? 0),
   );
+  context.globalAlpha = CORNER_WATERMARK_OPACITY;
 
   // the export's own path factory (e.g. a popout window's, or Node's),
   // else the canvas window's Path2D
@@ -331,7 +342,7 @@ export const renderExportAttributionToCanvas = (
       context.strokeStyle = colors.halo;
       context.stroke(logo);
     }
-    context.fillStyle = colors.logo;
+    context.fillStyle = colors.mark;
     context.fill(logo);
     context.restore();
   }
@@ -346,7 +357,7 @@ export const renderExportAttributionToCanvas = (
     context.strokeStyle = colors.halo;
     context.strokeText(EXPORT_WATERMARK_TEXT, anchor.x, anchor.y);
   }
-  context.fillStyle = colors.text;
+  context.fillStyle = colors.mark;
   context.fillText(EXPORT_WATERMARK_TEXT, anchor.x, anchor.y);
 
   context.restore();
@@ -368,6 +379,7 @@ export const renderExportAttributionToSvg = (
   const withLink = opts.link !== false;
   const link = doc.createElementNS(SVG_NS, withLink ? "a" : "g");
   link.setAttribute("class", "excalidraw-attribution");
+  link.setAttribute("opacity", `${CORNER_WATERMARK_OPACITY}`);
   if (withLink) {
     link.setAttribute("href", getExportAttributionUrl(opts.format));
     link.setAttribute("target", "_blank");
@@ -387,7 +399,7 @@ export const renderExportAttributionToSvg = (
     "transform",
     `translate(${layout.x} ${layout.y}) scale(${logoScale})`,
   );
-  logo.setAttribute("fill", colors.logo);
+  logo.setAttribute("fill", colors.mark);
   if (colors.halo) {
     logo.setAttribute("stroke", colors.halo);
     logo.setAttribute("stroke-width", `${haloWidth / logoScale}`);
@@ -406,7 +418,7 @@ export const renderExportAttributionToSvg = (
     getFontFamilyString({ fontFamily: FONT_FAMILY_ID }),
   );
   text.setAttribute("font-size", `${layout.fontSize}px`);
-  text.setAttribute("fill", colors.text);
+  text.setAttribute("fill", colors.mark);
   if (colors.halo) {
     text.setAttribute("stroke", colors.halo);
     text.setAttribute("stroke-width", `${haloWidth}`);
@@ -424,7 +436,7 @@ export const renderExportAttributionToSvg = (
 // ---------------------------------------------------------------------------
 
 /**
- * "corner": the small "Generated in Excalidraw" badge in an empty corner.
+ * "corner": the small "Made with Excalidraw" badge in an empty corner.
  * "center": a large faint "Excalidraw" across the middle, behind the shapes,
  * so the drawing stays readable and no crop can remove it.
  */

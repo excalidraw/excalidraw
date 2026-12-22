@@ -49,10 +49,7 @@ export const actionCopy = register<ClipboardEvent | null>({
         source:
           appState.exportWithAttribution &&
           appState.exportAttributionLink !== false
-            ? getExportAttributionUrl(
-                "clipboard",
-                appState.exportAttributionStyle,
-              )
+            ? getExportAttributionUrl("clipboard")
             : undefined,
       });
     } catch (error: any) {

@@ -391,7 +391,7 @@ export interface AppState extends ElementsState {
   exportEmbedScene: boolean;
   /** file type last picked in the image export dialog */
   exportFileType: "png" | "svg";
-  /** adds the "Generated in Excalidraw" badge to image exports */
+  /** adds the "Made with Excalidraw" badge to image exports */
   exportWithAttribution: boolean;
   /** corner badge, or a large faint "Excalidraw" behind the drawing */
   exportAttributionStyle: "corner" | "center";

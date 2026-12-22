@@ -396,7 +396,7 @@ type ExportSceneBaseConfig = {
 
   exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
   /**
-   * Adds a small "Generated in Excalidraw" badge (logo + text). It goes in the
+   * Adds a small "Made with Excalidraw" badge (logo + text). It goes in the
    * first empty corner of the drawing (bottom-right, bottom-left, top-right,
    * top-left), flush with its edge and never over an element, so cropping it
    * out also trims the drawing; if every corner is taken, the export grows

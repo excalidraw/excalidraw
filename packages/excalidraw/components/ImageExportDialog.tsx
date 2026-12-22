@@ -16,8 +16,6 @@ import {
   actionChangeExportEmbedScene,
   actionChangeExportWithAttribution,
   actionChangeExportAttributionLink,
-  actionChangeExportAttributionStrength,
-  actionChangeExportAttributionStyle,
   actionChangeExportFileType,
   actionChangeExportScale,
   actionChangeProjectName,
@@ -163,12 +161,8 @@ const ImageExportModal = ({
   const [exportWithAttribution, setExportWithAttribution] = useState(
     appStateSnapshot.exportWithAttribution,
   );
-  const [attributionStyle, setAttributionStyle] = useState(
-    appStateSnapshot.exportAttributionStyle,
-  );
-  const [attributionStrength, setAttributionStrength] = useState(
-    appStateSnapshot.exportAttributionStrength,
-  );
+  // the Center style was dropped (Dec 21 client feedback): one corner credit
+  const attributionStyle = "corner" as const;
   const [attributionLink, setAttributionLink] = useState(
     appStateSnapshot.exportAttributionLink !== false,
   );
@@ -202,8 +196,6 @@ const ImageExportModal = ({
     exportScale,
     fileType,
     exportWithAttribution,
-    attributionStyle,
-    attributionStrength,
     attributionLink,
     resetCopyStatus,
   ]);
@@ -234,14 +226,11 @@ const ImageExportModal = ({
           environment: app.renderEnvironment,
           attribution: exportWithAttribution,
           attributionStyle,
-          attributionStrength,
           attributionLink,
         },
       ),
     [
       attributionLink,
-      attributionStyle,
-      attributionStrength,
       exportedElements,
       appStateSnapshot,
       files,
@@ -709,13 +698,10 @@ const ImageExportModal = ({
               // one's height, so flipping the switch doesn't move the layout
               const captions = [
                 attributionLabel.captionOn,
-                attributionLabel.captionCenter,
                 attributionLabel.captionOff,
               ];
               const current = !exportWithAttribution
                 ? attributionLabel.captionOff
-                : attributionStyle === "center"
-                ? attributionLabel.captionCenter
                 : attributionLabel.captionOn;
               return (
                 <div className="ImageExportModal__attribution__captions">
@@ -746,66 +732,6 @@ const ImageExportModal = ({
             className="ImageExportModal__attribution__options"
             inert={!exportWithAttribution}
           >
-            <div className="ImageExportModal__attribution__option">
-              <span className="ImageExportModal__attribution__optionLabel">
-                {t("imageExportDialog.label.attributionStyle")}
-              </span>
-              <RadioGroup
-                name="exportAttributionStyle"
-                value={attributionStyle}
-                onChange={(style) => {
-                  setAttributionStyle(style);
-                  actionManager.executeAction(
-                    actionChangeExportAttributionStyle,
-                    "ui",
-                    style,
-                  );
-                }}
-                choices={[
-                  {
-                    value: "corner" as const,
-                    label: t("imageExportDialog.label.attributionCorner"),
-                  },
-                  {
-                    value: "center" as const,
-                    label: t("imageExportDialog.label.attributionCenter"),
-                  },
-                ]}
-              />
-            </div>
-            {attributionStyle === "center" && (
-              <div className="ImageExportModal__attribution__option">
-                <span className="ImageExportModal__attribution__optionLabel">
-                  {t("imageExportDialog.label.attributionStrength")}
-                </span>
-                <RadioGroup
-                  name="exportAttributionStrength"
-                  value={attributionStrength}
-                  onChange={(strength) => {
-                    setAttributionStrength(strength);
-                    actionManager.executeAction(
-                      actionChangeExportAttributionStrength,
-                      "ui",
-                      strength,
-                    );
-                  }}
-                  choices={[
-                    {
-                      value: "faint" as const,
-                      label: t("imageExportDialog.label.attributionFaint"),
-                    },
-                    {
-                      value: "medium" as const,
-                      label: t("imageExportDialog.label.attributionMedium"),
-                    },
-                    {
-                      value: "strong" as const,
-                      label: t("imageExportDialog.label.attributionStrong"),
-                    },
-                  ]}
-                />
-              </div>
-            )}
             <div className="ImageExportModal__attribution__option">
               <span
                 className="ImageExportModal__attribution__optionLabel"
