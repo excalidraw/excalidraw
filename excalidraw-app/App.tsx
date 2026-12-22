@@ -20,6 +20,7 @@ import { ShareableLinkDialog } from "@excalidraw/excalidraw/components/Shareable
 import Trans from "@excalidraw/excalidraw/components/Trans";
 import {
   APP_NAME,
+  DEFAULT_SIDEBAR,
   EVENT,
   VERSION_TIMEOUT,
   debounce,
@@ -43,6 +44,8 @@ import {
   ExcalLogo,
   usersIcon,
   exportToPlus,
+  playerPlayIcon,
+  presentationIcon,
   share,
   youtubeIcon,
 } from "@excalidraw/excalidraw/components/icons";
@@ -135,6 +138,8 @@ import CollabError, { collabErrorIndicatorAtom } from "./collab/CollabError";
 import { useHandleAppTheme } from "./useHandleAppTheme";
 import { getPreferredLanguage } from "./app-language/language-detector";
 import { useAppLangCode } from "./app-language/language-state";
+import { LanguageDialog } from "./app-language/LanguageDialog";
+import { getLanguageCommandPaletteItems } from "./app-language/languageCommandPalette";
 import DebugCanvas, {
   debugRenderer,
   isVisualDebuggerEnabled,
@@ -149,6 +154,12 @@ import "./index.scss";
 
 import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
 import { AppSidebar } from "./components/AppSidebar";
+import { PresenterOverlay } from "./components/Presentation/PresenterOverlay";
+import { startPresentation } from "./components/Presentation/presentationState";
+import {
+  PRESENTATION_SIDEBAR_TAB,
+  getOrderedSlideFrames,
+} from "./components/Presentation/presentationUtils";
 
 import type { CollabAPI } from "./collab/Collab";
 
@@ -382,6 +393,17 @@ const ExcalidrawWrapper = () => {
   const { editorTheme, appTheme, setAppTheme } = useHandleAppTheme();
 
   const [langCode, setLangCode] = useAppLangCode();
+  const [isLanguageDialogOpen, setIsLanguageDialogOpen] = useState(false);
+
+  const languageCommandPaletteItems = useMemo(
+    () =>
+      getLanguageCommandPaletteItems({
+        langCode,
+        setLangCode,
+        onOpenLanguageDialog: () => setIsLanguageDialogOpen(true),
+      }),
+    [langCode, setLangCode],
+  );
 
   const editorInterface = useEditorInterface();
 
@@ -397,6 +419,7 @@ const ExcalidrawWrapper = () => {
   }
 
   const debugCanvasRef = useRef<HTMLCanvasElement>(null);
+  const appContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     trackEvent("load", "frame", getFrame());
@@ -956,6 +979,7 @@ const ExcalidrawWrapper = () => {
 
   return (
     <div
+      ref={appContainerRef}
       style={{ height: "100%" }}
       className={clsx("excalidraw-app", {
         "is-collaborating": isCollaborating,
@@ -1124,11 +1148,16 @@ const ExcalidrawWrapper = () => {
         />
 
         <AppSidebar />
+        <PresenterOverlay />
 
         {errorMessage && (
           <ErrorDialog onClose={() => setErrorMessage("")}>
             {errorMessage}
           </ErrorDialog>
+        )}
+
+        {isLanguageDialogOpen && (
+          <LanguageDialog onClose={() => setIsLanguageDialogOpen(false)} />
         )}
 
         <CommandPalette
@@ -1309,6 +1338,36 @@ const ExcalidrawWrapper = () => {
                     pwaEvent = null;
                   });
                 }
+              },
+            },
+            ...languageCommandPaletteItems,
+            {
+              id: "openPresentationSidebar",
+              label: "Presentation: Open slide deck",
+              category: DEFAULT_CATEGORIES.app,
+              icon: presentationIcon,
+              keywords: ["slides", "deck", "frames", "presenter", "notes"],
+              perform: () => {
+                excalidrawAPI?.toggleSidebar({
+                  name: DEFAULT_SIDEBAR.name,
+                  tab: PRESENTATION_SIDEBAR_TAB,
+                  force: true,
+                });
+              },
+            },
+            {
+              id: "startPresentation",
+              label: "Presentation: Start slideshow",
+              category: DEFAULT_CATEGORIES.app,
+              icon: playerPlayIcon,
+              keywords: ["present", "slideshow", "fullscreen", "slides"],
+              predicate: (elements) =>
+                getOrderedSlideFrames(elements).length > 0,
+              perform: () => {
+                if (!excalidrawAPI) {
+                  return;
+                }
+                startPresentation(excalidrawAPI, null, appContainerRef.current);
               },
             },
           ]}
