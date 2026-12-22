@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { KEYS } from "@excalidraw/common";
+import { KEYS, STATS_PANELS } from "@excalidraw/common";
 
 import type { ExcalidrawArrowElement } from "@excalidraw/element/types";
 
@@ -152,6 +152,51 @@ describe("creating a linear element", () => {
       );
       expectToFollowPointer(500, 50);
       Keyboard.keyPress(KEYS.ESCAPE);
+    },
+  );
+
+  it("redraws a new multi-point arrow that starts on a shape", () => {
+    API.setElements([
+      API.createElement({
+        type: "rectangle",
+        x: 100,
+        y: 100,
+        width: 100,
+        height: 100,
+        backgroundColor: "#ffc9c9",
+      }),
+    ]);
+    UI.clickTool("arrow");
+    mouse.reset();
+    mouse.clickAt(198, 150);
+    mouse.move(20, 6);
+    expect(getNewLinear().startBinding).not.toBeNull();
+    renderNewElementScene.mockClear();
+    for (let i = 0; i < MOVES; i++) {
+      mouse.move(20, 6);
+    }
+    expect(renderNewElementScene.mock.calls.length).toBeGreaterThanOrEqual(
+      MOVES,
+    );
+    Keyboard.keyPress(KEYS.ESCAPE);
+  });
+
+  it.each(["arrow", "line"] as const)(
+    "keeps the stats of a new %s up to date",
+    (tool) => {
+      API.setAppState({
+        stats: { open: true, panels: STATS_PANELS.elementProperties },
+      });
+      UI.clickTool(tool);
+      mouse.reset();
+      mouse.down(500, 50);
+      for (let i = 0; i < MOVES; i++) {
+        mouse.move(10, 6);
+      }
+      expect(UI.queryStatsProperty("W")?.querySelector("input")?.value).toBe(
+        `${MOVES * 10}`,
+      );
+      mouse.up();
     },
   );
 
