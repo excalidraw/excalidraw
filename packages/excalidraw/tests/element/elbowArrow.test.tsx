@@ -129,6 +129,34 @@ describe("elbow arrow segment move", () => {
       [250, 200],
     ]);
   });
+
+  it("can move a segment while cmd/ctrl is held to bypass the grid", () => {
+    UI.clickTool("arrow");
+    UI.clickOnTestId("elbow-arrow");
+
+    mouse.reset();
+    mouse.moveTo(0, 0);
+    mouse.click();
+    mouse.moveTo(250, 200);
+    mouse.click();
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.reset();
+      mouse.moveTo(125, 100);
+      mouse.down();
+      mouse.moveTo(130, 100);
+      mouse.up();
+    });
+
+    const arrow = h.elements[0] as ExcalidrawArrowElement;
+
+    expect(arrow.points).toCloselyEqualPoints([
+      [0, 0],
+      [130, 0],
+      [130, 200],
+      [250, 200],
+    ]);
+  });
 });
 
 describe("elbow arrow routing", () => {
