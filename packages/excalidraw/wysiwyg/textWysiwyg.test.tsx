@@ -3798,4 +3798,31 @@ describe("textWysiwyg", () => {
       expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
     });
   });
+
+  describe("font repair on submit", () => {
+    beforeEach(async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setElements([]);
+    });
+
+    it("passes the updated text element to repairTextOnFontLoad on submit", async () => {
+      const repairSpy = vi.spyOn(h.app.fonts, "repairTextOnFontLoad");
+
+      UI.clickTool("text");
+      mouse.clickAt(400, 400);
+      const editor = await getTextEditor();
+      repairSpy.mockClear();
+
+      updateTextEditor(editor, "你好");
+      Keyboard.exitTextEditor(editor);
+
+      expect(repairSpy).toHaveBeenCalledTimes(1);
+      const [passedElements, options] = repairSpy.mock.calls[0];
+      expect(passedElements).toHaveLength(1);
+      expect((passedElements[0] as ExcalidrawTextElement).originalText).toBe(
+        "你好",
+      );
+      expect(options).toEqual({ keepLineHeight: true });
+    });
+  });
 });
