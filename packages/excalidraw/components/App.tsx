@@ -11320,8 +11320,8 @@ class App extends React.Component<AppProps, AppState> {
     };
 
     const lassoOrigin = this.lassoTrail.origin;
-    if (button === "down" && this.lassoTrail.hasCurrentTrail && lassoOrigin) {
-      pointer.lassoOrigin = { ...lassoOrigin };
+    if (button === "down" && lassoOrigin) {
+      pointer.lassoOrigin = lassoOrigin;
     }
 
     const box = this.state.selectionElement;

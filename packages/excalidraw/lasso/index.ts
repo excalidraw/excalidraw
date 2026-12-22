@@ -10,12 +10,7 @@ import { isFrameLikeElement, isLinearElement } from "@excalidraw/element";
 
 import { getFrameChildren } from "@excalidraw/element";
 
-import {
-  arrayToMap,
-  easeOut,
-  isShallowEqual,
-  setColorAlpha,
-} from "@excalidraw/common";
+import { arrayToMap, isShallowEqual } from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
@@ -23,37 +18,17 @@ import type {
   NonDeleted,
 } from "@excalidraw/element/types";
 
-import type { LaserPointerOptions } from "@excalidraw/laser-pointer";
-
 import { selectGroupsForSelectedElements } from "../components/App.selection";
 
-import { AnimatedTrail } from "../animatedTrail";
 import { getClientColor } from "../clients";
 import { getSelectionColor } from "../renderer/helpers";
 
+import { LassoPath } from "./LassoPath";
 import { getLassoSelectedElementIds } from "./utils";
 
 import type App from "../components/App";
 import type { RemotePointerPlaybackPoint } from "../remoteCursors";
 import type { SocketId } from "../types";
-
-/** how a lasso is drawn, one's own and a collaborator's */
-const LASSO_TRAIL_OPTIONS: Partial<LaserPointerOptions> & {
-  animateTrail: boolean;
-} = {
-  animateTrail: true,
-  streamline: 0.4,
-  sizeMapping: (c) => {
-    const DECAY_TIME = Infinity;
-    const DECAY_LENGTH = 5000;
-    const t = Math.max(0, 1 - (performance.now() - c.pressure) / DECAY_TIME);
-    const l =
-      (DECAY_LENGTH - Math.min(DECAY_LENGTH, c.totalLength - c.currentIndex)) /
-      DECAY_LENGTH;
-
-    return Math.min(easeOut(l), easeOut(t));
-  },
-};
 
 type CanvasTranslate = {
   scrollX: number;
@@ -61,23 +36,17 @@ type CanvasTranslate = {
   zoom: number;
 };
 
-export class LassoTrail extends AnimatedTrail {
+export class LassoTrail extends LassoPath {
   private intersectedElements: Set<ExcalidrawElement["id"]> = new Set();
   private enclosedElements: Set<ExcalidrawElement["id"]> = new Set();
   private elementsSegments: Map<string, LineSegment<GlobalPoint>[]> | null =
     null;
   private canvasTranslate: CanvasTranslate | null = null;
   private keepPreviousSelection: boolean = false;
-  /** where the lasso being drawn started, in scene coordinates */
-  origin: { x: number; y: number } | null = null;
 
   constructor(app: App) {
-    super(app, {
-      ...LASSO_TRAIL_OPTIONS,
-      // same color as the marquee selection (theme-aware, host-overridable)
-      fill: () => setColorAlpha(getSelectionColor(app.interactiveCanvas), 0.05),
-      stroke: () => getSelectionColor(app.interactiveCanvas),
-    });
+    // Same theme-aware, host-overridable color as the marquee selection.
+    super(app, () => getSelectionColor(app.interactiveCanvas));
   }
 
   startPath(x: number, y: number, keepPreviousSelection = false) {
@@ -85,10 +54,6 @@ export class LassoTrail extends AnimatedTrail {
     this.endPath();
 
     super.startPath(x, y);
-    this.origin = { x, y };
-    this.intersectedElements.clear();
-    this.enclosedElements.clear();
-
     this.keepPreviousSelection = keepPreviousSelection;
 
     if (!this.keepPreviousSelection) {
@@ -211,8 +176,6 @@ export class LassoTrail extends AnimatedTrail {
 
   endPath(): void {
     super.endPath();
-    super.clearTrails();
-    this.origin = null;
     this.intersectedElements.clear();
     this.enclosedElements.clear();
     this.elementsSegments = null;
@@ -225,9 +188,7 @@ export class LassoTrail extends AnimatedTrail {
  * Drawn like one's own, in the collaborator's color.
  */
 export class CollabLassoTrails {
-  private trails = new Map<SocketId, AnimatedTrail>();
-  /** where the lasso each collaborator draws started */
-  private origins = new Map<SocketId, { x: number; y: number }>();
+  private trails = new Map<SocketId, LassoPath>();
   private container?: SVGSVGElement;
 
   constructor(private app: App) {}
@@ -241,7 +202,6 @@ export class CollabLassoTrails {
       trail.stop();
     }
     this.trails.clear();
-    this.origins.clear();
     this.container = undefined;
   }
 
@@ -253,7 +213,6 @@ export class CollabLassoTrails {
       if (gone(socketId)) {
         trail.stop();
         this.trails.delete(socketId);
-        this.origins.delete(socketId);
       }
     }
   }
@@ -274,19 +233,11 @@ export class CollabLassoTrails {
       const trail = this.trails.get(socketId);
       if (button === "down" && lassoOrigin) {
         const drawing = trail ?? this.createTrail(socketId, container);
-        const origin = this.origins.get(socketId);
-        if (
-          !drawing.hasCurrentTrail ||
-          origin?.x !== lassoOrigin.x ||
-          origin?.y !== lassoOrigin.y
-        ) {
+        const origin = drawing.origin;
+        if (origin?.x !== lassoOrigin.x || origin?.y !== lassoOrigin.y) {
           // Another lasso: the end of the one before may not have been played
           // back (a cursor not drawn for a while drops what's old).
-          drawing.endPath();
-          drawing.clearTrails();
-          // from where it started, as one's own
           drawing.startPath(lassoOrigin.x, lassoOrigin.y);
-          this.origins.set(socketId, lassoOrigin);
         }
         if (!drawing.hasLastPoint(x, y)) {
           drawing.addPointToPath(x, y);
@@ -294,20 +245,14 @@ export class CollabLassoTrails {
       } else if (trail?.hasCurrentTrail) {
         // let go: like one's own, the lasso is gone with the selection made
         trail.endPath();
-        trail.clearTrails();
-        this.origins.delete(socketId);
       }
     }
   }
 
   private createTrail(socketId: SocketId, container: SVGSVGElement) {
-    const color = () =>
-      getClientColor(socketId, this.app.state.collaborators.get(socketId));
-    const trail = new AnimatedTrail(this.app, {
-      ...LASSO_TRAIL_OPTIONS,
-      fill: () => setColorAlpha(color(), 0.05),
-      stroke: color,
-    });
+    const trail = new LassoPath(this.app, () =>
+      getClientColor(socketId, this.app.state.collaborators.get(socketId)),
+    );
     trail.start(container);
     this.trails.set(socketId, trail);
     return trail;
