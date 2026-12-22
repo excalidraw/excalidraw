@@ -479,6 +479,15 @@ const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
 
+/**
+ * keydown event -> the editor it started in: that editor's container or
+ * anything React renders under it, portals (e.g. body-level modals) included.
+ * Set in the container's capture phase, i.e. before any `document` listener
+ * runs, so editors listening on `document` (`handleKeyboardGlobally`) can leave
+ * other editors' key presses alone (#12908).
+ */
+const keyDownEditor = new WeakMap<Event, App>();
+
 const gesture: Gesture = {
   pointers: new Map(),
   lastCenter: null,
@@ -2386,6 +2395,7 @@ class App extends React.Component<AppProps, AppState> {
         onPointerDownCapture={this.detectTouchScreen}
         onDrop={this.isFileDropEnabled() ? this.handleAppOnDrop : undefined}
         tabIndex={0}
+        onKeyDownCapture={this.onContainerKeyDownCapture}
         onKeyDown={
           this.props.handleKeyboardGlobally || !this.isInteractionEnabled()
             ? undefined
@@ -3252,6 +3262,27 @@ class App extends React.Component<AppProps, AppState> {
     }
   };
 
+  /** claims key presses that start inside this editor or its portals */
+  private onContainerKeyDownCapture = (event: React.KeyboardEvent) => {
+    // capture runs outer -> inner, so a nested editor claims its own keys
+    keyDownEditor.set(event.nativeEvent, this);
+  };
+
+  /**
+   * Wraps a keydown listener so that it skips key presses that started in a
+   * different editor. Needed where the listener is bound to `document`
+   * (`handleKeyboardGlobally`); key presses from outside every editor are
+   * still handled (#12908).
+   */
+  private ignoreOtherEditorsKeyDown =
+    (listener: (event: KeyboardEvent) => void) => (event: KeyboardEvent) => {
+      const editor = keyDownEditor.get(event);
+      if (editor && editor !== this) {
+        return;
+      }
+      listener(event);
+    };
+
   // handles only the navigation keyboard: page-scroll keys and
   // `navigation`-flagged action shortcuts (canvas zoom & zoom-to-fit — see
   // `ActionManager.handleKeyDown` gates); the rest of the keyboard handling
@@ -4097,7 +4128,7 @@ class App extends React.Component<AppProps, AppState> {
               ? this.ownerDocument
               : this.excalidrawContainerRef.current,
             EVENT.KEYDOWN,
-            this.handleNavigationModeKeyDown as EventListener,
+            this.ignoreOtherEditorsKeyDown(this.handleNavigationModeKeyDown),
             false,
           ),
           // wheel zoom is anchored on `viewport.lastPosition`
@@ -4169,7 +4200,7 @@ class App extends React.Component<AppProps, AppState> {
               ? this.ownerDocument
               : this.excalidrawContainerRef.current,
             EVENT.KEYDOWN,
-            this.preventBrowserZoomKeyDown as EventListener,
+            this.ignoreOtherEditorsKeyDown(this.preventBrowserZoomKeyDown),
             false,
           ),
         );
@@ -4186,7 +4217,7 @@ class App extends React.Component<AppProps, AppState> {
         addEventListener(
           this.ownerDocument,
           EVENT.KEYDOWN,
-          this.onKeyDown,
+          this.ignoreOtherEditorsKeyDown(this.onKeyDown),
           false,
         ),
       );
