@@ -176,10 +176,13 @@ export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
     return { delimiter, parsed, numCols, isConsistent };
   });
 
-  // Prefer: consistent + most columns. Among ties, tab > comma > semicolon
-  // (the array order already encodes this priority).
+  // Prefer consistent, multi-column candidates in tab > comma > semicolon
+  // order. A delimiter inside labels can also produce a rectangular table.
+  const tabularCandidates = candidates.filter(
+    (c) => c.isConsistent && c.numCols > 1,
+  );
   const best =
-    candidates.find((c) => c.isConsistent && c.numCols > 1) ??
+    tabularCandidates[0] ??
     candidates.find((c) => c.isConsistent) ??
     candidates[0];
 
@@ -199,5 +202,14 @@ export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
     };
   }
 
-  return tryParseCells(lines);
+  const result = tryParseCells(lines);
+  if (!result.ok) {
+    for (const candidate of tabularCandidates.slice(1)) {
+      const alternative = tryParseCells(candidate.parsed);
+      if (alternative.ok) {
+        return alternative;
+      }
+    }
+  }
+  return result;
 };
