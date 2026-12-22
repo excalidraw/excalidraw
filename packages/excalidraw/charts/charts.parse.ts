@@ -9,7 +9,11 @@ export const tryParseNumber = (s: string): number | null => {
   if (!match) {
     return null;
   }
-  return parseFloat(`${(match[1] || match[2]) + match[3]}`.replace(/,/g, ""));
+  const value = parseFloat(
+    `${(match[1] || match[2]) + match[3]}`.replace(/,/g, ""),
+  );
+  // a lone ".", "," or "-." matches the pattern above but holds no digits
+  return Number.isNaN(value) ? null : value;
 };
 
 const isNumericColumn = (lines: string[][], columnIndex: number) =>
