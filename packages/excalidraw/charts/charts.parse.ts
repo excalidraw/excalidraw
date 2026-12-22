@@ -9,7 +9,10 @@ export const tryParseNumber = (s: string): number | null => {
   if (!match) {
     return null;
   }
-  return parseFloat(`${(match[1] || match[2]) + match[3]}`.replace(/,/g, ""));
+  const parsed = parseFloat(
+    `${(match[1] || match[2]) + match[3]}`.replace(/,/g, ""),
+  );
+  return Number.isFinite(parsed) ? parsed : null;
 };
 
 const isNumericColumn = (lines: string[][], columnIndex: number) =>
