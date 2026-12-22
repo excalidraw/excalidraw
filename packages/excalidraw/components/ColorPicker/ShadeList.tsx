@@ -10,7 +10,7 @@ import {
 import type { Theme } from "@excalidraw/element/types";
 
 import { useAtom } from "../../editor-jotai";
-import { t } from "../../i18n";
+import { t, type TranslationKeys } from "../../i18n";
 
 import HotkeyLabel from "./HotkeyLabel";
 import {
@@ -58,6 +58,12 @@ export const ShadeList = ({
     const shades = palette[colorName];
 
     if (Array.isArray(shades)) {
+      const colorLabel = t(
+        `colors.${colorName.replace(/\d+/, "")}` as unknown as TranslationKeys,
+        null,
+        colorName,
+      );
+
       return (
         <div className="color-picker-content--default shades">
           {shades.map((color, i) => {
@@ -65,6 +71,8 @@ export const ShadeList = ({
               color,
               theme === THEME.DARK,
             );
+            const label = `${colorLabel} - ${i + 1}`;
+
             return (
               <button
                 ref={
@@ -81,8 +89,8 @@ export const ShadeList = ({
                     active: i === shade,
                   },
                 )}
-                aria-label="Shade"
-                title={`${colorName} - ${i + 1}`}
+                aria-label={label}
+                title={label}
                 style={color ? { "--swatch-color": displayColor } : undefined}
                 onClick={() => {
                   onChange(color);
