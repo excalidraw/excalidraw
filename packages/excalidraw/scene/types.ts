@@ -61,6 +61,7 @@ export type SVGRenderConfig = {
 };
 
 export type InteractiveCanvasRenderConfig = {
+  canvasHandleScale?: number;
   // collab-related state
   // ---------------------------------------------------------------------------
   // (remote cursors are read from `app.remoteCursors` on every frame)
