@@ -354,6 +354,9 @@ export class AppText {
 
         const isDeleted = !nextOriginalText.trim();
         updateElement(nextOriginalText, isDeleted);
+        if (isDeleted) {
+          this.app.spreadsheet.removeTextCellIfEmpty(element.containerId);
+        }
 
         // keyboard-submit keeps focus on the edited object. For bound text, keep
         // the container selected even if the text becomes empty and is deleted.
@@ -432,7 +435,9 @@ export class AppText {
       autoSelect: !this.app.editorInterface.isTouchScreen,
     });
     // deselect all other elements when inserting text
-    this.app.selection.clear();
+    this.app.selection.clear({
+      editingGroupId: this.app.spreadsheet.getFocusedGroupId(),
+    });
     // the canvas keeps the cursor of what was hovered (the selected text's
     // move cursor, a resize handle's…) until the pointer next moves over it:
     // it would flash once the pointer leaves the editor

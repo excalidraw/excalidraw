@@ -23,6 +23,8 @@ import {
   isBoundToContainer,
   isTextElement,
   getNonDeletedGroupIds,
+  getSpreadsheetsOfElements,
+  updateSpreadsheetLayout,
   orderByFractionalIndex,
   syncMovedIndices,
   Scene,
@@ -1028,11 +1030,18 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       //
       // `idsToCheck` is every element whose "before" and "after" get
       // compared: the changed elements plus what layout can move for them —
-      // a text's container, and everything in `boundElements` (a container's
-      // label and arrows). The set is walked as it grows, so an arrow added
+      // a text's container, the spreadsheet it's in, and everything in
+      // `boundElements` (a container's label and arrows, what's in the cells
+      // of a spreadsheet). The set is walked as it grows, so an arrow added
       // for its container brings in its own label in turn. The dev/test
       // assertion after the redraw verifies the set is complete.
       const idsToCheck = new Set(changedElements.keys());
+      for (const sheet of getSpreadsheetsOfElements(
+        changedElements.values(),
+        nextElements,
+      )) {
+        idsToCheck.add(sheet.id);
+      }
       // Unchanged elements are shared between `elements` and `nextElements`,
       // and layout mutates them in place — their "before" must be a shallow
       // copy taken now. Changed elements already have a fresh instance in
@@ -1143,10 +1152,12 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       prevDelta: Delta<ElementPartial>,
       nextDelta: Delta<ElementPartial>,
     ) => {
+      const prevDeleted = prevDelta.deleted.boundElements ?? [];
       const mergedDeletedBoundElements =
         Delta.mergeArrays(
-          prevDelta.deleted.boundElements ?? [],
-          nextDelta.deleted.boundElements ?? [],
+          [...prevDeleted, ...(nextDelta.deleted.boundElements ?? [])],
+          // what's in both is as it was at first, e.g. in which cell
+          prevDeleted,
           undefined,
           (x) => x.id,
         ) ?? [];
@@ -1377,7 +1388,7 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
    * - `boundElements` is compared as `type:id` references with references to
    *   empty labels dropped, so adding or removing an empty label's reference
    *   is not visible on its own, and binding repair that rebuilt equal
-   *   objects is not either;
+   *   objects is not either. Which cell something is in shows in where it is;
    * - everything else counts. Nested arrays (`points`, binding fixed points)
    *   compare by reference, which can only over-report a change — the safe
    *   direction, where undo stops one entry early.
@@ -1423,6 +1434,9 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       (element.boundElements ?? [])
         .filter((binding) => {
           const label = elements.get(binding.id);
+          if (binding.type === "cell") {
+            return false;
+          }
           return (
             binding.type !== "text" ||
             isArrowElement(element) ||
@@ -1627,6 +1641,12 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
         renderEnvironment,
       );
 
+      ElementsDelta.redrawSpreadsheets(
+        tempScene,
+        changedElements,
+        renderEnvironment,
+      );
+
       // needs ordered nextElements to avoid z-index binding issues
       ElementsDelta.redrawBoundArrows(
         tempScene,
@@ -1690,6 +1710,20 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
       }
 
       redrawTextBoundingBox(boundText, container, scene, renderEnvironment);
+    }
+  }
+
+  private static redrawSpreadsheets(
+    scene: Scene,
+    changed: Map<string, OrderedExcalidrawElement>,
+    renderEnvironment?: RenderEnvironment,
+  ) {
+    const sheets = getSpreadsheetsOfElements(
+      changed.values(),
+      scene.getElementsMapIncludingDeleted(),
+    );
+    for (const sheet of sheets) {
+      updateSpreadsheetLayout(sheet, scene, { renderEnvironment });
     }
   }
 

@@ -31,6 +31,7 @@ import type {
   ExcalidrawFlowchartNodeElement,
   ExcalidrawLinearElementSubType,
   ExcalidrawStickyNoteElement,
+  ExcalidrawSpreadsheetElement,
 } from "./types";
 import type { ElementOrToolType } from "./types";
 
@@ -76,6 +77,12 @@ export const isStickyNoteElement = <T extends ExcalidrawElement>(
   element: T | null | undefined,
 ): element is T & ExcalidrawStickyNoteElement => {
   return element != null && element.type === "stickynote";
+};
+
+export const isSpreadsheetElement = <T extends ExcalidrawElement>(
+  element: T | null | undefined,
+): element is T & ExcalidrawSpreadsheetElement => {
+  return element != null && element.type === "spreadsheet";
 };
 
 export const isFrameElement = <T extends ExcalidrawElement>(
@@ -281,6 +288,7 @@ export const isExcalidrawElement = (
     case "diamond":
     case "rectangle":
     case "stickynote":
+    case "spreadsheet":
     case "iframe":
     case "embeddable":
     case "ellipse":

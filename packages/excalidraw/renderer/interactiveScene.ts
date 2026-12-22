@@ -38,6 +38,7 @@ import {
   isElbowArrow,
   isEllipseArcElement,
   isFrameLikeElement,
+  isSpreadsheetElement,
   isImageElement,
   isLinearElement,
   isLineElement,
@@ -2114,7 +2115,7 @@ const _renderInteractiveScene = ({
         0 as Radians,
         appState.zoom,
         "mouse",
-        isFrameSelected
+        isFrameSelected || selectedElements.some(isSpreadsheetElement)
           ? {
               ...getOmitSidesForEditorInterface(editorInterface),
               rotation: true,

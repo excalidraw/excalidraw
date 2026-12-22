@@ -63,6 +63,7 @@ import {
 } from "@excalidraw/element";
 import { getBoundTextElement, getContainerElement } from "@excalidraw/element";
 import { isStickyNoteElement } from "@excalidraw/element";
+import { getSpreadsheetGridSize } from "@excalidraw/element";
 import { detectLineHeight } from "@excalidraw/element";
 import {
   isArrowBoundToElement,
@@ -99,6 +100,7 @@ import type {
   ExcalidrawElement,
   ExcalidrawLinearElement,
   ExcalidrawSelectionElement,
+  ExcalidrawSpreadsheetElement,
   ExcalidrawTextElement,
   FixedPointBinding,
   NonDeleted,
@@ -574,6 +576,26 @@ const restoreElementWithProperties = <
   return ret;
 };
 
+/** a spreadsheet with at least one cell, and nothing in cells it can't have */
+const restoreSpreadsheet = (element: ExcalidrawSpreadsheetElement) => {
+  const size = getSpreadsheetGridSize(element.rowCount, element.columnCount);
+  const isIndex = (index: unknown, count: number) =>
+    Number.isInteger(index) && Number(index) >= 0 && Number(index) < count;
+  return restoreElementWithProperties(
+    {
+      ...element,
+      boundElements:
+        element.boundElements?.filter(
+          (bound) =>
+            bound.type !== "cell" ||
+            (isIndex(bound.row, size.rowCount) &&
+              isIndex(bound.col, size.columnCount)),
+        ) ?? [],
+    },
+    size,
+  );
+};
+
 export const restoreElement = (
   /** element to be restored */
   element: Exclude<ExcalidrawElement, ExcalidrawSelectionElement>,
@@ -791,6 +813,8 @@ export const restoreElement = (
             element.height,
         }),
       );
+    case "spreadsheet":
+      return restoreSpreadsheet(element);
     case "magicframe":
     case "frame":
       return restoreElementWithProperties(element, {
@@ -838,6 +862,8 @@ const repairContainerElement = (
 
           if (
             isTextElement(boundElement) &&
+            // (text in a spreadsheet's cell is a text on its own)
+            binding.type !== "cell" &&
             // being slightly conservative here, preserving existing containerId
             // if defined, lest boundElements is stale
             !boundElement.containerId

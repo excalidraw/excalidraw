@@ -17,6 +17,7 @@ import {
   isFrameLikeElement,
   isImageElement,
   isLinearElement,
+  isSpreadsheetElement,
 } from "./typeChecks";
 
 import type {
@@ -268,6 +269,11 @@ export const getTransformHandlesFromCoords = (
   return transformHandles;
 };
 
+/** (what's resized is what's in the cells: the grid only follows) */
+export const isEmptySpreadsheet = (element: ExcalidrawElement) =>
+  isSpreadsheetElement(element) &&
+  !element.boundElements?.some(({ type }) => type === "cell");
+
 export const getTransformHandles = (
   element: ExcalidrawElement,
   zoom: Zoom,
@@ -281,7 +287,8 @@ export const getTransformHandles = (
   if (
     element.locked ||
     // Elbow arrows cannot be rotated
-    isElbowArrow(element)
+    isElbowArrow(element) ||
+    isEmptySpreadsheet(element)
   ) {
     return {};
   }
@@ -302,7 +309,7 @@ export const getTransformHandles = (
         omitSides = OMIT_SIDES_FOR_LINE_BACKSLASH;
       }
     }
-  } else if (isFrameLikeElement(element)) {
+  } else if (isFrameLikeElement(element) || isSpreadsheetElement(element)) {
     omitSides = {
       ...omitSides,
       rotation: true,

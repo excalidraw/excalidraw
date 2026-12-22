@@ -7,6 +7,8 @@ import {
   EVENT,
   KEYS,
   arrayToMap,
+  isDevEnv,
+  isTestEnv,
   isWritableElement,
 } from "@excalidraw/common";
 
@@ -622,6 +624,20 @@ function CommandPaletteInner({
             app.toggleLock();
           },
         },
+        // TODO in development only, until there's a tool for it
+        ...(isDevEnv() || isTestEnv()
+          ? [
+              {
+                label: `${t("element.spreadsheet")} (5 × 4)`,
+                category: DEFAULT_CATEGORIES.tools,
+                keywords: ["table", "grid", "sheet"],
+                viewMode: false,
+                perform: () => {
+                  app.spreadsheet.insert(5, 4);
+                },
+              },
+            ]
+          : []),
         {
           label: `${t("labels.textToDiagram")}...`,
           category: DEFAULT_CATEGORIES.tools,

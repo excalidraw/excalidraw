@@ -97,7 +97,7 @@ const getTargetIndexAccountingForBinding = (
     }
   } else {
     const boundElementId = nextElement.boundElements?.find(
-      (binding) => binding.type !== "arrow",
+      (binding) => binding.type === "text",
     )?.id;
     if (boundElementId) {
       const boundTextElement = scene.getElement(boundElementId);

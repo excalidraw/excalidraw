@@ -22,6 +22,7 @@ import {
   newImageElement,
   newLinearElement,
   newMagicFrameElement,
+  newSpreadsheetElement,
   newStickyNoteElement,
   newTextElement,
 } from "@excalidraw/element";
@@ -414,6 +415,13 @@ export class API {
         break;
       case "magicframe":
         element = newMagicFrameElement({ ...base, width, height });
+        break;
+      case "spreadsheet":
+        element = newSpreadsheetElement({
+          ...base,
+          rowCount: 3,
+          columnCount: 3,
+        });
         break;
       default:
         assertNever(

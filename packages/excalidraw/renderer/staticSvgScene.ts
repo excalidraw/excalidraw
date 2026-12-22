@@ -37,8 +37,9 @@ import { getContainingFrame, isFrameClippable } from "@excalidraw/element";
 
 import { getCornerRadius, isPathALoop } from "@excalidraw/element";
 
-import { ShapeCache } from "@excalidraw/element";
+import { ShapeCache, getStrokeDashArray } from "@excalidraw/element";
 import {
+  getSpreadsheetGridLines,
   getStickyNoteFooter,
   getStickyNotePathCommands,
   type StickyNotePathCommand,
@@ -272,6 +273,50 @@ const renderElementToSvg = (
       );
 
       addToRoot(g || group, element);
+      break;
+    }
+    case "spreadsheet": {
+      const path = svgRoot.ownerDocument.createElementNS(SVG_NS, "path");
+      path.setAttribute(
+        "d",
+        getSpreadsheetGridLines(element, elementsMap)
+          .map(([x1, y1, x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`)
+          .join(" "),
+      );
+      path.setAttribute(
+        "stroke",
+        applyDarkModeFilter(
+          element.strokeColor,
+          renderConfig.theme === THEME.DARK,
+        ),
+      );
+      path.setAttribute("stroke-width", `${element.strokeWidth}`);
+      path.setAttribute(
+        "stroke-linecap",
+        element.strokeStyle === "dotted" ? "round" : "square",
+      );
+      const dashArray = getStrokeDashArray(element);
+      if (dashArray) {
+        path.setAttribute("stroke-dasharray", dashArray.join(" "));
+      }
+      path.setAttribute("fill", "none");
+      if (opacity !== 1) {
+        path.setAttribute("stroke-opacity", `${opacity}`);
+      }
+      path.setAttribute(
+        "transform",
+        `translate(${offsetX || 0} ${offsetY || 0})`,
+      );
+
+      const g = maybeWrapNodesInFrameClipPath(
+        element,
+        root,
+        [path],
+        renderConfig.frameRendering,
+        elementsMap,
+      );
+
+      addToRoot(g || path, element);
       break;
     }
     case "rectangle":

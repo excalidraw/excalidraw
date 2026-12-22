@@ -25,6 +25,7 @@ export const hasStrokeColor = (type: ElementOrToolType) =>
   type === "line" ||
   type === "text" ||
   type === "embeddable" ||
+  type === "spreadsheet" ||
   type === "autoshape";
 
 export const hasStrokeWidth = (type: ElementOrToolType) =>
@@ -36,6 +37,7 @@ export const hasStrokeWidth = (type: ElementOrToolType) =>
   type === "freedraw" ||
   type === "arrow" ||
   type === "line" ||
+  type === "spreadsheet" ||
   type === "autoshape";
 
 export const hasStrokeStyle = (type: ElementOrToolType) =>
@@ -46,10 +48,11 @@ export const hasStrokeStyle = (type: ElementOrToolType) =>
   type === "diamond" ||
   type === "arrow" ||
   type === "line" ||
+  type === "spreadsheet" ||
   type === "autoshape";
 
 export const hasRoughness = (type: ElementOrToolType) =>
-  hasStrokeStyle(type) || type === "stickynote";
+  (hasStrokeStyle(type) && type !== "spreadsheet") || type === "stickynote";
 
 export const hasFreedrawMode = (type: ElementOrToolType) => type === "freedraw";
 
