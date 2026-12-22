@@ -3,6 +3,8 @@
     "signUp": "ثبت‌نام",
     "signIn": "ورود",
     "upgrade": "ارتقا",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "جایگذاری",
     "pasteAsPlaintext": "جایگذاری به عنوان متن ساده",
     "pasteCharts": "جایگذاری نمودارها",
@@ -118,11 +120,13 @@
     "minimap": "نقشه کوچک",
     "zoom": "بزرگنمایی",
     "addToLibrary": "افزودن به کتابخانه",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "حذف از کتابخانه",
     "libraryLoadingMessage": "بارگذاری کتابخانه…",
     "libraries": "مرور کردن کتابخانه ها",
     "loadingScene": "باگذاری صحنه…",
     "loadScene": "بارگذاری صحنه از فایل",
+    "arrange": "",
     "align": "تراز",
     "alignTop": "تراز به بالا",
     "alignBottom": "تراز به پایین",
@@ -166,6 +170,7 @@
       "breakPolygon": "شکستن چندضلعی",
       "convertToPolygon": "تبدیل به چندضلعی"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "قفل",
       "unlock": "باز کردن",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "بزرگنمایی به اندازه نمایشگر",
     "zoomToFitSelection": "بزرگنمایی به اندازه قسمت انتخاب شده",
     "zoomToFit": "بزرگنمایی برای دیدن تمام آیتم ها",
+    "zoomToFitEnlarge": "",
     "installPWA": "نصب Excalidraw روی دستگاه (PWA)",
     "autoResize": "فعالسازی تنظیم خودکار سایز",
     "toggleAutoResize": "تغییر وضعیت تنظیم خودکار اندازه متن",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "بوم خالی قابل تبدیل نیست.",
     "couldNotCopyToClipboard": "در بریده‌دان رونویسی نشد.",
     "decryptFailed": "رمزگشایی داده ها امکان‌پذیر نیست.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "آپلود با رمزگذاری دو طرفه انجام میشود، به این معنی که سرور Excalidraw و اشخاص ثالث نمی توانند مطالب شما را بخوانند.",
     "loadSceneOverridePrompt": "بارگزاری یک طرح خارجی محتوای فعلی رو از بین میبرد. آیا میخواهید ادامه دهید؟",
     "collabStopOverridePrompt": "با توقف بوم نقاشی، نقشه قبلی و ذخیره شده محلی شما را بازنویسی می کند. مطمئنی؟\n\n(اگر می خواهید نقاشی محلی خود را حفظ کنید، به سادگی برگه مرورگر را ببندید.)",
     "errorAddingToLibrary": "مورد به کتابخانه اضافه نشد",
     "errorRemovingFromLibrary": "مورد از کتابخانه حذف نشد",
     "confirmAddLibrary": "{{numShapes}} از اشکال به کتابخانه شما اضافه خواهد شد. مطمئن هستید؟",
-    "imageDoesNotContainScene": "به نظر نمی رسد این تصویر حاوی داده های بوم نقاشی باشد. آیا جاسازی صحنه را در حین خروجی فعال کرده اید?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "صحنه را نمی توان از این فایل تصویری بازیابی کرد",
     "invalidSceneUrl": "بوم نقاشی از آدرس ارائه شده وارد نشد. این یا نادرست است، یا حاوی داده Excalidraw JSON معتبر نیست.",
     "resetLibrary": "ین کار کل صفحه را پاک میکند. آیا مطمئنید?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "گرفتن تصویر ناموفق بود.",
     "cannotResolveCollabServer": "به سرور collab متصل نشد. لطفا صفحه را مجددا بارگذاری کنید و دوباره تلاش کنید.",
     "importLibraryError": "داده‌ها بارگذاری نشدند",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "ذخیره‌سازی در سرور با مشکل مواجه شد. لطفا فایل خود را در دستگاه خود به صورت محلی ذخیره کنید تا مطمئن شوید تغییرات اعمال شده را از دست نخواهید داد.",
     "collabSaveFailed": "در پایگاه داده باطن ذخیره نشد. اگر مشکلات همچنان ادامه داشت، باید فایل خود را به صورت محلی ذخیره کنید تا مطمئن شوید کار خود را از دست نمی دهید.",
     "collabSaveFailed_sizeExceeded": "در پایگاه داده بکند ذخیره نشد. اگر مشکلات همچنان ادامه داشت، باید فایل خود را به صورت محلی ذخیره کنید تا مطمئن شوید کار خود را از دست نمی دهید.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "پیش نمایش نشان داده نمی شود",
+    "pngTooLarge": "",
     "canvasTooBig": "بوم نقاشی بسیار بزرگ است.",
     "canvasTooBigTip": "نکته: سعی کنید دورترین عناصر را کمی به همدیگر نزدیک کنید."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "موارد انتخاب شده از کتابخوانه حذف شوند"
   },
   "imageExportDialog": {
-    "header": "خروجی گرفتن از تصویر",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "پس زمینه",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "فقط انتخاب شده ها",
       "darkMode": "حالت تاریک",
-      "embedScene": "صحنه افزونه",
+      "embedScene": "",
       "scale": "نسبت",
       "padding": "فاصله"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "تبدیل به PNG",
       "exportToSvg": "تبدیل به SVG",
-      "copyPngToClipboard": "کپی PNG در حافظه موقت"
+      "copyPngToClipboard": "کپی PNG در حافظه موقت",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "کپی در حافظه موقت"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "زاویه",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "اشکال",
     "height": "ارتفاع",
     "scene": "صحنه",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "ذخیره در {filename}",
     "canvas": "بوم",
     "selection": "انتخاب",
-    "pasteAsSingleElement": "از {{shortcut}} برای چسباندن به عنوان یک عنصر استفاده کنید،\nیا در یک ویرایشگر متن موجود جایگذاری کنید",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "قرار دادن این Url در حال حاضر مجاز نیست. درGitHub برای درخواست Url Whitelisted مشکلی ایجاد کنید",
     "unrecognizedLinkFormat": "پیوندی که افزودید با قالب مورد انتظار مطابقت ندارد. لطفاً سعی کنید رشته \"افزونه\" ارائه شده توسط سایت منبع را بچسبانید",
     "elementLinkCopied": "لینک در کلیپ‌بورد کپی شد"
@@ -744,9 +791,19 @@
       "old": "قدیمی"
     },
     "sceneFonts": "در این صحنه",
+    "favoriteFonts": "",
     "availableFonts": "قلم های در دسترس",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "قلمی یافت نشد",
-    "topPicksTip": "نکته: برای سنجاق کردن هر قلم، آن را روی قلم‌های برگزیده‌تان بکشید",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "بازنشانی به قلم‌های برگزیده پیش‌فرض"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "فاصله",
     "delete": "حذف",
     "mmb": "چرخ ماوس"
-  },
-  "promoBanner": {
-    "presentations": "ارائه‌ها",
-    "mcp": "رسم با AI",
-    "comments": "افزودن نظر",
-    "teams": "کار تیمی",
-    "voiceChat": "چت صوتی",
-    "withExcalidrawPlus": "با Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "برای انسان و AI"
   }
 }

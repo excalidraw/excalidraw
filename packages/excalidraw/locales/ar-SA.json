@@ -3,6 +3,8 @@
     "signUp": "أنشئ حسابًا",
     "signIn": "سجّل الدخول",
     "upgrade": "ترقية",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "لصق",
     "pasteAsPlaintext": "اللصق كنص عادي",
     "pasteCharts": "لصق الرسوم البيانية",
@@ -118,11 +120,13 @@
     "minimap": "الخريطة المصغرة",
     "zoom": "التكبير",
     "addToLibrary": "أضف إلى المكتبة",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "حذف من المكتبة",
     "libraryLoadingMessage": "جارٍ تحميل المكتبة...",
     "libraries": "تصفح المكتبات",
     "loadingScene": "جارٍ تحميل المشهد…",
     "loadScene": "تحميل المشهد من ملف",
+    "arrange": "",
     "align": "محاذاة",
     "alignTop": "محاذاة إلى الأعلى",
     "alignBottom": "محاذاة إلى الأسفل",
@@ -166,6 +170,7 @@
       "breakPolygon": "فك المضلع",
       "convertToPolygon": "تحويل إلى مضلع"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "قفل",
       "unlock": "فتح",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "التكبير لتناسب العرض",
     "zoomToFitSelection": "تكبير للعنصر المحدد",
     "zoomToFit": "تكبير لتلائم جميع العناصر",
+    "zoomToFitEnlarge": "",
     "installPWA": "تثبيت Excalidraw محليًا (PWA)",
     "autoResize": "تمكين تغيير حجم النص تلقائيًا",
     "toggleAutoResize": "تبديل تغيير حجم النص تلقائيًا",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "لا يمكن تصدير لوحة فارغة.",
     "couldNotCopyToClipboard": "تعذر النسخ إلى الحافظة.",
     "decryptFailed": "تعذر فك تشفير البيانات.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "تم تأمين التحميل بتشفير النهاية إلى النهاية، مما يعني أن خادم Excalidraw والأطراف الثالثة لا يمكنها قراءة المحتوى.",
     "loadSceneOverridePrompt": "تحميل الرسم الخارجي سيحل محل المحتوى الموجود لديك. هل ترغب في المتابعة؟",
     "collabStopOverridePrompt": "إيقاف الجلسة سيؤدي إلى الكتابة فوق رسومك السابقة المخزنة داخليًا. هل أنت متأكد؟\n\n(إذا كنت ترغب في الاحتفاظ برسمك المخزن داخليًا، أغلق علامة تبويب المتصفح بدلاً من ذلك.)",
     "errorAddingToLibrary": "تعذر إضافة العنصر إلى المكتبة",
     "errorRemovingFromLibrary": "تعذر إزالة العنصر من المكتبة",
     "confirmAddLibrary": "هذا سيضيف {{numShapes}} شكل إلى مكتبتك. هل أنت متأكد؟",
-    "imageDoesNotContainScene": "يبدو أن هذه الصورة لا تحتوي على أي بيانات مشهد. هل قمت بتمكين تضمين المشهد أثناء التصدير؟",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "تعذر استعادة المشهد من ملف الصورة",
     "invalidSceneUrl": "تعذر استيراد المشهد من عنوان URL المتوفر. إما أنها مشوهة، أو لا تحتوي على بيانات Excalidraw JSON صالحة.",
     "resetLibrary": "هذا سيؤدي إلى مسح مكتبتك. هل أنت متأكد؟",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "فشل تحميل الصورة.",
     "cannotResolveCollabServer": "تعذر الاتصال بخادم التعاون. الرجاء إعادة تحميل الصفحة والمحاولة مرة أخرى.",
     "importLibraryError": "تعذر تحميل المكتبة",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "تعذر حفظ المكتبة. الرجاء حفظ المكتبة الخاصة بك في ملف محلي للتأكد من أنك لا تفقد التغييرات.",
     "collabSaveFailed": "تعذر الحفظ في قاعدة البيانات. إذا استمرت المشاكل، يُفضل حفظ ملفك محليًا كي لا تفقد عملك.",
     "collabSaveFailed_sizeExceeded": "تعذر الحفظ في قاعدة البيانات، يبدو أن القماش كبير للغاية، يُفضل حفظ الملف محليًا كي لا تفقد عملك.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "تعذر عرض المعاينة",
+    "pngTooLarge": "",
     "canvasTooBig": "قد تكون اللوحة كبيرة جدًا.",
     "canvasTooBigTip": "نصيحة: حاول تحريك العناصر البعيدة بشكل أقرب قليلاً."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "إزالة العناصر المحددة من المكتبة"
   },
   "imageExportDialog": {
-    "header": "تصدير الصورة",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "مع الخلفية",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "المحدد فقط",
       "darkMode": "الوضع الداكن",
-      "embedScene": "تضمين المشهد",
+      "embedScene": "",
       "scale": "المقياس",
       "padding": "الهوامش"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "تصدير بصيغة PNG",
       "exportToSvg": "تصدير بصيغة SVG",
-      "copyPngToClipboard": "نسخ الـ PNG إلى الحافظة"
+      "copyPngToClipboard": "نسخ الـ PNG إلى الحافظة",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "نسخ إلى الحافظة"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "الزاوية",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "الأشكال",
     "height": "الارتفاع",
     "scene": "المشهد",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "تم الحفظ باسم {filename}",
     "canvas": "لوحة الرسم",
     "selection": "العنصر المحدد",
-    "pasteAsSingleElement": "استخدم {{shortcut}} للصق كعنصر واحد،\nأو لصق في محرر نص موجود",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "تضمين هذا الرابط غير مسموح حاليًا. افتح بلاغًا على GitHub لطلب إدراج عنوان URL في القائمة البيضاء",
     "unrecognizedLinkFormat": "الرابط الذي أدرجته لا يتطابق مع التنسيق المتوقع. الرجاء محاولة لصق النص 'المضمن' المُزوَد من موقع المصدر",
     "elementLinkCopied": "تم نسخ الرابط إلى الحافظة"
@@ -744,9 +791,19 @@
       "old": "قديم"
     },
     "sceneFonts": "في هذا المشهد",
+    "favoriteFonts": "",
     "availableFonts": "الخطوط المتوفرة",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "لم يتم العثور على خطوط",
-    "topPicksTip": "نصيحة: اسحب أي خط إلى اختياراتك المفضلة لتثبيته",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "إعادة تعيين الاختيارات المفضلة إلى الافتراضية"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "مسافة",
     "delete": "احذف",
     "mmb": "عجلة التمرير"
-  },
-  "promoBanner": {
-    "presentations": "عروض تقديمية",
-    "mcp": "ارسم بـ AI",
-    "comments": "أضف تعليقات",
-    "teams": "العمل الجماعي",
-    "voiceChat": "محادثة صوتية",
-    "withExcalidrawPlus": "مع Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "للبشر و AI"
   }
 }

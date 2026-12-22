@@ -3,6 +3,8 @@
     "signUp": "Registrarse",
     "signIn": "Iniciar sesión",
     "upgrade": "Actualizar",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Pegar",
     "pasteAsPlaintext": "Pegar como texto sin formato",
     "pasteCharts": "Pegar gráficos",
@@ -118,11 +120,13 @@
     "minimap": "Minimapa",
     "zoom": "Zoom",
     "addToLibrary": "Añadir a la biblioteca",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Eliminar de la biblioteca",
     "libraryLoadingMessage": "Cargando biblioteca…",
     "libraries": "Explorar bibliotecas",
     "loadingScene": "Cargando escena…",
     "loadScene": "Cargar escena desde archivo",
+    "arrange": "",
     "align": "Alinear",
     "alignTop": "Alineación superior",
     "alignBottom": "Alineación inferior",
@@ -166,6 +170,7 @@
       "breakPolygon": "Abrir polígono",
       "convertToPolygon": "Convertir en polígono"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Bloquear",
       "unlock": "Desbloquear",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zoom para encajar en la ventana",
     "zoomToFitSelection": "Zoom para ajustar la selección",
     "zoomToFit": "Zoom para mostrar todos los elementos",
+    "zoomToFitEnlarge": "",
     "installPWA": "Instalar Excalidraw localmente (PWA)",
     "autoResize": "Activar redimensionado automático de texto",
     "toggleAutoResize": "Alternar redimensionado automático de texto",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "No se puede exportar un lienzo vacío.",
     "couldNotCopyToClipboard": "No se pudo copiar al portapapeles.",
     "decryptFailed": "No se pudieron descifrar los datos.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "La carga ha sido asegurada con cifrado de principio a fin, lo que significa que el servidor de Excalidraw y terceros no pueden leer el contenido.",
     "loadSceneOverridePrompt": "Si carga este dibujo externo, reemplazará el que tiene. ¿Desea continuar?",
     "collabStopOverridePrompt": "Detener la sesión sobrescribirá su dibujo anterior almacenado localmente. ¿Está seguro?\n\n(Si desea mantener su dibujo local, simplemente cierre la pestaña del navegador.)",
     "errorAddingToLibrary": "No se pudo agregar el elemento a la biblioteca",
     "errorRemovingFromLibrary": "No se pudo quitar el elemento de la biblioteca",
     "confirmAddLibrary": "Esto añadirá {{numShapes}} forma(s) a tu biblioteca. ¿Estás seguro?",
-    "imageDoesNotContainScene": "Esta imagen no parece contener datos de escena. ¿Ha habilitado la inserción de la escena durante la exportación?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "No se pudo restaurar la escena desde este archivo de imagen",
     "invalidSceneUrl": "No se ha podido importar la escena desde la URL proporcionada. Está mal formada, o no contiene datos de Excalidraw JSON válidos.",
     "resetLibrary": "Esto borrará tu biblioteca. ¿Estás seguro?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Error al obtener la imagen.",
     "cannotResolveCollabServer": "No se pudo conectar al servidor colaborador. Por favor, vuelva a cargar la página y vuelva a intentarlo.",
     "importLibraryError": "No se pudo cargar la librería",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "No se pudo guardar la biblioteca en el almacenamiento. Por favor, guarde su biblioteca en un archivo localmente para asegurarse de que no pierde los cambios.",
     "collabSaveFailed": "No se pudo guardar en la base de datos del backend. Si los problemas persisten, debería guardar su archivo localmente para asegurarse de que no pierde su trabajo.",
     "collabSaveFailed_sizeExceeded": "No se pudo guardar en la base de datos del backend, el lienzo parece ser demasiado grande. Debería guardar el archivo localmente para asegurarse de que no pierde su trabajo.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "No se puede mostrar la vista previa",
+    "pngTooLarge": "",
     "canvasTooBig": "El lienzo podría ser demasiado grande.",
     "canvasTooBigTip": "Sugerencia: intenta acercar un poco más los elementos más lejanos."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Eliminar elementos seleccionados de la biblioteca"
   },
   "imageExportDialog": {
-    "header": "Exportar imagen",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "Fondo",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Solo seleccionados",
       "darkMode": "Modo oscuro",
-      "embedScene": "Incrustar escena",
+      "embedScene": "",
       "scale": "Escalar",
       "padding": "Espaciado"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportar a PNG",
       "exportToSvg": "Exportar a SVG",
-      "copyPngToClipboard": "Copiar PNG al portapapeles"
+      "copyPngToClipboard": "Copiar PNG al portapapeles",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar al portapapeles"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Ángulo",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Formas",
     "height": "Alto",
     "scene": "Escena",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Guardado en {filename}",
     "canvas": "lienzo",
     "selection": "selección",
-    "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un solo elemento,\no pegar en un editor de texto existente",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Incorporar esta url no está permitido actualmente. Señale esta incidencia en nuestro GitHub para solicitar que esta url esté entre las permitidas",
     "unrecognizedLinkFormat": "El enlace que incrustó no coincide con el formato esperado. Por favor intente pegar la cadena 'embed' proporcionada por el sitio de origen",
     "elementLinkCopied": "Enlace copiado al portapapeles"
@@ -744,9 +791,19 @@
       "old": "viejo"
     },
     "sceneFonts": "En esta escena",
+    "favoriteFonts": "",
     "availableFonts": "Fuentes disponibles",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "No se han encontrado fuentes",
-    "topPicksTip": "Consejo: arrastra cualquier fuente a tus favoritas para fijarla",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Restablecer las fuentes favoritas predeterminadas"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Espacio",
     "delete": "Eliminar",
     "mmb": "Rueda del ratón"
-  },
-  "promoBanner": {
-    "presentations": "Presentaciones",
-    "mcp": "Dibuja con IA",
-    "comments": "Comentarios",
-    "teams": "En equipo",
-    "voiceChat": "Chat de voz",
-    "withExcalidrawPlus": "con Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "para personas e IA"
   }
 }

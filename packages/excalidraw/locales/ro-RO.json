@@ -3,6 +3,8 @@
     "signUp": "Înscrie-te",
     "signIn": "Conectează-te",
     "upgrade": "Treci la un plan superior",
+    "tryExcalidrawPlus": "Încearcă Excalidraw+",
+    "plusFreeTrial": "Perioadă de încercare gratuită de 14 zile",
     "paste": "Lipire",
     "pasteAsPlaintext": "Inserare ca text simplu",
     "pasteCharts": "Lipire diagrame",
@@ -118,11 +120,13 @@
     "minimap": "Minihartă",
     "zoom": "Apropiere/mărire",
     "addToLibrary": "Adăugare la bibliotecă",
+    "addSelectionToLibrary": "Adăugare selecție la bibliotecă",
     "removeFromLibrary": "Eliminare din bibliotecă",
     "libraryLoadingMessage": "Se încarcă biblioteca…",
     "libraries": "Răsfoiește bibliotecile",
     "loadingScene": "Se încarcă scena…",
     "loadScene": "Încărcare scenă din fișier",
+    "arrange": "Aranjare",
     "align": "Aliniere",
     "alignTop": "Aliniere sus",
     "alignBottom": "Aliniere jos",
@@ -166,6 +170,7 @@
       "breakPolygon": "Întrerupere poligon",
       "convertToPolygon": "Convertire în poligon"
     },
+    "convertToPieSlice": "Convertire în sector circular",
     "elementLock": {
       "lock": "Blocare",
       "unlock": "Deblocare",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Transfocare pentru a se potrivi în poarta de vizualizare",
     "zoomToFitSelection": "Transfocare pentru a cuprinde selecția",
     "zoomToFit": "Transfocare pentru a cuprinde toate elementele",
+    "zoomToFitEnlarge": "Mărire pentru a cuprinde toate elementele",
     "installPWA": "Instalează Excalidraw la nivel local (PWA)",
     "autoResize": "Activare autoredimensionare text",
     "toggleAutoResize": "Comutare autoredimensionare text",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Nu se poate exporta pânza goală.",
     "couldNotCopyToClipboard": "Nu s-a putut copia în memoria temporară.",
     "decryptFailed": "Datele nu au putut fi decriptate.",
+    "collabNewerVersion": "Un colaborator este pe o versiune mai nouă a Excalidraw. Reîncarcă pagina pentru a continua colaborarea.",
     "uploadedSecurly": "Încărcarea a fost securizată prin criptare integrală, însemnând că serverul Excalidraw și terții nu pot citi conținutul.",
     "loadSceneOverridePrompt": "Încărcarea desenului extern va înlocui conținutul existent. Dorești să continui?",
     "collabStopOverridePrompt": "Oprirea sesiunii va suprascrie desenul anterior stocat local. Confirmi alegerea?\n\n(Dacă vrei să păstrezi desenul local, pur și simplu închide fila navigatorului în schimb.)",
     "errorAddingToLibrary": "Elementul nu a putut fi adăugat în bibliotecă",
     "errorRemovingFromLibrary": "Elementul nu a putut fi eliminat din bibliotecă",
     "confirmAddLibrary": "Această acțiune va adăuga {{numShapes}} formă(e) la biblioteca ta. Confirmi?",
-    "imageDoesNotContainScene": "Această imagine nu pare să conțină date de scenă. Ai activat încorporarea scenei în timpul exportului?",
+    "imageDoesNotContainScene": "Această imagine nu pare să conţină date de desen. A fost activată opțiunea „Includere date de desenare” atunci când a fost exportată?",
     "cannotRestoreFromImage": "Scena nu a putut fi restaurată din acest fișier de imagine",
     "invalidSceneUrl": "Scena nu a putut fi importată din URL-ul furnizat. Este fie incorect formată, fie nu conține date JSON Excalidraw valide.",
     "resetLibrary": "Această opțiune va elimina conținutul din bibliotecă. Confirmi?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Preluarea imaginii a eșuat.",
     "cannotResolveCollabServer": "Nu a putut fi realizată conexiunea la serverul de colaborare. Reîncarcă pagina și încearcă din nou.",
     "importLibraryError": "Biblioteca nu a putut fi încărcată",
+    "saveFileError": "Nu s-a putut salva fișierul. Încearcă din nou.",
+    "exportFileChanged": "Fișierul PNG nu a fost exportat deoarece are modificări mai noi.",
     "saveLibraryError": "Nu s-a putut salva biblioteca în spațiul de stocare. Salvează-ți biblioteca într-un fișier local pentru a te asigura că nu pierzi modificările.",
     "collabSaveFailed": "Nu s-a putut salva în baza de date la nivel de server. Dacă problemele persistă, ar trebui să salvezi fișierul la nivel local pentru a te asigura că nu îți pierzi munca.",
     "collabSaveFailed_sizeExceeded": "Nu s-a putut salva în baza de date la nivel de server, întrucât se pare că pânza este prea mare. Ar trebui să salvezi fișierul la nivel local pentru a te asigura că nu îți pierzi munca.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Nu se poate afișa previzualizarea",
+    "pngTooLarge": "Acest fișier PNG este prea mare pentru export. Încearcă o selecție mai mică, o scară mai mică sau formatul SVG.",
     "canvasTooBig": "Pânza poate fi prea mare.",
     "canvasTooBigTip": "Sfat: încearcă să apropii puțin mai mult elementele cele mai îndepărtate."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Elimină elementele selectate din bibliotecă"
   },
   "imageExportDialog": {
-    "header": "Exportare imagine",
+    "pngExported": "PNG exportat",
+    "cancelPng": "Anulare export PNG",
+    "cancelPngSave": "Anulare salvare PNG",
+    "finishingPng": "Finalizare export PNG",
+    "backgroundExport": "Rulare în fundal",
+    "stopPng": {
+      "title": "Oprire export PNG?",
+      "message": "Noul fișier PNG nu s-a terminat. Dacă înlocuiești {{fileName}}, conținutul său vechi a dispărut deja.",
+      "keep": "Continuare export",
+      "stop": "Oprire export"
+    },
+    "savePng": "Salvare PNG",
+    "largeClipboard": {
+      "title": "Această imagine este prea mare pentru memoria temporară",
+      "message": "Imaginile mari pot folosi memorie multă și nu reușesc să fie inserate. Excalidraw limitează copiile în memoria temoprară la {{limit}} megapixeli.",
+      "saveHint": "Copiază o imagine mai mică sau salvează un PNG pentru rezoluție completă.",
+      "copy": "Copiere la {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Exporți un fișier PNG foarte mare?",
+      "overLimit": "Acest PNG depășește limita de dimensiune",
+      "message": "Exportarea acestui număr mare de pixeli poate dura ceva timp. Unele aplicații pot avea probleme la deschiderea imaginii. Dacă dimensiunea pare neașteptată, verifică elementele îndepărtate.",
+      "reduce": "Poți exporta acest desen la 1× în schimb. Scala ta obișnuită va rămâne la fel.",
+      "atOne": "Exportare la 1× ({{width}} × {{height}})",
+      "proceed": "Exportare oricum"
+    },
+    "header": "Exportare",
     "label": {
       "withBackground": "Fundal",
+      "scaleMatchesDisplay": "{{scale}}× corespunde acestui ecran",
+      "fileType": "Tip de fișier",
       "onlySelected": "Numai selecția",
       "darkMode": "Mod întunecat",
-      "embedScene": "Încorporare scenă",
+      "embedScene": "Includere date de desenare",
       "scale": "Scală",
       "padding": "Spațiere"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportare ca PNG",
       "exportToSvg": "Exportare ca SVG",
-      "copyPngToClipboard": "Copiere PNG în memoria temporară"
+      "copyPngToClipboard": "Copiere PNG în memoria temporară",
+      "copySvgToClipboard": "Copiere SVG în memoria temporară"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiere în memoria temporară"
+      "download": "Descărcare {{type}}"
+    },
+    "hint": {
+      "embedScene": "Importă fișierul mai târziu pentru a edita desenul"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Unghi",
+    "arcSweep": "Unghi la centru",
+    "arcStart": "Început",
+    "arcShowInDegrees": "{{property}} (dă clic pentru grade)",
+    "arcShowInPercent": "{{property}} (dă clic pentru procente)",
     "shapes": "Forme",
     "height": "Înălțime",
     "scene": "Scenă",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Salvat în {filename}",
     "canvas": "pânza",
     "selection": "selecția",
-    "pasteAsSingleElement": "Folosește {{shortcut}} pentru a insera ca un singur element\nsau insera într-un editor de text existent",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "Inserate ca elemente de text separate.",
+    "pasteAsSingleText": "Inserat ca element de text separat",
     "unableToEmbed": "Încorporarea acestui URL nu este permisă momentan. Deschideți un tichet cu probleme pe GitHub pentru a solicita adăugarea acestui URL în lista albă",
     "unrecognizedLinkFormat": "URL-ul pe care l-ai încorporat nu coincide cu formatul așteptat. Încearcă să lipești șirul „de încorporat” furnizat de pagina sursă",
     "elementLinkCopied": "Link copiat în memoria temporară"
@@ -744,9 +791,19 @@
       "old": "vechi"
     },
     "sceneFonts": "În această scenă",
+    "favoriteFonts": "Favorite",
     "availableFonts": "Fonturi disponibile",
+    "loadMore": "Caută mai multe fonturi",
+    "loadingMore": "Se încarcă…",
+    "searchForMore": "Folosește căutarea pentru mai multe",
+    "addToFavorites": "Trage la favorite",
+    "removeFromFavorites": "Elimină de la favorite",
+    "searchResults": "Rezultatele căutării",
+    "moreResults": "Încă +{{count}}, continuă să tastezi pentru a restrânge",
+    "didYouMean": "Te refereai la…",
     "empty": "Niciun font găsit",
-    "topPicksTip": "Sfat: trage orice font la alegerile tale principale pentru a-l fixa",
+    "searching": "Căutare…",
+    "topPicksTip": "Trage un font pentru a-l fixa",
     "resetTopPicks": "Resetare la alegerile principale implicite"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "Rotiță maus"
-  },
-  "promoBanner": {
-    "presentations": "Prezentări",
-    "mcp": "Desen cu IA",
-    "comments": "Scrie comentarii",
-    "teams": "Lucru în echipă",
-    "voiceChat": "Apeluri vocale",
-    "withExcalidrawPlus": "cu Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pentru tine și IA"
   }
 }

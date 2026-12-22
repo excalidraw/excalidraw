@@ -3,6 +3,8 @@
     "signUp": "Zaregistrovat se",
     "signIn": "Přihlásit se",
     "upgrade": "Upgradovat",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Vložit",
     "pasteAsPlaintext": "Vložit jako prostý text",
     "pasteCharts": "Vložit grafy",
@@ -118,11 +120,13 @@
     "minimap": "Minimapa",
     "zoom": "Přiblížení",
     "addToLibrary": "Přidat do knihovny",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Odebrat z knihovny",
     "libraryLoadingMessage": "Načítání knihovny…",
     "libraries": "Procházet knihovny",
     "loadingScene": "Načítání scény…",
     "loadScene": "Načíst scénu ze souboru",
+    "arrange": "",
     "align": "Zarovnání",
     "alignTop": "Zarovnat nahoru",
     "alignBottom": "Zarovnat dolů",
@@ -166,6 +170,7 @@
       "breakPolygon": "Rozpojit mnohoúhelník",
       "convertToPolygon": "Převést na mnohoúhelník"
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Uzamknout",
       "unlock": "Odemknout",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Přiblížit na velikost zobrazení",
     "zoomToFitSelection": "Přiblížit na výběr",
     "zoomToFit": "Přiblížit na zobrazení všech objektů",
+    "zoomToFitEnlarge": "",
     "installPWA": "Instalovat Excalidraw lokálně (PWA)",
     "autoResize": "Povolit automatickou změnu velikosti textu",
     "toggleAutoResize": "Přepnout automatickou změnu velikosti textu",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Nelze exportovat prázdné plátno.",
     "couldNotCopyToClipboard": "Nelze zkopírovat do schránky.",
     "decryptFailed": "Nelze dešifrovat data.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "Nahrávání je zabezpečeno koncovým šifrováním, což znamená, že server Excalidraw ani třetí strany nemohou obsah přečíst.",
     "loadSceneOverridePrompt": "Načítání externího výkresu nahradí váš existující obsah. Přejete si pokračovat?",
     "collabStopOverridePrompt": "Zastavení relace přepíše vaše předchozí, lokálně uložené kresby. Jste si jisti?\n\n(Pokud chcete zachovat místní kresbu, jednoduše zavřete kartu prohlížeče)",
     "errorAddingToLibrary": "Položku nelze přidat do knihovny",
     "errorRemovingFromLibrary": "Položku nelze odstranit z knihovny",
     "confirmAddLibrary": "Tímto přidáte {{numShapes}} tvarů do tvé knihovny. Jste si jisti?",
-    "imageDoesNotContainScene": "Zdá se, že tento obrázek neobsahuje žádná data o scéně. Zapnuli jste při exportu vkládání scény?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Scénu nelze obnovit z tohoto souboru obrázku",
     "invalidSceneUrl": "Nelze importovat scénu z zadané URL. Je buď poškozená, nebo neobsahuje platná JSON data Excalidraw.",
     "resetLibrary": "Tímto vymažete vaši knihovnu. Jste si jisti?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Nepodařilo se načíst obrázek.",
     "cannotResolveCollabServer": "Nelze se připojit ke sdílenému serveru. Prosím obnovte stránku a zkuste to znovu.",
     "importLibraryError": "Nelze načíst knihovnu",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "Knihovnu se nepodařilo uložit do úložiště. Uložte si prosím knihovnu lokálně do souboru, abyste nepřišli o změny.",
     "collabSaveFailed": "Nelze uložit do databáze na serveru. Pokud problémy přetrvávají, měli byste uložit soubor lokálně, abyste se ujistili, že neztratíte svou práci.",
     "collabSaveFailed_sizeExceeded": "Nelze uložit do databáze na serveru, plátno se zdá být příliš velké. Měli byste uložit soubor lokálně, abyste se ujistili, že neztratíte svou práci.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Náhled nelze zobrazit",
+    "pngTooLarge": "",
     "canvasTooBig": "Plátno je možná příliš velké.",
     "canvasTooBigTip": "Tip: zkus posunout nejvzdálenější objekty trochu blíže k sobě."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Odstranit vybrané položky z knihovny"
   },
   "imageExportDialog": {
-    "header": "Exportovat obrázek",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "Pozadí",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Pouze vybrané",
       "darkMode": "Tmavý režim",
-      "embedScene": "Vložit scénu",
+      "embedScene": "",
       "scale": "Měřítko",
       "padding": "Odsazení"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportovat do PNG",
       "exportToSvg": "Exportovat do SVG",
-      "copyPngToClipboard": "Kopírovat PNG do schránky"
+      "copyPngToClipboard": "Kopírovat PNG do schránky",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopírovat do schránky"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Úhel",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "Tvary",
     "height": "Výška",
     "scene": "Scéna",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Uloženo do {filename}",
     "canvas": "plátno",
     "selection": "výběr",
-    "pasteAsSingleElement": "Pomocí {{shortcut}} vložte jako jeden objekt,\nnebo vložte do existujícího textového editoru",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "Vložení této URL adresy momentálně není povoleno. O přidání URL adresy na seznam povolených můžete požádat na GitHubu",
     "unrecognizedLinkFormat": "Vložený odkaz neodpovídá očekávanému formátu. Zkuste prosím vložit řetězec 'embed' poskytnutý zdrojovým webem",
     "elementLinkCopied": "Odkaz zkopírován do schránky"
@@ -744,9 +791,19 @@
       "old": "staré"
     },
     "sceneFonts": "V této scéně",
+    "favoriteFonts": "",
     "availableFonts": "Dostupná písma",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "Nebyla nalezena žádná písma",
-    "topPicksTip": "Tip: libovolné písmo připnete přetažením mezi oblíbená",
+    "searching": "",
+    "topPicksTip": "",
     "resetTopPicks": "Obnovit výchozí oblíbená písma"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Mezerník",
     "delete": "Delete",
     "mmb": "Kolečko myši"
-  },
-  "promoBanner": {
-    "presentations": "Prezentace",
-    "mcp": "Kreslete s AI",
-    "comments": "Komentáře",
-    "teams": "Týmová práce",
-    "voiceChat": "Hlasový chat",
-    "withExcalidrawPlus": "v Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "pro lidi i AI"
   }
 }
