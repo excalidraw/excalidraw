@@ -914,12 +914,19 @@ describe("sticky notes", () => {
 
       expect(h.state.editingTextElement).toBeNull();
       expect(liveNotes()).toHaveLength(1);
-      expect(API.getUndoStack()).toHaveLength(2);
+      // the label's removal is folded into the note's creation entry
+      expect(API.getUndoStack()).toHaveLength(1);
       Keyboard.undo();
       expect(liveNotes()).toHaveLength(0);
       expect(API.getUndoStack()).toHaveLength(0);
       Keyboard.redo();
       expect(liveNotes()).toHaveLength(1);
+      // redo must not bring the removed empty label back
+      expect(
+        h.elements.filter(
+          (element) => element.type === "text" && !element.isDeleted,
+        ),
+      ).toHaveLength(0);
     });
 
     it("skips empty-label cleanup after a font change captures creation", async () => {
