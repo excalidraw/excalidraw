@@ -485,6 +485,7 @@ const gesture: Gesture = {
   initialDistance: null,
   initialScale: null,
 };
+const gesturePointerTypes = new Map<number, string>();
 
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
@@ -3321,6 +3322,7 @@ class App extends React.Component<AppProps, AppState> {
     this.host.setPointerUp(null);
 
     gesture.pointers.clear();
+    gesturePointerTypes.clear();
     gesture.lastCenter = null;
     gesture.initialDistance = null;
     gesture.initialScale = null;
@@ -4059,6 +4061,14 @@ class App extends React.Component<AppProps, AppState> {
         },
       ), // #3553
       addEventListener(
+        this.ownerDocument,
+        EVENT.POINTER_CANCEL,
+        this.removePointer,
+        {
+          passive: false,
+        },
+      ),
+      addEventListener(
         this.ownerDocument.fonts,
         "loadingdone",
         this.fonts.onDocumentFontsLoaded,
@@ -4645,6 +4655,7 @@ class App extends React.Component<AppProps, AppState> {
       });
     } else {
       gesture.pointers.clear();
+      gesturePointerTypes.clear();
     }
   };
 
@@ -4762,15 +4773,16 @@ class App extends React.Component<AppProps, AppState> {
       this.textTool.cancel();
     }
 
-    const wasMultiTouchGesture = gesture.pointers.size >= 2;
+    const wasMultiTouchGesture = this.isMultiTouchGesture();
     gesture.pointers.delete(event.pointerId);
+    gesturePointerTypes.delete(event.pointerId);
 
     // the multi-touch viewport gesture just disengaged: release the
     // rubberband that was withheld while it was active
     // (see `snapBackToScrollConstraints`)
     if (
       wasMultiTouchGesture &&
-      gesture.pointers.size < 2 &&
+      !this.isMultiTouchGesture() &&
       this.state.scrollConstraints
     ) {
       this.viewport.releaseOverscroll();
@@ -7904,8 +7916,8 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    // don't select while panning
-    if (gesture.pointers.size > 1) {
+    // don't select while panning with multiple touch pointers
+    if (event.pointerType === "touch" && gesture.pointers.size > 1) {
       return;
     }
 
@@ -8169,15 +8181,34 @@ class App extends React.Component<AppProps, AppState> {
     this.missingPointerEventCleanupEmitter.trigger(event).clear();
   };
 
+  private isMultiTouchGesture = () =>
+    gesture.pointers.size === 2 &&
+    Array.from(gesture.pointers.keys()).every(
+      (id) => gesturePointerTypes.get(id) === "touch",
+    );
+
   private updateGestureOnPointerDown(
     event: React.PointerEvent<HTMLElement>,
   ): void {
+    // Non-touch devices (pen, mouse) are single-pointer inputs; a missed
+    // pointerup/pointercancel (e.g. Wacom pen/eraser transition on macOS) must
+    // not leave a stale pointer behind to trigger a 2-pointer pinch/pan.
+    if (event.pointerType !== "touch") {
+      for (const [id, pointerType] of gesturePointerTypes) {
+        if (pointerType === event.pointerType) {
+          gesture.pointers.delete(id);
+          gesturePointerTypes.delete(id);
+        }
+      }
+    }
+
     gesture.pointers.set(event.pointerId, {
       x: event.clientX,
       y: event.clientY,
     });
+    gesturePointerTypes.set(event.pointerId, event.pointerType);
 
-    if (gesture.pointers.size === 2) {
+    if (this.isMultiTouchGesture()) {
       gesture.lastCenter = getCenter(gesture.pointers);
       gesture.initialScale = this.state.zoom.value;
       gesture.initialDistance = getDistance(
@@ -8202,7 +8233,8 @@ class App extends React.Component<AppProps, AppState> {
 
     const initialScale = gesture.initialScale;
     if (
-      gesture.pointers.size === 2 &&
+      event.pointerType === "touch" &&
+      this.isMultiTouchGesture() &&
       gesture.lastCenter &&
       initialScale &&
       gesture.initialDistance
