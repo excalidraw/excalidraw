@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
-import { restoreElements } from "@excalidraw/excalidraw/data/restore";
+import { cleanAppStateForExport } from "@excalidraw/excalidraw/appState";
+import {
+  restoreAppState,
+  restoreElements,
+} from "@excalidraw/excalidraw/data/restore";
 
 import type {
-  AppState,
   BinaryFiles,
   ExcalidrawImperativeAPI,
   ExcalidrawInitialDataState,
@@ -14,6 +17,22 @@ import type {
 
 import { mountCanvasSync } from "./client.mjs";
 import "./toolbar.css";
+
+const uiOptions = { canvasActions: { loadScene: false } };
+const blockFileDrop = (event: React.DragEvent) => {
+  if (event.dataTransfer.types.includes("Files")) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+};
+
+// Restore and sanitize only the SDK's supported persisted settings.
+const documentSettings = (data: unknown) => {
+  const state = data && typeof data === "object" ? data : {};
+  return cleanAppStateForExport(
+    restoreAppState(state as Parameters<typeof restoreAppState>[0], null),
+  );
+};
 
 type Change = NonNullable<ExcalidrawProps["onChange"]>;
 
@@ -39,7 +58,7 @@ const LocalEditor = () => {
     (elements, state, files) => {
       if (scene.generation !== activeGeneration.current) return;
       const next = JSON.stringify([
-        state.viewBackgroundColor,
+        cleanAppStateForExport(state),
         elements.map((element) => [
           element.id,
           element.version,
@@ -127,7 +146,7 @@ const LocalEditor = () => {
             elements,
             appState: {
               ...diskSettings.current,
-              viewBackgroundColor: instance.getAppState().viewBackgroundColor,
+              ...cleanAppStateForExport(instance.getAppState()),
             },
             files,
           };
@@ -135,6 +154,21 @@ const LocalEditor = () => {
         },
         async apply(text) {
           const data = JSON.parse(text.replace(/^\uFEFF/, ""));
+          if (
+            data?.type !== "excalidraw" ||
+            data.version !== 2 ||
+            !Array.isArray(data.elements) ||
+            !data.appState ||
+            typeof data.appState !== "object" ||
+            Array.isArray(data.appState) ||
+            !data.files ||
+            typeof data.files !== "object" ||
+            Array.isArray(data.files)
+          ) {
+            throw new Error(
+              "Select an Excalidraw version 2 canvas with embedded files.",
+            );
+          }
           const files: BinaryFiles = {};
           const elements = restoreElements(data.elements, null, {
             repairBindings: true,
@@ -156,11 +190,8 @@ const LocalEditor = () => {
             return { ...element, status: "saved" as const };
           });
           const state = api.current?.getAppState();
-          const viewBackgroundColor: AppState["viewBackgroundColor"] =
-            typeof data.appState.viewBackgroundColor === "string"
-              ? data.appState.viewBackgroundColor
-              : "#ffffff";
-          diskSettings.current = data.appState;
+          const settings = documentSettings(data.appState);
+          diskSettings.current = settings;
           // Replace the editor so stale history and binary image caches cannot cross revisions.
           // onChange signals that the replacement scene is initialized, not a guessed timeout.
           await new Promise<void>((resolve) => {
@@ -173,7 +204,7 @@ const LocalEditor = () => {
                 elements,
                 files,
                 appState: {
-                  viewBackgroundColor,
+                  ...settings,
                   ...(state && {
                     scrollX: state.scrollX,
                     scrollY: state.scrollY,
@@ -197,15 +228,19 @@ const LocalEditor = () => {
   return (
     <div className="workspace-local-files">
       <div ref={toolbar} aria-label="Local file sync" />
-      <div ref={editor} className="workspace-editor">
+      <div
+        ref={editor}
+        className="workspace-editor"
+        onDropCapture={blockFileDrop}
+      >
         <Excalidraw
           key={scene.generation}
           initialData={scene.initialData}
+          UIOptions={uiOptions}
           onExcalidrawAPI={setApi}
           onChange={onChange}
         >
           <MainMenu>
-            <MainMenu.DefaultItems.LoadScene />
             <MainMenu.DefaultItems.SaveToActiveFile />
             <MainMenu.DefaultItems.Export />
             <MainMenu.DefaultItems.SaveAsImage />

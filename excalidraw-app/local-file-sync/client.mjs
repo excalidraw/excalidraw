@@ -103,8 +103,7 @@ export function mountCanvasSync(container, adapter, extension) {
     );
     return response.headers.get("etag");
   }
-  async function apply(response, expected) {
-    const text = await response.text();
+  async function apply(text, expected) {
     if (closed || expected !== revision || !ready()) return false;
     const unlock = adapter.lock?.();
     applying = true;
@@ -135,7 +134,7 @@ export function mountCanvasSync(container, adapter, extension) {
     try {
       const response = await checked(await request(next));
       // Disconnected scratch edits must also count during an asynchronous open.
-      if (at !== revision || !(await apply(response, at))) {
+      if (at !== revision || !(await apply(await response.text(), at))) {
         setStatus("Finish editing and try opening again.");
         return;
       }
@@ -146,6 +145,53 @@ export function mountCanvasSync(container, adapter, extension) {
       list.value = next;
       remember();
       setStatus("Linked to project file.");
+    } catch (error) {
+      report(error);
+    } finally {
+      busy = false;
+      schedule();
+    }
+  }
+  async function importDraft(file) {
+    if (!file || busy || !ready()) {
+      if (file)
+        setStatus(
+          "Finish editing or wait for the current file operation before importing.",
+        );
+      return;
+    }
+    if (
+      !file.name.toLowerCase().endsWith(extension) ||
+      file.size > 25 * 1024 * 1024
+    ) {
+      setStatus("Select an Excalidraw file up to 25 MiB.");
+      return;
+    }
+    if (
+      !window.confirm(
+        name
+          ? "Replace the browser canvas with an unlinked draft? This will not write to " +
+              name +
+              "."
+          : "Replace the current browser canvas with an unlinked draft?",
+      )
+    )
+      return;
+    busy = true;
+    const at = revision;
+    try {
+      if (!(await apply(await file.text(), at))) {
+        setStatus("The browser canvas changed; try importing again.");
+        return;
+      }
+      name = tag = "";
+      saved = ++revision;
+      conflict = suspended = false;
+      list.value = "";
+      remember();
+      setStatus(
+        "Imported as an unlinked draft. Use Save as new file to persist it.",
+      );
     } catch (error) {
       report(error);
     } finally {
@@ -224,7 +270,7 @@ export function mountCanvasSync(container, adapter, extension) {
       if (
         response.status !== 304 &&
         at === revision &&
-        (await apply(response, at))
+        (await apply(await response.text(), at))
       ) {
         tag = response.headers.get("etag");
         setStatus("Reloaded a disk edit.");
@@ -257,6 +303,19 @@ export function mountCanvasSync(container, adapter, extension) {
     )
       return;
     return openFile(list.value);
+  });
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = extension;
+  picker.hidden = true;
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    picker.value = "";
+    void importDraft(file);
+  });
+  ui.append(picker);
+  button("Import as draft", () => {
+    if (!busy && ready()) picker.click();
   });
   button("Save as new file", copy);
   button("Reload disk", () => openFile(name, true));

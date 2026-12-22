@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   lstat,
@@ -9,10 +10,13 @@ import {
   unlink,
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 
 const limit = 25 * 1024 * 1024;
 const extension = ".excalidraw";
 const queues = new Map();
+const exec = promisify(execFile);
+const windows = process.platform === "win32";
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function validName(name, ext) {
@@ -57,7 +61,8 @@ async function current(file) {
     ) {
       throw fail(409, "Canvas changed during read; retry.");
     }
-    const buffer = Buffer.alloc(opened.size + 1);
+    if (opened.size > limit) throw fail(413, "Canvas exceeds 25 MiB.");
+    const buffer = Buffer.alloc(opened.size);
     const { bytesRead } = await fd.read(buffer, 0, buffer.length, 0);
     const after = await fd.stat();
     if (
@@ -71,6 +76,7 @@ async function current(file) {
     const bytes = buffer.subarray(0, bytesRead);
     return {
       bytes,
+      permissions: { mode: after.mode, uid: after.uid, gid: after.gid },
       tag: '"' + createHash("sha256").update(bytes).digest("hex") + '"',
     };
   } finally {
@@ -123,39 +129,162 @@ async function serial(file, task) {
     if (queues.get(key) === result) queues.delete(key);
   }
 }
-async function save(dir, file, body, match, create) {
-  const temp = join(dir, ".sync-" + randomUUID() + ".tmp");
-  const fd = await open(temp, "wx");
+// Windows chmod does not set a DACL. Create the staging file with a protected
+// current-user ACL from its first byte, then use ReplaceFile (via .NET) so the
+// existing destination DACL is preserved. A metadata merge failure fails the save.
+const privateWindowsFile = String.raw`
+$ErrorActionPreference = 'Stop'
+$user = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$security = [Security.AccessControl.FileSecurity]::new()
+$security.SetAccessRuleProtection($true, $false)
+$security.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($user, 'FullControl', 'Allow'))
+$file = [IO.FileStream]::new($env:EXCALIDRAW_STAGE, 'CreateNew', 'Write', 'None', 4096, 'None', $security)
+$file.Dispose()
+`;
+const replaceWindowsFile = String.raw`
+$ErrorActionPreference = 'Stop'
+$identity = [Security.Principal.SecurityIdentifier]
+$temp = [IO.File]::GetAccessControl($env:EXCALIDRAW_STAGE)
+$dest = [IO.File]::GetAccessControl($env:EXCALIDRAW_DEST)
+$owner = $dest.GetOwner($identity)
+$group = $dest.GetGroup($identity)
+if ($temp.GetOwner($identity) -ne $owner -or $temp.GetGroup($identity) -ne $group) {
+  if ($temp.GetOwner($identity) -ne $owner) { $temp.SetOwner($owner) }
+  if ($temp.GetGroup($identity) -ne $group) { $temp.SetGroup($group) }
+  [IO.File]::SetAccessControl($env:EXCALIDRAW_STAGE, $temp)
+}
+# Recheck the content after PowerShell startup and permission handling, just
+# before replacing. Read only the expected byte count plus a growth probe.
+$length = [int]$env:EXCALIDRAW_SIZE
+$inputFile = [IO.File]::Open($env:EXCALIDRAW_DEST, 'Open', 'Read', 'ReadWrite, Delete')
+try {
+  if ($inputFile.Length -ne $length) { exit 3 }
+  $reader = [IO.BinaryReader]::new($inputFile)
+  $bytes = $reader.ReadBytes($length)
+  if ($bytes.Length -ne $length -or $inputFile.ReadByte() -ne -1) { exit 3 }
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') } finally { $sha.Dispose() }
+  if ($hash -ne $env:EXCALIDRAW_REVISION) { exit 3 }
+} finally { $inputFile.Dispose() }
+[IO.File]::Replace($env:EXCALIDRAW_STAGE, $env:EXCALIDRAW_DEST, [NullString]::Value, $false)
+`;
+async function windowsFileCommand(command, temp, file = "", previous) {
+  const shell = join(
+    process.env.SystemRoot || "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
   try {
+    await exec(
+      shell,
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+        Buffer.from(command, "utf16le").toString("base64"),
+      ],
+      {
+        windowsHide: true,
+        env: {
+          ...process.env,
+          EXCALIDRAW_STAGE: temp,
+          EXCALIDRAW_DEST: file,
+          EXCALIDRAW_SIZE: String(previous?.bytes.length ?? 0),
+          EXCALIDRAW_REVISION: previous?.tag.slice(1, -1) ?? "",
+        },
+      },
+    );
+  } catch (error) {
+    if (error.code === 3)
+      throw fail(409, "Disk changed; your browser copy was not written.");
+    console.error("Windows canvas permissions:", error.stderr || error.code);
+    throw fail(
+      423,
+      "Could not safely write the canvas with its Windows permissions.",
+    );
+  }
+}
+async function linuxAcl(file) {
+  try {
+    const { stdout } = await exec("getfacl", ["-c", "-n", "-E", "--", file]);
+    return stdout.trim().split(/\r?\n/).join(",");
+  } catch {
+    throw fail(423, "Install the Linux acl tools (getfacl and setfacl) to preserve canvas permissions.");
+  }
+}
+async function preserveLinuxPermissions(fd, temp, file, previous) {
+  const { mode, uid, gid } = previous.permissions;
+  const acl = await linuxAcl(file);
+  const staging = await fd.stat();
+  if (staging.uid !== uid || staging.gid !== gid) await fd.chown(uid, gid);
+  await fd.chmod(mode & 0o7777);
+  try {
+    // Replace, rather than augment, entries inherited from the parent.
+    await exec("setfacl", ["--no-mask", "--set=" + acl, "--", temp]);
+  } catch {
+    throw fail(423, "Could not preserve the canvas access ACL with setfacl.");
+  }
+  await fd.sync();
+  const latest = await current(file);
+  if (!latest || latest.tag !== previous.tag || latest.permissions.mode !== mode ||
+      latest.permissions.uid !== uid || latest.permissions.gid !== gid || await linuxAcl(file) !== acl) {
+    throw fail(409, "Disk contents or permissions changed; your browser copy was not written.");
+  }
+}
+async function save(dir, file, body, match, create) {
+  if (!windows && process.platform !== "linux") {
+    throw fail(501, "Safe canvas writes are implemented for Windows and Linux only.");
+  }
+  const temp = join(dir, ".sync-" + randomUUID() + ".tmp");
+  let ownsTemp = false;
+  try {
+    if (windows) {
+      await windowsFileCommand(privateWindowsFile, temp);
+      ownsTemp = true;
+    }
+    let fd = await open(temp, windows ? "r+" : "wx", 0o600);
+    ownsTemp = true;
     try {
       await fd.writeFile(body);
       await fd.sync();
-    } finally {
-      await fd.close();
-    }
-    await serial(file, async () => {
-      await directory(dir);
-      if (create) {
-        // Link is an atomic create-if-absent on the local NTFS volume.
-        try {
-          await link(temp, file);
-        } catch (e) {
-          if (e.code === "EEXIST") throw fail(409, "That file already exists.");
-          throw e;
-        }
-        await unlink(temp);
-      } else {
-        const previous = await current(file);
-        if (!previous || previous.tag !== match)
-          throw fail(409, "Disk changed; your browser copy was not written.");
-        await rename(temp, file);
+      if (windows) {
+        await fd.close();
+        fd = undefined;
       }
-    });
+      await serial(file, async () => {
+        await directory(dir);
+        if (create) {
+          // Link is an atomic create-if-absent on the local NTFS volume.
+          try {
+            await link(temp, file);
+          } catch (e) {
+            if (e.code === "EEXIST")
+              throw fail(409, "That file already exists.");
+            throw e;
+          }
+        } else {
+          const previous = await current(file);
+          if (!previous || previous.tag !== match)
+            throw fail(409, "Disk changed; your browser copy was not written.");
+          if (windows) {
+            await windowsFileCommand(replaceWindowsFile, temp, file, previous);
+          } else {
+            await preserveLinuxPermissions(fd, temp, file, previous);
+            await rename(temp, file);
+          }
+        }
+      });
+    } finally {
+      await fd?.close();
+    }
   } finally {
-    await unlink(temp).catch((e) => {
-      if (e.code !== "ENOENT")
-        console.error("Temporary canvas cleanup:", e.message);
-    });
+    if (ownsTemp)
+      await unlink(temp).catch((e) => {
+        if (e.code !== "ENOENT")
+          console.error("Temporary canvas cleanup:", e.message);
+      });
   }
 }
 
