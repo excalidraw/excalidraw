@@ -24,6 +24,7 @@ import type {
   ExcalidrawTextElement,
   NonDeletedExcalidrawElement,
   OrderedExcalidrawElement,
+  SpreadsheetCell,
 } from "@excalidraw/element/types";
 
 import {
@@ -87,10 +88,14 @@ const cellCenter = (row: number, column: number, sheet = getSheet()) => {
   return [x + width / 2, y + height / 2] as const;
 };
 
+/** what's in which cell of the spreadsheet: all that's bound to it */
+const cellsOf = (sheet = getSheet()) =>
+  (sheet.boundElements ?? []) as SpreadsheetCell[];
+
 /** what's in the cell, but for bound text */
 const inCell = (row: number, column: number, sheet = getSheet()) =>
   alive().filter(({ id }) =>
-    sheet.cells.some(
+    cellsOf(sheet).some(
       (cell) => cell.id === id && cell.row === row && cell.col === column,
     ),
   );
@@ -122,7 +127,7 @@ const expectCenteredInCell = (
 const expectSettled = (sheet = getSheet()) => {
   const layout = computeSpreadsheetLayout(sheet, arrayToMap(h.elements));
   // one entry for each element there is
-  expect(layout.sheet.cells).toEqual(sheet.cells);
+  expect(layout.sheet.boundElements).toEqual(sheet.boundElements);
   // the same grid for those who only have the elements to go by
   for (const { rowHeights, columnWidths } of [
     gridOf(sheet),
@@ -271,7 +276,8 @@ describe("spreadsheet", () => {
 
       await waitFor(() => expect(sheets().length).toBe(1));
       const sheet = getSheet();
-      expect(sheet).toMatchObject({ rowCount: 5, columnCount: 4, cells: [] });
+      expect(sheet).toMatchObject({ rowCount: 5, columnCount: 4 });
+      expect(cellsOf(sheet)).toEqual([]);
       expect(sheet.width).toBe(4 * SPREADSHEET_COLUMN_WIDTH);
       expect(sheet.height).toBe(5 * SPREADSHEET_ROW_HEIGHT);
       expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
@@ -397,7 +403,9 @@ describe("spreadsheet", () => {
         groupIds: sheet.groupIds,
       });
       // only the cells that aren't empty, and the text's container alone
-      expect(getSheet().cells).toEqual([{ id: container.id, row: 1, col: 1 }]);
+      expect(getSheet().boundElements).toEqual([
+        { type: "cell", id: container.id, row: 1, col: 1 },
+      ]);
       expectCenteredInCell([text], 1, 1);
 
       await type(1, 1, "hello");
@@ -417,7 +425,7 @@ describe("spreadsheet", () => {
       expect(alive().length).toBe(3);
       await type(1, 1, "");
       expect(alive().length).toBe(1);
-      expect(getSheet().cells).toEqual([]);
+      expect(cellsOf()).toEqual([]);
 
       Keyboard.undo();
       expect(textIn(1, 1)!.text).toBe("hey");
@@ -578,7 +586,7 @@ describe("spreadsheet", () => {
       const box = boundsOf(byIds(chart));
       drag([box.x + 1, box.y + 1], [40, 40]);
       expect(inCell(0, 2)).toEqual([]);
-      expect(getSheet().cells.map(({ id }) => id)).toEqual([textCell.id]);
+      expect(cellsOf().map(({ id }) => id)).toEqual([textCell.id]);
       for (const element of byIds(chart)) {
         expect(element.groupIds.length).toBe(1);
       }
@@ -591,7 +599,7 @@ describe("spreadsheet", () => {
       const text = alive().find(isTextElement)!;
       expect(text.groupIds).toEqual([]);
       expect(byIds([textCell.id])[0].groupIds).toEqual([]);
-      expect(getSheet().cells).toEqual([]);
+      expect(cellsOf()).toEqual([]);
     });
 
     it("moves all of it when it's not focused", async () => {
@@ -619,7 +627,7 @@ describe("spreadsheet", () => {
       });
       expect(arrow.get().startBinding?.elementId).toBe(inCell(0, 0)[0].id);
       expect(arrow.get().endBinding?.elementId).toBe(inCell(2, 2)[0].id);
-      const isInCell = () => getSheet().cells.some(({ id }) => id === arrow.id);
+      const isInCell = () => cellsOf().some(({ id }) => id === arrow.id);
       expect(isInCell()).toBe(false);
 
       const end = () => {
@@ -675,7 +683,7 @@ describe("spreadsheet", () => {
 
       // outside
       UI.createElement("ellipse", { x: 10, y: 10, size: 30 });
-      expect(getSheet().cells.map(({ id }) => id)).toEqual([ellipse.id]);
+      expect(cellsOf().map(({ id }) => id)).toEqual([ellipse.id]);
       expect(isFocused()).toBe(false);
     });
 
@@ -780,7 +788,7 @@ describe("spreadsheet", () => {
       mouse.clickAt(5, 5);
       await paste(byIds(chart) as NonDeletedExcalidrawElement[], [100, 100]);
       const pasted = h.elements.slice(-2);
-      expect(getSheet().cells.length).toBe(5);
+      expect(cellsOf().length).toBe(5);
       expectSettled();
       expect(pasted[0].groupIds.length).toBe(2);
     });
@@ -843,6 +851,33 @@ describe("spreadsheet", () => {
       await type(1, 0, "b");
       expect(order().at(-1)).toBe(above.id);
       expect(order()[1]).toBe(sheetId);
+    });
+
+    it("is passed one step at a time in the z-order by its content", () => {
+      insertSheet();
+      focusSheet();
+      const [first, second] = [0, 1].map((column) => {
+        const { x, y } = cellBox(1, column);
+        return UI.createElement("ellipse", {
+          x: x + 10,
+          y: y + 5,
+          width: 30,
+          height: 30,
+        }).id;
+      });
+      const sheetId = getSheet().id;
+      const order = () => alive().map(({ id }) => id);
+      const move = (code: "BracketLeft" | "BracketRight") =>
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.codePress(code);
+        });
+      expect(order()).toEqual([sheetId, first, second]);
+      move("BracketLeft");
+      expect(order()).toEqual([sheetId, second, first]);
+      move("BracketLeft");
+      expect(order()).toEqual([second, sheetId, first]);
+      move("BracketRight");
+      expect(order()).toEqual([sheetId, second, first]);
     });
 
     it("is grouped with another shape, and ungrouped from it, but not itself", async () => {
@@ -1054,9 +1089,9 @@ describe("spreadsheet", () => {
     });
     const [first, second, third] = [0, 1, 2].map((col) => {
       sheet = newElementWith(sheet, {
-        cells: [
-          { id: "moved", row: 0, col },
-          { id: "other", row: 2, col: 2 },
+        boundElements: [
+          { type: "cell", id: "moved", row: 0, col },
+          { type: "cell", id: "other", row: 2, col: 2 },
         ],
       });
       return arrayToMap([sheet as unknown as OrderedExcalidrawElement]);
@@ -1066,8 +1101,12 @@ describe("spreadsheet", () => {
     );
     // only what's changed, without the cell in between
     expect(delta.updated[sheet.id]).toMatchObject({
-      deleted: { cells: [{ id: "moved", row: 0, col: 0 }] },
-      inserted: { cells: [{ id: "moved", row: 0, col: 2 }] },
+      deleted: {
+        boundElements: [{ type: "cell", id: "moved", row: 0, col: 0 }],
+      },
+      inserted: {
+        boundElements: [{ type: "cell", id: "moved", row: 0, col: 2 }],
+      },
     });
   });
 
@@ -1091,7 +1130,7 @@ describe("spreadsheet", () => {
             ...(isSpreadsheetElement(el) && {
               rowCount: 3,
               columnCount: 3,
-              cells: el.cells,
+              boundElements: el.boundElements,
             }),
           }),
         ),
@@ -1105,26 +1144,19 @@ describe("spreadsheet", () => {
       expectSettled();
     });
 
-    it("drops cells of what isn't there, or not in it, any more", async () => {
+    it("drops cells of what isn't there any more", async () => {
       await createFilledSheet();
-      const sheet = getSheet();
       const [textCell] = inCell(0, 0);
-      const [bar] = inCell(2, 2);
+      const chart = inCell(2, 2);
       const restored = restoreElements(
-        alive()
-          .filter(({ id }) => id !== textCell.id)
-          .map((element) =>
-            element.id === bar.id
-              ? newElementWith(element, { groupIds: [] })
-              : element,
-          ),
+        alive().filter(({ id }) => id !== textCell.id),
         null,
         { repairBindings: true },
       );
-      expect(sheet.cells.length).toBe(3);
-      expect(restored.find(isSpreadsheetElement)!.cells).toEqual([
-        { id: inCell(2, 2)[1].id, row: 2, col: 2 },
-      ]);
+      expect(cellsOf().length).toBe(3);
+      expect(cellsOf(restored.find(isSpreadsheetElement)!)).toEqual(
+        chart.map(({ id }) => ({ type: "cell", id, row: 2, col: 2 })),
+      );
     });
 
     it("restores a spreadsheet with invalid cells", () => {
@@ -1135,21 +1167,44 @@ describe("spreadsheet", () => {
           null,
         )[0];
       expect(
-        restore({ rowCount: undefined, columnCount: -5, cells: undefined }),
-      ).toMatchObject({ rowCount: 1, columnCount: 1, cells: [] });
-      const valid = { id: "a", row: 2, col: 0 };
+        restore({ rowCount: undefined, columnCount: -5, boundElements: null }),
+      ).toMatchObject({ rowCount: 1, columnCount: 1, boundElements: [] });
+      const valid = { type: "cell", id: "a", row: 2, col: 0 };
       expect(
         restore({
-          cells: [
+          boundElements: [
             valid,
-            null,
-            { id: "b", row: 3, col: 0 },
-            { id: "c", row: 0, col: -1 },
-            { id: "d", row: 0.5, col: 0 },
-            { row: 0, col: 0 },
+            { type: "cell", id: "b", row: 3, col: 0 },
+            { type: "cell", id: "c", row: 0, col: -1 },
+            { type: "cell", id: "d", row: 0.5, col: 0 },
+            { type: "cell", id: "e" },
           ],
         }),
-      ).toMatchObject({ rowCount: 3, columnCount: 3, cells: [valid] });
+      ).toMatchObject({ rowCount: 3, columnCount: 3, boundElements: [valid] });
+    });
+
+    it("leaves text on its own in a cell unbound", async () => {
+      const text = API.createElement({
+        type: "text",
+        text: "alone",
+        x: 20,
+        y: 20,
+      });
+      API.setElements([text]);
+      insertSheet();
+      focusSheet();
+      drag([text.x + 5, text.y + 5], cellCenter(1, 1));
+      expect(inCell(1, 1).map(({ id }) => id)).toEqual([text.id]);
+
+      const restored = restoreElements(
+        JSON.parse(JSON.stringify(alive())),
+        null,
+        {
+          repairBindings: true,
+        },
+      );
+      expect(restored.find(isTextElement)!.containerId).toBe(null);
+      expect(cellsOf(restored.find(isSpreadsheetElement)!)).toEqual(cellsOf());
     });
 
     it("is exported to SVG with its grid and content", async () => {
@@ -1238,13 +1293,13 @@ describe("spreadsheet", () => {
           ]),
         );
       const merged = getContent();
-      const { cells } = getSheet();
+      const cells = cellsOf();
 
       // and the other way around
       API.setElements(theirs);
       receive(ours);
       expect(getContent()).toEqual(merged);
-      expect(getSheet().cells).toEqual(cells);
+      expect(cellsOf()).toEqual(cells);
 
       // the list of cells is one of the two's: the other is still where it was,
       // and back in its cell once the spreadsheet is edited
@@ -1252,7 +1307,7 @@ describe("spreadsheet", () => {
       expect(alive().filter(isTextElement).length).toBe(2);
       focusSheet();
       await type(2, 2, "later");
-      expect(getSheet().cells.length).toBe(3);
+      expect(cellsOf().length).toBe(3);
       expect(textIn(0, 0)!.text).toBe("ours");
       expect(textIn(1, 1)!.text).toBe("theirs");
       expectSettled();
@@ -1276,18 +1331,23 @@ describe("spreadsheet", () => {
           isSpreadsheetElement(element)
             ? {
                 ...element,
-                cells: [...element.cells, { id: theirs.id, row: 1, col: 1 }],
+                boundElements: [
+                  ...cellsOf(element),
+                  { type: "cell", id: theirs.id, row: 1, col: 1 },
+                ],
                 version: element.version + 1,
               }
             : element,
         ),
         theirs,
       ]);
-      expect(getSheet().cells.length).toBe(2);
+      expect(cellsOf().length).toBe(2);
 
       Keyboard.undo();
       expect(byIds([ours.id])[0].isDeleted).toBe(true);
-      expect(getSheet().cells).toEqual([{ id: theirs.id, row: 1, col: 1 }]);
+      expect(cellsOf()).toEqual([
+        { type: "cell", id: theirs.id, row: 1, col: 1 },
+      ]);
       Keyboard.redo();
       expect(textIn(0, 0)!.text).toBe("ours");
       expect(inCell(1, 1).map(({ id }) => id)).toEqual([theirs.id]);
@@ -1336,7 +1396,8 @@ describe("spreadsheet", () => {
           version: element.version + 5,
         })),
       );
-      expect(getSheet()).toMatchObject({ rowCount: 2, cells: [] });
+      expect(getSheet().rowCount).toBe(2);
+      expect(cellsOf()).toEqual([]);
       expect(byIds([text.id])[0]).toMatchObject({
         isDeleted: false,
         x: text.x,
@@ -1346,7 +1407,7 @@ describe("spreadsheet", () => {
       // (once the spreadsheet is edited, it's a shape as any other)
       focusSheet();
       await type(0, 0, "a");
-      expect(getSheet().cells.length).toBe(1);
+      expect(cellsOf().length).toBe(1);
       expect(byIds([text.id])[0]).toMatchObject({
         isDeleted: false,
         groupIds: [],

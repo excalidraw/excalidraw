@@ -48,17 +48,23 @@ type VerticalAlignKeys = keyof typeof VERTICAL_ALIGN;
 export type VerticalAlign = typeof VERTICAL_ALIGN[VerticalAlignKeys];
 export type FractionalIndex = string & { _brand: "franctionalIndex" };
 
-export type BoundElement = Readonly<{
-  id: ExcalidrawLinearElement["id"];
-  type: "arrow" | "text";
-}>;
+export type BoundElement = Readonly<
+  | {
+      id: ExcalidrawLinearElement["id"];
+      type: "arrow" | "text";
+    }
+  | {
+      /** what's in the cell of a spreadsheet: any element */
+      id: ExcalidrawElement["id"];
+      type: "cell";
+      /** both counted from 0 */
+      row: number;
+      col: number;
+    }
+>;
 
-/** An element in a spreadsheet, and the cell it's in (both counted from 0) */
-export type SpreadsheetCell = Readonly<{
-  id: ExcalidrawElement["id"];
-  row: number;
-  col: number;
-}>;
+/** An element in a spreadsheet, and the cell it's in */
+export type SpreadsheetCell = Extract<BoundElement, { type: "cell" }>;
 
 type _ExcalidrawElementBase = Readonly<{
   id: string;
@@ -129,7 +135,9 @@ export type ExcalidrawStickyNoteElement = _ExcalidrawElementBase &
 
 /**
  * A grid of cells. What's in them are elements of the scene like any other,
- * which are in the spreadsheet's group.
+ * which are in the spreadsheet's group, and its `boundElements`: only what
+ * there is, so none for empty cells, and several for a cell with several
+ * elements. Without bound text, which is where its container is.
  *
  * How large its rows and columns are isn't stored, but follows from what's in
  * them: see `getSpreadsheetGrid()`.
@@ -139,12 +147,6 @@ export type ExcalidrawSpreadsheetElement = _ExcalidrawElementBase &
     type: "spreadsheet";
     rowCount: number;
     columnCount: number;
-    /**
-     * What's in the cells, in no particular order: only what there is, so none
-     * for empty cells, and several for a cell with several elements. Without
-     * bound text, which is where its container is.
-     */
-    cells: readonly SpreadsheetCell[];
   }>;
 
 export type ExcalidrawDiamondElement = _ExcalidrawElementBase & {

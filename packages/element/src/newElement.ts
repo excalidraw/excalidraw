@@ -282,7 +282,6 @@ export const newSpreadsheetElement = ({
     }),
     type: "spreadsheet",
     ...size,
-    cells: [],
   };
 };
 

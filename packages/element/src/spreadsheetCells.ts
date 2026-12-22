@@ -13,6 +13,7 @@ import {
 } from "./typeChecks";
 
 import type {
+  BoundElement,
   ElementsMap,
   ElementsMapOrArray,
   ExcalidrawElement,
@@ -112,16 +113,27 @@ export const canBeInSpreadsheetCell = (element: ExcalidrawElement) =>
 // -----------------------------------------------------------------------------
 
 const cellsById = new WeakMap<
-  ExcalidrawSpreadsheetElement["cells"],
+  readonly BoundElement[],
   ReadonlyMap<ExcalidrawElement["id"], SpreadsheetCell>
 >();
 
-/** `sheet.cells` by the element in them (its last, should it be in several) */
-const getCellsById = ({ cells }: ExcalidrawSpreadsheetElement) => {
-  let byId = cellsById.get(cells);
+/** the spreadsheet's cells by the element in them */
+const getCellsById = ({
+  boundElements,
+}: ExcalidrawSpreadsheetElement): ReadonlyMap<
+  ExcalidrawElement["id"],
+  SpreadsheetCell
+> => {
+  let byId = boundElements && cellsById.get(boundElements);
   if (!byId) {
-    byId = new Map(cells.map((cell) => [cell.id, cell]));
-    cellsById.set(cells, byId);
+    byId = new Map(
+      boundElements?.flatMap((bound) =>
+        bound.type === "cell" ? [[bound.id, bound]] : [],
+      ),
+    );
+    if (boundElements) {
+      cellsById.set(boundElements, byId);
+    }
   }
   return byId;
 };
@@ -145,7 +157,7 @@ export const getSpreadsheetCell = (
     : null;
 };
 
-/** `sheet.cells` but for what's been deleted, or isn't in its cell any more */
+/** the spreadsheet's cells with something (still) in them */
 export const getSpreadsheetCells = (
   sheet: ExcalidrawSpreadsheetElement,
   elementsMap: ElementsMap,

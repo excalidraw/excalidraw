@@ -271,7 +271,8 @@ export const getTransformHandlesFromCoords = (
 
 /** (what's resized is what's in the cells: the grid only follows) */
 export const isEmptySpreadsheet = (element: ExcalidrawElement) =>
-  isSpreadsheetElement(element) && !element.cells.length;
+  isSpreadsheetElement(element) &&
+  !element.boundElements?.some(({ type }) => type === "cell");
 
 export const getTransformHandles = (
   element: ExcalidrawElement,

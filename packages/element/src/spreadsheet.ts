@@ -34,6 +34,7 @@ import type { RenderEnvironment } from "./renderEnvironment";
 import type { SpreadsheetBox, SpreadsheetGrid } from "./spreadsheetGrid";
 import type { Scene } from "./Scene";
 import type {
+  BoundElement,
   ElementsMap,
   ExcalidrawElement,
   ExcalidrawRectangleElement,
@@ -100,7 +101,7 @@ type WrappedText = ReturnType<typeof wrapLabel>;
 export type SpreadsheetLayout = {
   sheet: Pick<
     ExcalidrawSpreadsheetElement,
-    "x" | "y" | "width" | "height" | "cells"
+    "x" | "y" | "width" | "height" | "boundElements"
   >;
   grid: SpreadsheetGrid;
   /** the boxes of the text cells, and their texts, wrapped */
@@ -272,13 +273,17 @@ export const computeSpreadsheetLayout = (
     }
   }
 
+  const cells = new Set<BoundElement>(getSpreadsheetCells(sheet, elementsMap));
   return {
     sheet: {
       x,
       y,
       width,
       height,
-      cells: getSpreadsheetCells(sheet, elementsMap),
+      boundElements:
+        sheet.boundElements?.filter(
+          (bound) => bound.type !== "cell" || cells.has(bound),
+        ) ?? null,
     },
     grid: { rowHeights, columnWidths },
     textCells,
@@ -320,7 +325,7 @@ export const updateSpreadsheetLayout = (
 
   const grid = getSpreadsheetGrid(sheet, elementsMap);
   if (
-    layout.sheet.cells.length !== sheet.cells.length ||
+    layout.sheet.boundElements?.length !== sheet.boundElements?.length ||
     (["x", "y", "width", "height"] as const).some(
       (key) => !isSame(layout.sheet[key], sheet[key]),
     ) ||
@@ -464,7 +469,7 @@ export const getSpreadsheetsOfElements = (
     if (
       isSpreadsheetElement(sheet) &&
       !sheet.isDeleted &&
-      (ids.has(sheet.id) || sheet.cells.some(({ id }) => ids.has(id)))
+      (ids.has(sheet.id) || sheet.boundElements?.some(({ id }) => ids.has(id)))
     ) {
       sheets.push(sheet as NonDeleted<ExcalidrawSpreadsheetElement>);
     }

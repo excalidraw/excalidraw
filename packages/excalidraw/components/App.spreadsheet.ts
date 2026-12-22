@@ -37,6 +37,7 @@ import type {
   ExcalidrawSpreadsheetElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
+  SpreadsheetCell,
 } from "@excalidraw/element/types";
 
 import type App from "./App";
@@ -186,7 +187,10 @@ export class AppSpreadsheet {
       this.getInsertionIndex(sheet, scene.getElementsIncludingDeleted()),
     );
     scene.mutateElement(sheet, {
-      cells: [...sheet.cells, { id: element.id, ...position }],
+      boundElements: [
+        ...(sheet.boundElements ?? []),
+        { type: "cell", id: element.id, ...position },
+      ],
     });
     return element;
   }
@@ -213,7 +217,9 @@ export class AppSpreadsheet {
     const sheet = element && getSpreadsheetOfElement(element, elementsMap);
     if (sheet && isEmptySpreadsheetTextCell(element, sheet, elementsMap)) {
       scene.mutateElement(sheet, {
-        cells: sheet.cells.filter(({ id }) => id !== element.id),
+        boundElements: sheet.boundElements?.filter(
+          ({ id }) => id !== element.id,
+        ),
       });
       scene.replaceAllElements(
         scene
@@ -402,8 +408,7 @@ export class AppSpreadsheet {
       }
     }
 
-    const cells = arrayToMap(getSpreadsheetCells(sheet, elementsMap));
-    let didChange = false;
+    const cells = new Map<ExcalidrawElement["id"], SpreadsheetCell | null>();
     for (const unit of units.values()) {
       if (!unit.length || !unit.every(canBeInSpreadsheetCell)) {
         continue;
@@ -423,8 +428,9 @@ export class AppSpreadsheet {
       ) {
         continue;
       }
-      didChange = true;
-      const wasInCell = unit.some(({ id }) => cells.has(id));
+      const wasInCell = unit.some((element) =>
+        getSpreadsheetCell(sheet, element),
+      );
       const members: ExcalidrawElement[] = [];
       for (const element of unit) {
         const groupIds = [
@@ -439,11 +445,10 @@ export class AppSpreadsheet {
           scene.mutateElement(label, { groupIds, frameId });
           members.push(label);
         }
-        if (position) {
-          cells.set(element.id, { id: element.id, ...position });
-        } else {
-          cells.delete(element.id);
-        }
+        cells.set(
+          element.id,
+          position && { type: "cell", id: element.id, ...position },
+        );
       }
       if (position && !wasInCell) {
         fitSpreadsheetUnit(unit, scene, this.app.renderEnvironment);
@@ -452,10 +457,15 @@ export class AppSpreadsheet {
         this.moveAbove(sheet, members);
       }
     }
-    if (didChange) {
+    if (cells.size) {
       // (last, for all to be put in the cells there were: see
       // `getSpreadsheetGrid()`)
-      scene.mutateElement(sheet, { cells: Array.from(cells.values()) });
+      scene.mutateElement(sheet, {
+        boundElements: [
+          ...(sheet.boundElements ?? []).filter(({ id }) => !cells.has(id)),
+          ...Array.from(cells.values()).filter((cell) => cell !== null),
+        ],
+      });
     }
   }
 

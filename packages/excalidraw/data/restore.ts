@@ -63,11 +63,7 @@ import {
 } from "@excalidraw/element";
 import { getBoundTextElement, getContainerElement } from "@excalidraw/element";
 import { isStickyNoteElement } from "@excalidraw/element";
-import {
-  getSpreadsheetCells,
-  getSpreadsheetGridSize,
-  isSpreadsheetElement,
-} from "@excalidraw/element";
+import { getSpreadsheetGridSize } from "@excalidraw/element";
 import { detectLineHeight } from "@excalidraw/element";
 import {
   isArrowBoundToElement,
@@ -580,24 +576,24 @@ const restoreElementWithProperties = <
   return ret;
 };
 
-/** the cells of a spreadsheet, of which there's at least one */
-const restoreCells = ({
-  rowCount,
-  columnCount,
-  cells,
-}: Partial<ExcalidrawSpreadsheetElement>) => {
-  const size = getSpreadsheetGridSize(rowCount ?? 1, columnCount ?? 1);
+/** a spreadsheet with at least one cell, and nothing in cells it can't have */
+const restoreSpreadsheet = (element: ExcalidrawSpreadsheetElement) => {
+  const size = getSpreadsheetGridSize(element.rowCount, element.columnCount);
   const isIndex = (index: unknown, count: number) =>
     Number.isInteger(index) && Number(index) >= 0 && Number(index) < count;
-  return {
-    ...size,
-    cells: (Array.isArray(cells) ? cells : []).filter(
-      (cell) =>
-        typeof cell?.id === "string" &&
-        isIndex(cell.row, size.rowCount) &&
-        isIndex(cell.col, size.columnCount),
-    ),
-  };
+  return restoreElementWithProperties(
+    {
+      ...element,
+      boundElements:
+        element.boundElements?.filter(
+          (bound) =>
+            bound.type !== "cell" ||
+            (isIndex(bound.row, size.rowCount) &&
+              isIndex(bound.col, size.columnCount)),
+        ) ?? [],
+    },
+    size,
+  );
 };
 
 export const restoreElement = (
@@ -818,7 +814,7 @@ export const restoreElement = (
         }),
       );
     case "spreadsheet":
-      return restoreElementWithProperties(element, restoreCells(element));
+      return restoreSpreadsheet(element);
     case "magicframe":
     case "frame":
       return restoreElementWithProperties(element, {
@@ -866,6 +862,8 @@ const repairContainerElement = (
 
           if (
             isTextElement(boundElement) &&
+            // (text in a spreadsheet's cell is a text on its own)
+            binding.type !== "cell" &&
             // being slightly conservative here, preserving existing containerId
             // if defined, lest boundElements is stale
             !boundElement.containerId
@@ -1102,11 +1100,6 @@ export const restoreElements = <T extends ExcalidrawElement>(
   for (const element of restoredElements) {
     if (element.frameId) {
       repairFrameMembership(element, restoredElementsMap);
-    }
-
-    if (isSpreadsheetElement(element)) {
-      (element as Mutable<ExcalidrawSpreadsheetElement>).cells =
-        getSpreadsheetCells(element, restoredElementsMap);
     }
 
     if (isTextElement(element) && element.containerId) {
