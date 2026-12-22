@@ -32,7 +32,9 @@ Now you can open [http://localhost:3000](http://localhost:3000) and start coding
 
 ## Collaboration
 
-For collaboration, you will need to set up [collab server](https://github.com/excalidraw/excalidraw-room) in local.
+To test live collaboration locally, run the separate [Excalidraw room server](https://github.com/excalidraw/excalidraw-room#development) in another terminal. Its development server listens on port `3002` by default, which matches `VITE_APP_WS_SERVER_URL` in the editor's root `.env.development`.
+
+If the room server listens elsewhere, set `VITE_APP_WS_SERVER_URL` to its URL in a root `.env.development.local` file and restart the editor. Then start a collaboration session and open the invite link in a second browser window to test live updates.
 
 ## Commands
 
@@ -91,6 +93,6 @@ docker run --rm -dit --name excalidraw -p 5000:80 excalidraw/excalidraw:latest
 
 The Docker image is free of analytics and other tracking libraries.
 
-**At the moment, self-hosting your own instance doesn't support sharing or collaboration features.**
+This image serves the editor only; it does not run a collaboration server. To point a custom build at your own [Excalidraw room server](https://github.com/excalidraw/excalidraw-room), set `VITE_APP_WS_SERVER_URL` in the repository's root `.env.production` **before building the image**. Setting it with `docker run -e` does not change the URL in an already-built editor. The URL must be reachable from users' browsers, and should use HTTPS if the editor is served over HTTPS.
 
-We are working towards providing a full-fledged solution for self-hosting your own Excalidraw.
+The room server relays live updates. It does not replace the backends used for shareable links or persistent scene and file storage.
