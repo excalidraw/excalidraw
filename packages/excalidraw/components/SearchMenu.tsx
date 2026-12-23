@@ -25,13 +25,18 @@ import {
 } from "@excalidraw/common";
 
 import { newTextElement } from "@excalidraw/element";
-import { isTextElement, isFrameLikeElement } from "@excalidraw/element";
+import {
+  isTextElement,
+  isFrameLikeElement,
+  isImageElement,
+} from "@excalidraw/element";
 
 import { getDefaultFrameName } from "@excalidraw/element/frame";
 
 import type { RenderEnvironment } from "@excalidraw/element";
 import type {
   ExcalidrawFrameLikeElement,
+  ExcalidrawImageElement,
   ExcalidrawTextElement,
 } from "@excalidraw/element/types";
 
@@ -49,7 +54,16 @@ import {
   searchIcon,
   frameToolIcon,
   TextIcon,
+  ImageIcon,
 } from "./icons";
+
+import {
+  ensureImageOcr,
+  findOcrMatchesInImage,
+  getOcrEntry,
+  isOcrProcessing,
+  subscribeOcrUpdates,
+} from "../ocr/imageOcr";
 
 import "./SearchMenu.scss";
 
@@ -61,7 +75,10 @@ export const searchItemInFocusAtom = atom<number | null>(null);
 const SEARCH_DEBOUNCE = 350;
 
 type SearchMatchItem = {
-  element: ExcalidrawTextElement | ExcalidrawFrameLikeElement;
+  element:
+    | ExcalidrawTextElement
+    | ExcalidrawFrameLikeElement
+    | ExcalidrawImageElement;
   searchQuery: SearchQuery;
   index: number;
   preview: {
@@ -90,6 +107,13 @@ export const SearchMenu = () => {
   const searchQuery = inputValue.trim() as SearchQuery;
 
   const [isSearching, setIsSearching] = useState(false);
+  const [ocrVersion, setOcrVersion] = useState(0);
+
+  useEffect(() => {
+    return subscribeOcrUpdates(() => {
+      setOcrVersion((v) => v + 1);
+    });
+  }, []);
 
   const [searchMatches, setSearchMatches] = useState<SearchMatches>({
     nonce: null,
@@ -101,13 +125,16 @@ export const SearchMenu = () => {
   const [focusIndex, setFocusIndex] = useAtom(searchItemInFocusAtom);
   const elementsMap = app.scene.getNonDeletedElementsMap();
 
+  const lastOcrVersionRef = useRef<number>(0);
+
   useEffect(() => {
     if (isSearching) {
       return;
     }
     if (
       searchQuery !== searchedQueryRef.current ||
-      app.scene.getSceneNonce() !== lastSceneNonceRef.current
+      app.scene.getSceneNonce() !== lastSceneNonceRef.current ||
+      ocrVersion !== lastOcrVersionRef.current
     ) {
       searchedQueryRef.current = null;
       handleSearch(searchQuery, app, (matchItems, index) => {
@@ -117,6 +144,7 @@ export const SearchMenu = () => {
         });
         searchedQueryRef.current = searchQuery;
         lastSceneNonceRef.current = app.scene.getSceneNonce();
+        lastOcrVersionRef.current = ocrVersion;
         setAppState({
           searchMatches: matchItems.length
             ? {
@@ -139,6 +167,7 @@ export const SearchMenu = () => {
     setAppState,
     setFocusIndex,
     lastSceneNonceRef,
+    ocrVersion,
   ]);
 
   const goToNextItem = () => {
@@ -205,12 +234,12 @@ export const SearchMenu = () => {
           y: match.element.y + (match.matchedLines[0]?.offsetY ?? 0),
           width: match.matchedLines[0]?.width,
           height: match.matchedLines[0]?.height,
-          fontSize: isFrameLikeElement(match.element)
-            ? FRAME_STYLE.nameFontSize
-            : match.element.fontSize,
-          fontFamily: isFrameLikeElement(match.element)
-            ? FONT_FAMILY.Assistant
-            : match.element.fontFamily,
+          fontSize: isTextElement(match.element)
+            ? match.element.fontSize
+            : FRAME_STYLE.nameFontSize,
+          fontFamily: isTextElement(match.element)
+            ? match.element.fontFamily
+            : FONT_FAMILY.Assistant,
         });
 
         const FONT_SIZE_LEGIBILITY_THRESHOLD = 14;
@@ -491,6 +520,11 @@ const MatchListBase = (props: MatchListProps) => {
     [props.matches],
   );
 
+  const imageMatches = useMemo(
+    () => props.matches.items.filter((match) => isImageElement(match.element)),
+    [props.matches],
+  );
+
   return (
     <div>
       {frameNameMatches.length > 0 && (
@@ -526,6 +560,33 @@ const MatchListBase = (props: MatchListProps) => {
               preview={searchMatch.preview}
               highlighted={index + frameNameMatches.length === props.focusIndex}
               onClick={() => props.onItemClick(index + frameNameMatches.length)}
+            />
+          ))}
+
+          {imageMatches.length > 0 && <div className="layer-ui__divider" />}
+        </div>
+      )}
+
+      {imageMatches.length > 0 && (
+        <div className="layer-ui__search-result-container">
+          <div className="layer-ui__search-result-title">
+            <div className="title-icon">{ImageIcon}</div>
+            <div>Images</div>
+          </div>
+          {imageMatches.map((searchMatch, index) => (
+            <ListItem
+              key={searchMatch.element.id + searchMatch.index}
+              searchQuery={props.searchQuery}
+              preview={searchMatch.preview}
+              highlighted={
+                index + frameNameMatches.length + textMatches.length ===
+                props.focusIndex
+              }
+              onClick={() =>
+                props.onItemClick(
+                  index + frameNameMatches.length + textMatches.length,
+                )
+              }
             />
           ))}
         </div>
@@ -873,8 +934,52 @@ const handleSearch = debounce(
       app.visibleElements.map((visibleElement) => visibleElement.id),
     );
 
-    // putting frame matches first
-    const matchItems: SearchMatchItem[] = [...frameMatches, ...textMatches];
+    const images = elements.filter((el) =>
+      isImageElement(el),
+    ) as ExcalidrawImageElement[];
+
+    images.sort((a, b) => a.y - b.y);
+
+    const imageMatches: SearchMatchItem[] = [];
+
+    for (const imageEl of images) {
+      if (!imageEl.fileId) {
+        continue;
+      }
+      const file = app.files[imageEl.fileId];
+      if (file?.dataURL) {
+        ensureImageOcr(imageEl.fileId, file.dataURL);
+      }
+      const ocrEntry = getOcrEntry(imageEl.fileId);
+      if (ocrEntry?.status === "done") {
+        const ocrMatches = findOcrMatchesInImage(
+          imageEl,
+          ocrEntry,
+          searchQuery,
+        );
+        for (const ocrMatch of ocrMatches) {
+          const preview = getMatchPreview(
+            ocrEntry.text,
+            ocrMatch.index,
+            searchQuery,
+          );
+          imageMatches.push({
+            element: imageEl,
+            searchQuery,
+            preview,
+            index: ocrMatch.index,
+            matchedLines: ocrMatch.matchedLines,
+          });
+        }
+      }
+    }
+
+    // putting frame matches first, then text, then images
+    const matchItems: SearchMatchItem[] = [
+      ...frameMatches,
+      ...textMatches,
+      ...imageMatches,
+    ];
 
     const focusIndex =
       matchItems.findIndex((matchItem) =>
