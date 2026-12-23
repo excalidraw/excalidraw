@@ -1088,8 +1088,11 @@ const prepareCanvasExport = async (
     fonts,
   } = await configExportDimension({ data, config, renderEnvironment, preview });
 
+  // nothing to export: no watermark either (an empty canvas would
+  // otherwise export as just the badge)
+  const hasContent = elementsForRender.length > 0;
   const centerWatermark =
-    cfg.attribution && cfg.attributionStyle === "center"
+    hasContent && cfg.attribution && cfg.attributionStyle === "center"
       ? await layoutCenterWatermarkForExport({
           fonts,
           renderEnvironment,
@@ -1099,7 +1102,7 @@ const prepareCanvasExport = async (
         })
       : null;
   const attribution =
-    cfg.attribution && cfg.attributionStyle !== "center"
+    hasContent && cfg.attribution && cfg.attributionStyle !== "center"
       ? await layoutAttributionForExport({
           fonts,
           renderEnvironment,
@@ -1351,8 +1354,11 @@ const exportToSvg = async ({
     fonts,
   } = await configExportDimension({ data, config, renderEnvironment });
 
+  // nothing to export: no watermark either (an empty canvas would
+  // otherwise export as just the badge)
+  const hasContent = elementsForRender.length > 0;
   const centerWatermark =
-    cfg.attribution && cfg.attributionStyle === "center"
+    hasContent && cfg.attribution && cfg.attributionStyle === "center"
       ? await layoutCenterWatermarkForExport({
           fonts,
           renderEnvironment,
@@ -1362,7 +1368,7 @@ const exportToSvg = async ({
         })
       : null;
   const attribution =
-    cfg.attribution && cfg.attributionStyle !== "center"
+    hasContent && cfg.attribution && cfg.attributionStyle !== "center"
       ? await layoutAttributionForExport({
           fonts,
           renderEnvironment,

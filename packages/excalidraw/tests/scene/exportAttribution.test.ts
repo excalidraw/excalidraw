@@ -62,6 +62,24 @@ describe("export attribution badge", () => {
     expect(getBadge(svg)).toBeNull();
   });
 
+  it("adds nothing to an empty canvas, in either style", async () => {
+    for (const attributionStyle of ["corner", "center"] as const) {
+      const svg = await exportSvg([], { attribution: true, attributionStyle });
+      expect(svg.querySelector("a.excalidraw-attribution")).toBeNull();
+      expect(
+        svg.querySelector("a.excalidraw-attribution--center"),
+      ).toBeNull();
+
+      const canvas = await exportCanvas([], {
+        attribution: true,
+        attributionStyle,
+      });
+      const texts = getFillTextCalls(canvas);
+      expect(texts).not.toContain(EXPORT_WATERMARK_TEXT);
+      expect(texts).not.toContain(CENTER_WATERMARK_TEXT);
+    }
+  });
+
   it("reads Made with Excalidraw", () => {
     expect(EXPORT_WATERMARK_TEXT).toBe("Made with Excalidraw");
     expect(EXPORT_ATTRIBUTION_TEXT).toBe("excalidraw.com");
