@@ -565,6 +565,69 @@ describe("export scale & image export dialog", () => {
     API.setAppState({ openDialog: { name: "imageExport" } });
     expect(await screen.findByRole("radio", { name: "SVG" })).toBeChecked();
   });
+
+  it("exports PDF from dialog without copy or embed-scene controls and remembers selection", async () => {
+    await render(<Excalidraw />);
+    const run = vi.spyOn(h.app, "onExportImage").mockResolvedValue(true);
+    onTestFinished(() => run.mockRestore());
+    API.setElements([API.createElement({ type: "rectangle" })]);
+    API.setAppState({
+      exportEmbedScene: true,
+      openDialog: { name: "imageExport" },
+    });
+
+    fireEvent.click(await screen.findByRole("radio", { name: "PDF" }));
+    expect(
+      screen.queryByRole("button", { name: /Copy .* to clipboard/ }),
+    ).toBeNull();
+    expect(document.querySelector('input[name="exportEmbedSwitch"]')).toBeNull();
+    expect(screen.queryByText(/\.excalidraw\.pdf/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Export to PDF" }));
+    expect(run.mock.calls.map(([type]) => type)).toEqual(["pdf"]);
+
+    fireEvent.click(screen.getByRole("radio", { name: "PNG" }));
+    expect(
+      document.querySelector('input[name="exportEmbedSwitch"]'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "PDF" }));
+    API.setAppState({ openDialog: null });
+    API.setAppState({ openDialog: { name: "imageExport" } });
+    expect(await screen.findByRole("radio", { name: "PDF" })).toBeChecked();
+  });
+
+  it("saves PDF files through exportCanvas with pdf extension and mime type", async () => {
+    const save = vi.mocked(browserFs.fileSave).mockResolvedValue(null);
+    onTestFinished(() => save.mockReset());
+
+    const rect = API.createElement({ type: "rectangle", width: 80, height: 40 });
+    const appState = { ...getDefaultAppState(), name: "diagram" };
+    const { exportedElements } = prepareElementsForExport(
+      [rect],
+      appState,
+      false,
+    );
+
+    await exportCanvas(
+      "pdf",
+      exportedElements,
+      appState,
+      {},
+      { exportingFrame: null },
+    );
+
+    expect(save).toHaveBeenCalledTimes(1);
+    const [blobOrPromise, options] = save.mock.calls[0];
+    const blob = await blobOrPromise;
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe(MIME_TYPES.pdf);
+    expect(options).toMatchObject({
+      fileName: "diagram.pdf",
+      extensions: [".pdf"],
+      mimeTypes: [MIME_TYPES.pdf],
+    });
+  });
 });
 
 describe("PNG export button", () => {

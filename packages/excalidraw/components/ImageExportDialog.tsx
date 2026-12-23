@@ -43,6 +43,7 @@ import {
   DeviceDesktopIcon,
   downloadIcon,
   ImageIcon,
+  pdfIcon,
   vectorIcon,
 } from "./icons";
 import { Dialog } from "./Dialog";
@@ -64,6 +65,7 @@ import type { AppClassProperties, BinaryFiles, UIAppState } from "../types";
 const FILE_TYPES = [
   { value: "png", name: "PNG", icon: ImageIcon },
   { value: "svg", name: "SVG", icon: vectorIcon },
+  { value: "pdf", name: "PDF", icon: pdfIcon },
 ] as const;
 
 const useDeviceExportScale = (ownerWindow: Window | null | undefined) => {
@@ -543,7 +545,7 @@ const ImageExportModal = ({
                   );
                 }}
               />
-              {embedScene && ".excalidraw"}.{fileType}
+              {embedScene && fileType !== "pdf" && ".excalidraw"}.{fileType}
             </span>
           </label>
         )}
@@ -610,20 +612,22 @@ const ImageExportModal = ({
               );
             }}
           />
-          <ExportSetting
-            label={t("imageExportDialog.label.embedScene")}
-            hint={t("imageExportDialog.hint.embedScene")}
-            name="exportEmbedSwitch"
-            checked={embedScene}
-            onChange={(checked) => {
-              setEmbedScene(checked);
-              actionManager.executeAction(
-                actionChangeExportEmbedScene,
-                "ui",
-                checked,
-              );
-            }}
-          />
+          {fileType !== "pdf" && (
+            <ExportSetting
+              label={t("imageExportDialog.label.embedScene")}
+              hint={t("imageExportDialog.hint.embedScene")}
+              name="exportEmbedSwitch"
+              checked={embedScene}
+              onChange={(checked) => {
+                setEmbedScene(checked);
+                actionManager.executeAction(
+                  actionChangeExportEmbedScene,
+                  "ui",
+                  checked,
+                );
+              }}
+            />
+          )}
         </div>
       </div>
       <div className="ImageExportModal__buttons">
@@ -631,6 +635,18 @@ const ImageExportModal = ({
           <PngExportButton
             onExport={() => void exportPng(EXPORT_IMAGE_TYPES.png)}
           />
+        ) : fileType === "pdf" ? (
+          <FilledButton
+            label={t("imageExportDialog.title.exportToPdf")}
+            onClick={() =>
+              onExportImage(EXPORT_IMAGE_TYPES.pdf, exportedElements, {
+                exportingFrame,
+              })
+            }
+            icon={downloadIcon}
+          >
+            {t("imageExportDialog.button.download", { type: "PDF" })}
+          </FilledButton>
         ) : (
           <FilledButton
             label={t("imageExportDialog.title.exportToSvg")}
@@ -644,7 +660,9 @@ const ImageExportModal = ({
             {t("imageExportDialog.button.download", { type: "SVG" })}
           </FilledButton>
         )}
-        {(fileType === "svg" || probablySupportsClipboardBlob || isFirefox) && (
+        {(fileType === "svg" ||
+          (fileType === "png" &&
+            (probablySupportsClipboardBlob || isFirefox))) && (
           <FilledButton
             className="ImageExportModal__copy"
             label={t(
