@@ -1072,28 +1072,32 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
     const existingElements = this.getSceneElementsIncludingDeleted();
 
+    const localElements =
+      this.excalidrawAPI.getSceneElementsMapIncludingDeleted();
+
+    // A full scene is mostly elements that are here already: leave out what
+    // reconciling would discard, and restore only the rest.
+    //
     // NOTE ideally we restore _after_ reconciliation but we can't do that
     // as we'd regenerate even elements such as appState.newElement which would
     // break the state
-    remoteElements = restoreElements(remoteElements, existingElements);
+    remoteElements = restoreElements(
+      remoteElements.filter(
+        (remoteElement) =>
+          !shouldDiscardRemoteElement(
+            appState,
+            localElements.get(remoteElement.id),
+            remoteElement,
+          ),
+      ),
+      localElements,
+    );
 
     if (fromRoom) {
       // What is taken from the room isn't sent back to it. Noted now, in the
       // revision the room has: reconciling may make another one of it here,
       // which the room doesn't have.
-      const localElements =
-        this.excalidrawAPI.getSceneElementsMapIncludingDeleted();
-      this.portal.receivedElements(
-        remoteElements
-          .filter((remoteElement) => {
-            const localElement = localElements.get(remoteElement.id);
-            return (
-              !localElement ||
-              !shouldDiscardRemoteElement(appState, localElement, remoteElement)
-            );
-          })
-          .map(({ id, version }) => ({ id, version })),
-      );
+      this.portal.receivedElements(remoteElements);
     }
 
     let reconciledElements = reconcileElements(
