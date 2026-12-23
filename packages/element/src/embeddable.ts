@@ -62,6 +62,122 @@ const RE_REDDIT_EMBED =
 const RE_INSTAGRAM =
   /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/;
 
+// Desmos apps (2D graphing calculator, 3D, geometry, scientific, …), either
+// blank (`/calculator`) or a saved graph (`/calculator/<graphId>`). Saved-graph
+// embed links are the same URL with an `?embed` query param.
+const RE_DESMOS_PATH =
+  /^\/(calculator|3d|geometry|scientific|fourfunction|matrix)(?:\/([a-zA-Z0-9]+))?\/?$/;
+
+/**
+ * `desmos.com` or `www.desmos.com`, including the fully qualified form with a
+ * single trailing dot (`www.desmos.com.`), which `URL` keeps in `hostname`.
+ */
+const isDesmosHost = (hostname: string): boolean => {
+  const host = hostname.endsWith(".") ? hostname.slice(0, -1) : hostname;
+  return host === "desmos.com" || host === "www.desmos.com";
+};
+
+/**
+ * Like `isDesmosHost()`, but also matching malformed forms with several
+ * trailing dots (`www.desmos.com..`), so they get the strict Desmos check.
+ */
+const isDesmosLikeHost = (hostname: string): boolean => {
+  // strip trailing dots (a loop, not a regex, to stay linear)
+  let end = hostname.length;
+  while (end > 0 && hostname[end - 1] === ".") {
+    end--;
+  }
+  const host = hostname.slice(0, end);
+  return host === "desmos.com" || host === "www.desmos.com";
+};
+
+const getHostname = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch (error) {
+    return "";
+  }
+};
+
+/**
+ * The authority written after `scheme://` in the URL string. `URL` doesn't
+ * always report it: Firefox keeps no hostname for `file://desmos.com/…` or
+ * non-special schemes such as `javascript://desmos.com/…`, and Chrome and
+ * WebKit can't parse `file://user:pass@desmos.com/…` at all.
+ */
+const getRawAuthority = (url: string): string | undefined => {
+  // like `URL`, ignore tabs and newlines, and leading C0 controls and spaces
+  const value = url.replace(/[\t\n\r]/g, "");
+  let start = 0;
+  while (start < value.length && value.charCodeAt(start) <= 0x20) {
+    start++;
+  }
+  return value
+    .slice(start)
+    .match(/^[a-z][a-z\d+.-]*:[/\\]{2}([^/\\?#]+)/i)?.[1];
+};
+
+/**
+ * The host in a raw authority: after the last `@` (credentials, as `URL`
+ * reads them) and before any port, valid or not, so that a malformed port
+ * (`desmos.com:abc`, `desmos.com:99999`) doesn't hide the host.
+ */
+const getAuthorityHost = (authority: string): string => {
+  const host = authority.slice(authority.lastIndexOf("@") + 1);
+  // an IPv6 literal ([…]) has colons of its own, and isn't Desmos anyway
+  const portStart = host.startsWith("[") ? -1 : host.indexOf(":");
+  return portStart === -1 ? host : host.slice(0, portStart);
+};
+
+/**
+ * Whether the URL's host is Desmos, whatever its scheme, credentials, port or
+ * path, including malformed forms. Such URLs embed only in the form
+ * `parseDesmosLink()` accepts. The host is also read from the string, so a
+ * Desmos URL whose host the browser's `URL` drops, or which `URL` can't parse,
+ * can't bypass validation through a host-app override.
+ */
+const isDesmosHostname = (url: string): boolean => {
+  const authority = getRawAuthority(url);
+  const host = authority ? getAuthorityHost(authority) : "";
+  return (
+    isDesmosLikeHost(getHostname(url)) ||
+    (!!host && isDesmosLikeHost(getHostname(`https://${host}`)))
+  );
+};
+
+/**
+ * Returns a normalized `https://www.desmos.com/...` link for Desmos app and
+ * saved-graph URLs, or null for anything else: other schemes than http(s),
+ * URLs with credentials, lookalike domains and other desmos.com pages.
+ */
+const parseDesmosLink = (url: string): string | null => {
+  try {
+    const urlObj = new URL(url);
+    if (
+      (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") ||
+      !isDesmosHost(urlObj.hostname) ||
+      urlObj.username ||
+      urlObj.password
+    ) {
+      return null;
+    }
+
+    const pathMatch = urlObj.pathname.match(RE_DESMOS_PATH);
+    if (!pathMatch) {
+      return null;
+    }
+    const [, app, graphId] = pathMatch;
+
+    // always https (http would be blocked as mixed content), canonical host,
+    // and keep the query (`embed`, `lang`, …) which Desmos uses for display
+    return `https://www.desmos.com/${app}${graphId ? `/${graphId}` : ""}${
+      urlObj.search
+    }`;
+  } catch (error) {
+    return null;
+  }
+};
+
 const parseYouTubeLikeTimestamp = (url: string): number => {
   let timeParam: string | null | undefined;
 
@@ -154,8 +270,12 @@ const ALLOWED_DOMAINS = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  "desmos.com",
 ]);
 
+// Desmos is deliberately not listed: its graphs render and are interactive in
+// an opaque-origin sandbox. Only its icon font doesn't load there (the font is
+// served without CORS headers), which doesn't justify `allow-same-origin`.
 const ALLOW_SAME_ORIGIN = new Set([
   "youtube.com",
   "youtu.be",
@@ -335,6 +455,30 @@ export const getEmbedLink = (
   if (valLink) {
     link =
       valLink[1] === "embed" ? valLink[0] : valLink[0].replace("/v", "/embed");
+    embeddedLinkCache.set(originalLink, {
+      link,
+      intrinsicSize: aspectRatio,
+      type,
+      sandbox: { allowSameOrigin },
+    });
+    return {
+      link,
+      intrinsicSize: aspectRatio,
+      type,
+      sandbox: { allowSameOrigin },
+    };
+  }
+
+  if (isDesmosHostname(link)) {
+    const desmosLink = parseDesmosLink(link);
+    if (!desmosLink) {
+      // don't let a rejected Desmos URL (credentials, non-http(s) scheme,
+      // unsupported page) fall through to the generic iframe below
+      return null;
+    }
+    link = desmosLink;
+    // landscape, leaves room for the expression list next to the graph
+    aspectRatio = { w: 800, h: 500 };
     embeddedLinkCache.set(originalLink, {
       link,
       intrinsicSize: aspectRatio,
@@ -538,6 +682,14 @@ export const embeddableURLValidator = (
   validateEmbeddable: EmbeddableValidator | undefined,
 ): boolean => {
   if (!url) {
+    return false;
+  }
+  // Desmos URLs embed only in the exact form `parseDesmosLink()` accepts, and
+  // this is checked before any host-app override: for any other Desmos URL
+  // `getEmbedLink()` returns null, so an override could only produce an iframe
+  // without a src. (The generic domain check below would also accept any
+  // scheme and credentials.)
+  if (isDesmosHostname(url) && parseDesmosLink(url) === null) {
     return false;
   }
   if (validateEmbeddable != null) {
