@@ -232,9 +232,12 @@ describe("export attribution badge", () => {
         Number(svg.getAttribute("width")) / 2,
       );
       expect(text.getAttribute("text-anchor")).toBe("middle");
-      // small: about a quarter of the drawing's width (it used to span 70%)
+      // small: at most a quarter of the drawing's width and a fifth of its
+      // height (it used to fill 70% / 60%). The test environment measures
+      // text narrower than a browser, so the height limit is the one that
+      // applies here: 200 * 0.2 = 40, where the old size was 120.
       expect(parseFloat(text.getAttribute("font-size")!)).toBeLessThanOrEqual(
-        30,
+        200 * 0.2,
       );
     });
 
