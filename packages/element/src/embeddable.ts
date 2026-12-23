@@ -177,7 +177,7 @@ export const createSrcDoc = (body: string) => {
 };
 
 /**
- * Content-Security-Policy applied to `iframe` elements' srcdoc (arbitrary,
+ * Content-Security-Policy applied to `iframe` elements' documents (arbitrary,
  * possibly collaborator-supplied HTML). Intentionally minimal: it only blocks
  * nested frames and form submissions, leaving scripts/styles/images/fetches
  * untouched so generated output (which may rely on CDNs) renders unchanged.

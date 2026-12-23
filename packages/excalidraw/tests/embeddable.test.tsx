@@ -8,6 +8,7 @@ import {
 } from "@excalidraw/element";
 
 import { DiagramToCodeError, DiagramToCodePlugin, Excalidraw } from "../index";
+import { base64ToString } from "../data/encode";
 import { t } from "../i18n";
 
 import { API } from "./helpers/api";
@@ -22,12 +23,20 @@ import {
   waitFor,
 } from "./test-utils";
 
+import type { GenerateDiagramToCode } from "../types";
+
 const { h } = window;
 
 const mouse = new Pointer("mouse");
 
 const getSandboxTokens = (iframe: HTMLIFrameElement) =>
   (iframe.getAttribute("sandbox") ?? "").split(/\s+/).filter(Boolean);
+
+const getIframeHTML = (iframe: HTMLIFrameElement) => {
+  expect(iframe.hasAttribute("srcdoc")).toBe(false);
+  expect(iframe.src).toMatch(/^data:text\/html;charset=utf-8;base64,/);
+  return base64ToString(iframe.src.slice(iframe.src.indexOf(",") + 1));
+};
 
 describe("embeddables", () => {
   beforeEach(() => {
@@ -98,9 +107,11 @@ describe("embeddable & iframe sandbox", () => {
 
   afterEach(() => {
     restoreOriginalGetBoundingClientRect();
+    vi.restoreAllMocks();
   });
 
   it("renders iframe elements with a restricted sandbox", async () => {
+    const html = "<!doctype html><p>Résumé – 日本語 🙂</p>";
     const iframeElement = {
       ...API.createElement({
         type: "iframe",
@@ -110,7 +121,7 @@ describe("embeddable & iframe sandbox", () => {
         height: 200,
       }),
       customData: {
-        generationData: { status: "done", html: "<p>hi</p>" },
+        generationData: { status: "done", html },
       },
     };
 
@@ -126,11 +137,16 @@ describe("embeddable & iframe sandbox", () => {
       return iframe!;
     });
 
-    const srcdoc = iframe.getAttribute("srcdoc");
-    expect(srcdoc).toBe(injectIframeElementCSP("<p>hi</p>"));
-    expect(srcdoc).toContain(
+    const decodedHTML = getIframeHTML(iframe);
+    expect(decodedHTML).toBe(injectIframeElementCSP(html));
+    expect(decodedHTML).toContain(
       `<meta http-equiv="Content-Security-Policy" content="${IFRAME_ELEMENT_CSP}">`,
     );
+    expect(iframe.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(window.h.elements[0].customData?.generationData).toEqual({
+      status: "done",
+      html,
+    });
     expect(IFRAME_ELEMENT_CSP).toContain("frame-src 'none'");
     expect(IFRAME_ELEMENT_CSP).toContain("child-src 'none'");
     expect(IFRAME_ELEMENT_CSP).toContain("form-action 'none'");
@@ -151,6 +167,131 @@ describe("embeddable & iframe sandbox", () => {
     expect(tokens).not.toContain("allow-popups-to-escape-sandbox");
     expect(tokens).not.toContain("allow-downloads");
     expect(tokens).not.toContain("allow-same-origin");
+  });
+
+  it("caches encoded HTML across rerenders and releases deleted elements", async () => {
+    const html = "<p>cached document</p>";
+    const { container } = await render(
+      <Excalidraw
+        initialData={{
+          elements: [
+            {
+              ...API.createElement({
+                type: "iframe",
+                x: 10,
+                y: 10,
+                width: 300,
+                height: 200,
+              }),
+              customData: { generationData: { status: "done", html } },
+            },
+          ],
+        }}
+      />,
+    );
+    const h = window.h;
+    const element = h.elements[0];
+    const iframe = container.querySelector<HTMLIFrameElement>(
+      "iframe.excalidraw__embeddable",
+    )!;
+    const originalSrc = iframe.src;
+    const encode = vi.spyOn(h.app.ownerWindow, "btoa");
+
+    API.updateElement(element, { x: 100, width: 400 });
+    API.setAppState({ theme: "dark" });
+    expect(iframe.src).toBe(originalSrc);
+    expect(encode).not.toHaveBeenCalled();
+
+    const updatedHTML = "<p>updated document 🙂</p>";
+    API.updateElement(element, {
+      customData: { generationData: { status: "done", html: updatedHTML } },
+    });
+    expect(iframe.src).not.toBe(originalSrc);
+    expect(getIframeHTML(iframe)).toBe(injectIframeElementCSP(updatedHTML));
+    expect(encode).toHaveBeenCalledTimes(1);
+
+    API.setElements([{ ...element, isDeleted: true }]);
+    expect(container.querySelector("iframe.excalidraw__embeddable")).toBeNull();
+    API.setElements([element]);
+    const restoredIframe = container.querySelector<HTMLIFrameElement>(
+      "iframe.excalidraw__embeddable",
+    )!;
+    expect(getIframeHTML(restoredIframe)).toBe(
+      injectIframeElementCSP(updatedHTML),
+    );
+    expect(encode).toHaveBeenCalledTimes(2);
+  });
+
+  it("streams raw partials without changing or re-encoding the shell URL", async () => {
+    const h = window.h;
+    const html = "<!DOCTYPE html><html><body><p>Résumé 🙂</p></body></html>";
+    let finish!: (result: { html: string }) => void;
+    const result = new Promise<{ html: string }>((resolve) => {
+      finish = resolve;
+    });
+    const generate = vi.fn(
+      (_props: Parameters<GenerateDiagramToCode>[0]) => result,
+    );
+    const { container } = await render(
+      <Excalidraw>
+        <DiagramToCodePlugin generate={generate} />
+      </Excalidraw>,
+    );
+    const magicFrame = API.createElement({
+      type: "magicframe",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+    });
+    API.setElements([
+      magicFrame,
+      API.createElement({
+        type: "rectangle",
+        x: 10,
+        y: 10,
+        width: 50,
+        height: 50,
+        frameId: magicFrame.id,
+      }),
+    ]);
+
+    let generation!: Promise<void>;
+    act(() => {
+      generation = (h.app as any).onMagicFrameGenerate(magicFrame, "button");
+    });
+    const iframe = container.querySelector<HTMLIFrameElement>(
+      "iframe.excalidraw__embeddable",
+    )!;
+    const shellSrc = iframe.src;
+    expect(getIframeHTML(iframe)).toContain("document.write(");
+    const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage");
+    const encode = vi.spyOn(h.app.ownerWindow, "btoa");
+    const { onPartial } = generate.mock.calls[0][0];
+
+    act(() => {
+      onPartial!(html.slice(0, 45));
+      onPartial!(html);
+    });
+    expect(postMessage).toHaveBeenLastCalledWith(
+      { type: "excalidraw:diagramToCode:partial", html },
+      "*",
+    );
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(iframe.src).toBe(shellSrc);
+    expect(encode).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finish({ html });
+      await generation;
+    });
+    expect(iframe.src).not.toBe(shellSrc);
+    expect(getIframeHTML(iframe)).toBe(injectIframeElementCSP(html));
+    expect(encode).toHaveBeenCalledTimes(1);
+    expect(
+      h.elements.find((element) => element.type === "iframe")?.customData
+        ?.generationData,
+    ).toEqual({ status: "done", html });
   });
 
   it("keeps the embeddable sandbox unchanged", async () => {
@@ -189,6 +330,32 @@ describe("embeddable & iframe sandbox", () => {
     expect(tokens).toContain("allow-scripts");
     expect(tokens).toContain("allow-popups");
     expect(tokens).toContain("allow-popups-to-escape-sandbox");
+  });
+
+  it("keeps provider embeddables using srcdoc", async () => {
+    const { container } = await render(
+      <Excalidraw
+        initialData={{
+          elements: [
+            {
+              ...API.createElement({
+                type: "embeddable",
+                x: 10,
+                y: 10,
+                width: 300,
+                height: 200,
+              }),
+              link: "https://twitter.com/excalidraw/status/123456789",
+            },
+          ],
+        }}
+      />,
+    );
+    const iframe = container.querySelector<HTMLIFrameElement>(
+      "iframe.excalidraw__embeddable",
+    )!;
+    expect(iframe.srcdoc).toContain("https://platform.twitter.com/widgets.js");
+    expect(iframe.hasAttribute("src")).toBe(false);
   });
 
   describe("iframe element fullscreen button", () => {
@@ -365,9 +532,9 @@ describe("iframe element generation errors", () => {
     expect(overlay.querySelector("a")).toBeNull();
 
     // the frame renders an empty document (no error document)
-    const srcdoc = getIframe(container)!.getAttribute("srcdoc")!;
-    expect(srcdoc).toBe(injectIframeElementCSP("<html><body></body></html>"));
-    expect(srcdoc).not.toContain("img");
+    const html = getIframeHTML(getIframe(container)!);
+    expect(html).toBe(injectIframeElementCSP("<html><body></body></html>"));
+    expect(html).not.toContain("img");
   });
 
   it("doesn't crash on non-string error data", async () => {

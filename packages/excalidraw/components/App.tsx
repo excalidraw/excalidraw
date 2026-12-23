@@ -309,6 +309,7 @@ import {
 } from "../clipboard";
 
 import { exportCanvas, loadFromBlob } from "../data";
+import { toByteString } from "../data/encode";
 import Library, { distributeLibraryItemsOnSquareGrid } from "../data/library";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
@@ -655,6 +656,10 @@ class App extends React.Component<AppProps, AppState> {
   public files: BinaryFiles = {};
   public imageCache: AppClassProperties["imageCache"] = new Map();
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
+  private iframeElementSrcCache = new Map<
+    ExcalidrawIframeElement["id"],
+    { html: string; src: string }
+  >();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
    * If value not set, indicates that the validation is pending.
@@ -1838,6 +1843,32 @@ class App extends React.Component<AppProps, AppState> {
         this.iFrameRefs.delete(id);
       }
     });
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    this.iframeElementSrcCache.forEach((_, id) => {
+      if (elementsMap.get(id)?.type !== "iframe") {
+        this.iframeElementSrcCache.delete(id);
+      }
+    });
+  };
+
+  private getIframeElementSrc = (
+    id: ExcalidrawIframeElement["id"],
+    html: string,
+  ) => {
+    const cached = this.iframeElementSrcCache.get(id);
+    if (cached?.html === html) {
+      return cached.src;
+    }
+
+    // Unlike srcdoc, a data URL doesn't inherit the editor's URL as its
+    // document.baseURI (which can contain collaboration credentials).
+    // Keep raw HTML in scene data and encode only when the document changes,
+    // not when the element moves/resizes or receives streamed partial HTML.
+    const src = `data:text/html;charset=utf-8;base64,${this.ownerWindow.btoa(
+      toByteString(injectIframeElementCSP(html)),
+    )}`;
+    this.iframeElementSrcCache.set(id, { html, src });
+    return src;
   };
 
   private renderEmbeddables() {
@@ -1886,7 +1917,7 @@ class App extends React.Component<AppProps, AppState> {
           let generationError: { code: string; message?: string } | null = null;
 
           if (isIframeElement(el)) {
-            src = null;
+            let html: string;
 
             const data: MagicGenerationData = (el.customData?.generationData ??
               this.magicGenerations.get(el.id)) || {
@@ -1896,24 +1927,12 @@ class App extends React.Component<AppProps, AppState> {
             };
 
             if (data.status === "done") {
-              const html = data.html;
-              src = {
-                intrinsicSize: { w: el.width, h: el.height },
-                type: "document",
-                srcdoc: () => {
-                  return injectIframeElementCSP(html);
-                },
-              } as const;
+              html = data.html;
             } else if (data.status === "pending") {
-              src = {
-                intrinsicSize: { w: el.width, h: el.height },
-                type: "document",
-                srcdoc: () => {
-                  // the CSP persists across the document.open() below
-                  // (it doesn't reset the document's policy container), so
-                  // it also applies to the streamed partial HTML
-                  return injectIframeElementCSP(
-                    createSrcDoc(`
+              // The data URL and CSP persist across document.open(), so
+              // streaming updates neither inherit the editor's base URL nor
+              // require re-encoding the iframe's src.
+              html = createSrcDoc(`
                     <style>
                       html, body {
                         width: 100%;
@@ -1960,17 +1979,10 @@ class App extends React.Component<AppProps, AppState> {
 
                       window.addEventListener("message", onPartialMessage);
                     </script>
-                  `),
-                  );
-                },
-              } as const;
+                  `);
               isPendingGeneration = true;
             } else {
-              src = {
-                intrinsicSize: { w: el.width, h: el.height },
-                type: "document",
-                srcdoc: () => injectIframeElementCSP(createSrcDoc("")),
-              } as const;
+              html = createSrcDoc("");
               generationError = {
                 // element data is untrusted (collaborators, share links,
                 // files) — only ever use it as plain text
@@ -1979,6 +1991,11 @@ class App extends React.Component<AppProps, AppState> {
                   typeof data.message === "string" ? data.message : undefined,
               };
             }
+            src = {
+              intrinsicSize: { w: el.width, h: el.height },
+              type: "generic",
+              link: this.getIframeElementSrc(el.id, html),
+            };
           } else {
             src = getEmbedLink(toValidURL(el.link || ""));
           }
@@ -2094,7 +2111,11 @@ class App extends React.Component<AppProps, AppState> {
                         }
                         // https://stackoverflow.com/q/18470015
                         scrolling="no"
-                        referrerPolicy="no-referrer-when-downgrade"
+                        referrerPolicy={
+                          isIframeElement(el)
+                            ? "no-referrer"
+                            : "no-referrer-when-downgrade"
+                        }
                         title="Excalidraw Embedded Content"
                         {...(isIframeElement(el)
                           ? {
@@ -2111,7 +2132,7 @@ class App extends React.Component<AppProps, AppState> {
                         sandbox={
                           isIframeElement(el)
                             ? // `iframe` elements render arbitrary HTML via
-                              // srcdoc, so we don't let them open popups,
+                              // data URLs, so we don't let them open popups,
                               // trigger downloads, or ever run same-origin.
                               // Scripts are still needed, e.g. for streaming
                               // partial HTML while generation is pending.
@@ -4021,6 +4042,7 @@ class App extends React.Component<AppProps, AppState> {
     this.renderer = new Renderer(this.scene);
     this.files = {};
     this.imageCache.clear();
+    this.iframeElementSrcCache.clear();
     this.resizeObserver?.disconnect();
     this.unmounted = true;
     this.viewport.destroy();
