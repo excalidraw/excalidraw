@@ -484,6 +484,9 @@ const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
 
+/** Chrome renders a blank frame, without any error, for longer data URLs */
+const MAX_IFRAME_ELEMENT_SRC_LENGTH = 2 * 1024 * 1024;
+
 const gesture: Gesture = {
   pointers: new Map(),
   lastCenter: null,
@@ -555,7 +558,7 @@ class App extends React.Component<AppProps, AppState> {
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   private iframeElementSrcCache = new Map<
     ExcalidrawIframeElement["id"],
-    { html: string; src: string }
+    { html: string; src: string | null }
   >();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
@@ -1778,6 +1781,7 @@ class App extends React.Component<AppProps, AppState> {
     });
   };
 
+  /** @returns null if the document is too large to be loaded */
   private getIframeElementSrc = (
     id: ExcalidrawIframeElement["id"],
     html: string,
@@ -1791,9 +1795,13 @@ class App extends React.Component<AppProps, AppState> {
     // document.baseURI (which can contain collaboration credentials).
     // Keep raw HTML in scene data and encode only when the document changes,
     // not when the element moves/resizes or receives streamed partial HTML.
-    const src = `data:text/html;charset=utf-8;base64,${this.ownerWindow.btoa(
-      toByteString(injectIframeElementCSP(html)),
-    )}`;
+    const prefix = "data:text/html;charset=utf-8;base64,";
+    const bytes = new TextEncoder().encode(injectIframeElementCSP(html));
+    const base64Length = Math.ceil(bytes.length / 3) * 4;
+    const src =
+      prefix.length + base64Length > MAX_IFRAME_ELEMENT_SRC_LENGTH
+        ? null
+        : `${prefix}${this.ownerWindow.btoa(toByteString(bytes))}`;
     this.iframeElementSrcCache.set(id, { html, src });
     return src;
   };
@@ -1840,7 +1848,7 @@ class App extends React.Component<AppProps, AppState> {
           let generationError: { code: string; message?: string } | null = null;
 
           if (isIframeElement(el)) {
-            let html: string;
+            let html = createSrcDoc("");
 
             const data: MagicGenerationData = (el.customData?.generationData ??
               this.magicGenerations.get(el.id)) || {
@@ -1850,7 +1858,15 @@ class App extends React.Component<AppProps, AppState> {
             };
 
             if (data.status === "done") {
-              html = data.html;
+              // element data is untrusted, so this may not be a string
+              if (typeof data.html === "string") {
+                html = data.html;
+              } else {
+                generationError = {
+                  code: "ERR_INVALID_HTML",
+                  message: "Invalid content",
+                };
+              }
             } else if (data.status === "pending") {
               // The data URL and CSP persist across document.open(), so
               // streaming updates neither inherit the editor's base URL nor
@@ -1905,7 +1921,6 @@ class App extends React.Component<AppProps, AppState> {
                   `);
               isPendingGeneration = true;
             } else {
-              html = createSrcDoc("");
               generationError = {
                 // element data is untrusted (collaborators, share links,
                 // files) — only ever use it as plain text
@@ -1914,10 +1929,17 @@ class App extends React.Component<AppProps, AppState> {
                   typeof data.message === "string" ? data.message : undefined,
               };
             }
+            const link = this.getIframeElementSrc(el.id, html);
+            if (link === null) {
+              generationError = {
+                code: "ERR_HTML_TOO_LARGE",
+                message: "Too large to preview",
+              };
+            }
             src = {
               intrinsicSize: { w: el.width, h: el.height },
               type: "generic",
-              link: this.getIframeElementSrc(el.id, html),
+              link: link ?? "about:blank",
             };
           } else {
             src = getEmbedLink(toValidURL(el.link || ""));

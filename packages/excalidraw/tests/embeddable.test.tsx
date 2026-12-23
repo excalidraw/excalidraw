@@ -556,6 +556,39 @@ describe("iframe element generation errors", () => {
     expect(overlay.textContent).toContain("Generation failed");
   });
 
+  it("shows an error instead of crashing on non-string html", async () => {
+    const { container } = await render(
+      <Excalidraw
+        initialData={{
+          elements: [createIframeElement({ status: "done", html: {} })],
+        }}
+      />,
+    );
+
+    const overlay = await waitForErrorOverlay(container);
+    expect(overlay.textContent).toContain("Invalid content");
+  });
+
+  it("shows an error for html that wouldn't fit into a loadable data URL", async () => {
+    const { container } = await render(
+      <Excalidraw
+        initialData={{
+          elements: [
+            createIframeElement({
+              status: "done",
+              // under the 2 MiB limit until encoded (2 bytes/char, base64)
+              html: "é".repeat(800_000),
+            }),
+          ],
+        }}
+      />,
+    );
+
+    const overlay = await waitForErrorOverlay(container);
+    expect(overlay.textContent).toContain("Too large to preview");
+    expect(getIframe(container)!.src).toBe("about:blank");
+  });
+
   it("uses the host-supplied renderer, and falls back when it returns null", async () => {
     const renderError = vi.fn(({ code }: { code: string }) =>
       code === "ERR_RATE_LIMIT" ? (
