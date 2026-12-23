@@ -99,6 +99,44 @@ describe("textWysiwyg", () => {
       API.setElements([]);
     });
 
+    it("applies the initial selection without refocusing the editor", async () => {
+      const text = API.createElement({ type: "text", text: "hello" });
+      API.setElements([text]);
+      act(() => {
+        h.app.text.startTextEditing({
+          sceneX: text.x,
+          sceneY: text.y,
+          textElement: text,
+          initialSelection: { start: 1, end: 4 },
+        });
+      });
+      const editor = await getTextEditor({ waitForEditor: false });
+      editor.focus();
+      const focus = vi.spyOn(editor, "focus");
+      try {
+        await waitFor(() =>
+          expect([editor.selectionStart, editor.selectionEnd]).toEqual([1, 4]),
+        );
+        expect(focus).not.toHaveBeenCalled();
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it("focuses new text during the click and skips refocus on scene updates", async () => {
+      UI.clickTool("text");
+      mouse.clickAt(100, 100);
+      const editor = await getTextEditor({ waitForEditor: false });
+      expect(document.activeElement).toBe(editor);
+      const focus = vi.spyOn(editor, "focus");
+      try {
+        act(() => h.app.scene.triggerUpdate());
+        expect(focus).not.toHaveBeenCalled();
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
     it("should prefer editing selected text element (non-bindable container present)", async () => {
       const line = API.createElement({
         type: "line",
@@ -3515,8 +3553,10 @@ describe("textWysiwyg", () => {
 
       mouse.downAt(x, y);
       // (as the browser does, the press on the canvas taking the focus)
-      fireEvent.blur(editor);
+      act(() => h.app.focusContainer());
+      expect(document.activeElement).not.toBe(editor);
       mouse.upAt(x, y);
+      await waitFor(() => expect(document.activeElement).toBe(editor));
 
       const text = h.elements[0] as ExcalidrawTextElement;
       expect(text.autoResize).toBe(true);
