@@ -1752,6 +1752,32 @@ export const createExportPreview = (
 };
 
 /**
+ * Where the corner export badge would sit for these elements, in scene
+ * coordinates, so the app can show the same badge on the board while the
+ * watermark is on (ported from Abheeshu's board watermark).
+ */
+export const getSceneAttributionLayout = (
+  elements: readonly NonDeletedExcalidrawElement[],
+  padding: number = DEFAULT_EXPORT_PADDING,
+) => {
+  if (!elements.length) {
+    return null;
+  }
+  const [x, y, width, height] = getCanvasSize(getRootElements(elements));
+  const layout = layoutExportAttribution({
+    width: width + padding * 2,
+    height: height + padding * 2,
+    exportPadding: padding,
+    obstacles: getAttributionObstacles(elements, x, y, padding, null),
+  });
+  return {
+    ...layout,
+    sceneX: x - padding + layout.x,
+    sceneY: y - padding + layout.y,
+  };
+};
+
+/**
  * The exact pixel dimensions `prepareCanvasExport` produces at `scale` for content
  * measured for the export preview.
  */

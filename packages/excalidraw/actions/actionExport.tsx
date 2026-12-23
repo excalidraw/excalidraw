@@ -159,6 +159,30 @@ export const getExportAttributionLabel = () =>
         captionOff: undefined,
       };
 
+/**
+ * The watermark switch on the board. It flips the same setting as the export
+ * dialog's switch, but is counted with "source:canvas" so board flips stay
+ * apart from export choices in the analytics.
+ */
+export const actionToggleCanvasWatermark = register<
+  AppState["exportWithAttribution"]
+>({
+  name: "toggleCanvasWatermark",
+  label: getExportAttributionLabelKey,
+  trackEvent: {
+    category: "export",
+    action: "toggleAttribution",
+    getLabelSuffix: (_appState, value) =>
+      `attribution:${value ? "on" : "off"} | source:canvas`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportWithAttribution: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
 export const actionChangeExportAttributionStyle = register<
   AppState["exportAttributionStyle"]
 >({

@@ -86,6 +86,7 @@ export type ActionName =
   | "changeExportEmbedScene"
   | "changeExportFileType"
   | "changeExportWithAttribution"
+  | "toggleCanvasWatermark"
   | "changeExportAttributionStyle"
   | "changeExportAttributionStrength"
   | "changeExportAttributionLink"

@@ -107,6 +107,8 @@ import {
   exportToExcalidrawPlus,
 } from "./components/ExportToExcalidrawPlus";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
+import { WatermarkToggle } from "./components/WatermarkToggle";
+import { BoardWatermark } from "./components/BoardWatermark";
 
 import {
   exportToBackend,
@@ -1024,36 +1026,42 @@ const ExcalidrawWrapper = () => {
           }
         }}
       >
-        {collabAPI && isCollabAvailable && (
-          <Region area="top-right">
-            {/* not while collaborating (the collaborator list needs the
-                room); first to go once it doesn't fit */}
-            {!isCollaborating && (
-              <Region.Item collapse="hide" priority={1} mobile="hide">
-                <ExcalidrawPlusPromoBanner
-                  isSignedIn={isExcalidrawPlusSignedUser}
-                />
-              </Region.Item>
-            )}
-            {collabError.message && (
-              <Region.Item mobile="hide">
-                <CollabError collabError={collabError} />
-              </Region.Item>
-            )}
-            <Region.Item collapse="render" priority={10} mobile="hide">
-              {({ collapsed }) => (
-                <LiveCollaborationTrigger
-                  isCollaborating={isCollaborating}
-                  onSelect={() =>
-                    setShareDialogState({ isOpen: true, type: "share" })
-                  }
-                  editorInterface={editorInterface}
-                  iconOnly={collapsed}
-                />
+        <BoardWatermark />
+        <Region area="top-right">
+          <Region.Item priority={20} mobile="hide">
+            <WatermarkToggle />
+          </Region.Item>
+          {collabAPI && isCollabAvailable && (
+            <>
+              {/* not while collaborating (the collaborator list needs the
+                  room); first to go once it doesn't fit */}
+              {!isCollaborating && (
+                <Region.Item collapse="hide" priority={1} mobile="hide">
+                  <ExcalidrawPlusPromoBanner
+                    isSignedIn={isExcalidrawPlusSignedUser}
+                  />
+                </Region.Item>
               )}
-            </Region.Item>
-          </Region>
-        )}
+              {collabError.message && (
+                <Region.Item mobile="hide">
+                  <CollabError collabError={collabError} />
+                </Region.Item>
+              )}
+              <Region.Item collapse="render" priority={10} mobile="hide">
+                {({ collapsed }) => (
+                  <LiveCollaborationTrigger
+                    isCollaborating={isCollaborating}
+                    onSelect={() =>
+                      setShareDialogState({ isOpen: true, type: "share" })
+                    }
+                    editorInterface={editorInterface}
+                    iconOnly={collapsed}
+                  />
+                )}
+              </Region.Item>
+            </>
+          )}
+        </Region>
         <AppMainMenu
           onCollabDialogOpen={onCollabDialogOpen}
           isCollaborating={isCollaborating}

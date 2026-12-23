@@ -70,7 +70,7 @@ const LOGO_COLOR = "#6965db";
  * the corner credit is drawn like a watermark: one grey for the logo and the
  * text, partly see-through so it sits quietly on the drawing
  */
-const CORNER_WATERMARK_COLOR = "#6b6b75";
+export const CORNER_WATERMARK_COLOR = "#6b6b75";
 export const CORNER_WATERMARK_OPACITY = 0.45;
 const FONT_FAMILY_ID = FONT_FAMILY.Excalifont;
 
