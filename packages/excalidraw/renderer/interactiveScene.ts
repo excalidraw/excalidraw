@@ -1914,9 +1914,9 @@ const _renderInteractiveScene = ({
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];
-        const remoteClients = renderConfig.remoteSelectedElementIds.get(
-          element.id,
-        );
+        const remoteClients = appState.showCollaboratorCursors
+          ? renderConfig.remoteSelectedElementIds.get(element.id)
+          : undefined;
         if (
           !(
             // Elbow arrow elements cannot be selected when bound on either end
@@ -2172,6 +2172,15 @@ const _renderInteractiveScene = ({
 
   context.restore();
 
+  if (appState.showCollaboratorCursors) {
+    renderRemoteCursors({
+      context,
+      renderConfig,
+      appState,
+      normalizedWidth,
+      normalizedHeight,
+    });
+  }
   const remoteCursorsMoving = renderRemoteCursors({
     context,
     remoteCursors: app.remoteCursors,

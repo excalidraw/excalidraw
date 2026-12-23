@@ -248,6 +248,51 @@ import type {
 
 import type { Mutable, ValueOf } from "@excalidraw/common/utility-types";
 
+import {
+  actionAddToLibrary,
+  actionBringForward,
+  actionBringToFront,
+  actionCopy,
+  actionCopyAsPng,
+  actionCopyAsSvg,
+  copyText,
+  actionCopyStyles,
+  actionCut,
+  actionDeleteSelected,
+  actionDuplicateSelection,
+  actionFinalize,
+  actionFlipHorizontal,
+  actionFlipVertical,
+  actionGroup,
+  actionPasteStyles,
+  actionSelectAll,
+  actionSendBackward,
+  actionSendToBack,
+  actionToggleGridMode,
+  actionToggleMinimap,
+  actionToggleStats,
+  actionToggleZenMode,
+  actionUnbindText,
+  actionBindText,
+  actionUngroup,
+  actionLink,
+  actionToggleElementLock,
+  actionToggleLinearEditor,
+  actionToggleObjectsSnapMode,
+  actionToggleArrowBinding,
+  actionToggleMidpointSnapping,
+  actionToggleShowCollaboratorCursors,
+  actionToggleCropEditor,
+} from "../actions";
+import { actionWrapTextInContainer } from "../actions/actionBoundText";
+import { actionPaste } from "../actions/actionClipboard";
+import { actionCopyElementLink } from "../actions/actionElementLink";
+import { actionUnlockAllElements } from "../actions/actionElementLock";
+import {
+  actionRemoveAllElementsFromFrame,
+  actionSelectAllElementsInFrame,
+  actionWrapSelectionInFrame,
+} from "../actions/actionFrame";
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { actionFinalize, actionToggleLinearEditor } from "../actions";
@@ -11281,6 +11326,113 @@ class App extends React.Component<AppProps, AppState> {
         ) as NonDeletedExcalidrawElement[], // Obvious typecast, no need to runtime typecheck
       });
     }
+  };
+
+  private getContextMenuItems = (
+    type: "canvas" | "element",
+  ): ContextMenuItems => {
+    const options: ContextMenuItems = [];
+
+    options.push(actionCopyAsPng, actionCopyAsSvg);
+
+    // canvas contextMenu
+    // -------------------------------------------------------------------------
+
+    if (type === "canvas") {
+      if (this.state.viewModeEnabled) {
+        return [
+          ...options,
+          actionToggleGridMode,
+          actionToggleZenMode,
+          actionToggleViewMode,
+          actionToggleMinimap,
+          actionToggleStats,
+          actionToggleShowCollaboratorCursors,
+        ];
+      }
+
+      return [
+        actionPaste,
+        CONTEXT_MENU_SEPARATOR,
+        actionCopyAsPng,
+        actionCopyAsSvg,
+        copyText,
+        CONTEXT_MENU_SEPARATOR,
+        actionSelectAll,
+        actionUnlockAllElements,
+        CONTEXT_MENU_SEPARATOR,
+        actionToggleGridMode,
+        actionToggleObjectsSnapMode,
+        actionToggleArrowBinding,
+        actionToggleMidpointSnapping,
+        actionToggleZenMode,
+        actionToggleViewMode,
+        actionToggleMinimap,
+        actionToggleStats,
+        actionToggleShowCollaboratorCursors,
+      ];
+    }
+
+    // element contextMenu
+    // -------------------------------------------------------------------------
+
+    options.push(copyText);
+
+    if (this.state.viewModeEnabled) {
+      return [actionCopy, ...options];
+    }
+
+    const zIndexActions: ContextMenuItems =
+      this.editorInterface.formFactor === "desktop"
+        ? [
+            CONTEXT_MENU_SEPARATOR,
+            actionSendBackward,
+            actionBringForward,
+            actionSendToBack,
+            actionBringToFront,
+          ]
+        : [];
+
+    return [
+      CONTEXT_MENU_SEPARATOR,
+      actionCut,
+      actionCopy,
+      actionPaste,
+      CONTEXT_MENU_SEPARATOR,
+      actionSelectAllElementsInFrame,
+      actionRemoveAllElementsFromFrame,
+      actionWrapSelectionInFrame,
+      CONTEXT_MENU_SEPARATOR,
+      actionToggleCropEditor,
+      CONTEXT_MENU_SEPARATOR,
+      ...options,
+      CONTEXT_MENU_SEPARATOR,
+      actionCopyStyles,
+      actionPasteStyles,
+      CONTEXT_MENU_SEPARATOR,
+      actionGroup,
+      actionTextAutoResize,
+      actionUnbindText,
+      actionBindText,
+      actionWrapTextInContainer,
+      actionUngroup,
+      CONTEXT_MENU_SEPARATOR,
+      actionAddToLibrary,
+      ...zIndexActions,
+      CONTEXT_MENU_SEPARATOR,
+      actionFlipHorizontal,
+      actionFlipVertical,
+      CONTEXT_MENU_SEPARATOR,
+      actionToggleLinearEditor,
+      CONTEXT_MENU_SEPARATOR,
+      actionLink,
+      actionCopyElementLink,
+      CONTEXT_MENU_SEPARATOR,
+      actionDuplicateSelection,
+      actionToggleElementLock,
+      CONTEXT_MENU_SEPARATOR,
+      actionDeleteSelected,
+    ];
   };
 
   public savePointer = (x: number, y: number, button: "up" | "down") => {
