@@ -85,6 +85,16 @@ describe("BinaryHeap", () => {
       expect(heap.size()).toBe(4);
       expect(heap.pop()).toBe(3);
     });
+
+    it("does nothing when removing an element not in the heap", () => {
+      const heap = numberHeap();
+      [5, 3, 8, 1, 9].forEach((n) => heap.push(n));
+
+      heap.remove(99);
+
+      expect(heap.size()).toBe(5);
+      expect(drain(heap)).toEqual([1, 3, 5, 8, 9]);
+    });
   });
 
   describe("rescoreElement", () => {
@@ -102,6 +112,19 @@ describe("BinaryHeap", () => {
       heap.rescoreElement(c);
 
       expect(heap.pop()).toBe(c);
+      expect(heap.pop()).toBe(a);
+      expect(heap.pop()).toBe(b);
+    });
+
+    it("does nothing when rescoring a node not in the heap", () => {
+      const heap = new BinaryHeap<Node>((node) => node.f);
+      const a = { id: "a", f: 10 };
+      const b = { id: "b", f: 20 };
+      [a, b].forEach((node) => heap.push(node));
+
+      heap.rescoreElement({ id: "missing", f: 1 });
+
+      expect(heap.size()).toBe(2);
       expect(heap.pop()).toBe(a);
       expect(heap.pop()).toBe(b);
     });
