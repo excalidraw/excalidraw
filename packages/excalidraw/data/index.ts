@@ -156,8 +156,7 @@ export const exportCanvas = async (
     exportingFrame,
     fontResolvers,
     attribution: appState.exportWithAttribution,
-    // the Center style was dropped: exports always use the corner credit
-    attributionStyle: "corner" as const,
+    attributionStyle: appState.exportAttributionStyle,
     attributionStrength: appState.exportAttributionStrength,
     attributionLink: appState.exportAttributionLink !== false,
   };
@@ -219,7 +218,10 @@ export const exportCanvas = async (
         appState.exportWithAttribution &&
           appState.exportAttributionLink !== false
           ? {
-              href: getExportAttributionUrl("clipboard"),
+              href: getExportAttributionUrl(
+                "clipboard",
+                appState.exportAttributionStyle,
+              ),
               alt: `Diagram ${EXPORT_WATERMARK_TEXT.charAt(
                 0,
               ).toLowerCase()}${EXPORT_WATERMARK_TEXT.slice(1)}`,

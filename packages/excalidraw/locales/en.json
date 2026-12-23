@@ -598,7 +598,7 @@
     "attributionLinkNote": "Exports link to excalidraw.com",
     "caption": {
       "attributionOn": "Adds a faint \"Made with Excalidraw\" credit to an empty corner. In SVGs and pasted images it links to Excalidraw.",
-      "attributionCenter": "Adds a large, faint \"Excalidraw\" behind your drawing. In SVGs it links to Excalidraw.",
+      "attributionCenter": "Adds a small, faint \"Excalidraw\" in the middle, behind your drawing. In SVGs it links to Excalidraw.",
       "attributionOff": "No Excalidraw credit will be added to this image."
     },
     "title": {

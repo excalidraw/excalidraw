@@ -55,9 +55,8 @@ export const getAttributionTrackingLabel = (appState: {
   exportWithAttribution: boolean;
   exportAttributionStyle?: "corner" | "center";
 }) =>
-  // the Center style was dropped, so every credit is a corner credit now
   appState.exportWithAttribution
-    ? "attribution:on | style:corner"
+    ? `attribution:on | style:${appState.exportAttributionStyle ?? "corner"}`
     : "attribution:off";
 
 /** Excalidraw logo mark (pencil), drawn in a 40×40 box */
@@ -473,8 +472,10 @@ export type CenterWatermarkLayout = {
 };
 
 /** share of the drawing's width the center watermark spans */
-const CENTER_WATERMARK_WIDTH_RATIO = 0.7;
-const CENTER_WATERMARK_MIN_FONT_SIZE = 16;
+// small: about a quarter of the drawing's width (was 70%)
+const CENTER_WATERMARK_WIDTH_RATIO = 0.25;
+const CENTER_WATERMARK_HEIGHT_RATIO = 0.2;
+const CENTER_WATERMARK_MIN_FONT_SIZE = 12;
 
 /** text element used only to load and inline the center watermark's font */
 export const getCenterWatermarkFontElement = (
@@ -522,7 +523,7 @@ export const layoutCenterWatermark = ({
     Math.round(
       Math.min(
         (baseSize * contentWidth * CENTER_WATERMARK_WIDTH_RATIO) / baseWidth,
-        contentHeight * 0.6,
+        contentHeight * CENTER_WATERMARK_HEIGHT_RATIO,
       ),
     ),
   );

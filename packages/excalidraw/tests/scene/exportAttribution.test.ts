@@ -212,7 +212,7 @@ describe("export attribution badge", () => {
     const getCenter = (svg: SVGSVGElement) =>
       svg.querySelector<SVGAElement>("a.excalidraw-attribution--center");
 
-    it("draws a large faint Excalidraw behind the drawing instead of the corner badge", async () => {
+    it("draws a small faint Excalidraw behind the drawing instead of the corner badge", async () => {
       const elements = [rectangle(0, 0, 400, 200)];
       const without = await exportSvg(elements);
       const svg = await exportSvg(elements, center);
@@ -232,6 +232,10 @@ describe("export attribution badge", () => {
         Number(svg.getAttribute("width")) / 2,
       );
       expect(text.getAttribute("text-anchor")).toBe("middle");
+      // small: about a quarter of the drawing's width (it used to span 70%)
+      expect(parseFloat(text.getAttribute("font-size")!)).toBeLessThanOrEqual(
+        30,
+      );
     });
 
     it("sits behind the shapes and links to excalidraw.com", async () => {
@@ -305,13 +309,12 @@ describe("export attribution badge", () => {
         "attribution:on | style:corner",
       );
       expect(suffix(actionCopyAsSvg, false)).toBe("attribution:off");
-      // the Center style was dropped, so an old saved "center" counts as corner
       expect(
         getAttributionTrackingLabel({
           exportWithAttribution: true,
           exportAttributionStyle: "center",
         }),
-      ).toBe("attribution:on | style:corner");
+      ).toBe("attribution:on | style:center");
       expect(suffix(actionChangeExportWithAttribution, true, true)).toBe(
         "attribution:on",
       );
