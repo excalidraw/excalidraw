@@ -81,6 +81,19 @@ const STICKY_NOTE_EXCLUDED_COLORS: readonly string[] = [
   COLOR_PALETTE.transparent,
 ];
 
+/**
+ * Whether elements of this type have the color at all. A pick on a mixed
+ * selection skips the ones that don't: written anyway, the color isn't shown
+ * but stays in the data (e.g. a background on a frame).
+ */
+export const supportsColor = (
+  element: ExcalidrawElement,
+  property: ColorProperty,
+) =>
+  property === "strokeColor"
+    ? hasStrokeColor(element.type)
+    : hasBackground(element.type);
+
 const isStickyNoteColorTarget = (
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
@@ -106,14 +119,9 @@ export const resolveColorTarget = (
   property: ColorProperty,
 ): ColorTarget => {
   const elementsMap = arrayToMap(elements);
-  const supports = (element: ExcalidrawElement) =>
-    property === "strokeColor"
-      ? hasStrokeColor(element.type)
-      : hasBackground(element.type);
-
   const targets: ExcalidrawElement[] = getSelectedElements(elements, appState, {
     includeBoundTextElement: property === "strokeColor",
-  }).filter(supports);
+  }).filter((element) => supportsColor(element, property));
   const editingText =
     appState.editingTextElement &&
     elementsMap.get(appState.editingTextElement.id);
@@ -122,7 +130,7 @@ export const resolveColorTarget = (
   if (
     editing &&
     !editing.isDeleted &&
-    supports(editing) &&
+    supportsColor(editing, property) &&
     !targets.some((element) => element.id === editing.id)
   ) {
     targets.push(editing);
