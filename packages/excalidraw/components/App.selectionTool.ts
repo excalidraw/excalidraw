@@ -819,7 +819,13 @@ export class AppSelectionTool {
 
       // Marking that click was used for dragging to check
       // if elements should be deselected on pointerup
+      const isFirstDrag = !pointerDownState.drag.hasOccurred;
       pointerDownState.drag.hasOccurred = true;
+      // Latch Alt state once, at the moment drag starts, so that Alt pressed
+      // later mid-drag (e.g. via Alt+Tab on Windows) doesn't duplicate.
+      if (isFirstDrag) {
+        pointerDownState.drag.withAlt = event.altKey;
+      }
 
       // prevent immediate dragging during lasso selection to avoid element displacement
       // only allow dragging if we're not in the middle of lasso selection
@@ -1022,8 +1028,14 @@ export class AppSelectionTool {
           selectionElement: null,
         });
 
-        // We duplicate the selected element if alt is pressed on pointer move
-        if (event.altKey && !pointerDownState.hit.hasBeenDuplicated) {
+        // We duplicate the selected element if alt is pressed on pointer move,
+        // but only if alt was already held when the drag started — pressing alt
+        // mid-drag (e.g. via Alt+Tab on Windows) must not duplicate.
+        if (
+          event.altKey &&
+          pointerDownState.drag.withAlt &&
+          !pointerDownState.hit.hasBeenDuplicated
+        ) {
           this.app.duplicate.duplicateDraggedSelection(pointerDownState, event);
         }
 
