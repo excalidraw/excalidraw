@@ -8,10 +8,14 @@ import {
   STROKE_WIDTH,
 } from "@excalidraw/common";
 
+import { activeEyeDropperAtom } from "../components/EyeDropper";
+import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
-import { UI } from "../tests/helpers/ui";
-import { render } from "../tests/test-utils";
+import { Keyboard, UI } from "../tests/helpers/ui";
+import { act, render } from "../tests/test-utils";
+
+import { actionChangeBackgroundColor } from "./actionProperties";
 
 describe("element locking", () => {
   beforeEach(async () => {
@@ -222,5 +226,71 @@ describe("element locking", () => {
         "active",
       );
     });
+  });
+});
+
+describe("background of a mixed selection", () => {
+  const color = DEFAULT_ELEMENT_BACKGROUND_PICKS[1];
+
+  const selectRectangleAndFrame = () => {
+    const rectangle = API.createElement({ type: "rectangle" });
+    const frame = API.createElement({ type: "frame" });
+    API.setElements([rectangle, frame]);
+    API.setSelectedElements([rectangle, frame]);
+    return { rectangle, frame };
+  };
+
+  beforeEach(async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  it("should not be written onto frames by the color picker", () => {
+    const { rectangle, frame } = selectRectangleAndFrame();
+
+    act(() => {
+      window.h.app.actionManager.executeAction(
+        actionChangeBackgroundColor,
+        "ui",
+        { color },
+      );
+    });
+
+    expect(API.getElement(rectangle).backgroundColor).toBe(color);
+    expect(API.getElement(frame)).toEqual(frame);
+  });
+
+  it("should not be written onto frames by the keyboard eyedropper", () => {
+    const { rectangle, frame } = selectRectangleAndFrame();
+
+    Keyboard.keyPress("i");
+    act(() => {
+      editorJotaiStore
+        .get(activeEyeDropperAtom)!
+        .onSelect(color, { altKey: false } as PointerEvent);
+    });
+
+    expect(API.getElement(rectangle).backgroundColor).toBe(color);
+    expect(API.getElement(frame)).toEqual(frame);
+  });
+
+  it("should not be written onto frames by the eyedropper preview", () => {
+    const { rectangle, frame } = selectRectangleAndFrame();
+    // the preview mutates the elements
+    const rectangleBackground = rectangle.backgroundColor;
+    const frameBackground = frame.backgroundColor;
+
+    Keyboard.keyPress("i");
+    const backdrop = document.querySelector(
+      ".excalidraw-eye-dropper-backdrop",
+    )!;
+    // the pick applies live only while the pointer is held down
+    fireEvent.pointerDown(backdrop, { clientX: 150, clientY: 150 });
+    fireEvent.pointerMove(window, { clientX: 150, clientY: 150 });
+
+    expect(API.getElement(rectangle).backgroundColor).not.toBe(
+      rectangleBackground,
+    );
+    expect(API.getElement(frame).backgroundColor).toBe(frameBackground);
+    fireEvent.keyDown(backdrop, { key: "Escape" });
   });
 });

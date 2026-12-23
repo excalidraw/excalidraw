@@ -34,6 +34,7 @@ import { getScrollToContentState, getSelectedElements } from "../scene";
 import {
   getColorTargetAppStateUpdates,
   resolveColorTarget,
+  supportsColor,
   type ColorDefaultKey,
 } from "../actions/colorTargets";
 
@@ -863,7 +864,7 @@ const LayerUI = ({
                 // include bound labels
                 const targets = getSelectedElements(elements, appState, {
                   includeBoundTextElement: property === "strokeColor",
-                });
+                }).filter((element) => supportsColor(element, property));
                 for (const element of targets) {
                   mutateElement(
                     element,

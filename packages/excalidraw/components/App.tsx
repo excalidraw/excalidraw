@@ -334,6 +334,7 @@ import { getShortcutKey } from "../shortcut";
 import {
   getColorTargetAppStateUpdates,
   resolveColorTarget,
+  supportsColor,
 } from "../actions/colorTargets";
 
 import { updateActiveTool, isSelectionLikeTool } from "../appState";
@@ -3095,6 +3096,7 @@ class App extends React.Component<AppProps, AppState> {
                 selectedElementIds: this.state.selectedElementIds,
                 includeBoundTextElement: property === "strokeColor",
               })
+              .filter((element) => supportsColor(element, property))
               .map((element) => element.id),
           );
           this.updateScene({
