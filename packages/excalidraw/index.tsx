@@ -605,6 +605,8 @@ export { getDataURL } from "./data/blob";
 export { isElementLink } from "@excalidraw/element";
 
 export { Fonts } from "./fonts/Fonts";
+export { convertDrawio, drawioCodeDefaults, isMaybeDrawio } from "./drawio";
+export type { DrawioPageElements } from "./data/drawio";
 export { registerFontResolvers } from "./fonts/resolvers";
 
 export { setCustomTextMetricsProvider } from "@excalidraw/element";
