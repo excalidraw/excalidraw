@@ -912,6 +912,12 @@ export class Fonts {
         try {
           // WARN: browser prioritizes loading only font faces with unicode ranges for characters which are present in the document (html & canvas), other font faces could stay unloaded
           // we might want to retry here, i.e.  in case CDN is down, but so far I didn't experience any issues - maybe it handles retry-like logic under the hood
+          // WebKit never settles a `load()` that has to start two or more faces at once
+          await Promise.allSettled(
+            (this.registry.registered.get(fontFamily)?.fontFaces ?? [])
+              .filter((face) => face.covers(text))
+              .map(({ fontFace }) => fontFace.load()),
+          );
           const fontFaces = await fontFaceSet.load(font, text);
 
           return [index, fontFaces];
