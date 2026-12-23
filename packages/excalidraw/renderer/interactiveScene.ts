@@ -36,6 +36,7 @@ import {
   isArrowElement,
   isBindableElement,
   isElbowArrow,
+  isEllipseArcElement,
   isFrameLikeElement,
   isImageElement,
   isLinearElement,
@@ -82,6 +83,10 @@ import type {
 } from "@excalidraw/element/types";
 
 import { renderSnaps } from "../renderer/renderSnaps";
+import {
+  renderEllipseArcRemainder,
+  renderEllipseArcSweepLabel,
+} from "../renderer/renderEllipseArc";
 import { roundRect } from "../renderer/roundRect";
 import {
   getScrollBars,
@@ -90,6 +95,7 @@ import {
 } from "../scene/scrollbars";
 
 import { getClientColor, renderRemoteCursors } from "../clients";
+import { frameTime } from "../remoteTransforms";
 import {
   getTextAutoResizeHandle,
   getTextBoxPadding,
@@ -255,6 +261,33 @@ const renderSingleLinearPoint = <Point extends GlobalPoint | LocalPoint>(
   );
 };
 
+/**
+ * Adds an ellipse of the given radii to the path, or the wedge of it the
+ * element draws (see `EllipseArc`). The path isn't closed.
+ */
+const traceEllipse = (
+  context: CanvasRenderingContext2D,
+  element: ExcalidrawElement,
+  radiusX: number,
+  radiusY: number,
+) => {
+  if (isEllipseArcElement(element)) {
+    const { start, sweep } = element.arc;
+    context.moveTo(radiusX, radiusY);
+    context.ellipse(
+      radiusX,
+      radiusY,
+      radiusX,
+      radiusY,
+      0,
+      start,
+      start + sweep,
+    );
+  } else {
+    context.ellipse(radiusX, radiusY, radiusX, radiusY, 0, 0, 2 * Math.PI);
+  }
+};
+
 const renderBindingHighlightForBindableElement_simple = (
   context: CanvasRenderingContext2D,
   suggestedBinding: NonNullable<AppState["suggestedBinding"]>,
@@ -339,14 +372,11 @@ const renderBindingHighlightForBindableElement_simple = (
       switch (suggestedBinding.element.type) {
         case "ellipse":
           context.beginPath();
-          context.ellipse(
+          traceEllipse(
+            context,
+            suggestedBinding.element,
             suggestedBinding.element.width / 2,
             suggestedBinding.element.height / 2,
-            suggestedBinding.element.width / 2,
-            suggestedBinding.element.height / 2,
-            0,
-            0,
-            2 * Math.PI,
           );
           context.closePath();
           context.stroke();
@@ -445,6 +475,7 @@ const renderBindingHighlightForBindableElement_simple = (
     appState.isMidpointSnappingEnabled &&
     !appState.gridModeEnabled &&
     !angleLocked &&
+    !suggestedBinding.inside &&
     (isFrameLikeElement(suggestedBinding.element) ||
       isBindableElement(suggestedBinding.element))
   ) {
@@ -483,6 +514,7 @@ const renderBindingHighlightForBindableElement_simple = (
           suggestedBinding.element.strokeWidth / 2;
         const closest =
           pointerCoords &&
+          midpoints.length > 0 &&
           midpoints.reduce((a, b) =>
             pointDistance(a, pointerCoords) <= pointDistance(b, pointerCoords)
               ? a
@@ -618,14 +650,11 @@ const renderBindingHighlightForBindableElement_complex = (
       switch (element.type) {
         case "ellipse":
           context.beginPath();
-          context.ellipse(
+          traceEllipse(
+            context,
+            element,
             (element.width + offset * 2) / 2,
             (element.height + offset * 2) / 2,
-            (element.width + offset * 2) / 2,
-            (element.height + offset * 2) / 2,
-            0,
-            0,
-            2 * Math.PI,
           );
           context.closePath();
           context.stroke();
@@ -1478,8 +1507,6 @@ const renderTextBox = (
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
   selectionColor: InteractiveCanvasRenderConfig["selectionColor"],
-  /** the box's left ("w") or right ("e") side alone */
-  side?: "e" | "w",
 ) => {
   context.save();
   const padding = getTextBoxPadding(appState.zoom.value);
@@ -1495,15 +1522,7 @@ const renderTextBox = (
   context.strokeStyle = selectionColor;
   context.globalAlpha = 0.5;
   context.setLineDash([6 / appState.zoom.value, 4 / appState.zoom.value]);
-  if (side) {
-    const x = side === "w" ? shiftX : shiftX + width;
-    context.beginPath();
-    context.moveTo(x, shiftY);
-    context.lineTo(x, shiftY + height);
-    context.stroke();
-  } else {
-    context.strokeRect(shiftX, shiftY, width, height);
-  }
+  context.strokeRect(shiftX, shiftY, width, height);
   context.restore();
 };
 
@@ -1645,6 +1664,7 @@ const _renderInteractiveScene = ({
   // the same whole-device-pixel scroll the static scene draws at, so the
   // overlays sit exactly on the content
   const appState = snapScrollToDevicePixels(unsnappedAppState, scale);
+  const now = frameTime(app.ownerDocument);
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -1723,20 +1743,12 @@ const _renderInteractiveScene = ({
     const textElement = allElementsMap.get(appState.editingTextElement.id) as
       | ExcalidrawTextElement
       | undefined;
-    // a wrapped text gets its box; one that grows with its content, the
-    // side under the pointer, which wraps it when dragged
-    if (
-      textElement &&
-      (!textElement.autoResize || app.text.editedTextHoveredSide)
-    ) {
+    if (textElement && !textElement.autoResize) {
       renderTextBox(
         textElement,
         context,
         appState,
         renderConfig.selectionColor,
-        textElement.autoResize
-          ? app.text.editedTextHoveredSide ?? undefined
-          : undefined,
       );
     }
   }
@@ -1897,6 +1909,8 @@ const _renderInteractiveScene = ({
       const locallySelectedIds = arrayToMap(selectedElements);
 
       const selections: ElementSelectionBorder[] = [];
+      // an outline goes with its element while that glides
+      const glides = app.remoteTransforms.show(now, elementsMap);
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];
@@ -1935,13 +1949,21 @@ const _renderInteractiveScene = ({
         }
 
         if (selectionColors.length) {
-          const [x1, y1, x2, y2, cx, cy] = getElementAbsoluteCoords(
-            element,
-            elementsMap,
-            true,
-          );
+          const shown = glides.elements.get(element.id) ?? element;
+          const coords = getElementAbsoluteCoords(shown, elementsMap, true);
+          const glide = glides.offsets.get(element.id);
+          const [x1, y1, x2, y2, cx, cy] = glide
+            ? [
+                coords[0] + glide.x,
+                coords[1] + glide.y,
+                coords[2] + glide.x,
+                coords[3] + glide.y,
+                coords[4] + glide.x,
+                coords[5] + glide.y,
+              ]
+            : coords;
           selections.push({
-            angle: element.angle,
+            angle: shown.angle,
             x1,
             y1,
             x2,
@@ -1995,6 +2017,28 @@ const _renderInteractiveScene = ({
       selections.forEach((selection) =>
         renderSelectionBorder(context, appState, selection),
       );
+
+      // (not with other elements selected too, when it'd run across them)
+      if (
+        selectedElements.length === 1 &&
+        isEllipseArcElement(selectedElements[0])
+      ) {
+        renderEllipseArcRemainder(context, appState, selectedElements[0]);
+      }
+
+      const sweptElement =
+        app.ellipseArc.draggedSide?.side === "end" &&
+        elementsMap.get(app.ellipseArc.draggedSide.elementId);
+      if (sweptElement && sweptElement.type === "ellipse") {
+        renderEllipseArcSweepLabel(
+          context,
+          appState,
+          sweptElement,
+          elementsMap,
+          selectionColor,
+          app.ellipseArc.unit,
+        );
+      }
     }
     // Paint resize transformHandles
     context.save();
@@ -2128,13 +2172,24 @@ const _renderInteractiveScene = ({
 
   context.restore();
 
-  renderRemoteCursors({
+  const remoteCursorsMoving = renderRemoteCursors({
     context,
-    renderConfig,
+    remoteCursors: app.remoteCursors,
     appState,
     normalizedWidth,
     normalizedHeight,
+    now,
   });
+  nextAnimationState = {
+    ...nextAnimationState,
+    bindingHighlight: nextAnimationState?.bindingHighlight,
+    remoteCursors: remoteCursorsMoving || undefined,
+    remoteTransforms:
+      ((selectedElements.length > 0 ||
+        renderConfig.remoteSelectedElementIds.size > 0) &&
+        app.remoteTransforms.isAnimating(now)) ||
+      undefined,
+  };
 
   // Paint scrollbars
   let scrollBars;

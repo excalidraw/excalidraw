@@ -33,8 +33,8 @@ describe("zoom menu", () => {
     restoreOriginalGetBoundingClientRect();
   });
 
-  it("lists the zoom actions with their shortcuts, and runs the selected one", async () => {
-    await render(<Excalidraw />);
+  it("lists zoom actions with shortcuts and stays open across selections", async () => {
+    const { container } = await render(<Excalidraw />);
 
     expect(getTrigger().textContent).toBe("100%");
     expect(getMenu()).toBe(null);
@@ -51,20 +51,24 @@ describe("zoom menu", () => {
       "zoom-menu-zoomToFitSelectionInViewport",
       "zoom-menu-resetZoom",
     ]);
-    const getItemText = (name: string) =>
-      getMenu()!.querySelector(`[data-testid='zoom-menu-${name}']`)!
-        .textContent;
-    expect(getItemText("zoomToFit")).toBe("Zoom to fitShift+1");
-    expect(getItemText("zoomToFitSelectionInViewport")).toBe(
+    const getItem = (name: string) =>
+      getMenu()!.querySelector(`[data-testid='zoom-menu-${name}']`)!;
+    expect(getItem("zoomToFit").textContent).toBe("Zoom to fitShift+1");
+    expect(getItem("zoomToFitSelectionInViewport").textContent).toBe(
       "Zoom to selectionShift+2",
     );
-    expect(getItemText("resetZoom")).toBe("Reset zoomShift+0");
+    expect(getItem("resetZoom").textContent).toBe("Reset zoomShift+0");
 
-    fireEvent.click(
-      getMenu()!.querySelector("[data-testid='zoom-menu-zoomIn']")!,
-    );
+    fireEvent.click(getItem("zoomIn"));
     expect(h.state.zoom.value).toBeGreaterThan(1);
     expect(getTrigger().textContent).toBe("110%");
+    expect(getMenu()).not.toBeNull();
+
+    fireEvent.click(getItem("resetZoom"));
+    expect(getTrigger().textContent).toBe("100%");
+    expect(getMenu()).not.toBeNull();
+
+    fireEvent.pointerDown(container.querySelector("canvas")!);
     expect(getMenu()).toBe(null);
   });
 

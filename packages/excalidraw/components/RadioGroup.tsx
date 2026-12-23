@@ -6,6 +6,7 @@ export type RadioGroupChoice<T> = {
   value: T;
   label: React.ReactNode;
   ariaLabel?: string;
+  className?: string;
 };
 
 export type RadioGroupProps<T> = {
@@ -25,7 +26,7 @@ export const RadioGroup = function <T>({
     <div className="RadioGroup">
       {choices.map((choice) => (
         <div
-          className={clsx("RadioGroup__choice", {
+          className={clsx("RadioGroup__choice", choice.className, {
             active: choice.value === value,
           })}
           key={String(choice.value)}

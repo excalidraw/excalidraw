@@ -1,0 +1,23 @@
+packages:
+  - excalidraw-app
+  - packages/*
+  - examples/*
+
+overrides:
+  strip-ansi: 6.0.1
+
+saveExact: true
+
+# don't install package versions published less than 7 days ago (in minutes),
+# so a compromised release is likely caught and unpublished before it gets here
+minimumReleaseAge: 10080
+# our own packages, which we upgrade as soon as we publish them
+minimumReleaseAgeExclude:
+  - "@excalidraw/*"
+
+# dependencies allowed to run install scripts (pnpm blocks them by default)
+allowBuilds:
+  "@parcel/watcher": true
+  core-js: true
+  esbuild: true
+  protobufjs: true

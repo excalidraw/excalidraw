@@ -40,6 +40,7 @@ import {
   getLineHeightInPx,
   getResizeOffsetXY,
   getStickyNoteLayout,
+  hitElementBoundText,
   hitElementItself,
   isArrowElement,
   isFrameLikeElement,
@@ -113,6 +114,15 @@ export class AppText {
   constructor(private app: App, private dependencies: AppTextDependencies) {}
 
   public textWysiwygSubmitHandler: ReturnType<typeof textWysiwyg> | null = null;
+
+  /**
+   * Tears down an open text editor with the app: its listeners on the window
+   * would otherwise outlive it.
+   */
+  public destroy = () => {
+    this.textWysiwygSubmitHandler?.();
+    this.textWysiwygSubmitHandler = null;
+  };
   private getTextCreationGridPoint = (x: number, y: number) => {
     const effectiveGridSize = this.app.getEffectiveGridSize();
 
@@ -221,7 +231,12 @@ export class AppText {
       const latestTextElement =
         this.app.scene.getElement<ExcalidrawTextElement>(element.id);
 
-      if (!latestTextElement || !isTextElement(latestTextElement)) {
+      if (
+        !latestTextElement ||
+        !isTextElement(latestTextElement) ||
+        // deleted from under the edit: the submit doesn't bring it back
+        latestTextElement.isDeleted
+      ) {
         return;
       }
 
@@ -377,6 +392,14 @@ export class AppText {
 
         if (!isDeleted || isExistingElement) {
           this.app.store.scheduleCapture();
+        }
+
+        if (!isDeleted) {
+          // measured just now - in the fallback font, if a font face for what
+          // got typed is still on its way
+          this.app.fonts.repairTextOnFontLoad([element], {
+            keepLineHeight: true,
+          });
         }
 
         flushSync(() => {
@@ -559,21 +582,6 @@ export class AppText {
     );
     this.app.cursor.reset();
     return true;
-  };
-
-  /**
-   * The side handle of the text being edited under the pointer (see
-   * `getEditedTextResizeHandleAt()`), drawn as the affordance for dragging
-   * it: a text that doesn't wrap yet has no box showing its sides. Not app
-   * state — the interactive canvas takes it as a prop.
-   */
-  public editedTextHoveredSide: "e" | "w" | null = null;
-
-  public setEditedTextHoveredSide = (side: "e" | "w" | null) => {
-    if (this.editedTextHoveredSide !== side) {
-      this.editedTextHoveredSide = side;
-      this.app.triggerRender();
-    }
   };
 
   /**
@@ -831,17 +839,22 @@ export class AppText {
       }
       const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
       const isArrow = isArrowElement(element);
-      if (
-        isArrow
-          ? // an arrow has no inside to hit
-            !hitElementItself({
-              point: pointFrom(x, y),
-              element,
-              elementsMap,
-              threshold: this.app.getElementHitThreshold(element),
-            })
-          : !(x1 < x && x < x2 && y1 < y && y < y2)
-      ) {
+      if (isArrow) {
+        const point = pointFrom<GlobalPoint>(x, y);
+        const threshold = this.app.getElementHitThreshold(element);
+        // an arrow has no inside to hit, but its label counts as a hit on it
+        if (
+          !hitElementBoundText(point, element, elementsMap, threshold / 2) &&
+          !hitElementItself({
+            point,
+            element,
+            elementsMap,
+            threshold,
+          })
+        ) {
+          continue;
+        }
+      } else if (!(x1 < x && x < x2 && y1 < y && y < y2)) {
         continue;
       }
       if (isTextBindableContainer(element, false)) {
@@ -1128,6 +1141,8 @@ export class AppText {
       } else {
         this.app.insertNewElement(element);
       }
+      // typed in the fallback font for now, if its own is still on its way
+      this.app.fonts.repairTextOnFontLoad([element]);
     }
 
     if (arrowEndpoint && arrowEndpointBinding) {

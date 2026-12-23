@@ -510,13 +510,28 @@ const wrapLine = (
     const tokenEnd = tokenStart + token.length;
     const testLine = currentLine + token;
 
+    const isWhitespace = /\s/.test(token);
+
     // cache single codepoint whitespace, CJK or emoji width calc. as kerning should not apply here
-    const testLineWidth = isSingleCharacter(token)
+    let testLineWidth = isSingleCharacter(token)
       ? currentLineWidth + charWidth.calculate(token, font, env)
       : getLineWidth(testLine, font, env);
 
+    // ...except where it does: a single letter kerns with its neighbours
+    // (i.e. "A V A"), which the sum above leaves out. So before the line
+    // breaks on such a token, measure it as a whole, as the text editor
+    // lays it out - else the two break at different words.
+    if (
+      currentLine &&
+      !isWhitespace &&
+      testLineWidth > maxWidth &&
+      isSingleCharacter(token)
+    ) {
+      testLineWidth = getLineWidth(testLine, font, env);
+    }
+
     // build up the current line, skipping length check for possibly trailing whitespaces
-    if (/\s/.test(token) || testLineWidth <= maxWidth) {
+    if (isWhitespace || testLineWidth <= maxWidth) {
       if (!currentLine) {
         currentLineStart = tokenStart;
       }
@@ -613,7 +628,13 @@ const wrapWord = (
     const charStart = offset;
     const charEnd = charStart + char.length;
     const _charWidth = charWidth.calculate(char, font, env);
-    const testLineWidth = currentLineWidth + _charWidth;
+    let testLineWidth = currentLineWidth + _charWidth;
+
+    // the sum leaves out the kerning between the letters, so before the word
+    // breaks here, measure the line as a whole (see `wrapLine`)
+    if (currentLine && testLineWidth > maxWidth) {
+      testLineWidth = getLineWidth(currentLine + char, font, env);
+    }
 
     if (testLineWidth <= maxWidth) {
       if (!currentLine) {
@@ -676,12 +697,12 @@ const trimLine = (
     };
   }
 
-  // defensively default to `trimeEnd` in case the regex does not match
-  let [, trimmedLine, whitespaces] = line.match(/^(.+?)(\s+)$/) ?? [
-    line,
-    line.trimEnd(),
-    "",
-  ];
+  // split off the trailing whitespace, keeping at least one character on the
+  // line (`trimEnd` strips the same characters as `\s`); deliberately not a
+  // regex such as `/^(.+?)(\s+)$/`, which is quadratic on long whitespace runs
+  const splitIndex = Math.max(1, line.trimEnd().length);
+  let trimmedLine = line.slice(0, splitIndex);
+  const whitespaces = line.slice(splitIndex);
 
   let trimmedLineWidth = getLineWidth(trimmedLine, font, env);
 

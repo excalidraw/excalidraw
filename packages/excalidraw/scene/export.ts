@@ -1,4 +1,4 @@
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import {
   FRAME_STYLE,
@@ -6,7 +6,6 @@ import {
   SVG_NS,
   THEME,
   MIME_TYPES,
-  EXPORT_DATA_TYPES,
   COLOR_WHITE,
   DEFAULT_EXPORT_PADDING,
   arrayToMap,
@@ -17,7 +16,11 @@ import {
   removeDarkModeFilter,
 } from "@excalidraw/common";
 
-import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getElementAbsoluteCoords,
+  Scene,
+} from "@excalidraw/element";
 
 import {
   getInitializedImageElements,
@@ -56,14 +59,19 @@ import type {
 } from "@excalidraw/element/types";
 
 import { cleanAppStateForExport } from "../appState";
-import { base64ToString, decode, encode, stringToBase64 } from "../data/encode";
+import { canvasToBlob } from "../data/blob";
+import { encode, stringToBase64 } from "../data/encode";
 import { serializeAsJSON } from "../data/json";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { encodePngMetadata } from "../data/image";
+import { CanvasError } from "../errors";
 
-import { Fonts } from "../fonts";
+import { Fonts, getExportFontResolvers } from "../fonts";
 
-import { renderStaticScene } from "../renderer/staticScene";
+import {
+  renderStaticScene,
+  renderStaticSceneInBatches,
+} from "../renderer/staticScene";
 import { renderSceneToSvg } from "../renderer/staticSvgScene";
 
 import {
@@ -72,7 +80,11 @@ import {
   copyToClipboard,
 } from "../clipboard";
 
-import type { RenderableElementsMap } from "./types";
+import { isPngSizeSupported, renderTiledPng, shouldTilePng } from "./tiledPng";
+
+import type { FontResolvers } from "../fonts";
+
+import type { RenderableElementsMap, StaticSceneRenderConfig } from "./types";
 
 import type { AppState, BinaryFiles, NormalizedZoomValue } from "../types";
 
@@ -346,6 +358,23 @@ type ExportSceneBaseConfig = {
    * Host environment overrides, e.g. for test environments or Node.js.
    */
   environment?: ExportEnvironment;
+  /**
+   * Resolvers for custom (provider-qualified) font families, keyed by provider
+   * id - without the matching resolver that text falls back to a generic font.
+   * Pass the same resolvers given to `fontProviders`.
+   *
+   * Rather than passing them to every export, register them once with
+   * `registerFontResolvers()`. What is passed here wins over a registered
+   * resolver for the same provider.
+   *
+   * Needed even when an editor on the page has the fonts registered, if
+   * exporting through `@excalidraw/utils` - it ships its own copy of the font
+   * registry (and of the registered resolvers).
+   *
+   * Exports render persisted geometry as-is - text measured before its font
+   * loaded keeps those (fallback-derived) measurements.
+   */
+  fontResolvers?: FontResolvers;
 
   exportingFrame?: NonDeleted<ExcalidrawFrameLikeElement> | null;
   /**
@@ -550,9 +579,11 @@ const configExportDimension = async ({
   data,
   config,
   renderEnvironment,
+  preview,
 }: {
   data: ExportSceneData;
   config?: ExportSceneConfig;
+  preview?: ExportPreview;
   /** measures what the export adds (frame labels) */
   renderEnvironment: RenderEnvironment;
 }) => {
@@ -564,13 +595,40 @@ const configExportDimension = async ({
 
   const { exportingFrame } = cfg;
 
+  // exports never record resolution failures - a transient one must not mark
+  // the family failed for a live editor sharing the page-scoped failure set
+  const fontResolvers = getExportFontResolvers(cfg.fontResolvers);
+  // The fonts go into the document the export draws in: a canvas can't use
+  // the faces of another one (i.e. an editor in a popout window, whose
+  // exports would otherwise load them into the opener's). A document without
+  // a font set (a DOM implementation's) is left to the defaults.
+  const fontsDocument = renderEnvironment.document?.fonts
+    ? renderEnvironment.document
+    : undefined;
+  const fonts = new Fonts(new Scene(), fontResolvers, undefined, {
+    ownerDocument: fontsDocument,
+  });
+
+  // resolve custom families before `restore` - a programmatic text element
+  // (one without `lineHeight`/`height`) derives its line height from the
+  // family metrics, which only exist once registered
+  // (not for what won't be exported: `data.elements` may hold deleted ones)
+  const exportedElements = data.elements.filter(
+    (element) => !element.isDeleted,
+  );
+  if (Object.keys(fontResolvers).length) {
+    await Fonts.registerElementsFonts(exportedElements, fonts, {
+      recordFailure: false,
+    });
+  }
+  // nothing else would tell: the text just comes out in another font
+  Fonts.warnAboutUnresolvableFonts(exportedElements, fonts);
+
   // restore elements (normalizes & drops invisible elements) and filter out
   // deleted ones. The type contract requires non-deleted elements already,
   // but types alone don't protect JS consumers passing raw scene data.
   // These are also what SVG export embeds (`embedScene`).
-  const elements = getNonDeletedElements(
-    restoreElements(data.elements, null, { deleteInvisibleElements: true }),
-  );
+  const elements = preview?.elements ?? restoreExportElements(data.elements);
 
   // initialize defaults
   // ---------------------------------------------------------------------------
@@ -600,19 +658,21 @@ const configExportDimension = async ({
     cfg.frames,
   );
   // when exporting a frame, everything drawn is clipped to the frame as a
-  // whole, with square corners (see `exportToCanvas`/`exportToSvg`) — the
+  // whole, with square corners (see `prepareCanvasExport`/`exportToSvg`) — the
   // per-element frame clips would round the corners of the content
   if (exportingFrame) {
     frameRendering.clip = false;
   }
 
-  const elementsForRender = prepareElementsForRender({
-    elements,
-    exportingFrame,
-    theme,
-    frameRendering,
-    renderEnvironment,
-  });
+  const elementsForRender =
+    preview?.elementsForRender ??
+    prepareElementsForRender({
+      elements,
+      exportingFrame,
+      theme,
+      frameRendering,
+      renderEnvironment,
+    });
 
   if (exportingFrame) {
     cfg.padding = 0;
@@ -673,7 +733,7 @@ const configExportDimension = async ({
   if (cfg.environment?.loadFonts) {
     await cfg.environment.loadFonts();
   } else {
-    await Fonts.loadElementsFonts(elements);
+    await Fonts.loadElementsFonts(elements, fonts, { recordFailure: false });
   }
 
   // value used to scale the canvas context. By default, we use this to
@@ -682,9 +742,11 @@ const configExportDimension = async ({
   // scale the output further.
   let exportScale = 1;
 
-  const origCanvasSize = getCanvasSize(
-    exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
-  );
+  const origCanvasSize =
+    preview?.bounds ??
+    getCanvasSize(
+      exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
+    );
 
   // variables for original content bounding box
   const [origX, origY, origWidth, origHeight] = origCanvasSize;
@@ -828,20 +890,18 @@ const configExportDimension = async ({
     backgroundColor,
     paintedBackgroundColor,
     theme,
+    fonts,
   };
 };
 
 // ---------------------------------------------------------------------------
-// exportToCanvas
+// Canvas and raster exports
 // ---------------------------------------------------------------------------
 
-const exportToCanvas = async ({
-  data,
-  config,
-}: {
-  data: ExportSceneData;
-  config?: ExportSceneConfig;
-}) => {
+const prepareCanvasExport = async (
+  { data, config }: { data: ExportSceneData; config?: ExportSceneConfig },
+  preview?: ExportPreview,
+) => {
   const renderEnvironment = getExportRenderEnvironment(config?.environment);
 
   const {
@@ -861,7 +921,7 @@ const exportToCanvas = async ({
     backgroundColor,
     paintedBackgroundColor,
     theme,
-  } = await configExportDimension({ data, config, renderEnvironment });
+  } = await configExportDimension({ data, config, renderEnvironment, preview });
 
   const canvas = renderEnvironment.createCanvas();
 
@@ -872,11 +932,6 @@ const exportToCanvas = async ({
   // in GPU memory. The pixels are read back to the CPU for encoding anyway.
   canvas.getContext("2d", { willReadFrequently: true });
 
-  // round rather than letting the canvas truncate, which would turn float
-  // noise (e.g. 28.999999999999996) into a pixel lost
-  canvas.width = Math.max(1, Math.round(exportWidth));
-  canvas.height = Math.max(1, Math.round(exportHeight));
-
   const { imageCache } = await updateImageCache({
     imageCache: new Map(),
     fileIds: getInitializedImageElements(elementsForRender).map(
@@ -886,7 +941,7 @@ const exportToCanvas = async ({
     createImage: renderEnvironment.createImage,
   });
 
-  renderStaticScene({
+  const scene: StaticSceneRenderConfig = {
     canvas,
     rc: rough.canvas(canvas),
     elementsMap: toBrandedType<RenderableElementsMap>(
@@ -926,9 +981,52 @@ const exportToCanvas = async ({
       pendingFlowchartNodes: null,
       theme,
     },
-  });
+  };
 
-  return canvas;
+  // Round before choosing a render target. Assigning a fractional dimension
+  // to a canvas truncates it (e.g. 28.999999999999996 loses a pixel).
+  return {
+    scene,
+    width: Math.max(1, Math.round(exportWidth)),
+    height: Math.max(1, Math.round(exportHeight)),
+  };
+};
+
+type CanvasExport = Awaited<ReturnType<typeof prepareCanvasExport>>;
+
+const renderExportCanvas = ({ scene, width, height }: CanvasExport) => {
+  scene.canvas.width = width;
+  scene.canvas.height = height;
+  renderStaticScene(scene);
+  return scene.canvas;
+};
+
+const exportToPng = async (
+  target: CanvasExport,
+  config?: ExportToPngConfig,
+) => {
+  if (!shouldTilePng(target.width, target.height)) {
+    try {
+      return await canvasToBlob(renderExportCanvas(target));
+    } catch (error) {
+      // Some devices have smaller canvas limits. Retry without changing the
+      // requested resolution only if the browser failed to encode the canvas.
+      if (
+        !(
+          error instanceof CanvasError &&
+          error.name === "CANVAS_POSSIBLY_TOO_BIG"
+        )
+      ) {
+        throw error;
+      }
+      target.scene.canvas.height = 0;
+    }
+  }
+  return renderTiledPng({
+    ...target,
+    onProgress: config?.onProgress,
+    allowLargeScene: config?.allowLargeScene,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -944,6 +1042,7 @@ type ExportToSvgConfig = Pick<
   | "scale"
   | "frames"
   | "environment"
+  | "fontResolvers"
 > &
   ExportSizeConfig & {
     /**
@@ -1001,6 +1100,7 @@ const exportToSvg = async ({
     backgroundColor,
     paintedBackgroundColor,
     theme,
+    fonts,
   } = await configExportDimension({ data, config, renderEnvironment });
 
   const offsetX = -(x - normalizedPadding);
@@ -1107,7 +1207,9 @@ const exportToSvg = async ({
 
   const fontFaces =
     config?.skipInliningFonts !== true
-      ? await Fonts.generateFontFaceDeclarations(elements)
+      ? await Fonts.generateFontFaceDeclarations(elements, fonts, {
+          recordFailure: false,
+        })
       : [];
 
   const delimiter = "\n      "; // 6 spaces
@@ -1218,42 +1320,8 @@ export const encodeSvgBase64Payload = ({
   metadataElement.appendChild(createHTMLComment(ownerDocument, "payload-end"));
 };
 
-export const decodeSvgBase64Payload = ({ svg }: { svg: string }) => {
-  if (svg.includes(`payload-type:${MIME_TYPES.excalidraw}`)) {
-    const match = svg.match(
-      /<!-- payload-start -->\s*(.+?)\s*<!-- payload-end -->/,
-    );
-    if (!match) {
-      throw new Error("INVALID");
-    }
-    const versionMatch = svg.match(/<!-- payload-version:(\d+) -->/);
-    const version = versionMatch?.[1] || "1";
-    const isByteString = version !== "1";
-
-    try {
-      const json = base64ToString(match[1], isByteString);
-      const encodedData = JSON.parse(json);
-      if (!("encoded" in encodedData)) {
-        // legacy, un-encoded scene JSON
-        if (
-          "type" in encodedData &&
-          encodedData.type === EXPORT_DATA_TYPES.excalidraw
-        ) {
-          return json;
-        }
-        throw new Error("FAILED");
-      }
-      return decode(encodedData);
-    } catch (error: any) {
-      console.error(error);
-      throw new Error("FAILED");
-    }
-  }
-  throw new Error("INVALID");
-};
-
 // ---------------------------------------------------------------------------
-// getCanvasSize
+// getCanvasSize / getExportSize
 // ---------------------------------------------------------------------------
 
 // calculate smallest area to fit the contents in
@@ -1267,6 +1335,145 @@ const getCanvasSize = (
   return [minX, minY, width, height];
 };
 
+export type ExportContentSize = {
+  width: number;
+  height: number;
+  padding: number;
+};
+
+const restoreExportElements = (elements: ExportSceneData["elements"]) =>
+  getNonDeletedElements(
+    restoreElements(elements, null, { deleteInvisibleElements: true }),
+  );
+
+type ExportPreview = ReturnType<typeof measurePreview>;
+
+const measurePreview = (
+  data: ExportSceneData,
+  config: ExportSceneBaseConfig,
+) => {
+  const elements = restoreExportElements(data.elements);
+  const { exportingFrame } = config;
+  const elementsForRender = prepareElementsForRender({
+    elements,
+    exportingFrame,
+    theme: config.theme ?? THEME.LIGHT,
+    frameRendering: getFrameRenderingConfig(
+      exportingFrame ?? null,
+      config.frames,
+    ),
+    renderEnvironment: getExportRenderEnvironment(config.environment),
+  });
+  const bounds = getCanvasSize(
+    exportingFrame ? [exportingFrame] : getRootElements(elementsForRender),
+  );
+  return {
+    elements,
+    elementsForRender,
+    bounds,
+    size: {
+      width: bounds[2],
+      height: bounds[3],
+      padding: exportingFrame ? 0 : config.padding ?? DEFAULT_EXPORT_PADDING,
+    },
+  };
+};
+
+// The dimensions label and the preview use the same normalized elements
+// and bounds. Keep the original snapshot separate for embedding and saving.
+export const createExportPreview = (
+  data: ExportSceneData,
+  config: ExportSceneBaseConfig = {},
+) => {
+  let measured: ExportPreview | undefined;
+  const measure = () => (measured ??= measurePreview(data, config));
+  return {
+    getSize: () => measure().size,
+    render: async ({
+      ownerWindow,
+      signal,
+      maxWidthOrHeight,
+      withBackground,
+    }: {
+      ownerWindow: Window;
+      signal: AbortSignal;
+      maxWidthOrHeight: number;
+      withBackground: boolean;
+    }) => {
+      const { scene, width, height } = await prepareCanvasExport(
+        {
+          data,
+          config: {
+            ...config,
+            maxWidthOrHeight,
+            scale: 1,
+            canvasBackgroundColor: withBackground
+              ? data.appState?.viewBackgroundColor
+              : false,
+          },
+        },
+        measure(),
+      );
+      if (signal.aborted) {
+        return;
+      }
+      scene.canvas.width = width;
+      scene.canvas.height = height;
+      await renderStaticSceneInBatches(scene, ownerWindow, signal);
+      return signal.aborted ? undefined : scene.canvas;
+    },
+  };
+};
+
+/**
+ * The exact pixel dimensions `prepareCanvasExport` produces at `scale` for content
+ * measured for the export preview.
+ */
+export const getExportSize = (
+  { width, height, padding }: ExportContentSize,
+  scale: number,
+): { width: number; height: number } => ({
+  // same arithmetic as `prepareCanvasExport` so the rounding matches
+  width: Math.max(1, Math.round(width * scale + padding * 2 * scale)),
+  height: Math.max(1, Math.round(height * scale + padding * 2 * scale)),
+});
+
+// The system clipboard can expand a small PNG into one or more full bitmaps.
+// Allow 8K UHD while limiting one RGBA copy to 160 MB, independently of
+// the PNG file limits.
+export const MAX_CLIPBOARD_PIXELS = 40_000_000;
+export const fitsPngClipboard = ({
+  width,
+  height,
+}: {
+  width: number;
+  height: number;
+}) =>
+  width * height <= MAX_CLIPBOARD_PIXELS &&
+  isPngSizeSupported(width, height, 1);
+
+export const getReducedClipboardSize = (
+  content: ExportContentSize,
+  scale: number,
+) => {
+  // Prefer 1× if it fits. Otherwise search using the encoder's rounded
+  // dimensions so even very wide drawings stay within both limits.
+  let low = 0;
+  let high = Math.min(1, scale);
+  if (!fitsPngClipboard(getExportSize(content, high))) {
+    for (let i = 0; i < 40; i++) {
+      const mid = (low + high) / 2;
+      if (fitsPngClipboard(getExportSize(content, mid))) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    high = low;
+  }
+  return high > 0 ? { scale: high, ...getExportSize(content, high) } : null;
+};
+
 // ---------------------------------------------------------------------------
 // exportToBlob
 // ---------------------------------------------------------------------------
@@ -1274,6 +1481,14 @@ const getCanvasSize = (
 export { MIME_TYPES };
 
 type ExportToPngConfig = ExportSceneConfig & {
+  /** Allow a confirmed large drawing to exceed the unscaled area guard.
+   * The encoder's absolute pixel and edge limits still apply. */
+  allowLargeScene?: boolean;
+  /**
+   * Fraction of rows encoded (0–1) for tiled PNGs. The browser's native
+   * encoder has no progress events. Metadata and saving happen afterwards.
+   */
+  onProgress?: (fraction: number) => void;
   /**
    * Embeds the scene into the PNG metadata, so that it can be imported back
    * into Excalidraw.
@@ -1295,6 +1510,7 @@ const exportToBlob = async (
     | { type: "png"; config?: ExportToPngConfig }
     | { type: "jpeg"; config?: ExportToJpegConfig }
   ),
+  destination?: "clipboard",
 ): Promise<Blob> => {
   const { data } = opts;
   let config: ExportSceneConfig | undefined = opts.config;
@@ -1307,34 +1523,37 @@ const exportToBlob = async (
     config = { ...config, canvasBackgroundColor: undefined };
   }
 
-  const canvas = await exportToCanvas({ data, config });
-
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      async (blob) => {
-        if (!blob) {
-          return reject(new Error("couldn't export to blob"));
-        }
-        if (opts.type === "png" && opts.config?.embedScene) {
-          blob = await encodePngMetadata({
-            blob,
-            metadata: serializeAsJSON(
-              // NOTE as long as we're using the Scene hack, we need to ensure
-              // we pass the original, uncloned elements when serializing
-              // so that we keep ids stable (restoring keeps the ids)
-              restoreElements(data.elements, null),
-              data.appState ?? {},
-              data.files || {},
-              "local",
-            ),
-          });
-        }
-        resolve(blob);
-      },
-      opts.type === "png" ? MIME_TYPES.png : MIME_TYPES.jpg,
-      opts.type === "jpeg" ? opts.config?.quality || 0.92 : undefined,
+  const prepared = await prepareCanvasExport({ data, config });
+  if (opts.type === "jpeg") {
+    return canvasToBlob(
+      renderExportCanvas(prepared),
+      MIME_TYPES.jpg,
+      opts.config?.quality || 0.92,
     );
-  });
+  }
+
+  if (destination === "clipboard" && !fitsPngClipboard(prepared)) {
+    throw new CanvasError(
+      `PNG exceeds the ${
+        MAX_CLIPBOARD_PIXELS / 1_000_000
+      } megapixel clipboard limit.`,
+      "CLIPBOARD_IMAGE_TOO_BIG",
+    );
+  }
+  const blob = await exportToPng(prepared, opts.config);
+  if (opts.config?.embedScene) {
+    return encodePngMetadata({
+      blob,
+      metadata: serializeAsJSON(
+        // Keep the original ids and exclude synthetic elements like frame labels.
+        restoreElements(data.elements, null),
+        data.appState ?? {},
+        data.files || {},
+        "local",
+      ),
+    });
+  }
+  return blob;
 };
 
 // ---------------------------------------------------------------------------
@@ -1350,6 +1569,8 @@ export type ExportSceneOptions = { data: ExportSceneData } & (
 
 /**
  * Exports the scene to a canvas, a PNG or JPEG blob, or an SVG element.
+ * For large drawings, request `type: "png"` directly. It renders in tiles
+ * when needed. Canvas and JPEG outputs require a full-size canvas.
  */
 export function exportScene(
   opts: Extract<ExportSceneOptions, { type: "canvas" }>,
@@ -1368,7 +1589,7 @@ export function exportScene(
 ): Promise<HTMLCanvasElement | Blob | SVGSVGElement> {
   switch (opts.type) {
     case "canvas":
-      return exportToCanvas(opts);
+      return prepareCanvasExport(opts).then(renderExportCanvas);
     case "png":
     case "jpeg":
       return exportToBlob(opts);
@@ -1376,6 +1597,27 @@ export function exportScene(
       return exportToSvg(opts);
   }
 }
+
+// ---------------------------------------------------------------------------
+// serializeSvg
+// ---------------------------------------------------------------------------
+
+/**
+ * The SVG as markup, for anything which leaves the page (a file, the
+ * clipboard).
+ *
+ * `outerHTML` is *HTML* serialization, which writes a non-breaking space as
+ * `&nbsp;` - an entity XML doesn't define, so the result fails to parse
+ * everywhere but inside an HTML document. It's the only such entity: the
+ * others it writes (`&amp;`, `&lt;`, `&gt;`, `&quot;`) are XML's own, and a
+ * literal "&nbsp;" in the text comes out as `&amp;nbsp;`, so replacing it is
+ * exact.
+ *
+ * Not `XMLSerializer`, as engines disagree on our `xmlns` attribute - jsdom
+ * declares the namespace twice, which is no more parseable.
+ */
+export const serializeSvg = (svg: SVGSVGElement): string =>
+  svg.outerHTML.replace(/&nbsp;/g, "&#160;");
 
 // ---------------------------------------------------------------------------
 // exportToClipboard
@@ -1390,9 +1632,9 @@ export const exportToClipboard = async (
 ) => {
   if (opts.type === "svg") {
     const svg = await exportScene(opts);
-    await copyTextToSystemClipboard(svg.outerHTML);
+    await copyTextToSystemClipboard(serializeSvg(svg));
   } else if (opts.type === "png") {
-    await copyBlobToClipboardAsPng(exportScene(opts));
+    await copyBlobToClipboardAsPng(exportToBlob(opts, "clipboard"));
   } else if (opts.type === "json") {
     await copyToClipboard(
       getNonDeletedElements(restoreElements(opts.data.elements, null)),

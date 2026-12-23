@@ -1,5 +1,3 @@
-import { simplify } from "points-on-curve";
-
 import {
   polygonFromPoints,
   lineSegment,
@@ -7,6 +5,7 @@ import {
   pointOnLineSegment,
   polygonIncludesPointNonZero,
   PRECISION,
+  simplify,
 } from "@excalidraw/math";
 
 import { type Bounds } from "@excalidraw/common";
@@ -19,6 +18,7 @@ import {
   getBoundTextElement,
   getContainingFrame,
   getElementBounds,
+  getElementVisibleBounds,
   intersectElementWithLineSegment,
   isBoundToContainer,
   isFrameClippable,
@@ -91,7 +91,7 @@ export const getLassoSelectedElementIds = (input: {
   for (const element of selectableElements) {
     // Only the visible (frame-clipped) portion of an element is relevant for
     // selection, so everything outside of its frame is disregarded below
-    const bounds = getElementBounds(element, elementsMap);
+    const bounds = getElementVisibleBounds(element, elementsMap);
     const clipBounds = getFrameClipBounds(element, bounds, elementsMap);
 
     // First check if the lasso segment intersects the element's axis-aligned
