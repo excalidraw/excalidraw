@@ -1,8 +1,8 @@
 import clsx from "clsx";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { KEYS } from "@excalidraw/common";
+import { EVENT, KEYS } from "@excalidraw/common";
 
 import { useCreatePortalContainer } from "../hooks/useCreatePortalContainer";
 
@@ -23,6 +23,9 @@ export const Modal: React.FC<{
   const modalRoot = useCreatePortalContainer({
     className: "excalidraw-modal-container",
   });
+  const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRequestRef = useRef(props.onCloseRequest);
+  onCloseRequestRef.current = props.onCloseRequest;
 
   const animationsDisabled = useMemo(
     () =>
@@ -31,6 +34,54 @@ export const Modal: React.FC<{
       ) ?? false,
     [modalRoot],
   );
+
+  useEffect(() => {
+    if (!modalRoot) {
+      return;
+    }
+
+    const ownerDocument = modalRoot.ownerDocument;
+
+    const handleDocumentKeydown = (event: KeyboardEvent) => {
+      if (event.key !== KEYS.ESCAPE || event.defaultPrevented) {
+        return;
+      }
+
+      const modalEl = modalRef.current;
+      if (!modalEl) {
+        return;
+      }
+
+      const NodeCtor = ownerDocument.defaultView?.Node ?? Node;
+      // When focus is inside this Modal, React's onKeyDown handles Escape
+      // so child elements can still intercept and stop propagation.
+      if (event.target instanceof NodeCtor && modalEl.contains(event.target)) {
+        return;
+      }
+
+      const openModals = ownerDocument.querySelectorAll(
+        ".excalidraw-modal-container .Modal",
+      );
+      if (openModals[openModals.length - 1] !== modalEl) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      event.stopPropagation();
+      onCloseRequestRef.current();
+    };
+
+    ownerDocument.addEventListener(EVENT.KEYDOWN, handleDocumentKeydown, {
+      capture: true,
+    });
+
+    return () => {
+      ownerDocument.removeEventListener(EVENT.KEYDOWN, handleDocumentKeydown, {
+        capture: true,
+      });
+    };
+  }, [modalRoot]);
 
   if (!modalRoot) {
     return null;
@@ -47,6 +98,7 @@ export const Modal: React.FC<{
 
   return createPortal(
     <div
+      ref={modalRef}
       className={clsx("Modal", props.className, {
         "animations-disabled": animationsDisabled,
       })}
