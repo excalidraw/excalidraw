@@ -47,6 +47,12 @@ const getShareIcon = () => {
   return share;
 };
 
+// The label ends with an ellipsis because it's also the menu item that opens
+// this dialog. Translations write it as "..." or "…", sometimes after a
+// (non-breaking) space, so remove whichever is there for the dialog's title.
+const getLiveCollaborationTitle = (label: string) =>
+  label.replace(/[.…]+$/, "").trim();
+
 export type ShareDialogProps = {
   collabAPI: CollabAPI | null;
   handleClose: () => void;
@@ -92,7 +98,7 @@ const ActiveRoomDialog = ({
   return (
     <>
       <h3 className="ShareDialog__active__header">
-        {t("labels.liveCollaboration").replace(/\./g, "")}
+        {getLiveCollaborationTitle(t("labels.liveCollaboration"))}
       </h3>
       <TextField
         defaultValue={collabAPI.getUsername()}
@@ -174,7 +180,7 @@ const ShareDialogPicker = (props: ShareDialogProps) => {
   const startCollabJSX = collabAPI ? (
     <>
       <div className="ShareDialog__picker__header">
-        {t("labels.liveCollaboration").replace(/\./g, "")}
+        {getLiveCollaborationTitle(t("labels.liveCollaboration"))}
       </div>
 
       <div className="ShareDialog__picker__description">
