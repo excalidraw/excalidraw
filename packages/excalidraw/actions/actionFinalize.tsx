@@ -23,6 +23,7 @@ import {
   KEYS,
   arrayToMap,
   invariant,
+  isTransparent,
   shouldRotateWithDiscreteAngle,
 } from "@excalidraw/common";
 import { isPathALoop } from "@excalidraw/element";
@@ -331,7 +332,14 @@ export const actionFinalize = register<FormData>({
         // This ensures that loop remains closed at different scales.
         const isLoop = isPathALoop(element.points, appState.zoom.value);
 
-        if (isLoop && (isLineElement(element) || isFreeDrawElement(element))) {
+        // A freedraw stroke without a fill has nothing to keep closed, so it
+        // ends where it was let go of. Handwriting often ends near its start.
+        if (
+          isLoop &&
+          (isLineElement(element) ||
+            (isFreeDrawElement(element) &&
+              !isTransparent(element.backgroundColor)))
+        ) {
           const linePoints = element.points;
           const firstPoint = linePoints[0];
           const points: LocalPoint[] = linePoints.map((p, index) =>

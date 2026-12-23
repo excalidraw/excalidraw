@@ -1,3 +1,5 @@
+import { onTestFinished } from "vitest";
+
 import {
   ROUNDNESS,
   arrayToMap,
@@ -13,6 +15,7 @@ import {
 } from "@excalidraw/math";
 
 import {
+  freedrawConfig,
   getElementBounds,
   getAllHoveredElementAtPoint,
   getHoveredElementForBinding,
@@ -367,6 +370,10 @@ describe("freedraw collision matches the rendered stroke width", () => {
   it("hits the start cap of a short stroke reaching past its stroke size", () => {
     // Under 3px long, perfect-freehand draws the start cap around the first
     // point from the last point's outline, reaching past the stroke size.
+    freedrawConfig.engine = "old";
+    onTestFinished(() => {
+      freedrawConfig.engine = "new";
+    });
     const element = newFreeDrawElement({
       type: "freedraw",
       x: 0,

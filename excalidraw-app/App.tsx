@@ -103,6 +103,10 @@ import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
 import {
+  FreedrawDebugPanel,
+  isFreedrawDebugPanelEnabled,
+} from "./components/FreedrawDebugPanel";
+import {
   ExportToExcalidrawPlus,
   exportToExcalidrawPlus,
 } from "./components/ExportToExcalidrawPlus";
@@ -1313,6 +1317,9 @@ const ExcalidrawWrapper = () => {
             },
           ]}
         />
+        {isFreedrawDebugPanelEnabled() && excalidrawAPI && (
+          <FreedrawDebugPanel excalidrawAPI={excalidrawAPI} />
+        )}
         {isVisualDebuggerEnabled() && excalidrawAPI && (
           <DebugCanvas
             appState={excalidrawAPI.getAppState()}

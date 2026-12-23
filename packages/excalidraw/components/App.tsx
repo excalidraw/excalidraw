@@ -102,6 +102,8 @@ import {
   newElementWith,
   newFrameElement,
   newFreeDrawElement,
+  freedrawConfig,
+  setFreedrawPrediction,
   newEmbeddableElement,
   newMagicFrameElement,
   newStickyNoteElement,
@@ -478,6 +480,9 @@ const YOUTUBE_VIDEO_STATES = new Map<
 const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
+
+/** Pens turn: positions predicted further ahead (ms) are too often wrong. */
+const MAX_PEN_PREDICTION = 12;
 
 const gesture: Gesture = {
   pointers: new Map(),
@@ -9491,9 +9496,36 @@ class App extends React.Component<AppProps, AppState> {
               },
             );
 
-            this.setState({
-              newElement,
-            });
+            if (freedrawConfig.penSpeed === "predicted") {
+              setFreedrawPrediction(
+                newElement,
+                (event.getPredictedEvents?.() ?? [])
+                  .filter(
+                    ({ timeStamp }) =>
+                      timeStamp - event.timeStamp <= MAX_PEN_PREDICTION,
+                  )
+                  .map((predicted) => {
+                    const { x, y } = viewportCoordsToSceneCoords(
+                      predicted,
+                      this.state,
+                    );
+                    return pointFrom<LocalPoint>(
+                      x - newElement.x,
+                      y - newElement.y,
+                    );
+                  }),
+              );
+            }
+
+            if (freedrawConfig.penSpeed !== "old") {
+              // draws it now, in time for this frame, and not when React gets
+              // to it
+              flushSync(() => this.setState({ newElement }));
+            } else {
+              this.setState({
+                newElement,
+              });
+            }
           }
         } else if (isLinearElement(newElement) && !newElement.isDeleted) {
           pointerDownState.drag.hasOccurred = true;

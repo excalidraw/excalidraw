@@ -63,7 +63,11 @@ import {
 import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
-import { ShapeCache } from "./shape";
+import {
+  freedrawConfig,
+  getFreedrawMaxStrokeRadius,
+  ShapeCache,
+} from "./shape";
 import {
   getStickyNoteFooter,
   getStickyNotePathCommands,
@@ -111,10 +115,17 @@ const getLoadedImage = (
   return image && !(image instanceof Promise) ? image : null;
 };
 
-const getCanvasPadding = (element: ExcalidrawElement) => {
+const getCanvasPadding = (element: ExcalidrawElement, deviceScale: number) => {
   switch (element.type) {
     case "freedraw":
-      return element.strokeWidth * 12;
+      return freedrawConfig.engine === "new"
+        ? Math.ceil(
+            Math.max(
+              element.strokeWidth * 12,
+              (getFreedrawMaxStrokeRadius(element) + 1) * deviceScale,
+            ),
+          )
+        : element.strokeWidth * 12;
     case "text":
       return element.fontSize / 2;
     case "arrow":
@@ -234,7 +245,7 @@ const cappedElementCanvasSize = (
   // ~ safari width/height limit based on developer.mozilla.org.
   const WIDTH_HEIGHT_LIMIT = 32767;
 
-  const padding = getCanvasPadding(element);
+  const padding = getCanvasPadding(element, deviceScale);
 
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
   const elementWidth =
@@ -280,7 +291,7 @@ const generateElementCanvas = (
   const environment = getRenderEnvironment(renderConfig.renderEnvironment);
   const canvas = environment.createCanvas();
   const context = canvas.getContext("2d")!;
-  const padding = getCanvasPadding(element);
+  const padding = getCanvasPadding(element, renderConfig.scale);
 
   const { width, height, scale } = cappedElementCanvasSize(
     element,
@@ -831,7 +842,7 @@ const drawElementFromCanvas = (
   // (`generateElementCanvas`); the blit's size math needs the same one, so it
   // is the render config's, not the owner window's
   const devicePixelRatio = renderConfig.scale;
-  const padding = getCanvasPadding(element);
+  const padding = getCanvasPadding(element, devicePixelRatio);
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, allElementsMap);
   const cx =
     ((x1 + x2) / 2 + positionOffset.x + appState.scrollX) * devicePixelRatio;
@@ -941,7 +952,9 @@ const drawElementFromCanvas = (
       const anchorSceneX = anchorCoords?.[0] ?? x1;
       const anchorSceneY = anchorCoords?.[1] ?? y1;
       const anchorPadding =
-        anchor === element ? padding : getCanvasPadding(anchor);
+        anchor === element
+          ? padding
+          : getCanvasPadding(anchor, devicePixelRatio);
       const anchorX =
         (anchorSceneX + positionOffset.x + appState.scrollX) *
           devicePixelRatio -
@@ -1279,7 +1292,7 @@ const drawElement = (
             // (the hole rect stays axis-aligned in scene space)
             const outerHalf =
               Math.max(distance(x1, x2), distance(y1, y2)) +
-              getCanvasPadding(element) * 10;
+              getCanvasPadding(element, devicePixelRatio) * 10;
 
             withSavedContext(context, () => {
               context.beginPath();

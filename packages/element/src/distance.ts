@@ -1,13 +1,16 @@
 import {
   curvePointDistance,
   distanceToLineSegment,
+  lineSegment,
+  lineSegmentsDistance,
+  pointFrom,
   pointRotateRads,
   polygonIncludesPointNonZero,
 } from "@excalidraw/math";
 
 import { ellipse, ellipseDistanceFromPoint } from "@excalidraw/math/ellipse";
 
-import type { GlobalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, LineSegment, Radians } from "@excalidraw/math";
 
 import {
   deconstructDiamondElement,
@@ -17,6 +20,8 @@ import {
 } from "./utils";
 
 import { elementCenterPoint } from "./bounds";
+import { getDistanceToStroke } from "./freedrawStroke";
+import { freedrawConfig, getFreedrawStroke } from "./shape";
 import { getTextElementWithAccuratePosition } from "./textElement";
 import { isEllipseArcElement } from "./typeChecks";
 
@@ -175,6 +180,49 @@ const distanceToLinearOrFreeDraElement = (
   );
 };
 
+/** From scene coordinates to the ones the stroke is computed in. */
+const toFreedrawCoords = (
+  element: ExcalidrawFreeDrawElement,
+  elementsMap: ElementsMap,
+  point: GlobalPoint,
+) => {
+  const [x, y] = pointRotateRads(
+    point,
+    elementCenterPoint(element, elementsMap),
+    -element.angle as Radians,
+  );
+  return pointFrom<GlobalPoint>(x - element.x, y - element.y);
+};
+
+/** Whether a line passes over the ink of a freedraw element, or close to it. */
+export const isLineSegmentNearFreedraw = (
+  element: ExcalidrawFreeDrawElement,
+  elementsMap: ElementsMap,
+  segment: LineSegment<GlobalPoint>,
+  tolerance: number,
+) => {
+  const line = lineSegment(
+    toFreedrawCoords(element, elementsMap, segment[0]),
+    toFreedrawCoords(element, elementsMap, segment[1]),
+  );
+  const { centerline } = getFreedrawStroke(element);
+
+  return centerline.some((from, index) => {
+    // (a dot is a segment of no length)
+    const to = centerline[index + 1] ?? from;
+    return (
+      lineSegmentsDistance(
+        lineSegment(
+          pointFrom<GlobalPoint>(from.x, from.y),
+          pointFrom<GlobalPoint>(to.x, to.y),
+        ),
+        line,
+      ) <=
+      tolerance + Math.max(from.r, to.r)
+    );
+  });
+};
+
 /**
  * Returns the distance of a point to a freedraw element.
  *
@@ -188,6 +236,13 @@ const distanceToFreeDrawElement = (
   elementsMap: ElementsMap,
   p: GlobalPoint,
 ) => {
+  if (freedrawConfig.engine === "new") {
+    return getDistanceToStroke(
+      getFreedrawStroke(element).centerline,
+      toFreedrawCoords(element, elementsMap, p),
+    );
+  }
+
   const [lines] = deconstructLinearOrFreeDrawElement(element, elementsMap);
 
   if (lines.length === 0) {

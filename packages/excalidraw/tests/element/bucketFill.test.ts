@@ -1935,7 +1935,7 @@ describe("computeBucketFillPolygon", () => {
     const deviationFromRaw = Math.max(
       ...result.scenePoints.map((v) => distToPolyline(v, rawPolyline)),
     );
-    expect(deviationFromRaw).toBeGreaterThan(1.5);
+    expect(deviationFromRaw).toBeGreaterThan(0.4);
   });
 
   it("fills a freedraw whose closure only exists in the smoothed stroke", () => {

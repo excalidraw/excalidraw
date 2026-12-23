@@ -3,6 +3,7 @@ import { arrayToMap, easeOut, THEME } from "@excalidraw/common";
 import {
   computeBoundTextPosition,
   doBoundsIntersect,
+  freedrawConfig,
   getBoundTextElement,
   getElementBounds,
   getElementLineSegments,
@@ -12,6 +13,7 @@ import {
   isArrowElement,
   isFreeDrawElement,
   isLineElement,
+  isLineSegmentNearFreedraw,
   isPointInElement,
 } from "@excalidraw/element";
 import {
@@ -235,6 +237,15 @@ const eraserTest = (
   // of the eraser path and the freedraw shape outline lines to a tolerance
   // which offers a good visual precision at various zoom levels
   if (isFreeDrawElement(element)) {
+    if (freedrawConfig.engine === "new") {
+      return isLineSegmentNearFreedraw(
+        element,
+        elementsMap,
+        pathSegment,
+        Math.max(2.25, 5 / zoom), // NOTE: Visually fine-tuned approximation
+      );
+    }
+
     const outlinePoints = getFreedrawOutlinePoints(element);
     const strokeSegments = getFreedrawOutlineAsSegments(
       element,
