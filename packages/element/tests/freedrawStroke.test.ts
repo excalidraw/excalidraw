@@ -87,6 +87,46 @@ describe("freedraw stroke", () => {
     expect(getDistanceToStroke(centerline, [0, 30])).toBe(0);
   });
 
+  it("draws round loops with a mouse, without making them smaller", () => {
+    const random = createRandom(3);
+    const radius = 100;
+    const points: Points = [];
+    // a mouse reports whole pixels, and not as often as the screen is updated:
+    // one or two reports per point
+    for (let report = 0; report < 75; report += report % 3 ? 2 : 1) {
+      const angle = report * 0.08;
+      const jitter = () => (random() - 0.5) * 1.5;
+      points.push([
+        Math.round(radius * Math.cos(angle) + jitter()),
+        Math.round(radius * Math.sin(angle) + jitter()),
+      ]);
+    }
+    const centerline = getStrokeCenterline(points, {
+      radius: 1.4,
+      streamline: 0.5,
+      pressures: null,
+    });
+
+    // goes around the center rather than in straight pieces: how much the
+    // direction is off, on average along the way (RMS)
+    let length = 0;
+    let slants = 0;
+    let radii = 0;
+    const middle = centerline.slice(15, -15);
+    for (let i = 1; i < middle.length; i++) {
+      const { x, y } = middle[i];
+      const dx = x - middle[i - 1].x;
+      const dy = y - middle[i - 1].y;
+      const step = Math.hypot(dx, dy);
+      const slant = Math.asin((x * dx + y * dy) / (Math.hypot(x, y) * step));
+      length += step;
+      slants += slant * slant * step;
+      radii += Math.hypot(x, y) * step;
+    }
+    expect((Math.sqrt(slants / length) * 180) / Math.PI).toBeLessThan(3);
+    expect(Math.abs(radii / length - radius)).toBeLessThan(1);
+  });
+
   it("keeps a zigzag with a single point per turn", () => {
     const points = Array.from({ length: 21 }, (_, i): [number, number] => [
       i * 8,

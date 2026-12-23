@@ -37,8 +37,11 @@ export type StrokeCenterlineOptions = {
 /** Points closer than this are the same point. */
 const SAME_POINT_DISTANCE = 0.01;
 
-/** Shifts up to about this many px are jitter even if the nib is thinner. */
-const MIN_JITTER = 1.5;
+/**
+ * How far (px) a point may be off the smoothed path to be taken for jitter, and
+ * how far relative to the steps around it: fast strokes are less precise.
+ */
+const JITTER = { min: 1.5, perStep: 0.1 };
 
 /** A stroke with fewer points can seem to be on a grid by chance. */
 const MIN_POINTS_ON_GRID = 10;
@@ -49,21 +52,14 @@ const MAX_POINTER_GRID = 10.1;
 /** Turns sharper than this are corners. */
 const CORNER_ANGLE = (75 / 180) * Math.PI;
 
-/** Steps up to this many times as long as the ones around took as long. */
-const STEADY_RATIO = 2;
+/** How long a step can be compared to those around it if the hand turns. */
+const STEADY_RATIO = { min: 0.6, max: 1.7 };
 
-/** Shortest duration of a step, in ticks of the pointer. */
-const MIN_DURATION = 0.05;
+/** Shortest and longest duration of a step, in ticks of the pointer. */
+const DURATION = { min: 0.05, max: 4 };
 
 /** Max speed at a point, relative to the slower one of the steps around it. */
 const MAX_SPEEDUP = 2;
-
-/**
- * How far to look around a point to tell whether it's a corner, in px and in
- * steps of the pointer grid. No two pixels are exactly this far apart, which
- * any rounding could decide.
- */
-const CORNER_REACH = { min: 4.2, gridSteps: 3.1 };
 
 /** How much of the radius pressure controls. */
 const THINNING = 0.6;
@@ -149,148 +145,18 @@ const straightenEnds = (
   return straightenStart(straightenStart(points).reverse()).reverse();
 };
 
-/**
- * Averages each value with those around it, equally on both sides.
- *
- * @param reach how many of them on each side, at most
- */
-const smooth = (
-  values: readonly number[],
-  variance: number,
-  reach?: readonly number[],
-): number[] => {
-  const maxReach = Math.ceil(Math.sqrt(variance) * 2.5);
-
-  return values.map((value, i) => {
-    const steps = min(
-      maxReach,
-      i,
-      values.length - 1 - i,
-      reach?.[i] ?? maxReach,
-    );
-    let sum = value;
+/** Averages each value with the ones around it. */
+const smoothPressures = (pressures: readonly number[]): number[] =>
+  pressures.map((pressure, i) => {
+    let sum = pressure;
     let total = 1;
-    for (let k = 1; k <= steps; k++) {
-      const weight = Math.exp(-(k * k) / (2 * variance));
-      sum += (values[i - k] + values[i + k]) * weight;
+    for (let k = 1; k <= min(3, i, pressures.length - 1 - i); k++) {
+      const weight = Math.exp(-(k * k) / 2);
+      sum += (pressures[i - k] + pressures[i + k]) * weight;
       total += 2 * weight;
     }
     return sum / total;
   });
-};
-
-/**
- * Pointers often report whole screen pixels, which are several px apart in a
- * stroke that was drawn zoomed out. Returns that distance, or 0 if the points
- * aren't on such a grid.
- */
-const getPointerGrid = (points: readonly InputPoint[]) => {
-  if (points.length < MIN_POINTS_ON_GRID) {
-    return 0;
-  }
-  // of both axes together, as pixels are square
-  const steps = points
-    .slice(1)
-    .flatMap(({ x, y }, i) => [
-      Math.abs(x - points[i].x),
-      Math.abs(y - points[i].y),
-    ])
-    .filter((step) => step > SAME_POINT_DISTANCE);
-  const grid = steps.reduce((a, b) => min(a, b), Infinity);
-
-  return grid <= MAX_POINTER_GRID &&
-    steps.every(
-      (step) => Math.abs(step / grid - Math.round(step / grid)) < 0.05,
-    )
-    ? grid
-    : 0;
-};
-
-/**
- * How many points there are from each point to the closest corner.
- *
- * @param distance how far (px) from a point to look for where the stroke comes
- * from and where it goes, so that jitter doesn't count as a corner
- */
-const getStepsToCorner = (points: readonly InputPoint[], distance: number) => {
-  /** direction from a point to one at least `distance` away */
-  const getDirection = (i: number, step: 1 | -1) => {
-    let dx = 0;
-    let dy = 0;
-    for (let j = i + step; points[j]; j += step) {
-      dx = points[j].x - points[i].x;
-      dy = points[j].y - points[i].y;
-      if (hypot(dx, dy) >= distance) {
-        return { dx, dy };
-      }
-    }
-    return null;
-  };
-
-  const steps = points.map((_, i) => {
-    const from = getDirection(i, -1);
-    const to = getDirection(i, 1);
-    if (!from || !to) {
-      return Infinity;
-    }
-    const turn = Math.atan2(
-      Math.abs(from.dx * to.dy - from.dy * to.dx),
-      -(from.dx * to.dx + from.dy * to.dy),
-    );
-    return turn > CORNER_ANGLE ? 0 : Infinity;
-  });
-  for (let i = 1; i < steps.length; i++) {
-    steps[i] = min(steps[i], steps[i - 1] + 1);
-  }
-  for (let i = steps.length - 2; i >= 0; i--) {
-    steps[i] = min(steps[i], steps[i + 1] + 1);
-  }
-  return steps;
-};
-
-/**
- * Smooths jitter without shrinking what was drawn:
- *
- * - points aren't averaged across a corner, which would pull them inwards
- * - jitter is small: a point is moved less the further it would have to go
- *   past that, so that small loops keep their size
- */
-const smoothPath = (
-  points: readonly InputPoint[],
-  streamline: number,
-  nib: number,
-): Position[] => {
-  // As strong as a running average that takes on this much of each new point,
-  // which is how `streamline` was applied to the strokes drawn so far. That
-  // trailed behind the pointer, so it cut corners and stopped short of the end.
-  const t = 0.15 + (1 - streamline) * 0.85;
-  const variance = max(1e-6, ((1 - t) / (t * t)) * 1.5);
-
-  const grid = getPointerGrid(points);
-  const jitter = max(MIN_JITTER, nib / 2, grid);
-  const reach = getStepsToCorner(
-    points,
-    max(CORNER_REACH.min, grid * CORNER_REACH.gridSteps),
-  );
-
-  const xs = smooth(
-    points.map((point) => point.x),
-    variance,
-    reach,
-  );
-  const ys = smooth(
-    points.map((point) => point.y),
-    variance,
-    reach,
-  );
-
-  return points.map(({ x, y }, i) => {
-    const dx = xs[i] - x;
-    const dy = ys[i] - y;
-    const share = 1 / (1 + (dx * dx + dy * dy) / (jitter * jitter));
-    return { x: x + dx * share, y: y + dy * share };
-  });
-};
 
 /**
  * The faster the pointer moves, the lighter it presses. Starts out light and
@@ -346,10 +212,14 @@ const isSharpCorner = (points: readonly Position[], i: number) => {
 };
 
 /**
- * How long each step to the next point took, in ticks of the pointer. Mostly
- * one: points are recorded at a steady rate. But some devices report them in
- * pairs, and frames get dropped, which shows as a step far shorter or longer
- * than those around it.
+ * How long each step to the next point took, in ticks of the pointer.
+ *
+ * Points are recorded at a steady rate, but what they hold isn't: the reports
+ * of a mouse don't line up with the frames of the screen, some devices report
+ * in pairs, and frames get dropped. Then a step is longer or shorter than those
+ * around it although the hand moved on evenly. It can also be shorter because
+ * the hand slowed down for a turn, so the truth is taken to be in between,
+ * unless the step is far off.
  */
 const getDurations = (points: readonly Position[]): number[] => {
   const lengths = points
@@ -357,15 +227,130 @@ const getDurations = (points: readonly Position[]): number[] => {
     .map(({ x, y }, i) => hypot(x - points[i].x, y - points[i].y));
 
   return lengths.map((length, i) => {
-    const around = [lengths[i - 1], lengths[i + 1]].filter(
-      (other) => other !== undefined,
-    );
-    if (!around.length) {
-      return 1;
+    let sum = 0;
+    let total = 0;
+    for (let k = -2; k <= 2; k++) {
+      if (lengths[i + k] !== undefined) {
+        sum += lengths[i + k] * (3 - Math.abs(k));
+        total += 3 - Math.abs(k);
+      }
     }
-    const slowest = length / (min(...around) / STEADY_RATIO);
-    const fastest = length / (max(...around) * STEADY_RATIO);
-    return max(MIN_DURATION, slowest < 1 ? slowest : max(1, fastest));
+    /** length of the step, compared to those around it */
+    const ratio = (length * total) / (sum || 1);
+    const { min: shortest, max: longest } = STEADY_RATIO;
+    const steady = min(longest, max(shortest, ratio));
+    return min(
+      DURATION.max,
+      max(DURATION.min, Math.sqrt(steady) * (ratio / steady)),
+    );
+  });
+};
+
+/**
+ * Pointers often report whole screen pixels, which are several px apart in a
+ * stroke that was drawn zoomed out. Returns that distance, or 0 if the points
+ * aren't on such a grid.
+ */
+const getPointerGrid = (points: readonly Position[]) => {
+  if (points.length < MIN_POINTS_ON_GRID) {
+    return 0;
+  }
+  // of both axes together, as pixels are square
+  const steps = points
+    .slice(1)
+    .flatMap(({ x, y }, i) => [
+      Math.abs(x - points[i].x),
+      Math.abs(y - points[i].y),
+    ])
+    .filter((step) => step > SAME_POINT_DISTANCE);
+  const grid = steps.reduce((a, b) => min(a, b), Infinity);
+
+  return grid <= MAX_POINTER_GRID &&
+    steps.every(
+      (step) => Math.abs(step / grid - Math.round(step / grid)) < 0.05,
+    )
+    ? grid
+    : 0;
+};
+
+/**
+ * Moves each point to the parabola that fits the points around it best.
+ *
+ * Unlike an average, a parabola follows the curve of the stroke. So it takes
+ * out jitter without making loops smaller or trailing behind the pointer.
+ */
+const smoothPath = (
+  points: readonly Position[],
+  durations: readonly number[],
+  streamline: number,
+  grid: number,
+): Position[] => {
+  /** in ticks */
+  const spread = Math.sqrt(streamline) * 2.1;
+  if (spread < 0.1) {
+    return [...points];
+  }
+
+  return points.map((point, i) => {
+    if (i === 0 || i === points.length - 1) {
+      return point;
+    }
+
+    // weighted sums of the powers of the time, and of the shift from the point
+    // times those
+    const times = [0, 0, 0, 0, 0];
+    const xs = [0, 0, 0];
+    const ys = [0, 0, 0];
+    const add = (other: Position, time: number) => {
+      let weight = Math.exp(-(time * time) / (2 * spread * spread));
+      for (let power = 0; power <= 4; power++) {
+        times[power] += weight;
+        if (power <= 2) {
+          xs[power] += weight * (other.x - point.x);
+          ys[power] += weight * (other.y - point.y);
+        }
+        weight *= time;
+      }
+    };
+    add(point, 0);
+    let time = 0;
+    for (let k = i; k < durations.length; k++) {
+      time += durations[k];
+      if (time > spread * 3) {
+        break;
+      }
+      add(points[k + 1], time);
+    }
+    time = 0;
+    for (let k = i - 1; k >= 0; k--) {
+      time -= durations[k];
+      if (time < -spread * 3) {
+        break;
+      }
+      add(points[k], time);
+    }
+
+    // where the parabola is at the time of the point (least squares)
+    const [t0, t1, t2, t3, t4] = times;
+    const a = t2 * t4 - t3 * t3;
+    const b = t2 * t3 - t1 * t4;
+    const c = t1 * t3 - t2 * t2;
+    const determinant = t0 * a + t1 * b + t2 * c;
+    if (determinant < 1e-9) {
+      return point;
+    }
+    const dx = (a * xs[0] + b * xs[1] + c * xs[2]) / determinant;
+    const dy = (a * ys[0] + b * ys[1] + c * ys[2]) / determinant;
+
+    // Points that are far off aren't jitter. They are turns that are too tight
+    // for a parabola.
+    const step =
+      (hypot(point.x - points[i - 1].x, point.y - points[i - 1].y) +
+        hypot(point.x - points[i + 1].x, point.y - points[i + 1].y)) /
+      2;
+    const jitter = max(JITTER.min, grid, step * JITTER.perStep);
+    const share = 1 / (1 + (dx * dx + dy * dy) / (jitter * jitter));
+    return { x: point.x + dx * share, y: point.y + dy * share };
   });
 };
 
@@ -426,27 +411,32 @@ const getVelocities = (
   });
 };
 
-/** Steps along a smooth curve through the given points. */
+/** Steps along a smooth curve close to the given points. */
 const sampleCurve = (
   points: readonly Position[],
   radii: readonly number[],
+  streamline: number,
 ): StrokeSample[] => {
   const samples: StrokeSample[] = [{ ...points[0], r: radii[0] }];
   const last = points.length - 1;
+  const grid = getPointerGrid(points);
 
+  // (from one corner to the next)
   for (let from = 0, to = 1; to <= last; to++) {
     if (to < last && !isSharpCorner(points, to)) {
       continue;
     }
 
-    const durations = getDurations(points.slice(from, to + 1));
-    const velocities = getVelocities(points.slice(from, to + 1), durations);
-    for (let i = from; i < to; i++) {
-      const p1 = points[i];
-      const p2 = points[i + 1];
-      const v1 = velocities[i - from];
-      const v2 = velocities[i - from + 1];
-      const third = durations[i - from] / 3;
+    const recorded = points.slice(from, to + 1);
+    const durations = getDurations(recorded);
+    const path = smoothPath(recorded, durations, streamline, grid);
+    const velocities = getVelocities(path, durations);
+    for (let i = 0; i < path.length - 1; i++) {
+      const p1 = path[i];
+      const p2 = path[i + 1];
+      const v1 = velocities[i];
+      const v2 = velocities[i + 1];
+      const third = durations[i] / 3;
       const c1 = { x: p1.x + v1.x * third, y: p1.y + v1.y * third };
       const c2 = { x: p2.x - v2.x * third, y: p2.y - v2.y * third };
       const bend = max(
@@ -468,7 +458,7 @@ const sampleCurve = (
         samples.push({
           x: w1 * p1.x + w2 * c1.x + w3 * c2.x + w4 * p2.x,
           y: w1 * p1.y + w2 * c1.y + w3 * c2.y + w4 * p2.y,
-          r: radii[i] + (radii[i + 1] - radii[i]) * t,
+          r: radii[from + i] + (radii[from + i + 1] - radii[from + i]) * t,
         });
       }
     }
@@ -511,14 +501,13 @@ export const getStrokeCenterline = (
   const radii =
     "radius" in options
       ? input.map(() => options.radius)
-      : smooth(
+      : smoothPressures(
           pressures
             ? input.map((point) => point.pressure)
             : simulatePressures(input, options.size),
-          1,
         ).map((pressure) => getRadius(options.size, pressure));
 
-  const samples = sampleCurve(smoothPath(input, streamline, nib), radii);
+  const samples = sampleCurve(input, radii, streamline);
   limitRadiusSlope(samples);
 
   return samples;
