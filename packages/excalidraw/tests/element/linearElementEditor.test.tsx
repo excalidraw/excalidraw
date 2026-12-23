@@ -434,6 +434,42 @@ describe("Test Linear Elements", () => {
     expect(h.state.selectedLinearElement?.elementId).toEqual(h.elements[0].id);
   });
 
+  it("should not create text on dblclick outside the line editor", () => {
+    createTwoPointerLinearElement("line");
+
+    mouse.doubleClick();
+    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
+
+    // double-clicking outside the line: the first click exits the line
+    // editor, so the dblclick handler can't tell from state alone that
+    // this gesture started inside it
+    mouse.clickAt(200, 200);
+    expect(h.state.selectedLinearElement?.isEditing).toBeFalsy();
+    mouse.clickAt(200, 200);
+    mouse.doubleClickAt(200, 200);
+
+    expect(h.state.editingTextElement).toBeNull();
+    expect(h.elements.length).toBe(1);
+  });
+
+  it("should still create text on dblclick away from where the line editor was exited", async () => {
+    createTwoPointerLinearElement("line");
+
+    mouse.doubleClick();
+    expect(h.state.selectedLinearElement?.isEditing).toBe(true);
+
+    mouse.clickAt(200, 200);
+    expect(h.state.selectedLinearElement?.isEditing).toBeFalsy();
+
+    // far from the click that exited the editor, so it's a fresh gesture
+    // and should create text as usual
+    mouse.clickAt(500, 400);
+    mouse.clickAt(500, 400);
+    mouse.doubleClickAt(500, 400);
+    await getTextEditor();
+    expect(h.elements.length).toBe(2);
+  });
+
   it("should not enter line editor on dblclick (arrow)", async () => {
     createTwoPointerLinearElement("arrow");
     expect(h.state.selectedLinearElement?.isEditing).toBe(false);
