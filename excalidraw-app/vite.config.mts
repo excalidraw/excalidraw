@@ -9,6 +9,7 @@ import { createHtmlPlugin } from "vite-plugin-html";
 import Sitemap from "vite-plugin-sitemap";
 import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
+import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
 
 import type { Plugin, Rollup } from "vite";
@@ -144,6 +145,14 @@ export default defineConfig(({ mode }) => {
   const mermaidChunkFileNames = new Set<string>();
   // https://vitejs.dev/config/
   return {
+    css: {
+      preprocessorOptions: {
+        scss: {
+          // use Sass's modern compiler API (the legacy JS API is deprecated)
+          api: "modern-compiler",
+        },
+      },
+    },
     server: {
       port: Number(envVars.VITE_APP_PORT || 3000),
       // open the browser
@@ -153,74 +162,9 @@ export default defineConfig(({ mode }) => {
     //more located in parallel with the vite.config.ts file but in parent dir
     envDir: "../",
     resolve: {
-      alias: [
-        {
-          find: /^@excalidraw\/common$/,
-          replacement: path.resolve(
-            __dirname,
-            "../packages/common/src/index.ts",
-          ),
-        },
-        {
-          find: /^@excalidraw\/common\/(.*?)/,
-          replacement: path.resolve(__dirname, "../packages/common/src/$1"),
-        },
-        {
-          find: /^@excalidraw\/element$/,
-          replacement: path.resolve(
-            __dirname,
-            "../packages/element/src/index.ts",
-          ),
-        },
-        {
-          find: /^@excalidraw\/element\/(.*?)/,
-          replacement: path.resolve(__dirname, "../packages/element/src/$1"),
-        },
-        {
-          find: /^@excalidraw\/excalidraw$/,
-          replacement: path.resolve(
-            __dirname,
-            "../packages/excalidraw/index.tsx",
-          ),
-        },
-        {
-          find: /^@excalidraw\/excalidraw\/(.*?)/,
-          replacement: path.resolve(__dirname, "../packages/excalidraw/$1"),
-        },
-        {
-          find: /^@excalidraw\/math$/,
-          replacement: path.resolve(__dirname, "../packages/math/src/index.ts"),
-        },
-        {
-          find: /^@excalidraw\/math\/(.*?)/,
-          replacement: path.resolve(__dirname, "../packages/math/src/$1"),
-        },
-        {
-          find: /^@excalidraw\/utils$/,
-          replacement: path.resolve(
-            __dirname,
-            "../packages/utils/src/index.ts",
-          ),
-        },
-        {
-          find: /^@excalidraw\/utils\/(.*?)/,
-          replacement: path.resolve(__dirname, "../packages/utils/src/$1"),
-        },
-        {
-          find: /^@excalidraw\/fractional-indexing$/,
-          replacement: path.resolve(
-            __dirname,
-            "../packages/fractional-indexing/src/index.ts",
-          ),
-        },
-        {
-          find: /^@excalidraw\/laser-pointer$/,
-          replacement: path.resolve(
-            __dirname,
-            "../packages/laser-pointer/src/index.ts",
-          ),
-        },
-      ],
+      // resolve workspace packages (linked through node_modules) to their
+      // sources: see the "excalidraw-source" condition in their `exports`
+      conditions: ["excalidraw-source"],
     },
     build: {
       outDir: "build",
@@ -274,6 +218,7 @@ export default defineConfig(({ mode }) => {
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",
+        exclude: ["/404"],
         changefreq: "monthly",
         // its static in public folder
         generateRobotsTxt: false,
@@ -306,8 +251,19 @@ export default defineConfig(({ mode }) => {
         },
 
         workbox: {
+          // Serve the cached app shell only for the paths the app lives on
+          // (matched against pathname + search). Anything else goes to the
+          // network, so that unknown paths get the server's 404.
+          // To add a path, add it to APP_ROUTES.
+          navigateFallbackAllowlist: [
+            /^\/(\?|$)/,
+            ...Object.values(APP_ROUTES).map(
+              (route) => new RegExp(`^${route}(\\?|$)`),
+            ),
+          ],
           // don't precache fonts, locales and separate chunks
           globIgnores: [
+            "404.html",
             "fonts.css",
             "**/locales/**",
             "service-worker.js",
@@ -354,6 +310,32 @@ export default defineConfig(({ mode }) => {
                 cacheName: "fonts",
                 expiration: {
                   maxEntries: 50,
+                },
+              },
+            },
+            {
+              // A Google font's stylesheet, which lists the font's files:
+              // what resolving a `google:` font asks for first (the files
+              // themselves fall under the `.woff2` rule above). Without it
+              // such a font resolves offline only for as long as the
+              // browser's HTTP cache happens to hold the stylesheet, a day
+              // by Google's headers. Served from the cache and refreshed in
+              // the background - the files stay at the urls an older
+              // stylesheet lists.
+              urlPattern: new RegExp(
+                "^https://fonts\\.googleapis\\.com/css2\\?",
+              ),
+              handler: "StaleWhileRevalidate",
+              options: {
+                cacheName: "google-fonts-stylesheets",
+                expiration: {
+                  maxEntries: 100,
+                  maxAgeSeconds: 60 * 60 * 24 * 90, // <== 90 days
+                },
+                cacheableResponse: {
+                  // a CORS response - never an opaque one, which could be
+                  // an error page
+                  statuses: [200],
                 },
               },
             },
@@ -433,23 +415,6 @@ export default defineConfig(({ mode }) => {
               },
             },
           ],
-          share_target: {
-            action: "/web-share-target",
-            method: "POST",
-            enctype: "multipart/form-data",
-            params: {
-              files: [
-                {
-                  name: "file",
-                  accept: [
-                    "application/vnd.excalidraw+json",
-                    "application/json",
-                    ".excalidraw",
-                  ],
-                },
-              ],
-            },
-          },
           screenshots: [
             {
               src: "/screenshots/virtual-whiteboard.png",

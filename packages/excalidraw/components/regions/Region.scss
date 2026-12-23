@@ -1,0 +1,99 @@
+@use "../../css/variables.module" as *;
+
+.excalidraw {
+  // Region items. The wrapper itself is click-through (in a stretched row or
+  // grid cell it may be wider than its content); its content opts back in.
+  // Doubled class: must beat the regions' `.exc-region-* > *` opt-in.
+  .exc-region-item.exc-region-item {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    pointer-events: none;
+
+    & > * {
+      pointer-events: var(--ui-pointerEvents);
+    }
+  }
+
+  // takes the leftover width of its row, down to its declared minimum, and
+  // lets its content fill it (e.g. the collaborator list measures its own
+  // width to pick how many avatars fit)
+  .exc-region-item--shrink.exc-region-item--shrink {
+    flex: 1 1 0;
+    min-width: var(--exc-region-item-min-width, 0);
+
+    & > * {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+
+  // bottom regions: a row of items
+  .exc-region-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+
+  // center regions: the stack is box-less, so its items are rows of the
+  // region's grid — the grid shares the region's height between them, down
+  // to each item's minimum
+  .exc-region-stack {
+    display: contents;
+  }
+
+  .exc-region-center-left > .exc-region-stack > * {
+    justify-self: start;
+  }
+
+  .exc-region-center-right > .exc-region-stack > * {
+    justify-self: end;
+  }
+
+  .exc-region-item--vertical.exc-region-item--vertical {
+    flex-direction: column;
+    align-items: stretch;
+    max-height: 100%;
+  }
+
+  // scrolls down to its `minHeight` (the grid shrinks it that far)
+  .exc-region-item--scrolls.exc-region-item--scrolls {
+    min-height: var(--exc-region-item-min-height);
+    overflow-y: auto;
+
+    & > * {
+      min-height: 0;
+    }
+  }
+
+  // content that bounds itself and scrolls on its own (the styles and stats
+  // panels): the item mustn't be a scroll container too, or it would clip
+  // the panel's shadow
+  .exc-region-item--self-scrolling.exc-region-item--self-scrolling {
+    overflow: visible;
+  }
+
+  // legacy `renderTopLeftUI` / `renderTopRightUI` slots that rendered nothing
+  .exc-region-item:has(> .exc-region-top-left-host-slot:empty, > .exc-region-top-right-host-slot:empty) {
+    display: none;
+  }
+
+  // Set by RegionCluster once it has measured the region's items: the
+  // region's own content no longer sizes its column (`contain`), the fully
+  // collapsed row does (`min-width`). See RegionCluster.
+  .exc-region[data-exc-region-floored] {
+    contain: inline-size;
+    min-width: var(--exc-region-floor);
+  }
+
+  // The floor counts `shrink` items at their `minWidth`, so the region's
+  // content must be able to get that narrow too. Its grid track would
+  // otherwise size to the content's min-content — a `shrink` item's current
+  // rendering (e.g. a `nowrap` scene name at full length, or however many
+  // avatars the collaborator list rendered last) — and the cluster would
+  // overflow the region, under the toolbar, instead of shrinking.
+  .exc-region[data-exc-region-floored] > * {
+    min-width: 0;
+  }
+}

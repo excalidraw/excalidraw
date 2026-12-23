@@ -1,8 +1,4 @@
-import {
-  CANVAS_SEARCH_TAB,
-  DEFAULT_SIDEBAR,
-  isSelectionLikeTool,
-} from "@excalidraw/common";
+import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR } from "@excalidraw/common";
 
 import {
   isArrowElement,
@@ -23,6 +19,8 @@ import { t } from "../i18n";
 import { getShortcutKey } from "../shortcut";
 import { isEraserActive } from "../appState";
 import { isGridModeEnabled } from "../snapping";
+
+import { isSelectionLikeTool } from "../appState";
 
 import "./HintViewer.scss";
 
@@ -174,17 +172,30 @@ const getHints = ({
     });
   }
 
-  if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
-    return t("hints.text_selected", {
-      shortcut: getTaggedShortcutKey("Enter"),
-    });
-  }
+  const toggleTextAutoResize = t("hints.toggleTextAutoResize", {
+    shortcut: getTaggedShortcutKey(["Alt", "W"]),
+  });
 
+  // (before the selected text: one just created is selected while edited)
   if (appState.editingTextElement) {
-    return t("hints.text_editing", {
+    const finishEditing = t("hints.text_editing", {
       shortcut_1: getTaggedShortcutKey("Escape"),
       shortcut_2: getTaggedShortcutKey(["CtrlOrCmd", "Enter"]),
     });
+    // (a label follows its container)
+    return appState.editingTextElement.containerId
+      ? finishEditing
+      : [finishEditing, toggleTextAutoResize];
+  }
+
+  if (selectedElements.length === 1 && isTextElement(selectedElements[0])) {
+    const editText = t("hints.text_selected", {
+      shortcut: getTaggedShortcutKey("Enter"),
+    });
+    // a wrapped text: its handle unwraps it too, but only on desktop
+    return selectedElements[0].autoResize
+      ? editText
+      : [editText, toggleTextAutoResize];
   }
 
   if (appState.croppingElementId) {

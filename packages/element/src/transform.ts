@@ -30,8 +30,11 @@ import {
   DEFAULT_ZOOM,
 } from "@excalidraw/common";
 
+import type { FontFamily } from "@excalidraw/common";
+
 import type { MarkOptional } from "@excalidraw/common/utility-types";
-import type { Zoom } from "@excalidraw/excalidraw/types";
+
+import type { Zoom } from "@excalidraw/common";
 
 import {
   bindBindingElement,
@@ -70,9 +73,9 @@ import { syncInvalidIndices } from "./fractionalIndex";
 
 import {
   DEFAULT_BOUND_TEXT_LABEL_POSITION,
-  getBoundTextElement,
   redrawTextBoundingBox,
 } from "./textElement";
+import { getBoundTextElement } from "./boundText";
 
 import { LinearElementEditor } from "./linearElementEditor";
 
@@ -90,6 +93,7 @@ import type {
   ExcalidrawElement,
   ExcalidrawFrameElement,
   ExcalidrawFreeDrawElement,
+  ExcalidrawEllipseElement,
   ExcalidrawGenericElement,
   ExcalidrawIframeLikeElement,
   ExcalidrawImageElement,
@@ -98,7 +102,6 @@ import type {
   ExcalidrawSelectionElement,
   ExcalidrawTextElement,
   FileId,
-  FontFamilyValues,
   NonDeleted,
   NonDeletedExcalidrawElement,
   NonDeletedSceneElementsMap,
@@ -119,6 +122,13 @@ type FragmentConstructorOpts = MarkOptional<
   "x" | "y"
 >;
 
+/** what only an ellipse's skeleton takes, wherever one can be given */
+type EllipseSkeleton = {
+  type: "ellipse";
+  /** the part of the ellipse to draw (see `EllipseArc`) */
+  arc?: ExcalidrawEllipseElement["arc"];
+};
+
 export type ValidLinearElement = {
   type: "arrow" | "line";
   x: number;
@@ -126,7 +136,7 @@ export type ValidLinearElement = {
   label?: {
     text: string;
     fontSize?: number;
-    fontFamily?: FontFamilyValues;
+    fontFamily?: FontFamily;
     textAlign?: TextAlign;
     verticalAlign?: VerticalAlign;
     /** where along an arrow's path (0-1) the label is centered */
@@ -135,18 +145,23 @@ export type ValidLinearElement = {
   end?:
     | (
         | (
-            | {
-                type: Exclude<
-                  ExcalidrawBindableElement["type"],
-                  | "image"
-                  | "text"
-                  | "frame"
-                  | "magicframe"
-                  | "embeddable"
-                  | "iframe"
-                >;
+            | ({
                 id?: ExcalidrawGenericElement["id"];
-              }
+              } & (
+                | {
+                    type: Exclude<
+                      ExcalidrawBindableElement["type"],
+                      | "image"
+                      | "text"
+                      | "frame"
+                      | "magicframe"
+                      | "embeddable"
+                      | "iframe"
+                      | "ellipse"
+                    >;
+                  }
+                | EllipseSkeleton
+              ))
             | {
                 id: ExcalidrawGenericElement["id"];
                 type?: Exclude<
@@ -177,18 +192,23 @@ export type ValidLinearElement = {
   start?:
     | (
         | (
-            | {
-                type: Exclude<
-                  ExcalidrawBindableElement["type"],
-                  | "image"
-                  | "text"
-                  | "frame"
-                  | "magicframe"
-                  | "embeddable"
-                  | "iframe"
-                >;
+            | ({
                 id?: ExcalidrawGenericElement["id"];
-              }
+              } & (
+                | {
+                    type: Exclude<
+                      ExcalidrawBindableElement["type"],
+                      | "image"
+                      | "text"
+                      | "frame"
+                      | "magicframe"
+                      | "embeddable"
+                      | "iframe"
+                      | "ellipse"
+                    >;
+                  }
+                | EllipseSkeleton
+              ))
             | {
                 id: ExcalidrawGenericElement["id"];
                 type?: Exclude<
@@ -220,16 +240,24 @@ export type ValidLinearElement = {
 
 export type ValidContainer =
   | {
-      type: Exclude<ExcalidrawGenericElement["type"], "selection">;
       id?: ExcalidrawGenericElement["id"];
       label?: {
         text: string;
         fontSize?: number;
-        fontFamily?: FontFamilyValues;
+        fontFamily?: FontFamily;
         textAlign?: TextAlign;
         verticalAlign?: VerticalAlign;
       } & FragmentConstructorOpts;
-    } & ElementConstructorOpts;
+    } & (
+      | {
+          type: Exclude<
+            ExcalidrawGenericElement["type"],
+            "selection" | "ellipse"
+          >;
+        }
+      | EllipseSkeleton
+    ) &
+      ElementConstructorOpts;
 
 /**
  * A sticky note: an always-filled note whose label auto-fits. `label.fontSize`

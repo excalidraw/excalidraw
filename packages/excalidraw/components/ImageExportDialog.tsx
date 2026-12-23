@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DEFAULT_EXPORT_PADDING,
   EXPORT_IMAGE_TYPES,
   isFirefox,
-  EXPORT_SCALES,
   cloneJSON,
 } from "@excalidraw/common";
 
@@ -14,31 +14,78 @@ import {
   actionExportWithDarkMode,
   actionChangeExportBackground,
   actionChangeExportEmbedScene,
+  actionChangeExportFileType,
   actionChangeExportScale,
   actionChangeProjectName,
 } from "../actions/actionExport";
+import { getDeviceExportScale, getExportScales } from "../appState";
 import { probablySupportsClipboardBlob } from "../clipboard";
 import { prepareElementsForExport } from "../data";
-import { canvasToBlob } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 import { useCopyStatus } from "../hooks/useCopiedIndicator";
 
 import { t } from "../i18n";
 import { isSomeElementSelected } from "../scene";
-import { exportScene, getExportConfigFromAppState } from "../scene/export";
+import {
+  fitsPngClipboard,
+  getReducedClipboardSize,
+  MAX_CLIPBOARD_PIXELS,
+  getExportConfigFromAppState,
+  createExportPreview,
+  getExportSize,
+} from "../scene/export";
+import { isPngSizeSupported, LARGE_PNG_PIXELS } from "../scene/tiledPng";
 
-import { copyIcon, downloadIcon, helpIcon } from "./icons";
+import { useApp, useExcalidrawSetAppState } from "./App.context";
+import {
+  chevronDownIcon,
+  copyIcon,
+  DeviceDesktopIcon,
+  downloadIcon,
+  ImageIcon,
+  vectorIcon,
+} from "./icons";
 import { Dialog } from "./Dialog";
 import { RadioGroup } from "./RadioGroup";
 import { Switch } from "./Switch";
-import { Tooltip } from "./Tooltip";
+import Spinner from "./Spinner";
 import { FilledButton } from "./FilledButton";
+import { ExportPrompt } from "./ExportPrompt";
+import { PngExportBar, PngExportButton, usePngExport } from "./PngExportButton";
 
 import "./ImageExportDialog.scss";
 
+import type { ExportContentSize } from "../scene/export";
 import type { ActionManager } from "../actions/manager";
 
+import type { FontResolvers } from "../fonts";
 import type { AppClassProperties, BinaryFiles, UIAppState } from "../types";
+
+const FILE_TYPES = [
+  { value: "png", name: "PNG", icon: ImageIcon },
+  { value: "svg", name: "SVG", icon: vectorIcon },
+] as const;
+
+const useDeviceExportScale = (ownerWindow: Window | null | undefined) => {
+  const [rawDpr, setRawDpr] = useState(() => ownerWindow?.devicePixelRatio);
+
+  useEffect(() => {
+    const update = () => setRawDpr(ownerWindow?.devicePixelRatio);
+    update();
+    if (!ownerWindow?.matchMedia) {
+      return;
+    }
+    const mq = ownerWindow.matchMedia(
+      `(resolution: ${ownerWindow.devicePixelRatio}dppx)`,
+    );
+    mq.addEventListener?.("change", update);
+    return () => {
+      mq.removeEventListener?.("change", update);
+    };
+  }, [ownerWindow, rawDpr]);
+
+  return getDeviceExportScale(ownerWindow);
+};
 
 export const ErrorCanvasPreview = () => {
   return (
@@ -60,6 +107,22 @@ type ImageExportModalProps = {
   onExportImage: AppClassProperties["onExportImage"];
   name: string;
   exportWithDarkMode: boolean;
+  fontResolvers: FontResolvers;
+};
+
+const getPngSizes = (content: ExportContentSize, scale: number) => {
+  const exportDimensions = getExportSize(content, scale);
+  const { width, height } = exportDimensions;
+  const atOne = scale > 1 ? getExportSize(content, 1) : null;
+  return {
+    exportDimensions,
+    large: width * height > LARGE_PNG_PIXELS,
+    fullSizeFits: isPngSizeSupported(width, height, scale, true),
+    reducedSize:
+      atOne && isPngSizeSupported(atOne.width, atOne.height, 1, true)
+        ? atOne
+        : null,
+  };
 };
 
 const ImageExportModal = ({
@@ -70,11 +133,16 @@ const ImageExportModal = ({
   onExportImage,
   name,
   exportWithDarkMode,
+  fontResolvers,
 }: ImageExportModalProps) => {
   const hasSelection = isSomeElementSelected(
     elementsSnapshot,
     appStateSnapshot,
   );
+
+  const app = useApp();
+  const setAppState = useExcalidrawSetAppState();
+  const deviceExportScale = useDeviceExportScale(app?.ownerWindow);
 
   const [projectName, setProjectName] = useState(name);
   const [exportSelectionOnly, setExportSelectionOnly] = useState(hasSelection);
@@ -85,162 +153,440 @@ const ImageExportModal = ({
     appStateSnapshot.exportEmbedScene,
   );
   const [exportScale, setExportScale] = useState(appStateSnapshot.exportScale);
+  const confirmClipboardSize =
+    appStateSnapshot.openDialog?.name === "imageExport" &&
+    appStateSnapshot.openDialog.confirmClipboardSize;
+  const [fileType, setFileType] = useState(
+    confirmClipboardSize ? "png" : appStateSnapshot.exportFileType,
+  );
 
+  const previewContainerRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
-  const previewRenderRequestIdRef = useRef(0);
-  const [renderError, setRenderError] = useState<Error | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [renderError, setRenderError] = useState(false);
 
   const { onCopy, copyStatus, resetCopyStatus } = useCopyStatus();
 
+  const copyOptionsVersion = useRef(0);
+
   useEffect(() => {
-    // if user changes setting right after export to clipboard, reset the status
-    // so they don't have to wait for the timeout to click the button again
+    // Once an option that affects the copied image changes, what's in the
+    // clipboard (or on its way there) no longer matches the dialog. Reset the
+    // status, so that the user can copy again without waiting for the timeout.
+    copyOptionsVersion.current++;
     resetCopyStatus();
   }, [
-    projectName,
+    exportSelectionOnly,
     exportWithBackground,
     exportWithDarkMode,
     exportScale,
-    embedScene,
+    fileType,
     resetCopyStatus,
   ]);
 
-  const { exportedElements, exportingFrame } = prepareElementsForExport(
-    elementsSnapshot,
-    appStateSnapshot,
-    exportSelectionOnly,
+  const { exportedElements, exportingFrame } = useMemo(
+    () =>
+      prepareElementsForExport(
+        elementsSnapshot,
+        appStateSnapshot,
+        exportSelectionOnly,
+        { alreadyCloned: true },
+      ),
+    [elementsSnapshot, appStateSnapshot, exportSelectionOnly],
+  );
+
+  const preview = useMemo(
+    () =>
+      createExportPreview(
+        { elements: exportedElements, appState: appStateSnapshot, files },
+        {
+          ...getExportConfigFromAppState({
+            ...appStateSnapshot,
+            exportWithDarkMode,
+          }),
+          padding: DEFAULT_EXPORT_PADDING,
+          exportingFrame,
+          fontResolvers,
+          environment: app.renderEnvironment,
+        },
+      ),
+    [
+      exportedElements,
+      appStateSnapshot,
+      files,
+      exportWithDarkMode,
+      exportingFrame,
+      fontResolvers,
+      app.renderEnvironment,
+    ],
+  );
+
+  const [measuredSize, setMeasuredSize] = useState<ExportContentSize>();
+  const png = usePngExport();
+  const [confirmType, setConfirmType] = useState<
+    "png" | "clipboard" | "copying" | null
+  >(confirmClipboardSize ? "clipboard" : null);
+  // A click before the first paint still needs the exact size for the
+  // warning and the clipboard limit. Otherwise defer measuring until paint.
+  const exportContentSize = confirmType ? preview.getSize() : measuredSize;
+  const { exportDimensions, fullSizeFits, reducedSize } = exportContentSize
+    ? getPngSizes(exportContentSize, exportScale)
+    : {};
+  const copying = confirmType === "copying";
+  const showClipboardWarning = confirmType === "clipboard" || copying;
+  const canSavePng = fullSizeFits && png.phase === "idle";
+  const reducedCopy =
+    showClipboardWarning && exportContentSize
+      ? getReducedClipboardSize(exportContentSize, exportScale)
+      : null;
+
+  const copyImage = async (
+    type: "clipboard" | "clipboard-svg",
+    options: Parameters<typeof onExportImage>[2],
+  ) => {
+    const version = copyOptionsVersion.current;
+    if (
+      (await onExportImage(type, exportedElements, options)) &&
+      version === copyOptionsVersion.current
+    ) {
+      onCopy();
+    }
+  };
+
+  const exportPng = async (
+    type: "png" | "clipboard",
+    confirmedScale?: number,
+  ) => {
+    if (confirmedScale == null) {
+      const size = getPngSizes(preview.getSize(), exportScale);
+      if (type === "clipboard") {
+        if (!fitsPngClipboard(size.exportDimensions)) {
+          setConfirmType(type);
+          return;
+        }
+      } else if (!size.fullSizeFits && !size.reducedSize) {
+        setAppState({ errorMessage: t("canvasError.pngTooLarge") });
+        return;
+      } else if (size.large || !size.fullSizeFits) {
+        setConfirmType(type);
+        return;
+      }
+    }
+    const options = {
+      exportingFrame,
+      exportScale: confirmedScale ?? exportScale,
+      allowLargeScene: confirmedScale != null,
+    };
+    if (type === EXPORT_IMAGE_TYPES.png) {
+      setConfirmType(null);
+      png.start((pngExport) =>
+        onExportImage(type, exportedElements, { ...options, pngExport }),
+      );
+    } else {
+      if (confirmedScale != null) {
+        setConfirmType("copying");
+      }
+      try {
+        await copyImage(type, options);
+      } finally {
+        if (confirmedScale != null) {
+          setConfirmType(null);
+        }
+      }
+    }
+  };
+
+  const exportScaleChoices = useMemo(
+    () => getExportScales(deviceExportScale, exportScale),
+    [deviceExportScale, exportScale],
   );
 
   useEffect(() => {
+    const previewContainer = previewContainerRef.current;
     const previewNode = previewRef.current;
-    if (!previewNode) {
+    if (!previewContainer || !previewNode) {
       return;
     }
-    const maxWidth = previewNode.offsetWidth;
-    const maxHeight = previewNode.offsetHeight;
-    if (!maxWidth) {
-      return;
-    }
+    const { ownerWindow } = app;
+    const controller = new ownerWindow.AbortController();
+    const { signal } = controller;
 
-    const requestId = ++previewRenderRequestIdRef.current;
-    const isStaleRequest = () => {
-      return requestId !== previewRenderRequestIdRef.current;
+    // Keep the previous preview until its replacement is complete.
+    const spinner = ownerWindow.setTimeout(() => setPreviewLoading(true), 200);
+    const draw = async () => {
+      try {
+        setMeasuredSize(preview.getSize());
+        const { offsetWidth, offsetHeight } = previewContainer;
+        if (!offsetWidth) {
+          return;
+        }
+        const canvas = await preview.render({
+          ownerWindow,
+          signal,
+          maxWidthOrHeight:
+            Math.max(offsetWidth, offsetHeight) *
+            Math.min(ownerWindow.devicePixelRatio || 1, 2),
+          withBackground: exportWithBackground,
+        });
+        if (canvas && !signal.aborted) {
+          setRenderError(false);
+          previewNode.replaceChildren(canvas);
+        }
+      } catch (error) {
+        if (!signal.aborted) {
+          console.error(error);
+          previewNode.replaceChildren();
+          setRenderError(true);
+        }
+      } finally {
+        ownerWindow.clearTimeout(spinner);
+        if (!signal.aborted) {
+          setPreviewLoading(false);
+        }
+      }
     };
 
-    exportScene({
-      type: "canvas",
-      data: {
-        elements: exportedElements,
-        appState: appStateSnapshot,
-        files,
-      },
-      config: {
-        ...getExportConfigFromAppState({
-          ...appStateSnapshot,
-          exportBackground: exportWithBackground,
-          exportWithDarkMode,
-          // the preview fits `maxWidthOrHeight`
-          exportScale: 1,
-        }),
-        padding: DEFAULT_EXPORT_PADDING,
-        maxWidthOrHeight: Math.max(maxWidth, maxHeight),
-        exportingFrame,
-      },
-    })
-      .then(async (canvas) => {
-        if (isStaleRequest()) {
-          return;
-        }
-
-        // If converting to blob fails, there's some problem that will likely
-        // prevent preview and export (e.g. canvas too big).
-        try {
-          await canvasToBlob(canvas);
-        } catch (error: any) {
-          if (error.name === "CANVAS_POSSIBLY_TOO_BIG") {
-            throw new Error(t("canvasError.canvasTooBig"));
-          }
-          throw error;
-        }
-
-        if (isStaleRequest()) {
-          return;
-        }
-
-        setRenderError(null);
-        previewNode.replaceChildren(canvas);
-      })
-      .catch((error) => {
-        if (isStaleRequest()) {
-          return;
-        }
-
-        console.error(error);
-        setRenderError(error);
-      });
-
+    // An effect can run before paint. Start in a task after the next frame.
+    let timer: number | undefined;
+    const frame = ownerWindow.requestAnimationFrame(() => {
+      timer = ownerWindow.setTimeout(draw, 0);
+    });
     return () => {
-      previewRenderRequestIdRef.current += 1;
+      controller.abort();
+      ownerWindow.cancelAnimationFrame(frame);
+      ownerWindow.clearTimeout(timer);
+      ownerWindow.clearTimeout(spinner);
     };
-  }, [
-    appStateSnapshot,
-    files,
-    exportedElements,
-    exportingFrame,
-    projectName,
-    exportWithBackground,
-    exportWithDarkMode,
-    exportScale,
-    embedScene,
-  ]);
+  }, [app, preview, exportWithBackground]);
 
   return (
     <div className="ImageExportModal">
-      <h3>{t("imageExportDialog.header")}</h3>
-      <div className="ImageExportModal__preview">
-        <div className="ImageExportModal__preview__canvas" ref={previewRef}>
-          {renderError && <ErrorCanvasPreview />}
-        </div>
-        <div className="ImageExportModal__preview__filename">
-          {!nativeFileSystemSupported && (
-            <input
-              type="text"
-              className="TextInput"
-              value={projectName}
-              style={{ width: "30ch" }}
-              onChange={(event) => {
-                setProjectName(event.target.value);
-                actionManager.executeAction(
-                  actionChangeProjectName,
-                  "ui",
-                  event.target.value,
-                );
-              }}
-            />
+      {showClipboardWarning && exportDimensions && (
+        <ExportPrompt
+          title={t("imageExportDialog.largeClipboard.title")}
+          onClose={() => !copying && setConfirmType(null)}
+          actions={
+            <>
+              <FilledButton
+                variant="outlined"
+                color="muted"
+                disabled={copying}
+                onClick={() => setConfirmType(null)}
+              >
+                {t("buttons.cancel")}
+              </FilledButton>
+              {canSavePng && (
+                <FilledButton
+                  variant="outlined"
+                  disabled={copying}
+                  onClick={() => void exportPng("png")}
+                >
+                  {t("imageExportDialog.savePng")}
+                </FilledButton>
+              )}
+              {reducedCopy && (
+                <FilledButton
+                  autoFocus
+                  status={copying ? "loading" : null}
+                  onClick={() => void exportPng("clipboard", reducedCopy.scale)}
+                  label={t("imageExportDialog.largeClipboard.copy", {
+                    width: reducedCopy.width,
+                    height: reducedCopy.height,
+                  })}
+                />
+              )}
+            </>
+          }
+        >
+          <strong className="ExportPrompt__size">
+            {exportDimensions.width} × {exportDimensions.height} px
+          </strong>{" "}
+          {t("imageExportDialog.largeClipboard.message", {
+            limit: MAX_CLIPBOARD_PIXELS / 1_000_000,
+          })}
+          {canSavePng && <> {t("imageExportDialog.largeClipboard.saveHint")}</>}
+        </ExportPrompt>
+      )}
+      {confirmType === "png" && exportDimensions && (
+        <ExportPrompt
+          title={t(
+            fullSizeFits
+              ? "imageExportDialog.largePng.title"
+              : "imageExportDialog.largePng.overLimit",
           )}
-        </div>
+          onClose={() => setConfirmType(null)}
+          actions={
+            <>
+              <FilledButton
+                variant="outlined"
+                color="muted"
+                onClick={() => setConfirmType(null)}
+              >
+                {t("buttons.cancel")}
+              </FilledButton>
+              {reducedSize && (
+                <FilledButton
+                  autoFocus
+                  onClick={() => void exportPng(confirmType, 1)}
+                >
+                  {t("imageExportDialog.largePng.atOne", {
+                    width: reducedSize.width,
+                    height: reducedSize.height,
+                  })}
+                </FilledButton>
+              )}
+              {fullSizeFits && (
+                <FilledButton
+                  autoFocus={!reducedSize}
+                  variant={reducedSize ? "outlined" : "filled"}
+                  onClick={() => void exportPng(confirmType, exportScale)}
+                >
+                  {t("imageExportDialog.largePng.proceed")}
+                </FilledButton>
+              )}
+            </>
+          }
+        >
+          <strong className="ExportPrompt__size">
+            {exportDimensions.width} × {exportDimensions.height} px
+          </strong>{" "}
+          {t(
+            fullSizeFits
+              ? "imageExportDialog.largePng.message"
+              : "imageExportDialog.largePng.reduce",
+          )}
+        </ExportPrompt>
+      )}
+      <h2 className="ImageExportModal__title">
+        {t("imageExportDialog.header")}
+      </h2>
+      <div
+        className="ImageExportModal__types"
+        role="radiogroup"
+        aria-label={t("imageExportDialog.label.fileType")}
+      >
+        <RadioGroup
+          name="exportFileType"
+          value={fileType}
+          onChange={(type) => {
+            setFileType(type);
+            actionManager.executeAction(actionChangeExportFileType, "ui", type);
+          }}
+          choices={FILE_TYPES.map(({ value, name, icon }) => ({
+            value,
+            ariaLabel: name,
+            label: (
+              <>
+                {icon}
+                {name}
+                {value === "png" && fileType !== "png" && <PngExportBar />}
+              </>
+            ),
+          }))}
+        />
+      </div>
+      <div
+        className={clsx("ImageExportModal__preview", {
+          "ImageExportModal__preview--transparent": !exportWithBackground,
+        })}
+        ref={previewContainerRef}
+        aria-busy={previewLoading}
+      >
+        <div
+          className="ImageExportModal__preview__content"
+          ref={previewRef}
+          hidden={renderError}
+        />
+        {previewLoading && (
+          <Spinner
+            size="1.75rem"
+            className="ImageExportModal__preview__spinner"
+          />
+        )}
+        {renderError && <ErrorCanvasPreview />}
+        {png.canRunInBackground && (
+          <button
+            type="button"
+            className="ImageExportModal__backgroundExport"
+            onClick={() => setAppState({ openDialog: null })}
+          >
+            {chevronDownIcon}
+            {t("imageExportDialog.backgroundExport")}
+          </button>
+        )}
+        {!renderError && exportDimensions && exportedElements.length > 0 && (
+          <div
+            className="ImageExportModal__preview__dimensions"
+            data-testid="image-export-dimensions"
+          >
+            {`${exportDimensions.width} \u00d7 ${exportDimensions.height} px`}
+          </div>
+        )}
       </div>
       <div className="ImageExportModal__settings">
-        <h3>{t("imageExportDialog.header")}</h3>
-        {hasSelection && (
-          <ExportSetting
-            label={t("imageExportDialog.label.onlySelected")}
-            name="exportOnlySelected"
-          >
-            <Switch
+        {!nativeFileSystemSupported && (
+          <label className="ImageExportModal__filename">
+            <span className="ImageExportModal__label">
+              {t("labels.fileTitle")}
+            </span>
+            <span className="ImageExportModal__filename__field">
+              <input
+                type="text"
+                className="TextInput"
+                value={projectName}
+                onChange={(event) => {
+                  setProjectName(event.target.value);
+                  actionManager.executeAction(
+                    actionChangeProjectName,
+                    "ui",
+                    event.target.value,
+                  );
+                }}
+              />
+              {embedScene && ".excalidraw"}.{fileType}
+            </span>
+          </label>
+        )}
+        <div className="ImageExportModal__scale">
+          <div className="ImageExportModal__label">
+            {t("imageExportDialog.label.scale")}
+            {deviceExportScale !== null && (
+              <small>
+                {t("imageExportDialog.label.scaleMatchesDisplay", {
+                  scale: deviceExportScale,
+                })}
+              </small>
+            )}
+          </div>
+          <RadioGroup
+            name="exportScale"
+            value={exportScale}
+            onChange={(scale) => {
+              setExportScale(scale);
+              actionManager.executeAction(actionChangeExportScale, "ui", scale);
+            }}
+            choices={exportScaleChoices.map((scale) => ({
+              value: scale,
+              label: (
+                <>
+                  {scale === deviceExportScale && DeviceDesktopIcon}
+                  {`${scale}\u00d7`}
+                </>
+              ),
+            }))}
+          />
+        </div>
+        <div className="ImageExportModal__switches">
+          {hasSelection && (
+            <ExportSetting
+              label={t("imageExportDialog.label.onlySelected")}
               name="exportOnlySelected"
               checked={exportSelectionOnly}
-              onChange={(checked) => {
-                setExportSelectionOnly(checked);
-              }}
+              onChange={setExportSelectionOnly}
             />
-          </ExportSetting>
-        )}
-        <ExportSetting
-          label={t("imageExportDialog.label.withBackground")}
-          name="exportBackgroundSwitch"
-        >
-          <Switch
+          )}
+          <ExportSetting
+            label={t("imageExportDialog.label.withBackground")}
             name="exportBackgroundSwitch"
             checked={exportWithBackground}
             onChange={(checked) => {
@@ -252,12 +598,8 @@ const ImageExportModal = ({
               );
             }}
           />
-        </ExportSetting>
-        <ExportSetting
-          label={t("imageExportDialog.label.darkMode")}
-          name="exportDarkModeSwitch"
-        >
-          <Switch
+          <ExportSetting
+            label={t("imageExportDialog.label.darkMode")}
             name="exportDarkModeSwitch"
             checked={exportWithDarkMode}
             onChange={(checked) => {
@@ -268,13 +610,9 @@ const ImageExportModal = ({
               );
             }}
           />
-        </ExportSetting>
-        <ExportSetting
-          label={t("imageExportDialog.label.embedScene")}
-          tooltip={t("imageExportDialog.tooltip.embedScene")}
-          name="exportEmbedSwitch"
-        >
-          <Switch
+          <ExportSetting
+            label={t("imageExportDialog.label.embedScene")}
+            hint={t("imageExportDialog.hint.embedScene")}
             name="exportEmbedSwitch"
             checked={embedScene}
             onChange={(checked) => {
@@ -286,40 +624,15 @@ const ImageExportModal = ({
               );
             }}
           />
-        </ExportSetting>
-        <ExportSetting
-          label={t("imageExportDialog.label.scale")}
-          name="exportScale"
-        >
-          <RadioGroup
-            name="exportScale"
-            value={exportScale}
-            onChange={(scale) => {
-              setExportScale(scale);
-              actionManager.executeAction(actionChangeExportScale, "ui", scale);
-            }}
-            choices={EXPORT_SCALES.map((scale) => ({
-              value: scale,
-              label: `${scale}\u00d7`,
-            }))}
+        </div>
+      </div>
+      <div className="ImageExportModal__buttons">
+        {fileType === "png" ? (
+          <PngExportButton
+            onExport={() => void exportPng(EXPORT_IMAGE_TYPES.png)}
           />
-        </ExportSetting>
-
-        <div className="ImageExportModal__settings__buttons">
+        ) : (
           <FilledButton
-            className="ImageExportModal__settings__buttons__button"
-            label={t("imageExportDialog.title.exportToPng")}
-            onClick={() =>
-              onExportImage(EXPORT_IMAGE_TYPES.png, exportedElements, {
-                exportingFrame,
-              })
-            }
-            icon={downloadIcon}
-          >
-            {t("imageExportDialog.button.exportToPng")}
-          </FilledButton>
-          <FilledButton
-            className="ImageExportModal__settings__buttons__button"
             label={t("imageExportDialog.title.exportToSvg")}
             onClick={() =>
               onExportImage(EXPORT_IMAGE_TYPES.svg, exportedElements, {
@@ -328,66 +641,54 @@ const ImageExportModal = ({
             }
             icon={downloadIcon}
           >
-            {t("imageExportDialog.button.exportToSvg")}
+            {t("imageExportDialog.button.download", { type: "SVG" })}
           </FilledButton>
-          {(probablySupportsClipboardBlob || isFirefox) && (
-            <FilledButton
-              className="ImageExportModal__settings__buttons__button"
-              label={t("imageExportDialog.title.copyPngToClipboard")}
-              status={copyStatus}
-              onClick={async () => {
-                await onExportImage(
-                  EXPORT_IMAGE_TYPES.clipboard,
-                  exportedElements,
-                  {
-                    exportingFrame,
-                  },
-                );
-                onCopy();
-              }}
-              icon={copyIcon}
-            >
-              {t("imageExportDialog.button.copyPngToClipboard")}
-            </FilledButton>
-          )}
-        </div>
+        )}
+        {(fileType === "svg" || probablySupportsClipboardBlob || isFirefox) && (
+          <FilledButton
+            className="ImageExportModal__copy"
+            label={t(
+              fileType === "svg"
+                ? "imageExportDialog.title.copySvgToClipboard"
+                : "imageExportDialog.title.copyPngToClipboard",
+            )}
+            status={copyStatus}
+            onClick={
+              fileType === "svg"
+                ? () => copyImage("clipboard-svg", { exportingFrame })
+                : () => exportPng("clipboard")
+            }
+            icon={copyIcon}
+          >
+            {t("labels.copy")}
+          </FilledButton>
+        )}
       </div>
     </div>
   );
-};
-
-type ExportSettingProps = {
-  label: string;
-  children: React.ReactNode;
-  tooltip?: string;
-  name?: string;
 };
 
 const ExportSetting = ({
   label,
-  children,
-  tooltip,
+  hint,
   name,
-}: ExportSettingProps) => {
-  return (
-    <div className="ImageExportModal__settings__setting" title={label}>
-      <label
-        htmlFor={name}
-        className="ImageExportModal__settings__setting__label"
-      >
-        {label}
-        {tooltip && (
-          <Tooltip label={tooltip} long={true}>
-            {helpIcon}
-          </Tooltip>
-        )}
-      </label>
-      <div className="ImageExportModal__settings__setting__content">
-        {children}
-      </div>
-    </div>
-  );
-};
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  name: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) => (
+  <div className="ImageExportModal__switch">
+    <label htmlFor={name}>
+      {label}
+      {hint && <small>{hint}</small>}
+    </label>
+    <Switch name={name} checked={checked} onChange={onChange} />
+  </div>
+);
 
 export const ImageExportDialog = ({
   elements,
@@ -397,6 +698,7 @@ export const ImageExportDialog = ({
   onExportImage,
   onCloseRequest,
   name,
+  fontResolvers,
 }: {
   appState: UIAppState;
   elements: readonly NonDeletedExcalidrawElement[];
@@ -405,6 +707,7 @@ export const ImageExportDialog = ({
   onExportImage: AppClassProperties["onExportImage"];
   onCloseRequest: () => void;
   name: string;
+  fontResolvers: FontResolvers;
 }) => {
   // we need to take a snapshot so that the exported state can't be modified
   // while the dialog is open
@@ -416,7 +719,19 @@ export const ImageExportDialog = ({
   });
 
   return (
-    <Dialog onCloseRequest={onCloseRequest} size="wide" title={false}>
+    <Dialog
+      onCloseRequest={onCloseRequest}
+      className="ImageExportDialog"
+      size={1080}
+      title={false}
+      showCloseButton
+      autofocus={
+        appStateSnapshot.openDialog?.name === "imageExport" &&
+        appStateSnapshot.openDialog.confirmClipboardSize
+          ? false
+          : "dialog"
+      }
+    >
       <ImageExportModal
         elementsSnapshot={elementsSnapshot}
         appStateSnapshot={appStateSnapshot}
@@ -425,6 +740,7 @@ export const ImageExportDialog = ({
         onExportImage={onExportImage}
         name={name}
         exportWithDarkMode={appState.exportWithDarkMode}
+        fontResolvers={fontResolvers}
       />
     </Dialog>
   );

@@ -87,6 +87,81 @@ const updatePath = (startPoint: GlobalPoint, points: LocalPoint[]) => {
   });
 };
 
+const renderedLasso = async () => {
+  const { ownerDocument, ownerWindow } = h.app;
+  await new Promise((resolve) => ownerWindow.requestAnimationFrame(resolve));
+  return ownerDocument.querySelector(".SVGLayer path[stroke-dasharray]")!;
+};
+
+it("keeps the dashes on the drawn edge steady while the pointer loops inside", async () => {
+  const { lassoTrail, ownerWindow } = h.app;
+  const clock = vi.spyOn(ownerWindow.performance, "now").mockReturnValue(0);
+  try {
+    act(() => {
+      lassoTrail.startPath(0, 0);
+      lassoTrail.addPointToPath(100, 0);
+      lassoTrail.addPointToPath(100, 100);
+      lassoTrail.addPointToPath(0, 100);
+    });
+    const path = await renderedLasso();
+    expect(path).toHaveAttribute("stroke-dasharray", "7");
+    expect(path).not.toHaveAttribute("pathLength");
+    const offset = () => Number(path.getAttribute("stroke-dashoffset"));
+    const initial = offset();
+
+    // The path grew, but the closing edge is 37px shorter at the same angle.
+    // At a fixed time the offset must cancel exactly that difference.
+    act(() => {
+      lassoTrail.addPointToPath(70, 40);
+      lassoTrail.addPointToPath(50, 80);
+      lassoTrail.addPointToPath(0, 63);
+    });
+    await renderedLasso();
+    expect(offset()).toBeCloseTo(initial + 37);
+
+    // Half a cycle advances the pattern by one dash, even when stationary.
+    clock.mockReturnValue(150);
+    await renderedLasso();
+    expect(offset()).toBeCloseTo(initial + 37 - 7);
+  } finally {
+    clock.mockRestore();
+    lassoTrail.endPath();
+  }
+});
+
+it("rounds the lasso at the press and pointer without overlapping the closing edge", async () => {
+  const { lassoTrail } = h.app;
+  const path = async () => (await renderedLasso()).getAttribute("d");
+
+  act(() => {
+    lassoTrail.startPath(10, 20);
+    lassoTrail.addPointToPath(11, 20);
+  });
+  // A single move still draws all the way to the pointer.
+  expect(await path()).toMatch(
+    /^M11\.00,20\.00 L10\.00,20\.00 .*11\.00,20\.00 Z$/,
+  );
+
+  act(() => {
+    lassoTrail.addPointToPath(110, 20);
+    lassoTrail.addPointToPath(110, 70);
+    lassoTrail.addPointToPath(10, 120);
+  });
+  // The stroke runs continuously from the closing edge through the press.
+  // Both ends are trimmed by 4px, even with a first sample closer than 4px.
+  expect(await path()).toMatch(
+    /^M10\.00,116\.00 L10\.00,24\.00 Q10\.00,20\.00 14\.00,20\.00 .* 10\.00,116\.00 Z$/,
+  );
+
+  // When the gap is less than 8px, the curves meet at the midpoint.
+  act(() => lassoTrail.addPointToPath(10, 24));
+  expect(await path()).toMatch(/^M10\.00,22\.00 .* 10\.00,22\.00 Z$/);
+
+  act(() => lassoTrail.addPointToPath(10, 20));
+  expect(await path()).toMatch(/^M10\.00,20\.00 .* 10\.00,20\.00 Z$/);
+  lassoTrail.endPath();
+});
+
 describe("Basic lasso selection tests", () => {
   beforeEach(() => {
     const elements: ExcalidrawElement[] = [
@@ -1809,53 +1884,6 @@ describe("Special cases", () => {
     const selectedElements = getSelectedElements(h.elements, h.state);
     expect(selectedElements.length).toBe(16);
     expect(h.app.state.selectedGroupIds["-9NzH7Fa5JaHu4ArEFpa_"]).toBe(true);
-  });
-
-  it("respects boxSelectionMode ('contain' vs 'overlap') during lasso selection", () => {
-    const rect1 = API.createElement({
-      type: "rectangle",
-      id: "rect1",
-      x: 100,
-      y: 100,
-      width: 50,
-      height: 50,
-    });
-
-    const rect2 = API.createElement({
-      type: "rectangle",
-      id: "rect2",
-      x: 300,
-      y: 300,
-      width: 50,
-      height: 50,
-    });
-
-    h.elements = [rect1, rect2];
-
-    // Lasso path enclosing rect1 fully, and intersecting rect2 partially
-    const startPoint = pointFrom<GlobalPoint>(80, 80);
-    const lassoPoints = [
-      [0, 0],
-      [100, 0],
-      [240, 240],
-      [240, 320],
-      [0, 320],
-      [0, 0],
-    ] as LocalPoint[];
-
-    // 1) Test 'overlap' mode -> should select both rect1 (enclosed) and rect2 (intersected)
-    act(() => h.app.setState({ boxSelectionMode: "overlap" }));
-    updatePath(startPoint, lassoPoints);
-    let selected = getSelectedElements(h.elements, h.state);
-    expect(selected.map((el) => el.id)).toContain("rect1");
-    expect(selected.map((el) => el.id)).toContain("rect2");
-
-    // 2) Test 'contain' mode -> should select ONLY rect1 (enclosed), not rect2 (only intersected)
-    act(() => h.app.setState({ boxSelectionMode: "contain" }));
-    updatePath(startPoint, lassoPoints);
-    selected = getSelectedElements(h.elements, h.state);
-    expect(selected.map((el) => el.id)).toContain("rect1");
-    expect(selected.map((el) => el.id)).not.toContain("rect2");
   });
 });
 

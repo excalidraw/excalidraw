@@ -32,6 +32,37 @@
     position: relative;
   }
 
+  .drag-input-field {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  // the value's unit, laid over the input right after its text
+  .drag-input-unit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: 100%;
+    height: 2rem;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: pre;
+    pointer-events: none;
+    user-select: none;
+    // as the input's, for the unit to land where its text ends
+    padding-left: 0.25rem;
+    font-size: 0.875rem;
+    letter-spacing: 0.4px;
+    color: var(--color-gray-50);
+
+    span {
+      visibility: hidden;
+    }
+  }
+
   .drag-input {
     box-sizing: border-box;
     width: 100%;

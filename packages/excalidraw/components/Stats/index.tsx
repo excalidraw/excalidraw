@@ -6,7 +6,11 @@ import { useEffect, useMemo, useState, memo } from "react";
 import { STATS_PANELS } from "@excalidraw/common";
 import { getCommonBounds } from "@excalidraw/element";
 import { getUncroppedWidthAndHeight } from "@excalidraw/element";
-import { isImageElement } from "@excalidraw/element";
+import {
+  isEllipseArcElement,
+  isImageElement,
+  isLinearElement,
+} from "@excalidraw/element";
 
 import { frameAndChildrenSelectedTogether } from "@excalidraw/element";
 
@@ -16,11 +20,15 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { t } from "../../i18n";
 import { isGridModeEnabled } from "../../snapping";
-import { useExcalidrawAppState, useExcalidrawSetAppState } from "../App";
+import {
+  useExcalidrawAppState,
+  useExcalidrawSetAppState,
+} from "../App.context";
 import { Island } from "../Island";
 import { CloseIcon } from "../icons";
 
 import Angle from "./Angle";
+import Arc from "./Arc";
 import CanvasGrid from "./CanvasGrid";
 import Collapsible from "./Collapsible";
 import Dimension from "./Dimension";
@@ -50,7 +58,13 @@ const STATS_TIMEOUT = 50;
 
 export const Stats = (props: StatsProps) => {
   const appState = useExcalidrawAppState();
-  const sceneNonce = props.app.scene.getSceneNonce() || 1;
+  // a new linear element is selected while it's being drawn, but mutated
+  // without informing the scene
+  const sceneNonce = `${props.app.scene.getSceneNonce()}${
+    isLinearElement(appState.newElement)
+      ? `:${appState.newElement.versionNonce}`
+      : ""
+  }`;
   const selectedElements = props.app.scene.getSelectedElements({
     selectedElementIds: appState.selectedElementIds,
     includeBoundTextElement: false,
@@ -122,7 +136,7 @@ export const StatsInner = memo(
     sceneNonce,
     gridModeEnabled,
   }: StatsProps & {
-    sceneNonce: number;
+    sceneNonce: string;
     selectedElements: readonly NonDeletedExcalidrawElement[];
     appState: AppState;
     gridModeEnabled: boolean;
@@ -345,6 +359,25 @@ export const StatsInner = memo(
                           appState={appState}
                         />
                       </StatsRow>
+                      {singleElement.type === "ellipse" && (
+                        <StatsRow columns={2}>
+                          <Arc
+                            property="arcSweep"
+                            element={singleElement}
+                            scene={scene}
+                            appState={appState}
+                          />
+                          {/* the start shows nothing on a whole ellipse */}
+                          {isEllipseArcElement(singleElement) && (
+                            <Arc
+                              property="arcStart"
+                              element={singleElement}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          )}
+                        </StatsRow>
+                      )}
                       <StatsRow>
                         <FontSize
                           property="fontSize"
@@ -371,7 +404,6 @@ export const StatsInner = memo(
                         <MultiPosition
                           property="x"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -381,7 +413,6 @@ export const StatsInner = memo(
                         <MultiPosition
                           property="y"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -391,7 +422,6 @@ export const StatsInner = memo(
                         <MultiDimension
                           property="width"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -401,7 +431,6 @@ export const StatsInner = memo(
                         <MultiDimension
                           property="height"
                           elements={multipleElements}
-                          elementsMap={elementsMap}
                           atomicUnits={atomicUnits}
                           scene={scene}
                           appState={appState}
@@ -438,6 +467,8 @@ export const StatsInner = memo(
     return (
       prev.sceneNonce === next.sceneNonce &&
       prev.selectedElements === next.selectedElements &&
+      prev.appState.selectedGroupIds === next.appState.selectedGroupIds &&
+      prev.appState.editingGroupId === next.appState.editingGroupId &&
       prev.appState.stats.panels === next.appState.stats.panels &&
       prev.gridModeEnabled === next.gridModeEnabled &&
       prev.appState.gridStep === next.appState.gridStep &&
