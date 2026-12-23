@@ -35,6 +35,7 @@ export type StrokeRecording = {
   /** when the stroke was started, as it may have changed since */
   view: { zoom: number; scrollX: number; scrollY: number };
   penSpeed: typeof freedrawConfig.penSpeed;
+  penLiftCurls: typeof freedrawConfig.penLiftCurls;
   pointer: PointerRecord[];
   /** the same stroke as touch events, which can be more precise */
   touch: { type: string; sample: Sample }[];
@@ -116,6 +117,7 @@ export class FreedrawRecorder {
         pointerType: event.pointerType,
         view: { zoom: zoom.value, scrollX, scrollY },
         penSpeed: freedrawConfig.penSpeed,
+        penLiftCurls: freedrawConfig.penLiftCurls,
         pointer: [],
         touch: [],
       };

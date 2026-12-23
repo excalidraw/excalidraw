@@ -329,6 +329,7 @@ import { RemoteCursors } from "../remoteCursors";
 import { frameTime, RemoteTransforms } from "../remoteTransforms";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
+import { PenStroke } from "../penLift";
 import { CollabLassoTrails, LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
 import { getShortcutKey } from "../shortcut";
@@ -651,6 +652,8 @@ class App extends React.Component<AppProps, AppState> {
   /** Animated changes to the position and shape of remote elements. */
   remoteTransforms = new RemoteTransforms();
   eraserTrail = new EraserTrail(this);
+  /** the pen while it's drawing a freedraw stroke */
+  private penStroke: PenStroke | null = null;
   lassoTrail = new LassoTrail(this);
   /**
    * Where the box selection being dragged started: collaborators draw it from
@@ -6972,6 +6975,7 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerMove = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    this.penStroke?.addSamples(event.nativeEvent);
     if (!this.isInteractionEnabled()) {
       if (this.isToolSupported(this.state.activeTool.type)) {
         // keep broadcasting the pointer (`props.onPointerUpdate`) between
@@ -8403,6 +8407,9 @@ class App extends React.Component<AppProps, AppState> {
 
     const strokeVariability = this.state.currentItemStrokeVariability;
 
+    this.penStroke =
+      event.pointerType === "pen" ? new PenStroke(event.nativeEvent) : null;
+
     const element = newFreeDrawElement({
       type: elementType,
       x: gridX,
@@ -9484,6 +9491,7 @@ class App extends React.Component<AppProps, AppState> {
             const pressures = newElement.simulatePressure
               ? newElement.pressures
               : [...newElement.pressures, event.pressure];
+            this.penStroke?.addPoint(event);
 
             this.scene.mutateElement(
               newElement,
@@ -9917,12 +9925,28 @@ class App extends React.Component<AppProps, AppState> {
           dx += 0.0001;
         }
 
+        this.penStroke?.addSamples(childEvent);
+        const beforeCurl =
+          freedrawConfig.penLiftCurls === "remove"
+            ? this.penStroke?.findEndBeforeCurl()
+            : null;
+        this.penStroke = null;
+        if (beforeCurl) {
+          const end = viewportCoordsToSceneCoords(beforeCurl, this.state);
+          dx = end.x - newElement.x;
+          dy = end.y - newElement.y;
+        }
+        const pointCount = beforeCurl?.pointCount ?? points.length;
+
         const pressures = newElement.simulatePressure
           ? []
-          : [...newElement.pressures, childEvent.pressure];
+          : [...newElement.pressures.slice(0, pointCount), childEvent.pressure];
 
         this.scene.mutateElement(newElement, {
-          points: [...points, pointFrom<LocalPoint>(dx, dy)],
+          points: [
+            ...points.slice(0, pointCount),
+            pointFrom<LocalPoint>(dx, dy),
+          ],
           pressures,
         });
 

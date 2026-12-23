@@ -1410,7 +1410,14 @@ export const freedrawConfig: {
    * - `predicted`: it also runs ahead to where the browser expects the pen
    */
   penSpeed: "old" | "fast" | "predicted";
-} = { engine: "new", decimals: null, penSpeed: "fast" };
+  /** what to do with the curl that a pen leaves on its way up */
+  penLiftCurls: "keep" | "remove";
+} = {
+  engine: "new",
+  decimals: null,
+  penSpeed: "fast",
+  penLiftCurls: "remove",
+};
 
 const freedrawPredictions = new WeakMap<
   ExcalidrawFreeDrawElement,

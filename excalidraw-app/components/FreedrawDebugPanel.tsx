@@ -42,6 +42,14 @@ const PEN_SPEEDS: { label: string; value: FreedrawConfig["penSpeed"] }[] = [
   { label: "Old", value: "old" },
 ];
 
+const PEN_LIFT_CURLS: {
+  label: string;
+  value: FreedrawConfig["penLiftCurls"];
+}[] = [
+  { label: "Remove", value: "remove" },
+  { label: "Keep", value: "keep" },
+];
+
 const TOP_BARS = [
   { label: "Off", value: false },
   { label: "T3 iPad", value: true },
@@ -351,6 +359,15 @@ export const FreedrawDebugPanel = ({
         value={config.penSpeed}
         onChange={(penSpeed) => {
           freedrawConfig.penSpeed = penSpeed;
+          setConfig({ ...freedrawConfig });
+        }}
+      />
+      <Options
+        label="Curls when lifting"
+        options={PEN_LIFT_CURLS}
+        value={config.penLiftCurls}
+        onChange={(penLiftCurls) => {
+          freedrawConfig.penLiftCurls = penLiftCurls;
           setConfig({ ...freedrawConfig });
         }}
       />
