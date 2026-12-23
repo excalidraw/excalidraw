@@ -576,6 +576,11 @@ export type ClipboardImageLink = {
   title?: string;
   /** export scale the PNG was rendered at, so it pastes at its 1× size */
   scale?: number;
+  /**
+   * short text link pasted under the image. Some apps (Google Docs) drop the
+   * link around a pasted image but keep text links, so this one survives.
+   */
+  caption?: string;
 };
 
 // very large images are copied without the linked version, so the clipboard
@@ -629,7 +634,15 @@ export const createLinkedImageHTML = async (
     link.href,
   )}"${title} style="text-decoration:none"><img src="${src}" alt="${escapeHtmlAttribute(
     link.alt,
-  )}" width="${width}" height="${height}" style="border:0"></a>`;
+  )}" width="${width}" height="${height}" style="border:0"></a>${
+    link.caption
+      ? `<br><a href="${escapeHtmlAttribute(
+          link.href,
+        )}"${title} style="color:#6b6b75;font-size:11px;text-decoration:none">${escapeHtmlAttribute(
+          link.caption,
+        )}</a>`
+      : ""
+  }`;
   return new ownerWindow.Blob([html], { type: MIME_TYPES.html });
 };
 

@@ -227,6 +227,8 @@ export const exportCanvas = async (
               ).toLowerCase()}${EXPORT_WATERMARK_TEXT.slice(1)}`,
               title: EXPORT_ATTRIBUTION_LINK_TITLE,
               scale: appState.exportScale,
+              // a text link under the image, for apps that drop image links
+              caption: EXPORT_WATERMARK_TEXT,
             }
           : undefined,
       );

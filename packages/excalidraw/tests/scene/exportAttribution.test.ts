@@ -416,6 +416,24 @@ describe("export attribution badge", () => {
       expect(html).toContain('alt="Diagram generated in Excalidraw"');
       // sized at 1x even when exported at 2x
       expect(html).toContain('width="820" height="137"');
+      // no caption unless asked for
+      expect(html).not.toContain("<br>");
+    });
+
+    it("adds a text link under the image when given a caption", async () => {
+      await copyBlobToClipboardAsPng(png(), {
+        ...createLink(),
+        caption: EXPORT_WATERMARK_TEXT,
+      });
+
+      const html = await readBlob(await written[0]["text/html"]);
+      // the image link and the text link go to the same place
+      const links = html.match(/<a href="[^"]*"/g)!;
+      expect(links).toHaveLength(2);
+      expect(links[0]).toBe(links[1]);
+      expect(html).toMatch(
+        new RegExp(`<br><a [^>]*>${EXPORT_WATERMARK_TEXT}</a>$`),
+      );
     });
 
     it("copies the image alone without a link", async () => {
