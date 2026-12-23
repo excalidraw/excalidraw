@@ -1463,6 +1463,7 @@ export const getFreedrawStroke = (element: ExcalidrawFreeDrawElement) => {
     prediction?.version === element.version ? prediction.points : [];
   const centerline = getStrokeCenterline([...points, ...predicted], {
     streamline: getFreedrawStreamline(element),
+    smoothing: element.strokeOptions?.smoothing ?? "trailing",
     ...(element.strokeOptions?.variability === "constant"
       ? {
           pressures: null,

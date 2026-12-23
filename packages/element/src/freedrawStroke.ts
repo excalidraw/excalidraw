@@ -24,6 +24,8 @@ type InputPoint = Position & { pressure: number };
 export type StrokeCenterlineOptions = {
   /** strength of the smoothing (0 to 1) */
   streamline: number;
+  /** see `StrokeOptions["smoothing"]` */
+  smoothing: "trailing" | "fitted";
   /** `null` to simulate it from how fast the pointer moved */
   pressures: readonly number[] | null;
 } & (
@@ -411,58 +413,153 @@ const getVelocities = (
   });
 };
 
-/** Steps along a smooth curve close to the given points. */
-const sampleCurve = (
-  points: readonly Position[],
-  radii: readonly number[],
+/** Cubic curve from one place of the nib to the next. */
+type StrokeCurve = {
+  from: StrokeSample;
+  control1: Position;
+  control2: Position;
+  to: StrokeSample;
+};
+
+/** Smooth curves close to the points. */
+const getFittedCurves = (
+  points: readonly StrokeSample[],
   streamline: number,
-): StrokeSample[] => {
-  const samples: StrokeSample[] = [{ ...points[0], r: radii[0] }];
+): StrokeCurve[] => {
+  const curves: StrokeCurve[] = [];
   const last = points.length - 1;
   const grid = getPointerGrid(points);
 
   // (from one corner to the next)
-  for (let from = 0, to = 1; to <= last; to++) {
-    if (to < last && !isSharpCorner(points, to)) {
+  for (let start = 0, end = 1; end <= last; end++) {
+    if (end < last && !isSharpCorner(points, end)) {
       continue;
     }
 
-    const recorded = points.slice(from, to + 1);
+    const recorded = points.slice(start, end + 1);
     const durations = getDurations(recorded);
     const path = smoothPath(recorded, durations, streamline, grid);
     const velocities = getVelocities(path, durations);
-    for (let i = 0; i < path.length - 1; i++) {
-      const p1 = path[i];
-      const p2 = path[i + 1];
-      const v1 = velocities[i];
-      const v2 = velocities[i + 1];
-      const third = durations[i] / 3;
-      const c1 = { x: p1.x + v1.x * third, y: p1.y + v1.y * third };
-      const c2 = { x: p2.x - v2.x * third, y: p2.y - v2.y * third };
-      const bend = max(
-        hypot(p1.x - 2 * c1.x + c2.x, p1.y - 2 * c1.y + c2.y),
-        hypot(c1.x - 2 * c2.x + p2.x, c1.y - 2 * c2.y + p2.y),
-      );
-      const steps = min(
-        24,
-        max(1, Math.ceil(Math.sqrt((bend * 0.75) / FLATTENING_TOLERANCE))),
-      );
 
-      for (let step = 1; step <= steps; step++) {
-        const t = step / steps;
-        const u = 1 - t;
-        const w1 = u * u * u;
-        const w2 = 3 * u * u * t;
-        const w3 = 3 * u * t * t;
-        const w4 = t * t * t;
-        samples.push({
-          x: w1 * p1.x + w2 * c1.x + w3 * c2.x + w4 * p2.x,
-          y: w1 * p1.y + w2 * c1.y + w3 * c2.y + w4 * p2.y,
-          r: radii[from + i] + (radii[from + i + 1] - radii[from + i]) * t,
-        });
-      }
+    durations.forEach((duration, i) => {
+      const from = { ...path[i], r: recorded[i].r };
+      const to = { ...path[i + 1], r: recorded[i + 1].r };
+      const third = duration / 3;
+      curves.push({
+        from,
+        control1: {
+          x: from.x + velocities[i].x * third,
+          y: from.y + velocities[i].y * third,
+        },
+        control2: {
+          x: to.x - velocities[i + 1].x * third,
+          y: to.y - velocities[i + 1].y * third,
+        },
+        to,
+      });
+    });
+    start = end;
+  }
+
+  return curves;
+};
+
+/**
+ * The running average that strokes used to be smoothed with. It trails behind
+ * the pointer, so it cuts corners and makes loops smaller.
+ *
+ * @param share how much of each new point it takes on
+ * @param reachesEnd whether it ends at the last point rather than short of it
+ */
+const getTrailingPoints = (
+  points: readonly InputPoint[],
+  share: number,
+  reachesEnd: boolean,
+): InputPoint[] => {
+  let { x, y } = points[0];
+  return points.map((point, i) => {
+    if (reachesEnd && i === points.length - 1) {
+      return point;
     }
+    x += (point.x - x) * share;
+    y += (point.y - y) * share;
+    return { ...point, x, y };
+  });
+};
+
+/** Curves through the middles between the points, which round off the points. */
+const getRoundedCurves = (points: readonly StrokeSample[]): StrokeCurve[] => {
+  const last = points.length - 1;
+  let from = points[0];
+
+  if (last < 2) {
+    return last === 1
+      ? [{ from, control1: from, control2: points[1], to: points[1] }]
+      : [];
+  }
+
+  return points.slice(1, -1).map((point, i) => {
+    const next = points[i + 2];
+    const to =
+      i + 2 === last
+        ? next
+        : {
+            x: (point.x + next.x) / 2,
+            y: (point.y + next.y) / 2,
+            r: (point.r + next.r) / 2,
+          };
+    const curve = {
+      from,
+      control1: {
+        x: from.x + ((point.x - from.x) * 2) / 3,
+        y: from.y + ((point.y - from.y) * 2) / 3,
+      },
+      control2: {
+        x: to.x + ((point.x - to.x) * 2) / 3,
+        y: to.y + ((point.y - to.y) * 2) / 3,
+      },
+      to,
+    };
     from = to;
+    return curve;
+  });
+};
+
+const sampleCurves = (
+  start: StrokeSample,
+  curves: readonly StrokeCurve[],
+): StrokeSample[] => {
+  const samples = [{ ...start }];
+
+  for (const { from, control1, control2, to } of curves) {
+    const bend = max(
+      hypot(
+        from.x - 2 * control1.x + control2.x,
+        from.y - 2 * control1.y + control2.y,
+      ),
+      hypot(
+        control1.x - 2 * control2.x + to.x,
+        control1.y - 2 * control2.y + to.y,
+      ),
+    );
+    const steps = min(
+      24,
+      max(1, Math.ceil(Math.sqrt((bend * 0.75) / FLATTENING_TOLERANCE))),
+    );
+
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      const u = 1 - t;
+      const w1 = u * u * u;
+      const w2 = 3 * u * u * t;
+      const w3 = 3 * u * t * t;
+      const w4 = t * t * t;
+      samples.push({
+        x: w1 * from.x + w2 * control1.x + w3 * control2.x + w4 * to.x,
+        y: w1 * from.y + w2 * control1.y + w3 * control2.y + w4 * to.y,
+        r: from.r + (to.r - from.r) * t,
+      });
+    }
   }
 
   return samples;
@@ -487,27 +584,41 @@ export const getStrokeCenterline = (
   points: readonly Point[],
   options: StrokeCenterlineOptions,
 ): StrokeSample[] => {
-  const { streamline, pressures } = options;
-  const nib =
-    "radius" in options ? options.radius : getRadius(options.size, 0.5);
+  const { streamline, smoothing, pressures } = options;
+  const isConstant = "radius" in options;
+  const nib = isConstant ? options.radius : getRadius(options.size, 0.5);
 
-  const recorded = getInputPoints(points, pressures);
+  let recorded = getInputPoints(points, pressures);
   if (!recorded.length) {
     return [];
   }
+  if (smoothing === "trailing") {
+    // (each width had its own)
+    recorded = getTrailingPoints(
+      recorded,
+      isConstant ? 1 - streamline : 0.15 + (1 - streamline) * 0.85,
+      !isConstant,
+    );
+  }
+
   const dot = getDot(recorded, nib);
   const input = dot ? [dot] : straightenEnds(recorded, nib);
 
-  const radii =
-    "radius" in options
-      ? input.map(() => options.radius)
-      : smoothPressures(
-          pressures
-            ? input.map((point) => point.pressure)
-            : simulatePressures(input, options.size),
-        ).map((pressure) => getRadius(options.size, pressure));
+  const radii = isConstant
+    ? input.map(() => options.radius)
+    : smoothPressures(
+        pressures
+          ? input.map((point) => point.pressure)
+          : simulatePressures(input, options.size),
+      ).map((pressure) => getRadius(options.size, pressure));
+  const path = input.map(({ x, y }, i) => ({ x, y, r: radii[i] }));
 
-  const samples = sampleCurve(input, radii, streamline);
+  const samples = sampleCurves(
+    path[0],
+    smoothing === "trailing"
+      ? getRoundedCurves(path)
+      : getFittedCurves(path, streamline),
+  );
   limitRadiusSlope(samples);
 
   return samples;

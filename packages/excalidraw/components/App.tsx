@@ -8422,6 +8422,7 @@ class App extends React.Component<AppProps, AppState> {
           event.pointerType !== "mouse"
             ? DEFAULT_STROKE_STREAMLINE_PRECISE
             : DEFAULT_STROKE_STREAMLINE,
+        smoothing: "fitted",
       },
       locked: false,
       frameId: topLayerFrame ? topLayerFrame.id : null,

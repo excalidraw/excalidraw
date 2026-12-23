@@ -15,8 +15,9 @@ type Points = [x: number, y: number][];
 const variable = {
   size: 4.25,
   streamline: 0.5,
+  smoothing: "fitted",
   pressures: null,
-};
+} as const;
 
 /** deterministic numbers between 0 and 1 */
 const createRandom = (seed: number) => () => {
@@ -80,6 +81,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(zigzag, {
       radius: 1.4,
       streamline: 0.5,
+      smoothing: "fitted",
       pressures: null,
     });
 
@@ -104,6 +106,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(points, {
       radius: 1.4,
       streamline: 0.5,
+      smoothing: "fitted",
       pressures: null,
     });
 
@@ -135,6 +138,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(points, {
       radius: 1.4,
       streamline: 0.5,
+      smoothing: "fitted",
       pressures: null,
     });
 
@@ -152,6 +156,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(points, {
       radius: 1.4,
       streamline: 0.5,
+      smoothing: "fitted",
       pressures: null,
     });
 
@@ -179,6 +184,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(points, {
       size: 2.125,
       streamline: 0.2,
+      smoothing: "fitted",
       pressures: points.map(() => 0.15),
     });
 
@@ -202,6 +208,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(points, {
       size: 2.125,
       streamline: 0.2,
+      smoothing: "fitted",
       pressures: [0.08, 0.05, 0.06, 0.1, 0.12, 0.12, 0.11, 0.08, 0],
     });
 
@@ -232,6 +239,7 @@ describe("freedraw stroke", () => {
       getStrokeCenterline(points, {
         size: 2.125,
         streamline: 0.2,
+        smoothing: "fitted",
         pressures: points.map(() => 0.08),
       }),
     ).toHaveLength(1);
@@ -250,6 +258,7 @@ describe("freedraw stroke", () => {
     const centerline = getStrokeCenterline(points, {
       radius: 1.4,
       streamline: 0.2,
+      smoothing: "fitted",
       pressures: null,
     });
 
@@ -306,6 +315,32 @@ describe("freedraw stroke", () => {
 
     expect(path).toMatch(/^M/);
     expect(path).not.toMatch(/e|NaN|-0(?!\.)/);
+  });
+
+  it("keeps the shape of strokes from before `smoothing`", () => {
+    const points: Points = [
+      [0, 0],
+      [10, 0],
+      [20, 0],
+      [20, 10],
+      [20, 20],
+    ];
+    const getEnd = (options: { radius: number } | { size: number }) => {
+      const centerline = getStrokeCenterline(points, {
+        streamline: 0.5,
+        smoothing: "trailing",
+        pressures: null,
+        ...options,
+      });
+      const { x, y } = centerline[centerline.length - 1];
+      // the corner is cut off
+      expect(getDistanceToStroke(centerline, [20, 0])).toBeGreaterThan(2);
+      return [x, y];
+    };
+
+    // constant width trails behind the pointer, variable width reaches it
+    expect(getEnd({ radius: 1.4 })).toEqual([18.125, 12.5]);
+    expect(getEnd({ size: 2 })).toEqual([20, 20]);
   });
 
   it("draws a dot for a single point", () => {

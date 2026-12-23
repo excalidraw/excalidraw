@@ -603,6 +603,34 @@ describe("restoreElements", () => {
     expect(variable.strokeOptions?.streamline).toBe(0.8);
   });
 
+  it("should keep how a freedraw stroke is smoothed", () => {
+    const freedrawElement = API.createElement({
+      type: "freedraw",
+      points: [pointFrom(0, 0), pointFrom(10, 10)],
+    });
+    const getSmoothing = (smoothing?: unknown) => {
+      const [{ strokeOptions }] = restore.restoreElements(
+        [
+          {
+            ...freedrawElement,
+            strokeOptions: {
+              variability: "constant",
+              streamline: 0.5,
+              smoothing,
+            },
+          },
+        ] as any,
+        null,
+      ) as ExcalidrawFreeDrawElement[];
+      return strokeOptions.smoothing;
+    };
+
+    expect(getSmoothing("fitted")).toBe("fitted");
+    // strokes from before the option existed keep their shape
+    expect(getSmoothing()).toBe(undefined);
+    expect(getSmoothing("scribble")).toBe(undefined);
+  });
+
   it("should restore line and draw elements correctly", () => {
     const lineElement = API.createElement({ type: "line", id: "id-line01" });
 
