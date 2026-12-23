@@ -78,6 +78,10 @@ export const distributeHorizontally = register({
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
+    if (!enableActionGroup(appState, app)) {
+      return false;
+    }
+
     return {
       appState,
       elements: distributeSelectedElements(elements, appState, app, {
@@ -111,6 +115,10 @@ export const distributeVertically = register({
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
+    if (!enableActionGroup(appState, app)) {
+      return false;
+    }
+
     return {
       appState,
       elements: distributeSelectedElements(elements, appState, app, {
