@@ -991,10 +991,10 @@ export const memoize = <T extends Record<string, any>, R extends any>(
   const ret = function (opts: T) {
     const currentArgs = Object.entries(opts);
 
-    if (lastArgs) {
+    if (lastArgs && lastArgs.size === currentArgs.length) {
       let argsAreEqual = true;
       for (const [key, value] of currentArgs) {
-        if (lastArgs.get(key) !== value) {
+        if (!lastArgs.has(key) || lastArgs.get(key) !== value) {
           argsAreEqual = false;
           break;
         }
