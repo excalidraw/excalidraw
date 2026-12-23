@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { DefaultSidebar, Sidebar, THEME } from "@excalidraw/excalidraw";
 import {
   messageCircleIcon,
@@ -5,6 +7,7 @@ import {
 } from "@excalidraw/excalidraw/components/icons";
 import { LinkButton } from "@excalidraw/excalidraw/components/LinkButton";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import { useI18n } from "@excalidraw/excalidraw/i18n";
 
 import "./AppSidebar.scss";
 
@@ -13,6 +16,8 @@ type SidebarPromoCopyProps = {
 };
 
 const SidebarPromoCopy = (props: SidebarPromoCopyProps) => {
+  const { t } = useI18n();
+
   return (
     <div className="app-sidebar-promo-copy">
       <div className="app-sidebar-promo-illustration" aria-hidden="true">
@@ -35,9 +40,14 @@ const SidebarPromoCopy = (props: SidebarPromoCopyProps) => {
         </svg>
 
         <div className="app-sidebar-promo-trial-note excalifont">
-          14 days of
-          <br />
-          free trial
+          {t("labels.sidebarPromoTrial")
+            .split("\n")
+            .map((line, index) => (
+              <Fragment key={index}>
+                {index > 0 && <br />}
+                {line}
+              </Fragment>
+            ))}
         </div>
         <svg
           className="app-sidebar-promo-trial-arrow"
