@@ -43,10 +43,19 @@ export const actionToggleElementLock = register({
     const selectedElements = app.scene.getSelectedElements(appState);
     return (
       selectedElements.length > 0 &&
-      !selectedElements.some((element) => element.locked && element.frameId)
+      !selectedElements.some(
+        (element) =>
+          element.locked &&
+          element.frameId &&
+          app.scene.getElement(element.frameId)?.locked,
+      )
     );
   },
   perform: (elements, appState, _, app) => {
+    const directlySelectedElements = app.scene.getSelectedElements({
+      selectedElementIds: appState.selectedElementIds,
+      includeBoundTextElement: false,
+    });
     const selectedElements = app.scene.getSelectedElements({
       selectedElementIds: appState.selectedElementIds,
       includeBoundTextElement: true,
@@ -57,7 +66,11 @@ export const actionToggleElementLock = register({
       return false;
     }
 
-    const nextLockState = shouldLock(selectedElements);
+    const nextLockState = shouldLock(
+      directlySelectedElements.length
+        ? directlySelectedElements
+        : selectedElements,
+    );
     const selectedElementsMap = arrayToMap(selectedElements);
 
     const isAGroup =
