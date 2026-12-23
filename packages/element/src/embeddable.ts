@@ -219,7 +219,10 @@ export const IFRAME_ELEMENT_PERMISSIONS_POLICY = [
   .map((feature) => `${feature} 'none'`)
   .join("; ");
 
-const RE_LEADING_DOCTYPE = /^\s*<!doctype\b[^>]*>/i;
+// Only what HTML treats as whitespace: `\s` also matches e.g. a non-breaking
+// space, which the parser puts into <body>, along with the CSP meta after it
+// (where it's ignored)
+const RE_LEADING_DOCTYPE = /^[\t\n\f\r ]*<!doctype\b[^>]*>/i;
 
 /**
  * Injects `IFRAME_ELEMENT_CSP` as a `<meta http-equiv>` into an HTML document.

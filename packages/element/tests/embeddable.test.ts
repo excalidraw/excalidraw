@@ -59,6 +59,16 @@ describe("injectIframeElementCSP", () => {
     expect(doc.body.innerHTML).toBe("<p>hi</p>");
   });
 
+  it("parses into <head> when a doctype follows non-HTML whitespace", () => {
+    const doc = new DOMParser().parseFromString(
+      injectIframeElementCSP("\u00a0<!doctype html><p>hi</p>"),
+      "text/html",
+    );
+    expect(
+      doc.head.querySelector("meta[http-equiv]")?.getAttribute("content"),
+    ).toBe(IFRAME_ELEMENT_CSP);
+  });
+
   it("parses into <head> when there's no doctype", () => {
     const doc = new DOMParser().parseFromString(
       injectIframeElementCSP("<p>hi</p>"),
