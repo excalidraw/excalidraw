@@ -191,14 +191,17 @@ describe("embeddable & iframe sandbox", () => {
     );
     const h = window.h;
     const element = h.elements[0];
-    const iframe = container.querySelector<HTMLIFrameElement>(
-      "iframe.excalidraw__embeddable",
-    )!;
+    const getIframe = () =>
+      container.querySelector<HTMLIFrameElement>(
+        "iframe.excalidraw__embeddable",
+      )!;
+    const iframe = getIframe();
     const originalSrc = iframe.src;
     const encode = vi.spyOn(h.app.ownerWindow, "btoa");
 
     API.updateElement(element, { x: 100, width: 400 });
     API.setAppState({ theme: "dark" });
+    expect(getIframe()).toBe(iframe);
     expect(iframe.src).toBe(originalSrc);
     expect(encode).not.toHaveBeenCalled();
 
@@ -206,17 +209,18 @@ describe("embeddable & iframe sandbox", () => {
     API.updateElement(element, {
       customData: { generationData: { status: "done", html: updatedHTML } },
     });
-    expect(iframe.src).not.toBe(originalSrc);
-    expect(getIframeHTML(iframe)).toBe(injectIframeElementCSP(updatedHTML));
+    // a new frame, as navigating the old one would add a history entry
+    expect(getIframe()).not.toBe(iframe);
+    expect(iframe.src).toBe(originalSrc);
+    expect(getIframeHTML(getIframe())).toBe(
+      injectIframeElementCSP(updatedHTML),
+    );
     expect(encode).toHaveBeenCalledTimes(1);
 
     API.setElements([{ ...element, isDeleted: true }]);
     expect(container.querySelector("iframe.excalidraw__embeddable")).toBeNull();
     API.setElements([element]);
-    const restoredIframe = container.querySelector<HTMLIFrameElement>(
-      "iframe.excalidraw__embeddable",
-    )!;
-    expect(getIframeHTML(restoredIframe)).toBe(
+    expect(getIframeHTML(getIframe())).toBe(
       injectIframeElementCSP(updatedHTML),
     );
     expect(encode).toHaveBeenCalledTimes(2);
@@ -260,9 +264,11 @@ describe("embeddable & iframe sandbox", () => {
     act(() => {
       generation = (h.app as any).onMagicFrameGenerate(magicFrame, "button");
     });
-    const iframe = container.querySelector<HTMLIFrameElement>(
-      "iframe.excalidraw__embeddable",
-    )!;
+    const getIframe = () =>
+      container.querySelector<HTMLIFrameElement>(
+        "iframe.excalidraw__embeddable",
+      )!;
+    const iframe = getIframe();
     const shellSrc = iframe.src;
     expect(getIframeHTML(iframe)).toContain("document.write(");
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage");
@@ -278,6 +284,7 @@ describe("embeddable & iframe sandbox", () => {
       "*",
     );
     expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(getIframe()).toBe(iframe);
     expect(iframe.src).toBe(shellSrc);
     expect(encode).not.toHaveBeenCalled();
 
@@ -285,8 +292,8 @@ describe("embeddable & iframe sandbox", () => {
       finish({ html });
       await generation;
     });
-    expect(iframe.src).not.toBe(shellSrc);
-    expect(getIframeHTML(iframe)).toBe(injectIframeElementCSP(html));
+    expect(getIframe()).not.toBe(iframe);
+    expect(getIframeHTML(getIframe())).toBe(injectIframeElementCSP(html));
     expect(encode).toHaveBeenCalledTimes(1);
     expect(
       h.elements.find((element) => element.type === "iframe")?.customData

@@ -2050,6 +2050,13 @@ class App extends React.Component<AppProps, AppState> {
                       ? this.props.renderEmbeddable?.(el, this.state)
                       : null) ?? (
                       <iframe
+                        // navigating an existing frame adds a browser history
+                        // entry, so mount a new one when the document changes
+                        key={
+                          isIframeElement(el) && src?.type === "generic"
+                            ? src.link
+                            : undefined
+                        }
                         ref={(ref) => this.cacheEmbeddableRef(el, ref)}
                         className="excalidraw__embeddable"
                         srcDoc={
