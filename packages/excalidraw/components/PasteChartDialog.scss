@@ -20,7 +20,10 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      padding: 0;
+      border: 0;
       border-radius: 4px;
+      background: transparent;
       cursor: pointer;
       color: var(--text-primary-color);
       transition: transform 120ms ease, background-color 120ms ease,
