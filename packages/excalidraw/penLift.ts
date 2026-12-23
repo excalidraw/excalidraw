@@ -4,7 +4,9 @@
  * screen. That leaves a curl at the end of the stroke.
  *
  * What tells it from a part of a letter is that the pen is on its way up all
- * along: it turns back, briefly, while the pressure only falls.
+ * along: it stops and turns back, briefly, while the pressure only falls. The
+ * last part of an "e", or the one that closes a "6", can be as short and as
+ * light, but the pen keeps moving on its way there.
  */
 
 /** In viewport coordinates, as reported by the browser. */
@@ -28,6 +30,15 @@ const MIN_CURL_LENGTH = 1;
 /** Angle by which the pen turns back. The arm of an "r" goes sideways. */
 const MIN_CURL_TURN = (115 / 180) * Math.PI;
 
+/**
+ * How fast the pen may be where it turns, compared to the slower one of the
+ * ways there and back.
+ */
+const MAX_TURN_SPEED = 0.45;
+
+/** How far (ms) around the turn to look for where the pen was slowest. */
+const TURN_TIME = 12;
+
 /** Longest curl compared to the rest of the stroke. (A "v" has two legs.) */
 const MAX_CURL_RATIO = 0.6;
 
@@ -46,6 +57,30 @@ const getLength = (samples: readonly PenSample[]) =>
   samples
     .slice(1)
     .reduce((length, sample, i) => length + getDistance(samples[i], sample), 0);
+
+/** Speeds (px/ms) from each sample to the one after the next. */
+const getSpeeds = (samples: readonly PenSample[]) =>
+  // (positions are too coarse to tell from one sample to the next)
+  samples
+    .slice(2)
+    .map(
+      (sample, i) =>
+        getLength(samples.slice(i, i + 3)) / (sample.time - samples[i].time),
+    );
+
+/** Whether the pen (almost) stopped at the turn. */
+const stopsAt = (turn: PenSample, samples: readonly PenSample[]) => {
+  const between = (from: number, to: number) =>
+    samples.filter(
+      ({ time }) => time >= turn.time + from && time <= turn.time + to,
+    );
+  const curl = between(0, Infinity);
+  const speedBefore = Math.max(...getSpeeds(between(-60, -TURN_TIME)));
+  const speedAfter = getLength(curl) / (curl[curl.length - 1].time - turn.time);
+  const slowest = Math.min(...getSpeeds(between(-TURN_TIME, TURN_TIME)));
+
+  return slowest <= Math.min(speedBefore, speedAfter) * MAX_TURN_SPEED;
+};
 
 /**
  * @param samples of a whole stroke, up to where the pen left the screen
@@ -114,7 +149,7 @@ export const findCurlStart = (
       .pressure <=
       pressure * LIFTING_PRESSURE;
 
-  return isLifting ? start : null;
+  return isLifting && stopsAt(start, samples) ? start : null;
 };
 
 const toSample = (

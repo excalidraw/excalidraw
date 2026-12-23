@@ -41,7 +41,7 @@ export type StrokeRecording = {
   touch: { type: string; sample: Sample }[];
 };
 
-const MAX_RECORDINGS = 300;
+const MAX_RECORDINGS = 5000;
 
 const getAngles = (source: PointerEvent | Touch) => {
   // (not in every version of the DOM types, nor in every browser)

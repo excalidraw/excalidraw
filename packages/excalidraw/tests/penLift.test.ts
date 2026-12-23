@@ -2,10 +2,10 @@ import { findCurlStart } from "../penLift";
 
 import type { PenSample } from "../penLift";
 
-/** Goes through the points at a steady pace. */
+/** Goes from point to point, and stops for a moment at each unless told not to. */
 const draw = (
   points: [x: number, y: number, pressure: number][],
-  { interval = 4, step = 2 } = {},
+  { interval = 4, step = 2, stops = true } = {},
 ) => {
   const samples: PenSample[] = [];
   points.forEach(([x, y, pressure], i) => {
@@ -15,12 +15,12 @@ const draw = (
       : 1;
     for (let k = 1; k <= steps; k++) {
       const share = k / steps;
-      const mix = (a: number, b: number) => a + (b - a) * share;
+      const way = stops ? (1 - Math.cos(share * Math.PI)) / 2 : share;
       samples.push({
         time: samples.length * interval,
-        x: from ? mix(from[0], x) : x,
-        y: from ? mix(from[1], y) : y,
-        pressure: from ? mix(from[2], pressure) : pressure,
+        x: from ? from[0] + (x - from[0]) * way : x,
+        y: from ? from[1] + (y - from[1]) * way : y,
+        pressure: from ? from[2] + (pressure - from[2]) * share : pressure,
       });
     }
   });
@@ -70,15 +70,46 @@ describe("the curl a pen leaves on its way up", () => {
     expect(findCurlStart(samples)).toBe(null);
   });
 
-  it("isn't guessed from too few samples", () => {
-    const samples = draw(
-      [
-        [0, 0, 0.15],
-        [0, 40, 0.14],
-        [3, 33, 0],
-      ],
-      { interval: 16, step: 6 },
+  it('isn\'t taken for one if the pen keeps moving, like for an "e"', () => {
+    // comes down the back of the letter, and lifts on its way out to the right
+    const round = Array.from(
+      { length: 9 },
+      (_, i): [x: number, y: number, pressure: number] => {
+        const angle = Math.PI + (i / 8) * -0.9 * Math.PI;
+        return [
+          4 + 4 * Math.cos(angle),
+          20 + 4 * Math.sin(angle),
+          0.14 * (1 - i / 8),
+        ];
+      },
     );
+    const samples = draw([[0, -10, 0.15], [0, 19, 0.15], ...round.slice(1)], {
+      stops: false,
+    });
     expect(findCurlStart(samples)).toBe(null);
+  });
+
+  it("isn't guessed from too few samples", () => {
+    const line: [x: number, y: number, pressure: number][] = [
+      [0, 0, 0.15],
+      [0, 40, 0.14],
+    ];
+    // (the same curl, reported at every step and only at its end)
+    const curl = draw(
+      [
+        [0, 40, 0.14],
+        [2, 34, 0],
+      ],
+      { step: 1.5 },
+    ).slice(1);
+    const samples = draw(line, { step: 1.5 });
+    const end = samples[samples.length - 1].time;
+    const withCurl = (parts: PenSample[]) => [
+      ...samples,
+      ...parts.map((part) => ({ ...part, time: end + part.time })),
+    ];
+
+    expect(findCurlStart(withCurl(curl))).toMatchObject({ x: 0, y: 40 });
+    expect(findCurlStart(withCurl(curl.slice(-2)))).toBe(null);
   });
 });
