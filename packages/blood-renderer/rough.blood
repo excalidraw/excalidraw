@@ -52,7 +52,6 @@ pub struct Rough {
     pub seed: u32
     pub rng: u32
     pub roughness: f64
-    pub stroke_width: f64
     pub curve_fitting: f64
     pub fill: Fill
     pub hachure_angle: f64
@@ -438,9 +437,17 @@ priv fn hachure_pass(mut out: Ops, mut o: Rough, poly: Vec<f64>, gap_in: f64, an
     if o.roughness >= 1.0 && o.next() > 0.7 { step = gap }
     let lines = hachure_lines(poly.clone(), gap, angle + 90.0, step)
     let i: u64 = 0
+    // A zigzag has two lines for each, that meet at one end.
+    let zigzag = o.fill is .Zigzag
+    let turn = angle * std.f64.PI / 180.0
+    let dx = if zigzag { gap * 0.5 * turn.cos() } else { 0.0 }
+    let dy = if zigzag { gap * 0.5 * turn.sin() } else { 0.0 }
     while i + 3 < lines.len() {
-        double_line(mut out, mut o, lines[i], lines[i + 1], lines[i + 2], lines[i + 3], true)
+        let (x1, y1, x2, y2) = (lines[i], lines[i + 1], lines[i + 2], lines[i + 3])
         i += 4
+        if zigzag && x1 == x2 && y1 == y2 { continue }
+        double_line(mut out, mut o, x1 - dx, y1 + dy, x2, y2, true)
+        if zigzag { double_line(mut out, mut o, x1 + dx, y1 - dy, x2, y2, true) }
     }
 }
 
@@ -568,7 +575,7 @@ pub fn exact_curve(pts: [f64]) -> Ops {
             ps.push(pts[2 * i + 1])
         }
     }
-    let o = Rough { seed: 1, rng: 1, roughness: 0.0, stroke_width: 1.0, curve_fitting: 1.0, fill: .Solid, hachure_angle: 0.0, single: true, preserve: true }
+    let o = Rough { seed: 1, rng: 1, roughness: 0.0, curve_fitting: 1.0, fill: .Solid, hachure_angle: 0.0, single: true, preserve: true }
     curve_through(mut out, mut o, ps)
     out
 }

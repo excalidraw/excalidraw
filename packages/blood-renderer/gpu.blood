@@ -1,6 +1,6 @@
 /// The scene as instances for the GPU. An element is turned into records once, in its own coordinates, and they stay in a
 /// buffer on the GPU. Panning and zooming change the camera, dragging changes the element's row in a second table, and only
-/// a new shape or a new level of detail makes new records. web/scene.js draws them.
+/// a new shape or a new level of detail makes new records. sceneGpu.js draws them.
 namespace xrender
 
 /// A record is 8 words: six numbers, a colour (0xAABBGGRR) and `kind | flags << 2 | element << 4`.
@@ -37,6 +37,8 @@ priv const TILE: f64 = 1024.0
 priv const TILE_MARGIN: f64 = 256.0
 priv const ATLAS_MOST: u64 = 8192
 priv const FRAME_EDGE: u32 = 0xFFBB_BBBB
+priv const MAGIC_EDGE: u32 = 0xFFD7_FF7A
+priv const MAGIC_EDGE_DARK: u32 = 0xFF64_821D
 
 /// A place in the atlas.
 @derive(Copy)
@@ -141,8 +143,6 @@ pub struct Gpu {
     pub pixels: Vec<u32>
     pub borrowed: Vec<Borrowed>
     pub atlas: u64
-    /// Something seen was drawn with the detail of another zoom: call again when the zooming is over.
-    pub rough: bool
     /// How many elements got new records in the last call.
     pub made: u32
     slots: Vec<Slot>
@@ -150,11 +150,11 @@ pub struct Gpu {
     shelves: Vec<Shelf>
     known: Map<(u64, u64), Spot>
     full: bool
+    /// Pictures are this much coarser than the screen, once they don't fit into the atlas otherwise, at `shrunk_at`.
     shrink: f64
+    shrunk_at: f64
     rec: Recorder
     raster: Raster
-    /// Counts the times that JavaScript may paint its pictures differently.
-    paints: u64
     // Only used while an element's records are made.
     out: Vec<u32>
     line: Vec<f64>
@@ -169,9 +169,9 @@ pub struct Gpu {
 
 pub fn Gpu.new() -> Gpu {
     Gpu {
-        records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, uploads: [], pixels: [], borrowed: [], atlas: 2048, rough: false, made: 0,
-        slots: [], epoch: 0, shelves: [], known: Map.new(), full: false, shrink: 1.0,
-        rec: Recorder { height: 1, scale: 1.0 }, raster: Raster.new(1), paints: 0,
+        records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, uploads: [], pixels: [], borrowed: [], atlas: 2048, made: 0,
+        slots: [], epoch: 0, shelves: [], known: Map.new(), full: false, shrink: 1.0, shrunk_at: 0.0,
+        rec: Recorder { height: 1, scale: 1.0 }, raster: Raster.new(1),
         out: [], line: [], sides: [], last: [], detail: 1.0, info: 0, dark: false, view: Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
     }
 }
@@ -742,7 +742,8 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
         // Its name is HTML in the editor. The edge is as wide at every zoom.
         let px = d.dpr / scale
         let p = box_path(e.w, e.h, std.f64.min(8.0 * px, std.f64.min(e.w, e.h) / 2.0))
-        g.draw_set(p, DrawSet { c0: 0, c1: p.cmd.len(), p0: 0, paint: .Stroke, color: FRAME_EDGE, width: 2.0 * px, dash_on: 0.0, dash_off: 0.0 }, Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
+        let edge = if !e.magic { FRAME_EDGE } else if g.dark { MAGIC_EDGE_DARK } else { MAGIC_EDGE }
+        g.draw_set(p, DrawSet { c0: 0, c1: p.cmd.len(), p0: 0, paint: .Stroke, color: edge, width: 2.0 * px, dash_on: 0.0, dash_off: 0.0 }, Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
         return true
     }
     let m = shape_place(d, i)
@@ -779,7 +780,7 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
     let y = (c.y0 + c.y1) / 2.0 + dx * e.angle.sin() + dy * e.angle.cos() - size / 2.0 - e.y
     let n = std.f64.max((size * scale).round(), 1.0)
     let color = with_alpha(0xFFFF_FFFF, e.opacity / 100.0 * opacity_around(d.scene, e))
-    let key: (u64, u64) = ((0xFFFF << 48) | (g.paints << 2) | d.icons[i].to_u64(), n.to_u64())
+    let key: (u64, u64) = ((0xFFFF << 48) | d.icons[i].to_u64(), (d.scene.background.to_u64() << 32) | n.to_u64())
     let s = g.known.lookup(key) ?? {
         let (u, v) = g.room(n.to_u64(), n.to_u64()) ?? { return }
         let made = Spot { u: u.to_u32(), v: v.to_u32(), w: n.to_u32(), h: n.to_u32(), off_x: 0, off_y: 0 }
@@ -792,7 +793,6 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
 
 /// JavaScript would paint its pictures differently now: a font or an image came in.
 pub fn Gpu.repaint(mut g: Gpu, d: Editor) {
-    g.paints += 1
     // Letters are looked up by their looks alone, so forget all of them.
     g.known = Map.new()
     for i in 0..g.slots.len() { if g.slots[i].borrowed || d.icons[i] != 0 { g.slots[i].built = false } }
@@ -948,12 +948,14 @@ pub fn Gpu.plan(mut g: Gpu, mut d: Editor, moving: bool) {
         g.slots[i].turns = (g.slots[i].turns + 1) & 0xFF_FFFF
     }
     let scale = d.scale()
+    if !moving && scale != g.shrunk_at { g.shrink = 1.0 }
     let tries: u64 = 0
     while true {
         g.pass(mut d, scale, moving)
         if !g.full || tries == 6 { break }
         // First without what is left from other zooms, then with a larger atlas, then with coarser pictures.
         if tries > 0 { if g.atlas < ATLAS_MOST { g.atlas *= 2 } else { g.shrink *= 0.5 } }
+        g.shrunk_at = scale
         tries += 1
         g.empty_atlas()
     }
@@ -970,7 +972,6 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
     let detail = level(scale)
     let seen: Vec<u32> = []
     let stale: u64 = 0
-    g.rough = false
     for k in 0..d.order.len() {
         let (i, _) = d.order[k]
         let b = d.boxes[i]
@@ -1000,8 +1001,6 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
             g.build(mut d, i, scale, s.room > 0 && !s.built)
             if g.full { return }
             s = g.slots[i]
-        } else if old {
-            g.rough = true
         }
         if s.count == 0 { continue }
         if s.own > 0 { g.runs.push((s.first, s.own, s.texture)) }

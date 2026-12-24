@@ -20,7 +20,6 @@ priv fn u16_at(d: [u8], at: u64) -> u64 {
     (d[at].to_u64() << 8) | d[at + 1].to_u64()
 }
 
-priv fn byte_at(d: [u8], at: u64) -> u8 { if at < d.len() { d[at] } else { 0 } }
 
 priv fn i16_at(d: [u8], at: u64) -> i64 {
     let v = u16_at(d, at).to_i64()

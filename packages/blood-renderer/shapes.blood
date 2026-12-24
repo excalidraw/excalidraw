@@ -40,11 +40,6 @@ pub fn Box4.add(mut b: Box4, x: f64, y: f64) {
     if y > b.y1 { b.y1 = y }
 }
 
-pub fn Box4.join(mut b: Box4, o: Box4) {
-    b.add(o.x0, o.y0)
-    b.add(o.x1, o.y1)
-}
-
 /// What one element draws: a range of `Shapes.sets`, and its unrotated box.
 @derive(Copy)
 pub struct ShapeRef {
@@ -96,7 +91,6 @@ priv fn rough_options(e: Element, continuous: bool) -> Rough {
         seed: e.seed,
         rng: e.seed,
         roughness: adjusted_roughness(e),
-        stroke_width: e.stroke_width,
         curve_fitting: if e.kind is .Ellipse { 1.0 } else { 0.95 },
         fill: e.fill,
         hachure_angle: -41.0,
@@ -257,8 +251,6 @@ priv fn elbow_path(full: Vec<f64>) -> Ops {
     let n = route.len() / 2
     let p = Ops {}
     p.move_to(route[0], route[1])
-    let cx = route[0]
-    let cy = route[1]
     for i in 1..std.num.max(n, 2) - 1 {
         let px = route[2 * i - 2]
         let py = route[2 * i - 1]
@@ -275,8 +267,6 @@ priv fn elbow_path(full: Vec<f64>) -> Ops {
         if horizontal(nx - x, ny - y) { bx += if nx < x { 0.0 - corner } else { corner } } else { by += if ny < y { 0.0 - corner } else { corner } }
         p.line_to(ax, ay)
         p.quad_to(ax, ay, x, y, bx, by)
-        cx = bx
-        cy = by
     }
     p.line_to(route[2 * n - 2], route[2 * n - 1])
     p

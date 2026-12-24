@@ -27,6 +27,9 @@ import { SceneGpu } from "./sceneGpu";
 
 import type { StaticSceneRenderConfig } from "../../scene/types";
 
+/** More elements or images than this that are gone, and more than there are left, are worth starting over for. */
+const MOST_GONE = { elements: 2000, images: 8 };
+
 const NONE = 0xffffffff;
 const REFS = 5;
 
@@ -96,6 +99,8 @@ type Slot = {
   y: number;
   opacity: number;
   clip: number;
+  /** the slot of its label, as the module knows it */
+  label: number;
   looks: unknown[];
   /** the pass it was last seen in */
   seen: number;
@@ -162,6 +167,8 @@ export class BloodScene {
   private slots = new Map<string, number>();
   private all: Slot[] = [];
   private stack: number[] = [];
+  /** Most of what it holds is no longer in the scene. It never lets go of anything, so better start over. */
+  isWorn = false;
   private pass = 0;
   private moves = new Float64Array(0);
   /** how many elements there are */
@@ -185,11 +192,16 @@ export class BloodScene {
   private lastDragged: string[] = [];
   private awaited = new Set<string>();
   private fetching = false;
-  private last: StaticSceneRenderConfig | null = null;
   private encoder = new TextEncoder();
   stats = { diff: 0, send: 0, plan: 0, upload: 0, moved: 0, put: 0, made: 0 };
 
-  static async open(base: string, statics: HTMLCanvasElement, debug = false) {
+  /** `redraw`: something has arrived that the last picture lacks. */
+  static async open(
+    base: string,
+    statics: HTMLCanvasElement,
+    redraw: () => void,
+    debug = false,
+  ) {
     const canvas = statics.ownerDocument.createElement("canvas");
     canvas.className = "excalidraw__canvas blood";
     canvas.style.pointerEvents = "none";
@@ -197,7 +209,7 @@ export class BloodScene {
     const gpu = await SceneGpu.open(canvas, core, {
       anyAdapter: debug,
     });
-    return gpu ? new BloodScene(canvas, core, gpu) : null;
+    return gpu ? new BloodScene(statics, canvas, core, gpu, redraw) : null;
   }
 
   private painter: Painter;
@@ -205,14 +217,16 @@ export class BloodScene {
   private embeds = new Map<number, boolean>();
 
   private constructor(
+    private statics: HTMLCanvasElement,
     canvas: HTMLCanvasElement,
     readonly core: Core,
     readonly gpu: SceneGpu,
+    private redraw: () => void,
   ) {
     this.canvas = canvas;
     this.painter = new Painter(gpu.device, canvas.ownerDocument, () => {
       core.x.rd_repaint(core.h);
-      this.last && this.draw(this.last);
+      redraw();
     });
   }
 
@@ -232,9 +246,9 @@ export class BloodScene {
   }
 
   draw(config: StaticSceneRenderConfig) {
-    const { appState, scale, renderConfig, canvas: statics } = config;
+    const { appState, scale, renderConfig } = config;
+    const { statics } = this;
     const { x, h } = this.core;
-    this.last = config;
     const canvas = this.canvas;
     if (canvas.width !== statics.width || canvas.height !== statics.height) {
       canvas.width = statics.width;
@@ -244,6 +258,8 @@ export class BloodScene {
     }
     if (canvas.previousSibling !== statics && statics.parentNode) {
       statics.after(canvas);
+      // It would show through where the background does, with what it had last.
+      statics.style.visibility = "hidden";
     }
     const t0 = performance.now();
     const background = appState.viewBackgroundColor ?? "transparent";
@@ -328,24 +344,23 @@ export class BloodScene {
     );
     const { enabled, clip, outline } = appState.frameRendering;
     const frames = `${enabled}${clip}${outline}`;
-    if (
-      canvasNonce !== undefined &&
-      canvasNonce === this.lastNonce &&
+    const onlyMoved =
       elementsMap === this.lastMap &&
       frames === this.lastFrames &&
       !special &&
-      !this.special
+      !this.special;
+    if (
+      onlyMoved &&
+      canvasNonce !== undefined &&
+      canvasNonce === this.lastNonce
     ) {
       return;
     }
     if (
+      onlyMoved &&
       this.moving &&
       this.moving.move === groupMove &&
-      this.moving.dragged === appState.selectedElementsAreBeingDragged &&
-      elementsMap === this.lastMap &&
-      frames === this.lastFrames &&
-      !special &&
-      !this.special
+      this.moving.dragged === appState.selectedElementsAreBeingDragged
     ) {
       // Nothing else is new: two numbers will do.
       this.lastNonce = canvasNonce;
@@ -394,6 +409,7 @@ export class BloodScene {
           y: 0,
           opacity: 0,
           clip: NONE,
+          label: NONE,
           looks: [],
           seen: pass,
           shown: false,
@@ -540,6 +556,21 @@ export class BloodScene {
     const t = performance.now();
     const { x, h } = this.core;
     let restack = !same;
+    const putting = new Set(put);
+    // A label that comes back, as after it was edited: its container may have been sent without it meanwhile.
+    for (let k = put.length - 1; k >= 0; k--) {
+      const id = (all[put[k]].element as any).containerId;
+      const container = id ? slots.get(id) : undefined;
+      if (
+        container !== undefined &&
+        all[container].shown &&
+        all[container].label !== put[k] &&
+        !putting.has(container)
+      ) {
+        putting.add(container);
+        put.push(container);
+      }
+    }
     if (put.length) {
       // New ones in the order of their slots.
       put.sort((a, b) => a - b);
@@ -551,14 +582,9 @@ export class BloodScene {
           const s = all[ix];
           const e = s.element as any;
           s.clip = owner(s);
+          s.label = ref(getBoundTextElement(e, elementsMap)?.id);
           refs.set(
-            [
-              ix,
-              ref(e.containerId),
-              ref(e.frameId),
-              ref(getBoundTextElement(e, elementsMap)?.id),
-              s.clip,
-            ],
+            [ix, ref(e.containerId), ref(e.frameId), s.label, s.clip],
             k * REFS,
           );
           const strokeColor = this.painter.hex(e.strokeColor);
@@ -581,12 +607,11 @@ export class BloodScene {
           );
         })
         .join()}]`;
-      const at = this.core.alloc(refs.byteLength);
-      new Uint32Array(this.core.memory, at, refs.length).set(refs);
       const ok = this.core.lend(this.encoder.encode(json), (p, n) =>
-        x.rd_put(h, p, n, at, refs.length),
+        this.core.lend(new Uint8Array(refs.buffer), (at) =>
+          x.rd_put(h, p, n, at, refs.length),
+        ),
       );
-      this.core.free(at, refs.byteLength);
       if (ok < 0) {
         throw new Error("the Blood renderer could not read an element");
       }
@@ -613,6 +638,7 @@ export class BloodScene {
     if (gone.length) {
       this.words(gone, (p, n) => x.rd_gone(h, p, n));
       restack = true;
+      this.isWorn = this.isMostlyGone();
     }
     // Only what is dragged, or was until now, can be cut off by another frame than its own.
     const dragged =
@@ -725,7 +751,7 @@ export class BloodScene {
       this.core.lend(this.encoder.encode(id), (p, n) =>
         this.core.x.rd_texture(this.core.h, p, n, number),
       );
-      this.last && this.draw(this.last);
+      this.redraw();
     }
   }
 
@@ -755,14 +781,33 @@ export class BloodScene {
       );
     }
     this.fetching = false;
-    if (late && this.last) {
-      this.draw(this.last);
+    if (late) {
+      this.redraw();
     }
+  }
+
+  private isMostlyGone() {
+    const gone = this.all.length - this.shown;
+    if (gone > MOST_GONE.elements && gone > this.shown) {
+      return true;
+    }
+    if (this.files.size <= MOST_GONE.images) {
+      return false;
+    }
+    const used = new Set<string>();
+    for (const { shown, element } of this.all) {
+      if (shown && isImageElement(element) && element.fileId) {
+        used.add(element.fileId);
+      }
+    }
+    const unused = this.files.size - used.size;
+    return unused > MOST_GONE.images && unused > used.size;
   }
 
   destroy() {
     this.painter.destroy();
     this.gpu.destroy();
     this.canvas.remove();
+    this.statics.style.visibility = "";
   }
 }

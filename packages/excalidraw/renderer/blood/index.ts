@@ -27,16 +27,35 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
   if (!base || !canvas?.classList.contains("static")) {
     return false;
   }
-  const scene = scenes.get(canvas);
+  let scene = scenes.get(canvas);
+  if (isReady(scene) && scene.isWorn) {
+    dropBlood(canvas);
+    scene = undefined;
+  }
   if (scene === undefined) {
     const loading = { isLoading: true } as const;
     scenes.set(canvas, loading);
     import("./bloodScene")
       .then(({ BloodScene }) =>
-        BloodScene.open(base, canvas, window.EXCALIDRAW_BLOOD_DEBUG),
+        BloodScene.open(
+          base,
+          canvas,
+          () => {
+            const last = latest.get(canvas);
+            if (last && isReady(scenes.get(canvas))) {
+              redraw?.(last);
+            }
+          },
+          window.EXCALIDRAW_BLOOD_DEBUG,
+        ),
       )
       .then(async (made) => {
-        await made?.ready(latest.get(canvas)!);
+        try {
+          await made?.ready(latest.get(canvas)!);
+        } catch (error) {
+          made?.destroy();
+          throw error;
+        }
         return made;
       })
       .catch((error) => {
@@ -87,6 +106,7 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
     return false;
   }
 };
+
 /**
  * The 2D canvas keeps a canvas for each element it has drawn. Nobody needs them once this renderer has taken over, and
  * thousands of them make every frame of the browser slower.
@@ -95,16 +115,11 @@ export const dropElementCanvases = ({
   allElementsMap,
 }: StaticSceneRenderConfig) => {
   for (const element of allElementsMap.values()) {
-    const kept = elementWithCanvasCache.get(element);
-    if (kept) {
-      elementWithCanvasCache.delete(element);
-      // frees its memory now, and not whenever garbage is collected
-      kept.canvas.width = kept.canvas.height = 0;
-    }
+    elementWithCanvasCache.delete(element);
   }
 };
 
-/** Draws a scene again, from staticScene.ts, which this can't import. */
+/** Draws a scene again as it was given to `drawWithBlood`, from staticScene.ts, which this can't import. */
 let redraw: ((config: StaticSceneRenderConfig) => void) | null = null;
 export const setRedraw = (f: typeof redraw) => {
   redraw = f;

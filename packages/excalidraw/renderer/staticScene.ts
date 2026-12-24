@@ -716,14 +716,18 @@ const _renderStaticSceneOn2D = (config: StaticSceneRenderConfig) => {
   }
 };
 
+/** @param shown with what glides where it is now */
+const renderShownScene = (shown: StaticSceneRenderConfig) => {
+  if (!drawWithBlood(shown)) {
+    _renderStaticSceneOn2D(shown);
+  }
+};
+
 const _renderStaticScene = (config: StaticSceneRenderConfig) => {
   if (config.canvas === null) {
     return;
   }
-  const shown = withGlides(config);
-  if (!drawWithBlood(shown)) {
-    _renderStaticSceneOn2D(shown);
-  }
+  renderShownScene(withGlides(config));
 };
 
 export const renderStaticSceneInBatches = async (
@@ -823,4 +827,4 @@ export const bringStaticCanvasUpToDate = (canvas: HTMLCanvasElement) => {
   }
 };
 
-setRedraw(_renderStaticScene);
+setRedraw(renderShownScene);

@@ -50,7 +50,6 @@ export class Painter {
   private canvas: HTMLCanvasElement;
   private context: CanvasRenderingContext2D;
   private rc: ReturnType<typeof rough.canvas>;
-  private env = getRenderEnvironment(undefined);
   private waiting = new Set<unknown>();
   private fonts: FontFaceSet;
   /** fonts that text waits for, for a moment, rather than show in another one */
@@ -314,11 +313,13 @@ export class Painter {
     }
   }
 
-  private icon(toElement: boolean, { appState }: StaticSceneRenderConfig) {
+  private icon(
+    toElement: boolean,
+    { appState, renderConfig }: StaticSceneRenderConfig,
+  ) {
     const { context } = this;
-    const sign = toElement
-      ? getElementLinkImg(this.env)
-      : getExternalLinkImg(this.env);
+    const env = getRenderEnvironment(renderConfig.renderEnvironment);
+    const sign = toElement ? getElementLinkImg(env) : getExternalLinkImg(env);
     if (sign.status !== "decoded") {
       this.later(sign, sign.settled);
       return;

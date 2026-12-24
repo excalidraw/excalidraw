@@ -35,7 +35,7 @@ pub fn rd_gone(h: u64, slots: [u32]) { std.hot.with_box_mut(h, { mut a: App => a
 @export("rd_clip")
 pub fn rd_clip(h: u64, pairs: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.clip_by(pairs) }) }
 
-/// After any of the others but `rd_move`. `slots`: everything from back to front, or nothing for the same as before.
+/// After any of the others but `rd_move`. `slots`: everything from back to front.
 @export("rd_stack")
 pub fn rd_stack(h: u64, slots: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.restack(slots) }) }
 
@@ -86,8 +86,8 @@ pub fn rd_give(h: u64, k: u32, data: [u8]) {
 }
 
 /// Readies a frame. `moving`: a zoom is going on. `out`: how many records, rows, draw calls, uploads and changed ranges
-/// there are, the first and last changed row, the atlas's size, whether to call again after the zoom, how many elements
-/// were made anew; then where the scene's origin is and the scale, as f32; the background; how many pictures JavaScript has
+/// there are, the first and last changed row, the atlas's size, how many elements were made
+/// anew; then where the scene's origin is and the scale, as f32; the background; how many pictures JavaScript has
 /// to paint.
 @export("rd_plan")
 pub fn rd_plan(h: u64, moving: u32, mut out: [u32]) {
@@ -102,13 +102,12 @@ pub fn rd_plan(h: u64, moving: u32, mut out: [u32]) {
     out[5] = a.gpu.rows_from.to_u32()
     out[6] = a.gpu.rows_until.to_u32()
     out[7] = a.gpu.atlas.to_u32()
-    out[8] = if a.gpu.rough { 1 } else { 0 }
-    out[9] = a.gpu.made
-    out[10] = ox.to_f32().to_bits()
-    out[11] = oy.to_f32().to_bits()
-    out[12] = a.ed.scale().to_f32().to_bits()
-    out[13] = if a.ed.dark { darkened(a.ed.scene.background) } else { a.ed.scene.background }
-    out[14] = a.gpu.borrowed.len().to_u32()
+    out[8] = a.gpu.made
+    out[9] = ox.to_f32().to_bits()
+    out[10] = oy.to_f32().to_bits()
+    out[11] = a.ed.scale().to_f32().to_bits()
+    out[12] = if a.ed.dark { darkened(a.ed.scene.background) } else { a.ed.scene.background }
+    out[13] = a.gpu.borrowed.len().to_u32()
     std.hot.box_put(h, move a)
 }
 

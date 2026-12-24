@@ -28,8 +28,6 @@ pub struct Editor {
     pub spots: Vec<Spots>
     /// The frame that cuts an element off.
     pub clips: Vec<u64>
-    /// All elements from back to front.
-    pub stack: Vec<u32>
     /// What is drawn, with the frames that cut it off.
     pub order: Vec<(u64, u64)>
     // The camera: a scene point p is at (p + scroll) * zoom, in CSS pixels.
@@ -62,7 +60,7 @@ pub fn Editor.new() -> Editor {
     Editor {
         textures: Map.new(), cropping: NO_ELEMENT, icons: [],
         scene: Scene { elements: [], background: 0xFFFF_FFFF }, shapes: Shapes { ops: Ops {}, sets: [], refs: [] }, fonts: FontSet.new(),
-        boxes: [], spots: [], clips: [], stack: [], order: [],
+        boxes: [], spots: [], clips: [], order: [],
         sx: 0.0, sy: 0.0, zoom: 1.0, w: 1.0, h: 1.0, dpr: 1.0, dark: false, looks: Looks {}, epoch: 0, unlaid: [],
     }
 }
@@ -300,14 +298,13 @@ pub fn Editor.clip_by(mut d: Editor, pairs: [u32]) {
     }
 }
 
-/// Finds out what is to be drawn, and in which order. `slots`: all there is from back to front, or nothing for the same.
+/// Finds out what is to be drawn, and in which order. `slots`: all there is, from back to front.
 pub fn Editor.restack(mut d: Editor, slots: [u32]) {
-    if slots.len() > 0 { d.stack = slots.to_vec() }
-    let out: Vec<(u64, u64)> = Vec.with_capacity(d.stack.len())
+    let out: Vec<(u64, u64)> = Vec.with_capacity(slots.len())
     // Embeds come after everything else.
     let late: Vec<(u64, u64)> = []
-    for k in 0..d.stack.len() {
-        let i = d.stack[k].to_u64()
+    for k in 0..slots.len() {
+        let i = slots[k].to_u64()
         let e = d.scene.elements.get_view(i) ?? { continue }
         if e.hidden { continue }
         // A label is drawn with its container.
@@ -335,14 +332,14 @@ pub fn Editor.look(mut d: Editor, sx: f64, sy: f64, zoom: f64, w: f64, h: f64, d
     d.dark = dark
 }
 
-/// Outlined arrowheads are filled with the background.
+/// Outlined arrowheads are filled with the background, and the signs of links have it behind them.
 pub fn Editor.paint_behind(mut d: Editor, color: u32) {
     if d.scene.background == color { return }
     d.scene.background = color
     for i in 0..d.shapes.refs.len() {
-        if !(d.scene.elements[i].kind is .Arrow) { continue }
-        d.shapes.rebuild(d.scene, i)
-        d.looks.reshaped.push(i.to_u32())
+        let arrow = d.scene.elements[i].kind is .Arrow
+        if arrow { d.shapes.rebuild(d.scene, i) }
+        if arrow || d.icons[i] != 0 { d.looks.reshaped.push(i.to_u32()) }
     }
 }
 

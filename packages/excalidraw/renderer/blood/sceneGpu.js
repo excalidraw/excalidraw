@@ -1,4 +1,4 @@
-/* global GPUBufferUsage, GPUTextureUsage, GPUMapMode, BigUint64Array */
+/* global GPUBufferUsage, GPUTextureUsage */
 // @ts-nocheck
 // Draws the scene with WebGPU, from the records gpu.blood makes. One pipeline, one buffer, back to front.
 const WGSL = /* wgsl */ `
@@ -234,18 +234,15 @@ const ROW = 64;
 export class SceneGpu {
   /** Null when there is no WebGPU, or only one made of software and `anyAdapter` is false. */
   static async open(canvas, core, { anyAdapter = false } = {}) {
-    const adapter = await navigator.gpu
+    const { gpu } = canvas.ownerDocument.defaultView.navigator;
+    const adapter = await gpu
       ?.requestAdapter({ powerPreference: "high-performance" })
       .catch(() => null);
     if (!adapter || (adapter.info?.isFallbackAdapter && !anyAdapter)) {
       return null;
     }
     const most = Math.min(adapter.limits.maxStorageBufferBindingSize, 1 << 30);
-    const timed = adapter.features.has("timestamp-query")
-      ? ["timestamp-query"]
-      : [];
     const device = await adapter.requestDevice({
-      requiredFeatures: timed,
       requiredLimits: {
         maxStorageBufferBindingSize: most,
         maxBufferSize:
@@ -254,23 +251,15 @@ export class SceneGpu {
             : adapter.limits.maxBufferSize,
       },
     });
-    return new SceneGpu(canvas, core, adapter, device);
+    return new SceneGpu(canvas, core, device, gpu.getPreferredCanvasFormat());
   }
 
-  constructor(canvas, core, adapter, device) {
+  constructor(canvas, core, device, format) {
     this.canvas = canvas;
     this.core = core;
     this.device = device;
-    this.name = [
-      adapter.info?.vendor,
-      adapter.info?.architecture,
-      adapter.info?.description,
-      adapter.info?.isFallbackAdapter ? "(software)" : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
     this.context = canvas.getContext("webgpu");
-    const format = navigator.gpu.getPreferredCanvasFormat();
+    this.format = format;
     this.context.configure({ device, format, alphaMode: "premultiplied" });
     const module = device.createShaderModule({ code: WGSL });
     const over = {
@@ -305,21 +294,21 @@ export class SceneGpu {
     this.shift = [0, 0];
     this.groups = new Map();
     this.head = core.alloc(PLAN * 4);
-    this.lent = { at: 0, bytes: 0 };
-    this.stats = { plan: 0, upload: 0, runs: 0, made: 0, records: 0 };
+    this.stats = { plan: 0, upload: 0, made: 0 };
   }
 
-  /** Copies words out of the module's own tables and gives where they are. */
+  /** Copies words out of the module's own tables and gives where they are, until the next call. */
   read(what, from, words) {
-    if (this.lent.bytes < words * 4) {
-      if (this.lent.at) {
-        this.core.free(this.lent.at, this.lent.bytes);
-      }
-      this.lent.bytes = Math.max(words * 4, this.lent.bytes * 2, 65536);
-      this.lent.at = this.core.alloc(this.lent.bytes);
-    }
-    this.core.x.rd_copy(this.core.h, what, from, this.lent.at, words);
-    return this.lent.at;
+    const at = this.core.room(words * 4);
+    this.core.x.rd_copy(this.core.h, what, from, at, words);
+    return at;
+  }
+
+  /** The same as numbers. */
+  words(what, words) {
+    const at = this.read(what, 0, words);
+    // only now, for the memory may have grown
+    return new Uint32Array(this.core.memory, at, words).slice();
   }
 
   grow(name, bytes) {
@@ -340,15 +329,14 @@ export class SceneGpu {
     return true;
   }
 
-  /** Draws a frame. `moving`: a zoom is going on. `paint`: paints pictures into the atlas, see painter.ts. True when it should be drawn again once that is over. */
-  draw(moving, grid = null, paint = null) {
-    this.paint = paint ?? this.paint;
+  /** Draws a frame. `moving`: a zoom is going on. `paint`: paints pictures into the atlas, see painter.ts. */
+  draw(moving, grid, paint) {
     const { core, device } = this;
     const t0 = performance.now();
     core.x.rd_plan(core.h, moving ? 1 : 0, this.head, PLAN);
     const t1 = performance.now();
     const plan = new Uint32Array(core.memory, this.head, PLAN).slice();
-    const cam = new Float32Array(plan.buffer, 40, 3);
+    const cam = new Float32Array(plan.buffer, 36, 3);
     const [
       records,
       rows,
@@ -358,17 +346,17 @@ export class SceneGpu {
       rowFrom,
       rowUntil,
       atlas,
-      rough,
       made,
     ] = plan;
+    const bg = plan[12];
+    const pictures = plan[13];
     const queue = device.queue;
     if (this.grow("records", records * REC + REC)) {
       if (records) {
         this.put(this.records, 0, this.read(0, 0, records * 8), records * REC);
       }
     } else if (changed) {
-      const at = this.read(4, 0, changed * 2);
-      const list = new Uint32Array(core.memory, at, changed * 2).slice();
+      const list = this.words(4, changed * 2);
       for (let k = 0; k < changed; k++) {
         const from = list[2 * k];
         const n = list[2 * k + 1] - from;
@@ -405,11 +393,7 @@ export class SceneGpu {
       this.group = null;
     }
     if (uploads) {
-      const list = new Uint32Array(
-        core.memory,
-        this.read(3, 0, uploads * 5),
-        uploads * 5,
-      ).slice();
+      const list = this.words(3, uploads * 5);
       const last = 5 * (uploads - 1);
       const words = list[last + 4] + list[last + 2] * list[last + 3];
       const at = this.read(5, 0, words);
@@ -424,15 +408,8 @@ export class SceneGpu {
       }
     }
     // What the module leaves to the 2D canvas.
-    if (plan[14]) {
-      this.paint(
-        new Uint32Array(
-          core.memory,
-          this.read(6, 0, plan[14] * 14),
-          plan[14] * 14,
-        ).slice(),
-        this.atlas,
-      );
+    if (pictures) {
+      paint(this.words(6, pictures * 14), this.atlas);
     }
     queue.writeBuffer(
       this.camera,
@@ -456,7 +433,6 @@ export class SceneGpu {
       this.group = this.groupWith(this.atlas);
     }
     const encoder = device.createCommandEncoder();
-    const bg = plan[13];
     const pass = encoder.beginRenderPass({
       colorAttachments: [
         {
@@ -468,23 +444,12 @@ export class SceneGpu {
           ),
         },
       ],
-      timestampWrites: this.clock
-        ? {
-            querySet: this.clock.set,
-            beginningOfPassWriteIndex: 0,
-            endOfPassWriteIndex: 1,
-          }
-        : undefined,
     });
     if (grid) {
       this.drawGrid(pass, cam, grid);
     }
     if (runs) {
-      const list = new Uint32Array(
-        core.memory,
-        this.read(2, 0, runs * 3),
-        runs * 3,
-      );
+      const list = this.words(2, runs * 3);
       pass.setPipeline(this.pipeline);
       let bound = -1;
       for (let k = 0; k < runs; k++) {
@@ -500,18 +465,12 @@ export class SceneGpu {
       }
     }
     pass.end();
-    if (this.clock) {
-      encoder.resolveQuerySet(this.clock.set, 0, 2, this.clock.buffer, 0);
-    }
     queue.submit([encoder.finish()]);
     this.stats = {
       plan: t1 - t0,
       upload: performance.now() - t1,
-      runs,
       made,
-      records,
     };
-    return !!rough;
   }
 
   groupWith(texture) {
@@ -611,7 +570,7 @@ export class SceneGpu {
         fragment: {
           module,
           entryPoint: "fs",
-          targets: [{ format: navigator.gpu.getPreferredCanvasFormat() }],
+          targets: [{ format: this.format }],
         },
       });
       this.gridBuffer = device.createBuffer({
@@ -642,33 +601,6 @@ export class SceneGpu {
     pass.setPipeline(this.gridPipeline);
     pass.setBindGroup(0, this.gridGroup);
     pass.draw(3);
-  }
-
-  /** Milliseconds the GPU takes for the scene, for the benchmark; null when it does not say. */
-  async gpuTime() {
-    if (!this.device.features.has("timestamp-query")) {
-      return null;
-    }
-    this.clock ??= {
-      set: this.device.createQuerySet({ type: "timestamp", count: 2 }),
-      buffer: this.device.createBuffer({
-        size: 16,
-        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-      }),
-    };
-    this.draw(false);
-    const out = this.device.createBuffer({
-      size: 16,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-    });
-    const encoder = this.device.createCommandEncoder();
-    encoder.copyBufferToBuffer(this.clock.buffer, 0, out, 0, 16);
-    this.device.queue.submit([encoder.finish()]);
-    await out.mapAsync(GPUMapMode.READ);
-    const [a, b] = new BigUint64Array(out.getMappedRange());
-    out.destroy();
-    this.clock = null;
-    return Number(b - a) / 1e6;
   }
 
   destroy() {

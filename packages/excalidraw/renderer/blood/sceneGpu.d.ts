@@ -11,7 +11,13 @@ export class SceneGpu {
   /** Null when there is no graphics card to be had. */
   static open(
     canvas: HTMLCanvasElement,
-    core: { x: any; h: any; memory: ArrayBuffer },
+    core: {
+      x: any;
+      h: any;
+      readonly memory: ArrayBuffer;
+      alloc(bytes: number): number;
+      room(bytes: number): number;
+    },
     options?: { anyAdapter?: boolean },
   ): Promise<SceneGpu | null>;
 
@@ -23,8 +29,8 @@ export class SceneGpu {
 
   draw(
     moving: boolean,
-    grid?: Grid | null,
-    paint?: ((list: Uint32Array, atlas: unknown) => void) | null,
+    grid: Grid | null,
+    paint: (list: Uint32Array, atlas: unknown) => void,
   ): void;
   /** The number of the texture made from it. */
   addImage(image: HTMLImageElement): Promise<number>;

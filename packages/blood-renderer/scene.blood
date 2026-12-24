@@ -99,7 +99,8 @@ pub struct Element {
     /// The size of the picture that `crop` is a part of.
     pub full_w: f64 = 0.0
     pub full_h: f64 = 0.0
-    pub deleted: bool = false
+    /// A frame of the magic kind, which has another colour.
+    pub magic: bool = false
     pub hidden: bool = false
     // From `Editor.put`, NO_ELEMENT when absent.
     pub container_ix: u64 = 0xFFFF_FFFF
@@ -201,16 +202,14 @@ priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad }
             e.y = geo(v, 0.0)?
         } else if c0 == 't' {
             if f.key_eq("type") && v.kind()? is std.json.Kind.Str {
-                e.kind = parse_kind(v.as_str_raw()?)
+                let s = v.as_str_raw()?
+                e.kind = parse_kind(s)
+                e.magic = std.json.key_eq(s, "magicframe")
             } else if f.key_eq("text") {
                 e.text = owned(v)?
             } else if f.key_eq("textAlign") && v.kind()? is std.json.Kind.Str {
                 let a = v.as_str_raw()?
                 e.align = if std.json.key_eq(a, "center") { 1 } else if std.json.key_eq(a, "right") { 2 } else { 0 }
-            }
-        } else if c0 == 'i' {
-            if f.key_eq("isDeleted") && v.kind()? is std.json.Kind.Bool {
-                e.deleted = v.as_bool()?
             }
         } else if c0 == 'w' && f.key_eq("width") {
             e.w = geo(v, 0.0)?
@@ -301,7 +300,6 @@ priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad }
 
 /// `restoreElements` drops what would be invisible.
 priv fn is_visible(e: Element) -> bool {
-    if e.deleted { return false }
     match e.kind {
         .Skip => false
         .Text => !e.text.is_empty()
