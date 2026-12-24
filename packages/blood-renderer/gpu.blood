@@ -58,14 +58,15 @@ priv struct Shelf {
     x: u64
 }
 
-/// Pixels on their way to the atlas; `at` counts from the start of `Gpu.pixels`.
+/// A place, a turn and a scale, in the order of `setTransform`.
 @derive(Copy)
-pub struct Upload {
-    pub x: u32
-    pub y: u32
-    pub w: u32
-    pub h: u32
-    pub at: u32
+pub struct Xf {
+    pub a: f64
+    pub b: f64
+    pub c: f64
+    pub d: f64
+    pub e: f64
+    pub f: f64
 }
 
 /// A picture that JavaScript paints into the atlas.
@@ -139,8 +140,6 @@ pub struct Gpu {
     pub changed: Vec<(u32, u32)>
     pub rows_from: u64
     pub rows_until: u64
-    pub uploads: Vec<Upload>
-    pub pixels: Vec<u32>
     pub borrowed: Vec<Borrowed>
     pub atlas: u64
     /// How many elements got new records in the last call.
@@ -153,8 +152,6 @@ pub struct Gpu {
     /// Pictures are this much coarser than the screen, once they don't fit into the atlas otherwise, at `shrunk_at`.
     shrink: f64
     shrunk_at: f64
-    rec: Recorder
-    raster: Raster
     // Only used while an element's records are made.
     out: Vec<u32>
     line: Vec<f64>
@@ -169,9 +166,9 @@ pub struct Gpu {
 
 pub fn Gpu.new() -> Gpu {
     Gpu {
-        records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, uploads: [], pixels: [], borrowed: [], atlas: 2048, made: 0,
+        records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, borrowed: [], atlas: 2048, made: 0,
         slots: [], epoch: 0, shelves: [], known: Map.new(), full: false, shrink: 1.0, shrunk_at: 0.0,
-        rec: Recorder { height: 1, scale: 1.0 }, raster: Raster.new(1),
+       
         out: [], line: [], sides: [], last: [], detail: 1.0, info: 0, dark: false, view: Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
     }
 }
@@ -523,24 +520,9 @@ priv fn Gpu.room(mut g: Gpu, w: u64, h: u64) -> Option<(u64, u64)> {
 priv fn Gpu.empty_atlas(mut g: Gpu) {
     g.shelves.clear()
     g.known = Map.new()
-    g.uploads.clear()
-    g.pixels.clear()
     g.borrowed.clear()
     g.full = false
     for i in 0..g.slots.len() { if g.slots[i].exact != 0.0 { g.slots[i].built = false } }
-}
-
-/// Paints what `rec` holds into the atlas, premultiplied.
-priv fn Gpu.send(mut g: Gpu, w: u64, h: u64) -> Option<(u64, u64)> {
-    let (u, v) = g.room(w, h) ?? { return .None }
-    g.uploads.push(Upload { x: u.to_u32(), y: v.to_u32(), w: w.to_u32(), h: h.to_u32(), at: g.pixels.len().to_u32() })
-    if g.raster.width != w { g.raster = Raster.new(w) }
-    for i in 0..g.rec.bands.len() {
-        let rows = std.num.min(BAND, h - i * BAND)
-        g.raster.band(g.rec.bands[i], i, rows)
-        for y in 0..rows { for x in 0..w { g.pixels.push(g.raster.pixels[y * g.raster.stride + x]) } }
-    }
-    .Some((u, v))
 }
 
 /// A letter's picture at four places between two pixels, side by side. JavaScript paints it, for only the browser knows how it
@@ -609,15 +591,10 @@ priv fn is_faint(d: Editor, i: u64) -> bool {
     false
 }
 
-/// Where a shape's own corner is, and its turn.
-priv fn shape_place(d: Editor, i: u64) -> Xf {
-    let e = d.scene.elements.get_view(i) ?? { return Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 } }
-    let c = d.shapes.refs[i].coords
-    let cx = (c.x0 + c.x1) / 2.0
-    let cy = (c.y0 + c.y1) / 2.0
-    if !(e.kind is .Arrow) || e.label_ix == NO_ELEMENT { return local_place(e, cx, cy, e.x, e.y) }
-    // The editor centres a labelled arrow by its stored size, not by the box it draws in.
-    local_place(e, cx, cy, e.x + (c.x1 - c.x0 - points_span(e.points, 0)) / 2.0, e.y + (c.y1 - c.y0 - points_span(e.points, 1)) / 2.0)
+priv fn with_alpha(color: u32, alpha: f64) -> u32 {
+    if alpha >= 1.0 { return color }
+    let a = ((color >> 24).to_f64() * alpha + 0.5).to_u32()
+    (color & 0x00FF_FFFF) | (a << 24)
 }
 
 priv fn Gpu.spots(mut g: Gpu, fonts: FontSet, spots: Spots, e: Element, m: Xf, scale: f64, color: u32) {
@@ -639,7 +616,7 @@ priv fn past_pixel(d: Editor, i: u64, s: f64) -> (f64, f64) {
 }
 
 /// Makes the picture of an element that is drawn as one: in tiles when it is large, and then only of those near the window.
-priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64, borrowed: bool) {
+priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64) {
     let e = d.scene.elements.get_view(i) ?? { return }
     let s = scale * g.shrink
     let b = d.boxes[i]
@@ -669,7 +646,6 @@ priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64, borrowed: bool) {
     }
     // JavaScript sees to an embed's own opacity: its label is solid.
     let color = with_alpha(0xFFFF_FFFF, (if e.kind is .Embed { 1.0 } else { e.opacity / 100.0 }) * opacity_around(d.scene, e))
-    let m = shape_place(d, i)
     for r in some.y0.to_i64()..some.y1.to_i64() {
         for c in some.x0.to_i64()..some.x1.to_i64() {
             let tx = x + c.to_f64() * TILE
@@ -682,20 +658,11 @@ priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64, borrowed: bool) {
             if g.known.lookup(key) is .Some(old) {
                 u = old.u.to_u64()
                 v = old.v.to_u64()
-            } else if borrowed {
+            } else {
                 let at = g.room(tw, th) ?? { return }
                 u = at.0
                 v = at.1
                 g.borrowed.push(Borrowed { what: i.to_u32(), u: u.to_u32(), v: v.to_u32(), w: tw.to_u32(), h: th.to_u32(), scale: s.to_f32(), x: (tx - px).to_f32(), y: (ty - py).to_f32() })
-            } else {
-                g.rec.reset(th, s)
-                g.rec.dark = d.dark
-                g.rec.xf = Xf { a: m.a * s, b: m.b * s, c: m.c * s, d: m.d * s, e: m.e * s + px - tx, f: m.f * s + py - ty }
-                for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { g.rec.draw(d.shapes.ops, d.shapes.sets[k]) }
-                g.rec.dark = false
-                let at = g.send(tw, th) ?? { return }
-                u = at.0
-                v = at.1
             }
             // All from one place, so that there are no gaps between them.
             let spot = Spot { u: u.to_u32(), v: v.to_u32(), w: tw.to_u32(), h: th.to_u32(), off_x: (tx - left).to_i64().to_i32(), off_y: (ty - top).to_i64().to_i32() }
@@ -715,7 +682,7 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
     let borrowed = is_borrowed(d, i) || (e.kind is .Text && e.font_size * scale > GPU_LARGEST_LETTER)
     g.slots[i].borrowed = borrowed || e.kind is .Text
     if borrowed || is_faint(d, i) {
-        g.picture(d, i, scale, borrowed)
+        g.picture(d, i, scale)
         return true
     }
     if e.kind is .Image {
@@ -746,7 +713,8 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
         g.draw_set(p, DrawSet { c0: 0, c1: p.cmd.len(), p0: 0, paint: .Stroke, color: edge, width: 2.0 * px, dash_on: 0.0, dash_off: 0.0 }, Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
         return true
     }
-    let m = shape_place(d, i)
+    let c = d.shapes.refs[i].coords
+    let m = local_place(e, (c.x0 + c.x1) / 2.0, (c.y0 + c.y1) / 2.0, e.x, e.y)
     for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { g.draw_set(d.shapes.ops, d.shapes.sets[k], m) }
     false
 }
@@ -916,8 +884,6 @@ pub fn Gpu.plan(mut g: Gpu, mut d: Editor, moving: bool) {
     let n = d.scene.elements.len()
     g.dark = d.dark
     g.changed.clear()
-    g.uploads.clear()
-    g.pixels.clear()
     g.borrowed.clear()
     g.rows_from = n
     g.rows_until = 0

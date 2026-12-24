@@ -85,8 +85,8 @@ pub fn rd_give(h: u64, k: u32, data: [u8]) {
     })
 }
 
-/// Readies a frame. `moving`: a zoom is going on. `out`: how many records, rows, draw calls, uploads and changed ranges
-/// there are, the first and last changed row, the atlas's size, how many elements were made
+/// Readies a frame. `moving`: a zoom is going on. `out`: how many records, rows, draw calls and changed ranges there are,
+/// the first and last changed row, the atlas's size, how many elements were made
 /// anew; then where the scene's origin is and the scale, as f32; the background; how many pictures JavaScript has
 /// to paint.
 @export("rd_plan")
@@ -97,42 +97,30 @@ pub fn rd_plan(h: u64, moving: u32, mut out: [u32]) {
     out[0] = (a.gpu.records.len() / RECORD).to_u32()
     out[1] = (a.gpu.rows.len() / ROW).to_u32()
     out[2] = a.gpu.runs.len().to_u32()
-    out[3] = a.gpu.uploads.len().to_u32()
-    out[4] = a.gpu.changed.len().to_u32()
-    out[5] = a.gpu.rows_from.to_u32()
-    out[6] = a.gpu.rows_until.to_u32()
-    out[7] = a.gpu.atlas.to_u32()
-    out[8] = a.gpu.made
-    out[9] = ox.to_f32().to_bits()
-    out[10] = oy.to_f32().to_bits()
-    out[11] = a.ed.scale().to_f32().to_bits()
-    out[12] = if a.ed.dark { darkened(a.ed.scene.background) } else { a.ed.scene.background }
-    out[13] = a.gpu.borrowed.len().to_u32()
+    out[3] = a.gpu.changed.len().to_u32()
+    out[4] = a.gpu.rows_from.to_u32()
+    out[5] = a.gpu.rows_until.to_u32()
+    out[6] = a.gpu.atlas.to_u32()
+    out[7] = a.gpu.made
+    out[8] = ox.to_f32().to_bits()
+    out[9] = oy.to_f32().to_bits()
+    out[10] = a.ed.scale().to_f32().to_bits()
+    out[11] = if a.ed.dark { darkened(a.ed.scene.background) } else { a.ed.scene.background }
+    out[12] = a.gpu.borrowed.len().to_u32()
     std.hot.box_put(h, move a)
 }
 
-/// Copies out words `from..from + out.len()` of: 0 records, 1 rows, 2 draw calls, 3 uploads, 4 changed ranges, 5 pixels,
-/// 6 pictures to paint.
+/// Copies out words `from..from + out.len()` of: 0 records, 1 rows, 2 draw calls, 3 changed ranges, 4 pictures to
+/// paint.
 @export("rd_copy")
 pub fn rd_copy(h: u64, what: u32, from: u32, mut out: [u32]) {
     let a = std.hot.box_take<App>(h)
     let at = from.to_u64()
     if what == 0 {
         let _ = std.slice.copy_from(mut out, a.gpu.records[at..at + out.len()])
-    } else if what == 5 {
-        let _ = std.slice.copy_from(mut out, a.gpu.pixels[at..at + out.len()])
     } else if what == 1 {
         for k in 0..out.len() { out[k] = a.gpu.rows[at + k].to_bits() }
-    } else if what == 3 {
-        for k in 0..a.gpu.uploads.len() {
-            let u = a.gpu.uploads[k]
-            out[5 * k] = u.x
-            out[5 * k + 1] = u.y
-            out[5 * k + 2] = u.w
-            out[5 * k + 3] = u.h
-            out[5 * k + 4] = u.at
-        }
-    } else if what == 6 {
+    } else if what == 4 {
         for k in 0..a.gpu.borrowed.len() {
             let b = a.gpu.borrowed[k]
             let words: [u32; 14] = [b.what, b.u, b.v, b.w, b.h, b.scale.to_bits(), b.x.to_bits(), b.y.to_bits(), b.text[0], b.text[1], b.text[2], b.text[3], b.color, b.size.to_bits()]

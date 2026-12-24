@@ -394,18 +394,6 @@ priv fn opacity_around(scene: Scene, e: Element) -> f64 {
     if e.frame_ix != NO_ELEMENT && !scene.elements[e.frame_ix].hidden { scene.elements[e.frame_ix].opacity / 100.0 } else { 1.0 }
 }
 
-priv fn points_span(pts: Vec<f64>, axis: u64) -> f64 {
-    let lo = pts[axis]
-    let hi = lo
-    let i = axis
-    while i < pts.len() {
-        lo = std.f64.min(lo, pts[i])
-        hi = std.f64.max(hi, pts[i])
-        i += 2
-    }
-    hi - lo
-}
-
 /// How far today's editor keeps an element's drawing from the edge of the canvas it caches it on, see `getCanvasPadding`.
 priv fn padding(e: Element) -> f64 {
     match e.kind {

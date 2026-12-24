@@ -336,27 +336,17 @@ export class SceneGpu {
     core.x.rd_plan(core.h, moving ? 1 : 0, this.head, PLAN);
     const t1 = performance.now();
     const plan = new Uint32Array(core.memory, this.head, PLAN).slice();
-    const cam = new Float32Array(plan.buffer, 36, 3);
-    const [
-      records,
-      rows,
-      runs,
-      uploads,
-      changed,
-      rowFrom,
-      rowUntil,
-      atlas,
-      made,
-    ] = plan;
-    const bg = plan[12];
-    const pictures = plan[13];
+    const cam = new Float32Array(plan.buffer, 32, 3);
+    const [records, rows, runs, changed, rowFrom, rowUntil, atlas, made] = plan;
+    const bg = plan[11];
+    const pictures = plan[12];
     const queue = device.queue;
     if (this.grow("records", records * REC + REC)) {
       if (records) {
         this.put(this.records, 0, this.read(0, 0, records * 8), records * REC);
       }
     } else if (changed) {
-      const list = this.words(4, changed * 2);
+      const list = this.words(3, changed * 2);
       for (let k = 0; k < changed; k++) {
         const from = list[2 * k];
         const n = list[2 * k + 1] - from;
@@ -392,24 +382,9 @@ export class SceneGpu {
       });
       this.group = null;
     }
-    if (uploads) {
-      const list = this.words(3, uploads * 5);
-      const last = 5 * (uploads - 1);
-      const words = list[last + 4] + list[last + 2] * list[last + 3];
-      const at = this.read(5, 0, words);
-      for (let k = 0; k < uploads; k++) {
-        const [x, y, w, h, from] = list.subarray(5 * k, 5 * k + 5);
-        queue.writeTexture(
-          { texture: this.atlas, origin: [x, y] },
-          core.memory,
-          { offset: at + from * 4, bytesPerRow: w * 4 },
-          [w, h],
-        );
-      }
-    }
     // What the module leaves to the 2D canvas.
     if (pictures) {
-      paint(this.words(6, pictures * 14), this.atlas);
+      paint(this.words(4, pictures * 14), this.atlas);
     }
     queue.writeBuffer(
       this.camera,

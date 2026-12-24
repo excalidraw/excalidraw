@@ -2,6 +2,7 @@ import { rough } from "@excalidraw/sloppy";
 import {
   createPlaceholderEmbeddableLabel,
   drawElementOnCanvas,
+  getElementAbsoluteCoords,
   isIframeLikeElement,
   isImageElement,
   isTextElement,
@@ -43,7 +44,7 @@ const MOST = 4096;
 
 /**
  * Paints what the module has no code for into its atlas, with the editor's own functions for the 2D canvas: emoji, text in
- * other scripts and fonts, SVG files, sticky notes and embeds. And the letters of all other text, each once: browsers fit
+ * other scripts and fonts, SVG files, sticky notes, embeds, and see-through shapes. And the letters of all other text, each once: browsers fit
  * them to the pixels in their own way on every system.
  */
 export class Painter {
@@ -66,7 +67,10 @@ export class Painter {
     this.canvas = document.createElement("canvas");
     this.canvas.width = WIDTH;
     this.canvas.height = 256;
-    this.context = this.canvas.getContext("2d")!;
+    // Kept off the graphics card: getting many small pictures from there and back takes longer than painting them here.
+    this.context = this.canvas.getContext("2d", {
+      willReadFrequently: true,
+    })!;
     this.rc = rough.canvas(this.canvas);
     this.fonts = document.fonts;
     this.fonts.addEventListener("loadingdone", this.onFonts);
@@ -250,7 +254,7 @@ export class Painter {
   /** Around the element's own corner. The module sees to how solid it is, but not for embeds, whose label always is. */
   private element(
     element: ExcalidrawElement,
-    { renderConfig, scale: dpr }: StaticSceneRenderConfig,
+    { renderConfig, scale: dpr, allElementsMap }: StaticSceneRenderConfig,
   ) {
     const { context } = this;
     const { width, height } = element;
@@ -261,7 +265,9 @@ export class Painter {
       this.blocked.add(element.fontFamily);
       return;
     }
-    context.translate(width / 2, height / 2);
+    // not the middle of its size: lines can start anywhere
+    const [, , , , cx, cy] = getElementAbsoluteCoords(element, allElementsMap);
+    context.translate(cx - element.x, cy - element.y);
     context.rotate(element.angle);
     if (isImageElement(element)) {
       const image =
@@ -276,7 +282,7 @@ export class Painter {
         );
       }
     }
-    context.translate(-width / 2, -height / 2);
+    context.translate(element.x - cx, element.y - cy);
     if (!isIframeLikeElement(element)) {
       drawElementOnCanvas(element as any, this.rc, context, renderConfig);
       return;
