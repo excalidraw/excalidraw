@@ -97,6 +97,23 @@ describe("computeBucketFillPolygon", () => {
     expect(polygonArea(result.scenePoints)).toBeCloseTo(10000, -1);
   });
 
+  it("fills a translated rectangle at the minimum area", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 10.1,
+      y: 10.2,
+      width: 2.01,
+      height: 2.01,
+      roundness: null,
+    });
+    const result = computeBucketFillPolygon({
+      point: pointFrom<GlobalPoint>(11.1, 11.2),
+      ...setup([rect]),
+    });
+
+    expect(result).toMatchObject({ ok: true, ownerId: rect.id });
+  });
+
   it("fills a rotated rectangle", () => {
     const rect = API.createElement({
       type: "rectangle",
