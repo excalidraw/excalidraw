@@ -8,18 +8,24 @@ languageDetector.init({
 });
 
 export const getPreferredLanguage = () => {
-  const detectedLanguages = languageDetector.detect();
+  const detected = languageDetector.detect();
+  const detectedLanguages = Array.isArray(detected) ? detected : [detected];
 
-  const detectedLanguage = Array.isArray(detectedLanguages)
-    ? detectedLanguages[0]
-    : detectedLanguages;
+  for (const detectedLanguage of detectedLanguages) {
+    if (!detectedLanguage) {
+      continue;
+    }
 
-  const initialLanguage =
-    (detectedLanguage
-      ? // region code may not be defined if user uses generic preferred language
-        // (e.g. chinese vs instead of chinese-simplified)
-        languages.find((lang) => lang.code.startsWith(detectedLanguage))?.code
-      : null) || defaultLang.code;
+    const code = detectedLanguage.toLowerCase();
+    const base = code.split("-")[0];
+    const match =
+      languages.find((lang) => lang.code.toLowerCase() === code) ??
+      languages.find((lang) => lang.code.toLowerCase().split("-")[0] === base);
 
-  return initialLanguage;
+    if (match) {
+      return match.code;
+    }
+  }
+
+  return defaultLang.code;
 };
