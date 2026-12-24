@@ -198,6 +198,16 @@ export const SelectedShapeActions = ({
         </>
       )}
 
+      {predicates.textList && (
+        <fieldset>
+          <legend>{t("labels.list")}</legend>
+          <div className="buttonList">
+            {renderAction("toggleBulletList")}
+            {renderAction("toggleChecklist")}
+          </div>
+        </fieldset>
+      )}
+
       {predicates.verticalAlign && renderAction("changeVerticalAlign")}
       {predicates.arrowheads && <>{renderAction("changeArrowhead")}</>}
 
@@ -491,6 +501,15 @@ const CombinedTextProperties = ({
               {predicates.text && renderAction("changeFontSize")}
               {predicates.textAlign && renderAction("changeTextAlign")}
               {predicates.verticalAlign && renderAction("changeVerticalAlign")}
+              {predicates.textList && (
+                <fieldset>
+                  <legend>{t("labels.list")}</legend>
+                  <div className="buttonList">
+                    {renderAction("toggleBulletList")}
+                    {renderAction("toggleChecklist")}
+                  </div>
+                </fieldset>
+              )}
             </div>
           </PropertiesPopover>
         )}

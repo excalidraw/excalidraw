@@ -360,6 +360,8 @@ function CommandPaletteInner({
         actionManager.actions.zoomToFitSelectionInViewport,
         actionManager.actions.increaseFontSize,
         actionManager.actions.decreaseFontSize,
+        actionManager.actions.toggleBulletList,
+        actionManager.actions.toggleChecklist,
         actionManager.actions.toggleLinearEditor,
         actionManager.actions.cropEditor,
         actionManager.actions.togglePolygon,

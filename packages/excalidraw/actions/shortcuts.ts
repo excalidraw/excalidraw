@@ -56,6 +56,8 @@ export type ShortcutName =
       | "alignRight"
       | "distributeHorizontally"
       | "distributeVertically"
+      | "toggleBulletList"
+      | "toggleChecklist"
     >
   | "saveScene"
   | "imageExport"
@@ -128,6 +130,8 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   wrapSelectionInFrame: [],
   toggleWrap: [getShortcutKey("W")],
   autoResize: [getShortcutKey("Alt+W")],
+  toggleBulletList: [getShortcutKey("CtrlOrCmd+Shift+8")],
+  toggleChecklist: [getShortcutKey("CtrlOrCmd+Shift+9")],
   toolLock: [getShortcutKey("Q")],
 };
 
