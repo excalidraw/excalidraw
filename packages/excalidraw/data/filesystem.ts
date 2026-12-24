@@ -136,8 +136,8 @@ export const stoppableFileSave = async (
       await stream.write(blob);
       // The picker emptied the file, so any contents are newer than ours
       // (e.g. Ctrl+S during a background export). Closing replaces them.
-      const file = await handle.getFile().catch(() => null);
-      if (file?.size) {
+      const file = await handle.getFile();
+      if (file.size) {
         throw new Error(t("errors.exportFileChanged"));
       }
       await stream.close();
