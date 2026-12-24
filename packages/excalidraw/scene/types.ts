@@ -85,6 +85,12 @@ export type StaticSceneRenderConfig = {
   elementsMap: RenderableElementsMap;
   allElementsMap: NonDeletedSceneElementsMap;
   visibleElements: readonly NonDeletedExcalidrawElement[];
+  /** changes with the scene; a copy of it is up to date while this is the same */
+  canvasNonce?: string;
+  /** what has only moved together since the scene last changed otherwise */
+  groupMove?: GroupMove | null;
+  /** some elements are drawn on their way to where they are */
+  isGliding?: boolean;
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;

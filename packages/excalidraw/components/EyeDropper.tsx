@@ -18,6 +18,7 @@ import { atom } from "../editor-jotai";
 import { useCreatePortalContainer } from "../hooks/useCreatePortalContainer";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import { useStable } from "../hooks/useStable";
+import { bringStaticCanvasUpToDate } from "../renderer/staticScene";
 import { getSelectedElements } from "../scene";
 
 import {
@@ -115,6 +116,7 @@ export const EyeDropper: React.FC<{
       clientX: number;
       clientY: number;
     }) => {
+      bringStaticCanvasUpToDate(app.canvas);
       const pixel = ctx.getImageData(
         (clientX - appState.offsetLeft) * ownerWindow.devicePixelRatio,
         (clientY - appState.offsetTop) * ownerWindow.devicePixelRatio,

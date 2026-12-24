@@ -51,6 +51,13 @@ import { frameTime, withShownElements } from "../remoteTransforms";
 import { addElementRenderOffsets } from "../renderOverrides";
 
 import {
+  drawWithBlood,
+  dropElementCanvases,
+  missedByStaticCanvas,
+  setRedraw,
+} from "./blood";
+
+import {
   bootstrapCanvas,
   getNormalizedCanvasDimensions,
   snapScrollToDevicePixels,
@@ -339,23 +346,19 @@ type StaticSceneLayer = {
   draw: (element: NonDeletedExcalidrawElement) => void;
 };
 
-// Keep one canvas, clip and set of binding maps for the entire draw. The
-// preview can pause between elements without changing their paint order.
-const prepareStaticScene = ({
-  canvas,
-  rc,
-  elementsMap: givenElementsMap,
-  allElementsMap: givenAllElementsMap,
-  visibleElements: givenVisibleElements,
-  renderer,
-  scale,
-  appState: unsnappedAppState,
-  renderConfig: givenRenderConfig,
-}: StaticSceneRenderConfig): StaticSceneLayer[] => {
-  if (canvas === null) {
-    return [];
-  }
-
+/** The scene as it is shown in this frame. */
+const withGlides = (
+  config: StaticSceneRenderConfig,
+): StaticSceneRenderConfig => {
+  const {
+    canvas,
+    elementsMap: givenElementsMap,
+    allElementsMap: givenAllElementsMap,
+    visibleElements: givenVisibleElements,
+    renderer,
+    appState,
+    renderConfig: givenRenderConfig,
+  } = config;
   // What glides is drawn as it is shown in this frame. Asked for here and not
   // by the caller: a throttled draw runs a frame after it was asked for. And
   // for the elements drawn here, which can be from before the newest step.
@@ -363,7 +366,10 @@ const prepareStaticScene = ({
     frameTime(canvas.ownerDocument),
     givenElementsMap,
   );
-  const renderConfig = glides?.offsets.size
+  if (!glides?.offsets.size && !glides?.elements.size) {
+    return config;
+  }
+  const renderConfig = glides.offsets.size
     ? {
         ...givenRenderConfig,
         elementRenderOverrides: addElementRenderOffsets(
@@ -374,7 +380,7 @@ const prepareStaticScene = ({
     : givenRenderConfig;
   // an element on its way to another size or shape is drawn as another one,
   // and is that one to everything drawn with it: its label, what it clips
-  const reshaped = glides?.elements.size ? glides.elements : null;
+  const reshaped = glides.elements.size ? glides.elements : null;
   const elementsMap = reshaped
     ? withShownElements(givenElementsMap, reshaped)
     : givenElementsMap;
@@ -385,7 +391,7 @@ const prepareStaticScene = ({
   // Recheck only the gliding elements, in their current shape and position,
   // keeping scene order and the host's own render offsets.
   let visibleElements = givenVisibleElements;
-  if (renderer && glides && (glides.offsets.size || reshaped)) {
+  if (renderer) {
     const offsets = new Map<string, { x: number; y: number }>();
     for (const changed of [glides.offsets, glides.elements]) {
       for (const id of changed.keys()) {
@@ -401,7 +407,7 @@ const prepareStaticScene = ({
     visibleElements = renderer.getVisibleElementsWithRenderOffsets(
       givenVisibleElements,
       givenElementsMap,
-      unsnappedAppState,
+      appState,
       offsets,
       elementsMap,
     );
@@ -411,6 +417,31 @@ const prepareStaticScene = ({
       (element) =>
         (reshaped.get(element.id) as typeof element | undefined) ?? element,
     );
+  }
+  return {
+    ...config,
+    elementsMap,
+    allElementsMap,
+    visibleElements,
+    renderConfig,
+    isGliding: true,
+  };
+};
+
+// Keep one canvas, clip and set of binding maps for the entire draw. The
+// preview can pause between elements without changing their paint order.
+const prepareStaticScene = ({
+  canvas,
+  rc,
+  elementsMap,
+  allElementsMap,
+  visibleElements,
+  scale,
+  appState: unsnappedAppState,
+  renderConfig,
+}: StaticSceneRenderConfig): StaticSceneLayer[] => {
+  if (canvas === null) {
+    return [];
   }
 
   const { renderGrid = true, isExporting } = renderConfig;
@@ -679,9 +710,19 @@ const prepareStaticScene = ({
   return [content, embeds, pending];
 };
 
-const _renderStaticScene = (config: StaticSceneRenderConfig) => {
+const _renderStaticSceneOn2D = (config: StaticSceneRenderConfig) => {
   for (const { elements, draw } of prepareStaticScene(config)) {
     elements.forEach(draw);
+  }
+};
+
+const _renderStaticScene = (config: StaticSceneRenderConfig) => {
+  if (config.canvas === null) {
+    return;
+  }
+  const shown = withGlides(config);
+  if (!drawWithBlood(shown)) {
+    _renderStaticSceneOn2D(shown);
   }
 };
 
@@ -694,7 +735,7 @@ export const renderStaticSceneInBatches = async (
   // Leave time in each frame for input, layout and paint.
   const budget = 10;
   let start = performance.now();
-  for (const { elements, draw } of prepareStaticScene(config)) {
+  for (const { elements, draw } of prepareStaticScene(withGlides(config))) {
     for (const element of elements) {
       if (performance.now() - start >= budget) {
         await new Promise((resolve) => ownerWindow.setTimeout(resolve, 0));
@@ -771,3 +812,15 @@ export const renderStaticScene = (
   cancelStaticSceneThrottle(renderConfig.canvas);
   _renderStaticScene(renderConfig);
 };
+
+/** Draws the static canvas as it should look now, for who reads its pixels:
+ * the Blood renderer draws on another one. */
+export const bringStaticCanvasUpToDate = (canvas: HTMLCanvasElement) => {
+  const config = missedByStaticCanvas(canvas);
+  if (config) {
+    _renderStaticSceneOn2D(config);
+    dropElementCanvases(config);
+  }
+};
+
+setRedraw(_renderStaticScene);

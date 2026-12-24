@@ -1,0 +1,32 @@
+type Grid = {
+  size: number;
+  step: number;
+  dpr: number;
+  regular: number[];
+  bold: number[];
+};
+
+/** Draws the records of the Blood module with WebGPU. */
+export class SceneGpu {
+  /** Null when there is no graphics card to be had. */
+  static open(
+    canvas: HTMLCanvasElement,
+    core: { x: any; h: any; memory: ArrayBuffer },
+    options?: { anyAdapter?: boolean },
+  ): Promise<SceneGpu | null>;
+
+  /** The WebGPU device, for which TypeScript has no types yet. */
+  device: any;
+  /** How far the elements of the module's group have moved. */
+  shift: [number, number];
+  stats: { plan: number; upload: number; made: number };
+
+  draw(
+    moving: boolean,
+    grid?: Grid | null,
+    paint?: ((list: Uint32Array, atlas: unknown) => void) | null,
+  ): void;
+  /** The number of the texture made from it. */
+  addImage(image: HTMLImageElement): Promise<number>;
+  destroy(): void;
+}

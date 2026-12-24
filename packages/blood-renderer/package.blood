@@ -1,0 +1,9 @@
+/// Draws the canvas of today's editor: shapes and letters as records for WebGPU. Whatever a browser draws anyway (emoji,
+/// other scripts, system and Google fonts, SVG files) JavaScript paints into the atlas instead. The elements stay in
+/// JavaScript; `live.blood` keeps a copy up to date with only what changed. Built by build.sh.
+Package {
+    name: "renderer"
+    version: "0.2.0"
+    entry: "xrender"
+    ffi: Ffi { symbols: ["rd_*"] }
+}

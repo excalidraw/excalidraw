@@ -1,0 +1,316 @@
+/// Scene parsing: one pass over the .excalidraw JSON into flat element records.
+namespace xrender
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Rect
+    Diamond
+    Ellipse
+    Line
+    Arrow
+    Text
+    Freedraw
+    Sticky
+    Frame
+    Embed
+    Image
+    Skip
+}
+
+@derive(Copy, Eq)
+pub enum Head {
+    Nothing
+    Arrow
+    Triangle
+    TriangleOutline
+    Circle
+    CircleOutline
+    Diamond
+    DiamondOutline
+    Bar
+    // How many, as in database diagrams.
+    One
+    Many
+    OneOrMany
+    ExactlyOne
+    ZeroOrOne
+    ZeroOrMany
+    Other
+}
+
+@derive(Copy, Eq)
+pub enum Fill {
+    Solid
+    Hachure
+    CrossHatch
+    Zigzag
+}
+
+pub const NO_ELEMENT: u64 = 0xFFFF_FFFF
+
+priv const WHOLE_TURN: f64 = 6.283185307179586
+
+/// Packed 0xAABBGGRR, straight alpha. Alpha 0 means "not painted".
+pub const TRANSPARENT: u32 = 0
+
+pub struct Element {
+    pub kind: Kind = .Skip
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub w: f64 = 0.0
+    pub h: f64 = 0.0
+    pub angle: f64 = 0.0
+    pub stroke: u32 = 0
+    pub bg: u32 = 0
+    pub fill: Fill = .Solid
+    pub stroke_width: f64 = 1.0
+    /// 0 solid, 1 dashed, 2 dotted
+    pub stroke_style: u8 = 0
+    pub roughness: f64 = 1.0
+    pub opacity: f64 = 100.0
+    /// 0 sharp, 1 legacy, 2 proportional, 3 adaptive
+    pub round: u64 = 0
+    pub round_value: f64 = 32.0
+    pub seed: u32 = 1
+    pub points: Vec<f64> = []
+    pub pressures: Vec<f64> = []
+    pub simulate_pressure: bool = true
+    pub constant_width: bool = false
+    pub streamline: f64 = 0.5
+    pub start_head: Head = .Nothing
+    pub end_head: Head = .Nothing
+    pub elbow: bool = false
+    /// Only a part of an ellipse is drawn.
+    pub wedge: bool = false
+    pub text: str = ""
+    pub font_size: f64 = 20.0
+    /// The editor's number for a family; 0 for a Google font.
+    pub font_family: u64 = 5
+    pub line_height: f64 = 1.25
+    /// 0 left, 1 center, 2 right
+    pub align: u8 = 0
+    /// Negative: no explicit position along the arrow.
+    pub label_pos: f64 = -1.0
+    /// Images: the file's id, mirroring, and the part of the picture shown (empty: all of it).
+    pub file: str = ""
+    pub flip_x: bool = false
+    pub flip_y: bool = false
+    pub crop: Box4 = Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+    /// The size of the picture that `crop` is a part of.
+    pub full_w: f64 = 0.0
+    pub full_h: f64 = 0.0
+    pub deleted: bool = false
+    pub hidden: bool = false
+    // From `Editor.put`, NO_ELEMENT when absent.
+    pub container_ix: u64 = 0xFFFF_FFFF
+    pub frame_ix: u64 = 0xFFFF_FFFF
+    pub label_ix: u64 = 0xFFFF_FFFF
+}
+
+pub struct Scene {
+    pub elements: Vec<Element>
+    /// Straight alpha. What outline arrowheads are filled with, even when it is not painted.
+    pub background: u32
+}
+
+priv fn hex_at(s: [u8], k: u64) -> u32 { hex_digit(s[k]) ?? 0 }
+
+/// Of `#rgb`, `#rrggbb` and those with alpha. JavaScript writes other colours that way.
+pub fn parse_color(s: [u8]) -> u32 {
+    let n = s.len()
+    if n == 0 || s[0] != '#' { return TRANSPARENT }
+    let long = n == 7 || n == 9
+    if !long && n != 4 && n != 5 { return TRANSPARENT }
+    let c: u32 = 0
+    for k in 0u32..4u32 {
+        let i = k.to_u64()
+        let v: u32 = if long { if 2 * i + 2 < n { hex_at(s, 2 * i + 1) * 16 + hex_at(s, 2 * i + 2) } else { 255 } } else if i + 1 < n { hex_at(s, i + 1) * 17 } else { 255 }
+        c |= v << (8 * k)
+    }
+    c
+}
+
+priv fn parse_kind(s: [u8]) -> Kind {
+    if std.json.key_eq(s, "rectangle") { return .Rect }
+    if std.json.key_eq(s, "text") { return .Text }
+    if std.json.key_eq(s, "line") || std.json.key_eq(s, "draw") { return .Line }
+    if std.json.key_eq(s, "arrow") { return .Arrow }
+    if std.json.key_eq(s, "ellipse") { return .Ellipse }
+    if std.json.key_eq(s, "diamond") { return .Diamond }
+    if std.json.key_eq(s, "freedraw") { return .Freedraw }
+    if std.json.key_eq(s, "stickynote") { return .Sticky }
+    if std.json.key_eq(s, "frame") || std.json.key_eq(s, "magicframe") { return .Frame }
+    if std.json.key_eq(s, "embeddable") || std.json.key_eq(s, "iframe") { return .Embed }
+    if std.json.key_eq(s, "image") { return .Image }
+    .Skip
+}
+
+priv fn parse_head(s: [u8]) -> Head {
+    if std.json.key_eq(s, "arrow") { return .Arrow }
+    if std.json.key_eq(s, "triangle") { return .Triangle }
+    if std.json.key_eq(s, "triangle_outline") { return .TriangleOutline }
+    if std.json.key_eq(s, "circle") || std.json.key_eq(s, "dot") { return .Circle }
+    if std.json.key_eq(s, "circle_outline") { return .CircleOutline }
+    if std.json.key_eq(s, "diamond") { return .Diamond }
+    if std.json.key_eq(s, "diamond_outline") { return .DiamondOutline }
+    if std.json.key_eq(s, "bar") { return .Bar }
+    if std.json.key_eq(s, "cardinality_one") || std.json.key_eq(s, "crowfoot_one") { return .One }
+    if std.json.key_eq(s, "cardinality_many") || std.json.key_eq(s, "crowfoot_many") { return .Many }
+    if std.json.key_eq(s, "cardinality_one_or_many") || std.json.key_eq(s, "crowfoot_one_or_many") { return .OneOrMany }
+    if std.json.key_eq(s, "cardinality_exactly_one") { return .ExactlyOne }
+    if std.json.key_eq(s, "cardinality_zero_or_one") { return .ZeroOrOne }
+    if std.json.key_eq(s, "cardinality_zero_or_many") { return .ZeroOrMany }
+    .Other
+}
+
+priv fn num(c: std.json.Cursor, fallback: f64) -> f64 fails { std.json.Bad } {
+    if c.kind()? is std.json.Kind.Number { c.as_f64()? } else { fallback }
+}
+
+/// A size or position, kept within what the drawing code can loop over.
+priv fn geo(c: std.json.Cursor, fallback: f64) -> f64 fails { std.json.Bad } {
+    std.f64.clamp(num(c, fallback)?, -1.0e6, 1.0e6)
+}
+
+priv fn owned(c: std.json.Cursor) -> str fails { std.json.Bad } {
+    if c.kind()? is std.json.Kind.Str { c.as_str()? } else { "" }
+}
+
+priv fn parse_numbers(move c: std.json.Cursor, mut out: Vec<f64>, depth: u64) fails { std.json.Bad } {
+    while c.next_elem()? is .Some(item) {
+        if depth > 0 {
+            parse_numbers(item, mut out, depth - 1)?
+        } else {
+            out.push(geo(item, 0.0)?)
+        }
+    }
+}
+
+priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad } {
+    let e = Element {}
+    while c.next_field()? is .Some(f) {
+        let v = f.value
+        let k = f.key_raw
+        let n = k.len()
+        if n == 0 { continue }
+        // The first letter rules most of the ~30 fields of an element out.
+        let c0 = k[0]
+        if c0 == 'x' && n == 1 {
+            e.x = geo(v, 0.0)?
+        } else if c0 == 'y' && n == 1 {
+            e.y = geo(v, 0.0)?
+        } else if c0 == 't' {
+            if f.key_eq("type") && v.kind()? is std.json.Kind.Str {
+                e.kind = parse_kind(v.as_str_raw()?)
+            } else if f.key_eq("text") {
+                e.text = owned(v)?
+            } else if f.key_eq("textAlign") && v.kind()? is std.json.Kind.Str {
+                let a = v.as_str_raw()?
+                e.align = if std.json.key_eq(a, "center") { 1 } else if std.json.key_eq(a, "right") { 2 } else { 0 }
+            }
+        } else if c0 == 'i' {
+            if f.key_eq("isDeleted") && v.kind()? is std.json.Kind.Bool {
+                e.deleted = v.as_bool()?
+            }
+        } else if c0 == 'w' && f.key_eq("width") {
+            e.w = geo(v, 0.0)?
+        } else if c0 == 'h' && f.key_eq("height") {
+            e.h = geo(v, 0.0)?
+        } else if c0 == 'a' {
+            if f.key_eq("angle") {
+                e.angle = geo(v, 0.0)?
+            } else if f.key_eq("arc") && v.kind()? is std.json.Kind.Object {
+                // As `isPartialEllipseArc`.
+                e.wedge = v.f64_or("sweep", WHOLE_TURN)? < WHOLE_TURN - 1.0e-6
+            }
+        } else if c0 == 'o' {
+            if f.key_eq("opacity") { e.opacity = std.f64.clamp(num(v, 100.0)?, 0.0, 100.0) }
+        } else if c0 == 's' {
+            if f.key_eq("strokeColor") && v.kind()? is std.json.Kind.Str {
+                e.stroke = parse_color(v.as_str_raw()?)
+            } else if f.key_eq("strokeWidth") {
+                e.stroke_width = std.f64.clamp(num(v, 1.0)?, 0.0, 1000.0)
+            } else if f.key_eq("strokeStyle") && v.kind()? is std.json.Kind.Str {
+                let s = v.as_str_raw()?
+                e.stroke_style = if std.json.key_eq(s, "dashed") { 1 } else if std.json.key_eq(s, "dotted") { 2 } else { 0 }
+            } else if f.key_eq("seed") {
+                e.seed = num(v, 1.0)?.to_i64().to_u32()
+            } else if f.key_eq("startArrowhead") && v.kind()? is std.json.Kind.Str {
+                e.start_head = parse_head(v.as_str_raw()?)
+            } else if f.key_eq("simulatePressure") && v.kind()? is std.json.Kind.Bool {
+                e.simulate_pressure = v.as_bool()?
+            } else if f.key_eq("scale") && v.kind()? is std.json.Kind.Array {
+                let both: Vec<f64> = []
+                parse_numbers(v, mut both, 0)?
+                e.flip_x = both.len() > 0 && both[0] < 0.0
+                e.flip_y = both.len() > 1 && both[1] < 0.0
+            } else if f.key_eq("strokeOptions") && v.kind()? is std.json.Kind.Object {
+                e.streamline = v.f64_or("streamline", 0.5)?
+                e.constant_width = v.str_or("variability", "")? == "constant"
+            }
+        } else if c0 == 'b' {
+            if f.key_eq("backgroundColor") && v.kind()? is std.json.Kind.Str { e.bg = parse_color(v.as_str_raw()?) }
+        } else if c0 == 'f' {
+            if f.key_eq("fillStyle") && v.kind()? is std.json.Kind.Str {
+                let s = v.as_str_raw()?
+                e.fill = if std.json.key_eq(s, "hachure") { .Hachure } else if std.json.key_eq(s, "cross-hatch") { .CrossHatch } else if std.json.key_eq(s, "zigzag") { .Zigzag } else { .Solid }
+            } else if f.key_eq("fontSize") {
+                e.font_size = std.f64.clamp(num(v, 20.0)?, 0.0, 10000.0)
+            } else if f.key_eq("fontFamily") {
+                e.font_family = std.f64.clamp(num(v, 0.0)?, 0.0, 999.0).to_u64()
+            } else if f.key_eq("fileId") {
+                e.file = owned(v)?
+            }
+        } else if c0 == 'r' {
+            if f.key_eq("roughness") {
+                e.roughness = std.f64.clamp(num(v, 1.0)?, 0.0, 10.0)
+            } else if f.key_eq("roundness") && v.kind()? is std.json.Kind.Object {
+                e.round = v.f64_or("type", 0.0)?.to_u64()
+                e.round_value = v.f64_or("value", 32.0)?
+            }
+        } else if c0 == 'p' {
+            if f.key_eq("points") && v.kind()? is std.json.Kind.Array {
+                parse_numbers(v, mut e.points, 1)?
+            } else if f.key_eq("pressures") && v.kind()? is std.json.Kind.Array {
+                parse_numbers(v, mut e.pressures, 0)?
+            }
+        } else if c0 == 'l' {
+            if f.key_eq("lineHeight") {
+                e.line_height = std.f64.clamp(num(v, 1.25)?, 0.0, 100.0)
+            } else if f.key_eq("labelPosition") {
+                e.label_pos = num(v, -1.0)?
+            }
+        } else if c0 == 'e' {
+            if f.key_eq("elbowed") && v.kind()? is std.json.Kind.Bool {
+                e.elbow = v.as_bool()?
+            } else if f.key_eq("endArrowhead") && v.kind()? is std.json.Kind.Str {
+                e.end_head = parse_head(v.as_str_raw()?)
+            }
+        } else if c0 == 'c' {
+            if f.key_eq("crop") && v.kind()? is std.json.Kind.Object {
+                let x = std.f64.clamp(v.f64_or("x", 0.0)?, 0.0, 1.0e6)
+                let y = std.f64.clamp(v.f64_or("y", 0.0)?, 0.0, 1.0e6)
+                e.full_w = std.f64.clamp(v.f64_or("naturalWidth", 0.0)?, 0.0, 1.0e6)
+                e.full_h = std.f64.clamp(v.f64_or("naturalHeight", 0.0)?, 0.0, 1.0e6)
+                e.crop = Box4 { x0: x, y0: y, x1: x + std.f64.clamp(v.f64_or("width", 0.0)?, 0.0, 1.0e6), y1: y + std.f64.clamp(v.f64_or("height", 0.0)?, 0.0, 1.0e6) }
+            }
+        }
+    }
+    e
+}
+
+/// `restoreElements` drops what would be invisible.
+priv fn is_visible(e: Element) -> bool {
+    if e.deleted { return false }
+    match e.kind {
+        .Skip => false
+        .Text => !e.text.is_empty()
+        .Line | .Freedraw => e.points.len() >= 4
+        .Arrow => {
+            let n = e.points.len()
+            if n < 4 { return false }
+            n > 4 || std.f64.hypot(e.points[2] - e.points[0], e.points[3] - e.points[1]) > 0.1
+        }
+        _ => e.w != 0.0 || e.h != 0.0
+    }
+}

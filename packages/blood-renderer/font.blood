@@ -1,0 +1,176 @@
+/// Metrics and characters of a TrueType font, read straight from the file.
+namespace xrender
+
+pub struct Font {
+    data: Vec<u8>
+    pub upem: f64
+    glyphs: u64
+    h_metrics: u64
+    boxes: u64
+    hmtx: u64
+    cmap: u64
+    /// Whether `cmap` is format 12, which reaches past 0xFFFF, or format 4.
+    long_cmap: bool
+    /// See shape.blood, one per script met so far.
+    plans: Vec<Plan>
+}
+
+priv fn u16_at(d: [u8], at: u64) -> u64 {
+    if at + 2 > d.len() { return 0 }
+    (d[at].to_u64() << 8) | d[at + 1].to_u64()
+}
+
+priv fn byte_at(d: [u8], at: u64) -> u8 { if at < d.len() { d[at] } else { 0 } }
+
+priv fn i16_at(d: [u8], at: u64) -> i64 {
+    let v = u16_at(d, at).to_i64()
+    if v >= 32768 { v - 65536 } else { v }
+}
+
+priv fn u32_at(d: [u8], at: u64) -> u64 { (u16_at(d, at) << 16) | u16_at(d, at + 2) }
+
+priv fn table(d: [u8], tag: str) -> u64 {
+    for i in 0..u16_at(d, 4) {
+        let r = 12 + 16 * i
+        if r + 16 > d.len() { break }
+        if d[r] == tag.byte(0) && d[r + 1] == tag.byte(1) && d[r + 2] == tag.byte(2) && d[r + 3] == tag.byte(3) {
+            return u32_at(d, r + 8)
+        }
+    }
+    0
+}
+
+pub fn Font.parse(move data: Vec<u8>) -> Font {
+    let d = data.view_of()
+    let head = table(d, "head")
+    let maxp = table(d, "maxp")
+    let hhea = table(d, "hhea")
+    let cmap = table(d, "cmap")
+    let sub: u64 = 0
+    let long_cmap = false
+    for i in 0..u16_at(d, cmap + 2) {
+        let at = cmap + u32_at(d, cmap + 4 + 8 * i + 4)
+        let format = u16_at(d, at)
+        if format == 12 || (format == 4 && !long_cmap) {
+            sub = at
+            long_cmap = format == 12
+        }
+    }
+    let glyphs = u16_at(d, maxp + 4)
+    let upem = u16_at(d, head + 18).to_f64()
+    let h_metrics = u16_at(d, hhea + 34)
+    let boxes = table(d, "bbox")
+    let hmtx = table(d, "hmtx")
+    Font {
+        data: move data,
+        upem,
+        glyphs,
+        h_metrics,
+        boxes,
+        hmtx,
+        cmap: sub,
+        long_cmap,
+        plans: [],
+    }
+}
+
+/// 0 when the font has no glyph for the character.
+pub fn Font.glyph(f: Font, ch: u32) -> u64 {
+    if f.cmap == 0 { return 0 }
+    let d = f.data.view_of()
+    let c = ch.to_u64()
+    if f.long_cmap {
+        let lo: u64 = 0
+        let hi = u32_at(d, f.cmap + 12)
+        while lo < hi {
+            let m = (lo + hi) / 2
+            let r = f.cmap + 16 + 12 * m
+            if c < u32_at(d, r) {
+                hi = m
+            } else if c > u32_at(d, r + 4) {
+                lo = m + 1
+            } else {
+                return u32_at(d, r + 8) + c - u32_at(d, r)
+            }
+        }
+        return 0
+    }
+    if ch > 0xFFFF { return 0 }
+    let n = u16_at(d, f.cmap + 6) / 2
+    let ends = f.cmap + 14
+    let lo: u64 = 0
+    let hi = n
+    while lo < hi {
+        let m = (lo + hi) / 2
+        if u16_at(d, ends + 2 * m) < c { lo = m + 1 } else { hi = m }
+    }
+    if lo == n { return 0 }
+    let start = u16_at(d, ends + 2 * n + 2 + 2 * lo)
+    if start > c { return 0 }
+    let delta = u16_at(d, ends + 4 * n + 2 + 2 * lo)
+    let ro_at = ends + 6 * n + 2 + 2 * lo
+    let ro = u16_at(d, ro_at)
+    if ro == 0 { return (c + delta) & 0xFFFF }
+    let g = u16_at(d, ro_at + ro + 2 * (c - start))
+    if g == 0 { 0 } else { (g + delta) & 0xFFFF }
+}
+
+pub fn Font.advance(f: Font, g: u64) -> f64 {
+    if f.h_metrics == 0 { return 0.0 }
+    let i = std.num.min(g, f.h_metrics - 1)
+    u16_at(f.data, f.hmtx + 4 * i).to_f64()
+}
+
+/// A glyph's place in a coverage table, if it is there.
+priv fn coverage_index(d: [u8], at: u64, g: u64) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = u16_at(d, at + 2)
+    let ranges = u16_at(d, at) != 1
+    while lo < hi {
+        let m = (lo + hi) / 2
+        let r = at + 4 + (if ranges { 6 } else { 2 }) * m
+        let first = u16_at(d, r)
+        if g < first {
+            hi = m
+        } else if g > (if ranges { u16_at(d, r + 2) } else { first }) {
+            lo = m + 1
+        } else {
+            return .Some(if ranges { u16_at(d, r + 4) + g - first } else { m })
+        }
+    }
+    .None
+}
+
+priv fn class_of(d: [u8], at: u64, g: u64) -> u64 {
+    if u16_at(d, at) == 1 {
+        let first = u16_at(d, at + 2)
+        if g < first || g - first >= u16_at(d, at + 4) { return 0 }
+        return u16_at(d, at + 6 + 2 * (g - first))
+    }
+    let lo: u64 = 0
+    let hi = u16_at(d, at + 2)
+    while lo < hi {
+        let m = (lo + hi) / 2
+        let r = at + 4 + 6 * m
+        if g < u16_at(d, r) {
+            hi = m
+        } else if g > u16_at(d, r + 2) {
+            lo = m + 1
+        } else {
+            return u16_at(d, r + 4)
+        }
+    }
+    0
+}
+
+/// The box around a glyph, in font units: left, bottom, right, top. Nothing for one without ink. From a table of our own, see
+/// fonts.py: the files have no outlines, which only the browser needs.
+pub fn Font.bounds(f: Font, g: u64) -> Option<(f64, f64, f64, f64)> {
+    if g >= f.glyphs { return .None }
+    let d = f.data.view_of()
+    let at = f.boxes + 8 * g
+    let left = i16_at(d, at).to_f64()
+    let right = i16_at(d, at + 4).to_f64()
+    if left >= right { return .None }
+    .Some((left, i16_at(d, at + 2).to_f64(), right, i16_at(d, at + 6).to_f64()))
+}

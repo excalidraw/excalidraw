@@ -1,0 +1,1013 @@
+/// The scene as instances for the GPU. An element is turned into records once, in its own coordinates, and they stay in a
+/// buffer on the GPU. Panning and zooming change the camera, dragging changes the element's row in a second table, and only
+/// a new shape or a new level of detail makes new records. web/scene.js draws them.
+namespace xrender
+
+/// A record is 8 words: six numbers, a colour (0xAABBGGRR) and `kind | flags << 2 | element << 4`.
+pub const RECORD: u64 = 8
+/// A line with round ends: from, to, half its width, and how it meets the lines before and after it, see `Gpu.lines`.
+priv const LINE_PART: u32 = 0
+/// A piece of a filled shape between two rows: y0, y1, the left side at both, the right side at both.
+priv const FILL_PART: u32 = 1
+/// Flags of a piece: its top or bottom is an edge of the shape, not a cut through it.
+priv const FLAT_TOP: u32 = 4
+priv const FLAT_BOTTOM: u32 = 8
+/// A letter from the atlas: its pen, where its picture starts from there, its size, its place in the atlas, its scale.
+priv const LETTER: u32 = 2
+/// A picture from the atlas, the same way.
+priv const PICTURE: u32 = 3
+/// Flag of a picture: it stays where it is, see `write_row`.
+priv const STAYS: u32 = 8
+/// Flag of a picture: it has a texture of its own, which JavaScript made. Its corner, its size, the part of the texture
+/// that shows; the colour's alpha is how solid it is. The row's box for a label has its corners' radius and the
+/// element's size instead.
+priv const OWN: u32 = 4
+
+/// A row of the element table: where it is, its turn (letters only), the box it is cut off by, the box left free for a
+/// label, the radius of the first, flags, and the corner of its canvas, see `Editor.canvas_corner`. Flags: 1 and 2 for the
+/// boxes, 4 when that corner has to lie on a whole pixel, 8 when it also has to be whole pixels from its container's, which
+/// is then in the place of the second box, 16 when it is one of those that move together, 32 when the first box is one of them.
+pub const ROW: u64 = 16
+
+/// In pixels: curves stay this close to their lines. Text with larger letters is painted as a whole. The sides of the tiles
+/// large pictures are cut into, and how far past the window those reach.
+priv const GPU_TOLERANCE: f64 = 0.12
+priv const GPU_LARGEST_LETTER: f64 = 96.0
+priv const TILE: f64 = 1024.0
+priv const TILE_MARGIN: f64 = 256.0
+priv const ATLAS_MOST: u64 = 8192
+priv const FRAME_EDGE: u32 = 0xFFBB_BBBB
+
+/// A place in the atlas.
+@derive(Copy)
+priv struct Spot {
+    u: u32
+    v: u32
+    w: u32
+    h: u32
+    off_x: i32
+    off_y: i32
+}
+
+@derive(Copy)
+priv struct Shelf {
+    y: u64
+    h: u64
+    x: u64
+}
+
+/// Pixels on their way to the atlas; `at` counts from the start of `Gpu.pixels`.
+@derive(Copy)
+pub struct Upload {
+    pub x: u32
+    pub y: u32
+    pub w: u32
+    pub h: u32
+    pub at: u32
+}
+
+/// A picture that JavaScript paints into the atlas.
+@derive(Copy)
+pub struct Borrowed {
+    /// The element, or `ICON` and which sign of a link, or `LETTERS` and the number of a font.
+    pub what: u32
+    pub u: u32
+    pub v: u32
+    pub w: u32
+    pub h: u32
+    pub scale: f32
+    /// Where the picture starts, in pixels from the element's own corner or the letter's pen.
+    pub x: f32
+    pub y: f32
+    /// A letter's characters, colour and size.
+    pub text: [u32; 4] = [0; 4]
+    pub color: u32 = 0
+    pub size: f32 = 0.0
+}
+
+pub const ICON: u32 = 0xFFFF_FFF0
+pub const LETTERS: u32 = 0xFFFF_FF00
+
+@derive(Copy)
+priv struct Side {
+    x0: f64
+    y0: f64
+    x1: f64
+    y1: f64
+    turn: i32
+}
+
+@derive(Copy)
+priv struct Reach {
+    left: u32
+    right: u32
+    from: f64
+    kept: bool
+    flat: bool
+}
+
+/// Where an element's records are, and what they were made for.
+@derive(Copy)
+priv struct Slot {
+    first: u32 = 0
+    room: u32 = 0
+    count: u32 = 0
+    built: bool = false
+    /// Its own texture, or 0 for the atlas.
+    texture: u32 = 0
+    /// How many of the records use it.
+    own: u32 = 0
+    /// The level of detail; and for letters and pictures the exact scale, otherwise 0.
+    lod: f64 = 0.0
+    exact: f64 = 0.0
+    /// JavaScript paints it, as a whole or its letters.
+    borrowed: bool = false
+    /// Counts its changes, to know which pictures of it are still good.
+    turns: u32 = 0
+    /// There are only pictures of the part around the window, here from the element's corner.
+    partial: bool = false
+    cover: Box4 = Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+}
+
+pub struct Gpu {
+    pub records: Vec<u32>
+    pub rows: Vec<f32>
+    /// First record, count and texture of each draw call.
+    pub runs: Vec<(u32, u32, u32)>
+    pub changed: Vec<(u32, u32)>
+    pub rows_from: u64
+    pub rows_until: u64
+    pub uploads: Vec<Upload>
+    pub pixels: Vec<u32>
+    pub borrowed: Vec<Borrowed>
+    pub atlas: u64
+    /// Something seen was drawn with the detail of another zoom: call again when the zooming is over.
+    pub rough: bool
+    /// How many elements got new records in the last call.
+    pub made: u32
+    slots: Vec<Slot>
+    epoch: u64
+    shelves: Vec<Shelf>
+    known: Map<(u64, u64), Spot>
+    full: bool
+    shrink: f64
+    rec: Recorder
+    raster: Raster
+    /// Counts the times that JavaScript may paint its pictures differently.
+    paints: u64
+    // Only used while an element's records are made.
+    out: Vec<u32>
+    line: Vec<f64>
+    sides: Vec<Side>
+    last: Vec<f64>
+    detail: f64
+    info: u32
+    dark: bool
+    /// What of the scene is in the window.
+    view: Box4
+}
+
+pub fn Gpu.new() -> Gpu {
+    Gpu {
+        records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, uploads: [], pixels: [], borrowed: [], atlas: 2048, rough: false, made: 0,
+        slots: [], epoch: 0, shelves: [], known: Map.new(), full: false, shrink: 1.0,
+        rec: Recorder { height: 1, scale: 1.0 }, raster: Raster.new(1), paints: 0,
+        out: [], line: [], sides: [], last: [], detail: 1.0, info: 0, dark: false, view: Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
+    }
+}
+
+// ---- records -------------------------------------------------------------------------------
+
+@inline
+priv fn Gpu.emit(mut g: Gpu, kind: u32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64, color: u32) {
+    g.out.push(a.to_f32().to_bits())
+    g.out.push(b.to_f32().to_bits())
+    g.out.push(c.to_f32().to_bits())
+    g.out.push(d.to_f32().to_bits())
+    g.out.push(e.to_f32().to_bits())
+    g.out.push(f.to_f32().to_bits())
+    g.out.push(color)
+    g.out.push(g.info | kind)
+}
+
+priv fn Gpu.emit_spot(mut g: Gpu, kind: u32, x: f64, y: f64, s: Spot, scale: f64, color: u32) {
+    g.out.push(x.to_f32().to_bits())
+    g.out.push(y.to_f32().to_bits())
+    g.out.push(((s.off_x + 32768).to_u32()) | ((s.off_y + 32768).to_u32() << 16))
+    g.out.push(s.w | (s.h << 16))
+    g.out.push(s.u | (s.v << 16))
+    g.out.push(scale.to_f32().to_bits())
+    g.out.push(color)
+    g.out.push(g.info | kind)
+}
+
+/// Whether a point lies between two others and hardly off their line.
+priv fn on_the_way(x: f64, y: f64, ax: f64, ay: f64, bx: f64, by: f64, detail: f64) -> bool {
+    let dx = bx - ax
+    let dy = by - ay
+    let l = std.f64.hypot(dx, dy)
+    let along = (x - ax) * dx + (y - ay) * dy
+    let off = (x - ax) * dy - (y - ay) * dx
+    off * off <= (GPU_TOLERANCE / 2.0 / detail) * (GPU_TOLERANCE / 2.0 / detail) * l * l && along >= 0.0 && along <= l * l
+}
+
+/// Appends the points of a cubic, without its first, in as few lines as the detail allows.
+priv fn Gpu.curve(mut g: Gpu, x0: f64, y0: f64, x1: f64, y1: f64, x2: f64, y2: f64, x3: f64, y3: f64) {
+    let ax = x0 - 2.0 * x1 + x2
+    let ay = y0 - 2.0 * y1 + y2
+    let bx = x1 - 2.0 * x2 + x3
+    let by = y1 - 2.0 * y2 + y3
+    if on_the_way(x1, y1, x0, y0, x3, y3, g.detail) && on_the_way(x2, y2, x0, y0, x3, y3, g.detail) {
+        g.line.push(x3)
+        g.line.push(y3)
+        return
+    }
+    let m = std.f64.max(ax * ax + ay * ay, bx * bx + by * by).sqrt()
+    let n = (0.75 * m * g.detail / GPU_TOLERANCE).sqrt().ceil()
+    if n > 1.0 {
+        let steps = std.num.min(n.to_u64(), 500)
+        let dt = 1.0 / steps.to_f64()
+        for i in 1..steps {
+            let t = i.to_f64() * dt
+            let u = 1.0 - t
+            let k0 = u * u * u
+            let k1 = 3.0 * u * u * t
+            let k2 = 3.0 * u * t * t
+            let k3 = t * t * t
+            g.line.push(k0 * x0 + k1 * x1 + k2 * x2 + k3 * x3)
+            g.line.push(k0 * y0 + k1 * y1 + k2 * y2 + k3 * y3)
+        }
+    }
+    g.line.push(x3)
+    g.line.push(y3)
+}
+
+/// Where two lines meet, each pixel belongs to one of them, or it would get the ends of both. Records of both have the
+/// direction of the cut's normal, as 1 to 65535 for a full turn, or 0 for ends that overlap: in turns too tight for their
+/// width.
+priv fn meeting(ax: f64, ay: f64, x: f64, y: f64, bx: f64, by: f64, reach: f64) -> u32 {
+    let la = std.f64.hypot(x - ax, y - ay)
+    let lb = std.f64.hypot(bx - x, by - y)
+    if la == 0.0 || lb == 0.0 { return 0 }
+    let ux = (x - ax) / la
+    let uy = (y - ay) / la
+    let vx = (bx - x) / lb
+    let vy = (by - y) / lb
+    // The tangent of half the turn, times how far the lines reach to their sides.
+    let c = ux * vx + uy * vy
+    if c < -0.9 || (ux * vy - uy * vx).abs() / (1.0 + c) * reach > 0.5 * std.f64.min(la, lb) { return 0 }
+    let turn = std.f64.atan2(uy + vy, ux + vx) / (2.0 * std.f64.PI)
+    1 + (std.num.clamp(turn - turn.floor(), 0.0, 1.0) * 65534.0 + 0.5).to_u32()
+}
+
+priv fn Gpu.lines(mut g: Gpu, pts: [f64], hw: f64, color: u32) {
+    let n = pts.len() / 2
+    if n == 1 {
+        g.emit(LINE_PART, pts[0], pts[1], pts[0], pts[1], hw, 0.0, color)
+        return
+    }
+    let x = pts[0]
+    let y = pts[1]
+    let least = 0.25 / (g.detail * g.detail)
+    let reach = hw + 1.0 / g.detail
+    let before: u32 = 0
+    let from: u64 = 0
+    for i in 1..n {
+        let bx = pts[2 * i]
+        let by = pts[2 * i + 1]
+        // Steps too small to see join the next one.
+        if i + 1 < n && (bx - x) * (bx - x) + (by - y) * (by - y) < least { continue }
+        if from > 0 {
+            // The one before is only known to meet this one now.
+            let m = g.out.len() - RECORD
+            let px = f32.from_bits(g.out[m]).to_f64()
+            let py = f32.from_bits(g.out[m + 1]).to_f64()
+            before = meeting(px, py, x, y, bx, by, reach)
+            g.out[m + 5] |= before << 16
+        }
+        g.emit(LINE_PART, x, y, bx, by, hw, 0.0, color)
+        let m = g.out.len() - RECORD
+        g.out[m + 5] = before
+        from = i
+        x = bx
+        y = by
+    }
+}
+
+priv fn Gpu.dashes(mut g: Gpu, line: [f64], on: f64, off: f64, hw: f64, color: u32) {
+    let n = line.len() / 2
+    let part: Vec<f64> = [line[0], line[1]]
+    let drawing = true
+    let left = on
+    let x = line[0]
+    let y = line[1]
+    for i in 1..n {
+        let bx = line[2 * i]
+        let by = line[2 * i + 1]
+        let len = std.f64.hypot(bx - x, by - y)
+        if len == 0.0 { continue }
+        let ux = (bx - x) / len
+        let uy = (by - y) / len
+        while len > left {
+            x += ux * left
+            y += uy * left
+            len -= left
+            part.push(x)
+            part.push(y)
+            if drawing {
+                g.lines(part, hw, color)
+                part.clear()
+                left = off
+            } else {
+                part.clear()
+                part.push(x)
+                part.push(y)
+                left = on
+            }
+            drawing = !drawing
+        }
+        left -= len
+        x = bx
+        y = by
+        if drawing {
+            part.push(x)
+            part.push(y)
+        }
+    }
+    if drawing && part.len() >= 4 { g.lines(part, hw, color) }
+}
+
+@inline
+priv fn Gpu.side(mut g: Gpu, ax: f64, ay: f64, bx: f64, by: f64) {
+    // Rows on a fine grid, so that there are no slivers between nearly equal ones.
+    let grid = 16.0 * g.detail
+    let y0 = (ay * grid + 0.5).floor() / grid
+    let y1 = (by * grid + 0.5).floor() / grid
+    if y0 == y1 { return }
+    g.sides.push(if y0 < y1 { Side { x0: ax, y0, x1: bx, y1, turn: 1 } } else { Side { x0: bx, y0: y1, x1: ax, y1: y0, turn: -1 } })
+}
+
+@inline
+priv fn Side.at(s: Side, y: f64) -> f64 { s.x0 + (s.x1 - s.x0) * (y - s.y0) / (s.y1 - s.y0) }
+
+priv fn Gpu.piece(mut g: Gpu, s: Reach, until: f64, flat: bool, color: u32) {
+    if until <= s.from { return }
+    let l = g.sides[s.left.to_u64()]
+    let r = g.sides[s.right.to_u64()]
+    let kind = FILL_PART | (if s.flat { FLAT_TOP } else { 0 }) | (if flat { FLAT_BOTTOM } else { 0 })
+    g.emit(kind, s.from, until, l.at(s.from), l.at(until), r.at(s.from), r.at(until), color)
+}
+
+/// Cuts the shape between `sides` into pieces that reach down as far as both of their sides do.
+priv fn Gpu.fill(mut g: Gpu, even_odd: bool, color: u32) {
+    let n = g.sides.len()
+    if n < 2 {
+        g.sides.clear()
+        return
+    }
+    g.sides.sort_by_key({ s: Side => s.y0 })
+    let rows: Vec<f64> = Vec.with_capacity(2 * n)
+    for k in 0..n {
+        rows.push(g.sides[k].y0)
+        rows.push(g.sides[k].y1)
+    }
+    std.slice.sort_f64(mut rows)
+    let active: Vec<(f64, u32)> = []
+    let open: Vec<Reach> = []
+    let next: u64 = 0
+    let row = rows[0]
+    for k in 1..rows.len() {
+        let below = rows[k]
+        if below <= row { continue }
+        while next < n && g.sides[next].y0 <= row {
+            active.push((0.0, next.to_u32()))
+            next += 1
+        }
+        let mid = (row + below) / 2.0
+        let kept: u64 = 0
+        for j in 0..active.len() {
+            let (_, id) = active[j]
+            let s = g.sides[id.to_u64()]
+            if s.y1 <= row { continue }
+            let x = s.at(mid)
+            let at = kept
+            while at > 0 && active[at - 1].0 > x {
+                active[at] = active[at - 1]
+                at -= 1
+            }
+            active[at] = (x, id)
+            kept += 1
+        }
+        active.truncate(kept)
+        for j in 0..open.len() { open[j].kept = false }
+        let before = open.len()
+        let found: u64 = 0
+        let turn: i32 = 0
+        let left: u32 = 0
+        for j in 0..active.len() {
+            let (_, id) = active[j]
+            let was = turn
+            if even_odd { turn = 1 - turn } else { turn += g.sides[id.to_u64()].turn }
+            if was == 0 { left = id }
+            if turn == 0 && was != 0 {
+                let old = false
+                for m in 0..before {
+                    if open[m].left == left && open[m].right == id {
+                        open[m].kept = true
+                        old = true
+                    }
+                }
+                if old { found += 1 } else { open.push(Reach { left, right: id, from: row, kept: true, flat: false }) }
+            }
+        }
+        // Where nothing ends, what starts has nothing above it; and the other way round.
+        let starts = found == before
+        let ends = open.len() == before
+        let live: u64 = 0
+        for j in 0..open.len() {
+            let s = open[j]
+            if j >= before { s.flat = starts }
+            if s.kept {
+                open[live] = s
+                live += 1
+            } else {
+                g.piece(s, row, ends, color)
+            }
+        }
+        open.truncate(live)
+        row = below
+    }
+    for j in 0..open.len() { g.piece(open[j], row, true, color) }
+    g.sides.clear()
+}
+
+priv fn Gpu.end_line(mut g: Gpu, set: DrawSet, color: u32) {
+    let line = std.mem.take(mut g.line)
+    let n = line.len() / 2
+    // Without roughness the second stroke is the first again, and must not make it darker.
+    let again = !(set.paint is .FillNonZero | .FillEvenOdd) && n > 0 && g.last == line
+    if n > 0 && !again {
+        if set.paint is .FillNonZero | .FillEvenOdd {
+            for i in 0..n {
+                let j = if i + 1 == n { 0 } else { i + 1 }
+                g.side(line[2 * i], line[2 * i + 1], line[2 * j], line[2 * j + 1])
+            }
+        } else if set.dash_on > 0.0 {
+            g.dashes(line, set.dash_on, set.dash_off, set.width / 2.0, color)
+        } else {
+            g.lines(line, set.width / 2.0, color)
+        }
+    }
+    std.mem.swap(mut g.last, mut line)
+    line.clear()
+    g.line = move line
+}
+
+priv fn Gpu.draw_set(mut g: Gpu, ops: Ops, set: DrawSet, m: Xf) {
+    g.last.clear()
+    let p = set.p0
+    let cx: f64 = 0.0
+    let cy: f64 = 0.0
+    if set.color >> 24 == 0 { return }
+    let color = if g.dark { darkened(set.color) } else { set.color }
+    for i in set.c0..set.c1 {
+        let c = ops.cmd[i]
+        let n: u64 = if c == CUBIC { 3 } else { 1 }
+        let q: [f64; 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        for k in 0..n {
+            let x = ops.pts[p]
+            let y = ops.pts[p + 1]
+            q[2 * k] = m.a * x + m.c * y + m.e
+            q[2 * k + 1] = m.b * x + m.d * y + m.f
+            p += 2
+        }
+        if c == CUBIC {
+            g.curve(cx, cy, q[0], q[1], q[2], q[3], q[4], q[5])
+        } else {
+            if c == MOVE { g.end_line(set, color) }
+            g.line.push(q[0])
+            g.line.push(q[1])
+        }
+        cx = q[2 * n - 2]
+        cy = q[2 * n - 1]
+    }
+    g.end_line(set, color)
+    if set.paint is .FillNonZero | .FillEvenOdd { g.fill(set.paint is .FillEvenOdd, color) }
+}
+
+// ---- the atlas -----------------------------------------------------------------------------
+
+priv fn Gpu.room(mut g: Gpu, w: u64, h: u64) -> Option<(u64, u64)> {
+    if w > g.atlas || h > g.atlas {
+        g.full = true
+        return .None
+    }
+    let y: u64 = 0
+    for k in 0..g.shelves.len() {
+        let s = g.shelves[k]
+        if s.h >= h && s.h <= h + h / 4 + 3 && s.x + w <= g.atlas {
+            g.shelves[k].x += w
+            return .Some((s.x, s.y))
+        }
+        y = s.y + s.h
+    }
+    if y + h > g.atlas {
+        g.full = true
+        return .None
+    }
+    g.shelves.push(Shelf { y, h, x: w })
+    .Some((0, y))
+}
+
+/// Empties the atlas. Everything that has letters or pictures from it is made anew.
+priv fn Gpu.empty_atlas(mut g: Gpu) {
+    g.shelves.clear()
+    g.known = Map.new()
+    g.uploads.clear()
+    g.pixels.clear()
+    g.borrowed.clear()
+    g.full = false
+    for i in 0..g.slots.len() { if g.slots[i].exact != 0.0 { g.slots[i].built = false } }
+}
+
+/// Paints what `rec` holds into the atlas, premultiplied.
+priv fn Gpu.send(mut g: Gpu, w: u64, h: u64) -> Option<(u64, u64)> {
+    let (u, v) = g.room(w, h) ?? { return .None }
+    g.uploads.push(Upload { x: u.to_u32(), y: v.to_u32(), w: w.to_u32(), h: h.to_u32(), at: g.pixels.len().to_u32() })
+    if g.raster.width != w { g.raster = Raster.new(w) }
+    for i in 0..g.rec.bands.len() {
+        let rows = std.num.min(BAND, h - i * BAND)
+        g.raster.band(g.rec.bands[i], i, rows)
+        for y in 0..rows { for x in 0..w { g.pixels.push(g.raster.pixels[y * g.raster.stride + x]) } }
+    }
+    .Some((u, v))
+}
+
+/// A letter's picture at four places between two pixels, side by side. JavaScript paints it, for only the browser knows how it
+/// fits letters to the pixels on this computer.
+priv fn Gpu.letter(mut g: Gpu, fonts: FontSet, p: Placed, number: u64, size: f64, scale: f64, color: u32) -> Option<Spot> {
+    let key = ((shade(color) << 60) | (number << 48) | p.text.to_u64(), (size * scale).to_bits())
+    if g.known.lookup(key) is .Some(s) { return .Some(s) }
+    let font = fonts.fonts.get_view(p.font) ?? { return .None }
+    let k = size / font.upem * scale
+    let (left, bottom, right, top) = font.bounds(p.glyph) ?? {
+        let none = Spot { u: 0, v: 0, w: 0, h: 0, off_x: 0, off_y: 0 }
+        g.known.insert(key, none)
+        return .Some(none)
+    }
+    // A pixel more all around: fitted letters may be a bit larger.
+    let x = (left * k).floor() - 1.0
+    let y = (0.0 - top * k).floor() - 2.0
+    let w = ((right * k).ceil() + 2.0 - x).to_u64()
+    let h = ((0.0 - bottom * k).ceil() + 2.0 - y).to_u64()
+    let (u, v) = g.room(4 * w, h) ?? { return .None }
+    let s = Spot { u: u.to_u32(), v: v.to_u32(), w: w.to_u32(), h: h.to_u32(), off_x: x.to_i64().to_i32(), off_y: y.to_i64().to_i32() }
+    let text: [u32; 4] = if p.text & JOINED != 0 { fonts.joined[(p.text ^ JOINED).to_u64()] } else { [p.text, 0, 0, 0] }
+    g.borrowed.push(Borrowed { what: LETTERS + number.to_u32(), u: s.u, v: s.v, w: s.w, h: s.h, scale: scale.to_f32(), x: x.to_f32(), y: y.to_f32(), text, color, size: size.to_f32() })
+    g.known.insert(key, s)
+    .Some(s)
+}
+
+/// Which of eight brightnesses a colour has. Browsers smooth the edges of light and dark letters differently, but no finer
+/// than that.
+priv fn shade(color: u32) -> u64 {
+    let light: u32 = 0
+    let weights: [u32; 3] = [54, 183, 19]
+    for i in 0u32..3u32 {
+        let v = (color >> (8 * i + 5)) & 7
+        light += ((v << 5) | (v << 2) | (v >> 1)) * weights[i.to_u64()]
+    }
+    (light >> 13).to_u64()
+}
+
+/// Where an element's own corner is, turned.
+priv fn local_place(e: Element, cx: f64, cy: f64, x: f64, y: f64) -> Xf {
+    let c = e.angle.cos()
+    let n = e.angle.sin()
+    let dx = x - cx
+    let dy = y - cy
+    Xf { a: c, b: n, c: 0.0 - n, d: c, e: cx - e.x + c * dx - n * dy, f: cy - e.y + n * dx + c * dy }
+}
+
+/// Whether the browser draws an element: files that are no texture, text in other fonts, and what has such text on it.
+priv fn is_borrowed(d: Editor, i: u64) -> bool {
+    match d.scene.elements[i].kind {
+        .Image => d.texture_of(i) == 0
+        .Embed | .Sticky => true
+        .Ellipse => d.scene.elements[i].wedge
+        .Text => d.spots[i].borrowed
+        _ => false
+    }
+}
+
+/// Whether a shape has to be drawn as a picture: the parts of a see-through one must not show through each other.
+priv fn is_faint(d: Editor, i: u64) -> bool {
+    let e = d.scene.elements.get_view(i) ?? { return false }
+    if e.kind is .Text | .Frame | .Image { return false }
+    if e.opacity * opacity_around(d.scene, e) < 100.0 { return true }
+    for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { if d.shapes.sets[k].color >> 24 != 0 && d.shapes.sets[k].color >> 24 != 255 { return true } }
+    false
+}
+
+/// Where a shape's own corner is, and its turn.
+priv fn shape_place(d: Editor, i: u64) -> Xf {
+    let e = d.scene.elements.get_view(i) ?? { return Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 } }
+    let c = d.shapes.refs[i].coords
+    let cx = (c.x0 + c.x1) / 2.0
+    let cy = (c.y0 + c.y1) / 2.0
+    if !(e.kind is .Arrow) || e.label_ix == NO_ELEMENT { return local_place(e, cx, cy, e.x, e.y) }
+    // The editor centres a labelled arrow by its stored size, not by the box it draws in.
+    local_place(e, cx, cy, e.x + (c.x1 - c.x0 - points_span(e.points, 0)) / 2.0, e.y + (c.y1 - c.y0 - points_span(e.points, 1)) / 2.0)
+}
+
+priv fn Gpu.spots(mut g: Gpu, fonts: FontSet, spots: Spots, e: Element, m: Xf, scale: f64, color: u32) {
+    if color >> 24 == 0 { return }
+    let color = if g.dark { darkened(color) } else { color }
+    for k in 0..spots.all.len() {
+        let p = spots.all[k]
+        let s = g.letter(fonts, p, e.font_family, e.font_size, scale, color) ?? { return }
+        if s.w == 0 { continue }
+        g.emit_spot(LETTER, m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f, s, scale, color)
+    }
+}
+
+/// How far past a whole pixel an element's corner comes to lie, once its canvas is on one.
+priv fn past_pixel(d: Editor, i: u64, s: f64) -> (f64, f64) {
+    if d.scene.elements[i].angle != 0.0 { return (0.0, 0.0) }
+    let (x, y) = d.canvas_corner(i)
+    ((0.0 - x) * s - ((0.0 - x) * s).floor(), (0.0 - y) * s - ((0.0 - y) * s).floor())
+}
+
+/// Makes the picture of an element that is drawn as one: in tiles when it is large, and then only of those near the window.
+priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64, borrowed: bool) {
+    let e = d.scene.elements.get_view(i) ?? { return }
+    let s = scale * g.shrink
+    let b = d.boxes[i]
+    let (px, py) = past_pixel(d, i, s)
+    // Whole pixels, counted from the one its corner is in.
+    let x = ((b.x0 - e.x) * s + px).floor()
+    let y = ((b.y0 - e.y) * s + py).floor()
+    let w = ((b.x1 - e.x) * s + px).ceil() + 1.0 - x
+    let h = ((b.y1 - e.y) * s + py).ceil() + 1.0 - y
+    let tiles = Box4 { x0: 0.0, y0: 0.0, x1: (w / TILE).ceil(), y1: (h / TILE).ceil() }
+    let some = tiles
+    if tiles.x1 * tiles.y1 > 1.0 {
+        some.x0 = std.f64.max((((g.view.x0 - e.x) * s - x - TILE_MARGIN) / TILE).floor(), 0.0)
+        some.y0 = std.f64.max((((g.view.y0 - e.y) * s - y - TILE_MARGIN) / TILE).floor(), 0.0)
+        some.x1 = std.f64.min((((g.view.x1 - e.x) * s - x + TILE_MARGIN) / TILE).ceil(), tiles.x1)
+        some.y1 = std.f64.min((((g.view.y1 - e.y) * s - y + TILE_MARGIN) / TILE).ceil(), tiles.y1)
+    }
+    g.slots[i].partial = some.x0 > 0.0 || some.y0 > 0.0 || some.x1 < tiles.x1 || some.y1 < tiles.y1
+    let left = x + some.x0 * TILE
+    let top = y + some.y0 * TILE
+    let far: f64 = 1.0e12
+    g.slots[i].cover = Box4 {
+        x0: if some.x0 > 0.0 { left / s } else { 0.0 - far },
+        y0: if some.y0 > 0.0 { top / s } else { 0.0 - far },
+        x1: if some.x1 < tiles.x1 { (x + some.x1 * TILE) / s } else { far },
+        y1: if some.y1 < tiles.y1 { (y + some.y1 * TILE) / s } else { far },
+    }
+    // JavaScript sees to an embed's own opacity: its label is solid.
+    let color = with_alpha(0xFFFF_FFFF, (if e.kind is .Embed { 1.0 } else { e.opacity / 100.0 }) * opacity_around(d.scene, e))
+    let m = shape_place(d, i)
+    for r in some.y0.to_i64()..some.y1.to_i64() {
+        for c in some.x0.to_i64()..some.x1.to_i64() {
+            let tx = x + c.to_f64() * TILE
+            let ty = y + r.to_f64() * TILE
+            let tw = std.f64.min(TILE, x + w - tx).to_u64()
+            let th = std.f64.min(TILE, y + h - ty).to_u64()
+            let key = ((0xE << 60) | (g.slots[i].turns.to_u64() << 32) | i, (s.to_f32().to_bits().to_u64() << 32) | (r.to_u64() << 16) | c.to_u64())
+            let u: u64 = 0
+            let v: u64 = 0
+            if g.known.lookup(key) is .Some(old) {
+                u = old.u.to_u64()
+                v = old.v.to_u64()
+            } else if borrowed {
+                let at = g.room(tw, th) ?? { return }
+                u = at.0
+                v = at.1
+                g.borrowed.push(Borrowed { what: i.to_u32(), u: u.to_u32(), v: v.to_u32(), w: tw.to_u32(), h: th.to_u32(), scale: s.to_f32(), x: (tx - px).to_f32(), y: (ty - py).to_f32() })
+            } else {
+                g.rec.reset(th, s)
+                g.rec.dark = d.dark
+                g.rec.xf = Xf { a: m.a * s, b: m.b * s, c: m.c * s, d: m.d * s, e: m.e * s + px - tx, f: m.f * s + py - ty }
+                for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { g.rec.draw(d.shapes.ops, d.shapes.sets[k]) }
+                g.rec.dark = false
+                let at = g.send(tw, th) ?? { return }
+                u = at.0
+                v = at.1
+            }
+            // All from one place, so that there are no gaps between them.
+            let spot = Spot { u: u.to_u32(), v: v.to_u32(), w: tw.to_u32(), h: th.to_u32(), off_x: (tx - left).to_i64().to_i32(), off_y: (ty - top).to_i64().to_i32() }
+            g.known.insert(key, spot)
+            g.emit_spot(PICTURE, (left - px) / s, (top - py) / s, spot, s, color)
+        }
+    }
+}
+
+/// Fills `out` with an element's records. Whether they hold for this scale only.
+priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
+    g.out.clear()
+    g.info = i.to_u32() << 4
+    let e = d.scene.elements.get_view(i) ?? { return false }
+    g.slots[i].partial = false
+    // Large letters would fill the atlas, and hardly show twice.
+    let borrowed = is_borrowed(d, i) || (e.kind is .Text && e.font_size * scale > GPU_LARGEST_LETTER)
+    g.slots[i].borrowed = borrowed || e.kind is .Text
+    if borrowed || is_faint(d, i) {
+        g.picture(d, i, scale, borrowed)
+        return true
+    }
+    if e.kind is .Image {
+        let c = if e.crop.x1 > e.crop.x0 && e.crop.y1 > e.crop.y0 && e.full_w > 0.0 { Box4 { x0: e.crop.x0 / e.full_w, y0: e.crop.y0 / e.full_h, x1: e.crop.x1 / e.full_w, y1: e.crop.y1 / e.full_h } } else { Box4 { x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 } }
+        let solid = e.opacity / 100.0 * opacity_around(d.scene, e)
+        // The part left of or above the crop, as the picture is shown.
+        if d.cropping == i {
+            let w = e.w / (c.x1 - c.x0)
+            let h = e.h / (c.y1 - c.y0)
+            let left = if e.flip_x { 1.0 - c.x1 } else { c.x0 }
+            let top = if e.flip_y { 1.0 - c.y1 } else { c.y0 }
+            g.emit_own(0.0 - left * w, 0.0 - top * h, w, h, Box4 { x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 }, e, solid * 0.1)
+        }
+        g.emit_own(0.0, 0.0, e.w, e.h, c, e, solid)
+        g.slots[i].texture = d.texture_of(i)
+        return false
+    }
+    if e.kind is .Text {
+        let (cx, cy, x, y) = text_place(d.scene, d.shapes, e)
+        g.spots(d.fonts, d.spots[i], e, local_place(e, cx, cy, x, y), scale, with_alpha(e.stroke, e.opacity / 100.0 * opacity_around(d.scene, e)))
+        return true
+    }
+    if e.kind is .Frame {
+        // Its name is HTML in the editor. The edge is as wide at every zoom.
+        let px = d.dpr / scale
+        let p = box_path(e.w, e.h, std.f64.min(8.0 * px, std.f64.min(e.w, e.h) / 2.0))
+        g.draw_set(p, DrawSet { c0: 0, c1: p.cmd.len(), p0: 0, paint: .Stroke, color: FRAME_EDGE, width: 2.0 * px, dash_on: 0.0, dash_off: 0.0 }, Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
+        return true
+    }
+    let m = shape_place(d, i)
+    for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { g.draw_set(d.shapes.ops, d.shapes.sets[k], m) }
+    false
+}
+
+priv fn half_word(v: f64) -> u32 { (std.f64.clamp(v, 0.0, 1.0) * 65535.0 + 0.5).to_u32() }
+
+priv fn Gpu.emit_own(mut g: Gpu, x: f64, y: f64, w: f64, h: f64, c: Box4, e: Element, solid: f64) {
+    let u0 = half_word(if e.flip_x { c.x1 } else { c.x0 })
+    let u1 = half_word(if e.flip_x { c.x0 } else { c.x1 })
+    let v0 = half_word(if e.flip_y { c.y1 } else { c.y0 })
+    let v1 = half_word(if e.flip_y { c.y0 } else { c.y1 })
+    g.out.push(x.to_f32().to_bits())
+    g.out.push(y.to_f32().to_bits())
+    g.out.push(w.to_f32().to_bits())
+    g.out.push(h.to_f32().to_bits())
+    g.out.push(u0 | (v0 << 16))
+    g.out.push(u1 | (v1 << 16))
+    g.out.push(with_alpha(0xFFFF_FFFF, solid))
+    g.out.push(g.info | PICTURE | OWN)
+}
+
+/// The sign that an element has a link, at its upper right corner. As large at every zoom above 100%.
+priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
+    let size = 12.0 / std.f64.max(d.zoom, 1.0)
+    let unit = size / 12.0
+    let e = d.scene.elements.get_view(i) ?? { return }
+    let c = d.shapes.refs[i].coords
+    let dx = c.x1 + 2.0 * unit + size / 2.0 - (c.x0 + c.x1) / 2.0
+    let dy = c.y0 - 14.0 * unit + size / 2.0 - (c.y0 + c.y1) / 2.0
+    let x = (c.x0 + c.x1) / 2.0 + dx * e.angle.cos() - dy * e.angle.sin() - size / 2.0 - e.x
+    let y = (c.y0 + c.y1) / 2.0 + dx * e.angle.sin() + dy * e.angle.cos() - size / 2.0 - e.y
+    let n = std.f64.max((size * scale).round(), 1.0)
+    let color = with_alpha(0xFFFF_FFFF, e.opacity / 100.0 * opacity_around(d.scene, e))
+    let key: (u64, u64) = ((0xFFFF << 48) | (g.paints << 2) | d.icons[i].to_u64(), n.to_u64())
+    let s = g.known.lookup(key) ?? {
+        let (u, v) = g.room(n.to_u64(), n.to_u64()) ?? { return }
+        let made = Spot { u: u.to_u32(), v: v.to_u32(), w: n.to_u32(), h: n.to_u32(), off_x: 0, off_y: 0 }
+        g.borrowed.push(Borrowed { what: ICON + d.icons[i], u: made.u, v: made.v, w: made.w, h: made.h, scale: (n / 12.0).to_f32(), x: 0.0, y: 0.0 })
+        g.known.insert(key, made)
+        made
+    }
+    g.emit_spot(PICTURE | STAYS, x, y, s, scale, color)
+}
+
+/// JavaScript would paint its pictures differently now: a font or an image came in.
+pub fn Gpu.repaint(mut g: Gpu, d: Editor) {
+    g.paints += 1
+    // Letters are looked up by their looks alone, so forget all of them.
+    g.known = Map.new()
+    for i in 0..g.slots.len() { if g.slots[i].borrowed || d.icons[i] != 0 { g.slots[i].built = false } }
+}
+
+/// Makes an element's records and puts them where the old ones were, or at the end.
+priv fn Gpu.build(mut g: Gpu, mut d: Editor, i: u64, scale: f64, again: bool) {
+    g.detail = level(scale)
+    g.slots[i].texture = 0
+    let exact = g.make(mut d, i, scale)
+    g.slots[i].own = if g.slots[i].texture == 0 { 0 } else { (g.out.len() / RECORD).to_u32() }
+    if d.icons[i] != 0 {
+        g.info = i.to_u32() << 4
+        g.icon(mut d, i, scale)
+        exact = true
+    }
+    let n = (g.out.len() / RECORD).to_u32()
+    let s = g.slots[i]
+    if n > s.room {
+        s.first = (g.records.len() / RECORD).to_u32()
+        // Something that is being drawn grows: leave room.
+        s.room = if again { n + n / 2 + 16 } else { n }
+        g.records.append_copy(g.out)
+        for _ in n..s.room { for _ in 0..RECORD { g.records.push(0) } }
+    } else {
+        let at = s.first.to_u64() * RECORD
+        for k in 0..g.out.len() { g.records[at + k] = g.out[k] }
+    }
+    s.count = n
+    s.built = true
+    s.lod = g.detail
+    s.exact = if exact { scale } else { 0.0 }
+    g.slots[i] = s
+    g.made += 1
+    g.touch(s.first, s.first + n)
+}
+
+priv fn Gpu.touch(mut g: Gpu, from: u32, until: u32) {
+    if from == until { return }
+    let n = g.changed.len()
+    if n > 0 && g.changed[n - 1].1 == from {
+        g.changed[n - 1] = (g.changed[n - 1].0, until)
+        return
+    }
+    g.changed.push((from, until))
+}
+
+/// The detail curves are made for: the next power of two above the scale.
+priv fn level(scale: f64) -> f64 {
+    let l = 0.125
+    while l < scale { l *= 2.0 }
+    l
+}
+
+priv fn Gpu.write_row(mut g: Gpu, d: Editor, i: u64, owner: u64) {
+    while g.rows.len() < (i + 1) * ROW { g.rows.push(0.0) }
+    let e = d.scene.elements.get_view(i) ?? { return }
+    let at = i * ROW
+    let flags: f32 = 0.0
+    let (nx, ny) = d.nudge(i)
+    g.rows[at] = (e.x + nx).to_f32()
+    g.rows[at + 1] = (e.y + ny).to_f32()
+    g.rows[at + 2] = e.angle.cos().to_f32()
+    g.rows[at + 3] = e.angle.sin().to_f32()
+    if owner != NO_ELEMENT {
+        let f = d.scene.elements.get_view(owner) ?? { return }
+        g.rows[at + 4] = f.x.to_f32()
+        g.rows[at + 5] = f.y.to_f32()
+        g.rows[at + 6] = (f.x + f.w).to_f32()
+        g.rows[at + 7] = (f.y + f.h).to_f32()
+        // In pixels, not in the scene's units.
+        g.rows[at + 12] = (0.0 - 8.0 * d.dpr).to_f32()
+        flags += 1.0
+    }
+    if e.kind is .Arrow && e.label_ix != NO_ELEMENT {
+        let t = d.scene.elements.get_view(e.label_ix) ?? { return }
+        let (x, y) = label_center(e, d.shapes.refs[i].coords, t.label_pos)
+        g.rows[at + 8] = (x - t.w / 2.0 - 5.0).to_f32()
+        g.rows[at + 9] = (y - t.h / 2.0 - 5.0).to_f32()
+        g.rows[at + 10] = (x + t.w / 2.0 + 5.0).to_f32()
+        g.rows[at + 11] = (y + t.h / 2.0 + 5.0).to_f32()
+        if !t.hidden { flags += 2.0 }
+    }
+    if e.kind is .Image {
+        let side = std.f64.min(e.w, e.h)
+        g.rows[at + 8] = if d.cropping == i { 0.0 } else { std.f64.min(corner_radius(side, e), side / 2.0).to_f32() }
+        g.rows[at + 9] = e.w.to_f32()
+        g.rows[at + 10] = e.h.to_f32()
+    }
+    // Frames are drawn without a canvas in between.
+    if e.angle == 0.0 && !(e.kind is .Frame | .Image) {
+        let (x, y) = d.canvas_corner(i)
+        flags += 4.0
+        g.rows[at + 14] = x.to_f32()
+        g.rows[at + 15] = y.to_f32()
+        if e.kind is .Text && e.container_ix != NO_ELEMENT && d.scene.elements[e.container_ix].angle == 0.0 {
+            let c = d.scene.elements.get_view(e.container_ix) ?? { return }
+            let (x, y) = d.canvas_corner(e.container_ix)
+            flags += 8.0
+            g.rows[at + 8] = (c.x + x - e.x).to_f32()
+            g.rows[at + 9] = (c.y + y - e.y).to_f32()
+        }
+    }
+    if d.is_grouped(i) { flags += 16.0 }
+    if owner != NO_ELEMENT && d.is_grouped(owner) { flags += 32.0 }
+    g.rows[at + 13] = flags
+    g.rows_from = std.num.min(g.rows_from, i)
+    g.rows_until = std.num.max(g.rows_until, i + 1)
+}
+
+/// Whether there are pictures of all of an element that is in the window.
+priv fn Gpu.covers(g: Gpu, d: Editor, i: u64) -> bool {
+    let c = g.slots[i].cover
+    let e = d.scene.elements.get_view(i) ?? { return true }
+    let b = d.boxes[i]
+    std.f64.max(b.x0, g.view.x0) - e.x >= c.x0 && std.f64.max(b.y0, g.view.y0) - e.y >= c.y0 && std.f64.min(b.x1, g.view.x1) - e.x <= c.x1 && std.f64.min(b.y1, g.view.y1) - e.y <= c.y1
+}
+
+/// Readies a frame. While `moving` the zoom, what has records keeps them.
+pub fn Gpu.plan(mut g: Gpu, mut d: Editor, moving: bool) {
+    let n = d.scene.elements.len()
+    g.dark = d.dark
+    g.changed.clear()
+    g.uploads.clear()
+    g.pixels.clear()
+    g.borrowed.clear()
+    g.rows_from = n
+    g.rows_until = 0
+    g.made = 0
+    if g.epoch != d.epoch {
+        g.epoch = d.epoch
+        g.slots.clear()
+        g.records.clear()
+        g.rows.clear()
+        g.empty_atlas()
+        g.shrink = 1.0
+    }
+    let owners: Vec<u64> = []
+    if d.looks.moved.len() + d.looks.reshaped.len() > 0 || g.slots.len() < n {
+        owners = Vec.filled<u64>(n, NO_ELEMENT)
+        for k in 0..d.order.len() { owners[d.order[k].0] = d.order[k].1 }
+    }
+    for k in 0..d.looks.moved.len() { g.write_row(d, d.looks.moved[k].to_u64(), owners[d.looks.moved[k].to_u64()]) }
+    while g.slots.len() < n {
+        let i = g.slots.len()
+        g.slots.push(Slot {})
+        g.write_row(d, i, if i < owners.len() { owners[i] } else { NO_ELEMENT })
+    }
+    for k in 0..d.looks.reshaped.len() {
+        let i = d.looks.reshaped[k].to_u64()
+        g.write_row(d, i, owners[i])
+        g.slots[i].built = false
+        g.slots[i].turns = (g.slots[i].turns + 1) & 0xFF_FFFF
+    }
+    let scale = d.scale()
+    let tries: u64 = 0
+    while true {
+        g.pass(mut d, scale, moving)
+        if !g.full || tries == 6 { break }
+        // First without what is left from other zooms, then with a larger atlas, then with coarser pictures.
+        if tries > 0 { if g.atlas < ATLAS_MOST { g.atlas *= 2 } else { g.shrink *= 0.5 } }
+        tries += 1
+        g.empty_atlas()
+    }
+    d.looks.moved.clear()
+    d.looks.reshaped.clear()
+}
+
+priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
+    let (ox, oy) = d.origin()
+    let x0 = (0.0 - ox) / scale
+    let y0 = (0.0 - oy) / scale
+    let x1 = (d.w * d.dpr - ox) / scale
+    let y1 = (d.h * d.dpr - oy) / scale
+    let detail = level(scale)
+    let seen: Vec<u32> = []
+    let stale: u64 = 0
+    g.rough = false
+    for k in 0..d.order.len() {
+        let (i, _) = d.order[k]
+        let b = d.boxes[i]
+        let (sx, sy) = d.shift_of(i)
+        if b.x1 + sx < x0 || b.x0 + sx > x1 || b.y1 + sy < y0 || b.y0 + sy > y1 { continue }
+        seen.push(i.to_u32())
+        let s = g.slots[i]
+        if !s.built || s.lod != detail || (s.exact != 0.0 && s.exact != scale) { stale += 1 }
+    }
+    if !moving && stale * 2 > seen.len() && stale > 200 {
+        // Most of it is new: start over, so that the records lie in the order they are drawn in.
+        g.records.clear()
+        for i in 0..g.slots.len() { g.slots[i] = Slot { turns: g.slots[i].turns } }
+        g.changed.clear()
+    }
+    g.runs.clear()
+    for k in 0..seen.len() {
+        let i = seen[k].to_u64()
+        let s = g.slots[i]
+        // The window as the element's own place has it.
+        let (sx, sy) = d.shift_of(i)
+        g.view = Box4 { x0: x0 - sx, y0: y0 - sy, x1: x1 - sx, y1: y1 - sy }
+        let old = s.lod != detail || (s.exact != 0.0 && s.exact != scale)
+        // Something of it came into the window that there is no picture of.
+        let short = s.partial && !g.covers(d, i)
+        if !s.built || short || (old && !moving) {
+            g.build(mut d, i, scale, s.room > 0 && !s.built)
+            if g.full { return }
+            s = g.slots[i]
+        } else if old {
+            g.rough = true
+        }
+        if s.count == 0 { continue }
+        if s.own > 0 { g.runs.push((s.first, s.own, s.texture)) }
+        if s.count == s.own { continue }
+        let from = s.first + s.own
+        let m = g.runs.len()
+        if m > 0 && g.runs[m - 1].2 == 0 && g.runs[m - 1].0 + g.runs[m - 1].1 == from { g.runs[m - 1] = (g.runs[m - 1].0, g.runs[m - 1].1 + s.count - s.own, 0) } else { g.runs.push((from, s.count - s.own, 0)) }
+    }
+}

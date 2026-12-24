@@ -2587,6 +2587,7 @@ class App extends React.Component<AppProps, AppState> {
                                 : visibleElements
                             }
                             canvasNonce={canvasNonce}
+                            groupMove={groupMove}
                             selectionNonce={
                               this.state.selectionElement?.versionNonce
                             }

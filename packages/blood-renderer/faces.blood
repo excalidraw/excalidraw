@@ -1,0 +1,263 @@
+/// The editor's own fonts, and which of their files has which character. The files are split by character, as browsers get
+/// them. `lacks` says which are needed, JavaScript fetches them, and `take` takes them in.
+///
+/// The browser draws all text these fonts don't have every character of, see `Spots.borrowed`.
+namespace xrender
+
+/// Part of a split family.
+priv struct Piece {
+    source: str
+    /// Its place among the fonts, or `ABSENT`, or `FAILED`.
+    font: u64
+}
+
+/// Characters `from` to `to` are in a face.
+@derive(Copy)
+priv struct Holds {
+    from: u32
+    to: u32
+    face: u32
+}
+
+priv struct Family {
+    /// Whether the list of its files is in, or not to be had.
+    listed: bool = false
+    faces: Vec<Piece> = []
+    spans: Vec<Holds> = []
+}
+
+pub struct FontSet {
+    pub fonts: Vec<Font>
+    /// Characters that make one glyph together, up to four, the rest 0.
+    pub joined: Vec<[u32; 4]>
+    families: Vec<Family>
+}
+
+priv const ABSENT: u64 = 0xFFFF_FFFF
+priv const FAILED: u64 = 0xFFFF_FFFE
+/// Their folders, by the editor's numbers less one. Xiaolai, for Chinese, Japanese and Korean, is no font of its own there:
+/// it comes second in all the others.
+priv const FOLDERS: [str; 9] = ["virgil", "xiaolai", "cascadia", "", "excalifont", "nunito", "lilita", "comicshanns", "liberation"]
+priv const XIAOLAI: u64 = 1
+priv const INDEX: str = "/index.txt"
+
+pub fn FontSet.new() -> FontSet {
+    let s = FontSet { fonts: [], joined: [], families: [] }
+    for _ in 0..FOLDERS.len() { s.families.push(Family {}) }
+    s
+}
+
+/// The family behind the editor's number for one. The others, like Helvetica and Google's, are the browser's.
+priv fn family_of(number: u64) -> Option<u64> { if number == 0 || number == 2 || number == 4 || number > FOLDERS.len() { .None } else { .Some(number - 1) } }
+
+/// Ascender and descender over the em, as the editor lays lines out (not as the files say).
+pub fn font_metrics(number: u64) -> (f64, f64) {
+    match number {
+        3 => (1900.0 / 2048.0, -480.0 / 2048.0)
+        6 => (1.011, -0.353)
+        7 => (0.923, -0.22)
+        8 => (0.75, -0.25)
+        9 => (1854.0 / 2048.0, -434.0 / 2048.0)
+        _ => (0.886, -0.374)
+    }
+}
+
+/// Characters that take more than a glyph of their own: accents, what steers how others look, scripts whose letters join or
+/// run from right to left, and those browsers show as emoji.
+priv const HARD: [u32; 46] = [
+    0x00, 0x08, 0x0A, 0x1F, 0x7F, 0x9F, 0xAD, 0xAD, 0x300, 0x36F, 0x483, 0x489, 0x590, 0x1CFF, 0x1DC0, 0x1DFF, 0x200B, 0x200F, 0x2028, 0x202E, 0x2060, 0x206F,
+    0x20D0, 0x20FF, 0x2300, 0x23FF, 0x25FD, 0x25FE, 0x2600, 0x27BF, 0x2B00, 0x2BFF, 0x302A, 0x302F, 0x3099, 0x309A, 0xA960, 0xA97F, 0xD7B0, 0xF8FF, 0xFB1D, 0xFE2F, 0xFE70, 0xFEFF, 0x1F000, 0x1FFFF,
+]
+
+priv fn is_hard(c: u32) -> bool {
+    for k in 0..HARD.len() / 2 { if c >= HARD[2 * k] && c <= HARD[2 * k + 1] { return true } }
+    c >= 0xE0000
+}
+
+/// The face that has the character, if any.
+priv fn Family.face_of(f: Family, c: u32) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = f.spans.len()
+    while lo < hi {
+        let m = (lo + hi) / 2
+        if f.spans[m].to < c { lo = m + 1 } else { hi = m }
+    }
+    if lo < f.spans.len() && f.spans[lo].from <= c { .Some(f.spans[lo].face.to_u64()) } else { .None }
+}
+
+priv fn hex_digit(c: u8) -> Option<u32> {
+    if c >= '0' && c <= '9' { return .Some((c - '0').to_u32()) }
+    if c >= 'a' && c <= 'f' { return .Some((c - 'a').to_u32() + 10) }
+    if c >= 'A' && c <= 'F' { return .Some((c - 'A').to_u32() + 10) }
+    .None
+}
+
+/// `FILE U+0-FF,U+131` on each line.
+priv fn Family.read_index(mut f: Family, folder: str, text: [u8]) {
+    f.listed = true
+    let i: u64 = 0
+    while i < text.len() {
+        let gap = i
+        while gap < text.len() && text[gap] != ' ' { gap += 1 }
+        let face = f.faces.len().to_u32()
+        f.faces.push(Piece { source: "$folder/${std.text.from_utf8_lossy(text[i..gap])}", font: ABSENT })
+        i = gap
+        while i < text.len() && text[i] != '\n' {
+            // Past `U+`, or the `-`.
+            let next = text[i] == '-'
+            i += if next { 1 } else { 3 }
+            let v: u32 = 0
+            while i < text.len() && hex_digit(text[i]) is .Some(h) {
+                v = v * 16 + h
+                i += 1
+            }
+            let n = f.spans.len()
+            if next && n > 0 { f.spans[n - 1].to = v } else { f.spans.push(Holds { from: v, to: v, face }) }
+        }
+        i += 1
+    }
+    // A character in two faces belongs to the later one.
+    f.spans.sort_by(|a: Holds, b: Holds| -> std.Ordering { if a.from != b.from { a.from.cmp(b.from) } else { a.face.cmp(b.face) } })
+    let out: Vec<Holds> = Vec.with_capacity(f.spans.len())
+    for i in 0..f.spans.len() {
+        let s = f.spans[i]
+        if out.len() == 0 || out[out.len() - 1].to < s.from {
+            out.push(s)
+            continue
+        }
+        let top = out.len() - 1
+        let last = out[top]
+        if s.face < last.face {
+            if s.to > last.to { out.push(Holds { from: last.to + 1, to: s.to, face: s.face }) }
+            continue
+        }
+        if s.from <= last.from { out.truncate(top) } else { out[top].to = s.from - 1 }
+        out.push(s)
+        if last.to > s.to { out.push(Holds { from: s.to + 1, to: last.to, face: last.face }) }
+    }
+    f.spans = move out
+}
+
+/// Adds the file that is missing for a character of a family to `out`. False when the family does not have it.
+priv fn FontSet.want(s: FontSet, family: u64, c: u32, mut out: Vec<str>) -> bool {
+    let name = ""
+    if !s.families[family].listed {
+        name = "${FOLDERS[family]}$INDEX"
+    } else {
+        let .Some(k) = s.families[family].face_of(c) else { return false }
+        let font = s.families[family].faces[k].font
+        if font != ABSENT { return font != FAILED && s.fonts[font].glyph(c) != 0 }
+        name = s.families[family].faces[k].source.clone()
+    }
+    if !out.contains(name) { out.push(name) }
+    true
+}
+
+/// Adds the files that a text still needs. Ask until there are none: lists of files come before the files.
+pub fn FontSet.lacks(s: FontSet, number: u64, text: str, mut out: Vec<str>) {
+    let .Some(own) = family_of(number) else { return }
+    let found = out.len()
+    for c in text.chars() {
+        let c: u32 = c
+        if c <= 32 { continue }
+        if is_hard(c) || !(s.want(own, c, mut out) || s.want(XIAOLAI, c, mut out)) {
+            // The browser draws it.
+            out.truncate(found)
+            return
+        }
+    }
+}
+
+/// Takes in what `lacks` asked for. Empty data stands for a failure.
+pub fn FontSet.take(mut s: FontSet, name: str, data: [u8]) {
+    for i in 0..FOLDERS.len() {
+        if FOLDERS[i].is_empty() || !name.starts_with(FOLDERS[i]) { continue }
+        if name.ends_with(INDEX) { return s.families[i].read_index(FOLDERS[i], data) }
+        let ok = table(data, "bbox") != 0 && table(data, "hmtx") != 0
+        for k in 0..s.families[i].faces.len() { if s.families[i].faces[k].source == name { s.families[i].faces[k].font = if ok { s.fonts.len() } else { FAILED } } }
+        if ok { s.fonts.push(Font.parse(data.to_vec())) }
+    }
+}
+
+// ---- lines of text -------------------------------------------------------------------------
+
+pub const JOINED: u32 = 0x8000_0000
+
+@derive(Copy)
+pub struct Placed {
+    pub font: u64
+    pub glyph: u64
+    /// The character the browser paints it from, or `JOINED` and which of `FontSet.joined`.
+    pub text: u32
+    /// From the start of the line, in em units.
+    pub x: f64
+    pub y: f64
+}
+
+/// The font for a character and its glyph there.
+priv fn FontSet.find(s: FontSet, family: u64, c: u32) -> Option<(u64, u64)> {
+    let .Some(k) = s.families[family].face_of(c) else { return .None }
+    let font = s.families[family].faces[k].font
+    if font >= FAILED { return .None }
+    let g = s.fonts[font].glyph(c)
+    if g == 0 { .None } else { .Some((font, g)) }
+}
+
+/// Lays one line out: glyphs with their pen positions, and the line's width in ems. Nothing if the browser has to draw it.
+pub fn FontSet.layout(mut s: FontSet, number: u64, line: str, mut out: Vec<Placed>) -> Option<f64> {
+    let .Some(own) = family_of(number) else { return .None }
+    let run: Vec<Glyph> = []
+    let chars: Vec<u32> = []
+    let at = ABSENT
+    let script: u32 = 0
+    let x: f64 = 0.0
+    for c in line.chars() {
+        let c: u32 = if c == '\t' { 32 } else { c }
+        if is_hard(c) { return .None }
+        let (font, glyph) = s.find(own, c) ?? { s.find(XIAOLAI, c) ?? { return .None } }
+        let its = script_of(c)
+        if font != at || (its != 0 && script != 0 && its != script) {
+            x = s.flush(at, mut run, mut chars, script, x, mut out) ?? { return .None }
+            script = 0
+        }
+        at = font
+        if its != 0 { script = its }
+        run.push(Glyph { id: glyph, from: chars.len() })
+        chars.push(c)
+    }
+    s.flush(at, mut run, mut chars, script, x, mut out)
+}
+
+/// Shapes the run and moves on past it. Nothing when it has a glyph the browser would not paint from its characters alone.
+priv fn FontSet.flush(mut s: FontSet, font: u64, mut run: Vec<Glyph>, mut chars: Vec<u32>, script: u32, x: f64, mut out: Vec<Placed>) -> Option<f64> {
+    if run.is_empty() { return .Some(x) }
+    s.fonts[font].shape(mut run, script)
+    let em = s.fonts[font].upem
+    let x = x
+    for i in 0..run.len() {
+        let g = run[i]
+        if g.count == 0 || g.count > 4 { return .None }
+        let text = chars[g.from]
+        if g.count > 1 || s.fonts[font].glyph(text) != g.id { text = s.join(font, g, chars, script) ?? { return .None } }
+        out.push(Placed { font, glyph: g.id, text, x, y: 0.0 })
+        x += g.advance / em
+    }
+    run.clear()
+    chars.clear()
+    .Some(x)
+}
+
+/// The characters behind a glyph that is not simply that of one character, if they give it without their neighbours too.
+priv fn FontSet.join(mut s: FontSet, font: u64, g: Glyph, chars: Vec<u32>, script: u32) -> Option<u32> {
+    let all: [u32; 4] = [0; 4]
+    let alone: Vec<Glyph> = []
+    for k in 0..g.count {
+        all[k] = chars[g.from + k]
+        alone.push(Glyph { id: s.fonts[font].glyph(all[k]), from: k })
+    }
+    s.fonts[font].shape(mut alone, script)
+    if alone.len() != 1 || alone[0].id != g.id { return .None }
+    for k in 0..s.joined.len() { if s.joined[k] == all { return .Some(JOINED | k.to_u32()) } }
+    s.joined.push(all)
+    .Some(JOINED | (s.joined.len() - 1).to_u32())
+}

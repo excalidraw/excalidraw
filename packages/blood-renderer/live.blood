@@ -1,0 +1,441 @@
+/// The copy of the scene that is drawn. JavaScript owns the elements and gives each one a slot, a number it keeps for good.
+/// It then says what changed: `put` for a new or changed element, `move_to` for one that only moved, `gone`, `restack`.
+namespace xrender
+
+/// What `put` gets for each element, by slot: its own, its container's, its frame's, its label's, and the frame that cuts
+/// it off, which is another one while it is dragged over a frame.
+pub const REFS: u64 = 5
+
+/// Laid-out text: a glyph and its pen position in its element's own coordinates.
+pub struct Spots {
+    pub all: Vec<Placed> = []
+    /// The browser draws the text as a whole: it has characters the editor's fonts don't have, or another font.
+    pub borrowed: bool = false
+}
+
+/// What changed since the last frame was drawn.
+pub struct Looks {
+    pub moved: Vec<u32> = []
+    pub reshaped: Vec<u32> = []
+}
+
+pub struct Editor {
+    pub scene: Scene
+    pub shapes: Shapes
+    pub fonts: FontSet
+    /// Around all an element draws, in the scene.
+    pub boxes: Vec<Box4>
+    pub spots: Vec<Spots>
+    /// The frame that cuts an element off.
+    pub clips: Vec<u64>
+    /// All elements from back to front.
+    pub stack: Vec<u32>
+    /// What is drawn, with the frames that cut it off.
+    pub order: Vec<(u64, u64)>
+    // The camera: a scene point p is at (p + scroll) * zoom, in CSS pixels.
+    pub sx: f64
+    pub sy: f64
+    pub zoom: f64
+    pub w: f64
+    pub h: f64
+    pub dpr: f64
+    pub dark: bool
+    pub looks: Looks
+    /// Counts the times everything has to be drawn anew.
+    pub epoch: u64
+    /// The images JavaScript has as textures, by file id.
+    pub textures: Map<str, u32>
+    /// The image whose crop is being changed. All of it shows then.
+    pub cropping: u64
+    /// Which sign of a link an element shows: 0 none, 1 a link, 2 one to another element.
+    pub icons: Vec<u32>
+    /// Elements that move together, and how far they are from the places they have here.
+    pub group: Vec<u32> = []
+    pub in_group: Vec<bool> = []
+    pub shift_x: f64 = 0.0
+    pub shift_y: f64 = 0.0
+    /// Texts whose fonts may be missing.
+    unlaid: Vec<u32>
+}
+
+pub fn Editor.new() -> Editor {
+    Editor {
+        textures: Map.new(), cropping: NO_ELEMENT, icons: [],
+        scene: Scene { elements: [], background: 0xFFFF_FFFF }, shapes: Shapes { ops: Ops {}, sets: [], refs: [] }, fonts: FontSet.new(),
+        boxes: [], spots: [], clips: [], stack: [], order: [],
+        sx: 0.0, sy: 0.0, zoom: 1.0, w: 1.0, h: 1.0, dpr: 1.0, dark: false, looks: Looks {}, epoch: 0, unlaid: [],
+    }
+}
+
+/// Device pixels to a scene unit.
+pub fn Editor.scale(d: Editor) -> f64 { d.zoom * d.dpr }
+
+/// Where the scene's origin is, in whole device pixels, as `snapScrollToDevicePixels` has it.
+pub fn Editor.origin(d: Editor) -> (f64, f64) { ((d.sx * d.scale() + 0.5).floor(), (d.sy * d.scale() + 0.5).floor()) }
+
+/// Lays an element's text out once; what is drawn from then on are glyphs at places.
+priv fn lay_text(mut fonts: FontSet, e: Element) -> Spots {
+    let out = Spots {}
+    if !(e.kind is .Text) { return out }
+    let size = e.font_size
+    let line_height = size * e.line_height
+    let (asc, desc) = font_metrics(e.font_family)
+    let y = (line_height - size * asc + size * desc) / 2.0 + size * asc
+    let lines = e.text.split("\n")
+    let placed: Vec<Placed> = []
+    for i in 0..lines.len() {
+        placed.clear()
+        let w = (fonts.layout(e.font_family, lines[i], mut placed) ?? { return Spots { borrowed: true } }) * size
+        let ink = lines[i].len()
+        while ink > 0 && lines[i].byte(ink - 1) == ' ' { ink -= 1 }
+        let spaces = lines[i].len() - ink
+        if spaces > 0 && spaces < placed.len() { w = placed[placed.len() - spaces].x * size }
+        let x: f64 = match e.align { 1 => (e.w - w) / 2.0, 2 => e.w - w, _ => 0.0 }
+        let base = y + i.to_f64() * line_height
+        for k in 0..placed.len() {
+            let g = placed[k]
+            g.x = x + g.x * size
+            g.y = base - g.y * size
+            out.all.push(g)
+        }
+    }
+    out
+}
+
+/// How far an element's drawing may reach out of its box.
+priv fn reach(e: Element) -> f64 {
+    match e.kind {
+        .Freedraw => e.stroke_width * 5.0 + 2.0
+        .Text => e.font_size / 2.0
+        .Arrow => e.stroke_width + 30.0
+        // The shadow of a sticky note.
+        .Sticky => 14.0
+        .Ellipse => e.stroke_width + (if e.wedge { 20.0 } else { 6.0 })
+        _ => e.stroke_width + 6.0
+    }
+}
+
+priv fn Editor.box_of(d: Editor, i: u64) -> Box4 {
+    let b = element_box(d.scene, d.shapes, i)
+    let r = reach(d.scene.elements[i])
+    Box4 { x0: b.x0 - r, y0: b.y0 - r, x1: b.x1 + r, y1: b.y1 + r }
+}
+
+priv fn slot_of(v: u32) -> u64 { if v == 0xFFFF_FFFF { NO_ELEMENT } else { v.to_u64() } }
+
+/// Takes elements as the JSON JavaScript has them, and REFS numbers for each. New ones have to come in the order of
+/// their slots.
+pub fn Editor.put(mut d: Editor, json: [u8], refs: [u32]) fails { std.json.Bad } {
+    let first = d.scene.elements.len()
+    let frames: Vec<u64> = []
+    let faded: Vec<bool> = []
+    let also: Vec<u64> = []
+    let arr = std.json.Cursor.new(json)
+    let k: u64 = 0
+    while arr.next_elem()? is .Some(item) {
+        let e = parse_element(item)?
+        let at = refs[k * REFS].to_u64()
+        e.hidden = !is_visible(e)
+        e.container_ix = slot_of(refs[k * REFS + 1])
+        e.frame_ix = slot_of(refs[k * REFS + 2])
+        e.label_ix = slot_of(refs[k * REFS + 3])
+        let clip = slot_of(refs[k * REFS + 4])
+        if e.kind is .Arrow && e.label_ix != NO_ELEMENT && e.label_ix < first { also.push(e.label_ix) }
+        if e.kind is .Frame {
+            frames.push(at)
+            faded.push(at < first && d.scene.elements[at].opacity != e.opacity)
+        }
+        if at < d.scene.elements.len() {
+            d.scene.elements[at] = move e
+            d.clips[at] = clip
+        } else {
+            d.scene.elements.push(move e)
+            d.clips.push(clip)
+            d.icons.push(0)
+        }
+        k += 1
+    }
+    for j in 0..k {
+        let i = refs[j * REFS].to_u64()
+        if i < first { d.shapes.rebuild(d.scene, i) } else { d.shapes.build_one(d.scene, i) }
+    }
+    for j in 0..k { d.settle(refs[j * REFS].to_u64()) }
+    for j in 0..also.len() { d.settle(also[j]) }
+    if frames.is_empty() || first == 0 { return }
+    for i in 0..first {
+        for j in 0..frames.len() {
+            if d.clips[i] == frames[j] { d.looks.moved.push(i.to_u32()) }
+            if faded[j] && d.scene.elements[i].frame_ix == frames[j] { d.looks.reshaped.push(i.to_u32()) }
+        }
+    }
+}
+
+/// Makes what is kept about element `i`, whose shape is built.
+priv fn Editor.settle(mut d: Editor, i: u64) {
+    d.follow_arrow(i)
+    let b = d.box_of(i)
+    let spots = lay_text(mut d.fonts, d.scene.elements[i])
+    if i < d.boxes.len() {
+        d.boxes[i] = b
+        d.spots[i] = move spots
+        d.looks.reshaped.push(i.to_u32())
+    } else {
+        d.boxes.push(b)
+        d.spots.push(move spots)
+    }
+    if d.scene.elements[i].kind is .Text { d.unlaid.push(i.to_u32()) }
+}
+
+/// A label lies where its arrow is, whatever its own place says.
+priv fn Editor.follow_arrow(mut d: Editor, i: u64) {
+    let c = d.scene.elements[i].container_ix
+    if c == NO_ELEMENT || !(d.scene.elements[c].kind is .Arrow) { return }
+    let (_, _, x, y) = text_place(d.scene, d.shapes, d.scene.elements[i])
+    d.scene.elements[i].x = x
+    d.scene.elements[i].y = y
+    d.looks.moved.push(c.to_u32())
+}
+
+/// Moves elements: slot, x, y of each.
+pub fn Editor.move_to(mut d: Editor, to: [f64]) {
+    let frames = false
+    for k in 0..to.len() / 3 {
+        let i = to[3 * k].to_u64()
+        let dx = to[3 * k + 1] - d.scene.elements[i].x
+        let dy = to[3 * k + 2] - d.scene.elements[i].y
+        d.scene.elements[i].x += dx
+        d.scene.elements[i].y += dy
+        let c = d.shapes.refs[i].coords
+        d.shapes.refs[i].coords = Box4 { x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy }
+        let b = d.boxes[i]
+        d.boxes[i] = Box4 { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy }
+        d.looks.moved.push(i.to_u32())
+        frames = frames || d.scene.elements[i].kind is .Frame
+    }
+    // Labels last: their arrows are in place now.
+    for k in 0..to.len() / 3 {
+        let i = to[3 * k].to_u64()
+        let t = if d.scene.elements[i].kind is .Arrow { d.scene.elements[i].label_ix } else if d.scene.elements[i].kind is .Text { i } else { NO_ELEMENT }
+        if t == NO_ELEMENT { continue }
+        d.follow_arrow(t)
+        d.boxes[t] = d.box_of(t)
+        d.looks.moved.push(t.to_u32())
+    }
+    if !frames { return }
+    for i in 0..d.clips.len() { if d.clips[i] != NO_ELEMENT && d.scene.elements[d.clips[i]].kind is .Frame { d.looks.moved.push(i.to_u32()) } }
+}
+
+pub fn Editor.texture_of(d: Editor, i: u64) -> u32 { d.textures.lookup(d.scene.elements[i].file) ?? 0 }
+
+/// JavaScript has an image now: as texture `number`, or 0 for one that it draws at every size.
+pub fn Editor.take_texture(mut d: Editor, id: str, number: u32) {
+    d.textures.insert(id.clone(), number)
+    for i in 0..d.scene.elements.len() { if d.scene.elements[i].kind is .Image && d.scene.elements[i].file == id { d.looks.reshaped.push(i.to_u32()) } }
+}
+
+/// Says which elements move together from now on, by `shift` alone. None of them may be changed until others are named, or none.
+pub fn Editor.gather(mut d: Editor, slots: [u32]) {
+    for k in 0..d.group.len() {
+        d.in_group[d.group[k].to_u64()] = false
+        d.touch_clipped(d.group[k])
+    }
+    while d.in_group.len() < d.scene.elements.len() { d.in_group.push(false) }
+    d.group = slots.to_vec()
+    for k in 0..slots.len() {
+        d.in_group[slots[k].to_u64()] = true
+        d.touch_clipped(slots[k])
+    }
+    d.shift(0.0, 0.0)
+}
+
+priv fn Editor.touch_clipped(mut d: Editor, slot: u32) {
+    d.looks.moved.push(slot)
+    if !(d.scene.elements[slot.to_u64()].kind is .Frame) { return }
+    for i in 0..d.clips.len() { if d.clips[i] == slot.to_u64() { d.looks.moved.push(i.to_u32()) } }
+}
+
+pub fn Editor.shift(mut d: Editor, x: f64, y: f64) {
+    d.shift_x = x
+    d.shift_y = y
+}
+
+pub fn Editor.is_grouped(d: Editor, i: u64) -> bool { i < d.in_group.len() && d.in_group[i] }
+
+pub fn Editor.shift_of(d: Editor, i: u64) -> (f64, f64) { if d.is_grouped(i) { (d.shift_x, d.shift_y) } else { (0.0, 0.0) } }
+
+/// Which elements show the sign of a link: slot and sign of each that changed.
+pub fn Editor.sign(mut d: Editor, pairs: [u32]) {
+    for k in 0..pairs.len() / 2 {
+        d.icons[pairs[2 * k].to_u64()] = pairs[2 * k + 1]
+        d.looks.reshaped.push(pairs[2 * k])
+    }
+}
+
+pub fn Editor.crop(mut d: Editor, slot: u32) {
+    let i = slot_of(slot)
+    if i == d.cropping { return }
+    if d.cropping != NO_ELEMENT { d.looks.reshaped.push(d.cropping.to_u32()) }
+    if i != NO_ELEMENT { d.looks.reshaped.push(slot) }
+    d.cropping = i
+}
+
+/// Hides elements. They come back with `put`.
+pub fn Editor.gone(mut d: Editor, slots: [u32]) {
+    for k in 0..slots.len() {
+        let i = slots[k].to_u64()
+        d.scene.elements[i].hidden = true
+        // An arrow without its label has no gap.
+        let c = d.scene.elements[i].container_ix
+        if c != NO_ELEMENT { d.looks.moved.push(c.to_u32()) }
+        if !(d.scene.elements[i].kind is .Frame) { continue }
+        for j in 0..d.clips.len() { if d.clips[j] == i || d.scene.elements[j].frame_ix == i { d.looks.reshaped.push(j.to_u32()) } }
+    }
+}
+
+/// The frames that cut elements off: slot and frame of each that changed.
+pub fn Editor.clip_by(mut d: Editor, pairs: [u32]) {
+    for k in 0..pairs.len() / 2 {
+        d.clips[pairs[2 * k].to_u64()] = slot_of(pairs[2 * k + 1])
+        d.looks.moved.push(pairs[2 * k])
+    }
+}
+
+/// Finds out what is to be drawn, and in which order. `slots`: all there is from back to front, or nothing for the same.
+pub fn Editor.restack(mut d: Editor, slots: [u32]) {
+    if slots.len() > 0 { d.stack = slots.to_vec() }
+    let out: Vec<(u64, u64)> = Vec.with_capacity(d.stack.len())
+    // Embeds come after everything else.
+    let late: Vec<(u64, u64)> = []
+    for k in 0..d.stack.len() {
+        let i = d.stack[k].to_u64()
+        let e = d.scene.elements.get_view(i) ?? { continue }
+        if e.hidden { continue }
+        // A label is drawn with its container.
+        if e.kind is .Text && e.container_ix != NO_ELEMENT && !d.scene.elements[e.container_ix].hidden { continue }
+        // Frames don't cut off arrows.
+        let owner = if e.kind is .Arrow || d.clips[i] == NO_ELEMENT || d.scene.elements[d.clips[i]].hidden { NO_ELEMENT } else { d.clips[i] }
+        if e.kind is .Embed { late.push((i, owner)) } else { out.push((i, owner)) }
+        if e.label_ix != NO_ELEMENT && !(e.kind is .Frame) && !d.scene.elements[e.label_ix].hidden {
+            if e.kind is .Embed { late.push((e.label_ix, owner)) } else { out.push((e.label_ix, owner)) }
+        }
+    }
+    out.append_copy(late)
+    d.order = move out
+}
+
+pub fn Editor.look(mut d: Editor, sx: f64, sy: f64, zoom: f64, w: f64, h: f64, dpr: f64, dark: bool) {
+    let was = d.dpr
+    d.sx = sx
+    d.sy = sy
+    d.zoom = zoom
+    d.w = w
+    d.h = h
+    d.dpr = dpr
+    if dark != d.dark || dpr != was { d.epoch += 1 }
+    d.dark = dark
+}
+
+/// Outlined arrowheads are filled with the background.
+pub fn Editor.paint_behind(mut d: Editor, color: u32) {
+    if d.scene.background == color { return }
+    d.scene.background = color
+    for i in 0..d.shapes.refs.len() {
+        if !(d.scene.elements[i].kind is .Arrow) { continue }
+        d.shapes.rebuild(d.scene, i)
+        d.looks.reshaped.push(i.to_u32())
+    }
+}
+
+/// The font files that the new texts still need. When there are none, the texts are laid out with what is there.
+pub fn Editor.lacks(mut d: Editor) -> Vec<str> {
+    let out: Vec<str> = []
+    for k in 0..d.unlaid.len() {
+        let e = d.scene.elements[d.unlaid[k].to_u64()]
+        d.fonts.lacks(e.font_family, e.text, mut out)
+    }
+    if out.len() > 0 { return out }
+    for k in 0..d.unlaid.len() {
+        let i = d.unlaid[k].to_u64()
+        let was = d.spots[i].borrowed
+        d.spots[i] = lay_text(mut d.fonts, d.scene.elements[i])
+        if !was || !d.spots[i].borrowed { d.looks.reshaped.push(i.to_u32()) }
+    }
+    d.unlaid.clear()
+    out
+}
+
+// ---- where elements are --------------------------------------------------------------------
+
+/// Where an element's box ends up.
+priv fn element_box(scene: Scene, shapes: Shapes, i: u64) -> Box4 {
+    let e = scene.elements.get_view(i) ?? { return Box4.empty() }
+    let r = shapes.refs[i]
+    if e.kind is .Line | .Arrow {
+        return linear_box(shapes, e, r)
+    }
+    if e.kind is .Text && e.container_ix != NO_ELEMENT {
+        let c = scene.elements.get_view(e.container_ix) ?? { return r.coords }
+        if c.kind is .Arrow {
+            let (cx, cy) = label_center(c, shapes.refs[e.container_ix].coords, e.label_pos)
+            return Box4 { x0: cx - e.w / 2.0, y0: cy - e.h / 2.0, x1: cx + e.w / 2.0, y1: cy + e.h / 2.0 }
+        }
+    }
+    rotated_box(e, r.coords)
+}
+
+/// Where a text element is and what it turns around: `(cx, cy, x, y)`. An arrow carries its label.
+priv fn text_place(scene: Scene, shapes: Shapes, e: Element) -> (f64, f64, f64, f64) {
+    if e.container_ix != NO_ELEMENT && scene.elements[e.container_ix].kind is .Arrow {
+        let (x, y) = label_center(scene.elements[e.container_ix], shapes.refs[e.container_ix].coords, e.label_pos)
+        return (x, y, x - e.w / 2.0, y - e.h / 2.0)
+    }
+    (e.x + e.w / 2.0, e.y + e.h / 2.0, e.x, e.y)
+}
+
+/// How solid an element's frame lets it be. One that is itself the page does not count.
+priv fn opacity_around(scene: Scene, e: Element) -> f64 {
+    if e.frame_ix != NO_ELEMENT && !scene.elements[e.frame_ix].hidden { scene.elements[e.frame_ix].opacity / 100.0 } else { 1.0 }
+}
+
+priv fn points_span(pts: Vec<f64>, axis: u64) -> f64 {
+    let lo = pts[axis]
+    let hi = lo
+    let i = axis
+    while i < pts.len() {
+        lo = std.f64.min(lo, pts[i])
+        hi = std.f64.max(hi, pts[i])
+        i += 2
+    }
+    hi - lo
+}
+
+/// How far today's editor keeps an element's drawing from the edge of the canvas it caches it on, see `getCanvasPadding`.
+priv fn padding(e: Element) -> f64 {
+    match e.kind {
+        .Freedraw => e.stroke_width * 12.0
+        .Text => e.font_size / 2.0
+        .Arrow => if e.end_head is .Nothing { 20.0 } else { 40.0 }
+        _ => 20.0
+    }
+}
+
+/// Today's editor puts the canvases of elements on whole pixels, and so what is on them. Gives the corner of that canvas from
+/// the element's own, in the scene's units.
+pub fn Editor.canvas_corner(d: Editor, i: u64) -> (f64, f64) {
+    let e = d.scene.elements.get_view(i) ?? { return (0.0, 0.0) }
+    let pad = padding(e) / d.dpr
+    if e.kind is .Line | .Arrow | .Freedraw {
+        let c = d.shapes.refs[i].coords
+        return (std.f64.min(c.x0 - e.x, 0.0) - pad, std.f64.min(c.y0 - e.y, 0.0) - pad)
+    }
+    (0.0 - pad, 0.0 - pad)
+}
+
+/// How far from its place today's editor draws an element: when a line's curve starts inside of the element's corner, that
+/// canvas starts there too, but the line is drawn as if it did not.
+pub fn Editor.nudge(d: Editor, i: u64) -> (f64, f64) {
+    let e = d.scene.elements.get_view(i) ?? { return (0.0, 0.0) }
+    if e.angle != 0.0 || !(e.kind is .Line | .Arrow | .Freedraw) { return (0.0, 0.0) }
+    let c = d.shapes.refs[i].coords
+    (std.f64.max(c.x0 - e.x, 0.0), std.f64.max(c.y0 - e.y, 0.0))
+}

@@ -1,0 +1,158 @@
+/// What JavaScript calls. Every call gets the handle `rd_new` gave; buffers are JavaScript's, from `blood_alloc`.
+namespace xrender
+
+pub struct App {
+    ed: Editor
+    gpu: Gpu
+    asked: Vec<str>
+}
+
+@export("rd_new")
+pub fn rd_new() -> u64 { std.hot.box_new(App { ed: Editor.new(), gpu: Gpu.new(), asked: [] }) }
+
+/// New and changed elements, see `Editor.put`. 0, or -1 when it can't be read.
+@export("rd_put")
+pub fn rd_put(h: u64, json: [u8], refs: [u32]) -> i32 {
+    std.hot.with_box_mut(h, { mut a: App =>
+        try { a.ed.put(json, refs)? } catch { _ => return -1 }
+        0
+    })
+}
+
+@export("rd_move")
+pub fn rd_move(h: u64, to: [f64]) { std.hot.with_box_mut(h, { mut a: App => a.ed.move_to(to) }) }
+
+/// Which elements move together, see `Editor.gather`. Then how far.
+@export("rd_group")
+pub fn rd_group(h: u64, slots: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.gather(slots) }) }
+
+@export("rd_shift")
+pub fn rd_shift(h: u64, x: f64, y: f64) { std.hot.with_box_mut(h, { mut a: App => a.ed.shift(x, y) }) }
+
+@export("rd_gone")
+pub fn rd_gone(h: u64, slots: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.gone(slots) }) }
+
+@export("rd_clip")
+pub fn rd_clip(h: u64, pairs: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.clip_by(pairs) }) }
+
+/// After any of the others but `rd_move`. `slots`: everything from back to front, or nothing for the same as before.
+@export("rd_stack")
+pub fn rd_stack(h: u64, slots: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.restack(slots) }) }
+
+@export("rd_look")
+pub fn rd_look(h: u64, sx: f64, sy: f64, zoom: f64, w: f64, hh: f64, dpr: f64, dark: u32) { std.hot.with_box_mut(h, { mut a: App => a.ed.look(sx, sy, zoom, w, hh, dpr, dark != 0) }) }
+
+@export("rd_background")
+pub fn rd_background(h: u64, color: [u8]) { std.hot.with_box_mut(h, { mut a: App => a.ed.paint_behind(parse_color(color)) }) }
+
+/// The image `id` is there: as texture `number`, or 0 for one that JavaScript paints at every size.
+@export("rd_texture")
+pub fn rd_texture(h: u64, id: [u8], number: u32) { std.hot.with_box_mut(h, { mut a: App => a.ed.take_texture(std.text.from_utf8_lossy(id), number) }) }
+
+/// JavaScript would paint its pictures differently now.
+@export("rd_repaint")
+pub fn rd_repaint(h: u64) { std.hot.with_box_mut(h, { mut a: App => a.gpu.repaint(a.ed) }) }
+
+@export("rd_signs")
+pub fn rd_signs(h: u64, pairs: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.sign(pairs) }) }
+
+@export("rd_crop")
+pub fn rd_crop(h: u64, slot: u32) { std.hot.with_box_mut(h, { mut a: App => a.ed.crop(slot) }) }
+
+/// The font files that are missing, one to a line. Returns the length; when it is 0 the text is laid out.
+@export("rd_lacks")
+pub fn rd_lacks(h: u64, mut out: [u8]) -> u32 {
+    let a = std.hot.box_take<App>(h)
+    a.asked = a.ed.lacks()
+    let all = "".clone()
+    for k in 0..a.asked.len() {
+        if k > 0 { all.push("\n") }
+        all.push(a.asked[k])
+    }
+    std.hot.box_put(h, move a)
+    let b = std.bytes.of_str(all)
+    let n = std.num.min(b.len(), out.len())
+    for i in 0..n { out[i] = b[i] }
+    n.to_u32()
+}
+
+/// One of the files `rd_lacks` named; empty when it is not to be had.
+@export("rd_give")
+pub fn rd_give(h: u64, k: u32, data: [u8]) {
+    std.hot.with_box_mut(h, { mut a: App =>
+        let name = a.asked[k.to_u64()].clone()
+        a.ed.fonts.take(name, data)
+    })
+}
+
+/// Readies a frame. `moving`: a zoom is going on. `out`: how many records, rows, draw calls, uploads and changed ranges
+/// there are, the first and last changed row, the atlas's size, whether to call again after the zoom, how many elements
+/// were made anew; then where the scene's origin is and the scale, as f32; the background; how many pictures JavaScript has
+/// to paint.
+@export("rd_plan")
+pub fn rd_plan(h: u64, moving: u32, mut out: [u32]) {
+    let a = std.hot.box_take<App>(h)
+    a.gpu.plan(mut a.ed, moving != 0)
+    let (ox, oy) = a.ed.origin()
+    out[0] = (a.gpu.records.len() / RECORD).to_u32()
+    out[1] = (a.gpu.rows.len() / ROW).to_u32()
+    out[2] = a.gpu.runs.len().to_u32()
+    out[3] = a.gpu.uploads.len().to_u32()
+    out[4] = a.gpu.changed.len().to_u32()
+    out[5] = a.gpu.rows_from.to_u32()
+    out[6] = a.gpu.rows_until.to_u32()
+    out[7] = a.gpu.atlas.to_u32()
+    out[8] = if a.gpu.rough { 1 } else { 0 }
+    out[9] = a.gpu.made
+    out[10] = ox.to_f32().to_bits()
+    out[11] = oy.to_f32().to_bits()
+    out[12] = a.ed.scale().to_f32().to_bits()
+    out[13] = if a.ed.dark { darkened(a.ed.scene.background) } else { a.ed.scene.background }
+    out[14] = a.gpu.borrowed.len().to_u32()
+    std.hot.box_put(h, move a)
+}
+
+/// Copies out words `from..from + out.len()` of: 0 records, 1 rows, 2 draw calls, 3 uploads, 4 changed ranges, 5 pixels,
+/// 6 pictures to paint.
+@export("rd_copy")
+pub fn rd_copy(h: u64, what: u32, from: u32, mut out: [u32]) {
+    let a = std.hot.box_take<App>(h)
+    let at = from.to_u64()
+    if what == 0 {
+        let _ = std.slice.copy_from(mut out, a.gpu.records[at..at + out.len()])
+    } else if what == 5 {
+        let _ = std.slice.copy_from(mut out, a.gpu.pixels[at..at + out.len()])
+    } else if what == 1 {
+        for k in 0..out.len() { out[k] = a.gpu.rows[at + k].to_bits() }
+    } else if what == 3 {
+        for k in 0..a.gpu.uploads.len() {
+            let u = a.gpu.uploads[k]
+            out[5 * k] = u.x
+            out[5 * k + 1] = u.y
+            out[5 * k + 2] = u.w
+            out[5 * k + 3] = u.h
+            out[5 * k + 4] = u.at
+        }
+    } else if what == 6 {
+        for k in 0..a.gpu.borrowed.len() {
+            let b = a.gpu.borrowed[k]
+            let words: [u32; 14] = [b.what, b.u, b.v, b.w, b.h, b.scale.to_bits(), b.x.to_bits(), b.y.to_bits(), b.text[0], b.text[1], b.text[2], b.text[3], b.color, b.size.to_bits()]
+            for j in 0..14 { out[14 * k + j] = words[j] }
+        }
+    } else if what == 2 {
+        for k in 0..a.gpu.runs.len() {
+            let r = a.gpu.runs[k]
+            out[3 * k] = r.0
+            out[3 * k + 1] = r.1
+            out[3 * k + 2] = r.2
+        }
+    } else {
+        for k in 0..a.gpu.changed.len() {
+            let r = a.gpu.changed[k]
+            out[2 * k] = r.0
+            out[2 * k + 1] = r.1
+        }
+    }
+    std.hot.box_put(h, move a)
+}
+

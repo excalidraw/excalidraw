@@ -20,6 +20,7 @@ import type {
 
 import type { GroupMove, Scene } from "@excalidraw/element";
 
+import { dropBlood } from "../renderer/blood";
 import { cancelStaticSceneThrottle } from "../renderer/staticScene";
 
 import type { RenderableElementsMap } from "./types";
@@ -494,6 +495,7 @@ export class Renderer {
   // safe to break TS contract here (for upstream cases)
   public destroy(staticCanvas: HTMLCanvasElement) {
     cancelStaticSceneThrottle(staticCanvas);
+    dropBlood(staticCanvas);
     this._getRenderableElements.clear();
     this.getRenderableElementsMap.clear();
     this._getVisibleElementsWithRenderOffsets.clear();
