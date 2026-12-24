@@ -15,6 +15,7 @@ import {
   renderSpreadsheet,
   tryParseCells,
   tryParseNumber,
+  tryParseSpreadsheet,
 } from "./charts";
 
 import type { Spreadsheet } from "./charts";
@@ -59,6 +60,50 @@ describe("charts", () => {
         expect(tryParseNumber(given)).toBeNull();
       },
     );
+  });
+
+  describe("decimal commas", () => {
+    it.each<[string, number]>([
+      ["0,6", 0.6],
+      ["9,25", 9.25],
+      ["-3,5", -3.5],
+      ["1.234,5", 1234.5],
+      ["\u20AC1.200,50", 1200.5],
+      ["12", 12],
+    ])("reads %s with a comma as the decimal mark", (given, expected) => {
+      expect(tryParseNumber(given, ",")).toEqual(expected);
+    });
+
+    it("keeps reading commas as thousands separators by default", () => {
+      expect(tryParseNumber("1,200")).toEqual(1200);
+      expect(tryParseNumber("1,234.5")).toEqual(1234.5);
+    });
+
+    const values = (text: string) => {
+      const result = tryParseSpreadsheet(text);
+      if (!result.ok) {
+        throw new Error(result.reason);
+      }
+      return result.data.series.map((series) => series.values);
+    };
+
+    it("parses semicolon-separated data with decimal commas", () => {
+      expect(
+        values("Monat;Temperatur\nJan;0,6\nFeb;1,8\nM\u00E4r;5,1\nApr;9,6"),
+      ).toEqual([[0.6, 1.8, 5.1, 9.6]]);
+    });
+
+    it("parses tab-separated data with decimal commas and thousands dots", () => {
+      expect(values("Item\tPrice\nA\t1.234,50\nB\t3,5")).toEqual([
+        [1234.5, 3.5],
+      ]);
+    });
+
+    it("keeps ambiguous and dot-decimal data unchanged", () => {
+      expect(values("Item\tSales\nA\t1,234\nB\t5,678")).toEqual([[1234, 5678]]);
+      expect(values("Item\tRate\nA\t0.5\nB\t1.25")).toEqual([[0.5, 1.25]]);
+      expect(values("Item,Sales\nA,0.6\nB,1.8")).toEqual([[0.6, 1.8]]);
+    });
   });
 
   describe("tryParseCells", () => {

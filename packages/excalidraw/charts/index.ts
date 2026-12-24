@@ -8,6 +8,7 @@ import {
   tryParseCells,
   tryParseNumber,
   tryParseSpreadsheet,
+  usesDecimalComma,
 } from "./charts.parse";
 import { renderRadarChart } from "./charts.radar";
 
@@ -21,7 +22,7 @@ export {
 } from "./charts.types";
 
 export { isSpreadsheetValidForChartType } from "./charts.helpers";
-export { tryParseCells, tryParseNumber, tryParseSpreadsheet };
+export { tryParseCells, tryParseNumber, tryParseSpreadsheet, usesDecimalComma };
 
 export const renderSpreadsheet = (
   chartType: ChartType,
