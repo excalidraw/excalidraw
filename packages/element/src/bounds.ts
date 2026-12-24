@@ -119,6 +119,12 @@ export class ElementBounds {
     {
       bounds: Bounds;
       version: ExcalidrawElement["version"];
+      /** what it was when `original` was worked out; a moved element's bounds
+       * are those, moved */
+      x: number;
+      y: number;
+      original: Bounds;
+      shape: readonly unknown[];
     }
   >();
   private static nonRotatedBoundsCache = new WeakMap<
@@ -133,7 +139,22 @@ export class ElementBounds {
     element: ExcalidrawElement,
     elementsMap: ElementsMap,
     nonRotated: boolean = false,
-  ) {
+  ): Bounds {
+    if (
+      element.angle === 0 &&
+      !isLinearElement(element) &&
+      !isFreeDrawElement(element) &&
+      !isBoundToContainer(element)
+    ) {
+      const { x, y, width, height } = element;
+      return [
+        Math.min(x, x + width),
+        Math.min(y, y + height),
+        Math.max(x, x + width),
+        Math.max(y, y + height),
+      ];
+    }
+
     const cachedBounds =
       nonRotated && element.angle !== 0
         ? ElementBounds.nonRotatedBoundsCache.get(element)
@@ -165,14 +186,62 @@ export class ElementBounds {
       return nonRotatedBounds;
     }
 
+    // The bounds of a label's arrow include the label, which has its own size
+    const shape =
+      isBoundToContainer(element) ||
+      (isLinearElement(element) &&
+        element.boundElements?.some(({ type }) => type === "text"))
+        ? null
+        : ElementBounds.getShapeProps(element);
+    const last = ElementBounds.boundsCache.get(element);
+
+    if (
+      shape &&
+      last?.shape.length === shape.length &&
+      shape.every((value, index) => value === last.shape[index])
+    ) {
+      const dx = element.x - last.x;
+      const dy = element.y - last.y;
+      const [x1, y1, x2, y2] = last.original;
+      last.version = element.version;
+      last.bounds = [x1 + dx, y1 + dy, x2 + dx, y2 + dy];
+      return last.bounds;
+    }
+
     const bounds = ElementBounds.calculateBounds(element, elementsMap);
 
     ElementBounds.boundsCache.set(element, {
       version: element.version,
       bounds,
+      x: element.x,
+      y: element.y,
+      original: bounds,
+      shape: shape ?? [],
     });
 
     return bounds;
+  }
+
+  /** all that an element's bounds depend on, but its place */
+  private static getShapeProps(element: ExcalidrawElement) {
+    const { type, width, height, angle } = element;
+    return isLinearElement(element)
+      ? [
+          type,
+          width,
+          height,
+          angle,
+          element.points,
+          element.roundness,
+          element.roughness,
+          element.seed,
+          element.strokeWidth,
+          element.strokeStyle,
+          isElbowArrow(element),
+        ]
+      : isFreeDrawElement(element)
+      ? [type, width, height, angle, element.points, element.points.length]
+      : [type, width, height, angle];
   }
 
   private static calculateBounds(
@@ -694,7 +763,26 @@ export const getCubicBezierCurveBound = (
   return [minX, minY, maxX, maxY];
 };
 
+const curveBoundsCache = new WeakMap<Op[], Bounds>();
+
 export const getMinMaxXYFromCurvePathOps = (
+  ops: Op[],
+  transformXY?: (p: GlobalPoint) => GlobalPoint,
+): Bounds => {
+  if (transformXY) {
+    return _getMinMaxXYFromCurvePathOps(ops, transformXY);
+  }
+  // a shape's ops are made anew when it changes, and don't depend on where
+  // the element is
+  let bounds = curveBoundsCache.get(ops);
+  if (!bounds) {
+    bounds = _getMinMaxXYFromCurvePathOps(ops);
+    curveBoundsCache.set(ops, bounds);
+  }
+  return bounds;
+};
+
+const _getMinMaxXYFromCurvePathOps = (
   ops: Op[],
   transformXY?: (p: GlobalPoint) => GlobalPoint,
 ): Bounds => {
@@ -766,10 +854,23 @@ export const getBoundsFromPoints = <P extends GlobalPoint | LocalPoint>(
   return [minX - padding, minY - padding, maxX + padding, maxY + padding];
 };
 
+const pointsBoundsCache = new WeakMap<
+  readonly LocalPoint[],
+  { length: number; bounds: Bounds }
+>();
+
 const getFreeDrawElementAbsoluteCoords = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number, number, number, number, number] => {
-  const [minX, minY, maxX, maxY] = getBoundsFromPoints(element.points);
+  let cached = pointsBoundsCache.get(element.points);
+  if (cached?.length !== element.points.length) {
+    cached = {
+      length: element.points.length,
+      bounds: getBoundsFromPoints(element.points),
+    };
+    pointsBoundsCache.set(element.points, cached);
+  }
+  const [minX, minY, maxX, maxY] = cached.bounds;
   const x1 = minX + element.x;
   const y1 = minY + element.y;
   const x2 = maxX + element.x;

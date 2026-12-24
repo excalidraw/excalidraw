@@ -2,11 +2,17 @@ import {
   getCommonFrameId,
   getFrameChildrenInsertionIndex,
   getContainerElement,
+  getElementBounds,
   isElementInViewport,
   isTextElement,
 } from "@excalidraw/element";
 
-import { arrayToMap, memoize, toBrandedType } from "@excalidraw/common";
+import {
+  arrayToMap,
+  memoize,
+  toBrandedType,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
@@ -16,7 +22,7 @@ import type {
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
-import type { Scene } from "@excalidraw/element";
+import type { GroupMove, Scene } from "@excalidraw/element";
 
 import { cancelStaticSceneThrottle } from "../renderer/staticScene";
 
@@ -225,21 +231,23 @@ export class Renderer {
     width: AppState["width"];
   }): readonly NonDeletedExcalidrawElement[] {
     const visibleElements: NonDeletedExcalidrawElement[] = [];
+    // as `isElementInViewport`, with the viewport worked out only once
+    const viewport = { zoom, offsetLeft, offsetTop, scrollX, scrollY };
+    const topLeft = viewportCoordsToSceneCoords(
+      { clientX: offsetLeft, clientY: offsetTop },
+      viewport,
+    );
+    const bottomRight = viewportCoordsToSceneCoords(
+      { clientX: offsetLeft + width, clientY: offsetTop + height },
+      viewport,
+    );
     for (const element of elementsMap.values()) {
+      const bounds = getElementBounds(element, elementsMap);
       if (
-        isElementInViewport(
-          element,
-          width,
-          height,
-          {
-            zoom,
-            offsetLeft,
-            offsetTop,
-            scrollX,
-            scrollY,
-          },
-          elementsMap,
-        )
+        topLeft.x <= bounds[2] &&
+        topLeft.y <= bounds[3] &&
+        bottomRight.x >= bounds[0] &&
+        bottomRight.y >= bounds[1]
       ) {
         visibleElements.push(element);
       }
@@ -247,7 +255,83 @@ export class Renderer {
     return visibleElements;
   }
 
-  private getRenderableElementsMap({
+  private placesDuringMove: {
+    move: GroupMove;
+    x: number;
+    y: number;
+    elementsMap: NonDeletedElementsMap;
+    elements: NonDeletedExcalidrawElement[];
+    /** four numbers each */
+    bounds: Float64Array;
+    isMoving: Uint8Array;
+    visible: readonly NonDeletedExcalidrawElement[];
+  } | null = null;
+
+  /** Same as `getVisibleCanvasElements`, but the bounds of all elements are
+   * worked out only once while some of them move together. */
+  private getVisibleCanvasElementsDuringMove(
+    opts: Parameters<Renderer["getVisibleCanvasElements"]>[0],
+    move: GroupMove,
+  ): readonly NonDeletedExcalidrawElement[] {
+    const { elementsMap, width, height } = opts;
+    let places = this.placesDuringMove;
+    if (places?.move !== move || places.elementsMap !== elementsMap) {
+      const elements = Array.from(elementsMap.values());
+      const bounds = new Float64Array(4 * elements.length);
+      const isMoving = new Uint8Array(elements.length);
+      elements.forEach((element, index) => {
+        bounds.set(getElementBounds(element, elementsMap), 4 * index);
+        isMoving[index] = move.ids.has(element.id) ? 1 : 0;
+      });
+      const { x, y } = move;
+      const visible: NonDeletedExcalidrawElement[] = [];
+      places = { move, x, y, elementsMap, elements, bounds, isMoving, visible };
+      this.placesDuringMove = places;
+    }
+    const topLeft = viewportCoordsToSceneCoords(
+      { clientX: opts.offsetLeft, clientY: opts.offsetTop },
+      opts,
+    );
+    const bottomRight = viewportCoordsToSceneCoords(
+      { clientX: opts.offsetLeft + width, clientY: opts.offsetTop + height },
+      opts,
+    );
+    const { elements, bounds, isMoving } = places;
+    const dx = move.x - places.x;
+    const dy = move.y - places.y;
+    const visible: NonDeletedExcalidrawElement[] = [];
+    let isSame = true;
+    for (let i = 0; i < elements.length; i++) {
+      const x = isMoving[i] ? dx : 0;
+      const y = isMoving[i] ? dy : 0;
+      if (
+        topLeft.x <= bounds[4 * i + 2] + x &&
+        topLeft.y <= bounds[4 * i + 3] + y &&
+        bottomRight.x >= bounds[4 * i] + x &&
+        bottomRight.y >= bounds[4 * i + 1] + y
+      ) {
+        isSame &&= places.visible[visible.length] === elements[i];
+        visible.push(elements[i]);
+      }
+    }
+    if (!isSame || visible.length !== places.visible.length) {
+      places.visible = visible;
+    }
+    return places.visible;
+  }
+
+  /** The same map as long as the scene is: panning, zooming
+   * and moving elements don't change it. */
+  private getRenderableElementsMap = memoize(
+    (opts: {
+      canvasNonce: string;
+      elements: readonly NonDeletedExcalidrawElement[];
+      editingTextElement: AppState["editingTextElement"];
+      newElement: AppState["newElement"];
+    }) => this.buildRenderableElementsMap(opts),
+  );
+
+  private buildRenderableElementsMap({
     elements,
     editingTextElement,
     newElement,
@@ -339,14 +423,17 @@ export class Renderer {
     }) => {
       const elements = this.scene.getNonDeletedElements();
 
+      const move = this.scene.getGroupMove();
+
       const { elementsMap, newElementCanvasElement } =
         this.getRenderableElementsMap({
+          canvasNonce: move ? `${move.startNonce}` : canvasNonce,
           elements,
           editingTextElement,
           newElement,
         });
 
-      const visibleElements = this.getVisibleCanvasElements({
+      const opts = {
         elementsMap,
         zoom,
         offsetLeft,
@@ -355,13 +442,20 @@ export class Renderer {
         scrollY,
         height,
         width,
-      });
+      };
+      const visibleElements = move
+        ? this.getVisibleCanvasElementsDuringMove(opts, move)
+        : this.getVisibleCanvasElements(opts);
+      if (!move) {
+        this.placesDuringMove = null;
+      }
 
       return {
         elementsMap,
         visibleElements,
         newElementCanvasElement,
         canvasNonce,
+        groupMove: move,
       };
     },
   );
@@ -427,6 +521,8 @@ export class Renderer {
   public destroy(staticCanvas: HTMLCanvasElement) {
     cancelStaticSceneThrottle(staticCanvas);
     this._getRenderableElements.clear();
+    this.getRenderableElementsMap.clear();
     this._getVisibleElementsWithRenderOffsets.clear();
+    this.placesDuringMove = null;
   }
 }

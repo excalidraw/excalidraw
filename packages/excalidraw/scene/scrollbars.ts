@@ -1,6 +1,8 @@
 import { getGlobalCSSVariable } from "@excalidraw/common";
 
-import { getCommonBounds } from "@excalidraw/element";
+import { getCommonBoundsDuringMove } from "@excalidraw/element";
+
+import type { GroupMove } from "@excalidraw/element";
 
 import { getLanguage } from "../i18n";
 
@@ -17,6 +19,7 @@ export const getScrollBars = (
   viewportWidth: number,
   viewportHeight: number,
   appState: InteractiveCanvasAppState,
+  groupMove?: GroupMove | null,
 ): ScrollBars => {
   if (!elements.size) {
     return {
@@ -26,7 +29,7 @@ export const getScrollBars = (
   }
   // This is the bounding box of all the elements
   const [elementsMinX, elementsMinY, elementsMaxX, elementsMaxY] =
-    getCommonBounds(elements);
+    getCommonBoundsDuringMove(elements, elements, groupMove);
 
   // Apply zoom
   const viewportWidthWithZoom = viewportWidth / appState.zoom.value;

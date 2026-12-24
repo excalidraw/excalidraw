@@ -82,10 +82,13 @@ describe("dragSelectedElements", () => {
   });
 
   it("passes every bound-arrow update the same moved-element array", () => {
-    const selected = [0, 1, 2].map((i) =>
-      API.createElement({ x: i * 200, y: 0 }),
-    );
-    const scene = new Scene(syncInvalidIndices(selected));
+    // bound to an arrow that stays, so that they can't just all be moved
+    const { rectangle, arrow } = createBoundArrow();
+    const selected = [
+      rectangle,
+      ...[1, 2].map((i) => API.createElement({ x: i * 200, y: 0 })),
+    ];
+    const scene = new Scene(syncInvalidIndices([...selected, arrow]));
 
     drag(scene, selected);
 
@@ -100,6 +103,104 @@ describe("dragSelectedElements", () => {
         firstOptions?.simultaneouslyUpdated,
       );
     }
+  });
+
+  describe("when only places change", () => {
+    const createScene = () => {
+      const { rectangle, arrow } = createBoundArrow();
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        containerId: "arrow",
+      });
+      const other = API.createElement({ id: "other", x: 500 });
+      const scene = new Scene(
+        syncInvalidIndices([
+          rectangle,
+          { ...arrow, boundElements: [{ id: "label", type: "text" as const }] },
+          label,
+          other,
+        ]),
+      );
+      const [rect, arr] = scene.getNonDeletedElements();
+      return {
+        scene,
+        selected: [rect, arr],
+        state: pointerDownStateFor(scene),
+      };
+    };
+
+    it("moves everything in one update, and remembers by how much", () => {
+      const { scene, selected, state } = createScene();
+      const onUpdate = vi.fn();
+      scene.onUpdate(onUpdate);
+      const nonce = scene.getSceneNonce();
+      const versions = selected.map(({ version }) => version);
+
+      drag(scene, selected, { x: 20, y: 30 }, state);
+
+      expect(onUpdate).toHaveBeenCalledTimes(1);
+      expect(selected.map(({ x, y }) => [x, y])).toEqual([
+        [20, 30],
+        [45, 55],
+      ]);
+      expect(selected.map(({ version }) => version)).toEqual(
+        versions.map((version) => version + 1),
+      );
+      const move = scene.getGroupMove()!;
+      expect(move).toMatchObject({ x: 20, y: 30, startNonce: nonce });
+      // the arrow's label is drawn along with it
+      expect([...move.ids]).toEqual(["rectangle", "arrow", "label"]);
+
+      drag(scene, selected, { x: 25, y: 10 }, state);
+
+      expect(scene.getGroupMove()).toBe(move);
+      expect(move).toMatchObject({ x: 25, y: 10 });
+      expect(selected[0]).toMatchObject({ x: 25, y: 10 });
+
+      // the same place again is no change
+      onUpdate.mockClear();
+      drag(scene, selected, { x: 25, y: 10 }, state);
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it("starts over once anything else changes", () => {
+      const { scene, selected, state } = createScene();
+      drag(scene, selected, { x: 20, y: 30 }, state);
+      const move = scene.getGroupMove();
+
+      scene.mutateElement(scene.getNonDeletedElement("other")!, { x: 600 });
+      expect(scene.getGroupMove()).toBe(null);
+
+      drag(scene, selected, { x: 21, y: 32 }, state);
+      expect(scene.getGroupMove()).not.toBe(move);
+      expect(scene.getGroupMove()).toMatchObject({ x: 1, y: 2 });
+      expect(selected[0]).toMatchObject({ x: 21, y: 32 });
+    });
+
+    it("starts over when an element changed without the scene knowing", () => {
+      const { scene, selected, state } = createScene();
+      drag(scene, selected, { x: 20, y: 30 }, state);
+      const move = scene.getGroupMove();
+
+      scene.mutateElement(
+        selected[0],
+        { width: 77 },
+        { informMutation: false, isDragging: false },
+      );
+      drag(scene, selected, { x: 21, y: 32 }, state);
+
+      expect(scene.getGroupMove()).not.toBe(move);
+    });
+
+    it("doesn't when an arrow has to follow", () => {
+      const { scene, selected, state } = createScene();
+
+      drag(scene, [selected[0]], { x: 20, y: 30 }, state);
+
+      expect(selected[0]).toMatchObject({ x: 20, y: 30 });
+      expect(scene.getGroupMove()).toBe(null);
+    });
   });
 
   it("moves grouped elements and their bound label across z-order", () => {

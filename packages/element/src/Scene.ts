@@ -1,6 +1,7 @@
 import throttle from "lodash.throttle";
 
 import {
+  getUpdatedTimestamp,
   randomInteger,
   arrayToMap,
   toBrandedType,
@@ -45,6 +46,7 @@ import type {
 } from "./types";
 
 import type { ElementsState } from "./types";
+import type { GroupMove } from "./groupMove";
 
 type SceneStateCallback = () => void;
 type SceneStateCallbackRemover = () => void;
@@ -312,7 +314,78 @@ export class Scene {
     this.triggerUpdate();
   }
 
-  triggerUpdate() {
+  private batchDepth = 0;
+  private batchHasUpdate = false;
+
+  /**
+   * Runs `update`, and tells about all its changes once, at the end. Saves an
+   * update of the editor for every single element when many change together.
+   */
+  batchUpdates<T>(update: () => T): T {
+    this.batchDepth++;
+    try {
+      return update();
+    } finally {
+      this.batchDepth--;
+      if (!this.batchDepth && this.batchHasUpdate) {
+        this.batchHasUpdate = false;
+        this.triggerUpdate();
+      }
+    }
+  }
+
+  private groupMove: GroupMove | null = null;
+
+  /** What happened to the scene lately, if that is only that some elements
+   * moved together. */
+  getGroupMove(): GroupMove | null {
+    return this.groupMove;
+  }
+
+  /**
+   * Moves elements that nothing else depends on, or only what moves with them,
+   * to `places` (x and y of each) plus the offset.
+   *
+   * @param ids theirs, and those of what moves with them by itself. The same
+   * set for as long as the same elements move.
+   * @param from the offset they were at when they began to
+   */
+  moveTogether(
+    elements: readonly ExcalidrawElement[],
+    ids: GroupMove["ids"],
+    places: Float64Array,
+    offset: { x: number; y: number },
+    from: { x: number; y: number },
+  ) {
+    const updated = getUpdatedTimestamp();
+    for (let i = 0; i < elements.length; i++) {
+      const element = elements[i] as Mutable<ExcalidrawElement>;
+      element.x = places[2 * i] + offset.x;
+      element.y = places[2 * i + 1] + offset.y;
+      element.version++;
+      element.versionNonce = randomInteger();
+      element.updated = updated;
+    }
+    const last = this.groupMove;
+    const move =
+      last?.ids === ids
+        ? last
+        : { ids, startNonce: this.sceneNonce, x: 0, y: 0 };
+    move.x = offset.x - from.x;
+    move.y = offset.y - from.y;
+    this.triggerUpdate(move);
+  }
+
+  /** @param groupMove only from `moveTogether` */
+  triggerUpdate(groupMove: GroupMove | null = null) {
+    // set before the callbacks, which may ask for it
+    this.groupMove = this.batchDepth ? null : groupMove;
+
+    if (this.batchDepth) {
+      this.batchHasUpdate = true;
+      return;
+    }
+
     this.sceneNonce = randomInteger();
 
     for (const callback of Array.from(this.callbacks)) {

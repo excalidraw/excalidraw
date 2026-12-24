@@ -28,21 +28,24 @@ import { isSomeElementSelected } from "../scene";
 
 import { getShortcutKey } from "../shortcut";
 
+import { onceDuringMove } from "./onceDuringMove";
 import { register } from "./register";
 
 import type { AppClassProperties, AppState, UIAppState } from "../types";
 
 const enableActionGroup = (appState: UIAppState, app: AppClassProperties) => {
-  const selectedElements = app.scene.getSelectedElements(appState);
-  return (
-    getSelectedElementsByGroup(
-      selectedElements,
-      app.scene.getNonDeletedElementsMap(),
-      appState,
-    ).length > 2 &&
-    // TODO enable distributing frames when implemented properly
-    !selectedElements.some((el) => isFrameLikeElement(el))
-  );
+  return onceDuringMove("distribute", appState, app, () => {
+    const selectedElements = app.scene.getSelectedElements(appState);
+    return (
+      getSelectedElementsByGroup(
+        selectedElements,
+        app.scene.getNonDeletedElementsMap(),
+        appState,
+      ).length > 2 &&
+      // TODO enable distributing frames when implemented properly
+      !selectedElements.some((el) => isFrameLikeElement(el))
+    );
+  });
 };
 
 const distributeSelectedElements = (

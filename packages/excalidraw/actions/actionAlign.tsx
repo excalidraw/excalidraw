@@ -32,6 +32,7 @@ import { isSomeElementSelected } from "../scene";
 
 import { getShortcutKey } from "../shortcut";
 
+import { onceDuringMove } from "./onceDuringMove";
 import { register } from "./register";
 
 import type { AppClassProperties, AppState, UIAppState } from "../types";
@@ -40,16 +41,18 @@ export const alignActionsPredicate = (
   appState: UIAppState,
   app: AppClassProperties,
 ) => {
-  const selectedElements = app.scene.getSelectedElements(appState);
-  return (
-    getSelectedElementsByGroup(
-      selectedElements,
-      app.scene.getNonDeletedElementsMap(),
-      appState as Readonly<AppState>,
-    ).length > 1 &&
-    // TODO enable aligning frames when implemented properly
-    !selectedElements.some((el) => isFrameLikeElement(el))
-  );
+  return onceDuringMove("align", appState, app, () => {
+    const selectedElements = app.scene.getSelectedElements(appState);
+    return (
+      getSelectedElementsByGroup(
+        selectedElements,
+        app.scene.getNonDeletedElementsMap(),
+        appState as Readonly<AppState>,
+      ).length > 1 &&
+      // TODO enable aligning frames when implemented properly
+      !selectedElements.some((el) => isFrameLikeElement(el))
+    );
+  });
 };
 
 const alignSelectedElements = (

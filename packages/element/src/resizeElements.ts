@@ -102,6 +102,10 @@ import type { OriginalElementsMap } from "./types";
 
 // Returns true when transform (resizing/rotation) happened
 export const transformElements = (
+  ...args: Parameters<typeof _transformElements>
+) => args[3].batchUpdates(() => _transformElements(...args));
+
+const _transformElements = (
   originalElements: OriginalElementsMap,
   transformHandleType: MaybeTransformHandleType,
   selectedElements: readonly NonDeletedExcalidrawElement[],

@@ -2295,6 +2295,7 @@ class App extends React.Component<AppProps, AppState> {
       elementsMap: renderableElementsMap,
       visibleElements,
       canvasNonce,
+      groupMove,
       /**
        * element to draw on the <NewElementCanvas> for optimization purposes.
        * Can be null even if this.state.newElement defined
@@ -2664,6 +2665,7 @@ class App extends React.Component<AppProps, AppState> {
                                 ? `${canvasNonce}:${this.state.newElement.versionNonce}`
                                 : canvasNonce
                             }
+                            groupMove={groupMove}
                             selectionNonce={
                               this.state.selectionElement?.versionNonce
                             }
@@ -4318,6 +4320,12 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
+  /** what was last checked for deleted elements in the selection */
+  private checkedSelection: {
+    ids: AppState["selectedElementIds"];
+    sceneNonce: number | undefined;
+  } | null = null;
+
   componentDidUpdate(prevProps: AppProps, prevState: AppState) {
     const renderOverridesUpdatePending = this.renderOverridesUpdatePending;
     this.renderOverridesUpdatePending = false;
@@ -4400,8 +4408,8 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     if (
-      Object.keys(this.state.selectedElementIds).length &&
-      isEraserActive(this.state)
+      isEraserActive(this.state) &&
+      Object.keys(this.state.selectedElementIds).length
     ) {
       this.setState({
         activeTool: updateActiveTool(this.state, { type: "selection" }),
@@ -4474,7 +4482,18 @@ class App extends React.Component<AppProps, AppState> {
 
     // selection may only contain non-deleted elements. Resolved post-commit,
     // so the elements we filter against are the latest.
-    const selectedElementIds = Object.keys(this.state.selectedElementIds);
+    // Once is enough for as long as elements only move.
+    const groupMove = this.scene.getGroupMove();
+    const sceneNonce = groupMove
+      ? groupMove.startNonce
+      : this.scene.getSceneNonce();
+    const isSelectionChecked =
+      this.checkedSelection?.ids === this.state.selectedElementIds &&
+      this.checkedSelection.sceneNonce === sceneNonce;
+    this.checkedSelection = { ids: this.state.selectedElementIds, sceneNonce };
+    const selectedElementIds = isSelectionChecked
+      ? []
+      : Object.keys(this.state.selectedElementIds);
     if (selectedElementIds.length) {
       const staleSelectedElementIds = selectedElementIds.filter((id) => {
         const element = this.scene.getElement(id);
