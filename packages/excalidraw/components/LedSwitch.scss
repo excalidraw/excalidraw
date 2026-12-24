@@ -1,0 +1,79 @@
+// Retro LED-panel switch (same look as the board's watermark toggle).
+.excalidraw .LedSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.625rem;
+  border: 2px solid #3a3a3a;
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, #2b2b2b 0%, #161616 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  user-select: none;
+
+  &:hover {
+    border-color: #555;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  &:active {
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+  }
+
+  &__led {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  &__label {
+    color: #bdbdbd;
+  }
+
+  &__state {
+    min-width: 2.25em;
+    padding: 0.125rem 0.3rem;
+    border-radius: 0.2rem;
+    background: #0a0a0a;
+    text-align: center;
+    transition: color 0.15s ease, text-shadow 0.15s ease;
+  }
+
+  &--on {
+    .LedSwitch__led {
+      background-color: #39ff6a;
+      box-shadow: 0 0 4px #39ff6a, 0 0 10px rgba(57, 255, 106, 0.7),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .LedSwitch__state {
+      color: #39ff6a;
+      text-shadow: 0 0 6px rgba(57, 255, 106, 0.8);
+    }
+  }
+
+  &--off {
+    .LedSwitch__led {
+      background-color: #4a1414;
+      box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.6);
+    }
+
+    .LedSwitch__state {
+      color: #7a2a2a;
+      text-shadow: none;
+    }
+  }
+}

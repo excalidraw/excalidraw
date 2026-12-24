@@ -107,6 +107,8 @@ import {
   exportToExcalidrawPlus,
 } from "./components/ExportToExcalidrawPlus";
 import { TopErrorBoundary } from "./components/TopErrorBoundary";
+import { WatermarkToggle } from "./components/WatermarkToggle";
+import { BoardWatermark } from "./components/BoardWatermark";
 
 import {
   exportToBackend,
@@ -118,6 +120,7 @@ import {
 import { updateStaleImageStatuses } from "./data/FileManager";
 import { FileStatusStore } from "./data/fileStatusStore";
 import {
+  APP_DEFAULT_APP_STATE,
   importFromLocalStorage,
   importUsernameFromLocalStorage,
 } from "./data/localStorage";
@@ -245,7 +248,10 @@ const initializeScene = async (opts: {
       repairBindings: true,
       deleteInvisibleElements: true,
     }),
-    appState: restoreAppState(localDataState?.appState, null),
+    appState: restoreAppState(
+      localDataState?.appState ?? APP_DEFAULT_APP_STATE,
+      null,
+    ),
   };
 
   let roomLinkData = getCollaborationLinkData(window.location.href);
@@ -277,7 +283,7 @@ const initializeScene = async (opts: {
             imported.appState,
             // local appState when importing from backend to ensure we restore
             // localStorage user settings which we do not persist on server.
-            localDataState?.appState,
+            localDataState?.appState ?? APP_DEFAULT_APP_STATE,
           ),
         };
       }
@@ -1020,36 +1026,42 @@ const ExcalidrawWrapper = () => {
           }
         }}
       >
-        {collabAPI && isCollabAvailable && (
-          <Region area="top-right">
-            {/* not while collaborating (the collaborator list needs the
-                room); first to go once it doesn't fit */}
-            {!isCollaborating && (
-              <Region.Item collapse="hide" priority={1} mobile="hide">
-                <ExcalidrawPlusPromoBanner
-                  isSignedIn={isExcalidrawPlusSignedUser}
-                />
-              </Region.Item>
-            )}
-            {collabError.message && (
-              <Region.Item mobile="hide">
-                <CollabError collabError={collabError} />
-              </Region.Item>
-            )}
-            <Region.Item collapse="render" priority={10} mobile="hide">
-              {({ collapsed }) => (
-                <LiveCollaborationTrigger
-                  isCollaborating={isCollaborating}
-                  onSelect={() =>
-                    setShareDialogState({ isOpen: true, type: "share" })
-                  }
-                  editorInterface={editorInterface}
-                  iconOnly={collapsed}
-                />
+        <BoardWatermark />
+        <Region area="top-right">
+          <Region.Item priority={20} mobile="hide">
+            <WatermarkToggle />
+          </Region.Item>
+          {collabAPI && isCollabAvailable && (
+            <>
+              {/* not while collaborating (the collaborator list needs the
+                  room); first to go once it doesn't fit */}
+              {!isCollaborating && (
+                <Region.Item collapse="hide" priority={1} mobile="hide">
+                  <ExcalidrawPlusPromoBanner
+                    isSignedIn={isExcalidrawPlusSignedUser}
+                  />
+                </Region.Item>
               )}
-            </Region.Item>
-          </Region>
-        )}
+              {collabError.message && (
+                <Region.Item mobile="hide">
+                  <CollabError collabError={collabError} />
+                </Region.Item>
+              )}
+              <Region.Item collapse="render" priority={10} mobile="hide">
+                {({ collapsed }) => (
+                  <LiveCollaborationTrigger
+                    isCollaborating={isCollaborating}
+                    onSelect={() =>
+                      setShareDialogState({ isOpen: true, type: "share" })
+                    }
+                    editorInterface={editorInterface}
+                    iconOnly={collapsed}
+                  />
+                )}
+              </Region.Item>
+            </>
+          )}
+        </Region>
         <AppMainMenu
           onCollabDialogOpen={onCollabDialogOpen}
           isCollaborating={isCollaborating}

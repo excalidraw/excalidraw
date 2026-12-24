@@ -1,0 +1,26 @@
+// Watermark switch in the top-right, styled like the editor's own islands.
+.excalidraw .watermark-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: var(--lg-button-size, 2.25rem);
+  padding: 0 0.625rem;
+  box-sizing: border-box;
+  border-radius: var(--border-radius-lg, 0.5rem);
+  background-color: var(--island-bg-color);
+  box-shadow: var(--shadow-island);
+  color: var(--text-primary-color);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background-color: var(--button-hover-bg, var(--island-bg-color));
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}

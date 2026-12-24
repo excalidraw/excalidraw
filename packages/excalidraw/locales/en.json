@@ -578,11 +578,28 @@
       "onlySelected": "Only selected",
       "darkMode": "Dark mode",
       "embedScene": "Include drawing data",
+      "attribution": "Give Excalidraw a nod",
+      "attributionStyle": "Style",
+      "attributionCorner": "Corner",
+      "attributionCenter": "Center",
+      "attributionStrength": "Strength",
+      "attributionFaint": "Faint",
+      "attributionMedium": "Medium",
+      "attributionStrong": "Strong",
+      "attributionLink": "Link to excalidraw.com",
       "scale": "Scale",
       "padding": "Padding"
     },
     "tooltip": {
-      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size."
+      "embedScene": "Scene data will be saved into the exported PNG/SVG file so that the scene can be restored from it.\nWill increase exported file size.",
+      "attribution": "Excalidraw is free and open source. A small 'Made with Excalidraw' mark in a corner of your image helps others find it. In SVG files and pasted images, it's a link.",
+      "attributionLink": "SVG files, pasted images and copies link to excalidraw.com. PNG files and screenshots are plain pictures, so they show the mark without a link."
+    },
+    "attributionLinkNote": "Exports link to excalidraw.com",
+    "caption": {
+      "attributionOn": "Adds a faint \"Made with Excalidraw\" credit to an empty corner. In SVGs and pasted images it links to Excalidraw.",
+      "attributionCenter": "Adds a small, faint \"Excalidraw\" in the middle, behind your drawing. In SVGs it links to Excalidraw.",
+      "attributionOff": "No Excalidraw credit will be added to this image."
     },
     "title": {
       "exportToPng": "Export to PNG",

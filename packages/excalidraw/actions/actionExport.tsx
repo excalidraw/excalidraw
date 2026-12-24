@@ -25,7 +25,7 @@ import { nativeFileSystemSupported } from "../data/filesystem";
 
 import { resaveAsImageWithScene } from "../data/resave";
 
-import { t } from "../i18n";
+import { hasOwnTranslation, t } from "../i18n";
 
 import "../components/ToolIcon.scss";
 
@@ -130,6 +130,145 @@ export const actionChangeExportEmbedScene = register<
       </Tooltip>
     </CheckboxItem>
   ),
+});
+
+/**
+ * The switch label invites people to keep the badge on. It is only written in
+ * English so far, so other languages keep the already translated
+ * "Made with Excalidraw" label rather than showing an English sentence.
+ */
+const getExportAttributionLabelKey = () =>
+  hasOwnTranslation("imageExportDialog.label.attribution")
+    ? "imageExportDialog.label.attribution"
+    : "labels.addWatermark";
+
+export const getExportAttributionLabel = () =>
+  getExportAttributionLabelKey() === "imageExportDialog.label.attribution"
+    ? {
+        label: t("imageExportDialog.label.attribution"),
+        tooltip: t("imageExportDialog.tooltip.attribution"),
+        captionOn: t("imageExportDialog.caption.attributionOn"),
+        captionCenter: t("imageExportDialog.caption.attributionCenter"),
+        captionOff: t("imageExportDialog.caption.attributionOff"),
+      }
+    : {
+        label: t("labels.addWatermark"),
+        tooltip: undefined,
+        captionOn: undefined,
+        captionCenter: undefined,
+        captionOff: undefined,
+      };
+
+/**
+ * The watermark switch on the board. It flips the same setting as the export
+ * dialog's switch, but is counted with "source:canvas" so board flips stay
+ * apart from export choices in the analytics.
+ */
+export const actionToggleCanvasWatermark = register<
+  AppState["exportWithAttribution"]
+>({
+  name: "toggleCanvasWatermark",
+  label: getExportAttributionLabelKey,
+  trackEvent: {
+    category: "export",
+    action: "toggleAttribution",
+    getLabelSuffix: (_appState, value) =>
+      `attribution:${value ? "on" : "off"} | source:canvas`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportWithAttribution: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
+export const actionChangeExportAttributionStyle = register<
+  AppState["exportAttributionStyle"]
+>({
+  name: "changeExportAttributionStyle",
+  label: "imageExportDialog.label.attributionStyle",
+  trackEvent: {
+    category: "export",
+    action: "attributionStyle",
+    getLabelSuffix: (_appState, value) => `style:${value}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportAttributionStyle: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
+export const actionChangeExportAttributionStrength = register<
+  AppState["exportAttributionStrength"]
+>({
+  name: "changeExportAttributionStrength",
+  label: "imageExportDialog.label.attributionStrength",
+  trackEvent: {
+    category: "export",
+    action: "attributionStrength",
+    getLabelSuffix: (_appState, value) => `strength:${value}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportAttributionStrength: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
+export const actionChangeExportAttributionLink = register<
+  AppState["exportAttributionLink"]
+>({
+  name: "changeExportAttributionLink",
+  label: "imageExportDialog.label.attributionLink",
+  trackEvent: {
+    category: "export",
+    action: "attributionLink",
+    getLabelSuffix: (_appState, value) => `link:${value ? "on" : "off"}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportAttributionLink: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+});
+
+export const actionChangeExportWithAttribution = register<
+  AppState["exportWithAttribution"]
+>({
+  name: "changeExportWithAttribution",
+  label: getExportAttributionLabelKey,
+  trackEvent: {
+    category: "export",
+    action: "toggleAttribution",
+    getLabelSuffix: (_appState, value) => `attribution:${value ? "on" : "off"}`,
+  },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportWithAttribution: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
+  PanelComponent: ({ appState, updateData }) => {
+    const { label, tooltip } = getExportAttributionLabel();
+    return (
+      <CheckboxItem
+        checked={appState.exportWithAttribution}
+        onChange={(checked) => updateData(checked)}
+      >
+        {label}
+        {tooltip && (
+          <Tooltip label={tooltip} long={true}>
+            <div className="excalidraw-tooltip-icon">{questionCircle}</div>
+          </Tooltip>
+        )}
+      </CheckboxItem>
+    );
+  },
 });
 
 // ---------------------------------------------------------------------------

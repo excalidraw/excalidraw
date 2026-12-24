@@ -38,6 +38,8 @@ import type { BinaryFiles } from "./types";
 
 type ElementsClipboard = {
   type: typeof EXPORT_DATA_TYPES.excalidrawClipboard;
+  /** excalidraw.com link, added while the credit and its link are on */
+  source?: string;
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles | undefined;
 };
@@ -143,9 +145,12 @@ export const createPasteEvent = ({
 export const serializeAsClipboardJSON = ({
   elements,
   files,
+  source,
 }: {
   elements: readonly NonDeletedExcalidrawElement[];
   files: BinaryFiles | null;
+  /** link to include in the copied data (ignored when pasting) */
+  source?: string;
 }) => {
   const elementsMap = arrayToMap(elements);
   const framesToCopy = new Set<ExcalidrawFrameLikeElement>(
@@ -172,6 +177,7 @@ export const serializeAsClipboardJSON = ({
   // select bound text elements when copying
   const contents: ElementsClipboard = {
     type: EXPORT_DATA_TYPES.excalidrawClipboard,
+    ...(source ? { source } : {}),
     elements: elements.map((element) => {
       if (
         getContainingFrame(element, elementsMap) &&
@@ -197,8 +203,13 @@ export const copyToClipboard = async (
   files: BinaryFiles | null,
   /** supply if available to make the operation more certain to succeed */
   clipboardEvent?: ClipboardEvent | null,
+  opts?: { source?: string },
 ) => {
-  const json = serializeAsClipboardJSON({ elements, files });
+  const json = serializeAsClipboardJSON({
+    elements,
+    files,
+    source: opts?.source,
+  });
 
   await copyTextToSystemClipboard(
     {
@@ -554,7 +565,105 @@ export const parseClipboard = async (
   return { text: parsedEventData.value };
 };
 
-export const copyBlobToClipboardAsPng = async (blob: Blob | Promise<Blob>) => {
+/**
+ * Link to add around a copied image, so rich-text apps (docs, email) paste an
+ * image that opens `href` when clicked.
+ */
+export type ClipboardImageLink = {
+  href: string;
+  alt: string;
+  /** tooltip shown when hovering the pasted image, where the app supports it */
+  title?: string;
+  /** export scale the PNG was rendered at, so it pastes at its 1× size */
+  scale?: number;
+  /**
+   * short text link pasted under the image. Some apps (Google Docs) drop the
+   * link around a pasted image but keep text links, so this one survives.
+   */
+  caption?: string;
+};
+
+// very large images are copied without the linked version, so the clipboard
+// doesn't have to hold the picture twice
+const MAX_LINKED_IMAGE_BYTES = 5 * 1024 * 1024;
+
+const escapeHtmlAttribute = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+const blobToDataURL = (blob: Blob, ownerWindow: Window & typeof globalThis) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new ownerWindow.FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+const blobToArrayBuffer = (
+  blob: Blob,
+  ownerWindow: Window & typeof globalThis,
+) =>
+  new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new ownerWindow.FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+
+export const createLinkedImageHTML = async (
+  blob: Blob | Promise<Blob>,
+  link: ClipboardImageLink,
+): Promise<Blob> => {
+  const png = await blob;
+  if (png.size > MAX_LINKED_IMAGE_BYTES) {
+    throw new Error("Image too large to copy with a link");
+  }
+  const ownerWindow = window;
+  // width and height from the PNG header (IHDR)
+  const header = new DataView(
+    await blobToArrayBuffer(png.slice(16, 24), ownerWindow),
+  );
+  const scale = link.scale || 1;
+  const width = Math.round(header.getUint32(0) / scale);
+  const height = Math.round(header.getUint32(4) / scale);
+  const src = await blobToDataURL(png, ownerWindow);
+  const title = link.title ? ` title="${escapeHtmlAttribute(link.title)}"` : "";
+  // no underline/border, so docs apps don't draw a link line under the image
+  // (Chrome strips inline styles when writing the clipboard, so Word still
+  // shows a thin link line there; other browsers may keep them)
+  const html = `<a href="${escapeHtmlAttribute(
+    link.href,
+  )}"${title} style="text-decoration:none"><img src="${src}" alt="${escapeHtmlAttribute(
+    link.alt,
+  )}" width="${width}" height="${height}" style="border:0"></a>${
+    link.caption
+      ? `<br><a href="${escapeHtmlAttribute(
+          link.href,
+        )}"${title} style="color:#6b6b75;font-size:11px;text-decoration:none">${escapeHtmlAttribute(
+          link.caption,
+        )}</a>`
+      : ""
+  }`;
+  return new ownerWindow.Blob([html], { type: MIME_TYPES.html });
+};
+
+export const copyBlobToClipboardAsPng = async (
+  blob: Blob | Promise<Blob>,
+  link?: ClipboardImageLink,
+) => {
+  if (link) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          [MIME_TYPES.png]: blob,
+          [MIME_TYPES.html]: createLinkedImageHTML(blob, link),
+        }),
+      ]);
+      return;
+    } catch (error: any) {
+      // some browsers don't accept an HTML version; copy the image alone
+      console.warn(error);
+    }
+  }
   try {
     // in Safari so far we need to construct the ClipboardItem synchronously
     // (i.e. in the same tick) otherwise browser will complain for lack of

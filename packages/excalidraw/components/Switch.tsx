@@ -8,6 +8,8 @@ export type SwitchProps = {
   title?: string;
   onChange: (value: boolean) => void;
   disabled?: boolean;
+  /** id of an element that describes what the switch does */
+  describedBy?: string;
 };
 
 export const Switch = ({
@@ -16,6 +18,7 @@ export const Switch = ({
   checked,
   onChange,
   disabled = false,
+  describedBy,
 }: SwitchProps) => {
   return (
     <div className={clsx("Switch", { toggled: checked, disabled })}>
@@ -23,6 +26,7 @@ export const Switch = ({
         name={name}
         id={name}
         title={title}
+        aria-describedby={describedBy}
         type="checkbox"
         checked={checked}
         disabled={disabled}

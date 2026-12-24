@@ -129,6 +129,11 @@ export const getDefaultAppState = (
     exportScale: getDefaultExportScale(ownerWindow),
     exportEmbedScene: false,
     exportFileType: "png",
+    // off for the npm package; excalidraw.com turns it on by default
+    exportWithAttribution: false,
+    exportAttributionStyle: "corner",
+    exportAttributionStrength: "faint",
+    exportAttributionLink: true,
     exportWithDarkMode: false,
     fileHandle: null,
     gridSize: DEFAULT_GRID_SIZE,
@@ -278,6 +283,12 @@ const APP_STATE_STORAGE_CONF = (<
   exportBackground: { browser: true, export: false, server: false },
   exportEmbedScene: { browser: true, export: false, server: false },
   exportFileType: { browser: true, export: false, server: false },
+  // saved in .excalidraw files and embedded-scene images, so a reopened
+  // drawing keeps its watermark choice
+  exportWithAttribution: { browser: true, export: true, server: false },
+  exportAttributionStyle: { browser: true, export: true, server: false },
+  exportAttributionStrength: { browser: true, export: false, server: false },
+  exportAttributionLink: { browser: true, export: false, server: false },
   exportScale: { browser: true, export: false, server: false },
   exportWithDarkMode: { browser: true, export: false, server: false },
   fileHandle: { browser: false, export: false, server: false },
