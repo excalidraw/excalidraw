@@ -1986,8 +1986,25 @@ const _renderInteractiveScene = ({
         }
       }
 
-      const addSelectionForGroupId = (groupId: GroupId) => {
-        const groupElements = getElementsInGroup(elementsMap, groupId);
+      // TODO: support multiplayer selected group IDs
+      const groupIds = getSelectedGroupIds(appState);
+      if (appState.editingGroupId) {
+        groupIds.push(appState.editingGroupId);
+      }
+
+      const groups = new Map<GroupId, NonDeletedExcalidrawElement[]>(
+        groupIds.map((groupId) => [groupId, []]),
+      );
+      if (groups.size) {
+        for (const element of elementsMap.values()) {
+          for (const groupId of element.groupIds) {
+            groups.get(groupId)?.push(element);
+          }
+        }
+      }
+
+      for (const groupId of groupIds) {
+        const groupElements = groups.get(groupId)!;
         const [x1, y1, x2, y2] = getCommonBounds(groupElements);
         selections.push({
           angle: 0,
@@ -2003,15 +2020,6 @@ const _renderInteractiveScene = ({
           cy: y1 + (y2 - y1) / 2,
           activeEmbeddable: false,
         });
-      };
-
-      for (const groupId of getSelectedGroupIds(appState)) {
-        // TODO: support multiplayer selected group IDs
-        addSelectionForGroupId(groupId);
-      }
-
-      if (appState.editingGroupId) {
-        addSelectionForGroupId(appState.editingGroupId);
       }
 
       selections.forEach((selection) =>
