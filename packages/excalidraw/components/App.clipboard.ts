@@ -262,7 +262,7 @@ export class AppClipboard {
       .map((str) => maybeParseEmbedSrc(str))
       .filter(
         (string) =>
-          embeddableURLValidator(string, this.app.props.validateEmbeddable) &&
+          embeddableURLValidator(string, this.app.getValidateEmbeddable()) &&
           (/^(http|https):\/\/[^\s/$.?#].[^\s]*$/.test(string) ||
             getEmbedLink(string)?.type === "video"),
       );
