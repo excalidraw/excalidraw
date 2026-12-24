@@ -184,7 +184,14 @@ import {
 } from "./colorTargets";
 import { register } from "./register";
 
-import type { AppClassProperties, AppState, Primitive } from "../types";
+import { highlighterStrokeWidths } from "../appState";
+
+import type {
+  AppClassProperties,
+  AppState,
+  HighlighterStrokeWidthKey,
+  Primitive,
+} from "../types";
 
 const FONT_SIZE_RELATIVE_INCREASE_STEP = 0.1;
 
@@ -719,12 +726,28 @@ const getStrokeWidthForElement = (
   return getStrokeWidthByKey(element.type, strokeWidthKey);
 };
 
-export const actionChangeStrokeWidth = register<StrokeWidthKey>({
+export const actionChangeStrokeWidth = register<
+  StrokeWidthKey | HighlighterStrokeWidthKey
+>({
   name: "changeStrokeWidth",
   label: "labels.strokeWidth",
   trackEvent: false,
   perform: (elements, appState, value) => {
     invariant(value, "actionChangeStrokeWidth: value must be defined");
+
+    if (value === "highlighterFine" || value === "highlighterBold") {
+      return {
+        elements: changeProperty(elements, appState, (el) =>
+          el.type === "freedraw"
+            ? newElementWith(el, {
+                strokeWidth: highlighterStrokeWidths[value],
+              })
+            : el,
+        ),
+        appState: { ...appState, currentHighlighterStrokeWidthKey: value },
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      };
+    }
 
     return {
       elements: changeProperty(elements, appState, (el) =>
@@ -740,35 +763,73 @@ export const actionChangeStrokeWidth = register<StrokeWidthKey>({
     <fieldset>
       <legend>{t("labels.strokeWidth")}</legend>
       <div className="buttonList">
-        <RadioSelection<StrokeWidthKey>
+        <RadioSelection<StrokeWidthKey | HighlighterStrokeWidthKey>
           group="stroke-width"
-          options={[
-            {
-              value: "thin",
-              text: t("labels.thin"),
-              icon: StrokeWidthBaseIcon,
-              testId: "strokeWidth-thin",
-            },
-            {
-              value: "medium",
-              text: t("labels.medium"),
-              icon: StrokeWidthBoldIcon,
-              testId: "strokeWidth-medium",
-            },
-            {
-              value: "bold",
-              text: t("labels.bold"),
-              icon: StrokeWidthExtraBoldIcon,
-              testId: "strokeWidth-bold",
-            },
-          ]}
+          options={
+            appState.activeTool.variant === "highlighter"
+              ? [
+                  {
+                    value: "highlighterFine",
+                    text: t("labels.thin"),
+                    icon: StrokeWidthBaseIcon,
+                    testId: "strokeWidth-highlighterFine",
+                  },
+                  {
+                    value: "highlighterBold",
+                    text: t("labels.bold"),
+                    icon: StrokeWidthExtraBoldIcon,
+                    testId: "strokeWidth-highlighterBold",
+                  },
+                ]
+              : [
+                  {
+                    value: "thin",
+                    text: t("labels.thin"),
+                    icon: StrokeWidthBaseIcon,
+                    testId: "strokeWidth-thin",
+                  },
+                  {
+                    value: "medium",
+                    text: t("labels.medium"),
+                    icon: StrokeWidthBoldIcon,
+                    testId: "strokeWidth-medium",
+                  },
+                  {
+                    value: "bold",
+                    text: t("labels.bold"),
+                    icon: StrokeWidthExtraBoldIcon,
+                    testId: "strokeWidth-bold",
+                  },
+                ]
+          }
           value={getFormValue(
             elements,
             app,
-            getStrokeWidthKeyForElement,
+            (element) => {
+              if (appState.activeTool.variant === "highlighter") {
+                if (
+                  element.strokeWidth ===
+                  highlighterStrokeWidths.highlighterFine
+                ) {
+                  return "highlighterFine";
+                }
+                if (
+                  element.strokeWidth ===
+                  highlighterStrokeWidths.highlighterBold
+                ) {
+                  return "highlighterBold";
+                }
+                return null;
+              }
+              return getStrokeWidthKeyForElement(element);
+            },
             (element) => element.hasOwnProperty("strokeWidth"),
             (hasSelection) =>
-              hasSelection ? null : appState.currentItemStrokeWidthKey,
+              hasSelection
+                ? null
+                : appState.activeTool.variant === "highlighter"
+                ? appState.currentHighlighterStrokeWidthKey
+                : appState.currentItemStrokeWidthKey,
           )}
           onChange={(value) => updateData(value)}
         />
@@ -850,11 +911,20 @@ export const actionChangeFreedrawMode = register<StrokeVariability>({
           },
         }) as ExcalidrawElement;
       }),
-      appState: { ...appState, currentItemStrokeVariability: variability },
+      appState: {
+        ...appState,
+        ...(appState.activeTool.variant === "highlighter"
+          ? { currentHighlighterStrokeVariability: variability }
+          : { currentItemStrokeVariability: variability }),
+      },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
   PanelComponent: ({ elements, appState, updateData, app, data }) => {
+    const currentStrokeVariability =
+      appState.activeTool.variant === "highlighter"
+        ? appState.currentHighlighterStrokeVariability
+        : appState.currentItemStrokeVariability;
     const strokeVariability =
       getFormValue(
         elements,
@@ -862,9 +932,8 @@ export const actionChangeFreedrawMode = register<StrokeVariability>({
         (element) =>
           (element as ExcalidrawFreeDrawElement).strokeOptions?.variability,
         (element) => element.type === "freedraw",
-        (hasSelection) =>
-          hasSelection ? null : appState.currentItemStrokeVariability,
-      ) ?? appState.currentItemStrokeVariability;
+        (hasSelection) => (hasSelection ? null : currentStrokeVariability),
+      ) ?? currentStrokeVariability;
 
     // in the compact UI the pressure setting is rendered as a single button
     // that cycles between the two variability modes on click
@@ -982,23 +1051,32 @@ export const actionChangeOpacity = register<ExcalidrawElement["opacity"]>({
           }),
         true,
       ),
-      appState: { ...appState, currentItemOpacity: value },
+      appState: {
+        ...appState,
+        ...(appState.activeTool.variant === "highlighter"
+          ? { currentHighlighterOpacity: value }
+          : { currentItemOpacity: value }),
+      },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
   PanelComponent: ({ elements, appState, app, updateData }) => {
+    const currentOpacity =
+      appState.activeTool.variant === "highlighter"
+        ? appState.currentHighlighterOpacity
+        : appState.currentItemOpacity;
     const opacity = getFormValue(
       elements,
       app,
       (element) => element.opacity,
       true,
-      (hasSelection) => (hasSelection ? null : appState.currentItemOpacity),
+      (hasSelection) => (hasSelection ? null : currentOpacity),
     );
 
     return (
       <Range
         label={t("labels.opacity")}
-        value={opacity ?? appState.currentItemOpacity}
+        value={opacity ?? currentOpacity}
         hasCommonValue={opacity !== null}
         onChange={updateData}
         min={0}
