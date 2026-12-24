@@ -39,17 +39,43 @@ import type { ElementsState } from "./types";
 import type { OriginalElementsMap } from "./types";
 
 export const dragSelectedElements = (
-  ...args: Parameters<typeof _dragSelectedElements>
+  pointerDownState: { originalElements: OriginalElementsMap },
+  selectedElements: NonDeletedExcalidrawElement[],
+  offset: { x: number; y: number },
+  scene: Scene,
+  snapOffset: { x: number; y: number },
+  gridSize: NullableGridSize,
+  /** measures the labels of the bound arrows the drag moves */
+  renderEnvironment?: RenderEnvironment,
 ) => {
-  if (!dragTogether(...args)) {
-    args[3].batchUpdates(() => _dragSelectedElements(...args));
+  const { originalElements } = pointerDownState;
+  if (
+    !dragTogether(
+      originalElements,
+      selectedElements,
+      offset,
+      scene,
+      snapOffset,
+      gridSize,
+    )
+  ) {
+    scene.batchUpdates(() =>
+      dragOneByOne(
+        pointerDownState,
+        selectedElements,
+        offset,
+        scene,
+        snapOffset,
+        gridSize,
+        renderEnvironment,
+      ),
+    );
   }
 };
 
 /** A drag whose elements all only change their place, by the same offset. */
 type JointDrag = {
   selectedElements: readonly NonDeletedExcalidrawElement[];
-  originalElements: OriginalElementsMap;
   /** the scene's after the last step */
   nonce: number | undefined;
   elements: readonly ExcalidrawElement[];
@@ -63,7 +89,8 @@ type JointDrag = {
   offset: { x: number; y: number };
 };
 
-const jointDrags = new WeakMap<Scene, JointDrag>();
+/** by the snapshot each drag was started with, and gone with it */
+const jointDrags = new WeakMap<OriginalElementsMap, JointDrag>();
 
 /**
  * Whether the drag changes nothing but the places of these elements. Not so if
@@ -150,7 +177,6 @@ const getJointDrag = (
   }
   return {
     selectedElements,
-    originalElements,
     nonce: scene.getSceneNonce(),
     elements,
     ids,
@@ -168,23 +194,20 @@ const getJointDrag = (
 
 /** Drags the elements if that only changes their places. False: it did nothing. */
 const dragTogether = (
-  ...[
-    pointerDownState,
-    selectedElements,
-    offset,
-    scene,
-    snapOffset,
-    gridSize,
-  ]: Parameters<typeof _dragSelectedElements>
+  originalElements: OriginalElementsMap,
+  selectedElements: readonly NonDeletedExcalidrawElement[],
+  offset: { x: number; y: number },
+  scene: Scene,
+  snapOffset: { x: number; y: number },
+  gridSize: NullableGridSize,
 ): boolean => {
   if (selectedElements.length === 1 && isArrowElement(selectedElements[0])) {
     // has rules of its own
     return false;
   }
-  let drag = jointDrags.get(scene) ?? null;
+  let drag = jointDrags.get(originalElements) ?? null;
   if (
     drag?.selectedElements !== selectedElements ||
-    drag.originalElements !== pointerDownState.originalElements ||
     drag.nonce !== scene.getSceneNonce() ||
     // changed by something that didn't tell the scene
     drag.elements.some(
@@ -192,16 +215,12 @@ const dragTogether = (
         element.version !== drag!.versions[index] + drag!.steps,
     )
   ) {
-    drag = getJointDrag(
-      pointerDownState.originalElements,
-      selectedElements,
-      scene,
-    );
+    drag = getJointDrag(originalElements, selectedElements, scene);
     if (!drag) {
-      jointDrags.delete(scene);
+      jointDrags.delete(originalElements);
       return false;
     }
-    jointDrags.set(scene, drag);
+    jointDrags.set(originalElements, drag);
   }
   const next = calculateOffset(drag.bounds, offset, snapOffset, gridSize);
   if (next.x !== drag.offset.x || next.y !== drag.offset.y) {
@@ -213,7 +232,7 @@ const dragTogether = (
   return true;
 };
 
-const _dragSelectedElements = (
+const dragOneByOne = (
   pointerDownState: { originalElements: OriginalElementsMap },
   _selectedElements: NonDeletedExcalidrawElement[],
   offset: { x: number; y: number },
@@ -280,7 +299,7 @@ const _dragSelectedElements = (
   }
 
   const adjustedOffset = calculateOffset(
-    getOriginalBounds(origElements, pointerDownState.originalElements),
+    getCommonBounds(origElements, pointerDownState.originalElements),
     offset,
     snapOffset,
     gridSize,
@@ -355,31 +374,6 @@ const _dragSelectedElements = (
     originalElements: pointerDownState.originalElements,
     renderEnvironment,
   });
-};
-
-let originalBounds: {
-  elements: readonly ExcalidrawElement[];
-  bounds: Bounds;
-} | null = null;
-
-/** Common bounds of where a drag started, the same for as long as it lasts. */
-const getOriginalBounds = (
-  elements: readonly ExcalidrawElement[],
-  elementsMap: OriginalElementsMap,
-) => {
-  // the originals are snapshots: the same objects have the same bounds
-  if (
-    originalBounds?.elements.length !== elements.length ||
-    !elements.every(
-      (element, index) => element === originalBounds!.elements[index],
-    )
-  ) {
-    originalBounds = {
-      elements,
-      bounds: getCommonBounds(elements, elementsMap),
-    };
-  }
-  return originalBounds!.bounds;
 };
 
 const calculateOffset = (

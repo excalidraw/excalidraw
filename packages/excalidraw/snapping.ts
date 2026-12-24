@@ -697,16 +697,16 @@ export const snapDraggedElements = (
   elementsMap: ElementsMap,
 ) => {
   const appState = app.state;
-  // with an event the selection makes no difference to whether it's enabled;
-  // collecting it takes a while in large scenes
-  const selectedElements =
-    !event || isSnappingEnabled({ app, event, selectedElements: [] })
-      ? getSelectedElements(elements, appState)
-      : [];
-  if (
-    selectedElements.length === 0 ||
-    !isSnappingEnabled({ app, event, selectedElements })
-  ) {
+  // during an event the selection makes no difference to whether it's enabled,
+  // and collecting it takes a while in large scenes
+  const selectedElements = isSnappingEnabled({
+    app,
+    event,
+    selectedElements: [],
+  })
+    ? getSelectedElements(elements, appState)
+    : [];
+  if (selectedElements.length === 0) {
     return {
       snapOffset: {
         x: 0,

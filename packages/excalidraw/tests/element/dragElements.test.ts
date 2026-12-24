@@ -2,16 +2,24 @@ import { pointFrom } from "@excalidraw/math";
 
 import {
   Scene,
+  deepCopyElement,
   dragSelectedElements,
+  getCommonBounds,
+  getCommonBoundsDuringMove,
+  isElementInViewport,
   syncInvalidIndices,
   LinearElementEditor,
 } from "@excalidraw/element";
 import { updateBoundElements } from "@excalidraw/element/binding";
 
+import type { NormalizedZoomValue } from "@excalidraw/common";
+
 import type { LocalPoint } from "@excalidraw/math";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
+import { getDefaultAppState } from "../../appState";
+import { Renderer } from "../../scene/Renderer";
 import { API } from "../helpers/api";
 
 import type { PointerDownState } from "../../types";
@@ -134,7 +142,6 @@ describe("dragSelectedElements", () => {
       const { scene, selected, state } = createScene();
       const onUpdate = vi.fn();
       scene.onUpdate(onUpdate);
-      const nonce = scene.getSceneNonce();
       const versions = selected.map(({ version }) => version);
 
       drag(scene, selected, { x: 20, y: 30 }, state);
@@ -148,9 +155,9 @@ describe("dragSelectedElements", () => {
         versions.map((version) => version + 1),
       );
       const move = scene.getGroupMove()!;
-      expect(move).toMatchObject({ x: 20, y: 30, startNonce: nonce });
+      expect(move).toMatchObject({ x: 20, y: 30 });
       // the arrow's label is drawn along with it
-      expect([...move.ids]).toEqual(["rectangle", "arrow", "label"]);
+      expect(move.ids).toEqual(new Set(["rectangle", "arrow", "label"]));
 
       drag(scene, selected, { x: 25, y: 10 }, state);
 
@@ -191,6 +198,63 @@ describe("dragSelectedElements", () => {
       drag(scene, selected, { x: 21, y: 32 }, state);
 
       expect(scene.getGroupMove()).not.toBe(move);
+      expect(scene.getGroupMove()).toMatchObject({ x: 1, y: 2 });
+      expect(selected[0]).toMatchObject({ x: 21, y: 32, width: 77 });
+    });
+
+    it("finds what is visible and the common bounds as if from scratch", () => {
+      const { scene, selected, state } = createScene();
+      const renderer = new Renderer(scene);
+      const viewport = {
+        zoom: { value: 1 as NormalizedZoomValue },
+        offsetLeft: 0,
+        offsetTop: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width: 300,
+        height: 300,
+      };
+      const seen = new Set<string>();
+
+      // into the viewport and out of it again
+      for (const x of [-500, -480, -100, 0, 150, 280, 320, 900]) {
+        drag(scene, selected, { x, y: 10 }, state);
+        expect(scene.getGroupMove()).not.toBe(null);
+
+        const { visibleElements, elementsMap } = renderer.getRenderableElements(
+          {
+            ...getDefaultAppState(window),
+            ...viewport,
+            selectedElements: [],
+          },
+        );
+        const elements = scene.getNonDeletedElements();
+        const visible = elements
+          .filter((element) =>
+            isElementInViewport(
+              // new objects, which nothing is cached for
+              deepCopyElement(element),
+              viewport.width,
+              viewport.height,
+              viewport,
+              elementsMap,
+            ),
+          )
+          .map(({ id }) => id);
+        expect(visibleElements.map(({ id }) => id)).toEqual(visible);
+        seen.add(visible.join());
+
+        const bounds = getCommonBoundsDuringMove(
+          elements,
+          elementsMap,
+          scene.getGroupMove(),
+        );
+        getCommonBounds(elements.map(deepCopyElement), elementsMap).forEach(
+          (value, index) => expect(bounds[index]).toBeCloseTo(value, 6),
+        );
+      }
+
+      expect(seen.size).toBeGreaterThan(2);
     });
 
     it("doesn't when an arrow has to follow", () => {

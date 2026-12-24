@@ -1,7 +1,6 @@
 import throttle from "lodash.throttle";
 
 import {
-  getUpdatedTimestamp,
   randomInteger,
   arrayToMap,
   toBrandedType,
@@ -27,7 +26,11 @@ import {
 
 import { getSelectedElements } from "./selection";
 
-import { mutateElement, type ElementUpdate } from "./mutateElement";
+import {
+  bumpVersion,
+  mutateElement,
+  type ElementUpdate,
+} from "./mutateElement";
 
 import { ShapeCache } from "./shape";
 
@@ -357,20 +360,14 @@ export class Scene {
     offset: { x: number; y: number },
     from: { x: number; y: number },
   ) {
-    const updated = getUpdatedTimestamp();
     for (let i = 0; i < elements.length; i++) {
       const element = elements[i] as Mutable<ExcalidrawElement>;
       element.x = places[2 * i] + offset.x;
       element.y = places[2 * i + 1] + offset.y;
-      element.version++;
-      element.versionNonce = randomInteger();
-      element.updated = updated;
+      bumpVersion(element);
     }
-    const last = this.groupMove;
     const move =
-      last?.ids === ids
-        ? last
-        : { ids, startNonce: this.sceneNonce, x: 0, y: 0 };
+      this.groupMove?.ids === ids ? this.groupMove : { ids, x: 0, y: 0 };
     move.x = offset.x - from.x;
     move.y = offset.y - from.y;
     this.triggerUpdate(move);

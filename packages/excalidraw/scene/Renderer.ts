@@ -3,16 +3,12 @@ import {
   getFrameChildrenInsertionIndex,
   getContainerElement,
   getElementBounds,
+  getViewportSceneBounds,
   isElementInViewport,
   isTextElement,
 } from "@excalidraw/element";
 
-import {
-  arrayToMap,
-  memoize,
-  toBrandedType,
-  viewportCoordsToSceneCoords,
-} from "@excalidraw/common";
+import { arrayToMap, memoize, toBrandedType } from "@excalidraw/common";
 
 import type {
   ExcalidrawElement,
@@ -232,23 +228,16 @@ export class Renderer {
   }): readonly NonDeletedExcalidrawElement[] {
     const visibleElements: NonDeletedExcalidrawElement[] = [];
     // as `isElementInViewport`, with the viewport worked out only once
-    const viewport = { zoom, offsetLeft, offsetTop, scrollX, scrollY };
-    const topLeft = viewportCoordsToSceneCoords(
-      { clientX: offsetLeft, clientY: offsetTop },
-      viewport,
-    );
-    const bottomRight = viewportCoordsToSceneCoords(
-      { clientX: offsetLeft + width, clientY: offsetTop + height },
-      viewport,
-    );
+    const [minX, minY, maxX, maxY] = getViewportSceneBounds(width, height, {
+      zoom,
+      offsetLeft,
+      offsetTop,
+      scrollX,
+      scrollY,
+    });
     for (const element of elementsMap.values()) {
-      const bounds = getElementBounds(element, elementsMap);
-      if (
-        topLeft.x <= bounds[2] &&
-        topLeft.y <= bounds[3] &&
-        bottomRight.x >= bounds[0] &&
-        bottomRight.y >= bounds[1]
-      ) {
+      const [x1, y1, x2, y2] = getElementBounds(element, elementsMap);
+      if (minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1) {
         visibleElements.push(element);
       }
     }
@@ -264,7 +253,6 @@ export class Renderer {
     /** four numbers each */
     bounds: Float64Array;
     isMoving: Uint8Array;
-    visible: readonly NonDeletedExcalidrawElement[];
   } | null = null;
 
   /** Same as `getVisibleCanvasElements`, but the bounds of all elements are
@@ -284,82 +272,68 @@ export class Renderer {
         isMoving[index] = move.ids.has(element.id) ? 1 : 0;
       });
       const { x, y } = move;
-      const visible: NonDeletedExcalidrawElement[] = [];
-      places = { move, x, y, elementsMap, elements, bounds, isMoving, visible };
+      places = { move, x, y, elementsMap, elements, bounds, isMoving };
       this.placesDuringMove = places;
     }
-    const topLeft = viewportCoordsToSceneCoords(
-      { clientX: opts.offsetLeft, clientY: opts.offsetTop },
-      opts,
-    );
-    const bottomRight = viewportCoordsToSceneCoords(
-      { clientX: opts.offsetLeft + width, clientY: opts.offsetTop + height },
+    const [minX, minY, maxX, maxY] = getViewportSceneBounds(
+      width,
+      height,
       opts,
     );
     const { elements, bounds, isMoving } = places;
     const dx = move.x - places.x;
     const dy = move.y - places.y;
     const visible: NonDeletedExcalidrawElement[] = [];
-    let isSame = true;
     for (let i = 0; i < elements.length; i++) {
       const x = isMoving[i] ? dx : 0;
       const y = isMoving[i] ? dy : 0;
       if (
-        topLeft.x <= bounds[4 * i + 2] + x &&
-        topLeft.y <= bounds[4 * i + 3] + y &&
-        bottomRight.x >= bounds[4 * i] + x &&
-        bottomRight.y >= bounds[4 * i + 1] + y
+        minX <= bounds[4 * i + 2] + x &&
+        minY <= bounds[4 * i + 3] + y &&
+        maxX >= bounds[4 * i] + x &&
+        maxY >= bounds[4 * i + 1] + y
       ) {
-        isSame &&= places.visible[visible.length] === elements[i];
         visible.push(elements[i]);
       }
     }
-    if (!isSame || visible.length !== places.visible.length) {
-      places.visible = visible;
-    }
-    return places.visible;
+    return visible;
   }
 
-  /** The same map as long as the scene is: panning, zooming
-   * and moving elements don't change it. */
+  /** The same map as long as it has the same elements, whatever is changed in
+   * them. */
   private getRenderableElementsMap = memoize(
-    (opts: {
-      canvasNonce: string;
+    ({
+      elements,
+      editingTextElement,
+      newElement,
+      isNewElementInFrame,
+    }: {
       elements: readonly NonDeletedExcalidrawElement[];
       editingTextElement: AppState["editingTextElement"];
       newElement: AppState["newElement"];
-    }) => this.buildRenderableElementsMap(opts),
+      isNewElementInFrame: boolean;
+    }) => {
+      const elementsMap = toBrandedType<RenderableElementsMap>(new Map());
+      const newElementCanvasElement = isNewElementInFrame ? null : newElement;
+
+      for (const element of elements) {
+        if (newElementCanvasElement?.id === element.id) {
+          continue;
+        }
+
+        // we don't want to render text element that's being currently edited
+        // (it's rendered on remote only)
+        if (
+          !editingTextElement ||
+          editingTextElement.type !== "text" ||
+          element.id !== editingTextElement.id
+        ) {
+          elementsMap.set(element.id, element);
+        }
+      }
+      return { elementsMap, newElementCanvasElement };
+    },
   );
-
-  private buildRenderableElementsMap({
-    elements,
-    editingTextElement,
-    newElement,
-  }: {
-    elements: readonly NonDeletedExcalidrawElement[];
-    editingTextElement: AppState["editingTextElement"];
-    newElement: AppState["newElement"];
-  }) {
-    const elementsMap = toBrandedType<RenderableElementsMap>(new Map());
-    const newElementCanvasElement = newElement?.frameId ? null : newElement;
-
-    for (const element of elements) {
-      if (newElementCanvasElement?.id === element.id) {
-        continue;
-      }
-
-      // we don't want to render text element that's being currently edited
-      // (it's rendered on remote only)
-      if (
-        !editingTextElement ||
-        editingTextElement.type !== "text" ||
-        element.id !== editingTextElement.id
-      ) {
-        elementsMap.set(element.id, element);
-      }
-    }
-    return { elementsMap, newElementCanvasElement };
-  }
 
   private sortSelectedElementsIntoHighlightedFrame<
     T extends ExcalidrawElement,
@@ -427,10 +401,10 @@ export class Renderer {
 
       const { elementsMap, newElementCanvasElement } =
         this.getRenderableElementsMap({
-          canvasNonce: move ? `${move.startNonce}` : canvasNonce,
           elements,
           editingTextElement,
           newElement,
+          isNewElementInFrame: !!newElement?.frameId,
         });
 
       const opts = {

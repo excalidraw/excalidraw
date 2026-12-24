@@ -15,8 +15,6 @@ export type GroupMove = {
   /** all that is drawn elsewhere now: also the labels of arrows, which don't
    * have a place of their own */
   readonly ids: ReadonlySet<ExcalidrawElement["id"]>;
-  /** the scene's nonce before they began to move */
-  readonly startNonce: number | undefined;
   /** how far they have moved by now */
   x: number;
   y: number;

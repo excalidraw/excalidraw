@@ -119,12 +119,6 @@ export class ElementBounds {
     {
       bounds: Bounds;
       version: ExcalidrawElement["version"];
-      /** what it was when `original` was worked out; a moved element's bounds
-       * are those, moved */
-      x: number;
-      y: number;
-      original: Bounds;
-      shape: readonly unknown[];
     }
   >();
   private static nonRotatedBoundsCache = new WeakMap<
@@ -186,62 +180,14 @@ export class ElementBounds {
       return nonRotatedBounds;
     }
 
-    // The bounds of a label's arrow include the label, which has its own size
-    const shape =
-      isBoundToContainer(element) ||
-      (isLinearElement(element) &&
-        element.boundElements?.some(({ type }) => type === "text"))
-        ? null
-        : ElementBounds.getShapeProps(element);
-    const last = ElementBounds.boundsCache.get(element);
-
-    if (
-      shape &&
-      last?.shape.length === shape.length &&
-      shape.every((value, index) => value === last.shape[index])
-    ) {
-      const dx = element.x - last.x;
-      const dy = element.y - last.y;
-      const [x1, y1, x2, y2] = last.original;
-      last.version = element.version;
-      last.bounds = [x1 + dx, y1 + dy, x2 + dx, y2 + dy];
-      return last.bounds;
-    }
-
     const bounds = ElementBounds.calculateBounds(element, elementsMap);
 
     ElementBounds.boundsCache.set(element, {
       version: element.version,
       bounds,
-      x: element.x,
-      y: element.y,
-      original: bounds,
-      shape: shape ?? [],
     });
 
     return bounds;
-  }
-
-  /** all that an element's bounds depend on, but its place */
-  private static getShapeProps(element: ExcalidrawElement) {
-    const { type, width, height, angle } = element;
-    return isLinearElement(element)
-      ? [
-          type,
-          width,
-          height,
-          angle,
-          element.points,
-          element.roundness,
-          element.roughness,
-          element.seed,
-          element.strokeWidth,
-          element.strokeStyle,
-          isElbowArrow(element),
-        ]
-      : isFreeDrawElement(element)
-      ? [type, width, height, angle, element.points, element.points.length]
-      : [type, width, height, angle];
   }
 
   private static calculateBounds(
@@ -255,6 +201,9 @@ export class ElementBounds {
       elementsMap,
     );
     if (isFreeDrawElement(element)) {
+      if (!element.angle) {
+        return [x1, y1, x2, y2];
+      }
       const [minX, minY, maxX, maxY] = getBoundsFromPoints(
         element.points.map(([x, y]) =>
           pointRotateRads(
@@ -854,27 +803,24 @@ export const getBoundsFromPoints = <P extends GlobalPoint | LocalPoint>(
   return [minX - padding, minY - padding, maxX + padding, maxY + padding];
 };
 
-const pointsBoundsCache = new WeakMap<
-  readonly LocalPoint[],
-  { length: number; bounds: Bounds }
->();
+// an element's points are replaced when they change
+const pointsBoundsCache = new WeakMap<readonly LocalPoint[], Bounds>();
+
+const offsetBounds = (
+  [x1, y1, x2, y2]: Bounds,
+  x: number,
+  y: number,
+): Bounds => [x1 + x, y1 + y, x2 + x, y2 + y];
 
 const getFreeDrawElementAbsoluteCoords = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number, number, number, number, number] => {
-  let cached = pointsBoundsCache.get(element.points);
-  if (cached?.length !== element.points.length) {
-    cached = {
-      length: element.points.length,
-      bounds: getBoundsFromPoints(element.points),
-    };
-    pointsBoundsCache.set(element.points, cached);
+  let bounds = pointsBoundsCache.get(element.points);
+  if (!bounds) {
+    bounds = getBoundsFromPoints(element.points);
+    pointsBoundsCache.set(element.points, bounds);
   }
-  const [minX, minY, maxX, maxY] = cached.bounds;
-  const x1 = minX + element.x;
-  const y1 = minY + element.y;
-  const x2 = maxX + element.x;
-  const y2 = maxY + element.y;
+  const [x1, y1, x2, y2] = offsetBounds(bounds, element.x, element.y);
   return [x1, y1, x2, y2, (x1 + x2) / 2, (y1 + y2) / 2];
 };
 
@@ -1395,8 +1341,9 @@ const getLinearElementRotatedBounds = (
       pointFrom(cx, cy),
       element.angle,
     );
-  const res = getMinMaxXYFromCurvePathOps(ops, transformXY);
-  let coords: Bounds = [res[0], res[1], res[2], res[3]];
+  let coords = element.angle
+    ? getMinMaxXYFromCurvePathOps(ops, transformXY)
+    : offsetBounds(getMinMaxXYFromCurvePathOps(ops), element.x, element.y);
   if (boundTextElement) {
     const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
       element,

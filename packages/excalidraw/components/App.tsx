@@ -242,6 +242,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import type {
+  GroupMove,
   RenderEnvironment,
   TransformHandleDirection,
 } from "@excalidraw/element";
@@ -4320,11 +4321,8 @@ class App extends React.Component<AppProps, AppState> {
     );
   }
 
-  /** what was last checked for deleted elements in the selection */
-  private checkedSelection: {
-    ids: AppState["selectedElementIds"];
-    sceneNonce: number | undefined;
-  } | null = null;
+  /** the move during which the selection was last checked for deleted elements */
+  private selectionCheckedDuring: GroupMove | null = null;
 
   componentDidUpdate(prevProps: AppProps, prevState: AppState) {
     const renderOverridesUpdatePending = this.renderOverridesUpdatePending;
@@ -4484,13 +4482,11 @@ class App extends React.Component<AppProps, AppState> {
     // so the elements we filter against are the latest.
     // Once is enough for as long as elements only move.
     const groupMove = this.scene.getGroupMove();
-    const sceneNonce = groupMove
-      ? groupMove.startNonce
-      : this.scene.getSceneNonce();
     const isSelectionChecked =
-      this.checkedSelection?.ids === this.state.selectedElementIds &&
-      this.checkedSelection.sceneNonce === sceneNonce;
-    this.checkedSelection = { ids: this.state.selectedElementIds, sceneNonce };
+      !!groupMove &&
+      groupMove === this.selectionCheckedDuring &&
+      prevState.selectedElementIds === this.state.selectedElementIds;
+    this.selectionCheckedDuring = groupMove;
     const selectedElementIds = isSelectionChecked
       ? []
       : Object.keys(this.state.selectedElementIds);

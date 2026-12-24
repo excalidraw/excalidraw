@@ -1014,27 +1014,27 @@ type BorderPath = { path: Path2D; color: string };
 
 /**
  * Puts the plain (undashed, one color) borders of many elements into few
- * paths, leaving out those further outside of the canvas than `marginX` and
- * `marginY`. `rest` are the other borders, to be rendered one by one.
+ * paths, leaving out those outside of the canvas. `rest` are the other borders,
+ * to be rendered one by one.
  */
 const getPlainSelectionBorders = (
+  canvas: HTMLCanvasElement,
   appState: InteractiveCanvasAppState,
   selections: readonly ElementSelectionBorder[],
   width: number,
   height: number,
-  marginX = 0,
-  marginY = 0,
 ) => {
   const zoom = appState.zoom.value;
   const rest: ElementSelectionBorder[] = [];
   const paths: BorderPath[] = [];
-  const minX = -appState.scrollX - marginX;
-  const minY = -appState.scrollY - marginY;
-  const maxX = -appState.scrollX + width / zoom + marginX;
-  const maxY = -appState.scrollY + height / zoom + marginY;
+  const minX = -appState.scrollX;
+  const minY = -appState.scrollY;
+  const maxX = minX + width / zoom;
+  const maxY = minY + height / zoom;
   let color: string | null = null;
   let count = 0;
   let path!: Path2D;
+  const OwnerPath2D = canvas.ownerDocument.defaultView?.Path2D ?? Path2D;
 
   for (const selection of selections) {
     const { selectionColors, dashed, activeEmbeddable, angle, cx, cy } =
@@ -1064,7 +1064,7 @@ const getPlainSelectionBorders = (
     if (count === MAX_BORDERS_IN_PATH || selectionColors[0] !== color) {
       count = 0;
       color = selectionColors[0];
-      path = new Path2D();
+      path = new OwnerPath2D();
       paths.push({ path, color });
     }
     count++;
@@ -1090,10 +1090,20 @@ const getPlainSelectionBorders = (
 };
 
 const renderSelectionBorders = (
+  canvas: HTMLCanvasElement,
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
-  { paths, rest }: ReturnType<typeof getPlainSelectionBorders>,
+  selections: readonly ElementSelectionBorder[],
+  width: number,
+  height: number,
 ) => {
+  const { paths, rest } = getPlainSelectionBorders(
+    canvas,
+    appState,
+    selections,
+    width,
+    height,
+  );
   context.save();
   context.translate(appState.scrollX, appState.scrollY);
   context.lineWidth = 1 / appState.zoom.value;
@@ -1109,14 +1119,10 @@ const renderSelectionBorders = (
 
 /** The borders of a selection that moves, from when it began to. */
 type MovingBorders = {
-  borders: ReturnType<typeof getPlainSelectionBorders>;
-  /** where the elements and the canvas were */
+  selections: readonly ElementSelectionBorder[];
+  /** how far the elements had moved then */
   x: number;
   y: number;
-  scrollX: number;
-  scrollY: number;
-  marginX: number;
-  marginY: number;
   /** what else they depend on */
   key: readonly unknown[];
 };
@@ -2036,33 +2042,26 @@ const _renderInteractiveScene = ({
       !appState.activeEmbeddable &&
       !appState.editingGroupId;
     const bordersKey = [
-      appState.zoom.value,
       appState.theme,
       appState.selectedElementIds,
       appState.selectedGroupIds,
       appState.croppingElementId,
       selectionColor,
-      normalizedWidth,
-      normalizedHeight,
     ];
     const kept = canKeepBorders ? movingBorders.get(groupMove!) : undefined;
-    const movedX = kept ? groupMove!.x - kept.x : 0;
-    const movedY = kept ? groupMove!.y - kept.y : 0;
 
-    if (
-      kept &&
-      Math.abs(movedX + appState.scrollX - kept.scrollX) <= kept.marginX &&
-      Math.abs(movedY + appState.scrollY - kept.scrollY) <= kept.marginY &&
-      kept.key.every((value, index) => value === bordersKey[index])
-    ) {
+    if (kept?.key.every((value, index) => value === bordersKey[index])) {
       renderSelectionBorders(
+        canvas,
         context,
         {
           ...appState,
-          scrollX: appState.scrollX + movedX,
-          scrollY: appState.scrollY + movedY,
+          scrollX: appState.scrollX + groupMove!.x - kept.x,
+          scrollY: appState.scrollY + groupMove!.y - kept.y,
         },
-        kept.borders,
+        kept.selections,
+        normalizedWidth,
+        normalizedHeight,
       );
     } else if (showBoundingBox) {
       // Optimisation for finding quickly relevant element ids
@@ -2179,32 +2178,18 @@ const _renderInteractiveScene = ({
         addSelectionForGroupId(appState.editingGroupId);
       }
 
-      // some more around the canvas, which may come into view
-      const zoom = appState.zoom.value;
-      const marginX = canKeepBorders ? normalizedWidth / 2 / zoom : 0;
-      const marginY = canKeepBorders ? normalizedHeight / 2 / zoom : 0;
-      const borders = getPlainSelectionBorders(
+      if (canKeepBorders) {
+        const { x, y } = groupMove!;
+        movingBorders.set(groupMove!, { selections, x, y, key: bordersKey });
+      }
+      renderSelectionBorders(
+        canvas,
+        context,
         appState,
         selections,
         normalizedWidth,
         normalizedHeight,
-        marginX,
-        marginY,
       );
-      if (canKeepBorders) {
-        const { x, y } = groupMove!;
-        movingBorders.set(groupMove!, {
-          borders,
-          x,
-          y,
-          scrollX: appState.scrollX,
-          scrollY: appState.scrollY,
-          marginX,
-          marginY,
-          key: bordersKey,
-        });
-      }
-      renderSelectionBorders(context, appState, borders);
     }
 
     if (showBoundingBox) {
