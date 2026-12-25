@@ -224,6 +224,19 @@ describe("library", () => {
 });
 
 describe("library menu", () => {
+  it("labels the library menu button", async () => {
+    const { container } = await render(<Excalidraw />);
+
+    fireEvent.click(container.querySelector(".sidebar-trigger")!);
+
+    const menuButton = queryByTestId(
+      container.querySelector(".layer-ui__library")!,
+      "dropdown-menu-button",
+    )!;
+    expect(menuButton).toHaveAttribute("aria-label", "More options");
+    expect(menuButton).toHaveAttribute("title", "More options");
+  });
+
   it("should load library from file picker", async () => {
     const { container } = await render(<Excalidraw />);
 
