@@ -32,6 +32,7 @@ import {
   getCommonBoundingBox,
   getElementBounds,
 } from "./bounds";
+import { roundFreedrawValue } from "./freedrawStroke";
 import { LinearElementEditor } from "./linearElementEditor";
 import {
   handleBindTextResize,
@@ -291,17 +292,27 @@ export const rescalePointsInElement = (
   width: number,
   height: number,
   normalizePoints: boolean,
-) =>
-  isLinearElement(element) || isFreeDrawElement(element)
-    ? {
-        points: rescalePoints(
-          0,
-          width,
-          rescalePoints(1, height, element.points, normalizePoints),
-          normalizePoints,
-        ),
-      }
-    : {};
+) => {
+  if (!isLinearElement(element) && !isFreeDrawElement(element)) {
+    return {};
+  }
+  const points = rescalePoints(
+    0,
+    width,
+    rescalePoints(1, height, element.points, normalizePoints),
+    normalizePoints,
+  );
+  return {
+    points:
+      // (older strokes were recorded with all decimals, and keep them)
+      isFreeDrawElement(element) &&
+      element.strokeOptions?.smoothing === "fitted"
+        ? points.map(([x, y]) =>
+            pointFrom<LocalPoint>(roundFreedrawValue(x), roundFreedrawValue(y)),
+          )
+        : points,
+  };
+};
 
 export const measureFontSizeFromWidth = (
   element: NonDeleted<ExcalidrawTextElement>,

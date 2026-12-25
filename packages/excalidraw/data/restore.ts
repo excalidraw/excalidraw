@@ -104,6 +104,7 @@ import type {
   NonDeleted,
   NonDeletedSceneElementsMap,
   OrderedExcalidrawElement,
+  StrokeOptions,
   StrokeVariability,
   StrokeRoundness,
 } from "@excalidraw/element/types";
@@ -277,10 +278,14 @@ const getStrokeWidthKey = (strokeWidth: unknown): StrokeWidthKey | null => {
 
 const restoreFreedrawStrokeOptions = (
   strokeOptions: unknown,
-): { variability: StrokeVariability; streamline: number } => {
+): StrokeOptions => {
   const options =
     strokeOptions && typeof strokeOptions === "object"
-      ? (strokeOptions as { variability?: unknown; streamline?: unknown })
+      ? (strokeOptions as {
+          variability?: unknown;
+          streamline?: unknown;
+          smoothing?: unknown;
+        })
       : null;
 
   return {
@@ -288,6 +293,8 @@ const restoreFreedrawStrokeOptions = (
     streamline: isFiniteNumber(options?.streamline)
       ? options?.streamline
       : DEFAULT_STROKE_STREAMLINE,
+    // (left out for strokes from before it existed, which are "trailing")
+    ...(options?.smoothing === "fitted" && { smoothing: "fitted" }),
   };
 };
 

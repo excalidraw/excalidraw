@@ -467,6 +467,14 @@ export type StrokeVariability = "variable" | "constant";
 export type StrokeOptions = Readonly<{
   variability: StrokeVariability;
   streamline: number;
+  /**
+   * How `streamline` is applied:
+   *
+   * - `trailing` (default): a running average, which makes loops smaller and
+   *   cuts corners. Strokes from before there was a choice keep their shape.
+   * - `fitted`: follows what was drawn
+   */
+  smoothing?: "trailing" | "fitted";
 }>;
 
 export type ExcalidrawFreeDrawElement = _ExcalidrawElementBase &

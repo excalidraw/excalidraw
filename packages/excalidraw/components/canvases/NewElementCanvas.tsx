@@ -1,3 +1,4 @@
+import { freedrawConfig } from "@excalidraw/element";
 import { useEffect, useRef } from "react";
 
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
@@ -42,7 +43,12 @@ const NewElementCanvas = (props: NewElementCanvasProps) => {
         renderConfig: props.renderConfig,
         appState: props.appState,
       },
-      isRenderThrottlingEnabled(),
+      // moves that draw a stroke are handled once per frame already
+      isRenderThrottlingEnabled() &&
+        !(
+          freedrawConfig.penSpeed !== "old" &&
+          props.newElement.type === "freedraw"
+        ),
     );
   });
 

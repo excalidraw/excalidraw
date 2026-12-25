@@ -102,6 +102,9 @@ import {
   newElementWith,
   newFrameElement,
   newFreeDrawElement,
+  freedrawConfig,
+  roundFreedrawValue,
+  setFreedrawPrediction,
   newEmbeddableElement,
   newMagicFrameElement,
   newStickyNoteElement,
@@ -327,6 +330,7 @@ import { RemoteCursors } from "../remoteCursors";
 import { frameTime, RemoteTransforms } from "../remoteTransforms";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 import { isOverScrollBars } from "../scene/scrollbars";
+import { PenStroke } from "../penLift";
 import { CollabLassoTrails, LassoTrail } from "../lasso";
 import { EraserTrail } from "../eraser";
 import { getShortcutKey } from "../shortcut";
@@ -478,6 +482,9 @@ const YOUTUBE_VIDEO_STATES = new Map<
 const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
+
+/** Pens turn: positions predicted further ahead (ms) are too often wrong. */
+const MAX_PEN_PREDICTION = 12;
 
 const gesture: Gesture = {
   pointers: new Map(),
@@ -646,6 +653,8 @@ class App extends React.Component<AppProps, AppState> {
   /** Animated changes to the position and shape of remote elements. */
   remoteTransforms = new RemoteTransforms();
   eraserTrail = new EraserTrail(this);
+  /** the pen while it's drawing a freedraw stroke */
+  private penStroke: PenStroke | null = null;
   lassoTrail = new LassoTrail(this);
   /**
    * Where the box selection being dragged started: collaborators draw it from
@@ -6967,6 +6976,7 @@ class App extends React.Component<AppProps, AppState> {
   private handleCanvasPointerMove = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
+    this.penStroke?.addSamples(event.nativeEvent);
     if (!this.isInteractionEnabled()) {
       if (this.isToolSupported(this.state.activeTool.type)) {
         // keep broadcasting the pointer (`props.onPointerUpdate`) between
@@ -8398,6 +8408,9 @@ class App extends React.Component<AppProps, AppState> {
 
     const strokeVariability = this.state.currentItemStrokeVariability;
 
+    this.penStroke =
+      event.pointerType === "pen" ? new PenStroke(event.nativeEvent) : null;
+
     const element = newFreeDrawElement({
       type: elementType,
       x: gridX,
@@ -8417,13 +8430,14 @@ class App extends React.Component<AppProps, AppState> {
           event.pointerType !== "mouse"
             ? DEFAULT_STROKE_STREAMLINE_PRECISE
             : DEFAULT_STROKE_STREAMLINE,
+        smoothing: "fitted",
       },
       locked: false,
       frameId: topLayerFrame ? topLayerFrame.id : null,
       points: [pointFrom<LocalPoint>(0, 0)],
       // pressures are only consumed when rendering a real-pressure stroke, so
       // skip persisting them while pressure is being simulated
-      pressures: simulatePressure ? [] : [event.pressure],
+      pressures: simulatePressure ? [] : [roundFreedrawValue(event.pressure)],
     });
 
     this.insertNewElement(element);
@@ -9467,8 +9481,8 @@ class App extends React.Component<AppProps, AppState> {
 
         if (newElement.type === "freedraw") {
           const points = newElement.points;
-          const dx = pointerCoords.x - newElement.x;
-          const dy = pointerCoords.y - newElement.y;
+          const dx = roundFreedrawValue(pointerCoords.x - newElement.x);
+          const dy = roundFreedrawValue(pointerCoords.y - newElement.y);
 
           const lastPoint = points.length > 0 && points[points.length - 1];
           const discardPoint =
@@ -9477,7 +9491,8 @@ class App extends React.Component<AppProps, AppState> {
           if (!discardPoint) {
             const pressures = newElement.simulatePressure
               ? newElement.pressures
-              : [...newElement.pressures, event.pressure];
+              : [...newElement.pressures, roundFreedrawValue(event.pressure)];
+            this.penStroke?.addPoint(event);
 
             this.scene.mutateElement(
               newElement,
@@ -9491,9 +9506,36 @@ class App extends React.Component<AppProps, AppState> {
               },
             );
 
-            this.setState({
-              newElement,
-            });
+            if (freedrawConfig.penSpeed === "predicted") {
+              setFreedrawPrediction(
+                newElement,
+                (event.getPredictedEvents?.() ?? [])
+                  .filter(
+                    ({ timeStamp }) =>
+                      timeStamp - event.timeStamp <= MAX_PEN_PREDICTION,
+                  )
+                  .map((predicted) => {
+                    const { x, y } = viewportCoordsToSceneCoords(
+                      predicted,
+                      this.state,
+                    );
+                    return pointFrom<LocalPoint>(
+                      x - newElement.x,
+                      y - newElement.y,
+                    );
+                  }),
+              );
+            }
+
+            if (freedrawConfig.penSpeed !== "old") {
+              // draws it now, in time for this frame, and not when React gets
+              // to it
+              flushSync(() => this.setState({ newElement }));
+            } else {
+              this.setState({
+                newElement,
+              });
+            }
           }
         } else if (isLinearElement(newElement) && !newElement.isDeleted) {
           pointerDownState.drag.hasOccurred = true;
@@ -9875,8 +9917,8 @@ class App extends React.Component<AppProps, AppState> {
         );
 
         const points = newElement.points;
-        let dx = pointerCoords.x - newElement.x;
-        let dy = pointerCoords.y - newElement.y;
+        let dx = roundFreedrawValue(pointerCoords.x - newElement.x);
+        let dy = roundFreedrawValue(pointerCoords.y - newElement.y);
 
         // Allows dots to avoid being flagged as infinitely small
         if (dx === points[0][0] && dy === points[0][1]) {
@@ -9884,12 +9926,31 @@ class App extends React.Component<AppProps, AppState> {
           dx += 0.0001;
         }
 
+        this.penStroke?.addSamples(childEvent);
+        const beforeCurl =
+          freedrawConfig.penLiftCurls === "remove"
+            ? this.penStroke?.findEndBeforeCurl()
+            : null;
+        this.penStroke = null;
+        if (beforeCurl) {
+          const end = viewportCoordsToSceneCoords(beforeCurl, this.state);
+          dx = roundFreedrawValue(end.x - newElement.x);
+          dy = roundFreedrawValue(end.y - newElement.y);
+        }
+        const pointCount = beforeCurl?.pointCount ?? points.length;
+
         const pressures = newElement.simulatePressure
           ? []
-          : [...newElement.pressures, childEvent.pressure];
+          : [
+              ...newElement.pressures.slice(0, pointCount),
+              roundFreedrawValue(childEvent.pressure),
+            ];
 
         this.scene.mutateElement(newElement, {
-          points: [...points, pointFrom<LocalPoint>(dx, dy)],
+          points: [
+            ...points.slice(0, pointCount),
+            pointFrom<LocalPoint>(dx, dy),
+          ],
           pressures,
         });
 

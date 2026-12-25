@@ -53,6 +53,12 @@ import {
   isImageElement,
   isLinearElement,
 } from "./typeChecks";
+import {
+  getStrokeCenterline,
+  getStrokeContours,
+  getStrokePolygons,
+  getStrokeSvgPath,
+} from "./freedrawStroke";
 import { getCornerRadius, isPathALoop } from "./utils";
 import { headingForPointIsHorizontal } from "./heading";
 
@@ -64,11 +70,13 @@ import {
   CARDINALITY_ZERO_CIRCLE_SCALE,
   elementCenterPoint,
   getArrowheadPoints,
+  getBoundsFromPoints,
   getDiamondPoints,
   getElementAbsoluteCoords,
 } from "./bounds";
 import { shouldTestInside } from "./collision";
 
+import type { StrokeContour, StrokeSample } from "./freedrawStroke";
 import type {
   ExcalidrawElement,
   ExcalidrawSelectionElement,
@@ -869,6 +877,23 @@ export const generateLinearCollisionShape = (
         });
     }
     case "freedraw": {
+      if (freedrawConfig.engine === "new") {
+        return getStrokePolygons(getFreedrawStroke(element).contours).flatMap(
+          (polygon) =>
+            polygon.map(([x, y], idx) => {
+              const p = pointRotateRads<GlobalPoint>(
+                pointFrom<GlobalPoint>(element.x + x, element.y + y),
+                center,
+                element.angle,
+              );
+              return {
+                op: idx === 0 ? "move" : "lineTo",
+                data: pointFrom<LocalPoint>(p[0] - element.x, p[1] - element.y),
+              };
+            }),
+        );
+      }
+
       const outlinePoints = getFreedrawOutlinePoints(element);
 
       if (outlinePoints.length < 2) {
@@ -1367,10 +1392,116 @@ export const toggleLinePolygonState = (
 //                         freedraw shape helper
 // -----------------------------------------------------------------------------
 
+/**
+ * PROTOTYPE: which generator draws freedraw strokes, and how much the points
+ * it gets are rounded. Only changes how strokes are drawn, not the elements.
+ *
+ * What's cached for an element depends on it: after changing it, replace the
+ * freedraw elements with copies (see `FreedrawDebugPanel`).
+ */
+export const freedrawConfig: {
+  /** - `old`: perfect-freehand (variable width), laser pointer (constant) */
+  engine: "new" | "old";
+  /** decimal places, `null` to use the points as they are */
+  decimals: number | null;
+  /**
+   * - `old`: the canvas waits for another frame after the pointer move
+   * - `fast`: the stroke is drawn in the frame that handles the pointer move
+   * - `predicted`: it also runs ahead to where the browser expects the pen
+   */
+  penSpeed: "old" | "fast" | "predicted";
+  /** what to do with the curl that a pen leaves on its way up */
+  penLiftCurls: "keep" | "remove";
+} = {
+  engine: "new",
+  decimals: null,
+  penSpeed: "fast",
+  penLiftCurls: "remove",
+};
+
+const freedrawPredictions = new WeakMap<
+  ExcalidrawFreeDrawElement,
+  { version: number; points: readonly LocalPoint[] }
+>();
+
+/**
+ * Draws the element with these points at its end, until it changes. They make
+ * up for the time it takes to show a stroke, and never become part of it.
+ */
+export const setFreedrawPrediction = (
+  element: ExcalidrawFreeDrawElement,
+  points: readonly LocalPoint[],
+) => {
+  freedrawPredictions.set(element, { version: element.version, points });
+};
+
+const getFreedrawInput = (
+  element: ExcalidrawFreeDrawElement,
+): Pick<ExcalidrawFreeDrawElement, "points" | "pressures"> => {
+  const { decimals } = freedrawConfig;
+  if (decimals === null) {
+    return element;
+  }
+  const round = (value: number, precision: number) =>
+    Math.round(value * 10 ** precision) / 10 ** precision;
+  return {
+    points: element.points.map(([x, y]) =>
+      pointFrom<LocalPoint>(round(x, decimals), round(y, decimals)),
+    ),
+    pressures: element.pressures.map((pressure) => round(pressure, 2)),
+  };
+};
+
+const freedrawStrokeCache = new WeakMap<
+  ExcalidrawFreeDrawElement,
+  { version: number; centerline: StrokeSample[]; contours: StrokeContour[] }
+>();
+
+/** The ink of a freedraw element, in element-local, unrotated coordinates. */
+export const getFreedrawStroke = (element: ExcalidrawFreeDrawElement) => {
+  const cached = freedrawStrokeCache.get(element);
+  if (cached?.version === element.version) {
+    return cached;
+  }
+
+  const { points, pressures } = getFreedrawInput(element);
+  const prediction = freedrawPredictions.get(element);
+  const predicted =
+    prediction?.version === element.version ? prediction.points : [];
+  const centerline = getStrokeCenterline([...points, ...predicted], {
+    streamline: getFreedrawStreamline(element),
+    smoothing: element.strokeOptions?.smoothing ?? "trailing",
+    ...(element.strokeOptions?.variability === "constant"
+      ? {
+          pressures: null,
+          radius: element.strokeWidth * CONSTANT_WIDTH_FREEDRAW.SIZE_FACTOR,
+        }
+      : {
+          pressures: element.simulatePressure
+            ? null
+            : [
+                ...pressures,
+                ...predicted.map(() => pressures[pressures.length - 1]),
+              ],
+          size: element.strokeWidth * VARIABLE_WIDTH_FREEDRAW.SIZE_FACTOR,
+        }),
+  });
+  const stroke = {
+    version: element.version,
+    centerline,
+    contours: getStrokeContours(centerline),
+  };
+  freedrawStrokeCache.set(element, stroke);
+
+  return stroke;
+};
+
 // NOTE not cached (-> for SVG export)
 const getFreeDrawSvgPath = (element: ExcalidrawFreeDrawElement) => {
-  return getSvgPathFromStroke(
-    getFreedrawOutlinePoints(element),
+  return (
+    freedrawConfig.engine === "new"
+      ? getStrokeSvgPath(getFreedrawStroke(element).contours)
+      : getSvgPathFromStroke(getFreedrawOutlinePoints(element))
   ) as SVGPathString;
 };
 
@@ -1408,12 +1539,13 @@ const getFreedrawStreamline = (element: ExcalidrawFreeDrawElement) =>
 const getVariableWidthFreedrawOutline = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number][] => {
+  const { points, pressures } = getFreedrawInput(element);
   // If input points are empty (should they ever be?) return a dot
   const inputPoints = element.simulatePressure
-    ? element.points
-    : element.points.length
-    ? element.points.map(
-        ([x, y], i) => [x, y, element.pressures[i]] as [number, number, number],
+    ? points
+    : points.length
+    ? points.map(
+        ([x, y], i) => [x, y, pressures[i]] as [number, number, number],
       )
     : [[0, 0, 0.5]];
 
@@ -1444,7 +1576,9 @@ const getConstantWidthFreedrawOutline = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number][] => {
   const laserPointer = createLaserPointer(element);
-  element.points.map(([x, y]) => laserPointer.addPoint([x, y, 1]));
+  getFreedrawInput(element).points.map(([x, y]) =>
+    laserPointer.addPoint([x, y, 1]),
+  );
 
   return laserPointer
     .getStrokeOutline()
@@ -1461,8 +1595,8 @@ export const getFreedrawOutlinePoints = (
 };
 
 /**
- * Upper bound on how far a freedraw stroke's ink reaches past its centerline
- * points. Both stroke generators scale the stroke size by at most 1 (easing
+ * How far the ink of a freedraw stroke reaches past the bounds of its points,
+ * at most. The old generators have an upper bound for it. Both stroke generators scale the stroke size by at most 1 (easing
  * or pressure), so the size itself bounds the radius, except for
  * perfect-freehand's short strokes: under 3px long, the start cap is drawn
  * around the first point from an outline point of the last one (reaching
@@ -1470,10 +1604,21 @@ export const getFreedrawOutlinePoints = (
  */
 export const getFreedrawMaxStrokeRadius = (
   element: ExcalidrawFreeDrawElement,
-) =>
-  element.strokeOptions?.variability === "constant"
+) => {
+  if (freedrawConfig.engine === "new") {
+    const [minX, minY, maxX, maxY] = getBoundsFromPoints(element.points);
+    // the curve can also bulge past the points
+    return getFreedrawStroke(element).centerline.reduce(
+      (reach, { x, y, r }) =>
+        Math.max(reach, minX - x + r, minY - y + r, x + r - maxX, y + r - maxY),
+      0,
+    );
+  }
+
+  return element.strokeOptions?.variability === "constant"
     ? element.strokeWidth * CONSTANT_WIDTH_FREEDRAW.SIZE_FACTOR
     : element.strokeWidth * VARIABLE_WIDTH_FREEDRAW.SIZE_FACTOR + 3;
+};
 
 /**
  * The streamline-smoothed centerline the freedraw stroke is rendered
@@ -1489,11 +1634,19 @@ export const getFreedrawMaxStrokeRadius = (
 export const getFreedrawStrokeCenterPoints = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number][] =>
-  getStrokePoints(element.points as unknown as number[][], {
-    size: element.strokeWidth * VARIABLE_WIDTH_FREEDRAW.SIZE_FACTOR,
-    streamline: getFreedrawStreamline(element),
-    last: true,
-  }).map((strokePoint) => strokePoint.point as [number, number]);
+  freedrawConfig.engine === "new"
+    ? // the steps of the centerline are far closer than its shape needs
+      simplify(
+        getFreedrawStroke(element).centerline.map(({ x, y }) =>
+          pointFrom<LocalPoint>(x, y),
+        ),
+        0.1,
+      ).map(([x, y]) => [x, y])
+    : getStrokePoints(element.points as unknown as number[][], {
+        size: element.strokeWidth * VARIABLE_WIDTH_FREEDRAW.SIZE_FACTOR,
+        streamline: getFreedrawStreamline(element),
+        last: true,
+      }).map((strokePoint) => strokePoint.point as [number, number]);
 
 const med = (A: number[], B: number[]) => {
   return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];

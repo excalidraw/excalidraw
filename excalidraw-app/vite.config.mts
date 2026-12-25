@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
@@ -136,6 +137,57 @@ const lazyChunksPlugin = (
   },
 });
 
+/** Longest recording to accept, in characters. */
+const MAX_FREEDRAW_RECORDING = 50_000_000;
+
+/**
+ * PROTOTYPE: saves the strokes sent from `FreedrawDebugPanel`, so that they
+ * can be looked into on the machine that runs the dev server.
+ */
+const freedrawRecordingsPlugin = (): Plugin => ({
+  name: "excalidraw-freedraw-recordings",
+  apply: "serve",
+  configureServer(server) {
+    server.middlewares.use("/__freedraw-recordings", (request, response) => {
+      const reply = (status: number, message: string) => {
+        response.statusCode = status;
+        response.end(message);
+      };
+      if (
+        request.method !== "POST" ||
+        !request.headers["content-type"]?.startsWith("application/json")
+      ) {
+        reply(405, "Expected a JSON POST");
+        return;
+      }
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk) => {
+        body += chunk;
+        if (body.length > MAX_FREEDRAW_RECORDING) {
+          reply(413, "Too large");
+          request.destroy();
+        }
+      });
+      request.on("end", () => {
+        try {
+          JSON.parse(body);
+          const directory = path.resolve(
+            __dirname,
+            "../freedraw_prototype/recordings",
+          );
+          fs.mkdirSync(directory, { recursive: true });
+          const name = `${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+          fs.writeFileSync(path.join(directory, name), body);
+          reply(200, name);
+        } catch (error: any) {
+          reply(400, error.message);
+        }
+      });
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => {
   // To load .env variables
   const envVars = loadEnv(mode, `../`);
@@ -215,6 +267,7 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     plugins: [
+      freedrawRecordingsPlugin(),
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",
