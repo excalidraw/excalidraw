@@ -16,7 +16,7 @@ import {
   STICKY_NOTE_FOOTER,
   STICKY_NOTE_SHADOW_OPACITY,
 } from "@excalidraw/common";
-import { normalizeLink, toValidURL } from "@excalidraw/common";
+import { getLinkHref, toValidURL } from "@excalidraw/common";
 import { hashString } from "@excalidraw/element";
 import { getUncroppedWidthAndHeight } from "@excalidraw/element";
 import {
@@ -138,7 +138,7 @@ const renderElementToSvg = (
   // if the element has a link, create an anchor tag and make that the new root
   if (element.link) {
     const anchorTag = svgRoot.ownerDocument.createElementNS(SVG_NS, "a");
-    anchorTag.setAttribute("href", normalizeLink(element.link));
+    anchorTag.setAttribute("href", getLinkHref(element.link));
     root.appendChild(anchorTag);
     root = anchorTag;
   }
@@ -375,7 +375,7 @@ const renderElementToSvg = (
         embedLink?.type === "document"
       ) {
         const anchorTag = svgRoot.ownerDocument.createElementNS(SVG_NS, "a");
-        anchorTag.setAttribute("href", normalizeLink(element.link || ""));
+        anchorTag.setAttribute("href", getLinkHref(element.link || ""));
         anchorTag.setAttribute("target", "_blank");
         anchorTag.setAttribute("rel", "noopener noreferrer");
         anchorTag.style.borderRadius = `${radius}px`;
