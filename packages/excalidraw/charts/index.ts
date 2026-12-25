@@ -4,6 +4,7 @@ import type { RenderEnvironment } from "@excalidraw/element";
 
 import { renderBarChart } from "./charts.bar";
 import { renderLineChart } from "./charts.line";
+import { renderPieChart } from "./charts.pie";
 import {
   tryParseCells,
   tryParseNumber,
@@ -21,6 +22,13 @@ export {
 } from "./charts.types";
 
 export { isSpreadsheetValidForChartType } from "./charts.helpers";
+export {
+  type ChartData,
+  getChartData,
+  getSelectedChart,
+  replaceChartElements,
+  tagChartElements,
+} from "./charts.editable";
 export { tryParseCells, tryParseNumber, tryParseSpreadsheet };
 
 export const renderSpreadsheet = (
@@ -36,6 +44,16 @@ export const renderSpreadsheet = (
   }
   if (chartType === "radar") {
     return renderRadarChart(spreadsheet, x, y, colorSeed, renderEnvironment);
+  }
+  if (chartType === "pie" || chartType === "donut") {
+    return renderPieChart(
+      spreadsheet,
+      x,
+      y,
+      colorSeed,
+      renderEnvironment,
+      chartType === "donut",
+    );
   }
   return renderBarChart(spreadsheet, x, y, colorSeed, renderEnvironment);
 };
