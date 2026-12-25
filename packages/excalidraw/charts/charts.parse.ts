@@ -1,4 +1,11 @@
+import { detectValueFormat } from "./charts.format";
+
 import { type ParseSpreadsheetResult } from "./charts.types";
+
+const withFormat = (valueCells: readonly string[]) => {
+  const format = detectValueFormat(valueCells);
+  return format ? { format } : {};
+};
 
 /**
  * @private exported for testing
@@ -54,7 +61,12 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
           : null;
       return {
         ok: true,
-        data: { title, labels, series },
+        data: {
+          title,
+          labels,
+          series,
+          ...withFormat(rows.flatMap((row) => row.slice(1))),
+        },
       };
     }
 
@@ -73,6 +85,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
         title: hasHeader ? cells[0][0].trim() || null : null,
         labels: rows.map((row) => row[0]),
         series,
+        ...withFormat(rows.flatMap((row) => row.slice(1))),
       },
     };
   }
@@ -84,9 +97,10 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
 
     const hasHeader = tryParseNumber(cells[0][0]) === null;
     const title = hasHeader ? cells[0][0] : null;
-    const values = (hasHeader ? cells.slice(1) : cells).map((line) =>
-      tryParseNumber(line[0]),
+    const valueCells = (hasHeader ? cells.slice(1) : cells).map(
+      (line) => line[0],
     );
+    const values = valueCells.map((cell) => tryParseNumber(cell));
 
     if (values.length < 2) {
       return { ok: false, reason: "Less than two rows" };
@@ -98,6 +112,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
         title,
         labels: null,
         series: [{ title, values: values as number[] }],
+        ...withFormat(valueCells),
       },
     };
   }
@@ -124,6 +139,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
       title,
       labels: rows.map((row) => row[0]),
       series: [{ title, values: rows.map((row) => tryParseNumber(row[1])!) }],
+      ...withFormat(rows.map((row) => row[1])),
     },
   };
 };
