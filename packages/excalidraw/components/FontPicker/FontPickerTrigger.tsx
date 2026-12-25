@@ -33,27 +33,26 @@ export const FontPickerTrigger = ({
 
   return (
     <Popover.Trigger asChild>
-      <div data-openpopup="fontFamily" className="properties-trigger">
-        <IconButton
-          type="toggle"
-          icon={TextIcon}
-          title={t("labels.showFonts")}
-          aria-label={t("labels.showFonts")}
-          className="standalone properties-trigger"
-          data-testid="font-family-show-fonts"
-          checked={isOpened}
-          onSelect={() => {
-            setAppState((appState) => ({
-              openPopup:
-                appState.openPopup === "fontFamily" ? null : appState.openPopup,
-            }));
-          }}
-          style={{
-            border: "none",
-            ...compactStyle,
-          }}
-        />
-      </div>
+      <IconButton
+        type="toggle"
+        icon={TextIcon}
+        title={t("labels.showFonts")}
+        aria-label={t("labels.showFonts")}
+        className="standalone properties-trigger"
+        data-openpopup="fontFamily"
+        data-testid="font-family-show-fonts"
+        checked={isOpened}
+        onSelect={() => {
+          setAppState((appState) => ({
+            openPopup:
+              appState.openPopup === "fontFamily" ? null : appState.openPopup,
+          }));
+        }}
+        style={{
+          border: "none",
+          ...compactStyle,
+        }}
+      />
     </Popover.Trigger>
   );
 };
