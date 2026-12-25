@@ -10,6 +10,8 @@
  * ends in a round cap and another one starts from the same spot.
  */
 
+import { round } from "@excalidraw/math";
+
 const { hypot, max, min } = Math;
 
 /** The nib somewhere along the stroke. */
@@ -35,6 +37,17 @@ export type StrokeCenterlineOptions = {
       size: number;
     }
 );
+
+/**
+ * Decimal places of the points and pressures of new strokes. Finer than what
+ * pens and mice can tell apart (half a screen pixel), even at the highest zoom.
+ */
+const DECIMALS = 2;
+
+/** To be used for whatever ends up in the points or pressures of a stroke. */
+export const roundFreedrawValue = (value: number) =>
+  // (+ 0 so that it's never -0)
+  round(value, DECIMALS) + 0;
 
 /** Points closer than this are the same point. */
 const SAME_POINT_DISTANCE = 0.01;

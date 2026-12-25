@@ -103,6 +103,7 @@ import {
   newFrameElement,
   newFreeDrawElement,
   freedrawConfig,
+  roundFreedrawValue,
   setFreedrawPrediction,
   newEmbeddableElement,
   newMagicFrameElement,
@@ -8436,7 +8437,7 @@ class App extends React.Component<AppProps, AppState> {
       points: [pointFrom<LocalPoint>(0, 0)],
       // pressures are only consumed when rendering a real-pressure stroke, so
       // skip persisting them while pressure is being simulated
-      pressures: simulatePressure ? [] : [event.pressure],
+      pressures: simulatePressure ? [] : [roundFreedrawValue(event.pressure)],
     });
 
     this.insertNewElement(element);
@@ -9480,8 +9481,8 @@ class App extends React.Component<AppProps, AppState> {
 
         if (newElement.type === "freedraw") {
           const points = newElement.points;
-          const dx = pointerCoords.x - newElement.x;
-          const dy = pointerCoords.y - newElement.y;
+          const dx = roundFreedrawValue(pointerCoords.x - newElement.x);
+          const dy = roundFreedrawValue(pointerCoords.y - newElement.y);
 
           const lastPoint = points.length > 0 && points[points.length - 1];
           const discardPoint =
@@ -9490,7 +9491,7 @@ class App extends React.Component<AppProps, AppState> {
           if (!discardPoint) {
             const pressures = newElement.simulatePressure
               ? newElement.pressures
-              : [...newElement.pressures, event.pressure];
+              : [...newElement.pressures, roundFreedrawValue(event.pressure)];
             this.penStroke?.addPoint(event);
 
             this.scene.mutateElement(
@@ -9916,8 +9917,8 @@ class App extends React.Component<AppProps, AppState> {
         );
 
         const points = newElement.points;
-        let dx = pointerCoords.x - newElement.x;
-        let dy = pointerCoords.y - newElement.y;
+        let dx = roundFreedrawValue(pointerCoords.x - newElement.x);
+        let dy = roundFreedrawValue(pointerCoords.y - newElement.y);
 
         // Allows dots to avoid being flagged as infinitely small
         if (dx === points[0][0] && dy === points[0][1]) {
@@ -9933,14 +9934,17 @@ class App extends React.Component<AppProps, AppState> {
         this.penStroke = null;
         if (beforeCurl) {
           const end = viewportCoordsToSceneCoords(beforeCurl, this.state);
-          dx = end.x - newElement.x;
-          dy = end.y - newElement.y;
+          dx = roundFreedrawValue(end.x - newElement.x);
+          dy = roundFreedrawValue(end.y - newElement.y);
         }
         const pointCount = beforeCurl?.pointCount ?? points.length;
 
         const pressures = newElement.simulatePressure
           ? []
-          : [...newElement.pressures.slice(0, pointCount), childEvent.pressure];
+          : [
+              ...newElement.pressures.slice(0, pointCount),
+              roundFreedrawValue(childEvent.pressure),
+            ];
 
         this.scene.mutateElement(newElement, {
           points: [
