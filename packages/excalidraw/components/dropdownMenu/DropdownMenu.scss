@@ -181,7 +181,8 @@
         --icon-fill-color: var(--color-primary-darker);
       }
 
-      &:hover {
+      &:hover,
+      &[data-highlighted] {
         background-color: var(--button-hover-bg);
         text-decoration: none;
       }
