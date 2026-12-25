@@ -950,6 +950,17 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
       shortcut={shortcut}
       disabled={disabled}
       data-testid={`zoom-menu-${action.name}`}
+      onClick={(event) => {
+        // Pen hover doesn't clear the selected menu item's focus the way
+        // mouse hover does. Leave focus on the open menu after a pointer
+        // selection so Space can pan instead of repeating the zoom action.
+        // Preserve item focus for keyboard and assistive-tech activation.
+        if (event.detail > 0) {
+          event.currentTarget
+            .closest<HTMLElement>('[role="menu"]')
+            ?.focus({ preventScroll: true });
+        }
+      }}
       onSelect={() => actionManager.executeAction(action, "ui")}
     >
       {label}

@@ -3,10 +3,12 @@ import React from "react";
 import { Excalidraw } from "../index";
 
 import {
+  act,
   fireEvent,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
+  waitFor,
 } from "./test-utils";
 
 const { h } = window;
@@ -70,6 +72,57 @@ describe("zoom menu", () => {
 
     fireEvent.pointerDown(container.querySelector("canvas")!);
     expect(getMenu()).toBe(null);
+  });
+
+  it("clears pointer-selected item focus but keeps the menu open", async () => {
+    await render(<Excalidraw />);
+
+    fireEvent.click(getTrigger());
+    const zoomIn = getMenu()!.querySelector<HTMLElement>(
+      "[data-testid='zoom-menu-zoomIn']",
+    )!;
+    act(() => zoomIn.focus());
+
+    // A completed pointer click has a nonzero click count; keyboard/AT
+    // activation has detail 0.
+    fireEvent.click(zoomIn, { detail: 1 });
+    expect(getTrigger().textContent).toBe("110%");
+    expect(getMenu()).not.toBeNull();
+    expect(document.activeElement).toBe(getMenu());
+
+    const zoomOut = getMenu()!.querySelector<HTMLElement>(
+      "[data-testid='zoom-menu-zoomOut']",
+    )!;
+    act(() => zoomOut.focus());
+    fireEvent.click(zoomOut, { detail: 1 });
+    expect(getTrigger().textContent).toBe("100%");
+    expect(document.activeElement).toBe(getMenu());
+    expect(getMenu()).not.toBeNull();
+
+    fireEvent.keyDown(getMenu()!, { key: "ArrowDown" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(zoomIn);
+    });
+  });
+
+  it("retains menu focus when zooming with the keyboard", async () => {
+    await render(<Excalidraw />);
+    fireEvent.click(getTrigger());
+    const zoomIn = getMenu()!.querySelector<HTMLElement>(
+      "[data-testid='zoom-menu-zoomIn']",
+    )!;
+    act(() => zoomIn.focus());
+
+    fireEvent.keyDown(zoomIn, { key: "Enter" });
+    fireEvent.keyUp(zoomIn, { key: "Enter" });
+    expect(getTrigger().textContent).toBe("110%");
+    expect(document.activeElement).toBe(zoomIn);
+
+    fireEvent.keyDown(zoomIn, { key: " " });
+    fireEvent.keyUp(zoomIn, { key: " " });
+    expect(getTrigger().textContent).toBe("120%");
+    expect(document.activeElement).toBe(zoomIn);
+    expect(getMenu()).not.toBeNull();
   });
 
   it.each([
