@@ -63,7 +63,13 @@ $verticalBreakpoint: 861px;
 
       .shortcut-desc {
         margin-left: 4px;
-        color: var(--color-gray-50);
+        // gray-50 is only 2.85:1 on the light background; gray-70 meets
+        // WCAG AA (4.5:1). Dark mode keeps gray-50, which passes there.
+        color: var(--color-gray-70);
+
+        @at-root .excalidraw.theme--dark#{&} {
+          color: var(--color-gray-50);
+        }
       }
     }
 
