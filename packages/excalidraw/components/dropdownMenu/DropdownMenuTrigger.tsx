@@ -32,6 +32,18 @@ const MenuTrigger = ({
       data-testid="dropdown-menu-button"
       title={title}
       {...rest}
+      onKeyDown={(event) => {
+        rest.onKeyDown?.(event);
+        if (
+          !event.defaultPrevented &&
+          ["Enter", " ", "ArrowDown"].includes(event.key)
+        ) {
+          // stops Radix and the canvas shortcuts from also handling the key
+          event.preventDefault();
+          event.stopPropagation();
+          onToggle();
+        }
+      }}
     >
       {children}
     </DropdownMenuPrimitive.Trigger>

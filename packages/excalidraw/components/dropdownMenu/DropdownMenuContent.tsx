@@ -73,6 +73,11 @@ const MenuContent = ({
       if (event.key === KEYS.ESCAPE) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        // give focus back to the button that opens the menu
+        menuNode
+          .closest(`.${CLASSES.DROPDOWN_MENU_EVENT_WRAPPER}`)
+          ?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+          ?.focus();
         callbacksRef.onClickOutside?.();
       }
     };
