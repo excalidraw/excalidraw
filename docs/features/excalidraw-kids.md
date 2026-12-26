@@ -27,22 +27,22 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 
 ## How it works
 
-Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses two existing `<Excalidraw>` props:
+Kids mode is part of the app (`excalidraw-app/kids-mode/`), not the library. It uses two existing `<Excalidraw>` props:
 
 - `ui={false}` hides the default UI.
 - `activeTool` locks the editor to the tool the child picked.
 
 | File | Purpose |
 | --- | --- |
-| `kidsConfig.ts` | Tools, colors and drawing style. Start here to change them. |
+| `kidsModeConfig.ts` | Tools, colors and drawing style. Start here to change them. |
 | `useKidsMode.ts` | Enters, exits and remembers the mode. Restores the old style. |
-| `KidsUI.tsx` | The toolbar and the exit button. |
-| `KidsIcons.tsx` | The icons, painted in the picked color. |
-| `KidsPageActions.tsx` | Undo, "new page" and its confirmation. |
-| `useKidsInputLock.ts` | Blocks shortcuts, right-click, paste and file drop. |
-| `useKidsPageLock.ts` | Blocks extra fingers, scrolling and zooming. |
-| `useKidsPageFit.ts` | Fits the page to the screen, also when it's turned. |
-| `kidsSession.ts` | What is shared in a session. Sent by `collab/Portal.tsx`. |
+| `KidsModeUI.tsx` | The toolbar and the exit button. |
+| `KidsModeIcons.tsx` | The icons, painted in the picked color. |
+| `KidsModePageActions.tsx` | Undo, "new page" and its confirmation. |
+| `useKidsModeInputLock.ts` | Blocks shortcuts, right-click, paste and file drop. |
+| `useKidsModePageLock.ts` | Blocks extra fingers, scrolling and zooming. |
+| `useKidsModePageFit.ts` | Fits the page to the screen, also when it's turned. |
+| `kidsModeSession.ts` | What is shared in a session. Sent by `collab/Portal.tsx`. |
 
 `excalidraw-app/App.tsx` connects it all. The tests are `kidsMode.test.tsx` and `kidsModeCollab.test.tsx` in `excalidraw-app/tests/`.
 
@@ -57,9 +57,9 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 - [x] Block other shortcuts, right-click, paste, file drop and links
 - [x] Childlike icons, colors and animations
 - [x] Same mode for everyone in a shared session
-- [ ] Try a shared session with the real server
+- [x] Try a shared session with the real server
 - [ ] Test on a real tablet, including finger drawing after using a stylus
 
 ## Future
 
-- Add stickers
+- Add stickers (https://libraries.excalidraw.com/)

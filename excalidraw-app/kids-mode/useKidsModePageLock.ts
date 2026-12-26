@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const isOverKidsUI = (target: EventTarget | null) =>
+const isOverKidsModeUI = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest(".kids-ui");
 
 /**
@@ -12,14 +12,14 @@ const isOverKidsUI = (target: EventTarget | null) =>
  *
  * Listens on window in the capture phase, i.e. before the editor.
  */
-export const useKidsPageLock = () => {
+export const useKidsModePageLock = () => {
   useEffect(() => {
     let active: { id: number; type: string } | null = null;
     const ignored = new Set<number>();
 
     const onPointerDown = (event: PointerEvent) => {
       ignored.delete(event.pointerId);
-      if (isOverKidsUI(event.target)) {
+      if (isOverKidsModeUI(event.target)) {
         return;
       }
       const isPanButton = event.pointerType === "mouse" && event.button > 0;

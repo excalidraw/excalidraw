@@ -5,10 +5,10 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { newElementWith } from "@excalidraw/element";
 import { useState } from "react";
 
-import { NewPageIcon } from "./KidsIcons";
+import { NewPageIcon } from "./KidsModeIcons";
 
 /** Undo, and a new page after a confirmation kids can answer without reading. */
-export const KidsPageActions = () => {
+export const KidsModePageActions = () => {
   const { t } = useI18n();
   const excalidrawAPI = useExcalidrawAPI();
   const actionManager = useExcalidrawActionManager();

@@ -13,7 +13,7 @@ const block = (event: Event) => {
  * Turns off what kids can trigger without a button: the editor's shortcuts,
  * right-click, copy and paste, and dropping files. Undo still works.
  */
-export const useKidsInputLock = () => {
+export const useKidsModeInputLock = () => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const isUndo =

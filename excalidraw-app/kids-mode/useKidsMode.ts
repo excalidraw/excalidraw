@@ -11,14 +11,18 @@ import { STORAGE_KEYS } from "../app_constants";
 import { collabAPIAtom, isCollaboratingAtom } from "../collab/Collab";
 import { isCollaborationLink } from "../data";
 
-import { DEFAULT_KIDS_TOOL, KIDS_COLORS, KIDS_STYLE_KEYS } from "./kidsConfig";
+import {
+  DEFAULT_KIDS_TOOL,
+  KIDS_COLORS,
+  KIDS_STYLE_KEYS,
+} from "./kidsModeConfig";
 import {
   isValidKidsPage,
   kidsPageAtom,
   receivedKidsModeAtom,
-} from "./kidsSession";
+} from "./kidsModeSession";
 
-import type { KidsColor, KidsStyle, KidsTool } from "./kidsConfig";
+import type { KidsColor, KidsStyle, KidsTool } from "./kidsModeConfig";
 
 /** stored while kids mode is on, so that it survives a reload */
 type StoredKidsMode = {
@@ -189,7 +193,7 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
   }, [excalidrawAPI, enabled, start]);
 
   // Runs once the editor has left kids mode: before that, it refuses other
-  // tools and <KidsUI> would put its own style back.
+  // tools and <KidsModeUI> would put its own style back.
   useEffect(() => {
     const previousStyle = styleToRestoreRef.current;
     if (enabled || !previousStyle || !excalidrawAPI) {

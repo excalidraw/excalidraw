@@ -33,7 +33,7 @@ import { FILE_UPLOAD_MAX_BYTES, ROOM_ID_BYTES } from "../app_constants";
 import { encodeFilesForUpload } from "./FileManager";
 import { saveFilesToFirebase } from "./firebase";
 
-import type { KidsModeMessage } from "../kids/kidsSession";
+import type { KidsModeMessage } from "../kids-mode/kidsModeSession";
 
 import type { WS_SUBTYPES } from "../app_constants";
 

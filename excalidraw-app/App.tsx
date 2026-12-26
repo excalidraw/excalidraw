@@ -150,9 +150,9 @@ import "./index.scss";
 
 import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
 import { AppSidebar } from "./components/AppSidebar";
-import { getEditorTool } from "./kids/kidsConfig";
-import { KidsUI } from "./kids/KidsUI";
-import { useKidsMode } from "./kids/useKidsMode";
+import { getEditorTool } from "./kids-mode/kidsModeConfig";
+import { KidsModeUI } from "./kids-mode/KidsModeUI";
+import { useKidsMode } from "./kids-mode/useKidsMode";
 
 import type { CollabAPI } from "./collab/Collab";
 
@@ -1037,7 +1037,7 @@ const ExcalidrawWrapper = () => {
         }}
       >
         {kidsMode.enabled && (
-          <KidsUI
+          <KidsModeUI
             page={kidsMode.page}
             tool={kidsMode.tool}
             color={kidsMode.color}

@@ -18,17 +18,17 @@ import {
   DEFAULT_KIDS_TOOL,
   isKidsDrawingTool,
   KIDS_TOOLS,
-} from "./kidsConfig";
+} from "./kidsModeConfig";
 
-import { KIDS_TOOL_ICONS } from "./KidsIcons";
-import { KidsPageActions } from "./KidsPageActions";
-import { useKidsInputLock } from "./useKidsInputLock";
-import { useKidsPageFit } from "./useKidsPageFit";
-import { useKidsPageLock } from "./useKidsPageLock";
+import { KIDS_TOOL_ICONS } from "./KidsModeIcons";
+import { KidsModePageActions } from "./KidsModePageActions";
+import { useKidsModeInputLock } from "./useKidsModeInputLock";
+import { useKidsModePageFit } from "./useKidsModePageFit";
+import { useKidsModePageLock } from "./useKidsModePageLock";
 
-import "./KidsUI.scss";
+import "./KidsModeUI.scss";
 
-import type { KidsColor, KidsTool } from "./kidsConfig";
+import type { KidsColor, KidsTool } from "./kidsModeConfig";
 
 /** Has to be held for a while, so that kids don't leave by accident. */
 const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
@@ -93,7 +93,7 @@ const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
   );
 };
 
-export const KidsUI = ({
+export const KidsModeUI = ({
   page,
   tool,
   color,
@@ -121,9 +121,9 @@ export const KidsUI = ({
       ? t(`kidsMode.${type}`)
       : t(`toolBar.${type}`);
 
-  useKidsInputLock();
-  useKidsPageLock();
-  useKidsPageFit(page);
+  useKidsModeInputLock();
+  useKidsModePageLock();
+  useKidsModePageFit(page);
 
   // Also puts the style back when something else replaces it, e.g. the saved
   // drawing being loaded, or synced from another tab.
@@ -143,7 +143,7 @@ export const KidsUI = ({
   return (
     <div className="kids-ui" data-testid="kids-ui">
       <HoldToExitButton onExit={onExit} />
-      <KidsPageActions />
+      <KidsModePageActions />
       <div
         className="kids-ui__toolbar"
         style={{ "--kids-color": color } as React.CSSProperties}

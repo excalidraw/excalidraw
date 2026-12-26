@@ -96,14 +96,17 @@ import {
 import { resetBrowserStateVersions } from "../data/tabSync";
 
 import { getSyncableElements } from "../data/syncable";
-import { isValidKidsPage, receivedKidsModeAtom } from "../kids/kidsSession";
+import {
+  isValidKidsPage,
+  receivedKidsModeAtom,
+} from "../kids-mode/kidsModeSession";
 
 import { collabErrorIndicatorAtom } from "./CollabError";
 import Portal from "./Portal";
 
 import type { SocketUpdateDataSource } from "../data";
 import type { SyncableExcalidrawElement } from "../data/syncable";
-import type { KidsModeMessage } from "../kids/kidsSession";
+import type { KidsModeMessage } from "../kids-mode/kidsModeSession";
 
 export const collabAPIAtom = atom<CollabAPI | null>(null);
 export const isCollaboratingAtom = atom(false);

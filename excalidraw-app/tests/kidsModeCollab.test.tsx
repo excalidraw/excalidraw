@@ -15,7 +15,7 @@ import { vi } from "vitest";
 
 import ExcalidrawApp from "../App";
 import { STORAGE_KEYS, WS_EVENTS, WS_SUBTYPES } from "../app_constants";
-import { KIDS_EXIT_HOLD_MS } from "../kids/kidsConfig";
+import { KIDS_EXIT_HOLD_MS } from "../kids-mode/kidsModeConfig";
 
 const { h } = window;
 

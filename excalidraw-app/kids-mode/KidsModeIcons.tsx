@@ -1,4 +1,4 @@
-import type { KidsTool } from "./kidsConfig";
+import type { KidsTool } from "./kidsModeConfig";
 
 /** What has this class is painted in the picked color. */
 const PAINT = "kids-ui__paint";

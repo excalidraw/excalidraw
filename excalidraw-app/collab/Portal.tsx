@@ -27,13 +27,13 @@ import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
 import { appJotaiStore } from "../app-jotai";
 import { isSyncableElement } from "../data/syncable";
-import { kidsPageAtom } from "../kids/kidsSession";
+import { kidsPageAtom } from "../kids-mode/kidsModeSession";
 
 import { JoinAnswers } from "./joinAnswers";
 import { paceReconnects } from "./reconnectPacing";
 
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
-import type { KidsModeMessage } from "../kids/kidsSession";
+import type { KidsModeMessage } from "../kids-mode/kidsModeSession";
 import type { TCollabClass } from "./Collab";
 import type { Socket } from "socket.io-client";
 import type { SyncableExcalidrawElement } from "../data/syncable";

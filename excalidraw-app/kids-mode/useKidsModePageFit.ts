@@ -14,7 +14,7 @@ const isSame = (a: number, b: number) => Math.abs(a - b) < 0.01;
  * Shows the whole page on any screen: when the tablet is turned, or for
  * someone who joined with a smaller one.
  */
-export const useKidsPageFit = (page: SceneBounds | null) => {
+export const useKidsModePageFit = (page: SceneBounds | null) => {
   const excalidrawAPI = useExcalidrawAPI();
   const appState = useExcalidrawStateValue([
     "scrollX",
