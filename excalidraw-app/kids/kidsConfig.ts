@@ -3,14 +3,25 @@ import type { AppState } from "@excalidraw/excalidraw/types";
 // Selection is left out on purpose: kids can't select, and so can't move,
 // what they have drawn.
 export const KIDS_TOOLS = [
-  "freedraw",
+  "pen",
+  "paintbrush",
   "rectangle",
+  "diamond",
   "ellipse",
   "bucketfill",
   "eraser",
 ] as const;
 
 export type KidsTool = typeof KIDS_TOOLS[number];
+
+export const DEFAULT_KIDS_TOOL: KidsTool = "pen";
+
+export const isKidsDrawingTool = (tool: KidsTool) =>
+  tool === "pen" || tool === "paintbrush";
+
+/** the editor has a single tool for both */
+export const getEditorTool = (tool: KidsTool) =>
+  tool === "pen" || tool === "paintbrush" ? "freedraw" : tool;
 
 export const KIDS_COLORS = [
   { name: "red", value: "#f03e3e" },
@@ -34,6 +45,7 @@ export const KIDS_STYLE_KEYS = [
   "currentItemBackgroundColor",
   "currentItemFillStyle",
   "currentItemStrokeWidthKey",
+  "currentItemStrokeVariability",
   "currentItemStrokeStyle",
   "currentItemOpacity",
 ] as const;
@@ -46,7 +58,8 @@ export const getKidsStyle = (tool: KidsTool, color: KidsColor): KidsStyle => ({
   // out filled, and so would closed crayon loops
   currentItemBackgroundColor: tool === "bucketfill" ? color : "transparent",
   currentItemFillStyle: "solid",
-  currentItemStrokeWidthKey: "bold",
+  currentItemStrokeWidthKey: tool === "paintbrush" ? "brush" : "bold",
+  currentItemStrokeVariability: "constant",
   currentItemStrokeStyle: "solid",
   currentItemOpacity: 100,
 });

@@ -11,7 +11,7 @@ import { STORAGE_KEYS } from "../app_constants";
 import { collabAPIAtom, isCollaboratingAtom } from "../collab/Collab";
 import { isCollaborationLink } from "../data";
 
-import { KIDS_COLORS, KIDS_STYLE_KEYS } from "./kidsConfig";
+import { DEFAULT_KIDS_TOOL, KIDS_COLORS, KIDS_STYLE_KEYS } from "./kidsConfig";
 import {
   isValidKidsPage,
   kidsPageAtom,
@@ -75,7 +75,7 @@ const saveKidsMode = (value: StoredKidsMode | null) => {
 
 export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
   const [kidsMode, setKidsMode] = useState(loadKidsMode);
-  const [tool, setTool] = useState<KidsTool>("freedraw");
+  const [tool, setTool] = useState<KidsTool>(DEFAULT_KIDS_TOOL);
   const [color, setColor] = useState<KidsColor>(KIDS_COLORS[0].value);
   const styleToRestoreRef = useRef<Partial<KidsStyle> | null>(null);
 
@@ -111,7 +111,7 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
         captureUpdate: CaptureUpdateAction.NEVER,
       });
       saveKidsMode(next);
-      setTool("freedraw");
+      setTool(DEFAULT_KIDS_TOOL);
       setColor(KIDS_COLORS[0].value);
       setKidsMode(next);
       return next.page;

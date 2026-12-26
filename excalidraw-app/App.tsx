@@ -150,6 +150,7 @@ import "./index.scss";
 
 import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
 import { AppSidebar } from "./components/AppSidebar";
+import { getEditorTool } from "./kids/kidsConfig";
 import { KidsUI } from "./kids/KidsUI";
 import { useKidsMode } from "./kids/useKidsMode";
 
@@ -1015,7 +1016,9 @@ const ExcalidrawWrapper = () => {
         // match the color buttons
         theme={kidsMode.enabled ? THEME.LIGHT : editorTheme}
         ui={!kidsMode.enabled}
-        activeTool={kidsMode.enabled ? { type: kidsMode.tool } : undefined}
+        activeTool={
+          kidsMode.enabled ? { type: getEditorTool(kidsMode.tool) } : undefined
+        }
         onThemeChange={setAppTheme}
         onLinkOpen={(element, event) => {
           if (kidsMode.enabled) {

@@ -339,7 +339,9 @@
   "kidsMode": {
     "enter": "Kids mode",
     "exit": "Hold to exit kids mode",
-    "newPage": "New page"
+    "newPage": "New page",
+    "pen": "Pen",
+    "paintbrush": "Paintbrush"
   },
   "toolBar": {
     "selection": "Selection",

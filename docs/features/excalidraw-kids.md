@@ -9,7 +9,7 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 
 ## What kids get
 
-- **Tools:** crayon, rectangle, circle, paint bucket and eraser.
+- **Tools:** pen, paintbrush, rectangle, diamond, circle, paint bucket and eraser.
 - **Colors:** 8 colors, always visible.
 - **Undo and new page:** "new page" asks first, with pictures instead of text, and can be undone.
 - **The page stays in place:** no scrolling or zooming. Only one finger draws at a time, so a resting hand is ignored.
@@ -58,3 +58,7 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 - [x] Same mode for everyone in a shared session
 - [ ] Try a shared session with the real server
 - [ ] Test on a real tablet, including finger drawing after using a stylus
+
+## Future
+
+- Add stickers

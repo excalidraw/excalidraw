@@ -6,6 +6,7 @@ import {
 import {
   bucketFillIcon,
   CloseIcon,
+  DiamondIcon,
   EllipseIcon,
   EraserIcon,
   FreedrawIcon,
@@ -22,6 +23,8 @@ import {
   KIDS_COLORS,
   KIDS_EXIT_HOLD_MS,
   KIDS_STYLE_KEYS,
+  DEFAULT_KIDS_TOOL,
+  isKidsDrawingTool,
   KIDS_TOOLS,
 } from "./kidsConfig";
 
@@ -34,9 +37,29 @@ import "./KidsUI.scss";
 
 import type { KidsColor, KidsTool } from "./kidsConfig";
 
+// tabler-icons: brush
+const PaintbrushIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M3 21v-4a4 4 0 1 1 4 4h-4" />
+    <path d="M21 3a16 16 0 0 0 -12.8 10.2" />
+    <path d="M21 3a16 16 0 0 1 -10.2 12.8" />
+    <path d="M10.6 9a9 9 0 0 1 4.4 4.4" />
+  </svg>
+);
+
 const TOOL_ICONS: Record<KidsTool, React.ReactNode> = {
-  freedraw: FreedrawIcon,
+  pen: FreedrawIcon,
+  paintbrush: PaintbrushIcon,
   rectangle: RectangleIcon,
+  diamond: DiamondIcon,
   ellipse: EllipseIcon,
   bucketfill: bucketFillIcon,
   eraser: EraserIcon,
@@ -123,6 +146,16 @@ export const KidsUI = ({
   const { t } = useI18n();
   const excalidrawAPI = useExcalidrawAPI();
   const appState = useExcalidrawStateValue([...KIDS_STYLE_KEYS]);
+  const lastDrawingToolRef = useRef<KidsTool>(DEFAULT_KIDS_TOOL);
+  if (isKidsDrawingTool(tool)) {
+    lastDrawingToolRef.current = tool;
+  }
+
+  const getToolLabel = (type: KidsTool) =>
+    type === "pen" || type === "paintbrush"
+      ? t(`kidsMode.${type}`)
+      : t(`toolBar.${type}`);
+
   useKidsInputLock();
   useKidsPageLock();
   useKidsPageFit(page);
@@ -153,8 +186,8 @@ export const KidsUI = ({
               key={type}
               type="button"
               className="kids-ui__tool"
-              title={t(`toolBar.${type}`)}
-              aria-label={t(`toolBar.${type}`)}
+              title={getToolLabel(type)}
+              aria-label={getToolLabel(type)}
               aria-pressed={tool === type}
               data-testid={`kids-tool-${type}`}
               onClick={() => onToolChange(type)}
@@ -178,7 +211,7 @@ export const KidsUI = ({
                 onColorChange(value);
                 // picking a color means wanting to draw with it
                 if (tool === "eraser") {
-                  onToolChange("freedraw");
+                  onToolChange(lastDrawingToolRef.current);
                 }
               }}
             />

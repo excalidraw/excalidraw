@@ -89,6 +89,35 @@ describe("kids mode", () => {
     expect(h.state.activeTool.type).toBe("freedraw");
   });
 
+  it("draws with a pen or a paintbrush, and goes back to the last one", async () => {
+    await render(<ExcalidrawApp />);
+    await enterKidsMode();
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+
+    const drawLine = (y: number) => {
+      mouse.reset();
+      mouse.down(100, y);
+      mouse.move(40, 10);
+      mouse.up(40, 10);
+    };
+    drawLine(100);
+    fireEvent.click(screen.getByTestId("kids-tool-paintbrush"));
+    drawLine(300);
+
+    const [pen, brush] = visibleElements();
+    expect([pen.type, brush.type]).toEqual(["freedraw", "freedraw"]);
+    expect(brush.strokeWidth).toBeGreaterThan(pen.strokeWidth * 4);
+
+    // shapes keep their outline
+    fireEvent.click(screen.getByTestId("kids-tool-diamond"));
+    expect(h.state.activeTool.type).toBe("diamond");
+    expect(h.state.currentItemStrokeWidthKey).toBe("bold");
+
+    fireEvent.click(screen.getByTestId("kids-tool-eraser"));
+    fireEvent.click(screen.getByTestId("kids-color-blue"));
+    expect(h.state.currentItemStrokeWidthKey).toBe("brush");
+  });
+
   it("goes back to drawing when a color is picked with the eraser", async () => {
     await render(<ExcalidrawApp />);
     await enterKidsMode();
