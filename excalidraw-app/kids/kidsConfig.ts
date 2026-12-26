@@ -32,6 +32,7 @@ export const KIDS_COLORS = [
   { name: "violet", value: "#9c36b5" },
   { name: "bronze", value: "#8d5524" },
   { name: "black", value: "#1e1e1e" },
+  { name: "white", value: "#ffffff" },
 ] as const;
 
 export type KidsColor = typeof KIDS_COLORS[number]["value"];
@@ -54,9 +55,8 @@ export type KidsStyle = Pick<AppState, typeof KIDS_STYLE_KEYS[number]>;
 
 export const getKidsStyle = (tool: KidsTool, color: KidsColor): KidsStyle => ({
   currentItemStrokeColor: color,
-  // only the bucket paints areas: with a background color, shapes would come
-  // out filled, and so would closed crayon loops
-  currentItemBackgroundColor: tool === "bucketfill" ? color : "transparent",
+  // shapes are filled, but loops drawn by hand aren't
+  currentItemBackgroundColor: isKidsDrawingTool(tool) ? "transparent" : color,
   currentItemFillStyle: "solid",
   currentItemStrokeWidthKey: tool === "paintbrush" ? "brush" : "bold",
   currentItemStrokeVariability: "constant",

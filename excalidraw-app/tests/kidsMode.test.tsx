@@ -69,7 +69,7 @@ describe("kids mode", () => {
       expect.objectContaining({
         type: "rectangle",
         strokeColor: blue.value,
-        backgroundColor: "transparent",
+        backgroundColor: blue.value,
       }),
     ]);
     expect(h.state.activeTool.type).toBe("rectangle");
@@ -105,6 +105,8 @@ describe("kids mode", () => {
     drawLine(300);
 
     const [pen, brush] = visibleElements();
+    // hand-drawn loops are not filled
+    expect(pen.backgroundColor).toBe("transparent");
     expect([pen.type, brush.type]).toEqual(["freedraw", "freedraw"]);
     expect(brush.strokeWidth).toBeGreaterThan(pen.strokeWidth * 4);
 

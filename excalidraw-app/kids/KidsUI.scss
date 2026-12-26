@@ -102,13 +102,13 @@
   }
 
   &__color {
-    width: clamp(2rem, 9vw, 3rem);
-    height: clamp(2rem, 9vw, 3rem);
+    width: clamp(1.5rem, 8vw, 3rem);
+    height: clamp(1.5rem, 8vw, 3rem);
     border-radius: 50%;
     // a shiny drop of paint
     background-image: radial-gradient(
       circle at 32% 28%,
-      rgba(255, 255, 255, 0.75) 0 9%,
+      var(--kids-shine, rgba(255, 255, 255, 0.75)) 0 9%,
       transparent 10%
     );
     box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
@@ -119,6 +119,11 @@
       transform: scale(1.12);
       z-index: 1;
     }
+  }
+
+  // a white shine wouldn't show
+  &__color--white {
+    --kids-shine: #ced4da;
   }
 
   &__page-actions {

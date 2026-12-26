@@ -169,7 +169,9 @@ export const KidsUI = ({
             <button
               key={value}
               type="button"
-              className="kids-ui__color"
+              className={clsx("kids-ui__color", {
+                "kids-ui__color--white": name === "white",
+              })}
               style={{ backgroundColor: value }}
               title={t(`colors.${name}`)}
               aria-label={t(`colors.${name}`)}

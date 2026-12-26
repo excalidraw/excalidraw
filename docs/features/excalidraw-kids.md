@@ -9,8 +9,8 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 
 ## What kids get
 
-- **Tools:** pen, paintbrush, rectangle, diamond, circle, paint bucket and eraser.
-- **Colors:** 8 colors, always visible. The icons show the picked color.
+- **Tools:** pen, paintbrush, rectangle, diamond, circle, paint bucket and eraser. Shapes are filled with the picked color.
+- **Colors:** 9 colors, always visible. The icons show the picked color.
 - **Undo and new page:** "new page" asks first, with pictures instead of text, and can be undone.
 - **The page stays in place:** no scrolling or zooming. Only one finger draws at a time, so a resting hand is ignored.
 - **No hidden actions:** shortcuts (except undo), right-click, copy and paste, file drop and links are turned off.
