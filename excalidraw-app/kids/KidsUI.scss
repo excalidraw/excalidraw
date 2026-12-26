@@ -184,24 +184,31 @@
     box-shadow: var(--shadow-island);
 
     svg {
-      position: relative;
       width: 1.25rem;
       height: 1.25rem;
     }
 
-    // fills up while the button is held
-    &::before {
-      content: "";
+    // drawn around the button while it's held
+    .kids-ui__exit-ring {
       position: absolute;
       inset: 0;
-      background-color: var(--color-primary-light);
-      transform: scaleY(0);
-      transform-origin: bottom;
+      width: 100%;
+      height: 100%;
+      // starts at the top
+      transform: rotate(-90deg);
+
+      circle {
+        stroke: var(--color-primary);
+        stroke-width: 4;
+        stroke-dasharray: 1 2;
+        // a bit more than the whole circle, or a sliver of it shows
+        stroke-dashoffset: 1.01;
+      }
     }
 
-    &--holding::before {
-      transform: scaleY(1);
-      transition: transform var(--kids-exit-hold) linear;
+    &--holding .kids-ui__exit-ring circle {
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset var(--kids-exit-hold) linear;
     }
   }
 }

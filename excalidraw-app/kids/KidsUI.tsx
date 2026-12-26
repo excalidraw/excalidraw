@@ -93,6 +93,14 @@ const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
       // long press on touch devices
       onContextMenu={(event) => event.preventDefault()}
     >
+      <svg
+        className="kids-ui__exit-ring"
+        viewBox="0 0 48 48"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle cx="24" cy="24" r="22" pathLength={1} />
+      </svg>
       {CloseIcon}
     </button>
   );

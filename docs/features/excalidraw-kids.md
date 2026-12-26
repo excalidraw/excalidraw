@@ -5,7 +5,7 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 ## How to use it
 
 - **Enter:** main menu → **Kids mode**. It stays on after a reload.
-- **Exit:** hold the ✕ button for 3 seconds, so that kids don't leave by accident.
+- **Exit:** hold the ✕ button for 2 seconds, so that kids don't leave by accident.
 
 ## What kids get
 
@@ -20,6 +20,7 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 
 - Turning kids mode on turns it on for everyone in the session, and for anyone who joins later.
 - Leaving it only affects your own screen, so a parent can go back to the normal UI while the child keeps drawing.
+- If someone else turned it on, it ends when you leave the shared board. If you turned it on, it stays on.
 - Everyone sees the same page, scaled to fit their screen.
 - Start the session in normal mode, then turn kids mode on.
 

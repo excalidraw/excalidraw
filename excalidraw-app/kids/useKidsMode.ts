@@ -8,7 +8,8 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
 import { appJotaiStore } from "../app-jotai";
 import { STORAGE_KEYS } from "../app_constants";
-import { collabAPIAtom } from "../collab/Collab";
+import { collabAPIAtom, isCollaboratingAtom } from "../collab/Collab";
+import { isCollaborationLink } from "../data";
 
 import { KIDS_COLORS, KIDS_STYLE_KEYS } from "./kidsConfig";
 import {
@@ -24,17 +25,31 @@ type StoredKidsMode = {
   previousStyle: Partial<KidsStyle>;
   /** what the screen showed when kids mode was turned on */
   page: SceneBounds | null;
+  /**
+   * The shared board (the hash of its link) where someone else turned kids
+   * mode on. It ends with it. `null` when the user turned it on.
+   */
+  room: string | null;
 };
+
+const getCurrentRoom = () =>
+  isCollaborationLink(window.location.href) ? window.location.hash : null;
 
 const loadKidsMode = (): StoredKidsMode | null => {
   try {
     const stored = JSON.parse(
       localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE) || "null",
     );
+    if (stored?.room && stored.room !== getCurrentRoom()) {
+      // it was for a shared board, and this is another one
+      saveKidsMode(null);
+      return null;
+    }
     return stored
       ? {
           previousStyle: stored.previousStyle ?? {},
           page: isValidKidsPage(stored.page) ? stored.page : null,
+          room: stored.room ?? null,
         }
       : null;
   } catch (error: any) {
@@ -78,6 +93,7 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
           KIDS_STYLE_KEYS.map((key) => [key, appState[key]]),
         ),
         page: sharedPage ?? getVisibleSceneBounds(appState),
+        room: sharedPage ? getCurrentRoom() : null,
       };
       // following someone would move the page
       appJotaiStore.get(collabAPIAtom)?.setUserToFollow(null);
@@ -124,6 +140,23 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
   useEffect(() => {
     appJotaiStore.set(kidsPageAtom, page);
   }, [page]);
+
+  // the shared board that kids mode came with was left
+  const isFromRoom = !!kidsMode?.room;
+  useEffect(() => {
+    if (!isFromRoom) {
+      return;
+    }
+    // only the change matters: on load, the session hasn't started yet
+    let wasCollaborating = appJotaiStore.get(isCollaboratingAtom);
+    return appJotaiStore.sub(isCollaboratingAtom, () => {
+      const isCollaborating = appJotaiStore.get(isCollaboratingAtom);
+      if (wasCollaborating && !isCollaborating) {
+        exit();
+      }
+      wasCollaborating = isCollaborating;
+    });
+  }, [isFromRoom, exit]);
 
   // someone else in the room is in kids mode
   useEffect(() => {

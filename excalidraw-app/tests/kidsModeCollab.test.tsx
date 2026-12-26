@@ -14,7 +14,7 @@ import {
 import { vi } from "vitest";
 
 import ExcalidrawApp from "../App";
-import { WS_EVENTS, WS_SUBTYPES } from "../app_constants";
+import { STORAGE_KEYS, WS_EVENTS, WS_SUBTYPES } from "../app_constants";
 import { KIDS_EXIT_HOLD_MS } from "../kids/kidsConfig";
 
 const { h } = window;
@@ -68,6 +68,8 @@ vi.mock("socket.io-client", () => ({ default: () => mocks.socket }));
 
 const ROOM = { roomId: "room", roomKey: "sTdLvMC_M3V8_vGa3UVRDg" };
 const PAGE = [100, 50, 2100, 1550];
+
+const ROOM_HASH = `#room=${ROOM.roomId},${ROOM.roomKey}`;
 
 const joinRoom = async () => {
   await render(<ExcalidrawApp />);
@@ -149,6 +151,7 @@ describe("kids mode in a shared session", () => {
   afterEach(() => {
     vi.useRealTimers();
     localStorage.clear();
+    window.history.replaceState({}, "", "/");
   });
 
   it("is turned on for the room, and for those who join later", async () => {
@@ -206,6 +209,48 @@ describe("kids mode in a shared session", () => {
     await joinRoom();
     await receiveKidsMode({ page: [0, 0, 0, "1"], onJoin: false });
     expect(screen.queryByTestId("kids-ui")).toBeNull();
+  });
+
+  it("ends with the shared board when someone else turned it on", async () => {
+    await joinRoom();
+    window.history.replaceState({}, "", ROOM_HASH);
+    await receiveKidsMode({ page: PAGE, onJoin: true });
+    expect(screen.queryByTestId("kids-ui")).not.toBeNull();
+
+    act(() => window.collab.stopCollaboration(false));
+
+    expect(screen.queryByTestId("kids-ui")).toBeNull();
+    expect(
+      localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE),
+    ).toBeNull();
+  });
+
+  it("stays on after the session when the user turned it on", async () => {
+    await joinRoom();
+    window.history.replaceState({}, "", ROOM_HASH);
+    await enterKidsMode();
+
+    act(() => window.collab.stopCollaboration(false));
+
+    expect(screen.queryByTestId("kids-ui")).not.toBeNull();
+  });
+
+  it("doesn't follow the user from a shared board to another one", async () => {
+    const store = (room: string | null) =>
+      localStorage.setItem(
+        STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE,
+        JSON.stringify({ previousStyle: {}, page: PAGE, room }),
+      );
+    store(ROOM_HASH);
+    const { unmount } = await render(<ExcalidrawApp />);
+    expect(screen.queryByTestId("kids-ui")).toBeNull();
+    unmount();
+
+    // reloading the shared board itself
+    store(ROOM_HASH);
+    window.history.replaceState({}, "", ROOM_HASH);
+    await render(<ExcalidrawApp />);
+    expect(screen.queryByTestId("kids-ui")).not.toBeNull();
   });
 
   it("doesn't bring back who left, unless it's turned on again", async () => {
