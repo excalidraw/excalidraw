@@ -14,6 +14,18 @@
   // overshoots a bit, like a toy
   --kids-bounce: cubic-bezier(0.34, 1.7, 0.5, 1);
 
+  // sized for all the tools and colors to fit in one line
+  --kids-tool-size: min(5.4dvh, 3rem);
+  --kids-color-size: min(4.4dvh, 2.5rem);
+  --kids-gap: min(1dvh, 0.625rem);
+
+  // on phones held sideways one line would be too small for little fingers
+  @media (max-height: 599px) {
+    --kids-tool-size: min(11dvh, 3rem);
+    --kids-color-size: min(8dvh, 2.5rem);
+    --kids-gap: 1dvh;
+  }
+
   button {
     display: flex;
     align-items: center;
@@ -44,38 +56,47 @@
 
   &__toolbar {
     position: absolute;
-    inset-inline: 0;
-    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-    width: fit-content;
-    max-width: calc(100% - 1rem);
+    inset-block: 0;
+    inset-inline-end: calc(0.5rem + env(safe-area-inset-right, 0px));
+    height: fit-content;
+    max-height: calc(100% - 1rem);
     box-sizing: border-box;
-    margin-inline: auto;
-    padding: 0.75rem;
+    margin-block: auto;
+    padding: 0.5rem;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.75rem 1.5rem;
-    border-radius: 2rem;
+    gap: min(2dvh, 1.5rem);
+    border-radius: 1.5rem;
     background-color: var(--kids-panel);
     box-shadow: 0 5px 0 var(--kids-panel-edge), var(--shadow-island-stronger);
     pointer-events: var(--ui-pointerEvents);
     touch-action: none;
     // keeps the selected color below the "new page" question
     isolation: isolate;
-    animation: kids-slide-up 0.5s var(--kids-bounce);
+    animation: kids-slide-in 0.5s var(--kids-bounce);
+
+    .kids-ui__group {
+      flex-direction: column;
+    }
+
+    @media (max-height: 599px) {
+      flex-direction: row;
+      gap: 0.75rem;
+    }
   }
 
   &__group {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(0.25rem, 1vw, 0.625rem);
+    gap: var(--kids-gap);
   }
 
   &__tool {
-    width: clamp(2rem, 11vw, 4rem);
-    height: clamp(2rem, 11vw, 4rem);
+    width: var(--kids-tool-size);
+    height: var(--kids-tool-size);
     border-radius: 30%;
     background-color: var(--kids-button);
     box-shadow: 0 4px 0 var(--kids-button-edge);
@@ -92,18 +113,21 @@
 
     &[aria-pressed="true"] {
       background-color: var(--kids-selected);
-      box-shadow: 0 4px 0 var(--kids-selected-edge);
-      transform: translateY(-15%);
+    }
+  }
 
-      svg {
-        animation: kids-wiggle 0.45s ease-in-out;
-      }
+  // grows for a moment when it's picked
+  &__tool,
+  &__color {
+    &[aria-pressed="true"] {
+      z-index: 1;
+      animation: kids-picked 0.5s ease-in-out;
     }
   }
 
   &__color {
-    width: clamp(1.5rem, 8vw, 3rem);
-    height: clamp(1.5rem, 8vw, 3rem);
+    width: var(--kids-color-size);
+    height: var(--kids-color-size);
     border-radius: 50%;
     // a shiny drop of paint
     background-image: radial-gradient(
@@ -114,10 +138,8 @@
     box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
 
     &[aria-pressed="true"] {
-      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15), 0 0 0 3px #fff,
-        0 0 0 6px var(--kids-selected-edge);
-      transform: scale(1.12);
-      z-index: 1;
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15), 0 0 0 2px #fff,
+        0 0 0 5px var(--kids-selected-edge);
     }
   }
 
@@ -129,15 +151,16 @@
   &__page-actions {
     position: absolute;
     top: calc(1rem + env(safe-area-inset-top, 0px));
-    inset-inline-end: 1rem;
+    // next to the exit button
+    inset-inline-start: 4.75rem;
     display: flex;
     gap: 0.75rem;
   }
 
   &__page-action,
   &__page-actions .ToolIcon_type_button {
-    width: 4rem;
-    height: 4rem;
+    width: 3rem;
+    height: 3rem;
     margin: 0;
     border-radius: 30%;
     color: #343a40;
@@ -146,8 +169,8 @@
     box-shadow: 0 4px 0 var(--kids-panel-edge), var(--shadow-island);
 
     svg {
-      width: 2.5rem;
-      height: 2.5rem;
+      width: 2rem;
+      height: 2rem;
     }
 
     &:disabled {
@@ -277,9 +300,9 @@
   }
 }
 
-@keyframes kids-slide-up {
+@keyframes kids-slide-in {
   from {
-    transform: translateY(130%);
+    transform: translateX(130%);
   }
 }
 
@@ -290,11 +313,9 @@
   }
 }
 
-@keyframes kids-wiggle {
-  30% {
-    transform: rotate(-14deg);
-  }
+@keyframes kids-picked {
+  25%,
   65% {
-    transform: rotate(10deg);
+    transform: scale(1.35);
   }
 }
