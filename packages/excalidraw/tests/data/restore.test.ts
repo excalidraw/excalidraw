@@ -182,6 +182,65 @@ describe("restoreElements", () => {
     ]);
   });
 
+  it.each([null, undefined])(
+    "restores a valid sibling when freedraw points are %s",
+    (points) => {
+      const freedraw = API.createElement({
+        type: "freedraw",
+        points: [pointFrom(0, 0), pointFrom(10, 10)],
+      });
+      const rectangle = API.createElement({
+        type: "rectangle",
+        width: 100,
+        height: 50,
+      });
+
+      // Round-trip through JSON so undefined becomes a missing file field.
+      const data: ImportedDataState = JSON.parse(
+        JSON.stringify({ elements: [{ ...freedraw, points }, rectangle] }),
+      );
+      expect(
+        restore.restoreElements(data.elements, null, {
+          deleteInvisibleElements: true,
+        }),
+      ).toEqual([
+        expect.objectContaining({
+          id: freedraw.id,
+          points: [],
+          isDeleted: true,
+        }),
+        expect.objectContaining({
+          id: rectangle.id,
+          isDeleted: false,
+          width: 100,
+          height: 50,
+        }),
+      ]);
+    },
+  );
+
+  it("marks a freedraw element as deleted when restoration removes its unusable points", () => {
+    const freedraw = API.createElement({
+      type: "freedraw",
+      points: [pointFrom(0, 0), pointFrom(10, 10)],
+    });
+    const data: ImportedDataState = JSON.parse(
+      JSON.stringify({ elements: [{ ...freedraw, points: [null, [0, 0]] }] }),
+    );
+
+    expect(
+      restore.restoreElements(data.elements, null, {
+        deleteInvisibleElements: true,
+      }),
+    ).toEqual([
+      expect.objectContaining({
+        id: freedraw.id,
+        points: [pointFrom(0, 0)],
+        isDeleted: true,
+      }),
+    ]);
+  });
+
   it("should restore text element correctly passing value for each attribute", () => {
     const textElement = API.createElement({
       type: "text",
