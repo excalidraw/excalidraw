@@ -27,6 +27,8 @@ export interface DialogProps {
   size?: DialogSize;
   onCloseRequest(): void;
   title: React.ReactNode | false;
+  /** Accessible name when no title heading is rendered. */
+  ariaLabel?: string;
   autofocus?: boolean;
   closeOnClickOutside?: boolean;
 }
@@ -109,7 +111,9 @@ export const Dialog = (props: DialogProps) => {
         "Dialog--fullscreen": isFullscreen,
       })}
       labelledBy={props.title ? `${id}-dialog-title` : undefined}
-      ariaLabel={props.title ? undefined : t("labels.dialog")}
+      ariaLabel={
+        props.title ? undefined : props.ariaLabel || t("labels.dialog")
+      }
       maxWidth={getDialogSize(props.size)}
       onCloseRequest={onClose}
       closeOnClickOutside={props.closeOnClickOutside}
