@@ -13,6 +13,7 @@ import {
   getArrowheadAngle,
   getArrowheadPoints,
   getArrowheadSize,
+  getCommonBounds,
   getElementAbsoluteCoords,
   getElementBounds,
   ShapeCache,
@@ -86,6 +87,37 @@ describe("getElementAbsoluteCoords", () => {
 });
 
 describe("getElementBounds", () => {
+  it.each([0, 1.1])(
+    "includes the arrow label in scene bounds at angle %s regardless of cache order",
+    (angle) => {
+      const arrow = API.createElement({
+        type: "arrow",
+        id: "arrow",
+        x: 480,
+        y: 430,
+        angle,
+        roughness: 0,
+        points: [pointFrom(0, 0), pointFrom(120, -130), pointFrom(260, 0)],
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        containerId: arrow.id,
+        width: 177,
+        height: 50,
+      });
+      const elementsMap = arrayToMap([arrow, label]);
+      const path = { ...arrow, boundElements: null };
+      const expected = getCommonBounds([path, label], elementsMap);
+
+      expect(getCommonBounds([arrow])).toEqual(getCommonBounds([path]));
+      expect(getCommonBounds([arrow], elementsMap)).toEqual(expected);
+      expect(getCommonBounds([arrow])).toEqual(getCommonBounds([path]));
+      expect(getElementBounds({ ...arrow }, elementsMap)).toEqual(expected);
+    },
+  );
+
   it("rectangle", () => {
     const element = _ce({
       x: 40,
