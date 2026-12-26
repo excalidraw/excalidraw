@@ -178,6 +178,43 @@ describe("kids mode", () => {
     await waitFor(() => expect(getViewport()).not.toEqual(viewport));
   });
 
+  it("blocks shortcuts, right-click, paste and file drop", async () => {
+    await render(<ExcalidrawApp />);
+    await enterKidsMode();
+    fireEvent.click(screen.getByTestId("kids-tool-rectangle"));
+    drawAt(100, 100);
+
+    // on a button too, which has the focus after a tap
+    for (const target of [
+      document.body,
+      screen.getByTestId("kids-tool-rectangle"),
+    ]) {
+      fireEvent.keyDown(target, { key: "a", code: "KeyA", ctrlKey: true });
+      expect(h.state.selectedElementIds).toEqual({});
+      fireEvent.keyDown(target, { key: "?", shiftKey: true });
+      expect(h.state.openDialog).toBeNull();
+      // prevented, or the browser would save the page
+      expect(fireEvent.keyDown(target, { key: "s", ctrlKey: true })).toBe(
+        false,
+      );
+    }
+
+    // fireEvent returns false when the default was prevented
+    const canvas = GlobalTestState.interactiveCanvas;
+    expect(fireEvent.contextMenu(canvas)).toBe(false);
+    expect(h.state.contextMenu).toBeNull();
+    expect(fireEvent.paste(document.body)).toBe(false);
+    expect(fireEvent.drop(canvas)).toBe(false);
+    expect(visibleElements()).toHaveLength(1);
+
+    fireEvent.keyDown(document.body, {
+      key: "z",
+      code: "KeyZ",
+      ctrlKey: true,
+    });
+    expect(visibleElements()).toHaveLength(0);
+  });
+
   it("only exits after a long hold, and gives the style back", async () => {
     await render(<ExcalidrawApp />);
     const previousColor = h.state.currentItemStrokeColor;

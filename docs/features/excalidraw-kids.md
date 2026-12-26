@@ -13,6 +13,7 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 - **Colors:** 8 colors, always visible.
 - **Undo and new page:** "new page" asks first, with pictures instead of text, and can be undone.
 - **The page stays in place:** no scrolling or zooming. Only one finger draws at a time, so a resting hand is ignored.
+- **No hidden actions:** shortcuts (except undo), right-click, copy and paste, file drop and links are turned off.
 - **No selection tool:** drawings can't be moved by accident.
 - **Light theme only:** dark mode changes how colors look, so drawings wouldn't match the buttons.
 
@@ -37,6 +38,7 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 | `useKidsMode.ts` | Enters, exits and remembers the mode. Restores the old style. |
 | `KidsUI.tsx` | The toolbar and the exit button. |
 | `KidsPageActions.tsx` | Undo, "new page" and its confirmation. |
+| `useKidsInputLock.ts` | Blocks shortcuts, right-click, paste and file drop. |
 | `useKidsPageLock.ts` | Blocks extra fingers, scrolling and zooming. |
 | `useKidsPageFit.ts` | Fits the page to the screen, also when it's turned. |
 | `kidsSession.ts` | What is shared in a session. Sent by `collab/Portal.tsx`. |
@@ -51,7 +53,7 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 - [x] Big toolbar with tools and colors
 - [x] Undo and "new page" buttons
 - [x] Lock two-finger move and zoom
-- [ ] Block other shortcuts, right-click, paste and file drop
+- [x] Block other shortcuts, right-click, paste, file drop and links
 - [ ] Childlike icons, colors and animations
 - [x] Same mode for everyone in a shared session
 - [ ] Try a shared session with the real server

@@ -1018,6 +1018,11 @@ const ExcalidrawWrapper = () => {
         activeTool={kidsMode.enabled ? { type: kidsMode.tool } : undefined}
         onThemeChange={setAppTheme}
         onLinkOpen={(element, event) => {
+          if (kidsMode.enabled) {
+            // kids shouldn't end up on another page
+            event.preventDefault();
+            return;
+          }
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
             excalidrawAPI?.setViewport({

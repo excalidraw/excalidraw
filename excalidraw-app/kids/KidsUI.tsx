@@ -26,6 +26,7 @@ import {
 } from "./kidsConfig";
 
 import { KidsPageActions } from "./KidsPageActions";
+import { useKidsInputLock } from "./useKidsInputLock";
 import { useKidsPageFit } from "./useKidsPageFit";
 import { useKidsPageLock } from "./useKidsPageLock";
 
@@ -90,8 +91,6 @@ const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
       }}
       onKeyUp={release}
       onBlur={release}
-      // long press on touch devices
-      onContextMenu={(event) => event.preventDefault()}
     >
       <svg
         className="kids-ui__exit-ring"
@@ -124,6 +123,7 @@ export const KidsUI = ({
   const { t } = useI18n();
   const excalidrawAPI = useExcalidrawAPI();
   const appState = useExcalidrawStateValue([...KIDS_STYLE_KEYS]);
+  useKidsInputLock();
   useKidsPageLock();
   useKidsPageFit(page);
 
