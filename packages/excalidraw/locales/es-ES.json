@@ -329,6 +329,8 @@
   },
   "kidsMode": {
     "enter": "Modo niños",
+    "rightHanded": "Para diestros",
+    "leftHanded": "Para zurdos",
     "exit": "Mantén pulsado para salir del modo niños",
     "newPage": "Página nueva",
     "pen": "Lápiz",

@@ -28,7 +28,7 @@ import { useKidsModePageLock } from "./useKidsModePageLock";
 
 import "./KidsModeUI.scss";
 
-import type { KidsColor, KidsTool } from "./kidsModeConfig";
+import type { KidsColor, KidsHand, KidsTool } from "./kidsModeConfig";
 
 /** Has to be held for a while, so that kids don't leave by accident. */
 const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
@@ -95,6 +95,7 @@ const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
 
 export const KidsModeUI = ({
   page,
+  hand,
   tool,
   color,
   onToolChange,
@@ -102,6 +103,7 @@ export const KidsModeUI = ({
   onExit,
 }: {
   page: SceneBounds | null;
+  hand: KidsHand;
   tool: KidsTool;
   color: KidsColor;
   onToolChange: (tool: KidsTool) => void;
@@ -141,7 +143,10 @@ export const KidsModeUI = ({
   }, [excalidrawAPI, appState, tool, color]);
 
   return (
-    <div className="kids-ui" data-testid="kids-ui">
+    <div
+      className={clsx("kids-ui", { "kids-ui--left-handed": hand === "left" })}
+      data-testid="kids-ui"
+    >
       <HoldToExitButton onExit={onExit} />
       <KidsModePageActions />
       <div

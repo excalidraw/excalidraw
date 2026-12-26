@@ -22,7 +22,12 @@ import {
   receivedKidsModeAtom,
 } from "./kidsModeSession";
 
-import type { KidsColor, KidsStyle, KidsTool } from "./kidsModeConfig";
+import type {
+  KidsColor,
+  KidsHand,
+  KidsStyle,
+  KidsTool,
+} from "./kidsModeConfig";
 
 /** stored while kids mode is on, so that it survives a reload */
 type StoredKidsMode = {
@@ -77,8 +82,31 @@ const saveKidsMode = (value: StoredKidsMode | null) => {
   }
 };
 
+// Stored apart from the mode, as it stays after leaving it: someone else in a
+// shared session can turn kids mode on, which doesn't ask for the hand.
+const loadHand = (): KidsHand => {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE_HAND) ===
+      "left"
+      ? "left"
+      : "right";
+  } catch (error: any) {
+    console.error(error);
+    return "right";
+  }
+};
+
+const saveHand = (hand: KidsHand) => {
+  try {
+    localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE_HAND, hand);
+  } catch (error: any) {
+    console.error(error);
+  }
+};
+
 export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
   const [kidsMode, setKidsMode] = useState(loadKidsMode);
+  const [hand, setHand] = useState(loadHand);
   const [tool, setTool] = useState<KidsTool>(DEFAULT_KIDS_TOOL);
   const [color, setColor] = useState<KidsColor>(KIDS_COLORS[0].value);
   const styleToRestoreRef = useRef<Partial<KidsStyle> | null>(null);
@@ -123,12 +151,17 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
     [excalidrawAPI],
   );
 
-  const enter = useCallback(() => {
-    const page = start();
-    if (page) {
-      appJotaiStore.get(collabAPIAtom)?.shareKidsMode(page);
-    }
-  }, [start]);
+  const enter = useCallback(
+    (hand: KidsHand) => {
+      saveHand(hand);
+      setHand(hand);
+      const page = start();
+      if (page) {
+        appJotaiStore.get(collabAPIAtom)?.shareKidsMode(page);
+      }
+    },
+    [start],
+  );
 
   const exit = useCallback(() => {
     styleToRestoreRef.current = kidsMode?.previousStyle ?? null;
@@ -208,5 +241,5 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
     excalidrawAPI.setActiveTool({ type: "selection" });
   }, [enabled, excalidrawAPI]);
 
-  return { enabled, page, enter, exit, tool, setTool, color, setColor };
+  return { enabled, page, hand, enter, exit, tool, setTool, color, setColor };
 };

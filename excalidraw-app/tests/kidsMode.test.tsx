@@ -27,9 +27,10 @@ const drawAt = (x: number, y: number) => {
 
 const visibleElements = () => h.elements.filter((el) => !el.isDeleted);
 
-const enterKidsMode = async () => {
+const enterKidsMode = async (hand: "left" | "right" = "right") => {
   fireEvent.click(screen.getByTestId("main-menu-trigger"));
-  fireEvent.click(screen.getByTestId("kids-mode-enter"));
+  fireEvent.click(screen.getByTestId("kids-mode-menu"));
+  fireEvent.click(await screen.findByTestId(`kids-mode-enter-${hand}`));
   await screen.findByTestId("kids-ui");
   await waitFor(() => expect(h.state.activeTool.type).toBe("freedraw"));
 };
@@ -291,5 +292,25 @@ describe("kids mode", () => {
     expect(screen.queryByTestId("kids-ui")).not.toBeNull();
     expect(h.state.activeTool.type).toBe("freedraw");
     await waitFor(() => expect(h.state.currentItemStrokeColor).toBe(red.value));
+  });
+
+  it("remembers that the child is left-handed", async () => {
+    const { unmount } = await render(<ExcalidrawApp />);
+    await enterKidsMode("left");
+    expect(screen.getByTestId("kids-ui")).toHaveClass("kids-ui--left-handed");
+
+    // leaving kids mode keeps the choice
+    unmount();
+    localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE);
+    await render(<ExcalidrawApp />);
+    expect(screen.queryByTestId("kids-ui")).toBeNull();
+    expect(
+      localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE_HAND),
+    ).toBe("left");
+
+    await enterKidsMode("right");
+    expect(screen.getByTestId("kids-ui")).not.toHaveClass(
+      "kids-ui--left-handed",
+    );
   });
 });

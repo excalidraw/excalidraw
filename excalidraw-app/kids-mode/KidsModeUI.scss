@@ -57,7 +57,7 @@
   &__toolbar {
     position: absolute;
     inset-block: 0;
-    inset-inline-end: calc(0.5rem + env(safe-area-inset-right, 0px));
+    right: calc(0.5rem + env(safe-area-inset-right, 0px));
     height: fit-content;
     max-height: calc(100% - 1rem);
     box-sizing: border-box;
@@ -152,7 +152,7 @@
     position: absolute;
     top: calc(1rem + env(safe-area-inset-top, 0px));
     // next to the exit button
-    inset-inline-start: 4.75rem;
+    left: calc(4.75rem + env(safe-area-inset-left, 0px));
     display: flex;
     gap: 0.75rem;
   }
@@ -253,7 +253,7 @@
   &__exit {
     position: absolute;
     top: calc(1rem + env(safe-area-inset-top, 0px));
-    inset-inline-start: 1rem;
+    left: calc(1rem + env(safe-area-inset-left, 0px));
     width: 3rem;
     height: 3rem;
     overflow: hidden;
@@ -291,6 +291,31 @@
     }
   }
 
+  // the same layout, mirrored
+  &--left-handed {
+    --kids-slide-from: -130%;
+
+    .kids-ui__toolbar {
+      left: calc(0.5rem + env(safe-area-inset-left, 0px));
+      right: auto;
+
+      @media (max-height: 599px) {
+        flex-direction: row-reverse;
+      }
+    }
+
+    .kids-ui__exit {
+      left: auto;
+      right: calc(1rem + env(safe-area-inset-right, 0px));
+    }
+
+    .kids-ui__page-actions {
+      left: auto;
+      right: calc(4.75rem + env(safe-area-inset-right, 0px));
+      flex-direction: row-reverse;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     button {
@@ -302,7 +327,7 @@
 
 @keyframes kids-slide-in {
   from {
-    transform: translateX(130%);
+    transform: translateX(var(--kids-slide-from, 130%));
   }
 }
 

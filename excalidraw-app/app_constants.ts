@@ -56,6 +56,7 @@ export const STORAGE_KEYS = {
   LOCAL_STORAGE_THEME: "excalidraw-theme",
   LOCAL_STORAGE_DEBUG: "excalidraw-debug",
   LOCAL_STORAGE_KIDS_MODE: "excalidraw-kids-mode",
+  LOCAL_STORAGE_KIDS_MODE_HAND: "excalidraw-kids-mode-hand",
   VERSION_DATA_STATE: "version-dataState",
   VERSION_FILES: "version-files",
 

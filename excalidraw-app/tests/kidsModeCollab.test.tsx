@@ -119,7 +119,8 @@ const sentKidsModes = async () => {
 
 const enterKidsMode = async () => {
   fireEvent.click(screen.getByTestId("main-menu-trigger"));
-  fireEvent.click(screen.getByTestId("kids-mode-enter"));
+  fireEvent.click(screen.getByTestId("kids-mode-menu"));
+  fireEvent.click(await screen.findByTestId("kids-mode-enter-right"));
   await screen.findByTestId("kids-ui");
 };
 
@@ -203,6 +204,14 @@ describe("kids mode in a shared session", () => {
       expect(-scrollX + width / zoom.value).toBeGreaterThan(PAGE[2] - 0.01);
       expect(-scrollY + height / zoom.value).toBeGreaterThan(PAGE[3] - 0.01);
     });
+  });
+
+  it("uses the hand saved on this device when someone shares it", async () => {
+    localStorage.setItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE_HAND, "left");
+    await joinRoom();
+    await receiveKidsMode({ page: PAGE, onJoin: true });
+
+    expect(screen.getByTestId("kids-ui")).toHaveClass("kids-ui--left-handed");
   });
 
   it("ignores an invalid page", async () => {

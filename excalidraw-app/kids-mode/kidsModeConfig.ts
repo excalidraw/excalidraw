@@ -63,3 +63,6 @@ export const getKidsStyle = (tool: KidsTool, color: KidsColor): KidsStyle => ({
   currentItemStrokeStyle: "solid",
   currentItemOpacity: 100,
 });
+
+/** The hand the child draws with. The tools are on the same side. */
+export type KidsHand = "left" | "right";

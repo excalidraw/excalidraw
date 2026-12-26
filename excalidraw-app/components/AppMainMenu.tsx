@@ -1,4 +1,6 @@
 import {
+  checkIcon,
+  emptyIcon,
   loginIcon,
   ExcalLogo,
   eyeIcon,
@@ -17,13 +19,16 @@ import { isExcalidrawPlusSignedUser } from "../app_constants";
 
 import { saveDebugState } from "./DebugCanvas";
 
+import type { KidsHand } from "../kids-mode/kidsModeConfig";
+
 export const AppMainMenu: React.FC<{
   onCollabDialogOpen: () => any;
   isCollaborating: boolean;
   isCollabEnabled: boolean;
   theme: Theme | "system";
   refresh: () => void;
-  onKidsModeEnter: () => void;
+  kidsModeHand: KidsHand;
+  onKidsModeEnter: (hand: KidsHand) => void;
 }> = React.memo((props) => {
   const { t } = useI18n();
   return (
@@ -80,13 +85,24 @@ export const AppMainMenu: React.FC<{
         </MainMenu.Item>
       )}
       <MainMenu.Separator />
-      <MainMenu.Item
-        icon={palette}
-        onSelect={props.onKidsModeEnter}
-        data-testid="kids-mode-enter"
-      >
-        {t("kidsMode.enter")}
-      </MainMenu.Item>
+      <MainMenu.Sub>
+        <MainMenu.Sub.Trigger icon={palette} data-testid="kids-mode-menu">
+          {t("kidsMode.enter")}
+        </MainMenu.Sub.Trigger>
+        <MainMenu.Sub.Content>
+          {(["right", "left"] as const).map((hand) => (
+            <MainMenu.Item
+              key={hand}
+              // marks the last one used
+              icon={props.kidsModeHand === hand ? checkIcon : emptyIcon}
+              onSelect={() => props.onKidsModeEnter(hand)}
+              data-testid={`kids-mode-enter-${hand}`}
+            >
+              {t(`kidsMode.${hand}Handed`)}
+            </MainMenu.Item>
+          ))}
+        </MainMenu.Sub.Content>
+      </MainMenu.Sub>
       <MainMenu.DefaultItems.Preferences />
       <MainMenu.DefaultItems.ToggleTheme allowSystemTheme theme={props.theme} />
       <MainMenu.ItemCustom>

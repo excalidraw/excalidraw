@@ -4,7 +4,8 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 
 ## How to use it
 
-- **Enter:** main menu → **Kids mode**. It stays on after a reload.
+- **Enter:** main menu → **Kids mode** → **Right-handed** or **Left-handed**. It stays on after a reload.
+- **Left-handed:** the tools are on the left, and the other buttons on the right. Each device remembers the last choice, also for when someone else turns kids mode on in a shared session.
 - **Exit:** hold the ✕ button for 2 seconds, so that kids don't leave by accident.
 
 ## What kids get

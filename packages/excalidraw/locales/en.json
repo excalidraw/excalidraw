@@ -338,6 +338,8 @@
   },
   "kidsMode": {
     "enter": "Kids mode",
+    "rightHanded": "Right-handed",
+    "leftHanded": "Left-handed",
     "exit": "Hold to exit kids mode",
     "newPage": "New page",
     "pen": "Pen",
