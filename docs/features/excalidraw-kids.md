@@ -10,7 +10,7 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 ## What kids get
 
 - **Tools:** pen, paintbrush, rectangle, diamond, circle, paint bucket and eraser.
-- **Colors:** 8 colors, always visible.
+- **Colors:** 8 colors, always visible. The icons show the picked color.
 - **Undo and new page:** "new page" asks first, with pictures instead of text, and can be undone.
 - **The page stays in place:** no scrolling or zooming. Only one finger draws at a time, so a resting hand is ignored.
 - **No hidden actions:** shortcuts (except undo), right-click, copy and paste, file drop and links are turned off.
@@ -37,6 +37,7 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 | `kidsConfig.ts` | Tools, colors and drawing style. Start here to change them. |
 | `useKidsMode.ts` | Enters, exits and remembers the mode. Restores the old style. |
 | `KidsUI.tsx` | The toolbar and the exit button. |
+| `KidsIcons.tsx` | The icons, painted in the picked color. |
 | `KidsPageActions.tsx` | Undo, "new page" and its confirmation. |
 | `useKidsInputLock.ts` | Blocks shortcuts, right-click, paste and file drop. |
 | `useKidsPageLock.ts` | Blocks extra fingers, scrolling and zooming. |
@@ -54,7 +55,7 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 - [x] Undo and "new page" buttons
 - [x] Lock two-finger move and zoom
 - [x] Block other shortcuts, right-click, paste, file drop and links
-- [ ] Childlike icons, colors and animations
+- [x] Childlike icons, colors and animations
 - [x] Same mode for everyone in a shared session
 - [ ] Try a shared session with the real server
 - [ ] Test on a real tablet, including finger drawing after using a stylus

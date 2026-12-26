@@ -3,15 +3,7 @@ import {
   useExcalidrawAPI,
   useExcalidrawStateValue,
 } from "@excalidraw/excalidraw";
-import {
-  bucketFillIcon,
-  CloseIcon,
-  DiamondIcon,
-  EllipseIcon,
-  EraserIcon,
-  FreedrawIcon,
-  RectangleIcon,
-} from "@excalidraw/excalidraw/components/icons";
+import { CloseIcon } from "@excalidraw/excalidraw/components/icons";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
@@ -28,6 +20,7 @@ import {
   KIDS_TOOLS,
 } from "./kidsConfig";
 
+import { KIDS_TOOL_ICONS } from "./KidsIcons";
 import { KidsPageActions } from "./KidsPageActions";
 import { useKidsInputLock } from "./useKidsInputLock";
 import { useKidsPageFit } from "./useKidsPageFit";
@@ -36,34 +29,6 @@ import { useKidsPageLock } from "./useKidsPageLock";
 import "./KidsUI.scss";
 
 import type { KidsColor, KidsTool } from "./kidsConfig";
-
-// tabler-icons: brush
-const PaintbrushIcon = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M3 21v-4a4 4 0 1 1 4 4h-4" />
-    <path d="M21 3a16 16 0 0 0 -12.8 10.2" />
-    <path d="M21 3a16 16 0 0 1 -10.2 12.8" />
-    <path d="M10.6 9a9 9 0 0 1 4.4 4.4" />
-  </svg>
-);
-
-const TOOL_ICONS: Record<KidsTool, React.ReactNode> = {
-  pen: FreedrawIcon,
-  paintbrush: PaintbrushIcon,
-  rectangle: RectangleIcon,
-  diamond: DiamondIcon,
-  ellipse: EllipseIcon,
-  bucketfill: bucketFillIcon,
-  eraser: EraserIcon,
-};
 
 /** Has to be held for a while, so that kids don't leave by accident. */
 const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
@@ -179,7 +144,10 @@ export const KidsUI = ({
     <div className="kids-ui" data-testid="kids-ui">
       <HoldToExitButton onExit={onExit} />
       <KidsPageActions />
-      <div className="kids-ui__toolbar">
+      <div
+        className="kids-ui__toolbar"
+        style={{ "--kids-color": color } as React.CSSProperties}
+      >
         <div className="kids-ui__group" role="group">
           {KIDS_TOOLS.map((type) => (
             <button
@@ -192,7 +160,7 @@ export const KidsUI = ({
               data-testid={`kids-tool-${type}`}
               onClick={() => onToolChange(type)}
             >
-              {TOOL_ICONS[type]}
+              {KIDS_TOOL_ICONS[type]}
             </button>
           ))}
         </div>

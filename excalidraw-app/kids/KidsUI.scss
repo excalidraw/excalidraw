@@ -5,6 +5,15 @@
   // the canvas underneath has to stay drawable
   pointer-events: none;
 
+  --kids-panel: #fff3bf;
+  --kids-panel-edge: #ffd43b;
+  --kids-button: #fff;
+  --kids-button-edge: #e9d8a6;
+  --kids-selected: #d0bfff;
+  --kids-selected-edge: #7950f2;
+  // overshoots a bit, like a toy
+  --kids-bounce: cubic-bezier(0.34, 1.7, 0.5, 1);
+
   button {
     display: flex;
     align-items: center;
@@ -19,6 +28,13 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+
+    transition: transform 0.25s var(--kids-bounce), background-color 0.15s,
+      box-shadow 0.15s;
+
+    &:active:not(:disabled) {
+      transform: scale(0.88);
+    }
 
     &:focus-visible {
       outline: 3px solid var(--color-primary-darkest);
@@ -41,10 +57,13 @@
     justify-content: center;
     gap: 0.75rem 1.5rem;
     border-radius: 2rem;
-    background-color: var(--island-bg-color);
-    box-shadow: var(--shadow-island-stronger);
+    background-color: var(--kids-panel);
+    box-shadow: 0 5px 0 var(--kids-panel-edge), var(--shadow-island-stronger);
     pointer-events: var(--ui-pointerEvents);
     touch-action: none;
+    // keeps the selected color below the "new page" question
+    isolation: isolate;
+    animation: kids-slide-up 0.5s var(--kids-bounce);
   }
 
   &__group {
@@ -57,18 +76,28 @@
   &__tool {
     width: clamp(2rem, 11vw, 4rem);
     height: clamp(2rem, 11vw, 4rem);
-    border-radius: 1.25rem;
-    color: var(--icon-fill-color);
-    background-color: var(--color-surface-low);
+    border-radius: 30%;
+    background-color: var(--kids-button);
+    box-shadow: 0 4px 0 var(--kids-button-edge);
 
     svg {
-      width: 60%;
-      height: 60%;
+      width: 68%;
+      height: 68%;
+    }
+
+    .kids-ui__paint {
+      fill: var(--kids-color);
+      transition: fill 0.2s;
     }
 
     &[aria-pressed="true"] {
-      color: #fff;
-      background-color: var(--color-primary);
+      background-color: var(--kids-selected);
+      box-shadow: 0 4px 0 var(--kids-selected-edge);
+      transform: translateY(-15%);
+
+      svg {
+        animation: kids-wiggle 0.45s ease-in-out;
+      }
     }
   }
 
@@ -76,10 +105,19 @@
     width: clamp(2rem, 9vw, 3rem);
     height: clamp(2rem, 9vw, 3rem);
     border-radius: 50%;
+    // a shiny drop of paint
+    background-image: radial-gradient(
+      circle at 32% 28%,
+      rgba(255, 255, 255, 0.75) 0 9%,
+      transparent 10%
+    );
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
 
     &[aria-pressed="true"] {
-      box-shadow: 0 0 0 3px var(--island-bg-color),
-        0 0 0 6px var(--color-primary);
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15), 0 0 0 3px #fff,
+        0 0 0 6px var(--kids-selected-edge);
+      transform: scale(1.12);
+      z-index: 1;
     }
   }
 
@@ -96,14 +134,15 @@
     width: 4rem;
     height: 4rem;
     margin: 0;
-    border-radius: 1.25rem;
-    color: var(--icon-fill-color);
-    background-color: var(--island-bg-color);
-    box-shadow: var(--shadow-island);
+    border-radius: 30%;
+    color: #343a40;
+    // the editor sets another one on its undo button on phones
+    background-color: var(--kids-panel) !important;
+    box-shadow: 0 4px 0 var(--kids-panel-edge), var(--shadow-island);
 
     svg {
-      width: 2.25rem;
-      height: 2.25rem;
+      width: 2.5rem;
+      height: 2.5rem;
     }
 
     &:disabled {
@@ -118,7 +157,12 @@
   &__page-actions .ToolIcon__icon {
     width: 100%;
     height: 100%;
+    color: inherit;
     background: none;
+
+    svg * {
+      stroke-width: 2.5;
+    }
   }
 
   &__backdrop {
@@ -140,8 +184,9 @@
     gap: 1.5rem;
     padding: 2rem;
     border-radius: 2rem;
-    background-color: var(--island-bg-color);
-    box-shadow: var(--shadow-island-stronger);
+    background-color: var(--kids-panel);
+    box-shadow: 0 6px 0 var(--kids-panel-edge), var(--shadow-island-stronger);
+    animation: kids-pop 0.35s var(--kids-bounce);
   }
 
   &__confirm-picture svg {
@@ -158,16 +203,22 @@
     color: #fff;
 
     svg {
-      width: 2.5rem;
-      height: 2.5rem;
+      width: 3rem;
+      height: 3rem;
+
+      * {
+        stroke-width: 3;
+      }
     }
 
     &--no {
       background-color: #e03131;
+      box-shadow: 0 4px 0 #a51111;
     }
 
     &--yes {
       background-color: #2f9e44;
+      box-shadow: 0 4px 0 #1b6e2c;
     }
   }
 
@@ -210,5 +261,35 @@
       stroke-dashoffset: 0;
       transition: stroke-dashoffset var(--kids-exit-hold) linear;
     }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    button {
+      animation: none !important;
+      transition-property: background-color, stroke-dashoffset;
+    }
+  }
+}
+
+@keyframes kids-slide-up {
+  from {
+    transform: translateY(130%);
+  }
+}
+
+@keyframes kids-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes kids-wiggle {
+  30% {
+    transform: rotate(-14deg);
+  }
+  65% {
+    transform: rotate(10deg);
   }
 }
