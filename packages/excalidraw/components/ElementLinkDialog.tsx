@@ -4,10 +4,16 @@ import { normalizeLink, KEYS } from "@excalidraw/common";
 
 import {
   defaultGetElementLinkFromSelection,
+  embeddableURLValidator,
   getLinkIdAndTypeFromSelection,
+  isEmbeddableElement,
 } from "@excalidraw/element";
 
-import type { ExcalidrawElement } from "@excalidraw/element/types";
+import type {
+  ExcalidrawElement,
+  ExcalidrawEmbeddableElement,
+  EmbeddableValidator,
+} from "@excalidraw/element/types";
 
 import type { Scene } from "@excalidraw/element";
 
@@ -28,12 +34,19 @@ const ElementLinkDialog = ({
   appState,
   scene,
   generateLinkForSelection = defaultGetElementLinkFromSelection,
+  updateEmbedValidationStatus,
+  validateEmbeddable,
 }: {
   sourceElementId: ExcalidrawElement["id"];
   appState: UIAppState;
   scene: Scene;
   onClose?: () => void;
   generateLinkForSelection: AppProps["generateLinkForSelection"];
+  updateEmbedValidationStatus: (
+    element: ExcalidrawEmbeddableElement,
+    status: boolean,
+  ) => void;
+  validateEmbeddable?: EmbeddableValidator | undefined;
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
   const originalLink = elementsMap.get(sourceElementId)?.link ?? null;
@@ -74,6 +87,12 @@ const ElementLinkDialog = ({
         scene.mutateElement(elementToLink, {
           link: nextLink,
         });
+      if (isEmbeddableElement(elementToLink)) {
+        updateEmbedValidationStatus(
+          elementToLink,
+          embeddableURLValidator(nextLink, validateEmbeddable),
+        );
+      }
     }
 
     if (!nextLink && linkEdited && sourceElementId) {
@@ -85,7 +104,16 @@ const ElementLinkDialog = ({
     }
 
     onClose?.();
-  }, [sourceElementId, nextLink, elementsMap, linkEdited, scene, onClose]);
+  }, [
+    sourceElementId,
+    nextLink,
+    elementsMap,
+    linkEdited,
+    scene,
+    onClose,
+    updateEmbedValidationStatus,
+    validateEmbeddable,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

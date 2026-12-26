@@ -1994,6 +1994,11 @@ class App extends React.Component<AppProps, AppState> {
                       : null) ?? (
                       <iframe
                         ref={(ref) => this.cacheEmbeddableRef(el, ref)}
+                        key={
+                          src?.sandbox?.allowSameOrigin
+                            ? "same-origin"
+                            : "restricted"
+                        }
                         className="excalidraw__embeddable"
                         srcDoc={
                           src?.type === "document"
@@ -2457,6 +2462,9 @@ class App extends React.Component<AppProps, AppState> {
                               this.props.generateLinkForSelection
                             }
                             currentUserControls={this.props.currentUserControls}
+                            updateEmbedValidationStatus={
+                              this.updateEmbedValidationStatus
+                            }
                           >
                             {this.props.children}
                           </LayerUI>
