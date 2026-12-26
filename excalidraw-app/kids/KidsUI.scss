@@ -14,7 +14,8 @@
     cursor: pointer;
     // lets strokes pass over the buttons while drawing
     pointer-events: var(--ui-pointerEvents);
-    touch-action: manipulation;
+    // no browser zoom when pinching over the buttons
+    touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
@@ -43,6 +44,7 @@
     background-color: var(--island-bg-color);
     box-shadow: var(--shadow-island-stronger);
     pointer-events: var(--ui-pointerEvents);
+    touch-action: none;
   }
 
   &__group {
@@ -78,6 +80,94 @@
     &[aria-pressed="true"] {
       box-shadow: 0 0 0 3px var(--island-bg-color),
         0 0 0 6px var(--color-primary);
+    }
+  }
+
+  &__page-actions {
+    position: absolute;
+    top: calc(1rem + env(safe-area-inset-top, 0px));
+    inset-inline-end: 1rem;
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  &__page-action,
+  &__page-actions .ToolIcon_type_button {
+    width: 4rem;
+    height: 4rem;
+    margin: 0;
+    border-radius: 1.25rem;
+    color: var(--icon-fill-color);
+    background-color: var(--island-bg-color);
+    box-shadow: var(--shadow-island);
+
+    svg {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+
+    &:disabled {
+      cursor: default;
+
+      svg {
+        opacity: 0.3;
+      }
+    }
+  }
+
+  &__page-actions .ToolIcon__icon {
+    width: 100%;
+    height: 100%;
+    background: none;
+  }
+
+  &__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--overlay-bg-color);
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  &__confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 2rem;
+    border-radius: 2rem;
+    background-color: var(--island-bg-color);
+    box-shadow: var(--shadow-island-stronger);
+  }
+
+  &__confirm-picture svg {
+    display: block;
+    width: 7rem;
+    height: 7rem;
+  }
+
+  &__answer {
+    width: 5rem;
+    height: 5rem;
+    margin-inline: 0.5rem;
+    border-radius: 50%;
+    color: #fff;
+
+    svg {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+
+    &--no {
+      background-color: #e03131;
+    }
+
+    &--yes {
+      background-color: #2f9e44;
     }
   }
 

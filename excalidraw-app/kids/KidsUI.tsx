@@ -23,6 +23,9 @@ import {
   KIDS_TOOLS,
 } from "./kidsConfig";
 
+import { KidsPageActions } from "./KidsPageActions";
+import { useKidsPageLock } from "./useKidsPageLock";
+
 import "./KidsUI.scss";
 
 import type { KidsColor, KidsTool } from "./kidsConfig";
@@ -108,6 +111,7 @@ export const KidsUI = ({
   const { t } = useI18n();
   const excalidrawAPI = useExcalidrawAPI();
   const appState = useExcalidrawStateValue([...KIDS_STYLE_KEYS]);
+  useKidsPageLock();
 
   // Also puts the style back when something else replaces it, e.g. the saved
   // drawing being loaded, or synced from another tab.
@@ -127,6 +131,7 @@ export const KidsUI = ({
   return (
     <div className="kids-ui" data-testid="kids-ui">
       <HoldToExitButton onExit={onExit} />
+      <KidsPageActions />
       <div className="kids-ui__toolbar">
         <div className="kids-ui__group" role="group">
           {KIDS_TOOLS.map((type) => (

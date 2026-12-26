@@ -3,6 +3,7 @@ import { Keyboard, Pointer } from "@excalidraw/excalidraw/tests/helpers/ui";
 import {
   act,
   fireEvent,
+  GlobalTestState,
   render,
   screen,
   waitFor,
@@ -17,6 +18,14 @@ const { h } = window;
 const mouse = new Pointer("mouse");
 
 const [red, , , , blue] = KIDS_COLORS;
+
+const drawAt = (x: number, y: number) => {
+  mouse.reset();
+  mouse.down(x, y);
+  mouse.up(80, 80);
+};
+
+const visibleElements = () => h.elements.filter((el) => !el.isDeleted);
 
 const enterKidsMode = async () => {
   fireEvent.click(screen.getByTestId("main-menu-trigger"));
@@ -89,6 +98,84 @@ describe("kids mode", () => {
 
     fireEvent.click(screen.getByTestId("kids-color-blue"));
     expect(h.state.activeTool.type).toBe("freedraw");
+  });
+
+  it("undoes the last drawing", async () => {
+    await render(<ExcalidrawApp />);
+    await enterKidsMode();
+    fireEvent.click(screen.getByTestId("kids-tool-rectangle"));
+    drawAt(100, 100);
+    drawAt(300, 100);
+    expect(visibleElements()).toHaveLength(2);
+
+    fireEvent.click(screen.getByTestId("button-undo"));
+
+    expect(visibleElements()).toHaveLength(1);
+  });
+
+  it("asks before starting a new page, which can be undone", async () => {
+    await render(<ExcalidrawApp />);
+    await enterKidsMode();
+
+    // nothing to clear
+    fireEvent.click(screen.getByTestId("kids-new-page"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("kids-tool-rectangle"));
+    drawAt(100, 100);
+
+    fireEvent.click(screen.getByTestId("kids-new-page"));
+    fireEvent.click(screen.getByTestId("kids-new-page-cancel"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(visibleElements()).toHaveLength(1);
+
+    fireEvent.click(screen.getByTestId("kids-new-page"));
+    fireEvent.click(screen.getByTestId("kids-new-page-confirm"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(visibleElements()).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId("button-undo"));
+    expect(visibleElements()).toHaveLength(1);
+  });
+
+  it("ignores a second finger and the wheel, until kids mode is left", async () => {
+    await render(<ExcalidrawApp />);
+    await enterKidsMode();
+    fireEvent.click(screen.getByTestId("kids-tool-rectangle"));
+    const getViewport = () => [
+      h.state.scrollX,
+      h.state.scrollY,
+      h.state.zoom.value,
+    ];
+    const viewport = getViewport();
+
+    const finger1 = new Pointer("touch", 1);
+    const finger2 = new Pointer("touch", 2);
+    finger1.downAt(100, 100);
+    finger1.moveTo(150, 150);
+    finger2.downAt(400, 400);
+    finger2.moveTo(600, 600);
+    finger2.upAt(600, 600);
+    finger1.moveTo(200, 200);
+    finger1.upAt(200, 200);
+
+    expect(getViewport()).toEqual(viewport);
+    // the first finger's drawing goes on undisturbed
+    expect(visibleElements()).toEqual([
+      expect.objectContaining({ x: 100, y: 100, width: 100, height: 100 }),
+    ]);
+
+    fireEvent.wheel(GlobalTestState.interactiveCanvas, { deltaY: 100 });
+    expect(getViewport()).toEqual(viewport);
+
+    vi.useFakeTimers();
+    fireEvent.pointerDown(screen.getByTestId("kids-exit"), { button: 0 });
+    act(() => {
+      vi.advanceTimersByTime(KIDS_EXIT_HOLD_MS);
+    });
+    vi.useRealTimers();
+    fireEvent.wheel(GlobalTestState.interactiveCanvas, { deltaY: 100 });
+    await waitFor(() => expect(getViewport()).not.toEqual(viewport));
   });
 
   it("only exits after a long hold, and gives the style back", async () => {

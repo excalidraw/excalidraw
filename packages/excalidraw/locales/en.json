@@ -338,7 +338,8 @@
   },
   "kidsMode": {
     "enter": "Kids mode",
-    "exit": "Hold to exit kids mode"
+    "exit": "Hold to exit kids mode",
+    "newPage": "New page"
   },
   "toolBar": {
     "selection": "Selection",

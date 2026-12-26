@@ -327,6 +327,11 @@
     "asyncPasteFailedOnParse": "No se pudo pegar.",
     "copyToSystemClipboardFailed": "No se pudo copiar al portapapeles."
   },
+  "kidsMode": {
+    "enter": "Modo niños",
+    "exit": "Mantén pulsado para salir del modo niños",
+    "newPage": "Página nueva"
+  },
   "toolBar": {
     "selection": "Selección",
     "lasso": "Selección de lazo",
