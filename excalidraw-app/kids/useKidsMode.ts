@@ -1,23 +1,42 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { getVisibleSceneBounds } from "@excalidraw/element";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { SceneBounds } from "@excalidraw/element";
 
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { appJotaiStore } from "../app-jotai";
 import { STORAGE_KEYS } from "../app_constants";
+import { collabAPIAtom } from "../collab/Collab";
 
 import { KIDS_COLORS, KIDS_STYLE_KEYS } from "./kidsConfig";
+import {
+  isValidKidsPage,
+  kidsPageAtom,
+  receivedKidsModeAtom,
+} from "./kidsSession";
 
 import type { KidsColor, KidsStyle, KidsTool } from "./kidsConfig";
 
 /** stored while kids mode is on, so that it survives a reload */
-type StoredKidsMode = { previousStyle: Partial<KidsStyle> };
+type StoredKidsMode = {
+  previousStyle: Partial<KidsStyle>;
+  /** what the screen showed when kids mode was turned on */
+  page: SceneBounds | null;
+};
 
 const loadKidsMode = (): StoredKidsMode | null => {
   try {
     const stored = JSON.parse(
       localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_KIDS_MODE) || "null",
     );
-    return stored ? { previousStyle: stored.previousStyle ?? {} } : null;
+    return stored
+      ? {
+          previousStyle: stored.previousStyle ?? {},
+          page: isValidKidsPage(stored.page) ? stored.page : null,
+        }
+      : null;
   } catch (error: any) {
     console.error(error);
     return null;
@@ -45,42 +64,96 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
   const [color, setColor] = useState<KidsColor>(KIDS_COLORS[0].value);
   const styleToRestoreRef = useRef<Partial<KidsStyle> | null>(null);
 
+  /** the room this user left kids mode in */
+  const leftInRoomRef = useRef<string | null>(null);
+
+  const start = useCallback(
+    (sharedPage?: SceneBounds) => {
+      if (!excalidrawAPI) {
+        return;
+      }
+      const appState = excalidrawAPI.getAppState();
+      const next: StoredKidsMode = {
+        previousStyle: Object.fromEntries(
+          KIDS_STYLE_KEYS.map((key) => [key, appState[key]]),
+        ),
+        page: sharedPage ?? getVisibleSceneBounds(appState),
+      };
+      // following someone would move the page
+      appJotaiStore.get(collabAPIAtom)?.setUserToFollow(null);
+      excalidrawAPI.selection.clear();
+      excalidrawAPI.updateScene({
+        appState: {
+          openMenu: null,
+          openPopup: null,
+          openSidebar: null,
+          openDialog: null,
+          // kids mode has no buttons to turn these off
+          viewModeEnabled: false,
+          penMode: false,
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      saveKidsMode(next);
+      setTool("freedraw");
+      setColor(KIDS_COLORS[0].value);
+      setKidsMode(next);
+      return next.page;
+    },
+    [excalidrawAPI],
+  );
+
   const enter = useCallback(() => {
-    if (!excalidrawAPI) {
-      return;
+    const page = start();
+    if (page) {
+      appJotaiStore.get(collabAPIAtom)?.shareKidsMode(page);
     }
-    const appState = excalidrawAPI.getAppState();
-    const next: StoredKidsMode = {
-      previousStyle: Object.fromEntries(
-        KIDS_STYLE_KEYS.map((key) => [key, appState[key]]),
-      ),
-    };
-    excalidrawAPI.selection.clear();
-    excalidrawAPI.updateScene({
-      appState: {
-        openMenu: null,
-        openPopup: null,
-        openSidebar: null,
-        openDialog: null,
-        // kids mode has no buttons to turn these off
-        viewModeEnabled: false,
-        penMode: false,
-      },
-      captureUpdate: CaptureUpdateAction.NEVER,
-    });
-    saveKidsMode(next);
-    setTool("freedraw");
-    setColor(KIDS_COLORS[0].value);
-    setKidsMode(next);
-  }, [excalidrawAPI]);
+  }, [start]);
 
   const exit = useCallback(() => {
     styleToRestoreRef.current = kidsMode?.previousStyle ?? null;
+    leftInRoomRef.current =
+      appJotaiStore.get(collabAPIAtom)?.getActiveRoomLink() ?? null;
     saveKidsMode(null);
     setKidsMode(null);
   }, [kidsMode]);
 
   const enabled = kidsMode !== null;
+  const page = kidsMode?.page ?? null;
+
+  useEffect(() => {
+    appJotaiStore.set(kidsPageAtom, page);
+  }, [page]);
+
+  // someone else in the room is in kids mode
+  useEffect(() => {
+    const onReceived = () => {
+      const received = appJotaiStore.get(receivedKidsModeAtom);
+      if (!received || !excalidrawAPI) {
+        return;
+      }
+      appJotaiStore.set(receivedKidsModeAtom, null);
+
+      const roomLink = appJotaiStore.get(collabAPIAtom)?.getActiveRoomLink();
+      if (received.onJoin && roomLink && roomLink === leftInRoomRef.current) {
+        // A connection that comes back joins the room again: that's no reason
+        // to bring back an adult who left kids mode.
+        return;
+      }
+      if (enabled) {
+        // keep the tool and color, and draw on the same page
+        setKidsMode((prev) => {
+          const next = prev && { ...prev, page: received.page };
+          saveKidsMode(next);
+          return next;
+        });
+      } else {
+        start(received.page);
+      }
+    };
+    onReceived();
+    return appJotaiStore.sub(receivedKidsModeAtom, onReceived);
+  }, [excalidrawAPI, enabled, start]);
 
   // Runs once the editor has left kids mode: before that, it refuses other
   // tools and <KidsUI> would put its own style back.
@@ -98,5 +171,5 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
     excalidrawAPI.setActiveTool({ type: "selection" });
   }, [enabled, excalidrawAPI]);
 
-  return { enabled, enter, exit, tool, setTool, color, setColor };
+  return { enabled, page, enter, exit, tool, setTool, color, setColor };
 };

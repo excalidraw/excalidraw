@@ -15,6 +15,8 @@ import { useI18n } from "@excalidraw/excalidraw/i18n";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 
+import type { SceneBounds } from "@excalidraw/element";
+
 import {
   getKidsStyle,
   KIDS_COLORS,
@@ -24,6 +26,7 @@ import {
 } from "./kidsConfig";
 
 import { KidsPageActions } from "./KidsPageActions";
+import { useKidsPageFit } from "./useKidsPageFit";
 import { useKidsPageLock } from "./useKidsPageLock";
 
 import "./KidsUI.scss";
@@ -96,12 +99,14 @@ const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
 };
 
 export const KidsUI = ({
+  page,
   tool,
   color,
   onToolChange,
   onColorChange,
   onExit,
 }: {
+  page: SceneBounds | null;
   tool: KidsTool;
   color: KidsColor;
   onToolChange: (tool: KidsTool) => void;
@@ -112,6 +117,7 @@ export const KidsUI = ({
   const excalidrawAPI = useExcalidrawAPI();
   const appState = useExcalidrawStateValue([...KIDS_STYLE_KEYS]);
   useKidsPageLock();
+  useKidsPageFit(page);
 
   // Also puts the style back when something else replaces it, e.g. the saved
   // drawing being loaded, or synced from another tab.

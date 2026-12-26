@@ -1030,6 +1030,7 @@ const ExcalidrawWrapper = () => {
       >
         {kidsMode.enabled && (
           <KidsUI
+            page={kidsMode.page}
             tool={kidsMode.tool}
             color={kidsMode.color}
             onToolChange={kidsMode.setTool}

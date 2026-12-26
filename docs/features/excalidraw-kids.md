@@ -16,6 +16,13 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 - **No selection tool:** drawings can't be moved by accident.
 - **Light theme only:** dark mode changes how colors look, so drawings wouldn't match the buttons.
 
+## Shared sessions
+
+- Turning kids mode on turns it on for everyone in the session, and for anyone who joins later.
+- Leaving it only affects your own screen, so a parent can go back to the normal UI while the child keeps drawing.
+- Everyone sees the same page, scaled to fit their screen.
+- Start the session in normal mode, then turn kids mode on.
+
 ## How it works
 
 Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses two existing `<Excalidraw>` props:
@@ -30,8 +37,10 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 | `KidsUI.tsx` | The toolbar and the exit button. |
 | `KidsPageActions.tsx` | Undo, "new page" and its confirmation. |
 | `useKidsPageLock.ts` | Blocks extra fingers, scrolling and zooming. |
+| `useKidsPageFit.ts` | Fits the page to the screen, also when it's turned. |
+| `kidsSession.ts` | What is shared in a session. Sent by `collab/Portal.tsx`. |
 
-`excalidraw-app/App.tsx` connects it all. The tests are in `excalidraw-app/tests/kidsMode.test.tsx`.
+`excalidraw-app/App.tsx` connects it all. The tests are `kidsMode.test.tsx` and `kidsModeCollab.test.tsx` in `excalidraw-app/tests/`.
 
 ## Progress
 
@@ -43,5 +52,6 @@ Kids mode is part of the app (`excalidraw-app/kids/`), not the library. It uses 
 - [x] Lock two-finger move and zoom
 - [ ] Block other shortcuts, right-click, paste and file drop
 - [ ] Childlike icons, colors and animations
-- [ ] Shared family sessions
+- [x] Same mode for everyone in a shared session
+- [ ] Try a shared session with the real server
 - [ ] Test on a real tablet, including finger drawing after using a stylus

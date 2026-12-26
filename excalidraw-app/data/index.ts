@@ -33,6 +33,8 @@ import { FILE_UPLOAD_MAX_BYTES, ROOM_ID_BYTES } from "../app_constants";
 import { encodeFilesForUpload } from "./FileManager";
 import { saveFilesToFirebase } from "./firebase";
 
+import type { KidsModeMessage } from "../kids/kidsSession";
+
 import type { WS_SUBTYPES } from "../app_constants";
 
 const BACKEND_V2_GET = import.meta.env.VITE_APP_BACKEND_V2_GET_URL;
@@ -131,6 +133,11 @@ export type SocketUpdateDataSource = {
     payload: {
       socketId: SocketId;
     };
+  };
+  /** The sender is in kids mode. Older clients ignore it. */
+  KIDS_MODE: {
+    type: WS_SUBTYPES.KIDS_MODE;
+    payload: KidsModeMessage;
   };
 };
 

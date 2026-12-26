@@ -38,6 +38,8 @@ export enum WS_SUBTYPES {
   ELEMENTS_REQUEST = "ELEMENTS_REQUEST",
   /** a user that joined is sent the scene, or has it (see `JoinAnswers`) */
   JOIN_ANSWERED = "JOIN_ANSWERED",
+  /** the board is in kids mode */
+  KIDS_MODE = "KIDS_MODE",
 }
 
 export const FIREBASE_STORAGE_PREFIXES = {

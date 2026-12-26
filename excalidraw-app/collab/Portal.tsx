@@ -25,12 +25,15 @@ import type {
 
 import { WS_EVENTS, FILE_UPLOAD_TIMEOUT, WS_SUBTYPES } from "../app_constants";
 
+import { appJotaiStore } from "../app-jotai";
 import { isSyncableElement } from "../data/syncable";
+import { kidsPageAtom } from "../kids/kidsSession";
 
 import { JoinAnswers } from "./joinAnswers";
 import { paceReconnects } from "./reconnectPacing";
 
 import type { SocketUpdateData, SocketUpdateDataSource } from "../data";
+import type { KidsModeMessage } from "../kids/kidsSession";
 import type { TCollabClass } from "./Collab";
 import type { Socket } from "socket.io-client";
 import type { SyncableExcalidrawElement } from "../data/syncable";
@@ -124,6 +127,14 @@ class Portal {
         // the selection: both go whole next
         this.sentElements.clear();
         this.toldSelection.reset();
+      }
+      const kidsPage = appJotaiStore.get(kidsPageAtom);
+      if (kidsPage) {
+        this.broadcastKidsMode(
+          { page: kidsPage, onJoin: true },
+          socketId,
+          readsCompact,
+        );
       }
       if (!socketId || !socket.id) {
         // A server that doesn't say who joined. Every member sends the scene
@@ -534,6 +545,25 @@ class Portal {
     return joined
       ? this.broadcastToRoom(data as SocketUpdateData, false)
       : this._broadcastSocketData(data as SocketUpdateData);
+  };
+
+  /** Tells the room, or only `recipient`, that the board is in kids mode. */
+  broadcastKidsMode = (
+    payload: KidsModeMessage,
+    recipient?: string,
+    /** whether `recipient` reads the second message format */
+    recipientReadsCompact: boolean = false,
+  ) => {
+    const data = {
+      type: WS_SUBTYPES.KIDS_MODE,
+      payload,
+    } as SocketUpdateData;
+    const sent = !recipient
+      ? this.broadcastToRoom(data, false)
+      : recipientReadsCompact
+      ? this.sendCompact(data, false, recipient)
+      : this._broadcastSocketData(data, false, recipient);
+    return Promise.resolve(sent).catch((error) => console.error(error));
   };
 
   broadcastIdleChange = (userState: UserIdleState) => {
