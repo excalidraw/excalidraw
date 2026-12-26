@@ -336,6 +336,10 @@
     "asyncPasteFailedOnParse": "Couldn't paste.",
     "copyToSystemClipboardFailed": "Couldn't copy to clipboard."
   },
+  "kidsMode": {
+    "enter": "Kids mode",
+    "exit": "Hold to exit kids mode"
+  },
   "toolBar": {
     "selection": "Selection",
     "lasso": "Lasso selection",

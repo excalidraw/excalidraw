@@ -1,0 +1,117 @@
+.excalidraw .kids-ui {
+  position: absolute;
+  inset: 0;
+  z-index: var(--zIndex-layerUI);
+  // the canvas underneath has to stay drawable
+  pointer-events: none;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    // lets strokes pass over the buttons while drawing
+    pointer-events: var(--ui-pointerEvents);
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+
+    &:focus-visible {
+      outline: 3px solid var(--color-primary-darkest);
+      outline-offset: 2px;
+    }
+  }
+
+  &__toolbar {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    width: fit-content;
+    max-width: calc(100% - 1rem);
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem 1.5rem;
+    border-radius: 2rem;
+    background-color: var(--island-bg-color);
+    box-shadow: var(--shadow-island-stronger);
+    pointer-events: var(--ui-pointerEvents);
+  }
+
+  &__group {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.25rem, 1vw, 0.625rem);
+  }
+
+  &__tool {
+    width: clamp(3rem, 15vw, 4rem);
+    height: clamp(3rem, 15vw, 4rem);
+    border-radius: 1.25rem;
+    color: var(--icon-fill-color);
+    background-color: var(--color-surface-low);
+
+    svg {
+      width: 60%;
+      height: 60%;
+    }
+
+    &[aria-pressed="true"] {
+      color: #fff;
+      background-color: var(--color-primary);
+    }
+  }
+
+  &__color {
+    width: clamp(2rem, 9vw, 3rem);
+    height: clamp(2rem, 9vw, 3rem);
+    border-radius: 50%;
+
+    &[aria-pressed="true"] {
+      box-shadow: 0 0 0 3px var(--island-bg-color),
+        0 0 0 6px var(--color-primary);
+    }
+  }
+
+  &__exit {
+    position: absolute;
+    top: calc(1rem + env(safe-area-inset-top, 0px));
+    inset-inline-start: 1rem;
+    width: 3rem;
+    height: 3rem;
+    overflow: hidden;
+    border-radius: 50%;
+    color: var(--icon-fill-color);
+    background-color: var(--island-bg-color);
+    box-shadow: var(--shadow-island);
+
+    svg {
+      position: relative;
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+
+    // fills up while the button is held
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-primary-light);
+      transform: scaleY(0);
+      transform-origin: bottom;
+    }
+
+    &--holding::before {
+      transform: scaleY(1);
+      transition: transform var(--kids-exit-hold) linear;
+    }
+  }
+}
