@@ -41,25 +41,35 @@ export const actionSelectAll = register({
         return map;
       }, {});
 
+    const elementsMap = arrayToMap(elements);
+    const nextGroupSelection = selectGroupsForSelectedElements(
+      {
+        editingGroupId: null,
+        selectedElementIds,
+      },
+      getNonDeletedElements(elements),
+      appState,
+      app,
+    );
+    const nextSelectedIds = Object.keys(nextGroupSelection.selectedElementIds);
+    const singleSelectedElement =
+      nextSelectedIds.length === 1
+        ? elementsMap.get(nextSelectedIds[0])
+        : undefined;
+
     return {
       appState: {
         ...appState,
-        ...selectGroupsForSelectedElements(
-          {
-            editingGroupId: null,
-            selectedElementIds,
-          },
-          getNonDeletedElements(elements),
-          appState,
-          app,
-        ),
+        ...nextGroupSelection,
         selectedLinearElement:
           // single linear element selected
-          Object.keys(selectedElementIds).length === 1 &&
-          isLinearElement(elements[0])
+          singleSelectedElement &&
+          !singleSelectedElement.isDeleted &&
+          !singleSelectedElement.locked &&
+          isLinearElement(singleSelectedElement)
             ? new LinearElementEditor(
-                elements[0] as NonDeleted<ExcalidrawLinearElement>,
-                arrayToMap(elements),
+                singleSelectedElement as NonDeleted<ExcalidrawLinearElement>,
+                elementsMap,
               )
             : null,
       },

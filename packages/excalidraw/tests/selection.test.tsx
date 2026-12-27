@@ -11,6 +11,7 @@ import { pointFrom, pointRotateRads, type LocalPoint } from "@excalidraw/math";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
+import { actionSelectAll } from "../actions";
 import { TOOLS } from "../components/Tools";
 
 import { Excalidraw } from "../index";
@@ -1995,5 +1996,70 @@ describe("deselecting", () => {
     expect(API.getSelectedElements()).toEqual([]);
     expect(h.state.editingGroupId).toBeNull();
     expect(h.state.selectedGroupIds).toEqual({});
+  });
+});
+
+describe("actionSelectAll", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  it("sets selectedLinearElement to the single selectable linear element even when preceded by deleted or locked shapes", () => {
+    const deletedRect = API.createElement({
+      type: "rectangle",
+      isDeleted: true,
+    });
+    const lockedRect = API.createElement({
+      type: "rectangle",
+      locked: true,
+    });
+    const arrow = API.createElement({
+      type: "arrow",
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(60, 0)],
+    });
+
+    API.setElements([deletedRect, lockedRect, arrow]);
+    API.executeAction(actionSelectAll);
+
+    assertSelectedElements(arrow.id);
+    expect(h.state.selectedLinearElement?.elementId).toBe(arrow.id);
+  });
+
+  it("sets selectedLinearElement to null when a deleted or locked linear element precedes a single selectable non-linear element", () => {
+    const deletedArrow = API.createElement({
+      type: "arrow",
+      isDeleted: true,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(60, 0)],
+    });
+    const lockedLine = API.createElement({
+      type: "line",
+      locked: true,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(60, 0)],
+    });
+    const rect = API.createElement({
+      type: "rectangle",
+    });
+
+    API.setElements([deletedArrow, lockedLine, rect]);
+    API.executeAction(actionSelectAll);
+
+    assertSelectedElements(rect.id);
+    expect(h.state.selectedLinearElement).toBeNull();
+  });
+
+  it("sets selectedLinearElement to null when multiple selectable elements are selected", () => {
+    const arrow = API.createElement({
+      type: "arrow",
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(60, 0)],
+    });
+    const rect = API.createElement({
+      type: "rectangle",
+    });
+
+    API.setElements([arrow, rect]);
+    API.executeAction(actionSelectAll);
+
+    assertSelectedElements(arrow.id, rect.id);
+    expect(h.state.selectedLinearElement).toBeNull();
   });
 });
