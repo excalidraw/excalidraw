@@ -511,6 +511,7 @@ export type {
 } from "./components/regions/RegionRegistry";
 export { MainMenu };
 export { Ellipsify } from "./components/Ellipsify";
+export { LanguageList } from "./components/LanguageList";
 export {
   useEditorInterface,
   useStylesPanelMode,
