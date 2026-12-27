@@ -21,16 +21,17 @@ export const ExcalidrawPlusPromoBanner = ({
       className="plus-banner"
     >
       <span className="plus-banner__icon">{PlusPromoIcon}</span>
-      <span className="plus-banner__text">
-        <span className="plus-banner__title">
+       <span className="plus-banner__text">
+        <span className="plus-banner__title" dir="auto">
           {isSignedIn ? t("labels.signIn") : t("labels.tryExcalidrawPlus")}
         </span>
         {!isSignedIn && (
-          <span className="plus-banner__subtitle">
+          <span className="plus-banner__subtitle" dir="auto">
             {t("labels.plusFreeTrial")}
           </span>
-        )}
+        )} 
       </span>
+
     </a>
   );
 };
