@@ -62,7 +62,7 @@ $verticalBreakpoint: 861px;
       }
 
       .shortcut-desc {
-        margin-left: 4px;
+        margin-inline-start: 4px;
         color: var(--color-gray-50);
       }
     }
@@ -78,7 +78,7 @@ $verticalBreakpoint: 861px;
         display: flex;
         flex-direction: column;
         padding: 12px 0px;
-        margin-right: 0.25rem;
+        margin-inline-end: 0.25rem;
       }
 
       .command-category-title {
@@ -109,7 +109,7 @@ $verticalBreakpoint: 861px;
           .icon {
             width: var(--icon-size);
             height: var(--icon-size);
-            margin-right: 0.625rem;
+            margin-inline-end: 0.625rem;
           }
         }
 
@@ -145,7 +145,7 @@ $verticalBreakpoint: 861px;
     .icon {
       width: var(--icon-size, 1rem);
       height: var(--icon-size, 1rem);
-      margin-right: 0.375rem;
+      margin-inline-end: 0.375rem;
 
       .library-item-icon {
         display: flex;

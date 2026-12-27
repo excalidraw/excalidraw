@@ -996,7 +996,7 @@ function CommandPaletteInner({
               <div
                 className="icon"
                 style={{
-                  marginLeft: "6px",
+                  marginInlineStart: "6px",
                 }}
               >
                 {historyCommandIcon}
