@@ -28,6 +28,7 @@
       &.transition-bottom {
         opacity: 0;
         visibility: hidden;
+        display: none;
 
         // disable interaction immediately, not only once faded out
         &,
