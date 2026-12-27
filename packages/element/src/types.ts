@@ -37,7 +37,7 @@ export type {
   StrokeStyle,
 };
 
-export type ChartType = "bar" | "line" | "radar";
+export type ChartType = "bar" | "line" | "radar" | "pie" | "donut";
 export type Theme = typeof THEME[keyof typeof THEME];
 export type GroupId = string;
 export type PointerType = "mouse" | "pen" | "touch";
