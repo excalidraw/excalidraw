@@ -22,6 +22,7 @@ import { getBindingGap } from "../binding";
 import { getArrowheadSize, getCommonBounds } from "../bounds";
 import { LinearElementEditor } from "../linearElementEditor";
 import { getBoundTextElement } from "../boundText";
+import { validateElbowPoints } from "../elbowArrow";
 import * as textMeasurements from "../textMeasurements";
 import * as textWrapping from "../textWrapping";
 import {
@@ -2100,5 +2101,90 @@ describe("Test Transform", () => {
 
     wrapTextSpy.mockRestore();
     measureTextSpy.mockRestore();
+  });
+});
+
+describe("unbound elbow arrows", () => {
+  const convertArrow = (points: LocalPoint[], label?: { text: string }) => {
+    const skeleton = {
+      type: "arrow",
+      id: "arrow",
+      elbowed: true,
+      x: 100,
+      y: 100,
+      points,
+      label,
+    } as const;
+    const elements = convertToExcalidrawElements([skeleton], opts);
+    const arrow = elements.find(
+      (element) => element.id === "arrow",
+    ) as ExcalidrawArrowElement;
+    const text = elements.find((element) => element.type === "text") as
+      | ExcalidrawTextElement
+      | undefined;
+    return { arrow, text };
+  };
+
+  // #10305
+  it("should route elbow arrows given as a diagonal at right angles, between the ends given", () => {
+    const { arrow } = convertArrow([
+      pointFrom<LocalPoint>(0, 0),
+      pointFrom<LocalPoint>(200, 150),
+    ]);
+
+    expect(arrow.points.length).toBeGreaterThan(2);
+    expect(validateElbowPoints(arrow.points)).toBe(true);
+    const start = arrow.points[0];
+    const end = arrow.points[arrow.points.length - 1];
+    expect(arrow.x + start[0]).toBeCloseTo(100);
+    expect(arrow.y + start[1]).toBeCloseTo(100);
+    expect(arrow.x + end[0]).toBeCloseTo(300);
+    expect(arrow.y + end[1]).toBeCloseTo(250);
+  });
+
+  it("should keep elbow arrows given at right angles as given", () => {
+    const points = [
+      pointFrom<LocalPoint>(0, 0),
+      pointFrom<LocalPoint>(100, 0),
+      pointFrom<LocalPoint>(100, 150),
+      pointFrom<LocalPoint>(200, 150),
+    ];
+    const { arrow } = convertArrow(points);
+
+    expect(arrow.x).toBe(100);
+    expect(arrow.y).toBe(100);
+    expect(arrow.points).toEqual(points);
+  });
+
+  it("should center labels of elbow arrows given as a diagonal on their route", () => {
+    const { arrow, text } = convertArrow(
+      [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 150)],
+      { text: "label" },
+    );
+
+    const center = pointFrom<GlobalPoint>(
+      text!.x + text!.width / 2,
+      text!.y + text!.height / 2,
+    );
+    const route = arrow.points.map((point) =>
+      pointFrom<GlobalPoint>(arrow.x + point[0], arrow.y + point[1]),
+    );
+    // its route is at right angles, so its segments are each a range of x or y
+    expect(validateElbowPoints(route)).toBe(true);
+    const distanceToRoute = Math.min(
+      ...route.slice(1).map((end, i) => {
+        const start = route[i];
+        const clamp = (value: number, a: number, b: number) =>
+          Math.min(Math.max(value, Math.min(a, b)), Math.max(a, b));
+        return pointDistance(
+          center,
+          pointFrom<GlobalPoint>(
+            clamp(center[0], start[0], end[0]),
+            clamp(center[1], start[1], end[1]),
+          ),
+        );
+      }),
+    );
+    expect(distanceToRoute).toBeLessThan(1);
   });
 });
