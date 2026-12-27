@@ -326,6 +326,47 @@ describe("custom font registration", () => {
     }
   });
 
+  it("loads the faces the text needs before asking the font set", async () => {
+    const calls: string[] = [];
+    const faceLoad = vi
+      .spyOn(window.FontFace.prototype, "load")
+      .mockImplementation(function (this: any) {
+        calls.push(this.descriptors.unicodeRange);
+        return Promise.resolve(this);
+      });
+    const load = vi.spyOn(document.fonts, "load").mockImplementation(() => {
+      calls.push("font set");
+      return Promise.resolve([]);
+    });
+    const fonts = new Fonts(new Scene(), {
+      "test.ranges": vi.fn().mockResolvedValue({
+        fontFaces: ["U+0-7F", "U+100-17F", "U+400-4FF"].map((unicodeRange) => ({
+          uri: "https://example.com/font.woff2",
+          descriptors: { unicodeRange },
+        })),
+        metadata: METADATA,
+      }),
+    });
+
+    try {
+      await Fonts.loadElementsFonts(
+        [
+          API.createElement({
+            type: "text",
+            text: "aő",
+            fontFamily: "test.ranges:Font" as CustomFontFamily,
+          }),
+        ],
+        fonts,
+      );
+
+      expect(calls).toEqual(["U+0-7F", "U+100-17F", "font set"]);
+    } finally {
+      faceLoad.mockRestore();
+      load.mockRestore();
+    }
+  });
+
   it("leaves the font faces unbuilt where there is no font set (headless export)", async () => {
     // jsdom implements no `document.fonts`; only the test document is mocked
     vi.stubGlobal("document", document.implementation.createHTMLDocument());

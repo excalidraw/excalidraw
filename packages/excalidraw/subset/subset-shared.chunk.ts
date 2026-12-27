@@ -50,7 +50,10 @@ export const subsetToBinary = async (
   const { compress, decompress } = await loadWoff2();
   const { subset } = await loadHbSubset();
 
-  const decompressedBinary = decompress(arrayBuffer).buffer;
+  const isWoff2 = new DataView(arrayBuffer).getUint32(0) === 0x774f4632;
+  const decompressedBinary = isWoff2
+    ? decompress(arrayBuffer).buffer
+    : arrayBuffer;
   const snftSubset = subset(decompressedBinary, new Set(codePoints));
   const compressedBinary = compress(snftSubset.buffer);
 
