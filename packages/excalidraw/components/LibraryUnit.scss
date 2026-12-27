@@ -54,6 +54,11 @@
     justify-content: center;
     height: 100%;
     width: 100%;
+    border-radius: inherit;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+    }
   }
 
   .library-unit__dragger > svg {

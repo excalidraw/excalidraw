@@ -1,7 +1,10 @@
 import clsx from "clsx";
 import { memo, useRef, useState } from "react";
 
+import { KEYS } from "@excalidraw/common";
+
 import { useLibraryItemSvg } from "../hooks/useLibraryItemSvg";
+import { t } from "../i18n";
 
 import { useEditorInterface } from "./App.context";
 import { CheckboxItem } from "./CheckboxItem";
@@ -44,6 +47,28 @@ export const LibraryUnit = memo(
     const [isHovered, setIsHovered] = useState(false);
     const isMobile = useEditorInterface().formFactor === "phone";
     const hasName = !!name?.trim();
+
+    const isActionable = !!elements || !!isPending;
+
+    const onKeyDown = (event: React.KeyboardEvent) => {
+      if (
+        (event.key !== KEYS.ENTER && event.key !== KEYS.SPACE) ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
+        return;
+      }
+
+      // keep the editor from also handling the key (e.g. Space starts panning)
+      event.preventDefault();
+      event.stopPropagation();
+
+      // holding the key down shouldn't insert the item over and over
+      if (!event.repeat) {
+        onClick(id);
+      }
+    };
 
     const adder = isPending && (
       <div className="library-unit__adder">{PlusIcon}</div>
@@ -88,9 +113,19 @@ export const LibraryUnit = memo(
           })}
           // svg is rendered into `ref` (replacing its contents)
           ref={showName ? undefined : ref}
+          role={isActionable ? "button" : undefined}
+          tabIndex={isActionable ? 0 : undefined}
+          aria-label={
+            isActionable
+              ? isPending
+                ? t("labels.addToLibrary")
+                : name?.trim() || t("labels.untitled")
+              : undefined
+          }
+          onKeyDown={isActionable ? onKeyDown : undefined}
           draggable={!!elements}
           onClick={
-            !!elements || !!isPending
+            isActionable
               ? (event) => {
                   if (id && event.shiftKey) {
                     onToggle(id, event);
