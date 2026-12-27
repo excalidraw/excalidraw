@@ -40,6 +40,7 @@ import {
   DEFAULT_REDUCED_GLOBAL_ALPHA,
   DEFAULT_STICKY_NOTE_SIZE,
   ZEN_MODE_TRANSITION_DURATION,
+  getLinkHref,
   isLocalLink,
   normalizeLink,
   toValidURL,
@@ -6789,7 +6790,7 @@ class App extends React.Component<AppProps, AppState> {
           // https://mathiasbynens.github.io/rel-noopener/
           if (newWindow) {
             newWindow.opener = null;
-            newWindow.location = url;
+            newWindow.location = getLinkHref(url);
           }
         }
       }
