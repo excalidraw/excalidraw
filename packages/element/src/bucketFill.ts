@@ -39,6 +39,7 @@ import {
   isFreeDrawElement,
   isLinearElement,
   isLineElement,
+  isStickyNoteElement,
   isValidPolygon,
 } from "./typeChecks";
 import { isPathALoop } from "./utils";
@@ -635,9 +636,40 @@ const isClosedOwnerCandidate = (element: ExcalidrawElement): boolean => {
 // regions on screen and must bound new fills too.
 const isEligibleBoundary = (element: ExcalidrawElement): boolean =>
   !isInvisible(element) &&
-  FILL_BOUNDARY_TYPES.has(element.type) &&
-  // skip outlines that don't render a visible stroke
-  !isTransparent(element.strokeColor);
+  // a sticky note renders no stroke (its `strokeColor` is the label's ink),
+  // but its opaque paper always has a visible edge, so it bounds fills like
+  // an island instead of being painted over
+  (isStickyNoteElement(element) ||
+    (FILL_BOUNDARY_TYPES.has(element.type) &&
+      // skip outlines that don't render a visible stroke
+      !isTransparent(element.strokeColor)));
+
+/**
+ * The topmost sticky note under the point, if it sits above `owner` (or
+ * there's no owner). Sticky notes never own a fill: a click on one must not
+ * paint over it, nor fill the region of a shape behind it.
+ */
+const findStickyNoteOnTop = (
+  point: GlobalPoint,
+  owner: NonDeletedExcalidrawElement | null,
+  elements: readonly NonDeletedExcalidrawElement[],
+  elementsMap: ElementsMap,
+): NonDeletedExcalidrawElement | null => {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const element = elements[i];
+    if (element === owner) {
+      return null;
+    }
+    if (
+      isStickyNoteElement(element) &&
+      !isInvisible(element) &&
+      isPointInElement(point, element, elementsMap)
+    ) {
+      return element;
+    }
+  }
+  return null;
+};
 
 const findOwner = (
   point: GlobalPoint,
@@ -1479,6 +1511,10 @@ export const computeBucketFillPolygon = (args: {
   // self-intersecting outlines whose hit-test fails), the owner-less
   // fallback below builds the arrangement from everything near the click.
   const owner = findOwner(point, elements, elementsMap);
+
+  if (findStickyNoteOnTop(point, owner, elements, elementsMap)) {
+    return { ok: false, reason: "no_owner" };
+  }
 
   const indexOf = new Map<string, number>();
   elements.forEach((element, i) => indexOf.set(element.id, i));

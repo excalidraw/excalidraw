@@ -2275,4 +2275,65 @@ describe("computeBucketFillPolygon", () => {
       });
     });
   });
+
+  describe("sticky notes", () => {
+    const outerRect = () =>
+      API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 400,
+        roundness: null,
+        backgroundColor: "transparent",
+      });
+    const stickyNote = () =>
+      API.createElement({
+        type: "stickynote",
+        x: 50,
+        y: 50,
+        width: 200,
+        height: 200,
+      });
+
+    it("fills around a sticky note instead of painting over it", () => {
+      const outer = outerRect();
+      const sticky = stickyNote();
+      const { elements, elementsMap } = setup([outer, sticky]);
+
+      const result = computeBucketFillPolygon({
+        point: pointFrom<GlobalPoint>(350, 350), // beside the sticky note
+        elements,
+        elementsMap,
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        return;
+      }
+      // the sticky note punches a hole: the fill doesn't cover its center
+      expect(
+        polygonIncludesPoint(
+          pointFrom<GlobalPoint>(150, 150),
+          result.scenePoints as unknown as Polygon<GlobalPoint>,
+        ),
+      ).toBe(false);
+      expect(polygonArea(result.scenePoints)).toBeLessThan(160000 - 30000);
+      expect(result.boundaryElementIds).toContain(sticky.id);
+    });
+
+    it("does not fill when clicking on a sticky note", () => {
+      const outer = outerRect();
+      const sticky = stickyNote();
+      const { elements, elementsMap } = setup([outer, sticky]);
+
+      const result = computeBucketFillPolygon({
+        point: pointFrom<GlobalPoint>(150, 150), // on the sticky note
+        elements,
+        elementsMap,
+      });
+
+      expect(result).toEqual({ ok: false, reason: "no_owner" });
+    });
+  });
 });
