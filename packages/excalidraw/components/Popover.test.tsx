@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { Popover } from "./Popover";
@@ -71,5 +71,16 @@ describe("Popover", () => {
     } finally {
       restoreDimensions();
     }
+  });
+
+  it("does not throw when pressing Tab inside a popover with no focusable elements", () => {
+    const { container } = render(<Popover />);
+    const popover = container.querySelector<HTMLDivElement>(".popover")!;
+
+    expect(document.activeElement).toBe(popover);
+    expect(() => fireEvent.keyDown(popover, { key: "Tab" })).not.toThrow();
+    expect(() =>
+      fireEvent.keyDown(popover, { key: "Tab", shiftKey: true }),
+    ).not.toThrow();
   });
 });
