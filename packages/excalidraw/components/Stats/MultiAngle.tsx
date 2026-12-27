@@ -36,6 +36,7 @@ const handleDegreeChange: DragInputCallbackType<
   originalElements,
   shouldChangeByStepSize,
   nextValue,
+  setInputValue,
   property,
   scene,
 }) => {
@@ -48,7 +49,10 @@ const handleDegreeChange: DragInputCallbackType<
   );
 
   if (nextValue !== undefined) {
-    const nextAngle = degreesToRadians(nextValue as Degrees);
+    // wrap into [0, 360) like dragging does
+    const nextAngleInDegrees = (((nextValue % 360) + 360) % 360) as Degrees;
+    const nextAngle = degreesToRadians(nextAngleInDegrees);
+    setInputValue(nextAngleInDegrees);
 
     for (const element of editableLatestIndividualElements) {
       if (!element) {

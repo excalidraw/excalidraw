@@ -267,6 +267,24 @@ describe("stats for a generic element", () => {
     }
   });
 
+  it("should wrap a typed angle into 0-360 like dragging does", () => {
+    const rectangle = h.elements[0];
+    const input = UI.queryStatsProperty("A")?.querySelector(
+      ".drag-input",
+    ) as HTMLInputElement;
+
+    for (const [typed, expected] of [
+      ["-90", 270],
+      ["450", 90],
+      ["360", 0],
+      ["-360", 0],
+    ] as const) {
+      UI.updateInput(input, typed);
+      expect(rectangle.angle).toBe(degreesToRadians(expected as Degrees));
+      expect(input.value).toBe(String(expected));
+    }
+  });
+
   it("should update input x and y when angle is changed", () => {
     const rectangle = h.elements[0];
     const [cx, cy] = [
@@ -936,6 +954,12 @@ describe("stats for multiple elements", () => {
     h.elements.forEach((el) => {
       expect(el.height).toBe(450);
     });
+
+    UI.updateInput(angle, "-90");
+    h.elements.forEach((el) => {
+      expect(el.angle).toBe(degreesToRadians(270 as Degrees));
+    });
+    expect(angle.value).toBe("270");
   });
 
   it("should display a property when one of the elements is editable for that property", async () => {
