@@ -210,6 +210,11 @@ export type ExcalidrawImageElement = _ExcalidrawElementBase &
     scale: [number, number];
     /** whether an element is cropped */
     crop: ImageCrop | null;
+    /**
+     * A text description of the image for people who can't see it, used
+     * as its accessible name in exported SVGs. Absent when there is none.
+     */
+    altText?: string;
   }>;
 
 export type InitializedExcalidrawImageElement = MarkNonNullable<

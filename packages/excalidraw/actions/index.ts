@@ -95,5 +95,6 @@ export { actionToggleLinearEditor } from "./actionLinearEditor";
 export { actionToggleSearchMenu } from "./actionToggleSearchMenu";
 
 export { actionToggleCropEditor } from "./actionCropEditor";
+export { actionChangeAltText } from "./actionAltText";
 
 export { actionConvertToPieSlice } from "./actionPieSlice";

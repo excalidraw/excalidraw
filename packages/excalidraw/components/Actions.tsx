@@ -203,6 +203,8 @@ export const SelectedShapeActions = ({
 
       {predicates.opacity && renderAction("changeOpacity")}
 
+      {predicates.altText && renderAction("changeAltText")}
+
       {predicates.layers && <LayersFieldset renderAction={renderAction} />}
 
       {predicates.align && (
@@ -309,6 +311,7 @@ const CombinedShapeProperties = ({
               {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
               {predicates.roundness && renderAction("changeRoundness")}
               {predicates.opacity && renderAction("changeOpacity")}
+              {predicates.altText && renderAction("changeAltText")}
             </div>
           </PropertiesPopover>
         )}

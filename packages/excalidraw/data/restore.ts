@@ -658,6 +658,11 @@ export const restoreElement = (
         fileId: element.fileId,
         scale: element.scale || [1, 1],
         crop: element.crop ?? null,
+        // dropped when it isn't text or is empty
+        altText:
+          typeof element.altText === "string" && element.altText.trim()
+            ? element.altText
+            : undefined,
       });
     case "line":
     // @ts-ignore LEGACY type
