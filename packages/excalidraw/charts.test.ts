@@ -53,7 +53,7 @@ describe("charts", () => {
       expect(tryParseNumber(given)).toEqual(expected);
     });
 
-    it.each<[string]>([["a"], ["$"], ["$a"], ["-$a"]])(
+    it.each<[string]>([["a"], ["$"], ["$a"], ["-$a"], ["."], [","], ["-."]])(
       "should correctly identify %s as not a number",
       (given) => {
         expect(tryParseNumber(given)).toBeNull();

@@ -35,6 +35,20 @@ Stamina,85,75,80`,
     });
   });
 
+  it("rejects a lone period used for a missing value", () => {
+    const result = tryParseSpreadsheet(
+      `Month,Sales
+Jan,15
+Feb,.
+Mar,10`,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "Value is not numeric",
+    });
+  });
+
   it("parses TSV with empty chart-name header cell", () => {
     const result = tryParseSpreadsheet(
       `\tDunk\tEgg
