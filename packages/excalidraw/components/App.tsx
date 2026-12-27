@@ -2751,6 +2751,9 @@ class App extends React.Component<AppProps, AppState> {
                           )}
                           <InteractiveCanvas
                             app={this}
+                            canvasHandleScale={
+                              this.props.UIOptions.canvasHandleScale
+                            }
                             containerRef={this.excalidrawContainerRef}
                             canvas={this.interactiveCanvas}
                             elementsMap={renderableElementsMap}
@@ -6506,6 +6509,7 @@ class App extends React.Component<AppProps, AppState> {
           { x: sceneX, y: sceneY },
           this.state,
           this.scene.getNonDeletedElementsMap(),
+          this.props.UIOptions.canvasHandleScale,
         );
         const midPoint = hitCoords
           ? LinearElementEditor.getSegmentMidPointIndex(
@@ -6513,6 +6517,7 @@ class App extends React.Component<AppProps, AppState> {
               this.state,
               hitCoords,
               this.scene.getNonDeletedElementsMap(),
+              this.props.UIOptions.canvasHandleScale,
             )
           : -1;
 
@@ -6532,6 +6537,7 @@ class App extends React.Component<AppProps, AppState> {
             { x: sceneX, y: sceneY },
             this.state,
             this.scene.getNonDeletedElementsMap(),
+            this.props.UIOptions.canvasHandleScale,
           );
           const nextIndex = nextCoords
             ? LinearElementEditor.getSegmentMidPointIndex(
@@ -6539,6 +6545,7 @@ class App extends React.Component<AppProps, AppState> {
                 this.state,
                 nextCoords,
                 this.scene.getNonDeletedElementsMap(),
+                this.props.UIOptions.canvasHandleScale,
               )
             : null;
 
@@ -7674,6 +7681,7 @@ class App extends React.Component<AppProps, AppState> {
         this.state.zoom,
         scenePointerX,
         scenePointerY,
+        this.props.UIOptions.canvasHandleScale,
       );
       const isHoveringAPointHandle = LinearElementEditor.isPointHandle(
         element,
@@ -7686,6 +7694,7 @@ class App extends React.Component<AppProps, AppState> {
             { x: scenePointerX, y: scenePointerY },
             this.state,
             elementsMap,
+            this.props.UIOptions.canvasHandleScale,
           );
 
       if (isHoveringAPointHandle || segmentMidPointHoveredCoords) {
@@ -9265,6 +9274,7 @@ class App extends React.Component<AppProps, AppState> {
             { x: gridX, y: gridY },
             this.state,
             this.scene.getNonDeletedElementsMap(),
+            this.props.UIOptions.canvasHandleScale,
           );
           index = nextCoords
             ? LinearElementEditor.getSegmentMidPointIndex(
@@ -9272,6 +9282,7 @@ class App extends React.Component<AppProps, AppState> {
                 this.state,
                 nextCoords,
                 this.scene.getNonDeletedElementsMap(),
+                this.props.UIOptions.canvasHandleScale,
               )
             : -1;
         }
