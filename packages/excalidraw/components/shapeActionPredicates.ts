@@ -101,6 +101,16 @@ export const getShapeActionPredicates = (
     predicate(activeToolType) ||
     targetElements.some((element) => predicate(element.type));
 
+  // (the text cells of spreadsheets are rectangles, but have no outline)
+  const textCellIds = app.spreadsheet.getTextCellIds();
+  const forToolOrOutlinedSelection = (
+    predicate: (type: ElementOrToolType) => boolean,
+  ) =>
+    predicate(activeToolType) ||
+    targetElements.some(
+      (element) => predicate(element.type) && !textCellIds.has(element.id),
+    );
+
   const singleSelected = targetElements.length === 1;
 
   // a container + its bound text read as a single logical element (2 selected)
@@ -145,8 +155,8 @@ export const getShapeActionPredicates = (
     strokeWidth: forToolOrSelection(hasStrokeWidth),
     freedrawMode: forToolOrSelection(hasFreedrawMode),
     strokeStyle: forToolOrSelection(hasStrokeStyle),
-    sloppiness: forToolOrSelection(hasRoughness),
-    roundness: forToolOrSelection(canChangeRoundness),
+    sloppiness: forToolOrOutlinedSelection(hasRoughness),
+    roundness: forToolOrOutlinedSelection(canChangeRoundness),
     arrowType: forToolOrSelection(toolIsArrow),
     arrowheads: forToolOrSelection(canHaveArrowheads),
 

@@ -37,10 +37,16 @@ import { getContainingFrame, isFrameClippable } from "@excalidraw/element";
 
 import { getCornerRadius, isPathALoop } from "@excalidraw/element";
 
-import { ShapeCache, getStrokeDashArray } from "@excalidraw/element";
 import {
+  ShapeCache,
+  getSpreadsheetLineCap,
+  getSpreadsheetPath,
+  getStrokeDashArray,
+} from "@excalidraw/element";
+import {
+  getRoundedRectanglePath,
+  getSpreadsheetCornerCells,
   getSpreadsheetDrawOrder,
-  getSpreadsheetGridLines,
   getStickyNoteFooter,
   getStickyNotePathCommands,
   type StickyNotePathCommand,
@@ -50,6 +56,7 @@ import { getElementAbsoluteCoords } from "@excalidraw/element";
 
 import type {
   ExcalidrawElement,
+  ExcalidrawSpreadsheetElement,
   ExcalidrawTextElementWithContainer,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
@@ -111,6 +118,8 @@ const renderElementToSvg = (
   offsetX: number,
   offsetY: number,
   renderConfig: SVGRenderConfig,
+  /** the spreadsheet that it's the color of a corner cell of, if it's round */
+  roundSpreadsheet?: ExcalidrawSpreadsheetElement,
 ) => {
   const offset = { x: offsetX, y: offsetY };
   const [x1, y1, x2, y2] = getElementAbsoluteCoords(element, elementsMap);
@@ -280,9 +289,12 @@ const renderElementToSvg = (
       const path = svgRoot.ownerDocument.createElementNS(SVG_NS, "path");
       path.setAttribute(
         "d",
-        getSpreadsheetGridLines(element, elementsMap)
-          .map(([x1, y1, x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`)
-          .join(" "),
+        getSpreadsheetPath(
+          element,
+          elementsMap,
+          renderConfig,
+          MAX_DECIMALS_FOR_SVG_EXPORT,
+        ),
       );
       path.setAttribute(
         "stroke",
@@ -292,10 +304,8 @@ const renderElementToSvg = (
         ),
       );
       path.setAttribute("stroke-width", `${element.strokeWidth}`);
-      path.setAttribute(
-        "stroke-linecap",
-        element.strokeStyle === "dotted" ? "round" : "square",
-      );
+      path.setAttribute("stroke-linecap", getSpreadsheetLineCap(element));
+      path.setAttribute("stroke-linejoin", "round");
       const dashArray = getStrokeDashArray(element);
       if (dashArray) {
         path.setAttribute("stroke-dasharray", dashArray.join(" "));
@@ -332,6 +342,24 @@ const renderElementToSvg = (
       if (opacity !== 1) {
         node.setAttribute("stroke-opacity", `${opacity}`);
         node.setAttribute("fill-opacity", `${opacity}`);
+      }
+      if (roundSpreadsheet) {
+        const clipPath = svgRoot.ownerDocument.createElementNS(
+          SVG_NS,
+          "clipPath",
+        );
+        clipPath.id = `spreadsheet-cell-clipPath-${element.id}`;
+        const outline = svgRoot.ownerDocument.createElementNS(SVG_NS, "path");
+        outline.setAttribute("d", getRoundedRectanglePath(roundSpreadsheet));
+        outline.setAttribute(
+          "transform",
+          `translate(${roundSpreadsheet.x - element.x} ${
+            roundSpreadsheet.y - element.y
+          })`,
+        );
+        clipPath.appendChild(outline);
+        node.appendChild(clipPath);
+        node.setAttribute("clip-path", `url(#${clipPath.id})`);
       }
       node.setAttribute("stroke-linecap", "round");
       node.setAttribute(
@@ -914,6 +942,8 @@ export const renderSceneToSvg = (
     return;
   }
 
+  const cornerCells = getSpreadsheetCornerCells(elements, elementsMap);
+
   // render elements
   getSpreadsheetDrawOrder(elements)
     .filter((el) => !isIframeLikeElement(el))
@@ -938,6 +968,7 @@ export const renderSceneToSvg = (
             element.x + renderConfig.offsetX,
             element.y + renderConfig.offsetY,
             renderConfig,
+            cornerCells.get(element.id),
           );
 
           const boundTextElement = getBoundTextElement(element, elementsMap);

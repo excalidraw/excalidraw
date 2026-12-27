@@ -147,24 +147,21 @@ export const getSpreadsheetCellAtPosition = (
   return row === -1 || col === -1 ? null : { row, col };
 };
 
-/** the grid's lines, as the paths of the frame and of the lines inside it */
-export const getSpreadsheetGridLines = (
+/** the grid's lines inside of its frame: those between rows, and columns */
+export const getSpreadsheetInnerLines = (
   sheet: ExcalidrawSpreadsheetElement,
   elementsMap: ElementsMap,
 ): [x1: number, y1: number, x2: number, y2: number][] => {
   const { width, height } = sheet;
   const { rowHeights, columnWidths } = getSpreadsheetGrid(sheet, elementsMap);
-  const lines: [number, number, number, number][] = [
-    [0, 0, width, 0],
-    [0, 0, 0, height],
-  ];
+  const lines: [number, number, number, number][] = [];
   let y = 0;
-  for (const rowHeight of rowHeights) {
+  for (const rowHeight of rowHeights.slice(0, -1)) {
     y += rowHeight;
     lines.push([0, y, width, y]);
   }
   let x = 0;
-  for (const columnWidth of columnWidths) {
+  for (const columnWidth of columnWidths.slice(0, -1)) {
     x += columnWidth;
     lines.push([x, 0, x, height]);
   }

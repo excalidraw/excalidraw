@@ -1,6 +1,6 @@
 import React from "react";
 
-import { KEYS, arrayToMap } from "@excalidraw/common";
+import { KEYS, ROUNDNESS, arrayToMap } from "@excalidraw/common";
 import {
   SPREADSHEET_CELL_PADDING,
   SPREADSHEET_COLUMN_WIDTH,
@@ -9,10 +9,13 @@ import {
   SPREADSHEET_MAX_ROW_HEIGHT,
   SPREADSHEET_ROW_HEIGHT,
   computeSpreadsheetLayout,
+  distanceToElement,
   getBoundTextElement,
   getCommonBounds,
+  getCornerRadius,
   getSpreadsheetDrawOrder,
   getSpreadsheetGrid,
+  getSpreadsheetLineCap,
   isSpreadsheetElement,
   isTextElement,
   newElementWith,
@@ -20,6 +23,9 @@ import {
   setCustomTextMetricsProvider,
 } from "@excalidraw/element";
 import { CaptureUpdateAction, ElementsDelta } from "@excalidraw/history";
+import { pointFrom } from "@excalidraw/math";
+
+import type { GlobalPoint } from "@excalidraw/math";
 
 import type {
   ExcalidrawElement,
@@ -33,15 +39,18 @@ import type {
 import {
   actionChangeBackgroundColor,
   actionChangeFontSize,
+  actionChangeSloppiness,
   actionChangeStrokeColor,
   actionGroup,
   actionUngroup,
 } from "../actions";
+import { actionChangeRoundness } from "../actions/actionProperties";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
 import { reconcileElements } from "../data/reconcile";
 import { restoreElements } from "../data/restore";
 import { serializeAsJSON } from "../data/json";
 import { convertElementTypePopupAtom } from "../components/ConvertElementTypePopup";
+import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { editorJotaiStore } from "../editor-jotai";
 import { defaultLang, setLanguage } from "../i18n";
@@ -1489,6 +1498,283 @@ describe("spreadsheet", () => {
     });
   });
 
+  describe("sloppiness", () => {
+    const setSloppiness = (value: number) =>
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeSloppiness, "ui", value);
+      });
+    const isOffered = () =>
+      getShapeActionPredicates(
+        h.state,
+        h.app.scene.getSelectedElements(h.state),
+        h.app.scene.getNonDeletedElementsMap(),
+        h.app,
+      ).sloppiness;
+    /** the path of the grid, as exported: that of its frame, and the rest */
+    const drawnPaths = async (sheet = getSheet()) => {
+      const svg = await exportScene({
+        type: "svg",
+        data: {
+          elements: [sheet as NonDeletedExcalidrawElement],
+          files: null,
+        },
+        config: { skipInliningFonts: true },
+      });
+      const path = svg
+        .querySelector(`[data-id="${sheet.id}"]`)!
+        .getAttribute("d")!;
+      // (rough lines are curves)
+      const [frame, inner] = [/C/, /L/].map((type) =>
+        path
+          .split(/(?=M)/)
+          .filter((line) => type.test(line))
+          .map((line) => line.match(/-?[\d.]+/g)!.map(Number)),
+      );
+      return { frame, inner };
+    };
+    /** whether each of the lines (`x, y, x, y...`) is horizontal or vertical */
+    const isStraight = (lines: number[][]) =>
+      lines.every((line) =>
+        [0, 1].some(
+          (axis) =>
+            new Set(line.filter((_, index) => index % 2 === axis)).size === 1,
+        ),
+      );
+
+    it("is that of the frame, and leaves the lines in it straight", async () => {
+      const sheet = insertSheet(2, 3);
+      const inner = [
+        [0, 40, 300, 40],
+        [100, 0, 100, 80],
+        [200, 0, 200, 80],
+      ];
+      expect(isOffered()).toBe(true);
+      const drawn: string[] = [];
+      for (const value of [1, 2, 0]) {
+        setSloppiness(value);
+        expect(getSheet()).toMatchObject({ id: sheet.id, roughness: value });
+        expect(getSpreadsheetLineCap(getSheet())).toBe(
+          value ? "round" : "square",
+        );
+        const paths = await drawnPaths();
+        expect(paths.inner).toEqual(inner);
+        expect(paths.frame.length).toBe(4 * 2);
+        expect(isStraight(paths.frame)).toBe(value === 0);
+        drawn.push(JSON.stringify(paths.frame));
+        // the same each time it's drawn
+        expect(await drawnPaths()).toEqual(paths);
+      }
+      expect(new Set(drawn).size).toBe(3);
+
+      Keyboard.undo();
+      expect(getSheet().roughness).toBe(2);
+      expect(JSON.stringify((await drawnPaths()).frame)).toBe(drawn[1]);
+    });
+
+    it("is the one set for new elements when it's inserted", () => {
+      act(() => {
+        h.setState({ currentItemRoughness: 2 });
+      });
+      expect(insertSheet().roughness).toBe(2);
+    });
+
+    it("leaves the colors filling their cells, unlike what else is in them", async () => {
+      const { chart } = await createFilledSheet();
+      selectSheet();
+      act(() => h.app.spreadsheet.selectLine({ row: 0, col: null }));
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeBackgroundColor, "ui", {
+          color: "#ffc9c9",
+        });
+      });
+      const textCells = [0, 1, 2].map((column) => inCell(0, column)[0]);
+      // there's nothing sloppy to a cell
+      expect(h.app.scene.getSelectedElements(h.state).length).toBe(3);
+      expect(isOffered()).toBe(false);
+
+      mouse.clickAt(5, 5);
+      selectSheet();
+      expect(isOffered()).toBe(true);
+      for (const value of [2, 0, 1]) {
+        setSloppiness(value);
+        expect(getSheet().roughness).toBe(value);
+        expect(byIds(chart).map(({ roughness }) => roughness)).toEqual([
+          value,
+          value,
+        ]);
+        expect(byIds(textCells.map(({ id }) => id))).toEqual(textCells);
+        // (shown as set, for all that's sloppy)
+        expect(
+          document.querySelectorAll("input[name='sloppiness']:checked").length,
+        ).toBe(1);
+      }
+      expectSettled();
+    });
+  });
+
+  describe("roundness", () => {
+    const RED = "#ffc9c9";
+    const setRoundness = (value: "sharp" | "round") =>
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeRoundness, "ui", value);
+      });
+    const isOffered = () =>
+      getShapeActionPredicates(
+        h.state,
+        h.app.scene.getSelectedElements(h.state),
+        h.app.scene.getNonDeletedElementsMap(),
+        h.app,
+      ).roundness;
+    const radius = (sheet = getSheet()) =>
+      getCornerRadius(Math.min(sheet.width, sheet.height), sheet);
+    const exportToSvg = () =>
+      exportScene({
+        type: "svg",
+        data: { elements: alive(), files: null },
+        config: { skipInliningFonts: true },
+      });
+    const colorAll = (rows: number) => {
+      for (let row = 0; row < rows; row++) {
+        act(() => h.app.spreadsheet.selectLine({ row, col: null }));
+        act(() => {
+          h.app.actionManager.executeAction(actionChangeBackgroundColor, "ui", {
+            color: RED,
+          });
+        });
+      }
+    };
+
+    it("is that of the frame's corners, as round as a cell would be", async () => {
+      insertSheet(3, 3);
+      expect(getSheet().roundness).toBe(null);
+      expect(isOffered()).toBe(true);
+      expect(radius()).toBe(0);
+      setRoundness("round");
+      expect(getSheet().roundness).toEqual({ type: ROUNDNESS.ADAPTIVE_RADIUS });
+      expect(radius()).toBe(SPREADSHEET_ROW_HEIGHT / 4);
+      expect(
+        document.querySelectorAll("input[name='edges']:checked").length,
+      ).toBe(1);
+
+      // the lines between the cells still go from edge to edge
+      const path = (await exportToSvg())
+        .querySelector(`[data-id="${getSheet().id}"]`)!
+        .getAttribute("d")!;
+      for (const line of [
+        "M0 40 L300 40",
+        "M0 80 L300 80",
+        "M100 0 L100 120",
+        "M200 0 L200 120",
+      ]) {
+        expect(path).toContain(line);
+      }
+
+      // however many cells there are, and scaled as they are, up to a limit
+      act(() => h.app.spreadsheet.addLine("row"));
+      expect(radius()).toBe(SPREADSHEET_ROW_HEIGHT / 4);
+      for (const expected of [20, 32]) {
+        const { width, height } = getSheet();
+        UI.resize(alive(), "se", [width, height]);
+        expect(radius()).toBeCloseTo(expected);
+      }
+
+      setRoundness("sharp");
+      expect(getSheet().roundness).toBe(null);
+      Keyboard.undo();
+      expect(radius()).toBeCloseTo(32);
+    });
+
+    it("is the one set for new elements when it's inserted", () => {
+      act(() => {
+        h.setState({ currentItemRoundness: "round" });
+      });
+      insertSheet();
+      expect(radius()).toBe(SPREADSHEET_ROW_HEIGHT / 4);
+    });
+
+    it("is hit and erased where it's drawn", () => {
+      insertSheet(3, 3);
+      const distanceAt = (dx: number, dy: number) => {
+        const sheet = getSheet();
+        return distanceToElement(
+          sheet,
+          arrayToMap(h.elements),
+          pointFrom<GlobalPoint>(sheet.x + dx, sheet.y + dy),
+        );
+      };
+      expect(distanceAt(0, 0)).toBeCloseTo(0, 1);
+      setRoundness("round");
+      expect(distanceAt(0, 0)).toBeCloseTo((radius() / 4) * Math.SQRT2, 1);
+      for (const [dx, dy] of [
+        // the frame, and the lines in it
+        [50, 0],
+        [300, 60],
+        [50, 40],
+        [200, 60],
+      ]) {
+        expect(distanceAt(dx, dy)).toBeCloseTo(0, 1);
+      }
+      expect(distanceAt(50, 20)).toBeCloseTo(20, 1);
+
+      const erase = (from: [number, number], to: [number, number]) => {
+        const { x, y } = getSheet();
+        act(() => h.app.setActiveTool({ type: "eraser" }));
+        drag([x + from[0], y + from[1]], [x + to[0], y + to[1]]);
+        const isErased = !sheets().length;
+        if (isErased) {
+          Keyboard.undo();
+        }
+        return isErased;
+      };
+      expect(erase([20, 10], [80, 30])).toBe(false);
+      // across a line between two rows, and the frame
+      expect(erase([50, 30], [50, 50])).toBe(true);
+      expect(erase([50, -10], [50, 10])).toBe(true);
+    });
+
+    it("leaves the cells as they are, but for the colors in the corners", async () => {
+      insertSheet(3, 3);
+      focusSheet();
+      await type(0, 0, "a");
+      colorAll(3);
+      const textCells = alive().filter(({ type }) => type !== "spreadsheet");
+      expect(cellsOf().length).toBe(9);
+      expect(isOffered()).toBe(false);
+
+      const clippedCells = async () => {
+        const svg = await exportToSvg();
+        return cellsOf()
+          .filter(({ id }) => {
+            const node = svg.querySelector(`[data-id="${id}"]`)!;
+            const reference = node.getAttribute("clip-path");
+            const clipPath = node.querySelector("clipPath");
+            expect(reference).toBe(clipPath ? `url(#${clipPath.id})` : null);
+            return clipPath;
+          })
+          .map(({ row, col }) => `${row},${col}`)
+          .sort();
+      };
+      expect(await clippedCells()).toEqual([]);
+
+      mouse.clickAt(5, 5);
+      selectSheet();
+      expect(isOffered()).toBe(true);
+      setRoundness("round");
+      expect(getSheet().roundness).not.toBe(null);
+      expect(byIds(textCells.map(({ id }) => id))).toEqual(textCells);
+      // (shown as set, though the cells aren't round)
+      expect(
+        document.querySelectorAll("input[name='edges']:checked").length,
+      ).toBe(1);
+      expect(await clippedCells()).toEqual(["0,0", "0,2", "2,0", "2,2"]);
+      expectSettled();
+
+      // they're no longer in the corner once there's a row below
+      act(() => h.app.spreadsheet.addLine("row"));
+      expect(await clippedCells()).toEqual(["0,0", "0,2"]);
+    });
+  });
+
   describe("moving between cells", () => {
     const selected = () => {
       const { selectedSpreadsheetCell, selectedElementIds } = h.state;
@@ -2746,8 +3032,8 @@ describe("spreadsheet", () => {
       const sheet = getSheet();
       const grid = svg.querySelector(`[data-id="${sheet.id}"]`)!;
       expect(grid.tagName).toBe("path");
-      // the frame, and the lines below and right of each row and column
-      expect(grid.getAttribute("d")!.match(/M/g)!.length).toBe(2 + 3 + 3);
+      // the frame, sketched in two strokes, and the lines between the cells
+      expect(grid.getAttribute("d")!.match(/M/g)!.length).toBe(4 * 2 + 2 + 2);
       expect(grid.getAttribute("stroke")).toBe(sheet.strokeColor);
       expect(grid.getAttribute("stroke-dasharray")).toBe(null);
       expect(svg.textContent).toContain("Total");
@@ -2770,6 +3056,7 @@ describe("spreadsheet", () => {
       expect(path.getAttribute("stroke")).toBe("#ff0000");
       expect(path.getAttribute("stroke-width")).toBe("4");
       expect(path.getAttribute("stroke-dasharray")).toBe("8 12");
+      expect(path.getAttribute("stroke-linecap")).toBe("round");
     });
   });
 

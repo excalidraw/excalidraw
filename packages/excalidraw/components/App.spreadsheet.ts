@@ -7,6 +7,7 @@ import {
   fitSpreadsheetText,
   fitSpreadsheetUnit,
   getBoundTextElement,
+  getBoundTextElementId,
   getCommonBounds,
   getContainerElement,
   getGroupIdsWithoutSpreadsheet,
@@ -794,6 +795,8 @@ export class AppSpreadsheet {
       strokeColor: state.currentItemStrokeColor,
       strokeWidth: this.app.getCurrentItemStrokeWidth("spreadsheet"),
       strokeStyle: state.currentItemStrokeStyle,
+      roughness: state.currentItemRoughness,
+      roundness: this.app.getCurrentItemRoundness("spreadsheet"),
       opacity: state.currentItemOpacity,
     });
     const center = {
@@ -880,6 +883,28 @@ export class AppSpreadsheet {
     }
   }
 
+  /**
+   * The text cells of all spreadsheets, and their texts: with no outline of
+   * their own, they don't get as sloppy or round as their spreadsheet, which
+   * they're selected with
+   */
+  getTextCellIds = (): ReadonlySet<ExcalidrawElement["id"]> => {
+    const { scene } = this.app;
+    const elementsMap = scene.getNonDeletedElementsMap();
+    return new Set(
+      scene
+        .getNonDeletedElements()
+        .filter(isSpreadsheetElement)
+        .flatMap((sheet) =>
+          getSpreadsheetCells(sheet, elementsMap)
+            .map(({ id }) => elementsMap.get(id)!)
+            .filter((element) => isSpreadsheetTextCell(element, sheet))
+            .flatMap((element) => [element.id, getBoundTextElementId(element)])
+            .filter((id) => id !== null),
+        ),
+    );
+  };
+
   private insertTextCells(
     sheet: Sheet,
     positions: readonly SpreadsheetCellPosition[],
@@ -896,6 +921,8 @@ export class AppSpreadsheet {
         strokeColor: "transparent",
         backgroundColor: "transparent",
         fillStyle: "solid",
+        // (these stay that way, for its color to fill the cell: see
+        // `getTextCellIds()`)
         roughness: 0,
         roundness: null,
         opacity: sheet.opacity,

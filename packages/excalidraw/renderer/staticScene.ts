@@ -9,6 +9,8 @@ import { isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
 import {
   getBoundTextElement,
+  getRoundedRectanglePath,
+  getSpreadsheetCornerCells,
   getSpreadsheetDrawOrder,
 } from "@excalidraw/element";
 import {
@@ -536,6 +538,21 @@ const prepareStaticScene = ({
     }
   };
 
+  const cornerCells = getSpreadsheetCornerCells(visibleElements, elementsMap);
+
+  /** has the color of a cell end at the round corner of its spreadsheet */
+  const clipCornerCell = (element: NonDeletedExcalidrawElement) => {
+    const sheet = cornerCells.get(element.id);
+    if (sheet) {
+      const { offset } = getRenderState(sheet);
+      const x = sheet.x + offset.x + appState.scrollX;
+      const y = sheet.y + offset.y + appState.scrollY;
+      context.translate(x, y);
+      context.clip(new Path2D(getRoundedRectanglePath(sheet)));
+      context.translate(-x, -y);
+    }
+  };
+
   const content: StaticSceneLayer = {
     elements: getSpreadsheetDrawOrder(
       visibleElements.filter((el) => !isIframeLikeElement(el)),
@@ -556,6 +573,7 @@ const prepareStaticScene = ({
         const renderState = getRenderState(element);
         withSavedContext(context, () => {
           clipElementToFrame(element, renderState);
+          clipCornerCell(element);
           renderElement(
             element,
             elementsMap,

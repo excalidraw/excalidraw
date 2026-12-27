@@ -8991,7 +8991,8 @@ class App extends React.Component<AppProps, AppState> {
       | "diamond"
       | "ellipse"
       | "iframe"
-      | "embeddable",
+      | "embeddable"
+      | "spreadsheet",
   ) {
     return this.state.currentItemRoundness === "round"
       ? {

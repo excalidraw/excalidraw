@@ -143,7 +143,7 @@ export const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
 };
 
 export class ShapeCache {
-  private static rg = new RoughGenerator();
+  static readonly rg = new RoughGenerator();
   private static cache = new WeakMap<
     ExcalidrawElement,
     { shape: ElementShape; theme: ElementsState["theme"] }
@@ -359,6 +359,7 @@ export const generateRoughOptions = (
       return options;
     }
     case "arrow":
+    case "spreadsheet":
       return options;
     default: {
       throw new Error(`Unimplemented type ${element.type}`);
@@ -922,6 +923,17 @@ export const generateLinearCollisionShape = (
   }
 };
 
+/** the outline of a rectangular element, with its corners as round as they are */
+export const getRoundedRectanglePath = (element: ExcalidrawElement) => {
+  const { width: w, height: h } = element;
+  const r = getCornerRadius(Math.min(w, h), element);
+  return `M ${r} 0 L ${w - r} 0 Q ${w} 0, ${w} ${r} L ${w} ${
+    h - r
+  } Q ${w} ${h}, ${w - r} ${h} L ${r} ${h} Q 0 ${h}, 0 ${
+    h - r
+  } L 0 ${r} Q 0 0, ${r} 0`;
+};
+
 /**
  * Generates the roughjs shape for given element.
  *
@@ -946,6 +958,8 @@ const _generateElementShape = (
 ): ElementShape => {
   const isDarkMode = theme === THEME.DARK;
   switch (element.type) {
+    // (of spreadsheets, that's only the frame: see `getSpreadsheetPath`)
+    case "spreadsheet":
     case "rectangle":
     case "iframe":
     case "embeddable": {
@@ -954,15 +968,8 @@ const _generateElementShape = (
       // when the src url is not set
 
       if (element.roundness) {
-        const w = element.width;
-        const h = element.height;
-        const r = getCornerRadius(Math.min(w, h), element);
         shape = generator.path(
-          `M ${r} 0 L ${w - r} 0 Q ${w} 0, ${w} ${r} L ${w} ${
-            h - r
-          } Q ${w} ${h}, ${w - r} ${h} L ${r} ${h} Q 0 ${h}, 0 ${
-            h - r
-          } L 0 ${r} Q 0 0, ${r} 0`,
+          getRoundedRectanglePath(element),
           generateRoughOptions(
             modifyIframeLikeForRoughOptions(
               element,
@@ -1169,10 +1176,8 @@ const _generateElementShape = (
       return shapes;
     }
     // sticky notes are painted directly (canvas + SVG) from
-    // `getStickyNoteRenderPoints`, never through roughjs, and so are
-    // spreadsheets, from `getSpreadsheetGridLines`
+    // `getStickyNoteRenderPoints`, never through roughjs
     case "stickynote":
-    case "spreadsheet":
     case "frame":
     case "magicframe":
     case "text":

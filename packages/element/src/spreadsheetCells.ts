@@ -275,3 +275,33 @@ export const getSpreadsheetDrawOrder = <T extends ExcalidrawElement>(
       : [...(textCellsOf.get(element) ?? []), element],
   );
 };
+
+/**
+ * The text cells in the corners of spreadsheets with round ones, by their ids:
+ * their colors are to be drawn within the outline of the spreadsheet (see
+ * `getRoundedRectanglePath()`)
+ */
+export const getSpreadsheetCornerCells = (
+  elements: readonly ExcalidrawElement[],
+  elementsMap: ElementsMap,
+): ReadonlyMap<ExcalidrawElement["id"], ExcalidrawSpreadsheetElement> => {
+  const cornerCells = new Map<
+    ExcalidrawElement["id"],
+    ExcalidrawSpreadsheetElement
+  >();
+  for (const sheet of elements) {
+    if (!isSpreadsheetElement(sheet) || !sheet.roundness) {
+      continue;
+    }
+    for (const { id, row, col } of getSpreadsheetCells(sheet, elementsMap)) {
+      if (
+        (row === 0 || row === sheet.rowCount - 1) &&
+        (col === 0 || col === sheet.columnCount - 1) &&
+        isSpreadsheetTextCell(elementsMap.get(id)!, sheet)
+      ) {
+        cornerCells.set(id, sheet);
+      }
+    }
+  }
+  return cornerCells;
+};

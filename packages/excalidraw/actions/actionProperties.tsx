@@ -796,54 +796,62 @@ export const actionChangeSloppiness = register<ExcalidrawElement["roughness"]>({
   name: "changeSloppiness",
   label: "labels.sloppiness",
   trackEvent: false,
-  perform: (elements, appState, value) => {
+  perform: (elements, appState, value, app) => {
+    const textCellIds = app.spreadsheet.getTextCellIds();
     return {
       elements: changeProperty(elements, appState, (el) =>
-        newElementWith(el, {
-          seed: randomInteger(),
-          roughness: value,
-        }),
+        textCellIds.has(el.id)
+          ? el
+          : newElementWith(el, {
+              seed: randomInteger(),
+              roughness: value,
+            }),
       ),
       appState: { ...appState, currentItemRoughness: value },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },
-  PanelComponent: ({ elements, appState, updateData, app, data }) => (
-    <fieldset>
-      <legend>{t("labels.sloppiness")}</legend>
-      <div className="buttonList">
-        <RadioSelection
-          group="sloppiness"
-          options={[
-            {
-              value: 0,
-              text: t("labels.architect"),
-              icon: SloppinessArchitectIcon,
-            },
-            {
-              value: 1,
-              text: t("labels.artist"),
-              icon: SloppinessArtistIcon,
-            },
-            {
-              value: 2,
-              text: t("labels.cartoonist"),
-              icon: SloppinessCartoonistIcon,
-            },
-          ]}
-          value={getFormValue(
-            elements,
-            app,
-            (element) => element.roughness,
-            (element) => element.hasOwnProperty("roughness"),
-            (hasSelection) =>
-              hasSelection ? null : appState.currentItemRoughness,
-          )}
-          onChange={(value) => updateData(value)}
-        />
-      </div>
-    </fieldset>
-  ),
+  PanelComponent: ({ elements, appState, updateData, app, data }) => {
+    const textCellIds = app.spreadsheet.getTextCellIds();
+    return (
+      <fieldset>
+        <legend>{t("labels.sloppiness")}</legend>
+        <div className="buttonList">
+          <RadioSelection
+            group="sloppiness"
+            options={[
+              {
+                value: 0,
+                text: t("labels.architect"),
+                icon: SloppinessArchitectIcon,
+              },
+              {
+                value: 1,
+                text: t("labels.artist"),
+                icon: SloppinessArtistIcon,
+              },
+              {
+                value: 2,
+                text: t("labels.cartoonist"),
+                icon: SloppinessCartoonistIcon,
+              },
+            ]}
+            value={getFormValue(
+              elements,
+              app,
+              (element) => element.roughness,
+              (element) =>
+                element.hasOwnProperty("roughness") &&
+                !textCellIds.has(element.id),
+              (hasSelection) =>
+                hasSelection ? null : appState.currentItemRoughness,
+            )}
+            onChange={(value) => updateData(value)}
+          />
+        </div>
+      </fieldset>
+    );
+  },
 });
 
 export const actionChangeFreedrawMode = register<StrokeVariability>({
@@ -2118,10 +2126,11 @@ export const actionChangeRoundness = register<"sharp" | "round">({
   name: "changeRoundness",
   label: "Change edge roundness",
   trackEvent: false,
-  perform: (elements, appState, value) => {
+  perform: (elements, appState, value, app) => {
+    const textCellIds = app.spreadsheet.getTextCellIds();
     return {
       elements: changeProperty(elements, appState, (el) => {
-        if (isElbowArrow(el)) {
+        if (isElbowArrow(el) || textCellIds.has(el.id)) {
           return el;
         }
 
@@ -2150,6 +2159,8 @@ export const actionChangeRoundness = register<"sharp" | "round">({
       getNonDeletedElements(elements),
       appState,
     );
+
+    const textCellIds = app.spreadsheet.getTextCellIds();
 
     const hasLegacyRoundness = targetElements.some(
       (el) => el.roundness?.type === ROUNDNESS.LEGACY,
@@ -2183,7 +2194,9 @@ export const actionChangeRoundness = register<"sharp" | "round">({
                   ? "round"
                   : "sharp",
               (element) =>
-                !isArrowElement(element) && element.hasOwnProperty("roundness"),
+                !isArrowElement(element) &&
+                element.hasOwnProperty("roundness") &&
+                !textCellIds.has(element.id),
               (hasSelection) =>
                 hasSelection ? null : appState.currentItemRoundness,
             )}

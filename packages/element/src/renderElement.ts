@@ -65,7 +65,7 @@ import { getContainingFrame } from "./frame";
 import { getCornerRadius } from "./utils";
 
 import { ShapeCache, getStrokeDashArray } from "./shape";
-import { getSpreadsheetGridLines } from "./spreadsheetGrid";
+import { getSpreadsheetInnerLines } from "./spreadsheetGrid";
 import {
   getStickyNoteFooter,
   getStickyNotePathCommands,
@@ -83,8 +83,10 @@ import type {
   ExcalidrawFreeDrawElement,
   ExcalidrawImageElement,
   ExcalidrawTextElementWithContainer,
+  ExcalidrawSpreadsheetElement,
   NonDeletedSceneElementsMap,
   ElementsMap,
+  SVGPathString,
 } from "./types";
 
 import type { ElementsState } from "./types";
@@ -1119,6 +1121,41 @@ export const renderElement = (
   }
 };
 
+/**
+ * What's drawn of a spreadsheet: its frame, as sloppy as it's set to be, and
+ * the lines between its cells, which are straight.
+ *
+ * It's one path, or the lines would show through each other where they cross if
+ * they're translucent.
+ */
+export const getSpreadsheetPath = (
+  element: ExcalidrawSpreadsheetElement,
+  elementsMap: ElementsMap,
+  renderConfig: Parameters<typeof ShapeCache.generateElementShape>[1],
+  /** of the frame */
+  fixedDecimals?: number,
+) =>
+  [
+    ...ShapeCache.generateElementShape(element, renderConfig).sets.map((set) =>
+      ShapeCache.rg.opsToPath(set, fixedDecimals),
+    ),
+    // (not in the cached shape: they move with what's in the cells)
+    ...getSpreadsheetInnerLines(element, elementsMap).map(
+      ([x1, y1, x2, y2]) => `M${x1} ${y1} L${x2} ${y2}`,
+    ),
+  ].join(" ") as SVGPathString;
+
+/**
+ * The ends of a spreadsheet's lines: round as those of other elements, but
+ * square for a frame that's neither sloppy nor round to have sharp corners
+ */
+export const getSpreadsheetLineCap = ({
+  strokeStyle,
+  roughness,
+  roundness,
+}: ExcalidrawSpreadsheetElement) =>
+  strokeStyle === "dotted" || roughness || roundness ? "round" : "square";
+
 const drawElement = (
   element: NonDeletedExcalidrawElement,
   elementsMap: RenderableElementsMap,
@@ -1184,27 +1221,21 @@ const drawElement = (
     case "spreadsheet": {
       // drawn right away, not from a bitmap of its own: large ones would
       // exceed the largest there can be, and get blurry
-      const lines = getSpreadsheetGridLines(element, elementsMap);
+      const path = getSpreadsheetPath(element, elementsMap, renderConfig);
       withSavedContext(context, () => {
         context.translate(
           element.x + appState.scrollX,
           element.y + appState.scrollY,
         );
         context.lineWidth = element.strokeWidth;
-        context.lineCap = element.strokeStyle === "dotted" ? "round" : "square";
+        context.lineJoin = "round";
+        context.lineCap = getSpreadsheetLineCap(element);
         context.setLineDash(getStrokeDashArray(element) ?? []);
         context.strokeStyle = applyDarkModeFilter(
           element.strokeColor,
           renderConfig.theme === THEME.DARK,
         );
-        // (as one path, or the lines would show through each other where they
-        // cross if they're translucent)
-        context.beginPath();
-        for (const [x1, y1, x2, y2] of lines) {
-          context.moveTo(x1, y1);
-          context.lineTo(x2, y2);
-        }
-        context.stroke();
+        context.stroke(new Path2D(path));
       });
       break;
     }

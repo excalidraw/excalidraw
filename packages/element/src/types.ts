@@ -681,7 +681,7 @@ export type ElementShapes = {
   line: Drawable[];
   text: null;
   stickynote: null;
-  spreadsheet: null;
+  spreadsheet: Drawable;
   image: null;
   frame: null;
   magicframe: null;

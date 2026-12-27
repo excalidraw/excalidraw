@@ -348,6 +348,7 @@ export const isUsingAdaptiveRadius = (type: string) =>
   type === "rectangle" ||
   type === "embeddable" ||
   type === "iframe" ||
+  type === "spreadsheet" ||
   type === "image";
 
 export const isUsingProportionalRadius = (type: string) =>

@@ -19,7 +19,7 @@ import {
 } from "./utils";
 
 import { elementCenterPoint } from "./bounds";
-import { getSpreadsheetGridLines } from "./spreadsheetGrid";
+import { getSpreadsheetInnerLines } from "./spreadsheetGrid";
 import { getTextElementWithAccuratePosition } from "./textElement";
 import { isEllipseArcElement } from "./typeChecks";
 
@@ -114,7 +114,8 @@ const distanceToSpreadsheetElement = (
 ) => {
   const point = pointFrom<LocalPoint>(p[0] - element.x, p[1] - element.y);
   return Math.min(
-    ...getSpreadsheetGridLines(element, elementsMap).map(([x1, y1, x2, y2]) =>
+    distanceToRectanguloidElement(element, elementsMap, p),
+    ...getSpreadsheetInnerLines(element, elementsMap).map(([x1, y1, x2, y2]) =>
       distanceToLineSegment(
         point,
         lineSegment(pointFrom<LocalPoint>(x1, y1), pointFrom(x2, y2)),

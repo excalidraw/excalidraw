@@ -8,7 +8,7 @@ import {
   getElementLineSegments,
   getFreedrawOutlineAsSegments,
   getFreedrawOutlinePoints,
-  getSpreadsheetGridLines,
+  getSpreadsheetInnerLines,
   intersectElementWithLineSegment,
   isArrowElement,
   isFreeDrawElement,
@@ -268,9 +268,10 @@ const eraserTest = (
     return false;
   }
 
-  // (what's in the cells is tested on its own)
-  if (isSpreadsheetElement(element)) {
-    return getSpreadsheetGridLines(element, elementsMap).some(
+  // (its frame is tested below, and what's in the cells on its own)
+  if (
+    isSpreadsheetElement(element) &&
+    getSpreadsheetInnerLines(element, elementsMap).some(
       ([x1, y1, x2, y2]) =>
         lineSegmentIntersectionPoints(
           lineSegment<GlobalPoint>(
@@ -279,7 +280,9 @@ const eraserTest = (
           ),
           pathSegment,
         ) !== null,
-    );
+    )
+  ) {
+    return true;
   }
 
   const boundTextElement = getBoundTextElement(element, elementsMap);
