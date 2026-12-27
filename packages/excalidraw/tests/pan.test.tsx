@@ -11,6 +11,7 @@ import {
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
+import { UI } from "./helpers/ui";
 import { render } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 
@@ -213,5 +214,90 @@ describe("secondary-button pan", () => {
     fireEvent.contextMenu(canvas(), at(100, 100));
     fireEvent.pointerUp(window, { ...at(100, 100), buttons: 0 });
     expect(h.state.contextMenu).toBe(null);
+  });
+});
+
+describe("pen gesture tracking", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  it("does not pan or zoom when a previous pen pointer missed pointerup", () => {
+    const initialScrollX = h.state.scrollX;
+    const initialScrollY = h.state.scrollY;
+    const initialZoom = h.state.zoom.value;
+
+    UI.clickTool("freedraw");
+
+    // First pen stroke that never receives pointerup (e.g. Wacom driver
+    // dropping pointerup on tool/tip switch).
+    fireEvent.pointerDown(canvas(), {
+      pointerId: 1,
+      pointerType: "pen",
+      button: 0,
+      buttons: 1,
+      clientX: 100,
+      clientY: 100,
+    });
+
+    // Next pen stroke arrives with a new pointerId.
+    fireEvent.pointerDown(canvas(), {
+      pointerId: 2,
+      pointerType: "pen",
+      button: 0,
+      buttons: 1,
+      clientX: 150,
+      clientY: 150,
+    });
+    fireEvent.pointerMove(canvas(), {
+      pointerId: 2,
+      pointerType: "pen",
+      button: 0,
+      buttons: 1,
+      clientX: 220,
+      clientY: 220,
+    });
+    fireEvent.pointerUp(window, {
+      pointerId: 2,
+      pointerType: "pen",
+      button: 0,
+      buttons: 0,
+      clientX: 220,
+      clientY: 220,
+    });
+
+    // Should have drawn instead of panning.
+    expect(h.state.scrollX).toBe(initialScrollX);
+    expect(h.state.scrollY).toBe(initialScrollY);
+    expect(h.elements.length).toBeGreaterThan(0);
+
+    // Switching to eraser and dragging with another pointerId should not zoom.
+    UI.clickTool("eraser");
+    fireEvent.pointerDown(canvas(), {
+      pointerId: 3,
+      pointerType: "pen",
+      button: 0,
+      buttons: 1,
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(canvas(), {
+      pointerId: 3,
+      pointerType: "pen",
+      button: 0,
+      buttons: 1,
+      clientX: 260,
+      clientY: 260,
+    });
+    fireEvent.pointerUp(window, {
+      pointerId: 3,
+      pointerType: "pen",
+      button: 0,
+      buttons: 0,
+      clientX: 260,
+      clientY: 260,
+    });
+
+    expect(h.state.zoom.value).toBe(initialZoom);
   });
 });
