@@ -58,7 +58,20 @@ type IconButtonProps =
       onSelect?(data: { pointerType: PointerType | null }): void;
       /** the press that may become a click — e.g. to arm a drag out of the toolbar */
       onPointerDown?(event: React.PointerEvent<HTMLButtonElement>): void;
-    });
+    } & PopupTriggerProps);
+
+/**
+ * Props a wrapping trigger (e.g. Radix `Popover.Trigger asChild`) merges into
+ * the button, so the popup state is exposed on the button itself.
+ */
+type PopupTriggerProps = {
+  "aria-haspopup"?: React.AriaAttributes["aria-haspopup"];
+  "aria-expanded"?: React.AriaAttributes["aria-expanded"];
+  "aria-controls"?: string;
+  "data-state"?: string;
+  "data-openpopup"?: string;
+  onClick?(event: React.MouseEvent): void;
+};
 
 export const IconButton = React.forwardRef(
   (
@@ -169,6 +182,11 @@ export const IconButton = React.forwardRef(
         aria-label={props["aria-label"]}
         aria-keyshortcuts={props["aria-keyshortcuts"]}
         aria-pressed={props.checked}
+        aria-haspopup={props["aria-haspopup"]}
+        aria-expanded={props["aria-expanded"]}
+        aria-controls={props["aria-controls"]}
+        data-state={props["data-state"]}
+        data-openpopup={props["data-openpopup"]}
         data-testid={props["data-testid"]}
         disabled={!!props.disabled}
         aria-disabled={!!props.disabled}
@@ -181,8 +199,9 @@ export const IconButton = React.forwardRef(
             lastPointerTypeRef.current = null;
           });
         }}
-        onClick={() => {
+        onClick={(event) => {
           props.onSelect?.({ pointerType: lastPointerTypeRef.current });
+          props.onClick?.(event);
         }}
         ref={innerRef}
       >
