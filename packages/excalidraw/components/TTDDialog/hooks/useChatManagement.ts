@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { randomId } from "@excalidraw/common";
 
 import { useAtom, useSetAtom } from "../../../editor-jotai";
 
@@ -6,7 +7,10 @@ import { errorAtom, chatHistoryAtom } from "../TTDContext";
 
 import { useTTDChatStorage } from "../useTTDChatStorage";
 
-import { getLastAssistantMessage } from "../utils/chat";
+import {
+  getLastAssistantMessage,
+  removeAssistantMessageWithPrompt,
+} from "../utils/chat";
 
 import type { SavedChat, TTDPersistenceAdapter } from "../types";
 
@@ -90,6 +94,33 @@ export const useChatManagement = ({
     [chatHistory.id, deleteChat, applyChatToState, resetChatState],
   );
 
+  const handleDeleteMessage = useCallback(
+    async (messageId: string) => {
+      const updatedHistory = removeAssistantMessageWithPrompt(
+        chatHistory,
+        messageId,
+      );
+
+      if (updatedHistory === chatHistory) {
+        return;
+      }
+
+      if (updatedHistory.messages.length > 0) {
+        setChatHistory(updatedHistory);
+        return;
+      }
+
+      // Nothing left in this chat: drop it from saved history and start
+      // a fresh, empty chat so its stale title doesn't linger.
+      // (Don't go through resetChatState here, as it would re-save the
+      // pre-delete chat.)
+      setChatHistory({ id: randomId(), messages: [], currentPrompt: "" });
+      setError(null);
+      await deleteChat(chatHistory.id);
+    },
+    [chatHistory, deleteChat, setChatHistory, setError],
+  );
+
   const handleNewChat = useCallback(async () => {
     await resetChatState();
     setIsMenuOpen(false);
@@ -107,6 +138,7 @@ export const useChatManagement = ({
     isMenuOpen,
     onRestoreChat,
     handleDeleteChat,
+    handleDeleteMessage,
     handleNewChat,
     handleMenuToggle,
     handleMenuClose,
