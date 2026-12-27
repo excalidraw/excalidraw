@@ -1,17 +1,20 @@
 import React from "react";
 
-import { KEYS } from "@excalidraw/common";
+import { KEYS, SCROLL_TIMEOUT } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import {
+  fireEvent,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+
+import type { ExcalidrawProps } from "../types";
 
 const { h } = window;
 
@@ -164,5 +167,69 @@ describe("appState", () => {
     API.setAppState({ zoom: { value: zoom } });
     scrollTest();
     restoreOriginalGetBoundingClientRect();
+  });
+});
+
+describe("detectScroll", () => {
+  const INITIAL_OFFSETS = { offsetLeft: 20, offsetTop: 10 };
+  const SCROLLED_OFFSETS = { offsetLeft: 5, offsetTop: -40 };
+
+  const getOffsets = () => ({
+    offsetLeft: h.state.offsetLeft,
+    offsetTop: h.state.offsetTop,
+  });
+
+  // the editor moves within the viewport, its size unchanged, as when the
+  // page (its nearest scrollable container here) is scrolled
+  const scrollPage = () => {
+    mockBoundingClientRect({
+      left: SCROLLED_OFFSETS.offsetLeft,
+      top: SCROLLED_OFFSETS.offsetTop,
+      width: 200,
+      height: 100,
+    });
+    fireEvent.scroll(document);
+  };
+
+  beforeEach(() => {
+    mockBoundingClientRect();
+  });
+
+  afterEach(() => {
+    restoreOriginalGetBoundingClientRect();
+  });
+
+  it.each<[string, Partial<ExcalidrawProps>]>([
+    ["edit mode", {}],
+    ["view mode", { viewModeEnabled: true }],
+    ["non-interactive", { interaction: false }],
+  ])("updates the offsets when the page is scrolled (%s)", async (_, props) => {
+    await render(<Excalidraw {...props} />);
+    await waitFor(() => expect(getOffsets()).toEqual(INITIAL_OFFSETS));
+
+    scrollPage();
+
+    await waitFor(() => expect(getOffsets()).toEqual(SCROLLED_OFFSETS));
+  });
+
+  it("keeps updating the offsets after switching to view mode", async () => {
+    await render(<Excalidraw />);
+    await waitFor(() => expect(getOffsets()).toEqual(INITIAL_OFFSETS));
+
+    API.setAppState({ viewModeEnabled: true });
+    scrollPage();
+
+    await waitFor(() => expect(getOffsets()).toEqual(SCROLLED_OFFSETS));
+  });
+
+  it("leaves the offsets alone when disabled", async () => {
+    await render(<Excalidraw viewModeEnabled={true} detectScroll={false} />);
+    await waitFor(() => expect(getOffsets()).toEqual(INITIAL_OFFSETS));
+
+    scrollPage();
+
+    // past the debounce of the scroll handler
+    await new Promise((resolve) => setTimeout(resolve, SCROLL_TIMEOUT * 2));
+    expect(getOffsets()).toEqual(INITIAL_OFFSETS);
   });
 });
