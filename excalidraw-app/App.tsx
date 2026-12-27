@@ -34,6 +34,7 @@ import {
 import polyfill from "@excalidraw/excalidraw/polyfill";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadFromBlob } from "@excalidraw/excalidraw/data/blob";
+import { saveAsJSON } from "@excalidraw/excalidraw/data/json";
 import { t } from "@excalidraw/excalidraw/i18n";
 
 import {
@@ -53,7 +54,10 @@ import {
   restoreElements,
 } from "@excalidraw/excalidraw/data/restore";
 import { newElementWith } from "@excalidraw/element";
-import { isInitializedImageElement } from "@excalidraw/element";
+import {
+  getInitializedImageElements,
+  isInitializedImageElement,
+} from "@excalidraw/element";
 import clsx from "clsx";
 import {
   parseLibraryTokensFromUrl,
@@ -216,6 +220,7 @@ const shareableLinkConfirmDialog = {
 } as const;
 
 const initializeScene = async (opts: {
+  isInitialLoad?: boolean;
   collabAPI: CollabAPI | null;
   excalidrawAPI: ExcalidrawImperativeAPI;
 }): Promise<
@@ -248,7 +253,60 @@ const initializeScene = async (opts: {
     appState: restoreAppState(localDataState?.appState, null),
   };
 
-  let roomLinkData = getCollaborationLinkData(window.location.href);
+  const confirmOverwrite = async () => {
+    if (!opts.isInitialLoad) {
+      return openConfirmModal(shareableLinkConfirmDialog);
+    }
+
+    // On startup the editor is still waiting for the user's decision. Prepare
+    // the local scene and its images before offering to save it to disk.
+    const { elements, appState } = scene;
+    const fileIds = getInitializedImageElements(elements)
+      .filter((image) => !image.isDeleted)
+      .map((image) => image.fileId);
+    const localFiles = await LocalData.fileStorage
+      .getFiles([...new Set(fileIds)])
+      .catch((error) => {
+        FileStatusStore.updateStatuses(fileIds.map((id) => [id, "error"]));
+        console.error(error);
+        return null;
+      });
+    const { excalidrawAPI } = opts;
+
+    return openConfirmModal({
+      ...shareableLinkConfirmDialog,
+      onSaveToDisk: async () => {
+        if (!localFiles || localFiles.erroredFiles.size) {
+          excalidrawAPI.updateScene({
+            appState: { errorMessage: t("errors.failedToFetchImage") },
+          });
+          return;
+        }
+        try {
+          await saveAsJSON({
+            filename: appState.name || excalidrawAPI.getName(),
+            fileHandle: null,
+            data: {
+              elements,
+              appState: { ...excalidrawAPI.getAppState(), ...appState },
+              files: Object.fromEntries(
+                localFiles.loadedFiles.map((file) => [file.id, file]),
+              ),
+            },
+          });
+          excalidrawAPI.setToast({ message: t("toast.fileSaved") });
+        } catch (error: any) {
+          if (error.name !== "AbortError") {
+            excalidrawAPI.updateScene({
+              appState: { errorMessage: error.message },
+            });
+          }
+        }
+      },
+    });
+  };
+
+  const roomLinkData = getCollaborationLinkData(window.location.href);
   const isExternalScene = !!(id || jsonBackendMatch || roomLinkData);
   if (isExternalScene) {
     if (
@@ -257,7 +315,7 @@ const initializeScene = async (opts: {
       // don't prompt for collab scenes because we don't override local storage
       roomLinkData ||
       // otherwise, prompt whether user wants to override current scene
-      (await openConfirmModal(shareableLinkConfirmDialog))
+      (await confirmOverwrite())
     ) {
       if (jsonBackendMatch) {
         const imported = await importFromBackend(
@@ -299,8 +357,8 @@ const initializeScene = async (opts: {
         });
       }
 
-      roomLinkData = null;
       window.history.replaceState({}, APP_NAME, window.location.origin);
+      return { scene, isExternalScene: false };
     }
   } else if (externalUrlMatch) {
     window.history.replaceState({}, APP_NAME, window.location.origin);
@@ -309,10 +367,7 @@ const initializeScene = async (opts: {
     try {
       const request = await fetch(window.decodeURIComponent(url));
       const data = await loadFromBlob(await request.blob(), null, null);
-      if (
-        !scene.elements.length ||
-        (await openConfirmModal(shareableLinkConfirmDialog))
-      ) {
+      if (!scene.elements.length || (await confirmOverwrite())) {
         return { scene: data, isExternalScene };
       }
     } catch (error: any) {
@@ -563,10 +618,12 @@ const ExcalidrawWrapper = () => {
       return;
     }
 
-    initializeScene({ collabAPI, excalidrawAPI }).then(async (data) => {
-      loadImages(data, /* isInitialLoad */ true);
-      initialStatePromiseRef.current.promise.resolve(data.scene);
-    });
+    initializeScene({ collabAPI, excalidrawAPI, isInitialLoad: true }).then(
+      async (data) => {
+        loadImages(data, /* isInitialLoad */ true);
+        initialStatePromiseRef.current.promise.resolve(data.scene);
+      },
+    );
 
     const onHashChange = async (event: HashChangeEvent) => {
       event.preventDefault();
