@@ -101,6 +101,10 @@ export const ChatInterface = ({
 
   const canStop = isGenerating && !!onAbort;
 
+  const sendButtonLabel = isGenerating
+    ? t("chat.stopGenerating")
+    : t("chat.send");
+
   const onInput: FormEventHandler<HTMLTextAreaElement> = (ev) => {
     const target = ev.target as HTMLTextAreaElement;
     target.style.height = "auto";
@@ -177,6 +181,8 @@ export const ChatInterface = ({
               onClick={handleSubmit}
               disabled={!canSend && !canStop}
               type="button"
+              aria-label={sendButtonLabel}
+              title={sendButtonLabel}
             >
               <InlineIcon
                 size="1.5em"
