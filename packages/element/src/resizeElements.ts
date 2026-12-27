@@ -64,6 +64,7 @@ import {
   isFreeDrawElement,
   isImageElement,
   isLinearElement,
+  isSpreadsheetElement,
   isStickyNoteElement,
   isTextElement,
 } from "./typeChecks";
@@ -95,6 +96,7 @@ import type {
   ElementsMap,
   ExcalidrawElbowArrowElement,
   ExcalidrawEllipseElement,
+  ExcalidrawSpreadsheetElement,
   ExcalidrawArrowElement,
 } from "./types";
 import type { ElementUpdate } from "./mutateElement";
@@ -799,6 +801,21 @@ export const resizeSingleElement = (
   nextWidth = Math.abs(nextWidth);
   nextHeight = Math.abs(nextHeight);
 
+  if (isSpreadsheetElement(origElement)) {
+    // its cells are scaled as one, from the sides too
+    const scaleX = nextWidth / origElement.width;
+    const scaleY = nextHeight / origElement.height;
+    const scale =
+      handleDirection.length > 1
+        ? Math.max(scaleX, scaleY)
+        : handleDirection === "e" || handleDirection === "w"
+        ? scaleX
+        : scaleY;
+    nextWidth = origElement.width * scale;
+    nextHeight = origElement.height * scale;
+    shouldMaintainAspectRatio = true;
+  }
+
   const elementsMap = scene.getNonDeletedElementsMap();
   const boundTextElement = getBoundTextElement(latestElement, elementsMap);
   const isResizingStickyNote = isStickyNoteElement(latestElement);
@@ -969,6 +986,14 @@ export const resizeSingleElement = (
         ...updates,
         arc: flipEllipseArc(origElement.arc, nextWidth < 0, nextHeight < 0),
       } as ElementUpdate<ExcalidrawEllipseElement>;
+    }
+
+    if (isSpreadsheetElement(origElement)) {
+      updates = {
+        ...updates,
+        cellScale:
+          origElement.cellScale * (Math.abs(nextWidth) / origElement.width),
+      } as ElementUpdate<ExcalidrawSpreadsheetElement>;
     }
 
     if (isBindingElement(latestElement)) {
@@ -1432,6 +1457,7 @@ export const resizeMultipleElements = (
         (item) =>
           item.latest.angle !== 0 ||
           isTextElement(item.latest) ||
+          isSpreadsheetElement(item.latest) ||
           isInGroup(item.latest),
       );
 
@@ -1463,6 +1489,7 @@ export const resizeMultipleElements = (
         endBinding?: ExcalidrawElbowArrowElement["endBinding"];
         fixedSegments?: ExcalidrawElbowArrowElement["fixedSegments"];
         arc?: ExcalidrawEllipseElement["arc"];
+        cellScale?: ExcalidrawSpreadsheetElement["cellScale"];
       };
     }[] = [];
 
@@ -1506,6 +1533,10 @@ export const resizeMultipleElements = (
       if (orig.type === "ellipse" && orig.arc) {
         // also when not flipped: dragging back across undoes an earlier flip
         update.arc = flipEllipseArc(orig.arc, flipByX, flipByY);
+      }
+
+      if (isSpreadsheetElement(orig)) {
+        update.cellScale = orig.cellScale * scale;
       }
 
       if (isElbowArrow(orig)) {

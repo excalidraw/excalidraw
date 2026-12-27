@@ -67,6 +67,7 @@ import {
 import type { EditorInterface } from "@excalidraw/common";
 
 import type {
+  SpreadsheetBox,
   TransformHandles,
   TransformHandleType,
 } from "@excalidraw/element";
@@ -1644,7 +1645,10 @@ const renderResetAutoResizeHandle = (
   context.restore();
 };
 
-/** the small cells next to a spreadsheet which select its rows and columns */
+/**
+ * The small cells next to a spreadsheet which select its rows and columns, and
+ * those after the last ones, with a plus, which add one
+ */
 const renderSpreadsheetKnobs = (
   app: AppClassProperties,
   context: CanvasRenderingContext2D,
@@ -1659,11 +1663,7 @@ const renderSpreadsheetKnobs = (
   context.translate(appState.scrollX, appState.scrollY);
   context.lineWidth = 1 / zoom.value;
   context.strokeStyle = selectionColor;
-  for (const { row, col, box } of app.spreadsheet.getKnobs()) {
-    const isSelected =
-      isSpreadsheetLine(selected) &&
-      selected.row === row &&
-      selected.col === col;
+  const renderKnob = (box: SpreadsheetBox, isSelected = false) => {
     context.fillStyle = isSelected
       ? selectionColor
       : getThemedColor("#fff", appState.theme);
@@ -1675,6 +1675,26 @@ const renderSpreadsheetKnobs = (
       box.height - inset * 2,
       3 / zoom.value,
     );
+  };
+  for (const { row, col, box } of app.spreadsheet.getKnobs()) {
+    renderKnob(
+      box,
+      isSpreadsheetLine(selected) &&
+        selected.row === row &&
+        selected.col === col,
+    );
+  }
+  for (const { box } of app.spreadsheet.getAddButtons()) {
+    renderKnob(box);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const arm = box.width / 4;
+    context.beginPath();
+    context.moveTo(x - arm, y);
+    context.lineTo(x + arm, y);
+    context.moveTo(x, y - arm);
+    context.lineTo(x, y + arm);
+    context.stroke();
   }
   context.restore();
 };

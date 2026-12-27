@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 
 import { KEYS, arrayToMap, isTransparent, randomId } from "@excalidraw/common";
 import {
+  SPREADSHEET_MAX_CELLS,
   canBeInSpreadsheetCell,
   fitSpreadsheetText,
   fitSpreadsheetUnit,
@@ -60,6 +61,9 @@ type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
 /** what's pressed to select a row or column: a small cell at the start of it */
 type Knob = SpreadsheetLine & { box: SpreadsheetBox };
 
+/** what's pressed to add a row or column: like a knob, after the last of them */
+type AddButton = { type: "row" | "column"; box: SpreadsheetBox };
+
 /** how thick the knobs are (px) */
 const KNOB_SIZE = 14;
 /** from the spreadsheet to its knobs (px): room for its transform handles */
@@ -76,9 +80,10 @@ const KNOB_TOUCH_MARGIN = 12;
  * otherwise only lies there.
  *
  * In a focused spreadsheet, either a cell is selected or elements in the cells
- * are, and that's what handles the events: e.g. Tab goes to the next cell, but
- * converts a selected shape. A cell's text (or color) isn't an element of its
- * own to the user: with its container selected, so is the cell.
+ * are, and that's what handles the events: e.g. Tab and the arrow keys go to
+ * another cell, but convert and move a selected shape. A cell's text (or color)
+ * isn't an element of its own to the user: with its container selected, so is
+ * the cell.
  *
  * With a row or column selected (by its knob), so are the elements in it, and
  * what's done to these is done to all of its cells: the empty ones get an
@@ -338,6 +343,18 @@ export class AppSpreadsheet {
       : null;
   }
 
+  /** how thick the knobs are, the x of those of rows, and the y of columns' */
+  private getKnobPlacement = (sheet: Sheet) => {
+    const zoom = this.app.state.zoom.value;
+    const size = KNOB_SIZE / zoom;
+    const gap = KNOB_GAP / zoom;
+    return {
+      size,
+      x: getLanguage().rtl ? sheet.x + sheet.width + gap : sheet.x - gap - size,
+      y: sheet.y - gap - size,
+    };
+  };
+
   /**
    * The knobs that select the rows and columns: above the spreadsheet, and next
    * to where its rows start (on the right in right-to-left languages)
@@ -347,23 +364,17 @@ export class AppSpreadsheet {
     if (!sheet) {
       return [];
     }
-    const zoom = this.app.state.zoom.value;
-    const size = KNOB_SIZE / zoom;
-    const gap = KNOB_GAP / zoom;
+    const { size, x, y } = this.getKnobPlacement(sheet);
     const { rowHeights, columnWidths } = getSpreadsheetGrid(
       sheet,
       this.app.scene.getNonDeletedElementsMap(),
     );
     const knobs: Knob[] = [];
-    const x = getLanguage().rtl
-      ? sheet.x + sheet.width + gap
-      : sheet.x - gap - size;
     let rowY = sheet.y;
     rowHeights.forEach((height, row) => {
       knobs.push({ row, col: null, box: { x, y: rowY, width: size, height } });
       rowY += height;
     });
-    const y = sheet.y - gap - size;
     let columnX = sheet.x;
     columnWidths.forEach((width, col) => {
       knobs.push({
@@ -400,6 +411,115 @@ export class AppSpreadsheet {
       : knob.row === null
       ? { row: null, col: knob.col }
       : { row: knob.row, col: null };
+  };
+
+  /**
+   * The buttons that add a row or column, right after the knob of the last one
+   * (on the left for columns in right-to-left languages). There's none for what
+   * would be more cells than there can be.
+   */
+  getAddButtons = (): AddButton[] => {
+    const sheet = this.sheetWithKnobs;
+    if (!sheet) {
+      return [];
+    }
+    const { rowCount, columnCount } = sheet;
+    const { size, x, y } = this.getKnobPlacement(sheet);
+    const buttons: AddButton[] = [];
+    if ((rowCount + 1) * columnCount <= SPREADSHEET_MAX_CELLS) {
+      buttons.push({
+        type: "row",
+        box: { x, y: sheet.y + sheet.height, width: size, height: size },
+      });
+    }
+    if (rowCount * (columnCount + 1) <= SPREADSHEET_MAX_CELLS) {
+      buttons.push({
+        type: "column",
+        box: {
+          x: getLanguage().rtl ? sheet.x - size : sheet.x + sheet.width,
+          y,
+          width: size,
+          height: size,
+        },
+      });
+    }
+    return buttons;
+  };
+
+  /**
+   * What the button the point is over adds, if any.
+   *
+   * To be checked before the transform handles: a touch presses these from
+   * further away, which is where the buttons are.
+   */
+  getAddButtonAt = (
+    { x, y }: Readonly<{ x: number; y: number }>,
+    pointerType: PointerType = "mouse",
+  ): AddButton["type"] | null => {
+    // (on the sides that face neither the spreadsheet nor a knob)
+    const margin =
+      pointerType === "touch"
+        ? KNOB_TOUCH_MARGIN / this.app.state.zoom.value
+        : 0;
+    const isRTL = getLanguage().rtl;
+    const button = this.getAddButtons().find(({ type, box }) => {
+      const isOfRow = type === "row";
+      const isOnLeft = isOfRow !== isRTL;
+      return (
+        x >= box.x - (isOnLeft ? margin : 0) &&
+        x < box.x + box.width + (isOnLeft ? 0 : margin) &&
+        y >= box.y - (isOfRow ? 0 : margin) &&
+        y < box.y + box.height + (isOfRow ? margin : 0)
+      );
+    });
+    return button?.type ?? null;
+  };
+
+  /** whether the point is over a knob, or a button that adds a row or column */
+  isOverKnob = (
+    at: Readonly<{ x: number; y: number }>,
+    pointerType?: PointerType,
+  ) =>
+    !!this.getAddButtonAt(at, pointerType) ||
+    !!this.getLineOfKnobAt(at, pointerType);
+
+  /**
+   * Adds an empty row or column after the last one. What's selected stays
+   * selected.
+   */
+  addLine = (type: AddButton["type"]) => {
+    const sheet = this.sheetWithKnobs;
+    if (!sheet) {
+      return;
+    }
+    const { scene, state, store, renderEnvironment } = this.app;
+    // columns are counted from the left, which is where the last one is in
+    // right-to-left languages
+    const isAddedFirst = type === "column" && !!getLanguage().rtl;
+    if (type === "row") {
+      scene.mutateElement(sheet, { rowCount: sheet.rowCount + 1 });
+    } else {
+      scene.mutateElement(sheet, {
+        columnCount: sheet.columnCount + 1,
+        ...(isAddedFirst && {
+          boundElements: sheet.boundElements?.map((bound) =>
+            bound.type === "cell" ? { ...bound, col: bound.col + 1 } : bound,
+          ),
+        }),
+      });
+    }
+    const { selectedSpreadsheetCell: selected } = state;
+    if (isAddedFirst && selected && selected.col !== null) {
+      this.app.setState({
+        selectedSpreadsheetCell: { ...selected, col: selected.col + 1 },
+      });
+    }
+    updateSpreadsheetLayout(sheet, scene, {
+      renderEnvironment,
+      // (the side opposite of what's added stays where it is)
+      anchor: { x: isAddedFirst ? 1 : 0, y: 0 },
+    });
+    store.scheduleCapture();
   };
 
   /**
@@ -440,14 +560,19 @@ export class AppSpreadsheet {
     if (!selected) {
       return;
     }
+    const { focused: sheet } = this;
     const isNew = prevState.selectedSpreadsheetCell !== selected;
-    // (it may have been selected along with the spreadsheet being focused)
-    let isLeft = !isNew && prevState.editingGroupId !== state.editingGroupId;
+    let isLeft =
+      // (it may have been selected along with the spreadsheet being focused)
+      (!isNew && prevState.editingGroupId !== state.editingGroupId) ||
+      // it's gone, e.g. since adding its row or column has been undone
+      (!!sheet &&
+        ((selected.row ?? 0) >= sheet.rowCount ||
+          (selected.col ?? 0) >= sheet.columnCount));
 
     if (!isSpreadsheetLine(selected)) {
       isLeft ||= Object.keys(selectedElementIds).length > 0;
     } else if (!isLeft) {
-      const { focused: sheet } = this;
       const elements = sheet ? this.getElementsInLine(sheet, selected) : [];
       const inLine = arrayToMap(elements);
       const isPartlySelected = elements.some(
@@ -602,24 +727,61 @@ export class AppSpreadsheet {
       this.mirrorIfRTL(sheet, selectedCell.col) +
       (backwards ? -1 : 1);
     if (index >= 0 && index < rowCount * columnCount) {
-      const position = {
+      this.selectAndRevealCell(sheet, {
         row: Math.floor(index / columnCount),
         col: this.mirrorIfRTL(sheet, index % columnCount),
-      };
-      this.selectCell({ sheetId: sheet.id, ...position });
-      this.app.revealIfHidden([
-        newElement({
-          type: "rectangle",
-          ...getSpreadsheetCellBox(
-            sheet,
-            position,
-            this.app.scene.getNonDeletedElementsMap(),
-          ),
-        }),
-      ]);
+      });
     }
     return true;
   };
+
+  /**
+   * Selects the cell next to the selected one, on the side the arrow key points
+   * to (in right-to-left languages, too). At the edge of the spreadsheet, the
+   * cell stays selected.
+   *
+   * @returns whether there's a selected cell to go from
+   */
+  selectCellInDirection = (arrowKey: string): boolean => {
+    const { focused: sheet, selectedCell } = this;
+    if (!sheet || !selectedCell) {
+      return false;
+    }
+    let { row, col } = selectedCell;
+    if (arrowKey === KEYS.ARROW_LEFT) {
+      col--;
+    } else if (arrowKey === KEYS.ARROW_RIGHT) {
+      col++;
+    } else if (arrowKey === KEYS.ARROW_UP) {
+      row--;
+    } else if (arrowKey === KEYS.ARROW_DOWN) {
+      row++;
+    }
+    if (
+      row >= 0 &&
+      row < sheet.rowCount &&
+      col >= 0 &&
+      col < sheet.columnCount
+    ) {
+      this.selectAndRevealCell(sheet, { row, col });
+    }
+    return true;
+  };
+
+  /** selects the cell, scrolling to it if it's out of view */
+  private selectAndRevealCell(sheet: Sheet, position: SpreadsheetCellPosition) {
+    this.selectCell({ sheetId: sheet.id, ...position });
+    this.app.revealIfHidden([
+      newElement({
+        type: "rectangle",
+        ...getSpreadsheetCellBox(
+          sheet,
+          position,
+          this.app.scene.getNonDeletedElementsMap(),
+        ),
+      }),
+    ]);
+  }
 
   /** inserts an empty spreadsheet in the middle of the view */
   insert = (rowCount: number, columnCount: number) => {
@@ -800,7 +962,7 @@ export class AppSpreadsheet {
 
   /**
    * Lays out the spreadsheets among the elements while they're being resized:
-   * what's in the cells has been, and the grid is as large as that takes.
+   * the cells have been scaled, and so has what's in them, each on its own.
    */
   handleResize = (
     elements: readonly NonDeletedExcalidrawElement[],
@@ -932,7 +1094,7 @@ export class AppSpreadsheet {
         const cellSheet =
           container && getSpreadsheetOfElement(container, elementsMap);
         if (cellSheet && isSpreadsheetTextCell(container, cellSheet)) {
-          fitSpreadsheetText(label, scene, {
+          fitSpreadsheetText(label, cellSheet, scene, {
             previousHeight: prev?.height,
             renderEnvironment,
           });
@@ -1034,7 +1196,7 @@ export class AppSpreadsheet {
         );
       }
       if (position && !wasInCell) {
-        fitSpreadsheetUnit(unit, scene, this.app.renderEnvironment);
+        fitSpreadsheetUnit(unit, sheet, scene, this.app.renderEnvironment);
       }
       if (!position || !wasInCell) {
         this.moveAbove(sheet, members);

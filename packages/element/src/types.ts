@@ -140,13 +140,18 @@ export type ExcalidrawStickyNoteElement = _ExcalidrawElementBase &
  * elements. Without bound text, which is where its container is.
  *
  * How large its rows and columns are isn't stored, but follows from what's in
- * them: see `getSpreadsheetGrid()`.
+ * them, and how much it's been scaled: see `getSpreadsheetGrid()`.
  */
 export type ExcalidrawSpreadsheetElement = _ExcalidrawElementBase &
   Readonly<{
     type: "spreadsheet";
     rowCount: number;
     columnCount: number;
+    /**
+     * How large all of its cells are, 1 being as inserted: resizing the
+     * spreadsheet scales them as one, also the empty ones
+     */
+    cellScale: number;
   }>;
 
 export type ExcalidrawDiamondElement = _ExcalidrawElementBase & {

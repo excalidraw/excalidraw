@@ -21,7 +21,7 @@ import {
 } from "@excalidraw/element";
 import { getBoundTextElement, handleBindTextResize } from "@excalidraw/element";
 
-import { isTextElement } from "@excalidraw/element";
+import { isSpreadsheetElement, isTextElement } from "@excalidraw/element";
 
 import { getCommonBounds } from "@excalidraw/element";
 
@@ -74,6 +74,8 @@ const getResizedUpdates = (
     ...rescalePointsInElement(origElement, nextWidth, nextHeight, false),
     ...(isTextElement(origElement)
       ? { fontSize: origElement.fontSize * scale }
+      : isSpreadsheetElement(origElement)
+      ? { cellScale: origElement.cellScale * scale }
       : {}),
   };
 };

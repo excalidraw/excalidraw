@@ -126,6 +126,15 @@ export class AppSelectionTool {
         return false;
       }
 
+      const lineToAdd = this.app.spreadsheet.getAddButtonAt(
+        pointerDownState.origin,
+        event.pointerType,
+      );
+      if (lineToAdd) {
+        this.app.spreadsheet.addLine(lineToAdd);
+        return true;
+      }
+
       const elementsMap = this.app.scene.getNonDeletedElementsMap();
       const selectedElements = this.app.scene.getSelectedElements(
         this.app.state,

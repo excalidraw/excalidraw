@@ -43,6 +43,21 @@ export const SPREADSHEET_MAX_ROW_HEIGHT = 400;
 /** between a cell's edges and its content (as text's in any container) */
 export const SPREADSHEET_CELL_PADDING = BOUND_TEXT_PADDING;
 
+/** the above, for a spreadsheet of that scale */
+export const getSpreadsheetCellSizes = ({
+  cellScale,
+}: Pick<ExcalidrawSpreadsheetElement, "cellScale">) => ({
+  columnWidth: SPREADSHEET_COLUMN_WIDTH * cellScale,
+  rowHeight: SPREADSHEET_ROW_HEIGHT * cellScale,
+  maxColumnWidth: SPREADSHEET_MAX_COLUMN_WIDTH * cellScale,
+  maxRowHeight: SPREADSHEET_MAX_ROW_HEIGHT * cellScale,
+  /**
+   * The padding on both sides: at least that of any container, or text that
+   * fits its cell would wrap while it's edited
+   */
+  inset: SPREADSHEET_CELL_PADDING * 2 * Math.max(cellScale, 1),
+});
+
 /** how far off two scene coordinates may be, and still be the same */
 export const SPREADSHEET_TOLERANCE = 0.01;
 

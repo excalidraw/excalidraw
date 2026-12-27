@@ -282,6 +282,7 @@ export const newSpreadsheetElement = ({
     }),
     type: "spreadsheet",
     ...size,
+    cellScale: 1,
   };
 };
 

@@ -3,10 +3,8 @@
 
 import { getCommonBounds } from "./bounds";
 import {
-  SPREADSHEET_CELL_PADDING,
-  SPREADSHEET_COLUMN_WIDTH,
-  SPREADSHEET_ROW_HEIGHT,
   SPREADSHEET_TOLERANCE,
+  getSpreadsheetCellSizes,
   getSpreadsheetContents,
   isSpreadsheetTextCell,
 } from "./spreadsheetCells";
@@ -80,12 +78,9 @@ export const getSpreadsheetGrid = (
     return current.grid;
   }
 
-  const rowHeights: number[] = Array(sheet.rowCount).fill(
-    SPREADSHEET_ROW_HEIGHT,
-  );
-  const columnWidths: number[] = Array(sheet.columnCount).fill(
-    SPREADSHEET_COLUMN_WIDTH,
-  );
+  const { rowHeight, columnWidth, inset } = getSpreadsheetCellSizes(sheet);
+  const rowHeights: number[] = Array(sheet.rowCount).fill(rowHeight);
+  const columnWidths: number[] = Array(sheet.columnCount).fill(columnWidth);
   for (const { row, col, elements } of getSpreadsheetContents(
     sheet,
     elementsMap,
@@ -107,11 +102,8 @@ export const getSpreadsheetGrid = (
     }
     if (unit.length) {
       const [x1, y1, x2, y2] = getCommonBounds(unit, elementsMap);
-      columnWidths[col] = Math.max(
-        columnWidths[col],
-        x2 - x1 + SPREADSHEET_CELL_PADDING * 2,
-      );
-      height += y2 - y1 + SPREADSHEET_CELL_PADDING * 2;
+      columnWidths[col] = Math.max(columnWidths[col], x2 - x1 + inset);
+      height += y2 - y1 + inset;
     }
     rowHeights[row] = Math.max(rowHeights[row], height);
   }

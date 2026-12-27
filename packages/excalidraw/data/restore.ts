@@ -592,7 +592,13 @@ const restoreSpreadsheet = (element: ExcalidrawSpreadsheetElement) => {
               isIndex(bound.col, size.columnCount)),
         ) ?? [],
     },
-    size,
+    {
+      ...size,
+      cellScale:
+        Number.isFinite(element.cellScale) && element.cellScale > 0
+          ? element.cellScale
+          : 1,
+    },
   );
 };
 

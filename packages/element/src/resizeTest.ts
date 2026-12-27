@@ -20,7 +20,6 @@ import { getElementAbsoluteCoords } from "./bounds";
 import {
   getTransformHandlesFromCoords,
   getTransformHandles,
-  isEmptySpreadsheet,
   getOmitSidesForEditorInterface,
   canResizeFromSides,
 } from "./transformHandles";
@@ -59,7 +58,7 @@ export const resizeTest = <Point extends GlobalPoint | LocalPoint>(
   pointerType: PointerType,
   editorInterface: EditorInterface,
 ): MaybeTransformHandleType => {
-  if (!appState.selectedElementIds[element.id] || isEmptySpreadsheet(element)) {
+  if (!appState.selectedElementIds[element.id]) {
     return false;
   }
 

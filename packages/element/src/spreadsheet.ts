@@ -14,11 +14,9 @@ import { updateOriginalContainerCache } from "./containerCache";
 import { resizeMultipleElements } from "./resizeElements";
 import {
   SPREADSHEET_CELL_PADDING,
-  SPREADSHEET_COLUMN_WIDTH,
   SPREADSHEET_MAX_COLUMN_WIDTH,
-  SPREADSHEET_MAX_ROW_HEIGHT,
-  SPREADSHEET_ROW_HEIGHT,
   SPREADSHEET_TOLERANCE,
+  getSpreadsheetCellSizes,
   getSpreadsheetCells,
   getSpreadsheetContents,
   isSpreadsheetTextCell,
@@ -44,9 +42,6 @@ import type {
   NonDeletedExcalidrawElement,
 } from "./types";
 
-/** the padding on both sides */
-const INSET = SPREADSHEET_CELL_PADDING * 2;
-
 const sum = (values: readonly number[]) =>
   values.reduce((total, value) => total + value, 0);
 
@@ -59,10 +54,12 @@ const isSame = (a: number, b: number) =>
 
 /**
  * How wide the text of a cell is unless its column is wider. Text larger than
- * the default gets as much more room, so that resizing it keeps its lines.
+ * the default gets as much more room, so that resizing it keeps its lines, as
+ * scaling the spreadsheet does.
  */
 const getTextWidth = (
   label: ExcalidrawTextElementWithContainer,
+  { cellScale }: ExcalidrawSpreadsheetElement,
   renderEnvironment: RenderEnvironment | undefined,
 ) =>
   Math.min(
@@ -75,8 +72,8 @@ const getTextWidth = (
         renderEnvironment,
       ).width,
     ) + 1,
-    (SPREADSHEET_MAX_COLUMN_WIDTH - INSET) *
-      Math.max(label.fontSize / DEFAULT_FONT_SIZE, 1),
+    (SPREADSHEET_MAX_COLUMN_WIDTH - SPREADSHEET_CELL_PADDING * 2) *
+      Math.max(label.fontSize / DEFAULT_FONT_SIZE, cellScale),
   );
 
 const wrapLabel = (
@@ -137,6 +134,7 @@ export const computeSpreadsheetLayout = (
   elementsMap: ElementsMap,
   { renderEnvironment, anchor = { x: 0, y: 0 } }: SpreadsheetLayoutOptions = {},
 ): SpreadsheetLayout => {
+  const { rowHeight, columnWidth, inset } = getSpreadsheetCellSizes(sheet);
   type Block = {
     /** the middle of it as it is, to stack the blocks by */
     centerY: number;
@@ -175,7 +173,7 @@ export const computeSpreadsheetLayout = (
             label,
             text: null,
             centerY: element.y + element.height / 2,
-            width: getTextWidth(label, renderEnvironment) + INSET,
+            width: getTextWidth(label, sheet, renderEnvironment) + inset,
             // (once it's known how wide the column is)
             height: 0,
           });
@@ -190,8 +188,8 @@ export const computeSpreadsheetLayout = (
           elements: unit,
           bounds: { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
           centerY: (y1 + y2) / 2,
-          width: x2 - x1 + INSET,
-          height: y2 - y1 + INSET,
+          width: x2 - x1 + inset,
+          height: y2 - y1 + inset,
         });
       }
       blocks.sort((a, b) => a.centerY - b.centerY);
@@ -199,9 +197,7 @@ export const computeSpreadsheetLayout = (
     },
   );
 
-  const columnWidths: number[] = Array(sheet.columnCount).fill(
-    SPREADSHEET_COLUMN_WIDTH,
-  );
+  const columnWidths: number[] = Array(sheet.columnCount).fill(columnWidth);
   for (const { col, blocks } of contents) {
     columnWidths[col] = Math.max(
       columnWidths[col],
@@ -209,18 +205,16 @@ export const computeSpreadsheetLayout = (
     );
   }
 
-  const rowHeights: number[] = Array(sheet.rowCount).fill(
-    SPREADSHEET_ROW_HEIGHT,
-  );
+  const rowHeights: number[] = Array(sheet.rowCount).fill(rowHeight);
   for (const { row, col, blocks } of contents) {
     for (const block of blocks) {
       if (block.type === "text") {
         block.text = wrapLabel(
           block.label,
-          columnWidths[col] - INSET,
+          columnWidths[col] - inset,
           renderEnvironment,
         );
-        block.height = block.text.height + INSET;
+        block.height = block.text.height + inset;
       }
     }
     rowHeights[row] = Math.max(
@@ -392,21 +386,22 @@ export const updateSpreadsheetLayout = (
  */
 export const fitSpreadsheetText = (
   label: NonDeleted<ExcalidrawTextElementWithContainer>,
+  sheet: ExcalidrawSpreadsheetElement,
   scene: Scene,
   {
     previousHeight = 0,
     renderEnvironment,
   }: { previousHeight?: number; renderEnvironment?: RenderEnvironment } = {},
 ) => {
+  const { maxRowHeight, inset } = getSpreadsheetCellSizes(sheet);
   const maxHeight =
-    Math.max(SPREADSHEET_MAX_ROW_HEIGHT - INSET, previousHeight) +
-    SPREADSHEET_TOLERANCE;
+    Math.max(maxRowHeight - inset, previousHeight) + SPREADSHEET_TOLERANCE;
   const isTooTall = (fontSize: number) => {
     const resized = { ...label, fontSize };
     return (
       wrapLabel(
         resized,
-        getTextWidth(resized, renderEnvironment),
+        getTextWidth(resized, sheet, renderEnvironment),
         renderEnvironment,
       ).height > maxHeight
     );
@@ -421,16 +416,19 @@ export const fitSpreadsheetText = (
 /** scales what's put in a cell down to the largest there is for it */
 export const fitSpreadsheetUnit = (
   unit: readonly NonDeletedExcalidrawElement[],
+  sheet: ExcalidrawSpreadsheetElement,
   scene: Scene,
   renderEnvironment?: RenderEnvironment,
 ) => {
+  const { maxColumnWidth, maxRowHeight, inset } =
+    getSpreadsheetCellSizes(sheet);
   const elementsMap = scene.getNonDeletedElementsMap();
   const [x1, y1, x2, y2] = getCommonBounds(unit, elementsMap);
   const width = x2 - x1;
   const height = y2 - y1;
   const scale = Math.min(
-    (SPREADSHEET_MAX_COLUMN_WIDTH - INSET) / width,
-    (SPREADSHEET_MAX_ROW_HEIGHT - INSET) / height,
+    (maxColumnWidth - inset) / width,
+    (maxRowHeight - inset) / height,
   );
   if (scale > 0 && scale < 1) {
     const labels = unit.flatMap(

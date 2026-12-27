@@ -17,12 +17,13 @@ import type {
   ExcalidrawElement,
   ExcalidrawLinearElement,
   ExcalidrawEllipseElement,
+  ExcalidrawSpreadsheetElement,
   ExcalidrawTextElement,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
 import { Excalidraw, getCommonBounds } from "../../index";
-import { actionGroup } from "../../actions";
+import { actionChangeBackgroundColor, actionGroup } from "../../actions";
 import { t } from "../../i18n";
 import * as StaticScene from "../../renderer/staticScene";
 import { API } from "../../tests/helpers/api";
@@ -1223,6 +1224,51 @@ describe("frame resizing behavior", () => {
     expect(h.elements.find((el) => el.id === rectangle2.id)?.frameId).toBe(
       frame.id,
     );
+  });
+
+  it("should scale all cells of a spreadsheet, empty or not", () => {
+    act(() => {
+      h.app.spreadsheet.insert(2, 3);
+    });
+    const sheet = h.elements[0] as ExcalidrawSpreadsheetElement;
+    const { width, height } = sheet;
+    const setWidth = (nextWidth: number) => {
+      const widthInput = UI.queryStatsProperty("W")?.querySelector(
+        ".drag-input",
+      ) as HTMLInputElement;
+      UI.updateInput(widthInput, String(nextWidth));
+    };
+    const expectScale = (scale: number) => {
+      expect(sheet.cellScale).toBeCloseTo(scale, 5);
+      expect(sheet.width).toBeCloseTo(width * scale, 1);
+      expect(sheet.height).toBeCloseTo(height * scale, 1);
+    };
+    setWidth(width * 2);
+    expectScale(2);
+
+    // with something in it, it's a group that's resized
+    act(() => {
+      h.app.spreadsheet.selectLine({ row: 0, col: null });
+    });
+    act(() => {
+      h.app.actionManager.executeAction(actionChangeBackgroundColor, "ui", {
+        color: "#ffc9c9",
+      });
+    });
+    expect(h.elements.length).toBe(4);
+    act(() => {
+      h.app.selection.clear();
+      h.app.selection.select(sheet.id);
+    });
+    expect(Object.keys(h.state.selectedElementIds).length).toBe(4);
+    setWidth(width * 3);
+    expectScale(3);
+    for (const { width: cellWidth, height: cellHeight } of h.elements.slice(
+      1,
+    )) {
+      expect(cellWidth).toBeCloseTo(width, 1);
+      expect(cellHeight).toBeCloseTo((height / 2) * 3, 1);
+    }
   });
 
   it("should not affect shapes that remain outside frame after resize", () => {

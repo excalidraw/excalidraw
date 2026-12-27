@@ -2,6 +2,7 @@ import React from "react";
 
 import { KEYS, arrayToMap } from "@excalidraw/common";
 import {
+  SPREADSHEET_CELL_PADDING,
   SPREADSHEET_COLUMN_WIDTH,
   SPREADSHEET_MAX_CELLS,
   SPREADSHEET_MAX_COLUMN_WIDTH,
@@ -16,6 +17,7 @@ import {
   isTextElement,
   newElementWith,
   newSpreadsheetElement,
+  setCustomTextMetricsProvider,
 } from "@excalidraw/element";
 import { CaptureUpdateAction, ElementsDelta } from "@excalidraw/history";
 
@@ -1057,6 +1059,10 @@ describe("spreadsheet", () => {
       Keyboard.keyPress(KEYS.TAB);
       expect(selectedLine()).toEqual({ row: 1, col: 1 });
 
+      press(column(1));
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      expect(selectedLine()).toEqual({ row: 1, col: 1 });
+
       press(row(0));
       Keyboard.keyPress(KEYS.ENTER);
       const editor = await getTextEditor();
@@ -1184,6 +1190,302 @@ describe("spreadsheet", () => {
       } finally {
         await act(() => setLanguage(defaultLang));
       }
+    });
+  });
+
+  describe("adding rows and columns", () => {
+    type Line = "row" | "column";
+    const touch = new Pointer("touch", 2);
+
+    const buttonOf = (type: Line) =>
+      h.app.spreadsheet.getAddButtons().find((button) => button.type === type);
+    const buttonAt = (type: Line) => {
+      const { x, y, width, height } = buttonOf(type)!.box;
+      return [x + width / 2, y + height / 2] as const;
+    };
+    const add = (type: Line) => mouse.clickAt(...buttonAt(type));
+    const size = () => [getSheet().rowCount, getSheet().columnCount];
+
+    /** as a browser has it: each tap's pointer events come first */
+    const doubleTapAt = (x: number, y: number) => {
+      const { interactiveCanvas } = GlobalTestState;
+      for (let tap = 0; tap < 2; tap++) {
+        touch.downAt(x, y);
+        fireEvent.touchStart(interactiveCanvas, {
+          touches: [{ clientX: x, clientY: y }],
+        });
+        touch.upAt();
+        fireEvent.touchEnd(interactiveCanvas, { touches: [] });
+      }
+    };
+
+    const inRTL = async (callback: () => void | Promise<void>) => {
+      await act(() => setLanguage({ code: "he-IL", label: "", rtl: true }));
+      try {
+        await callback();
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
+    };
+
+    it("has buttons after the last knobs, whenever there are knobs", () => {
+      const sheet = insertSheet(2, 3);
+      const expectButtons = () => {
+        const knobs = h.app.spreadsheet.getKnobs();
+        const lastRow = knobs.find(({ row }) => row === 1)!.box;
+        const lastColumn = knobs.find(({ col }) => col === 2)!.box;
+        expect(buttonOf("row")!.box).toEqual({
+          x: lastRow.x,
+          y: lastRow.y + lastRow.height,
+          width: lastRow.width,
+          height: lastRow.width,
+        });
+        expect(buttonOf("column")!.box).toEqual({
+          x: lastColumn.x + lastColumn.width,
+          y: lastColumn.y,
+          width: lastColumn.height,
+          height: lastColumn.height,
+        });
+      };
+      expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
+      expectButtons();
+      focusSheet();
+      expectButtons();
+      mouse.clickAt(5, 5);
+      expect(h.app.spreadsheet.getAddButtons()).toEqual([]);
+    });
+
+    it("adds one at the end, with all else as it was, as one step each", async () => {
+      await createFilledSheet();
+      selectSheet();
+      const before = getSheet();
+      const { selectedElementIds, selectedGroupIds } = h.state;
+      const positions = () =>
+        alive()
+          .filter((element) => !isSpreadsheetElement(element))
+          .map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+      const contents = positions();
+      const { x, y, width, height } = before;
+
+      add("row");
+      expect(size()).toEqual([4, 3]);
+      expect(getSheet()).toMatchObject({ x, y, width });
+      expect(getSheet().height).toBeCloseTo(height + SPREADSHEET_ROW_HEIGHT);
+      expectSettled();
+
+      add("column");
+      expect(size()).toEqual([4, 4]);
+      expect(getSheet()).toMatchObject({ x, y });
+      expect(getSheet().width).toBeCloseTo(width + SPREADSHEET_COLUMN_WIDTH);
+      expectSettled();
+
+      expect(positions()).toEqual(contents);
+      expect(cellsOf()).toEqual(cellsOf(before));
+      expect(h.state).toMatchObject({
+        selectedElementIds,
+        selectedGroupIds,
+        editingGroupId: null,
+        selectedSpreadsheetCell: null,
+      });
+
+      Keyboard.undo();
+      expect(size()).toEqual([4, 3]);
+      expectSettled();
+      Keyboard.undo();
+      expect(size()).toEqual([3, 3]);
+      expect(getSheet()).toMatchObject({ x, y, width, height });
+      expectSettled();
+      Keyboard.redo();
+      Keyboard.redo();
+      expect(size()).toEqual([4, 4]);
+      expectSettled();
+    });
+
+    it("adds cells as large as the empty ones, to be typed in", async () => {
+      insertSheet(2, 2);
+      const { width, height } = getSheet();
+      UI.resize(alive(), "se", [width, height]);
+      const empty = cellBox(0, 0);
+      expect(empty.width).toBeCloseTo(SPREADSHEET_COLUMN_WIDTH * 2);
+      add("row");
+      add("column");
+      const added = cellBox(2, 2);
+      expect(added.width).toBeCloseTo(empty.width);
+      expect(added.height).toBeCloseTo(empty.height);
+
+      focusSheet();
+      await type(2, 2, "new");
+      expect(textIn(2, 2)!.text).toBe("new");
+      expectSettled();
+    });
+
+    it("keeps the selected cell, or row or column", () => {
+      insertSheet(2, 2);
+      mouse.clickAt(...cellCenter(1, 0));
+      add("row");
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 1, col: 0 });
+      expect(isFocused()).toBe(true);
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 2, col: 0 });
+
+      act(() => h.app.spreadsheet.selectLine({ row: 0, col: null }));
+      add("column");
+      expect(size()).toEqual([3, 3]);
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 0, col: null });
+    });
+
+    it("has a cell that's gone again selected no longer", () => {
+      insertSheet(2, 2);
+      focusSheet();
+      for (const [type, press] of [
+        ["row", () => mouse.clickAt(...cellCenter(2, 0))],
+        ["column", () => mouse.clickAt(...cellCenter(0, 2))],
+      ] as const) {
+        add(type);
+        press();
+        expect(h.state.selectedSpreadsheetCell).not.toBe(null);
+        Keyboard.undo();
+        expect(size()).toEqual([2, 2]);
+        expect(isFocused()).toBe(true);
+        expect(h.state.selectedSpreadsheetCell).toBe(null);
+      }
+    });
+
+    it("adds no more cells than there can be", () => {
+      insertSheet(SPREADSHEET_MAX_CELLS / 2 - 1, 2);
+      expect(buttonOf("column")).toBe(undefined);
+      act(() => h.app.spreadsheet.addLine("row"));
+      expect(size()).toEqual([SPREADSHEET_MAX_CELLS / 2, 2]);
+      expect(h.app.spreadsheet.getAddButtons()).toEqual([]);
+    });
+
+    it("adds columns on the left in a right-to-left language", async () => {
+      await inRTL(async () => {
+        insertSheet(2, 2);
+        focusSheet();
+        await type(0, 1, "a");
+        mouse.clickAt(...cellCenter(1, 0));
+        const { x, width } = getSheet();
+        const text = textIn(0, 1)!;
+        expect(buttonAt("column")[0]).toBeLessThan(x);
+        expect(buttonAt("row")[0]).toBeGreaterThan(x + width);
+
+        add("column");
+        expect(size()).toEqual([2, 3]);
+        expect(getSheet().x).toBeCloseTo(x - SPREADSHEET_COLUMN_WIDTH);
+        // where it was, in the first column still
+        expect(textIn(0, 2)).toMatchObject({ id: text.id, x: text.x });
+        expect(h.state.selectedSpreadsheetCell).toEqual({ row: 1, col: 1 });
+        expectSettled();
+        Keyboard.keyPress(KEYS.TAB);
+        expect(h.state.selectedSpreadsheetCell).toEqual({ row: 1, col: 0 });
+
+        add("row");
+        expect(size()).toEqual([3, 3]);
+        Keyboard.undo();
+        Keyboard.undo();
+        expect(size()).toEqual([2, 2]);
+        expect(getSheet().x).toBeCloseTo(x);
+        expect(textIn(0, 1)!.id).toBe(text.id);
+        expectSettled();
+      });
+    });
+
+    it.each(["mouse", "touch"] as const)(
+      "is pressed by %s, next to the transform handles",
+      async (pointerType) => {
+        const pointer = pointerType === "mouse" ? mouse : touch;
+        insertSheet(2, 2);
+        for (const type of ["row", "column"] as const) {
+          for (const corner of [0.5, 13.5]) {
+            const { x, y } = buttonOf(type)!.box;
+            const [rows, columns] = size();
+            pointer.clickAt(x + corner, y + corner);
+            expect(size()).toEqual(
+              type === "row" ? [rows + 1, columns] : [rows, columns + 1],
+            );
+            expect(h.state.resizingElement).toBe(null);
+          }
+        }
+        // these are still there
+        const { x, y, width, height } = getSheet();
+        for (const [handleX, handleY] of [
+          [x - 6, y + height + 6],
+          [x + width + 6, y - 6],
+        ]) {
+          expect(
+            h.app.spreadsheet.getAddButtonAt(
+              { x: handleX, y: handleY },
+              pointerType,
+            ),
+          ).toBe(null);
+          expect(
+            h.app.selectionTool.getTransformHandleAt(
+              h.app.scene.getSelectedElements(h.state),
+              handleX,
+              handleY,
+              pointerType,
+            ),
+          ).not.toBe(null);
+        }
+        API.setElements([]);
+        await inRTL(() => {
+          insertSheet(2, 2);
+          pointer.clickAt(...buttonAt("row"));
+          pointer.clickAt(...buttonAt("column"));
+          expect(size()).toEqual([3, 3]);
+        });
+      },
+    );
+
+    it("types nothing on a double-click or double tap, staying selected", () => {
+      insertSheet(2, 2);
+      act(() => {
+        // the next button is still where the last one was pressed
+        h.setState({ zoom: { value: 0.2 as any }, scrollX: 500, scrollY: 500 });
+      });
+      const { selectedElementIds } = h.state;
+      const toClient = ([x, y]: readonly [number, number]) =>
+        [
+          (x + h.state.scrollX) * h.state.zoom.value,
+          (y + h.state.scrollY) * h.state.zoom.value,
+        ] as const;
+      // near the far end of it
+      const at = toClient(buttonAt("row"));
+      const [x, y] = [at[0], at[1] + 6];
+      doubleClickAt(x, y);
+      expect(size()).toEqual([4, 2]);
+      expect(h.state.editingTextElement).toBe(null);
+      expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+
+      const [touchX, touchY] = toClient(buttonAt("row"));
+      doubleTapAt(touchX, touchY + 6);
+      expect(size()).toEqual([6, 2]);
+      expect(h.state.editingTextElement).toBe(null);
+      expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+    });
+
+    it("leaves a row selected on a double tap of its knob", () => {
+      insertSheet(2, 2);
+      const { box } = h.app.spreadsheet.getKnobs()[1];
+      doubleTapAt(box.x + 7, box.y + 20);
+      expect(h.state.editingTextElement).toBe(null);
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 1, col: null });
+      expect(isFocused()).toBe(true);
+    });
+
+    it("ends the editing of text, which stays in its cell", async () => {
+      insertSheet(2, 2);
+      focusSheet();
+      doubleClickAt(...cellCenter(1, 1));
+      updateTextEditor(await getTextEditor(), "a");
+      mouse.downAt(...buttonAt("row"));
+      act(() => h.app.text.textWysiwygSubmitHandler?.());
+      mouse.up();
+      expect(h.state.editingTextElement).toBe(null);
+      expect(size()).toEqual([3, 2]);
+      expect(textIn(1, 1)!.text).toBe("a");
+      expectSettled();
     });
   });
 
@@ -1329,6 +1631,100 @@ describe("spreadsheet", () => {
         h.setState({ scrollX: h.state.width - cellBox(0, 2).x - 10 });
       });
       pressTab();
+      expect(selected()).toBe("0,2");
+      expect(reveal).toHaveBeenCalledTimes(1);
+      reveal.mockRestore();
+    });
+
+    it("goes to the cell on the side of the arrow key, up to the edges", () => {
+      insertSheet(2, 3);
+      mouse.clickAt(...cellCenter(0, 0));
+      for (const [key, cell] of [
+        [KEYS.ARROW_UP, "0,0"],
+        [KEYS.ARROW_LEFT, "0,0"],
+        [KEYS.ARROW_RIGHT, "0,1"],
+        [KEYS.ARROW_RIGHT, "0,2"],
+        // (not on to the next row, as Tab does)
+        [KEYS.ARROW_RIGHT, "0,2"],
+        [KEYS.ARROW_DOWN, "1,2"],
+        [KEYS.ARROW_DOWN, "1,2"],
+        [KEYS.ARROW_LEFT, "1,1"],
+        [KEYS.ARROW_UP, "0,1"],
+      ]) {
+        Keyboard.keyPress(key);
+        expect(selected()).toBe(cell);
+        expect(isFocused()).toBe(true);
+      }
+      expect(alive().length).toBe(1);
+    });
+
+    it("goes to the same side with the arrow keys in a right-to-left language", async () => {
+      await act(() => setLanguage({ code: "he-IL", label: "", rtl: true }));
+      try {
+        insertSheet(2, 3);
+        mouse.clickAt(...cellCenter(0, 1));
+        Keyboard.keyPress(KEYS.ARROW_RIGHT);
+        expect(selected()).toBe("0,2");
+        Keyboard.keyPress(KEYS.ARROW_LEFT);
+        Keyboard.keyPress(KEYS.ARROW_LEFT);
+        expect(selected()).toBe("0,0");
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
+    });
+
+    it("goes through cells with the arrow keys, moving nothing in them", async () => {
+      await createFilledSheet();
+      await type(0, 1, "b");
+      const before = alive().map(({ id, x, y }) => ({ id, x, y }));
+
+      expect(selected()).toBe("0,1");
+      expect(h.state.selectedSpreadsheetCell).toBe(null);
+      // at the edge, too
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      expect(selected()).toBe("0,1");
+      Keyboard.withModifierKeys({ shift: true }, () => {
+        Keyboard.keyPress(KEYS.ARROW_LEFT);
+      });
+      expect(selected()).toBe("0,0");
+
+      for (const [key, cell] of [
+        [KEYS.ARROW_DOWN, "1,0"],
+        [KEYS.ARROW_DOWN, "2,0"],
+        [KEYS.ARROW_RIGHT, "2,1"],
+        // the chart's cell, not the chart
+        [KEYS.ARROW_RIGHT, "2,2"],
+        [KEYS.ARROW_UP, "1,2"],
+      ]) {
+        Keyboard.keyPress(key);
+        expect(selected()).toBe(cell);
+        expect(h.state.selectedElementIds).toEqual({});
+      }
+      expect(alive().map(({ id, x, y }) => ({ id, x, y }))).toEqual(before);
+    });
+
+    it("moves an element selected in a cell with the arrow keys instead", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      const [bar] = byIds(chart);
+      mouse.clickAt(bar.x + 1, bar.y + 1);
+      expect(h.state.selectedElementIds).toMatchObject({ [bar.id]: true });
+      const { x } = bar;
+      Keyboard.keyPress(KEYS.ARROW_LEFT);
+      expect(byIds(chart)[0].x).toBeLessThan(x);
+      expect(h.state.selectedElementIds).toMatchObject({ [bar.id]: true });
+      expect(h.state.selectedSpreadsheetCell).toBe(null);
+    });
+
+    it("scrolls to the cell the arrow keys go to if it's out of view", () => {
+      insertSheet();
+      mouse.clickAt(...cellCenter(0, 1));
+      const reveal = vi.spyOn(h.app.viewport, "setViewport");
+      act(() => {
+        // the third column is past the right edge
+        h.setState({ scrollX: h.state.width - cellBox(0, 2).x - 10 });
+      });
+      Keyboard.keyPress(KEYS.ARROW_RIGHT);
       expect(selected()).toBe("0,2");
       expect(reveal).toHaveBeenCalledTimes(1);
       reveal.mockRestore();
@@ -1947,40 +2343,146 @@ describe("spreadsheet", () => {
       expect(inCell(1, 1)[0].groupIds).toEqual([groupId]);
     });
 
-    it("is resized with what's in its cells, as large as that takes", async () => {
+    /** all of its cells are as large as they were, times the scale */
+    const expectScaled = (
+      before: ReturnType<typeof gridOf>,
+      scale: number,
+      cellScale = scale,
+    ) => {
+      const { columnWidths, rowHeights } = gridOf();
+      before.columnWidths.forEach((width, column) =>
+        expect(columnWidths[column]).toBeCloseTo(width * scale, 1),
+      );
+      before.rowHeights.forEach((height, row) =>
+        expect(rowHeights[row]).toBeCloseTo(height * scale, 1),
+      );
+      expect(getSheet().cellScale).toBeCloseTo(cellScale, 5);
+      expectSettled();
+    };
+
+    it("is resized with all of its cells scaled as one, and what's in them", async () => {
       await createFilledSheet();
       const { x, y, width, height } = getSheet();
+      const grid = gridOf();
       const chart = boundsOf(inCell(2, 2));
       selectSheet();
       const [x1, y1, x2, y2] = getCommonBounds(alive());
       expect([x1, y1, x2, y2]).toEqual([x, y, x + width, y + height]);
       UI.resize(alive(), "se", [width * 3, height * 3]);
 
+      expectScaled(grid, 4);
+      expect(getSheet()).toMatchObject({ x, y });
       expect(boundsOf(inCell(2, 2)).width).toBeCloseTo(chart.width * 4, 0);
+      expectCenteredInCell(inCell(2, 2), 2, 2);
       expect(textIn(0, 0)!.fontSize).toBeCloseTo(20 * 4, 0);
       expect(textIn(0, 0)!.text).toBe("Total");
-      const { columnWidths, rowHeights } = gridOf();
-      // (paddings aren't scaled, and neither are empty rows and columns)
-      // (text is as wide in any size here)
-      expect(columnWidths[0]).toBe(SPREADSHEET_COLUMN_WIDTH);
-      expect(columnWidths[1]).toBe(SPREADSHEET_COLUMN_WIDTH);
-      expect(columnWidths[2]).toBeCloseTo(chart.width * 4 + 10, 0);
-      expect(rowHeights[1]).toBe(SPREADSHEET_ROW_HEIGHT);
-      expect(rowHeights[2]).toBeCloseTo(chart.height * 4 + 10, 0);
-      expect(getSheet()).toMatchObject({ x, y });
-      expectSettled();
 
-      // larger than what's put in a cell can be, and it stays so
-      selectSheet();
-      const wide = getSheet();
-      UI.resize(alive(), "se", [wide.width, wide.height]);
-      expect(gridOf().columnWidths[2]).toBeGreaterThan(
-        SPREADSHEET_MAX_COLUMN_WIDTH,
-      );
-      const larger = gridOf().columnWidths[2];
+      // and they stay so, whatever is put in them, or taken out
+      const large = gridOf();
       focusSheet();
       await type(1, 1, "a");
-      expect(gridOf().columnWidths[2]).toBeCloseTo(larger);
+      expect(gridOf().columnWidths[1]).toBeCloseTo(large.columnWidths[1], 1);
+      expect(gridOf().rowHeights[1]).toBeCloseTo(large.rowHeights[1], 1);
+      mouse.clickAt(...cellCenter(2, 2));
+      Keyboard.keyPress(KEYS.DELETE);
+      expect(inCell(2, 2)).toEqual([]);
+      expect(gridOf().columnWidths[2]).toBeCloseTo(
+        SPREADSHEET_COLUMN_WIDTH * 4,
+        1,
+      );
+      expect(gridOf().rowHeights[2]).toBeCloseTo(SPREADSHEET_ROW_HEIGHT * 4, 1);
+      expectSettled();
+    });
+
+    it("is resized while there's nothing in it, from its sides too", () => {
+      const { x, y, width, height } = insertSheet();
+      const grid = gridOf();
+      // (as a user does: more to one side than to the other)
+      UI.resize(getSheet(), "se", [width, 10]);
+      expectScaled(grid, 2);
+      expect(getSheet()).toMatchObject({ x, y });
+      expect(getSheet().width).toBeCloseTo(width * 2, 1);
+      expect(getSheet().height).toBeCloseTo(height * 2, 1);
+
+      Keyboard.undo();
+      expectScaled(grid, 1);
+      Keyboard.redo();
+      expectScaled(grid, 2);
+
+      selectSheet();
+      UI.resize(getSheet(), "nw", [width, height]);
+      expectScaled(grid, 1);
+      expect(getSheet().x).toBeCloseTo(x + width, 1);
+      expect(getSheet().y).toBeCloseTo(y + height, 1);
+
+      drag(
+        [getSheet().x + width + 4, getSheet().y + 30],
+        [getSheet().x + width * 1.5 + 4, getSheet().y + 30],
+      );
+      expectScaled(grid, 1.5);
+    });
+
+    it("keeps its text on the same lines at any scale", async () => {
+      // (text is as wide in any size otherwise, in tests)
+      setCustomTextMetricsProvider({
+        getLineWidth: (line, font) => (line.length * parseFloat(font)) / 2,
+      });
+      try {
+        insertSheet();
+        focusSheet();
+        const words = "some words that take several lines in here ".repeat(2);
+        await type(0, 0, words);
+        await type(1, 1, "as wide as this");
+        const { text } = textIn(0, 0)!;
+        expect(text.split("\n").length).toBeGreaterThan(1);
+        const grid = gridOf();
+        expect(grid.columnWidths[1]).toBeGreaterThan(SPREADSHEET_COLUMN_WIDTH);
+
+        const resize = (scale: number) => {
+          mouse.clickAt(5, 5);
+          selectSheet();
+          const { width, height } = getSheet();
+          UI.resize(alive(), "se", [width * (scale - 1), height * (scale - 1)]);
+          expect(textIn(0, 0)!.text).toBe(text);
+          expect(textIn(1, 1)!.text).toBe("as wide as this");
+          expectSettled();
+        };
+        resize(0.5);
+        expect(getSheet().cellScale).toBeCloseTo(0.5, 5);
+        const { columnWidths, rowHeights } = gridOf();
+        expect(columnWidths[2]).toBeCloseTo(SPREADSHEET_COLUMN_WIDTH / 2, 1);
+        expect(rowHeights[2]).toBeCloseTo(SPREADSHEET_ROW_HEIGHT / 2, 1);
+        // (as much padding as it takes to edit it)
+        const extra = columnWidths[1] - grid.columnWidths[1] / 2;
+        expect(extra).toBeGreaterThanOrEqual(0);
+        expect(extra).toBeLessThan(SPREADSHEET_CELL_PADDING + 1);
+
+        resize(2);
+        expectScaled(grid, 1);
+        resize(3);
+        gridOf().columnWidths.forEach((width, column) =>
+          // (text is given a whole number of pixels)
+          expect(Math.abs(width - grid.columnWidths[column] * 3)).toBeLessThan(
+            3,
+          ),
+        );
+      } finally {
+        setCustomTextMetricsProvider(undefined);
+      }
+    });
+
+    it("limits what's put in its cells by how large these are", async () => {
+      const { width, height } = insertSheet();
+      UI.resize(getSheet(), "se", [width, height]);
+      mouse.clickAt(5, 5);
+      drawChart(5, 5, 2000, 20);
+      focusSheet();
+      drag([10, 5], cellCenter(1, 1));
+      expect(inCell(1, 1).length).toBe(2);
+      expect(gridOf().columnWidths[1]).toBeCloseTo(
+        SPREADSHEET_MAX_COLUMN_WIDTH * 2,
+        0,
+      );
       expectSettled();
     });
 
@@ -1994,16 +2496,6 @@ describe("spreadsheet", () => {
       expect(sheet.x + sheet.width).toBeCloseTo(x + width, 1);
       expect(sheet.y + sheet.height).toBeCloseTo(y + height, 1);
       expectSettled();
-    });
-
-    it("isn't resized while it's empty", () => {
-      const sheet = insertSheet();
-      const { width, height } = sheet;
-      drag(
-        [sheet.x + width + 5, sheet.y + height + 5],
-        [sheet.x + width + 105, sheet.y + height + 105],
-      );
-      expect(getSheet()).toMatchObject({ width, height });
     });
 
     it("keeps its grid while content is dragged, until it's dropped", async () => {
@@ -2142,6 +2634,9 @@ describe("spreadsheet", () => {
   describe("saving", () => {
     it("is the same once reloaded", async () => {
       await createFilledSheet();
+      selectSheet();
+      const { width, height } = getSheet();
+      UI.resize(alive(), "se", [width, height]);
       const saved = JSON.parse(
         serializeAsJSON(h.elements, h.state, {}, "local"),
       ).elements;
@@ -2159,6 +2654,7 @@ describe("spreadsheet", () => {
             ...(isSpreadsheetElement(el) && {
               rowCount: 3,
               columnCount: 3,
+              cellScale: 2,
               boundElements: el.boundElements,
             }),
           }),
@@ -2198,6 +2694,10 @@ describe("spreadsheet", () => {
       expect(
         restore({ rowCount: undefined, columnCount: -5, boundElements: null }),
       ).toMatchObject({ rowCount: 1, columnCount: 1, boundElements: [] });
+      for (const cellScale of [undefined, 0, -1, "2", NaN]) {
+        expect(restore({ cellScale })).toMatchObject({ cellScale: 1 });
+      }
+      expect(restore({ cellScale: 2.5 })).toMatchObject({ cellScale: 2.5 });
       const valid = { type: "cell", id: "a", row: 2, col: 0 };
       expect(
         restore({

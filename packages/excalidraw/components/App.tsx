@@ -4603,7 +4603,14 @@ class App extends React.Component<AppProps, AppState> {
 
       // only create text if the second tap is within the threshold of the first tap
       // this prevents accidental text creation during dragging/selection
-      if (distance <= DOUBLE_TAP_POSITION_THRESHOLD) {
+      if (
+        distance <= DOUBLE_TAP_POSITION_THRESHOLD &&
+        // (each tap has done all there is to it)
+        !this.spreadsheet.isOverKnob(
+          viewportCoordsToSceneCoords(touch, this.state),
+          "touch",
+        )
+      ) {
         // end lasso trail and deselect elements just in case
         this.lassoTrail.endPath();
         this.selection.clear({
@@ -5508,6 +5515,11 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (isArrowKey(event.key)) {
+        if (this.spreadsheet.selectCellInDirection(event.key)) {
+          event.preventDefault();
+          return;
+        }
+
         const selectedElements = this.scene.getSelectedElements({
           selectedElementIds: this.state.selectedElementIds,
           includeBoundTextElement: true,
@@ -6390,14 +6402,12 @@ class App extends React.Component<AppProps, AppState> {
     if (this.state.multiElement) {
       return;
     }
-    // pressing a knob does all there is to it (but a double tap has deselected
-    // what that selected)
-    const spreadsheetLine = this.spreadsheet.getLineOfKnobAt(
-      viewportCoordsToSceneCoords(event, this.state),
-      event.type === "touch" ? "touch" : "mouse",
-    );
-    if (spreadsheetLine) {
-      this.spreadsheet.selectLine(spreadsheetLine);
+    // pressing a knob does all there is to it
+    if (
+      this.spreadsheet.isOverKnob(
+        viewportCoordsToSceneCoords(event, this.state),
+      )
+    ) {
       return;
     }
     // double click only creates/edits text in selection mode, or with the
@@ -7420,6 +7430,11 @@ class App extends React.Component<AppProps, AppState> {
           scenePointerX,
           scenePointerY,
         );
+      }
+
+      if (this.spreadsheet.getAddButtonAt(scenePointer, event.pointerType)) {
+        this.cursor.set(CURSOR_TYPE.POINTER);
+        return;
       }
 
       const transformHandle = this.selectionTool.getTransformHandleAt(

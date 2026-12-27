@@ -273,11 +273,6 @@ export const getTransformHandlesFromCoords = (
   return transformHandles;
 };
 
-/** (what's resized is what's in the cells: the grid only follows) */
-export const isEmptySpreadsheet = (element: ExcalidrawElement) =>
-  isSpreadsheetElement(element) &&
-  !element.boundElements?.some(({ type }) => type === "cell");
-
 /** (it's as its cell is, so it can't be rotated) */
 const isTextCellOfSpreadsheet = (
   element: ExcalidrawElement,
@@ -302,8 +297,7 @@ export const getTransformHandles = (
   if (
     element.locked ||
     // Elbow arrows cannot be rotated
-    isElbowArrow(element) ||
-    isEmptySpreadsheet(element)
+    isElbowArrow(element)
   ) {
     return {};
   }
