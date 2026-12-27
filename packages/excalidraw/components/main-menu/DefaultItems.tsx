@@ -28,13 +28,13 @@ import { trackEvent } from "../../analytics";
 import { useUIAppState } from "../../context/ui-appState";
 import { useSetAtom } from "../../editor-jotai";
 import { useI18n } from "../../i18n";
-import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
 import {
   useExcalidrawSetAppState,
   useExcalidrawActionManager,
   useAppProps,
   useApp,
 } from "../App.context";
+import { requestConfirmDialogAtom } from "../confirmDialogRequests";
 import DropdownMenuItem from "../dropdownMenu/DropdownMenuItem";
 import DropdownMenuItemCheckbox from "../dropdownMenu/DropdownMenuItemCheckbox";
 import DropdownMenuItemContentRadio from "../dropdownMenu/DropdownMenuItemContentRadio";
@@ -190,7 +190,8 @@ Help.displayName = "Help";
 export const ClearCanvas = () => {
   const { t } = useI18n();
 
-  const setActiveConfirmDialog = useSetAtom(activeConfirmDialogAtom);
+  const app = useApp();
+  const requestConfirmDialog = useSetAtom(requestConfirmDialogAtom);
   const actionManager = useExcalidrawActionManager();
 
   if (!actionManager.isActionEnabled(actionClearCanvas)) {
@@ -200,7 +201,7 @@ export const ClearCanvas = () => {
   return (
     <DropdownMenuItem
       icon={TrashIcon}
-      onSelect={() => setActiveConfirmDialog("clearCanvas")}
+      onSelect={() => requestConfirmDialog(app.id, "clearCanvas")}
       data-testid="clear-canvas-button"
       aria-label={t("buttons.clearReset")}
     >

@@ -1,36 +1,68 @@
 import { actionClearCanvas } from "../actions";
-import { atom, useAtom } from "../editor-jotai";
+import { useAtomValue, useSetAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
-import { useExcalidrawActionManager } from "./App.context";
+import { useApp, useExcalidrawActionManager } from "./App.context";
 import ConfirmDialog from "./ConfirmDialog";
+import {
+  confirmDialogRequestsAtom,
+  resolveConfirmDialogRequestAtom,
+} from "./confirmDialogRequests";
 
-export const activeConfirmDialogAtom = atom<"clearCanvas" | null>(null);
+import type { Action } from "../actions/types";
+import type { ConfirmDialogName } from "./confirmDialogRequests";
 
+type ConfirmDialogConfig = {
+  title: () => string;
+  body: () => React.ReactNode;
+  /** runs in the requesting editor once the user confirms */
+  action: Action;
+};
+
+// an annotation rather than `satisfies` (unsupported by the repo's prettier):
+// either way, a ConfirmDialogName without an entry here fails to compile
+const CONFIRM_DIALOGS: Record<ConfirmDialogName, ConfirmDialogConfig> = {
+  clearCanvas: {
+    title: () => t("clearCanvasDialog.title"),
+    body: () => (
+      <p className="clear-canvas__content"> {t("alerts.clearReset")}</p>
+    ),
+    action: actionClearCanvas,
+  },
+};
+
+/** renders this editor's own pending confirmation request, if any */
 export const ActiveConfirmDialog = () => {
-  const [activeConfirmDialog, setActiveConfirmDialog] = useAtom(
-    activeConfirmDialogAtom,
-  );
+  const app = useApp();
+  const requests = useAtomValue(confirmDialogRequestsAtom);
+  const resolveRequest = useSetAtom(resolveConfirmDialogRequestAtom);
   const actionManager = useExcalidrawActionManager();
 
-  if (!activeConfirmDialog) {
+  const request = Object.prototype.hasOwnProperty.call(requests, app.id)
+    ? requests[app.id]
+    : null;
+
+  if (!request) {
     return null;
   }
 
-  if (activeConfirmDialog === "clearCanvas") {
-    return (
-      <ConfirmDialog
-        onConfirm={() => {
-          actionManager.executeAction(actionClearCanvas);
-          setActiveConfirmDialog(null);
-        }}
-        onCancel={() => setActiveConfirmDialog(null)}
-        title={t("clearCanvasDialog.title")}
-      >
-        <p className="clear-canvas__content"> {t("alerts.clearReset")}</p>
-      </ConfirmDialog>
-    );
-  }
+  const { name, requestId } = request;
+  const dialog = CONFIRM_DIALOGS[name];
 
-  return null;
+  return (
+    <ConfirmDialog
+      onConfirm={() => {
+        // only the request this dialog was rendered for, and only once
+        if (resolveRequest(app.id, requestId)) {
+          actionManager.executeAction(dialog.action);
+        }
+      }}
+      onCancel={() => {
+        resolveRequest(app.id, requestId);
+      }}
+      title={dialog.title()}
+    >
+      {dialog.body()}
+    </ConfirmDialog>
+  );
 };
