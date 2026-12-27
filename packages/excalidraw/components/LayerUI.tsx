@@ -16,7 +16,10 @@ import { showSelectedShapeActions } from "@excalidraw/element";
 
 import { ShapeCache } from "@excalidraw/element";
 
-import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
+import type {
+  NonDeletedExcalidrawElement,
+  ExcalidrawEmbeddableElement,
+} from "@excalidraw/element/types";
 
 import {
   actionShortcuts,
@@ -125,6 +128,10 @@ interface LayerUIProps {
   isCollaborating: boolean;
   generateLinkForSelection?: AppProps["generateLinkForSelection"];
   currentUserControls?: ExcalidrawProps["currentUserControls"];
+  updateEmbedValidationStatus: (
+    element: ExcalidrawEmbeddableElement,
+    status: boolean,
+  ) => void;
 }
 
 const DefaultMainMenu: React.FC<{
@@ -187,6 +194,7 @@ const LayerUI = ({
   isCollaborating,
   generateLinkForSelection,
   currentUserControls,
+  updateEmbedValidationStatus,
 }: LayerUIProps) => {
   const editorInterface = useEditorInterface();
   const appProps = useAppProps();
@@ -909,6 +917,8 @@ const LayerUI = ({
           scene={app.scene}
           appState={appState}
           generateLinkForSelection={generateLinkForSelection}
+          updateEmbedValidationStatus={updateEmbedValidationStatus}
+          validateEmbeddable={appProps.validateEmbeddable}
         />
       )}
       <tunnels.OverwriteConfirmDialogTunnel.Out />
