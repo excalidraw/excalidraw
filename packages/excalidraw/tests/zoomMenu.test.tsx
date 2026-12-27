@@ -84,9 +84,17 @@ describe("zoom menu", () => {
       const getResetButton = () =>
         document.querySelector<HTMLElement>(".reset-zoom-button")!;
       expect(getResetButton().textContent).toBe("100%");
+      expect(getResetButton().getAttribute("aria-label")).toBe(
+        "100% Reset zoom",
+      );
 
       fireEvent.click(document.querySelector(".zoom-in-button")!);
       expect(getResetButton().textContent).toBe("110%");
+      // WCAG 2.5.3 (Label in Name): the accessible name contains the visible
+      // zoom level, and stays in sync with it
+      expect(getResetButton().getAttribute("aria-label")).toBe(
+        "110% Reset zoom",
+      );
 
       fireEvent.click(document.querySelector(".zoom-out-button")!);
       fireEvent.click(document.querySelector(".zoom-out-button")!);
