@@ -151,6 +151,48 @@ describe("view mode", () => {
     });
   });
 
+  describe("arrow key panning in view mode", () => {
+    it("arrow keys pan the viewport in view mode", () => {
+      API.setAppState({ viewModeEnabled: true });
+
+      const initialScrollX = h.state.scrollX;
+      const initialScrollY = h.state.scrollY;
+
+      Keyboard.keyPress(KEYS.ARROW_LEFT);
+      expect(h.state.scrollX).toBeGreaterThan(initialScrollX);
+      expect(h.state.scrollY).toBe(initialScrollY);
+
+      const afterLeftScrollX = h.state.scrollX;
+      Keyboard.keyPress(KEYS.ARROW_RIGHT);
+      expect(h.state.scrollX).toBeLessThan(afterLeftScrollX);
+
+      const scrollYBefore = h.state.scrollY;
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      expect(h.state.scrollY).toBeGreaterThan(scrollYBefore);
+
+      const scrollYAfterUp = h.state.scrollY;
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      expect(h.state.scrollY).toBeLessThan(scrollYAfterUp);
+    });
+
+    it("arrow keys do NOT pan when NOT in view mode", () => {
+      // Ensure view mode is off
+      API.setAppState({ viewModeEnabled: false });
+
+      const initialScrollX = h.state.scrollX;
+      const initialScrollY = h.state.scrollY;
+
+      Keyboard.keyPress(KEYS.ARROW_LEFT);
+      Keyboard.keyPress(KEYS.ARROW_RIGHT);
+      Keyboard.keyPress(KEYS.ARROW_UP);
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+
+      // Scroll should not change
+      expect(h.state.scrollX).toBe(initialScrollX);
+      expect(h.state.scrollY).toBe(initialScrollY);
+    });
+  });
+
   it("commits frame-name editing when entering view mode", async () => {
     const frame = API.createElement({
       type: "frame",
