@@ -39,6 +39,7 @@ import {
   isEllipseArcElement,
   isFrameLikeElement,
   isSpreadsheetElement,
+  isSpreadsheetLine,
   isImageElement,
   isLinearElement,
   isLineElement,
@@ -1643,12 +1644,47 @@ const renderResetAutoResizeHandle = (
   context.restore();
 };
 
+/** the small cells next to a spreadsheet which select its rows and columns */
+const renderSpreadsheetKnobs = (
+  app: AppClassProperties,
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  selectionColor: string,
+) => {
+  const { zoom, selectedSpreadsheetCell: selected } = appState;
+  // (between one knob and the next)
+  const inset = 1 / zoom.value;
+
+  context.save();
+  context.translate(appState.scrollX, appState.scrollY);
+  context.lineWidth = 1 / zoom.value;
+  context.strokeStyle = selectionColor;
+  for (const { row, col, box } of app.spreadsheet.getKnobs()) {
+    const isSelected =
+      isSpreadsheetLine(selected) &&
+      selected.row === row &&
+      selected.col === col;
+    context.fillStyle = isSelected
+      ? selectionColor
+      : getThemedColor("#fff", appState.theme);
+    roundRect(
+      context,
+      box.x + inset,
+      box.y + inset,
+      box.width - inset * 2,
+      box.height - inset * 2,
+      3 / zoom.value,
+    );
+  }
+  context.restore();
+};
+
 const _renderInteractiveScene = ({
   app,
   canvas,
   elementsMap,
   visibleElements,
-  selectedElements,
+  selectedElements: allSelectedElements,
   allElementsMap,
   scale,
   appState: unsnappedAppState,
@@ -1668,6 +1704,11 @@ const _renderInteractiveScene = ({
   // overlays sit exactly on the content
   const appState = snapScrollToDevicePixels(unsnappedAppState, scale);
   const now = frameTime(app.ownerDocument);
+
+  // a spreadsheet's row or column is outlined as a whole, as a cell of it is,
+  // rather than the elements in it
+  const isLineSelected = isSpreadsheetLine(appState.selectedSpreadsheetCell);
+  const selectedElements = isLineSelected ? [] : allSelectedElements;
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -1875,6 +1916,13 @@ const _renderInteractiveScene = ({
     }
   }
 
+  renderSpreadsheetKnobs(
+    app,
+    context,
+    appState,
+    renderConfig.selectionColor || getThemedColor("#000", appState.theme),
+  );
+
   // Paint selected elements
   if (
     !appState.multiElement &&
@@ -2008,9 +2056,11 @@ const _renderInteractiveScene = ({
         });
       };
 
-      for (const groupId of getSelectedGroupIds(appState)) {
-        // TODO: support multiplayer selected group IDs
-        addSelectionForGroupId(groupId);
+      if (!isLineSelected) {
+        for (const groupId of getSelectedGroupIds(appState)) {
+          // TODO: support multiplayer selected group IDs
+          addSelectionForGroupId(groupId);
+        }
       }
 
       if (appState.editingGroupId) {

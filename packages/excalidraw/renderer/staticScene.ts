@@ -7,7 +7,10 @@ import {
 } from "@excalidraw/common";
 import { isElementLink } from "@excalidraw/element";
 import { createPlaceholderEmbeddableLabel } from "@excalidraw/element";
-import { getBoundTextElement } from "@excalidraw/element";
+import {
+  getBoundTextElement,
+  getSpreadsheetDrawOrder,
+} from "@excalidraw/element";
 import {
   isEmbeddableElement,
   isIframeLikeElement,
@@ -534,7 +537,9 @@ const prepareStaticScene = ({
   };
 
   const content: StaticSceneLayer = {
-    elements: visibleElements.filter((el) => !isIframeLikeElement(el)),
+    elements: getSpreadsheetDrawOrder(
+      visibleElements.filter((el) => !isIframeLikeElement(el)),
+    ),
     draw: (element) => {
       try {
         if (

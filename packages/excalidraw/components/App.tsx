@@ -3058,7 +3058,11 @@ class App extends React.Component<AppProps, AppState> {
           (type === "stroke" && !event.altKey)
             ? "strokeColor"
             : "backgroundColor";
-        const selectedElements = this.scene.getSelectedElements(this.state);
+        const appState =
+          property === "backgroundColor"
+            ? this.spreadsheet.withCellsToColor(this.state, color)
+            : this.state;
+        const selectedElements = this.scene.getSelectedElements(appState);
         if (
           !selectedElements.length ||
           this.state.activeTool.type !== "selection"
@@ -3085,7 +3089,7 @@ class App extends React.Component<AppProps, AppState> {
           const targetIds = new Set(
             this.scene
               .getSelectedElements({
-                selectedElementIds: this.state.selectedElementIds,
+                selectedElementIds: appState.selectedElementIds,
                 includeBoundTextElement: property === "strokeColor",
               })
               .map((element) => element.id),
@@ -4493,17 +4497,7 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
-    // a cell is selected instead of elements, while its spreadsheet is edited
-    // (it may have been selected along with that being focused)
-    if (
-      this.state.selectedSpreadsheetCell &&
-      (selectedElementIds.length ||
-        (prevState.editingGroupId !== this.state.editingGroupId &&
-          prevState.selectedSpreadsheetCell ===
-            this.state.selectedSpreadsheetCell))
-    ) {
-      this.setState({ selectedSpreadsheetCell: null });
-    }
+    this.spreadsheet.syncSelection(prevState);
 
     // failsafe in case the state is being updated in incorrect order resulting
     // in the editingTextElement being now a deleted element. Resolved against
@@ -5587,7 +5581,10 @@ class App extends React.Component<AppProps, AppState> {
         event.preventDefault();
       } else if (event.key === KEYS.ENTER) {
         const selectedElements = this.scene.getSelectedElements(this.state);
-        if (selectedElements.length === 1) {
+        if (this.spreadsheet.editSelectedCell()) {
+          event.preventDefault();
+          return;
+        } else if (selectedElements.length === 1) {
           const selectedElement = selectedElements[0];
           if (event[KEYS.CTRL_OR_CMD] || isLineElement(selectedElement)) {
             if (isLinearElement(selectedElement)) {
@@ -5628,12 +5625,6 @@ class App extends React.Component<AppProps, AppState> {
               editingFrame: selectedElement.id,
             });
           }
-        } else if (
-          !selectedElements.length &&
-          this.spreadsheet.editSelectedCell()
-        ) {
-          event.preventDefault();
-          return;
         }
       }
 
@@ -5649,16 +5640,21 @@ class App extends React.Component<AppProps, AppState> {
         !event[KEYS.CTRL_OR_CMD]
       ) {
         const selectedElements = this.scene.getSelectedElements(this.state);
+        const hasEmptyCells =
+          event.key === KEYS.G &&
+          this.spreadsheet.getSelectedEmptyCells().length > 0;
         if (
           this.state.activeTool.type === "selection" &&
-          !selectedElements.length
+          !selectedElements.length &&
+          !hasEmptyCells
         ) {
           return;
         }
 
         if (
           event.key === KEYS.G &&
-          (hasBackground(this.state.activeTool.type) ||
+          (hasEmptyCells ||
+            hasBackground(this.state.activeTool.type) ||
             selectedElements.some((element) => hasBackground(element.type)))
         ) {
           this.setState({ openPopup: "elementBackground" });
@@ -6392,6 +6388,16 @@ class App extends React.Component<AppProps, AppState> {
     // case: double-clicking with arrow/line tool selected would both create
     // text and enter multiElement mode
     if (this.state.multiElement) {
+      return;
+    }
+    // pressing a knob does all there is to it (but a double tap has deselected
+    // what that selected)
+    const spreadsheetLine = this.spreadsheet.getLineOfKnobAt(
+      viewportCoordsToSceneCoords(event, this.state),
+      event.type === "touch" ? "touch" : "mouse",
+    );
+    if (spreadsheetLine) {
+      this.spreadsheet.selectLine(spreadsheetLine);
       return;
     }
     // double click only creates/edits text in selection mode, or with the
@@ -7424,6 +7430,10 @@ class App extends React.Component<AppProps, AppState> {
       );
       if (transformHandle) {
         this.cursor.set(getCursorForResizingElement(transformHandle));
+        return;
+      }
+      if (this.spreadsheet.getLineOfKnobAt(scenePointer, event.pointerType)) {
+        this.cursor.set(CURSOR_TYPE.POINTER);
         return;
       }
     }

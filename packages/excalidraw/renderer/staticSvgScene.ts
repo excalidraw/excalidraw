@@ -39,6 +39,7 @@ import { getCornerRadius, isPathALoop } from "@excalidraw/element";
 
 import { ShapeCache, getStrokeDashArray } from "@excalidraw/element";
 import {
+  getSpreadsheetDrawOrder,
   getSpreadsheetGridLines,
   getStickyNoteFooter,
   getStickyNotePathCommands,
@@ -914,7 +915,7 @@ export const renderSceneToSvg = (
   }
 
   // render elements
-  elements
+  getSpreadsheetDrawOrder(elements)
     .filter((el) => !isIframeLikeElement(el))
     .forEach((element) => {
       if (!element.isDeleted) {

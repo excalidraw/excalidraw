@@ -49,6 +49,16 @@ export const SPREADSHEET_TOLERANCE = 0.01;
 /** which cell of a spreadsheet, both counted from 0 */
 export type SpreadsheetCellPosition = Pick<SpreadsheetCell, "row" | "col">;
 
+/** all of a row, or all of a column */
+export type SpreadsheetLine =
+  | { row: number; col: null }
+  | { row: null; col: number };
+
+export const isSpreadsheetLine = (
+  cells: SpreadsheetCellPosition | SpreadsheetLine | null,
+): cells is SpreadsheetLine =>
+  cells !== null && (cells.row === null || cells.col === null);
+
 /** the size of a grid, kept within `SPREADSHEET_MAX_CELLS` */
 export const getSpreadsheetGridSize = (
   rowCount: number,
@@ -222,3 +232,31 @@ export const isSpreadsheetTextCell = <T extends ExcalidrawElement>(
   // (not in a group in its cell)
   element.groupIds[0] === getSpreadsheetGroupId(sheet) &&
   !!getSpreadsheetCell(sheet, element);
+
+/**
+ * The elements in the order to draw them in: that of the scene, but for text
+ * cells. These go right below their spreadsheet, for the lines of its grid to be
+ * on top of their colors, wherever they've been moved in the scene's order.
+ */
+export const getSpreadsheetDrawOrder = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+): readonly T[] => {
+  const textCellsOf = new Map<ExcalidrawElement, T[]>();
+  for (const sheet of elements) {
+    if (isSpreadsheetElement(sheet)) {
+      textCellsOf.set(
+        sheet,
+        elements.filter((element) => isSpreadsheetTextCell(element, sheet)),
+      );
+    }
+  }
+  if (!textCellsOf.size) {
+    return elements;
+  }
+  const textCells = new Set(Array.from(textCellsOf.values()).flat());
+  return elements.flatMap((element) =>
+    textCells.has(element)
+      ? []
+      : [...(textCellsOf.get(element) ?? []), element],
+  );
+};

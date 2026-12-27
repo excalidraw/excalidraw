@@ -462,6 +462,13 @@ export const actionChangeBackgroundColor = register<
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
       };
     }
+    const appStateWithCells = app.spreadsheet.withCellsToColor(appState, color);
+    if (appStateWithCells !== appState) {
+      // (there are elements now for the empty cells that are colored)
+      appState = appStateWithCells;
+      elements = app.scene.getElementsIncludingDeleted();
+    }
+
     const target = resolveColorTarget(appState, elements, "backgroundColor");
     const elementsMap = arrayToMap(elements);
 
@@ -532,6 +539,22 @@ export const actionChangeBackgroundColor = register<
     const target = resolveColorTarget(appState, elements, "backgroundColor");
     // while editing a note's label the picker shows and sets the note's fill
     const elementsMap = app.scene.getNonDeletedElementsMap();
+    let color = getFormValue<string | null>(
+      elements,
+      app,
+      (element) =>
+        getColorTargetElement(element, "backgroundColor", elementsMap)
+          .backgroundColor,
+      true,
+      (hasSelection) => (!hasSelection ? target.currentValue : null),
+    );
+    if (app.spreadsheet.getSelectedEmptyCells().length) {
+      // these are transparent, with no elements to tell
+      const isAllTransparent = app.scene
+        .getSelectedElements(app.state)
+        .every((element) => isTransparent(element.backgroundColor));
+      color = isAllTransparent ? COLOR_PALETTE.transparent : null;
+    }
 
     return (
       <>
@@ -545,15 +568,7 @@ export const actionChangeBackgroundColor = register<
           excludedColors={target.excludedColors}
           type="elementBackground"
           label={t("labels.background")}
-          color={getFormValue(
-            elements,
-            app,
-            (element) =>
-              getColorTargetElement(element, "backgroundColor", elementsMap)
-                .backgroundColor,
-            true,
-            (hasSelection) => (!hasSelection ? target.currentValue : null),
-          )}
+          color={color}
           onChange={(color) => updateData({ color })}
           elements={elements}
           appState={appState}

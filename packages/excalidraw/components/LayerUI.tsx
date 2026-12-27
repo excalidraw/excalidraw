@@ -370,7 +370,9 @@ const LayerUI = ({
    */
   const renderUIRegions = () => {
     const shouldRenderSelectedShapeActions =
-      defaultUIEnabled && showSelectedShapeActions(appState, elements);
+      defaultUIEnabled &&
+      (showSelectedShapeActions(appState, elements) ||
+        app.spreadsheet.getSelectedEmptyCells().length > 0);
 
     const shouldShowStats =
       defaultUIEnabled &&

@@ -552,12 +552,13 @@ function CommandPaletteInner({
           predicate: (elements, appState) => {
             const selectedElements = getSelectedElements(elements, appState);
             return (
-              selectedElements.length > 0 &&
-              canChangeBackgroundColor(
-                appState,
-                selectedElements,
-                arrayToMap(elements),
-              )
+              (selectedElements.length > 0 &&
+                canChangeBackgroundColor(
+                  appState,
+                  selectedElements,
+                  arrayToMap(elements),
+                )) ||
+              app.spreadsheet.getSelectedEmptyCells().length > 0
             );
           },
           perform: () => {

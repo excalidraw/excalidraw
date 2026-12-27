@@ -9,6 +9,7 @@ import type {
   ListMarkerAdvance,
   MaybeTransformHandleType,
   SpreadsheetCellPosition,
+  SpreadsheetLine,
 } from "@excalidraw/element";
 
 import type {
@@ -476,8 +477,11 @@ export interface AppState extends ElementsState {
    * The selected cell of the spreadsheet being edited (see `editingGroupId`),
    * as opposed to selected elements in it. With only text in it (or color),
    * it's the container of that which is selected instead.
+   *
+   * Or the selected row or column: along with all the elements in it, for
+   * what's done to the selection to be done to them.
    */
-  selectedSpreadsheetCell: SpreadsheetCellPosition | null;
+  selectedSpreadsheetCell: SpreadsheetCellPosition | SpreadsheetLine | null;
 
   /** null if no search matches found / search closed */
   searchMatches: Readonly<{

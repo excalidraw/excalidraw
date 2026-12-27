@@ -12,7 +12,10 @@ import {
 } from "./spreadsheetCells";
 import { hasBoundTextElement } from "./typeChecks";
 
-import type { SpreadsheetCellPosition } from "./spreadsheetCells";
+import type {
+  SpreadsheetCellPosition,
+  SpreadsheetLine,
+} from "./spreadsheetCells";
 import type {
   ElementsMap,
   ExcalidrawSpreadsheetElement,
@@ -121,18 +124,18 @@ export const getSpreadsheetGrid = (
   return grid;
 };
 
-/** the box of the cell */
+/** the box of the cell, or of the row or column */
 export const getSpreadsheetCellBox = (
   sheet: ExcalidrawSpreadsheetElement,
-  { row, col }: SpreadsheetCellPosition,
+  { row, col }: SpreadsheetCellPosition | SpreadsheetLine,
   elementsMap: ElementsMap,
 ): SpreadsheetBox => {
   const { rowHeights, columnWidths } = getSpreadsheetGrid(sheet, elementsMap);
   return {
-    x: sheet.x + sum(columnWidths.slice(0, col)),
-    y: sheet.y + sum(rowHeights.slice(0, row)),
-    width: columnWidths[col],
-    height: rowHeights[row],
+    x: sheet.x + sum(columnWidths.slice(0, col ?? 0)),
+    y: sheet.y + sum(rowHeights.slice(0, row ?? 0)),
+    width: col === null ? sheet.width : columnWidths[col],
+    height: row === null ? sheet.height : rowHeights[row],
   };
 };
 

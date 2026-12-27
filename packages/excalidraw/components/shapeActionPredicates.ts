@@ -114,6 +114,11 @@ export const getShapeActionPredicates = (
   );
   const hasSelection = targetElements.length > 0;
 
+  // the empty cells of a selected spreadsheet row or column have no elements
+  // yet, and get them for a background color only
+  const hasEmptyCells = app.spreadsheet.getSelectedEmptyCells().length > 0;
+  const hasOnlyEmptyCells = hasEmptyCells && !hasSelection;
+
   return {
     /** some element(s) selected */
     hasSelection,
@@ -122,11 +127,9 @@ export const getShapeActionPredicates = (
 
     // color
     strokeColor: canChangeStrokeColor(appState, targetElements),
-    backgroundColor: canChangeBackgroundColor(
-      appState,
-      targetElements,
-      elementsMap,
-    ),
+    backgroundColor:
+      hasEmptyCells ||
+      canChangeBackgroundColor(appState, targetElements, elementsMap),
     fill:
       // bucket fill never renders transparent (it falls back to a real
       // color), so its fill style stays relevant either way
@@ -154,13 +157,15 @@ export const getShapeActionPredicates = (
       suppportsHorizontalAlign(targetElements, elementsMap),
     verticalAlign: shouldAllowVerticalAlign(targetElements, elementsMap),
 
-    opacity: activeToolType !== "autoshape" || hasSelection,
+    opacity:
+      (activeToolType !== "autoshape" || hasSelection) && !hasOnlyEmptyCells,
 
     // arrangement
     // z-order controls are hidden while the freedraw or drawShape tool is
     // active without an actual selection
     layers:
-      (activeToolType !== "freedraw" &&
+      (!hasOnlyEmptyCells &&
+        activeToolType !== "freedraw" &&
         activeToolType !== "autoshape" &&
         !targetElements.some((element) => element.type === "freedraw")) ||
       getSelectedElements(elementsMap, appState).some(

@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 
-import { KEYS, arrayToMap, randomId } from "@excalidraw/common";
+import { KEYS, arrayToMap, isTransparent, randomId } from "@excalidraw/common";
 import {
   canBeInSpreadsheetCell,
   fitSpreadsheetText,
@@ -13,6 +13,8 @@ import {
   getSpreadsheetCellAtPosition,
   getSpreadsheetCellBox,
   getSpreadsheetCells,
+  getSpreadsheetContents,
+  getSpreadsheetGrid,
   getSpreadsheetGroupId,
   getSpreadsheetOfElement,
   getSpreadsheetOfGroup,
@@ -21,6 +23,7 @@ import {
   isElementInGroup,
   isEmptySpreadsheetTextCell,
   isSpreadsheetElement,
+  isSpreadsheetLine,
   isSpreadsheetTextCell,
   isTextElement,
   newElement,
@@ -31,7 +34,9 @@ import {
 } from "@excalidraw/element";
 
 import type {
+  SpreadsheetBox,
   SpreadsheetCellPosition,
+  SpreadsheetLine,
   TransformHandleType,
 } from "@excalidraw/element";
 import type {
@@ -39,9 +44,11 @@ import type {
   ExcalidrawSpreadsheetElement,
   NonDeleted,
   NonDeletedExcalidrawElement,
+  PointerType,
   SpreadsheetCell,
 } from "@excalidraw/element/types";
 
+import { isSelectionLikeTool } from "../appState";
 import { getLanguage } from "../i18n";
 
 import type React from "react";
@@ -49,6 +56,16 @@ import type { AppState, PointerDownState } from "../types";
 import type App from "./App";
 
 type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
+
+/** what's pressed to select a row or column: a small cell at the start of it */
+type Knob = SpreadsheetLine & { box: SpreadsheetBox };
+
+/** how thick the knobs are (px) */
+const KNOB_SIZE = 14;
+/** from the spreadsheet to its knobs (px): room for its transform handles */
+const KNOB_GAP = 10;
+/** how much further out a touch still presses a knob (px) */
+const KNOB_TOUCH_MARGIN = 12;
 
 /**
  * Spreadsheets: a grid, and elements in its cells. The two are a group, so
@@ -62,6 +79,10 @@ type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
  * are, and that's what handles the events: e.g. Tab goes to the next cell, but
  * converts a selected shape. A cell's text (or color) isn't an element of its
  * own to the user: with its container selected, so is the cell.
+ *
+ * With a row or column selected (by its knob), so are the elements in it, and
+ * what's done to these is done to all of its cells: the empty ones get an
+ * element once there's something to have it for, such as a color.
  */
 export class AppSpreadsheet {
   constructor(private app: App) {}
@@ -174,14 +195,18 @@ export class AppSpreadsheet {
     );
   };
 
-  /** what's in the cell, but for bound text */
+  /** what's in the cell (or the row or column), but for bound text */
   private getElementsInCell = (
     sheet: Sheet,
-    { row, col }: SpreadsheetCellPosition,
+    { row, col }: SpreadsheetCellPosition | SpreadsheetLine,
   ) => {
     const elementsMap = this.app.scene.getNonDeletedElementsMap();
     return getSpreadsheetCells(sheet, elementsMap)
-      .filter((cell) => cell.row === row && cell.col === col)
+      .filter(
+        (cell) =>
+          (row === null || cell.row === row) &&
+          (col === null || cell.col === col),
+      )
       .map(({ id }) => elementsMap.get(id)!);
   };
 
@@ -303,15 +328,225 @@ export class AppSpreadsheet {
     store.scheduleCapture();
   };
 
+  /** the spreadsheet that has knobs, if any: the focused or selected one */
+  private get sheetWithKnobs(): Sheet | null {
+    const { activeTool, viewModeEnabled, openDialog } = this.app.state;
+    return isSelectionLikeTool(activeTool.type) &&
+      !viewModeEnabled &&
+      openDialog?.name !== "elementLinkSelector"
+      ? this.focused ?? this.selected
+      : null;
+  }
+
+  /**
+   * The knobs that select the rows and columns: above the spreadsheet, and next
+   * to where its rows start (on the right in right-to-left languages)
+   */
+  getKnobs = (): Knob[] => {
+    const sheet = this.sheetWithKnobs;
+    if (!sheet) {
+      return [];
+    }
+    const zoom = this.app.state.zoom.value;
+    const size = KNOB_SIZE / zoom;
+    const gap = KNOB_GAP / zoom;
+    const { rowHeights, columnWidths } = getSpreadsheetGrid(
+      sheet,
+      this.app.scene.getNonDeletedElementsMap(),
+    );
+    const knobs: Knob[] = [];
+    const x = getLanguage().rtl
+      ? sheet.x + sheet.width + gap
+      : sheet.x - gap - size;
+    let rowY = sheet.y;
+    rowHeights.forEach((height, row) => {
+      knobs.push({ row, col: null, box: { x, y: rowY, width: size, height } });
+      rowY += height;
+    });
+    const y = sheet.y - gap - size;
+    let columnX = sheet.x;
+    columnWidths.forEach((width, col) => {
+      knobs.push({
+        row: null,
+        col,
+        box: { x: columnX, y, width, height: size },
+      });
+      columnX += width;
+    });
+    return knobs;
+  };
+
+  /** the row or column whose knob the point is over, if any */
+  getLineOfKnobAt = (
+    { x, y }: Readonly<{ x: number; y: number }>,
+    pointerType: PointerType = "mouse",
+  ): SpreadsheetLine | null => {
+    const margin =
+      pointerType === "touch"
+        ? KNOB_TOUCH_MARGIN / this.app.state.zoom.value
+        : 0;
+    const isRTL = getLanguage().rtl;
+    const knob = this.getKnobs().find(({ row, box }) => {
+      const isOfRow = row !== null;
+      return (
+        x >= box.x - (isOfRow && !isRTL ? margin : 0) &&
+        x < box.x + box.width + (isOfRow && isRTL ? margin : 0) &&
+        y >= box.y - (isOfRow ? 0 : margin) &&
+        y < box.y + box.height
+      );
+    });
+    return !knob
+      ? null
+      : knob.row === null
+      ? { row: null, col: knob.col }
+      : { row: knob.row, col: null };
+  };
+
+  /**
+   * What's selected along with the row or column: the elements in it, but for
+   * locked ones, which aren't to be changed
+   */
+  private getElementsInLine = (sheet: Sheet, line: SpreadsheetLine) =>
+    this.getElementsInCell(sheet, line).filter((element) => !element.locked);
+
+  /** selects a row or column, focusing the spreadsheet it's (a knob) of */
+  selectLine = (line: SpreadsheetLine) => {
+    const sheet = this.sheetWithKnobs;
+    if (sheet) {
+      this.focus(sheet);
+      this.selectElementsInLine(sheet, line);
+      this.app.store.scheduleCapture();
+    }
+  };
+
+  private selectElementsInLine(sheet: Sheet, line: SpreadsheetLine) {
+    this.app.selection.select(this.getElementsInLine(sheet, line));
+    this.app.setState({
+      selectedSpreadsheetCell: line,
+      // (that's for elements selected on their own)
+      selectedLinearElement: null,
+      showHyperlinkPopup: false,
+    });
+  }
+
+  /**
+   * Once the selection, or what's in the cells, has changed: a cell is selected
+   * instead of elements, and a row or column along with those in it, only while
+   * its spreadsheet is edited.
+   */
+  syncSelection = (prevState: AppState) => {
+    const { state, scene } = this.app;
+    const { selectedSpreadsheetCell: selected, selectedElementIds } = state;
+    if (!selected) {
+      return;
+    }
+    const isNew = prevState.selectedSpreadsheetCell !== selected;
+    // (it may have been selected along with the spreadsheet being focused)
+    let isLeft = !isNew && prevState.editingGroupId !== state.editingGroupId;
+
+    if (!isSpreadsheetLine(selected)) {
+      isLeft ||= Object.keys(selectedElementIds).length > 0;
+    } else if (!isLeft) {
+      const { focused: sheet } = this;
+      const elements = sheet ? this.getElementsInLine(sheet, selected) : [];
+      const inLine = arrayToMap(elements);
+      const isPartlySelected = elements.some(
+        ({ id }) => !selectedElementIds[id],
+      );
+      isLeft =
+        !sheet ||
+        scene
+          .getSelectedElements(state)
+          .some(
+            (element) =>
+              !inLine.has(
+                isBoundToContainer(element) ? element.containerId : element.id,
+              ),
+          ) ||
+        (isPartlySelected &&
+          !isNew &&
+          prevState.selectedElementIds !== selectedElementIds);
+      if (!isLeft && sheet && isPartlySelected) {
+        // there's more in it now, e.g. from someone else
+        this.selectElementsInLine(sheet, selected);
+      }
+    }
+    if (isLeft) {
+      this.app.setState({ selectedSpreadsheetCell: null });
+    }
+  };
+
+  /** the cells with nothing in them of the selected row or column, if any */
+  getSelectedEmptyCells = (): SpreadsheetCellPosition[] => {
+    const { sheetWithKnobs: sheet } = this;
+    const { selectedSpreadsheetCell: line } = this.app.state;
+    if (!sheet || !isSpreadsheetLine(line)) {
+      return [];
+    }
+    const contents = getSpreadsheetContents(
+      sheet,
+      this.app.scene.getNonDeletedElementsMap(),
+    );
+    const cells =
+      line.row === null
+        ? Array.from({ length: sheet.rowCount }, (_, row) => ({
+            row,
+            col: line.col,
+          }))
+        : Array.from({ length: sheet.columnCount }, (_, col) => ({
+            row: line.row,
+            col,
+          }));
+    return cells.filter(
+      ({ row, col }) => !contents.has(row * sheet.columnCount + col),
+    );
+  };
+
+  /**
+   * For a background color to color the empty cells of the selected row or
+   * column, too: puts the elements there which it's the color of.
+   *
+   * @returns the selection with them
+   */
+  withCellsToColor = (appState: AppState, color: string): AppState => {
+    const { focused: sheet } = this;
+    const cells = isTransparent(color) ? [] : this.getSelectedEmptyCells();
+    if (!sheet || !cells.length) {
+      return appState;
+    }
+    return {
+      ...appState,
+      selectedElementIds: {
+        ...appState.selectedElementIds,
+        ...Object.fromEntries(
+          this.insertTextCells(sheet, cells).map(({ id }) => [
+            id,
+            true as const,
+          ]),
+        ),
+      },
+    };
+  };
+
+  /** from the column to its place in the row as it's read, and back */
+  private mirrorIfRTL = (sheet: Sheet, col: number) =>
+    getLanguage().rtl ? sheet.columnCount - 1 - col : col;
+
   /**
    * The one cell of the focused spreadsheet that's selected, if any (rather
-   * than an element in it)
+   * than an element in it). Of a selected row or column, that's the first.
    */
   private get selectedCell(): SpreadsheetCellPosition | null {
     const { focused: sheet } = this;
     const { state, scene } = this.app;
     if (!sheet || state.selectedSpreadsheetCell) {
-      return sheet && state.selectedSpreadsheetCell;
+      return (
+        sheet &&
+        state.selectedSpreadsheetCell && {
+          row: state.selectedSpreadsheetCell.row ?? 0,
+          col: state.selectedSpreadsheetCell.col ?? this.mirrorIfRTL(sheet, 0),
+        }
+      );
     }
     const [cell, ...others] = scene
       .getSelectedElements(state)
@@ -333,7 +568,10 @@ export class AppSpreadsheet {
   withSelectedCellContent = (appState: AppState): AppState => {
     const { focused: sheet } = this;
     const { selectedSpreadsheetCell } = appState;
-    return sheet && selectedSpreadsheetCell
+    // (what's in a row or column is selected already)
+    return sheet &&
+      selectedSpreadsheetCell &&
+      !isSpreadsheetLine(selectedSpreadsheetCell)
       ? {
           ...appState,
           selectedElementIds: Object.fromEntries(
@@ -359,17 +597,14 @@ export class AppSpreadsheet {
       return false;
     }
     const { rowCount, columnCount } = sheet;
-    // from the column to its place in the row as it's read, and back
-    const mirrorIfRTL = (col: number) =>
-      getLanguage().rtl ? columnCount - 1 - col : col;
     const index =
       selectedCell.row * columnCount +
-      mirrorIfRTL(selectedCell.col) +
+      this.mirrorIfRTL(sheet, selectedCell.col) +
       (backwards ? -1 : 1);
     if (index >= 0 && index < rowCount * columnCount) {
       const position = {
         row: Math.floor(index / columnCount),
-        col: mirrorIfRTL(index % columnCount),
+        col: this.mirrorIfRTL(sheet, index % columnCount),
       };
       this.selectCell({ sheetId: sheet.id, ...position });
       this.app.revealIfHidden([
@@ -451,18 +686,18 @@ export class AppSpreadsheet {
   };
 
   /**
-   * Edits the text of the selected cell, unless it's selected as the container
-   * of its text is, which is edited as any other
+   * Edits the text of the selected cell (the first one of a row or column),
+   * unless it's selected as the container of its text is, which is edited as
+   * any other
    *
    * @returns whether there's such a cell
    */
   editSelectedCell = (): boolean => {
-    const { focused } = this;
-    const { selectedSpreadsheetCell } = this.app.state;
-    if (!focused || !selectedSpreadsheetCell) {
+    const { focused, selectedCell } = this;
+    if (!focused || !selectedCell || !this.app.state.selectedSpreadsheetCell) {
       return false;
     }
-    this.editCell(focused, selectedSpreadsheetCell);
+    this.editCell(focused, selectedCell);
     return true;
   };
 
@@ -475,7 +710,7 @@ export class AppSpreadsheet {
     if (textCell) {
       this.editTextCell(textCell);
     } else if (!inCell.length) {
-      this.editTextCell(this.insertTextCell(sheet, position));
+      this.editTextCell(this.insertTextCells(sheet, [position])[0]);
     } else {
       // nothing to type in next to what else there is in the cell: go on to
       // that
@@ -483,36 +718,42 @@ export class AppSpreadsheet {
     }
   }
 
-  private insertTextCell(sheet: Sheet, position: SpreadsheetCellPosition) {
+  private insertTextCells(
+    sheet: Sheet,
+    positions: readonly SpreadsheetCellPosition[],
+  ) {
     const { scene } = this.app;
-    const element = newElement({
-      type: "rectangle",
-      ...getSpreadsheetCellBox(
-        sheet,
-        position,
-        scene.getNonDeletedElementsMap(),
-      ),
-      groupIds: sheet.groupIds,
-      frameId: sheet.frameId,
-      // the grid is what's drawn around it
-      strokeColor: "transparent",
-      backgroundColor: "transparent",
-      fillStyle: "solid",
-      roughness: 0,
-      roundness: null,
-      opacity: sheet.opacity,
-    });
+    const elementsMap = scene.getNonDeletedElementsMap();
+    const elements = positions.map((position) =>
+      newElement({
+        type: "rectangle",
+        ...getSpreadsheetCellBox(sheet, position, elementsMap),
+        groupIds: sheet.groupIds,
+        frameId: sheet.frameId,
+        // the grid is what's drawn around it
+        strokeColor: "transparent",
+        backgroundColor: "transparent",
+        fillStyle: "solid",
+        roughness: 0,
+        roundness: null,
+        opacity: sheet.opacity,
+      }),
+    );
     scene.insertElementsAtIndex(
-      [element],
+      elements,
       this.getInsertionIndex(sheet, scene.getElementsIncludingDeleted()),
     );
     scene.mutateElement(sheet, {
       boundElements: [
         ...(sheet.boundElements ?? []),
-        { type: "cell", id: element.id, ...position },
+        ...elements.map(({ id }, index) => ({
+          type: "cell" as const,
+          id,
+          ...positions[index],
+        })),
       ],
     });
-    return element;
+    return elements;
   }
 
   private editTextCell(element: NonDeletedExcalidrawElement) {
@@ -536,20 +777,26 @@ export class AppSpreadsheet {
     const element = containerId && elementsMap.get(containerId);
     const sheet = element && getSpreadsheetOfElement(element, elementsMap);
     if (sheet && isEmptySpreadsheetTextCell(element, sheet, elementsMap)) {
-      scene.mutateElement(sheet, {
-        boundElements: sheet.boundElements?.filter(
-          ({ id }) => id !== element.id,
-        ),
-      });
-      scene.replaceAllElements(
-        scene
-          .getElementsIncludingDeleted()
-          .map((el) =>
-            el.id === element.id ? newElementWith(el, { isDeleted: true }) : el,
-          ),
-      );
+      this.removeCells(sheet, [element]);
     }
   };
+
+  private removeCells(sheet: Sheet, elements: readonly ExcalidrawElement[]) {
+    const { scene } = this.app;
+    const removed = arrayToMap(elements);
+    scene.mutateElement(sheet, {
+      boundElements: sheet.boundElements?.filter(({ id }) => !removed.has(id)),
+    });
+    scene.replaceAllElements(
+      scene
+        .getElementsIncludingDeleted()
+        .map((element) =>
+          removed.has(element.id)
+            ? newElementWith(element, { isDeleted: true })
+            : element,
+        ),
+    );
+  }
 
   /**
    * Lays out the spreadsheets among the elements while they're being resized:
@@ -620,6 +867,22 @@ export class AppSpreadsheet {
     const changedIds = new Set(changed.map(({ id }) => id));
 
     const sheet = this.focused;
+    if (sheet && isSpreadsheetLine(state.selectedSpreadsheetCell)) {
+      // cells that were only colored, and aren't any more: the row or column
+      // stays selected without them
+      const emptied = changed.filter(
+        (element) =>
+          !element.isDeleted &&
+          isEmptySpreadsheetTextCell(
+            element,
+            sheet,
+            scene.getNonDeletedElementsMap(),
+          ),
+      );
+      if (emptied.length) {
+        this.removeCells(sheet, emptied);
+      }
+    }
     if (sheet) {
       this.updateCells(
         sheet,

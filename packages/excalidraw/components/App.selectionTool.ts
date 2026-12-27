@@ -38,6 +38,7 @@ import {
   isNonDeletedElement,
   isSelectedViaGroup,
   isSpreadsheetElement,
+  isSpreadsheetLine,
   isStickyNoteElement,
   LinearElementEditor,
   makeNextSelectedElementIds,
@@ -182,6 +183,15 @@ export class AppSelectionTool {
             isHandle: true,
           });
       } else {
+        const spreadsheetLine = this.app.spreadsheet.getLineOfKnobAt(
+          pointerDownState.origin,
+          event.pointerType,
+        );
+        if (spreadsheetLine) {
+          this.app.spreadsheet.selectLine(spreadsheetLine);
+          return true;
+        }
+
         if (this.app.state.selectedLinearElement) {
           const linearElementEditor = this.app.state.selectedLinearElement;
           const ret = LinearElementEditor.handlePointerDown(
@@ -1299,7 +1309,8 @@ export class AppSelectionTool {
    * its line points is hovered, nor does an elbow arrow, a two-point line or
    * arrow, (on mobile devices) any line or arrow, or the text being edited
    * (none are drawn for it; see `AppText.getEditedTextResizeHandleAt()` for
-   * its sides). The selection has none in the element link selector.
+   * its sides). The selection has none in the element link selector, nor if
+   * it's a spreadsheet's row or column.
    */
   getTransformHandleAt(
     selectedElements: readonly NonDeletedExcalidrawElement[],
@@ -1311,7 +1322,10 @@ export class AppSelectionTool {
     transformHandleType: TransformHandleType;
   } | null {
     const { state, editorInterface } = this.app;
-    if (state.openDialog?.name === "elementLinkSelector") {
+    if (
+      state.openDialog?.name === "elementLinkSelector" ||
+      isSpreadsheetLine(state.selectedSpreadsheetCell)
+    ) {
       return null;
     }
 

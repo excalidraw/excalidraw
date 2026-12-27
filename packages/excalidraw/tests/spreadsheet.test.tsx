@@ -10,6 +10,7 @@ import {
   computeSpreadsheetLayout,
   getBoundTextElement,
   getCommonBounds,
+  getSpreadsheetDrawOrder,
   getSpreadsheetGrid,
   isSpreadsheetElement,
   isTextElement,
@@ -28,6 +29,8 @@ import type {
 } from "@excalidraw/element/types";
 
 import {
+  actionChangeBackgroundColor,
+  actionChangeFontSize,
   actionChangeStrokeColor,
   actionGroup,
   actionUngroup,
@@ -37,6 +40,7 @@ import { reconcileElements } from "../data/reconcile";
 import { restoreElements } from "../data/restore";
 import { serializeAsJSON } from "../data/json";
 import { convertElementTypePopupAtom } from "../components/ConvertElementTypePopup";
+import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { editorJotaiStore } from "../editor-jotai";
 import { defaultLang, setLanguage } from "../i18n";
 import { CommandPalette, Excalidraw } from "../index";
@@ -701,6 +705,485 @@ describe("spreadsheet", () => {
       });
       mouse.clickAt(...cellCenter(1, 1));
       expect(selectedCell()).toBe(null);
+    });
+  });
+
+  describe("selecting rows and columns", () => {
+    const RED = "#ffc9c9";
+    const row = (index: number) => ({ row: index, col: null });
+    const column = (index: number) => ({ row: null, col: index });
+    type Line = ReturnType<typeof row> | ReturnType<typeof column>;
+
+    const selectedLine = () => h.state.selectedSpreadsheetCell;
+    const selectedIds = () => Object.keys(h.state.selectedElementIds).sort();
+    const cellsIn = (line: Line) =>
+      cellsOf().filter(
+        (cell) =>
+          (line.row === null || cell.row === line.row) &&
+          (line.col === null || cell.col === line.col),
+      );
+    const idsIn = (line: Line) =>
+      cellsIn(line)
+        .map(({ id }) => id)
+        .sort();
+
+    const knobAt = (line: Line) => {
+      const knob = h.app.spreadsheet
+        .getKnobs()
+        .find(({ row, col }) => row === line.row && col === line.col)!;
+      const { x, y, width, height } = knob.box;
+      return [x + width / 2, y + height / 2] as const;
+    };
+    const press = (line: Line) => {
+      mouse.clickAt(...knobAt(line));
+      expect(selectedLine()).toEqual(line);
+      expect(isFocused()).toBe(true);
+      expect(selectedIds()).toEqual(idsIn(line));
+    };
+
+    const setBackground = (color: string) =>
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeBackgroundColor, "ui", {
+          color,
+        });
+      });
+    /** the cells which are of the color, as `row,column` */
+    const cellsColored = (color: string) =>
+      cellsOf()
+        .filter(({ id }) => byIds([id])[0].backgroundColor === color)
+        .map(({ row, col }) => `${row},${col}`)
+        .sort();
+
+    it("has knobs while selected or focused, next to the cells", () => {
+      const sheet = insertSheet(2, 3);
+      const expectKnobs = () => {
+        const knobs = h.app.spreadsheet.getKnobs();
+        expect(knobs.length).toBe(5);
+        for (const { row, col, box } of knobs) {
+          const cell = cellBox(row ?? 0, col ?? 0);
+          if (row !== null) {
+            expect(box).toMatchObject({ y: cell.y, height: cell.height });
+            expect(box.x + box.width).toBeLessThan(sheet.x);
+          } else {
+            expect(box).toMatchObject({ x: cell.x, width: cell.width });
+            expect(box.y + box.height).toBeLessThan(sheet.y);
+          }
+        }
+      };
+      expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
+      expectKnobs();
+      focusSheet();
+      expectKnobs();
+
+      // (which draws in the cells)
+      act(() => {
+        h.app.setActiveTool({ type: "rectangle" });
+      });
+      expect(h.app.spreadsheet.getKnobs()).toEqual([]);
+      act(() => {
+        h.app.setActiveTool({ type: "selection" });
+      });
+
+      mouse.clickAt(5, 5);
+      expect(h.app.spreadsheet.getKnobs()).toEqual([]);
+
+      const other = UI.createElement("rectangle", { x: 10, y: 10, size: 40 });
+      act(() => {
+        h.app.selection.select([sheet.id, other.id]);
+      });
+      expect(h.app.spreadsheet.getKnobs()).toEqual([]);
+    });
+
+    it("are as large on screen at any zoom", () => {
+      insertSheet();
+      const [knob] = h.app.spreadsheet.getKnobs();
+      act(() => {
+        h.setState({ zoom: { value: 2 as any } });
+      });
+      const [zoomed] = h.app.spreadsheet.getKnobs();
+      expect(zoomed.box.width).toBe(knob.box.width / 2);
+      expect(zoomed.box.height).toBe(knob.box.height);
+    });
+
+    it("selects what's in the row or column, focusing the spreadsheet", async () => {
+      await createFilledSheet();
+      for (const line of [row(0), column(2), row(1), column(0), row(2)]) {
+        mouse.clickAt(5, 5);
+        selectSheet();
+        press(line);
+      }
+      // from one to another
+      press(column(0));
+      press(row(0));
+    });
+
+    it("colors all of its cells, empty or not, as one step", async () => {
+      await createFilledSheet();
+      selectSheet();
+      press(row(0));
+      const before = alive().length;
+
+      setBackground(RED);
+      expect(cellsColored(RED)).toEqual(["0,0", "0,1", "0,2"]);
+      expect(alive().length).toBe(before + 2);
+      expect(selectedLine()).toEqual(row(0));
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+      expect(textIn(0, 0)!.text).toBe("Total");
+      expectSettled();
+
+      // with what's there already
+      press(column(1));
+      setBackground("#b2f2bb");
+      expect(cellsColored("#b2f2bb")).toEqual(["0,1", "1,1", "2,1"]);
+      expect(cellsColored(RED)).toEqual(["0,0", "0,2"]);
+      expect(alive().length).toBe(before + 4);
+      expectSettled();
+
+      Keyboard.undo();
+      expect(cellsColored(RED)).toEqual(["0,0", "0,1", "0,2"]);
+      expect(alive().length).toBe(before + 2);
+      expect(selectedLine()).toEqual(column(1));
+      // selecting the column, and coloring the row
+      Keyboard.undo();
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+      Keyboard.undo();
+      expect(cellsColored(RED)).toEqual([]);
+      expect(alive().length).toBe(before);
+      expectSettled();
+
+      Keyboard.redo();
+      expect(cellsColored(RED)).toEqual(["0,0", "0,1", "0,2"]);
+      expectSettled();
+    });
+
+    it("colors a row with nothing in it from the styles panel", () => {
+      insertSheet();
+      // (what's selected before is the spreadsheet)
+      mouse.clickAt(...cellCenter(1, 1));
+      const getPick = () =>
+        document.querySelector(`[data-testid="color-top-pick-${RED}"]`);
+      expect(getPick()).toBe(null);
+
+      press(row(1));
+      expect(selectedIds()).toEqual([]);
+      fireEvent.click(getPick()!);
+      expect(cellsColored(RED)).toEqual(["1,0", "1,1", "1,2"]);
+      expect(selectedIds()).toEqual(idsIn(row(1)));
+      expect(selectedLine()).toEqual(row(1));
+      expect(getPick()!.classList.contains("active")).toBe(true);
+
+      // some are, and some aren't
+      press(column(1));
+      expect(getPick()!.classList.contains("active")).toBe(false);
+    });
+
+    it("colors all of its cells with a color picked from the canvas", () => {
+      insertSheet();
+      press(row(1));
+      Keyboard.keyPress(KEYS.I);
+      act(() => {
+        editorJotaiStore
+          .get(activeEyeDropperAtom)!
+          .onSelect(RED, { altKey: false } as PointerEvent);
+      });
+      expect(cellsColored(RED)).toEqual(["1,0", "1,1", "1,2"]);
+      expect(selectedLine()).toEqual(row(1));
+      expect(selectedIds()).toEqual(idsIn(row(1)));
+      expectSettled();
+    });
+
+    it("draws the grid on top of the colors, and below the rest", async () => {
+      const { chart } = await createFilledSheet();
+      selectSheet();
+      press(column(0));
+      setBackground(RED);
+      const { id } = getSheet();
+      const cells = idsIn(column(0));
+      expect(cells.length).toBe(3);
+
+      const expectDrawnInOrder = (drawn: readonly string[]) => {
+        const grid = drawn.indexOf(id);
+        for (const cell of cells) {
+          expect(drawn).toContain(cell);
+          expect(drawn.indexOf(cell)).toBeLessThan(grid);
+        }
+        for (const bar of chart) {
+          expect(drawn.indexOf(bar)).toBeGreaterThan(grid);
+        }
+        expect(new Set(drawn).size).toBe(drawn.length);
+      };
+      const expectAllDrawnInOrder = async () => {
+        const drawOrder = getSpreadsheetDrawOrder(alive());
+        expect(drawOrder.length).toBe(alive().length);
+        expectDrawnInOrder(drawOrder.map((element) => element.id));
+
+        const svg = await exportScene({
+          type: "svg",
+          data: { elements: alive(), files: null },
+          config: { skipInliningFonts: true },
+        });
+        expectDrawnInOrder(
+          Array.from(
+            svg.querySelectorAll("[data-id]"),
+            (node) => node.getAttribute("data-id")!,
+          ),
+        );
+      };
+      await expectAllDrawnInOrder();
+
+      // (the order of the scene is as it was, and may be changed)
+      const order = () => alive().map((element) => element.id);
+      expect(order().indexOf(id)).toBe(0);
+      Keyboard.withModifierKeys({ ctrl: true, shift: true }, () => {
+        Keyboard.codePress("BracketRight");
+      });
+      expect(cells).toContain(order().at(-1));
+      await expectAllDrawnInOrder();
+    });
+
+    it("has nothing left in cells that aren't colored any more", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 1, "a");
+      press(row(0));
+      setBackground(RED);
+      expect(cellsOf().length).toBe(3);
+
+      setBackground("transparent");
+      expect(cellsOf().length).toBe(1);
+      expect(textIn(0, 1)!.text).toBe("a");
+      expect(selectedLine()).toEqual(row(0));
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+      expectSettled();
+
+      Keyboard.undo();
+      expect(cellsColored(RED)).toEqual(["0,0", "0,1", "0,2"]);
+      expectSettled();
+    });
+
+    it("changes the text in all of its cells, and in no others", async () => {
+      insertSheet();
+      focusSheet();
+      for (const [row, col] of [
+        [0, 1],
+        [1, 1],
+        [1, 2],
+      ]) {
+        await type(row, col, "a");
+      }
+      press(column(1));
+      const before = alive().length;
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeStrokeColor, "ui", {
+          color: "#e03131",
+        });
+      });
+      act(() => {
+        h.app.actionManager.executeAction(actionChangeFontSize, "ui", 36);
+      });
+      for (const cell of [textIn(0, 1), textIn(1, 1)]) {
+        expect(cell).toMatchObject({ strokeColor: "#e03131", fontSize: 36 });
+      }
+      expect(textIn(1, 2)!.strokeColor).not.toBe("#e03131");
+      expect(textIn(1, 2)!.fontSize).not.toBe(36);
+      // that's nothing for an empty cell to have
+      expect(alive().length).toBe(before);
+      expect(selectedLine()).toEqual(column(1));
+      expectSettled();
+    });
+
+    it("no longer is once something else is selected, or it's left", async () => {
+      await createFilledSheet();
+      selectSheet();
+
+      // (all there is in the row)
+      press(row(0));
+      const { x, y } = cellBox(0, 0);
+      mouse.clickAt(x + 12, y + 12);
+      expect(selectedLine()).toBe(null);
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+
+      press(row(0));
+      mouse.clickAt(...cellCenter(1, 1));
+      expect(selectedLine()).toEqual({ row: 1, col: 1 });
+      expect(selectedIds()).toEqual([]);
+
+      press(row(2));
+      Keyboard.withModifierKeys({ shift: true }, () =>
+        mouse.clickAt(x + 12, y + 12),
+      );
+      expect(selectedLine()).toBe(null);
+      expect(selectedIds()).toEqual(
+        [...idsIn(row(0)), ...idsIn(row(2))].sort(),
+      );
+
+      press(row(1));
+      mouse.clickAt(5, 5);
+      expect(selectedLine()).toBe(null);
+      expect(h.state.editingGroupId).toBe(null);
+    });
+
+    it("has what's in it deleted, staying selected", async () => {
+      await createFilledSheet();
+      selectSheet();
+      press(column(2));
+      Keyboard.keyPress(KEYS.DELETE);
+      expect(cellsIn(column(2))).toEqual([]);
+      expect(cellsOf().length).toBe(1);
+      expect(selectedLine()).toEqual(column(2));
+      expect(selectedIds()).toEqual([]);
+      expectSettled();
+
+      Keyboard.undo();
+      expect(cellsIn(column(2)).length).toBe(2);
+    });
+
+    it("no longer is once what's in it is dragged out of it", async () => {
+      await createFilledSheet();
+      selectSheet();
+      press(row(0));
+      const ids = idsIn(row(0));
+      const { x, y } = cellBox(0, 0);
+      drag([x + 12, y + 12], cellCenter(1, 0));
+      expect(idsIn(row(1))).toEqual(ids);
+      expect(selectedLine()).toBe(null);
+      expect(selectedIds()).toEqual(ids);
+    });
+
+    it("goes on from the first cell with the keyboard", async () => {
+      await createFilledSheet();
+      selectSheet();
+      press(row(1));
+      Keyboard.keyPress(KEYS.TAB);
+      expect(selectedLine()).toEqual({ row: 1, col: 1 });
+
+      press(row(0));
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      expect(editor.value).toBe("Total");
+      Keyboard.exitTextEditor(editor);
+
+      press(column(1));
+      Keyboard.keyPress(KEYS.ENTER);
+      const emptyEditor = await getTextEditor();
+      updateTextEditor(emptyEditor, "b");
+      Keyboard.exitTextEditor(emptyEditor);
+      expect(textIn(0, 1)!.text).toBe("b");
+    });
+
+    it("is pressed next to a selected cell, which has no handles over it", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "a");
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+      press(column(0));
+      await type(0, 0, "ab");
+      press(row(0));
+    });
+
+    it("isn't resized as the elements in it are", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "a");
+      await type(0, 1, "b");
+      press(row(0));
+      const { x, y } = cellBox(0, 0);
+      const handleAt = () =>
+        h.app.selectionTool.getTransformHandleAt(
+          h.app.scene.getSelectedElements(h.state),
+          x - 5,
+          y - 5,
+          "mouse",
+        );
+      expect(handleAt()).toBe(null);
+      act(() => {
+        h.app.selection.select(idsIn(row(0)));
+      });
+      expect(handleAt()).not.toBe(null);
+    });
+
+    it("types nothing on a double-click of a knob", async () => {
+      insertSheet();
+      doubleClickAt(...knobAt(row(1)));
+      expect(h.state.editingTextElement).toBe(null);
+      expect(selectedLine()).toEqual(row(1));
+      expect(alive().length).toBe(1);
+    });
+
+    it("ends the editing of text, which is in it", async () => {
+      insertSheet();
+      focusSheet();
+      doubleClickAt(...cellCenter(0, 1));
+      updateTextEditor(await getTextEditor(), "a");
+      mouse.downAt(...knobAt(row(0)));
+      act(() => h.app.text.textWysiwygSubmitHandler?.());
+      mouse.up();
+      expect(h.state.editingTextElement).toBe(null);
+      expect(textIn(0, 1)!.text).toBe("a");
+      expect(selectedLine()).toEqual(row(0));
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+    });
+
+    it("leaves locked elements in it as they are", async () => {
+      await createFilledSheet();
+      const locked = inCell(0, 0)[0];
+      API.updateElement(locked, { locked: true });
+      const { x, y, width, height } = getSheet();
+      mouse.clickAt(x + width + 1, y + height + 1);
+      mouse.clickAt(...knobAt(row(0)));
+      expect(selectedLine()).toEqual(row(0));
+      expect(selectedIds()).toEqual([]);
+      setBackground(RED);
+      expect(cellsColored(RED)).toEqual(["0,1", "0,2"]);
+    });
+
+    it("has what someone else adds to it selected, too", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "ours");
+      press(row(0));
+      const sheet = getSheet();
+      const theirs = API.createElement({
+        type: "ellipse",
+        id: "theirs",
+        ...cellBox(0, 1),
+        groupIds: [...sheet.groupIds],
+      });
+      act(() => {
+        h.app.updateScene({
+          elements: [
+            ...h.elements.map((element) =>
+              element.id === sheet.id
+                ? newElementWith(sheet, {
+                    boundElements: [
+                      ...sheet.boundElements!,
+                      { type: "cell", id: theirs.id, row: 0, col: 1 },
+                    ],
+                  })
+                : element,
+            ),
+            theirs,
+          ],
+          captureUpdate: CaptureUpdateAction.NEVER,
+        });
+      });
+      expect(selectedLine()).toEqual(row(0));
+      expect(selectedIds()).toContain("theirs");
+      expect(selectedIds()).toEqual(idsIn(row(0)));
+    });
+
+    it("has the knobs of rows where these start in a right-to-left language", async () => {
+      await act(() => setLanguage({ code: "he-IL", label: "", rtl: true }));
+      try {
+        const sheet = insertSheet(2, 3);
+        expect(knobAt(row(0))[0]).toBeGreaterThan(sheet.x + sheet.width);
+        expect(knobAt(column(0))[0]).toBe(cellCenter(0, 0)[0]);
+        press(row(1));
+        Keyboard.keyPress(KEYS.TAB);
+        expect(selectedLine()).toEqual({ row: 1, col: 1 });
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
     });
   });
 

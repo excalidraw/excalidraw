@@ -582,8 +582,8 @@ export class AppSelection {
       opts,
       elements,
     );
-    this.app.setState((prevState) =>
-      this.withFollowingState(
+    this.app.setState((prevState) => ({
+      ...this.withFollowingState(
         prevState,
         getSelectionStateForElements(
           elements,
@@ -592,7 +592,8 @@ export class AppSelection {
           opts.deep,
         ),
       ),
-    );
+      selectedSpreadsheetCell: null,
+    }));
   };
 
   /**
