@@ -35,7 +35,7 @@
         var(--color-gray-10)
       );
       background-size: 200% 200%;
-      animation: library-unit__skeleton-opacity-animation 0.2s linear;
+      animation: excalidraw-library-unit__skeleton-opacity-animation 0.2s linear;
     }
   }
 
@@ -166,7 +166,7 @@
 
   .library-unit__adder {
     transform: scale(1);
-    animation: library-unit__adder-animation 1s ease-in infinite;
+    animation: excalidraw-library-unit__adder-animation 1s ease-in infinite;
 
     position: absolute;
     width: 1.5rem;
@@ -196,7 +196,7 @@
     cursor: pointer;
   }
 
-  @keyframes library-unit__adder-animation {
+  @keyframes excalidraw-library-unit__adder-animation {
     0% {
       transform: scale(0.85);
     }
@@ -210,7 +210,7 @@
     }
   }
 
-  @keyframes library-unit__skeleton-opacity-animation {
+  @keyframes excalidraw-library-unit__skeleton-opacity-animation {
     0% {
       opacity: 0;
     }

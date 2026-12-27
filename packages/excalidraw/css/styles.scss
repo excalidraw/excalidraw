@@ -1,7 +1,10 @@
 @use "./variables.module" as *;
 @use "./theme";
 
-:root {
+// on the editor's own elements rather than the host page's :root (the tooltip
+// is appended to <body>, outside the editor's containers)
+.excalidraw,
+.excalidraw-tooltip {
   --zIndex-canvas: 1;
   --zIndex-interactiveCanvas: 2;
   --zIndex-svgLayer: 3;
@@ -32,9 +35,10 @@
   --sat: env(safe-area-inset-top);
 }
 
-body.excalidraw-cursor-resize,
-body.excalidraw-cursor-resize a:hover,
-body.excalidraw-cursor-resize * {
+// while dragging a stats value (see DragInput)
+.excalidraw.excalidraw-cursor-resize,
+.excalidraw.excalidraw-cursor-resize a:hover,
+.excalidraw.excalidraw-cursor-resize * {
   cursor: ew-resize;
 }
 
@@ -821,7 +825,7 @@ body.excalidraw-cursor-resize * {
     background-repeat: no-repeat;
     background-position: right 0.7rem top 50%, 0 0;
 
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       background-position: left 0.7rem top 50%, 0 0;
     }
 
@@ -957,7 +961,7 @@ body.excalidraw-cursor-resize * {
   }
 
   .rtl-mirror {
-    :root[dir="rtl"] & {
+    @include dir(rtl) {
       transform: scaleX(-1);
     }
   }
@@ -1029,7 +1033,7 @@ body.excalidraw-cursor-resize * {
     .reset-zoom-button-wrapper {
       transform: translateX(calc(-1 * var(--lg-button-size)));
 
-      :root[dir="rtl"] & {
+      @include dir(rtl) {
         transform: translateX(var(--lg-button-size));
       }
     }

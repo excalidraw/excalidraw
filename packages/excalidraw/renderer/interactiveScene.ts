@@ -2199,6 +2199,7 @@ const _renderInteractiveScene = ({
       normalizedWidth,
       normalizedHeight,
       appState,
+      canvas,
     );
 
     context.save();

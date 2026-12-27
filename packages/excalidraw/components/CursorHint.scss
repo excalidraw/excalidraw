@@ -18,7 +18,7 @@
     box-shadow: var(--shadow-island);
     border-radius: var(--border-radius-md);
 
-    animation: CursorHint-fade-in 100ms ease-out;
+    animation: excalidraw-CursorHint-fade-in 100ms ease-out;
     // fade-out duration (keep in sync with CursorHint.tsx)
     transition: opacity 100ms ease-out;
 
@@ -32,7 +32,7 @@
     }
   }
 
-  @keyframes CursorHint-fade-in {
+  @keyframes excalidraw-CursorHint-fade-in {
     from {
       opacity: 0;
     }

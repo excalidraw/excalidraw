@@ -24,7 +24,7 @@ import { getShortcutFromShortcutName } from "../actions/shortcuts";
 import { getShortcutKey } from "../shortcut";
 import { useAppStateValue } from "../hooks/useAppStateValue";
 
-import { t } from "../i18n";
+import { getLanguage, t } from "../i18n";
 import { getTargetElements } from "../scene";
 
 import { getFormValue } from "../actions/actionProperties";
@@ -102,7 +102,7 @@ const AlignFieldset = ({
   renderAction: ActionManager["renderAction"];
   showDistribute: boolean;
 }) => {
-  const isRTL = document.documentElement.getAttribute("dir") === "rtl";
+  const isRTL = getLanguage().rtl;
 
   return (
     <fieldset>

@@ -134,10 +134,11 @@ describe("command palette", () => {
     } catch {}
     await waitFor(() => expect(h.state.openDialog).toBe(null));
     await waitFor(() =>
-      expect(
-        document.body.classList.contains("excalidraw-animations-disabled"),
-      ).toBe(false),
+      expect(h.app.excalidrawContainerValue.container).not.toHaveClass(
+        "excalidraw-animations-disabled",
+      ),
     );
+    expect(document.body).not.toHaveClass("excalidraw-animations-disabled");
   });
 
   it("lists selection commands only when something is selected", async () => {

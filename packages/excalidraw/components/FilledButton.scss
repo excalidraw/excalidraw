@@ -1,6 +1,6 @@
 @use "../css/variables.module" as *;
 
-@keyframes successStatusAnimation {
+@keyframes excalidraw-successStatusAnimation {
   0% {
     transform: scale(0.35);
   }
@@ -47,7 +47,8 @@
       width: 1.2rem;
       height: 1.2rem;
 
-      animation: successStatusAnimation 0.5s cubic-bezier(0.3, 1, 0.6, 1);
+      animation: excalidraw-successStatusAnimation 0.5s
+        cubic-bezier(0.3, 1, 0.6, 1);
     }
 
     &.ExcButton--status-loading,

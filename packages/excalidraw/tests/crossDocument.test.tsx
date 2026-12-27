@@ -299,6 +299,9 @@ describe("cross-document rendering", () => {
         ),
       ).not.toThrow();
 
+      // overridden while the pointer is in the editor, then the host page's
+      // own value again
+      ownerDocument.documentElement.style.overscrollBehaviorX = "contain";
       const excalidrawContainer = container.querySelector(".excalidraw")!;
       fireEvent.pointerEnter(excalidrawContainer);
       expect(ownerDocument.documentElement.style.overscrollBehaviorX).toBe(
@@ -306,7 +309,7 @@ describe("cross-document rendering", () => {
       );
       fireEvent.pointerLeave(excalidrawContainer);
       expect(ownerDocument.documentElement.style.overscrollBehaviorX).toBe(
-        "auto",
+        "contain",
       );
 
       expect(fonts.addEventListener).toHaveBeenCalledWith(
@@ -315,7 +318,7 @@ describe("cross-document rendering", () => {
         { passive: false },
       );
 
-      ownerDocument.body.classList.add("excalidraw-animations-disabled");
+      excalidrawContainer.classList.add("excalidraw-animations-disabled");
       act(() => {
         api!.updateScene({
           appState: { openDialog: { name: "imageExport" } },

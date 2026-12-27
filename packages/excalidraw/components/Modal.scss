@@ -45,7 +45,7 @@
     z-index: 1;
     background-color: var(--overlay-bg-color);
 
-    animation: Modal__fade-in 220ms ease-out;
+    animation: excalidraw-Modal__fade-in 220ms ease-out;
   }
 
   .Modal__content {
@@ -57,11 +57,11 @@
 
     // only opacity and transform, so that it stays smooth while the dialog's
     // content is still loading
-    animation: Modal__fade-in 130ms ease-out,
-      Modal__spring 380ms cubic-bezier(0.34, 1.5, 0.64, 1);
+    animation: excalidraw-Modal__fade-in 130ms ease-out,
+      excalidraw-Modal__spring 380ms cubic-bezier(0.34, 1.5, 0.64, 1);
 
     @media (prefers-reduced-motion: reduce) {
-      animation: Modal__fade-in 130ms ease-out;
+      animation: excalidraw-Modal__fade-in 130ms ease-out;
     }
 
     position: relative;
@@ -80,13 +80,13 @@
     }
   }
 
-  @keyframes Modal__fade-in {
+  @keyframes excalidraw-Modal__fade-in {
     from {
       opacity: 0;
     }
   }
 
-  @keyframes Modal__spring {
+  @keyframes excalidraw-Modal__spring {
     from {
       transform: scale(0.88);
     }
