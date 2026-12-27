@@ -1,6 +1,9 @@
 import { vi } from "vitest";
 
-import { getPerfectElementSize } from "../src/sizeHelpers";
+import {
+  getLockedLinearCursorAlignSize,
+  getPerfectElementSize,
+} from "../src/sizeHelpers";
 
 const EPSILON_DIGITS = 3;
 // Needed so that we can mock the value of constants which is done in
@@ -54,5 +57,59 @@ describe("getPerfectElementSize", () => {
     const { height, width } = getPerfectElementSize("arrow", 0, 0);
     expect(width).toBeCloseTo(0, EPSILON_DIGITS);
     expect(height).toBeCloseTo(0, EPSILON_DIGITS);
+  });
+});
+
+describe("getLockedLinearCursorAlignSize", () => {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+  /** angle (in degrees) the line gets locked to when the pointer is at
+   * `pointerAngle` degrees from the origin */
+  const getLockedAngle = (pointerAngle: number, customAngle?: number) => {
+    const { width, height } = getLockedLinearCursorAlignSize(
+      0,
+      0,
+      100 * Math.cos(toRadians(pointerAngle)),
+      100 * Math.sin(toRadians(pointerAngle)),
+      customAngle === undefined ? undefined : toRadians(customAngle),
+    );
+    return (Math.atan2(height, width) * 180) / Math.PI;
+  };
+
+  it("snaps to the nearest locking angle without a custom angle", () => {
+    expect(getLockedAngle(9)).toBeCloseTo(15, EPSILON_DIGITS);
+    expect(getLockedAngle(2)).toBeCloseTo(0, EPSILON_DIGITS);
+  });
+
+  it("keeps the custom angle when the pointer is close to it", () => {
+    expect(getLockedAngle(9, 8)).toBeCloseTo(8, EPSILON_DIGITS);
+    expect(getLockedAngle(2, 8)).toBeCloseTo(0, EPSILON_DIGITS);
+    expect(getLockedAngle(14, 8)).toBeCloseTo(15, EPSILON_DIGITS);
+  });
+
+  // #10575: a line that's almost straight couldn't be snapped straight
+  it.each([
+    [-1.5, 0, 0],
+    [-1.5, -0.5, 0],
+    [3, 1, 0],
+    [88, 89.5, 90],
+    [92, 90.5, 90],
+    [-88, -89.5, -90],
+    [177, 179, 180],
+    [-177, -179, 180],
+  ])(
+    "snaps a line at %s deg straight when the pointer is at %s deg",
+    (customAngle, pointerAngle, expected) => {
+      const lockedAngle = getLockedAngle(pointerAngle, customAngle);
+      // 180 and -180 deg are the same angle
+      expect(Math.abs(lockedAngle) > 179 ? 180 : lockedAngle).toBeCloseTo(
+        expected,
+        EPSILON_DIGITS,
+      );
+    },
+  );
+
+  it("keeps a custom angle next to a locking angle when the pointer is closer to it", () => {
+    expect(getLockedAngle(-1.3, -1.5)).toBeCloseTo(-1.5, EPSILON_DIGITS);
   });
 });
