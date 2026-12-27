@@ -22,7 +22,9 @@ import {
 } from "@excalidraw/math";
 
 import {
+  convertListPrefix,
   getTextFromElements,
+  handleListEnter,
   originalContainerCache,
   updateBoundElements,
   updateOriginalContainerCache,
@@ -77,6 +79,8 @@ import {
 import {
   actionDecreaseFontSize,
   actionIncreaseFontSize,
+  actionToggleBulletList,
+  actionToggleChecklist,
 } from "../actions/actionProperties";
 import {
   actionResetZoom,
@@ -829,6 +833,61 @@ export const textWysiwyg = ({
       };
     })();
 
+  const normalizeEditableValue = () => {
+    const normalized = normalizeText(editable.value);
+    if (editable.value === normalized) {
+      return false;
+    }
+    const selectionStart = editable.selectionStart;
+    editable.value = normalized;
+    // put the cursor at some position close to where it was before
+    // normalization (otherwise it'll end up at the end of the text)
+    editable.selectionStart = selectionStart;
+    editable.selectionEnd = selectionStart;
+    return true;
+  };
+
+  const applyListPrefixConversion = () => {
+    const converted = convertListPrefix(
+      editable.value,
+      editable.selectionStart,
+      editable.selectionEnd,
+    );
+    if (!converted.changed) {
+      return false;
+    }
+    editable.value = converted.text;
+    editable.selectionStart = converted.selectionStart;
+    editable.selectionEnd = converted.selectionEnd;
+    return true;
+  };
+
+  let isComposing = false;
+  let lastCompositionInputWasDelete = false;
+  const onCompositionStart = () => {
+    isComposing = true;
+    lastCompositionInputWasDelete = false;
+  };
+  const onCompositionEnd = () => {
+    isComposing = false;
+    const shouldConvert = !lastCompositionInputWasDelete;
+    lastCompositionInputWasDelete = false;
+    if (!onChange || !shouldConvert) {
+      return;
+    }
+    // Chromium/WebKit commit composition on `compositionend` without firing a
+    // follow-up `input` event, so convert newly committed prefixes here.
+    const normalized = normalizeEditableValue();
+    const converted = applyListPrefixConversion();
+    if (normalized || converted) {
+      followsScene = false;
+      onChange(editable.value);
+      queueMicrotask(followCaretFromUnderPanels);
+    }
+  };
+  editable.addEventListener("compositionstart", onCompositionStart);
+  editable.addEventListener("compositionend", onCompositionEnd);
+
   if (onChange) {
     editable.onpaste = async (event) => {
       // we need to synchronously get the MIME types so we can preventDefault()
@@ -928,16 +987,21 @@ export const textWysiwyg = ({
       }
     };
 
-    editable.oninput = () => {
+    editable.oninput = (event) => {
       followsScene = false;
-      const normalized = normalizeText(editable.value);
-      if (editable.value !== normalized) {
-        const selectionStart = editable.selectionStart;
-        editable.value = normalized;
-        // put the cursor at some position close to where it was before
-        // normalization (otherwise it'll end up at the end of the text)
-        editable.selectionStart = selectionStart;
-        editable.selectionEnd = selectionStart;
+      normalizeEditableValue();
+      const inputType =
+        "inputType" in event && typeof event.inputType === "string"
+          ? event.inputType
+          : "";
+      const isDeleteInput = inputType.startsWith("delete");
+      const eventIsComposing =
+        isComposing ||
+        Boolean("isComposing" in event && (event as InputEvent).isComposing);
+      if (eventIsComposing) {
+        lastCompositionInputWasDelete = isDeleteInput;
+      } else if (!isDeleteInput) {
+        applyListPrefixConversion();
       }
       onChange(editable.value);
       // once the update, and any scroll it made (see
@@ -987,6 +1051,18 @@ export const textWysiwyg = ({
       app.actionManager.executeAction(actionDecreaseFontSize);
     } else if (actionIncreaseFontSize.keyTest(event)) {
       app.actionManager.executeAction(actionIncreaseFontSize);
+    } else if (actionToggleBulletList.keyTest(event)) {
+      if (event.isComposing || event.keyCode === 229 || isComposing) {
+        return;
+      }
+      event.preventDefault();
+      app.actionManager.executeAction(actionToggleBulletList, "keyboard");
+    } else if (actionToggleChecklist.keyTest(event)) {
+      if (event.isComposing || event.keyCode === 229 || isComposing) {
+        return;
+      }
+      event.preventDefault();
+      app.actionManager.executeAction(actionToggleChecklist, "keyboard");
     } else if (event.key === KEYS.ESCAPE) {
       event.preventDefault();
       submittedViaKeyboard = true;
@@ -1006,6 +1082,22 @@ export const textWysiwyg = ({
       }
       submittedViaKeyboard = true;
       handleSubmit();
+    } else if (event.key === KEYS.ENTER && !event.shiftKey && !event.altKey) {
+      if (event.isComposing || event.keyCode === 229 || isComposing) {
+        return;
+      }
+      const result = handleListEnter(
+        editable.value,
+        editable.selectionStart,
+        editable.selectionEnd,
+      );
+      if (result.handled) {
+        event.preventDefault();
+        editable.value = result.text;
+        editable.selectionStart = result.selectionStart;
+        editable.selectionEnd = result.selectionEnd;
+        editable.dispatchEvent(new ownerWindow.Event("input"));
+      }
     } else if (
       event.key === KEYS.TAB ||
       (event[KEYS.CTRL_OR_CMD] &&
@@ -1229,6 +1321,8 @@ export const textWysiwyg = ({
     editable.onblur = null;
     editable.oninput = null;
     editable.onkeydown = null;
+    editable.removeEventListener("compositionstart", onCompositionStart);
+    editable.removeEventListener("compositionend", onCompositionEnd);
 
     if (observer) {
       observer.disconnect();

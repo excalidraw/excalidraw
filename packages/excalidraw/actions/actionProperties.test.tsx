@@ -1,16 +1,24 @@
 import { fireEvent, queryByTestId } from "@testing-library/react";
 
 import {
+  CODES,
   COLOR_PALETTE,
   DEFAULT_ELEMENT_BACKGROUND_PICKS,
   FREEDRAW_STROKE_WIDTH,
   FONT_FAMILY,
   STROKE_WIDTH,
 } from "@excalidraw/common";
+import { getStickyNoteLayout } from "@excalidraw/element";
+
+import type {
+  ExcalidrawStickyNoteElement,
+  ExcalidrawTextElement,
+  NonDeleted,
+} from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
-import { UI } from "../tests/helpers/ui";
+import { Keyboard, UI } from "../tests/helpers/ui";
 import { render } from "../tests/test-utils";
 
 describe("element locking", () => {
@@ -222,5 +230,151 @@ describe("element locking", () => {
         "active",
       );
     });
+  });
+});
+
+describe("bullet list and checklist actions", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+  });
+
+  it("exposes accessible list controls only for text and bound-text selections", () => {
+    const rect = API.createElement({ type: "rectangle" });
+    API.setElements([rect]);
+    API.setSelectedElements([rect]);
+
+    expect(queryByTestId(document.body, "toggle-bullet-list")).toBeNull();
+    expect(queryByTestId(document.body, "toggle-checklist")).toBeNull();
+
+    const text = API.createElement({ type: "text", text: "Hello" });
+    API.setElements([rect, text]);
+    API.setSelectedElements([text]);
+
+    const bulletBtn = queryByTestId(document.body, "toggle-bullet-list");
+    const checklistBtn = queryByTestId(document.body, "toggle-checklist");
+    expect(bulletBtn).toHaveAttribute("aria-label", "Bullet list");
+    expect(checklistBtn).toHaveAttribute("aria-label", "Checklist");
+    expect(bulletBtn).toHaveAttribute("aria-pressed", "false");
+    expect(checklistBtn).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("toggles bullet and checklist formatting on selected text elements and supports undo/redo", () => {
+    const text1 = API.createElement({
+      type: "text",
+      text: "alpha\nbeta",
+    });
+    const text2 = API.createElement({
+      type: "text",
+      text: "• gamma",
+    });
+    API.setElements([text1, text2]);
+    API.setSelectedElements([text1, text2]);
+
+    // Mixed selection -> formats all into bullets first
+    fireEvent.click(queryByTestId(document.body, "toggle-bullet-list")!);
+    expect(
+      API.getSelectedElements().map(
+        (el) => (el as ExcalidrawTextElement).originalText,
+      ),
+    ).toEqual(["• alpha\n• beta", "• gamma"]);
+    expect(queryByTestId(document.body, "toggle-bullet-list")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // Switch to checklist via keyboard shortcut Ctrl/Cmd+Shift+9
+    fireEvent.keyDown(document, {
+      code: CODES.NINE,
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(
+      API.getSelectedElements().map(
+        (el) => (el as ExcalidrawTextElement).originalText,
+      ),
+    ).toEqual(["[ ] alpha\n[ ] beta", "[ ] gamma"]);
+    expect(queryByTestId(document.body, "toggle-checklist")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // Clicking checklist again removes checklist formatting
+    fireEvent.click(queryByTestId(document.body, "toggle-checklist")!);
+    expect(
+      API.getSelectedElements().map(
+        (el) => (el as ExcalidrawTextElement).originalText,
+      ),
+    ).toEqual(["alpha\nbeta", "gamma"]);
+
+    Keyboard.undo();
+    expect(
+      API.getSelectedElements().map(
+        (el) => (el as ExcalidrawTextElement).originalText,
+      ),
+    ).toEqual(["[ ] alpha\n[ ] beta", "[ ] gamma"]);
+
+    Keyboard.redo();
+    expect(
+      API.getSelectedElements().map(
+        (el) => (el as ExcalidrawTextElement).originalText,
+      ),
+    ).toEqual(["alpha\nbeta", "gamma"]);
+  });
+
+  it("updates bound rectangle text and sticky-note layout when list actions run", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      id: "bound-rect",
+      width: 160,
+      height: 100,
+      boundElements: [{ id: "bound-label", type: "text" }],
+    });
+    const boundLabel = API.createElement({
+      type: "text",
+      id: "bound-label",
+      text: "line 1\nline 2",
+      containerId: rect.id,
+    });
+
+    const note = API.createElement({
+      type: "stickynote",
+      id: "sticky-1",
+      x: 300,
+      y: 100,
+      width: 200,
+      height: 200,
+      baseHeight: 200,
+      boundElements: [{ id: "sticky-label", type: "text" }],
+    }) as NonDeleted<ExcalidrawStickyNoteElement>;
+    const stickyLabel = API.createElement({
+      type: "text",
+      id: "sticky-label",
+      text: "task 1\ntask 2",
+      containerId: note.id,
+    });
+
+    API.setElements([rect, boundLabel, note, stickyLabel]);
+    API.setSelectedElements([rect, note]);
+
+    fireEvent.keyDown(document, {
+      code: CODES.EIGHT,
+      ctrlKey: true,
+      shiftKey: true,
+    });
+
+    const updatedBoundLabel = window.h.elements.find(
+      (el) => el.id === boundLabel.id,
+    ) as ExcalidrawTextElement;
+    const updatedStickyLabel = window.h.elements.find(
+      (el) => el.id === stickyLabel.id,
+    ) as ExcalidrawTextElement;
+    const updatedNote = window.h.elements.find(
+      (el) => el.id === note.id,
+    ) as ExcalidrawStickyNoteElement;
+
+    expect(updatedBoundLabel.originalText).toBe("• line 1\n• line 2");
+    expect(updatedStickyLabel.originalText).toBe("• task 1\n• task 2");
+    const expectedLayout = getStickyNoteLayout(updatedNote, updatedStickyLabel);
+    expect(updatedStickyLabel.text).toBe(expectedLayout.text?.text);
   });
 });

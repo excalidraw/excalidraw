@@ -521,6 +521,14 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               label={t("labels.increaseFontSize")}
               shortcuts={[getShortcutKey("CtrlOrCmd+Shift+>")]}
             />
+            <Shortcut
+              label={t("labels.bulletList")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+8")]}
+            />
+            <Shortcut
+              label={t("labels.checklist")}
+              shortcuts={[getShortcutKey("CtrlOrCmd+Shift+9")]}
+            />
           </ShortcutIsland>
         </Section>
       </Dialog>

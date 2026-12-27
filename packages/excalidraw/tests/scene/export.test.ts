@@ -1364,3 +1364,34 @@ describe("exporting frames", () => {
     });
   });
 });
+
+describe("exportToSvg text lists", () => {
+  it("renders bullet and checklist list lines cleanly", async () => {
+    const listText = "• item one\n[ ] todo item\n[x] done item";
+    const listElement = API.createElement({
+      type: "text",
+      text: listText,
+      x: 10,
+      y: 20,
+    });
+
+    const svgElement = await exportScene({
+      type: "svg",
+      data: {
+        elements: [listElement],
+        appState: { viewBackgroundColor: "#ffffff" },
+        files: {},
+      },
+      config: { canvasBackgroundColor: false },
+    });
+
+    const exportedLines = Array.from(svgElement.querySelectorAll("text")).map(
+      (node) => node.textContent,
+    );
+    expect(exportedLines).toEqual([
+      "• item one",
+      "[ ] todo item",
+      "[x] done item",
+    ]);
+  });
+});

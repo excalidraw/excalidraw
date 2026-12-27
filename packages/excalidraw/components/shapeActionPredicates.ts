@@ -149,6 +149,9 @@ export const getShapeActionPredicates = (
 
     // text
     text: activeToolType === "text" || targetElements.some(isTextElement),
+    textList:
+      Boolean(appState.editingTextElement) ||
+      targetElements.some(isTextElement),
     textAlign:
       activeToolType === "text" ||
       suppportsHorizontalAlign(targetElements, elementsMap),

@@ -11,6 +11,7 @@ import {
 
 import {
   KEYS,
+  MIME_TYPES,
   TEXT_VIEWPORT_PADDING,
   TEXT_MAX_WRAP_WIDTH,
   getLineHeight,
@@ -19,11 +20,16 @@ import {
 import type {
   ExcalidrawArrowElement,
   ExcalidrawTextElement,
+  NonDeleted,
 } from "@excalidraw/element/types";
 
+import * as clipboardModule from "../clipboard";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
+import { copyText } from "../actions/actionClipboard";
 
 import { Excalidraw } from "../index";
+
+import { getTextEditor, updateTextEditor } from "./queries/dom";
 
 import { API } from "./helpers/api";
 import { mockMermaidToExcalidraw } from "./helpers/mocks";
@@ -1232,5 +1238,67 @@ describe("paste routing", () => {
         "hello\n\nworld",
       ]);
     });
+  });
+
+  it("preserves bullet and checklist text on copyText and paste onto canvas and into text editor", async () => {
+    const listText = "• first item\n[ ] todo item\n[x] done item";
+    pasteWithCtrlCmdV(listText);
+
+    await waitFor(() => {
+      expect(h.elements).toHaveLength(1);
+    });
+    const pastedElement = h.elements[0] as NonDeleted<ExcalidrawTextElement>;
+    expect(pastedElement.originalText).toBe(listText);
+    expect(pastedElement.text).toBe(listText);
+
+    API.setSelectedElements([pastedElement]);
+    const copySpy = vi
+      .spyOn(clipboardModule, "copyTextToSystemClipboard")
+      .mockResolvedValue();
+    try {
+      API.executeAction(copyText);
+      expect(copySpy).toHaveBeenCalledWith(listText);
+    } finally {
+      copySpy.mockRestore();
+    }
+
+    // Pasting while editing text preserves list markers cleanly inside wysiwyg
+    mouse.doubleClickAt(pastedElement.x + 5, pastedElement.y + 5);
+    const editor = await getTextEditor();
+    updateTextEditor(editor, `${listText}\n`);
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+
+    // Plain-text paste is left to the browser's native textarea handling
+    const plainPasteEvent = createPasteEvent({
+      types: {
+        "text/plain": "• pasted bullet",
+      },
+    });
+    fireEvent(editor, plainPasteEvent);
+    expect(plainPasteEvent.defaultPrevented).toBe(false);
+
+    // Excalidraw clipboard paste extracts element text and inserts it into the editor
+    const bulletElement = API.createElement({
+      type: "text",
+      text: "• pasted bullet",
+    });
+    const clipboardJSON = await serializeAsClipboardJSON({
+      elements: [bulletElement],
+      files: null,
+    });
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(MIME_TYPES.excalidrawClipboard, clipboardJSON);
+    clipboardData.setData(MIME_TYPES.text, clipboardJSON);
+    const editorPasteEvent = new ClipboardEvent("paste", { clipboardData });
+    fireEvent(editor, editorPasteEvent);
+    expect(editorPasteEvent.defaultPrevented).toBe(true);
+
+    await waitFor(() => {
+      expect(editor.value).toBe(`${listText}\n• pasted bullet`);
+    });
+    Keyboard.exitTextEditor(editor);
+    expect((h.elements[0] as ExcalidrawTextElement).originalText).toBe(
+      `${listText}\n• pasted bullet`,
+    );
   });
 });

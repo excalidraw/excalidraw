@@ -32,6 +32,7 @@ export * from "./heading";
 export * from "./image";
 export * from "./linearElementEditor";
 export * from "./listMarker";
+export * from "./textList";
 export * from "./mutateElement";
 export * from "./newElement";
 export * from "./positionElementsOnGrid";
