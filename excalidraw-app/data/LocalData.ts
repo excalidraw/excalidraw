@@ -44,7 +44,7 @@ import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 import { FileManager } from "./FileManager";
 import { FileStatusStore } from "./fileStatusStore";
 import { Locker } from "./Locker";
-import { updateBrowserStateVersion } from "./tabSync";
+import { isTabStale, updateBrowserStateVersion } from "./tabSync";
 
 const filesStore = createStore("files-db", "files-store");
 
@@ -78,6 +78,10 @@ const saveDataStateToLocalStorage = (
     localStorageQuotaExceededAtom,
   );
   try {
+    if (isTabStale()) {
+      return;
+    }
+
     const _appState = clearAppStateForLocalStorage(appState);
 
     if (

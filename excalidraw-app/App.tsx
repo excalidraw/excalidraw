@@ -10,7 +10,10 @@ import {
   useExcalidrawAPI,
 } from "@excalidraw/excalidraw";
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
-import { getDefaultAppState } from "@excalidraw/excalidraw/appState";
+import {
+  clearAppStateForLocalStorage,
+  getDefaultAppState,
+} from "@excalidraw/excalidraw/appState";
 import { CommandPalette } from "@excalidraw/excalidraw/components/CommandPalette/CommandPalette";
 import { DEFAULT_CATEGORIES } from "@excalidraw/excalidraw/components/CommandPalette/categories";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
@@ -129,7 +132,11 @@ import {
   LocalData,
   localStorageQuotaExceededAtom,
 } from "./data/LocalData";
-import { isBrowserStorageStateNewer } from "./data/tabSync";
+import {
+  isBrowserStorageStateNewer,
+  markBrowserStateAsLoaded,
+  setIsTabSynced,
+} from "./data/tabSync";
 import { ShareDialog, shareDialogStateAtom } from "./share/ShareDialog";
 import CollabError, { collabErrorIndicatorAtom } from "./collab/CollabError";
 import { useHandleAppTheme } from "./useHandleAppTheme";
@@ -396,6 +403,24 @@ const ExcalidrawWrapper = () => {
       resolvablePromise<ExcalidrawInitialDataState | null>();
   }
 
+  // What the editor showed last. If it's remounted (hot updates in dev), it
+  // continues from this: the promise above keeps the scene from page load.
+  const lastSceneRef = useRef<{
+    elements: readonly OrderedExcalidrawElement[];
+    appState: AppState;
+    files: BinaryFiles;
+  } | null>(null);
+
+  const getInitialData = useCallback(() => {
+    const lastScene = lastSceneRef.current;
+    return lastScene
+      ? {
+          ...lastScene,
+          appState: clearAppStateForLocalStorage(lastScene.appState),
+        }
+      : initialStatePromiseRef.current.promise;
+  }, []);
+
   const debugCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -565,6 +590,10 @@ const ExcalidrawWrapper = () => {
 
     initializeScene({ collabAPI, excalidrawAPI }).then(async (data) => {
       loadImages(data, /* isInitialLoad */ true);
+      // a remounted editor doesn't load this scene (see getInitialData)
+      if (!lastSceneRef.current) {
+        markBrowserStateAsLoaded(STORAGE_KEYS.VERSION_DATA_STATE);
+      }
       initialStatePromiseRef.current.promise.resolve(data.scene);
     });
 
@@ -606,6 +635,7 @@ const ExcalidrawWrapper = () => {
         // don't sync if local state is newer or identical to browser state
         if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_DATA_STATE)) {
           const localDataState = importFromLocalStorage();
+          markBrowserStateAsLoaded(STORAGE_KEYS.VERSION_DATA_STATE);
           const username = importUsernameFromLocalStorage();
           setLangCode(getPreferredLanguage());
           excalidrawAPI.updateScene({
@@ -659,6 +689,9 @@ const ExcalidrawWrapper = () => {
           }
         }
       }
+      if (!document.hidden) {
+        setIsTabSynced(true);
+      }
     }, SYNC_BROWSER_TABS_TIMEOUT);
 
     const onUnload = () => {
@@ -668,6 +701,7 @@ const ExcalidrawWrapper = () => {
     const visibilityChange = (event: FocusEvent | Event) => {
       if (event.type === EVENT.BLUR || document.hidden) {
         LocalData.flushSave();
+        setIsTabSynced(false);
       }
       if (
         event.type === EVENT.VISIBILITY_CHANGE ||
@@ -725,6 +759,8 @@ const ExcalidrawWrapper = () => {
     appState: AppState,
     files: BinaryFiles,
   ) => {
+    lastSceneRef.current = { elements, appState, files };
+
     if (collabAPI?.isCollaborating()) {
       collabAPI.syncElements(elements);
     }
@@ -967,7 +1003,7 @@ const ExcalidrawWrapper = () => {
         userToFollow={userToFollow}
         onChange={onChange}
         onExport={onExport}
-        initialData={initialStatePromiseRef.current.promise}
+        initialData={getInitialData}
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}
         UIOptions={{
