@@ -1,8 +1,21 @@
-import { normalizeInputColor } from "@excalidraw/common";
+import {
+  COLOR_PALETTE,
+  DEFAULT_STICKY_NOTE_SIZE,
+  POINTER_BUTTON,
+  normalizeInputColor,
+} from "@excalidraw/common";
+
+import { CaptureUpdateAction } from "@excalidraw/history";
+
+import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
 
+import { API } from "./helpers/api";
+import { Keyboard, Pointer } from "./helpers/ui";
 import { fireEvent, render, waitFor, toggleMenu } from "./test-utils";
+
+const { h } = window;
 
 describe("normalizeInputColor", () => {
   describe("hex colors", () => {
@@ -312,6 +325,280 @@ describe("ColorInput error handling", () => {
     // Check aria-invalid attribute is set to false
     await waitFor(() => {
       expect(colorInput.getAttribute("aria-invalid")).toBe("false");
+    });
+  });
+});
+
+describe("ColorInput empty value", () => {
+  beforeEach(() => {
+    // radix-ui popovers need a ResizeObserver
+    (global as any).ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  });
+
+  const openColorInput = async (
+    container: HTMLElement,
+    type: "canvasBackground" | "elementStroke" | "elementBackground",
+  ) => {
+    const trigger = container.querySelector(
+      `[data-openpopup="${type}"]`,
+    ) as HTMLButtonElement;
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+
+    await waitFor(() => {
+      expect(container.querySelector(".color-picker-input")).toBeTruthy();
+    });
+
+    return container.querySelector(".color-picker-input") as HTMLInputElement;
+  };
+
+  const renderWithSelected = async (
+    elements: NonDeletedExcalidrawElement[],
+  ) => {
+    const { container } = await render(
+      <Excalidraw handleKeyboardGlobally={true} />,
+    );
+    API.setElements(elements);
+    API.setSelectedElements(elements);
+    return container;
+  };
+
+  const clearAndBlur = (colorInput: HTMLInputElement) => {
+    fireEvent.change(colorInput, { target: { value: "" } });
+    fireEvent.blur(colorInput);
+  };
+
+  it("sets the canvas background to transparent", async () => {
+    const { container } = await render(<Excalidraw />);
+    toggleMenu(container);
+    const colorInput = await openColorInput(container, "canvasBackground");
+
+    clearAndBlur(colorInput);
+
+    await waitFor(() => {
+      expect(h.state.viewBackgroundColor).toBe(COLOR_PALETTE.transparent);
+    });
+  });
+
+  it("sets the element stroke to transparent", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      strokeColor: "#1e1e1e",
+    });
+    const container = await renderWithSelected([rect]);
+    const colorInput = await openColorInput(container, "elementStroke");
+
+    clearAndBlur(colorInput);
+
+    await waitFor(() => {
+      expect(h.elements[0].strokeColor).toBe(COLOR_PALETTE.transparent);
+    });
+  });
+
+  it("sets the element background to transparent", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      backgroundColor: "#a5d8ff",
+    });
+    const container = await renderWithSelected([rect]);
+    const colorInput = await openColorInput(container, "elementBackground");
+
+    clearAndBlur(colorInput);
+
+    await waitFor(() => {
+      expect(h.elements[0].backgroundColor).toBe(COLOR_PALETTE.transparent);
+    });
+  });
+
+  it("restores the previous color with a single undo", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      strokeColor: "#1e1e1e",
+    });
+    const { container } = await render(
+      <Excalidraw handleKeyboardGlobally={true} />,
+    );
+    // record the element's creation separately from the color change
+    API.updateScene({
+      elements: [rect],
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    API.setSelectedElements([rect]);
+    const colorInput = await openColorInput(container, "elementStroke");
+
+    clearAndBlur(colorInput);
+    await waitFor(() => {
+      expect(h.elements[0].strokeColor).toBe(COLOR_PALETTE.transparent);
+    });
+
+    Keyboard.undo();
+
+    expect(h.elements[0].strokeColor).toBe("#1e1e1e");
+    expect(h.elements[0].isDeleted).toBe(false);
+  });
+
+  it("applies a color typed after clearing instead of transparent", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      strokeColor: "#1e1e1e",
+    });
+    const container = await renderWithSelected([rect]);
+    const colorInput = await openColorInput(container, "elementStroke");
+
+    fireEvent.change(colorInput, { target: { value: "" } });
+    fireEvent.change(colorInput, { target: { value: "ff0000" } });
+    fireEvent.blur(colorInput);
+
+    await waitFor(() => {
+      expect(h.elements[0].strokeColor).toBe("#ff0000");
+    });
+  });
+
+  it("cancels the edit on Escape", async () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      strokeColor: "#1e1e1e",
+    });
+    const container = await renderWithSelected([rect]);
+    const colorInput = await openColorInput(container, "elementStroke");
+
+    fireEvent.change(colorInput, { target: { value: "" } });
+    fireEvent.keyDown(colorInput, { key: "Escape" });
+    fireEvent.blur(colorInput);
+
+    expect(colorInput.value).toBe("1e1e1e");
+    expect(h.elements[0].strokeColor).toBe("#1e1e1e");
+  });
+
+  it("does nothing when blurring a mixed selection without editing", async () => {
+    const rectA = API.createElement({
+      type: "rectangle",
+      strokeColor: "#1e1e1e",
+    });
+    const rectB = API.createElement({
+      type: "rectangle",
+      strokeColor: "#e03131",
+    });
+    const container = await renderWithSelected([rectA, rectB]);
+    const colorInput = await openColorInput(container, "elementStroke");
+
+    fireEvent.blur(colorInput);
+
+    expect(h.elements.map((element) => element.strokeColor)).toEqual([
+      "#1e1e1e",
+      "#e03131",
+    ]);
+  });
+
+  it("does not apply transparent where the picker excludes it", async () => {
+    const note = API.createElement({
+      type: "stickynote",
+      width: DEFAULT_STICKY_NOTE_SIZE,
+      height: DEFAULT_STICKY_NOTE_SIZE,
+      baseHeight: DEFAULT_STICKY_NOTE_SIZE,
+      backgroundColor: "#ffdf6b",
+    });
+    const container = await renderWithSelected([note]);
+    const colorInput = await openColorInput(container, "elementBackground");
+
+    clearAndBlur(colorInput);
+
+    expect(h.elements[0].backgroundColor).toBe("#ffdf6b");
+  });
+
+  describe("leaving by pointer", () => {
+    const mouse = new Pointer("mouse");
+
+    // records the element's creation separately, so undo entries can be
+    // counted from here
+    const renderWithRecordedElement = async () => {
+      const rect = API.createElement({
+        type: "rectangle",
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        strokeColor: "#1e1e1e",
+      });
+      const { container } = await render(
+        <Excalidraw handleKeyboardGlobally={true} />,
+      );
+      API.updateScene({
+        elements: [rect],
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+      API.setSelectedElements([rect]);
+      return container;
+    };
+
+    it("applies transparent once when clicking the canvas", async () => {
+      const container = await renderWithRecordedElement();
+      const colorInput = await openColorInput(container, "elementStroke");
+      const undoStackSize = h.history.undoStack.length;
+
+      fireEvent.change(colorInput, { target: { value: "" } });
+      // the click deselects the element before the input would blur
+      mouse.clickAt(500, 500);
+      fireEvent.blur(colorInput);
+
+      expect(h.elements[0].strokeColor).toBe(COLOR_PALETTE.transparent);
+      expect(h.history.undoStack.length).toBe(undoStackSize + 1);
+    });
+
+    it("applies transparent when clicking another properties control", async () => {
+      const container = await renderWithRecordedElement();
+      const colorInput = await openColorInput(container, "elementStroke");
+      const undoStackSize = h.history.undoStack.length;
+
+      fireEvent.change(colorInput, { target: { value: "" } });
+      const strokeWidthButton = container.querySelector(
+        '[data-testid="strokeWidth-thin"]',
+      ) as HTMLElement;
+      expect(strokeWidthButton).toBeTruthy();
+      fireEvent.pointerDown(strokeWidthButton);
+      fireEvent.blur(colorInput);
+
+      expect(h.elements[0].strokeColor).toBe(COLOR_PALETTE.transparent);
+      expect(h.history.undoStack.length).toBe(undoStackSize + 1);
+    });
+
+    it("applies a swatch picked after clearing, not transparent", async () => {
+      const container = await renderWithRecordedElement();
+      const colorInput = await openColorInput(container, "elementStroke");
+      const undoStackSize = h.history.undoStack.length;
+
+      fireEvent.change(colorInput, { target: { value: "" } });
+      const swatch = container.querySelector(
+        '[data-testid="color-red"]',
+      ) as HTMLElement;
+      expect(swatch).toBeTruthy();
+      fireEvent.pointerDown(swatch);
+      fireEvent.blur(colorInput);
+      fireEvent.click(swatch);
+
+      expect(h.elements[0].strokeColor).not.toBe(COLOR_PALETTE.transparent);
+      expect(h.elements[0].strokeColor).not.toBe("#1e1e1e");
+      expect(h.history.undoStack.length).toBe(undoStackSize + 1);
+    });
+
+    it("does not apply transparent when starting a middle-button pan", async () => {
+      const container = await renderWithRecordedElement();
+      const colorInput = await openColorInput(container, "elementStroke");
+
+      fireEvent.change(colorInput, { target: { value: "" } });
+      fireEvent.pointerDown(
+        container.querySelector("canvas.interactive") as HTMLCanvasElement,
+        { button: POINTER_BUTTON.WHEEL },
+      );
+      // the pan keeps the selection, so the blur that follows must not
+      // apply the edit either
+      fireEvent.blur(colorInput);
+
+      expect(h.elements[0].strokeColor).toBe("#1e1e1e");
     });
   });
 });

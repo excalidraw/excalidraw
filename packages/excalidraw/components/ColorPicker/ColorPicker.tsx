@@ -121,6 +121,7 @@ const ColorPickerPopupContent = ({
         }}
         colorPickerType={type}
         placeholder={t("colorPicker.color")}
+        excludedColors={excludedColors}
       />
     </div>
   );
