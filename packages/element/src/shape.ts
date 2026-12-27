@@ -725,9 +725,46 @@ const getArrowheadShapes = (
   }
 };
 
+const getConstantWidthFreedrawCenterPoints = (
+  element: ExcalidrawFreeDrawElement,
+): [number, number][] => {
+  const streamline = getFreedrawStreamline(element);
+  const t = 1 - streamline;
+  const centerPoints: [number, number][] = [];
+  let prevRaw: readonly [number, number] | undefined;
+  let prevSmoothed: [number, number] | undefined;
+
+  for (const point of element.points) {
+    if (prevRaw && prevRaw[0] === point[0] && prevRaw[1] === point[1]) {
+      continue;
+    }
+    prevRaw = point;
+    if (!prevSmoothed || streamline <= 0) {
+      prevSmoothed = [point[0], point[1]];
+    } else {
+      prevSmoothed = [
+        prevSmoothed[0] + (point[0] - prevSmoothed[0]) * t,
+        prevSmoothed[1] + (point[1] - prevSmoothed[1]) * t,
+      ];
+    }
+    centerPoints.push(prevSmoothed);
+  }
+
+  return centerPoints;
+};
+
 /** The simplified centerline the freedraw fill is drawn along. */
-const getFreedrawFillCurvePoints = (element: ExcalidrawFreeDrawElement) =>
-  simplify(element.points as Mutable<LocalPoint[]>, 0.75) as [number, number][];
+const getFreedrawFillCurvePoints = (element: ExcalidrawFreeDrawElement) => {
+  const centerPoints =
+    element.strokeOptions?.variability === "constant"
+      ? getConstantWidthFreedrawCenterPoints(element)
+      : getFreedrawStrokeCenterPoints(element);
+
+  return simplify(centerPoints as Mutable<LocalPoint[]>, 0.75) as [
+    number,
+    number,
+  ][];
+};
 
 const freedrawFillPolygonCache = new WeakMap<
   ExcalidrawFreeDrawElement,
