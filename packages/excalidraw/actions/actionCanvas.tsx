@@ -6,6 +6,7 @@ import {
   ZOOM_STEP,
   CODES,
   KEYS,
+  getDateTime,
 } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
@@ -101,6 +102,9 @@ export const actionClearCanvas = register({
       ),
       appState: {
         ...getDefaultAppState(app.ownerWindow),
+        // a fresh name, as for a new scene (unless the host names it), or the
+        // cleared scene keeps the old one, e.g. as its export file name (#7757)
+        name: app.props.name ?? `${t("labels.untitled")}-${getDateTime()}`,
         files: {},
         theme: appState.theme,
         penMode: appState.penMode,
