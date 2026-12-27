@@ -213,6 +213,44 @@ describe("dragSelectedElements", () => {
     expect(rectangle).toMatchObject({ x: 0, y: 0, boundElements: [] });
   });
 
+  it("does not move a grouped arrow's label", () => {
+    const arrow = API.createElement({
+      type: "arrow",
+      id: "arrow",
+      groupIds: ["group"],
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 0,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)],
+      boundElements: [{ id: "label", type: "text" }],
+    });
+    const label = API.createElement({
+      type: "text",
+      id: "label",
+      containerId: arrow.id,
+      groupIds: ["group"],
+      x: 70,
+      y: 10,
+    });
+    const rectangle = API.createElement({
+      id: "rectangle",
+      groupIds: ["group"],
+      x: 200,
+      y: 100,
+    });
+    const scene = new Scene(syncInvalidIndices([arrow, label, rectangle]));
+    const labelVersion = label.version;
+
+    drag(scene, [arrow, label, rectangle]);
+
+    expect(arrow).toMatchObject({ x: 20, y: 30 });
+    expect(rectangle).toMatchObject({ x: 220, y: 130 });
+    // an arrow's label is placed from the arrow at render time, so its
+    // stored coords must not be updated while the group is dragged
+    expect(label).toMatchObject({ x: 70, y: 10, version: labelVersion });
+  });
+
   it("does not mutate for unchanged coordinates", () => {
     const rectangle = API.createElement({});
     const second = API.createElement({ x: 200 });

@@ -21,6 +21,7 @@ import { getBoundTextElement } from "./boundText";
 import { getMinTextElementWidth } from "./textMeasurements";
 import {
   isArrowElement,
+  isBoundToContainer,
   isElbowArrow,
   isFrameLikeElement,
   isImageElement,
@@ -116,20 +117,27 @@ export const dragSelectedElements = (
     elementsToUpdateArray,
   );
   const frameArrowIds = getFrameArrowIdsToReattach(elementsToUpdateArray);
+  const elementsMap = scene.getNonDeletedElementsMap();
 
   elementsToUpdate.forEach((element) => {
     if (frameArrowIds.has(element.id)) {
       // moved with their frame once the rest has (below)
       return;
     }
+    if (
+      isBoundToContainer(element) &&
+      isArrowElement(elementsMap.get(element.containerId))
+    ) {
+      // arrow labels are positioned from the arrow at render time, so there
+      // is no need to update their stored coords (e.g. when their group is
+      // dragged and they are part of the selection)
+      return;
+    }
     if (!isArrowElement(element)) {
       updateElementCoords(pointerDownState, element, scene, adjustedOffset);
 
       // skip arrow labels since we calculate its position during render
-      const textElement = getBoundTextElement(
-        element,
-        scene.getNonDeletedElementsMap(),
-      );
+      const textElement = getBoundTextElement(element, elementsMap);
       if (textElement) {
         updateElementCoords(
           pointerDownState,
