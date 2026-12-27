@@ -29,6 +29,16 @@ describe("polygonArea", () => {
     expect(polygonSignedArea(square)).toBe(100);
     expect(polygonSignedArea([...square].reverse())).toBe(-100);
   });
+
+  it("preserves area and winding when the polygon is translated", () => {
+    const offset = 100000.32;
+    const translated = square.map(([x, y]) =>
+      pointFrom<GlobalPoint>(x + offset, y + offset),
+    );
+
+    expect(polygonSignedArea(translated)).toBe(100);
+    expect(polygonSignedArea([...translated].reverse())).toBe(-100);
+  });
 });
 
 describe("convexHull", () => {
