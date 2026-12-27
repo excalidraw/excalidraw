@@ -635,6 +635,7 @@ class App extends React.Component<AppProps, AppState> {
   /** current frame pointer cords */
   lastPointerMoveCoords: { x: number; y: number } | null = null;
   private lastCompletedCanvasClicks: { x: number; y: number }[] = [];
+  private hasDraggedSelectionBox = false;
 
   drawShape = new AppDrawShape(this);
   laserTrails = new LaserTrails(this);
@@ -6303,6 +6304,9 @@ class App extends React.Component<AppProps, AppState> {
     if (type === "touch") {
       return true;
     }
+    if (this.hasDraggedSelectionBox) {
+      return false;
+    }
     if (this.lastCompletedCanvasClicks.length === 0) {
       return true;
     }
@@ -7717,6 +7721,8 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
+    this.hasDraggedSelectionBox = false;
+
     // laser pointer is a presentation aid, not an edit — using it while
     // following someone shouldn't break follow
     if (this.state.activeTool.type !== "laser") {
@@ -11176,6 +11182,16 @@ class App extends React.Component<AppProps, AppState> {
         renderEnvironment: this.renderEnvironment,
         informMutation: false,
       });
+      // The browser can still fire a double-click if the box shrinks
+      // back to its origin before pointerup.
+      if (
+        !this.hasDraggedSelectionBox &&
+        Math.hypot(selectionElement.width, selectionElement.height) *
+          this.state.zoom.value >
+          DRAGGING_THRESHOLD
+      ) {
+        this.hasDraggedSelectionBox = true;
+      }
       if (
         this.selectionBoxOrigin !== pointerDownState.origin &&
         (selectionElement.width || selectionElement.height)

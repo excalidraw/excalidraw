@@ -69,6 +69,42 @@ describe("box-selection", () => {
     await render(<Excalidraw />);
   });
 
+  const doubleClickWithDrag = (furthestX: number, releaseX: number) => {
+    const canvas = GlobalTestState.interactiveCanvas;
+    mouse.clickAt(100, 100);
+    fireEvent.click(canvas, { clientX: 100, clientY: 100, detail: 1 });
+
+    mouse.downAt(100, 100);
+    mouse.moveTo(101, 101);
+    mouse.moveTo(furthestX, 102);
+    mouse.moveTo(releaseX, 102);
+    mouse.upAt();
+
+    // Browsers can send both events even after a box selection.
+    const release = { clientX: releaseX, clientY: 102, detail: 2 };
+    fireEvent.click(canvas, release);
+    fireEvent.doubleClick(canvas, release);
+  };
+
+  it.each([
+    { gesture: "a short drag", furthestX: 125, releaseX: 123 },
+    { gesture: "dragging back to the start", furthestX: 275, releaseX: 103 },
+  ])(
+    "does not start editing text after $gesture",
+    ({ furthestX, releaseX }) => {
+      doubleClickWithDrag(furthestX, releaseX);
+      expect(h.state.editingTextElement).toBeNull();
+
+      doubleClickWithDrag(100, 100);
+      expect(h.state.editingTextElement).not.toBeNull();
+    },
+  );
+
+  it("allows a double-click with slight pointer movement", () => {
+    doubleClickWithDrag(103, 102);
+    expect(h.state.editingTextElement).not.toBeNull();
+  });
+
   it("should allow adding to selection via box-select when holding shift", async () => {
     const rect1 = API.createElement({
       type: "rectangle",
