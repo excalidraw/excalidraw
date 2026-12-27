@@ -10,6 +10,7 @@ import Stack from "../Stack";
 
 const BASE_ALIGN_OFFSET = -4;
 const BASE_SIDE_OFFSET = 4;
+const SUBMENU_COLLISION_MARGIN = 20;
 
 const DropdownMenuSubContent = ({
   children,
@@ -25,19 +26,38 @@ const DropdownMenuSubContent = ({
   }).trim();
 
   const callbacksRef = useCallback((node: HTMLDivElement | null) => {
-    if (node) {
-      const parentContainer = node.closest(".dropdown-menu-container");
-      const parentRect = parentContainer?.getBoundingClientRect();
-      if (parentRect) {
-        const menuWidth = node.getBoundingClientRect().width;
+    if (!node) {
+      return;
+    }
 
-        const viewportWidth = window.innerWidth;
-        const spaceRemaining = viewportWidth - parentRect.right;
-        if (spaceRemaining < menuWidth + 20) {
-          setSideOffset(spaceRemaining - menuWidth + BASE_ALIGN_OFFSET);
-          setAlignOffset(BASE_ALIGN_OFFSET + 8);
-        }
-      }
+    const parentContainer = node.closest(".dropdown-menu-container");
+    const parentRect = parentContainer?.getBoundingClientRect();
+    const ownerWindow = node.ownerDocument.defaultView;
+    if (!parentRect || !ownerWindow) {
+      return;
+    }
+
+    const menuWidth = node.getBoundingClientRect().width;
+    const viewportWidth = ownerWindow.innerWidth;
+    const isRTL = node.dir === "rtl";
+    const spaceRemaining = isRTL
+      ? parentRect.left
+      : viewportWidth - parentRect.right;
+    const oppositeSpace = isRTL
+      ? viewportWidth - parentRect.right
+      : parentRect.left;
+
+    // In narrow viewports where neither side fits, pull the submenu inward
+    // from the viewport edge and shift it vertically to remain usable.
+    if (
+      spaceRemaining < menuWidth + SUBMENU_COLLISION_MARGIN &&
+      oppositeSpace < menuWidth + SUBMENU_COLLISION_MARGIN
+    ) {
+      setSideOffset(spaceRemaining - menuWidth + BASE_ALIGN_OFFSET);
+      setAlignOffset(BASE_ALIGN_OFFSET + 8);
+    } else {
+      setSideOffset(BASE_SIDE_OFFSET);
+      setAlignOffset(BASE_ALIGN_OFFSET);
     }
   }, []);
 
