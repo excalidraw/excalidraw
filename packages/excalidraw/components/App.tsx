@@ -5382,10 +5382,12 @@ class App extends React.Component<AppProps, AppState> {
               CLASSES.CONVERT_ELEMENT_TYPE_POPUP,
             ))
         ) {
-          event.preventDefault();
-
           const conversionType =
             getConversionTypeFromElements(selectedElements);
+
+          if (conversionType) {
+            event.preventDefault();
+          }
 
           if (
             editorJotaiStore.get(convertElementTypePopupAtom)?.type === "panel"
