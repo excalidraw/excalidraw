@@ -3,9 +3,12 @@ import { expect } from "vitest";
 
 import { reseed } from "@excalidraw/common";
 
+import type { Radians } from "@excalidraw/math";
+
 import { Excalidraw } from "../index";
 
 import { UI } from "./helpers/ui";
+import { API } from "./helpers/api";
 import { render, unmountComponent } from "./test-utils";
 
 unmountComponent();
@@ -13,6 +16,25 @@ unmountComponent();
 beforeEach(() => {
   localStorage.clear();
   reseed(7);
+});
+
+test("grid mode does not change the angle while rotating", async () => {
+  await render(<Excalidraw />);
+  const rectangle = UI.createElement("rectangle", {
+    x: 13,
+    y: 17,
+    width: 200,
+    height: 100,
+  });
+
+  UI.rotate(rectangle, [60, 36]);
+  const angleWithoutGrid = rectangle.angle;
+
+  API.updateElement(rectangle.get(), { angle: 0 as Radians });
+  API.setAppState({ gridModeEnabled: true, gridSize: 20 });
+  UI.rotate(rectangle, [60, 36]);
+
+  expect(rectangle.angle).toBeCloseTo(angleWithoutGrid, 5);
 });
 
 test("unselected bound arrow updates when rotating its target element", async () => {
