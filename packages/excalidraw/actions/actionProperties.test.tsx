@@ -5,13 +5,18 @@ import {
   DEFAULT_ELEMENT_BACKGROUND_PICKS,
   FREEDRAW_STROKE_WIDTH,
   FONT_FAMILY,
+  ROUGHNESS,
   STROKE_WIDTH,
 } from "@excalidraw/common";
 
 import { Excalidraw } from "../index";
 import { API } from "../tests/helpers/api";
 import { UI } from "../tests/helpers/ui";
-import { render } from "../tests/test-utils";
+import { act, render } from "../tests/test-utils";
+
+import { actionChangeSloppiness } from "./actionProperties";
+
+const { h } = window;
 
 describe("element locking", () => {
   beforeEach(async () => {
@@ -221,6 +226,36 @@ describe("element locking", () => {
       expect(queryByTestId(document.body, `font-family-code`)).toHaveClass(
         "active",
       );
+    });
+
+    it("should keep the element's seed when sloppiness changes", () => {
+      const line = API.createElement({
+        type: "line",
+        roughness: ROUGHNESS.cartoonist,
+      });
+      API.setElements([line]);
+      API.setSelectedElements([line]);
+      const { seed } = API.getElement(line);
+
+      act(() => {
+        h.app.actionManager.executeAction(
+          actionChangeSloppiness,
+          "ui",
+          ROUGHNESS.artist,
+        );
+      });
+      expect(API.getElement(line).roughness).toBe(ROUGHNESS.artist);
+      expect(API.getElement(line).seed).toBe(seed);
+
+      act(() => {
+        h.app.actionManager.executeAction(
+          actionChangeSloppiness,
+          "ui",
+          ROUGHNESS.cartoonist,
+        );
+      });
+      expect(API.getElement(line).roughness).toBe(ROUGHNESS.cartoonist);
+      expect(API.getElement(line).seed).toBe(seed);
     });
   });
 });
