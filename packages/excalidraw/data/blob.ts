@@ -491,7 +491,8 @@ const getActualMimeTypeFromImage = async (file: Blob | File) => {
     // but may yield false positives. (https://stackoverflow.com/a/23360709/927631)
     jpg: /^255 216 255\b/,
     // https://en.wikipedia.org/wiki/GIF#Example_GIF_file
-    gif: /^71 73 70 56 57 97\b/,
+    // GIF87a or GIF89a
+    gif: /^71 73 70 56 (?:55|57) 97\b/,
     // 4 bytes for RIFF + 4 bytes for chunk size + WEBP identifier
     webp: /^82 73 70 70 \d+ \d+ \d+ \d+ 87 69 66 80 86 80 56\b/,
   };
