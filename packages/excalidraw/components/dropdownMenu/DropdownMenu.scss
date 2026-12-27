@@ -163,11 +163,18 @@
         overflow: hidden;
         white-space: nowrap;
         gap: 0.75rem;
+
+        // each label takes the direction of its own text, so Latin labels
+        // like "Excalidraw+" aren't reordered inside RTL menus
+        > * {
+          unicode-bidi: plaintext;
+        }
       }
 
       &__shortcut {
         margin-inline-start: auto;
         opacity: 0.5;
+        unicode-bidi: plaintext;
 
         &--orphaned {
           text-align: right;
