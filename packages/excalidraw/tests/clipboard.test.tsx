@@ -1129,6 +1129,84 @@ describe("clipboard - pasting mermaid definition", () => {
   });
 });
 
+describe("clipboard - pasting from draw.io", () => {
+  // what draw.io's Ctrl/Cmd+C puts on the clipboard: the selection's
+  // URL-encoded XML
+  const drawioCopy = (cells: string) =>
+    encodeURIComponent(
+      `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells}</root></mxGraphModel>`,
+    );
+  const flowchart = drawioCopy(
+    `<mxCell id="a" value="Start" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry width="120" height="60" as="geometry"/></mxCell>` +
+      `<mxCell id="b" value="End" style="ellipse;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="240" width="120" height="60" as="geometry"/></mxCell>` +
+      `<mxCell id="e" style="html=1;" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>`,
+  );
+  const umlClass = drawioCopy(
+    `<mxCell id="c" value="User" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;" vertex="1" parent="1"><mxGeometry width="160" height="60" as="geometry"/></mxCell>` +
+      `<mxCell id="r" value="+ name: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;" vertex="1" parent="c"><mxGeometry y="26" width="160" height="34" as="geometry"/></mxCell>`,
+  );
+
+  it("should paste draw.io's shapes and arrows as elements", async () => {
+    pasteWithCtrlCmdV(flowchart);
+    await waitFor(() => {
+      expect(h.state.toast?.message).toBe("Pasted from draw.io.");
+    });
+    const start = h.elements.find((element) => element.type === "rectangle")!;
+    const end = h.elements.find((element) => element.type === "ellipse")!;
+    const arrow = h.elements.find(
+      (element) => element.type === "arrow",
+    ) as ExcalidrawArrowElement;
+    expect(arrow.startBinding?.elementId).toBe(start.id);
+    expect(arrow.endBinding?.elementId).toBe(end.id);
+    expect(
+      h.elements
+        .filter((element) => element.type === "text")
+        .map((element) => (element as ExcalidrawTextElement).text)
+        .sort(),
+    ).toEqual(["End", "Start"]);
+  });
+
+  it("should paste draw.io's copy as text with Ctrl/Cmd+Shift+V", async () => {
+    pasteWithCtrlCmdShiftV(flowchart);
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "text", originalText: flowchart }),
+      ]);
+    });
+  });
+
+  it("should draw like code after pasting a software diagram into an empty scene only", async () => {
+    pasteWithCtrlCmdV(umlClass);
+    await waitFor(() => {
+      expect(h.state).toMatchObject({
+        currentItemRoughness: 0,
+        currentItemFontFamily: 8,
+      });
+    });
+
+    unmountComponent();
+    await render(<Excalidraw autoFocus={true} handleKeyboardGlobally={true} />);
+    API.setElements([API.createElement({ type: "rectangle" })]);
+    pasteWithCtrlCmdV(umlClass);
+    await waitFor(() => {
+      expect(h.elements.length).toBeGreaterThan(1);
+    });
+    expect(h.state.currentItemRoughness).toBe(1);
+  });
+
+  it("should paste what only looks like draw.io's as text", async () => {
+    pasteWithCtrlCmdV("<mxfile><diagram>not a diagram");
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({
+          type: "text",
+          originalText: "<mxfile><diagram>not a diagram",
+        }),
+      ]);
+    });
+  });
+});
+
 describe("copy and cut events", () => {
   const dispatchClipboardEvent = (type: "copy" | "cut") => {
     const clipboardData = new DataTransfer();

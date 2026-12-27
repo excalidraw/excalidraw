@@ -40,6 +40,7 @@ import { actionCopy, actionCut } from "../actions";
 import { tryParseSpreadsheet } from "../charts";
 import { parseClipboard, parseDataTransferEvent } from "../clipboard";
 import { ImageURLToFile, SVGStringToFile } from "../data/blob";
+import { drawioCodeDefaults, isMaybeDrawio } from "../drawio";
 import { t } from "../i18n";
 import {
   isMaybeMermaidDefinition,
@@ -56,6 +57,7 @@ import type {
   PastedMixedContent,
 } from "../clipboard";
 import type App from "./App";
+import type { DrawioPageElements } from "../data/drawio";
 import type { AppState, Offsets } from "../types";
 
 let IS_PLAIN_PASTE = false;
@@ -134,6 +136,16 @@ export class AppClipboard {
     // ------------------- Error -------------------
     if (data.errorMessage) {
       this.app.setState({ errorMessage: data.errorMessage });
+      return;
+    }
+
+    // ------------------- draw.io -------------------
+    if (
+      !isPlainPaste &&
+      data.text &&
+      isMaybeDrawio(data.text) &&
+      (await this.addElementsFromDrawioPaste(data.text))
+    ) {
       return;
     }
 
@@ -388,6 +400,76 @@ export class AppClipboard {
       event?.preventDefault();
     },
   );
+
+  /**
+   * What draw.io's copy puts on the clipboard, as elements (its first page).
+   * false if the text isn't draw.io's after all, or couldn't be converted
+   * (to paste it as text).
+   */
+  private async addElementsFromDrawioPaste(text: string) {
+    let pages: DrawioPageElements[] | null;
+    try {
+      const { convertDrawioClipboard } = await import("../data/drawio");
+      pages = await convertDrawioClipboard(text, {
+        fonts: this.app.fonts.instance,
+        renderEnvironment: this.app.renderEnvironment,
+        ownerWindow: this.app.ownerWindow,
+      });
+    } catch (error: any) {
+      // if this fails to load (e.g. offline) or to read, paste as text
+      console.warn(`converting pasted draw.io data failed: ${error.message}`);
+      return false;
+    }
+    if (!pages) {
+      return false;
+    }
+    const [page] = pages;
+    if (!page?.elements.length) {
+      this.app.setToast({ message: t("toast.drawioNothingToPaste") });
+      return true;
+    }
+    const before = new Set(
+      this.app.scene.getNonDeletedElements().map((element) => element.id),
+    );
+    this.app.addElementsFromPasteOrLibrary({
+      elements: page.elements,
+      files: page.files,
+      position:
+        this.app.editorInterface.formFactor === "desktop" ? "cursor" : "center",
+    });
+    const pasted = this.app.scene
+      .getNonDeletedElements()
+      .filter((element) => !before.has(element.id));
+    const codeDefaults = !before.size && drawioCodeDefaults(pasted);
+    if (codeDefaults) {
+      this.app.setState(codeDefaults);
+    }
+    this.app.revealIfHidden(pasted);
+
+    const { report } = page;
+    const notes = [
+      report.placeholders > 0 &&
+        t("toast.drawioPlaceholders", { count: report.placeholders }),
+      report.approximated > 0 &&
+        t("toast.drawioApproximated", { count: report.approximated }),
+      report.unboundEnds > 0 &&
+        t("toast.drawioUnboundEnds", { count: report.unboundEnds }),
+      report.overflowingText > 0 &&
+        t("toast.drawioOverflowingText", { count: report.overflowingText }),
+      pages.length > 1 &&
+        t("toast.drawioFirstPageOnly", { count: pages.length }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    this.app.setToast({
+      message: notes
+        ? t("toast.pastedFromDrawioWithNotes", { notes })
+        : t("toast.pastedFromDrawio"),
+      closable: !!notes,
+      duration: notes ? 10_000 : undefined,
+    });
+    return true;
+  }
 
   // TODO rewrite this to paste both text & images at the same time if
   // pasted data contains both

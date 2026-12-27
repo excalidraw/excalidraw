@@ -133,6 +133,7 @@
     "@codemirror/state": "^6.0.0",
     "@codemirror/view": "^6.0.0",
     "@excalidraw/common": "workspace:*",
+    "@excalidraw/drawio": "workspace:*",
     "@excalidraw/element": "workspace:*",
     "@excalidraw/fractional-indexing": "workspace:*",
     "@excalidraw/history": "workspace:*",

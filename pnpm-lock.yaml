@@ -313,6 +313,16 @@ importers:
         specifier: 1.4.6
         version: 1.4.6
 
+  packages/drawio:
+    dependencies:
+      pako:
+        specifier: 2.0.3
+        version: 2.0.3
+    devDependencies:
+      '@types/pako':
+        specifier: 2.0.3
+        version: 2.0.3
+
   packages/element:
     dependencies:
       '@excalidraw/common':
@@ -370,6 +380,9 @@ importers:
       '@excalidraw/common':
         specifier: workspace:*
         version: link:../common
+      '@excalidraw/drawio':
+        specifier: workspace:*
+        version: link:../drawio
       '@excalidraw/element':
         specifier: workspace:*
         version: link:../element
