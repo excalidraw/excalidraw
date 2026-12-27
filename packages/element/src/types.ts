@@ -769,6 +769,7 @@ export type ImageCache = Map<
   {
     image: HTMLImageElement | Promise<HTMLImageElement>;
     mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
+    isDarkSvg?: boolean;
   }
 >;
 

@@ -30,6 +30,7 @@ import {
   isArrowElement,
   isIframeLikeElement,
   isInitializedImageElement,
+  isDarkSvgExport,
   isTextElement,
 } from "@excalidraw/element";
 
@@ -672,8 +673,9 @@ const renderElementToSvg = (
         const g = svgRoot.ownerDocument.createElementNS(SVG_NS, "g");
 
         if (
-          renderConfig.theme === THEME.DARK &&
-          fileData.mimeType === MIME_TYPES.svg
+          fileData.mimeType === MIME_TYPES.svg &&
+          (renderConfig.theme === THEME.DARK) !==
+            isDarkSvgExport(fileData.dataURL)
         ) {
           g.setAttribute("filter", DARK_THEME_FILTER);
         }

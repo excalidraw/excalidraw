@@ -3,6 +3,7 @@ import { rough } from "@excalidraw/sloppy";
 import {
   FRAME_STYLE,
   FONT_FAMILY,
+  EXCALIDRAW_SVG_THEME_ATTRIBUTE,
   SVG_NS,
   THEME,
   MIME_TYPES,
@@ -1113,6 +1114,9 @@ const exportToSvg = async ({
   // ---------------------------------------------------------------------------
 
   const svgRoot = ownerDocument.createElementNS(SVG_NS, "svg");
+  if (exportWithDarkMode) {
+    svgRoot.setAttribute(EXCALIDRAW_SVG_THEME_ATTRIBUTE, THEME.DARK);
+  }
 
   svgRoot.setAttribute("version", "1.1");
   svgRoot.setAttribute("xmlns", SVG_NS);
