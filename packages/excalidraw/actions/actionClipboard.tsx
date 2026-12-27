@@ -22,6 +22,10 @@ import {
   pasteIcon,
 } from "../components/icons";
 import { exportCanvas, prepareElementsForExport } from "../data/index";
+import {
+  getAttributionTrackingLabel,
+  getExportAttributionUrl,
+} from "../scene/exportAttribution";
 import { t } from "../i18n";
 
 import { actionDeleteSelected } from "./actionDeleteSelected";
@@ -40,7 +44,17 @@ export const actionCopy = register<ClipboardEvent | null>({
     });
 
     try {
-      await copyToClipboard(elementsToCopy, app.files, event);
+      await copyToClipboard(elementsToCopy, app.files, event, {
+        // with the credit and its link on, plain copies carry the link too
+        source:
+          appState.exportWithAttribution &&
+          appState.exportAttributionLink !== false
+            ? getExportAttributionUrl(
+                "clipboard",
+                appState.exportAttributionStyle,
+              )
+            : undefined,
+      });
     } catch (error: any) {
       return {
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
@@ -139,7 +153,11 @@ export const actionCopyAsSvg = register({
   name: "copyAsSvg",
   label: "labels.copyAsSvg",
   icon: svgIcon,
-  trackEvent: { category: "element" },
+  trackEvent: {
+    // counted as exports (the "element" category is dropped by analytics)
+    category: "export",
+    getLabelSuffix: (appState) => getAttributionTrackingLabel(appState),
+  },
   perform: async (elements, appState, _data, app) => {
     if (!app.canvas) {
       return {
@@ -208,7 +226,11 @@ export const actionCopyAsPng = register({
   name: "copyAsPng",
   label: "labels.copyAsPng",
   icon: pngIcon,
-  trackEvent: { category: "element" },
+  trackEvent: {
+    // counted as exports (the "element" category is dropped by analytics)
+    category: "export",
+    getLabelSuffix: (appState) => getAttributionTrackingLabel(appState),
+  },
   perform: async (elements, appState, _data, app) => {
     if (!app.canvas) {
       return {

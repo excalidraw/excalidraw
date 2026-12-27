@@ -1,0 +1,7 @@
+.excalidraw .board-watermark {
+  position: absolute;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}

@@ -286,6 +286,7 @@ import {
   hasBackground,
   isSomeElementSelected,
 } from "../scene";
+import { getAttributionTrackingLabel } from "../scene/exportAttribution";
 import {
   dataURLToString,
   generateIdFromFile,
@@ -2859,7 +2860,11 @@ class App extends React.Component<AppProps, AppState> {
       allowLargeScene?: boolean;
     },
   ) => {
-    trackEvent("export", type, "ui");
+    trackEvent(
+      "export",
+      type,
+      `ui | ${getAttributionTrackingLabel(this.state)}`,
+    );
     // A background job can finish after a reset or import, even when both
     // documents have a null file handle. Keep the original live references.
     const sceneGeneration = this.sceneGeneration;

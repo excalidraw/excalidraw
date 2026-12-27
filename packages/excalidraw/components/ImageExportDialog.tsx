@@ -14,9 +14,14 @@ import {
   actionExportWithDarkMode,
   actionChangeExportBackground,
   actionChangeExportEmbedScene,
+  actionChangeExportWithAttribution,
+  actionChangeExportAttributionLink,
+  actionChangeExportAttributionStrength,
+  actionChangeExportAttributionStyle,
   actionChangeExportFileType,
   actionChangeExportScale,
   actionChangeProjectName,
+  getExportAttributionLabel,
 } from "../actions/actionExport";
 import { getDeviceExportScale, getExportScales } from "../appState";
 import { probablySupportsClipboardBlob } from "../clipboard";
@@ -42,11 +47,13 @@ import {
   copyIcon,
   DeviceDesktopIcon,
   downloadIcon,
+  ExcalLogo,
   ImageIcon,
   vectorIcon,
 } from "./icons";
 import { Dialog } from "./Dialog";
 import { RadioGroup } from "./RadioGroup";
+import { LedSwitch } from "./LedSwitch";
 import { Switch } from "./Switch";
 import Spinner from "./Spinner";
 import { FilledButton } from "./FilledButton";
@@ -153,6 +160,19 @@ const ImageExportModal = ({
     appStateSnapshot.exportEmbedScene,
   );
   const [exportScale, setExportScale] = useState(appStateSnapshot.exportScale);
+  const [exportWithAttribution, setExportWithAttribution] = useState(
+    appStateSnapshot.exportWithAttribution,
+  );
+  const [attributionStyle, setAttributionStyle] = useState(
+    appStateSnapshot.exportAttributionStyle,
+  );
+  const [attributionStrength, setAttributionStrength] = useState(
+    appStateSnapshot.exportAttributionStrength,
+  );
+  const [attributionLink, setAttributionLink] = useState(
+    appStateSnapshot.exportAttributionLink !== false,
+  );
+  const attributionLabel = getExportAttributionLabel();
   const confirmClipboardSize =
     appStateSnapshot.openDialog?.name === "imageExport" &&
     appStateSnapshot.openDialog.confirmClipboardSize;
@@ -181,6 +201,10 @@ const ImageExportModal = ({
     exportWithDarkMode,
     exportScale,
     fileType,
+    exportWithAttribution,
+    attributionStyle,
+    attributionStrength,
+    attributionLink,
     resetCopyStatus,
   ]);
 
@@ -208,13 +232,21 @@ const ImageExportModal = ({
           exportingFrame,
           fontResolvers,
           environment: app.renderEnvironment,
+          attribution: exportWithAttribution,
+          attributionStyle,
+          attributionStrength,
+          attributionLink,
         },
       ),
     [
+      attributionLink,
+      attributionStyle,
+      attributionStrength,
       exportedElements,
       appStateSnapshot,
       files,
       exportWithDarkMode,
+      exportWithAttribution,
       exportingFrame,
       fontResolvers,
       app.renderEnvironment,
@@ -504,6 +536,15 @@ const ImageExportModal = ({
           />
         )}
         {renderError && <ErrorCanvasPreview />}
+        {exportWithAttribution && attributionLink && (
+          <div
+            className="ImageExportModal__preview__link"
+            data-testid="export-attribution-link-note"
+          >
+            <span aria-hidden="true">↗</span>{" "}
+            {t("imageExportDialog.attributionLinkNote")}
+          </div>
+        )}
         {png.canRunInBackground && (
           <button
             type="button"
@@ -624,6 +665,170 @@ const ImageExportModal = ({
               );
             }}
           />
+        </div>
+        <div
+          className={clsx("ImageExportModal__attribution", {
+            "ImageExportModal__attribution--off": !exportWithAttribution,
+          })}
+          data-testid="image-export-attribution"
+        >
+          <div className="ImageExportModal__attribution__row">
+            <label
+              htmlFor="exportAttributionSwitch"
+              className="ImageExportModal__attribution__label"
+            >
+              <span
+                className="ImageExportModal__attribution__icon"
+                aria-hidden="true"
+              >
+                {ExcalLogo}
+              </span>
+              {attributionLabel.label}
+            </label>
+            <Switch
+              name="exportAttributionSwitch"
+              checked={exportWithAttribution}
+              describedBy={
+                attributionLabel.captionOn
+                  ? "exportAttributionCaption"
+                  : undefined
+              }
+              onChange={(checked) => {
+                setExportWithAttribution(checked);
+                actionManager.executeAction(
+                  actionChangeExportWithAttribution,
+                  "ui",
+                  checked,
+                );
+              }}
+            />
+          </div>
+          {attributionLabel.captionOn &&
+            (() => {
+              // every caption shares one cell and the card takes the tallest
+              // one's height, so flipping the switch doesn't move the layout
+              const captions = [
+                attributionLabel.captionOn,
+                attributionLabel.captionCenter,
+                attributionLabel.captionOff,
+              ];
+              const current = !exportWithAttribution
+                ? attributionLabel.captionOff
+                : attributionStyle === "center"
+                ? attributionLabel.captionCenter
+                : attributionLabel.captionOn;
+              return (
+                <div className="ImageExportModal__attribution__captions">
+                  <p
+                    id="exportAttributionCaption"
+                    className="ImageExportModal__attribution__caption"
+                    aria-live="polite"
+                  >
+                    {current}
+                  </p>
+                  {captions
+                    .filter((caption) => caption !== current)
+                    .map((caption) => (
+                      <p
+                        key={caption}
+                        className="ImageExportModal__attribution__caption ImageExportModal__attribution__caption--spacer"
+                        aria-hidden="true"
+                      >
+                        {caption}
+                      </p>
+                    ))}
+                </div>
+              );
+            })()}
+          {/* kept in place (dimmed) when the credit is off, so the card
+              doesn't change height */}
+          <div
+            className="ImageExportModal__attribution__options"
+            inert={!exportWithAttribution}
+          >
+            <div className="ImageExportModal__attribution__option">
+              <span className="ImageExportModal__attribution__optionLabel">
+                {t("imageExportDialog.label.attributionStyle")}
+              </span>
+              <RadioGroup
+                name="exportAttributionStyle"
+                value={attributionStyle}
+                onChange={(style) => {
+                  setAttributionStyle(style);
+                  actionManager.executeAction(
+                    actionChangeExportAttributionStyle,
+                    "ui",
+                    style,
+                  );
+                }}
+                choices={[
+                  {
+                    value: "corner" as const,
+                    label: t("imageExportDialog.label.attributionCorner"),
+                  },
+                  {
+                    value: "center" as const,
+                    label: t("imageExportDialog.label.attributionCenter"),
+                  },
+                ]}
+              />
+            </div>
+            {attributionStyle === "center" && (
+              <div className="ImageExportModal__attribution__option">
+                <span className="ImageExportModal__attribution__optionLabel">
+                  {t("imageExportDialog.label.attributionStrength")}
+                </span>
+                <RadioGroup
+                  name="exportAttributionStrength"
+                  value={attributionStrength}
+                  onChange={(strength) => {
+                    setAttributionStrength(strength);
+                    actionManager.executeAction(
+                      actionChangeExportAttributionStrength,
+                      "ui",
+                      strength,
+                    );
+                  }}
+                  choices={[
+                    {
+                      value: "faint" as const,
+                      label: t("imageExportDialog.label.attributionFaint"),
+                    },
+                    {
+                      value: "medium" as const,
+                      label: t("imageExportDialog.label.attributionMedium"),
+                    },
+                    {
+                      value: "strong" as const,
+                      label: t("imageExportDialog.label.attributionStrong"),
+                    },
+                  ]}
+                />
+              </div>
+            )}
+            <div className="ImageExportModal__attribution__option">
+              <span
+                className="ImageExportModal__attribution__optionLabel"
+                title={t("imageExportDialog.tooltip.attributionLink")}
+              >
+                {t("imageExportDialog.label.attributionLink")}
+              </span>
+              <LedSwitch
+                name="exportAttributionLink"
+                label="LINK"
+                ariaLabel={t("imageExportDialog.label.attributionLink")}
+                checked={attributionLink}
+                onChange={(checked) => {
+                  setAttributionLink(checked);
+                  actionManager.executeAction(
+                    actionChangeExportAttributionLink,
+                    "ui",
+                    checked,
+                  );
+                }}
+              />
+            </div>
+          </div>
         </div>
       </div>
       <div className="ImageExportModal__buttons">
