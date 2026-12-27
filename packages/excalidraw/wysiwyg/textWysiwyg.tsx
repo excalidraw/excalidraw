@@ -83,6 +83,7 @@ import {
   actionZoomIn,
   actionZoomOut,
 } from "../actions/actionCanvas";
+import { flushStaticScene } from "../renderer/staticScene";
 
 import type { ParsedDataTranferList } from "../clipboard";
 
@@ -1137,65 +1138,70 @@ export const textWysiwyg = ({
     }
 
     isDestroyed = true;
-    // cleanup must be run before onSubmit otherwise when app blurs the wysiwyg
-    // it'd get stuck in an infinite loop of blur→onSubmit after we re-focus the
-    // wysiwyg on update
+    // cleanup listeners before onSubmit so focusing the container won't trigger
+    // a blur→onSubmit loop; keep the textarea in the DOM until the static
+    // canvas flushes the committed text so confirming doesn't flicker (#6193)
     cleanup();
-    // torn down with the app (see AppText.destroy): its scene is gone, and
-    // what was typed is in the last change it reported
-    if (app.unmounted) {
-      return;
-    }
-    const updateElement = app.scene.getElement<ExcalidrawTextElement>(
-      element.id,
-    );
-    // gone from the scene (see the scene update handler below): the edit
-    // still ends, and nothing is written
-    const container =
-      updateElement && !updateElement.isDeleted
-        ? getContainerElement(
-            updateElement,
-            app.scene.getNonDeletedElementsMap(),
-          )
-        : null;
+    try {
+      // torn down with the app (see AppText.destroy): its scene is gone, and
+      // what was typed is in the last change it reported
+      if (app.unmounted) {
+        return;
+      }
+      const updateElement = app.scene.getElement<ExcalidrawTextElement>(
+        element.id,
+      );
+      // gone from the scene (see the scene update handler below): the edit
+      // still ends, and nothing is written
+      const container =
+        updateElement && !updateElement.isDeleted
+          ? getContainerElement(
+              updateElement,
+              app.scene.getNonDeletedElementsMap(),
+            )
+          : null;
 
-    if (updateElement && container) {
-      if (editable.value.trim()) {
-        const boundTextElementId = getBoundTextElementId(container);
-        if (!boundTextElementId || boundTextElementId !== element.id) {
+      if (updateElement && container) {
+        if (editable.value.trim()) {
+          const boundTextElementId = getBoundTextElementId(container);
+          if (!boundTextElementId || boundTextElementId !== element.id) {
+            app.scene.mutateElement(container, {
+              boundElements: (container.boundElements || []).concat({
+                type: "text",
+                id: element.id,
+              }),
+            });
+          } else if (isArrowElement(container)) {
+            // updating an arrow label may change bounds, prevent stale cache:
+            bumpVersion(container);
+          }
+        } else {
           app.scene.mutateElement(container, {
-            boundElements: (container.boundElements || []).concat({
-              type: "text",
-              id: element.id,
-            }),
+            boundElements: container.boundElements?.filter(
+              (ele) =>
+                !isTextElement(
+                  ele as ExcalidrawTextElement | ExcalidrawLinearElement,
+                ),
+            ),
           });
-        } else if (isArrowElement(container)) {
-          // updating an arrow label may change bounds, prevent stale cache:
-          bumpVersion(container);
         }
-      } else {
-        app.scene.mutateElement(container, {
-          boundElements: container.boundElements?.filter(
-            (ele) =>
-              !isTextElement(
-                ele as ExcalidrawTextElement | ExcalidrawLinearElement,
-              ),
-          ),
-        });
+
+        redrawTextBoundingBox(
+          updateElement,
+          container,
+          app.scene,
+          app.renderEnvironment,
+        );
       }
 
-      redrawTextBoundingBox(
-        updateElement,
-        container,
-        app.scene,
-        app.renderEnvironment,
-      );
+      onSubmit({
+        viaKeyboard: submittedViaKeyboard,
+        nextOriginalText: editable.value,
+      });
+      flushStaticScene(canvas);
+    } finally {
+      editable.remove();
     }
-
-    onSubmit({
-      viaKeyboard: submittedViaKeyboard,
-      nextOriginalText: editable.value,
-    });
   };
 
   // The textarea also blurs when the window does (switching tabs or apps).
@@ -1248,8 +1254,6 @@ export const textWysiwyg = ({
     editorBox?.removeEventListener("scroll", onEditorBoxScroll);
     editorBox?.style.removeProperty("left");
     editorBox?.style.removeProperty("right");
-
-    editable.remove();
   };
 
   const bindBlurEvent = (event?: MouseEvent) => {

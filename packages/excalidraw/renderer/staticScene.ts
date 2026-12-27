@@ -755,6 +755,11 @@ export const cancelStaticSceneThrottle = (canvas: HTMLCanvasElement) => {
   staticSceneThrottles.get(canvas)?.throttle.cancel();
 };
 
+/** Synchronously runs the canvas' pending frame, if any. */
+export const flushStaticScene = (canvas: HTMLCanvasElement) => {
+  staticSceneThrottles.get(canvas)?.throttle.flush();
+};
+
 /**
  * Static scene is the non-ui canvas where we render elements.
  */
