@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { normalizeLink, KEYS } from "@excalidraw/common";
 
@@ -40,6 +40,7 @@ const ElementLinkDialog = ({
 
   const [nextLink, setNextLink] = useState<string | null>(originalLink);
   const [linkEdited, setLinkEdited] = useState(false);
+  const lastSuggestion = useRef({ sourceElementId, link: originalLink });
 
   useEffect(() => {
     const selectedElements = getSelectedElements(elementsMap, appState);
@@ -58,8 +59,17 @@ const ElementLinkDialog = ({
       }
     }
 
-    setNextLink(nextLink);
+    // App state changes such as a resize must not discard an in-progress edit.
+    if (
+      lastSuggestion.current.sourceElementId !== sourceElementId ||
+      lastSuggestion.current.link !== nextLink
+    ) {
+      lastSuggestion.current = { sourceElementId, link: nextLink };
+      setNextLink(nextLink);
+      setLinkEdited(false);
+    }
   }, [
+    sourceElementId,
     elementsMap,
     appState,
     appState.selectedElementIds,
