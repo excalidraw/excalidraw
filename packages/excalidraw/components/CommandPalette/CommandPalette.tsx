@@ -2,34 +2,15 @@ import clsx from "clsx";
 import fuzzy from "fuzzy";
 import { useEffect, useRef, useMemo, useState } from "react";
 
-import {
-  DEFAULT_SIDEBAR,
-  EVENT,
-  KEYS,
-  arrayToMap,
-  isWritableElement,
-} from "@excalidraw/common";
+import { EVENT, KEYS, isWritableElement } from "@excalidraw/common";
 
 import type { MarkRequired } from "@excalidraw/common/utility-types";
 
-import { actionToggleShapeSwitch } from "../../actions/actionToggleShapeSwitch";
 import { getShortcutKey } from "../../shortcut";
-
-import {
-  actionClearCanvas,
-  actionLink,
-  actionToggleSearchMenu,
-  actionToggleTheme,
-} from "../../actions";
-import {
-  actionCopyElementLink,
-  actionLinkToElement,
-} from "../../actions/actionElementLink";
-import { getShortcutFromShortcutName } from "../../actions/shortcuts";
 import { trackEvent } from "../../analytics";
 import { useUIAppState } from "../../context/ui-appState";
 import { deburr } from "../../deburr";
-import { atom, useAtom, editorJotaiStore } from "../../editor-jotai";
+import { atom, useAtom } from "../../editor-jotai";
 import { t } from "../../i18n";
 import {
   useApp,
@@ -40,49 +21,21 @@ import {
 import { Dialog } from "../Dialog";
 import { InlineIcon } from "../InlineIcon";
 import { TextField } from "../TextField";
-import { getSelectedElements } from "../../scene";
-import {
-  LockedIcon,
-  UnlockedIcon,
-  searchIcon,
-  boltIcon,
-  bucketFillIcon,
-  ExportImageIcon,
-  mermaidLogoIcon,
-  brainIconThin,
-  LibraryIcon,
-  historyCommandIcon,
-} from "../icons";
-
-import { TOOLS, getToolLetter } from "../Tools";
-import { canChangeBackgroundColor, canChangeStrokeColor } from "../Actions";
+import { searchIcon, boltIcon, historyCommandIcon } from "../icons";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { activeConfirmDialogAtom } from "../ActiveConfirmDialog";
 import { useStable } from "../../hooks/useStable";
 
 import { Ellipsify } from "../Ellipsify";
 
-import {
-  distributeLibraryItemsOnSquareGrid,
-  libraryItemsAtom,
-} from "../../data/library";
+import { libraryItemsAtom } from "../../data/library";
 
-import {
-  useLibraryCache,
-  useLibraryItemSvg,
-} from "../../hooks/useLibraryItemSvg";
-
-import * as defaultItems from "./defaultCommandPaletteItems";
+import { getDefaultCommandPaletteItems } from "./defaultCommandPaletteItems";
 import "./CommandPalette.scss";
 
 import { DEFAULT_CATEGORIES } from "./categories";
 
 import type { CommandPaletteItem } from "./types";
-import type { ToolbarToolType } from "../Tools";
-import type { AppProps, AppState, LibraryItem, UIAppState } from "../../types";
-import type { ShortcutName } from "../../actions/shortcuts";
-import type { TranslationKeys } from "../../i18n";
-import type { Action } from "../../actions/types";
+import type { AppState, UIAppState } from "../../types";
 
 /** how many recently used commands are remembered */
 const RECENT_COMMANDS_LIMIT = 5;
@@ -92,19 +45,6 @@ const RECENT_COMMANDS_SHOWN = 3;
 /** ids of recently used commands, the most recent first */
 const recentPaletteItemIdsAtom = atom<readonly string[]>([]);
 
-/**
- * Read-only actions offered in view mode, same as in the view mode context
- * menu. They aren't `viewMode: true` actions, as that would also turn on
- * their shortcuts in view mode.
- */
-const VIEW_MODE_ACTIONS: ReadonlySet<Action["name"]> = new Set([
-  "copy",
-  "copyAsPng",
-  "copyAsSvg",
-  "copyText",
-  "copyElementLink",
-]);
-
 const getCommandId = (command: CommandPaletteItem) =>
   command.id ?? command.label;
 
@@ -112,6 +52,9 @@ const isSameCommand = (
   a: CommandPaletteItem | null,
   b: CommandPaletteItem | null,
 ) => !!a && !!b && getCommandId(a) === getCommandId(b);
+
+const isLibraryCommand = (command: CommandPaletteItem) =>
+  command.category === DEFAULT_CATEGORIES.library;
 
 const getCategoryOrder = (category: string) => {
   switch (category) {
@@ -167,58 +110,60 @@ const isCommandPaletteToggleShortcut = (event: KeyboardEvent) => {
 };
 
 type CommandPaletteProps = {
-  customCommandPaletteItems?: CommandPaletteItem[];
+  /**
+   * The commands to list: the palette lists these and nothing else. Either
+   * the list itself, or a function which gets the built-in commands and
+   * returns the list, e.g. `(defaultItems) => [...defaultItems, ...mine]`.
+   * It's called when the palette opens (and when the library changes while
+   * it's open). Defaults to the built-in commands.
+   */
+  items?:
+    | CommandPaletteItem[]
+    | ((defaultItems: CommandPaletteItem[]) => CommandPaletteItem[]);
 };
 
-export const CommandPalette = Object.assign(
-  (props: CommandPaletteProps) => {
-    const uiAppState = useUIAppState();
-    const setAppState = useExcalidrawSetAppState();
+export const CommandPalette = (props: CommandPaletteProps) => {
+  const uiAppState = useUIAppState();
+  const setAppState = useExcalidrawSetAppState();
 
-    useEffect(() => {
-      const commandPaletteShortcut = (event: KeyboardEvent) => {
-        if (isCommandPaletteToggleShortcut(event)) {
-          event.preventDefault();
-          event.stopPropagation();
-          setAppState((appState) => {
-            const nextState =
-              appState.openDialog?.name === "commandPalette"
-                ? null
-                : ({ name: "commandPalette" } as const);
+  useEffect(() => {
+    const commandPaletteShortcut = (event: KeyboardEvent) => {
+      if (isCommandPaletteToggleShortcut(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setAppState((appState) => {
+          const nextState =
+            appState.openDialog?.name === "commandPalette"
+              ? null
+              : ({ name: "commandPalette" } as const);
 
-            if (nextState) {
-              trackEvent("command_palette", "open", "shortcut");
-            }
+          if (nextState) {
+            trackEvent("command_palette", "open", "shortcut");
+          }
 
-            return {
-              openDialog: nextState,
-            };
-          });
-        }
-      };
-      window.addEventListener(EVENT.KEYDOWN, commandPaletteShortcut, {
+          return {
+            openDialog: nextState,
+          };
+        });
+      }
+    };
+    window.addEventListener(EVENT.KEYDOWN, commandPaletteShortcut, {
+      capture: true,
+    });
+    return () =>
+      window.removeEventListener(EVENT.KEYDOWN, commandPaletteShortcut, {
         capture: true,
       });
-      return () =>
-        window.removeEventListener(EVENT.KEYDOWN, commandPaletteShortcut, {
-          capture: true,
-        });
-    }, [setAppState]);
+  }, [setAppState]);
 
-    if (uiAppState.openDialog?.name !== "commandPalette") {
-      return null;
-    }
+  if (uiAppState.openDialog?.name !== "commandPalette") {
+    return null;
+  }
 
-    return <CommandPaletteInner {...props} />;
-  },
-  {
-    defaultItems,
-  },
-);
+  return <CommandPaletteInner {...props} />;
+};
 
-function CommandPaletteInner({
-  customCommandPaletteItems,
-}: CommandPaletteProps) {
+function CommandPaletteInner({ items }: CommandPaletteProps) {
   const app = useApp();
   const uiAppState = useUIAppState();
   const setAppState = useExcalidrawSetAppState();
@@ -234,40 +179,10 @@ function CommandPaletteInner({
 
   const stableDeps = useStable({
     uiAppState,
-    customCommandPaletteItems,
-    appProps,
+    items,
   });
 
-  const [libraryItemsData] = useAtom(libraryItemsAtom);
-  const libraryCommands: CommandPaletteItem[] = useMemo(() => {
-    return (
-      libraryItemsData.libraryItems
-        ?.filter(
-          (libraryItem): libraryItem is MarkRequired<LibraryItem, "name"> =>
-            !!libraryItem.name,
-        )
-        .map((libraryItem) => ({
-          id: libraryItem.id,
-          label: libraryItem.name,
-          icon: (
-            <LibraryItemIcon
-              id={libraryItem.id}
-              elements={libraryItem.elements}
-            />
-          ),
-          category: "Library",
-          order: getCategoryOrder("Library"),
-          haystack: deburr(libraryItem.name),
-          // inserts elements
-          viewMode: false,
-          perform: () => {
-            app.onInsertElements(
-              distributeLibraryItemsOnSquareGrid([libraryItem]),
-            );
-          },
-        })) || []
-    );
-  }, [app, libraryItemsData.libraryItems]);
+  const [{ libraryItems }] = useAtom(libraryItemsAtom);
 
   useEffect(() => {
     // these props change often and we don't want them to re-run the effect
@@ -275,415 +190,40 @@ function CommandPaletteInner({
     //
     // This means that the commands won't update on appState/appProps changes
     // while the command palette is open
-    const { uiAppState, customCommandPaletteItems, appProps } = stableDeps;
+    const { uiAppState, items } = stableDeps;
 
-    const getActionLabel = (action: Action) => {
-      let label = "";
-      if (action.label) {
-        if (typeof action.label === "function") {
-          label = t(
-            action.label(
-              app.scene.getNonDeletedElements(),
-              uiAppState,
-              app,
-            ) as unknown as TranslationKeys,
-          );
-        } else {
-          label = t(action.label as unknown as TranslationKeys);
-        }
-      }
-      return label;
-    };
-
-    const getActionIcon = (action: Action) => {
-      if (typeof action.icon === "function") {
-        return action.icon(uiAppState, app.scene.getNonDeletedElements());
-      }
-      return action.icon;
-    };
-
-    let commandsFromActions: CommandPaletteItem[] = [];
-
-    const actionToCommand = (
-      action: Action,
-      category: string,
-      transformer?: (
-        command: CommandPaletteItem,
-        action: Action,
-      ) => CommandPaletteItem,
-    ): CommandPaletteItem => {
-      const command: CommandPaletteItem = {
-        id: action.name,
-        label: getActionLabel(action),
-        icon: getActionIcon(action),
-        category,
-        shortcut: getShortcutFromShortcutName(action.name as ShortcutName),
-        keywords: action.keywords,
-        predicate: action.predicate,
-        // same rule as for the action's shortcut: in view mode only actions
-        // which opt in can run
-        viewMode:
-          action.viewMode === true || VIEW_MODE_ACTIONS.has(action.name),
-        perform: () => {
-          actionManager.executeAction(action, "commandPalette");
-        },
-      };
-
-      return transformer ? transformer(command, action) : command;
-    };
-
-    if (uiAppState && app.scene && actionManager) {
-      const elementsCommands: CommandPaletteItem[] = [
-        actionManager.actions.group,
-        actionManager.actions.ungroup,
-        actionManager.actions.cut,
-        actionManager.actions.copy,
-        actionManager.actions.deleteSelectedElements,
-        actionManager.actions.wrapSelectionInFrame,
-        actionManager.actions.toggleWrap,
-        actionManager.actions.copyStyles,
-        actionManager.actions.pasteStyles,
-        actionManager.actions.bringToFront,
-        actionManager.actions.bringForward,
-        actionManager.actions.sendBackward,
-        actionManager.actions.sendToBack,
-        actionManager.actions.alignTop,
-        actionManager.actions.alignBottom,
-        actionManager.actions.alignLeft,
-        actionManager.actions.alignRight,
-        actionManager.actions.alignVerticallyCentered,
-        actionManager.actions.alignHorizontallyCentered,
-        actionManager.actions.duplicateSelection,
-        actionManager.actions.flipHorizontal,
-        actionManager.actions.flipVertical,
-        actionManager.actions.zoomToFitSelection,
-        actionManager.actions.zoomToFitSelectionInViewport,
-        actionManager.actions.increaseFontSize,
-        actionManager.actions.decreaseFontSize,
-        actionManager.actions.toggleLinearEditor,
-        actionManager.actions.cropEditor,
-        actionManager.actions.togglePolygon,
-        actionManager.actions.convertToPieSlice,
-        actionLink,
-        actionCopyElementLink,
-        actionLinkToElement,
-        actionManager.actions.distributeHorizontally,
-        actionManager.actions.distributeVertically,
-        actionManager.actions.addToLibrary,
-        actionManager.actions.selectAllElementsInFrame,
-        actionManager.actions.removeAllElementsFromFrame,
-        actionManager.actions.wrapTextInContainer,
-        actionManager.actions.bindText,
-        actionManager.actions.unbindText,
-        actionManager.actions.copyText,
-      ].map((action: Action) =>
-        actionToCommand(
-          action,
-          DEFAULT_CATEGORIES.elements,
-          (command, action) => ({
-            ...command,
-            // without the context menu's selection, "Add to library" is vague
-            label:
-              action.name === "addToLibrary"
-                ? t("labels.addSelectionToLibrary")
-                : command.label,
-            // element commands act on the selection, on top of whatever
-            // else the action requires
-            predicate: (elements, appState, appProps, app) =>
-              getSelectedElements(elements, appState).length > 0 &&
-              (!action.predicate ||
-                action.predicate(elements, appState, appProps, app)),
-          }),
-        ),
-      );
-      const editorCommands: CommandPaletteItem[] = [
-        actionManager.actions.undo,
-        actionManager.actions.redo,
-        actionManager.actions.zoomIn,
-        actionManager.actions.zoomOut,
-        actionManager.actions.resetZoom,
-        actionManager.actions.zoomToFit,
-        // with nothing selected, "Zoom to selection" fits the whole scene and,
-        // unlike "Zoom to fit all elements", also zooms in past 100%
-        actionManager.actions.zoomToFitSelection,
-        actionManager.actions.zenMode,
-        actionManager.actions.viewMode,
-        actionManager.actions.gridMode,
-        actionManager.actions.minimap,
-        actionManager.actions.objectsSnapMode,
-        actionManager.actions.showHints,
-        actionManager.actions.toggleShortcuts,
-        actionManager.actions.selectAll,
-        actionManager.actions.toggleElementLock,
-        actionManager.actions.unlockAllElements,
-        actionManager.actions.stats,
-      ].map((action) =>
-        actionToCommand(action, DEFAULT_CATEGORIES.editor, (command, action) =>
-          action.name === "zoomToFitSelection"
-            ? {
-                ...command,
-                // a command of its own, next to the "Zoom to selection" one
-                // which needs a selection
-                id: "zoomToFitEnlarge",
-                label: t("labels.zoomToFitEnlarge"),
-                predicate: (elements, appState, appProps, app) =>
-                  getSelectedElements(elements, appState).length === 0 &&
-                  (!action.predicate ||
-                    action.predicate(elements, appState, appProps, app)),
-              }
-            : command,
-        ),
-      );
-
-      const exportCommands: CommandPaletteItem[] = [
-        actionManager.actions.loadScene,
-        actionManager.actions.saveToActiveFile,
-        actionManager.actions.saveFileToDisk,
-        actionManager.actions.copyAsPng,
-        actionManager.actions.copyAsSvg,
-      ].map((action) => actionToCommand(action, DEFAULT_CATEGORIES.export));
-
-      commandsFromActions = [
-        ...elementsCommands,
-        ...editorCommands,
-        {
-          id: actionClearCanvas.name,
-          label: getActionLabel(actionClearCanvas),
-          icon: getActionIcon(actionClearCanvas),
-          shortcut: getShortcutFromShortcutName(
-            actionClearCanvas.name as ShortcutName,
-          ),
-          category: DEFAULT_CATEGORIES.editor,
-          keywords: ["delete", "destroy"],
-          viewMode: false,
-          perform: () => {
-            editorJotaiStore.set(activeConfirmDialogAtom, "clearCanvas");
-          },
-        },
-        {
-          label: t("buttons.exportImage"),
-          category: DEFAULT_CATEGORIES.export,
-          icon: ExportImageIcon,
-          shortcut: getShortcutFromShortcutName("imageExport"),
-          keywords: [
-            "export",
-            "image",
-            "png",
-            "jpeg",
-            "svg",
-            "clipboard",
-            "picture",
-          ],
-          perform: () => {
-            setAppState({ openDialog: { name: "imageExport" } });
-          },
-        },
-        ...exportCommands,
-      ];
-
-      const additionalCommands: CommandPaletteItem[] = [
-        actionToCommand(actionToggleTheme, DEFAULT_CATEGORIES.app),
-        {
-          label: t("toolBar.library"),
-          category: DEFAULT_CATEGORIES.app,
-          icon: LibraryIcon,
-          viewMode: false,
-          perform: () => {
-            // close only when the library itself is showing, otherwise
-            // switch to it (from another tab or sidebar)
-            setAppState((state) => ({
-              openSidebar:
-                state.openSidebar?.name === DEFAULT_SIDEBAR.name &&
-                state.openSidebar.tab === DEFAULT_SIDEBAR.defaultTab
-                  ? null
-                  : {
-                      name: DEFAULT_SIDEBAR.name,
-                      tab: DEFAULT_SIDEBAR.defaultTab,
-                    },
-            }));
-          },
-        },
-        {
-          label: t("search.title"),
-          category: DEFAULT_CATEGORIES.app,
-          icon: searchIcon,
-          viewMode: true,
-          perform: () => {
-            actionManager.executeAction(actionToggleSearchMenu);
-          },
-        },
-        {
-          label: t("labels.shapeSwitch"),
-          category: DEFAULT_CATEGORIES.elements,
-          icon: boltIcon,
-          viewMode: false,
-          predicate: actionToggleShapeSwitch.predicate,
-          perform: () => {
-            actionManager.executeAction(actionToggleShapeSwitch);
-          },
-        },
-        {
-          label: t("labels.changeStroke"),
-          keywords: ["color", "outline"],
-          category: DEFAULT_CATEGORIES.elements,
-          icon: bucketFillIcon,
-          viewMode: false,
-          predicate: (elements, appState) => {
-            const selectedElements = getSelectedElements(elements, appState);
-            return (
-              selectedElements.length > 0 &&
-              canChangeStrokeColor(appState, selectedElements)
-            );
-          },
-          perform: () => {
-            setAppState((prevState) => ({
-              openPopup: "elementStroke",
-            }));
-          },
-        },
-        {
-          label: t("labels.changeBackground"),
-          keywords: ["color", "fill"],
-          icon: bucketFillIcon,
-          category: DEFAULT_CATEGORIES.elements,
-          viewMode: false,
-          predicate: (elements, appState) => {
-            const selectedElements = getSelectedElements(elements, appState);
-            return (
-              selectedElements.length > 0 &&
-              canChangeBackgroundColor(
-                appState,
-                selectedElements,
-                arrayToMap(elements),
-              )
-            );
-          },
-          perform: () => {
-            setAppState((prevState) => ({
-              openPopup: "elementBackground",
-            }));
-          },
-        },
-        {
-          label: t("labels.canvasBackground"),
-          keywords: ["color"],
-          icon: bucketFillIcon,
-          category: DEFAULT_CATEGORIES.editor,
-          viewMode: false,
-          perform: () => {
-            setAppState((prevState) => ({
-              openMenu: prevState.openMenu === "canvas" ? null : "canvas",
-              openPopup: "canvasBackground",
-            }));
-          },
-        },
-        ...(Object.keys(TOOLS) as ToolbarToolType[]).reduce(
-          (acc: CommandPaletteItem[], value) => {
-            const config = TOOLS[value];
-
-            if (
-              appProps.UIOptions.tools?.[
-                value as Extract<
-                  typeof value,
-                  keyof AppProps["UIOptions"]["tools"]
-                >
-              ] === false
-            ) {
-              return acc;
-            }
-
-            const shortcut = getToolLetter(value) || config.numericKey;
-
-            const command: CommandPaletteItem = {
-              label: t(`toolBar.${value}`),
-              category: DEFAULT_CATEGORIES.tools,
-              shortcut,
-              icon: config.icon,
-              keywords: ["toolbar"],
-              viewMode: false,
-              perform: () => {
-                app.setActiveTool({ type: value }, { toggle: false });
-              },
-            };
-
-            acc.push(command);
-
-            return acc;
-          },
-          [],
-        ),
-        {
-          label: t("toolBar.lock"),
-          category: DEFAULT_CATEGORIES.tools,
-          icon: uiAppState.activeTool.locked ? LockedIcon : UnlockedIcon,
-          shortcut: KEYS.Q.toLocaleUpperCase(),
-          viewMode: false,
-          perform: () => {
-            app.toggleLock();
-          },
-        },
-        {
-          label: `${t("labels.textToDiagram")}...`,
-          category: DEFAULT_CATEGORIES.tools,
-          icon: brainIconThin,
-          viewMode: false,
-          predicate: appProps.aiEnabled,
-          perform: () => {
-            setAppState((state) => ({
-              ...state,
-              openDialog: {
-                name: "ttd",
-                tab: "text-to-diagram",
-              },
-            }));
-          },
-        },
-        {
-          label: `${t("toolBar.mermaidToExcalidraw")}...`,
-          category: DEFAULT_CATEGORIES.tools,
-          icon: mermaidLogoIcon,
-          viewMode: false,
-          predicate: appProps.aiEnabled,
-          perform: () => {
-            setAppState((state) => ({
-              ...state,
-              openDialog: {
-                name: "ttd",
-                tab: "mermaid",
-              },
-            }));
-          },
-        },
-        // {
-        //   label: `${t("toolBar.magicframe")}...`,
-        //   category: DEFAULT_CATEGORIES.tools,
-        //   icon: MagicIconThin,
-        //   viewMode: false,
-        //   predicate: appProps.aiEnabled,
-        //   perform: () => {
-        //     app.onMagicframeToolSelect();
-        //   },
-        // },
-      ];
-
-      const allCommands = [
-        ...commandsFromActions,
-        ...additionalCommands,
-        ...(customCommandPaletteItems || []),
-      ].map((command) => {
-        return {
-          ...command,
-          icon: command.icon || boltIcon,
-          order: command.order ?? getCategoryOrder(command.category),
-          haystack: `${deburr(command.label.toLocaleLowerCase())} ${
-            command.keywords?.join(" ") || ""
-          }`,
-        };
+    const getDefaultItems = () =>
+      getDefaultCommandPaletteItems({
+        app,
+        actionManager,
+        setAppState,
+        uiAppState,
+        libraryItems,
       });
+    const commands = !items
+      ? getDefaultItems()
+      : typeof items === "function"
+      ? items(getDefaultItems())
+      : items;
 
-      setAllCommands(allCommands);
-    }
-  }, [stableDeps, app, actionManager, setAllCommands, setAppState]);
+    setAllCommands(
+      commands.map((command) => ({
+        ...command,
+        icon: command.icon || boltIcon,
+        order: command.order ?? getCategoryOrder(command.category),
+        haystack: `${deburr(command.label.toLocaleLowerCase())} ${
+          command.keywords?.join(" ") || ""
+        }`,
+      })),
+    );
+  }, [
+    stableDeps,
+    app,
+    actionManager,
+    setAllCommands,
+    setAppState,
+    libraryItems,
+  ]);
 
   const [commandSearch, setCommandSearch] = useState("");
   const lastCommandSearchRef = useRef(commandSearch);
@@ -737,10 +277,7 @@ function CommandPaletteInner({
   // Looked up by id so that commands whose label flips with state
   // (e.g. "Dark mode" ↔ "Light mode") are still found.
   const recentCommands = useMemo(() => {
-    const commands: CommandPaletteItem[] = [
-      ...(allCommands ?? []),
-      ...libraryCommands,
-    ];
+    const commands: CommandPaletteItem[] = allCommands ?? [];
     const remembered = recentIds
       .map((id) => commands.find((command) => getCommandId(command) === id))
       .filter((command): command is CommandPaletteItem => !!command);
@@ -750,13 +287,7 @@ function CommandPaletteInner({
 
     return available.length ? available : remembered.slice(0, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see availabilityKey
-  }, [
-    recentIds,
-    allCommands,
-    libraryCommands,
-    isCommandAvailable,
-    availabilityKey,
-  ]);
+  }, [recentIds, allCommands, isCommandAvailable, availabilityKey]);
 
   const executeCommand = (
     command: CommandPaletteItem,
@@ -902,17 +433,18 @@ function CommandPaletteInner({
       );
     };
 
-    let matchingCommands =
-      commandSearch?.length > 1
-        ? [
-            ...allCommands
-              .filter((command) => isCommandAvailable(command))
-              .sort((a, b) => a.order - b.order),
-            ...libraryCommands.filter((command) => isCommandAvailable(command)),
-          ]
-        : allCommands
-            .filter((command) => isCommandAvailable(command))
-            .sort((a, b) => a.order - b.order);
+    const availableCommands = allCommands.filter((command) =>
+      isCommandAvailable(command),
+    );
+    // library items are listed only when searching
+    let matchingCommands = [
+      ...availableCommands
+        .filter((command) => !isLibraryCommand(command))
+        .sort((a, b) => a.order - b.order),
+      ...(commandSearch?.length > 1
+        ? availableCommands.filter(isLibraryCommand)
+        : []),
+    ];
 
     if (!commandSearch) {
       const availableRecentCommands = recentCommands.filter((command) =>
@@ -951,7 +483,6 @@ function CommandPaletteInner({
     allCommands,
     isCommandAvailable,
     recentCommands,
-    libraryCommands,
     availabilityKey,
   ]);
 
@@ -1031,7 +562,11 @@ function CommandPaletteInner({
                     onMouseMove={() => setCurrentCommand(command)}
                     showShortcut={app.editorInterface.formFactor !== "phone"}
                     appState={uiAppState}
-                    size={category === "Library" ? "large" : "small"}
+                    size={
+                      category === DEFAULT_CATEGORIES.library
+                        ? "large"
+                        : "small"
+                    }
                   />
                 ))}
               </div>
@@ -1047,20 +582,6 @@ function CommandPaletteInner({
     </Dialog>
   );
 }
-const LibraryItemIcon = ({
-  id,
-  elements,
-}: {
-  id: LibraryItem["id"] | null;
-  elements: LibraryItem["elements"] | undefined;
-}) => {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const { svgCache } = useLibraryCache();
-
-  useLibraryItemSvg(id, elements, svgCache, ref);
-
-  return <div className="library-item-icon" ref={ref} />;
-};
 
 const CommandItem = ({
   command,

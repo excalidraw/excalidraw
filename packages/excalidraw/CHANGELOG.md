@@ -13,6 +13,14 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Command palette: the host decides what it lists (2026-12-21)
+
+- `<CommandPalette>` lists only the commands its host gives it through the new `items` prop. Pass an array to list exactly those commands, or a function that receives the built-in commands and returns the list, e.g. `items={(defaultItems) => [...defaultItems, ...myItems]}`. The function runs when the palette opens. Without `items` the palette lists the built-in commands, as before.
+- Breaking: `customCommandPaletteItems` was removed. Replace `customCommandPaletteItems={myItems}` with `items={(defaultItems) => [...defaultItems, ...myItems]}`.
+- The empty `CommandPalette.defaultItems` was removed.
+- The `CommandPaletteItem` type and `DEFAULT_COMMAND_PALETTE_CATEGORIES` (the built-in categories, e.g. `"App"`, `"Export"` or `"Links"`) are exported.
+- Named library items are built-in commands in the `"Library"` category. The palette lists them only while searching, as before. A host can leave them out by filtering them out of `defaultItems`.
+
 ### Export dialog: pick the file type first (2026-12-17)
 
 - The image export dialog has a file type switch (PNG or SVG) with one download button and one copy button. It can now copy SVG, and its layout adapts to tablets and phones.

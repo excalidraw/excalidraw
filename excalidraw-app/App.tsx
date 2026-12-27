@@ -1132,7 +1132,8 @@ const ExcalidrawWrapper = () => {
         )}
 
         <CommandPalette
-          customCommandPaletteItems={[
+          items={(defaultItems) => [
+            ...defaultItems,
             {
               label: t("labels.liveCollaboration"),
               category: DEFAULT_CATEGORIES.app,
