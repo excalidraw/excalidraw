@@ -1,12 +1,12 @@
 import { KEYS } from "@excalidraw/common";
 
-import { actionSelectAll } from "../actions";
+import { actionSelectAll, actionToggleElementLock } from "../actions";
 import { t } from "../i18n";
 import { Excalidraw } from "../index";
 
 import { API } from "../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../tests/helpers/ui";
-import { render, unmountComponent } from "../tests/test-utils";
+import { fireEvent, render, unmountComponent } from "../tests/test-utils";
 
 import { getTextEditor } from "./queries/dom";
 
@@ -352,5 +352,147 @@ describe("element locking", () => {
     expect(h.state.editingTextElement?.id).not.toBe(text.id);
     expect(h.elements.length).toBe(3);
     expect(h.state.editingTextElement?.id).toBe(h.elements[2].id);
+  });
+
+  it("right-clicking a locked element inside an unlocked frame shows Unlock and unlocks it", () => {
+    const frame = API.createElement({
+      type: "frame",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+    });
+    const lockedRect = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 50,
+      width: 80,
+      height: 80,
+      backgroundColor: "red",
+      fillStyle: "solid",
+      frameId: frame.id,
+      locked: true,
+    });
+    API.setElements([lockedRect, frame]);
+
+    mouse.rightClickAt(90, 90);
+    expect(API.getSelectedElements().map((el) => el.id)).toEqual([
+      lockedRect.id,
+    ]);
+
+    const contextMenu = UI.queryContextMenu();
+    expect(contextMenu).not.toBeNull();
+    const unlockItem = contextMenu?.querySelector<HTMLElement>(
+      `[data-testid="toggleElementLock"]`,
+    );
+    expect(unlockItem).not.toBeNull();
+    expect(unlockItem).toHaveTextContent(t("labels.elementLock.unlock"));
+
+    fireEvent.click(unlockItem!);
+    expect(API.getElement(lockedRect).locked).toBe(false);
+    expect(API.getElement(frame).locked).toBe(false);
+  });
+
+  it("hides Unlock in the context menu for a locked element inside a locked frame", () => {
+    const frame = API.createElement({
+      type: "frame",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 200,
+      locked: true,
+    });
+    const lockedRect = API.createElement({
+      type: "rectangle",
+      x: 50,
+      y: 50,
+      width: 80,
+      height: 80,
+      backgroundColor: "red",
+      fillStyle: "solid",
+      frameId: frame.id,
+      locked: true,
+    });
+    API.setElements([lockedRect, frame]);
+    API.setSelectedElements([lockedRect]);
+
+    expect(h.app.actionManager.isActionEnabled(actionToggleElementLock)).toBe(
+      false,
+    );
+  });
+
+  it("locking an unlocked frame with a locked child locks the frame and all its children", () => {
+    const frame = API.createElement({
+      type: "frame",
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 200,
+    });
+    const lockedRect = API.createElement({
+      type: "rectangle",
+      x: 20,
+      y: 20,
+      width: 80,
+      height: 80,
+      frameId: frame.id,
+      locked: true,
+    });
+    const unlockedRect = API.createElement({
+      type: "rectangle",
+      x: 140,
+      y: 20,
+      width: 80,
+      height: 80,
+      frameId: frame.id,
+      locked: false,
+    });
+    API.setElements([lockedRect, unlockedRect, frame]);
+    API.setSelectedElements([frame]);
+
+    expect(
+      actionToggleElementLock.label instanceof Function
+        ? actionToggleElementLock.label(h.elements, h.state, h.app)
+        : actionToggleElementLock.label,
+    ).toBe("labels.elementLock.lock");
+
+    API.executeAction(actionToggleElementLock);
+
+    expect(API.getElement(frame).locked).toBe(true);
+    expect(API.getElement(lockedRect).locked).toBe(true);
+    expect(API.getElement(unlockedRect).locked).toBe(true);
+  });
+
+  it("unlocking a locked frame unlocks the frame and all its children", () => {
+    const frame = API.createElement({
+      type: "frame",
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 200,
+      locked: true,
+    });
+    const lockedRect = API.createElement({
+      type: "rectangle",
+      x: 20,
+      y: 20,
+      width: 80,
+      height: 80,
+      frameId: frame.id,
+      locked: true,
+    });
+    API.setElements([lockedRect, frame]);
+    API.setSelectedElements([frame]);
+
+    expect(
+      actionToggleElementLock.label instanceof Function
+        ? actionToggleElementLock.label(h.elements, h.state, h.app)
+        : actionToggleElementLock.label,
+    ).toBe("labels.elementLock.unlock");
+
+    API.executeAction(actionToggleElementLock);
+
+    expect(API.getElement(frame).locked).toBe(false);
+    expect(API.getElement(lockedRect).locked).toBe(false);
   });
 });
