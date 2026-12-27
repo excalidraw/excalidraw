@@ -1,4 +1,4 @@
-import { PRECISION } from "./utils";
+import { PRECISION, isCloseTo } from "./utils";
 
 import type {
   Degrees,
@@ -44,6 +44,19 @@ export function isRightAngleRads(rads: Radians): boolean {
   return Math.abs(Math.sin(2 * rads)) < PRECISION;
 }
 
+/**
+ * Determines if the angle `a` lies within the arc from `min` to `max`,
+ * going counter-clockwise. The range wraps around the 0 angle when
+ * `min > max` (e.g. from 270deg to 90deg covers the right half).
+ *
+ * When `min` equals `max` the range is a single direction, so only that
+ * direction is considered inside the range.
+ *
+ * @param a The angle to test
+ * @param min The start of the range
+ * @param max The end of the range
+ * @returns TRUE if the angle is inside the range, bounds included
+ */
 export function radiansBetweenAngles(
   a: Radians,
   min: Radians,
@@ -52,6 +65,11 @@ export function radiansBetweenAngles(
   a = normalizeRadians(a);
   min = normalizeRadians(min);
   max = normalizeRadians(max);
+
+  // a degenerate range describes a single direction, not a full circle
+  if (isCloseTo(min, max)) {
+    return isCloseTo(a, min);
+  }
 
   if (min < max) {
     return a >= min && a <= max;
