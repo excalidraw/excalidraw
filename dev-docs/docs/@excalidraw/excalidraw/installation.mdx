@@ -1,3 +1,4 @@
+
 # Installation
 
 **Excalidraw** is exported as a component to be directly embedded in your project.
@@ -47,6 +48,19 @@ or, if you prefer the path to be dynamicly set based on the `location.origin`, y
     { `window["EXCALIDRAW_ASSET_PATH"] = location.origin;` } // or use just "/"!
 </Script>
 ```
+
+If your application serves font assets under a subpath, note that `location.origin` only includes the protocol, hostname and port, not the subpath.
+
+For example, if your font assets are served from `https://example.com/my-app/`, include the subpath explicitly:
+
+```jsx
+// Next.js
+<Script id="load-env-variables" strategy="beforeInteractive">
+    { `window["EXCALIDRAW_ASSET_PATH"] = location.origin + "/my-app/";` }
+</Script>
+```
+
+Make sure the configured asset path matches the actual location of your self-hosted fonts.
 
 ### Dimensions of Excalidraw
 
