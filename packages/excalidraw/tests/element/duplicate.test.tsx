@@ -821,6 +821,61 @@ describe("duplication z-order", () => {
   });
 });
 
+describe("alt-drag mid-drag Alt (issue #8508)", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+    mouse.reset();
+  });
+
+  it("does not duplicate when Alt is pressed after drag already started", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    API.setElements([rectangle]);
+    mouse.select(rectangle);
+
+    // Start drag without Alt
+    mouse.down(50, 50);
+    // Move past the DRAGGING_THRESHOLD (10px) without Alt — drag starts here
+    mouse.move(20, 0);
+    // Now press Alt mid-drag (simulates Windows Alt+Tab)
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.move(1, 0);
+    });
+    mouse.up();
+
+    // The element should not have been duplicated
+    expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(1);
+    expect(h.elements[0].id).toBe(rectangle.id);
+  });
+
+  it("still duplicates when Alt is held from the start of the drag", () => {
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    API.setElements([rectangle]);
+    mouse.select(rectangle);
+
+    // Hold Alt from the beginning — intentional alt-drag
+    Keyboard.withModifierKeys({ alt: true }, () => {
+      mouse.down(50, 50);
+      mouse.move(20, 0);
+      mouse.up();
+    });
+
+    // The element should have been duplicated: original + 1 clone
+    expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(2);
+  });
+});
+
 describe("duplicating list items", () => {
   beforeEach(async () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
