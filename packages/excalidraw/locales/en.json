@@ -171,6 +171,10 @@
       "convertToPolygon": "Convert to polygon"
     },
     "convertToPieSlice": "Convert to pie slice",
+    "addRowBelow": "Add row below",
+    "addColumnRight": "Add column to the right",
+    "removeRow": "Remove this row",
+    "removeColumn": "Remove this column",
     "elementLock": {
       "lock": "Lock",
       "unlock": "Unlock",

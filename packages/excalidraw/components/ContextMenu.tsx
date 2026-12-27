@@ -13,7 +13,7 @@ import "./ContextMenu.scss";
 
 import type { ActionManager } from "../actions/manager";
 import type { ShortcutName } from "../actions/shortcuts";
-import type { Action } from "../actions/types";
+import type { Action, ActionName } from "../actions/types";
 
 import type { TranslationKeys } from "../i18n";
 
@@ -41,6 +41,12 @@ type ContextMenuProps = {
 };
 
 export const CONTEXT_MENU_SEPARATOR = "separator";
+
+const DANGEROUS_ACTIONS: ReadonlySet<ActionName> = new Set([
+  "deleteSelectedElements",
+  "removeSpreadsheetRow",
+  "removeSpreadsheetColumn",
+]);
 
 const isSubmenu = (item: ContextMenuItem): item is ContextMenuSubmenu =>
   item !== CONTEXT_MENU_SEPARATOR && "items" in item;
@@ -152,7 +158,7 @@ export const ContextMenu = React.memo(
             key={actionName}
             data-testid={actionName}
             className={
-              actionName === "deleteSelectedElements"
+              DANGEROUS_ACTIONS.has(actionName)
                 ? "context-menu-item--dangerous"
                 : undefined
             }

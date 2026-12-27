@@ -1,6 +1,11 @@
 import React from "react";
 
-import { KEYS, ROUNDNESS, arrayToMap } from "@excalidraw/common";
+import {
+  KEYS,
+  ROUNDNESS,
+  TOUCH_CTX_MENU_TIMEOUT,
+  arrayToMap,
+} from "@excalidraw/common";
 import {
   SPREADSHEET_CELL_PADDING,
   SPREADSHEET_COLUMN_WIDTH,
@@ -353,6 +358,35 @@ describe("spreadsheet", () => {
       expect(Object.keys(h.state.selectedElementIds).length).toBe(3);
       expect(h.state.selectedGroupIds).toEqual({ [sheet.groupIds[0]]: true });
       focusSheet();
+    });
+
+    it("is selected on click of a line between cells, staying so once released", async () => {
+      const { chart } = await createFilledSheet();
+      const { x, y, width, height } = cellBox(1, 1);
+      for (const [lineX, lineY] of [
+        // between columns, and rows
+        [x, y + height / 2],
+        [x + width, y + height / 2],
+        [x + width / 2, y],
+        [x + width / 2, y + height],
+        // (where they cross, and a bit off)
+        [x, y],
+        [x + 3, y + height / 2],
+        [x + width / 2, y - 3],
+      ]) {
+        mouse.clickAt(5, 5);
+        expect(h.state.selectedElementIds).toEqual({});
+
+        mouse.downAt(lineX, lineY);
+        const { selectedElementIds } = h.state;
+        expect(selectedElementIds).toMatchObject({
+          [getSheet().id]: true,
+          [chart[0]]: true,
+        });
+        mouse.upAt(lineX, lineY);
+        expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+        expect(h.state.editingGroupId).toBe(null);
+      }
     });
 
     it("stays while clicking and selecting in it, and ends outside", async () => {
@@ -1202,17 +1236,21 @@ describe("spreadsheet", () => {
     });
   });
 
-  describe("adding rows and columns", () => {
+  describe("adding and removing rows and columns", () => {
     type Line = "row" | "column";
+    type Action = "add" | "remove";
     const touch = new Pointer("touch", 2);
 
-    const buttonOf = (type: Line) =>
-      h.app.spreadsheet.getAddButtons().find((button) => button.type === type);
-    const buttonAt = (type: Line) => {
-      const { x, y, width, height } = buttonOf(type)!.box;
+    const buttonOf = (type: Line, action: Action = "add") =>
+      h.app.spreadsheet
+        .getLineButtons()
+        .find((button) => button.type === type && button.action === action);
+    const buttonAt = (type: Line, action?: Action) => {
+      const { x, y, width, height } = buttonOf(type, action)!.box;
       return [x + width / 2, y + height / 2] as const;
     };
     const add = (type: Line) => mouse.clickAt(...buttonAt(type));
+    const remove = (type: Line) => mouse.clickAt(...buttonAt(type, "remove"));
     const size = () => [getSheet().rowCount, getSheet().columnCount];
 
     /** as a browser has it: each tap's pointer events come first */
@@ -1237,23 +1275,40 @@ describe("spreadsheet", () => {
       }
     };
 
-    it("has buttons after the last knobs, whenever there are knobs", () => {
+    it("has buttons in the middle of the sides, whenever there are knobs", () => {
       const sheet = insertSheet(2, 3);
-      const expectButtons = () => {
-        const knobs = h.app.spreadsheet.getKnobs();
-        const lastRow = knobs.find(({ row }) => row === 1)!.box;
-        const lastColumn = knobs.find(({ col }) => col === 2)!.box;
-        expect(buttonOf("row")!.box).toEqual({
-          x: lastRow.x,
-          y: lastRow.y + lastRow.height,
-          width: lastRow.width,
-          height: lastRow.width,
+      const expectButtons = (
+        rowActions: Action[] = ["remove", "add"],
+        columnActions: Action[] = ["add", "remove"],
+      ) => {
+        const { x, y, width, height } = getSheet();
+        const [knob] = h.app.spreadsheet.getKnobs();
+        const size = knob.box.width;
+        // (as far from it as the knobs are)
+        const gap = x - (knob.box.x + size);
+        const buttons = h.app.spreadsheet.getLineButtons();
+        const [row, column] = (["row", "column"] as const).map((type) =>
+          buttons.filter((button) => button.type === type),
+        );
+        // side by side, with a little space between, and centered together
+        const spacing = 4;
+        const start = (count: number) =>
+          -(count * size + (count - 1) * spacing) / 2;
+        expect(row.map(({ action }) => action)).toEqual(rowActions);
+        row.forEach(({ box }, index) => {
+          expect(box).toMatchObject({ width: size, height: size });
+          expect(box.x).toBeCloseTo(
+            x + width / 2 + start(row.length) + index * (size + spacing),
+          );
+          expect(box.y).toBeCloseTo(y + height + gap);
         });
-        expect(buttonOf("column")!.box).toEqual({
-          x: lastColumn.x + lastColumn.width,
-          y: lastColumn.y,
-          width: lastColumn.height,
-          height: lastColumn.height,
+        expect(column.map(({ action }) => action)).toEqual(columnActions);
+        column.forEach(({ box }, index) => {
+          expect(box).toMatchObject({ width: size, height: size });
+          expect(box.x).toBeCloseTo(x + width + gap);
+          expect(box.y).toBeCloseTo(
+            y + height / 2 + start(column.length) + index * (size + spacing),
+          );
         });
       };
       expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
@@ -1261,7 +1316,18 @@ describe("spreadsheet", () => {
       focusSheet();
       expectButtons();
       mouse.clickAt(5, 5);
-      expect(h.app.spreadsheet.getAddButtons()).toEqual([]);
+      expect(h.app.spreadsheet.getLineButtons()).toEqual([]);
+
+      // only for what can be done
+      for (const [rows, columns, rowActions, columnActions] of [
+        [1, 3, ["add"], ["add", "remove"]],
+        [3, 1, ["remove", "add"], ["add"]],
+        [SPREADSHEET_MAX_CELLS / 4, 4, ["remove"], ["remove"]],
+      ] as const) {
+        API.setElements([]);
+        insertSheet(rows, columns);
+        expectButtons([...rowActions], [...columnActions]);
+      }
     });
 
     it("adds one at the end, with all else as it was, as one step each", async () => {
@@ -1365,7 +1431,13 @@ describe("spreadsheet", () => {
       expect(buttonOf("column")).toBe(undefined);
       act(() => h.app.spreadsheet.addLine("row"));
       expect(size()).toEqual([SPREADSHEET_MAX_CELLS / 2, 2]);
-      expect(h.app.spreadsheet.getAddButtons()).toEqual([]);
+      expect(buttonOf("row")).toBe(undefined);
+
+      // nor by pressing the last button again
+      Keyboard.undo();
+      doubleClickAt(...buttonAt("row"));
+      expect(size()).toEqual([SPREADSHEET_MAX_CELLS / 2, 2]);
+      expect(h.state.editingTextElement).toBe(null);
     });
 
     it("adds columns on the left in a right-to-left language", async () => {
@@ -1374,10 +1446,14 @@ describe("spreadsheet", () => {
         focusSheet();
         await type(0, 1, "a");
         mouse.clickAt(...cellCenter(1, 0));
-        const { x, width } = getSheet();
+        const { x, y, width, height } = getSheet();
         const text = textIn(0, 1)!;
         expect(buttonAt("column")[0]).toBeLessThan(x);
-        expect(buttonAt("row")[0]).toBeGreaterThan(x + width);
+        // (each pair centered as elsewhere)
+        const middleOf = (type: Line, axis: 0 | 1) =>
+          (buttonAt(type, "add")[axis] + buttonAt(type, "remove")[axis]) / 2;
+        expect(middleOf("column", 1)).toBeCloseTo(y + height / 2);
+        expect(middleOf("row", 0)).toBeCloseTo(x + width / 2);
 
         add("column");
         expect(size()).toEqual([2, 3]);
@@ -1416,14 +1492,39 @@ describe("spreadsheet", () => {
             expect(h.state.resizingElement).toBe(null);
           }
         }
+        // the space between two of them is the closer one's
+        for (const type of ["row", "column"] as const) {
+          for (const action of ["add", "remove"] as const) {
+            const from = buttonAt(type, action);
+            const to = buttonAt(type, action === "add" ? "remove" : "add");
+            const [rows, columns] = size();
+            const change = action === "add" ? 1 : -1;
+            // (a pixel off the button: 8 of the 18 from one to the other)
+            pointer.clickAt(
+              from[0] + ((to[0] - from[0]) * 8) / 18,
+              from[1] + ((to[1] - from[1]) * 8) / 18,
+            );
+            expect(size()).toEqual(
+              type === "row"
+                ? [rows + change, columns]
+                : [rows, columns + change],
+            );
+            expect(h.state.selectedElementIds).toEqual({
+              [getSheet().id]: true,
+            });
+          }
+        }
         // these are still there
         const { x, y, width, height } = getSheet();
         for (const [handleX, handleY] of [
           [x - 6, y + height + 6],
           [x + width + 6, y - 6],
+          // (the sides, right next to the buttons)
+          [x + width / 2, y + height + 4],
+          [x + width + 4, y + height / 2],
         ]) {
           expect(
-            h.app.spreadsheet.getAddButtonAt(
+            h.app.spreadsheet.getLineButtonAt(
               { x: handleX, y: handleY },
               pointerType,
             ),
@@ -1447,31 +1548,285 @@ describe("spreadsheet", () => {
       },
     );
 
-    it("types nothing on a double-click or double tap, staying selected", () => {
-      insertSheet(2, 2);
-      act(() => {
-        // the next button is still where the last one was pressed
-        h.setState({ zoom: { value: 0.2 as any }, scrollX: 500, scrollY: 500 });
-      });
-      const { selectedElementIds } = h.state;
-      const toClient = ([x, y]: readonly [number, number]) =>
-        [
-          (x + h.state.scrollX) * h.state.zoom.value,
-          (y + h.state.scrollY) * h.state.zoom.value,
-        ] as const;
-      // near the far end of it
-      const at = toClient(buttonAt("row"));
-      const [x, y] = [at[0], at[1] + 6];
-      doubleClickAt(x, y);
-      expect(size()).toEqual([4, 2]);
-      expect(h.state.editingTextElement).toBe(null);
-      expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+    it.each([1, 0.2])(
+      "adds one with each quick press in the same place, at a zoom of %d",
+      (zoom) => {
+        const now = vi.spyOn(Date, "now");
+        try {
+          insertSheet(2, 2);
+          act(() => {
+            h.setState({
+              zoom: { value: zoom as any },
+              scrollX: 100 / zoom,
+              scrollY: 100 / zoom,
+            });
+          });
+          const { selectedElementIds } = h.state;
+          const at = (type: Line) => {
+            const [x, y] = buttonAt(type);
+            return [
+              (x + h.state.scrollX) * zoom,
+              (y + h.state.scrollY) * zoom,
+            ] as const;
+          };
+          let time = Date.now();
+          const wait = (ms: number) => now.mockReturnValue((time += ms));
+          const expectOnlyAdded = (rows: number, columns: number) => {
+            expect(size()).toEqual([rows, columns]);
+            expect(h.state.editingTextElement).toBe(null);
+            expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+            expect(isFocused()).toBe(false);
+          };
 
-      const [touchX, touchY] = toClient(buttonAt("row"));
-      doubleTapAt(touchX, touchY + 6);
-      expect(size()).toEqual([6, 2]);
+          wait(0);
+          doubleClickAt(...at("row"));
+          expectOnlyAdded(4, 2);
+          wait(1000);
+          doubleClickAt(...at("column"));
+          expectOnlyAdded(4, 4);
+          wait(1000);
+          doubleTapAt(...at("row"));
+          expectOnlyAdded(6, 4);
+          wait(1000);
+          doubleTapAt(...at("column"));
+          expectOnlyAdded(6, 6);
+
+          // as long as they're quick
+          wait(1000);
+          const place = at("row");
+          for (const rows of [7, 8, 9]) {
+            mouse.clickAt(...place);
+            expectOnlyAdded(rows, 6);
+            wait(400);
+          }
+          wait(1000);
+          mouse.clickAt(...place);
+          expect(size()).toEqual([9, 6]);
+          expect(isFocused()).toBe(true);
+          expect(h.state.selectedSpreadsheetCell).not.toBe(null);
+        } finally {
+          now.mockRestore();
+        }
+      },
+    );
+
+    it("removes the last one with all that's in it, as one step each", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      const wideText = "wide enough for its column to be wider";
+      await type(0, 2, wideText);
+      await type(2, 0, "a");
+      mouse.clickAt(5, 5);
+      API.updateElement(byIds(chart)[0] as any, { locked: true });
+      selectSheet();
+      const sheet = { ...getSheet() };
+      const contents = alive();
+      const wide = cellBox(0, 2).width;
+      expect(wide).toBeGreaterThan(SPREADSHEET_COLUMN_WIDTH);
+      const expectOnly = (rows: number, columns: number, texts: string[]) => {
+        expect(size()).toEqual([rows, columns]);
+        expect(
+          alive()
+            .filter(isTextElement)
+            .map(({ originalText }) => originalText)
+            .sort(),
+        ).toEqual(texts);
+        // all of it is still selected, and only that
+        expect(Object.keys(h.state.selectedElementIds).sort()).toEqual(
+          alive()
+            .map(({ id }) => id)
+            .sort(),
+        );
+        expect(h.state.editingGroupId).toBe(null);
+        expectSettled();
+      };
+
+      remove("row");
+      expectOnly(2, 3, ["Total", wideText]);
+      expect(byIds(chart).every(({ isDeleted }) => isDeleted)).toBe(true);
+      expect(getSheet()).toMatchObject({ x: sheet.x, y: sheet.y });
+
+      remove("column");
+      expectOnly(2, 2, ["Total"]);
+      expect(getSheet().width).toBeCloseTo(sheet.width - wide);
+
+      Keyboard.undo();
+      expect(size()).toEqual([2, 3]);
+      expect(cellBox(0, 2).width).toBeCloseTo(wide);
+      expectSettled();
+      Keyboard.undo();
+      expect(size()).toEqual([3, 3]);
+      expect(alive().map(({ id }) => id)).toEqual(contents.map(({ id }) => id));
+      expect(inCell(2, 2).map(({ id }) => id)).toEqual(chart);
+      expect(textIn(2, 0)!.text).toBe("a");
+      expectSettled();
+      Keyboard.redo();
+      Keyboard.redo();
+      expect(size()).toEqual([2, 2]);
+      expectSettled();
+    });
+
+    it("removes arrows between what's removed, and frees the others", async () => {
+      insertSheet(3, 3);
+      focusSheet();
+      for (const [row, column] of [
+        [0, 0],
+        [2, 0],
+        [2, 2],
+      ]) {
+        await type(row, column, `${row},${column}`);
+      }
+      const connect = (
+        from: readonly [number, number],
+        to: readonly [number, number],
+      ) => {
+        const { x, y } = cellBox(...from);
+        const target = cellBox(...to);
+        const arrow = UI.createElement("arrow", {
+          x: x + 8,
+          y: y + 8,
+          width: target.x - x,
+          height: target.y - y || 1,
+        });
+        expect(arrow.get().startBinding?.elementId).toBe(inCell(...from)[0].id);
+        expect(arrow.get().endBinding?.elementId).toBe(inCell(...to)[0].id);
+        return arrow.id;
+      };
+      const down = connect([0, 0], [2, 0]);
+      const along = connect([2, 0], [2, 2]);
+      const [start] = inCell(0, 0);
+
+      remove("row");
+      expect(size()).toEqual([2, 3]);
+      const [downArrow, alongArrow] = byIds([down, along]) as any[];
+      expect(alongArrow.isDeleted).toBe(true);
+      expect(downArrow.isDeleted).toBe(false);
+      expect(downArrow.startBinding.elementId).toBe(start.id);
+      expect(downArrow.endBinding).toBe(null);
+
+      Keyboard.undo();
+      expect(size()).toEqual([3, 3]);
+      const [downAgain, alongAgain] = byIds([down, along]) as any[];
+      expect(alongAgain.isDeleted).toBe(false);
+      expect(downAgain.endBinding.elementId).toBe(inCell(2, 0)[0].id);
+      expect(alongAgain.startBinding.elementId).toBe(inCell(2, 0)[0].id);
+      expect(alongAgain.endBinding.elementId).toBe(inCell(2, 2)[0].id);
+    });
+
+    it("keeps what's selected, but for what's removed", async () => {
+      await createFilledSheet();
+      selectSheet();
+      act(() => h.app.spreadsheet.selectLine({ row: 0, col: null }));
+      remove("column");
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 0, col: null });
+      expect(Object.keys(h.state.selectedElementIds)).toEqual([
+        inCell(0, 0)[0].id,
+      ]);
+
+      mouse.clickAt(...cellCenter(2, 0));
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 2, col: 0 });
+      remove("column");
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 2, col: 0 });
+      remove("row");
+      expect(h.state.selectedSpreadsheetCell).toBe(null);
+      expect(isFocused()).toBe(true);
+
+      // an element in it (selecting the cell was a step, too)
+      for (let step = 0; step < 4; step++) {
+        Keyboard.undo();
+      }
+      expect(size()).toEqual([3, 3]);
+      const [bar] = inCell(2, 2);
+      mouse.clickAt(bar.x + 1, bar.y + 1);
+      expect(h.state.selectedElementIds).toMatchObject({ [bar.id]: true });
+      remove("row");
+      expect(h.state.selectedElementIds).toEqual({});
+      expect(h.state.selectedGroupIds).toEqual({});
+      expect(isFocused()).toBe(true);
+    });
+
+    it("brings back what was being typed in what's removed", async () => {
+      insertSheet(2, 2);
+      focusSheet();
+      doubleClickAt(...cellCenter(1, 1));
+      updateTextEditor(await getTextEditor(), "typed");
+      remove("row");
       expect(h.state.editingTextElement).toBe(null);
-      expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+      expect(size()).toEqual([1, 2]);
+      expect(alive().length).toBe(1);
+
+      Keyboard.undo();
+      expect(size()).toEqual([2, 2]);
+      expect(textIn(1, 1)!.text).toBe("typed");
+      expectSettled();
+    });
+
+    it("removes columns on the left in a right-to-left language", async () => {
+      await inRTL(async () => {
+        insertSheet(2, 3);
+        focusSheet();
+        await type(0, 0, "last");
+        await type(0, 2, "first");
+        mouse.clickAt(...cellCenter(1, 1));
+        const { x, width } = getSheet();
+        const text = textIn(0, 2)!;
+
+        remove("column");
+        expect(size()).toEqual([2, 2]);
+        expect(getSheet().x + getSheet().width).toBeCloseTo(x + width);
+        expect(textIn(0, 1)).toMatchObject({ id: text.id, x: text.x });
+        expect(alive().filter(isTextElement).length).toBe(1);
+        // the same cell as before, until it's gone
+        expect(h.state.selectedSpreadsheetCell).toEqual({ row: 1, col: 0 });
+        expectSettled();
+        remove("column");
+        expect(h.state.selectedSpreadsheetCell).toBe(null);
+
+        Keyboard.undo();
+        Keyboard.undo();
+        expect(size()).toEqual([2, 3]);
+        expect(getSheet().x).toBeCloseTo(x);
+        expect(textIn(0, 0)!.text).toBe("last");
+        expect(textIn(0, 2)!.id).toBe(text.id);
+        expectSettled();
+      });
+    });
+
+    it("removes one with each quick press in the same place, but not the only one", () => {
+      const now = vi.spyOn(Date, "now");
+      try {
+        insertSheet(4, 4);
+        const { selectedElementIds } = h.state;
+        let time = Date.now();
+        const wait = (ms: number) => now.mockReturnValue((time += ms));
+        const expectOnlyRemoved = (rows: number, columns: number) => {
+          expect(size()).toEqual([rows, columns]);
+          expect(h.state.editingTextElement).toBe(null);
+          expect(h.state.selectedElementIds).toEqual(selectedElementIds);
+          expect(alive().length).toBe(1);
+        };
+        wait(0);
+        doubleClickAt(...buttonAt("row", "remove"));
+        expectOnlyRemoved(2, 4);
+        wait(1000);
+        doubleTapAt(...buttonAt("column", "remove"));
+        expectOnlyRemoved(2, 2);
+        wait(1000);
+        doubleClickAt(...buttonAt("row", "remove"));
+        expectOnlyRemoved(1, 2);
+        wait(1000);
+        doubleTapAt(...buttonAt("column", "remove"));
+        expectOnlyRemoved(1, 1);
+
+        // the other one is pressed as well right after it
+        wait(1000);
+        add("row");
+        remove("row");
+        add("row");
+        expectOnlyRemoved(2, 1);
+      } finally {
+        now.mockRestore();
+      }
     });
 
     it("leaves a row selected on a double tap of its knob", () => {
@@ -1495,6 +1850,304 @@ describe("spreadsheet", () => {
       expect(size()).toEqual([3, 2]);
       expect(textIn(1, 1)!.text).toBe("a");
       expectSettled();
+    });
+  });
+
+  describe("menus of rows and columns", () => {
+    type Line = "row" | "column";
+    const ROW_ITEM = "addSpreadsheetRowBelow";
+    const COLUMN_ITEM = "addSpreadsheetColumnRight";
+    const REMOVE_ROW_ITEM = "removeSpreadsheetRow";
+    const REMOVE_COLUMN_ITEM = "removeSpreadsheetColumn";
+
+    const lineOf = (type: Line, index: number) =>
+      type === "row" ? { row: index, col: null } : { row: null, col: index };
+    const knobAt = (type: Line, index: number) => {
+      const { x, y, width, height } = h.app.spreadsheet
+        .getKnobs()
+        .find((knob) => (type === "row" ? knob.row : knob.col) === index)!.box;
+      return [x + width / 2, y + height / 2] as const;
+    };
+    const items = () =>
+      Array.from(
+        UI.queryContextMenu()?.querySelectorAll('[role="menuitem"]') ?? [],
+        (item) => item.getAttribute("data-testid"),
+      );
+    const pick = (type: Line, index: number, name: string) => {
+      mouse.rightClickAt(...knobAt(type, index));
+      fireEvent.click(
+        UI.queryContextMenu()!.querySelector(`[data-testid="${name}"]`)!,
+      );
+      expect(UI.queryContextMenu()).toBe(null);
+    };
+    const addAfter = (type: Line, index: number) =>
+      pick(type, index, type === "row" ? ROW_ITEM : COLUMN_ITEM);
+    const remove = (type: Line, index: number) =>
+      pick(type, index, type === "row" ? REMOVE_ROW_ITEM : REMOVE_COLUMN_ITEM);
+    const size = () => [getSheet().rowCount, getSheet().columnCount];
+
+    it("have only what there is for the one whose knob is right-clicked", async () => {
+      await createFilledSheet();
+      selectSheet();
+      for (const [type, index, names, labels] of [
+        [
+          "row",
+          0,
+          [ROW_ITEM, REMOVE_ROW_ITEM],
+          ["Add row below", "Remove this row"],
+        ],
+        [
+          "column",
+          2,
+          [COLUMN_ITEM, REMOVE_COLUMN_ITEM],
+          ["Add column to the right", "Remove this column"],
+        ],
+      ] as const) {
+        mouse.rightClickAt(...knobAt(type, index));
+        expect(items()).toEqual(names);
+        expect(UI.queryContextMenu()!.textContent).toBe(labels.join(""));
+        expect(UI.queryContextMenu()!.querySelectorAll("svg").length).toBe(2);
+        // it's selected, as it is by a click
+        expect(isFocused()).toBe(true);
+        expect(h.state.selectedSpreadsheetCell).toEqual(lineOf(type, index));
+        const { row, col } = lineOf(type, index);
+        expect(Object.keys(h.state.selectedElementIds).sort()).toEqual(
+          cellsOf()
+            .filter((cell) => cell.row === row || cell.col === col)
+            .map(({ id }) => id)
+            .sort(),
+        );
+      }
+      expect(size()).toEqual([3, 3]);
+
+      // that's the one of what's in the cell
+      mouse.rightClickAt(...cellCenter(0, 0));
+      expect(items()).toContain("copy");
+      expect(items()).not.toContain(ROW_ITEM);
+      expect(items()).not.toContain(COLUMN_ITEM);
+      expect(items()).not.toContain(REMOVE_ROW_ITEM);
+      expect(items()).not.toContain(REMOVE_COLUMN_ITEM);
+    });
+
+    it("open on a long press, too", () => {
+      vi.useFakeTimers();
+      try {
+        const touch = new Pointer("touch", 2);
+        insertSheet(2, 2);
+        touch.downAt(...knobAt("column", 1));
+        act(() => {
+          vi.advanceTimersByTime(TOUCH_CTX_MENU_TIMEOUT);
+        });
+        expect(items()).toEqual([COLUMN_ITEM, REMOVE_COLUMN_ITEM]);
+        touch.upAt();
+        expect(items()).toEqual([COLUMN_ITEM, REMOVE_COLUMN_ITEM]);
+        expect(h.state.selectedSpreadsheetCell).toEqual(lineOf("column", 1));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("add one right after it, moving on what's there, as one step each", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      await type(0, 1, "b");
+      const { x, y, width, height } = getSheet();
+      const total = { ...inCell(0, 0)[0] };
+      const b = inCell(0, 1)[0].id;
+      const chartBox = boundsOf(byIds(chart));
+
+      addAfter("column", 0);
+      expect(size()).toEqual([3, 4]);
+      expect(getSheet()).toMatchObject({ x, y, height });
+      expect(getSheet().width).toBeCloseTo(width + SPREADSHEET_COLUMN_WIDTH);
+      expect(inCell(0, 0)[0]).toMatchObject({ x: total.x, y: total.y });
+      expect(inCell(0, 1)).toEqual([]);
+      expect(inCell(0, 2).map(({ id }) => id)).toEqual([b]);
+      expect(inCell(2, 3).map(({ id }) => id)).toEqual(chart);
+      expect(boundsOf(byIds(chart)).x).toBeCloseTo(
+        chartBox.x + SPREADSHEET_COLUMN_WIDTH,
+      );
+      expect(h.state.selectedSpreadsheetCell).toEqual(lineOf("column", 0));
+      expectSettled();
+
+      addAfter("row", 1);
+      expect(size()).toEqual([4, 4]);
+      expect(getSheet().height).toBeCloseTo(height + SPREADSHEET_ROW_HEIGHT);
+      expect(inCell(0, 2).map(({ id }) => id)).toEqual([b]);
+      expect(inCell(2, 3)).toEqual([]);
+      expect(inCell(3, 3).map(({ id }) => id)).toEqual(chart);
+      expect(boundsOf(byIds(chart)).y).toBeCloseTo(
+        chartBox.y + SPREADSHEET_ROW_HEIGHT,
+      );
+      expect(h.state.selectedSpreadsheetCell).toEqual(lineOf("row", 1));
+      expectSettled();
+
+      Keyboard.undo();
+      expect(size()).toEqual([3, 4]);
+      expect(inCell(2, 3).map(({ id }) => id)).toEqual(chart);
+      expectSettled();
+      // (selecting the row is a step, too)
+      Keyboard.undo();
+      Keyboard.undo();
+      expect(size()).toEqual([3, 3]);
+      expect(getSheet()).toMatchObject({ x, y, width, height });
+      expect(inCell(0, 1).map(({ id }) => id)).toEqual([b]);
+      expect(inCell(2, 2).map(({ id }) => id)).toEqual(chart);
+      expect(boundsOf(byIds(chart)).x).toBeCloseTo(chartBox.x);
+      expectSettled();
+
+      Keyboard.redo();
+      Keyboard.redo();
+      Keyboard.redo();
+      expect(size()).toEqual([4, 4]);
+      expect(inCell(3, 3).map(({ id }) => id)).toEqual(chart);
+      expectSettled();
+    });
+
+    it("add one after the last one", () => {
+      insertSheet(2, 2);
+      addAfter("row", 1);
+      addAfter("column", 1);
+      expect(size()).toEqual([3, 3]);
+      expect(h.state.selectedSpreadsheetCell).toEqual(lineOf("column", 1));
+      expectSettled();
+    });
+
+    it("add a column on the right in a right-to-left language, too", async () => {
+      await act(() => setLanguage({ code: "he-IL", label: "", rtl: true }));
+      try {
+        insertSheet(2, 2);
+        focusSheet();
+        await type(0, 0, "a");
+        await type(0, 1, "b");
+        const [a, b] = [inCell(0, 0)[0].id, inCell(0, 1)[0].id];
+        const { x } = getSheet();
+        addAfter("column", 0);
+        expect(size()).toEqual([2, 3]);
+        expect(getSheet().x).toBeCloseTo(x);
+        expect(inCell(0, 0)[0].id).toBe(a);
+        expect(inCell(0, 1)).toEqual([]);
+        expect(inCell(0, 2)[0].id).toBe(b);
+        expect(h.state.selectedSpreadsheetCell).toEqual(lineOf("column", 0));
+        expectSettled();
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
+    });
+
+    it("remove it with all that's in it, closing the gap, as one step", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      await type(1, 0, "a");
+      await type(1, 1, "b");
+      const { x, y, width, height } = getSheet();
+      const total = inCell(0, 0)[0].id;
+      const [a, b] = [inCell(1, 0)[0].id, inCell(1, 1)[0].id];
+      const chartBox = boundsOf(byIds(chart));
+      const count = alive().length;
+
+      remove("row", 1);
+      expect(size()).toEqual([2, 3]);
+      expect(getSheet()).toMatchObject({ x, y, width });
+      expect(getSheet().height).toBeCloseTo(height - SPREADSHEET_ROW_HEIGHT);
+      // (both cells, and their texts)
+      expect(alive().length).toBe(count - 4);
+      expect(alive().map(({ id }) => id)).not.toContain(a);
+      expect(inCell(0, 0)[0].id).toBe(total);
+      expect(inCell(1, 2).map(({ id }) => id)).toEqual(chart);
+      expect(boundsOf(byIds(chart)).y).toBeCloseTo(
+        chartBox.y - SPREADSHEET_ROW_HEIGHT,
+      );
+      // nothing's selected, but it's still edited
+      expect(isFocused()).toBe(true);
+      expect(h.state.selectedSpreadsheetCell).toBe(null);
+      expect(h.state.selectedElementIds).toEqual({});
+      expectSettled();
+
+      Keyboard.undo();
+      expect(size()).toEqual([3, 3]);
+      expect(getSheet()).toMatchObject({ x, y, width, height });
+      expect(alive().length).toBe(count);
+      expect(inCell(1, 0)[0].id).toBe(a);
+      expect(inCell(1, 1)[0].id).toBe(b);
+      expect(inCell(2, 2).map(({ id }) => id)).toEqual(chart);
+      expect(boundsOf(byIds(chart)).y).toBeCloseTo(chartBox.y);
+      expectSettled();
+
+      Keyboard.redo();
+      expect(size()).toEqual([2, 3]);
+      expect(inCell(1, 2).map(({ id }) => id)).toEqual(chart);
+      expectSettled();
+    });
+
+    it("remove the first column, leaving the spreadsheet where it is", async () => {
+      const { chart } = await createFilledSheet();
+      selectSheet();
+      const { x, y, height } = getSheet();
+      const [, second, third] = gridOf().columnWidths;
+      remove("column", 0);
+      expect(size()).toEqual([3, 2]);
+      expect(getSheet()).toMatchObject({ x, y, height });
+      expect(getSheet().width).toBeCloseTo(second + third);
+      expect(cellsOf().map(({ id }) => id)).toEqual(chart);
+      expect(inCell(2, 1).map(({ id }) => id)).toEqual(chart);
+      expectSettled();
+    });
+
+    it("remove the one that's pressed in a right-to-left language", async () => {
+      await act(() => setLanguage({ code: "he-IL", label: "", rtl: true }));
+      try {
+        insertSheet(1, 3);
+        focusSheet();
+        for (const [col, text] of ["a", "b", "c"].entries()) {
+          await type(0, col, text);
+        }
+        const texts = () =>
+          Array.from(
+            { length: size()[1] },
+            (_, col) => textIn(0, col)?.originalText,
+          );
+        const { x, width } = getSheet();
+        remove("column", 1);
+        expect(texts()).toEqual(["a", "c"]);
+        expectSettled();
+        Keyboard.undo();
+        expect(texts()).toEqual(["a", "b", "c"]);
+        expect(getSheet().x).toBeCloseTo(x);
+
+        // the last one, on the left: the other side stays where it is
+        remove("column", 0);
+        expect(texts()).toEqual(["b", "c"]);
+        expect(getSheet().x + getSheet().width).toBeCloseTo(x + width);
+        expectSettled();
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
+    });
+
+    it("have only what can be done, and don't open if that's nothing", () => {
+      const expectItems = (type: Line, names: string[]) => {
+        mouse.rightClickAt(...knobAt(type, 0));
+        expect(items()).toEqual(names);
+        expect(!!h.state.contextMenu).toBe(names.length > 0);
+        expect(h.state.selectedSpreadsheetCell).toEqual(lineOf(type, 0));
+      };
+      // the only one isn't removed
+      insertSheet(1, 1);
+      expectItems("row", [ROW_ITEM]);
+      expectItems("column", [COLUMN_ITEM]);
+
+      // there can't be more cells
+      act(() => h.setState({ contextMenu: null }));
+      API.setElements([]);
+      insertSheet(SPREADSHEET_MAX_CELLS / 4, 4);
+      expectItems("row", [REMOVE_ROW_ITEM]);
+      expectItems("column", [REMOVE_COLUMN_ITEM]);
+
+      act(() => h.setState({ contextMenu: null }));
+      API.setElements([]);
+      insertSheet(1, SPREADSHEET_MAX_CELLS);
+      expectItems("row", []);
     });
   });
 
@@ -1705,16 +2358,48 @@ describe("spreadsheet", () => {
       expect(distanceAt(0, 0)).toBeCloseTo(0, 1);
       setRoundness("round");
       expect(distanceAt(0, 0)).toBeCloseTo((radius() / 4) * Math.SQRT2, 1);
+      expect(distanceAt(50, 0)).toBeCloseTo(0, 1);
+      expect(distanceAt(300, 60)).toBeCloseTo(0, 1);
+
+      // the frame, and the lines in it, but nothing in between
+      const { id, x, y } = getSheet();
+      const hitAt = (dx: number, dy: number) =>
+        h.app.getElementAtPosition(x + dx, y + dy)?.id;
+      mouse.clickAt(5, 5);
       for (const [dx, dy] of [
-        // the frame, and the lines in it
         [50, 0],
         [300, 60],
         [50, 40],
         [200, 60],
+        [203, 60],
       ]) {
-        expect(distanceAt(dx, dy)).toBeCloseTo(0, 1);
+        expect(hitAt(dx, dy)).toBe(id);
       }
-      expect(distanceAt(50, 20)).toBeCloseTo(20, 1);
+      for (const [dx, dy] of [
+        [50, 20],
+        [150, 60],
+        [-20, 40],
+        [200, 140],
+      ]) {
+        expect(hitAt(dx, dy)).toBe(undefined);
+      }
+
+      // more precisely with something else there
+      const behind = API.createElement({
+        type: "rectangle",
+        x: x - 50,
+        y: y - 50,
+        width: 400,
+        height: 220,
+        backgroundColor: RED,
+        fillStyle: "solid",
+      });
+      const elements = h.elements;
+      API.setElements([behind, ...elements]);
+      expect(hitAt(200, 60)).toBe(id);
+      expect(hitAt(206, 60)).toBe(behind.id);
+      expect(hitAt(150, 60)).toBe(behind.id);
+      API.setElements(elements);
 
       const erase = (from: [number, number], to: [number, number]) => {
         const { x, y } = getSheet();

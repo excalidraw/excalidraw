@@ -1647,7 +1647,7 @@ const renderResetAutoResizeHandle = (
 
 /**
  * The small cells next to a spreadsheet which select its rows and columns, and
- * those after the last ones, with a plus, which add one
+ * the buttons with a plus which add one, and with a minus which remove one
  */
 const renderSpreadsheetKnobs = (
   app: AppClassProperties,
@@ -1684,7 +1684,7 @@ const renderSpreadsheetKnobs = (
         selected.col === col,
     );
   }
-  for (const { box } of app.spreadsheet.getAddButtons()) {
+  for (const { action, box } of app.spreadsheet.getLineButtons()) {
     renderKnob(box);
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
@@ -1692,8 +1692,10 @@ const renderSpreadsheetKnobs = (
     context.beginPath();
     context.moveTo(x - arm, y);
     context.lineTo(x + arm, y);
-    context.moveTo(x, y - arm);
-    context.lineTo(x, y + arm);
+    if (action === "add") {
+      context.moveTo(x, y - arm);
+      context.lineTo(x, y + arm);
+    }
     context.stroke();
   }
   context.restore();

@@ -6,6 +6,7 @@ import {
   canBeInSpreadsheetCell,
   fitSpreadsheetText,
   fitSpreadsheetUnit,
+  fixBindingsAfterDeletion,
   getBoundTextElement,
   getBoundTextElementId,
   getCommonBounds,
@@ -21,6 +22,7 @@ import {
   getSpreadsheetOfElement,
   getSpreadsheetOfGroup,
   getSpreadsheetsOfElements,
+  isArrowElement,
   isBoundToContainer,
   isElementInGroup,
   isEmptySpreadsheetTextCell,
@@ -28,6 +30,7 @@ import {
   isSpreadsheetLine,
   isSpreadsheetTextCell,
   isTextElement,
+  makeNextSelectedElementIds,
   newElement,
   newElementWith,
   newSpreadsheetElement,
@@ -62,15 +65,23 @@ type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
 /** what's pressed to select a row or column: a small cell at the start of it */
 type Knob = SpreadsheetLine & { box: SpreadsheetBox };
 
-/** what's pressed to add a row or column: like a knob, after the last of them */
-type AddButton = { type: "row" | "column"; box: SpreadsheetBox };
+/** what's pressed to add a row or column, or to remove the last one */
+type LineButton = {
+  action: "add" | "remove";
+  type: "row" | "column";
+  box: SpreadsheetBox;
+};
 
 /** how thick the knobs are (px) */
 const KNOB_SIZE = 14;
 /** from the spreadsheet to its knobs (px): room for its transform handles */
 const KNOB_GAP = 10;
+/** between the buttons that add and remove a row or column (px) */
+const LINE_BUTTON_SPACING = 4;
 /** how much further out a touch still presses a knob (px) */
 const KNOB_TOUCH_MARGIN = 12;
+/** how soon a button is to be pressed again to do the same once more (ms) */
+const PRESS_AGAIN_TIMEOUT = 500;
 
 /**
  * Spreadsheets: a grid, and elements in its cells. The two are a group, so
@@ -344,13 +355,17 @@ export class AppSpreadsheet {
       : null;
   }
 
-  /** how thick the knobs are, the x of those of rows, and the y of columns' */
+  /**
+   * How thick the knobs are, how far from the spreadsheet, the x of those of
+   * rows, and the y of columns'
+   */
   private getKnobPlacement = (sheet: Sheet) => {
     const zoom = this.app.state.zoom.value;
     const size = KNOB_SIZE / zoom;
     const gap = KNOB_GAP / zoom;
     return {
       size,
+      gap,
       x: getLanguage().rtl ? sheet.x + sheet.width + gap : sheet.x - gap - size,
       y: sheet.y - gap - size,
     };
@@ -415,113 +430,349 @@ export class AppSpreadsheet {
   };
 
   /**
-   * The buttons that add a row or column, right after the knob of the last one
-   * (on the left for columns in right-to-left languages). There's none for what
-   * would be more cells than there can be.
+   * The buttons that add a row or column, or remove the last one, side by side
+   * in the middle of the side that's at: the bottom, and the right (the left in
+   * right-to-left languages). There's only what can be done: there's at least
+   * one row and column, and no more cells than there can be.
    */
-  getAddButtons = (): AddButton[] => {
+  getLineButtons = (): LineButton[] => {
     const sheet = this.sheetWithKnobs;
     if (!sheet) {
       return [];
     }
     const { rowCount, columnCount } = sheet;
-    const { size, x, y } = this.getKnobPlacement(sheet);
-    const buttons: AddButton[] = [];
-    if ((rowCount + 1) * columnCount <= SPREADSHEET_MAX_CELLS) {
-      buttons.push({
-        type: "row",
-        box: { x, y: sheet.y + sheet.height, width: size, height: size },
-      });
+    const { size, gap } = this.getKnobPlacement(sheet);
+    const spacing = LINE_BUTTON_SPACING / this.app.state.zoom.value;
+    /** from the middle of the side, which they're centered at together */
+    const getOffset = (index: number, count: number) =>
+      index * (size + spacing) - (count * (size + spacing) - spacing) / 2;
+    const buttons: LineButton[] = [];
+
+    const rowActions: LineButton["action"][] = [];
+    if (rowCount > 1) {
+      rowActions.push("remove");
     }
-    if (rowCount * (columnCount + 1) <= SPREADSHEET_MAX_CELLS) {
+    if ((rowCount + 1) * columnCount <= SPREADSHEET_MAX_CELLS) {
+      rowActions.push("add");
+    }
+    rowActions.forEach((action, index) => {
       buttons.push({
-        type: "column",
+        action,
+        type: "row",
         box: {
-          x: getLanguage().rtl ? sheet.x - size : sheet.x + sheet.width,
-          y,
+          x: sheet.x + sheet.width / 2 + getOffset(index, rowActions.length),
+          y: sheet.y + sheet.height + gap,
           width: size,
           height: size,
         },
       });
+    });
+
+    const columnActions: LineButton["action"][] = [];
+    if (rowCount * (columnCount + 1) <= SPREADSHEET_MAX_CELLS) {
+      columnActions.push("add");
     }
+    if (columnCount > 1) {
+      columnActions.push("remove");
+    }
+    columnActions.forEach((action, index) => {
+      buttons.push({
+        action,
+        type: "column",
+        box: {
+          x: getLanguage().rtl
+            ? sheet.x - gap - size
+            : sheet.x + sheet.width + gap,
+          y:
+            sheet.y + sheet.height / 2 + getOffset(index, columnActions.length),
+          width: size,
+          height: size,
+        },
+      });
+    });
     return buttons;
   };
 
   /**
-   * What the button the point is over adds, if any.
+   * The button that adds or removes a row or column the point is over, if any.
    *
    * To be checked before the transform handles: a touch presses these from
    * further away, which is where the buttons are.
    */
-  getAddButtonAt = (
+  getLineButtonAt = (
     { x, y }: Readonly<{ x: number; y: number }>,
     pointerType: PointerType = "mouse",
-  ): AddButton["type"] | null => {
-    // (on the sides that face neither the spreadsheet nor a knob)
-    const margin =
-      pointerType === "touch"
-        ? KNOB_TOUCH_MARGIN / this.app.state.zoom.value
-        : 0;
+  ): LineButton | null => {
+    const zoom = this.app.state.zoom.value;
+    const isTouch = pointerType === "touch";
+    const { pressedLineButton: pressed } = this;
+    if (
+      pressed &&
+      pressed.sheetId === this.sheetWithKnobs?.id &&
+      Date.now() - pressed.time < PRESS_AGAIN_TIMEOUT &&
+      Math.hypot(x - pressed.at.x, y - pressed.at.y) <=
+        (isTouch ? KNOB_TOUCH_MARGIN : KNOB_SIZE / 2) / zoom
+    ) {
+      return pressed.button;
+    }
+
+    // (but for the side that faces the spreadsheet)
+    const margin = isTouch ? KNOB_TOUCH_MARGIN / zoom : 0;
+    // (the space between two buttons is the closer one's, not the canvas')
+    const marginAlong = Math.max(margin, LINE_BUTTON_SPACING / 2 / zoom);
     const isRTL = getLanguage().rtl;
-    const button = this.getAddButtons().find(({ type, box }) => {
-      const isOfRow = type === "row";
-      const isOnLeft = isOfRow !== isRTL;
-      return (
-        x >= box.x - (isOnLeft ? margin : 0) &&
-        x < box.x + box.width + (isOnLeft ? 0 : margin) &&
-        y >= box.y - (isOfRow ? 0 : margin) &&
-        y < box.y + box.height + (isOfRow ? margin : 0)
-      );
-    });
-    return button?.type ?? null;
+    const distanceTo = ({ box }: LineButton) =>
+      Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2);
+    const [closest] = this.getLineButtons()
+      .filter(({ type, box }) =>
+        type === "row"
+          ? x >= box.x - marginAlong &&
+            x < box.x + box.width + marginAlong &&
+            y >= box.y &&
+            y < box.y + box.height + margin
+          : x >= box.x - (isRTL ? margin : 0) &&
+            x < box.x + box.width + (isRTL ? 0 : margin) &&
+            y >= box.y - marginAlong &&
+            y < box.y + box.height + marginAlong,
+      )
+      .sort((a, b) => distanceTo(a) - distanceTo(b));
+    return closest ?? null;
   };
 
-  /** whether the point is over a knob, or a button that adds a row or column */
+  /**
+   * The button that has just been pressed, and where: it moves along with its
+   * side, but pressed again in the same place right away it does the same once
+   * more. (A double-click would otherwise go on to what's there now: edit a
+   * cell, or deselect the spreadsheet.)
+   */
+  private pressedLineButton: {
+    button: LineButton;
+    at: Readonly<{ x: number; y: number }>;
+    sheetId: Sheet["id"];
+    time: number;
+  } | null = null;
+
+  pressLineButton = (
+    button: LineButton,
+    at: Readonly<{ x: number; y: number }>,
+  ) => {
+    // what's being typed is a step of its own, for it to be back on undo
+    this.app.text.textWysiwygSubmitHandler?.();
+
+    const sheet = this.sheetWithKnobs;
+    if (sheet) {
+      this.pressedLineButton = {
+        button,
+        at,
+        sheetId: sheet.id,
+        time: Date.now(),
+      };
+      if (button.action === "add") {
+        this.addLine(button.type);
+      } else {
+        this.removeLine(button.type);
+      }
+    }
+  };
+
+  /** whether the point is over a knob, or a button that adds or removes one */
   isOverKnob = (
     at: Readonly<{ x: number; y: number }>,
     pointerType?: PointerType,
   ) =>
-    !!this.getAddButtonAt(at, pointerType) ||
+    !!this.getLineButtonAt(at, pointerType) ||
     !!this.getLineOfKnobAt(at, pointerType);
 
+  private canChangeLines = (
+    action: LineButton["action"],
+    type: LineButton["type"],
+  ) =>
+    this.getLineButtons().some(
+      (button) => button.action === action && button.type === type,
+    );
+
   /**
-   * Adds an empty row or column after the last one. What's selected stays
-   * selected.
+   * Adds an empty row or column after the last one, if there can be one more.
+   * What's selected stays selected.
    */
-  addLine = (type: AddButton["type"]) => {
+  addLine = (type: LineButton["type"]) => {
     const sheet = this.sheetWithKnobs;
-    if (!sheet) {
-      return;
+    if (sheet && this.canChangeLines("add", type)) {
+      this.changeLineCount(
+        sheet,
+        type,
+        1,
+        type === "row"
+          ? sheet.rowCount
+          : // (columns are counted from the left, which is where the last one is
+          // in right-to-left languages)
+          getLanguage().rtl
+          ? 0
+          : sheet.columnCount,
+      );
     }
-    const { scene, state, store, renderEnvironment } = this.app;
-    // columns are counted from the left, which is where the last one is in
-    // right-to-left languages
-    const isAddedFirst = type === "column" && !!getLanguage().rtl;
-    if (type === "row") {
-      scene.mutateElement(sheet, { rowCount: sheet.rowCount + 1 });
-    } else {
-      scene.mutateElement(sheet, {
-        columnCount: sheet.columnCount + 1,
-        ...(isAddedFirst && {
-          boundElements: sheet.boundElements?.map((bound) =>
-            bound.type === "cell" ? { ...bound, col: bound.col + 1 } : bound,
+  };
+
+  /** the index of the selected row, or of the selected column, if any */
+  private getSelectedLineIndex = (type: LineButton["type"]): number | null => {
+    const { selectedSpreadsheetCell: line } = this.app.state;
+    return isSpreadsheetLine(line)
+      ? type === "row"
+        ? line.row
+        : line.col
+      : null;
+  };
+
+  /**
+   * Whether a row (column) is selected, and there can be one more, or it can be
+   * removed
+   */
+  canChangeSelectedLine = (
+    action: LineButton["action"],
+    type: LineButton["type"],
+  ): boolean =>
+    this.getSelectedLineIndex(type) !== null &&
+    this.canChangeLines(action, type);
+
+  /**
+   * Adds an empty row below the selected one, or an empty column on the right of
+   * the selected one (in right-to-left languages, too). That one stays selected.
+   *
+   * @returns whether it's been added
+   */
+  addLineAfterSelected = (type: LineButton["type"]): boolean => {
+    const sheet = this.sheetWithKnobs;
+    const index = this.getSelectedLineIndex(type);
+    if (!sheet || index === null || !this.canChangeLines("add", type)) {
+      return false;
+    }
+    this.changeLineCount(sheet, type, 1, index + 1);
+    return true;
+  };
+
+  /**
+   * Removes the last row or column with all that's in it, unless it's the only
+   * one. What else is selected stays selected.
+   */
+  removeLine = (type: LineButton["type"]) => {
+    const sheet = this.sheetWithKnobs;
+    if (sheet && this.canChangeLines("remove", type)) {
+      this.removeLineAt(
+        sheet,
+        type,
+        type === "row"
+          ? sheet.rowCount - 1
+          : this.mirrorIfRTL(sheet, sheet.columnCount - 1),
+      );
+    }
+  };
+
+  /**
+   * Removes the selected row or column with all that's in it, unless it's the
+   * only one. The spreadsheet stays focused, with nothing selected in it.
+   *
+   * @returns whether it's been removed
+   */
+  removeSelectedLine = (type: LineButton["type"]): boolean => {
+    const sheet = this.sheetWithKnobs;
+    const index = this.getSelectedLineIndex(type);
+    if (!sheet || index === null || !this.canChangeLines("remove", type)) {
+      return false;
+    }
+    this.removeLineAt(sheet, type, index);
+    return true;
+  };
+
+  /** removes the row or column with all that's in it, locked or not */
+  private removeLineAt(sheet: Sheet, type: LineButton["type"], index: number) {
+    const contents = this.getElementsInCell(
+      sheet,
+      type === "row" ? { row: index, col: null } : { row: null, col: index },
+    );
+    const inLine = arrayToMap(contents);
+    // these are in no cell, but would be left between nothing
+    const arrows = this.app.scene
+      .getNonDeletedElements()
+      .filter(
+        (element) =>
+          isArrowElement(element) &&
+          element.startBinding &&
+          element.endBinding &&
+          inLine.has(element.startBinding.elementId) &&
+          inLine.has(element.endBinding.elementId),
+      );
+    const removed = [...contents, ...arrows];
+    if (removed.length) {
+      if (this.focused) {
+        this.app.selection.remove(removed);
+      }
+      const removedIds = this.removeCells(sheet, removed);
+      if (!this.focused) {
+        // (rather than all of the spreadsheet, which they're selected with)
+        this.app.setState((prevState) => ({
+          selectedElementIds: makeNextSelectedElementIds(
+            Object.fromEntries(
+              Object.entries(prevState.selectedElementIds).filter(
+                ([id]) => !removedIds.has(id),
+              ),
+            ),
+            prevState,
           ),
-        }),
-      });
+        }));
+      }
     }
+    this.changeLineCount(sheet, type, -1, index);
+  }
+
+  /**
+   * Adds an empty row or column at the index, or removes the (empty) one there.
+   * What's in the ones from there on, and what's selected, moves along.
+   */
+  private changeLineCount(
+    sheet: Sheet,
+    type: LineButton["type"],
+    change: 1 | -1,
+    index: number,
+  ) {
+    const { scene, state, store, renderEnvironment } = this.app;
+    const isRow = type === "row";
+    const count = isRow ? sheet.rowCount : sheet.columnCount;
+    const shift = <T extends SpreadsheetCellPosition | SpreadsheetLine>(
+      cells: T,
+    ): T => {
+      const current = isRow ? cells.row : cells.col;
+      return current === null || current < index
+        ? cells
+        : { ...cells, [isRow ? "row" : "col"]: current + change };
+    };
+    scene.mutateElement(sheet, {
+      ...(isRow
+        ? { rowCount: count + change }
+        : { columnCount: count + change }),
+      // (there's nothing after the last one)
+      ...(index < (change === 1 ? count : count - 1) && {
+        boundElements: sheet.boundElements?.map((bound) =>
+          bound.type === "cell" ? shift(bound) : bound,
+        ),
+      }),
+    });
     const { selectedSpreadsheetCell: selected } = state;
-    if (isAddedFirst && selected && selected.col !== null) {
-      this.app.setState({
-        selectedSpreadsheetCell: { ...selected, col: selected.col + 1 },
-      });
+    if (selected) {
+      const isRemoved =
+        change === -1 && (isRow ? selected.row : selected.col) === index;
+      const nextSelected = isRemoved ? null : shift(selected);
+      if (nextSelected !== selected) {
+        this.app.setState({ selectedSpreadsheetCell: nextSelected });
+      }
     }
     updateSpreadsheetLayout(sheet, scene, {
       renderEnvironment,
-      // (the side opposite of what's added stays where it is)
-      anchor: { x: isAddedFirst ? 1 : 0, y: 0 },
+      // (the top left stays where it is, but for the last column in
+      // right-to-left languages, which is on the left)
+      anchor: { x: !isRow && index === 0 && getLanguage().rtl ? 1 : 0, y: 0 },
     });
     store.scheduleCapture();
-  };
+  }
 
   /**
    * What's selected along with the row or column: the elements in it, but for
@@ -970,21 +1221,37 @@ export class AppSpreadsheet {
     }
   };
 
+  /**
+   * Removes the elements, and their texts, with the cells they're in.
+   *
+   * @returns the ids of all that's been removed
+   */
   private removeCells(sheet: Sheet, elements: readonly ExcalidrawElement[]) {
     const { scene } = this.app;
-    const removed = arrayToMap(elements);
-    scene.mutateElement(sheet, {
-      boundElements: sheet.boundElements?.filter(({ id }) => !removed.has(id)),
-    });
-    scene.replaceAllElements(
-      scene
-        .getElementsIncludingDeleted()
-        .map((element) =>
-          removed.has(element.id)
-            ? newElementWith(element, { isDeleted: true })
-            : element,
-        ),
+    const removedIds: ReadonlySet<ExcalidrawElement["id"] | null> = new Set(
+      elements.flatMap((element) => [
+        element.id,
+        getBoundTextElementId(element),
+      ]),
     );
+    scene.mutateElement(sheet, {
+      boundElements: sheet.boundElements?.filter(
+        ({ id }) => !removedIds.has(id),
+      ),
+    });
+    const nextElements = scene
+      .getElementsIncludingDeleted()
+      .map((element) =>
+        removedIds.has(element.id)
+          ? newElementWith(element, { isDeleted: true })
+          : element,
+      );
+    fixBindingsAfterDeletion(
+      nextElements,
+      nextElements.filter(({ id }) => removedIds.has(id)),
+    );
+    scene.replaceAllElements(nextElements);
+    return removedIds;
   }
 
   /**

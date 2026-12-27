@@ -1,15 +1,13 @@
 import {
   curvePointDistance,
   distanceToLineSegment,
-  lineSegment,
-  pointFrom,
   pointRotateRads,
   polygonIncludesPointNonZero,
 } from "@excalidraw/math";
 
 import { ellipse, ellipseDistanceFromPoint } from "@excalidraw/math/ellipse";
 
-import type { GlobalPoint, LocalPoint, Radians } from "@excalidraw/math";
+import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import {
   deconstructDiamondElement,
@@ -19,7 +17,6 @@ import {
 } from "./utils";
 
 import { elementCenterPoint } from "./bounds";
-import { getSpreadsheetInnerLines } from "./spreadsheetGrid";
 import { getTextElementWithAccuratePosition } from "./textElement";
 import { isEllipseArcElement } from "./typeChecks";
 
@@ -31,7 +28,6 @@ import type {
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawRectanguloidElement,
-  ExcalidrawSpreadsheetElement,
 } from "./types";
 
 export const distanceToElement = (
@@ -54,9 +50,8 @@ export const distanceToElement = (
     case "embeddable":
     case "frame":
     case "magicframe":
+    case "spreadsheet": // (only its frame: see `spreadsheetGrid`)
       return distanceToRectanguloidElement(element, elementsMap, p);
-    case "spreadsheet":
-      return distanceToSpreadsheetElement(element, elementsMap, p);
     case "diamond":
       return distanceToDiamondElement(element, elementsMap, p);
     case "ellipse":
@@ -100,27 +95,6 @@ const distanceToRectanguloidElement = (
   return Math.min(
     ...sides.map((s) => distanceToLineSegment(rotatedPoint, s)),
     ...corners.map((a) => curvePointDistance(a, rotatedPoint)),
-  );
-};
-
-/**
- * Returns the distance of a point and the closest line of the spreadsheet's
- * grid: its frame, or one between its cells (it's never rotated)
- */
-const distanceToSpreadsheetElement = (
-  element: ExcalidrawSpreadsheetElement,
-  elementsMap: ElementsMap,
-  p: GlobalPoint,
-) => {
-  const point = pointFrom<LocalPoint>(p[0] - element.x, p[1] - element.y);
-  return Math.min(
-    distanceToRectanguloidElement(element, elementsMap, p),
-    ...getSpreadsheetInnerLines(element, elementsMap).map(([x1, y1, x2, y2]) =>
-      distanceToLineSegment(
-        point,
-        lineSegment(pointFrom<LocalPoint>(x1, y1), pointFrom(x2, y2)),
-      ),
-    ),
   );
 };
 

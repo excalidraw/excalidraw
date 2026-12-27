@@ -167,6 +167,8 @@ import {
   getElementsOverlappingFrame,
   hitElementBoundText,
   hitElementItself,
+  isPointOnSpreadsheetInnerLine,
+  isSpreadsheetElement,
   isElementLink,
   isMeasureTextSupported,
   getMinTextElementWidth,
@@ -6156,16 +6158,7 @@ class App extends React.Component<AppProps, AppState> {
         elementWithHighestZIndex,
         elementsMap,
         threshold,
-      ) ||
-        hitElementItself({
-          point,
-          element: elementWithHighestZIndex,
-          threshold,
-          elementsMap,
-          frameNameBound: isFrameLikeElement(elementWithHighestZIndex)
-            ? this.frameNameBoundsCache.get(elementWithHighestZIndex)
-            : null,
-        })
+      ) || this.hitElementFigure(point, elementWithHighestZIndex, threshold)
         ? elementWithHighestZIndex
         : allHitElements[allHitElements.length - 2];
     }
@@ -6317,15 +6310,33 @@ class App extends React.Component<AppProps, AppState> {
       return true;
     }
 
-    return hitElementItself({
-      point: pointFrom(x, y),
+    return this.hitElementFigure(
+      pointFrom(x, y),
       element,
-      threshold: this.getElementHitThreshold(element),
-      elementsMap: this.scene.getNonDeletedElementsMap(),
-      frameNameBound: isFrameLikeElement(element)
-        ? this.frameNameBoundsCache.get(element)
-        : null,
-    });
+      this.getElementHitThreshold(element),
+    );
+  }
+
+  /** whether the point hits what's drawn of the element, but for bound text */
+  hitElementFigure(
+    point: GlobalPoint,
+    element: NonDeletedExcalidrawElement,
+    threshold: number,
+  ) {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    return (
+      hitElementItself({
+        point,
+        element,
+        threshold,
+        elementsMap,
+        frameNameBound: isFrameLikeElement(element)
+          ? this.frameNameBoundsCache.get(element)
+          : null,
+      }) ||
+      (isSpreadsheetElement(element) &&
+        isPointOnSpreadsheetInnerLine(element, elementsMap, point, threshold))
+    );
   }
 
   private startImageCropping = (image: ExcalidrawImageElement) => {
@@ -7432,7 +7443,7 @@ class App extends React.Component<AppProps, AppState> {
         );
       }
 
-      if (this.spreadsheet.getAddButtonAt(scenePointer, event.pointerType)) {
+      if (this.spreadsheet.getLineButtonAt(scenePointer, event.pointerType)) {
         this.cursor.set(CURSOR_TYPE.POINTER);
         return;
       }

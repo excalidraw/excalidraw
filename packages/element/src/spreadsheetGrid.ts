@@ -1,6 +1,8 @@
 // The grid of a spreadsheet: how large its rows and columns are, and so where
 // its cells are.
 
+import type { GlobalPoint } from "@excalidraw/math";
+
 import { getCommonBounds } from "./bounds";
 import {
   SPREADSHEET_TOLERANCE,
@@ -166,4 +168,29 @@ export const getSpreadsheetInnerLines = (
     lines.push([x, 0, x, height]);
   }
   return lines;
+};
+
+/**
+ * Whether the point is on one of the lines between the cells. What's around
+ * these, the frame, is the outline of the spreadsheet, and is hit as that of any
+ * other element is.
+ */
+export const isPointOnSpreadsheetInnerLine = (
+  sheet: ExcalidrawSpreadsheetElement,
+  elementsMap: ElementsMap,
+  point: GlobalPoint,
+  tolerance: number,
+) => {
+  const x = point[0] - sheet.x;
+  const y = point[1] - sheet.y;
+  return (
+    x >= 0 &&
+    x <= sheet.width &&
+    y >= 0 &&
+    y <= sheet.height &&
+    // (they go from edge to edge)
+    getSpreadsheetInnerLines(sheet, elementsMap).some(
+      ([x1, y1, x2]) => Math.abs(x1 === x2 ? x - x1 : y - y1) <= tolerance,
+    )
+  );
 };

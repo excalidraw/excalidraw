@@ -5,6 +5,8 @@ import {
 } from "@excalidraw/common";
 
 import {
+  actionAddSpreadsheetColumnRight,
+  actionAddSpreadsheetRowBelow,
   actionAddToLibrary,
   actionAlignBottom,
   actionAlignHorizontallyCentered,
@@ -27,6 +29,8 @@ import {
   actionGroup,
   actionLink,
   actionPasteStyles,
+  actionRemoveSpreadsheetColumn,
+  actionRemoveSpreadsheetRow,
   actionSelectAll,
   actionSendBackward,
   actionSendToBack,
@@ -138,10 +142,21 @@ export class AppContextMenu {
     }
 
     const { x, y } = viewportCoordsToSceneCoords(pointer, this.app.state);
-    const element = this.app.getElementAtPosition(x, y, {
-      preferSelected: true,
-      includeLockedElements: true,
-    });
+    // the knob of a spreadsheet's row or column has a menu of its own, which is
+    // for that one, selected as it is by any other press of the knob
+    const spreadsheetLine = this.app.spreadsheet.getLineOfKnobAt(
+      { x, y },
+      pointer.pointerType === "touch" ? "touch" : "mouse",
+    );
+    if (spreadsheetLine) {
+      this.app.spreadsheet.selectLine(spreadsheetLine);
+    }
+    const element = spreadsheetLine
+      ? null
+      : this.app.getElementAtPosition(x, y, {
+          preferSelected: true,
+          includeLockedElements: true,
+        });
 
     const selectedElements = this.app.scene.getSelectedElements(this.app.state);
     const isHittingCommonBoundBox =
@@ -150,7 +165,11 @@ export class AppContextMenu {
         selectedElements,
       );
 
-    const type = element || isHittingCommonBoundBox ? "element" : "canvas";
+    const type = spreadsheetLine
+      ? "spreadsheetLine"
+      : element || isHittingCommonBoundBox
+      ? "element"
+      : "canvas";
 
     const container = this.dependencies.getContainer()!;
     const { top: offsetTop, left: offsetLeft } =
@@ -169,9 +188,10 @@ export class AppContextMenu {
         showHyperlinkPopup: false,
       },
       () => {
-        this.app.setState({
-          contextMenu: { top, left, items: this.getItems(type) },
-        });
+        const items = this.getItems(type);
+        if (items.length) {
+          this.app.setState({ contextMenu: { top, left, items } });
+        }
       },
     );
   };
@@ -215,7 +235,26 @@ export class AppContextMenu {
     this.isLongPressInvalidated = true;
   };
 
-  private getItems = (type: "canvas" | "element"): ContextMenuItems => {
+  private getItems = (
+    type: "canvas" | "element" | "spreadsheetLine",
+  ): ContextMenuItems => {
+    // spreadsheet row or column contextMenu
+    // -------------------------------------------------------------------------
+
+    if (type === "spreadsheetLine") {
+      const { canChangeSelectedLine } = this.app.spreadsheet;
+      // (there may be none: for the only row, with as many cells as there can
+      // be)
+      return [
+        canChangeSelectedLine("add", "row") && actionAddSpreadsheetRowBelow,
+        canChangeSelectedLine("add", "column") &&
+          actionAddSpreadsheetColumnRight,
+        canChangeSelectedLine("remove", "row") && actionRemoveSpreadsheetRow,
+        canChangeSelectedLine("remove", "column") &&
+          actionRemoveSpreadsheetColumn,
+      ].filter(Boolean);
+    }
+
     const options: ContextMenuItems = [];
 
     options.push(actionCopyAsPng, actionCopyAsSvg);

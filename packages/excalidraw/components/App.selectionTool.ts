@@ -126,12 +126,15 @@ export class AppSelectionTool {
         return false;
       }
 
-      const lineToAdd = this.app.spreadsheet.getAddButtonAt(
+      const lineButton = this.app.spreadsheet.getLineButtonAt(
         pointerDownState.origin,
         event.pointerType,
       );
-      if (lineToAdd) {
-        this.app.spreadsheet.addLine(lineToAdd);
+      if (lineButton) {
+        this.app.spreadsheet.pressLineButton(
+          lineButton,
+          pointerDownState.origin,
+        );
         return true;
       }
 
@@ -1540,6 +1543,12 @@ export class AppSelectionTool {
       !this.app.state.isResizing &&
       // only hitting the bounding box of the previous hit element
       ((hitElement &&
+        // (the lines between a spreadsheet's cells are part of it, too)
+        !this.app.hitElementFigure(
+          pointFrom(pointerDownState.origin.x, pointerDownState.origin.y),
+          hitElement,
+          this.app.getElementHitThreshold(hitElement),
+        ) &&
         hitElementBoundingBoxOnly(
           {
             point: pointFrom(

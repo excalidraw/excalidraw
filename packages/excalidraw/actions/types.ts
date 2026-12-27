@@ -147,7 +147,11 @@ export type ActionName =
   | "toggleWrap"
   | "toggleShapeSwitch"
   | "togglePolygon"
-  | "convertToPieSlice";
+  | "convertToPieSlice"
+  | "addSpreadsheetRowBelow"
+  | "addSpreadsheetColumnRight"
+  | "removeSpreadsheetRow"
+  | "removeSpreadsheetColumn";
 
 export type PanelComponentProps = {
   elements: readonly ExcalidrawElement[];
