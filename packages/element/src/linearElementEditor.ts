@@ -889,6 +889,25 @@ export class LinearElementEditor {
     return midpoints;
   };
 
+  /**
+   * Whether the held modifiers reserve the drag for another gesture
+   * (alt: duplicate, cmd/ctrl: box select), so that the segment midpoint under
+   * the pointer must be ignored.
+   */
+  static shouldIgnoreSegmentMidpoint = (
+    event: Pick<PointerEvent, "altKey" | "ctrlKey" | "metaKey">,
+    element: NonDeleted<ExcalidrawLinearElement>,
+    appState: Pick<ElementsState, "selectedLinearElement">,
+  ): boolean => {
+    // in the editor, cmd/ctrl only bypasses the grid; and elbow arrow midpoints
+    // move an existing segment instead of adding a point
+    if (appState.selectedLinearElement?.isEditing || isElbowArrow(element)) {
+      return false;
+    }
+
+    return event.altKey || event[KEYS.CTRL_OR_CMD];
+  };
+
   static getSegmentMidpointHitCoords = (
     linearElementEditor: LinearElementEditor,
     scenePointer: { x: number; y: number },
@@ -1110,12 +1129,18 @@ export class LinearElementEditor {
       return ret;
     }
 
-    const segmentMidpoint = LinearElementEditor.getSegmentMidpointHitCoords(
-      linearElementEditor,
-      scenePointer,
+    const segmentMidpoint = LinearElementEditor.shouldIgnoreSegmentMidpoint(
+      event,
+      element,
       appState,
-      elementsMap,
-    );
+    )
+      ? null
+      : LinearElementEditor.getSegmentMidpointHitCoords(
+          linearElementEditor,
+          scenePointer,
+          appState,
+          elementsMap,
+        );
     const point = pointFrom<GlobalPoint>(scenePointer.x, scenePointer.y);
     let segmentMidpointIndex = null;
 

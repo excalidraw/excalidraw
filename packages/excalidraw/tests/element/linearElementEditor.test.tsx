@@ -253,6 +253,95 @@ describe("Test Linear Elements", () => {
     expect(line.points.length).toEqual(3);
   });
 
+  it.each(["line", "arrow"] as const)(
+    "should duplicate the %s instead of adding a midpoint when alt-dragging its midpoint",
+    (type) => {
+      createTwoPointerLinearElement(type);
+
+      Keyboard.withModifierKeys({ alt: true }, () => {
+        mouse.downAt(midpoint[0], midpoint[1]);
+        mouse.moveTo(midpoint[0] + delta, midpoint[1] + delta);
+        mouse.upAt(midpoint[0] + delta, midpoint[1] + delta);
+      });
+
+      expect(
+        h.elements.map((el) => (el as ExcalidrawLinearElement).points.length),
+      ).toEqual([2, 2]);
+    },
+  );
+
+  it.each(["line", "arrow"] as const)(
+    "should duplicate the %s when alt is pressed after grabbing its midpoint",
+    (type) => {
+      createTwoPointerLinearElement(type);
+
+      const grabMidpointThenAltDrag = (x: number, y: number) => {
+        mouse.downAt(x, y);
+        Keyboard.withModifierKeys({ alt: true }, () => {
+          mouse.moveTo(x + delta / 2, y + delta / 2);
+        });
+        // (alt released before the pointer)
+        mouse.moveTo(x + delta, y + delta);
+        mouse.upAt(x + delta, y + delta);
+      };
+
+      grabMidpointThenAltDrag(midpoint[0], midpoint[1]);
+      expect(
+        h.elements.map((el) => (el as ExcalidrawLinearElement).points.length),
+      ).toEqual([2, 2]);
+
+      // and again, from the duplicate's midpoint
+      grabMidpointThenAltDrag(midpoint[0] + delta, midpoint[1] + delta);
+      expect(
+        h.elements.map((el) => (el as ExcalidrawLinearElement).points.length),
+      ).toEqual([2, 2, 2]);
+    },
+  );
+
+  it("should bend the line off-grid when cmd/ctrl is pressed after grabbing its midpoint", () => {
+    const line = createTwoPointerLinearElement("line");
+
+    mouse.downAt(midpoint[0], midpoint[1]);
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.moveTo(midpoint[0] + delta, midpoint[1] + delta);
+      mouse.upAt(midpoint[0] + delta, midpoint[1] + delta);
+    });
+
+    expect(line.points.length).toEqual(3);
+  });
+
+  it.each(["line", "arrow"] as const)(
+    "should not add a midpoint when cmd/ctrl-dragging the %s's midpoint",
+    (type) => {
+      createTwoPointerLinearElement(type);
+
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        mouse.downAt(midpoint[0], midpoint[1]);
+        mouse.moveTo(midpoint[0] + delta, midpoint[1] + delta);
+        mouse.upAt(midpoint[0] + delta, midpoint[1] + delta);
+      });
+
+      expect(
+        h.elements.map((el) => (el as ExcalidrawLinearElement).points.length),
+      ).toEqual([2]);
+    },
+  );
+
+  it("should still add a midpoint when cmd/ctrl-dragging it inside the editor", () => {
+    const line = createTwoPointerLinearElement("line");
+    enterLineEditingMode(line);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      mouse.downAt(midpoint[0], midpoint[1]);
+      mouse.moveTo(midpoint[0] + delta, midpoint[1] + delta);
+      mouse.upAt(midpoint[0] + delta, midpoint[1] + delta);
+    });
+
+    expect(
+      h.elements.map((el) => (el as ExcalidrawLinearElement).points.length),
+    ).toEqual([3]);
+  });
+
   it("should allow dragging line from midpoint in 2 pointer lines outside editor", async () => {
     createTwoPointerLinearElement("line");
     const line = h.elements[0] as ExcalidrawLinearElement;
@@ -455,6 +544,24 @@ describe("Test Linear Elements", () => {
       hoverPointIndex: 1,
       segmentMidPointHoveredCoords: null,
     });
+  });
+
+  it.each([
+    ["alt", { alt: true }],
+    ["cmd/ctrl", { ctrl: true }],
+  ])("doesn't highlight the midpoint while %s is held", (_, modifiers) => {
+    createTwoPointerLinearElement("arrow");
+    mouse.moveTo(midpoint[0], midpoint[1]);
+    expect(
+      h.state.selectedLinearElement?.segmentMidPointHoveredCoords,
+    ).not.toBe(null);
+
+    Keyboard.withModifierKeys(modifiers, () => {
+      mouse.moveTo(midpoint[0] + 1, midpoint[1]);
+    });
+    expect(h.state.selectedLinearElement?.segmentMidPointHoveredCoords).toBe(
+      null,
+    );
   });
 
   it("doesn't highlight the arrow's midpoint while its label is edited", async () => {
