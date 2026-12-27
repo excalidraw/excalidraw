@@ -213,6 +213,12 @@ export const copyToClipboard = async (
 function parseHTMLTree(el: ChildNode) {
   let result: PastedMixedContent = [];
   for (const node of el.childNodes) {
+    if (
+      "localName" in node &&
+      (node.localName === "style" || node.localName === "script")
+    ) {
+      continue;
+    }
     if (node.nodeType === 3) {
       const text = node.textContent?.trim();
       if (text) {
