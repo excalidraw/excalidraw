@@ -34,6 +34,7 @@ import {
   EraserToolButton,
   FreedrawToolPopover,
   FreedrawToolButton,
+  HighlighterToolButton,
   getToolLetter,
   getToolShortcut,
   HandToolButton,
@@ -346,6 +347,9 @@ export const Toolbar = ({
           ) : (
             <FreedrawToolButton {...toolProps} />
           ))}
+        {shows("freedraw") && !isCompactStylesPanel && (
+          <HighlighterToolButton {...toolProps} />
+        )}
         {shows("text") && <TextToolButton {...toolProps} />}
         {shows("stickynote") && <StickyNoteToolButton {...toolProps} />}
         {shows("eraser") && <EraserToolButton {...toolProps} />}

@@ -19,6 +19,7 @@ import {
   ArrowIcon,
   LineIcon,
   FreedrawIcon,
+  createIcon,
   drawShapeToolIcon,
   TextIcon,
   ImageIcon,
@@ -237,6 +238,7 @@ export type ToolButtonComponentProps = {
 };
 
 type ToolButtonBehavior = {
+  alias?: { label: string; icon: React.ReactNode; testId: string };
   /**
    * display the shortcut of another tool (tooltip, aria, keybinding badge) —
    * e.g. the lasso button shows the selection shortcut, which activates it
@@ -271,25 +273,39 @@ const createToolButton = (
     hideKeyBinding,
     hideShortcut,
   }: ToolButtonComponentProps) => {
-    const label = capitalizeString(t(`toolBar.${type}`));
-    const shortcut = hideShortcut ? null : getToolShortcut(shortcutType);
+    const alias = behavior?.alias;
+    const variant = alias ? "highlighter" : undefined;
+    const label = alias?.label ?? capitalizeString(t(`toolBar.${type}`));
+    const shortcut = hideShortcut
+      ? null
+      : alias
+      ? KEYS.M.toUpperCase()
+      : getToolShortcut(shortcutType);
 
     return (
       <IconButton
         className={clsx({ fillable: config.fillable })}
         type="toggle"
-        icon={config.icon}
-        checked={activeTool.type === type}
+        icon={alias?.icon ?? config.icon}
+        checked={activeTool.type === type && activeTool.variant === variant}
         disabled={isToolButtonDisabled(app, type)}
-        title={shortcut ? `${label} — ${shortcut}` : label}
+        title={
+          shortcut
+            ? alias
+              ? `Highlight - ${shortcut}`
+              : `${label} — ${shortcut}`
+            : label
+        }
         keyBindingLabel={
           hideKeyBinding || hideShortcut
             ? undefined
+            : alias
+            ? KEYS.M.toUpperCase()
             : getToolLetter(shortcutType) || TOOLS[shortcutType].numericKey
         }
         aria-label={label}
         aria-keyshortcuts={shortcut ?? undefined}
-        data-testid={`toolbar-${type}`}
+        data-testid={alias?.testId ?? `toolbar-${type}`}
         onPointerDown={(event) => {
           // a draggable tool can be dragged out onto the canvas; a press that
           // stays put is still a click (`onSelect`)
@@ -305,9 +321,12 @@ const createToolButton = (
             return;
           }
 
-          if (app.state.activeTool.type !== type) {
+          if (
+            app.state.activeTool.type !== type ||
+            app.state.activeTool.variant !== variant
+          ) {
             trackEvent("toolbar", type, "ui");
-            app.setActiveTool({ type });
+            app.setActiveTool({ type, variant });
           }
         }}
       />
@@ -326,6 +345,18 @@ export const EllipseToolButton = createToolButton("ellipse");
 export const ArrowToolButton = createToolButton("arrow");
 export const LineToolButton = createToolButton("line");
 export const FreedrawToolButton = createToolButton("freedraw");
+const highlighterIcon = createIcon(
+  "M554-407 439-522 217-300l115 115 222-222Zm-72-158 115 115 213-213-115-115-213 213Zm-64-21 200 200-234 234q-19 19-52.5 19T279-152l-11-11-43 43H70l120-120-4-4q-22-22-21.5-55.5T187-355l231-231Zm0 0 237-237q17-17 43-17t43 17l112 112q17 17 16.5 45.5T852-620L618-386 418-586Z",
+  { viewBox: "0 -960 960 960" },
+);
+// the highlighter tool uses the freedraw module, but presents its set of determined swatches plus opacity.
+export const HighlighterToolButton = createToolButton("freedraw", {
+  alias: {
+    label: "Highlighter",
+    icon: highlighterIcon,
+    testId: "toolbar-highlighter",
+  },
+});
 export const TextToolButton = createToolButton("text");
 export const StickyNoteToolButton = createToolButton("stickynote");
 export const ImageToolButton = createToolButton("image");
@@ -432,6 +463,13 @@ export const FreedrawToolPopover = ({
       title: capitalizeString(t("toolBar.freedraw")),
     },
     {
+      type: "highlighter",
+      activateAs: "freedraw",
+      icon: highlighterIcon,
+      title: "Highlighter",
+      tooltip: `Highlight - ${KEYS.M.toUpperCase()}`,
+    },
+    {
       type: "autoshape",
       icon: TOOLS.autoshape.icon,
       fillable: TOOLS.autoshape.fillable,
@@ -439,15 +477,24 @@ export const FreedrawToolPopover = ({
     },
   ] as const;
 
+  const drawingTool = activeTool.variant ?? activeTool.type;
   const [lastDrawingTool, setLastDrawingTool] = useState<
     typeof DRAWING_TOOLS[number]["type"]
-  >(activeTool.type === "autoshape" ? "autoshape" : "freedraw");
+  >(
+    drawingTool === "autoshape" || drawingTool === "highlighter"
+      ? drawingTool
+      : "freedraw",
+  );
 
   useEffect(() => {
-    if (activeTool.type === "freedraw" || activeTool.type === "autoshape") {
-      setLastDrawingTool(activeTool.type);
+    if (
+      drawingTool === "freedraw" ||
+      drawingTool === "autoshape" ||
+      drawingTool === "highlighter"
+    ) {
+      setLastDrawingTool(drawingTool);
     }
-  }, [activeTool.type]);
+  }, [drawingTool]);
 
   const displayedOption =
     DRAWING_TOOLS.find((tool) => tool.type === lastDrawingTool) ||
@@ -457,12 +504,13 @@ export const FreedrawToolPopover = ({
     <ToolPopover
       app={app}
       options={DRAWING_TOOLS}
-      activeTool={activeTool}
+      activeTool={{ type: drawingTool }}
       defaultOption={lastDrawingTool}
       data-testid="toolbar-freedraw"
       onToolChange={(type: string) => {
-        if (type === "freedraw" || type === "autoshape") {
-          setLastDrawingTool(type);
+        if (type === "highlighter") {
+          app.setActiveTool({ type: "freedraw", variant: "highlighter" });
+        } else if (type === "freedraw" || type === "autoshape") {
           app.setActiveTool({ type });
         }
       }}
