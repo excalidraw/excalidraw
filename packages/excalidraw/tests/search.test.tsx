@@ -61,6 +61,28 @@ describe("search", () => {
     expect(searchInput?.matches(":focus")).toBe(true);
   });
 
+  it("keeps emoji intact when trimming a long search preview", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    const context = "😀1234567890123456789";
+    API.setElements([
+      API.createElement({ type: "text", text: `prefix${context}target` }),
+    ]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "target");
+
+    await waitFor(() => {
+      const preview = h.app.excalidrawContainerValue.container?.querySelector(
+        ".layer-ui__result-item .preview-text",
+      );
+      expect(preview?.textContent).toBe(`...${context}target`);
+      expect(preview?.querySelector("b")?.textContent).toBe("target");
+    });
+  });
+
   it("should match text and cycle through matches on Enter", async () => {
     const scrollIntoViewMock = jest.fn();
     window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;

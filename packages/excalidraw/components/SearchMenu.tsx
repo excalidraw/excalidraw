@@ -561,16 +561,19 @@ const getMatchPreview = (
     WORDS_BEFORE -
     1 -
     (isQueryCompleteBefore ? 0 : 1);
-  let wordsBeforeAsString =
+  const wordsBeforeAsString =
     wordsBeforeQuery.slice(startWordIndex <= 0 ? 0 : startWordIndex).join(" ") +
     (isQueryCompleteBefore ? " " : "");
 
   const MAX_ALLOWED_CHARS = 20;
 
-  wordsBeforeAsString =
-    wordsBeforeAsString.length > MAX_ALLOWED_CHARS
-      ? wordsBeforeAsString.slice(-MAX_ALLOWED_CHARS)
-      : wordsBeforeAsString;
+  // Each code point takes at most two UTF-16 units. Only expand the tail
+  // so a long unbroken word doesn't require an array of the entire string.
+  const previewBefore = Array.from(
+    wordsBeforeAsString.slice(-2 * MAX_ALLOWED_CHARS),
+  )
+    .slice(-MAX_ALLOWED_CHARS)
+    .join("");
 
   const substrAfterQuery = text.slice(index + searchQuery.length);
   const wordsAfter = substrAfterQuery.split(/\s+/);
@@ -585,9 +588,10 @@ const getMatchPreview = (
     wordsAfter.slice(0, numberOfWordsToTake).join(" ");
 
   return {
-    indexInSearchQuery: wordsBeforeAsString.length,
-    previewText: wordsBeforeAsString + searchQuery + wordsAfterAsString,
-    moreBefore: startWordIndex > 0,
+    indexInSearchQuery: previewBefore.length,
+    previewText: previewBefore + searchQuery + wordsAfterAsString,
+    moreBefore:
+      startWordIndex > 0 || previewBefore.length < wordsBeforeAsString.length,
     moreAfter: wordsAfter.length > numberOfWordsToTake,
   };
 };
