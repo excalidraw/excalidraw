@@ -1288,7 +1288,7 @@ export type AppProps = Merge<
     UIOptions: Merge<
       UIOptions,
       {
-        canvasActions: Required<CanvasActions> & { export: ExportOpts };
+        canvasActions: Required<CanvasActions>;
       }
     >;
     imageOptions: Required<ImageOptions>;

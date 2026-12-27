@@ -446,6 +446,33 @@ describe("<Excalidraw/>", () => {
     );
   });
 
+  describe("Test UIOptions memoization", () => {
+    it("updates canvas actions when an override is added to an empty config", async () => {
+      await render(<Excalidraw UIOptions={{ canvasActions: {} }} />);
+      expect(h.app.props.UIOptions.canvasActions.clearCanvas).toBe(true);
+
+      GlobalTestState.renderResult.rerender(
+        <Excalidraw UIOptions={{ canvasActions: { clearCanvas: false } }} />,
+      );
+      expect(h.app.props.UIOptions.canvasActions.clearCanvas).toBe(false);
+    });
+
+    it("reuses the normalized options when explicit defaults are supplied", async () => {
+      await render(<Excalidraw />);
+      const initialUIOptions = h.app.props.UIOptions;
+
+      GlobalTestState.renderResult.rerender(
+        <Excalidraw
+          UIOptions={{
+            canvasActions: { clearCanvas: true, export: {} },
+            tools: { image: true },
+          }}
+        />,
+      );
+      expect(h.app.props.UIOptions).toBe(initialUIOptions);
+    });
+  });
+
   it("should apply a custom class name to the editor root", async () => {
     const { container } = await render(
       <Excalidraw className="custom-excalidraw" />,
