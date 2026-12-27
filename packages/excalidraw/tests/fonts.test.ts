@@ -916,6 +916,24 @@ describe("Fonts.retryFailedFontFaces", () => {
     // or loading the family would keep rejecting over it
     expect(document.fonts.delete).toHaveBeenCalledWith(failed.fontFace);
   });
+
+  it("does not retry local font faces", () => {
+    const family = FONT_FAMILY.Helvetica;
+    const registeredFont = Fonts.registered.get(family)!;
+    const fontFace = registeredFont.fontFaces[0].fontFace;
+    const originalStatus = fontFace.status;
+    Object.assign(fontFace, { status: "error" });
+
+    try {
+      expect(new Fonts(new Scene()).retryFailedFontFaces(family)).toBe(false);
+      expect(Fonts.registered.get(family)!.fontFaces[0].fontFace).toBe(
+        fontFace,
+      );
+      expect(document.fonts.delete).not.toHaveBeenCalledWith(fontFace);
+    } finally {
+      Object.assign(fontFace, { status: originalStatus });
+    }
+  });
 });
 
 describe("AppFonts.isFontBlocked", () => {
