@@ -80,6 +80,50 @@ describe("export", () => {
     await render(<Excalidraw />);
   });
 
+  it.each([
+    { name: "AbortError", errorMessage: null },
+    { name: "NotAllowedError", errorMessage: "File access denied" },
+  ])(
+    "preserves the active JSON file after $name and permits retry",
+    async ({ name, errorMessage }) => {
+      const handle = {
+        name: "drawing.excalidraw",
+      } as FileSystemFileHandle;
+      const element = API.createElement({ type: "rectangle" });
+      API.setElements([element]);
+      API.setAppState({ fileHandle: handle });
+      const save = vi
+        .mocked(browserFs.fileSave)
+        .mockRejectedValueOnce(new DOMException("File access denied", name))
+        .mockResolvedValueOnce(handle);
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      onTestFinished(() => {
+        save.mockReset();
+        log.mockRestore();
+      });
+
+      await act(async () => {
+        API.executeAction(actionSaveToActiveFile);
+      });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][2]).toBe(handle);
+      expect(h.state.fileHandle).toBe(handle);
+      expect(h.state.toast).toBeNull();
+      expect(h.state.errorMessage).toBe(errorMessage);
+      expect(h.elements).toHaveLength(1);
+      expect(h.elements[0].id).toBe(element.id);
+
+      // Dismiss any error before simulating a successful retry.
+      API.setAppState({ errorMessage: null });
+      API.executeAction(actionSaveToActiveFile);
+      await waitFor(() => expect(h.state.toast?.message).toMatch(/Saved to/));
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save.mock.calls[1][2]).toBe(handle);
+      expect(h.state.fileHandle).toBe(handle);
+      expect(h.state.errorMessage).toBeNull();
+    },
+  );
+
   it("export embedded png and reimport", async () => {
     const pngBlob = await API.loadFile("./fixtures/smiley.png");
     const pngBlobEmbedded = await encodePngMetadata({
