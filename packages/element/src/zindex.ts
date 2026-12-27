@@ -457,8 +457,12 @@ const shiftElementsToEnd = (
     return elements;
   }
 
+  // getIndicesToMove returns indices in scene order, so scan both lists once.
+  let nextToMove = 0;
   for (let index = leadingIndex; index < trailingIndex + 1; index++) {
-    if (!indicesToMove.includes(index)) {
+    if (index === indicesToMove[nextToMove]) {
+      nextToMove++;
+    } else {
       displacedElements.push(elements[index]);
     }
   }
