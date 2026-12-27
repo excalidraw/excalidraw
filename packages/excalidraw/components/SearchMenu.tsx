@@ -29,6 +29,8 @@ import { isTextElement, isFrameLikeElement } from "@excalidraw/element";
 
 import { getDefaultFrameName } from "@excalidraw/element/frame";
 
+import { CaptureUpdateAction } from "@excalidraw/history";
+
 import type { RenderEnvironment } from "@excalidraw/element";
 import type {
   ExcalidrawFrameLikeElement,
@@ -39,6 +41,7 @@ import { atom, useAtom } from "../editor-jotai";
 
 import { useStable } from "../hooks/useStable";
 import { t } from "../i18n";
+import { replaceInScene } from "../searchReplace";
 
 import { useApp, useExcalidrawSetAppState } from "./App.context";
 import { Button } from "./Button";
@@ -56,6 +59,7 @@ import "./SearchMenu.scss";
 import type { AppClassProperties, SearchMatch } from "../types";
 
 const searchQueryAtom = atom<string>("");
+const replaceValueAtom = atom<string>("");
 export const searchItemInFocusAtom = atom<number | null>(null);
 
 const SEARCH_DEBOUNCE = 350;
@@ -101,6 +105,11 @@ export const SearchMenu = () => {
   const [focusIndex, setFocusIndex] = useAtom(searchItemInFocusAtom);
   const elementsMap = app.scene.getNonDeletedElementsMap();
 
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const [replaceValue, setReplaceValue] = useAtom(replaceValueAtom);
+  // where focus goes once the matches are found again after a replace
+  const focusAfterReplaceRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (isSearching) {
       return;
@@ -117,6 +126,15 @@ export const SearchMenu = () => {
         });
         searchedQueryRef.current = searchQuery;
         lastSceneNonceRef.current = app.scene.getSceneNonce();
+        const focusAfterReplace = focusAfterReplaceRef.current;
+        focusAfterReplaceRef.current = null;
+        setFocusIndex((focusIndex) => {
+          const nextIndex = focusAfterReplace ?? focusIndex;
+          if (nextIndex === null || !matchItems.length) {
+            return matchItems.length ? nextIndex : null;
+          }
+          return nextIndex % matchItems.length;
+        });
         setAppState({
           searchMatches: matchItems.length
             ? {
@@ -140,6 +158,41 @@ export const SearchMenu = () => {
     setFocusIndex,
     lastSceneNonceRef,
   ]);
+
+  /** replaces the match in focus, or all of them, as one undo step */
+  const replace = (all: boolean) => {
+    const match =
+      focusIndex !== null ? searchMatches.items[focusIndex] : undefined;
+    if (!searchQuery || (!all && !match)) {
+      return;
+    }
+    const count = replaceInScene(
+      app.scene,
+      searchQuery,
+      replaceValue,
+      all || !match
+        ? undefined
+        : { elementId: match.element.id, index: match.index },
+      app.renderEnvironment,
+    );
+    if (!count) {
+      return;
+    }
+    if (!all && focusIndex !== null) {
+      // the replaced text still matches if the replacement contains the
+      // query, so skip past it to the next match
+      const stillMatches = replaceValue
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase());
+      focusAfterReplaceRef.current = focusIndex + (stillMatches ? 1 : 0);
+    }
+    app.syncActionResult({
+      elements: app.scene.getElementsIncludingDeleted(),
+      // the old highlights are stale until the matches are found again
+      appState: { searchMatches: null },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  };
 
   const goToNextItem = () => {
     if (searchMatches.items.length > 0) {
@@ -270,6 +323,7 @@ export const SearchMenu = () => {
     goToNextItem,
     goToPreviousItem,
     searchMatches,
+    replace,
   });
 
   useEffect(() => {
@@ -312,7 +366,11 @@ export const SearchMenu = () => {
         target.closest(".layer-ui__search")
       ) {
         if (stableState.searchMatches.items.length) {
-          if (event.key === KEYS.ENTER) {
+          if (event.key === KEYS.ENTER && target === replaceInputRef.current) {
+            // Enter in the replace field replaces the match in focus
+            event.stopPropagation();
+            stableState.replace(false);
+          } else if (event.key === KEYS.ENTER) {
             event.stopPropagation();
             stableState.goToNextItem();
           }
@@ -381,6 +439,32 @@ export const SearchMenu = () => {
           }}
           selectOnRender
         />
+      </div>
+
+      <div className="layer-ui__search-replace">
+        <TextField
+          className="layer-ui__search-replace-input"
+          value={replaceValue}
+          ref={replaceInputRef}
+          placeholder={t("search.replacePlaceholder")}
+          onChange={setReplaceValue}
+        />
+        <div className="layer-ui__search-replace-buttons">
+          <Button
+            onSelect={() => replace(false)}
+            className="layer-ui__search-replace-btn"
+            disabled={!searchMatches.items[focusIndex ?? -1]}
+          >
+            {t("search.replace")}
+          </Button>
+          <Button
+            onSelect={() => replace(true)}
+            className="layer-ui__search-replace-btn"
+            disabled={!searchMatches.items.length}
+          >
+            {t("search.replaceAll")}
+          </Button>
+        </div>
       </div>
 
       <div className="layer-ui__search-count">
