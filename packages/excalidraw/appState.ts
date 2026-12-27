@@ -162,6 +162,7 @@ export const getDefaultAppState = (
     selectedElementIds: {},
     hoveredElementIds: {},
     selectedGroupIds: {},
+    selectedSpreadsheetCell: null,
     selectedElementsAreBeingDragged: false,
     selectionElement: null,
     shouldCacheIgnoreZoom: false,
@@ -320,6 +321,7 @@ const APP_STATE_STORAGE_CONF = (<
   selectedElementIds: { browser: true, export: false, server: false },
   hoveredElementIds: { browser: false, export: false, server: false },
   selectedGroupIds: { browser: true, export: false, server: false },
+  selectedSpreadsheetCell: { browser: false, export: false, server: false },
   selectedElementsAreBeingDragged: {
     browser: false,
     export: false,

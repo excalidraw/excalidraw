@@ -246,7 +246,7 @@ export const actionDeleteSelected = register<{
     let { elements: nextElements, appState: nextAppState } =
       deleteSelectedElements(
         elements,
-        appState,
+        app.spreadsheet.withSelectedCellContent(appState),
         app,
         !!formData?.withFrameChildren,
       );
@@ -272,7 +272,7 @@ export const actionDeleteSelected = register<{
       },
       captureUpdate: isSomeElementSelected(
         getNonDeletedElements(elements),
-        appState,
+        app.spreadsheet.withSelectedCellContent(appState),
       )
         ? CaptureUpdateAction.IMMEDIATELY
         : CaptureUpdateAction.EVENTUALLY,

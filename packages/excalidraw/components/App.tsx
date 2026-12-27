@@ -4493,6 +4493,18 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
+    // a cell is selected instead of elements, while its spreadsheet is edited
+    // (it may have been selected along with that being focused)
+    if (
+      this.state.selectedSpreadsheetCell &&
+      (selectedElementIds.length ||
+        (prevState.editingGroupId !== this.state.editingGroupId &&
+          prevState.selectedSpreadsheetCell ===
+            this.state.selectedSpreadsheetCell))
+    ) {
+      this.setState({ selectedSpreadsheetCell: null });
+    }
+
     // failsafe in case the state is being updated in incorrect order resulting
     // in the editingTextElement being now a deleted element. Resolved against
     // the scene by id, since the state holds an immutable snapshot whose
@@ -5270,6 +5282,14 @@ class App extends React.Component<AppProps, AppState> {
         ) {
           event.preventDefault();
 
+          if (
+            !this.state.viewModeEnabled &&
+            !editorJotaiStore.get(convertElementTypePopupAtom) &&
+            this.spreadsheet.selectNextCell(event.shiftKey)
+          ) {
+            return;
+          }
+
           const conversionType =
             getConversionTypeFromElements(selectedElements);
 
@@ -5608,6 +5628,12 @@ class App extends React.Component<AppProps, AppState> {
               editingFrame: selectedElement.id,
             });
           }
+        } else if (
+          !selectedElements.length &&
+          this.spreadsheet.editSelectedCell()
+        ) {
+          event.preventDefault();
+          return;
         }
       }
 
@@ -6152,7 +6178,7 @@ class App extends React.Component<AppProps, AppState> {
     },
   ): NonDeleted<ExcalidrawElement>[] {
     const iframeLikes: Ordered<NonDeleted<ExcalidrawIframeLikeElement>>[] = [];
-    const focusedSpreadsheetId = this.spreadsheet.focused?.id;
+    const focusedSpreadsheet = this.spreadsheet.focused;
 
     const elements = (
       opts?.includeBoundTextElement && opts?.includeLockedElements
@@ -6167,8 +6193,17 @@ class App extends React.Component<AppProps, AppState> {
             )
     )
       .filter((el) => this.hitElement(x, y, el))
-      // while a spreadsheet is focused, it's the canvas for what's in it
-      .filter((element) => element.id !== focusedSpreadsheetId)
+      // while a spreadsheet is focused, it's the canvas for what's in it, and
+      // that's only hit in its own cell, however close to the next one
+      .filter(
+        (element) =>
+          !focusedSpreadsheet ||
+          (element.id !== focusedSpreadsheet.id &&
+            !this.spreadsheet.isInOtherCell(focusedSpreadsheet, element, {
+              x,
+              y,
+            })),
+      )
       .filter((element) => !this.isClippedByFrameAt(x, y, element))
       .filter((el) => {
         // The parameter elements comes ordered from lower z-index to higher.
@@ -8313,6 +8348,7 @@ class App extends React.Component<AppProps, AppState> {
         allHitElements: [],
         wasAddedToSelection: false,
         cycleTarget: null,
+        spreadsheetCell: null,
         hasBeenDuplicated: false,
         advancedListMarkers: [],
         editedTextId: this.duplicate.handedOverTextId,

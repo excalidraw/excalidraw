@@ -176,6 +176,11 @@ export class AppSelectionTool {
             ),
           );
         }
+        // the handles reach into the cells next to the selected one
+        pointerDownState.hit.spreadsheetCell =
+          this.app.spreadsheet.getCellToSelect(pointerDownState.origin, event, {
+            isHandle: true,
+          });
       } else {
         if (this.app.state.selectedLinearElement) {
           const linearElementEditor = this.app.state.selectedLinearElement;
@@ -335,6 +340,14 @@ export class AppSelectionTool {
         }
 
         const hitElement = pointerDownState.hit.element;
+        if (!this.app.state.selectedLinearElement?.isEditing) {
+          pointerDownState.hit.spreadsheetCell =
+            this.app.spreadsheet.getCellToSelect(
+              pointerDownState.origin,
+              event,
+              { hitElement },
+            );
+        }
         const someHitElementIsSelected =
           pointerDownState.hit.allHitElements.some((element) =>
             this.app.selection.isASelectedElement(element),
@@ -1393,6 +1406,17 @@ export class AppSelectionTool {
         : null;
     if (cycleTarget) {
       this.app.selection.select(cycleTarget);
+    } else if (
+      pointerDownState.hit.spreadsheetCell &&
+      this.isClickOfCell(childEvent, pointerDownState)
+    ) {
+      this.app.spreadsheet.selectCell(pointerDownState.hit.spreadsheetCell, {
+        hitElement,
+        toggle: childEvent.shiftKey,
+      });
+      // (text that's hit is only edited once it's selected)
+      pointerDownState.hit.wasAddedToSelection = true;
+      return false;
     }
 
     if (
@@ -1530,6 +1554,33 @@ export class AppSelectionTool {
     return false;
   };
 
+  /**
+   * Whether the pointer up ends a click, given that a spreadsheet's cell has
+   * been hit: one that may wobble, but that hasn't dragged or resized the
+   * selection, or selected something with a box or the lasso.
+   */
+  private isClickOfCell(
+    event: PointerEvent,
+    pointerDownState: PointerDownState,
+  ) {
+    const { state, lastPointerDownEvent: start } = this.app;
+    return (
+      // (not one replayed for a missing pointer up, e.g. on a pinch)
+      event.type === "pointerup" &&
+      !!start &&
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <
+        DRAGGING_THRESHOLD &&
+      !pointerDownState.drag.hasOccurred &&
+      !state.isResizing &&
+      !state.isRotating &&
+      !(
+        (pointerDownState.boxSelection.hasOccurred ||
+          state.activeTool.type === "lasso") &&
+        isSomeElementSelected(this.app.scene.getNonDeletedElements(), state)
+      )
+    );
+  }
+
   clearSelection(
     hitElement: ExcalidrawElement | null,
     editingGroupId: AppState["editingGroupId"] = null,
@@ -1552,6 +1603,7 @@ export class AppSelectionTool {
       activeEmbeddable: null,
       previousSelectedElementIds: this.app.state.selectedElementIds,
       selectedLinearElement: null,
+      selectedSpreadsheetCell: null,
     });
   }
 

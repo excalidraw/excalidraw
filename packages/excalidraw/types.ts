@@ -8,6 +8,7 @@ import type {
 import type {
   ListMarkerAdvance,
   MaybeTransformHandleType,
+  SpreadsheetCellPosition,
 } from "@excalidraw/element";
 
 import type {
@@ -21,6 +22,7 @@ import type {
   ExcalidrawEmbeddableElement,
   ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
+  ExcalidrawSpreadsheetElement,
   OrderedExcalidrawElement,
   ExcalidrawTextElement,
   StrokeVariability,
@@ -238,6 +240,7 @@ export type InteractiveCanvasAppState = Readonly<
     activeEmbeddable: AppState["activeEmbeddable"];
     selectionElement: AppState["selectionElement"];
     selectedGroupIds: AppState["selectedGroupIds"];
+    selectedSpreadsheetCell: AppState["selectedSpreadsheetCell"];
     selectedLinearElement: AppState["selectedLinearElement"];
     multiElement: AppState["multiElement"];
     newElement: AppState["newElement"];
@@ -468,6 +471,13 @@ export interface AppState extends ElementsState {
 
   /** image cropping */
   isCropping: boolean;
+
+  /**
+   * The selected cell of the spreadsheet being edited (see `editingGroupId`),
+   * as opposed to selected elements in it. With only text in it (or color),
+   * it's the container of that which is selected instead.
+   */
+  selectedSpreadsheetCell: SpreadsheetCellPosition | null;
 
   /** null if no search matches found / search closed */
   searchMatches: Readonly<{
@@ -1420,6 +1430,15 @@ export type PointerDownState = Readonly<{
     // one, cycling through the elements under the pointer (determined on the
     // initial pointer down event)
     cycleTarget: NonDeleted<ExcalidrawElement> | null;
+    // The cell that a click selects, of the focused spreadsheet if none of the
+    // elements in it is hit, or of the selected one (determined on the initial
+    // pointer down event: it may deselect the spreadsheet, and the text whose
+    // editing it ends may resize the cells)
+    spreadsheetCell:
+      | (SpreadsheetCellPosition & {
+          sheetId: ExcalidrawSpreadsheetElement["id"];
+        })
+      | null;
     // Whether selected element(s) were duplicated, might change during the
     // pointer interaction
     hasBeenDuplicated: boolean;

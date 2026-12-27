@@ -253,6 +253,7 @@ const getRelevantAppStateProps = (
   theme: appState.theme,
   selectionElement: appState.selectionElement,
   selectedGroupIds: appState.selectedGroupIds,
+  selectedSpreadsheetCell: appState.selectedSpreadsheetCell,
   selectedLinearElement: appState.selectedLinearElement,
   multiElement: appState.multiElement,
   newElement: appState.newElement,

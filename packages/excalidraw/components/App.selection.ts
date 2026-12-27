@@ -653,6 +653,7 @@ export class AppSelection {
     this.app.setState({
       selectedElementIds: makeNextSelectedElementIds({}, this.app.state),
       selectedGroupIds: {},
+      selectedSpreadsheetCell: null,
       editingGroupId: opts.editingGroupId ?? null,
       activeEmbeddable: null,
       showHyperlinkPopup: false,

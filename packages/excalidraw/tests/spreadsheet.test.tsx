@@ -36,6 +36,9 @@ import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
 import { reconcileElements } from "../data/reconcile";
 import { restoreElements } from "../data/restore";
 import { serializeAsJSON } from "../data/json";
+import { convertElementTypePopupAtom } from "../components/ConvertElementTypePopup";
+import { editorJotaiStore } from "../editor-jotai";
+import { defaultLang, setLanguage } from "../i18n";
 import { CommandPalette, Excalidraw } from "../index";
 import { exportScene } from "../scene/export";
 
@@ -174,10 +177,10 @@ const drag = (
 const isFocused = () => h.state.editingGroupId === getSheet().groupIds[0];
 
 const focusSheet = () => {
-  // over a line of the grid, in case there's something in the cells
+  // on the outside of its frame, which is over none of the cells
   const sheet = getSheet();
   if (!isFocused()) {
-    doubleClickAt(sheet.x + 1, sheet.y + 1);
+    doubleClickAt(sheet.x - 1, sheet.y - 1);
   }
   expect(h.state.editingGroupId).toBe(sheet.groupIds[0]);
 };
@@ -231,7 +234,7 @@ const createFilledSheet = async () => {
 
 const selectSheet = () => {
   const sheet = getSheet();
-  mouse.clickAt(sheet.x + 1, sheet.y + 1);
+  mouse.clickAt(sheet.x - 1, sheet.y - 1);
 };
 
 describe("spreadsheet", () => {
@@ -316,7 +319,10 @@ describe("spreadsheet", () => {
       mouse.clickAt(5, 5);
       expect(h.state.selectedElementIds).toEqual({});
 
+      // (it's hit where it's drawn)
       mouse.clickAt(...cellCenter(1, 1));
+      expect(h.state.selectedElementIds).toEqual({});
+      selectSheet();
       expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
       expect(h.state.editingGroupId).toBe(null);
 
@@ -327,7 +333,7 @@ describe("spreadsheet", () => {
       mouse.clickAt(5, 5);
       expect(isFocused()).toBe(false);
 
-      mouse.clickAt(...cellCenter(1, 1));
+      selectSheet();
       // the spreadsheet, and the cell with its text
       expect(Object.keys(h.state.selectedElementIds).length).toBe(3);
       expect(h.state.selectedGroupIds).toEqual({ [sheet.groupIds[0]]: true });
@@ -382,7 +388,546 @@ describe("spreadsheet", () => {
     });
   });
 
+  describe("selecting cells", () => {
+    const selectedCell = () => h.state.selectedSpreadsheetCell;
+    const selectedIds = () => Object.keys(h.state.selectedElementIds);
+    const idsIn = (row: number, column: number) =>
+      inCell(row, column).map(({ id }) => id);
+
+    it("selects an empty cell clicked while focused", async () => {
+      insertSheet();
+      mouse.clickAt(5, 5);
+      mouse.clickAt(...cellCenter(1, 1));
+      expect(selectedCell()).toBe(null);
+
+      focusSheet();
+      expect(selectedCell()).toBe(null);
+
+      mouse.clickAt(...cellCenter(1, 1));
+      expect(selectedCell()).toEqual({ row: 1, col: 1 });
+      expect(selectedIds()).toEqual([]);
+      expect(isFocused()).toBe(true);
+      // there's still nothing in it
+      expect(alive().length).toBe(1);
+
+      // close to the edge of the cell, too
+      const { x, y } = cellBox(2, 0);
+      mouse.clickAt(x + 1, y + 1);
+      expect(selectedCell()).toEqual({ row: 2, col: 0 });
+
+      await type(2, 0, "a");
+      expect(selectedCell()).toBe(null);
+      expect(selectedIds()).toEqual(idsIn(2, 0));
+    });
+
+    it("focuses a selected spreadsheet clicked in a cell, selecting that", async () => {
+      await createFilledSheet();
+
+      for (const [x, y, row, col, isElement] of [
+        // empty cells: in the middle, and close to a line, which is hit
+        [...cellCenter(1, 1), 1, 1, false],
+        [cellBox(1, 1).x + 2, cellBox(1, 1).y + 20, 1, 1, false],
+        [getSheet().x + 2, cellCenter(1, 0)[1], 1, 0, false],
+        // text, and next to it
+        [...cellCenter(0, 0), 0, 0, true],
+        [cellBox(0, 0).x + 12, cellBox(0, 0).y + 12, 0, 0, true],
+        // a chart: a bar of it, and in between
+        [cellCenter(2, 2)[0] - 30, cellCenter(2, 2)[1], 2, 2, true],
+        [...cellCenter(2, 2), 2, 2, false],
+      ] as const) {
+        mouse.clickAt(5, 5);
+        selectSheet();
+        expect(h.state.selectedElementIds[getSheet().id]).toBe(true);
+        expect(h.state.editingGroupId).toBe(null);
+
+        mouse.clickAt(x, y);
+        expect(isFocused()).toBe(true);
+        expect(selectedIds().sort()).toEqual(
+          isElement ? idsIn(row, col).sort() : [],
+        );
+        expect(selectedCell()).toEqual(isElement ? null : { row, col });
+        expect(h.state.editingTextElement).toBe(null);
+      }
+    });
+
+    it("focuses a selected spreadsheet with nothing in it, too", () => {
+      insertSheet();
+      expect(selectedIds()).toEqual([getSheet().id]);
+      mouse.clickAt(...cellCenter(2, 1));
+      expect(isFocused()).toBe(true);
+      expect(selectedCell()).toEqual({ row: 2, col: 1 });
+      expect(selectedIds()).toEqual([]);
+    });
+
+    it("leaves a selected spreadsheet to be dragged, and to modifiers", async () => {
+      await createFilledSheet();
+      selectSheet();
+      const { x } = getSheet();
+      const [fromX, fromY] = cellCenter(1, 1);
+      drag([fromX, fromY], [fromX + 40, fromY]);
+      expect(getSheet().x).toBe(x + 40);
+      expect(h.state.editingGroupId).toBe(null);
+      expect(h.state.selectedElementIds[getSheet().id]).toBe(true);
+
+      Keyboard.withModifierKeys({ shift: true }, () =>
+        mouse.clickAt(...cellCenter(0, 0)),
+      );
+      expect(h.state.editingGroupId).toBe(null);
+      expect(selectedIds()).toEqual([]);
+    });
+
+    it("no longer does once something else is, or it's left", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "a");
+
+      const selectEmptyCell = () => {
+        focusSheet();
+        mouse.clickAt(...cellCenter(1, 1));
+        expect(selectedCell()).toEqual({ row: 1, col: 1 });
+      };
+
+      selectEmptyCell();
+      mouse.clickAt(...cellCenter(0, 0));
+      expect(selectedCell()).toBe(null);
+
+      // with a box, around nothing or something
+      selectEmptyCell();
+      const { x, y } = cellBox(2, 2);
+      drag([x + 10, y + 10], [x + 60, y + 30]);
+      expect(selectedCell()).toBe(null);
+      selectEmptyCell();
+      act(() => {
+        h.setState({ boxSelectionMode: "overlap" });
+      });
+      mouse.downAt(x + 10, y + 10);
+      mouse.moveTo(getSheet().x - 5, getSheet().y - 5);
+      mouse.moveTo(getSheet().x - 6, getSheet().y - 6);
+      mouse.up();
+      expect(selectedCell()).toBe(null);
+      expect(selectedIds()).toEqual(idsIn(0, 0));
+
+      selectEmptyCell();
+      Keyboard.keyPress(KEYS.ESCAPE);
+      expect(selectedCell()).toBe(null);
+
+      selectEmptyCell();
+      mouse.clickAt(5, 5);
+      expect(selectedCell()).toBe(null);
+      expect(h.state.editingGroupId).toBe(null);
+    });
+
+    it("selects the cell clicked next to what's in it, or that if it's clicked", async () => {
+      await createFilledSheet();
+      focusSheet();
+
+      const text = cellBox(0, 0);
+      mouse.clickAt(text.x + 12, text.y + 12);
+      expect(selectedIds()).toEqual(idsIn(0, 0));
+      expect(selectedCell()).toBe(null);
+      expect(isFocused()).toBe(true);
+
+      const clickBar = () => {
+        const [x, y] = cellCenter(2, 2);
+        mouse.clickAt(x - 30, y);
+        expect(selectedIds().sort()).toEqual(idsIn(2, 2).sort());
+        expect(selectedCell()).toBe(null);
+      };
+
+      // next to the chart, and in between its bars
+      const chart = cellBox(2, 2);
+      for (const [x, y] of [
+        [chart.x + 1, chart.y + 1],
+        cellCenter(2, 2),
+        cellCenter(2, 2),
+      ]) {
+        mouse.clickAt(x, y);
+        expect(selectedIds()).toEqual([]);
+        expect(selectedCell()).toEqual({ row: 2, col: 2 });
+        expect(getSheet().boundElements?.length).toBe(3);
+      }
+      clickBar();
+      mouse.clickAt(...cellCenter(0, 1));
+      expect(selectedCell()).toEqual({ row: 0, col: 1 });
+      clickBar();
+    });
+
+    it("has what's in a selected cell deleted, copied and gone on to", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      const selectCellOfChart = () => {
+        mouse.clickAt(...cellCenter(2, 2));
+        expect(selectedCell()).toEqual({ row: 2, col: 2 });
+      };
+
+      selectCellOfChart();
+      Keyboard.keyPress(KEYS.ENTER);
+      expect(selectedCell()).toBe(null);
+      expect(selectedIds().sort()).toEqual([...chart].sort());
+
+      selectCellOfChart();
+      const copied = new Map<string, string>();
+      const event = new Event("copy", { bubbles: true, cancelable: true });
+      Object.assign(event, {
+        clipboardData: {
+          setData: (type: string, data: string) => copied.set(type, data),
+          getData: (type: string) => copied.get(type) ?? "",
+        },
+      });
+      h.app.focusContainer();
+      await act(async () => {
+        document.dispatchEvent(event);
+      });
+      const [json] = copied.values();
+      expect(
+        JSON.parse(json).elements.map(({ id }: ExcalidrawElement) => id),
+      ).toEqual(chart);
+      expect(selectedCell()).toEqual({ row: 2, col: 2 });
+
+      Keyboard.keyPress(KEYS.DELETE);
+      expect(inCell(2, 2)).toEqual([]);
+      expect(inCell(0, 0).length).toBe(1);
+      // the cell stays selected, with nothing left in it to delete
+      expect(selectedCell()).toEqual({ row: 2, col: 2 });
+      Keyboard.keyPress(KEYS.DELETE);
+      expect(selectedCell()).toEqual({ row: 2, col: 2 });
+      expectSettled();
+
+      Keyboard.undo();
+      expect(inCell(2, 2).map(({ id }) => id)).toEqual(chart);
+    });
+
+    it("selects the cell next to a selected one, however close to it", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "a");
+      await type(1, 1, "b");
+      const selected = cellBox(1, 1);
+
+      for (const offset of [1, 3, 5, 7, 9]) {
+        for (const [x, y, row, col] of [
+          [selected.x + 30, selected.y + selected.height + offset, 2, 1],
+          [selected.x + 30, selected.y - offset, 0, 1],
+          [selected.x + selected.width + offset, selected.y + 12, 1, 2],
+          [selected.x - offset, selected.y + 12, 1, 0],
+        ]) {
+          // (not on its text, which edits that if it's selected)
+          mouse.clickAt(selected.x + 12, selected.y + 12);
+          expect(selectedIds()).toEqual(idsIn(1, 1));
+          mouse.clickAt(x, y);
+          expect(selectedIds()).toEqual([]);
+          expect(selectedCell()).toEqual({ row, col });
+        }
+      }
+    });
+
+    it("adds to the selection and removes from it with shift", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "a");
+      await type(1, 1, "b");
+      const clickNextToText = (row: number, column: number) => {
+        const { x, y } = cellBox(row, column);
+        mouse.clickAt(x + 12, y + 12);
+      };
+
+      clickNextToText(0, 0);
+      Keyboard.withModifierKeys({ shift: true }, () => clickNextToText(1, 1));
+      expect(selectedIds().sort()).toEqual(
+        [...idsIn(0, 0), ...idsIn(1, 1)].sort(),
+      );
+      // nothing to add
+      Keyboard.withModifierKeys({ shift: true }, () => clickNextToText(2, 2));
+      expect(selectedIds().length).toBe(2);
+      expect(selectedCell()).toBe(null);
+
+      Keyboard.withModifierKeys({ shift: true }, () => clickNextToText(0, 0));
+      expect(selectedIds()).toEqual(idsIn(1, 1));
+
+      // an empty cell in the midst of what's selected
+      Keyboard.withModifierKeys({ shift: true }, () => clickNextToText(0, 0));
+      mouse.clickAt(...cellCenter(0, 1));
+      expect(selectedIds()).toEqual([]);
+      expect(selectedCell()).toEqual({ row: 0, col: 1 });
+    });
+
+    it("takes a click that wobbles", () => {
+      insertSheet();
+      focusSheet();
+      const [x, y] = cellCenter(1, 1);
+      drag([x, y], [x + 3, y + 2]);
+      expect(selectedCell()).toEqual({ row: 1, col: 1 });
+    });
+
+    it("takes a click with the lasso, where that's the selection tool", () => {
+      insertSheet();
+      act(() => {
+        h.setState({
+          preferredSelectionTool: { type: "lasso", initialized: true },
+        });
+        h.app.setActiveTool({ type: "lasso" });
+      });
+      focusSheet();
+
+      mouse.clickAt(...cellCenter(2, 1));
+      expect(isFocused()).toBe(true);
+      expect(selectedCell()).toEqual({ row: 2, col: 1 });
+    });
+
+    it("selects the cell that's pressed, though ending the editing of text moves it", async () => {
+      insertSheet();
+      focusSheet();
+      doubleClickAt(...cellCenter(0, 0));
+      const editor = await getTextEditor();
+      updateTextEditor(editor, "x".repeat(25));
+
+      const { x, y } = cellBox(0, 1);
+      mouse.downAt(x + 20, y + 20);
+      // (as the editor does on the next frame, but in tests)
+      act(() => h.app.text.textWysiwygSubmitHandler!());
+      expect(h.state.editingTextElement).toBe(null);
+      expect(cellBox(0, 1).x).toBeGreaterThan(x + 20);
+      mouse.upAt(x + 20, y + 20);
+
+      expect(selectedCell()).toEqual({ row: 0, col: 1 });
+      expect(textIn(0, 0)!.text).toBe("x".repeat(25));
+    });
+
+    it("isn't selected while drawing over it", () => {
+      insertSheet();
+      focusSheet();
+      act(() => {
+        h.app.setActiveTool({ type: "rectangle" });
+      });
+      mouse.clickAt(...cellCenter(1, 1));
+      expect(selectedCell()).toBe(null);
+    });
+  });
+
+  describe("moving between cells", () => {
+    const selected = () => {
+      const { selectedSpreadsheetCell, selectedElementIds } = h.state;
+      const cells = cellsOf()
+        .filter(({ id }) => selectedElementIds[id])
+        .map(({ row, col }) => `${row},${col}`);
+      return selectedSpreadsheetCell
+        ? `${selectedSpreadsheetCell.row},${selectedSpreadsheetCell.col}`
+        : Array.from(new Set(cells)).join(" ");
+    };
+    const pressTab = () => Keyboard.keyPress(KEYS.TAB);
+    const pressShiftTab = () =>
+      Keyboard.withModifierKeys({ shift: true }, pressTab);
+    const isConverting = () =>
+      editorJotaiStore.get(convertElementTypePopupAtom) !== null;
+
+    it("goes along the row on Tab, on to the next one, and back with shift", () => {
+      insertSheet(2, 3);
+      mouse.clickAt(...cellCenter(0, 0));
+      const cells = ["0,0", "0,1", "0,2", "1,0", "1,1", "1,2"];
+      for (const cell of cells) {
+        expect(selected()).toBe(cell);
+        expect(isFocused()).toBe(true);
+        pressTab();
+      }
+      // there's none after the last one, or before the first one
+      expect(selected()).toBe("1,2");
+      for (const cell of cells.reverse()) {
+        expect(selected()).toBe(cell);
+        pressShiftTab();
+      }
+      expect(selected()).toBe("0,0");
+      expect(alive().length).toBe(1);
+    });
+
+    it("goes from the right to the left in a right-to-left language", async () => {
+      await act(() => setLanguage({ code: "he-IL", label: "", rtl: true }));
+      try {
+        insertSheet(2, 3);
+        mouse.clickAt(...cellCenter(0, 2));
+        const cells = ["0,2", "0,1", "0,0", "1,2", "1,1", "1,0"];
+        for (const cell of cells) {
+          expect(selected()).toBe(cell);
+          pressTab();
+        }
+        expect(selected()).toBe("1,0");
+        for (const cell of cells.reverse()) {
+          expect(selected()).toBe(cell);
+          pressShiftTab();
+        }
+        expect(selected()).toBe("0,2");
+      } finally {
+        await act(() => setLanguage(defaultLang));
+      }
+    });
+
+    it("goes through cells with something in them, without converting it", async () => {
+      await createFilledSheet();
+      selectSheet();
+      mouse.clickAt(...cellCenter(0, 0));
+      expect(selected()).toBe("0,0");
+      expect(h.state.selectedSpreadsheetCell).toBe(null);
+
+      const before = alive().map(({ id, type }) => [id, type]);
+      for (const cell of ["0,1", "0,2", "1,0", "1,1", "1,2", "2,0", "2,1"]) {
+        pressTab();
+        expect(selected()).toBe(cell);
+      }
+      // the chart's cell, not the chart
+      pressTab();
+      expect(selected()).toBe("2,2");
+      expect(h.state.selectedElementIds).toEqual({});
+      pressTab();
+      expect(selected()).toBe("2,2");
+      pressShiftTab();
+      expect(selected()).toBe("2,1");
+      expect(h.state.selectedElementIds).toEqual({});
+      expect(isConverting()).toBe(false);
+      expect(alive().map(({ id, type }) => [id, type])).toEqual(before);
+    });
+
+    it("converts an element selected in a cell instead", async () => {
+      insertSheet();
+      mouse.clickAt(5, 5);
+      const { id } = UI.createElement("rectangle", {
+        x: 20,
+        y: 20,
+        width: 50,
+        height: 20,
+      });
+      focusSheet();
+      drag([20, 30], cellCenter(1, 1));
+      expect(inCell(1, 1).map((element) => element.id)).toEqual([id]);
+
+      // it's still selected
+      expect(h.state.selectedElementIds).toEqual({ [id]: true });
+      pressTab();
+      expect(isConverting()).toBe(true);
+      expect(h.state.selectedElementIds).toEqual({ [id]: true });
+      pressTab();
+      expect(inCell(1, 1).map(({ type }) => type)).not.toEqual(["rectangle"]);
+      expect(h.state.selectedSpreadsheetCell).toBe(null);
+      Keyboard.keyPress(KEYS.ESCAPE);
+      expect(isConverting()).toBe(false);
+      expectSettled();
+
+      // unlike its cell
+      const { x, y } = cellBox(1, 1);
+      mouse.clickAt(x + 3, y + 3);
+      expect(selected()).toBe("1,1");
+      expect(h.state.selectedElementIds).toEqual({});
+      pressTab();
+      expect(selected()).toBe("1,2");
+      expect(isConverting()).toBe(false);
+    });
+
+    it("goes on after typing in a cell", async () => {
+      insertSheet();
+      await type(0, 0, "a");
+      pressTab();
+      expect(selected()).toBe("0,1");
+      Keyboard.keyPress(KEYS.ENTER);
+      const editor = await getTextEditor();
+      updateTextEditor(editor, "b");
+      Keyboard.exitTextEditor(editor);
+      pressTab();
+      expect(selected()).toBe("0,2");
+      expect(textIn(0, 0)!.text).toBe("a");
+      expect(textIn(0, 1)!.text).toBe("b");
+    });
+
+    it("scrolls to the cell if it's out of view", () => {
+      insertSheet();
+      mouse.clickAt(...cellCenter(0, 0));
+      const reveal = vi.spyOn(h.app.viewport, "setViewport");
+      pressTab();
+      expect(reveal).not.toHaveBeenCalled();
+      act(() => {
+        // the third column is past the right edge
+        h.setState({ scrollX: h.state.width - cellBox(0, 2).x - 10 });
+      });
+      pressTab();
+      expect(selected()).toBe("0,2");
+      expect(reveal).toHaveBeenCalledTimes(1);
+      reveal.mockRestore();
+    });
+
+    it("leaves Tab as it is elsewhere", () => {
+      insertSheet();
+      mouse.clickAt(5, 5);
+      const { id } = UI.createElement("rectangle", { x: 10, y: 10, size: 40 });
+      pressTab();
+      expect(isConverting()).toBe(true);
+      expect(h.state.selectedElementIds).toEqual({ [id]: true });
+    });
+  });
+
   describe("text", () => {
+    it("is typed in a cell double-clicked before it's focused", async () => {
+      const write = async (text: string) => {
+        const editor = await getTextEditor();
+        updateTextEditor(editor, text);
+        Keyboard.exitTextEditor(editor);
+      };
+
+      // selected or not, in the middle of a cell or close to a line
+      insertSheet();
+      doubleClickAt(...cellCenter(1, 1));
+      expect(isFocused()).toBe(true);
+      await write("a");
+      mouse.clickAt(5, 5);
+      expect(h.state.editingGroupId).toBe(null);
+      doubleClickAt(...cellCenter(2, 0));
+      expect(isFocused()).toBe(true);
+      await write("b");
+      mouse.clickAt(5, 5);
+      doubleClickAt(cellBox(0, 2).x + 2, cellCenter(0, 2)[1]);
+      await write("c");
+      expect(textIn(1, 1)!.text).toBe("a");
+      expect(textIn(2, 0)!.text).toBe("b");
+      expect(textIn(0, 2)!.text).toBe("c");
+      expect(cellsOf().length).toBe(3);
+
+      // one with text
+      mouse.clickAt(5, 5);
+      doubleClickAt(...cellCenter(1, 1));
+      await write("changed");
+      expect(textIn(1, 1)!.text).toBe("changed");
+      expect(cellsOf().length).toBe(3);
+      expectSettled();
+    });
+
+    it("is undone on its own, having been typed that way", async () => {
+      insertSheet();
+      mouse.clickAt(5, 5);
+      await type(1, 1, "a");
+      Keyboard.undo();
+      expect(alive()).toEqual([getSheet()]);
+      expect(cellsOf()).toEqual([]);
+      Keyboard.redo();
+      expect(textIn(1, 1)!.text).toBe("a");
+    });
+
+    it("is typed in the selected cell on Enter, empty or not", async () => {
+      insertSheet();
+      for (const text of ["a", "b"]) {
+        const { x, y } = cellBox(1, 1);
+        mouse.clickAt(x + 12, y + 12);
+        Keyboard.keyPress(KEYS.ENTER);
+        const editor = await getTextEditor();
+        updateTextEditor(editor, text);
+        Keyboard.exitTextEditor(editor);
+        expect(textIn(1, 1)!.text).toBe(text);
+        mouse.clickAt(...cellCenter(2, 2));
+        expect(h.state.selectedSpreadsheetCell).toEqual({ row: 2, col: 2 });
+      }
+
+      // leaving nothing behind
+      Keyboard.keyPress(KEYS.ENTER);
+      Keyboard.exitTextEditor(await getTextEditor());
+      expect(inCell(2, 2)).toEqual([]);
+      expect(cellsOf().length).toBe(1);
+    });
+
     it("is typed in an empty cell, and edited", async () => {
       const sheet = insertSheet();
       focusSheet();
@@ -748,7 +1293,7 @@ describe("spreadsheet", () => {
 
       // changing one leaves the other as it is
       const copy = sheets().find(({ id }) => id !== original.id)!;
-      doubleClickAt(copy.x + 1, copy.y + 1);
+      doubleClickAt(copy.x - 1, copy.y - 1);
       doubleClickAt(...cellCenter(0, 0, copy));
       const editor = await getTextEditor();
       updateTextEditor(editor, "changed in the copy");
@@ -894,10 +1439,11 @@ describe("spreadsheet", () => {
       // focused one level at a time
       mouse.clickAt(5, 300);
       const { x, y } = getSheet();
-      doubleClickAt(x + 1, y + 1);
+      doubleClickAt(x - 1, y - 1);
       expect(h.state.editingGroupId).toBe(getSheet().groupIds[1]);
-      doubleClickAt(x + 1, y + 1);
+      mouse.clickAt(...cellCenter(1, 1));
       expect(isFocused()).toBe(true);
+      expect(h.state.selectedSpreadsheetCell).toEqual({ row: 1, col: 1 });
       await type(1, 1, "both");
       expect(inCell(1, 1)[0].groupIds).toEqual(getSheet().groupIds);
 

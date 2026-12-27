@@ -49,6 +49,8 @@ import {
   getActiveTextElement,
   getElementsInGroup,
   getSelectedGroupIds,
+  getSpreadsheetCellBox,
+  getSpreadsheetOfGroup,
   isSelectedViaGroup,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
@@ -2013,6 +2015,30 @@ const _renderInteractiveScene = ({
 
       if (appState.editingGroupId) {
         addSelectionForGroupId(appState.editingGroupId);
+      }
+
+      const spreadsheet =
+        appState.selectedSpreadsheetCell &&
+        getSpreadsheetOfGroup(allElementsMap, appState.editingGroupId);
+      if (spreadsheet) {
+        // (outlined as a cell with text is, whose container takes all of it)
+        const { x, y, width, height } = getSpreadsheetCellBox(
+          spreadsheet,
+          appState.selectedSpreadsheetCell,
+          allElementsMap,
+        );
+        selections.push({
+          angle: 0,
+          x1: x,
+          y1: y,
+          x2: x + width,
+          y2: y + height,
+          selectionColors: [selectionColor],
+          dashed: false,
+          cx: x + width / 2,
+          cy: y + height / 2,
+          activeEmbeddable: false,
+        });
       }
 
       selections.forEach((selection) =>

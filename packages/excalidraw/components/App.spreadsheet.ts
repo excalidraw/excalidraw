@@ -1,4 +1,6 @@
-import { arrayToMap, randomId } from "@excalidraw/common";
+import { flushSync } from "react-dom";
+
+import { KEYS, arrayToMap, randomId } from "@excalidraw/common";
 import {
   canBeInSpreadsheetCell,
   fitSpreadsheetText,
@@ -40,6 +42,10 @@ import type {
   SpreadsheetCell,
 } from "@excalidraw/element/types";
 
+import { getLanguage } from "../i18n";
+
+import type React from "react";
+import type { AppState, PointerDownState } from "../types";
 import type App from "./App";
 
 type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
@@ -47,9 +53,15 @@ type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
 /**
  * Spreadsheets: a grid, and elements in its cells. The two are a group, so
  * that they're selected, moved, copied etc. as one, and the spreadsheet is
- * edited as a group is: double-clicking it focuses it (it's the edited group),
- * and what's added to it, or dragged over it, from then on goes in its cells.
- * What's dropped on it otherwise only lies there.
+ * edited as a group is: double-clicking it, or clicking a cell of it while it's
+ * selected, focuses it (it's the edited group), and what's added to it, or
+ * dragged over it, from then on goes in its cells. What's dropped on it
+ * otherwise only lies there.
+ *
+ * In a focused spreadsheet, either a cell is selected or elements in the cells
+ * are, and that's what handles the events: e.g. Tab goes to the next cell, but
+ * converts a selected shape. A cell's text (or color) isn't an element of its
+ * own to the user: with its container selected, so is the cell.
  */
 export class AppSpreadsheet {
   constructor(private app: App) {}
@@ -64,6 +76,43 @@ export class AppSpreadsheet {
       this.app.state.editingGroupId,
     );
   }
+
+  /** the spreadsheet that's selected, on its own and as a whole, if any */
+  private get selected(): Sheet | null {
+    const elements = this.app.scene.getSelectedElements(this.app.state);
+    const sheet = elements.find(isSpreadsheetElement);
+    return sheet &&
+      !sheet.locked &&
+      elements.every((element) => this.isPartOf(sheet, element))
+      ? sheet
+      : null;
+  }
+
+  /** whether it's the spreadsheet, or in its group */
+  private isPartOf = (sheet: Sheet, element: ExcalidrawElement) => {
+    const groupId = getSpreadsheetGroupId(sheet);
+    return (
+      element.id === sheet.id ||
+      (!!groupId && isElementInGroup(element, groupId))
+    );
+  };
+
+  /** focuses the spreadsheet, with nothing selected in it, unless it is */
+  private focus = (sheet: Sheet) => {
+    if (this.focused?.id === sheet.id) {
+      return;
+    }
+    // (it has no group until there's something in it)
+    if (!sheet.groupIds.length) {
+      this.app.scene.mutateElement(sheet, { groupIds: [randomId()] });
+    }
+    this.app.store.scheduleCapture();
+    this.app.setState({
+      editingGroupId: getSpreadsheetGroupId(sheet),
+      selectedGroupIds: {},
+      selectedElementIds: {},
+    });
+  };
 
   /**
    * The edited group, if it's a spreadsheet's — and, given a point, if that's
@@ -109,6 +158,234 @@ export class AppSpreadsheet {
     return null;
   };
 
+  /** the spreadsheet that's hit, itself or what's in one of its cells */
+  private getSheetOfHitElement = (
+    element: NonDeletedExcalidrawElement,
+  ): Sheet | null => {
+    if (isSpreadsheetElement(element)) {
+      return element;
+    }
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    return getSpreadsheetOfElement(
+      (isBoundToContainer(element) &&
+        getContainerElement(element, elementsMap)) ||
+        element,
+      elementsMap,
+    );
+  };
+
+  /** what's in the cell, but for bound text */
+  private getElementsInCell = (
+    sheet: Sheet,
+    { row, col }: SpreadsheetCellPosition,
+  ) => {
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    return getSpreadsheetCells(sheet, elementsMap)
+      .filter((cell) => cell.row === row && cell.col === col)
+      .map(({ id }) => elementsMap.get(id)!);
+  };
+
+  /** whether the element (or its container) is in a cell, but not in that one */
+  isInOtherCell = (
+    sheet: Sheet,
+    element: NonDeletedExcalidrawElement,
+    at: Readonly<{ x: number; y: number }>,
+  ) => {
+    const container =
+      isBoundToContainer(element) &&
+      getContainerElement(element, this.app.scene.getNonDeletedElementsMap());
+    const cell = getSpreadsheetCell(sheet, container || element);
+    const position = cell && this.getCellAtPosition(sheet, at);
+    return (
+      !!position && (position.row !== cell.row || position.col !== cell.col)
+    );
+  };
+
+  /**
+   * The cell that a click selects.
+   *
+   * In the focused spreadsheet, that's for a point that hits none of the
+   * elements in it — or that hits a handle of the selection, which is left as
+   * it is if it's in the same cell.
+   *
+   * In a selected one, which the click then focuses, it's for any point of it:
+   * see `selectCell()` for when it's an element in the cell that's hit.
+   */
+  getCellToSelect = (
+    at: Readonly<{ x: number; y: number }>,
+    event: Pick<
+      React.PointerEvent<HTMLElement>,
+      "shiftKey" | "altKey" | "ctrlKey" | "metaKey"
+    >,
+    {
+      hitElement = null,
+      isHandle = false,
+    }: { hitElement?: ExcalidrawElement | null; isHandle?: boolean } = {},
+  ): PointerDownState["hit"]["spreadsheetCell"] => {
+    const { focused } = this;
+    const sheet =
+      focused ||
+      // (these change the selection in other ways)
+      (event.shiftKey || event.altKey || event[KEYS.CTRL_OR_CMD]
+        ? null
+        : this.selected);
+    if (
+      !sheet ||
+      (hitElement && (focused || !this.isPartOf(sheet, hitElement)))
+    ) {
+      return null;
+    }
+    const position = this.getCellAtPosition(sheet, at);
+    if (
+      !position ||
+      (focused &&
+        isHandle &&
+        this.getElementsInCell(sheet, position).some(
+          ({ id }) => this.app.state.selectedElementIds[id],
+        ))
+    ) {
+      return null;
+    }
+    return { sheetId: sheet.id, ...position };
+  };
+
+  /**
+   * Selects a cell, focusing its spreadsheet.
+   *
+   * @param hitElement what's been clicked, if anything: an element in the cell
+   *   is selected rather than the cell
+   * @param toggle add what's in it to the selection, or remove it from there
+   *   if it's selected, as a shift-click of an element does
+   */
+  selectCell = (
+    {
+      sheetId,
+      row,
+      col,
+    }: NonNullable<PointerDownState["hit"]["spreadsheetCell"]>,
+    {
+      hitElement = null,
+      toggle = false,
+    }: {
+      hitElement?: NonDeletedExcalidrawElement | null;
+      toggle?: boolean;
+    } = {},
+  ) => {
+    const { selection, state, store, scene } = this.app;
+    const sheet = scene.getNonDeletedElementsMap().get(sheetId);
+    if (!isSpreadsheetElement(sheet)) {
+      return;
+    }
+    const position = { row, col };
+    this.focus(sheet);
+    const elements = this.getElementsInCell(sheet, position);
+    if (toggle) {
+      if (elements.every(({ id }) => state.selectedElementIds[id])) {
+        selection.remove(elements);
+      } else {
+        selection.add(elements);
+      }
+    } else if (
+      hitElement &&
+      !isSpreadsheetElement(hitElement) &&
+      !isSpreadsheetTextCell(hitElement, sheet)
+    ) {
+      selection.select(hitElement);
+    } else if (
+      elements.length &&
+      elements.every((element) => isSpreadsheetTextCell(element, sheet))
+    ) {
+      selection.select(elements);
+    } else {
+      selection.clear({ editingGroupId: getSpreadsheetGroupId(sheet) });
+      this.app.setState({ selectedSpreadsheetCell: position });
+    }
+    store.scheduleCapture();
+  };
+
+  /**
+   * The one cell of the focused spreadsheet that's selected, if any (rather
+   * than an element in it)
+   */
+  private get selectedCell(): SpreadsheetCellPosition | null {
+    const { focused: sheet } = this;
+    const { state, scene } = this.app;
+    if (!sheet || state.selectedSpreadsheetCell) {
+      return sheet && state.selectedSpreadsheetCell;
+    }
+    const [cell, ...others] = scene
+      .getSelectedElements(state)
+      .map((element) =>
+        isSpreadsheetTextCell(element, sheet)
+          ? getSpreadsheetCell(sheet, element)
+          : null,
+      );
+    return cell &&
+      others.every((other) => other?.row === cell.row && other.col === cell.col)
+      ? cell
+      : null;
+  }
+
+  /**
+   * The selection for what's done to a selected cell to be done to what's in
+   * it, such as deleting or copying that
+   */
+  withSelectedCellContent = (appState: AppState): AppState => {
+    const { focused: sheet } = this;
+    const { selectedSpreadsheetCell } = appState;
+    return sheet && selectedSpreadsheetCell
+      ? {
+          ...appState,
+          selectedElementIds: Object.fromEntries(
+            this.getElementsInCell(sheet, selectedSpreadsheetCell).map(
+              ({ id }) => [id, true as const],
+            ),
+          ),
+        }
+      : appState;
+  };
+
+  /**
+   * Selects the cell after the selected one (or before it): the next one in the
+   * row, and from its end the first one of the next row. Rows are read from the
+   * right in right-to-left languages. The last cell (or the first) stays
+   * selected.
+   *
+   * @returns whether there's a selected cell to go from
+   */
+  selectNextCell = (backwards = false): boolean => {
+    const { focused: sheet, selectedCell } = this;
+    if (!sheet || !selectedCell) {
+      return false;
+    }
+    const { rowCount, columnCount } = sheet;
+    // from the column to its place in the row as it's read, and back
+    const mirrorIfRTL = (col: number) =>
+      getLanguage().rtl ? columnCount - 1 - col : col;
+    const index =
+      selectedCell.row * columnCount +
+      mirrorIfRTL(selectedCell.col) +
+      (backwards ? -1 : 1);
+    if (index >= 0 && index < rowCount * columnCount) {
+      const position = {
+        row: Math.floor(index / columnCount),
+        col: mirrorIfRTL(index % columnCount),
+      };
+      this.selectCell({ sheetId: sheet.id, ...position });
+      this.app.revealIfHidden([
+        newElement({
+          type: "rectangle",
+          ...getSpreadsheetCellBox(
+            sheet,
+            position,
+            this.app.scene.getNonDeletedElementsMap(),
+          ),
+        }),
+      ]);
+    }
+    return true;
+  };
+
   /** inserts an empty spreadsheet in the middle of the view */
   insert = (rowCount: number, columnCount: number) => {
     const { state } = this.app;
@@ -138,11 +415,10 @@ export class AppSpreadsheet {
   };
 
   /**
-   * On a double-click of a spreadsheet, focuses it, as any group — its group
-   * has no other member while it's empty, for which it wouldn't be otherwise.
-   * On one of a cell while it's focused, edits the cell's text.
+   * On a double-click of a spreadsheet, focuses it, and edits the text of the
+   * cell it's over, if any (it's over none on the outside of the frame).
    *
-   * An empty cell will do for either, unless something behind it is hit.
+   * An empty cell will do, unless something behind it is hit.
    *
    * @returns whether the double-click has been handled
    */
@@ -152,19 +428,16 @@ export class AppSpreadsheet {
     const sheet = this.focused;
     const position = sheet && this.getCellAtPosition(sheet, at);
 
-    const sheetToFocus =
-      hitElement || position ? hitElement : this.getSheetAtPosition(at);
-    if (isSpreadsheetElement(sheetToFocus)) {
-      const groupId = getSpreadsheetGroupId(sheetToFocus) ?? randomId();
-      if (!sheetToFocus.groupIds.length) {
-        this.app.scene.mutateElement(sheetToFocus, { groupIds: [groupId] });
+    const sheetToFocus = hitElement
+      ? this.getSheetOfHitElement(hitElement)
+      : !position && this.getSheetAtPosition(at);
+    if (sheetToFocus && sheetToFocus.id !== sheet?.id) {
+      // (captured on its own, and focused for the text to be edited in it)
+      flushSync(() => this.focus(sheetToFocus));
+      const cell = this.getCellAtPosition(sheetToFocus, at);
+      if (cell) {
+        this.editCell(sheetToFocus, cell);
       }
-      this.app.store.scheduleCapture();
-      this.app.setState({
-        editingGroupId: groupId,
-        selectedGroupIds: {},
-        selectedElementIds: {},
-      });
       return true;
     }
 
@@ -173,10 +446,29 @@ export class AppSpreadsheet {
       return false;
     }
 
-    const elementsMap = this.app.scene.getNonDeletedElementsMap();
-    const inCell = getSpreadsheetCells(sheet, elementsMap)
-      .filter(({ row, col }) => row === position.row && col === position.col)
-      .map(({ id }) => elementsMap.get(id)!);
+    this.editCell(sheet, position);
+    return true;
+  };
+
+  /**
+   * Edits the text of the selected cell, unless it's selected as the container
+   * of its text is, which is edited as any other
+   *
+   * @returns whether there's such a cell
+   */
+  editSelectedCell = (): boolean => {
+    const { focused } = this;
+    const { selectedSpreadsheetCell } = this.app.state;
+    if (!focused || !selectedSpreadsheetCell) {
+      return false;
+    }
+    this.editCell(focused, selectedSpreadsheetCell);
+    return true;
+  };
+
+  /** edits the text of a cell of the focused spreadsheet */
+  private editCell(sheet: Sheet, position: SpreadsheetCellPosition) {
+    const inCell = this.getElementsInCell(sheet, position);
     const textCell = inCell.find((element) =>
       isSpreadsheetTextCell(element, sheet),
     );
@@ -184,10 +476,12 @@ export class AppSpreadsheet {
       this.editTextCell(textCell);
     } else if (!inCell.length) {
       this.editTextCell(this.insertTextCell(sheet, position));
+    } else {
+      // nothing to type in next to what else there is in the cell: go on to
+      // that
+      this.app.selection.select(inCell);
     }
-    // (nothing to type in next to what else there may be in the cell)
-    return true;
-  };
+  }
 
   private insertTextCell(sheet: Sheet, position: SpreadsheetCellPosition) {
     const { scene } = this.app;
