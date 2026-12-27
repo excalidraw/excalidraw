@@ -22,7 +22,13 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
   const numCols = cells[0].length;
 
   if (numCols > 2) {
-    const hasHeader = cells[0].every((cell) => tryParseNumber(cell) === null);
+    // An empty corner above the row labels can introduce numeric column names.
+    const hasEmptyCorner =
+      cells.length > 1 &&
+      cells[0][0].trim() === "" &&
+      cells.slice(1).every((row) => row[0].trim() !== "");
+    const hasHeader =
+      hasEmptyCorner || cells[0].every((cell) => tryParseNumber(cell) === null);
     const rows = hasHeader ? cells.slice(1) : cells;
 
     if (rows.length < 1) {
