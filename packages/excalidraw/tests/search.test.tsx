@@ -180,4 +180,47 @@ describe("search", () => {
       expect(h.app.state.searchMatches?.matches.length).toBe(3);
     });
   });
+
+  it("should show matches with the text's casing, not the query's", async () => {
+    const scrollIntoViewMock = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    API.setElements([
+      API.createElement({ type: "text", text: "Meet at the café" }),
+      API.createElement({ type: "frame" }),
+    ]);
+    API.updateElement(h.elements[1] as ExcalidrawFrameLikeElement, {
+      name: "Café plans",
+    });
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "CAFÉ");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches.length).toBe(2);
+    });
+
+    const previews = Array.from(
+      h.app.excalidrawContainerValue.container!.querySelectorAll(
+        ".layer-ui__result-item .preview-text",
+      ),
+      // the preview pads the match with spaces, which the browser collapses
+      (element) => element.textContent?.replace(/\s+/g, " "),
+    );
+    expect(previews).toHaveLength(2);
+    expect(previews.some((text) => text?.includes("Café plans"))).toBe(true);
+    expect(previews.some((text) => text?.includes("the café"))).toBe(true);
+    expect(previews.some((text) => text?.includes("CAFÉ"))).toBe(false);
+
+    const highlighted = Array.from(
+      h.app.excalidrawContainerValue.container!.querySelectorAll(
+        ".layer-ui__result-item .preview-text b",
+      ),
+      (element) => element.textContent,
+    );
+    expect(highlighted.sort()).toEqual(["Café", "café"]);
+  });
 });
