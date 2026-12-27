@@ -1,6 +1,10 @@
 import { isServerEnv, promiseTry } from "@excalidraw/common";
 
-import { WorkerInTheMainChunkError, WorkerUrlNotDefinedError } from "../errors";
+import {
+  WorkerCrossOriginError,
+  WorkerInTheMainChunkError,
+  WorkerUrlNotDefinedError,
+} from "../errors";
 import { WorkerPool } from "../workers";
 
 import type { Commands } from "./subset-shared.chunk";
@@ -50,7 +54,14 @@ export const subsetWoff2GlyphsByCodepoints = async (
       // don't use workers if they are failing
       shouldUseWorkers = false;
 
-      if (
+      if (e instanceof WorkerCrossOriginError) {
+        // expected when the worker chunk isn't served from the page's origin
+        // (i.e. bundled into a `file:` path or served from a CDN), not an error
+        // eslint-disable-next-line no-console
+        console.debug(
+          "Workers can't be used for subsetting as the worker script is served from a different origin, falling back to the main thread.",
+        );
+      } else if (
         // don't log the expected errors server-side
         !(
           isServerEnv() &&
