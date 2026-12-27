@@ -237,7 +237,9 @@
     "multipleResults": "results",
     "placeholder": "Find text on canvas...",
     "frames": "Frames",
-    "texts": "Texts"
+    "texts": "Texts",
+    "nextResult": "Next result",
+    "previousResult": "Previous result"
   },
   "buttons": {
     "clearReset": "Reset the canvas",

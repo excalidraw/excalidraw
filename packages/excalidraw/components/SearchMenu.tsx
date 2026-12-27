@@ -399,6 +399,8 @@ export const SearchMenu = () => {
                   goToNextItem();
                 }}
                 className="result-nav-btn"
+                title={t("search.nextResult")}
+                aria-label={t("search.nextResult")}
               >
                 {collapseDownIcon}
               </Button>
@@ -407,6 +409,8 @@ export const SearchMenu = () => {
                   goToPreviousItem();
                 }}
                 className="result-nav-btn"
+                title={t("search.previousResult")}
+                aria-label={t("search.previousResult")}
               >
                 {upIcon}
               </Button>
