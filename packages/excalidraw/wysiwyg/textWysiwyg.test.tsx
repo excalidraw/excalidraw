@@ -3798,4 +3798,53 @@ describe("textWysiwyg", () => {
       expect(h.elements.filter((el) => !el.isDeleted)).toHaveLength(0);
     });
   });
+
+  describe("bound elements on change", () => {
+    beforeEach(async () => {
+      await render(<Excalidraw handleKeyboardGlobally={true} />);
+      API.setElements([]);
+    });
+
+    it("updates arrows bound while the text editor is already open", async () => {
+      const text = API.createElement({
+        type: "text",
+        x: 100,
+        y: 100,
+        width: 40,
+        height: 25,
+        text: "hi",
+        originalText: "hi",
+      });
+      API.setElements([text]);
+
+      mouse.doubleClickAt(text.x + text.width / 2, text.y + text.height / 2);
+      const editor = await getTextEditor();
+
+      // simulate an arrow binding to the text after editing started
+      const arrow = API.createElement({
+        type: "arrow",
+        x: 200,
+        y: 112,
+        width: -60,
+        height: 0,
+        points: [pointFrom(0, 0), pointFrom(-60, 0)],
+        endBinding: {
+          elementId: text.id,
+          mode: "orbit",
+          fixedPoint: [1, 0.5],
+        },
+      });
+      const updatedText = newElementWith(text, {
+        boundElements: [{ id: arrow.id, type: "arrow" }],
+      });
+      API.setElements([updatedText, arrow]);
+
+      const arrowBefore = h.elements.find((el) => el.id === arrow.id)!;
+      updateTextEditor(editor, "a much longer line of text");
+      const arrowAfter = h.elements.find((el) => el.id === arrow.id)!;
+
+      expect(arrowAfter.version).toBeGreaterThan(arrowBefore.version);
+      Keyboard.exitTextEditor(editor);
+    });
+  });
 });
