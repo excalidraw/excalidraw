@@ -1324,6 +1324,13 @@ export const getElementBounds = (
 export const getCommonBounds = (
   elements: ElementsMapOrArray,
   elementsMap?: ElementsMap,
+  opts?: {
+    /**
+     * whether an element counts by what it draws (see
+     * `getElementVisibleBounds()`) rather than by its own bounds
+     */
+    byVisiblePart?: boolean;
+  },
 ): Bounds => {
   if (!sizeOf(elements)) {
     return [0, 0, 0, 0];
@@ -1337,7 +1344,9 @@ export const getCommonBounds = (
   const _elementsMap = elementsMap || arrayToMap(elements);
 
   elements.forEach((element) => {
-    const [x1, y1, x2, y2] = getElementBounds(element, _elementsMap);
+    const [x1, y1, x2, y2] = opts?.byVisiblePart
+      ? getElementVisibleBounds(element, _elementsMap)
+      : getElementBounds(element, _elementsMap);
     minX = Math.min(minX, x1);
     minY = Math.min(minY, y1);
     maxX = Math.max(maxX, x2);
