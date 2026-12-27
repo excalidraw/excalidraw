@@ -708,6 +708,10 @@ class App extends React.Component<AppProps, AppState> {
 
   modifiers = new AppModifiers();
 
+  /** Whether focus was last moved with Tab, not the pointer. `:focus-visible`
+   * can't tell, as it matches clicked buttons too once a key is pressed. */
+  private isTabNavigating = false;
+
   api: ExcalidrawImperativeAPI;
   private elementRenderOverrides: ElementRenderOverrides = new Map();
   /** offsets of `elementRenderOverrides`; keeps its identity while they don't change */
@@ -4291,6 +4295,15 @@ class App extends React.Component<AppProps, AppState> {
     //                        view+edit mode listeners
     // -------------------------------------------------------------------------
 
+    for (const type of [EVENT.KEYDOWN, EVENT.POINTER_DOWN] as const) {
+      this.onRemoveEventListenersEmitter.once(
+        // capturing, as components may stop the propagation
+        addEventListener(this.ownerDocument, type, this.trackTabNavigation, {
+          capture: true,
+        }),
+      );
+    }
+
     if (this.props.handleKeyboardGlobally) {
       this.onRemoveEventListenersEmitter.once(
         addEventListener(
@@ -5299,6 +5312,11 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
+  private trackTabNavigation = (event: KeyboardEvent | PointerEvent) => {
+    this.isTabNavigating =
+      "key" in event && (this.isTabNavigating || event.key === KEYS.TAB);
+  };
+
   // Input handling
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
@@ -5311,6 +5329,22 @@ class App extends React.Component<AppProps, AppState> {
       if (
         (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
         (event.target as Element | null)?.closest?.('[aria-modal="true"]')
+      ) {
+        return;
+      }
+
+      // leave these keys to a control reached with Tab (after a click, they
+      // still act on the canvas)
+      if (
+        this.isTabNavigating &&
+        !event[KEYS.CTRL_OR_CMD] &&
+        oneOf(event.key, [
+          KEYS.ENTER,
+          KEYS.SPACE,
+          KEYS.DELETE,
+          KEYS.BACKSPACE,
+        ]) &&
+        (event.target as Element | null)?.closest?.("button, a, input, select")
       ) {
         return;
       }
