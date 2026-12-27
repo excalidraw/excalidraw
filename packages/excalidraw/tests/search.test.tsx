@@ -99,6 +99,62 @@ describe("search", () => {
     expect(h.app.state.searchMatches?.matches[1].focus).toBe(false);
   });
 
+  it("should focus and highlight the remaining match when a focused result is deleted", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    const first = API.createElement({ type: "text", text: "needle", y: 0 });
+    const second = API.createElement({ type: "text", text: "needle", y: 100 });
+    API.setElements([first, second]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "needle");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.focusedId).toBe(first.id);
+    });
+    Keyboard.keyPress(KEYS.ENTER, searchInput);
+    expect(h.app.state.searchMatches?.focusedId).toBe(second.id);
+
+    API.setElements([first]);
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches).toHaveLength(1);
+      expect(h.app.state.searchMatches?.focusedId).toBe(first.id);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+    });
+  });
+
+  it("keeps the focused search match when canvas changes shift its index", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    const first = API.createElement({ type: "text", text: "pin", y: 0 });
+    const second = API.createElement({ type: "text", text: "pin", y: 100 });
+    const third = API.createElement({ type: "text", text: "pin", y: 200 });
+    API.setElements([first, second, third]);
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    const searchInput = await querySearchInput();
+    updateTextEditor(searchInput, "pin");
+
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.focusedId).toBe(first.id);
+    });
+    Keyboard.keyPress(KEYS.ENTER, searchInput);
+    expect(h.app.state.searchMatches?.focusedId).toBe(second.id);
+
+    API.setElements([second, third]);
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches).toHaveLength(2);
+      expect(h.app.state.searchMatches?.matches[0].id).toBe(second.id);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+    });
+
+    Keyboard.keyPress(KEYS.ENTER, searchInput);
+    expect(h.app.state.searchMatches?.focusedId).toBe(third.id);
+  });
+
   it("should match text split across multiple lines", async () => {
     const scrollIntoViewMock = jest.fn();
     window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
