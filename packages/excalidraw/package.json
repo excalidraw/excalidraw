@@ -162,6 +162,7 @@
     "pwacompat": "2.0.17",
     "radix-ui": "1.4.3",
     "sass": "1.51.0",
+    "tesseract.js": "7.0.0",
     "tunnel-rat": "0.1.2"
   },
   "devDependencies": {
