@@ -5,8 +5,9 @@ import { KEYS } from "@excalidraw/common";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { Keyboard } from "./helpers/ui";
+import { Keyboard, UI } from "./helpers/ui";
 import {
+  fireEvent,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
@@ -163,6 +164,59 @@ describe("appState", () => {
     // Assert we scroll properly with normal zoom
     API.setAppState({ zoom: { value: zoom } });
     scrollTest();
+    restoreOriginalGetBoundingClientRect();
+  });
+
+  it("updates offsets when an ancestor dialog finishes transitioning or pointer enters/clicks", async () => {
+    mockBoundingClientRect({ left: 20, top: 10, width: 800, height: 600 });
+
+    const { getByTestId, container } = await render(
+      <div data-testid="dialog-wrapper">
+        <Excalidraw />
+      </div>,
+    );
+
+    await waitFor(() => {
+      expect(h.state.offsetLeft).toBe(20);
+      expect(h.state.offsetTop).toBe(10);
+    });
+
+    // Simulate ancestor dialog finishing a CSS transition/animation
+    mockBoundingClientRect({ left: 150, top: 80, width: 800, height: 600 });
+    fireEvent(
+      getByTestId("dialog-wrapper"),
+      new Event("transitionend", { bubbles: true }),
+    );
+    await waitFor(() => {
+      expect(h.state.offsetLeft).toBe(150);
+      expect(h.state.offsetTop).toBe(80);
+    });
+
+    // Simulate container shifting without resize/transition, then pointer entering
+    mockBoundingClientRect({ left: 200, top: 120, width: 800, height: 600 });
+    fireEvent.pointerEnter(container.querySelector(".excalidraw")!);
+    await waitFor(() => {
+      expect(h.state.offsetLeft).toBe(200);
+      expect(h.state.offsetTop).toBe(120);
+    });
+
+    // Simulate container shifting right before pointerdown without pointerenter
+    mockBoundingClientRect({ left: 300, top: 150, width: 800, height: 600 });
+    const rect = UI.createElement("rectangle", {
+      x: 350,
+      y: 200,
+      width: 100,
+      height: 60,
+    });
+
+    await waitFor(() => {
+      expect(h.state.offsetLeft).toBe(300);
+      expect(h.state.offsetTop).toBe(150);
+    });
+
+    expect(rect.x).toBe(50 - h.state.scrollX);
+    expect(rect.y).toBe(50 - h.state.scrollY);
+
     restoreOriginalGetBoundingClientRect();
   });
 });
