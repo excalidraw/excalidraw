@@ -1,4 +1,5 @@
 import {
+  normalizeRadians,
   pointCenter,
   pointFrom,
   pointRotateRads,
@@ -1989,12 +1990,17 @@ export class LinearElementEditor {
       gridSize,
     );
 
+    const globalCustomAngle =
+      customLineAngle !== undefined && element.angle !== 0
+        ? normalizeRadians((customLineAngle + element.angle) as Radians)
+        : customLineAngle;
+
     const { width, height } = getLockedLinearCursorAlignSize(
       referencePointCoords[0],
       referencePointCoords[1],
       gridX,
       gridY,
-      customLineAngle,
+      globalCustomAngle,
     );
 
     return pointRotateRads(
