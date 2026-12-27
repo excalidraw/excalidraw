@@ -100,6 +100,64 @@ describe("baseline (interactive & ui enabled by default)", () => {
     restoreOriginalGetBoundingClientRect();
   });
 
+  it.each(["help", "imageExport"] as const)(
+    "keeps Safari pinch zoom out of the %s dialog",
+    async (name) => {
+      const canvas = GlobalTestState.interactiveCanvas;
+      const viewport = () => [
+        h.state.zoom.value,
+        h.state.scrollX,
+        h.state.scrollY,
+      ];
+      const gesture = (target: Element, type: string, scale: number) => {
+        const event = Object.assign(
+          new UIEvent(type, { bubbles: true, cancelable: true }),
+          { scale },
+        );
+        fireEvent(target, event);
+        expect(event.defaultPrevented).toBe(true);
+      };
+      const pinch = (target: Element) => {
+        gesture(target, "gesturestart", 1);
+        gesture(target, "gesturechange", 1.2);
+        gesture(target, "gestureend", 1.2);
+      };
+
+      mouse.moveTo(80, 60);
+      pinch(canvas);
+      expect(h.state.zoom.value).toBeGreaterThan(1);
+
+      API.setAppState({ openDialog: { name } });
+      const content = await waitFor(() => {
+        const node = document.querySelector(".Modal__content");
+        expect(node).not.toBeNull();
+        return node!;
+      });
+      const before = viewport();
+      pinch(content);
+      expect(viewport()).toEqual(before);
+      pinch(document.querySelector(".Modal__background")!);
+      expect(viewport()).toEqual(before);
+
+      // A pinch must not leak through when its target changes mid-gesture.
+      gesture(content, "gesturestart", 1);
+      gesture(canvas, "gesturechange", 1.2);
+      gesture(canvas, "gestureend", 1.2);
+      expect(viewport()).toEqual(before);
+
+      gesture(canvas, "gesturestart", 1);
+      gesture(content, "gesturechange", 1.2);
+      gesture(canvas, "gesturechange", 1.2);
+      gesture(canvas, "gestureend", 1.2);
+      expect(viewport()).toEqual(before);
+
+      fireEvent.keyDown(content, { key: "Escape" });
+      await waitFor(() => expect(h.state.openDialog).toBeNull());
+      pinch(canvas);
+      expect(h.state.zoom.value).toBeGreaterThan(before[0]);
+    },
+  );
+
   it("user input mechanisms used in this suite actually affect the editor", async () => {
     expect(h.state.viewModeEnabled).toBe(false);
 

@@ -479,6 +479,9 @@ const GOOGLE_DRIVE_AUTOPLAYED = new WeakSet<HTMLIFrameElement>();
 
 const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
 
+const isModalTarget = (target: EventTarget | null) =>
+  !!(target as Element | null)?.closest?.('[aria-modal="true"]');
+
 const gesture: Gesture = {
   pointers: new Map(),
   lastCenter: null,
@@ -5200,7 +5203,7 @@ class App extends React.Component<AppProps, AppState> {
       // it. Ctrl/Cmd shortcuts still do, e.g. to save.
       if (
         (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
-        (event.target as Element | null)?.closest?.('[aria-modal="true"]')
+        isModalTarget(event.target)
       ) {
         return;
       }
@@ -6006,6 +6009,10 @@ class App extends React.Component<AppProps, AppState> {
         selectedElementIds: makeNextSelectedElementIds({}, this.state),
         activeEmbeddable: null,
       });
+    } else if (isModalTarget(event.target)) {
+      // Consume the browser pinch without starting a canvas zoom behind the dialog.
+      gesture.initialScale = null;
+      return;
     }
     gesture.initialScale = this.state.zoom.value;
   });
@@ -6027,6 +6034,12 @@ class App extends React.Component<AppProps, AppState> {
     //
     // As such, bail from this handler on touch devices.
     if (this.isTouchScreenMultiTouchGesture()) {
+      return;
+    }
+
+    // A pinch that moves into a dialog must not resume on the canvas.
+    if (isModalTarget(event.target)) {
+      gesture.initialScale = null;
       return;
     }
 
