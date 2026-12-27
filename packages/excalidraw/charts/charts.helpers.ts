@@ -810,6 +810,16 @@ export const chartXLabels = (
   );
 };
 
+/**
+ * Distance from the bottom of the plot area up to the zero line. It is 0 when
+ * the chart has no negative values, so the zero line is the bottom axis.
+ */
+export const getZeroLineOffset = (
+  minValue: number,
+  maxValue: number,
+  chartHeight: number,
+) => (minValue < 0 ? (-minValue / (maxValue - minValue)) * chartHeight : 0);
+
 const chartYLabels = (
   spreadsheet: Spreadsheet,
   x: number,
@@ -818,13 +828,14 @@ const chartYLabels = (
   layout: CartesianChartLayout,
   maxValue = Math.max(...spreadsheet.series[0].values),
   renderEnvironment?: RenderEnvironment,
+  minValue = 0,
 ): ChartElements => {
   const minYLabel = newTextElement({
     backgroundColor,
     ...commonProps,
     x: x - layout.gap,
     y: y - layout.gap,
-    text: "0",
+    text: minValue.toLocaleString(),
     textAlign: "right",
     renderEnvironment,
   });
@@ -839,7 +850,27 @@ const chartYLabels = (
     renderEnvironment,
   });
 
-  return [minYLabel, maxYLabel];
+  // a separate zero line only when the data spans both signs; for
+  // all-negative data the top of the chart is already 0
+  if (minValue >= 0 || maxValue <= 0) {
+    return [minYLabel, maxYLabel];
+  }
+
+  const zeroYLabel = newTextElement({
+    backgroundColor,
+    ...commonProps,
+    x: x - layout.gap,
+    y:
+      y -
+      layout.gap -
+      getZeroLineOffset(minValue, maxValue, layout.chartHeight) -
+      minYLabel.height / 2,
+    text: "0",
+    textAlign: "right",
+    renderEnvironment,
+  });
+
+  return [minYLabel, zeroYLabel, maxYLabel];
 };
 
 const chartLines = (
@@ -848,6 +879,8 @@ const chartLines = (
   y: number,
   backgroundColor: string,
   layout: CartesianChartLayout,
+  minValue = 0,
+  maxValue = 1,
 ): ChartElements => {
   const { chartWidth, chartHeight } = getChartDimensions(spreadsheet, layout);
   const xLine = newLinearElement({
@@ -882,7 +915,27 @@ const chartLines = (
     points: [pointFrom(0, 0), pointFrom(chartWidth, 0)],
   });
 
-  return [xLine, yLine, maxLine];
+  // a separate zero line only when the data spans both signs; for
+  // all-negative data the top of the chart is already 0
+  if (minValue >= 0 || maxValue <= 0) {
+    return [xLine, yLine, maxLine];
+  }
+
+  const zeroLine = newLinearElement({
+    backgroundColor,
+    ...commonProps,
+    type: "line",
+    x,
+    y:
+      y -
+      layout.gap -
+      getZeroLineOffset(minValue, maxValue, layout.chartHeight),
+    strokeStyle: "dotted",
+    width: chartWidth,
+    points: [pointFrom(0, 0), pointFrom(chartWidth, 0)],
+  });
+
+  return [xLine, yLine, maxLine, zeroLine];
 };
 
 // For the maths behind it https://excalidraw.com/#json=6320864370884608,O_5xfD-Agh32tytHpRJx1g
@@ -895,6 +948,7 @@ export const chartBaseElements = (
   maxValue = Math.max(...spreadsheet.series[0].values),
   debug?: boolean,
   renderEnvironment?: RenderEnvironment,
+  minValue = 0,
 ): ChartElements => {
   const { chartWidth, chartHeight } = getChartDimensions(spreadsheet, layout);
 
@@ -947,7 +1001,16 @@ export const chartBaseElements = (
       layout,
       maxValue,
       renderEnvironment,
+      minValue,
     ),
-    ...chartLines(spreadsheet, x, y, backgroundColor, layout),
+    ...chartLines(
+      spreadsheet,
+      x,
+      y,
+      backgroundColor,
+      layout,
+      minValue,
+      maxValue,
+    ),
   ];
 };
