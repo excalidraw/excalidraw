@@ -192,7 +192,7 @@ const StatsDragInput = <
   const callbacksRef = useRef<
     Partial<{
       handleInputValue: typeof handleInputValue;
-      onPointerUp: (event: PointerEvent) => void;
+      onPointerEnd: (event: PointerEvent) => void;
       onPointerMove: (event: PointerEvent) => void;
     }>
   >({});
@@ -223,9 +223,19 @@ const StatsDragInput = <
       );
       ownerWindow.removeEventListener(
         EVENT.POINTER_UP,
-        callbacks.onPointerUp!,
+        callbacks.onPointerEnd!,
         false,
       );
+      ownerWindow.removeEventListener(
+        EVENT.POINTER_CANCEL,
+        callbacks.onPointerEnd!,
+        false,
+      );
+      if (callbacks.onPointerEnd) {
+        ownerDocument.body.classList.remove("excalidraw-cursor-resize");
+        callbacks.onPointerMove = undefined;
+        callbacks.onPointerEnd = undefined;
+      }
     };
   }, [
     // we need to track change of `editable` state as mount/unmount
@@ -235,6 +245,7 @@ const StatsDragInput = <
     // to an element that has a given property as non-editable would not trigger
     // blur/unmount and wouldn't update the value.
     editable,
+    ownerDocument,
     ownerWindow,
   ]);
 
@@ -327,7 +338,7 @@ const StatsDragInput = <
               };
             };
 
-            const onPointerUp = () => {
+            const onPointerEnd = (event: PointerEvent) => {
               ownerWindow.removeEventListener(
                 EVENT.POINTER_MOVE,
                 onPointerMove,
@@ -356,24 +367,36 @@ const StatsDragInput = <
 
               ownerWindow.removeEventListener(
                 EVENT.POINTER_UP,
-                onPointerUp,
+                onPointerEnd,
                 false,
               );
+              ownerWindow.removeEventListener(
+                EVENT.POINTER_CANCEL,
+                onPointerEnd,
+                false,
+              );
+              callbacksRef.current.onPointerMove = undefined;
+              callbacksRef.current.onPointerEnd = undefined;
 
-              if (!dragged) {
+              if (!dragged && event.type === EVENT.POINTER_UP) {
                 onLabelClick?.();
               }
             };
 
             callbacksRef.current.onPointerMove = onPointerMove;
-            callbacksRef.current.onPointerUp = onPointerUp;
+            callbacksRef.current.onPointerEnd = onPointerEnd;
 
             ownerWindow.addEventListener(
               EVENT.POINTER_MOVE,
               onPointerMove,
               false,
             );
-            ownerWindow.addEventListener(EVENT.POINTER_UP, onPointerUp, false);
+            ownerWindow.addEventListener(EVENT.POINTER_UP, onPointerEnd, false);
+            ownerWindow.addEventListener(
+              EVENT.POINTER_CANCEL,
+              onPointerEnd,
+              false,
+            );
           }
         }}
         onPointerEnter={(event) => {

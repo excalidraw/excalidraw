@@ -196,6 +196,25 @@ describe("stats for a generic element", () => {
     restoreOriginalGetBoundingClientRect();
   });
 
+  it("stops changing a value when the browser cancels the stats drag", () => {
+    const label =
+      UI.queryStatsProperty("X")!.querySelector(".drag-input-label")!;
+    const pointer = { pointerId: 7, pointerType: "touch" };
+    const before = h.elements[0].x;
+
+    fireEvent.pointerDown(label, { ...pointer, clientX: 10 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 20 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 25 });
+    const afterDrag = h.elements[0].x;
+    expect(afterDrag).toBeGreaterThan(before);
+
+    fireEvent.pointerCancel(window, { ...pointer, clientX: 25 });
+    fireEvent.pointerMove(window, { ...pointer, clientX: 40 });
+
+    expect(h.elements[0].x).toBe(afterDrag);
+    expect(document.body).not.toHaveClass("excalidraw-cursor-resize");
+  });
+
   it("should open stats", () => {
     expect(stats).toBeDefined();
     expect(elementStats).toBeDefined();
