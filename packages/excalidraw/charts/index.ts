@@ -18,9 +18,11 @@ export {
   type Spreadsheet,
   type SpreadsheetSeries,
   type ChartElements,
+  type ValueFormat,
 } from "./charts.types";
 
 export { isSpreadsheetValidForChartType } from "./charts.helpers";
+export { detectValueFormat, formatAxisValue } from "./charts.format";
 export { tryParseCells, tryParseNumber, tryParseSpreadsheet };
 
 export const renderSpreadsheet = (
