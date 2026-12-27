@@ -87,6 +87,28 @@ export class AppSpreadsheet {
       this.app.scene.getNonDeletedElementsMap(),
     );
 
+  /**
+   * The topmost spreadsheet the point is over, on a line of its grid or not
+   * (as opposed to `getElementAtPosition()`, which hits what's drawn)
+   */
+  private getSheetAtPosition = (
+    at: Readonly<{ x: number; y: number }>,
+  ): Sheet | null => {
+    const elements = this.app.scene.getNonDeletedElements();
+    for (let index = elements.length - 1; index >= 0; index--) {
+      const element = elements[index];
+      if (
+        isSpreadsheetElement(element) &&
+        !element.locked &&
+        this.getCellAtPosition(element, at) &&
+        !this.app.isClippedByFrameAt(at.x, at.y, element)
+      ) {
+        return element;
+      }
+    }
+    return null;
+  };
+
   /** inserts an empty spreadsheet in the middle of the view */
   insert = (rowCount: number, columnCount: number) => {
     const { state } = this.app;
@@ -120,15 +142,22 @@ export class AppSpreadsheet {
    * has no other member while it's empty, for which it wouldn't be otherwise.
    * On one of a cell while it's focused, edits the cell's text.
    *
+   * An empty cell will do for either, unless something behind it is hit.
+   *
    * @returns whether the double-click has been handled
    */
   handleDoubleClick = (sceneX: number, sceneY: number): boolean => {
+    const at = { x: sceneX, y: sceneY };
     const hitElement = this.app.getElementAtPosition(sceneX, sceneY);
+    const sheet = this.focused;
+    const position = sheet && this.getCellAtPosition(sheet, at);
 
-    if (isSpreadsheetElement(hitElement)) {
-      const groupId = getSpreadsheetGroupId(hitElement) ?? randomId();
-      if (!hitElement.groupIds.length) {
-        this.app.scene.mutateElement(hitElement, { groupIds: [groupId] });
+    const sheetToFocus =
+      hitElement || position ? hitElement : this.getSheetAtPosition(at);
+    if (isSpreadsheetElement(sheetToFocus)) {
+      const groupId = getSpreadsheetGroupId(sheetToFocus) ?? randomId();
+      if (!sheetToFocus.groupIds.length) {
+        this.app.scene.mutateElement(sheetToFocus, { groupIds: [groupId] });
       }
       this.app.store.scheduleCapture();
       this.app.setState({
@@ -139,9 +168,6 @@ export class AppSpreadsheet {
       return true;
     }
 
-    const sheet = this.focused;
-    const position =
-      sheet && this.getCellAtPosition(sheet, { x: sceneX, y: sceneY });
     // (what's in the cell is edited as it is elsewhere, if hit)
     if (!position || hitElement) {
       return false;

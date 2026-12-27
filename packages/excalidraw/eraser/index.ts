@@ -1,4 +1,4 @@
-import { arrayToMap, easeOut, THEME } from "@excalidraw/common";
+import { easeOut, THEME } from "@excalidraw/common";
 
 import {
   computeBoundTextPosition,
@@ -8,14 +8,17 @@ import {
   getElementLineSegments,
   getFreedrawOutlineAsSegments,
   getFreedrawOutlinePoints,
+  getSpreadsheetGridLines,
   intersectElementWithLineSegment,
   isArrowElement,
   isFreeDrawElement,
   isLineElement,
   isPointInElement,
+  isSpreadsheetElement,
 } from "@excalidraw/element";
 import {
   lineSegment,
+  lineSegmentIntersectionPoints,
   lineSegmentsDistance,
   pointFrom,
   polygon,
@@ -102,7 +105,7 @@ export class EraserTrail extends AnimatedTrail {
       (el) => !el.locked,
     );
 
-    const candidateElementsMap = arrayToMap(candidateElements);
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
 
     for (const element of candidateElements) {
       // restore only if already added to the to-be-erased set
@@ -110,7 +113,7 @@ export class EraserTrail extends AnimatedTrail {
         const intersects = eraserTest(
           pathSegment,
           element,
-          candidateElementsMap,
+          elementsMap,
           this.app.state.zoom.value,
         );
 
@@ -119,7 +122,7 @@ export class EraserTrail extends AnimatedTrail {
 
           if (this.groupsToErase.has(shallowestGroupId)) {
             const elementsInGroup = getElementsInGroup(
-              this.app.scene.getNonDeletedElementsMap(),
+              elementsMap,
               shallowestGroupId,
             );
             for (const elementInGroup of elementsInGroup) {
@@ -146,7 +149,7 @@ export class EraserTrail extends AnimatedTrail {
         const intersects = eraserTest(
           pathSegment,
           element,
-          candidateElementsMap,
+          elementsMap,
           this.app.state.zoom.value,
         );
 
@@ -155,7 +158,7 @@ export class EraserTrail extends AnimatedTrail {
 
           if (!this.groupsToErase.has(shallowestGroupId)) {
             const elementsInGroup = getElementsInGroup(
-              this.app.scene.getNonDeletedElementsMap(),
+              elementsMap,
               shallowestGroupId,
             );
 
@@ -263,6 +266,20 @@ const eraserTest = (
     }
 
     return false;
+  }
+
+  // (what's in the cells is tested on its own)
+  if (isSpreadsheetElement(element)) {
+    return getSpreadsheetGridLines(element, elementsMap).some(
+      ([x1, y1, x2, y2]) =>
+        lineSegmentIntersectionPoints(
+          lineSegment<GlobalPoint>(
+            pointFrom(element.x + x1, element.y + y1),
+            pointFrom(element.x + x2, element.y + y2),
+          ),
+          pathSegment,
+        ) !== null,
+    );
   }
 
   const boundTextElement = getBoundTextElement(element, elementsMap);
