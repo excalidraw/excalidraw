@@ -2,6 +2,7 @@ import React from "react";
 import { act, render } from "@testing-library/react";
 import { vi } from "vitest";
 
+import { defaultLang, languages, setLanguage, t } from "../i18n";
 import { Excalidraw } from "../index";
 import { render as renderApp } from "../tests/test-utils";
 
@@ -50,5 +51,26 @@ describe("Toast", () => {
     expect(window.h.state.toast).not.toBe(null);
     advanceTimersByTime(100);
     expect(window.h.state.toast).toBe(null);
+  });
+
+  it("should use the localized close label for the dismiss button", async () => {
+    const frLang = languages.find((lang) => lang.code === "fr-FR")!;
+
+    try {
+      const { getByRole, rerender } = render(
+        <Toast message="hello" closable onClose={vi.fn()} />,
+      );
+      expect(getByRole("button", { name: "Close" })).toBeInTheDocument();
+
+      await setLanguage(frLang);
+      rerender(<Toast message="hello" closable onClose={vi.fn()} />);
+
+      expect(getByRole("button", { name: t("buttons.close") })).toHaveAttribute(
+        "aria-label",
+        "Fermer",
+      );
+    } finally {
+      await setLanguage(defaultLang);
+    }
   });
 });
