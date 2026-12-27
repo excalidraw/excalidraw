@@ -114,6 +114,20 @@ describe("native PNG save", () => {
     expect(handle.remove).not.toHaveBeenCalled();
   });
 
+  it("aborts the write if the destination cannot be checked before closing", async () => {
+    const { save, handle, stream } = setupPicker();
+    const error = new Error("Cannot read destination");
+    handle.getFile
+      .mockResolvedValueOnce({ size: 0, lastModified: 1 })
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ size: 20, lastModified: 2 });
+
+    await expect(save()).rejects.toBe(error);
+    expect(stream.abort).toHaveBeenCalledOnce();
+    expect(stream.close).not.toHaveBeenCalled();
+    expect(handle.remove).not.toHaveBeenCalled();
+  });
+
   it("removes the emptied file when encoding fails", async () => {
     const { handle, save } = setupPicker();
     await expect(
