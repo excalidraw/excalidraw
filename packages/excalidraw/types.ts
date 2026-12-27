@@ -1247,7 +1247,7 @@ export type ImageOptions = Partial<{
 
 // NOTE at the moment, if action name corresponds to canvasAction prop, its
 // truthiness value will determine whether the action is rendered or not
-// (see manager renderAction). We also override canvasAction values in
+// (see `<ActionControl>`). We also override canvasAction values in
 // Excalidraw package index.tsx.
 export type CanvasActions = Partial<{
   changeViewBackgroundColor: boolean;
@@ -1319,6 +1319,7 @@ export type AppClassProperties = {
   files: BinaryFiles;
   editorInterface: App["editorInterface"];
   scene: App["scene"];
+  history: App["history"];
   syncActionResult: App["syncActionResult"];
   fonts: App["fonts"];
   clipboard: App["clipboard"];

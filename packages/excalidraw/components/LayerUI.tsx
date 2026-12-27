@@ -44,6 +44,8 @@ import {
   UndoRedoActions,
   ZoomActions,
 } from "./Actions";
+import { ActionControlsContext } from "./ActionControl";
+import { ACTION_CONTROLS } from "./controls";
 import { LoadingMessage } from "./LoadingMessage";
 import { MobileMenu } from "./MobileMenu";
 import { PasteChartDialog } from "./PasteChartDialog";
@@ -335,7 +337,6 @@ const LayerUI = ({
             <CompactShapeActions
               appState={appState}
               elementsMap={app.scene.getNonDeletedElementsMap()}
-              renderAction={actionManager.renderAction}
               app={app}
               setAppState={setAppState}
             />
@@ -350,7 +351,6 @@ const LayerUI = ({
             <SelectedShapeActions
               appState={appState}
               elementsMap={app.scene.getNonDeletedElementsMap()}
-              renderAction={actionManager.renderAction}
               app={app}
             />
           </Island>
@@ -651,7 +651,6 @@ const LayerUI = ({
                             )}
                           {defaultUIEnabled && !appState.viewModeEnabled && (
                             <UndoRedoActions
-                              renderAction={actionManager.renderAction}
                               className={clsx("zen-mode-transition", {
                                 "transition-bottom": appState.zenModeEnabled,
                               })}
@@ -994,7 +993,9 @@ const LayerUI = ({
           <PngExportProvider
             dialogOpen={appState.openDialog?.name === "imageExport"}
           >
-            {layerUIJSX}
+            <ActionControlsContext.Provider value={ACTION_CONTROLS}>
+              {layerUIJSX}
+            </ActionControlsContext.Provider>
           </PngExportProvider>
         </TunnelsContext.Provider>
       </TunnelsJotaiProvider>

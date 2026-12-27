@@ -1,7 +1,7 @@
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import {
-  createRedoAction,
-  createUndoAction,
+  actionRedo,
+  actionUndo,
 } from "@excalidraw/excalidraw/actions/actionHistory";
 import { syncInvalidIndices } from "@excalidraw/element";
 import { API } from "@excalidraw/excalidraw/tests/helpers/api";
@@ -207,8 +207,7 @@ describe("collaboration", () => {
       expect(h.elements).toEqual([expect.objectContaining(rect1Props)]);
     });
 
-    const undoAction = createUndoAction(h.history);
-    act(() => h.app.actionManager.executeAction(undoAction));
+    act(() => h.app.actionManager.executeAction(actionUndo));
 
     // with explicit undo (as addition) we expect our item to be restored from the snapshot!
     await waitFor(() => {
@@ -240,8 +239,7 @@ describe("collaboration", () => {
       expect(h.elements).toEqual([expect.objectContaining(rect1Props)]);
     });
 
-    const redoAction = createRedoAction(h.history);
-    act(() => h.app.actionManager.executeAction(redoAction));
+    act(() => h.app.actionManager.executeAction(actionRedo));
 
     // with explicit redo (as removal) we again restore the element from the snapshot!
     await waitFor(() => {

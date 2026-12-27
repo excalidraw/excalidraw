@@ -1,5 +1,3 @@
-import React from "react";
-
 import { isPromiseLike } from "@excalidraw/common";
 
 import type {
@@ -9,13 +7,14 @@ import type {
 
 import { trackEvent } from "../analytics";
 
+import type React from "react";
+
 import type { AppClassProperties, AppState } from "../types";
 import type {
   Action,
   UpdaterFn,
   ActionName,
   ActionResult,
-  PanelComponentProps,
   ActionSource,
 } from "./types";
 
@@ -177,61 +176,37 @@ export class ActionManager {
   }
 
   /**
-   * @param data additional data sent to the PanelComponent
+   * Runs an action the user invoked through its UI control. Unlike
+   * `executeAction`, it doesn't check whether the editor is interactive: the
+   * controls a non-interactive editor renders are meant to work there.
    */
-  renderAction = (name: ActionName, data?: PanelComponentProps["data"]) => {
-    const canvasActions = this.app.props.UIOptions.canvasActions;
-
-    if (
-      this.actions[name] &&
-      "PanelComponent" in this.actions[name] &&
-      (name in canvasActions
-        ? canvasActions[name as keyof typeof canvasActions]
-        : true)
-    ) {
-      const action = this.actions[name];
-      const PanelComponent = action.PanelComponent!;
-      PanelComponent.displayName = "PanelComponent";
-      const updateData = (formState?: any) => {
-        if (this.isActionBlockedByViewportTransition(action)) {
-          return;
-        }
-
-        // read fresh state at call time — memoized panel children may invoke
-        // an `updateData` closure minted by an earlier render
-        trackAction(
-          action,
-          "ui",
-          this.getAppState(),
-          this.getElementsIncludingDeleted(),
-          this.app,
-          formState,
-        );
-
-        this.updater(
-          action.perform(
-            this.getElementsIncludingDeleted(),
-            this.getAppState(),
-            formState,
-            this.app,
-          ),
-        );
-      };
-
-      return (
-        <PanelComponent
-          elements={this.getElementsIncludingDeleted()}
-          appState={this.getAppState()}
-          updateData={updateData}
-          appProps={this.app.props}
-          app={this.app}
-          data={data}
-          renderAction={this.renderAction}
-        />
-      );
+  executeInteractiveAction<T extends Action>(
+    action: T,
+    value: Parameters<T["perform"]>[2] = null,
+  ) {
+    if (this.isActionBlockedByViewportTransition(action)) {
+      return;
     }
 
-    return null;
+    // read fresh state at call time — memoized controls may invoke a
+    // callback created by an earlier render
+    const elements = this.getElementsIncludingDeleted();
+    const appState = this.getAppState();
+
+    trackAction(action, "ui", appState, elements, this.app, value);
+
+    this.updater(action.perform(elements, appState, value, this.app));
+  }
+
+  /**
+   * Whether the host's `UIOptions.canvasActions` allow rendering the action's
+   * UI control.
+   */
+  isActionAllowedByCanvasActions = (name: ActionName) => {
+    const canvasActions = this.app.props.UIOptions.canvasActions;
+    return name in canvasActions
+      ? !!canvasActions[name as keyof typeof canvasActions]
+      : true;
   };
 
   isActionEnabled = (action: Action) => {

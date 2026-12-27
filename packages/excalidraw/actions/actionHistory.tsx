@@ -1,29 +1,17 @@
-import {
-  KEYS,
-  matchKey,
-  arrayToMap,
-  MOBILE_ACTION_BUTTON_BG,
-} from "@excalidraw/common";
+import { KEYS, matchKey, arrayToMap } from "@excalidraw/common";
 
 import { orderByFractionalIndex } from "@excalidraw/element";
-
-import { HistoryChangedEvent } from "@excalidraw/history";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { SceneElementsMap } from "@excalidraw/element/types";
 
-import type { History } from "@excalidraw/history";
-
-import { IconButton } from "../components/IconButton";
 import { UndoIcon, RedoIcon } from "../components/icons";
-import { useEmitter } from "../hooks/useEmitter";
-import { t } from "../i18n";
 
-import { useStylesPanelMode } from "../components/App.context";
+import { register } from "./register";
 
 import type { AppClassProperties, AppState } from "../types";
-import type { Action, ActionResult } from "./types";
+import type { ActionResult } from "./types";
 
 const executeHistoryAction = (
   app: AppClassProperties,
@@ -66,9 +54,7 @@ const executeHistoryAction = (
   return { captureUpdate: CaptureUpdateAction.EVENTUALLY };
 };
 
-type ActionCreator = (history: History) => Action;
-
-export const createUndoAction: ActionCreator = (history) => ({
+export const actionUndo = register({
   name: "undo",
   label: "buttons.undo",
   icon: UndoIcon,
@@ -76,7 +62,7 @@ export const createUndoAction: ActionCreator = (history) => ({
   viewMode: false,
   perform: (elements, appState, value, app) =>
     executeHistoryAction(app, appState, () =>
-      history.undo(
+      app.history.undo(
         arrayToMap(elements) as SceneElementsMap,
         appState,
         app.renderEnvironment,
@@ -84,34 +70,9 @@ export const createUndoAction: ActionCreator = (history) => ({
     ),
   keyTest: (event) =>
     event[KEYS.CTRL_OR_CMD] && matchKey(event, KEYS.Z) && !event.shiftKey,
-  PanelComponent: ({ appState, updateData, data, app }) => {
-    const { isUndoStackEmpty } = useEmitter<HistoryChangedEvent>(
-      history.onHistoryChangedEmitter,
-      new HistoryChangedEvent(
-        history.isUndoStackEmpty,
-        history.isRedoStackEmpty,
-      ),
-    );
-    const isMobile = useStylesPanelMode() === "mobile";
-
-    return (
-      <IconButton
-        type="button"
-        icon={UndoIcon}
-        aria-label={t("buttons.undo")}
-        onClick={updateData}
-        size={data?.size || "medium"}
-        disabled={isUndoStackEmpty}
-        data-testid="button-undo"
-        style={{
-          ...(isMobile ? MOBILE_ACTION_BUTTON_BG : {}),
-        }}
-      />
-    );
-  },
 });
 
-export const createRedoAction: ActionCreator = (history) => ({
+export const actionRedo = register({
   name: "redo",
   label: "buttons.redo",
   icon: RedoIcon,
@@ -119,7 +80,7 @@ export const createRedoAction: ActionCreator = (history) => ({
   viewMode: false,
   perform: (elements, appState, __, app) =>
     executeHistoryAction(app, appState, () =>
-      history.redo(
+      app.history.redo(
         arrayToMap(elements) as SceneElementsMap,
         appState,
         app.renderEnvironment,
@@ -128,29 +89,4 @@ export const createRedoAction: ActionCreator = (history) => ({
   keyTest: (event) =>
     (event[KEYS.CTRL_OR_CMD] && event.shiftKey && matchKey(event, KEYS.Z)) ||
     (event[KEYS.CTRL_OR_CMD] && !event.shiftKey && matchKey(event, KEYS.Y)),
-  PanelComponent: ({ appState, updateData, data, app }) => {
-    const { isRedoStackEmpty } = useEmitter(
-      history.onHistoryChangedEmitter,
-      new HistoryChangedEvent(
-        history.isUndoStackEmpty,
-        history.isRedoStackEmpty,
-      ),
-    );
-    const isMobile = useStylesPanelMode() === "mobile";
-
-    return (
-      <IconButton
-        type="button"
-        icon={RedoIcon}
-        aria-label={t("buttons.redo")}
-        onClick={updateData}
-        size={data?.size || "medium"}
-        disabled={isRedoStackEmpty}
-        data-testid="button-redo"
-        style={{
-          ...(isMobile ? MOBILE_ACTION_BUTTON_BG : {}),
-        }}
-      />
-    );
-  },
 });
