@@ -1,6 +1,7 @@
 import React from "react";
 
 import {
+  CODES,
   KEYS,
   ROUNDNESS,
   TOUCH_CTX_MENU_TIMEOUT,
@@ -34,6 +35,7 @@ import type { GlobalPoint } from "@excalidraw/math";
 
 import type { SpreadsheetCellPosition } from "@excalidraw/element";
 import type {
+  ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawSpreadsheetElement,
   ExcalidrawTextElement,
@@ -43,14 +45,27 @@ import type {
 } from "@excalidraw/element/types";
 
 import {
+  actionAlignBottom,
+  actionAlignHorizontallyCentered,
+  actionAlignLeft,
+  actionAlignRight,
+  actionAlignTop,
+  actionAlignVerticallyCentered,
+  actionBindText,
   actionChangeBackgroundColor,
   actionChangeFontSize,
   actionChangeSloppiness,
   actionChangeStrokeColor,
+  actionFlipHorizontal,
+  actionFlipVertical,
   actionGroup,
   actionUngroup,
+  distributeHorizontally,
+  distributeVertically,
 } from "../actions";
+import { actionWrapSelectionInFrame } from "../actions/actionFrame";
 import { actionChangeRoundness } from "../actions/actionProperties";
+import { actionToggleWrap } from "../actions/actionToggleWrap";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
 import { reconcileElements } from "../data/reconcile";
 import { restoreElements } from "../data/restore";
@@ -75,6 +90,7 @@ import {
   waitFor,
 } from "./test-utils";
 
+import type { Action } from "../actions/types";
 import type { RemoteExcalidrawElement } from "../data/reconcile";
 
 const { h } = window;
@@ -256,6 +272,64 @@ const createFilledSheet = async () => {
 const selectSheet = () => {
   const sheet = getSheet();
   mouse.clickAt(sheet.x - 1, sheet.y - 1);
+};
+
+/** two shapes next to each other in an empty cell of the focused spreadsheet */
+const drawPairInCell = (row: number, column: number) => {
+  const { x, y } = cellBox(row, column);
+  UI.createElement("rectangle", { x: x + 5, y: y + 5, width: 20, height: 30 });
+  const [first] = inCell(row, column);
+  UI.createElement("ellipse", {
+    x: first.x + first.width + 5,
+    y: first.y,
+    width: 20,
+    height: 30,
+  });
+  const ids = inCell(row, column).map(({ id }) => id);
+  expect(ids.length).toBe(2);
+  // (with room for an arrow in between)
+  const [, second] = ids;
+  mouse.clickAt(...centerOf(second));
+  Keyboard.withModifierKeys({ shift: true }, () => {
+    for (let i = 0; i < 8; i++) {
+      Keyboard.keyPress(KEYS.ARROW_RIGHT);
+    }
+  });
+  expect(inCell(row, column).map(({ id }) => id)).toEqual(ids);
+  return ids as [string, string];
+};
+
+const centerOf = (id: string) => {
+  const { x, y, width, height } = boundsOf(byIds([id]));
+  return [x + width / 2, y + height / 2] as const;
+};
+
+/** on its outline, where no arrow that ends in the middle of it is hit */
+const topOf = (id: string) =>
+  [centerOf(id)[0], boundsOf(byIds([id])).y] as const;
+
+const selectedIds = () => Object.keys(h.state.selectedElementIds);
+
+/** what the arrow's ends are bound to */
+const boundTo = (id: string) => {
+  const arrow = byIds([id])[0] as ExcalidrawArrowElement;
+  return [arrow.startBinding, arrow.endBinding].map(
+    (binding) => binding?.elementId ?? null,
+  );
+};
+
+const drawArrow = (
+  [x, y]: readonly [number, number],
+  [toX, toY]: readonly [number, number],
+) =>
+  UI.createElement("arrow", { x, y, width: toX - x, height: toY - y || 0.1 })
+    .id;
+
+/** draws an arrow from one to the other, bound to both */
+const connect = (from: string, to: string) => {
+  const arrow = drawArrow(centerOf(from), centerOf(to));
+  expect(boundTo(arrow)).toEqual([from, to]);
+  return arrow;
 };
 
 describe("spreadsheet", () => {
@@ -440,7 +514,6 @@ describe("spreadsheet", () => {
 
   describe("selecting cells", () => {
     const selectedCell = () => h.state.selectedSpreadsheetCell;
-    const selectedIds = () => Object.keys(h.state.selectedElementIds);
     const idsIn = (row: number, column: number) =>
       inCell(row, column).map(({ id }) => id);
 
@@ -699,6 +772,72 @@ describe("spreadsheet", () => {
       mouse.clickAt(...cellCenter(0, 1));
       expect(selectedIds()).toEqual([]);
       expect(selectedCell()).toEqual({ row: 0, col: 1 });
+    });
+
+    it("has several cells neither resized nor rotated", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      await type(1, 1, "b");
+      const handlesAround = (ids: readonly string[]) => {
+        const { x, y, width, height } = boundsOf(byIds(ids));
+        const points = [
+          ["nw", x - 6, y - 6],
+          ["ne", x + width + 6, y - 6],
+          ["sw", x - 6, y + height + 6],
+          ["se", x + width + 6, y + height + 6],
+          ["rotation", x + width / 2, y - 24],
+        ] as const;
+        return points
+          .filter(
+            ([type, x, y]) =>
+              h.app.selectionTool.getTransformHandleAt(
+                h.app.scene.getSelectedElements(h.state),
+                x,
+                y,
+                "mouse",
+              )?.transformHandleType === type,
+          )
+          .map(([type]) => type);
+      };
+      const all = ["nw", "ne", "sw", "se", "rotation"];
+
+      const texts = [...idsIn(0, 0), ...idsIn(1, 1)];
+      act(() => h.app.selection.select(texts));
+      expect(selectedIds().sort()).toEqual([...texts].sort());
+      expect(isFocused()).toBe(true);
+      expect(handlesAround(texts)).toEqual([]);
+
+      // dragging from where a handle would be
+      const before = byIds(texts).map(({ width, height, angle }) => ({
+        width,
+        height,
+        angle,
+      }));
+      const { x, y, width, height } = boundsOf(byIds(texts));
+      mouse.downAt(x + width + 6, y + height + 6);
+      expect(h.state.isResizing).toBe(false);
+      mouse.moveTo(x + width + 20, y + height + 12);
+      expect(h.state.isResizing).toBe(false);
+      expect(h.state.isRotating).toBe(false);
+      mouse.upAt();
+      expect(byIds(texts)).toMatchObject(before);
+      expectSettled();
+
+      // with what's in another cell, but not that on its own, however many
+      // elements it is
+      act(() => h.app.selection.select([...idsIn(0, 0), ...chart]));
+      expect(handlesAround([...idsIn(0, 0), ...chart])).toEqual([]);
+      act(() => h.app.selection.select(chart));
+      expect(selectedIds().sort()).toEqual([...chart].sort());
+      expect(handlesAround(chart)).toEqual(all);
+
+      // nor all of the spreadsheet, which has no rotation
+      mouse.clickAt(5, 5);
+      selectSheet();
+      expect(selectedIds().length).toBe(alive().length);
+      expect(handlesAround(selectedIds())).toEqual(
+        expect.arrayContaining(["nw", "ne", "sw", "se"]),
+      );
     });
 
     it("takes a click that wobbles", () => {
@@ -1132,24 +1271,57 @@ describe("spreadsheet", () => {
     });
 
     it("isn't resized as the elements in it are", async () => {
-      insertSheet();
+      const { chart } = await createFilledSheet();
       focusSheet();
-      await type(0, 0, "a");
-      await type(0, 1, "b");
-      press(row(0));
-      const { x, y } = cellBox(0, 0);
-      const handleAt = () =>
-        h.app.selectionTool.getTransformHandleAt(
-          h.app.scene.getSelectedElements(h.state),
-          x - 5,
-          y - 5,
-          "mouse",
+      const handlesOf = (ids: readonly string[]) => {
+        const { x, y, width, height } = boundsOf(byIds(ids));
+        return [
+          [x - 5, y - 5],
+          [x + width + 5, y + height + 5],
+          // from the sides
+          [x + width / 3, y - 4],
+          [x + width + 4, y + height / 2],
+        ].map(
+          ([handleX, handleY]) =>
+            h.app.selectionTool.getTransformHandleAt(
+              h.app.scene.getSelectedElements(h.state),
+              handleX,
+              handleY,
+              "mouse",
+            )?.transformHandleType,
         );
-      expect(handleAt()).toBe(null);
-      act(() => {
-        h.app.selection.select(idsIn(row(0)));
+      };
+      const none = [undefined, undefined, undefined, undefined];
+
+      press(row(2));
+      expect(selectedIds().sort()).toEqual([...chart].sort());
+      expect(handlesOf(chart)).toEqual(none);
+
+      // nor is the cell, whose text is all that's in it
+      const text = inCell(0, 0).map(({ id }) => id);
+      const { x, y } = cellBox(0, 0);
+      mouse.clickAt(x + 12, y + 12);
+      expect(selectedLine()).toBe(null);
+      expect(selectedIds()).toEqual(text);
+      expect(handlesOf(text)).toEqual(none);
+      const grid = gridOf();
+      const { width, height } = cellBox(0, 0);
+      drag([x + width + 5, y + height + 5], [x + width + 30, y + height + 25]);
+      expect(gridOf()).toEqual(grid);
+      expect(h.state.isResizing).toBe(false);
+
+      // but what's in one is, be it a group or a part of one
+      const bounds = boundsOf(byIds(chart));
+      mouse.clickAt(bounds.x + 1, bounds.y + 1);
+      expect(selectedIds().sort()).toEqual([...chart].sort());
+      expect(handlesOf(chart)).toEqual(["nw", "se", "n", "e"]);
+      const [bar] = chart;
+      mouse.clickAt(5, 5);
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        mouse.clickAt(...topOf(bar));
       });
-      expect(handleAt()).not.toBe(null);
+      expect(selectedIds()).toEqual([bar]);
+      expect(handlesOf([bar])).toEqual(["nw", "se", "n", "e"]);
     });
 
     it("types nothing on a double-click of a knob", async () => {
@@ -2152,49 +2324,29 @@ describe("spreadsheet", () => {
 
     it("removes arrows between what's removed, and frees the others", async () => {
       insertSheet(3, 3);
+      const outside = UI.createElement("rectangle", { x: 50, y: 50, size: 60 });
       focusSheet();
-      for (const [row, column] of [
-        [0, 0],
-        [2, 0],
-        [2, 2],
-      ]) {
-        await type(row, column, `${row},${column}`);
-      }
-      const connect = (
-        from: readonly [number, number],
-        to: readonly [number, number],
-      ) => {
-        const { x, y } = cellBox(...from);
-        const target = cellBox(...to);
-        const arrow = UI.createElement("arrow", {
-          x: x + 8,
-          y: y + 8,
-          width: target.x - x,
-          height: target.y - y || 1,
-        });
-        expect(arrow.get().startBinding?.elementId).toBe(inCell(...from)[0].id);
-        expect(arrow.get().endBinding?.elementId).toBe(inCell(...to)[0].id);
-        return arrow.id;
-      };
-      const down = connect([0, 0], [2, 0]);
-      const along = connect([2, 0], [2, 2]);
-      const [start] = inCell(0, 0);
+      await type(2, 0, "text");
+      const [from, to] = drawPairInCell(2, 2);
+      const within = connect(from, to);
+      const [text] = inCell(2, 0);
+      const fromOutside = connect(outside.id, text.id);
+      focusSheet();
 
       remove("row");
       expect(size()).toEqual([2, 3]);
-      const [downArrow, alongArrow] = byIds([down, along]) as any[];
-      expect(alongArrow.isDeleted).toBe(true);
-      expect(downArrow.isDeleted).toBe(false);
-      expect(downArrow.startBinding.elementId).toBe(start.id);
-      expect(downArrow.endBinding).toBe(null);
+      const [withinArrow, outsideArrow] = byIds([within, fromOutside]) as any[];
+      expect(withinArrow.isDeleted).toBe(true);
+      expect(outsideArrow.isDeleted).toBe(false);
+      expect(outsideArrow.startBinding.elementId).toBe(outside.id);
+      expect(outsideArrow.endBinding).toBe(null);
 
       Keyboard.undo();
       expect(size()).toEqual([3, 3]);
-      const [downAgain, alongAgain] = byIds([down, along]) as any[];
-      expect(alongAgain.isDeleted).toBe(false);
-      expect(downAgain.endBinding.elementId).toBe(inCell(2, 0)[0].id);
-      expect(alongAgain.startBinding.elementId).toBe(inCell(2, 0)[0].id);
-      expect(alongAgain.endBinding.elementId).toBe(inCell(2, 2)[0].id);
+      const [withinAgain, outsideAgain] = byIds([within, fromOutside]) as any[];
+      expect(withinAgain.isDeleted).toBe(false);
+      expect(boundTo(within)).toEqual([from, to]);
+      expect(outsideAgain.endBinding.elementId).toBe(text.id);
     });
 
     it("keeps what's selected, but for what's removed", async () => {
@@ -3495,42 +3647,6 @@ describe("spreadsheet", () => {
       expectSettled();
     });
 
-    it("has arrows between cells follow them, and be in none", async () => {
-      insertSheet();
-      focusSheet();
-      await type(0, 0, "from");
-      await type(2, 2, "to");
-      const arrow = UI.createElement("arrow", {
-        x: cellCenter(0, 0)[0],
-        y: cellCenter(0, 0)[1] + 12,
-        width: 200,
-        height: 60,
-      });
-      expect(arrow.get().startBinding?.elementId).toBe(inCell(0, 0)[0].id);
-      expect(arrow.get().endBinding?.elementId).toBe(inCell(2, 2)[0].id);
-      const isInCell = () => cellsOf().some(({ id }) => id === arrow.id);
-      expect(isInCell()).toBe(false);
-
-      const end = () => {
-        const { x, y, points } = arrow.get();
-        const [dx, dy] = points[points.length - 1];
-        return [x + dx, y + dy];
-      };
-      const [endX] = end();
-      // (not one the arrow is over)
-      await type(2, 1, "x".repeat(25));
-      const moved = gridOf().columnWidths[1] - SPREADSHEET_COLUMN_WIDTH;
-      expect(moved).toBeGreaterThan(100);
-      expect(end()[0] - endX).toBeGreaterThan(moved * 0.8);
-      expect(isInCell()).toBe(false);
-      expectSettled();
-
-      Keyboard.undo();
-      expect(end()[0]).toBeCloseTo(endX, 0);
-      Keyboard.redo();
-      expect(end()[0] - endX).toBeGreaterThan(moved * 0.8);
-    });
-
     it("stacks what's in the same cell, taking nothing out", async () => {
       const { chart } = await createFilledSheet();
       focusSheet();
@@ -3543,6 +3659,511 @@ describe("spreadsheet", () => {
         text.y + text.height,
       );
       expect(gridOf().rowHeights[0]).toBeCloseTo(35 + 40);
+      expectSettled();
+    });
+  });
+
+  describe("arrows", () => {
+    const endOf = (id: string) => {
+      const { x, y, points } = byIds([id])[0] as ExcalidrawArrowElement;
+      const [dx, dy] = points[points.length - 1];
+      return [x + dx, y + dy] as const;
+    };
+
+    const isInCell = (id: string) => cellsOf().some((cell) => cell.id === id);
+
+    describe.each(["sharp", "elbow"] as const)("%s", (currentItemArrowType) => {
+      beforeEach(() => {
+        API.setAppState({ currentItemArrowType });
+      });
+
+      it("aren't bound between cells", async () => {
+        insertSheet();
+        focusSheet();
+        await type(0, 0, "from");
+        await type(2, 2, "to");
+        const [from] = inCell(0, 0);
+        const [to] = inCell(2, 2);
+
+        for (const [start, end] of [
+          [from, to],
+          [to, from],
+        ]) {
+          UI.clickTool("arrow");
+          mouse.downAt(...centerOf(start.id));
+          mouse.moveTo(...centerOf(end.id));
+          expect(h.state.suggestedBinding?.element.id).not.toBe(end.id);
+          // (nor does it snap to its outline)
+          expect(endOf(h.state.newElement!.id)[0]).toBeCloseTo(
+            centerOf(end.id)[0],
+            0,
+          );
+          mouse.upAt(...centerOf(end.id));
+
+          const arrow = alive().find((element) => element.type === "arrow")!;
+          expect(boundTo(arrow.id)).toEqual([start.id, null]);
+          expect(endOf(arrow.id)[0]).toBeCloseTo(centerOf(end.id)[0], 0);
+          expect(byIds([end.id])[0].boundElements).not.toContainEqual(
+            expect.objectContaining({ id: arrow.id }),
+          );
+          expect(isInCell(arrow.id)).toBe(false);
+          expectSettled();
+          Keyboard.undo();
+        }
+      });
+
+      it("aren't bound to another cell by dragging an end there", async () => {
+        insertSheet();
+        focusSheet();
+        await type(0, 0, "other");
+        const [from, to] = drawPairInCell(2, 2);
+        const arrow = connect(from, to);
+
+        mouse.clickAt(...endOf(arrow));
+        expect(h.state.selectedLinearElement?.elementId).toBe(arrow);
+        drag(endOf(arrow), centerOf(inCell(0, 0)[0].id));
+        expect(boundTo(arrow)).toEqual([from, null]);
+        expectSettled();
+      });
+
+      it("are bound within a cell, and follow what's in it", async () => {
+        insertSheet();
+        focusSheet();
+        const [from, to] = drawPairInCell(2, 2);
+        const arrow = connect(from, to);
+        expect(isInCell(arrow)).toBe(false);
+        const [x] = endOf(arrow);
+        const [toX] = centerOf(to);
+
+        await type(1, 1, "x".repeat(25));
+        const moved = centerOf(to)[0] - toX;
+        expect(moved).toBeGreaterThan(100);
+        expect(boundTo(arrow)).toEqual([from, to]);
+        expect(endOf(arrow)[0] - x).toBeCloseTo(moved, 0);
+        expectSettled();
+      });
+
+      it("are bound to a cell from outside, and follow what's in it", async () => {
+        insertSheet();
+        const outside = UI.createElement("rectangle", {
+          x: 50,
+          y: 50,
+          size: 60,
+        });
+        focusSheet();
+        await type(2, 2, "to");
+        const arrow = connect(outside.id, inCell(2, 2)[0].id);
+        expect(isInCell(arrow)).toBe(false);
+        const [x] = endOf(arrow);
+
+        await type(0, 1, "x".repeat(25));
+        const moved = gridOf().columnWidths[1] - SPREADSHEET_COLUMN_WIDTH;
+        expect(moved).toBeGreaterThan(100);
+        expect(endOf(arrow)[0] - x).toBeGreaterThan(moved * 0.8);
+        expect(isInCell(arrow)).toBe(false);
+        expectSettled();
+
+        Keyboard.undo();
+        expect(endOf(arrow)[0]).toBeCloseTo(x, 0);
+        Keyboard.redo();
+        expect(endOf(arrow)[0] - x).toBeGreaterThan(moved * 0.8);
+      });
+
+      it("are freed from what's moved to another cell, as one step with it", () => {
+        insertSheet();
+        focusSheet();
+        const [from, to] = drawPairInCell(2, 2);
+        const arrow = connect(from, to);
+
+        for (const [moved, rest, index] of [
+          [to, from, 0],
+          [from, to, 1],
+        ] as const) {
+          mouse.clickAt(...topOf(moved));
+          expect(selectedIds()).toEqual([moved]);
+          drag(topOf(moved), cellCenter(0, 0));
+          expect(inCell(0, 0).map(({ id }) => id)).toEqual([moved]);
+          expect(boundTo(arrow)[index]).toBe(rest);
+          expect(boundTo(arrow)[1 - index]).toBe(null);
+          expect(byIds([moved])[0].boundElements ?? []).toEqual([]);
+          expect(isInCell(arrow)).toBe(false);
+          expectSettled();
+
+          Keyboard.undo();
+          expect(inCell(2, 2).length).toBe(2);
+          expect(boundTo(arrow)).toEqual([from, to]);
+          expectSettled();
+        }
+      });
+    });
+
+    it("aren't bound to another cell once they're in one themselves", () => {
+      insertSheet();
+      focusSheet();
+      const { x, y } = cellBox(2, 2);
+      UI.createElement("rectangle", { x: x + 5, y: y + 5, size: 20 });
+      const from = cellBox(0, 0);
+      const arrow = drawArrow(
+        [from.x + 20, from.y + 15],
+        [from.x + 70, from.y + 15],
+      );
+      expect(isInCell(arrow)).toBe(true);
+
+      mouse.clickAt(...endOf(arrow));
+      drag(endOf(arrow), centerOf(inCell(2, 2)[0].id));
+      expect(boundTo(arrow)).toEqual([null, null]);
+    });
+
+    it("aren't bound to text typed at their end in another cell", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "from");
+      const [from] = inCell(0, 0);
+      const arrow = drawArrow(centerOf(from.id), cellCenter(2, 2));
+      expect(boundTo(arrow)).toEqual([from.id, null]);
+
+      UI.clickTool("text");
+      mouse.clickAt(...endOf(arrow));
+      const editor = await getTextEditor();
+      updateTextEditor(editor, "to");
+      Keyboard.exitTextEditor(editor);
+      expect(inCell(2, 2).map(({ type }) => type)).toEqual(["text"]);
+      expect(boundTo(arrow)).toEqual([from.id, null]);
+      expectSettled();
+    });
+
+    it("aren't bound between cells when they're sketched, either", async () => {
+      insertSheet();
+      focusSheet();
+      await type(0, 0, "from");
+      await type(2, 2, "to");
+      const [from] = inCell(0, 0);
+      const [x, y] = centerOf(from.id);
+      const [toX, toY] = centerOf(inCell(2, 2)[0].id);
+
+      act(() => h.app.setActiveTool({ type: "autoshape" }));
+      mouse.downAt(x, y);
+      act(() => {
+        for (let i = 1; i <= 20; i++) {
+          h.app.drawShape.trail.addPointToPath(
+            x + ((toX - x) * i) / 20,
+            y + ((toY - y) * i) / 20,
+          );
+        }
+      });
+      mouse.upAt(toX, toY);
+      const arrow = alive().find(({ type }) => type === "arrow")!;
+      expect(boundTo(arrow.id)).toEqual([from.id, null]);
+      expectSettled();
+    });
+  });
+
+  describe("flowcharts", () => {
+    const press = (key: string) => {
+      Keyboard.withModifierKeys({ ctrl: true }, () => {
+        Keyboard.keyPress(key);
+      });
+      Keyboard.keyUp(KEYS.CTRL_OR_CMD);
+    };
+    const hint = () =>
+      h.app.ownerDocument.querySelector(".HintViewer")?.textContent ?? "";
+
+    it("aren't created from what's in a cell", async () => {
+      insertSheet();
+      const outside = UI.createElement("rectangle", { x: 50, y: 50, size: 60 });
+      focusSheet();
+      await type(0, 0, "text");
+      const [shape] = drawPairInCell(1, 1);
+      const before = alive().map(({ id }) => id);
+
+      for (const id of [inCell(0, 0)[0].id, shape]) {
+        mouse.clickAt(...topOf(id));
+        expect(selectedIds()).toEqual([id]);
+        expect(hint()).not.toContain("flowchart");
+        press(KEYS.ARROW_RIGHT);
+        press(KEYS.ARROW_DOWN);
+        expect(alive().map(({ id }) => id)).toEqual(before);
+        expect(selectedIds()).toEqual([id]);
+        expectSettled();
+      }
+
+      mouse.clickAt(5, 5);
+      mouse.clickAt(...topOf(outside.id));
+      expect(selectedIds()).toEqual([outside.id]);
+      expect(hint()).toContain("flowchart");
+      press(KEYS.ARROW_DOWN);
+      expect(alive().length).toBe(before.length + 2);
+    });
+  });
+
+  describe("arranging", () => {
+    const arrangeActions = [
+      actionAlignTop,
+      actionAlignBottom,
+      actionAlignLeft,
+      actionAlignRight,
+      actionAlignVerticallyCentered,
+      actionAlignHorizontallyCentered,
+      distributeHorizontally,
+      distributeVertically,
+      actionFlipHorizontal,
+      actionFlipVertical,
+      actionGroup,
+      actionToggleWrap,
+      actionWrapSelectionInFrame,
+    ];
+    const isEnabled = (action: Action) =>
+      h.app.actionManager.isActionEnabled(action);
+    const run = (action: Action) =>
+      act(() => h.app.actionManager.executeAction(action));
+    const snapshot = () =>
+      JSON.stringify(
+        alive().map(({ id, x, y, width, height, groupIds }) => [
+          id,
+          x,
+          y,
+          width,
+          height,
+          groupIds,
+        ]),
+      ) + JSON.stringify(cellsOf());
+
+    it("leaves what's in different cells in them", async () => {
+      const { chart } = await createFilledSheet();
+      focusSheet();
+      await type(1, 1, "a");
+      await type(0, 2, "b");
+      const [shape] = drawPairInCell(1, 0);
+      const before = snapshot();
+      const texts = [0, 1, 2].map(
+        (i) => [inCell(0, 0), inCell(1, 1), inCell(0, 2)][i][0].id,
+      );
+
+      for (const ids of [texts, [...chart, ...texts], [shape, ...chart]]) {
+        act(() => h.app.selection.select(ids));
+        expect(selectedIds().sort()).toEqual([...ids].sort());
+        for (const action of arrangeActions) {
+          expect(isEnabled(action)).toBe(false);
+          run(action);
+          expect(snapshot()).toBe(before);
+        }
+        // (the shortcuts don't go by what's enabled)
+        Keyboard.withModifierKeys({ ctrl: true, shift: true }, () => {
+          Keyboard.keyPress(KEYS.ARROW_UP);
+          Keyboard.keyPress(KEYS.ARROW_LEFT);
+        });
+        Keyboard.withModifierKeys({ shift: true }, () => {
+          Keyboard.codePress(CODES.H);
+          Keyboard.codePress(CODES.V);
+        });
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyPress(KEYS.G);
+        });
+        Keyboard.keyPress(KEYS.W);
+        Keyboard.withModifierKeys({ shift: true }, () => {
+          Keyboard.keyPress(KEYS.ARROW_RIGHT);
+          Keyboard.keyPress(KEYS.ARROW_DOWN);
+        });
+        expect(snapshot()).toBe(before);
+        expectSettled();
+
+        // (nor are they offered)
+        const { x, y } = boundsOf(byIds([ids[0]]));
+        fireEvent.contextMenu(GlobalTestState.interactiveCanvas, {
+          button: 2,
+          clientX: x + 1,
+          clientY: y + 1,
+        });
+        expect(document.querySelector("[data-testid='copy']")).not.toBe(null);
+        expect(document.querySelector("[data-testid='group']")).toBe(null);
+        expect(
+          document.querySelector("[data-testid='wrapSelectionInFrame']"),
+        ).toBe(null);
+        act(() => h.setState({ contextMenu: null }));
+      }
+
+      expect(
+        getShapeActionPredicates(
+          h.state,
+          h.app.scene.getSelectedElements(h.state),
+          h.app.scene.getNonDeletedElementsMap(),
+          h.app,
+        ).align,
+      ).toBe(false);
+    });
+
+    it("leaves what's in a row or column in its cells", async () => {
+      await createFilledSheet();
+      focusSheet();
+      await type(0, 1, "a");
+      await type(0, 2, "b");
+      const before = snapshot();
+      act(() => h.app.spreadsheet.selectLines([{ row: 0, col: null }]));
+      expect(selectedIds().length).toBe(3);
+      for (const action of arrangeActions) {
+        expect(isEnabled(action)).toBe(false);
+        run(action);
+        expect(snapshot()).toBe(before);
+      }
+    });
+
+    it("doesn't frame what's in a cell, or on W", async () => {
+      await createFilledSheet();
+      focusSheet();
+      const [shape] = drawPairInCell(1, 1);
+      act(() => h.app.selection.select(shape));
+      expect(isFocused()).toBe(true);
+      const before = snapshot();
+      expect(isEnabled(actionWrapSelectionInFrame)).toBe(false);
+      run(actionWrapSelectionInFrame);
+      Keyboard.keyPress(KEYS.W);
+      expect(snapshot()).toBe(before);
+
+      // but does so with all of the spreadsheet
+      mouse.clickAt(5, 5);
+      selectSheet();
+      expect(isEnabled(actionWrapSelectionInFrame)).toBe(true);
+      run(actionWrapSelectionInFrame);
+      const frame = alive().find(({ type }) => type === "frame")!;
+      expect(getSheet().frameId).toBe(frame.id);
+      expect(byIds([shape])[0].frameId).toBe(frame.id);
+      expect(inCell(1, 1).length).toBe(2);
+      expectSettled();
+    });
+
+    it("binds text to a container in its cell only", async () => {
+      insertSheet();
+      const draw = (row: number, column: number) => {
+        const { x, y } = cellBox(row, column);
+        UI.createElement("rectangle", {
+          x: x + 5,
+          y: y + 5,
+          width: 60,
+          height: 30,
+        });
+        const [box] = inCell(row, column);
+        expect(box.type).toBe("rectangle");
+        return box.id;
+      };
+      const text = API.createElement({
+        type: "text",
+        text: "text",
+        x: 20,
+        y: 20,
+      });
+      API.setElements([...h.elements, text]);
+      focusSheet();
+      const inOther = draw(0, 0);
+      const inSame = draw(1, 1);
+      const { x, y } = cellBox(1, 1);
+      drag([text.x + 5, text.y + 5], [x + 90, y + 20]);
+      expect(inCell(1, 1).map(({ id }) => id)).toEqual([inSame, text.id]);
+      const containerOf = () =>
+        (byIds([text.id])[0] as ExcalidrawTextElement).containerId;
+
+      act(() => h.app.selection.select([inOther, text.id]));
+      expect(isEnabled(actionBindText)).toBe(false);
+      run(actionBindText);
+      Keyboard.keyPress(KEYS.W);
+      expect(containerOf()).toBe(null);
+      expectSettled();
+
+      act(() => h.app.selection.select([inSame, text.id]));
+      expect(isEnabled(actionBindText)).toBe(true);
+      run(actionBindText);
+      expect(containerOf()).toBe(inSame);
+
+      // it moves with its container from then on, and not on its own, too
+      const offset = () => centerOf(text.id)[0] - centerOf(inSame)[0];
+      const [boxX] = centerOf(inSame);
+      expect(offset()).toBeCloseTo(0, 0);
+      await type(0, 1, "x".repeat(25));
+      expect(centerOf(inSame)[0] - boxX).toBeGreaterThan(30);
+      expect(offset()).toBeCloseTo(0, 0);
+      expect(inCell(1, 1).map(({ id }) => id)).toEqual([inSame]);
+      expectSettled();
+    });
+
+    it("moves to another cell only what's dropped there", async () => {
+      insertSheet();
+      focusSheet();
+      const [shape, other] = drawPairInCell(1, 1);
+      const [x, y] = cellCenter(0, 0);
+      const cells = cellsOf();
+      // (as anything that isn't about cells may)
+      act(() => {
+        h.app.scene.mutateElement(byIds([shape])[0], { x, y });
+        h.app.selection.select(shape);
+        h.app.store.scheduleCapture();
+      });
+      expect(cellsOf()).toEqual(cells);
+      expectSettled();
+      Keyboard.undo();
+
+      drag(topOf(shape), [x, y]);
+      expect(inCell(0, 0).map(({ id }) => id)).toEqual([shape]);
+      expect(inCell(1, 1).map(({ id }) => id)).toEqual([other]);
+      expectSettled();
+    });
+
+    it("arranges what's in the same cell, with the arrow between it", () => {
+      insertSheet();
+      focusSheet();
+      const [from, to] = drawPairInCell(1, 1);
+      const arrow = connect(from, to);
+      mouse.clickAt(...topOf(to));
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      Keyboard.keyPress(KEYS.ARROW_DOWN);
+      expect(centerOf(from)[1]).not.toBeCloseTo(centerOf(to)[1]);
+
+      for (const ids of [
+        [from, to],
+        [from, to, arrow],
+      ]) {
+        act(() => h.app.selection.select(ids));
+        for (const action of [actionAlignTop, actionFlipHorizontal]) {
+          expect(isEnabled(action)).toBe(true);
+        }
+      }
+      act(() => h.app.selection.select([from, to]));
+      run(actionAlignTop);
+      const [first, second] = byIds([from, to]);
+      expect(first.y).toBeCloseTo(second.y);
+      expect(inCell(1, 1).map(({ id }) => id)).toEqual([from, to]);
+      expectSettled();
+
+      expect(first.x).toBeLessThan(second.x);
+      run(actionFlipHorizontal);
+      expect(byIds([from])[0].x).toBeGreaterThan(byIds([to])[0].x);
+      expect(inCell(1, 1).map(({ id }) => id)).toEqual([from, to]);
+      expect(boundTo(arrow)).toEqual([from, to]);
+      expectSettled();
+
+      expect(isEnabled(actionGroup)).toBe(true);
+    });
+
+    it("arranges all of a spreadsheet as one", async () => {
+      await createFilledSheet();
+      const outside = UI.createElement("rectangle", { x: 50, y: 50, size: 60 });
+      const cells = cellsOf();
+      const { width, height } = getSheet();
+      const all = [getSheet().id, outside.id];
+
+      act(() => h.app.selection.select(all));
+      expect(selectedIds().length).toBe(alive().length);
+      run(actionAlignTop);
+      expect(getSheet().y).toBeCloseTo(50);
+      expect(cellsOf()).toEqual(cells);
+      expectSettled();
+
+      act(() => h.app.selection.select(getSheet().id));
+      const { x, y } = getSheet();
+      run(actionFlipHorizontal);
+      run(actionFlipVertical);
+      expect(getSheet()).toMatchObject({ width, height });
+      expect(getSheet().x).toBeCloseTo(x);
+      expect(getSheet().y).toBeCloseTo(y);
+      expect(cellsOf()).toEqual(cells);
       expectSettled();
     });
   });

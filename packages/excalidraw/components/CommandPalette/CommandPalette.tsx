@@ -393,6 +393,7 @@ function CommandPaletteInner({
             // else the action requires
             predicate: (elements, appState, appProps, app) =>
               getSelectedElements(elements, appState).length > 0 &&
+              !actionManager.isActionBlockedByCells(action) &&
               (!action.predicate ||
                 action.predicate(elements, appState, appProps, app)),
           }),

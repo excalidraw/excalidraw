@@ -220,6 +220,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         },
       },
       {
+        "cells": "outside",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -576,6 +577,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
       "separator",
       {
         "PanelComponent": [Function],
+        "cells": "within",
         "icon": [Function],
         "keyTest": [Function],
         "label": "labels.group",
@@ -679,6 +681,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
         },
       },
       {
+        "cells": "within",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -1049,6 +1052,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1098,6 +1102,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1142,6 +1147,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1192,6 +1198,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1241,6 +1248,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1285,6 +1293,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1335,6 +1344,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1384,6 +1394,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1433,6 +1444,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
           },
           "separator",
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -1473,6 +1485,7 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
             },
           },
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -3292,6 +3305,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         },
       },
       {
+        "cells": "outside",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -3648,6 +3662,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
       "separator",
       {
         "PanelComponent": [Function],
+        "cells": "within",
         "icon": [Function],
         "keyTest": [Function],
         "label": "labels.group",
@@ -3751,6 +3766,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
         },
       },
       {
+        "cells": "within",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -4121,6 +4137,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4170,6 +4187,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4214,6 +4232,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4264,6 +4283,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4313,6 +4333,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4357,6 +4378,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4407,6 +4429,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4456,6 +4479,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4505,6 +4529,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
           },
           "separator",
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -4545,6 +4570,7 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
             },
           },
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -5348,6 +5374,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         },
       },
       {
+        "cells": "outside",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -5704,6 +5731,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
       "separator",
       {
         "PanelComponent": [Function],
+        "cells": "within",
         "icon": [Function],
         "keyTest": [Function],
         "label": "labels.group",
@@ -5807,6 +5835,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
         },
       },
       {
+        "cells": "within",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -6177,6 +6206,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6226,6 +6256,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6270,6 +6301,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6320,6 +6352,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6369,6 +6402,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6413,6 +6447,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6463,6 +6498,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6512,6 +6548,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6561,6 +6598,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
           },
           "separator",
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -6601,6 +6639,7 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
             },
           },
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -8316,6 +8355,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "cells": "outside",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -8672,6 +8712,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
       "separator",
       {
         "PanelComponent": [Function],
+        "cells": "within",
         "icon": [Function],
         "keyTest": [Function],
         "label": "labels.group",
@@ -8775,6 +8816,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "cells": "within",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -9145,6 +9187,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9194,6 +9237,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9238,6 +9282,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9288,6 +9333,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9337,6 +9383,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9381,6 +9428,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9431,6 +9479,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9480,6 +9529,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9529,6 +9579,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           "separator",
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -9569,6 +9620,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
             },
           },
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -10142,6 +10194,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "cells": "outside",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -10498,6 +10551,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
       "separator",
       {
         "PanelComponent": [Function],
+        "cells": "within",
         "icon": [Function],
         "keyTest": [Function],
         "label": "labels.group",
@@ -10601,6 +10655,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
         },
       },
       {
+        "cells": "within",
         "icon": <svg
           aria-hidden="true"
           className=""
@@ -10971,6 +11026,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11020,6 +11076,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11064,6 +11121,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11114,6 +11172,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11163,6 +11222,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11207,6 +11267,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11257,6 +11318,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           "separator",
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11306,6 +11368,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           {
             "PanelComponent": [Function],
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11355,6 +11418,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
           },
           "separator",
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""
@@ -11395,6 +11459,7 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
             },
           },
           {
+            "cells": "within",
             "icon": <svg
               aria-hidden="true"
               className=""

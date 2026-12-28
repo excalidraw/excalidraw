@@ -351,6 +351,8 @@ export const actionWrapSelectionInFrame = register({
       ? "labels.removeFrame"
       : "labels.wrapSelectionInFrame",
   trackEvent: { category: "element" },
+  // (there are no frames in cells)
+  cells: "outside",
   predicate: (elements, appState, _, app) => {
     const selectedElements = getSelectedElements(elements, appState);
 

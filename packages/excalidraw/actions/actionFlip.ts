@@ -35,6 +35,7 @@ export const actionFlipHorizontal = register({
   label: "labels.flipHorizontal",
   icon: flipHorizontal,
   trackEvent: { category: "element" },
+  cells: "within",
   perform: (elements, appState, _, app) => {
     return {
       elements: updateFrameMembershipOfSelectedElements(
@@ -60,6 +61,7 @@ export const actionFlipVertical = register({
   label: "labels.flipVertical",
   icon: flipVertical,
   trackEvent: { category: "element" },
+  cells: "within",
   perform: (elements, appState, _, app) => {
     return {
       elements: updateFrameMembershipOfSelectedElements(

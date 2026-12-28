@@ -12,10 +12,7 @@ import type { Bounds } from "@excalidraw/common";
 import type { Zoom } from "@excalidraw/common";
 
 import { getElementAbsoluteCoords } from "./bounds";
-import {
-  getSpreadsheetOfElement,
-  isSpreadsheetTextCell,
-} from "./spreadsheetCells";
+import { isTextCellOfSpreadsheet } from "./spreadsheetCells";
 import {
   isElbowArrow,
   isFrameLikeElement,
@@ -273,17 +270,6 @@ export const getTransformHandlesFromCoords = (
   return transformHandles;
 };
 
-/** (it's as its cell is, so it can't be rotated) */
-const isTextCellOfSpreadsheet = (
-  element: ExcalidrawElement,
-  elementsMap: ElementsMap,
-) => {
-  const sheet =
-    element.type === "rectangle" &&
-    getSpreadsheetOfElement(element, elementsMap);
-  return !!sheet && isSpreadsheetTextCell(element, sheet);
-};
-
 export const getTransformHandles = (
   element: ExcalidrawElement,
   zoom: Zoom,
@@ -297,7 +283,8 @@ export const getTransformHandles = (
   if (
     element.locked ||
     // Elbow arrows cannot be rotated
-    isElbowArrow(element)
+    isElbowArrow(element) ||
+    isTextCellOfSpreadsheet(element, elementsMap)
   ) {
     return {};
   }
@@ -318,11 +305,7 @@ export const getTransformHandles = (
         omitSides = OMIT_SIDES_FOR_LINE_BACKSLASH;
       }
     }
-  } else if (
-    isFrameLikeElement(element) ||
-    isSpreadsheetElement(element) ||
-    isTextCellOfSpreadsheet(element, elementsMap)
-  ) {
+  } else if (isFrameLikeElement(element) || isSpreadsheetElement(element)) {
     omitSides = {
       ...omitSides,
       rotation: true,

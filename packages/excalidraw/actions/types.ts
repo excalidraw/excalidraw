@@ -229,4 +229,11 @@ export interface Action<TData = any> {
    *  available in the non-interactive editor when
    *  `interaction: { enabled: { navigation: true } }`. Defaults to `false` */
   navigation?: boolean;
+  /** what's in the cells of a spreadsheet isn't transformed or connected across
+   *  these. For an action that does so to the selection:
+   *  - `"within"`: it's available unless the selection is in several cells
+   *  - `"outside"`: it's not available for what's in a cell at all
+   *
+   *  Defaults to being available for any selection */
+  cells?: "within" | "outside";
 }

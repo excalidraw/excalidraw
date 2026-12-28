@@ -4,6 +4,7 @@ import {
   shouldAllowVerticalAlign,
   suppportsHorizontalAlign,
   getColorTargetElement,
+  getSpreadsheetCellScope,
   hasBoundTextElement,
   isElbowArrow,
   isImageElement,
@@ -182,7 +183,12 @@ export const getShapeActionPredicates = (
         (element) => element.type === "freedraw",
       ),
     align:
-      !isSingleElementBoundContainer && alignActionsPredicate(appState, app),
+      !isSingleElementBoundContainer &&
+      alignActionsPredicate(appState, app) &&
+      getSpreadsheetCellScope(
+        app.scene.getSelectedElements(appState),
+        elementsMap,
+      ) !== "across",
     distribute: targetElements.length > 2,
 
     // per-element actions

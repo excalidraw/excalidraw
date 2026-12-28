@@ -75,13 +75,14 @@ export const ContextMenu = React.memo(
             visibleItems.push({ ...item, items: submenuItems });
           }
         } else if (
-          !item.predicate ||
-          item.predicate(
-            elements,
-            appState,
-            actionManager.app.props,
-            actionManager.app,
-          )
+          !actionManager.isActionBlockedByCells(item) &&
+          (!item.predicate ||
+            item.predicate(
+              elements,
+              appState,
+              actionManager.app.props,
+              actionManager.app,
+            ))
         ) {
           visibleItems.push(item);
         }

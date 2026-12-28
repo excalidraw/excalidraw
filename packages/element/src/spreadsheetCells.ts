@@ -8,6 +8,7 @@ import { clamp } from "@excalidraw/math";
 import {
   isArrowBoundToElement,
   isArrowElement,
+  isBoundToContainer,
   isFrameLikeElement,
   isSpreadsheetElement,
 } from "./typeChecks";
@@ -164,7 +165,8 @@ const getCellsById = ({
 
 /**
  * The cell the element is in, or `null` if it's in none of the spreadsheet's:
- * what has left the spreadsheet's group has left its cell, too.
+ * what has left the spreadsheet's group has left its cell, too, and so has text
+ * that's been bound to a container, which is what's in the cell.
  */
 export const getSpreadsheetCell = (
   sheet: ExcalidrawSpreadsheetElement,
@@ -175,6 +177,7 @@ export const getSpreadsheetCell = (
   return cell &&
     groupId &&
     element.groupIds.includes(groupId) &&
+    !isBoundToContainer(element) &&
     cell.row < sheet.rowCount &&
     cell.col < sheet.columnCount
     ? cell
@@ -208,6 +211,105 @@ export const getSpreadsheetOfElement = (
     }
   }
   return null;
+};
+
+export const isSameSpreadsheetCell = (
+  a: SpreadsheetCellPosition,
+  b: SpreadsheetCellPosition,
+) => a.row === b.row && a.col === b.col;
+
+// -----------------------------------------------------------------------------
+// what's done to several elements: nothing transforms or connects these across
+// cells. It's the table that has the cells where they are, and as large as they
+// are; what's in one is on a canvas of its own.
+// -----------------------------------------------------------------------------
+
+/** the cell the element is in, if any, and the spreadsheet that's of */
+const findSpreadsheetCell = (
+  id: ExcalidrawElement["id"] | null | undefined,
+  elementsMap: ElementsMap,
+  /** (or only the spreadsheets that count) */
+  sheets: ElementsMapOrArray = elementsMap,
+) => {
+  const element = id && elementsMap.get(id);
+  const sheet = element && getSpreadsheetOfElement(element, sheets);
+  const cell = sheet && getSpreadsheetCell(sheet, element);
+  return cell ? { sheet, cell } : null;
+};
+
+/**
+ * Where elements that something is to be done to together are:
+ * - `"outside"`: none of them is in a cell
+ * - `"within"`: all of them are in the same one
+ * - `"across"`: they're in several cells, or only some of them are in one
+ *
+ * With a spreadsheet among them, what's in its cells is a part of it, and not in
+ * a cell. An arrow that's bound to something is where all of that is.
+ */
+export const getSpreadsheetCellScope = (
+  elements: readonly ExcalidrawElement[],
+  elementsMap: ElementsMap,
+): "outside" | "within" | "across" => {
+  const ids = new Set(elements.map(({ id }) => id));
+  const sheets: ExcalidrawElement[] = [];
+  for (const element of elementsMap.values()) {
+    if (isSpreadsheetElement(element) && !ids.has(element.id)) {
+      sheets.push(element);
+    }
+  }
+  if (!sheets.length) {
+    return "outside";
+  }
+
+  const found = elements
+    .filter((element) => !isBoundToContainer(element))
+    .map((element) => ({
+      element,
+      place: findSpreadsheetCell(element.id, elementsMap, sheets),
+    }));
+  const first = found.find(({ place }) => place)?.place;
+  if (!first) {
+    return "outside";
+  }
+  const isSamePlace = (place: typeof first | null) =>
+    place?.sheet.id === first.sheet.id &&
+    isSameSpreadsheetCell(place.cell, first.cell);
+  return found.every(({ element, place }) =>
+    place || !isArrowElement(element)
+      ? isSamePlace(place)
+      : [element.startBinding, element.endBinding].every((binding) =>
+          isSamePlace(
+            findSpreadsheetCell(binding?.elementId, elementsMap, sheets),
+          ),
+        ),
+  )
+    ? "within"
+    : "across";
+};
+
+/**
+ * The elements but for those an end of an arrow can't be bound to: arrows
+ * aren't bound between the cells of a spreadsheet, only within one, or to
+ * something outside.
+ *
+ * @param connectedIds the arrow, and what its other end is bound to, if
+ *   anything: the first one that's in a cell is what the others are left out for
+ */
+export const withoutOtherSpreadsheetCells = <T extends ExcalidrawElement>(
+  elements: readonly T[],
+  connectedIds: readonly (ExcalidrawElement["id"] | null | undefined)[],
+  elementsMap: ElementsMap,
+): readonly T[] => {
+  for (const id of connectedIds) {
+    const connected = findSpreadsheetCell(id, elementsMap);
+    if (connected) {
+      return elements.filter((element) => {
+        const cell = getSpreadsheetCell(connected.sheet, element);
+        return !cell || isSameSpreadsheetCell(cell, connected.cell);
+      });
+    }
+  }
+  return elements;
 };
 
 /** the cells with something in them, and what that is (but for bound text) */
@@ -246,6 +348,21 @@ export const isSpreadsheetTextCell = <T extends ExcalidrawElement>(
   // (not in a group in its cell)
   element.groupIds[0] === getSpreadsheetGroupId(sheet) &&
   !!getSpreadsheetCell(sheet, element);
+
+/**
+ * Whether the element is the text (or color) of a cell of any spreadsheet. To
+ * the user it's the cell itself, which is as large as the table has it: it's
+ * neither resized nor rotated.
+ */
+export const isTextCellOfSpreadsheet = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+) => {
+  const sheet =
+    element.type === "rectangle" &&
+    getSpreadsheetOfElement(element, elementsMap);
+  return !!sheet && isSpreadsheetTextCell(element, sheet);
+};
 
 /**
  * The elements in the order to draw them in: that of the scene, but for text

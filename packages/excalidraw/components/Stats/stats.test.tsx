@@ -1271,6 +1271,49 @@ describe("frame resizing behavior", () => {
     }
   });
 
+  it("should not transform the cells of a spreadsheet", () => {
+    act(() => {
+      h.app.spreadsheet.insert(2, 3);
+    });
+    act(() => {
+      h.app.spreadsheet.selectLines([{ row: 0, col: null }]);
+    });
+    act(() => {
+      h.app.actionManager.executeAction(actionChangeBackgroundColor, "ui", {
+        color: "#ffc9c9",
+      });
+    });
+    expect(Object.keys(h.state.selectedElementIds).length).toBe(3);
+    const properties = ["X", "Y", "W", "H", "A"];
+    for (const property of properties) {
+      expect(UI.queryStatsProperty(property)).toBe(null);
+    }
+    // nor a cell on its own
+    act(() => {
+      h.app.selection.select(h.elements[1].id);
+    });
+    expect(Object.keys(h.state.selectedElementIds).length).toBe(1);
+    for (const property of properties) {
+      expect(UI.queryStatsProperty(property)).toBe(null);
+    }
+
+    // all of it, together with something else
+    const [sheet] = h.elements;
+    mouse.reset();
+    mouse.clickAt(-50, -50);
+    const rectangle = UI.createElement("rectangle", { x: -90, y: -90 });
+    act(() => {
+      h.app.selection.select([sheet.id, rectangle.id]);
+    });
+    expect(Object.keys(h.state.selectedElementIds).length).toBe(5);
+    const cells = sheet.boundElements;
+    const input = UI.queryStatsProperty("X")!.querySelector(".drag-input");
+    UI.updateInput(input as HTMLInputElement, "10");
+    expect(rectangle.x).toBe(10);
+    expect(sheet.x).toBeCloseTo(10);
+    expect(sheet.boundElements).toEqual(cells);
+  });
+
   it("should not affect shapes that remain outside frame after resize", () => {
     const frame = API.createElement({
       type: "frame",

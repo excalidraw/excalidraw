@@ -1,6 +1,7 @@
 import React from "react";
 
 import { isPromiseLike } from "@excalidraw/common";
+import { getSpreadsheetCellScope } from "@excalidraw/element";
 
 import type {
   ExcalidrawElement,
@@ -89,6 +90,23 @@ export class ActionManager {
   private isActionBlockedByViewportTransition = (action: Action) =>
     action.navigation === true && this.app.viewport.isLockedTransitionPending;
 
+  /** whether the selection is in cells that rule out the action (`cells`) */
+  isActionBlockedByCells = (action: Action) => {
+    if (!action.cells) {
+      return false;
+    }
+    const { scene } = this.app;
+    const scope = getSpreadsheetCellScope(
+      scene.getSelectedElements(this.getAppState()),
+      scene.getNonDeletedElementsMap(),
+    );
+    return action.cells === "within" ? scope === "across" : scope !== "outside";
+  };
+
+  private isActionBlocked = (action: Action) =>
+    this.isActionBlockedByViewportTransition(action) ||
+    this.isActionBlockedByCells(action);
+
   handleKeyDown(event: React.KeyboardEvent | KeyboardEvent) {
     if (!this.app.isInteractionEnabled() && !this.app.isNavigationEnabled()) {
       return false;
@@ -130,7 +148,7 @@ export class ActionManager {
       return false;
     }
 
-    if (this.isActionBlockedByViewportTransition(action)) {
+    if (this.isActionBlocked(action)) {
       event.preventDefault();
       event.stopPropagation();
       return true;
@@ -164,7 +182,7 @@ export class ActionManager {
       return;
     }
 
-    if (this.isActionBlockedByViewportTransition(action)) {
+    if (this.isActionBlocked(action)) {
       return;
     }
 
@@ -190,10 +208,13 @@ export class ActionManager {
         : true)
     ) {
       const action = this.actions[name];
+      if (this.isActionBlockedByCells(action)) {
+        return null;
+      }
       const PanelComponent = action.PanelComponent!;
       PanelComponent.displayName = "PanelComponent";
       const updateData = (formState?: any) => {
-        if (this.isActionBlockedByViewportTransition(action)) {
+        if (this.isActionBlocked(action)) {
           return;
         }
 
@@ -239,8 +260,9 @@ export class ActionManager {
     const appState = this.getAppState();
 
     return (
-      !action.predicate ||
-      action.predicate(elements, appState, this.app.props, this.app)
+      !this.isActionBlockedByCells(action) &&
+      (!action.predicate ||
+        action.predicate(elements, appState, this.app.props, this.app))
     );
   };
 }

@@ -38,6 +38,7 @@ import {
   isElbowArrow,
   isEllipseArcElement,
   isFrameLikeElement,
+  getSpreadsheetCellScope,
   isSpreadsheetElement,
   isSpreadsheetLines,
   isImageElement,
@@ -2216,7 +2217,10 @@ const _renderInteractiveScene = ({
             }
           : getOmitSidesForEditorInterface(editorInterface),
       );
-      if (selectedElements.some((element) => !element.locked)) {
+      if (
+        selectedElements.some((element) => !element.locked) &&
+        getSpreadsheetCellScope(selectedElements, elementsMap) !== "across"
+      ) {
         renderTransformHandles(
           context,
           renderConfig,

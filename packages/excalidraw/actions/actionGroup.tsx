@@ -90,6 +90,7 @@ export const actionGroup = register({
   label: "labels.group",
   icon: (appState) => <GroupIcon theme={appState.theme} />,
   trackEvent: { category: "element" },
+  cells: "within",
   perform: (elements, appState, _, app) => {
     if (!enableActionGroup(appState, app)) {
       return false;

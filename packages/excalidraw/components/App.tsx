@@ -167,6 +167,7 @@ import {
   getElementsOverlappingFrame,
   hitElementBoundText,
   hitElementItself,
+  getSpreadsheetCellScope,
   isPointOnSpreadsheetInnerLine,
   isSpreadsheetElement,
   isElementLink,
@@ -5517,7 +5518,14 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (isArrowKey(event.key)) {
-        if (this.spreadsheet.selectCellInDirection(event.key, event.shiftKey)) {
+        if (
+          this.spreadsheet.selectCellInDirection(event.key, event.shiftKey) ||
+          // (these stay where they are in their cells)
+          getSpreadsheetCellScope(
+            this.scene.getSelectedElements(this.state),
+            this.scene.getNonDeletedElementsMap(),
+          ) === "across"
+        ) {
           event.preventDefault();
           return;
         }

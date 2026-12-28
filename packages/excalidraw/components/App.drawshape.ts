@@ -10,6 +10,7 @@ import {
   LinearElementEditor,
   newArrowElement,
   updateBoundPoint,
+  withoutOtherSpreadsheetCells,
 } from "@excalidraw/element";
 
 import type {
@@ -92,7 +93,10 @@ export class AppDrawShape {
     const elementsMap = app.scene.getNonDeletedElementsMap();
     const elements = app.scene.getNonDeletedElements();
 
-    const endpoints = (["start", "end"] as const).map((startOrEnd) => {
+    const getEndpoint = (
+      startOrEnd: "start" | "end",
+      candidates: typeof elements,
+    ) => {
       const globalPoint = LinearElementEditor.getPointAtIndexGlobalCoordinates(
         arrow,
         startOrEnd === "start" ? 0 : -1,
@@ -103,12 +107,20 @@ export class AppDrawShape {
         globalPoint,
         target: getHoveredElementForBinding(
           globalPoint,
-          elements,
+          candidates,
           elementsMap,
           app.state.zoom,
         ),
       };
-    });
+    };
+    const start = getEndpoint("start", elements);
+    const endpoints = [
+      start,
+      getEndpoint(
+        "end",
+        withoutOtherSpreadsheetCells(elements, [start.target?.id], elementsMap),
+      ),
+    ];
 
     const sameTarget =
       !!endpoints[0].target && endpoints[0].target === endpoints[1].target;

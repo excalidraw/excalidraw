@@ -37,6 +37,7 @@ import {
   isLinearElement,
   isNonDeletedElement,
   isSelectedViaGroup,
+  getSpreadsheetCellScope,
   isSpreadsheetElement,
   isSpreadsheetLines,
   isStickyNoteElement,
@@ -1321,8 +1322,9 @@ export class AppSelectionTool {
    * its line points is hovered, nor does an elbow arrow, a two-point line or
    * arrow, (on mobile devices) any line or arrow, or the text being edited
    * (none are drawn for it; see `AppText.getEditedTextResizeHandleAt()` for
-   * its sides). The selection has none in the element link selector, nor if
-   * it's a spreadsheet's rows or columns.
+   * its sides), or a text cell of a spreadsheet. The selection has none in the
+   * element link selector, nor if it's a spreadsheet's rows or columns, or in
+   * several of its cells.
    */
   getTransformHandleAt(
     selectedElements: readonly NonDeletedExcalidrawElement[],
@@ -1336,7 +1338,11 @@ export class AppSelectionTool {
     const { state, editorInterface } = this.app;
     if (
       state.openDialog?.name === "elementLinkSelector" ||
-      isSpreadsheetLines(state.selectedSpreadsheetCell)
+      isSpreadsheetLines(state.selectedSpreadsheetCell) ||
+      getSpreadsheetCellScope(
+        selectedElements,
+        this.app.scene.getNonDeletedElementsMap(),
+      ) === "across"
     ) {
       return null;
     }

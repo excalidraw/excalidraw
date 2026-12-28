@@ -5,6 +5,7 @@ import {
   FlowChartCreator,
   FlowChartNavigator,
   getSelectedElements,
+  getSpreadsheetOfElement,
   isFlowchartNodeElement,
   type LinkDirection,
 } from "@excalidraw/element";
@@ -118,7 +119,12 @@ export class AppFlowchart {
 
         if (
           selectedElements.length === 1 &&
-          isFlowchartNodeElement(selectedElements[0])
+          isFlowchartNodeElement(selectedElements[0]) &&
+          // (there's no room for more nodes next to what's in a cell)
+          !getSpreadsheetOfElement(
+            selectedElements[0],
+            app.scene.getNonDeletedElementsMap(),
+          )
         ) {
           creator.createNodes(
             selectedElements[0],

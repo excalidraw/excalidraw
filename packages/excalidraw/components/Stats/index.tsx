@@ -4,7 +4,11 @@ import throttle from "lodash.throttle";
 import { useEffect, useMemo, useState, memo } from "react";
 
 import { STATS_PANELS } from "@excalidraw/common";
-import { getCommonBounds } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getSpreadsheetCellScope,
+  isTextCellOfSpreadsheet,
+} from "@excalidraw/element";
 import { getUncroppedWidthAndHeight } from "@excalidraw/element";
 import { isEllipseArcElement, isImageElement } from "@excalidraw/element";
 
@@ -141,6 +145,11 @@ export const StatsInner = memo(
 
     const multipleElements =
       selectedElements.length > 1 ? selectedElements : null;
+
+    // the cells of a spreadsheet are where, and as large as, the table has them
+    const isTransformable = singleElement
+      ? !isTextCellOfSpreadsheet(singleElement, elementsMap)
+      : getSpreadsheetCellScope(selectedElements, elementsMap) !== "across";
 
     const cropMode =
       appState.croppingElementId && isImageElement(singleElement);
@@ -307,48 +316,52 @@ export const StatsInner = memo(
                           : t(`element.${singleElement.type}`)}
                       </StatsRow>
 
-                      <StatsRow>
-                        <Position
-                          element={singleElement}
-                          property="x"
-                          elementsMap={elementsMap}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <Position
-                          element={singleElement}
-                          property="y"
-                          elementsMap={elementsMap}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <Dimension
-                          property="width"
-                          element={singleElement}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <Dimension
-                          property="height"
-                          element={singleElement}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <Angle
-                          property="angle"
-                          element={singleElement}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
+                      {isTransformable && (
+                        <>
+                          <StatsRow>
+                            <Position
+                              element={singleElement}
+                              property="x"
+                              elementsMap={elementsMap}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <Position
+                              element={singleElement}
+                              property="y"
+                              elementsMap={elementsMap}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <Dimension
+                              property="width"
+                              element={singleElement}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <Dimension
+                              property="height"
+                              element={singleElement}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <Angle
+                              property="angle"
+                              element={singleElement}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                        </>
+                      )}
                       {singleElement.type === "ellipse" && (
                         <StatsRow columns={2}>
                           <Arc
@@ -390,50 +403,54 @@ export const StatsInner = memo(
                         <div>{selectedElements.length}</div>
                       </StatsRow>
 
-                      <StatsRow>
-                        <MultiPosition
-                          property="x"
-                          elements={multipleElements}
-                          atomicUnits={atomicUnits}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <MultiPosition
-                          property="y"
-                          elements={multipleElements}
-                          atomicUnits={atomicUnits}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <MultiDimension
-                          property="width"
-                          elements={multipleElements}
-                          atomicUnits={atomicUnits}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <MultiDimension
-                          property="height"
-                          elements={multipleElements}
-                          atomicUnits={atomicUnits}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
-                      <StatsRow>
-                        <MultiAngle
-                          property="angle"
-                          elements={multipleElements}
-                          scene={scene}
-                          appState={appState}
-                        />
-                      </StatsRow>
+                      {isTransformable && (
+                        <>
+                          <StatsRow>
+                            <MultiPosition
+                              property="x"
+                              elements={multipleElements}
+                              atomicUnits={atomicUnits}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <MultiPosition
+                              property="y"
+                              elements={multipleElements}
+                              atomicUnits={atomicUnits}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <MultiDimension
+                              property="width"
+                              elements={multipleElements}
+                              atomicUnits={atomicUnits}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <MultiDimension
+                              property="height"
+                              elements={multipleElements}
+                              atomicUnits={atomicUnits}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                          <StatsRow>
+                            <MultiAngle
+                              property="angle"
+                              elements={multipleElements}
+                              scene={scene}
+                              appState={appState}
+                            />
+                          </StatsRow>
+                        </>
+                      )}
                       <StatsRow>
                         <MultiFontSize
                           property="fontSize"

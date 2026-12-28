@@ -33,6 +33,7 @@ import {
   isBoundToContainer,
   isElementInGroup,
   isEmptySpreadsheetTextCell,
+  isSameSpreadsheetCell,
   isSpreadsheetElement,
   isSpreadsheetLines,
   isSpreadsheetTextCell,
@@ -42,6 +43,7 @@ import {
   newElementWith,
   newSpreadsheetElement,
   syncMovedIndices,
+  unbindBindingElement,
   updateSpreadsheetLayout,
 } from "@excalidraw/element";
 
@@ -266,9 +268,7 @@ export class AppSpreadsheet {
       getContainerElement(element, this.app.scene.getNonDeletedElementsMap());
     const cell = getSpreadsheetCell(sheet, container || element);
     const position = cell && this.getCellAtPosition(sheet, at);
-    return (
-      !!position && (position.row !== cell.row || position.col !== cell.col)
-    );
+    return !!position && !isSameSpreadsheetCell(position, cell);
   };
 
   /**
@@ -1554,9 +1554,9 @@ export class AppSpreadsheet {
 
   /**
    * Settles what a user's change, about to be captured, means for the
-   * spreadsheets: what's been added to or moved within the focused one goes in
-   * the cell it's over (or out of the spreadsheet), and those with changed
-   * content are laid out. It's all captured along with the change.
+   * spreadsheets: what's been added to or dropped on the focused one goes in the
+   * cell it's over (or out of the spreadsheet), and those with changed content
+   * are laid out. It's all captured along with the change.
    *
    * Not for remote changes, nor in the middle of a gesture.
    */
@@ -1630,12 +1630,12 @@ export class AppSpreadsheet {
             changedIds.has(element.id) &&
             (!prev ||
               prev.isDeleted ||
-              // (not what moved with it, such as arrows bound to it,
-              // or what's been resized in its cell)
-              (state.selectedElementIds[element.id] &&
-                (prev.x !== element.x || prev.y !== element.y) &&
-                prev.width === element.width &&
-                prev.height === element.height))
+              // only what's dropped goes in another cell: whatever else has
+              // changed its position, the layout puts it back in its own.
+              // (Nor does what moved with it, such as arrows bound to it.)
+              (!!dropPoint &&
+                state.selectedElementIds[element.id] &&
+                (prev.x !== element.x || prev.y !== element.y)))
           );
         }),
         dropPoint,
@@ -1674,7 +1674,59 @@ export class AppSpreadsheet {
     )) {
       updateSpreadsheetLayout(changedSheet, scene, { renderEnvironment });
     }
+
+    if (sheet) {
+      // (last, for their ends to be where the elements have been laid out)
+      const previousSheet = previous.get(sheet.id);
+      this.unbindArrowsBetweenCells(
+        sheet,
+        changedIds,
+        isSpreadsheetElement(previousSheet) ? previousSheet : null,
+      );
+    }
   };
+
+  /**
+   * Frees the ends of the arrows that are bound to something in another cell
+   * than the arrow is, or than its other end: it stays with that, and not with
+   * what's been moved.
+   */
+  private unbindArrowsBetweenCells(
+    sheet: Sheet,
+    ids: ReadonlySet<ExcalidrawElement["id"]>,
+    previousSheet: ExcalidrawSpreadsheetElement | null,
+  ) {
+    const { scene } = this.app;
+    const elementsMap = scene.getNonDeletedElementsMap();
+    for (const id of ids) {
+      const arrow = elementsMap.get(id);
+      if (!isArrowElement(arrow)) {
+        continue;
+      }
+      const ends = (["start", "end"] as const).flatMap((startOrEnd) => {
+        const binding =
+          startOrEnd === "start" ? arrow.startBinding : arrow.endBinding;
+        const element = binding && elementsMap.get(binding.elementId);
+        const cell = element && getSpreadsheetCell(sheet, element);
+        if (!cell) {
+          return [];
+        }
+        const previousCell =
+          previousSheet && getSpreadsheetCell(previousSheet, element);
+        const isMoved =
+          !previousCell || !isSameSpreadsheetCell(previousCell, cell);
+        return [{ startOrEnd, cell, isMoved }];
+      });
+      const cell =
+        getSpreadsheetCell(sheet, arrow) ??
+        (ends.find(({ isMoved }) => !isMoved) ?? ends[0])?.cell;
+      for (const end of ends) {
+        if (!isSameSpreadsheetCell(end.cell, cell)) {
+          unbindBindingElement(arrow, end.startOrEnd, scene);
+        }
+      }
+    }
+  }
 
   /**
    * Puts the elements in the cells they're over, or out of the spreadsheet.

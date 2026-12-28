@@ -78,6 +78,7 @@ import {
 } from "./utils";
 
 import { isNonDeletedElement } from "./sceneElements";
+import { withoutOtherSpreadsheetCells } from "./spreadsheetCells";
 
 import type { RenderEnvironment } from "./renderEnvironment";
 import type { Scene } from "./Scene";
@@ -715,6 +716,18 @@ export const getBindingStrategyForDraggingBindingElementEndpoints = (
     gridSize?: NullableGridSize;
   },
 ): { start: BindingStrategy; end: BindingStrategy } => {
+  const isStartDragged = draggingPoints.has(0);
+  if (isStartDragged || draggingPoints.has(arrow.points.length - 1)) {
+    elements = withoutOtherSpreadsheetCells(
+      elements,
+      [
+        arrow.id,
+        (isStartDragged ? arrow.endBinding : arrow.startBinding)?.elementId,
+      ],
+      elementsMap,
+    );
+  }
+
   if (getFeatureFlag("COMPLEX_BINDINGS")) {
     return getBindingStrategyForDraggingBindingElementEndpoints_complex(
       arrow,
