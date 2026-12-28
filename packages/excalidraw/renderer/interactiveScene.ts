@@ -29,12 +29,14 @@ import {
   getAllMidpoints,
   FOCUS_POINT_SIZE,
   getOmitSidesForEditorInterface,
+  getRenderElementWithPositionOverride,
   getTransformHandles,
   getTransformHandlesFromCoords,
   hasBoundingBox,
   hitElementItself,
   isArrowElement,
   isBindableElement,
+  isBoundToContainer,
   isElbowArrow,
   isEllipseArcElement,
   isFrameLikeElement,
@@ -113,6 +115,7 @@ import type {
   AppState,
   AppClassProperties,
   InteractiveCanvasAppState,
+  SocketId,
 } from "../types";
 import type {
   InteractiveCanvasRenderConfig,
@@ -999,6 +1002,39 @@ const renderSelectionBorder = (
     );
   }
   context.restore();
+};
+
+/**
+ * Groups that remote clients have selected as a whole, by client.
+ *
+ * Clients only share the elements they've selected, so a group counts as
+ * selected if all its elements are.
+ */
+const getRemoteSelectedGroups = (
+  elementsMap: RenderableElementsMap,
+  remoteSelectedElementIds: InteractiveCanvasRenderConfig["remoteSelectedElementIds"],
+) => {
+  const clientsByGroup = new Map<GroupId, readonly SocketId[]>();
+  if (!remoteSelectedElementIds.size) {
+    return clientsByGroup;
+  }
+  for (const element of elementsMap.values()) {
+    // labels aren't necessarily selected along with their container
+    if (!element.groupIds.length || isBoundToContainer(element)) {
+      continue;
+    }
+    const clients = remoteSelectedElementIds.get(element.id) ?? [];
+    for (const groupId of element.groupIds) {
+      const groupClients = clientsByGroup.get(groupId);
+      clientsByGroup.set(
+        groupId,
+        groupClients
+          ? groupClients.filter((client) => clients.includes(client))
+          : clients,
+      );
+    }
+  }
+  return clientsByGroup;
 };
 
 const renderFrameHighlight = (
@@ -1912,11 +1948,35 @@ const _renderInteractiveScene = ({
       // an outline goes with its element while that glides
       const glides = app.remoteTransforms.show(now, elementsMap);
 
+      const getRemoteColor = (socketId: SocketId) =>
+        getClientColor(socketId, appState.collaborators.get(socketId));
+
+      const remoteSelectedGroups = getRemoteSelectedGroups(
+        elementsMap,
+        renderConfig.remoteSelectedElementIds,
+      );
+      // the outermost groups selected by remote clients, to outline once
+      const remoteGroupColors = new Map<GroupId, Set<string>>();
+
       for (const element of elementsMap.values()) {
         const selectionColors = [];
-        const remoteClients = renderConfig.remoteSelectedElementIds.get(
-          element.id,
-        );
+        // without the clients that have the element selected via a group
+        const remoteClients = renderConfig.remoteSelectedElementIds
+          .get(element.id)
+          ?.filter((socketId) => {
+            const groupId = element.groupIds.findLast((id) =>
+              remoteSelectedGroups.get(id)?.includes(socketId),
+            );
+            if (!groupId) {
+              return true;
+            }
+            const colors = remoteGroupColors.get(groupId) ?? new Set();
+            remoteGroupColors.set(
+              groupId,
+              colors.add(getRemoteColor(socketId)),
+            );
+            return false;
+          });
         if (
           !(
             // Elbow arrow elements cannot be selected when bound on either end
@@ -1936,15 +1996,7 @@ const _renderInteractiveScene = ({
           }
           // remote users
           if (remoteClients) {
-            selectionColors.push(
-              ...remoteClients.map((socketId) => {
-                const background = getClientColor(
-                  socketId,
-                  appState.collaborators.get(socketId),
-                );
-                return background;
-              }),
-            );
+            selectionColors.push(...remoteClients.map(getRemoteColor));
           }
         }
 
@@ -1971,7 +2023,7 @@ const _renderInteractiveScene = ({
             selectionColors: element.locked
               ? [lockedSelectionColor]
               : selectionColors,
-            dashed: !!remoteClients || element.locked,
+            dashed: !!remoteClients?.length || element.locked,
             cx,
             cy,
             activeEmbeddable:
@@ -1986,8 +2038,19 @@ const _renderInteractiveScene = ({
         }
       }
 
-      const addSelectionForGroupId = (groupId: GroupId) => {
-        const groupElements = getElementsInGroup(elementsMap, groupId);
+      const addSelectionForGroupId = (
+        groupId: GroupId,
+        selectionColors: string[],
+      ) => {
+        const groupElements = getElementsInGroup(elementsMap, groupId).map(
+          (element) => {
+            const shown = glides.elements.get(element.id) ?? element;
+            const glide = glides.offsets.get(element.id);
+            return glide
+              ? getRenderElementWithPositionOverride(shown, glide)
+              : shown;
+          },
+        );
         const [x1, y1, x2, y2] = getCommonBounds(groupElements);
         selections.push({
           angle: 0,
@@ -1997,7 +2060,7 @@ const _renderInteractiveScene = ({
           y2,
           selectionColors: groupElements.some((el) => el.locked)
             ? [lockedSelectionColor]
-            : [groupSelectionColor],
+            : selectionColors,
           dashed: true,
           cx: x1 + (x2 - x1) / 2,
           cy: y1 + (y2 - y1) / 2,
@@ -2005,13 +2068,22 @@ const _renderInteractiveScene = ({
         });
       };
 
-      for (const groupId of getSelectedGroupIds(appState)) {
-        // TODO: support multiplayer selected group IDs
-        addSelectionForGroupId(groupId);
+      const localGroupIds = new Set(getSelectedGroupIds(appState));
+      if (appState.editingGroupId) {
+        localGroupIds.add(appState.editingGroupId);
       }
 
-      if (appState.editingGroupId) {
-        addSelectionForGroupId(appState.editingGroupId);
+      for (const groupId of localGroupIds) {
+        addSelectionForGroupId(groupId, [
+          groupSelectionColor,
+          ...(remoteGroupColors.get(groupId) ?? []),
+        ]);
+      }
+
+      for (const [groupId, colors] of remoteGroupColors) {
+        if (!localGroupIds.has(groupId)) {
+          addSelectionForGroupId(groupId, [...colors]);
+        }
       }
 
       selections.forEach((selection) =>
