@@ -1,5 +1,6 @@
 import { expect, onTestFinished, vi } from "vitest";
 
+import { KEYS, resolvablePromise } from "@excalidraw/common";
 import * as MermaidToExcalidrawLib from "@excalidraw/mermaid-to-excalidraw";
 import { pointFrom } from "@excalidraw/math";
 
@@ -9,7 +10,7 @@ import { Excalidraw } from "../index";
 
 import { mockMermaidToExcalidraw } from "./helpers/mocks";
 import { getTextEditor, updateTextEditor } from "./queries/dom";
-import { render, waitFor } from "./test-utils";
+import { act, fireEvent, render, screen, waitFor } from "./test-utils";
 
 // Mock CodeMirror deps so the dynamic import of CodeMirrorEditor fails,
 // causing TTDDialogInput to fall back to <textarea> in tests.
@@ -164,6 +165,59 @@ describe("Test <MermaidToExcalidraw/>", () => {
     expect(
       dialog.querySelector('[data-testid="mermaid-error"]'),
     ).toMatchInlineSnapshot("null");
+  });
+
+  it.each(["", "invalid"])(
+    "does not insert the previous diagram after changing the input to %j",
+    async (input) => {
+      const dialog = document.querySelector(".ttd-dialog")!;
+      const editor = await getTextEditor({ selector: ".ttd-dialog-input" });
+      const insert = screen.getByRole("button", { name: "Insert" });
+      await waitFor(() =>
+        expect(dialog.querySelector("canvas")).not.toBeNull(),
+      );
+
+      updateTextEditor(editor, input);
+      if (input) {
+        await screen.findByTestId("ttd-dialog-output-error");
+      } else {
+        await waitFor(() => expect(dialog.querySelector("canvas")).toBeNull());
+      }
+
+      fireEvent.keyDown(editor, { key: KEYS.ENTER, [KEYS.CTRL_OR_CMD]: true });
+      expect(window.h.elements).toHaveLength(0);
+      expect(insert).toBeDisabled();
+
+      updateTextEditor(editor, "flowchart TD\n Start --> Stop");
+      await waitFor(() => expect(insert).toBeEnabled());
+      fireEvent.click(insert);
+      await waitFor(() => expect(window.h.elements.length).toBeGreaterThan(0));
+    },
+  );
+
+  it("ignores a pending conversion when the input is cleared", async () => {
+    const dialog = document.querySelector(".ttd-dialog")!;
+    const editor = await getTextEditor({ selector: ".ttd-dialog-input" });
+    const insert = screen.getByRole("button", { name: "Insert" });
+    await waitFor(() => expect(dialog.querySelector("canvas")).not.toBeNull());
+
+    const parse = vi.mocked(MermaidToExcalidrawLib.parseMermaidToExcalidraw);
+    const pending = resolvablePromise<Awaited<ReturnType<typeof parse>>>();
+    parse.mockReturnValueOnce(pending);
+    const definition = "flowchart TD\n Slow --> Preview";
+    updateTextEditor(editor, definition);
+    await waitFor(() =>
+      expect(parse).toHaveBeenCalledWith(definition, expect.anything()),
+    );
+    expect(insert).toBeDisabled();
+
+    updateTextEditor(editor, "");
+    await waitFor(() => expect(dialog.querySelector("canvas")).toBeNull());
+    await act(async () => {
+      pending.resolve({ elements: [{ type: "rectangle", x: 0, y: 0 }] });
+    });
+    expect(dialog.querySelector("canvas")).toBeNull();
+    expect(insert).toBeDisabled();
   });
 
   it("should show a load error when a diagram chunk fails to load", async () => {

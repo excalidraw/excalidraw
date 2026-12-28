@@ -47,6 +47,7 @@ export const convertMermaidToExcalidraw = async ({
   data,
   theme,
   renderEnvironment,
+  signal,
 }: {
   canvasRef: React.RefObject<HTMLDivElement | null>;
   mermaidToExcalidrawLib: MermaidToExcalidrawLibProps;
@@ -59,6 +60,7 @@ export const convertMermaidToExcalidraw = async ({
   theme: Theme;
   /** the host's environment (`app.renderEnvironment`), to measure labels with */
   renderEnvironment?: RenderEnvironment;
+  signal?: AbortSignal;
 }): Promise<{ success: true } | { success: false; error?: Error }> => {
   const canvasNode = canvasRef.current;
   const parent = canvasNode?.parentElement;
@@ -98,10 +100,12 @@ export const convertMermaidToExcalidraw = async ({
       }
     }
 
-    const { elements, files = {} } = ret;
-    setError(null);
+    if (signal?.aborted) {
+      return { success: false };
+    }
 
-    data.current = {
+    const { elements, files = {} } = ret;
+    const diagram = {
       elements: convertToExcalidrawElements(elements, {
         regenerateIds: true,
         renderEnvironment,
@@ -111,10 +115,7 @@ export const convertMermaidToExcalidraw = async ({
 
     const canvas = await exportScene({
       type: "canvas",
-      data: {
-        elements: data.current.elements,
-        files: data.current.files,
-      },
+      data: diagram,
       config: {
         padding: DEFAULT_EXPORT_PADDING,
         maxWidthOrHeight:
@@ -124,10 +125,18 @@ export const convertMermaidToExcalidraw = async ({
       },
     });
 
+    if (signal?.aborted) {
+      return { success: false };
+    }
+    data.current = diagram;
+    setError(null);
     parent.style.background = "var(--default-bg-color)";
     canvasNode.replaceChildren(canvas);
     return { success: true };
   } catch (err: any) {
+    if (signal?.aborted) {
+      return { success: false };
+    }
     parent.style.background = "var(--default-bg-color)";
     if (mermaidDefinition) {
       setError(err);
