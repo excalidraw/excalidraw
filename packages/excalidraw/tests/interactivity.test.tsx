@@ -100,43 +100,84 @@ describe("baseline (interactive & ui enabled by default)", () => {
     restoreOriginalGetBoundingClientRect();
   });
 
+  const viewport = () => [h.state.zoom.value, h.state.scrollX, h.state.scrollY];
+  const gesture = (target: Element, type: string, scale: number) => {
+    const event = Object.assign(
+      new target.ownerDocument.defaultView!.UIEvent(type, {
+        bubbles: true,
+        cancelable: true,
+      }),
+      { scale },
+    );
+    fireEvent(target, event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  const pinch = (target: Element) => {
+    gesture(target, "gesturestart", 1);
+    gesture(target, "gesturechange", 1.2);
+    gesture(target, "gestureend", 1.2);
+  };
+
+  it("allows Safari pinch on the canvas inside a host dialog", async () => {
+    // The editor behind the dialog also listens on the same document.
+    const behind = h.app;
+    const { container } = await render(
+      <div role="dialog" aria-modal="true">
+        <button type="button">Close</button>
+        <Excalidraw />
+      </div>,
+    );
+    const canvas = GlobalTestState.interactiveCanvas;
+    const button = container.querySelector("button")!;
+    const behindZoom = behind.state.zoom.value;
+    const initialZoom = h.state.zoom.value;
+
+    pinch(canvas);
+    expect(h.state.zoom.value).toBeGreaterThan(initialZoom);
+    expect(behind.state.zoom.value).toBe(behindZoom);
+
+    const before = viewport();
+    pinch(button);
+    expect(viewport()).toEqual(before);
+
+    gesture(button, "gesturestart", 1);
+    gesture(canvas, "gesturechange", 1.2);
+    gesture(canvas, "gestureend", 1.2);
+    expect(viewport()).toEqual(before);
+    expect(behind.state.zoom.value).toBe(behindZoom);
+
+    gesture(canvas, "gesturestart", 1);
+    gesture(button, "gesturechange", 1.2);
+    gesture(canvas, "gesturechange", 1.2);
+    gesture(canvas, "gestureend", 1.2);
+    expect(viewport()).toEqual(before);
+
+    pinch(canvas);
+    expect(h.state.zoom.value).toBeGreaterThan(before[0]);
+    expect(behind.state.zoom.value).toBe(behindZoom);
+  });
+
   it.each(["help", "imageExport"] as const)(
     "keeps Safari pinch zoom out of the %s dialog",
     async (name) => {
       const canvas = GlobalTestState.interactiveCanvas;
-      const viewport = () => [
-        h.state.zoom.value,
-        h.state.scrollX,
-        h.state.scrollY,
-      ];
-      const gesture = (target: Element, type: string, scale: number) => {
-        const event = Object.assign(
-          new UIEvent(type, { bubbles: true, cancelable: true }),
-          { scale },
-        );
-        fireEvent(target, event);
-        expect(event.defaultPrevented).toBe(true);
-      };
-      const pinch = (target: Element) => {
-        gesture(target, "gesturestart", 1);
-        gesture(target, "gesturechange", 1.2);
-        gesture(target, "gestureend", 1.2);
-      };
-
       mouse.moveTo(80, 60);
       pinch(canvas);
       expect(h.state.zoom.value).toBeGreaterThan(1);
 
       API.setAppState({ openDialog: { name } });
-      const content = await waitFor(() => {
-        const node = document.querySelector(".Modal__content");
+      const modal = await waitFor(() => {
+        const node = canvas.ownerDocument.querySelector(
+          '.Modal[aria-modal="true"]',
+        );
         expect(node).not.toBeNull();
         return node!;
       });
+      const content = modal.querySelector(".Modal__content")!;
       const before = viewport();
       pinch(content);
       expect(viewport()).toEqual(before);
-      pinch(document.querySelector(".Modal__background")!);
+      pinch(modal.querySelector(".Modal__background")!);
       expect(viewport()).toEqual(before);
 
       // A pinch must not leak through when its target changes mid-gesture.
