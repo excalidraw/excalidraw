@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { rough } from "@excalidraw/sloppy";
 import { nanoid } from "nanoid";
 
-import { clamp, pointFrom, pointDistance } from "@excalidraw/math";
+import { clamp, pointFrom, pointDistance, vector } from "@excalidraw/math";
 
 import {
   CODES,
@@ -5667,7 +5667,7 @@ class App extends React.Component<AppProps, AppState> {
             renderEnvironment: this.renderEnvironment,
           });
         });
-        moveFrameArrows(frameArrowIds, { x: offsetX, y: offsetY }, this.scene, {
+        moveFrameArrows(frameArrowIds, vector(offsetX, offsetY), this.scene, {
           renderEnvironment: this.renderEnvironment,
         });
         // a moved arrow's ends may have left its frame
@@ -11368,7 +11368,9 @@ class App extends React.Component<AppProps, AppState> {
         scene: this.scene,
         renderEnvironment: this.renderEnvironment,
         widthAspectRatio: aspectRatio,
-        originOffset: this.state.originSnapOffset,
+        originOffset: this.state.originSnapOffset
+          ? vector(this.state.originSnapOffset.x, this.state.originSnapOffset.y)
+          : null,
         informMutation,
       });
     }

@@ -1,4 +1,4 @@
-import { pointFrom, pointRotateRads } from "@excalidraw/math";
+import { pointFrom, pointRotateRads, vector } from "@excalidraw/math";
 
 import {
   getBoundTextElement,
@@ -241,7 +241,7 @@ export const moveElement = (
         renderEnvironment,
       });
     });
-    moveFrameArrows(frameArrowIds, { x: changeInX, y: changeInY }, scene, {
+    moveFrameArrows(frameArrowIds, vector(changeInX, changeInY), scene, {
       originalElements: originalElementsMap,
       renderEnvironment,
     });

@@ -1007,9 +1007,9 @@ export class AppSelectionTool {
           dragSelectedElements(
             pointerDownState,
             selectedElements,
-            dragOffset,
+            vector(dragOffset.x, dragOffset.y),
             this.app.scene,
-            snapOffset,
+            vector(snapOffset.x, snapOffset.y),
             event[KEYS.CTRL_OR_CMD] ? null : this.app.getEffectiveGridSize(),
             this.app.renderEnvironment,
           );
