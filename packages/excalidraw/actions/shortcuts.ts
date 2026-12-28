@@ -56,6 +56,7 @@ export type ShortcutName =
       | "alignRight"
       | "distributeHorizontally"
       | "distributeVertically"
+      | "minimap"
     >
   | "saveScene"
   | "imageExport"
@@ -129,6 +130,7 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   toggleWrap: [getShortcutKey("W")],
   autoResize: [getShortcutKey("Alt+W")],
   toolLock: [getShortcutKey("Q")],
+  minimap: [getShortcutKey("M")],
 };
 
 export const getShortcutFromShortcutName = (name: ShortcutName, idx = 0) => {

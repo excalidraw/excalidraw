@@ -1,5 +1,7 @@
 import { CaptureUpdateAction } from "@excalidraw/history";
 
+import { KEYS, matchKey } from "@excalidraw/common";
+
 import { IconButton } from "../components/IconButton";
 import { MINIMAP_MIN_EDITOR_HEIGHT } from "../components/Minimap/Minimap";
 import { MinimapAnnouncementDot } from "../components/Minimap/MinimapAnnouncementDot";
@@ -8,6 +10,14 @@ import { minimapIcon } from "../components/icons";
 import { t } from "../i18n";
 
 import { register } from "./register";
+
+import type { AppClassProperties } from "../types";
+
+const isMinimapAvailable = (height: number, app: AppClassProperties) =>
+  app.isUIControlEnabled("minimap") &&
+  app.editorInterface.formFactor !== "phone" &&
+  height >= MINIMAP_MIN_EDITOR_HEIGHT &&
+  app.isNavigationEnabled();
 
 export const actionToggleMinimap = register({
   name: "minimap",
@@ -30,14 +40,18 @@ export const actionToggleMinimap = register({
     };
   },
   checked: (appState) => appState.minimapEnabled,
-  predicate: (elements, appState, appProps, app) =>
-    // not part of the host's UI (`ui={false}`, `ui.enabled`, or
-    // `ui.disabled.minimap`)
-    app.isUIControlEnabled("minimap") &&
-    // the minimap lives in the footer, which isn't rendered on phones
-    app.editorInterface.formFactor !== "phone" &&
-    appState.height >= MINIMAP_MIN_EDITOR_HEIGHT &&
-    app.isNavigationEnabled(),
+  predicate: (_elements, appState, _appProps, app) =>
+    isMinimapAvailable(appState.height, app),
+
+  keyTest: (event, appState, _elements, app) =>
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !event.repeat &&
+    matchKey(event, KEYS.M) &&
+    isMinimapAvailable(appState.height, app),
+
   PanelComponent: ({ appState, updateData, app }) => {
     return (
       <>
