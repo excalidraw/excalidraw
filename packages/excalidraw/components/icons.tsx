@@ -2674,6 +2674,16 @@ export const arrangeIcon = createIcon(
   tablerIconProps,
 );
 
+// tabler-icons: table
+export const spreadsheetIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14" />
+    <path d="M3 10h18" />
+    <path d="M10 3v18" />
+  </g>,
+  tablerIconProps,
+);
+
 // a column of cells, and a plus on its right (which is where the new one goes in
 // right-to-left languages, too: not to be mirrored)
 export const addColumnRightIcon = createIcon(

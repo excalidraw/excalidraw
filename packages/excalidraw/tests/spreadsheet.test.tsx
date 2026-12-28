@@ -100,6 +100,7 @@ import {
 
 import type { Action } from "../actions/types";
 import type { RemoteExcalidrawElement } from "../data/reconcile";
+import type { NormalizedZoomValue } from "../types";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -355,41 +356,157 @@ describe("spreadsheet", () => {
   });
 
   describe("creation", () => {
-    it("is inserted from the command palette", async () => {
-      unmountComponent();
-      await render(
-        <Excalidraw autoFocus handleKeyboardGlobally>
-          <CommandPalette />
-        </Excalidraw>,
-      );
-      act(() => {
-        h.setState({ openDialog: { name: "commandPalette" } });
-      });
-      const input = await waitFor(() => {
-        const element = document.querySelector<HTMLInputElement>(
-          ".command-palette-dialog input",
+    it.each([
+      [1000, 4],
+      [390, 3],
+    ])(
+      "is inserted from the command palette, %ipx wide: 5 × %i",
+      async (width, columnCount) => {
+        unmountComponent();
+        await render(
+          <Excalidraw autoFocus handleKeyboardGlobally>
+            <CommandPalette />
+          </Excalidraw>,
         );
-        expect(element).not.toBe(null);
-        return element!;
-      });
-      fireEvent.change(input, { target: { value: "spreadsheet" } });
-      await waitFor(() =>
-        expect(document.querySelector(".command-item")?.textContent).toContain(
-          "Spreadsheet",
-        ),
-      );
-      fireEvent.click(document.querySelector(".command-item")!);
+        act(() => {
+          h.setState({ width, openDialog: { name: "commandPalette" } });
+        });
+        const input = await waitFor(() => {
+          const element = document.querySelector<HTMLInputElement>(
+            ".command-palette-dialog input",
+          );
+          expect(element).not.toBe(null);
+          return element!;
+        });
+        fireEvent.change(input, { target: { value: "spreadsheet" } });
+        await waitFor(() =>
+          expect(
+            document.querySelector(".command-item")?.textContent,
+          ).toContain(`Spreadsheet (5 × ${columnCount})`),
+        );
+        fireEvent.click(document.querySelector(".command-item")!);
 
-      await waitFor(() => expect(sheets().length).toBe(1));
-      const sheet = getSheet();
-      expect(sheet).toMatchObject({ rowCount: 5, columnCount: 4 });
-      expect(cellsOf(sheet)).toEqual([]);
-      expect(sheet.width).toBe(4 * SPREADSHEET_COLUMN_WIDTH);
-      expect(sheet.height).toBe(5 * SPREADSHEET_ROW_HEIGHT);
-      expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
+        await waitFor(() => expect(sheets().length).toBe(1));
+        const sheet = getSheet();
+        expect(sheet).toMatchObject({ rowCount: 5, columnCount });
+        expect(cellsOf(sheet)).toEqual([]);
+        expect(sheet.width).toBe(columnCount * SPREADSHEET_COLUMN_WIDTH);
+        expect(sheet.height).toBe(5 * SPREADSHEET_ROW_HEIGHT);
+        expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
 
-      Keyboard.undo();
-      expect(sheets().length).toBe(0);
+        Keyboard.undo();
+        expect(sheets().length).toBe(0);
+      },
+    );
+
+    describe.each([
+      ["desktop", 1200, 4],
+      ["phone", 390, 3],
+    ] as const)(
+      "from the toolbar's menu on a %s",
+      (formFactor, width, columnCount) => {
+        const renderEditor = async (
+          props?: React.ComponentProps<typeof Excalidraw>,
+        ) => {
+          unmountComponent();
+          await render(
+            <Excalidraw
+              autoFocus
+              handleKeyboardGlobally
+              UIOptions={{ getFormFactor: () => formFactor }}
+              {...props}
+            />,
+          );
+          fireEvent.resize(window);
+          await waitFor(() =>
+            expect(h.app.editorInterface.formFactor).toBe(formFactor),
+          );
+          act(() => h.setState({ width }));
+        };
+        const openMenu = () => {
+          fireEvent.click(
+            document.querySelector(".App-toolbar__extra-tools-trigger")!,
+          );
+          const [item, ...others] =
+            document.querySelectorAll<HTMLButtonElement>(
+              "[data-testid='toolbar-spreadsheet']",
+            );
+          expect(others).toEqual([]);
+          return item;
+        };
+
+        it("is inserted, for the selection tool to go on with", async () => {
+          await renderEditor();
+          // (rather than to be drawn over)
+          act(() => h.app.setActiveTool({ type: "rectangle" }));
+          const item = openMenu();
+          expect(item.textContent).toContain("Spreadsheet");
+          fireEvent.click(item);
+
+          const sheet = getSheet();
+          expect(sheet).toMatchObject({ rowCount: 5, columnCount });
+          expect(h.state.activeTool.type).toBe("selection");
+          expect(h.state.selectedElementIds).toEqual({ [sheet.id]: true });
+          expect(h.app.spreadsheet.getKnobs().length).toBe(5 + columnCount);
+          expect(
+            document.querySelector("[data-testid='toolbar-spreadsheet']"),
+          ).toBe(null);
+
+          Keyboard.undo();
+          expect(sheets().length).toBe(0);
+        });
+
+        it("isn't while the host has another tool active", async () => {
+          await renderEditor({ activeTool: { type: "rectangle" } });
+          expect(openMenu().disabled).toBe(true);
+        });
+      },
+    );
+
+    it.each([
+      [1200, 4],
+      [448, 4],
+      [447, 3],
+      [390, 3],
+      [360, 3],
+      [320, 2],
+      [100, 1],
+    ])(
+      "has as many columns as fit a screen %ipx wide: %i",
+      (width, columnCount) => {
+        act(() => h.setState({ width }));
+        act(() => h.app.spreadsheet.insert());
+        expect(getSheet()).toMatchObject({ rowCount: 5, columnCount });
+        // with what's on its sides
+        if (columnCount > 1) {
+          const boxes = [
+            ...h.app.spreadsheet.getKnobs(),
+            ...h.app.spreadsheet.getLineButtons(),
+          ].map(({ box }) => box);
+          const left = Math.min(...boxes.map(({ x }) => x));
+          const right = Math.max(...boxes.map((box) => box.x + box.width));
+          expect(left + h.state.scrollX).toBeGreaterThanOrEqual(0);
+          expect(right + h.state.scrollX).toBeLessThanOrEqual(width);
+        }
+      },
+    );
+
+    it("has as many columns at any zoom", () => {
+      act(() => h.setState({ zoom: { value: 5 as NormalizedZoomValue } }));
+      act(() => h.app.spreadsheet.insert());
+      expect(getSheet().columnCount).toBe(4);
+    });
+
+    it("is what's selected if another one is being edited", () => {
+      const edited = insertSheet(2, 2);
+      focusSheet();
+      act(() => h.app.spreadsheet.insert());
+      expect(sheets().length).toBe(2);
+      const inserted = sheets().find(({ id }) => id !== edited.id)!;
+      expect(h.state.selectedElementIds).toEqual({ [inserted.id]: true });
+      expect(h.state.editingGroupId).toBe(null);
+      expect(inserted.groupIds).not.toContain(edited.groupIds[0]);
+      expect(h.app.spreadsheet.getKnobs().length).toBe(5 + 4);
     });
 
     it.each([

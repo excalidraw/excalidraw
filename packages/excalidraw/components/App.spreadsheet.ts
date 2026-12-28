@@ -9,6 +9,7 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/common";
 import {
+  SPREADSHEET_COLUMN_WIDTH,
   SPREADSHEET_MAX_CELLS,
   canBeInSpreadsheetCell,
   fitSpreadsheetText,
@@ -46,6 +47,8 @@ import {
   unbindBindingElement,
   updateSpreadsheetLayout,
 } from "@excalidraw/element";
+
+import { clamp } from "@excalidraw/math";
 
 import type {
   SpreadsheetBox,
@@ -1313,8 +1316,27 @@ export class AppSpreadsheet {
       });
   };
 
-  /** inserts an empty spreadsheet in the middle of the view */
-  insert = (rowCount: number, columnCount: number) => {
+  /**
+   * How many rows and columns a new spreadsheet has: fewer columns on a screen
+   * too narrow for them, and for what's next to them (at a zoom of 100%, for
+   * it not to depend on where the user happens to be)
+   */
+  get defaultSize() {
+    const width = this.app.state.width - (KNOB_GAP + KNOB_SIZE) * 2;
+    return {
+      rowCount: 5,
+      columnCount: clamp(Math.floor(width / SPREADSHEET_COLUMN_WIDTH), 1, 4),
+    };
+  }
+
+  /**
+   * Inserts an empty spreadsheet in the middle of the view, selected, for the
+   * selection tool to go on with
+   */
+  insert = (
+    rowCount = this.defaultSize.rowCount,
+    columnCount = this.defaultSize.columnCount,
+  ) => {
     const { state } = this.app;
     const sheet = newSpreadsheetElement({
       x: 0,
@@ -1340,6 +1362,12 @@ export class AppSpreadsheet {
       }),
     );
     this.app.store.scheduleCapture();
+    this.app.setActiveTool(
+      { type: state.preferredSelectionTool.type },
+      { keepSelection: true },
+    );
+    // (ending the editing of another one, or of a group)
+    this.app.selection.clear();
     this.app.selection.select(sheet.id);
   };
 
