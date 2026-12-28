@@ -5,7 +5,9 @@ A simple drawing mode for children aged 3 to 6, designed for tablets first. It r
 ## How to use it
 
 - **Enter:** main menu → **Kids mode** → **Right-handed** or **Left-handed**. It stays on after a reload.
-- **Left-handed:** the tools, undo and "new page" are on the left, and the exit button on the right. Each device remembers the last choice, also for when someone else turns kids mode on in a shared session.
+  - **Right-handed:** the tools, undo and "new page" are on the right, and the exit button on the left.
+  - **Left-handed:** the same, mirrored.
+- **Shared sessions:** each device remembers its last choice, and uses it when someone else turns kids mode on. The first time, it's right-handed.
 - **Exit:** hold the house button for 2 seconds, so that kids don't leave by accident. A short message explains it for a few seconds each time kids mode starts.
 
 ## What kids get
@@ -46,20 +48,6 @@ Kids mode is part of the app (`excalidraw-app/kids-mode/`), not the library. It 
 | `kidsModeSession.ts` | What is shared in a session. Sent by `collab/Portal.tsx`. |
 
 `excalidraw-app/App.tsx` connects it all. The tests are `kidsMode.test.tsx` and `kidsModeCollab.test.tsx` in `excalidraw-app/tests/`.
-
-## Progress
-
-> Temporary: remove this section when the feature is finished.
-
-- [x] Kids mode switch and hold to exit
-- [x] Big toolbar with tools and colors
-- [x] Undo and "new page" buttons
-- [x] Lock two-finger move and zoom
-- [x] Block other shortcuts, right-click, paste, file drop and links
-- [x] Childlike icons, colors and animations
-- [x] Same mode for everyone in a shared session
-- [x] Try a shared session with the real server
-- [ ] Test on a real tablet, including finger drawing after using a stylus
 
 ## Future
 
