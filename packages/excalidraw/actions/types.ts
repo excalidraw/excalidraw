@@ -30,6 +30,9 @@ export type ActionResult =
       captureUpdate: CaptureUpdateActionType;
       replaceFiles?: boolean;
       loadFonts?: boolean;
+      /** the elements are a scene that's been opened, and stay as they were
+       *  saved: it's not for this session to lay them out */
+      isOpenedScene?: boolean;
     }
   | false;
 

@@ -3144,6 +3144,10 @@ class App extends React.Component<AppProps, AppState> {
       didUpdate = true;
     }
 
+    if (actionResult.isOpenedScene) {
+      this.spreadsheet.isSceneOpened = true;
+    }
+
     if (actionResult.loadFonts) {
       this.fonts.refreshSceneFonts(
         actionResult.appState?.currentItemFontFamily,
@@ -11050,6 +11054,7 @@ class App extends React.Component<AppProps, AppState> {
               isLoading: false,
             },
             replaceFiles: true,
+            isOpenedScene: true,
             captureUpdate: CaptureUpdateAction.IMMEDIATELY,
           });
           this.showSceneReplacedToast();
@@ -11217,6 +11222,7 @@ class App extends React.Component<AppProps, AppState> {
           replaceFiles: true,
           // a dropped scene's custom fonts are resolved by no one else
           loadFonts: true,
+          isOpenedScene: true,
           captureUpdate: CaptureUpdateAction.IMMEDIATELY,
         });
         return true;

@@ -8,16 +8,22 @@ import {
 } from "@excalidraw/common";
 
 import {
+  getBoundTextElement,
   getContainerElement,
+  getSpreadsheetCells,
   isBoundToContainer,
+  isSpreadsheetElement,
   isTextElement,
   redrawTextBoundingBox,
+  updateSpreadsheetLayout,
 } from "@excalidraw/element";
 
 import type { FontFamily } from "@excalidraw/common";
 import type {
   ExcalidrawElement,
+  ExcalidrawSpreadsheetElement,
   ExcalidrawTextElement,
+  NonDeleted,
 } from "@excalidraw/element/types";
 
 import { Fonts } from "../fonts";
@@ -452,6 +458,51 @@ export class AppFonts {
             this.app.scene,
             this.app.renderEnvironment,
           );
+        }
+      });
+    });
+  };
+
+  /**
+   * For a spreadsheet this session has just laid out while the font of some
+   * text in its cells was still on its way: once it's in, lay it out again.
+   *
+   * As above, it's the only way a font load changes a spreadsheet - but for the
+   * built-in fonts, too: how large the rows and columns are is measured by all
+   * of the text in them, and not only by what's been typed (which is mostly in
+   * a font that's been in from the start).
+   */
+  public repairSpreadsheetOnFontLoad = (
+    spreadsheet: NonDeleted<ExcalidrawSpreadsheetElement>,
+  ) => {
+    const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const texts = getSpreadsheetCells(spreadsheet, elementsMap).flatMap(
+      ({ id }) => getBoundTextElement(elementsMap.get(id)!, elementsMap) ?? [],
+    );
+
+    // captured, as a `fontProviders` swap replaces the instance mid-flight
+    const fonts = this.instance;
+    if (fonts.areTextsLoaded(texts)) {
+      return;
+    }
+
+    Fonts.loadElementsFonts(texts, fonts).then((fontFaces) => {
+      // (with none, there's nothing else to measure by)
+      if (this.app.unmounted || !fontFaces.length) {
+        return;
+      }
+
+      fonts.onLoaded(fontFaces);
+
+      fonts.runSceneRepair(() => {
+        // re-fetched - the repair may run late, after further edits
+        const latestSpreadsheet = this.app.scene
+          .getNonDeletedElementsMap()
+          .get(spreadsheet.id);
+        if (isSpreadsheetElement(latestSpreadsheet)) {
+          updateSpreadsheetLayout(latestSpreadsheet, this.app.scene, {
+            renderEnvironment: this.app.renderEnvironment,
+          });
         }
       });
     });

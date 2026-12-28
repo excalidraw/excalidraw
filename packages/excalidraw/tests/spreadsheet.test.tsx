@@ -1,11 +1,16 @@
 import React from "react";
+import { vi } from "vitest";
 
 import {
   CODES,
+  DEFAULT_FONT_FAMILY,
+  DEFAULT_FONT_SIZE,
   KEYS,
+  MIME_TYPES,
   ROUNDNESS,
   TOUCH_CTX_MENU_TIMEOUT,
   arrayToMap,
+  getFontString,
 } from "@excalidraw/common";
 import {
   SPREADSHEET_CELL_PADDING,
@@ -14,6 +19,7 @@ import {
   SPREADSHEET_MAX_COLUMN_WIDTH,
   SPREADSHEET_MAX_ROW_HEIGHT,
   SPREADSHEET_ROW_HEIGHT,
+  charWidth,
   computeSpreadsheetLayout,
   distanceToElement,
   getBoundTextElement,
@@ -63,10 +69,12 @@ import {
   distributeHorizontally,
   distributeVertically,
 } from "../actions";
+import { actionLoadScene } from "../actions/actionExport";
 import { actionWrapSelectionInFrame } from "../actions/actionFrame";
 import { actionChangeRoundness } from "../actions/actionProperties";
 import { actionToggleWrap } from "../actions/actionToggleWrap";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
+import * as filesystem from "../data/filesystem";
 import { reconcileElements } from "../data/reconcile";
 import { restoreElements } from "../data/restore";
 import { serializeAsJSON } from "../data/json";
@@ -4276,6 +4284,50 @@ describe("spreadsheet", () => {
       expectCopy();
     });
 
+    it.each(["duplicated", "pasted"])(
+      "leaves text that's been enlarged as large once it's %s with its spreadsheet",
+      async (how) => {
+        insertSheet();
+        focusSheet();
+        await type(1, 0, "Aa");
+        act(() => {
+          // (more than fits the tallest row there is for text that's typed)
+          h.app.scene.mutateElement(textIn(1, 0)!, { fontSize: 360 });
+          h.app.store.scheduleCapture();
+        });
+        mouse.clickAt(5, 5);
+        const original = { ...getSheet() };
+        expect(original.height).toBeGreaterThan(SPREADSHEET_MAX_ROW_HEIGHT);
+
+        if (how === "duplicated") {
+          selectSheet();
+          Keyboard.withModifierKeys({ ctrl: true }, () => {
+            Keyboard.keyPress(KEYS.D);
+          });
+        } else {
+          await paste(alive(), [900, 700]);
+        }
+        expect(sheets().length).toBe(2);
+        for (const sheet of sheets()) {
+          const { width, height } = original;
+          expect(sheet).toMatchObject({ width, height });
+          expect(textIn(1, 0, sheet)!.fontSize).toBe(360);
+          expectSettled(sheet);
+        }
+
+        // but not what's typed in the copy from then on
+        const copy = sheets().find(({ id }) => id !== original.id)!;
+        doubleClickAt(copy.x - 1, copy.y - 1);
+        doubleClickAt(...cellCenter(1, 0, copy));
+        const editor = await getTextEditor();
+        updateTextEditor(editor, "Aa\nBb\nCc");
+        Keyboard.exitTextEditor(editor);
+        expect(
+          textIn(1, 0, sheets().find(({ id }) => id === copy.id)!)!.fontSize,
+        ).toBeLessThan(360);
+      },
+    );
+
     it("duplicates content in its cell, and takes copies out of cells elsewhere", async () => {
       const { chart } = await createFilledSheet();
       focusSheet();
@@ -4706,6 +4758,181 @@ describe("spreadsheet", () => {
       inserted: {
         boundElements: [{ type: "cell", id: "moved", row: 0, col: 2 }],
       },
+    });
+  });
+
+  describe("fonts that are still loading", () => {
+    const clearWidthCaches = () => {
+      for (const fontSize of [DEFAULT_FONT_SIZE, 360]) {
+        charWidth.clearCache(
+          getFontString({ fontSize, fontFamily: DEFAULT_FONT_FAMILY }),
+        );
+      }
+    };
+
+    /**
+     * Text is measured in a wider fallback font until `load()`, as on a page
+     * that has just been opened
+     */
+    const holdFonts = () => {
+      let isLoaded = false;
+      const releases: (() => void)[] = [];
+      clearWidthCaches();
+      vi.mocked(document.fonts.check).mockImplementation(() => isLoaded);
+      vi.mocked(document.fonts.load).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            const release = () => resolve([new FontFace("loaded", "")]);
+            isLoaded ? release() : releases.push(release);
+          }),
+      );
+      setCustomTextMetricsProvider({
+        getLineWidth: (line, font) =>
+          line.length * parseFloat(font) * (isLoaded ? 0.5 : 0.75),
+      });
+      return {
+        load: async () => {
+          isLoaded = true;
+          await act(async () => {
+            releases.forEach((release) => release());
+            await new Promise((resolve) => setTimeout(resolve));
+          });
+        },
+      };
+    };
+
+    afterEach(() => {
+      vi.mocked(document.fonts.check).mockReset();
+      vi.mocked(document.fonts.load).mockReset();
+      vi.restoreAllMocks();
+      setCustomTextMetricsProvider(undefined);
+      clearWidthCaches();
+    });
+
+    const geometry = () =>
+      alive().map((element) => {
+        const { id, x, y, width, height } = element;
+        return {
+          id,
+          x,
+          y,
+          width,
+          height,
+          ...(isTextElement(element) && {
+            text: element.text,
+            fontSize: element.fontSize,
+          }),
+        };
+      });
+
+    const createFile = async () => {
+      const fonts = holdFonts();
+      await fonts.load();
+      await createFilledSheet();
+      focusSheet();
+      await type(1, 1, "a longer text");
+      // larger than text that's typed can get
+      await type(1, 0, "Aa");
+      act(() => {
+        h.app.scene.mutateElement(textIn(1, 0)!, { fontSize: 360 });
+        h.app.store.scheduleCapture();
+      });
+      mouse.clickAt(5, 5);
+      expectSettled();
+      expect(textIn(1, 0)!.height).toBeGreaterThan(SPREADSHEET_MAX_ROW_HEIGHT);
+      return {
+        saved: geometry(),
+        file: new File(
+          [serializeAsJSON(alive(), h.state, {}, "local")],
+          "sheet.excalidraw",
+          { type: MIME_TYPES.excalidraw },
+        ),
+      };
+    };
+
+    const openers: [string, (file: File) => Promise<unknown>][] = [
+      ["dropped", (file) => API.drop([{ kind: "file", file }])],
+      ["launched", (file) => h.app.loadFileToCanvas(file, null)],
+      [
+        "picked",
+        async (file) => {
+          vi.spyOn(filesystem, "fileOpen").mockResolvedValue(file as any);
+          h.app.actionManager.executeAction(actionLoadScene);
+        },
+      ],
+    ];
+
+    it.each(openers)(
+      "leaves a spreadsheet as it was saved in a file that's %s",
+      async (_, open) => {
+        const { saved, file } = await createFile();
+        unmountComponent();
+        await render(<Excalidraw autoFocus handleKeyboardGlobally />);
+        expect(alive()).toEqual([]);
+
+        const fonts = holdFonts();
+        await act(async () => {
+          await open(file);
+        });
+        await waitFor(() => expect(alive().length).toBe(saved.length));
+        expect(geometry()).toEqual(saved);
+        await fonts.load();
+        expect(geometry()).toEqual(saved);
+        expectSettled();
+      },
+    );
+
+    it("leaves it as it was saved when it's opened over what it became", async () => {
+      const { saved, file } = await createFile();
+      focusSheet();
+      await type(1, 1, "changed to something much longer");
+      await type(1, 0, "Bb");
+      expect(geometry()).not.toEqual(saved);
+      mouse.clickAt(5, 5);
+
+      holdFonts();
+      await act(async () => {
+        await API.drop([{ kind: "file", file }]);
+      });
+      await waitFor(() => expect(textIn(1, 0)!.text).toBe("Aa"));
+      expect(geometry()).toEqual(saved);
+    });
+
+    it("lays out again what's been typed before its font was in", async () => {
+      const fonts = holdFonts();
+      insertSheet();
+      focusSheet();
+      const before = geometry();
+      await type(0, 0, "twelve chars");
+      const width = () => gridOf().columnWidths[0];
+      const inset = SPREADSHEET_CELL_PADDING * 2 + 1;
+      expect(width()).toBeCloseTo(12 * 20 * 0.75 + inset);
+
+      await fonts.load();
+      expect(width()).toBeCloseTo(12 * 20 * 0.5 + inset);
+      expectSettled();
+
+      // (not a step of its own)
+      Keyboard.undo();
+      expect(geometry()).toEqual(before);
+      expectSettled();
+      Keyboard.redo();
+      expect(textIn(0, 0)!.text).toBe("twelve chars");
+    });
+
+    it("lays out again what's been changed in a file before its fonts were in", async () => {
+      const { file } = await createFile();
+      unmountComponent();
+      await render(<Excalidraw autoFocus handleKeyboardGlobally />);
+      const fonts = holdFonts();
+      await act(async () => {
+        await API.drop([{ kind: "file", file }]);
+      });
+      await waitFor(() => expect(sheets().length).toBe(1));
+      focusSheet();
+      await type(0, 1, "typed too early");
+      await fonts.load();
+      expectSettled();
     });
   });
 

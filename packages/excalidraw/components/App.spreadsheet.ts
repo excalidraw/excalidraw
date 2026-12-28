@@ -134,6 +134,12 @@ export class AppSpreadsheet {
   /** where the selection has just been dragged to, until that's settled */
   dropPoint: { x: number; y: number } | null = null;
 
+  /**
+   * whether what's about to be captured is a scene that has just been opened
+   * (which is a change to undo, too), rather than an edit
+   */
+  isSceneOpened = false;
+
   /** the spreadsheet being edited, if any */
   get focused(): Sheet | null {
     return getSpreadsheetOfGroup(
@@ -1558,13 +1564,17 @@ export class AppSpreadsheet {
    * cell it's over (or out of the spreadsheet), and those with changed content
    * are laid out. It's all captured along with the change.
    *
-   * Not for remote changes, nor in the middle of a gesture.
+   * Not for remote changes, nor in the middle of a gesture. Nor for a scene that
+   * has been opened: it's been laid out where it was saved, and its fonts may not
+   * be in yet to measure its text by.
    */
   settle = () => {
     const { store, scene, state } = this.app;
-    const { dropPoint } = this;
+    const { dropPoint, isSceneOpened } = this;
     this.dropPoint = null;
+    this.isSceneOpened = false;
     if (
+      isSceneOpened ||
       !store.isCaptureScheduled ||
       state.newElement ||
       state.multiElement ||
@@ -1659,7 +1669,13 @@ export class AppSpreadsheet {
         const container = getContainerElement(label, elementsMap);
         const cellSheet =
           container && getSpreadsheetOfElement(container, elementsMap);
-        if (cellSheet && isSpreadsheetTextCell(container, cellSheet)) {
+        if (
+          cellSheet &&
+          isSpreadsheetTextCell(container, cellSheet) &&
+          // (what's come with its spreadsheet, as a copy of one does, is as
+          // large as it's been made there)
+          previous.has(cellSheet.id)
+        ) {
           fitSpreadsheetText(label, cellSheet, scene, {
             previousHeight: prev?.height,
             renderEnvironment,
@@ -1673,6 +1689,7 @@ export class AppSpreadsheet {
       elementsMap,
     )) {
       updateSpreadsheetLayout(changedSheet, scene, { renderEnvironment });
+      this.app.fonts.repairSpreadsheetOnFontLoad(changedSheet);
     }
 
     if (sheet) {
