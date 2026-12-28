@@ -4,6 +4,8 @@
     $closeButtonPadding: 0.4rem;
 
     animation: Toast-fade-in 0.5s;
+    // containing block for the close button
+    position: relative;
     min-width: 220px;
     max-width: min(360px, calc(100vw - 32px));
     border-radius: var(--border-radius-lg);
@@ -23,6 +25,23 @@
       text-align: center;
       padding: 0 $closeButtonSize + ($closeButtonPadding);
       white-space: pre-wrap;
+    }
+
+    .Toast__action {
+      all: unset;
+      color: var(--color-primary);
+      font-weight: 600;
+      cursor: pointer;
+      pointer-events: auto;
+
+      &:hover {
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 1px solid var(--color-primary);
+        border-radius: 2px;
+      }
     }
 
     .Toast__progress-bar {

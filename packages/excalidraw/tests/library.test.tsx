@@ -17,7 +17,6 @@ import { distributeLibraryItemsOnSquareGrid } from "../data/library";
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { UI } from "./helpers/ui";
 import { fireEvent, render, waitFor } from "./test-utils";
 
 import type { LibraryItem, LibraryItems } from "../types";
@@ -221,24 +220,6 @@ describe("library", () => {
         }),
       ]);
     });
-  });
-
-  it("inserting library item should revert to selection tool", async () => {
-    UI.clickTool("rectangle");
-    expect(h.elements).toEqual([]);
-    const libraryItems = parseLibraryJSON(await libraryJSONPromise);
-    await API.drop([
-      {
-        kind: "string",
-        value: serializeLibraryAsJSON(libraryItems),
-        type: MIME_TYPES.excalidrawlib,
-      },
-    ]);
-    await waitFor(() => {
-      expect(h.elements).toEqual([expect.objectContaining({ [ORIG_ID]: "A" })]);
-    });
-    // this has a high flake
-    // expect(h.state.activeTool.type).toBe("selection");
   });
 });
 

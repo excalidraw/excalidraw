@@ -29,13 +29,9 @@
     }
 
     &.animations-disabled {
-      .Modal__background {
-        animation: none;
-      }
-
+      .Modal__background,
       .Modal__content {
         animation: none;
-        opacity: 1;
       }
     }
   }
@@ -49,7 +45,7 @@
     z-index: 1;
     background-color: var(--overlay-bg-color);
 
-    animation: Modal__background__fade-in 0.1s linear forwards;
+    animation: Modal__fade-in 220ms ease-out;
   }
 
   .Modal__content {
@@ -59,9 +55,14 @@
     max-width: var(--max-width);
     max-height: 100%;
 
-    opacity: 0;
-    transform: translateY(10px);
-    animation: Modal__content_fade-in 0.025s ease-out 0s forwards;
+    // only opacity and transform, so that it stays smooth while the dialog's
+    // content is still loading
+    animation: Modal__fade-in 130ms ease-out,
+      Modal__spring 380ms cubic-bezier(0.34, 1.5, 0.64, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: Modal__fade-in 130ms ease-out;
+    }
 
     position: relative;
     overflow-y: auto;
@@ -79,22 +80,17 @@
     }
   }
 
-  @keyframes Modal__background__fade-in {
+  @keyframes Modal__fade-in {
     from {
       opacity: 0;
-    }
-    to {
-      opacity: 1;
     }
   }
 
-  @keyframes Modal__content_fade-in {
+  @keyframes Modal__spring {
     from {
-      opacity: 0;
-      transform: scale(0.9);
+      transform: scale(0.88);
     }
     to {
-      opacity: 1;
       transform: scale(1);
     }
   }
@@ -118,8 +114,9 @@
   }
 
   .Dialog--fullscreen {
-    .Modal {
-      padding: 0;
+    // the spring briefly makes the dialog larger than the screen
+    &.Modal {
+      overflow: hidden;
     }
 
     .Modal__content {

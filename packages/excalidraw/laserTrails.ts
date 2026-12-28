@@ -7,6 +7,7 @@ import { getClientColor } from "./clients";
 
 import type { Trail } from "./animatedTrail";
 import type App from "./components/App";
+import type { RemotePointerPlaybackPoint } from "./remoteCursors";
 import type { SocketId } from "./types";
 
 export class LaserTrails implements Trail {
@@ -76,59 +77,54 @@ export class LaserTrails implements Trail {
     }
   }
 
-  updateCollabTrails(collaborators: App["state"]["collaborators"]) {
+  /** Drops the trails of collaborators who left. */
+  syncCollaborators(collaborators: App["state"]["collaborators"]) {
     this.stopCollabTrails(collaborators);
+  }
 
-    if (!this.container || collaborators.size === 0) {
+  private getOrCreateCollabTrail(socketId: SocketId, container: SVGSVGElement) {
+    let trail = this.collabTrails.get(socketId);
+    if (!trail) {
+      trail = new AnimatedTrail(this.app, {
+        ...this.getTrailOptions(),
+        fill: () =>
+          this.app.remoteCursors.getLaserColor(socketId) ||
+          getClientColor(socketId, this.app.state.collaborators.get(socketId)),
+      });
+      trail.start(container);
+      this.collabTrails.set(socketId, trail);
+    }
+    return trail;
+  }
+
+  /**
+   * Traces a collaborator's laser through the recorded pointer positions,
+   * in step with their cursor playback.
+   */
+  addCollabPoints(socketId: SocketId, points: RemotePointerPlaybackPoint[]) {
+    const container = this.container;
+    const collaborator = this.app.state.collaborators.get(socketId);
+    // the current user's own laser is `localTrail`, and someone who isn't
+    // a collaborator (yet) has no cursor either
+    if (!container || !collaborator || collaborator.isCurrentUser) {
       return;
     }
 
-    for (const [key, collaborator] of collaborators.entries()) {
-      // Current user has their own trail drawn via localTrail
-      if (collaborator.isCurrentUser) {
-        continue;
-      }
+    for (const { x, y, button, tool } of points) {
+      const existing = this.collabTrails.get(socketId);
+      const hasTrail = !!existing?.hasCurrentTrail;
 
-      // IDEA: Use the collaborator pointer coordinates to trace out the
-      // laser pointer trail when 1) the selected collab tool is the laser
-      // pointer and 2) the collab pointer button is in the "down" state.
-      let trail = this.collabTrails.get(key);
-      if (!trail) {
-        trail = new AnimatedTrail(this.app, {
-          ...this.getTrailOptions(),
-          fill: () =>
-            collaborator.pointer?.laserColor ||
-            getClientColor(key, collaborator),
-        });
-        trail.start(this.container);
-
-        this.collabTrails.set(key, trail);
-      }
-
-      if (collaborator.pointer && collaborator.pointer.tool === "laser") {
-        const buttonDown = collaborator.button === "down";
-        const buttonUp = collaborator.button === "up";
-        const hasTrail = trail.hasCurrentTrail;
-
-        // Initialize a new trail
-        if (buttonDown && !hasTrail) {
-          trail.startPath(collaborator.pointer.x, collaborator.pointer.y);
+      if (button === "down" && tool === "laser") {
+        const trail = this.getOrCreateCollabTrail(socketId, container);
+        if (!hasTrail) {
+          trail.startPath(x, y);
+        } else if (!trail.hasLastPoint(x, y)) {
+          trail.addPointToPath(x, y);
         }
-
-        // Add only original points
-        const lastPointOriginal = !trail.hasLastPoint(
-          collaborator.pointer.x,
-          collaborator.pointer.y,
-        );
-        if (buttonDown && lastPointOriginal) {
-          trail.addPointToPath(collaborator.pointer.x, collaborator.pointer.y);
-        }
-
-        // End the trail on button up
-        if (buttonUp && hasTrail) {
-          trail.addPointToPath(collaborator.pointer.x, collaborator.pointer.y);
-          trail.endPath();
-        }
+      } else if (existing && hasTrail) {
+        // button released (or tool switched): finish the stroke here
+        existing.addPointToPath(x, y);
+        existing.endPath();
       }
     }
   }

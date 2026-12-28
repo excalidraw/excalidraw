@@ -116,17 +116,19 @@ export class LaserPointer {
     );
   }
 
-  getStrokeOutline(sizeOverride?: number | undefined): Point[] {
-    if (this.isFresh) {
-      return [];
-    }
-
-    let points = [...this.stablePoints, ...this.tailPoints];
+  /** The streamlined path before adding stroke width and round caps. */
+  getStrokeCenterline(): Point[] {
+    const points = [...this.stablePoints, ...this.tailPoints];
 
     if (this.options.simplify > 0 && this.options.simplifyPhase === "input") {
-      points = douglasPeucker(points, this.options.simplify);
+      return douglasPeucker(points, this.options.simplify);
     }
 
+    return points;
+  }
+
+  getStrokeOutline(sizeOverride?: number | undefined): Point[] {
+    const points = this.getStrokeCenterline();
     const len = points.length;
 
     if (len === 0) {

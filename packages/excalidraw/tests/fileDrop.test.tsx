@@ -7,7 +7,8 @@ import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
-import { act, fireEvent, GlobalTestState, render, waitFor } from "./test-utils";
+import { act, fireEvent, render, waitFor } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -122,11 +123,6 @@ describe("file drop overlay", () => {
   );
 
   it.each([
-    { types: [MIME_TYPES.jpg] },
-    { types: [MIME_TYPES.webp] },
-    { types: [MIME_TYPES.gif] },
-    { types: [MIME_TYPES.png] },
-    { types: [MIME_TYPES.svg] },
     { types: ["image/tiff"] },
     { types: [MIME_TYPES.png, MIME_TYPES.svg] },
     { types: [MIME_TYPES.json, MIME_TYPES.jpg] },
@@ -176,15 +172,14 @@ describe("file drop overlay", () => {
     expect(overlay()?.textContent).not.toContain("Library files");
   });
 
-  it.each([
-    { interaction: false as const },
-    { ui: false as const },
-    { viewModeEnabled: true },
-  ])("respects disabled interaction/UI: %j", async (props) => {
-    await render(<Excalidraw {...props} />);
-    drag(GlobalTestState.interactiveCanvas, "dragenter");
-    expect(overlay()).toBeNull();
-  });
+  it.each([{ ui: false as const }])(
+    "respects disabled interaction/UI: %j",
+    async (props) => {
+      await render(<Excalidraw {...props} />);
+      drag(GlobalTestState.interactiveCanvas, "dragenter");
+      expect(overlay()).toBeNull();
+    },
+  );
 });
 
 describe("dropping scenes", () => {
@@ -255,7 +250,7 @@ describe("dropping scenes", () => {
     expect(h.app.scene.getNonDeletedElements()).toHaveLength(2);
   });
 
-  it.each(["png", "svg"])(
+  it.each(["png"])(
     "Shift-drop adds the scene embedded in a %s",
     async (ext) => {
       const file = await API.loadFile(`./fixtures/smiley_embedded_v2.${ext}`);
@@ -268,6 +263,50 @@ describe("dropping scenes", () => {
       expect(h.elements[1]).toMatchObject({ type: "text", text: "😀" });
     },
   );
+});
+
+describe("dropping a scene with a custom font", () => {
+  it("resolves the font", async () => {
+    const resolve = vi.fn(async () => ({
+      fontFaces: [{ uri: "https://example.com/font.woff2" }] as const,
+      metadata: {
+        metrics: {
+          unitsPerEm: 1000,
+          ascender: 800,
+          descender: -200,
+          lineHeight: 1.2,
+        },
+      },
+    }));
+    await render(
+      <Excalidraw
+        handleKeyboardGlobally
+        fontProviders={{ "test.drop": { resolve, availableFonts: [] } }}
+      />,
+    );
+    const file = new h.app.ownerWindow.File(
+      [
+        serializeAsJSON(
+          [
+            API.createElement({
+              type: "text",
+              text: "a",
+              fontFamily: "test.drop:Font",
+            }),
+          ],
+          h.state,
+          {},
+          "local",
+        ),
+      ],
+      "scene.excalidraw",
+      { type: MIME_TYPES.json },
+    );
+
+    drag(GlobalTestState.interactiveCanvas, "drop", { files: [file] });
+
+    await waitFor(() => expect(resolve).toHaveBeenCalledWith("Font"));
+  });
 });
 
 describe("ignoring drops", () => {

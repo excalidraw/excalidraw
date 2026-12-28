@@ -85,6 +85,7 @@ export { actionToggleMidpointSnapping } from "./actionToggleMidpointSnapping";
 export { actionToggleShowHints } from "./actionToggleShowHints";
 
 export { actionToggleStats } from "./actionToggleStats";
+export { actionToggleMinimap } from "./actionToggleMinimap";
 export { actionUnbindText, actionBindText } from "./actionBoundText";
 export { actionToggleWrap } from "./actionToggleWrap";
 export { actionLink } from "./actionLink";
@@ -94,3 +95,5 @@ export { actionToggleLinearEditor } from "./actionLinearEditor";
 export { actionToggleSearchMenu } from "./actionToggleSearchMenu";
 
 export { actionToggleCropEditor } from "./actionCropEditor";
+
+export { actionConvertToPieSlice } from "./actionPieSlice";

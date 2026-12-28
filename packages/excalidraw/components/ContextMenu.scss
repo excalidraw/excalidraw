@@ -1,102 +1,108 @@
-@use "sass:color";
-@use "../css/variables.module" as *;
-
 .excalidraw {
-  .context-menu-popover {
+  .context-menu-container {
+    // remove this div from box layout
+    display: contents;
+  }
+
+  .context-menu-anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  // the menu itself is a dropdown menu, see DropdownMenu.scss
+  .dropdown-menu.context-menu {
     z-index: var(--zIndex-ui-context-menu);
-  }
-
-  .context-menu {
-    position: relative;
-    border-radius: 4px;
-    box-shadow: 0 3px 10px color.adjust(#000, $alpha: -0.8);
-    list-style: none;
+    max-width: calc(100vw - 1rem);
     user-select: none;
-    margin: 0;
-    padding: 0.5rem 0;
-    background-color: var(--popup-secondary-bg-color);
-    border: 1px solid var(--button-gray-3);
-    cursor: default;
-  }
 
-  .context-menu button {
-    color: var(--popup-text-color);
-  }
-
-  .context-menu-item {
-    position: relative;
-    width: 100%;
-    min-width: 9.5rem;
-    margin: 0;
-    padding: 0.25rem 1rem 0.25rem 1.25rem;
-    text-align: start;
-    border-radius: 0;
-    background-color: transparent;
-    border: none;
-    white-space: nowrap;
-    font-family: inherit;
-
-    display: grid;
-    grid-template-columns: 1fr 0.2fr;
-    align-items: center;
-
-    &.checkmark::before {
-      position: absolute;
-      left: 6px;
-      margin-bottom: 1px;
-      content: "\2713";
+    .dropdown-menu {
+      max-width: inherit;
     }
 
-    &.dangerous {
-      .context-menu-item__label {
-        color: $color-red-7;
+    .dropdown-menu-container {
+      max-height: calc(100svh - 1rem);
+    }
+
+    .dropdown-menu-item {
+      height: 1.75rem;
+      font-size: 0.8125rem;
+
+      &__text {
+        width: auto;
+      }
+
+      &__shortcut {
+        padding-inline-start: 1.5rem;
+        font-size: 0.75rem;
+      }
+
+      // the icons come in different stroke weights, even them out
+      &__icon svg[stroke-width="2"] {
+        stroke-width: 1.5;
+      }
+
+      // the checkmark column, at the very end of the item
+      &__badge {
+        order: 1;
+        margin-inline-start: 0.75rem;
+
+        // no shortcut to push it to the end
+        &:last-child {
+          margin-inline-start: auto;
+          padding-inline-start: 0.75rem;
+        }
+      }
+
+      // highlight the item the menu itself considers active (hovered or
+      // navigated to by keyboard), so there's only ever one per menu
+      &:hover {
+        background-color: transparent;
+      }
+
+      &[data-highlighted],
+      &[data-state="open"] {
+        background-color: var(--button-hover-bg);
       }
     }
 
-    .context-menu-item__label {
-      justify-self: start;
-      margin-inline-end: 20px;
+    .dropdown-menu__submenu-trigger-icon {
+      // keep the chevron out of the shortcut column's way
+      margin-inline-end: -0.25rem;
     }
-    .context-menu-item__shortcut {
-      justify-self: end;
-      opacity: 0.6;
-      font-family: inherit;
-      font-size: 0.7rem;
-    }
-  }
 
-  .context-menu-item:hover {
-    color: var(--popup-bg-color);
-    background-color: var(--select-highlight-color);
+    .context-menu-item--dangerous {
+      color: var(--color-danger-darkest);
 
-    &.dangerous {
-      .context-menu-item__label {
-        color: var(--popup-bg-color);
-      }
-      background-color: $color-red-6;
-    }
-  }
-
-  .context-menu-item:focus {
-    z-index: 1;
-  }
-
-  @include isMobile {
-    .context-menu-item {
-      display: block;
-
-      .context-menu-item__label {
-        margin-inline-end: 0;
+      .dropdown-menu-item__shortcut {
+        color: var(--color-on-surface);
       }
 
-      .context-menu-item__shortcut {
-        display: none;
+      &[data-highlighted] {
+        background-color: var(--color-danger-background);
+      }
+
+      &:active {
+        box-shadow: 0 0 0 1px var(--color-danger-darkest);
+      }
+
+      @at-root .excalidraw.theme--dark#{&} {
+        color: var(--color-danger);
+
+        &[data-highlighted] {
+          background-color: var(--color-danger-dark);
+        }
+
+        &:active {
+          box-shadow: 0 0 0 1px var(--color-danger);
+        }
       }
     }
-  }
 
-  .context-menu-item-separator {
-    border: none;
-    border-top: 1px solid $color-gray-5;
+    &.dropdown-menu--mobile .dropdown-menu-item {
+      height: 2.25rem;
+      font-size: 0.875rem;
+    }
   }
 }

@@ -41,7 +41,6 @@ import {
   reduceToCommonValue,
   ROUNDNESS,
   sceneCoordsToViewportCoords,
-  updateActiveTool,
 } from "@excalidraw/common";
 
 import { measureText } from "@excalidraw/element";
@@ -85,6 +84,8 @@ import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import { trackEvent } from "../analytics";
 import { atom } from "../editor-jotai";
+
+import { updateActiveTool } from "../appState";
 
 import "./ConvertElementTypePopup.scss";
 import { IconButton } from "./IconButton";
@@ -561,6 +562,13 @@ export const convertElementTypes = (
           cachedElement &&
           getLinearElementSubType(cachedElement) === nextType
         ) {
+          // an older copy, with the version it had back then: without one
+          // above the current element's, the switch back isn't a change to
+          // the store, and loses to the type we're switching from on sync
+          bumpVersion(
+            cachedElement,
+            Math.max(cachedElement.version, element.version),
+          );
           nextElementsMap.set(cachedElement.id, cachedElement);
           convertedElements.push(cachedElement);
         } else {

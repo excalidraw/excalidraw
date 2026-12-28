@@ -14,14 +14,16 @@ const DropdownMenuSubTrigger = ({
   icon,
   shortcut,
   className,
+  ...rest
 }: {
   children: React.ReactNode;
   icon?: JSX.Element;
   shortcut?: string;
   className?: string;
-}) => {
+} & Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "className">) => {
   return (
     <DropdownMenuPrimitive.SubTrigger
+      {...rest}
       className={`${getDropdownMenuItemClassName(
         className,
       )} dropdown-menu__submenu-trigger`}

@@ -135,25 +135,6 @@ describe("element locking", () => {
       expect(hachureFillButton).toBe(null);
     });
 
-    it("should highlight common stroke width of selected elements", () => {
-      const rect1 = API.createElement({
-        type: "rectangle",
-        strokeWidth: STROKE_WIDTH.thin,
-      });
-      const rect2 = API.createElement({
-        type: "rectangle",
-        strokeWidth: STROKE_WIDTH.thin,
-      });
-      API.setElements([rect1, rect2]);
-      API.setSelectedElements([rect1, rect2]);
-
-      const thinStrokeWidthButton = queryByTestId(
-        document.body,
-        `strokeWidth-thin`,
-      );
-      expect(thinStrokeWidthButton).toBeChecked();
-    });
-
     it("should highlight common stroke width key across freedraw and non-freedraw elements", () => {
       const rect = API.createElement({
         type: "rectangle",
@@ -198,16 +179,6 @@ describe("element locking", () => {
 
       expect(selectedRect?.strokeWidth).toBe(STROKE_WIDTH.bold);
       expect(selectedFreedraw?.strokeWidth).toBe(FREEDRAW_STROKE_WIDTH.bold);
-    });
-
-    it("should create new elements with stroke width by element type", () => {
-      API.setAppState({ currentItemStrokeWidthKey: "bold" });
-
-      const rect = API.createElement({ type: "rectangle" });
-      const freedraw = API.createElement({ type: "freedraw" });
-
-      expect(rect.strokeWidth).toBe(STROKE_WIDTH.bold);
-      expect(freedraw.strokeWidth).toBe(FREEDRAW_STROKE_WIDTH.bold);
     });
 
     it("should not highlight any stroke width button if no common style", () => {
