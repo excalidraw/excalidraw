@@ -120,6 +120,7 @@ import { FileStatusStore } from "./data/fileStatusStore";
 import {
   importFromLocalStorage,
   importUsernameFromLocalStorage,
+  isLocalStorageAccessible,
 } from "./data/localStorage";
 
 import { loadFilesFromFirebase } from "./data/firebase";
@@ -840,6 +841,7 @@ const ExcalidrawWrapper = () => {
   }, [isCollabAvailable, setShareDialogState]);
 
   const localStorageQuotaExceeded = useAtomValue(localStorageQuotaExceededAtom);
+  const [localStorageBlocked] = useState(() => !isLocalStorageAccessible());
 
   const onCollabDialogOpen = useCallback(
     () => setShareDialogState({ isOpen: true, type: "collaborationOnly" }),
@@ -1093,6 +1095,11 @@ const ExcalidrawWrapper = () => {
         {localStorageQuotaExceeded && (
           <div className="alert alert--danger">
             {t("alerts.localStorageQuotaExceeded")}
+          </div>
+        )}
+        {localStorageBlocked && (
+          <div className="alert alert--danger">
+            {t("alerts.localStorageBlocked")}
           </div>
         )}
         {latestShareableLink && (

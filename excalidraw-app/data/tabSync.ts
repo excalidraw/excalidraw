@@ -10,8 +10,13 @@ const LOCAL_STATE_VERSIONS = {
 type BrowserStateTypes = keyof typeof LOCAL_STATE_VERSIONS;
 
 export const isBrowserStorageStateNewer = (type: BrowserStateTypes) => {
-  const storageTimestamp = JSON.parse(localStorage.getItem(type) || "-1");
-  return storageTimestamp > LOCAL_STATE_VERSIONS[type];
+  try {
+    const storageTimestamp = JSON.parse(localStorage.getItem(type) || "-1");
+    return storageTimestamp > LOCAL_STATE_VERSIONS[type];
+  } catch (error) {
+    console.error("error while reading browser state version", error);
+    return false;
+  }
 };
 
 export const updateBrowserStateVersion = (type: BrowserStateTypes) => {
