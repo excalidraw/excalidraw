@@ -45,6 +45,23 @@ export const AppMainMenu: React.FC<{
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />
       <MainMenu.DefaultItems.ClearCanvas />
+      <MainMenu.Sub>
+        <MainMenu.Sub.Trigger icon={KidsModeIcon} data-testid="kids-mode-menu">
+          {t("kidsMode.enter")}
+        </MainMenu.Sub.Trigger>
+        <MainMenu.Sub.Content>
+          {(["right", "left"] as const).map((hand) => (
+            <MainMenu.Item
+              key={hand}
+              icon={KIDS_HAND_ICONS[hand]}
+              onSelect={() => props.onKidsModeEnter(hand)}
+              data-testid={`kids-mode-enter-${hand}`}
+            >
+              {t(`kidsMode.${hand}Handed`)}
+            </MainMenu.Item>
+          ))}
+        </MainMenu.Sub.Content>
+      </MainMenu.Sub>
       <MainMenu.Separator />
       <MainMenu.ItemLink
         icon={ExcalLogo}
@@ -83,23 +100,6 @@ export const AppMainMenu: React.FC<{
         </MainMenu.Item>
       )}
       <MainMenu.Separator />
-      <MainMenu.Sub>
-        <MainMenu.Sub.Trigger icon={KidsModeIcon} data-testid="kids-mode-menu">
-          {t("kidsMode.enter")}
-        </MainMenu.Sub.Trigger>
-        <MainMenu.Sub.Content>
-          {(["right", "left"] as const).map((hand) => (
-            <MainMenu.Item
-              key={hand}
-              icon={KIDS_HAND_ICONS[hand]}
-              onSelect={() => props.onKidsModeEnter(hand)}
-              data-testid={`kids-mode-enter-${hand}`}
-            >
-              {t(`kidsMode.${hand}Handed`)}
-            </MainMenu.Item>
-          ))}
-        </MainMenu.Sub.Content>
-      </MainMenu.Sub>
       <MainMenu.DefaultItems.Preferences />
       <MainMenu.DefaultItems.ToggleTheme allowSystemTheme theme={props.theme} />
       <MainMenu.ItemCustom>
