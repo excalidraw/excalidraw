@@ -2,6 +2,8 @@
   position: absolute;
   inset: 0;
   z-index: var(--zIndex-layerUI);
+  display: flex;
+  align-items: center;
   // the canvas underneath has to stay drawable
   pointer-events: none;
 
@@ -18,6 +20,13 @@
   --kids-tool-size: min(5.4dvh, 3rem);
   --kids-color-size: min(4.4dvh, 2.5rem);
   --kids-gap: min(1dvh, 0.625rem);
+
+  // there's room for undo and "new page" on top of them
+  @media (min-height: 800px) {
+    --kids-tool-size: min(5dvh, 3rem);
+    --kids-color-size: min(4dvh, 2.5rem);
+    --kids-gap: min(0.9dvh, 0.625rem);
+  }
 
   // on phones held sideways one line would be too small for little fingers
   @media (max-height: 599px) {
@@ -54,14 +63,26 @@
     }
   }
 
+  // Undo, "new page" and the toolbar. It isn't positioned, for the "new page"
+  // question to cover the whole screen.
+  &__side {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-left: auto;
+    margin-right: calc(0.5rem + env(safe-area-inset-right, 0px));
+    animation: kids-slide-in 0.5s var(--kids-bounce);
+
+    @media (min-height: 800px) {
+      // undo and "new page" are in line with the exit button
+      align-self: flex-start;
+      margin-top: calc(1rem + env(safe-area-inset-top, 0px));
+      flex-direction: column;
+      align-items: flex-end;
+    }
+  }
+
   &__toolbar {
-    position: absolute;
-    inset-block: 0;
-    right: calc(0.5rem + env(safe-area-inset-right, 0px));
-    height: fit-content;
-    max-height: calc(100% - 1rem);
-    box-sizing: border-box;
-    margin-block: auto;
     padding: 0.5rem;
     display: flex;
     flex-direction: column;
@@ -75,7 +96,6 @@
     touch-action: none;
     // keeps the selected color below the "new page" question
     isolation: isolate;
-    animation: kids-slide-in 0.5s var(--kids-bounce);
 
     .kids-ui__group {
       flex-direction: column;
@@ -149,18 +169,25 @@
   }
 
   &__page-actions {
-    position: absolute;
-    top: calc(1rem + env(safe-area-inset-top, 0px));
-    // next to the exit button
-    left: calc(4.75rem + env(safe-area-inset-left, 0px));
+    --kids-page-action-size: 3rem;
     display: flex;
+    // undo is the closest one to the tools
+    flex-direction: row-reverse;
     gap: 0.75rem;
+    // in line with the first tool
+    margin-top: calc(
+      0.5rem + (var(--kids-tool-size) - var(--kids-page-action-size)) / 2
+    );
+
+    @media (min-height: 800px) {
+      margin: 0 0.5rem;
+    }
   }
 
   &__page-action,
   &__page-actions .ToolIcon_type_button {
-    width: 3rem;
-    height: 3rem;
+    width: var(--kids-page-action-size);
+    height: var(--kids-page-action-size);
     margin: 0;
     border-radius: 30%;
     color: #343a40;
@@ -170,8 +197,8 @@
     box-shadow: 0 4px 0 var(--kids-panel-edge), var(--shadow-island) !important;
 
     svg {
-      width: 2rem;
-      height: 2rem;
+      width: 66%;
+      height: 66%;
     }
 
     &:disabled {
@@ -330,10 +357,20 @@
   &--left-handed {
     --kids-slide-from: -130%;
 
-    .kids-ui__toolbar {
-      left: calc(0.5rem + env(safe-area-inset-left, 0px));
-      right: auto;
+    .kids-ui__side {
+      margin-left: calc(0.5rem + env(safe-area-inset-left, 0px));
+      margin-right: auto;
 
+      @media (min-height: 800px) {
+        align-items: flex-start;
+      }
+
+      @media (max-height: 799px) {
+        flex-direction: row-reverse;
+      }
+    }
+
+    .kids-ui__toolbar {
       @media (max-height: 599px) {
         flex-direction: row-reverse;
       }
@@ -357,9 +394,7 @@
     }
 
     .kids-ui__page-actions {
-      left: auto;
-      right: calc(4.75rem + env(safe-area-inset-right, 0px));
-      flex-direction: row-reverse;
+      flex-direction: row;
     }
   }
 

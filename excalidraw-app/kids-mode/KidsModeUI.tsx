@@ -171,49 +171,51 @@ export const KidsModeUI = ({
     >
       <HoldToExitButton onExit={onExit} />
       {showExitHint && <ExitHint />}
-      <KidsModePageActions />
-      <div
-        className="kids-ui__toolbar"
-        style={{ "--kids-color": color } as React.CSSProperties}
-      >
-        <div className="kids-ui__group" role="group">
-          {KIDS_TOOLS.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className="kids-ui__tool"
-              title={getToolLabel(type)}
-              aria-label={getToolLabel(type)}
-              aria-pressed={tool === type}
-              data-testid={`kids-tool-${type}`}
-              onClick={() => onToolChange(type)}
-            >
-              {KIDS_TOOL_ICONS[type]}
-            </button>
-          ))}
-        </div>
-        <div className="kids-ui__group" role="group">
-          {KIDS_COLORS.map(({ name, value }) => (
-            <button
-              key={value}
-              type="button"
-              className={clsx("kids-ui__color", {
-                "kids-ui__color--white": name === "white",
-              })}
-              style={{ backgroundColor: value }}
-              title={t(`colors.${name}`)}
-              aria-label={t(`colors.${name}`)}
-              aria-pressed={color === value}
-              data-testid={`kids-color-${name}`}
-              onClick={() => {
-                onColorChange(value);
-                // picking a color means wanting to draw with it
-                if (tool === "eraser") {
-                  onToolChange(lastDrawingToolRef.current);
-                }
-              }}
-            />
-          ))}
+      <div className="kids-ui__side">
+        <KidsModePageActions />
+        <div
+          className="kids-ui__toolbar"
+          style={{ "--kids-color": color } as React.CSSProperties}
+        >
+          <div className="kids-ui__group" role="group">
+            {KIDS_TOOLS.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className="kids-ui__tool"
+                title={getToolLabel(type)}
+                aria-label={getToolLabel(type)}
+                aria-pressed={tool === type}
+                data-testid={`kids-tool-${type}`}
+                onClick={() => onToolChange(type)}
+              >
+                {KIDS_TOOL_ICONS[type]}
+              </button>
+            ))}
+          </div>
+          <div className="kids-ui__group" role="group">
+            {KIDS_COLORS.map(({ name, value }) => (
+              <button
+                key={value}
+                type="button"
+                className={clsx("kids-ui__color", {
+                  "kids-ui__color--white": name === "white",
+                })}
+                style={{ backgroundColor: value }}
+                title={t(`colors.${name}`)}
+                aria-label={t(`colors.${name}`)}
+                aria-pressed={color === value}
+                data-testid={`kids-color-${name}`}
+                onClick={() => {
+                  onColorChange(value);
+                  // picking a color means wanting to draw with it
+                  if (tool === "eraser") {
+                    onToolChange(lastDrawingToolRef.current);
+                  }
+                }}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>

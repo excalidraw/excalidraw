@@ -74,10 +74,6 @@ export const NewPageIcon = createKidsIcon(
       fill="#fff"
     />
     <path d="M28 4v7a3 3 0 0 0 3 3h7z" fill="#a5d8ff" />
-    <path
-      d="m24 19 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9z"
-      fill="#ffd43b"
-    />
   </>,
 );
 
