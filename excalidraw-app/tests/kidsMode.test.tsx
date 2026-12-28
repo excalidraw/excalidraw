@@ -12,7 +12,11 @@ import { vi } from "vitest";
 
 import ExcalidrawApp from "../App";
 import { STORAGE_KEYS } from "../app_constants";
-import { KIDS_COLORS, KIDS_EXIT_HOLD_MS } from "../kids-mode/kidsModeConfig";
+import {
+  KIDS_COLORS,
+  KIDS_EXIT_HINT_MS,
+  KIDS_EXIT_HOLD_MS,
+} from "../kids-mode/kidsModeConfig";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -312,5 +316,23 @@ describe("kids mode", () => {
     expect(screen.getByTestId("kids-ui")).not.toHaveClass(
       "kids-ui--left-handed",
     );
+  });
+
+  it("explains how to exit for a moment, but not after a reload", async () => {
+    const { unmount } = await render(<ExcalidrawApp />);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await enterKidsMode();
+    expect(screen.getByRole("status")).toHaveTextContent("2 seconds");
+
+    act(() => {
+      vi.advanceTimersByTime(KIDS_EXIT_HINT_MS);
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+    vi.useRealTimers();
+
+    unmount();
+    await render(<ExcalidrawApp />);
+    expect(screen.queryByTestId("kids-ui")).not.toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

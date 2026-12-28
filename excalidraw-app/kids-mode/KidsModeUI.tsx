@@ -3,7 +3,6 @@ import {
   useExcalidrawAPI,
   useExcalidrawStateValue,
 } from "@excalidraw/excalidraw";
-import { CloseIcon } from "@excalidraw/excalidraw/components/icons";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +12,7 @@ import type { SceneBounds } from "@excalidraw/element";
 import {
   getKidsStyle,
   KIDS_COLORS,
+  KIDS_EXIT_HINT_MS,
   KIDS_EXIT_HOLD_MS,
   KIDS_STYLE_KEYS,
   DEFAULT_KIDS_TOOL,
@@ -20,7 +20,7 @@ import {
   KIDS_TOOLS,
 } from "./kidsModeConfig";
 
-import { KIDS_TOOL_ICONS } from "./KidsModeIcons";
+import { HomeIcon, KIDS_TOOL_ICONS } from "./KidsModeIcons";
 import { KidsModePageActions } from "./KidsModePageActions";
 import { useKidsModeInputLock } from "./useKidsModeInputLock";
 import { useKidsModePageFit } from "./useKidsModePageFit";
@@ -88,14 +88,35 @@ const HoldToExitButton = ({ onExit }: { onExit: () => void }) => {
       >
         <circle cx="24" cy="24" r="22" pathLength={1} />
       </svg>
-      {CloseIcon}
+      {HomeIcon}
     </button>
   );
+};
+
+/** Tells adults how to leave, for a moment. */
+const ExitHint = () => {
+  const { t } = useI18n();
+  const [isVisible, setIsVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setIsVisible(false),
+      KIDS_EXIT_HINT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return isVisible ? (
+    <div className="kids-ui__exit-hint" role="status">
+      {t("kidsMode.exitHint", { seconds: KIDS_EXIT_HOLD_MS / 1000 })}
+    </div>
+  ) : null;
 };
 
 export const KidsModeUI = ({
   page,
   hand,
+  showExitHint,
   tool,
   color,
   onToolChange,
@@ -104,6 +125,7 @@ export const KidsModeUI = ({
 }: {
   page: SceneBounds | null;
   hand: KidsHand;
+  showExitHint: boolean;
   tool: KidsTool;
   color: KidsColor;
   onToolChange: (tool: KidsTool) => void;
@@ -148,6 +170,7 @@ export const KidsModeUI = ({
       data-testid="kids-ui"
     >
       <HoldToExitButton onExit={onExit} />
+      {showExitHint && <ExitHint />}
       <KidsModePageActions />
       <div
         className="kids-ui__toolbar"

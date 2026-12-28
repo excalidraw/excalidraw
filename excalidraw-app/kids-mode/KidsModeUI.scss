@@ -164,9 +164,10 @@
     margin: 0;
     border-radius: 30%;
     color: #343a40;
-    // the editor sets another one on its undo button on phones
+    // the editor sets others on its undo button: on phones, and when it's
+    // hovered or pressed
     background-color: var(--kids-panel) !important;
-    box-shadow: 0 4px 0 var(--kids-panel-edge), var(--shadow-island);
+    box-shadow: 0 4px 0 var(--kids-panel-edge), var(--shadow-island) !important;
 
     svg {
       width: 2rem;
@@ -186,7 +187,12 @@
     width: 100%;
     height: 100%;
     color: inherit;
-    background: none;
+    background: none !important;
+    border: 0 !important;
+
+    svg {
+      color: inherit !important;
+    }
 
     svg * {
       stroke-width: 2.5;
@@ -263,8 +269,8 @@
     box-shadow: var(--shadow-island);
 
     svg {
-      width: 1.25rem;
-      height: 1.25rem;
+      width: 1.5rem;
+      height: 1.5rem;
     }
 
     // drawn around the button while it's held
@@ -291,6 +297,35 @@
     }
   }
 
+  // a speech bubble that comes out of the exit button
+  &__exit-hint {
+    position: absolute;
+    top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    left: calc(1rem + env(safe-area-inset-left, 0px));
+    max-width: 11rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 1rem;
+    color: #fff;
+    background-color: var(--kids-selected-edge);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    transform-origin: 1.5rem 0;
+    animation: kids-pop 0.35s var(--kids-bounce);
+
+    &::before {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      // the center of the button
+      left: 1.5rem;
+      transform: translateX(-50%);
+      border: 0.5rem solid transparent;
+      border-top-width: 0;
+      border-bottom-color: var(--kids-selected-edge);
+    }
+  }
+
   // the same layout, mirrored
   &--left-handed {
     --kids-slide-from: -130%;
@@ -309,6 +344,18 @@
       right: calc(1rem + env(safe-area-inset-right, 0px));
     }
 
+    .kids-ui__exit-hint {
+      left: auto;
+      right: calc(1rem + env(safe-area-inset-right, 0px));
+      transform-origin: calc(100% - 1.5rem) 0;
+
+      &::before {
+        left: auto;
+        right: 1.5rem;
+        transform: translateX(50%);
+      }
+    }
+
     .kids-ui__page-actions {
       left: auto;
       right: calc(4.75rem + env(safe-area-inset-right, 0px));
@@ -321,6 +368,22 @@
     button {
       animation: none !important;
       transition-property: background-color, stroke-dashoffset;
+    }
+  }
+}
+
+// on a dark menu, an outline alone is hard to recognize as a horse
+.excalidraw.theme--dark .kids-mode-icon {
+  stroke-width: 1.5;
+
+  .kids-mode-icon__body {
+    fill: #ced4da;
+  }
+
+  $rainbow: #ff6b6b, #ff922b, #fcc419, #51cf66, #4dabf7, #9775fa;
+  @each $color in $rainbow {
+    stop:nth-child(#{index($rainbow, $color)}) {
+      stop-color: $color;
     }
   }
 }

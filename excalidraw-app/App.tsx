@@ -1040,6 +1040,7 @@ const ExcalidrawWrapper = () => {
           <KidsModeUI
             page={kidsMode.page}
             hand={kidsMode.hand}
+            showExitHint={kidsMode.justStarted}
             tool={kidsMode.tool}
             color={kidsMode.color}
             onToolChange={kidsMode.setTool}
@@ -1080,7 +1081,6 @@ const ExcalidrawWrapper = () => {
         {!kidsMode.enabled && (
           <>
             <AppMainMenu
-              kidsModeHand={kidsMode.hand}
               onKidsModeEnter={kidsMode.enter}
               onCollabDialogOpen={onCollabDialogOpen}
               isCollaborating={isCollaborating}

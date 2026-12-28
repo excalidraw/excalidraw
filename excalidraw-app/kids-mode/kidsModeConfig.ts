@@ -40,6 +40,9 @@ export type KidsColor = typeof KIDS_COLORS[number]["value"];
 /** how long an adult has to hold the exit button */
 export const KIDS_EXIT_HOLD_MS = 2000;
 
+/** how long the message about it is shown */
+export const KIDS_EXIT_HINT_MS = 4000;
+
 /** drawing settings kids mode takes over, given back on exit */
 export const KIDS_STYLE_KEYS = [
   "currentItemStrokeColor",

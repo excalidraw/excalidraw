@@ -106,6 +106,8 @@ const saveHand = (hand: KidsHand) => {
 
 export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
   const [kidsMode, setKidsMode] = useState(loadKidsMode);
+  /** not after a reload */
+  const [justStarted, setJustStarted] = useState(false);
   const [hand, setHand] = useState(loadHand);
   const [tool, setTool] = useState<KidsTool>(DEFAULT_KIDS_TOOL);
   const [color, setColor] = useState<KidsColor>(KIDS_COLORS[0].value);
@@ -145,6 +147,7 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
       saveKidsMode(next);
       setTool(DEFAULT_KIDS_TOOL);
       setColor(KIDS_COLORS[0].value);
+      setJustStarted(true);
       setKidsMode(next);
       return next.page;
     },
@@ -241,5 +244,16 @@ export const useKidsMode = (excalidrawAPI: ExcalidrawImperativeAPI | null) => {
     excalidrawAPI.setActiveTool({ type: "selection" });
   }, [enabled, excalidrawAPI]);
 
-  return { enabled, page, hand, enter, exit, tool, setTool, color, setColor };
+  return {
+    enabled,
+    justStarted,
+    page,
+    hand,
+    enter,
+    exit,
+    tool,
+    setTool,
+    color,
+    setColor,
+  };
 };

@@ -332,6 +332,7 @@
     "rightHanded": "Para diestros",
     "leftHanded": "Para zurdos",
     "exit": "Mantén pulsado para salir del modo niños",
+    "exitHint": "Mantén pulsado {{seconds}} segundos para salir",
     "newPage": "Página nueva",
     "pen": "Lápiz",
     "paintbrush": "Pincel"

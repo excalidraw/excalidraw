@@ -1,10 +1,7 @@
 import {
-  checkIcon,
-  emptyIcon,
   loginIcon,
   ExcalLogo,
   eyeIcon,
-  palette,
 } from "@excalidraw/excalidraw/components/icons";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { MainMenu } from "@excalidraw/excalidraw/index";
@@ -17,6 +14,8 @@ import type { Theme } from "@excalidraw/element/types";
 import { LanguageList } from "../app-language/LanguageList";
 import { isExcalidrawPlusSignedUser } from "../app_constants";
 
+import { KIDS_HAND_ICONS, KidsModeIcon } from "../kids-mode/KidsModeIcons";
+
 import { saveDebugState } from "./DebugCanvas";
 
 import type { KidsHand } from "../kids-mode/kidsModeConfig";
@@ -27,7 +26,6 @@ export const AppMainMenu: React.FC<{
   isCollabEnabled: boolean;
   theme: Theme | "system";
   refresh: () => void;
-  kidsModeHand: KidsHand;
   onKidsModeEnter: (hand: KidsHand) => void;
 }> = React.memo((props) => {
   const { t } = useI18n();
@@ -86,15 +84,14 @@ export const AppMainMenu: React.FC<{
       )}
       <MainMenu.Separator />
       <MainMenu.Sub>
-        <MainMenu.Sub.Trigger icon={palette} data-testid="kids-mode-menu">
+        <MainMenu.Sub.Trigger icon={KidsModeIcon} data-testid="kids-mode-menu">
           {t("kidsMode.enter")}
         </MainMenu.Sub.Trigger>
         <MainMenu.Sub.Content>
           {(["right", "left"] as const).map((hand) => (
             <MainMenu.Item
               key={hand}
-              // marks the last one used
-              icon={props.kidsModeHand === hand ? checkIcon : emptyIcon}
+              icon={KIDS_HAND_ICONS[hand]}
               onSelect={() => props.onKidsModeEnter(hand)}
               data-testid={`kids-mode-enter-${hand}`}
             >
