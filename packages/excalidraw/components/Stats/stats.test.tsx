@@ -1248,7 +1248,7 @@ describe("frame resizing behavior", () => {
 
     // with something in it, it's a group that's resized
     act(() => {
-      h.app.spreadsheet.selectLine({ row: 0, col: null });
+      h.app.spreadsheet.selectLines([{ row: 0, col: null }]);
     });
     act(() => {
       h.app.actionManager.executeAction(actionChangeBackgroundColor, "ui", {

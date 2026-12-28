@@ -478,10 +478,14 @@ export interface AppState extends ElementsState {
    * as opposed to selected elements in it. With only text in it (or color),
    * it's the container of that which is selected instead.
    *
-   * Or the selected row or column: along with all the elements in it, for
-   * what's done to the selection to be done to them.
+   * Or the selected rows, or columns, first the one the selection started at:
+   * along with all the elements in them, for what's done to the selection to be
+   * done to them.
    */
-  selectedSpreadsheetCell: SpreadsheetCellPosition | SpreadsheetLine | null;
+  selectedSpreadsheetCell:
+    | SpreadsheetCellPosition
+    | readonly SpreadsheetLine[]
+    | null;
 
   /** null if no search matches found / search closed */
   searchMatches: Readonly<{

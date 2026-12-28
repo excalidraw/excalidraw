@@ -5517,7 +5517,7 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (isArrowKey(event.key)) {
-        if (this.spreadsheet.selectCellInDirection(event.key)) {
+        if (this.spreadsheet.selectCellInDirection(event.key, event.shiftKey)) {
           event.preventDefault();
           return;
         }

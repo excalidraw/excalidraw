@@ -39,7 +39,7 @@ import {
   isEllipseArcElement,
   isFrameLikeElement,
   isSpreadsheetElement,
-  isSpreadsheetLine,
+  isSpreadsheetLines,
   isImageElement,
   isLinearElement,
   isLineElement,
@@ -50,8 +50,6 @@ import {
   getActiveTextElement,
   getElementsInGroup,
   getSelectedGroupIds,
-  getSpreadsheetCellBox,
-  getSpreadsheetOfGroup,
   isSelectedViaGroup,
   selectGroupsFromGivenElements,
 } from "@excalidraw/element";
@@ -1656,6 +1654,9 @@ const renderSpreadsheetKnobs = (
   selectionColor: string,
 ) => {
   const { zoom, selectedSpreadsheetCell: selected } = appState;
+  const selectedLines = isSpreadsheetLines(selected) ? selected : [];
+  const selectedRows = new Set(selectedLines.map((line) => line.row));
+  const selectedColumns = new Set(selectedLines.map((line) => line.col));
   // (between one knob and the next)
   const inset = 1 / zoom.value;
 
@@ -1679,9 +1680,7 @@ const renderSpreadsheetKnobs = (
   for (const { row, col, box } of app.spreadsheet.getKnobs()) {
     renderKnob(
       box,
-      isSpreadsheetLine(selected) &&
-        selected.row === row &&
-        selected.col === col,
+      row === null ? selectedColumns.has(col) : selectedRows.has(row),
     );
   }
   for (const { action, box } of app.spreadsheet.getLineButtons()) {
@@ -1727,10 +1726,10 @@ const _renderInteractiveScene = ({
   const appState = snapScrollToDevicePixels(unsnappedAppState, scale);
   const now = frameTime(app.ownerDocument);
 
-  // a spreadsheet's row or column is outlined as a whole, as a cell of it is,
-  // rather than the elements in it
-  const isLineSelected = isSpreadsheetLine(appState.selectedSpreadsheetCell);
-  const selectedElements = isLineSelected ? [] : allSelectedElements;
+  // a spreadsheet's rows and columns are outlined as a whole, as a cell of it
+  // is, rather than the elements in them
+  const areLinesSelected = isSpreadsheetLines(appState.selectedSpreadsheetCell);
+  const selectedElements = areLinesSelected ? [] : allSelectedElements;
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -2078,7 +2077,7 @@ const _renderInteractiveScene = ({
         });
       };
 
-      if (!isLineSelected) {
+      if (!areLinesSelected) {
         for (const groupId of getSelectedGroupIds(appState)) {
           // TODO: support multiplayer selected group IDs
           addSelectionForGroupId(groupId);
@@ -2089,16 +2088,13 @@ const _renderInteractiveScene = ({
         addSelectionForGroupId(appState.editingGroupId);
       }
 
-      const spreadsheet =
-        appState.selectedSpreadsheetCell &&
-        getSpreadsheetOfGroup(allElementsMap, appState.editingGroupId);
-      if (spreadsheet) {
-        // (outlined as a cell with text is, whose container takes all of it)
-        const { x, y, width, height } = getSpreadsheetCellBox(
-          spreadsheet,
-          appState.selectedSpreadsheetCell,
-          allElementsMap,
-        );
+      // (outlined as a cell with text is, whose container takes all of it)
+      for (const {
+        x,
+        y,
+        width,
+        height,
+      } of app.spreadsheet.getSelectedBoxes()) {
         selections.push({
           angle: 0,
           x1: x,

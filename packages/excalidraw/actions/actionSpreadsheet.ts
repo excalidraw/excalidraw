@@ -1,3 +1,4 @@
+import { isSpreadsheetLines } from "@excalidraw/element";
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import {
@@ -9,17 +10,27 @@ import {
 
 import { register } from "./register";
 
+import type { Action } from "./types";
+
+/** what it's called for the selected row or column, or for several of them */
+const getLabel =
+  (one: string, several: string): Action["label"] =>
+  (elements, appState, app) => {
+    const { selectedSpreadsheetCell: selected } = app.state;
+    return isSpreadsheetLines(selected) && selected.length > 1 ? several : one;
+  };
+
 export const actionAddSpreadsheetRowBelow = register({
   name: "addSpreadsheetRowBelow",
-  label: "labels.addRowBelow",
+  label: getLabel("labels.addRowBelow", "labels.addRowsBelow"),
   icon: addRowBelowIcon,
   viewMode: false,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) =>
-    app.spreadsheet.canChangeSelectedLine("add", "row"),
+    app.spreadsheet.canChangeSelectedLines("add", "row"),
   perform(elements, appState, _, app) {
     return (
-      app.spreadsheet.addLineAfterSelected("row") && {
+      app.spreadsheet.addLinesAfterSelected("row") && {
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       }
     );
@@ -28,15 +39,15 @@ export const actionAddSpreadsheetRowBelow = register({
 
 export const actionAddSpreadsheetColumnRight = register({
   name: "addSpreadsheetColumnRight",
-  label: "labels.addColumnRight",
+  label: getLabel("labels.addColumnRight", "labels.addColumnsRight"),
   icon: addColumnRightIcon,
   viewMode: false,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) =>
-    app.spreadsheet.canChangeSelectedLine("add", "column"),
+    app.spreadsheet.canChangeSelectedLines("add", "column"),
   perform(elements, appState, _, app) {
     return (
-      app.spreadsheet.addLineAfterSelected("column") && {
+      app.spreadsheet.addLinesAfterSelected("column") && {
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       }
     );
@@ -45,15 +56,15 @@ export const actionAddSpreadsheetColumnRight = register({
 
 export const actionRemoveSpreadsheetRow = register({
   name: "removeSpreadsheetRow",
-  label: "labels.removeRow",
+  label: getLabel("labels.removeRow", "labels.removeRows"),
   icon: removeRowIcon,
   viewMode: false,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) =>
-    app.spreadsheet.canChangeSelectedLine("remove", "row"),
+    app.spreadsheet.canChangeSelectedLines("remove", "row"),
   perform(elements, appState, _, app) {
     return (
-      app.spreadsheet.removeSelectedLine("row") && {
+      app.spreadsheet.removeSelectedLines("row") && {
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       }
     );
@@ -62,15 +73,15 @@ export const actionRemoveSpreadsheetRow = register({
 
 export const actionRemoveSpreadsheetColumn = register({
   name: "removeSpreadsheetColumn",
-  label: "labels.removeColumn",
+  label: getLabel("labels.removeColumn", "labels.removeColumns"),
   icon: removeColumnIcon,
   viewMode: false,
   trackEvent: { category: "element" },
   predicate: (elements, appState, _, app) =>
-    app.spreadsheet.canChangeSelectedLine("remove", "column"),
+    app.spreadsheet.canChangeSelectedLines("remove", "column"),
   perform(elements, appState, _, app) {
     return (
-      app.spreadsheet.removeSelectedLine("column") && {
+      app.spreadsheet.removeSelectedLines("column") && {
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       }
     );

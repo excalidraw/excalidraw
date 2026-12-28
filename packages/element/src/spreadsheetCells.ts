@@ -69,10 +69,9 @@ export type SpreadsheetLine =
   | { row: number; col: null }
   | { row: null; col: number };
 
-export const isSpreadsheetLine = (
-  cells: SpreadsheetCellPosition | SpreadsheetLine | null,
-): cells is SpreadsheetLine =>
-  cells !== null && (cells.row === null || cells.col === null);
+export const isSpreadsheetLines = (
+  cells: SpreadsheetCellPosition | readonly SpreadsheetLine[] | null,
+): cells is readonly SpreadsheetLine[] => Array.isArray(cells);
 
 /** the size of a grid, kept within `SPREADSHEET_MAX_CELLS` */
 export const getSpreadsheetGridSize = (

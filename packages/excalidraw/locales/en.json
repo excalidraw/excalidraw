@@ -172,9 +172,13 @@
     },
     "convertToPieSlice": "Convert to pie slice",
     "addRowBelow": "Add row below",
+    "addRowsBelow": "Add rows below",
     "addColumnRight": "Add column to the right",
+    "addColumnsRight": "Add columns to the right",
     "removeRow": "Remove this row",
+    "removeRows": "Remove these rows",
     "removeColumn": "Remove this column",
+    "removeColumns": "Remove these columns",
     "elementLock": {
       "lock": "Lock",
       "unlock": "Unlock",

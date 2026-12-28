@@ -143,13 +143,17 @@ export class AppContextMenu {
 
     const { x, y } = viewportCoordsToSceneCoords(pointer, this.app.state);
     // the knob of a spreadsheet's row or column has a menu of its own, which is
-    // for that one, selected as it is by any other press of the knob
+    // for that one, selected as it is by any other press of the knob, or for all
+    // the selected ones, if it's one of these
     const spreadsheetLine = this.app.spreadsheet.getLineOfKnobAt(
       { x, y },
       pointer.pointerType === "touch" ? "touch" : "mouse",
     );
-    if (spreadsheetLine) {
-      this.app.spreadsheet.selectLine(spreadsheetLine);
+    if (
+      spreadsheetLine &&
+      !this.app.spreadsheet.isLineSelected(spreadsheetLine)
+    ) {
+      this.app.spreadsheet.selectLines([spreadsheetLine]);
     }
     const element = spreadsheetLine
       ? null
@@ -166,7 +170,12 @@ export class AppContextMenu {
       );
 
     const type = spreadsheetLine
-      ? "spreadsheetLine"
+      ? "spreadsheetLines"
+      : // any of their cells, with something in it or not (but not what's in
+      // there without being selected, as it's locked)
+      (!element || this.app.state.selectedElementIds[element.id]) &&
+        this.app.spreadsheet.isOverSelectedLines({ x, y })
+      ? "spreadsheetCells"
       : element || isHittingCommonBoundBox
       ? "element"
       : "canvas";
@@ -236,23 +245,35 @@ export class AppContextMenu {
   };
 
   private getItems = (
-    type: "canvas" | "element" | "spreadsheetLine",
+    type: "canvas" | "element" | "spreadsheetLines" | "spreadsheetCells",
   ): ContextMenuItems => {
-    // spreadsheet row or column contextMenu
+    // contextMenu of selected spreadsheet rows or columns, and of their cells
     // -------------------------------------------------------------------------
 
-    if (type === "spreadsheetLine") {
-      const { canChangeSelectedLine } = this.app.spreadsheet;
+    if (type === "spreadsheetLines" || type === "spreadsheetCells") {
+      const { canChangeSelectedLines } = this.app.spreadsheet;
       // (there may be none: for the only row, with as many cells as there can
       // be)
-      return [
-        canChangeSelectedLine("add", "row") && actionAddSpreadsheetRowBelow,
-        canChangeSelectedLine("add", "column") &&
+      const items = [
+        canChangeSelectedLines("add", "row") && actionAddSpreadsheetRowBelow,
+        canChangeSelectedLines("add", "column") &&
           actionAddSpreadsheetColumnRight,
-        canChangeSelectedLine("remove", "row") && actionRemoveSpreadsheetRow,
-        canChangeSelectedLine("remove", "column") &&
+        canChangeSelectedLines("remove", "row") && actionRemoveSpreadsheetRow,
+        canChangeSelectedLines("remove", "column") &&
           actionRemoveSpreadsheetColumn,
       ].filter(Boolean);
+      if (type === "spreadsheetLines") {
+        return items;
+      }
+      const hasSelectedElements =
+        this.app.scene.getSelectedElements(this.app.state).length > 0;
+      return [
+        ...items,
+        CONTEXT_MENU_SEPARATOR,
+        ...(hasSelectedElements
+          ? this.getItems("element")
+          : [actionPaste, actionPasteStyles]),
+      ];
     }
 
     const options: ContextMenuItems = [];

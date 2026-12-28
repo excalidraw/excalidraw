@@ -1,6 +1,13 @@
 import { flushSync } from "react-dom";
 
-import { KEYS, arrayToMap, isTransparent, randomId } from "@excalidraw/common";
+import {
+  EVENT,
+  KEYS,
+  arrayToMap,
+  isTransparent,
+  randomId,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/common";
 import {
   SPREADSHEET_MAX_CELLS,
   canBeInSpreadsheetCell,
@@ -27,7 +34,7 @@ import {
   isElementInGroup,
   isEmptySpreadsheetTextCell,
   isSpreadsheetElement,
-  isSpreadsheetLine,
+  isSpreadsheetLines,
   isSpreadsheetTextCell,
   isTextElement,
   makeNextSelectedElementIds,
@@ -55,6 +62,7 @@ import type {
 
 import { isSelectionLikeTool } from "../appState";
 import { getLanguage } from "../i18n";
+import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
 
 import type React from "react";
 import type { AppState, PointerDownState } from "../types";
@@ -62,13 +70,15 @@ import type App from "./App";
 
 type Sheet = NonDeleted<ExcalidrawSpreadsheetElement>;
 
+type LineType = "row" | "column";
+
 /** what's pressed to select a row or column: a small cell at the start of it */
 type Knob = SpreadsheetLine & { box: SpreadsheetBox };
 
 /** what's pressed to add a row or column, or to remove the last one */
 type LineButton = {
   action: "add" | "remove";
-  type: "row" | "column";
+  type: LineType;
   box: SpreadsheetBox;
 };
 
@@ -82,6 +92,21 @@ const LINE_BUTTON_SPACING = 4;
 const KNOB_TOUCH_MARGIN = 12;
 /** how soon a button is to be pressed again to do the same once more (ms) */
 const PRESS_AGAIN_TIMEOUT = 500;
+
+const getLineType = (line: SpreadsheetLine): LineType =>
+  line.row === null ? "column" : "row";
+
+const getLineIndex = (line: SpreadsheetLine) =>
+  line.row === null ? line.col : line.row;
+
+const getLine = (type: LineType, index: number): SpreadsheetLine =>
+  type === "row" ? { row: index, col: null } : { row: null, col: index };
+
+/** the rows (columns) from one to another, whichever comes first */
+const getLinesBetween = (type: LineType, start: number, end: number) =>
+  Array.from({ length: Math.abs(end - start) + 1 }, (_, offset) =>
+    getLine(type, start + offset * Math.sign(end - start)),
+  );
 
 /**
  * Spreadsheets: a grid, and elements in its cells. The two are a group, so
@@ -97,8 +122,8 @@ const PRESS_AGAIN_TIMEOUT = 500;
  * isn't an element of its own to the user: with its container selected, so is
  * the cell.
  *
- * With a row or column selected (by its knob), so are the elements in it, and
- * what's done to these is done to all of its cells: the empty ones get an
+ * With rows or columns selected (by their knobs), so are the elements in them,
+ * and what's done to these is done to all of their cells: the empty ones get an
  * element once there's something to have it for, such as a color.
  */
 export class AppSpreadsheet {
@@ -212,17 +237,20 @@ export class AppSpreadsheet {
     );
   };
 
-  /** what's in the cell (or the row or column), but for bound text */
+  /** what's in the cell (or the rows or columns), but for bound text */
   private getElementsInCell = (
     sheet: Sheet,
-    { row, col }: SpreadsheetCellPosition | SpreadsheetLine,
+    cells: SpreadsheetCellPosition | readonly SpreadsheetLine[],
   ) => {
     const elementsMap = this.app.scene.getNonDeletedElementsMap();
+    const positions = isSpreadsheetLines(cells) ? cells : [cells];
     return getSpreadsheetCells(sheet, elementsMap)
-      .filter(
-        (cell) =>
-          (row === null || cell.row === row) &&
-          (col === null || cell.col === col),
+      .filter((cell) =>
+        positions.some(
+          ({ row, col }) =>
+            (row === null || cell.row === row) &&
+            (col === null || cell.col === col),
+        ),
       )
       .map(({ id }) => elementsMap.get(id)!);
   };
@@ -440,7 +468,6 @@ export class AppSpreadsheet {
     if (!sheet) {
       return [];
     }
-    const { rowCount, columnCount } = sheet;
     const { size, gap } = this.getKnobPlacement(sheet);
     const spacing = LINE_BUTTON_SPACING / this.app.state.zoom.value;
     /** from the middle of the side, which they're centered at together */
@@ -449,10 +476,10 @@ export class AppSpreadsheet {
     const buttons: LineButton[] = [];
 
     const rowActions: LineButton["action"][] = [];
-    if (rowCount > 1) {
+    if (this.canChangeLineCount(sheet, "row", -1)) {
       rowActions.push("remove");
     }
-    if ((rowCount + 1) * columnCount <= SPREADSHEET_MAX_CELLS) {
+    if (this.canChangeLineCount(sheet, "row", 1)) {
       rowActions.push("add");
     }
     rowActions.forEach((action, index) => {
@@ -469,10 +496,10 @@ export class AppSpreadsheet {
     });
 
     const columnActions: LineButton["action"][] = [];
-    if (rowCount * (columnCount + 1) <= SPREADSHEET_MAX_CELLS) {
+    if (this.canChangeLineCount(sheet, "column", 1)) {
       columnActions.push("add");
     }
-    if (columnCount > 1) {
+    if (this.canChangeLineCount(sheet, "column", -1)) {
       columnActions.push("remove");
     }
     columnActions.forEach((action, index) => {
@@ -583,70 +610,100 @@ export class AppSpreadsheet {
     !!this.getLineButtonAt(at, pointerType) ||
     !!this.getLineOfKnobAt(at, pointerType);
 
-  private canChangeLines = (
-    action: LineButton["action"],
-    type: LineButton["type"],
-  ) =>
-    this.getLineButtons().some(
-      (button) => button.action === action && button.type === type,
-    );
+  /** whether there can be that many more rows (columns), or less */
+  private canChangeLineCount = (
+    { rowCount, columnCount }: Sheet,
+    type: LineType,
+    change: number,
+  ) => {
+    const rows = rowCount + (type === "row" ? change : 0);
+    const columns = columnCount + (type === "column" ? change : 0);
+    return rows > 0 && columns > 0 && rows * columns <= SPREADSHEET_MAX_CELLS;
+  };
 
   /**
    * Adds an empty row or column after the last one, if there can be one more.
    * What's selected stays selected.
    */
-  addLine = (type: LineButton["type"]) => {
+  addLine = (type: LineType) => {
     const sheet = this.sheetWithKnobs;
-    if (sheet && this.canChangeLines("add", type)) {
-      this.changeLineCount(
-        sheet,
-        type,
-        1,
-        type === "row"
-          ? sheet.rowCount
-          : // (columns are counted from the left, which is where the last one is
-          // in right-to-left languages)
-          getLanguage().rtl
-          ? 0
-          : sheet.columnCount,
-      );
+    if (sheet && this.canChangeLineCount(sheet, type, 1)) {
+      this.changeLines(sheet, type, {
+        action: "add",
+        index:
+          type === "row"
+            ? sheet.rowCount
+            : // (columns are counted from the left, which is where the last one
+            // is in right-to-left languages)
+            getLanguage().rtl
+            ? 0
+            : sheet.columnCount,
+        count: 1,
+      });
     }
   };
 
-  /** the index of the selected row, or of the selected column, if any */
-  private getSelectedLineIndex = (type: LineButton["type"]): number | null => {
-    const { selectedSpreadsheetCell: line } = this.app.state;
-    return isSpreadsheetLine(line)
-      ? type === "row"
-        ? line.row
-        : line.col
-      : null;
+  /** the selected rows, or columns, if any */
+  private get selectedLines(): readonly SpreadsheetLine[] {
+    const { selectedSpreadsheetCell: selected } = this.app.state;
+    return isSpreadsheetLines(selected) ? selected : [];
+  }
+
+  /** the indexes of the selected rows, or of the selected columns, if any */
+  private getSelectedLineIndexes = (type: LineType): number[] =>
+    this.selectedLines
+      .filter((line) => getLineType(line) === type)
+      .map(getLineIndex);
+
+  isLineSelected = (line: SpreadsheetLine) =>
+    this.getSelectedLineIndexes(getLineType(line)).includes(getLineIndex(line));
+
+  /** whether the point is over a cell of the selected rows or columns, if any */
+  isOverSelectedLines = (at: Readonly<{ x: number; y: number }>) => {
+    const { sheetWithKnobs: sheet } = this;
+    const cell = sheet && this.getCellAtPosition(sheet, at);
+    return (
+      !!cell &&
+      (this.isLineSelected({ row: cell.row, col: null }) ||
+        this.isLineSelected({ row: null, col: cell.col }))
+    );
   };
 
   /**
-   * Whether a row (column) is selected, and there can be one more, or it can be
-   * removed
+   * Whether rows (columns) are selected, and there can be as many more, or they
+   * can be removed
    */
-  canChangeSelectedLine = (
+  canChangeSelectedLines = (
     action: LineButton["action"],
-    type: LineButton["type"],
-  ): boolean =>
-    this.getSelectedLineIndex(type) !== null &&
-    this.canChangeLines(action, type);
+    type: LineType,
+  ): boolean => {
+    const { sheetWithKnobs: sheet } = this;
+    const { length: count } = this.getSelectedLineIndexes(type);
+    return (
+      !!sheet &&
+      count > 0 &&
+      this.canChangeLineCount(sheet, type, action === "add" ? count : -count)
+    );
+  };
 
   /**
-   * Adds an empty row below the selected one, or an empty column on the right of
-   * the selected one (in right-to-left languages, too). That one stays selected.
+   * Adds as many empty rows as are selected below these, or as many empty
+   * columns on the right of them (in right-to-left languages, too). They stay
+   * selected.
    *
-   * @returns whether it's been added
+   * @returns whether they've been added
    */
-  addLineAfterSelected = (type: LineButton["type"]): boolean => {
+  addLinesAfterSelected = (type: LineType): boolean => {
     const sheet = this.sheetWithKnobs;
-    const index = this.getSelectedLineIndex(type);
-    if (!sheet || index === null || !this.canChangeLines("add", type)) {
+    if (!sheet || !this.canChangeSelectedLines("add", type)) {
       return false;
     }
-    this.changeLineCount(sheet, type, 1, index + 1);
+    const indexes = this.getSelectedLineIndexes(type);
+    this.changeLines(sheet, type, {
+      action: "add",
+      index: Math.max(...indexes) + 1,
+      count: indexes.length,
+    });
     return true;
   };
 
@@ -654,42 +711,43 @@ export class AppSpreadsheet {
    * Removes the last row or column with all that's in it, unless it's the only
    * one. What else is selected stays selected.
    */
-  removeLine = (type: LineButton["type"]) => {
+  removeLine = (type: LineType) => {
     const sheet = this.sheetWithKnobs;
-    if (sheet && this.canChangeLines("remove", type)) {
-      this.removeLineAt(
-        sheet,
-        type,
+    if (sheet && this.canChangeLineCount(sheet, type, -1)) {
+      this.removeLines(sheet, type, [
         type === "row"
           ? sheet.rowCount - 1
           : this.mirrorIfRTL(sheet, sheet.columnCount - 1),
-      );
+      ]);
     }
   };
 
   /**
-   * Removes the selected row or column with all that's in it, unless it's the
-   * only one. The spreadsheet stays focused, with nothing selected in it.
+   * Removes the selected rows or columns with all that's in them, unless there
+   * are no others. The spreadsheet stays focused, with nothing selected in it.
    *
-   * @returns whether it's been removed
+   * @returns whether they've been removed
    */
-  removeSelectedLine = (type: LineButton["type"]): boolean => {
+  removeSelectedLines = (type: LineType): boolean => {
     const sheet = this.sheetWithKnobs;
-    const index = this.getSelectedLineIndex(type);
-    if (!sheet || index === null || !this.canChangeLines("remove", type)) {
+    if (!sheet || !this.canChangeSelectedLines("remove", type)) {
       return false;
     }
-    this.removeLineAt(sheet, type, index);
+    this.removeLines(sheet, type, this.getSelectedLineIndexes(type));
     return true;
   };
 
-  /** removes the row or column with all that's in it, locked or not */
-  private removeLineAt(sheet: Sheet, type: LineButton["type"], index: number) {
+  /** removes the rows or columns with all that's in them, locked or not */
+  private removeLines(
+    sheet: Sheet,
+    type: LineType,
+    indexes: readonly number[],
+  ) {
     const contents = this.getElementsInCell(
       sheet,
-      type === "row" ? { row: index, col: null } : { row: null, col: index },
+      indexes.map((index) => getLine(type, index)),
     );
-    const inLine = arrayToMap(contents);
+    const inLines = arrayToMap(contents);
     // these are in no cell, but would be left between nothing
     const arrows = this.app.scene
       .getNonDeletedElements()
@@ -698,8 +756,8 @@ export class AppSpreadsheet {
           isArrowElement(element) &&
           element.startBinding &&
           element.endBinding &&
-          inLine.has(element.startBinding.elementId) &&
-          inLine.has(element.endBinding.elementId),
+          inLines.has(element.startBinding.elementId) &&
+          inLines.has(element.endBinding.elementId),
       );
     const removed = [...contents, ...arrows];
     if (removed.length) {
@@ -721,90 +779,220 @@ export class AppSpreadsheet {
         }));
       }
     }
-    this.changeLineCount(sheet, type, -1, index);
+    this.changeLines(sheet, type, { action: "remove", indexes });
   }
 
   /**
-   * Adds an empty row or column at the index, or removes the (empty) one there.
-   * What's in the ones from there on, and what's selected, moves along.
+   * Adds empty rows or columns at the index, or removes the (empty) ones at the
+   * indexes. What's in the others, and what's selected, moves along.
    */
-  private changeLineCount(
+  private changeLines(
     sheet: Sheet,
-    type: LineButton["type"],
-    change: 1 | -1,
-    index: number,
+    type: LineType,
+    change:
+      | { action: "add"; index: number; count: number }
+      | { action: "remove"; indexes: readonly number[] },
   ) {
     const { scene, state, store, renderEnvironment } = this.app;
     const isRow = type === "row";
     const count = isRow ? sheet.rowCount : sheet.columnCount;
-    const shift = <T extends SpreadsheetCellPosition | SpreadsheetLine>(
+    const isAdded = change.action === "add";
+    const nextCount = isAdded
+      ? count + change.count
+      : count - change.indexes.length;
+    const firstIndex = isAdded ? change.index : Math.min(...change.indexes);
+
+    /** where the cells are from then on, or `null` if they're removed */
+    const move = <T extends SpreadsheetCellPosition | SpreadsheetLine>(
       cells: T,
-    ): T => {
-      const current = isRow ? cells.row : cells.col;
-      return current === null || current < index
-        ? cells
-        : { ...cells, [isRow ? "row" : "col"]: current + change };
+    ): T | null => {
+      const index = isRow ? cells.row : cells.col;
+      if (index === null || index < firstIndex) {
+        return cells;
+      }
+      if (!isAdded && change.indexes.includes(index)) {
+        return null;
+      }
+      const offset = isAdded
+        ? change.count
+        : -change.indexes.filter((removed) => removed < index).length;
+      return { ...cells, [isRow ? "row" : "col"]: index + offset };
     };
+
     scene.mutateElement(sheet, {
-      ...(isRow
-        ? { rowCount: count + change }
-        : { columnCount: count + change }),
+      ...(isRow ? { rowCount: nextCount } : { columnCount: nextCount }),
       // (there's nothing after the last one)
-      ...(index < (change === 1 ? count : count - 1) && {
-        boundElements: sheet.boundElements?.map((bound) =>
-          bound.type === "cell" ? shift(bound) : bound,
+      ...(firstIndex < Math.min(count, nextCount) && {
+        boundElements: sheet.boundElements?.flatMap(
+          (bound) => (bound.type === "cell" ? move(bound) : bound) ?? [],
         ),
       }),
     });
     const { selectedSpreadsheetCell: selected } = state;
-    if (selected) {
-      const isRemoved =
-        change === -1 && (isRow ? selected.row : selected.col) === index;
-      const nextSelected = isRemoved ? null : shift(selected);
-      if (nextSelected !== selected) {
-        this.app.setState({ selectedSpreadsheetCell: nextSelected });
-      }
+    if (isSpreadsheetLines(selected)) {
+      const lines = selected.flatMap((line) => move(line) ?? []);
+      this.app.setState({
+        selectedSpreadsheetCell: lines.length ? lines : null,
+      });
+    } else if (selected) {
+      this.app.setState({ selectedSpreadsheetCell: move(selected) });
     }
     updateSpreadsheetLayout(sheet, scene, {
       renderEnvironment,
       // (the top left stays where it is, but for the last column in
       // right-to-left languages, which is on the left)
-      anchor: { x: !isRow && index === 0 && getLanguage().rtl ? 1 : 0, y: 0 },
+      anchor: {
+        x: !isRow && firstIndex === 0 && getLanguage().rtl ? 1 : 0,
+        y: 0,
+      },
     });
     store.scheduleCapture();
   }
 
   /**
-   * What's selected along with the row or column: the elements in it, but for
-   * locked ones, which aren't to be changed
+   * What's selected along with the rows or columns: the elements in them, but
+   * for locked ones, which aren't to be changed
    */
-  private getElementsInLine = (sheet: Sheet, line: SpreadsheetLine) =>
-    this.getElementsInCell(sheet, line).filter((element) => !element.locked);
+  private getElementsInLines = (
+    sheet: Sheet,
+    lines: readonly SpreadsheetLine[],
+  ) =>
+    this.getElementsInCell(sheet, lines).filter((element) => !element.locked);
 
-  /** selects a row or column, focusing the spreadsheet it's (a knob) of */
-  selectLine = (line: SpreadsheetLine) => {
+  /**
+   * Selects rows or columns, focusing the spreadsheet they're (the knobs) of
+   *
+   * @param capture whether that's a step to undo of its own
+   */
+  selectLines = (
+    lines: readonly SpreadsheetLine[],
+    { capture = true }: { capture?: boolean } = {},
+  ) => {
     const sheet = this.sheetWithKnobs;
     if (sheet) {
       this.focus(sheet);
-      this.selectElementsInLine(sheet, line);
-      this.app.store.scheduleCapture();
+      this.selectElementsInLines(sheet, lines);
+      if (capture) {
+        this.app.store.scheduleCapture();
+      }
     }
   };
 
-  private selectElementsInLine(sheet: Sheet, line: SpreadsheetLine) {
-    this.app.selection.select(this.getElementsInLine(sheet, line));
+  private selectElementsInLines(
+    sheet: Sheet,
+    lines: readonly SpreadsheetLine[],
+  ) {
+    this.app.selection.select(this.getElementsInLines(sheet, lines));
     this.app.setState({
-      selectedSpreadsheetCell: line,
+      selectedSpreadsheetCell: lines.length ? lines : null,
       // (that's for elements selected on their own)
       selectedLinearElement: null,
       showHyperlinkPopup: false,
     });
   }
 
+  /** the index of the row (column) next to the point, or of the closest one */
+  private getLineIndexNextTo = (
+    type: LineType,
+    { x, y }: Readonly<{ x: number; y: number }>,
+  ): number | null => {
+    const knobs = this.getKnobs().filter((knob) => getLineType(knob) === type);
+    const knob =
+      knobs.find(({ box }) =>
+        type === "row" ? y < box.y + box.height : x < box.x + box.width,
+      ) ?? knobs.at(-1);
+    return knob ? getLineIndex(knob) : null;
+  };
+
+  /**
+   * On a press of a knob, selects its row or column, and as it's dragged, all
+   * from there to where the pointer is. With shift, that's from the one that the
+   * selection started at. With ctrl/cmd, the pressed one is added to the
+   * selection, or removed from it.
+   *
+   * @returns whether there's a knob
+   */
+  handleKnobPointerDown = (
+    pointerDownEvent: React.PointerEvent<HTMLElement>,
+    origin: Readonly<{ x: number; y: number }>,
+  ): boolean => {
+    const { app } = this;
+    const line = this.getLineOfKnobAt(origin, pointerDownEvent.pointerType);
+    if (!line) {
+      return false;
+    }
+
+    const type = getLineType(line);
+    const pressed = getLineIndex(line);
+    const selected = this.getSelectedLineIndexes(type);
+    const isToggled = pointerDownEvent[KEYS.CTRL_OR_CMD];
+    const isExtended = pointerDownEvent.shiftKey && !isToggled;
+    const start = (isExtended ? selected[0] : null) ?? pressed;
+    let end = pressed;
+    const select = () =>
+      this.selectLines(getLinesBetween(type, start, end), { capture: false });
+
+    if (isToggled) {
+      const others = selected.filter((index) => index !== pressed);
+      this.selectLines(
+        (others.length < selected.length ? others : [pressed, ...others]).map(
+          (index) => getLine(type, index),
+        ),
+        { capture: false },
+      );
+    } else if (isExtended || !selected.includes(pressed)) {
+      select();
+    }
+    // (or else it may be a long press, for the menu of all that's selected: only
+    // the pressed one is from when it's released)
+
+    // (where the pointer was last, for when it's gone without an event to say
+    // where: a press that's cancelled)
+    let lastPointer: Readonly<{ clientX: number; clientY: number }> =
+      pointerDownEvent;
+
+    const onPointerMove = withBatchedUpdatesThrottled((event: PointerEvent) => {
+      lastPointer = event;
+      const index = this.getLineIndexNextTo(
+        type,
+        viewportCoordsToSceneCoords(event, app.state),
+      );
+      if (
+        index !== null &&
+        index !== end &&
+        !isToggled &&
+        !app.state.contextMenu
+      ) {
+        end = index;
+        select();
+      }
+    }, app.ownerWindow);
+
+    const onPointerUp = withBatchedUpdates((event?: PointerEvent) => {
+      app.host.setPointerUp(null);
+      app.ownerWindow.removeEventListener(EVENT.POINTER_MOVE, onPointerMove);
+      app.ownerWindow.removeEventListener(EVENT.POINTER_UP, onPointerUp);
+      onPointerMove.flush();
+
+      if (event && !isToggled && !app.state.contextMenu) {
+        select();
+      }
+      app.store.scheduleCapture();
+      const { clientX, clientY } = event ?? lastPointer;
+      app.setState({ cursorButton: "up" });
+      app.savePointer(clientX, clientY, "up");
+    });
+
+    app.host.setPointerUp(onPointerUp);
+    app.ownerWindow.addEventListener(EVENT.POINTER_MOVE, onPointerMove);
+    app.ownerWindow.addEventListener(EVENT.POINTER_UP, onPointerUp);
+    return true;
+  };
+
   /**
    * Once the selection, or what's in the cells, has changed: a cell is selected
-   * instead of elements, and a row or column along with those in it, only while
-   * its spreadsheet is edited.
+   * instead of elements, and rows or columns along with those in them, only
+   * while their spreadsheet is edited.
    */
   syncSelection = (prevState: AppState) => {
     const { state, scene } = this.app;
@@ -814,38 +1002,44 @@ export class AppSpreadsheet {
     }
     const { focused: sheet } = this;
     const isNew = prevState.selectedSpreadsheetCell !== selected;
+    // it's gone, e.g. since adding its row or column has been undone
+    const isGone = ({ row, col }: SpreadsheetCellPosition | SpreadsheetLine) =>
+      !!sheet &&
+      ((row ?? 0) >= sheet.rowCount || (col ?? 0) >= sheet.columnCount);
     let isLeft =
       // (it may have been selected along with the spreadsheet being focused)
-      (!isNew && prevState.editingGroupId !== state.editingGroupId) ||
-      // it's gone, e.g. since adding its row or column has been undone
-      (!!sheet &&
-        ((selected.row ?? 0) >= sheet.rowCount ||
-          (selected.col ?? 0) >= sheet.columnCount));
+      !isNew && prevState.editingGroupId !== state.editingGroupId;
 
-    if (!isSpreadsheetLine(selected)) {
-      isLeft ||= Object.keys(selectedElementIds).length > 0;
+    if (!isSpreadsheetLines(selected)) {
+      isLeft ||= isGone(selected) || Object.keys(selectedElementIds).length > 0;
     } else if (!isLeft) {
-      const elements = sheet ? this.getElementsInLine(sheet, selected) : [];
-      const inLine = arrayToMap(elements);
+      const lines = selected.filter((line) => !isGone(line));
+      const elements = sheet ? this.getElementsInLines(sheet, lines) : [];
+      const inLines = arrayToMap(elements);
       const isPartlySelected = elements.some(
         ({ id }) => !selectedElementIds[id],
       );
       isLeft =
         !sheet ||
+        !lines.length ||
         scene
           .getSelectedElements(state)
           .some(
             (element) =>
-              !inLine.has(
+              !inLines.has(
                 isBoundToContainer(element) ? element.containerId : element.id,
               ),
           ) ||
         (isPartlySelected &&
           !isNew &&
           prevState.selectedElementIds !== selectedElementIds);
-      if (!isLeft && sheet && isPartlySelected) {
-        // there's more in it now, e.g. from someone else
-        this.selectElementsInLine(sheet, selected);
+      if (
+        !isLeft &&
+        sheet &&
+        (isPartlySelected || lines.length < selected.length)
+      ) {
+        // there's more in them now, e.g. from someone else, or less of them
+        this.selectElementsInLines(sheet, lines);
       }
     }
     if (isLeft) {
@@ -853,18 +1047,17 @@ export class AppSpreadsheet {
     }
   };
 
-  /** the cells with nothing in them of the selected row or column, if any */
+  /** the cells with nothing in them of the selected rows or columns, if any */
   getSelectedEmptyCells = (): SpreadsheetCellPosition[] => {
-    const { sheetWithKnobs: sheet } = this;
-    const { selectedSpreadsheetCell: line } = this.app.state;
-    if (!sheet || !isSpreadsheetLine(line)) {
+    const { sheetWithKnobs: sheet, selectedLines } = this;
+    if (!sheet || !selectedLines.length) {
       return [];
     }
     const contents = getSpreadsheetContents(
       sheet,
       this.app.scene.getNonDeletedElementsMap(),
     );
-    const cells =
+    const cells = selectedLines.flatMap((line) =>
       line.row === null
         ? Array.from({ length: sheet.rowCount }, (_, row) => ({
             row,
@@ -873,15 +1066,16 @@ export class AppSpreadsheet {
         : Array.from({ length: sheet.columnCount }, (_, col) => ({
             row: line.row,
             col,
-          }));
+          })),
+    );
     return cells.filter(
       ({ row, col }) => !contents.has(row * sheet.columnCount + col),
     );
   };
 
   /**
-   * For a background color to color the empty cells of the selected row or
-   * column, too: puts the elements there which it's the color of.
+   * For a background color to color the empty cells of the selected rows or
+   * columns, too: puts the elements there which it's the color of.
    *
    * @returns the selection with them
    */
@@ -911,17 +1105,20 @@ export class AppSpreadsheet {
 
   /**
    * The one cell of the focused spreadsheet that's selected, if any (rather
-   * than an element in it). Of a selected row or column, that's the first.
+   * than an element in it). Of selected rows or columns, that's the first one of
+   * where the selection started.
    */
   private get selectedCell(): SpreadsheetCellPosition | null {
     const { focused: sheet } = this;
     const { state, scene } = this.app;
-    if (!sheet || state.selectedSpreadsheetCell) {
+    const { selectedSpreadsheetCell: selected } = state;
+    if (!sheet || selected) {
+      const first = isSpreadsheetLines(selected) ? selected[0] : selected;
       return (
         sheet &&
-        state.selectedSpreadsheetCell && {
-          row: state.selectedSpreadsheetCell.row ?? 0,
-          col: state.selectedSpreadsheetCell.col ?? this.mirrorIfRTL(sheet, 0),
+        first && {
+          row: first.row ?? 0,
+          col: first.col ?? this.mirrorIfRTL(sheet, 0),
         }
       );
     }
@@ -945,10 +1142,10 @@ export class AppSpreadsheet {
   withSelectedCellContent = (appState: AppState): AppState => {
     const { focused: sheet } = this;
     const { selectedSpreadsheetCell } = appState;
-    // (what's in a row or column is selected already)
+    // (what's in rows or columns is selected already)
     return sheet &&
       selectedSpreadsheetCell &&
-      !isSpreadsheetLine(selectedSpreadsheetCell)
+      !isSpreadsheetLines(selectedSpreadsheetCell)
       ? {
           ...appState,
           selectedElementIds: Object.fromEntries(
@@ -992,12 +1189,18 @@ export class AppSpreadsheet {
    * to (in right-to-left languages, too). At the edge of the spreadsheet, the
    * cell stays selected.
    *
+   * @param extend select more of the rows or columns on that side instead, or
+   *   less of them, if that's what's selected
    * @returns whether there's a selected cell to go from
    */
-  selectCellInDirection = (arrowKey: string): boolean => {
-    const { focused: sheet, selectedCell } = this;
+  selectCellInDirection = (arrowKey: string, extend = false): boolean => {
+    const { focused: sheet, selectedCell, selectedLines } = this;
     if (!sheet || !selectedCell) {
       return false;
+    }
+    if (extend && selectedLines.length) {
+      this.extendSelectedLines(sheet, selectedLines, arrowKey);
+      return true;
     }
     let { row, col } = selectedCell;
     if (arrowKey === KEYS.ARROW_LEFT) {
@@ -1020,9 +1223,45 @@ export class AppSpreadsheet {
     return true;
   };
 
+  /**
+   * Selects the rows (columns) from the one the selection started at to one
+   * further than it goes, on the side that the arrow key points to
+   */
+  private extendSelectedLines(
+    sheet: Sheet,
+    lines: readonly SpreadsheetLine[],
+    arrowKey: string,
+  ) {
+    const type = getLineType(lines[0]);
+    const start = getLineIndex(lines[0]);
+    const last = getLineIndex(lines[lines.length - 1]);
+    // (picked one by one, there's only the last picked one to go on from)
+    const end = Math.abs(last - start) === lines.length - 1 ? last : start;
+    const [backwards, forwards] =
+      type === "row"
+        ? [KEYS.ARROW_UP, KEYS.ARROW_DOWN]
+        : [KEYS.ARROW_LEFT, KEYS.ARROW_RIGHT];
+    const nextEnd =
+      arrowKey === backwards ? end - 1 : arrowKey === forwards ? end + 1 : end;
+    const count = type === "row" ? sheet.rowCount : sheet.columnCount;
+    if (nextEnd !== end && nextEnd >= 0 && nextEnd < count) {
+      this.selectLines(getLinesBetween(type, start, nextEnd));
+      this.revealCell(
+        sheet,
+        type === "row"
+          ? { row: nextEnd, col: this.mirrorIfRTL(sheet, 0) }
+          : { row: 0, col: nextEnd },
+      );
+    }
+  }
+
   /** selects the cell, scrolling to it if it's out of view */
   private selectAndRevealCell(sheet: Sheet, position: SpreadsheetCellPosition) {
     this.selectCell({ sheetId: sheet.id, ...position });
+    this.revealCell(sheet, position);
+  }
+
+  private revealCell(sheet: Sheet, position: SpreadsheetCellPosition) {
     this.app.revealIfHidden([
       newElement({
         type: "rectangle",
@@ -1034,6 +1273,39 @@ export class AppSpreadsheet {
       }),
     ]);
   }
+
+  /**
+   * The boxes of what's selected but for elements: a cell, or rows or columns.
+   * Those next to each other are in one box.
+   */
+  getSelectedBoxes = (): SpreadsheetBox[] => {
+    const { focused: sheet } = this;
+    const { state, scene } = this.app;
+    const { selectedSpreadsheetCell: selected } = state;
+    if (!sheet || !selected) {
+      return [];
+    }
+    const getBox = (cells: SpreadsheetCellPosition | SpreadsheetLine) =>
+      getSpreadsheetCellBox(sheet, cells, scene.getNonDeletedElementsMap());
+    if (!isSpreadsheetLines(selected)) {
+      return [getBox(selected)];
+    }
+    const type = getLineType(selected[0]);
+    const indexes = this.getSelectedLineIndexes(type).sort((a, b) => a - b);
+    const ends = indexes.filter((index, i) => indexes[i + 1] !== index + 1);
+    return indexes
+      .filter((index, i) => indexes[i - 1] !== index - 1)
+      .map((start, i) => {
+        const first = getBox(getLine(type, start));
+        const last = getBox(getLine(type, ends[i]));
+        return {
+          x: first.x,
+          y: first.y,
+          width: last.x + last.width - first.x,
+          height: last.y + last.height - first.y,
+        };
+      });
+  };
 
   /** inserts an empty spreadsheet in the middle of the view */
   insert = (rowCount: number, columnCount: number) => {
@@ -1102,7 +1374,7 @@ export class AppSpreadsheet {
   };
 
   /**
-   * Edits the text of the selected cell (the first one of a row or column),
+   * Edits the text of the selected cell (the first one of rows or columns),
    * unless it's selected as the container of its text is, which is edited as
    * any other
    *
@@ -1323,9 +1595,9 @@ export class AppSpreadsheet {
     const changedIds = new Set(changed.map(({ id }) => id));
 
     const sheet = this.focused;
-    if (sheet && isSpreadsheetLine(state.selectedSpreadsheetCell)) {
-      // cells that were only colored, and aren't any more: the row or column
-      // stays selected without them
+    if (sheet && isSpreadsheetLines(state.selectedSpreadsheetCell)) {
+      // cells that were only colored, and aren't any more: the rows or columns
+      // stay selected without them
       const emptied = changed.filter(
         (element) =>
           !element.isDeleted &&
