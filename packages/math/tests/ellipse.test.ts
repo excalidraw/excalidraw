@@ -72,6 +72,27 @@ describe("point distance to ellipse outline", () => {
     expect(ellipseDistanceFromPoint(pointFrom(30, 40), circle)).toBe(50);
   });
 
+  it("treats an ellipse with one zero radius as a line segment", () => {
+    const vertical = ellipse(pointFrom<GlobalPoint>(10, 20), 0, 5);
+    const horizontal = ellipse(pointFrom<GlobalPoint>(10, 20), 5, 0);
+
+    expect(ellipseDistanceFromPoint(pointFrom(10, 23), vertical)).toBe(0);
+    expect(ellipseDistanceFromPoint(pointFrom(13, 24), vertical)).toBe(3);
+    expect(ellipseDistanceFromPoint(pointFrom(7, 11), vertical)).toBe(5);
+    expect(ellipseDistanceFromPoint(pointFrom(19, 23), horizontal)).toBe(5);
+    expect(ellipseTouchesPoint(pointFrom(8, 20), horizontal)).toBe(true);
+    expect(ellipseIncludesPoint(pointFrom(5, 20), horizontal)).toBe(true);
+    expect(ellipseIncludesPoint(pointFrom(4, 20), horizontal)).toBe(false);
+  });
+
+  it("treats an ellipse with two zero radii as a point", () => {
+    const point = ellipse(center, 0, 0);
+
+    expect(ellipseIncludesPoint(center, point)).toBe(true);
+    expect(ellipseIncludesPoint(pointFrom(1, 0), point)).toBe(false);
+    expect(ellipseDistanceFromPoint(pointFrom(3, 4), point)).toBe(5);
+  });
+
   it("measures points on the axes of a non-circular ellipse", () => {
     const wide = ellipse(center, 200, 50);
 
