@@ -8,6 +8,7 @@ import {
 } from "@excalidraw/element";
 import { updateBoundElements } from "@excalidraw/element/binding";
 
+import type { NullableGridSize } from "@excalidraw/common";
 import type { LocalPoint } from "@excalidraw/math";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
@@ -100,6 +101,30 @@ describe("dragSelectedElements", () => {
         firstOptions?.simultaneouslyUpdated,
       );
     }
+  });
+
+  it("still snaps the common bounds when dragging only freehand strokes", () => {
+    const strokes = [53, 83].map((x) =>
+      API.createElement({
+        type: "freedraw",
+        x,
+        y: 67,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(20, 10)],
+      }),
+    );
+    const scene = new Scene(syncInvalidIndices(strokes));
+
+    dragSelectedElements(
+      pointerDownStateFor(scene),
+      strokes,
+      { x: 40, y: 40 },
+      scene,
+      { x: 0, y: 0 },
+      20 as NullableGridSize,
+    );
+
+    expect(strokes[0]).toMatchObject({ x: 100, y: 100 });
+    expect(strokes[1]).toMatchObject({ x: 130, y: 100 });
   });
 
   it("moves grouped elements and their bound label across z-order", () => {

@@ -23,6 +23,7 @@ import {
   isArrowElement,
   isElbowArrow,
   isFrameLikeElement,
+  isFreeDrawElement,
   isImageElement,
   isTextElement,
 } from "./typeChecks";
@@ -102,8 +103,14 @@ export const dragSelectedElements = (
     origElements.push(origElement);
   }
 
+  // Freehand strokes are drawn off-grid. In a mixed selection, snap the
+  // shapes and move the strokes by the same offset.
+  const gridElements =
+    gridSize && origElements.length > 1 && origElements.some(isFreeDrawElement)
+      ? origElements.filter((element) => !isFreeDrawElement(element))
+      : origElements;
   const adjustedOffset = calculateOffset(
-    getCommonBounds(origElements),
+    getCommonBounds(gridElements.length ? gridElements : origElements),
     offset,
     snapOffset,
     gridSize,
