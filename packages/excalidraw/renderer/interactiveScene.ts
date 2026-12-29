@@ -2148,20 +2148,31 @@ const _renderInteractiveScene = ({
       context.fillStyle =
         SEARCH_MATCH_COLOR[appState.theme][focus ? "focus" : "match"];
 
-      const zoomFactor = isFrameLikeElement(element) ? appState.zoom.value : 1;
+      const isFrame = isFrameLikeElement(element);
+      const zoomFactor = isFrame ? appState.zoom.value : 1;
+      // Frame titles stay in screen pixels and expand when focused.
+      const maxWidth =
+        isFrame && appState.searchMatches?.focusedId !== id
+          ? element.width * zoomFactor
+          : Infinity;
 
       context.translate(appState.scrollX, appState.scrollY);
       context.translate(cx, cy);
       context.rotate(element.angle);
 
       matchedLines.forEach((matchedLine) => {
-        (matchedLine.showOnCanvas || focus) &&
+        if (
+          focus ||
+          (matchedLine.showOnCanvas &&
+            matchedLine.offsetX + matchedLine.width <= maxWidth)
+        ) {
           context.fillRect(
             elementX1 + matchedLine.offsetX / zoomFactor - cx,
             elementY1 + matchedLine.offsetY / zoomFactor - cy,
             matchedLine.width / zoomFactor,
             matchedLine.height / zoomFactor,
           );
+        }
       });
 
       context.restore();

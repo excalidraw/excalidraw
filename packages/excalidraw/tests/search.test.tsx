@@ -1,4 +1,5 @@
 import React from "react";
+import { vi } from "vitest";
 
 import {
   CANVAS_SEARCH_TAB,
@@ -13,11 +14,12 @@ import type {
 } from "@excalidraw/element/types";
 
 import { Excalidraw } from "../index";
+import { getNormalizedZoom } from "../scene";
 
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
 import { updateTextEditor } from "./queries/dom";
-import { act, render, waitFor } from "./test-utils";
+import { GlobalTestState, act, render, waitFor } from "./test-utils";
 
 const { h } = window;
 
@@ -145,6 +147,39 @@ describe("search", () => {
         6,
       );
     });
+  });
+
+  it("clips frame search highlights at the current zoom", async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    API.setElements(
+      [0, 100].map((y) => ({
+        ...API.createElement({ type: "frame", y, width: 55 }),
+        name: "Frame Frame",
+      })),
+    );
+
+    Keyboard.withModifierKeys({ ctrl: true }, () => {
+      Keyboard.keyPress(KEYS.F);
+    });
+    updateTextEditor(await querySearchInput(), "Frame");
+    await waitFor(() => {
+      expect(h.app.state.searchMatches?.matches).toHaveLength(4);
+      expect(h.app.state.searchMatches?.matches[0].focus).toBe(true);
+    });
+
+    const context = GlobalTestState.interactiveCanvas.getContext("2d")!;
+    const fillRect = vi.mocked(context.fillRect);
+    // The focused title always shows both matches. The other title fits
+    // zero, two or one as its available width changes (10px per character).
+    for (const [zoom, count] of [
+      [0.5, 2],
+      [2, 4],
+      [1, 3],
+    ]) {
+      fillRect.mockClear();
+      API.setAppState({ zoom: { value: getNormalizedZoom(zoom) } });
+      expect(fillRect).toHaveBeenCalledTimes(count);
+    }
   });
 
   it("should match frame names", async () => {
