@@ -1431,6 +1431,47 @@ exports[`contextMenu element > right-clicking on a group should select whole gro
               "category": "element",
             },
           },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              viewBox="0 0 24 24"
+            >
+              <g
+                strokeWidth="1.5"
+              >
+                <path
+                  d="M12 4l-8 4l8 4l8 -4l-8 -4"
+                />
+                <path
+                  d="M4 12l8 4l8 -4"
+                />
+                <path
+                  d="M4 16l8 4l8 -4"
+                />
+              </g>
+            </svg>,
+            "keywords": [
+              "tidy",
+              "flowchart",
+              "layout",
+              "arrange",
+            ],
+            "label": "labels.autoLayout",
+            "name": "autoLayout",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
           "separator",
           {
             "icon": <svg
@@ -4498,6 +4539,47 @@ exports[`contextMenu element > shows 'Group selection' in context menu for multi
               "category": "element",
             },
           },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              viewBox="0 0 24 24"
+            >
+              <g
+                strokeWidth="1.5"
+              >
+                <path
+                  d="M12 4l-8 4l8 4l8 -4l-8 -4"
+                />
+                <path
+                  d="M4 12l8 4l8 -4"
+                />
+                <path
+                  d="M4 16l8 4l8 -4"
+                />
+              </g>
+            </svg>,
+            "keywords": [
+              "tidy",
+              "flowchart",
+              "layout",
+              "arrange",
+            ],
+            "label": "labels.autoLayout",
+            "name": "autoLayout",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
           "separator",
           {
             "icon": <svg
@@ -6547,6 +6629,47 @@ exports[`contextMenu element > shows 'Ungroup selection' in context menu for gro
             "keyTest": [Function],
             "label": "labels.distributeVertically",
             "name": "distributeVertically",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              viewBox="0 0 24 24"
+            >
+              <g
+                strokeWidth="1.5"
+              >
+                <path
+                  d="M12 4l-8 4l8 4l8 -4l-8 -4"
+                />
+                <path
+                  d="M4 12l8 4l8 -4"
+                />
+                <path
+                  d="M4 16l8 4l8 -4"
+                />
+              </g>
+            </svg>,
+            "keywords": [
+              "tidy",
+              "flowchart",
+              "layout",
+              "arrange",
+            ],
+            "label": "labels.autoLayout",
+            "name": "autoLayout",
             "perform": [Function],
             "predicate": [Function],
             "trackEvent": {
@@ -9519,6 +9642,47 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
               "category": "element",
             },
           },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              viewBox="0 0 24 24"
+            >
+              <g
+                strokeWidth="1.5"
+              >
+                <path
+                  d="M12 4l-8 4l8 4l8 -4l-8 -4"
+                />
+                <path
+                  d="M4 12l8 4l8 -4"
+                />
+                <path
+                  d="M4 16l8 4l8 -4"
+                />
+              </g>
+            </svg>,
+            "keywords": [
+              "tidy",
+              "flowchart",
+              "layout",
+              "arrange",
+            ],
+            "label": "labels.autoLayout",
+            "name": "autoLayout",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
           "separator",
           {
             "icon": <svg
@@ -11338,6 +11502,47 @@ exports[`contextMenu element > shows context menu for element > [end of test] ap
             "keyTest": [Function],
             "label": "labels.distributeVertically",
             "name": "distributeVertically",
+            "perform": [Function],
+            "predicate": [Function],
+            "trackEvent": {
+              "category": "element",
+            },
+          },
+          {
+            "icon": <svg
+              aria-hidden="true"
+              className=""
+              fill="none"
+              focusable="false"
+              role="img"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              viewBox="0 0 24 24"
+            >
+              <g
+                strokeWidth="1.5"
+              >
+                <path
+                  d="M12 4l-8 4l8 4l8 -4l-8 -4"
+                />
+                <path
+                  d="M4 12l8 4l8 -4"
+                />
+                <path
+                  d="M4 16l8 4l8 -4"
+                />
+              </g>
+            </svg>,
+            "keywords": [
+              "tidy",
+              "flowchart",
+              "layout",
+              "arrange",
+            ],
+            "label": "labels.autoLayout",
+            "name": "autoLayout",
             "perform": [Function],
             "predicate": [Function],
             "trackEvent": {

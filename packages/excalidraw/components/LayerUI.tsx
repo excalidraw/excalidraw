@@ -54,6 +54,7 @@ import { PenModeButton } from "./PenModeButton";
 import { Minimap } from "./Minimap/Minimap";
 import { isSidebarDockedAtom } from "./Sidebar/Sidebar";
 import MainMenu from "./main-menu/MainMenu";
+import { AutoLayoutDialog } from "./AutoLayoutDialog";
 import { ActiveConfirmDialog } from "./ActiveConfirmDialog";
 import {
   useAppProps,
@@ -898,6 +899,9 @@ const LayerUI = ({
         />
       )}
       <ActiveConfirmDialog />
+      {defaultUIEnabled && appState.openDialog?.name === "autoLayout" && (
+        <AutoLayoutDialog onClose={() => setAppState({ openDialog: null })} />
+      )}
       {defaultUIEnabled && appState.openDialog?.name === "elementLinkSelector" && (
         <ElementLinkDialog
           sourceElementId={appState.openDialog.sourceElementId}

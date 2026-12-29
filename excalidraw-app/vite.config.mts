@@ -276,6 +276,9 @@ export default defineConfig(({ mode }) => {
             // lazy-loaded Firebase SDK, only needed for collab/sharing, which
             // require network anyway
             "**/firebaseSDK-*.js",
+            // Optional graph layout engine: fetch and runtime-cache it only
+            // when the user actually requests automatic diagram layout.
+            "**/elk.bundled-*.js",
           ],
           // mermaid chunks are excluded here rather than via `globIgnores`
           // as their file names are arbitrary

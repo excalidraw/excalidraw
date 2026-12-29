@@ -369,6 +369,7 @@ function CommandPaletteInner({
         actionLinkToElement,
         actionManager.actions.distributeHorizontally,
         actionManager.actions.distributeVertically,
+        actionManager.actions.autoLayout,
         actionManager.actions.addToLibrary,
         actionManager.actions.selectAllElementsInFrame,
         actionManager.actions.removeAllElementsFromFrame,
