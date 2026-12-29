@@ -128,14 +128,43 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
   };
 };
 
+/**
+ * Splits delimited text into rows of trimmed cells, dropping empty rows.
+ *
+ * A cell that's quoted as a whole (`"8,456"`) can contain delimiters, line
+ * breaks, and quotes escaped as `""`. Any other quotes are plain text, so that
+ * a wrong delimiter doesn't seem to fit (`"a, b";1,200` split by commas).
+ */
+const parseDelimitedText = (
+  text: string,
+  delimiter: "\t" | "," | ";",
+): string[][] => {
+  const boundary = `[${delimiter}\\n]`;
+  const quotedCell = ` *"([^"]*(?:""[^"]*)*)" *(?=${boundary}|$)`;
+  const plainCell = `[^${delimiter}\\n]*`;
+  const cellRegex = new RegExp(
+    `(${boundary})(?:${quotedCell}|(${plainCell}))`,
+    "g",
+  );
+
+  const rows: string[][] = [];
+  // the added line break makes every cell start with a boundary
+  for (const match of `\n${text}`.matchAll(cellRegex)) {
+    const [, start, quoted, plain] = match;
+    if (start === "\n") {
+      rows.push([]);
+    }
+    rows[rows.length - 1].push((quoted?.replace(/""/g, '"') ?? plain).trim());
+  }
+
+  return rows.filter((row) => row.some((cell) => cell));
+};
+
 export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
   // Copy/paste from excel, spreadsheets, TSV, CSV, semicolon-separated.
+  const normalizedText = text.replace(/\r\n?/g, "\n");
   const parseDelimitedLines = (delimiter: "\t" | "," | ";") =>
-    text
-      .replace(/\r\n?/g, "\n")
-      .split("\n")
-      .filter((line) => line.trim().length > 0)
-      .map((line) => line.split(delimiter).map((cell) => cell.trim()));
+    parseDelimitedText(normalizedText, delimiter);
 
   // Score each delimiter: prefer consistent column counts with the most columns.
   // A delimiter that produces all single-column rows likely isn't the right one.

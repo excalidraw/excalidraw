@@ -18,11 +18,15 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
-import { renderStaticSceneThrottled } from "../renderer/staticScene";
+import { cancelStaticSceneThrottle } from "../renderer/staticScene";
 
 import type { RenderableElementsMap } from "./types";
 
-import type { AppState, ElementRenderOffsets } from "../types";
+import type {
+  AppState,
+  ElementRenderOffsets,
+  StaticCanvasAppState,
+} from "../types";
 
 type GetRenderableElementsOpts = {
   zoom: AppState["zoom"];
@@ -57,12 +61,14 @@ export class Renderer {
   public getVisibleElementsWithRenderOffsets(
     visibleElements: readonly NonDeletedExcalidrawElement[],
     elementsMap: RenderableElementsMap,
-    appState: AppState,
+    appState: StaticCanvasAppState,
     offsets: ElementRenderOffsets,
+    shownElementsMap = elementsMap,
   ) {
     return this._getVisibleElementsWithRenderOffsets({
       visibleElements,
       elementsMap,
+      shownElementsMap,
       offsets,
       zoom: appState.zoom,
       scrollX: appState.scrollX,
@@ -82,6 +88,7 @@ export class Renderer {
     ({
       visibleElements,
       elementsMap,
+      shownElementsMap,
       offsets,
       selectedElements,
       frameToHighlight,
@@ -100,6 +107,7 @@ export class Renderer {
     > & {
       visibleElements: readonly NonDeletedExcalidrawElement[];
       elementsMap: RenderableElementsMap;
+      shownElementsMap: RenderableElementsMap;
       offsets: ElementRenderOffsets;
     }) => {
       // Shifting the viewport instead of the element also works for arrow
@@ -111,7 +119,7 @@ export class Renderer {
           : never,
       ) =>
         isElementInViewport(
-          element,
+          shownElementsMap.get(element.id) ?? element,
           viewport.width,
           viewport.height,
           {
@@ -119,7 +127,7 @@ export class Renderer {
             scrollX: viewport.scrollX + offset.x,
             scrollY: viewport.scrollY + offset.y,
           },
-          elementsMap,
+          shownElementsMap,
         );
 
       const documentVisible = this.getVisibleSet(visibleElements);
@@ -360,8 +368,16 @@ export class Renderer {
 
   public getRenderableElements = (opts: GetRenderableElementsOpts) => {
     const { newElement } = opts;
+    // A new element being drag-sized is mutated in place without informing
+    // the scene, so `sceneNonce` doesn't move. Fold the element's own nonce
+    // in where a canvas draws it from the live element but memoizes on this
+    // nonce: a framed new element stays in the static canvas' element map
+    // (see getRenderableElementsMap), and a new text gets its dashed text box
+    // drawn by the interactive canvas (it doubles as `editingTextElement`).
     const canvasNonce = `${this.scene.getSceneNonce()}${
-      newElement?.frameId ? `:${newElement.versionNonce}` : ""
+      newElement?.frameId || isTextElement(newElement)
+        ? `:${newElement.versionNonce}`
+        : ""
     }`;
 
     const ret = this._getRenderableElements({
@@ -408,8 +424,8 @@ export class Renderer {
 
   // NOTE Doesn't destroy everything (scene, rc, etc.) because it may not be
   // safe to break TS contract here (for upstream cases)
-  public destroy() {
-    renderStaticSceneThrottled.cancel();
+  public destroy(staticCanvas: HTMLCanvasElement) {
+    cancelStaticSceneThrottle(staticCanvas);
     this._getRenderableElements.clear();
     this._getVisibleElementsWithRenderOffsets.clear();
   }

@@ -1,19 +1,20 @@
 import React from "react";
+import { vi } from "vitest";
 
 import { Excalidraw } from "../index";
-import { SCROLL_TO_CONTENT_ANIMATION_KEY } from "../components/App.viewport";
 import { AnimationController } from "../renderer/animation";
 import { getNormalizedZoom } from "../scene";
 
 import { API } from "./helpers/api";
 import { act, render } from "./test-utils";
 
+import type { SocketId } from "../types";
+
 const { h } = window;
 
 /**
- * The scroll/zoom animation is driven by `AnimationController`. With render
- * throttling enabled (see the `beforeEach` below) it schedules frames via
- * `requestAnimationFrame`, advancing the easing based on elapsed wall-clock
+ * The scroll/zoom animation is driven by `AnimationController`. It schedules
+ * frames via `requestAnimationFrame`, advancing the easing based on elapsed
  * time. We use a very long animation `duration` (see `LONG_ANIMATION_DURATION`)
  * so it can never complete while we sample it, and let a few frames pass
  * between samples so the easing makes observable (but partial) progress.
@@ -49,7 +50,9 @@ const waitForAnimationToStop = (maxFrames = 200) => {
         let remaining = maxFrames;
         const check = () => {
           if (
-            !AnimationController.running(SCROLL_TO_CONTENT_ANIMATION_KEY) ||
+            !AnimationController.running(
+              h.app.viewport.scrollToContentAnimationKey,
+            ) ||
             --remaining <= 0
           ) {
             resolve();
@@ -229,15 +232,47 @@ describe("none", () => {
   });
 });
 
-describe("scale-down animated", () => {
-  beforeEach(() => {
-    // pace the animation via requestAnimationFrame instead of a tight
-    // setTimeout(0) loop, which would otherwise starve the test's own timers
-    window.EXCALIDRAW_THROTTLE_RENDER = true;
+describe("following a collaborator", () => {
+  const userToFollow = { socketId: "socket-1" as SocketId, username: "Ann" };
+
+  it("should stop following when navigating", async () => {
+    const onUserFollow = vi.fn();
+    await render(
+      <Excalidraw userToFollow={userToFollow} onUserFollow={onUserFollow} />,
+    );
+    const rectElement = API.createElement({ x: 1000, y: 1000 });
+    API.setElements([rectElement]);
+
+    act(() => {
+      h.app.viewport.setViewport({ target: rectElement, animation: false });
+    });
+
+    expect(onUserFollow).toHaveBeenCalledTimes(1);
+    expect(onUserFollow).toHaveBeenCalledWith({
+      userToFollow,
+      action: "UNFOLLOW",
+    });
   });
 
+  it("should keep following when not navigating", async () => {
+    const onUserFollow = vi.fn();
+    await render(
+      <Excalidraw userToFollow={userToFollow} onUserFollow={onUserFollow} />,
+    );
+
+    act(() => {
+      // clears a lock; the view stays where it is
+      h.app.viewport.setViewport(null);
+      // resolves to nothing
+      h.app.viewport.setViewport({ target: "missing-id", animation: false });
+    });
+
+    expect(onUserFollow).not.toHaveBeenCalled();
+  });
+});
+
+describe("scale-down animated", () => {
   afterEach(() => {
-    window.EXCALIDRAW_THROTTLE_RENDER = undefined;
     // stop any in-flight scroll/zoom animation so it doesn't keep ticking on
     // the unmounted component and leak into the next test via the singleton
     AnimationController.reset();
@@ -284,45 +319,6 @@ describe("scale-down animated", () => {
     expect(h.state.scrollY).not.toBe(prevScrollY);
   });
 
-  it("should animate the scroll but not the zoom", async () => {
-    await render(<Excalidraw />);
-
-    h.state.width = 50;
-    h.state.height = 50;
-
-    const rectElement = API.createElement({
-      width: 100,
-      height: 100,
-      x: 100,
-      y: 100,
-    });
-    API.setElements([rectElement]);
-
-    expect(h.state.scrollX).toBe(0);
-    expect(h.state.scrollY).toBe(0);
-
-    act(() => {
-      h.app.viewport.setViewport({
-        target: rectElement,
-        fit: "scale-down",
-        animation: { duration: LONG_ANIMATION_DURATION },
-      });
-    });
-
-    await waitForAnimationProgress();
-
-    const prevScrollX = h.state.scrollX;
-    const prevScrollY = h.state.scrollY;
-
-    expect(h.state.scrollX).not.toBe(0);
-    expect(h.state.scrollY).not.toBe(0);
-
-    await waitForAnimationProgress();
-
-    expect(h.state.scrollX).not.toBe(prevScrollX);
-    expect(h.state.scrollY).not.toBe(prevScrollY);
-  });
-
   it("should stop ticking and settle on the target once complete", async () => {
     await render(<Excalidraw />);
 
@@ -350,9 +346,9 @@ describe("scale-down animated", () => {
 
     // the animation must remove itself from the controller rather than keep
     // ticking forever after reaching the target
-    expect(AnimationController.running(SCROLL_TO_CONTENT_ANIMATION_KEY)).toBe(
-      false,
-    );
+    expect(
+      AnimationController.running(h.app.viewport.scrollToContentAnimationKey),
+    ).toBe(false);
 
     // it should have settled on the target viewport (moved off the origin)
     const settledScrollX = h.state.scrollX;

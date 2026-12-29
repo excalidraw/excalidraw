@@ -12,3 +12,6 @@ export * from "./triangle";
 export * from "./types";
 export * from "./vector";
 export * from "./utils";
+export { pointsOnBezierCurves, simplify } from "./pointsOnCurve";
+export { curveToBezier } from "./curveToBezier";
+export { Random, randomSeed } from "./random";

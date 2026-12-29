@@ -1,4 +1,85 @@
-import { embeddableURLValidator, getEmbedLink } from "../src/embeddable";
+import {
+  IFRAME_ELEMENT_CSP,
+  embeddableURLValidator,
+  getEmbedLink,
+  injectIframeElementCSP,
+} from "../src/embeddable";
+
+const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${IFRAME_ELEMENT_CSP}">`;
+
+describe("injectIframeElementCSP", () => {
+  it("inserts the CSP meta right after a lowercase doctype", () => {
+    expect(injectIframeElementCSP("<!doctype html><p>hi</p>")).toBe(
+      `<!doctype html>${CSP_META}<p>hi</p>`,
+    );
+  });
+
+  it("inserts the CSP meta right after an uppercase doctype", () => {
+    expect(
+      injectIframeElementCSP(
+        '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN"><html><head></head></html>',
+      ),
+    ).toBe(
+      `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN">${CSP_META}<html><head></head></html>`,
+    );
+  });
+
+  it("keeps leading whitespace before the doctype", () => {
+    expect(injectIframeElementCSP("\n  <!DOCTYPE html>\n<html></html>")).toBe(
+      `\n  <!DOCTYPE html>${CSP_META}\n<html></html>`,
+    );
+  });
+
+  it("prepends the CSP meta when there's no doctype", () => {
+    expect(injectIframeElementCSP("<p>hi</p>")).toBe(`${CSP_META}<p>hi</p>`);
+    expect(injectIframeElementCSP("  <html><body>x</body></html>")).toBe(
+      `${CSP_META}  <html><body>x</body></html>`,
+    );
+    expect(injectIframeElementCSP("")).toBe(CSP_META);
+  });
+
+  it("doesn't treat a non-leading doctype as leading", () => {
+    expect(injectIframeElementCSP("<p>a</p><!DOCTYPE html>")).toBe(
+      `${CSP_META}<p>a</p><!DOCTYPE html>`,
+    );
+  });
+
+  it("parses into <head> without flipping into quirks mode", () => {
+    const doc = new DOMParser().parseFromString(
+      injectIframeElementCSP(
+        '<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><p>hi</p></body></html>',
+      ),
+      "text/html",
+    );
+    expect(doc.compatMode).toBe("CSS1Compat");
+    const meta = doc.head.querySelector("meta[http-equiv]");
+    expect(meta?.getAttribute("content")).toBe(IFRAME_ELEMENT_CSP);
+    expect(doc.head.querySelector("title")?.textContent).toBe("t");
+    expect(doc.documentElement.getAttribute("lang")).toBe("en");
+    expect(doc.body.innerHTML).toBe("<p>hi</p>");
+  });
+
+  it("parses into <head> when a doctype follows non-HTML whitespace", () => {
+    const doc = new DOMParser().parseFromString(
+      injectIframeElementCSP("\u00a0<!doctype html><p>hi</p>"),
+      "text/html",
+    );
+    expect(
+      doc.head.querySelector("meta[http-equiv]")?.getAttribute("content"),
+    ).toBe(IFRAME_ELEMENT_CSP);
+  });
+
+  it("parses into <head> when there's no doctype", () => {
+    const doc = new DOMParser().parseFromString(
+      injectIframeElementCSP("<p>hi</p>"),
+      "text/html",
+    );
+    expect(
+      doc.head.querySelector("meta[http-equiv]")?.getAttribute("content"),
+    ).toBe(IFRAME_ELEMENT_CSP);
+    expect(doc.body.innerHTML).toBe("<p>hi</p>");
+  });
+});
 
 describe("YouTube timestamp parsing", () => {
   it("should parse YouTube URLs with timestamp in seconds", () => {
@@ -93,6 +174,18 @@ describe("YouTube timestamp parsing", () => {
     }
     // Shorts should have portrait aspect ratio
     expect(result?.intrinsicSize).toEqual({ w: 315, h: 560 });
+  });
+
+  it("should handle YouTube live URLs", () => {
+    const url = "https://www.youtube.com/live/dQw4w9WgXcQ?si=abc&t=30";
+    const result = getEmbedLink(url);
+
+    expect(result?.type).toBe("video");
+    if (result?.type === "video" || result?.type === "generic") {
+      expect(result.link).toBe(
+        "https://www.youtube.com/embed/dQw4w9WgXcQ?enablejsapi=1&start=30",
+      );
+    }
   });
 
   it("should handle playlist URLs with timestamps", () => {
@@ -229,5 +322,33 @@ describe("Google Drive video embedding", () => {
         undefined,
       ),
     ).toBe(true);
+  });
+});
+
+describe("Instagram embedding", () => {
+  it.each([
+    {
+      url: "https://www.instagram.com/p/BsOGulcndj-/",
+      expectedLink: "https://www.instagram.com/p/BsOGulcndj-/embed/",
+    },
+    {
+      url: "https://instagram.com/reel/DSu-vbYDDlf/?igsh=MWQ1ZGUxMzBkMA==",
+      expectedLink: "https://www.instagram.com/reel/DSu-vbYDDlf/embed/",
+    },
+    {
+      url: "https://www.instagram.com/reels/DSu-vbYDDlf/",
+      expectedLink: "https://www.instagram.com/reel/DSu-vbYDDlf/embed/",
+    },
+    {
+      url: "https://www.instagram.com/world_record_egg/p/BsOGulcndj-/",
+      expectedLink: "https://www.instagram.com/p/BsOGulcndj-/embed/",
+    },
+  ])("should normalize Instagram link: $url", ({ url, expectedLink }) => {
+    expect(embeddableURLValidator(url, undefined)).toBe(true);
+    const result = getEmbedLink(url);
+    expect(result?.type).toBe("generic");
+    if (result?.type === "generic") {
+      expect(result.link).toBe(expectedLink);
+    }
   });
 });

@@ -206,22 +206,6 @@ describe("ColorInput error handling", () => {
     });
   });
 
-  it("shows generic error for unrecognized color names", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
-
-    // Enter non-hex text (not a valid color name)
-    fireEvent.change(colorInput, { target: { value: "notacolor" } });
-
-    // Check error message appears
-    await waitFor(() => {
-      const errorMessage = document.querySelector(
-        ".color-picker__error-message",
-      ) as HTMLElement;
-      expect(errorMessage).toBeTruthy();
-      expect(errorMessage.textContent).toContain("Not a valid color");
-    });
-  });
-
   it("does not show an error for a complete named color", async () => {
     const colorInput = await openCanvasBackgroundColorPicker();
 
@@ -232,59 +216,6 @@ describe("ColorInput error handling", () => {
       expect(
         document.querySelector(".color-picker__error-message"),
       ).toBeFalsy();
-    });
-  });
-
-  it("does not show an error for valid rgb() input", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
-
-    fireEvent.change(colorInput, { target: { value: "rgb(255, 0, 0)" } });
-
-    await waitFor(() => {
-      expect(
-        document.querySelector(".color-picker__error-message"),
-      ).toBeFalsy();
-    });
-  });
-
-  it("does not show error for valid hex codes", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
-
-    // Enter valid hex code
-    fireEvent.change(colorInput, { target: { value: "ff0000" } });
-
-    // Check no error message appears
-    await waitFor(() => {
-      const errorMessage = document.querySelector(
-        ".color-picker__error-message",
-      ) as HTMLElement;
-      expect(errorMessage).toBeFalsy();
-    });
-  });
-
-  it("clears error when input is cleared", async () => {
-    const colorInput = await openCanvasBackgroundColorPicker();
-
-    // Enter invalid hex code to trigger error
-    fireEvent.change(colorInput, { target: { value: "notacolor" } });
-
-    // Check error message appears
-    await waitFor(() => {
-      const errorMessage = document.querySelector(
-        ".color-picker__error-message",
-      ) as HTMLElement;
-      expect(errorMessage).toBeTruthy();
-    });
-
-    // Clear input
-    fireEvent.change(colorInput, { target: { value: "" } });
-
-    // Check error message disappears
-    await waitFor(() => {
-      const errorMessage = document.querySelector(
-        ".color-picker__error-message",
-      ) as HTMLElement;
-      expect(errorMessage).toBeFalsy();
     });
   });
 

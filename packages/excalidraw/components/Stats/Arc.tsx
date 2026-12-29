@@ -1,0 +1,164 @@
+import {
+  DEFAULT_ELLIPSE_ARC_START,
+  getEllipseArc,
+  normalizeEllipseArc,
+} from "@excalidraw/element";
+
+import type { Radians } from "@excalidraw/math";
+
+import type {
+  ExcalidrawEllipseElement,
+  NonDeletedExcalidrawElement,
+} from "@excalidraw/element/types";
+
+import type { Scene } from "@excalidraw/element";
+
+import { useAtom } from "../../editor-jotai";
+import {
+  ARC_UNITS,
+  arcUnitAtom,
+  arcUnitToRadians,
+  radiansToArcUnit,
+} from "../../ellipseArcUnit";
+import { t } from "../../i18n";
+import { arcStartIcon, arcSweepIcon } from "../icons";
+
+import DragInput from "./DragInput";
+import { getStepSizedValue } from "./utils";
+
+import type { DragInputCallbackType } from "./DragInput";
+import type { ArcUnit } from "../../ellipseArcUnit";
+import type { AppState } from "../../types";
+
+interface ArcProps {
+  element: NonDeletedExcalidrawElement;
+  scene: Scene;
+  appState: AppState;
+  property: "arcSweep" | "arcStart";
+}
+
+const FULL_TURN = Math.PI * 2;
+// the smallest sweep the input can show
+const MIN_SWEEP = 0.01;
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * The arc as the inputs show it, both in the same unit (percent of a full
+ * turn, unless switched): one wedge then starts where the one before it ends,
+ * at that one's start plus sweep. The start counts from 12 o'clock, as on a
+ * pie chart (the element's own counts from 3 o'clock).
+ */
+const getArcValue = (
+  element: ExcalidrawEllipseElement,
+  property: ArcProps["property"],
+  unit: ArcUnit,
+) => {
+  const { start, sweep } = getEllipseArc(element);
+  if (property === "arcSweep") {
+    return round(radiansToArcUnit(sweep, unit));
+  }
+  const fromTop =
+    (((start - DEFAULT_ELLIPSE_ARC_START) % FULL_TURN) + FULL_TURN) % FULL_TURN;
+  // a start a hair short of a full turn is one at 0
+  return round(radiansToArcUnit(fromTop, unit)) % ARC_UNITS[unit].fullTurn;
+};
+
+const handleArcChange: DragInputCallbackType<ArcProps["property"]> = ({
+  accumulatedChange,
+  originalElements,
+  originalElementsMap,
+  shouldChangeByStepSize,
+  nextValue,
+  property,
+  scene,
+  app,
+}) => {
+  const { unit } = app.ellipseArc;
+  const { fullTurn, stepSize } = ARC_UNITS[unit];
+  const origElement = originalElements[0];
+  const latestElement =
+    origElement && scene.getNonDeletedElementsMap().get(origElement.id);
+  if (origElement?.type !== "ellipse" || latestElement?.type !== "ellipse") {
+    return;
+  }
+
+  let value =
+    nextValue ??
+    getArcValue(origElement, property, unit) + Math.round(accumulatedChange);
+  if (nextValue === undefined && shouldChangeByStepSize) {
+    value = getStepSizedValue(value, stepSize);
+  }
+  if (!Number.isFinite(value)) {
+    return;
+  }
+
+  // the property that isn't changing keeps its exact value, not the rounded
+  // one its input shows
+  const arc = getEllipseArc(origElement);
+  app.ellipseArc.setArc(
+    latestElement,
+    // the whole ellipse from 12 o'clock leaves no arc. From another start
+    // the arc stays, for a sweep of 100% not to lose the start.
+    normalizeEllipseArc(
+      property === "arcSweep"
+        ? {
+            ...arc,
+            sweep: arcUnitToRadians(
+              Math.min(Math.max(value, MIN_SWEEP), fullTurn),
+              unit,
+            ),
+          }
+        : {
+            ...arc,
+            start: (DEFAULT_ELLIPSE_ARC_START +
+              arcUnitToRadians(value, unit)) as Radians,
+          },
+    ),
+    originalElementsMap,
+  );
+};
+
+/**
+ * How much of an ellipse is drawn (`arcSweep`) and from where (`arcStart`,
+ * clockwise from 12 o'clock), both in percent of the whole ellipse or, once
+ * the icon is clicked, in degrees.
+ */
+const Arc = ({ element, scene, appState, property }: ArcProps) => {
+  const [unit, setUnit] = useAtom(arcUnitAtom);
+
+  if (element.type !== "ellipse") {
+    return null;
+  }
+
+  const { symbol, fullTurn } = ARC_UNITS[unit];
+
+  return (
+    <DragInput
+      label={property === "arcSweep" ? "Sweep" : "Start"}
+      icon={property === "arcSweep" ? arcSweepIcon : arcStartIcon}
+      tooltip={t(
+        unit === "percent"
+          ? "stats.arcShowInDegrees"
+          : "stats.arcShowInPercent",
+        {
+          property: t(
+            property === "arcSweep" ? "stats.arcSweep" : "stats.arcStart",
+          ),
+        },
+      )}
+      value={getArcValue(element, property, unit)}
+      unit={symbol}
+      onLabelClick={() => setUnit(unit === "percent" ? "degrees" : "percent")}
+      // no sweep set is the whole ellipse, rather than (next to) none of it
+      emptyValue={property === "arcSweep" ? fullTurn : 0}
+      elements={[element]}
+      dragInputCallback={handleArcChange}
+      scene={scene}
+      appState={appState}
+      property={property}
+    />
+  );
+};
+
+export default Arc;

@@ -18,7 +18,6 @@ import {
   resizeSingleElement,
   updateStickyNoteLayout,
 } from "@excalidraw/element";
-import { exportToCanvas } from "@excalidraw/utils";
 
 import type {
   ExcalidrawArrowElement,
@@ -39,7 +38,7 @@ import { activeEyeDropperAtom } from "../components/EyeDropper";
 import { getShapeActionPredicates } from "../components/shapeActionPredicates";
 import { editorJotaiStore } from "../editor-jotai";
 import { Excalidraw } from "../index";
-import { exportToSvg } from "../scene/export";
+import { exportScene } from "../scene/export";
 
 import { API } from "./helpers/api";
 import { Keyboard, Pointer, UI } from "./helpers/ui";
@@ -47,11 +46,11 @@ import { getTextEditor, updateTextEditor } from "./queries/dom";
 import {
   act,
   fireEvent,
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 const mouse = new Pointer("mouse");
@@ -908,8 +907,8 @@ describe("sticky notes", () => {
       // a click on empty canvas blurs the editor (submitting it), then its
       // pointer-up records — which used to leave the empty label's deletion
       // as a second, invisible entry. The wysiwyg's own outside-pointerdown
-      // submit is disabled under vitest, so the blur is fired explicitly.
-      fireEvent.blur(editor);
+      // submit is disabled under vitest, so the editor is blurred explicitly.
+      act(() => editor.blur());
       mouse.downAt(900, 800);
       mouse.up();
 
@@ -931,7 +930,7 @@ describe("sticky notes", () => {
       });
       expect(h.state.editingTextElement).not.toBeNull();
 
-      fireEvent.blur(editor);
+      act(() => editor.blur());
       mouse.downAt(900, 800);
       mouse.up();
 
@@ -1157,16 +1156,19 @@ describe("sticky notes", () => {
         }),
       ];
 
-      const svg = await exportToSvg(
-        elements,
-        { exportBackground: false, viewBackgroundColor: "#ffffff" },
-        {},
-      );
+      const svg = await exportScene({
+        type: "svg",
+        data: { elements, files: {} },
+        config: { canvasBackgroundColor: false },
+      });
       expect(
         [...svg.querySelectorAll("text")].map((text) => text.textContent),
       ).toEqual(["7 Mar 2025"]);
 
-      const canvas = await exportToCanvas({ elements, files: {} });
+      const canvas = await exportScene({
+        type: "canvas",
+        data: { elements, files: {} },
+      });
       expect(canvas.getContext("2d")?.fillText).toHaveBeenCalledWith(
         "7 Mar 2025",
         expect.any(Number),

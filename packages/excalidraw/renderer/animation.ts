@@ -1,4 +1,7 @@
-import { isRenderThrottlingEnabled } from "../reactUtils";
+/** String keys are shared process-wide; symbols are created per owning
+ * instance, which lets concurrent instances run the same named animation
+ * independently. */
+export type AnimationKey = string | symbol;
 
 export type Animation<R extends object> = (params: {
   deltaTime: number;
@@ -7,26 +10,35 @@ export type Animation<R extends object> = (params: {
 
 type AnimationRecord = {
   animation: Animation<any>;
-  lastTime: number;
+  lastTime: number | null;
   state: any;
+  scheduler: AnimationScheduler;
 };
 
-export class AnimationController {
-  private static scheduledFrame:
-    | { id: ReturnType<typeof requestAnimationFrame>; type: "raf" }
-    | { id: ReturnType<typeof setTimeout>; type: "timeout" }
-    | null = null;
-  private static animations = new Map<string, AnimationRecord>();
+export type AnimationScheduler = Pick<
+  Window,
+  "requestAnimationFrame" | "cancelAnimationFrame"
+>;
 
-  static start<R extends object>(key: string, animation: Animation<R>) {
+export class AnimationController {
+  private static scheduledFrames = new Map<AnimationScheduler, number>();
+  private static animations = new Map<AnimationKey, AnimationRecord>();
+  private static readonly schedulerCleanups = new WeakMap<Window, void>();
+
+  static start<R extends object>(
+    key: AnimationKey,
+    animation: Animation<R>,
+    scheduler: AnimationScheduler = window,
+  ) {
     if (AnimationController.animations.has(key)) {
       return;
     }
 
     const record: AnimationRecord = {
       animation,
-      lastTime: 0,
+      lastTime: null,
       state: undefined,
+      scheduler,
     };
     AnimationController.animations.set(key, record);
 
@@ -39,7 +51,7 @@ export class AnimationController {
     } catch (error) {
       if (AnimationController.animations.get(key) === record) {
         AnimationController.animations.delete(key);
-        AnimationController.cancelScheduledFrameIfIdle();
+        AnimationController.cancelScheduledFrameIfIdle(record.scheduler);
       }
       throw error;
     }
@@ -53,71 +65,92 @@ export class AnimationController {
 
     if (!initialState) {
       AnimationController.animations.delete(key);
-      AnimationController.cancelScheduledFrameIfIdle();
+      AnimationController.cancelScheduledFrameIfIdle(record.scheduler);
       return;
     }
 
     record.state = initialState;
-    AnimationController.scheduleNextFrame();
+    AnimationController.scheduleNextFrame(record.scheduler);
   }
 
-  private static scheduleNextFrame() {
-    if (AnimationController.scheduledFrame) {
+  private static scheduleNextFrame(scheduler: AnimationScheduler) {
+    if (AnimationController.scheduledFrames.has(scheduler)) {
+      return;
+    }
+    AnimationController.registerSchedulerCleanup(scheduler);
+
+    // Even when a host renders scene changes synchronously, animation
+    // playback only needs one step per paint in the owning window.
+    AnimationController.scheduledFrames.set(
+      scheduler,
+      scheduler.requestAnimationFrame((now) =>
+        AnimationController.tick(scheduler, now),
+      ),
+    );
+  }
+
+  private static cancelScheduledFrame(scheduler: AnimationScheduler) {
+    const scheduledFrame = AnimationController.scheduledFrames.get(scheduler);
+    if (scheduledFrame === undefined) {
       return;
     }
 
-    if (isRenderThrottlingEnabled()) {
-      AnimationController.scheduledFrame = {
-        id: requestAnimationFrame(AnimationController.tick),
-        type: "raf",
-      };
-    } else {
-      AnimationController.scheduledFrame = {
-        id: setTimeout(AnimationController.tick, 0),
-        type: "timeout",
-      };
-    }
+    scheduler.cancelAnimationFrame(scheduledFrame);
+    AnimationController.scheduledFrames.delete(scheduler);
   }
 
-  private static cancelScheduledFrame() {
-    if (!AnimationController.scheduledFrame) {
-      return;
-    }
-
-    if (AnimationController.scheduledFrame.type === "raf") {
-      cancelAnimationFrame(AnimationController.scheduledFrame.id);
-    } else {
-      clearTimeout(AnimationController.scheduledFrame.id);
-    }
-
-    AnimationController.scheduledFrame = null;
-  }
-
-  private static cancelScheduledFrameIfIdle() {
-    if (AnimationController.animations.size > 0) {
+  private static cancelScheduledFrameIfIdle(scheduler: AnimationScheduler) {
+    if (
+      [...AnimationController.animations.values()].some(
+        (animation) => animation.scheduler === scheduler,
+      )
+    ) {
       return false;
     }
 
-    AnimationController.cancelScheduledFrame();
+    AnimationController.cancelScheduledFrame(scheduler);
     return true;
   }
 
-  private static tick() {
-    AnimationController.scheduledFrame = null;
+  private static registerSchedulerCleanup(scheduler: AnimationScheduler) {
+    const win = scheduler as Window;
+    if (typeof win.addEventListener !== "function") {
+      return;
+    }
+    if (AnimationController.schedulerCleanups.has(win)) {
+      return;
+    }
+    const drop = () => {
+      for (const [key, record] of AnimationController.animations) {
+        if (record.scheduler === scheduler) {
+          AnimationController.animations.delete(key);
+        }
+      }
+      // The scheduled frame lives in the closing window and never fires
+      AnimationController.scheduledFrames.delete(scheduler);
+    };
+    win.addEventListener("pagehide", drop);
+    AnimationController.schedulerCleanups.set(win, undefined);
+  }
 
-    if (AnimationController.animations.size > 0) {
+  private static tick(scheduler: AnimationScheduler, now: number) {
+    AnimationController.scheduledFrames.delete(scheduler);
+
+    const animations = [...AnimationController.animations].filter(
+      ([, animation]) => animation.scheduler === scheduler,
+    );
+
+    if (animations.length > 0) {
       // A callback may synchronously add, cancel, or replace animations. Work
       // from the frame's starting set so newly started animations begin on the
       // next frame and every record runs at most once per tick.
-      const animations = [...AnimationController.animations];
       for (const [key, animation] of animations) {
         if (AnimationController.animations.get(key) !== animation) {
           continue;
         }
 
-        const now = performance.now();
         const deltaTime =
-          animation.lastTime === 0 ? 0 : now - animation.lastTime;
+          animation.lastTime === null ? 0 : now - animation.lastTime;
 
         const state = animation.animation({
           deltaTime,
@@ -133,7 +166,7 @@ export class AnimationController {
         if (!state) {
           AnimationController.animations.delete(key);
 
-          if (AnimationController.cancelScheduledFrameIfIdle()) {
+          if (AnimationController.cancelScheduledFrameIfIdle(scheduler)) {
             return;
           }
         } else {
@@ -142,25 +175,30 @@ export class AnimationController {
         }
       }
 
-      if (AnimationController.cancelScheduledFrameIfIdle()) {
+      if (AnimationController.cancelScheduledFrameIfIdle(scheduler)) {
         return;
       }
 
-      AnimationController.scheduleNextFrame();
+      AnimationController.scheduleNextFrame(scheduler);
     }
   }
 
-  static running(key: string) {
+  static running(key: AnimationKey) {
     return AnimationController.animations.has(key);
   }
 
-  static cancel(key: string) {
+  static cancel(key: AnimationKey) {
+    const record = AnimationController.animations.get(key);
     AnimationController.animations.delete(key);
-    AnimationController.cancelScheduledFrameIfIdle();
+    if (record) {
+      AnimationController.cancelScheduledFrameIfIdle(record.scheduler);
+    }
   }
 
   static reset() {
     AnimationController.animations.clear();
-    AnimationController.cancelScheduledFrame();
+    for (const scheduler of [...AnimationController.scheduledFrames.keys()]) {
+      AnimationController.cancelScheduledFrame(scheduler);
+    }
   }
 }

@@ -23,15 +23,14 @@ import { getBoundTextElement, handleBindTextResize } from "@excalidraw/element";
 
 import { isTextElement } from "@excalidraw/element";
 
-import { getCommonBounds } from "@excalidraw/utils";
+import { getCommonBounds } from "@excalidraw/element";
 
 import type {
   ElementsMap,
   NonDeletedExcalidrawElement,
-  NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
-import type { Scene } from "@excalidraw/element";
+import type { RenderEnvironment, Scene } from "@excalidraw/element";
 
 import DragInput from "./DragInput";
 import { getAtomicUnits, getStepSizedValue, isPropertyEditable } from "./utils";
@@ -47,7 +46,6 @@ import type { AppState } from "../../types";
 interface MultiDimensionProps {
   property: "width" | "height";
   elements: readonly NonDeletedExcalidrawElement[];
-  elementsMap: NonDeletedSceneElementsMap;
   atomicUnits: AtomicUnit[];
   scene: Scene;
   appState: AppState;
@@ -89,6 +87,7 @@ const resizeElementInGroup = (
   origElement: NonDeletedExcalidrawElement,
   originalElementsMap: ElementsMap,
   scene: Scene,
+  renderEnvironment?: RenderEnvironment,
 ) => {
   const elementsMap = scene.getNonDeletedElementsMap();
 
@@ -116,6 +115,7 @@ const resizeElementInGroup = (
         { proportional: true, fromCenter: false },
       ),
       anchor: "top",
+      renderEnvironment,
     });
     return;
   }
@@ -126,7 +126,7 @@ const resizeElementInGroup = (
   );
   if (boundTextElement) {
     const newFontSize = boundTextElement.fontSize * scale;
-    updateBoundElements(latestElement, scene);
+    updateBoundElements(latestElement, scene, { renderEnvironment });
     const latestBoundTextElement = elementsMap.get(boundTextElement.id);
     if (latestBoundTextElement && isTextElement(latestBoundTextElement)) {
       scene.mutateElement(latestBoundTextElement, {
@@ -137,6 +137,9 @@ const resizeElementInGroup = (
         scene,
         property === "width" ? "e" : "s",
         true,
+        false,
+        false,
+        renderEnvironment,
       );
     }
   }
@@ -153,6 +156,7 @@ const resizeGroup = (
   originalElements: NonDeletedExcalidrawElement[],
   originalElementsMap: ElementsMap,
   scene: Scene,
+  renderEnvironment?: RenderEnvironment,
 ) => {
   // keep aspect ratio for groups
   if (property === "width") {
@@ -176,6 +180,7 @@ const resizeGroup = (
       origElement,
       originalElementsMap,
       scene,
+      renderEnvironment,
     );
   }
 };
@@ -231,6 +236,7 @@ const handleDimensionChange: DragInputCallbackType<
           originalElements,
           originalElementsMap,
           scene,
+          app.renderEnvironment,
         );
       } else {
         const [el] = elementsInUnit;
@@ -277,6 +283,7 @@ const handleDimensionChange: DragInputCallbackType<
             property === "width" ? "e" : "s",
             {
               shouldInformMutation: false,
+              renderEnvironment: app.renderEnvironment,
             },
           );
 
@@ -462,33 +469,24 @@ const handleDragFinished: DragFinishedCallbackType = ({
 const MultiDimension = ({
   property,
   elements,
-  elementsMap,
   atomicUnits,
   scene,
   appState,
 }: MultiDimensionProps) => {
   const sizes = useMemo(
     () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = getElementsInAtomicUnit(atomicUnit, elementsMap);
-
+      atomicUnits.map((elementsInUnit) => {
         if (elementsInUnit.length > 1) {
-          const [x1, y1, x2, y2] = getCommonBounds(
-            elementsInUnit.map((el) => el.latest),
-          );
+          const [x1, y1, x2, y2] = getCommonBounds(elementsInUnit);
           return (
             Math.round((property === "width" ? x2 - x1 : y2 - y1) * 100) / 100
           );
         }
         const [el] = elementsInUnit;
 
-        return (
-          Math.round(
-            (property === "width" ? el.latest.width : el.latest.height) * 100,
-          ) / 100
-        );
+        return Math.round(el[property] * 100) / 100;
       }),
-    [elementsMap, atomicUnits, property],
+    [atomicUnits, property],
   );
 
   const value =

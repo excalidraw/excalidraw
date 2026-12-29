@@ -2,9 +2,9 @@ import { ROUNDNESS, assertNever } from "@excalidraw/common";
 
 import { pointsEqual } from "@excalidraw/math";
 
-import type { ElementOrToolType } from "@excalidraw/excalidraw/types";
-
 import type { MarkNonNullable } from "@excalidraw/common/utility-types";
+
+import { isPartialEllipseArc } from "./ellipseArc";
 
 import type {
   ExcalidrawElement,
@@ -12,6 +12,7 @@ import type {
   ExcalidrawEmbeddableElement,
   ExcalidrawLinearElement,
   ExcalidrawBindableElement,
+  ExcalidrawEllipseArcElement,
   ExcalidrawFreeDrawElement,
   InitializedExcalidrawImageElement,
   ExcalidrawImageElement,
@@ -31,6 +32,7 @@ import type {
   ExcalidrawLinearElementSubType,
   ExcalidrawStickyNoteElement,
 } from "./types";
+import type { ElementOrToolType } from "./types";
 
 export const isInitializedImageElement = <T extends ExcalidrawElement>(
   element: T | null,
@@ -107,6 +109,21 @@ export const isFreeDrawElementType = (
   elementType: ExcalidrawElementType,
 ): boolean => {
   return elementType === "freedraw";
+};
+
+/**
+ * An ellipse of which only a wedge is drawn (see `EllipseArc`): not one whose
+ * arc sweeps all of it, which draws as any whole ellipse.
+ */
+export const isEllipseArcElement = (
+  element?: ExcalidrawElement | null,
+): element is ExcalidrawEllipseArcElement => {
+  return (
+    element != null &&
+    element.type === "ellipse" &&
+    // elements from older clients come without the property
+    isPartialEllipseArc(element.arc)
+  );
 };
 
 export const isLinearElement = <T extends ExcalidrawElement>(

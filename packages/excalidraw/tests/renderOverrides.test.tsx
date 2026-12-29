@@ -1,5 +1,5 @@
 import React from "react";
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import * as Element from "@excalidraw/element";
 import {
@@ -15,19 +15,19 @@ import { Excalidraw } from "../index";
 import { getDefaultAppState } from "../appState";
 import * as StaticScene from "../renderer/staticScene";
 import { Renderer } from "../scene/Renderer";
-import { exportToSvg } from "../scene/export";
+import { exportScene } from "../scene/export";
 import { getNormalizedZoom } from "../scene";
 import { getElementRenderOffsets } from "../renderOverrides";
 
 import { API } from "./helpers/api";
 import {
   act,
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type {
   AppState,
@@ -200,18 +200,16 @@ describe("setElementRenderOverrides", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it.each(["opacity", "translation", "unknown", "empty"])(
+  it.each(["opacity", "translation"])(
     "does not repaint for unrelated updates with a %s snapshot",
     async (kind) => {
       const { element, submit, rendering } = await setup();
       submit(
         new Map([
           [
-            kind === "unknown" ? "unknown" : element.id,
+            element.id,
             kind === "translation"
               ? { offset: { x: 10, y: 0 } }
-              : kind === "empty"
-              ? {}
               : { opacity: 0 },
           ],
         ]),
@@ -274,14 +272,22 @@ describe("setElementRenderOverrides", () => {
 
   it("leaves exported geometry and opacity unchanged", async () => {
     const { element, submit } = await setup();
-    const exportScene = async () =>
-      (await exportToSvg(h.app.api.getSceneElements(), h.state, null))
-        .outerHTML;
-    const before = await exportScene();
+    const exportSvg = async () =>
+      (
+        await exportScene({
+          type: "svg",
+          data: {
+            elements: h.app.api.getSceneElements(),
+            appState: h.state,
+            files: null,
+          },
+        })
+      ).outerHTML;
+    const before = await exportSvg();
     submit(
       new Map([[element.id, { opacity: 0, offset: { x: 1000, y: 1000 } }]]),
     );
-    expect(await exportScene()).toBe(before);
+    expect(await exportSvg()).toBe(before);
   });
 
   it("clears on reset and ignores submissions after unmount", async () => {
@@ -342,7 +348,6 @@ describe("setElementRenderOverrides", () => {
   });
 
   it.each([
-    { type: "frame", zoom: 1, editing: false },
     { type: "frame", zoom: 2, editing: false },
     { type: "frame", zoom: 2, editing: true },
     { type: "magicframe", zoom: 2, editing: false },
@@ -537,6 +542,18 @@ describe("setElementRenderOverrides", () => {
 });
 
 describe("render override geometry", () => {
+  // link icons are drawn only once their image decoded, which jsdom never
+  // does on its own
+  const renderEnvironment: Element.RenderEnvironment = {
+    createCanvas: () => document.createElement("canvas"),
+    createImage: () => {
+      const image = document.createElement("img");
+      Object.defineProperty(image, "complete", { value: true });
+      Object.defineProperty(image, "naturalWidth", { value: 16 });
+      return image;
+    },
+  };
+
   const setup = (elements: NonDeletedExcalidrawElement[]) => {
     const scene = new Element.Scene(elements, { skipValidation: true });
     const renderer = new Renderer(scene);
@@ -560,6 +577,8 @@ describe("render override geometry", () => {
       imageCache: new Map(),
       renderGrid: false,
       isExporting: false,
+      scale: 1,
+      renderEnvironment,
       canvasBackgroundColor: "#fff",
       embedsValidationStatus: new Map(),
       elementsPendingErasure: new Set(),

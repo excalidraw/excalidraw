@@ -13,6 +13,7 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { fontSizeIcon } from "../icons";
 
 import StatsDragInput from "./DragInput";
@@ -40,6 +41,7 @@ const handleFontSizeChange: DragInputCallbackType<
   shouldChangeByStepSize,
   nextValue,
   scene,
+  app,
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
 
@@ -77,6 +79,7 @@ const handleFontSizeChange: DragInputCallbackType<
         latestElement,
         scene.getContainerElement(latestElement),
         scene,
+        app.renderEnvironment,
       );
     }
   }
@@ -104,6 +107,7 @@ const FontSize = ({ element, scene, appState, property }: FontSizeProps) => {
       elements={[_element]}
       dragInputCallback={handleFontSizeChange}
       icon={fontSizeIcon}
+      tooltip={t("labels.fontSize")}
       appState={appState}
       scene={scene}
       property={property}
