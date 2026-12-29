@@ -18,16 +18,21 @@ import {
 } from "@excalidraw/common";
 
 import { useUIAppState } from "../../context/ui-appState";
-import { atom, useSetAtom } from "../../editor-jotai";
+import { useTunnels } from "../../context/tunnels";
+import { atom, useAtom, useSetAtom } from "../../editor-jotai";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
-import { useEditorInterface, useExcalidrawSetAppState } from "../App.context";
+import {
+  useEditorInterface,
+  useExcalidrawContainer,
+  useExcalidrawSetAppState,
+} from "../App.context";
 import { Island } from "../Island";
 
 import { SidebarHeader } from "./SidebarHeader";
 import { SidebarTabTrigger } from "./SidebarTabTrigger";
 import { SidebarTabTriggers } from "./SidebarTabTriggers";
 import { SidebarTrigger } from "./SidebarTrigger";
-import { SidebarPropsContext } from "./common";
+import { SidebarPropsContext, sidebarOpenerAtom } from "./common";
 import { SidebarTabs } from "./SidebarTabs";
 import { SidebarTab } from "./SidebarTab";
 
@@ -44,6 +49,104 @@ import type { SidebarProps, SidebarPropsContextValue } from "./common";
  * Since we can only render one Sidebar at a time, we can use a simple flag.
  */
 export const isSidebarDockedAtom = atom(false);
+
+const TABBABLE = [
+  "button",
+  "a[href]",
+  'input:not([type="hidden"])',
+  "select",
+  "textarea",
+  "[tabindex]",
+]
+  .map((selector) => `${selector}:not(:disabled, [tabindex="-1"], [hidden])`)
+  .join(", ");
+
+/**
+ * Moves focus into the sidebar when its trigger opens it, and back out when
+ * it closes with focus inside (else focus would fall to the page's body)
+ */
+const useSidebarFocus = (
+  name: SidebarProps["name"],
+  islandRef: React.RefObject<HTMLDivElement | null>,
+) => {
+  const { container } = useExcalidrawContainer();
+  const [opener, setOpener] = useAtom(sidebarOpenerAtom);
+  // as of opening
+  const openerRef = useRef(opener);
+  // Not just checked as it closes: its content can unmount first (e.g. the
+  // tab panels, whose tab goes), dropping focus to the body
+  const hasFocusRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const island = islandRef.current;
+    if (!island) {
+      return;
+    }
+    const { ownerDocument } = island;
+    const opener = openerRef.current;
+
+    const onFocusIn = () => {
+      hasFocusRef.current = true;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      // focus dropped by unmounting content has no target
+      if (
+        event.relatedTarget &&
+        !island.contains(event.relatedTarget as Node)
+      ) {
+        hasFocusRef.current = false;
+      }
+    };
+    island.addEventListener("focusin", onFocusIn);
+    island.addEventListener("focusout", onFocusOut);
+
+    let frame: number | undefined;
+    if (opener) {
+      setOpener(null);
+      // once the content has mounted, which may focus something in it itself
+      frame = requestAnimationFrame(() => {
+        if (island.contains(ownerDocument.activeElement)) {
+          return;
+        }
+        const panel = island.querySelector<HTMLElement>(
+          '[role="tabpanel"]:not([hidden])',
+        );
+        (
+          panel?.querySelector<HTMLElement>(TABBABLE) ??
+          panel ??
+          island.querySelector<HTMLElement>(TABBABLE)
+        )?.focus();
+      });
+    }
+
+    return () => {
+      island.removeEventListener("focusin", onFocusIn);
+      island.removeEventListener("focusout", onFocusOut);
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+      }
+      const { activeElement } = ownerDocument;
+      if (
+        // still in the document here
+        !island.contains(activeElement) &&
+        !(
+          hasFocusRef.current &&
+          (!activeElement || activeElement === ownerDocument.body)
+        )
+      ) {
+        return;
+      }
+      (opener?.isConnected
+        ? opener
+        : container?.querySelector<HTMLElement>(
+            `[data-sidebar-trigger="${name}"]`,
+          ) ?? container
+      )?.focus();
+    };
+    // only as the sidebar opens and closes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+};
 
 export const SidebarInner = forwardRef(
   (
@@ -91,6 +194,7 @@ export const SidebarInner = forwardRef(
     });
 
     const islandRef = useRef<HTMLDivElement>(null);
+    useSidebarFocus(name, islandRef);
 
     useImperativeHandle(ref, () => {
       return islandRef.current!;
@@ -170,6 +274,7 @@ SidebarInner.displayName = "SidebarInner";
 export const Sidebar = Object.assign(
   forwardRef((props: SidebarProps, ref: React.ForwardedRef<HTMLDivElement>) => {
     const appState = useUIAppState();
+    const { SidebarTunnel } = useTunnels();
 
     const { onStateChange } = props;
 
@@ -219,7 +324,13 @@ export const Sidebar = Object.assign(
       return null;
     }
 
-    return <SidebarInner {...props} ref={ref} key={props.name} />;
+    // rendered after the rest of the UI, wherever it's declared, so that it
+    // comes after its trigger in Tab order
+    return (
+      <SidebarTunnel.In>
+        <SidebarInner {...props} ref={ref} key={props.name} />
+      </SidebarTunnel.In>
+    );
   }),
   {
     Header: SidebarHeader,

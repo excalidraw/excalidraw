@@ -1,5 +1,7 @@
 import React from "react";
 
+import { atom } from "../../editor-jotai";
+
 import type { AppState, SidebarName, SidebarTabName } from "../../types";
 import type { JSX } from "react";
 
@@ -33,6 +35,13 @@ export type SidebarProps<P = {}> = {
   /** @private internal */
   __fallback?: boolean;
 } & P;
+
+/**
+ * The control that opened the sidebar, set by its trigger: focus moves into
+ * the sidebar as it opens, and back to the control as it closes. Sidebars
+ * opened otherwise (e.g. restored, or by the host) leave focus alone
+ */
+export const sidebarOpenerAtom = atom<HTMLElement | null>(null);
 
 export type SidebarPropsContextValue = Pick<
   SidebarProps,

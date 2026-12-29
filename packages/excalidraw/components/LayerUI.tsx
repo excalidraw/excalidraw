@@ -755,26 +755,26 @@ const LayerUI = ({
     );
   };
 
-  const renderSidebars = () => {
-    if (!defaultUIEnabled) {
-      return null;
-    }
-
-    return (
-      <DefaultSidebar
-        __fallback
-        onDock={(docked) => {
-          trackEvent(
-            "sidebar",
-            `toggleDock (${docked ? "dock" : "undock"})`,
-            `(${
-              editorInterface.formFactor === "phone" ? "mobile" : "desktop"
-            })`,
-          );
-        }}
-      />
-    );
-  };
+  /** every open sidebar, including the host's, after the rest of the UI */
+  const renderSidebars = () => (
+    <>
+      {defaultUIEnabled && (
+        <DefaultSidebar
+          __fallback
+          onDock={(docked) => {
+            trackEvent(
+              "sidebar",
+              `toggleDock (${docked ? "dock" : "undock"})`,
+              `(${
+                editorInterface.formFactor === "phone" ? "mobile" : "desktop"
+              })`,
+            );
+          }}
+        />
+      )}
+      <tunnels.SidebarTunnel.Out />
+    </>
+  );
 
   const isSidebarDocked = useAtomValue(isSidebarDockedAtom);
   const isSidebarDockedAndFits = !!(
