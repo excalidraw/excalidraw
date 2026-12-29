@@ -14,6 +14,10 @@ export type RadioGroupProps<T> = {
   value: T;
   onChange: (value: T) => void;
   name: string;
+  /** e.g. to make it an arrow key group */
+  containerProps?: React.HTMLAttributes<HTMLDivElement> & {
+    ref?: React.Ref<HTMLDivElement>;
+  };
 };
 
 export const RadioGroup = function <T>({
@@ -21,9 +25,10 @@ export const RadioGroup = function <T>({
   value,
   choices,
   name,
+  containerProps,
 }: RadioGroupProps<T>) {
   return (
-    <div className="RadioGroup">
+    <div {...containerProps} className="RadioGroup">
       {choices.map((choice) => (
         <div
           className={clsx("RadioGroup__choice", choice.className, {

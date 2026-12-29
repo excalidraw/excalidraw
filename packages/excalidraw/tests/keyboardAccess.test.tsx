@@ -1,8 +1,10 @@
 import React from "react";
 
+import { vi } from "vitest";
+
 import { KEYS } from "@excalidraw/common";
 
-import { Excalidraw } from "../index";
+import { Excalidraw, MainMenu } from "../index";
 
 import { API } from "./helpers/api";
 import { act, fireEvent, render, screen, waitFor } from "./test-utils";
@@ -121,6 +123,58 @@ describe("keyboard access", () => {
     },
   );
 
+  it("marks a menu used by keyboard, for its focus ring", async () => {
+    const trigger = screen.getByRole("button", { name: "Menu" });
+    act(() => trigger.focus());
+    keyDown(trigger, KEYS.ENTER);
+
+    const menu = await screen.findByTestId("dropdown-menu");
+    expect(menu.hasAttribute("data-keyboard")).toBe(true);
+
+    fireEvent.pointerMove(menu);
+    expect(menu.hasAttribute("data-keyboard")).toBe(false);
+  });
+
+  it("moves between the buttons of a row with the arrows", () => {
+    selectRectangle();
+    const duplicate = getDuplicateButton();
+    const remove = screen.getByRole("button", { name: "Delete" });
+    expect([duplicate.tabIndex, remove.tabIndex]).toEqual([0, -1]);
+
+    act(() => duplicate.focus());
+    keyDown(duplicate, KEYS.ARROW_RIGHT);
+
+    expect(document.activeElement).toBe(remove);
+    expect([duplicate.tabIndex, remove.tabIndex]).toEqual([-1, 0]);
+    expect(h.elements[0].x).toBe(0);
+  });
+
+  it("exposes each row as a toolbar named like its fieldset", () => {
+    selectRectangle();
+
+    for (const name of ["Stroke width", "Sloppiness", "Layers", "Actions"]) {
+      expect(screen.getByRole("toolbar", { name })).toBeTruthy();
+    }
+  });
+
+  it("moves through radios clicked with a pointer without checking them", () => {
+    selectRectangle();
+    const toolbar = screen.getByRole("toolbar", { name: "Stroke width" });
+    const radios = Array.from(
+      toolbar.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    );
+    const index = radios.findIndex((radio) => radio.checked);
+    const { strokeWidth } = h.elements[0];
+
+    fireEvent.pointerDown(radios[index]);
+    act(() => radios[index].focus());
+    // false: the browser mustn't check the next radio either
+    expect(keyDown(radios[index], KEYS.ARROW_RIGHT)).toBe(false);
+
+    expect(document.activeElement).toBe(radios[index + 1]);
+    expect(h.elements[0]).toMatchObject({ strokeWidth, x: 0 });
+  });
+
   it("names dialogs by their title", async () => {
     API.setAppState({ openDialog: { name: "help" } });
 
@@ -137,5 +191,43 @@ describe("keyboard access", () => {
     selectRectangle();
 
     expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+  });
+});
+
+describe("keyboard access in the main menu", () => {
+  it("moves through all rows with the arrows, without activating", async () => {
+    const onThemeChange = vi.fn();
+    await render(
+      <Excalidraw handleKeyboardGlobally={true} onThemeChange={onThemeChange}>
+        <MainMenu>
+          <MainMenu.DefaultItems.Help />
+          <MainMenu.DefaultItems.ToggleTheme allowSystemTheme theme="light" />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+        </MainMenu>
+      </Excalidraw>,
+    );
+    const trigger = screen.getByRole("button", { name: "Menu" });
+    act(() => trigger.focus());
+    keyDown(trigger, KEYS.ENTER);
+    const menu = await screen.findByTestId("dropdown-menu");
+    await waitFor(() =>
+      expect(menu.contains(document.activeElement)).toBe(true),
+    );
+    const press = (key: string) => keyDown(document.activeElement!, key);
+    const [light, dark] = Array.from(
+      menu.querySelectorAll<HTMLInputElement>('input[name="theme"]'),
+    );
+
+    press(KEYS.ARROW_DOWN);
+    expect(document.activeElement).toBe(light);
+    press(KEYS.ARROW_RIGHT);
+    expect(document.activeElement).toBe(dark);
+    expect(onThemeChange).not.toHaveBeenCalled();
+
+    press(KEYS.ENTER);
+    expect(onThemeChange).toHaveBeenCalledWith("dark");
+
+    press(KEYS.ARROW_DOWN);
+    expect(document.activeElement!.matches(".color-picker__button")).toBe(true);
   });
 });

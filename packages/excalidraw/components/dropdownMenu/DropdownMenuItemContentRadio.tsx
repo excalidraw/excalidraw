@@ -1,4 +1,7 @@
+import { useId } from "react";
+
 import { useEditorInterface } from "../App.context";
+import { useArrowKeyGroup } from "../../hooks/useArrowKeyGroup";
 import { Ellipsify } from "../Ellipsify";
 import { RadioGroup } from "../RadioGroup";
 
@@ -26,12 +29,16 @@ const DropdownMenuItemContentRadio = <T,>({
   icon,
 }: Props<T>) => {
   const editorInterface = useEditorInterface();
+  const labelId = useId();
+  const arrowKeyGroupProps = useArrowKeyGroup<HTMLDivElement>({
+    labelledBy: labelId,
+  });
 
   return (
     <>
       <div className="dropdown-menu-item-base dropdown-menu-item-bare">
         {icon && <div className="dropdown-menu-item__icon">{icon}</div>}
-        <label className="dropdown-menu-item__text">
+        <label className="dropdown-menu-item__text" id={labelId}>
           <Ellipsify>{children}</Ellipsify>
         </label>
         <RadioGroup
@@ -39,6 +46,7 @@ const DropdownMenuItemContentRadio = <T,>({
           value={value}
           onChange={onChange}
           choices={choices}
+          containerProps={arrowKeyGroupProps}
         />
       </div>
       {shortcut && editorInterface.formFactor !== "phone" && (

@@ -6,6 +6,13 @@ export const DropdownMenuContentPropsContext = React.createContext<{
   onSelect?: (event: Event) => void;
 }>({});
 
+/** for a submenu to close itself, and only itself */
+export const DropdownMenuSubContext = React.createContext<{
+  triggerRef: React.RefObject<HTMLDivElement | null>;
+  /** closes the submenu, giving focus back to its trigger */
+  close: () => void;
+} | null>(null);
+
 export const getDropdownMenuItemClassName = (
   className = "",
   selected = false,

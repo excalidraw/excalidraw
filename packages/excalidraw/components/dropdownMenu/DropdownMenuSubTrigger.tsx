@@ -1,10 +1,10 @@
-import React from "react";
+import React, { useContext } from "react";
 
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
 import { chevronRight } from "../icons";
 
-import { getDropdownMenuItemClassName } from "./common";
+import { DropdownMenuSubContext, getDropdownMenuItemClassName } from "./common";
 import MenuItemContent from "./DropdownMenuItemContent";
 
 import type { JSX } from "react";
@@ -21,9 +21,11 @@ const DropdownMenuSubTrigger = ({
   shortcut?: string;
   className?: string;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "className">) => {
+  const subContext = useContext(DropdownMenuSubContext);
   return (
     <DropdownMenuPrimitive.SubTrigger
       {...rest}
+      ref={subContext?.triggerRef}
       className={`${getDropdownMenuItemClassName(
         className,
       )} dropdown-menu__submenu-trigger`}

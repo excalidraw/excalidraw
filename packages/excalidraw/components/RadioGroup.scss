@@ -55,6 +55,11 @@
         color: var(--RadioGroup-choice-color-off-hover);
       }
 
+      &:has(input:focus-visible) {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 1px;
+      }
+
       &:not(.active):active {
         background: var(--RadioGroup-choice-background-off-active);
       }

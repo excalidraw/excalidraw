@@ -159,6 +159,117 @@ test.describe("menus", () => {
       await expect(trigger).toBeFocused();
     });
   }
+
+  test("move through the theme without changing it", async ({ page }) => {
+    await page.getByRole("button", { name: "Menu" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("dropdown-menu")).toBeVisible();
+    const { theme } = await getAppState(page);
+
+    // the theme row comes after the menu items
+    const themeRadios = page.locator('input[name="theme"]');
+    for (let i = 0; i < 30; i++) {
+      if (
+        await themeRadios.evaluateAll((r) =>
+          r.includes(document.activeElement as HTMLElement),
+        )
+      ) {
+        break;
+      }
+      await page.keyboard.press("ArrowDown");
+    }
+    const first = await getFocused(page);
+    expect(first).toMatch(/^input/);
+
+    await page.keyboard.press("ArrowRight");
+    expect(await getFocused(page)).not.toBe(first);
+    expect((await getAppState(page)).theme).toBe(theme);
+
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => (await getAppState(page)).theme)
+      .not.toBe(theme);
+  });
+
+  test("reach the radio rows of a submenu", async ({ page }) => {
+    await page.getByRole("button", { name: "Menu" }).focus();
+    await page.keyboard.press("Enter");
+    const preferences = page.getByRole("menuitem", { name: "Preferences" });
+    for (let i = 0; i < 30; i++) {
+      if (
+        await preferences.evaluate((item) => item === document.activeElement)
+      ) {
+        break;
+      }
+      await page.keyboard.press("ArrowDown");
+    }
+    const boxSelection = page.getByRole("toolbar", {
+      name: "Select on",
+      exact: true,
+    });
+    const inputDevice = page.getByRole("toolbar", {
+      name: "Input",
+      exact: true,
+    });
+    const { boxSelectionMode } = await page.evaluate(() => window.h.state);
+
+    // starts at the first row, though it comes before the first item
+    await page.keyboard.press("ArrowRight");
+    await expect(boxSelection.locator("input:checked")).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(inputDevice.locator("input:checked")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      page.getByRole("menuitem", { name: /Tool lock/ }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(boxSelection.locator("input:checked")).toBeFocused();
+
+    // along the row without applying, then Enter applies
+    await page.keyboard.press("ArrowRight");
+    await expect(boxSelection.locator("input:not(:checked)")).toBeFocused();
+    expect(await page.evaluate(() => window.h.state.boxSelectionMode)).toBe(
+      boxSelectionMode,
+    );
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => page.evaluate(() => window.h.state.boxSelectionMode))
+      .not.toBe(boxSelectionMode);
+  });
+});
+
+test("Escape in a submenu closes only the submenu", async ({ page }) => {
+  await drawRectangle(page);
+  const trigger = page.getByRole("button", { name: "Menu" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const preferences = page.getByRole("menuitem", { name: "Preferences" });
+  for (let i = 0; i < 30; i++) {
+    if (await preferences.evaluate((item) => item === document.activeElement)) {
+      break;
+    }
+    await page.keyboard.press("ArrowDown");
+  }
+  await page.keyboard.press("ArrowRight");
+  const submenu = page.locator(".dropdown-submenu");
+  await expect(submenu).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(submenu).toBeHidden();
+  await expect(page.getByTestId("dropdown-menu")).toBeVisible();
+  await expect(preferences).toBeFocused();
+  // the editor didn't get it either
+  expect(
+    await page.evaluate(
+      () => Object.keys(window.h.state.selectedElementIds).length,
+    ),
+  ).toBe(1);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("dropdown-menu")).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test.describe("style rows", () => {
