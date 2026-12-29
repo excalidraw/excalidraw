@@ -82,6 +82,11 @@ const createHarness = () => {
     select: (ids: string[]) => {
       selectedElementIds = Object.fromEntries(ids.map((id) => [id, true]));
     },
+    lock: (id: string) => {
+      elements = elements.map((element) =>
+        element.id === id ? newElementWith(element, { locked: true }) : element,
+      );
+    },
   };
 };
 
@@ -342,6 +347,37 @@ describe("WebMCP canvas tools", () => {
         patches: [{ id: "visible-a", changes: { x: "bad" } }],
       }),
     ).toMatchObject({ ok: false, code: "INVALID_INPUT" });
+    expect(harness.getCapturedUpdates()).toEqual([]);
+  });
+
+  it("rejects a whole mutation batch containing a locked element", async () => {
+    const harness = createHarness();
+    harness.lock("visible-b");
+    const read = (await getTool(harness.api, "read_canvas").execute({})) as {
+      revision: string;
+    };
+    const initial = harness.getElements();
+    expect(
+      await getTool(harness.api, "update_elements").execute({
+        expected_revision: read.revision,
+        patches: [
+          { id: "visible-a", changes: { x: 200 } },
+          { id: "visible-b", changes: { x: 300 } },
+        ],
+      }),
+    ).toMatchObject({ ok: false, code: "LOCKED_ELEMENT" });
+    expect(
+      await getTool(harness.api, "delete_elements").execute({
+        expected_revision: read.revision,
+        ids: ["visible-a", "visible-b"],
+      }),
+    ).toMatchObject({ ok: false, code: "LOCKED_ELEMENT" });
+    expect(read).toMatchObject({
+      elements: expect.arrayContaining([
+        expect.objectContaining({ id: "visible-b", locked: true }),
+      ]),
+    });
+    expect(harness.getElements()).toEqual(initial);
     expect(harness.getCapturedUpdates()).toEqual([]);
   });
 

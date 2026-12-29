@@ -1,3 +1,4 @@
+import { API } from "@excalidraw/excalidraw/tests/helpers/api";
 import { Keyboard } from "@excalidraw/excalidraw/tests/helpers/ui";
 import { act, render, waitFor } from "@excalidraw/excalidraw/tests/test-utils";
 import { vi } from "vitest";
@@ -84,6 +85,63 @@ describe("Excalidraw WebMCP tools", () => {
     expect(registrations.every(({ signal }) => signal?.aborted === true)).toBe(
       true,
     );
+  });
+
+  it("blocks all scene mutations in view mode but still allows reads", async () => {
+    const registrations = new Map<string, RegisteredTool>();
+    Object.defineProperty(document, "modelContext", {
+      configurable: true,
+      value: {
+        registerTool: vi.fn(async (tool: RegisteredTool) => {
+          registrations.set(tool.name, tool);
+        }),
+      },
+    });
+    await render(<ExcalidrawApp />);
+    await waitFor(() => expect(registrations.size).toBe(5));
+    const read = registrations.get("read_canvas")!;
+    const add = registrations.get("add_elements")!;
+    const initial = (await read.execute({})) as { revision: string };
+    const element = {
+      id: "view-mode-test",
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 60,
+    };
+    await act(async () => {
+      await add.execute({
+        expected_revision: initial.revision,
+        elements: [element],
+      });
+    });
+    API.setAppState({ viewModeEnabled: true });
+    const snapshot = (await read.execute({})) as { revision: string };
+    expect(snapshot).toMatchObject({ ok: true, element_count: 1 });
+    await act(async () => {
+      expect(
+        await add.execute({
+          expected_revision: snapshot.revision,
+          elements: [{ ...element, id: "blocked" }],
+        }),
+      ).toMatchObject({ ok: false, code: "READ_ONLY" });
+      expect(
+        await registrations.get("update_elements")!.execute({
+          expected_revision: snapshot.revision,
+          patches: [{ id: element.id, changes: { x: 200 } }],
+        }),
+      ).toMatchObject({ ok: false, code: "READ_ONLY" });
+      expect(
+        await registrations.get("delete_elements")!.execute({
+          expected_revision: snapshot.revision,
+          ids: [element.id],
+        }),
+      ).toMatchObject({ ok: false, code: "READ_ONLY" });
+    });
+    expect(window.h.elements.filter(({ isDeleted }) => !isDeleted)).toEqual([
+      expect.objectContaining({ id: element.id, x: 100 }),
+    ]);
   });
 
   it("keeps WebMCP additions in the editor undo and redo history", async () => {

@@ -79,6 +79,8 @@ type ToolFailure = {
     | "CANCELED"
     | "INVALID_INPUT"
     | "NOT_FOUND"
+    | "READ_ONLY"
+    | "LOCKED_ELEMENT"
     | "STALE_REVISION"
     | "UNAVAILABLE";
   message: string;
@@ -153,6 +155,7 @@ const projectElement = (element: ExcalidrawElement) => {
     strokeStyle: element.strokeStyle,
     roughness: element.roughness,
     opacity: element.opacity,
+    locked: element.locked,
   };
 
   if (element.type === "text") {
@@ -265,6 +268,9 @@ const validateMutation = (
   const canceledResult = canceled(options);
   if (canceledResult) {
     return canceledResult;
+  }
+  if (api.getAppState().viewModeEnabled) {
+    return failure("READ_ONLY", "The canvas is in view mode.");
   }
   if (typeof input.expected_revision !== "string") {
     return failure("INVALID_INPUT", "expected_revision is required.");
@@ -631,6 +637,9 @@ export const updateElements = (
     if (!element || element.isDeleted) {
       return failure("NOT_FOUND", `Element not found: ${patch.id}`);
     }
+    if (element.locked) {
+      return failure("LOCKED_ELEMENT", `Element is locked: ${patch.id}`);
+    }
     if (changesById.has(patch.id)) {
       return failure("INVALID_INPUT", `Duplicate patch id: ${patch.id}`);
     }
@@ -692,6 +701,9 @@ export const deleteElements = (
     const element = elementMap.get(id);
     if (!element || element.isDeleted) {
       return failure("NOT_FOUND", `Element not found: ${id}`);
+    }
+    if (element.locked) {
+      return failure("LOCKED_ELEMENT", `Element is locked: ${id}`);
     }
     element.boundElements
       ?.filter((binding) => binding.type === "text")
