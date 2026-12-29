@@ -56,8 +56,6 @@ export const PropertiesPopover = React.forwardRef<
           collisionBoundary={container ?? undefined}
           style={{
             zIndex: "var(--zIndex-ui-styles-popup)",
-            maxHeight: "var(--radix-popover-content-available-height)",
-            overflowY: "auto",
             marginLeft:
               editorInterface.formFactor === "phone" ? "0.5rem" : undefined,
           }}
@@ -97,7 +95,14 @@ export const PropertiesPopover = React.forwardRef<
             onClose();
           }}
         >
-          <Island padding={3} style={style}>
+          <Island
+            padding={3}
+            style={{
+              ...style,
+              maxHeight: "var(--radix-popover-content-available-height)",
+              overflowY: "auto",
+            }}
+          >
             {children}
           </Island>
           <Popover.Arrow
