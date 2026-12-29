@@ -58,6 +58,26 @@ test.describe("a focused button, with a shape selected", () => {
     });
   }
 
+  test("keeps Delete, Backspace and arrows from the drawing", async ({
+    page,
+  }) => {
+    const button = page.getByRole("button", { name: "Duplicate" });
+    await button.focus();
+    const before = await getElements(page);
+
+    for (const key of ["Delete", "Backspace", "ArrowUp"]) {
+      await page.keyboard.press(key);
+    }
+
+    expect(await getElements(page)).toEqual(before);
+    // the arrow moves along the row, but focus stays in it
+    expect(
+      await page
+        .getByRole("toolbar", { name: "Actions" })
+        .evaluate((row) => row.contains(document.activeElement)),
+    ).toBe(true);
+  });
+
   test("leaves Space to pan after being clicked with the mouse", async ({
     page,
   }) => {
@@ -139,6 +159,57 @@ test.describe("menus", () => {
       await expect(trigger).toBeFocused();
     });
   }
+});
+
+test.describe("style rows", () => {
+  test.beforeEach(async ({ page }) => {
+    await drawRectangle(page);
+  });
+
+  test("are one Tab stop, moved through without applying", async ({ page }) => {
+    const row = page.getByRole("toolbar", { name: "Stroke width" });
+    const radios = row.locator('input[type="radio"]');
+    const checked = row.locator("input:checked");
+    const [{ strokeWidth }] = await getElements(page);
+    await checked.focus();
+    const index = await radios.evaluateAll((all) =>
+      all.indexOf(document.activeElement as HTMLElement),
+    );
+
+    await page.keyboard.press("ArrowRight");
+    await expect(radios.nth(index + 1)).toBeFocused();
+    expect((await getElements(page))[0].strokeWidth).toBe(strokeWidth);
+
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(async () => (await getElements(page))[0].strokeWidth)
+      .not.toBe(strokeWidth);
+
+    // Tab leaves the row, Shift+Tab comes back to the same radio
+    await page.keyboard.press("Tab");
+    expect(
+      await row.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(false);
+    await page.keyboard.press("Shift+Tab");
+    await expect(radios.nth(index + 1)).toBeFocused();
+  });
+
+  test("move through radios clicked with the mouse without checking them", async ({
+    page,
+  }) => {
+    const row = page.getByRole("toolbar", { name: "Stroke width" });
+    const radios = row.locator('input[type="radio"]');
+    const [{ strokeWidth, x }] = await getElements(page);
+    const index = await radios.evaluateAll((all) =>
+      all.findIndex((radio) => (radio as HTMLInputElement).checked),
+    );
+
+    await radios.nth(index).click({ force: true });
+    await page.keyboard.press("ArrowRight");
+
+    await expect(radios.nth(index + 1)).toBeFocused();
+    expect((await getElements(page))[0]).toMatchObject({ strokeWidth, x });
+  });
 });
 
 test("export toggles change once per Space", async ({ page }) => {

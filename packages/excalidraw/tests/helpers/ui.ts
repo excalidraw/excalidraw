@@ -464,7 +464,10 @@ export class UI {
   };
 
   static clickLabeledElement = (label: string) => {
-    const element = document.querySelector(`[aria-label='${label}']`);
+    // a toolbar can share the name of a control in it, e.g. a color picker's
+    const element = document.querySelector(
+      `[aria-label='${label}']:not([role="toolbar"])`,
+    );
     if (!element) {
       throw new Error(`No labeled element found: ${label}`);
     }

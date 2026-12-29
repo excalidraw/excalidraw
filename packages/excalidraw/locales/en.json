@@ -48,6 +48,7 @@
     "pressure_variable": "Variable",
     "opacity": "Opacity",
     "textAlign": "Text align",
+    "verticalAlign": "Vertical align",
     "edges": "Edges",
     "sharp": "Sharp",
     "round": "Round",
