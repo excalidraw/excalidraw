@@ -56,6 +56,8 @@ export const PropertiesPopover = React.forwardRef<
           collisionBoundary={container ?? undefined}
           style={{
             zIndex: "var(--zIndex-ui-styles-popup)",
+            maxHeight: "var(--radix-popover-content-available-height)",
+            overflowY: "auto",
             marginLeft:
               editorInterface.formFactor === "phone" ? "0.5rem" : undefined,
           }}
