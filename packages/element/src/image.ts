@@ -108,6 +108,23 @@ export const isHTMLSVGElement = (node: Node | null): node is SVGElement => {
   return node?.nodeName.toLowerCase() === "svg";
 };
 
+const SVG_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+const getViewBoxSize = (viewBox: string) => {
+  const parts = viewBox.trim().split(/\s*,\s*|\s+/);
+  if (parts.length !== 4 || !parts.every((part) => SVG_NUMBER.test(part))) {
+    return null;
+  }
+
+  const values = parts.map(Number);
+  const [, , width, height] = values;
+  if (!values.every(Number.isFinite) || width < 0 || height < 0) {
+    return null;
+  }
+
+  return { width: String(width), height: String(height) };
+};
+
 export const normalizeSVG = (SVGString: string) => {
   const doc = new DOMParser().parseFromString(SVGString, MIME_TYPES.svg);
   const svg = doc.querySelector("svg");
@@ -134,17 +151,9 @@ export const normalizeSVG = (SVGString: string) => {
     const viewBox = svg.getAttribute("viewBox");
 
     if (!width || !height) {
-      width = width || "50";
-      height = height || "50";
-
-      if (viewBox) {
-        const match = viewBox.match(
-          /\d+ +\d+ +(\d+(?:\.\d+)?) +(\d+(?:\.\d+)?)/,
-        );
-        if (match) {
-          [, width, height] = match;
-        }
-      }
+      const size = viewBox ? getViewBoxSize(viewBox) : null;
+      width = size?.width || width || "50";
+      height = size?.height || height || "50";
 
       svg.setAttribute("width", width);
       svg.setAttribute("height", height);
