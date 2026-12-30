@@ -104,6 +104,14 @@ export class BinaryHeap<T> {
     return this.content.length;
   }
 
+  /**
+   * Repositions a node whose score has just been lowered.
+   *
+   * Only supports decreases: it restores the min-heap invariant by
+   * sinking the node towards the root. Do not use after raising a
+   * node's score — that would require the opposite direction
+   * (`bubbleUp`) to restore the invariant.
+   */
   rescoreElement(node: T) {
     const i = this.content.indexOf(node);
     if (i === -1) {
