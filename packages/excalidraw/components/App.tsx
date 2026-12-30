@@ -7938,18 +7938,36 @@ class App extends React.Component<AppProps, AppState> {
 
     this.lastPointerDownEvent = event;
 
+    // A view-mode primary-button press starts a pan below. Report the
+    // button state before the pan takes over so `onPointerUpdate` still
+    // sees the press (hosts e.g. relay a laser pointer while it is held);
+    // position updates stay paused for the rest of the pan.
+    const reportsViewModePress =
+      this.state.viewModeEnabled &&
+      event.button === POINTER_BUTTON.MAIN &&
+      !this.pan.isSpaceHeld();
+    if (reportsViewModePress) {
+      this.setState({
+        lastPointerDownWith: event.pointerType,
+        cursorButton: "down",
+      });
+      this.savePointer(event.clientX, event.clientY, "down");
+    }
+
     // we must exit before we set `cursorButton` state and `savePointer`
     // else it will send pointer state & laser pointer events in collab when
-    // panning
+    // panning (a view-mode primary-button press is reported above)
     if (this.pan.start(event)) {
       return;
     }
 
-    this.setState({
-      lastPointerDownWith: event.pointerType,
-      cursorButton: "down",
-    });
-    this.savePointer(event.clientX, event.clientY, "down");
+    if (!reportsViewModePress) {
+      this.setState({
+        lastPointerDownWith: event.pointerType,
+        cursorButton: "down",
+      });
+      this.savePointer(event.clientX, event.clientY, "down");
+    }
 
     if (
       event.button === POINTER_BUTTON.ERASER &&
