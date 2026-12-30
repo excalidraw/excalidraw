@@ -1,5 +1,7 @@
 import {
   getBoundTextElement,
+  getBaseFontSize,
+  getBaseFontSizeUpdate,
   redrawTextBoundingBox,
 } from "@excalidraw/element";
 import { hasBoundTextElement, isTextElement } from "@excalidraw/element";
@@ -11,6 +13,7 @@ import type {
 
 import type { Scene } from "@excalidraw/element";
 
+import { t } from "../../i18n";
 import { fontSizeIcon } from "../icons";
 
 import StatsDragInput from "./DragInput";
@@ -38,6 +41,7 @@ const handleFontSizeChange: DragInputCallbackType<
   shouldChangeByStepSize,
   nextValue,
   scene,
+  app,
 }) => {
   const elementsMap = scene.getNonDeletedElementsMap();
 
@@ -53,7 +57,9 @@ const handleFontSizeChange: DragInputCallbackType<
     if (nextValue !== undefined) {
       nextFontSize = Math.max(Math.round(nextValue), MIN_FONT_SIZE);
     } else if (origElement.type === "text") {
-      const originalFontSize = Math.round(origElement.fontSize);
+      const originalFontSize = Math.round(
+        getBaseFontSize(origElement, elementsMap),
+      );
       const changeInFontSize = Math.round(accumulatedChange);
       nextFontSize = Math.max(
         originalFontSize + changeInFontSize,
@@ -65,13 +71,15 @@ const handleFontSizeChange: DragInputCallbackType<
     }
 
     if (nextFontSize) {
-      scene.mutateElement(latestElement, {
-        fontSize: nextFontSize,
-      });
+      scene.mutateElement(
+        latestElement,
+        getBaseFontSizeUpdate(latestElement, nextFontSize, elementsMap),
+      );
       redrawTextBoundingBox(
         latestElement,
         scene.getContainerElement(latestElement),
         scene,
+        app.renderEnvironment,
       );
     }
   }
@@ -91,10 +99,15 @@ const FontSize = ({ element, scene, appState, property }: FontSizeProps) => {
   return (
     <StatsDragInput
       label="F"
-      value={Math.round(_element.fontSize * 10) / 10}
+      value={
+        Math.round(
+          getBaseFontSize(_element, scene.getNonDeletedElementsMap()) * 10,
+        ) / 10
+      }
       elements={[_element]}
       dragInputCallback={handleFontSizeChange}
       icon={fontSizeIcon}
+      tooltip={t("labels.fontSize")}
       appState={appState}
       scene={scene}
       property={property}

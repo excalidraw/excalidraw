@@ -8,19 +8,29 @@ import {
   isTestEnv,
   toArray,
 } from "@excalidraw/common";
-import { isNonDeletedElement } from "@excalidraw/element";
-import { isFrameLikeElement } from "@excalidraw/element";
-import { getElementsInGroup } from "@excalidraw/element";
+
+import type {
+  Assert,
+  Mutable,
+  SameType,
+} from "@excalidraw/common/utility-types";
+
+import { isFrameLikeElement } from "./typeChecks";
+import { getElementsInGroup } from "./groups";
 
 import {
   syncInvalidIndices,
   syncMovedIndices,
   validateFractionalIndices,
-} from "@excalidraw/element";
+} from "./fractionalIndex";
 
-import { getSelectedElements } from "@excalidraw/element";
+import { getSelectedElements } from "./selection";
 
-import { mutateElement, type ElementUpdate } from "@excalidraw/element";
+import { mutateElement, type ElementUpdate } from "./mutateElement";
+
+import { ShapeCache } from "./shape";
+
+import { isNonDeletedElement } from "./sceneElements";
 
 import type {
   ExcalidrawElement,
@@ -32,15 +42,9 @@ import type {
   NonDeletedSceneElementsMap,
   OrderedExcalidrawElement,
   Ordered,
-} from "@excalidraw/element/types";
+} from "./types";
 
-import type {
-  Assert,
-  Mutable,
-  SameType,
-} from "@excalidraw/common/utility-types";
-
-import type { AppState } from "../../excalidraw/types";
+import type { ElementsState } from "./types";
 
 type SceneStateCallback = () => void;
 type SceneStateCallbackRemover = () => void;
@@ -124,7 +128,7 @@ export class Scene {
   private frames: readonly ExcalidrawFrameLikeElement[] = [];
   private elementsMap = toBrandedType<SceneElementsMap>(new Map());
   private selectedElementsCache: {
-    selectedElementIds: AppState["selectedElementIds"] | null;
+    selectedElementIds: ElementsState["selectedElementIds"] | null;
     elements: readonly NonDeletedExcalidrawElement[] | null;
     cache: Map<SelectionHash, NonDeletedExcalidrawElement[]>;
   } = {
@@ -177,7 +181,7 @@ export class Scene {
 
   getSelectedElements(opts: {
     // NOTE can be ommitted by making Scene constructor require App instance
-    selectedElementIds: AppState["selectedElementIds"];
+    selectedElementIds: ElementsState["selectedElementIds"];
     /**
      * for specific cases where you need to use elements not from current
      * scene state. This in effect will likely result in cache-miss, and
@@ -283,6 +287,14 @@ export class Scene {
     }
 
     this.elements = syncInvalidIndices(_nextElements);
+    // an element replaced by another object (a remote update, a restored
+    // delta) keeps what's cached for it when it's still drawn the same
+    for (const element of this.elements) {
+      const prevElement = this.elementsMap.get(element.id);
+      if (prevElement && prevElement !== element) {
+        ShapeCache.inherit(prevElement, element);
+      }
+    }
     this.elementsMap.clear();
     this.elements.forEach((element) => {
       if (isFrameLikeElement(element)) {
@@ -316,9 +328,8 @@ export class Scene {
     this.callbacks.add(cb);
 
     return () => {
-      if (!this.callbacks.has(cb)) {
-        throw new Error();
-      }
+      // may already be gone if the scene was destroyed in the meantime
+      // (e.g. listeners of components unmounting along with the editor)
       this.callbacks.delete(cb);
     };
   }
@@ -416,6 +427,8 @@ export class Scene {
       isDragging: boolean;
       isBindingEnabled?: boolean;
       isMidpointSnappingEnabled?: boolean;
+      startInside?: boolean;
+      endInside?: boolean;
     } = {
       informMutation: true,
       isDragging: false,

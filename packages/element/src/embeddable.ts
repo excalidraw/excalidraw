@@ -5,25 +5,26 @@ import {
   getFontString,
 } from "@excalidraw/common";
 
-import type { ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import type { MarkRequired } from "@excalidraw/common/utility-types";
 
 import { newTextElement } from "./newElement";
 import { wrapText } from "./textWrapping";
 import { isIframeElement } from "./typeChecks";
 
+import type { RenderEnvironment } from "./renderEnvironment";
 import type {
   ExcalidrawIframeLikeElement,
   IframeData,
   NonDeletedExcalidrawElement,
 } from "./types";
+import type { EmbeddableValidator } from "./types";
 
 type IframeDataWithSandbox = MarkRequired<IframeData, "sandbox">;
 
 const embeddedLinkCache = new Map<string, IframeDataWithSandbox>();
 
 const RE_YOUTUBE =
-  /^(?:http(?:s)?:\/\/)?(?:www\.)?youtu(?:be\.com|\.be)\/(embed\/|watch\?v=|shorts\/|playlist\?list=|embed\/videoseries\?list=)?([a-zA-Z0-9_-]+)/;
+  /^(?:http(?:s)?:\/\/)?(?:www\.)?youtu(?:be\.com|\.be)\/(embed\/|watch\?v=|shorts\/|live\/|playlist\?list=|embed\/videoseries\?list=)?([a-zA-Z0-9_-]+)/;
 
 const RE_VIMEO =
   /^(?:http(?:s)?:\/\/)?(?:(?:w){3}\.)?(?:player\.)?vimeo\.com\/(?:video\/)?([^?\s]+)(?:\?.*)?$/;
@@ -55,6 +56,11 @@ const RE_REDDIT =
 
 const RE_REDDIT_EMBED =
   /^<blockquote[\s\S]*?\shref=["'](https?:\/\/(?:www\.)?reddit\.com\/[^"']*)/i;
+
+// share links can be prefixed with the author's username
+// (instagram.com/<username>/p/<shortcode>)
+const RE_INSTAGRAM =
+  /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]+)/;
 
 const parseYouTubeLikeTimestamp = (url: string): number => {
   let timeParam: string | null | undefined;
@@ -147,6 +153,7 @@ const ALLOWED_DOMAINS = new Set([
   "giphy.com",
   "reddit.com",
   "forms.microsoft.com",
+  "instagram.com",
 ]);
 
 const ALLOW_SAME_ORIGIN = new Set([
@@ -162,10 +169,77 @@ const ALLOW_SAME_ORIGIN = new Set([
   "stackblitz.com",
   "reddit.com",
   "forms.microsoft.com",
+  "instagram.com",
 ]);
 
 export const createSrcDoc = (body: string) => {
   return `<html><body>${body}</body></html>`;
+};
+
+/**
+ * Content-Security-Policy applied to `iframe` elements' documents (arbitrary,
+ * possibly collaborator-supplied HTML). Intentionally minimal: it only blocks
+ * nested frames and form submissions, leaving scripts/styles/images/fetches
+ * untouched so generated output (which may rely on CDNs) renders unchanged.
+ *
+ * A later `<meta>` CSP in the untrusted HTML can only add restrictions, never
+ * loosen this one.
+ */
+export const IFRAME_ELEMENT_CSP =
+  "frame-src 'none'; child-src 'none'; form-action 'none'";
+
+/**
+ * Permissions Policy (`allow` attribute) for `iframe` elements. Their content
+ * is untrusted, so we explicitly deny powerful features instead of relying on
+ * browser defaults (e.g. clipboard-write would let content overwrite the
+ * user's clipboard on click — the "paste this command" trick).
+ */
+export const IFRAME_ELEMENT_PERMISSIONS_POLICY = [
+  "accelerometer",
+  "autoplay",
+  "camera",
+  "clipboard-read",
+  "clipboard-write",
+  "display-capture",
+  "encrypted-media",
+  "fullscreen",
+  "geolocation",
+  "gyroscope",
+  "magnetometer",
+  "microphone",
+  "midi",
+  "payment",
+  "picture-in-picture",
+  "publickey-credentials-get",
+  "screen-wake-lock",
+  "usb",
+  "web-share",
+  "xr-spatial-tracking",
+]
+  .map((feature) => `${feature} 'none'`)
+  .join("; ");
+
+// Only what HTML treats as whitespace: `\s` also matches e.g. a non-breaking
+// space, which the parser puts into <body>, along with the CSP meta after it
+// (where it's ignored)
+const RE_LEADING_DOCTYPE = /^[\t\n\f\r ]*<!doctype\b[^>]*>/i;
+
+/**
+ * Injects `IFRAME_ELEMENT_CSP` as a `<meta http-equiv>` into an HTML document.
+ *
+ * The meta is inserted right after a leading doctype (so we don't flip the
+ * document into quirks mode), or prepended otherwise. In both cases the HTML
+ * parser implicitly creates `<head>` and places the meta in it; a later
+ * explicit `<html>`/`<head>` start tag is merged/ignored by the parser, so the
+ * rest of the document renders as before.
+ */
+export const injectIframeElementCSP = (html: string) => {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${IFRAME_ELEMENT_CSP}">`;
+  const doctype = html.match(RE_LEADING_DOCTYPE)?.[0];
+  if (doctype) {
+    return `${doctype}${meta}${html.slice(doctype.length)}`;
+  }
+  return `${meta}${html}`;
 };
 
 export const getEmbedLink = (
@@ -299,6 +373,30 @@ export const getEmbedLink = (
     };
   }
 
+  const instagramLink = link.match(RE_INSTAGRAM);
+  if (instagramLink) {
+    const [, postType, shortcode] = instagramLink;
+    // uncaptioned so the height is predictable (only depends on the media)
+    // — we can't auto-resize to fit a long caption
+    link = `https://www.instagram.com/${
+      postType === "reels" ? "reel" : postType
+    }/${shortcode}/embed/`;
+    // fits portrait (4:5) posts and reels
+    aspectRatio = { w: 400, h: 720 };
+    embeddedLinkCache.set(originalLink, {
+      link,
+      intrinsicSize: aspectRatio,
+      type,
+      sandbox: { allowSameOrigin },
+    });
+    return {
+      link,
+      intrinsicSize: aspectRatio,
+      type,
+      sandbox: { allowSameOrigin },
+    };
+  }
+
   const valLink = link.match(RE_VALTOWN);
   if (valLink) {
     link =
@@ -401,6 +499,7 @@ export const getEmbedLink = (
 
 export const createPlaceholderEmbeddableLabel = (
   element: ExcalidrawIframeLikeElement,
+  renderEnvironment?: RenderEnvironment,
 ): NonDeletedExcalidrawElement => {
   let text: string;
   if (isIframeElement(element)) {
@@ -429,10 +528,11 @@ export const createPlaceholderEmbeddableLabel = (
     backgroundColor: "transparent",
     fontFamily,
     fontSize,
-    text: wrapText(text, fontString, element.width - 20),
+    text: wrapText(text, fontString, element.width - 20, renderEnvironment),
     textAlign: "center",
     verticalAlign: VERTICAL_ALIGN.MIDDLE,
     angle: element.angle ?? 0,
+    renderEnvironment,
   });
 };
 
@@ -501,7 +601,7 @@ export const maybeParseEmbedSrc = (str: string): string => {
 
 export const embeddableURLValidator = (
   url: string | null | undefined,
-  validateEmbeddable: ExcalidrawProps["validateEmbeddable"],
+  validateEmbeddable: EmbeddableValidator | undefined,
 ): boolean => {
   if (!url) {
     return false;

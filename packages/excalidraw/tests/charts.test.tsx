@@ -161,4 +161,73 @@ B\t20`,
       },
     });
   });
+
+  it("parses quoted CSV cells containing commas and quotes", () => {
+    const result = tryParseSpreadsheet(
+      `App or package,LOC,SLOC
+excalidraw-app,"8,456","7,134"
+packages/utils,452,358
+"Scripts, ""rules"", and other source","4,680","3,675"`,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: "App or package",
+        labels: [
+          "excalidraw-app",
+          "packages/utils",
+          'Scripts, "rules", and other source',
+        ],
+        series: [
+          { title: "LOC", values: [8456, 452, 4680] },
+          { title: "SLOC", values: [7134, 358, 3675] },
+        ],
+      },
+    });
+  });
+
+  it("parses quoted multi-line cells copied from a spreadsheet", () => {
+    const result = tryParseSpreadsheet(
+      `Label\tValue
+"first\nline"\t10
+B\t20`,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: "Value",
+        labels: ["first\nline", "B"],
+        series: [{ title: "Value", values: [10, 20] }],
+      },
+    });
+  });
+
+  it("doesn't split by commas when a quoted cell ends at a semicolon", () => {
+    const result = tryParseSpreadsheet(
+      `Region;Revenue, USD
+"West, retail";1,200
+East;2,300`,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: "Revenue, USD",
+        labels: ["West, retail", "East"],
+        series: [{ title: "Revenue, USD", values: [1200, 2300] }],
+      },
+    });
+  });
+
+  it("doesn't accept a value with an unclosed quote", () => {
+    const result = tryParseSpreadsheet(
+      `Label,Value
+A,1
+B,"2`,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "Value is not numeric" });
+  });
 });

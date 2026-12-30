@@ -21,17 +21,15 @@ import {
   getSizeFromPoints,
   isDevEnv,
   arrayToMap,
+  DEFAULT_ZOOM,
 } from "@excalidraw/common";
-
-import type { AppState } from "@excalidraw/excalidraw/types";
 
 import {
   bindPointToSnapToElementOutline,
   getHeadingForElbowArrowSnap,
   getGlobalFixedPointForBindableElement,
   getBindingGap,
-  maxBindingDistance_simple,
-  BASE_BINDING_GAP_ELBOW,
+  BASE_BINDING_GAP,
 } from "./binding";
 import { distanceToElement } from "./distance";
 import {
@@ -52,8 +50,14 @@ import {
   type ExcalidrawElbowArrowElement,
   type NonDeletedSceneElementsMap,
 } from "./types";
-import { aabbForElement, pointInsideBounds } from "./bounds";
+import {
+  aabbForElement,
+  doBoundsIntersect,
+  getArrowheadSize,
+  pointInsideBounds,
+} from "./bounds";
 import { getHoveredElementForBinding } from "./collision";
+import { ELBOW_ARROW_CORNER_RADIUS } from "./shape";
 
 import type { Heading } from "./heading";
 import type {
@@ -65,6 +69,7 @@ import type {
   NonDeletedExcalidrawElement,
   Ordered,
 } from "./types";
+import type { ElementsState } from "./types";
 
 type GridAddress = [number, number] & { _brand: "gridaddress" };
 
@@ -235,19 +240,16 @@ const handleSegmentRenormalization = (
     );
     if (filteredNextFixedSegments.length === 0) {
       return normalizeArrowElementUpdate(
-        getElbowArrowCornerPoints(
-          removeElbowArrowShortSegments(
-            routeElbowArrow(
-              arrow,
-              getElbowArrowData(
-                arrow,
-                elementsMap,
-                nextPoints.map((p) =>
-                  pointFrom<LocalPoint>(p[0] - arrow.x, p[1] - arrow.y),
-                ),
-              ),
-            ) ?? [],
+        getElbowArrowRoute(
+          arrow,
+          getElbowArrowData(
+            arrow,
+            elementsMap,
+            nextPoints.map((p) =>
+              pointFrom<LocalPoint>(p[0] - arrow.x, p[1] - arrow.y),
+            ),
           ),
+          elementsMap,
         ),
         filteredNextFixedSegments,
         null,
@@ -308,15 +310,7 @@ const handleSegmentRelease = (
   const y = arrow.y + (prevSegment ? prevSegment.end[1] : 0);
   const startBinding = prevSegment ? null : arrow.startBinding;
   const endBinding = nextSegment ? null : arrow.endBinding;
-  const {
-    startHeading,
-    endHeading,
-    startGlobalPoint,
-    endGlobalPoint,
-    hoveredStartElement,
-    hoveredEndElement,
-    ...rest
-  } = getElbowArrowData(
+  const elbowArrowData = getElbowArrowData(
     {
       x,
       y,
@@ -342,19 +336,7 @@ const handleSegmentRelease = (
   );
 
   const { points: restoredPoints } = normalizeArrowElementUpdate(
-    getElbowArrowCornerPoints(
-      removeElbowArrowShortSegments(
-        routeElbowArrow(arrow, {
-          startHeading,
-          endHeading,
-          startGlobalPoint,
-          endGlobalPoint,
-          hoveredStartElement,
-          hoveredEndElement,
-          ...rest,
-        }) ?? [],
-      ),
-    ),
+    getElbowArrowRoute(arrow, elbowArrowData, elementsMap),
     fixedSegments,
     null,
     null,
@@ -917,6 +899,8 @@ export const updateElbowArrowPoints = (
     isDragging?: boolean;
     isBindingEnabled?: boolean;
     isMidpointSnappingEnabled?: boolean;
+    startInside?: boolean;
+    endInside?: boolean;
   },
 ): ElementUpdate<ExcalidrawElbowArrowElement> => {
   if (arrow.points.length < 2) {
@@ -1031,15 +1015,7 @@ export const updateElbowArrowPoints = (
     );
   }
 
-  const {
-    startHeading,
-    endHeading,
-    startGlobalPoint,
-    endGlobalPoint,
-    hoveredStartElement,
-    hoveredEndElement,
-    ...rest
-  } = getElbowArrowData(
+  const elbowArrowData = getElbowArrowData(
     {
       x: arrow.x,
       y: arrow.y,
@@ -1053,6 +1029,14 @@ export const updateElbowArrowPoints = (
     updatedPoints,
     options,
   );
+  const {
+    startHeading,
+    endHeading,
+    startGlobalPoint,
+    endGlobalPoint,
+    hoveredStartElement,
+    hoveredEndElement,
+  } = elbowArrowData;
 
   // 0. During all element replacement in the scene, we just need to renormalize
   // the arrow
@@ -1100,19 +1084,7 @@ export const updateElbowArrowPoints = (
   ////
   if (fixedSegments.length === 0) {
     return normalizeArrowElementUpdate(
-      getElbowArrowCornerPoints(
-        removeElbowArrowShortSegments(
-          routeElbowArrow(arrow, {
-            startHeading,
-            endHeading,
-            startGlobalPoint,
-            endGlobalPoint,
-            hoveredStartElement,
-            hoveredEndElement,
-            ...rest,
-          }) ?? [],
-        ),
-      ),
+      getElbowArrowRoute(arrow, elbowArrowData, elementsMap),
       fixedSegments,
       null,
       null,
@@ -1167,6 +1139,18 @@ export const updateElbowArrowPoints = (
 };
 
 /**
+ * The update routing an elbow arrow again where it is, e.g. once its
+ * arrowheads change, as its route makes room for them
+ */
+export const updateElbowArrowRoute = <T extends ExcalidrawElbowArrowElement>(
+  arrow: Readonly<T>,
+  elementsMap: NonDeletedSceneElementsMap,
+) =>
+  updateElbowArrowPoints(arrow, elementsMap, {
+    points: [arrow.points[0], arrow.points[arrow.points.length - 1]],
+  }) as ElementUpdate<T>;
+
+/**
  * Retrieves data necessary for calculating the elbow arrow path.
  *
  * @param arrow - The arrow object containing its properties.
@@ -1176,6 +1160,10 @@ export const updateElbowArrowPoints = (
  * @param options.isDragging - Indicates if the arrow is being dragged.
  * @param options.startIsMidPoint - Indicates if the start point is a midpoint.
  * @param options.endIsMidPoint - Indicates if the end point is a midpoint.
+ * @param options.startInside - Whether the start binds inside the element
+ * it's dragged into (Alt held). Overrides the start binding's mode, which
+ * is only written on drop.
+ * @param options.endInside - The same for the end.
  *
  * @returns An object containing various properties needed for elbow arrow calculations:
  * - dynamicAABBs: Dynamically generated axis-aligned bounding boxes.
@@ -1203,9 +1191,11 @@ const getElbowArrowData = (
   nextPoints: readonly LocalPoint[],
   options?: {
     isDragging?: boolean;
-    zoom?: AppState["zoom"];
+    zoom?: ElementsState["zoom"];
     isBindingEnabled?: boolean;
     isMidpointSnappingEnabled?: boolean;
+    startInside?: boolean;
+    endInside?: boolean;
   },
 ) => {
   const origStartGlobalPoint: GlobalPoint = pointTranslate<
@@ -1217,83 +1207,136 @@ const getElbowArrowData = (
     GlobalPoint
   >(nextPoints[nextPoints.length - 1], vector(arrow.x, arrow.y));
 
+  // NOTE: updates coming through `mutateElement` don't carry the zoom, so
+  // those fall back to the zoom=1 binding distance
+  const zoom = options?.zoom ?? DEFAULT_ZOOM;
+
+  // Whether the ends bind inside, the dragged one's coming from the options
+  const startInside =
+    options?.startInside ?? arrow.startBinding?.mode === "inside";
+  const endInside = options?.endInside ?? arrow.endBinding?.mode === "inside";
+  // A non-dragged start reverting from inside to orbiting (while the end is
+  // dragged) orbits the shape it's bound to, which it's also bound to on drop.
+  // `pointDraggingUpdates` signals it by passing `startInside: false` along
+  // with the dragged end's `endInside`.
+  const startRevertsToOrbit =
+    options?.startInside === false && options?.endInside !== undefined;
+
+  const boundStartElement = arrow.startBinding
+    ? getBindableElementForId(arrow.startBinding.elementId, elementsMap)
+    : null;
+  const boundEndElement = arrow.endBinding
+    ? getBindableElementForId(arrow.endBinding.elementId, elementsMap)
+    : null;
+
   let hoveredStartElement = null;
   let hoveredEndElement = null;
   if (options?.isDragging && options?.isBindingEnabled !== false) {
-    const elements = Array.from(elementsMap.values());
-    hoveredStartElement =
+    let elements: Ordered<NonDeletedExcalidrawElement>[] | undefined;
+    const hitTest = (point: GlobalPoint) =>
       getHoveredElement(
-        origStartGlobalPoint,
+        point,
         elementsMap,
-        elements,
-        options?.zoom,
+        (elements ??= Array.from(elementsMap.values())),
+        zoom,
       ) || null;
-    hoveredEndElement =
-      getHoveredElement(
-        origEndGlobalPoint,
-        elementsMap,
-        elements,
-        options?.zoom,
-      ) || null;
+    hoveredStartElement = startInside
+      ? null
+      : startRevertsToOrbit && arrow.startBinding
+      ? boundStartElement
+      : hitTest(origStartGlobalPoint);
+    hoveredEndElement = endInside ? null : hitTest(origEndGlobalPoint);
   } else {
-    hoveredStartElement = arrow.startBinding
-      ? getBindableElementForId(arrow.startBinding.elementId, elementsMap) ||
-        null
-      : null;
-    hoveredEndElement = arrow.endBinding
-      ? getBindableElementForId(arrow.endBinding.elementId, elementsMap) || null
-      : null;
+    hoveredStartElement = boundStartElement;
+    hoveredEndElement = boundEndElement;
   }
 
-  const startGlobalPoint = getGlobalPoint(
-    {
-      ...arrow,
-      angle: 0,
-      type: "arrow",
-      elbowed: true,
-      points: nextPoints,
-    } as ExcalidrawElbowArrowElement,
-    "start",
-    arrow.startBinding?.fixedPoint,
-    origStartGlobalPoint,
-    hoveredStartElement,
-    elementsMap,
-    options?.isDragging,
-    options?.isBindingEnabled,
-    options?.isMidpointSnappingEnabled,
-  );
-  const endGlobalPoint = getGlobalPoint(
-    {
-      ...arrow,
-      angle: 0,
-      type: "arrow",
-      elbowed: true,
-      points: nextPoints,
-    } as ExcalidrawElbowArrowElement,
-    "end",
-    arrow.endBinding?.fixedPoint,
-    origEndGlobalPoint,
-    hoveredEndElement,
-    elementsMap,
-    options?.isDragging,
-    options?.isBindingEnabled,
-    options?.isMidpointSnappingEnabled,
-  );
+  // A dragged inside end stays where it's dragged to instead of snapping to
+  // the outline. A non-dragged inside-bound end (no override in the options)
+  // stays pinned to its fixed point (so a new arrow's start restores to its
+  // origin if the end re-enters the start shape after temporarily snapping to
+  // its outline).
+  const startBoundInsideElement =
+    startInside && options?.isDragging && options.startInside === undefined
+      ? boundStartElement
+      : null;
+  const endBoundInsideElement =
+    endInside && options?.isDragging && options.endInside === undefined
+      ? boundEndElement
+      : null;
+  const startGlobalPoint =
+    startBoundInsideElement && arrow.startBinding
+      ? getGlobalFixedPointForBindableElement(
+          arrow.startBinding.fixedPoint,
+          startBoundInsideElement,
+          elementsMap,
+        )
+      : getGlobalPoint(
+          {
+            ...arrow,
+            angle: 0,
+            type: "arrow",
+            elbowed: true,
+            points: nextPoints,
+          } as ExcalidrawElbowArrowElement,
+          "start",
+          arrow.startBinding?.fixedPoint,
+          origStartGlobalPoint,
+          zoom,
+          hoveredStartElement,
+          elementsMap,
+          options?.isDragging,
+          // Ctrl disables binding for the dragged end; when dragging `end`,
+          // a non-dragged start reverting to orbit still snaps to its outline.
+          startRevertsToOrbit || options?.isBindingEnabled,
+          options?.isMidpointSnappingEnabled,
+        );
+  const endGlobalPoint =
+    endBoundInsideElement && arrow.endBinding
+      ? getGlobalFixedPointForBindableElement(
+          arrow.endBinding.fixedPoint,
+          endBoundInsideElement,
+          elementsMap,
+        )
+      : getGlobalPoint(
+          {
+            ...arrow,
+            angle: 0,
+            type: "arrow",
+            elbowed: true,
+            points: nextPoints,
+          } as ExcalidrawElbowArrowElement,
+          "end",
+          arrow.endBinding?.fixedPoint,
+          origEndGlobalPoint,
+          zoom,
+          hoveredEndElement,
+          elementsMap,
+          options?.isDragging,
+          options?.isBindingEnabled,
+          options?.isMidpointSnappingEnabled,
+        );
+  // Routes start right where inside ends are, so the elements they're in are
+  // not routed around
+  if (startInside) {
+    hoveredStartElement = null;
+  }
+  if (endInside) {
+    hoveredEndElement = null;
+  }
   const startHeading = getBindPointHeading(
     startGlobalPoint,
     endGlobalPoint,
     hoveredStartElement,
-    origStartGlobalPoint,
     elementsMap,
-    options?.zoom,
+    zoom,
   );
   const endHeading = getBindPointHeading(
     endGlobalPoint,
     startGlobalPoint,
     hoveredEndElement,
-    origEndGlobalPoint,
     elementsMap,
-    options?.zoom,
+    zoom,
   );
   const startPointBounds = [
     startGlobalPoint[0] - 2,
@@ -1314,8 +1357,8 @@ const getElbowArrowData = (
         offsetFromHeading(
           startHeading,
           arrow.startArrowhead
-            ? getBindingGap(hoveredStartElement, { elbowed: true }) * 6
-            : getBindingGap(hoveredStartElement, { elbowed: true }) * 2,
+            ? getBindingGap(hoveredStartElement) * 6
+            : getBindingGap(hoveredStartElement) * 2,
           1,
         ),
       )
@@ -1327,8 +1370,8 @@ const getElbowArrowData = (
         offsetFromHeading(
           endHeading,
           arrow.endArrowhead
-            ? getBindingGap(hoveredEndElement, { elbowed: true }) * 6
-            : getBindingGap(hoveredEndElement, { elbowed: true }) * 2,
+            ? getBindingGap(hoveredEndElement) * 6
+            : getBindingGap(hoveredEndElement) * 2,
           1,
         ),
       )
@@ -1375,8 +1418,8 @@ const getElbowArrowData = (
             ? 0
             : BASE_PADDING -
                 (arrow.startArrowhead
-                  ? BASE_BINDING_GAP_ELBOW * 6
-                  : BASE_BINDING_GAP_ELBOW * 2),
+                  ? BASE_BINDING_GAP * 6
+                  : BASE_BINDING_GAP * 2),
           BASE_PADDING,
         ),
     boundsOverlap
@@ -1391,8 +1434,8 @@ const getElbowArrowData = (
             ? 0
             : BASE_PADDING -
                 (arrow.endArrowhead
-                  ? BASE_BINDING_GAP_ELBOW * 6
-                  : BASE_BINDING_GAP_ELBOW * 2),
+                  ? BASE_BINDING_GAP * 6
+                  : BASE_BINDING_GAP * 2),
           BASE_PADDING,
         ),
     boundsOverlap,
@@ -1427,16 +1470,151 @@ const getElbowArrowData = (
   };
 };
 
+/** Whether an axis-aligned segment passes through `bounds` */
+const segmentCrossesBounds = (a: GlobalPoint, b: GlobalPoint, bounds: Bounds) =>
+  doBoundsIntersect(
+    [
+      Math.min(a[0], b[0]),
+      Math.min(a[1], b[1]),
+      Math.max(a[0], b[0]),
+      Math.max(a[1], b[1]),
+    ],
+    bounds,
+  );
+
 /**
- * Generate the elbow arrow segments
- *
- * @param arrow
- * @param elementsMap
- * @param nextPoints
- * @param options
- * @returns
+ * The route between two bound elements with one corner (when the arrow
+ * leaves one and enters the other at a right angle) or two (when it leaves
+ * and enters them heading the same way), if it fits: leaving the start
+ * element and entering the end one the way their headings tell, clear of
+ * both. Routed on the grid, the arrow keeps a fixed padding to the elements
+ * instead, and steps aside to reach it when they're closer than that (e.g.
+ * when the end element is just below the start's side, or just below the
+ * start).
  */
-const routeElbowArrow = (
+const getSimpleRoute = (
+  arrow: ElbowArrowState,
+  {
+    startHeading,
+    endHeading,
+    startGlobalPoint,
+    endGlobalPoint,
+    hoveredStartElement,
+    hoveredEndElement,
+  }: ElbowArrowData,
+  elementsMap: ElementsMap,
+): GlobalPoint[] | null => {
+  const oneCorner =
+    headingIsHorizontal(startHeading) !== headingIsHorizontal(endHeading);
+  if (
+    !hoveredStartElement ||
+    !hoveredEndElement ||
+    hoveredStartElement.id === hoveredEndElement.id ||
+    (!oneCorner && !compareHeading(startHeading, flipHeading(endHeading)))
+  ) {
+    return null;
+  }
+
+  // with one corner, the legs are as long as the end is ahead of the start
+  // along the start's heading, and the start ahead of the end along the
+  // end's (headings point away from their element), and with two, they
+  // share the former
+  const ahead =
+    (endGlobalPoint[0] - startGlobalPoint[0]) * startHeading[0] +
+    (endGlobalPoint[1] - startGlobalPoint[1]) * startHeading[1];
+  let firstLeg: number;
+  let lastLeg: number;
+  if (oneCorner) {
+    firstLeg = ahead;
+    lastLeg =
+      (startGlobalPoint[0] - endGlobalPoint[0]) * endHeading[0] +
+      (startGlobalPoint[1] - endGlobalPoint[1]) * endHeading[1];
+  } else {
+    // halfway, as the grid routing turns when there's room, unless that
+    // leaves an arrowhead a shorter leg than the padding, and the other end,
+    // without one, can spare some of its own (keeping enough to round its
+    // corner)
+    firstLeg = ahead / 2;
+    if (!arrow.startArrowhead !== !arrow.endArrowhead) {
+      const arrowheadLeg = Math.max(
+        ahead / 2,
+        Math.min(BASE_PADDING, ahead - ELBOW_ARROW_CORNER_RADIUS * 2),
+      );
+      firstLeg = arrow.startArrowhead ? arrowheadLeg : ahead - arrowheadLeg;
+    }
+    lastLeg = ahead - firstLeg;
+  }
+
+  // a leg is to keep its corner rounded (at least a quarter of the radius,
+  // rather than a stub hugging the element), and one with an arrowhead to
+  // fit it too (not to have it reach around the corner)
+  if (
+    firstLeg <=
+      Math.max(
+        ELBOW_ARROW_CORNER_RADIUS / 2,
+        arrow.startArrowhead ? getArrowheadSize(arrow.startArrowhead) : 0,
+      ) ||
+    lastLeg <=
+      Math.max(
+        ELBOW_ARROW_CORNER_RADIUS / 2,
+        arrow.endArrowhead ? getArrowheadSize(arrow.endArrowhead) : 0,
+      )
+  ) {
+    return null;
+  }
+
+  const firstTurn = pointFrom<GlobalPoint>(
+    startGlobalPoint[0] + startHeading[0] * firstLeg,
+    startGlobalPoint[1] + startHeading[1] * firstLeg,
+  );
+  const lastTurn = pointFrom<GlobalPoint>(
+    endGlobalPoint[0] + endHeading[0] * lastLeg,
+    endGlobalPoint[1] + endHeading[1] * lastLeg,
+  );
+
+  const [startBounds, endBounds] = [hoveredStartElement, hoveredEndElement].map(
+    (element) => {
+      const gap = getBindingGap(element);
+      return aabbForElement(element, elementsMap, [gap, gap, gap, gap]);
+    },
+  );
+  // (the first leg leaves the start, and the last enters the end)
+  if (
+    segmentCrossesBounds(startGlobalPoint, firstTurn, endBounds) ||
+    segmentCrossesBounds(firstTurn, lastTurn, startBounds) ||
+    segmentCrossesBounds(firstTurn, lastTurn, endBounds) ||
+    segmentCrossesBounds(lastTurn, endGlobalPoint, startBounds)
+  ) {
+    return null;
+  }
+
+  // (with one corner, both turns are at it, and merged later)
+  return [startGlobalPoint, firstTurn, lastTurn, endGlobalPoint];
+};
+
+/**
+ * The elbow arrow's route: with one or two corners if that fits, or on the
+ * grid otherwise, without short segments and the points between collinear
+ * ones
+ */
+const getElbowArrowRoute = (
+  arrow: ElbowArrowState,
+  elbowArrowData: ElbowArrowData,
+  elementsMap: ElementsMap,
+): GlobalPoint[] =>
+  getElbowArrowCornerPoints(
+    removeElbowArrowShortSegments(
+      getSimpleRoute(arrow, elbowArrowData, elementsMap) ??
+        getElbowArrowGridRoute(arrow, elbowArrowData) ??
+        [],
+    ),
+  );
+
+/**
+ * The elbow arrow's route on the grid, keeping a padding around the elements
+ * it connects, or null if there's none
+ */
+const getElbowArrowGridRoute = (
   arrow: ElbowArrowState,
   elbowArrowData: ElbowArrowData,
 ): GlobalPoint[] | null => {
@@ -2218,6 +2396,7 @@ const getGlobalPoint = (
   startOrEnd: "start" | "end",
   fixedPointRatio: [number, number] | undefined | null,
   initialPoint: GlobalPoint,
+  zoom: ElementsState["zoom"],
   element?: ExcalidrawBindableElement | null,
   elementsMap?: ElementsMap,
   isDragging?: boolean,
@@ -2231,6 +2410,7 @@ const getGlobalPoint = (
         element,
         startOrEnd,
         elementsMap,
+        zoom,
         undefined,
         isMidpointSnappingEnabled,
       );
@@ -2254,9 +2434,8 @@ const getBindPointHeading = (
   p: GlobalPoint,
   otherPoint: GlobalPoint,
   hoveredElement: ExcalidrawBindableElement | null | undefined,
-  origPoint: GlobalPoint,
   elementsMap: ElementsMap,
-  zoom?: AppState["zoom"],
+  zoom?: ElementsState["zoom"],
 ): Heading =>
   getHeadingForElbowArrowSnap(
     p,
@@ -2273,7 +2452,7 @@ const getBindPointHeading = (
           number,
         ],
       ),
-    origPoint,
+    p,
     elementsMap,
     zoom,
   );
@@ -2282,14 +2461,9 @@ const getHoveredElement = (
   origPoint: GlobalPoint,
   elementsMap: NonDeletedSceneElementsMap,
   elements: readonly Ordered<NonDeletedExcalidrawElement>[],
-  zoom?: AppState["zoom"],
+  zoom: ElementsState["zoom"],
 ) => {
-  return getHoveredElementForBinding(
-    origPoint,
-    elements,
-    elementsMap,
-    maxBindingDistance_simple(zoom),
-  );
+  return getHoveredElementForBinding(origPoint, elements, elementsMap, zoom);
 };
 
 const gridAddressesEqual = (a: GridAddress, b: GridAddress): boolean =>

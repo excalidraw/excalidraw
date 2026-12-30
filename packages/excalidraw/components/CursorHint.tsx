@@ -5,7 +5,8 @@ import { ARROW_TYPE, EVENT } from "@excalidraw/common";
 
 import { atom, useAtom } from "../editor-jotai";
 
-import { useApp, useExcalidrawContainer } from "./App";
+import { useApp, useExcalidrawContainer } from "./App.context";
+import { positionElementBesideCursor } from "./positionElementBesideCursor";
 import {
   LineIcon,
   sharpArrowIcon,
@@ -22,14 +23,14 @@ const CURSOR_HINT_DURATION = 700;
 /** fade-out duration (keep in sync with CursorHint.scss) */
 const CURSOR_HINT_FADE_DURATION = 100;
 /** distance from the pointer so the hint isn't covered by the cursor */
-const CURSOR_HINT_OFFSET = 16;
+const CURSOR_HINT_GAP = 16;
 
 /**
  * While a recently shown hint is still fresh in memory, tool-switch hints
  * are suppressed (repeatedly re-picking a tool you just used doesn't need
  * the reminder). Cycling arrow types and numeric shortcuts bypass this.
  */
-export const CURSOR_HINT_COOLDOWN = 5 * 60 * 1000;
+export const CURSOR_HINT_COOLDOWN = 30 * 1000;
 
 export const cursorHintAtom = atom<{
   content: React.ReactNode;
@@ -63,10 +64,10 @@ export class CursorHints {
    * the timer.
    */
   show = (content: React.ReactNode) => {
-    // `lastViewportPosition` stays at its initial (0, 0) until the first
+    // `viewport.lastPosition` stays at its initial (0, 0) until the first
     // pointermove, so in pointer-less flows (e.g. keyboard-only session so
     // far) we don't know where to show the hint — don't show it at all
-    const { x, y } = this.app.lastViewportPosition;
+    const { x, y } = this.app.viewport.lastPosition;
     if (x === 0 && y === 0) {
       return;
     }
@@ -126,20 +127,20 @@ export const CursorHint = () => {
       if (!element) {
         return;
       }
-      const rect = container.getBoundingClientRect();
-      let x = clientX - rect.left + CURSOR_HINT_OFFSET;
-      let y = clientY - rect.top + CURSOR_HINT_OFFSET;
-      // flip to the other side of the pointer when overflowing the container
-      if (x + element.offsetWidth > rect.width) {
-        x = clientX - rect.left - CURSOR_HINT_OFFSET - element.offsetWidth;
-      }
-      if (y + element.offsetHeight > rect.height) {
-        y = clientY - rect.top - CURSOR_HINT_OFFSET - element.offsetHeight;
-      }
-      element.style.transform = `translate(${x}px, ${y}px)`;
+      const { left, top } = positionElementBesideCursor({
+        cursor: { x: clientX, y: clientY },
+        element: {
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+        },
+        container: container.getBoundingClientRect(),
+        gap: CURSOR_HINT_GAP,
+      });
+
+      element.style.transform = `translate(${left}px, ${top}px)`;
     };
 
-    updatePosition(app.lastViewportPosition.x, app.lastViewportPosition.y);
+    updatePosition(app.viewport.lastPosition.x, app.viewport.lastPosition.y);
 
     const onPointerMove = (event: PointerEvent) => {
       updatePosition(event.clientX, event.clientY);

@@ -1,27 +1,16 @@
-import {
-  KEYS,
-  MOBILE_ACTION_BUTTON_BG,
-  updateActiveTool,
-} from "@excalidraw/common";
+import { KEYS, MOBILE_ACTION_BUTTON_BG } from "@excalidraw/common";
 
 import { getNonDeletedElements } from "@excalidraw/element";
 import { fixBindingsAfterDeletion } from "@excalidraw/element";
 import { LinearElementEditor } from "@excalidraw/element";
 import { newElementWith } from "@excalidraw/element";
 import { getContainerElement } from "@excalidraw/element";
-import {
-  isBoundToContainer,
-  isElbowArrow,
-  isFrameLikeElement,
-} from "@excalidraw/element";
-import { getFrameChildren } from "@excalidraw/element";
+import { isBoundToContainer, isElbowArrow } from "@excalidraw/element";
+import { getFrameLikeElements } from "@excalidraw/element";
 
-import {
-  getElementsInGroup,
-  selectGroupsForSelectedElements,
-} from "@excalidraw/element";
+import { getElementsInGroup } from "@excalidraw/element";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -30,7 +19,11 @@ import { getSelectedElements, isSomeElementSelected } from "../scene";
 import { TrashIcon } from "../components/icons";
 import { IconButton } from "../components/IconButton";
 
-import { useStylesPanelMode } from "../components/App";
+import { useStylesPanelMode } from "../components/App.context";
+
+import { selectGroupsForSelectedElements } from "../components/App.selection";
+
+import { updateActiveTool } from "../appState";
 
 import { register } from "./register";
 
@@ -40,63 +33,38 @@ const deleteSelectedElements = (
   elements: readonly ExcalidrawElement[],
   appState: AppState,
   app: AppClassProperties,
+  forceDeleteFrameChildren: boolean,
 ) => {
+  const selectedElements = getSelectedElements(elements, appState);
   const framesToBeDeleted = new Set(
-    getSelectedElements(
-      elements.filter((el) => isFrameLikeElement(el)),
-      appState,
-    ).map((el) => el.id),
+    getFrameLikeElements(selectedElements).map((el) => el.id),
   );
+  const keepFrameChildren =
+    !forceDeleteFrameChildren &&
+    framesToBeDeleted.size === selectedElements.length;
+  const isChildOfDeletedFrame = (el: ExcalidrawElement) =>
+    !!el.frameId && framesToBeDeleted.has(el.frameId);
+  const shouldDelete = (el: ExcalidrawElement) =>
+    appState.selectedElementIds[el.id] ||
+    (!keepFrameChildren && isChildOfDeletedFrame(el));
 
   const selectedElementIds: Record<ExcalidrawElement["id"], true> = {};
-
   const elementsMap = app.scene.getNonDeletedElementsMap();
-
-  const processedElements = new Set<ExcalidrawElement["id"]>();
-
-  for (const frameId of framesToBeDeleted) {
-    const frameChildren = getFrameChildren(elements, frameId);
-    for (const el of frameChildren) {
-      if (processedElements.has(el.id)) {
-        continue;
-      }
-
-      if (isBoundToContainer(el)) {
-        const containerElement = getContainerElement(el, elementsMap);
-        if (containerElement) {
-          selectedElementIds[containerElement.id] = true;
-        }
-      } else {
-        selectedElementIds[el.id] = true;
-      }
-      processedElements.add(el.id);
-    }
-  }
-
   let shouldSelectEditingGroup = true;
 
   const nextElements = elements.map((el) => {
-    if (appState.selectedElementIds[el.id]) {
-      const boundElement = isBoundToContainer(el)
-        ? getContainerElement(el, elementsMap)
-        : null;
+    if (el.isDeleted) {
+      return el;
+    }
 
-      if (el.frameId && framesToBeDeleted.has(el.frameId)) {
-        shouldSelectEditingGroup = false;
-        selectedElementIds[el.id] = true;
-        return el;
-      }
-
-      if (
-        boundElement?.frameId &&
-        framesToBeDeleted.has(boundElement?.frameId)
-      ) {
-        return el;
-      }
-
+    // Bound text can lack a frameId even when its container is in a frame.
+    const container = isBoundToContainer(el)
+      ? getContainerElement(el, elementsMap)
+      : null;
+    if (shouldDelete(el) || (container && shouldDelete(container))) {
       if (el.boundElements) {
         el.boundElements.forEach((candidate) => {
-          const bound = app.scene.getNonDeletedElementsMap().get(candidate.id);
+          const bound = elementsMap.get(candidate.id);
           if (bound && isElbowArrow(bound)) {
             app.scene.mutateElement(bound, {
               startBinding:
@@ -112,17 +80,10 @@ const deleteSelectedElements = (
       return newElementWith(el, { isDeleted: true });
     }
 
-    // if deleting a frame, remove the children from it and select them
-    if (el.frameId && framesToBeDeleted.has(el.frameId)) {
+    if (isChildOfDeletedFrame(el)) {
       shouldSelectEditingGroup = false;
-      if (!isBoundToContainer(el)) {
-        selectedElementIds[el.id] = true;
-      }
+      selectedElementIds[(container ?? el).id] = true;
       return newElementWith(el, { frameId: null });
-    }
-
-    if (isBoundToContainer(el) && appState.selectedElementIds[el.containerId]) {
-      return newElementWith(el, { isDeleted: true });
     }
     return el;
   });
@@ -205,7 +166,9 @@ const handleGroupEditingState = (
   return appState;
 };
 
-export const actionDeleteSelected = register({
+export const actionDeleteSelected = register<{
+  withFrameChildren?: boolean;
+} | null>({
   name: "deleteSelectedElements",
   label: "labels.delete",
   icon: TrashIcon,
@@ -273,7 +236,12 @@ export const actionDeleteSelected = register({
     }
 
     let { elements: nextElements, appState: nextAppState } =
-      deleteSelectedElements(elements, appState, app);
+      deleteSelectedElements(
+        elements,
+        appState,
+        app,
+        !!formData?.withFrameChildren,
+      );
 
     fixBindingsAfterDeletion(
       nextElements,

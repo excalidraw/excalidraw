@@ -1,17 +1,24 @@
 import { KEYS, THEME } from "@excalidraw/common";
 
-import { CaptureUpdateAction } from "@excalidraw/element";
+import { CaptureUpdateAction } from "@excalidraw/history";
 
 import type { ExcalidrawElement, Theme } from "@excalidraw/element/types";
 
-import { useEditorInterface } from "../components/App";
+import { useEditorInterface } from "../components/App.context";
 import { CheckboxItem } from "../components/CheckboxItem";
 import { DarkModeToggle } from "../components/DarkModeToggle";
 import { ProjectName } from "../components/ProjectName";
 import { Toast } from "../components/Toast";
 import { IconButton } from "../components/IconButton";
 import { Tooltip } from "../components/Tooltip";
-import { ExportIcon, questionCircle, saveAs } from "../components/icons";
+import Trans from "../components/Trans";
+import { openConfirmModal } from "../components/OverwriteConfirm/OverwriteConfirmState";
+import {
+  ExportIcon,
+  LoadIcon,
+  questionCircle,
+  saveAs,
+} from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
 import { isImageFileHandle } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
@@ -52,6 +59,18 @@ export const actionChangeProjectName = register<AppState["name"]>({
       ignoreFocus={data?.ignoreFocus ?? false}
     />
   ),
+});
+
+export const actionChangeExportFileType = register<AppState["exportFileType"]>({
+  name: "changeExportFileType",
+  label: "imageExportDialog.label.fileType",
+  trackEvent: { category: "export", action: "fileType" },
+  perform: (_elements, appState, value) => {
+    return {
+      appState: { ...appState, exportFileType: value },
+      captureUpdate: CaptureUpdateAction.EVENTUALLY,
+    };
+  },
 });
 
 export const actionChangeExportScale = register<AppState["exportScale"]>({
@@ -192,7 +211,7 @@ function prepareDataForJSONExport(
   files: BinaryFiles,
   app: AppClassProperties,
 ): { abortController: AbortController; data: Promise<JSONExportData> } {
-  const abortController = new AbortController();
+  const abortController = new app.ownerWindow.AbortController();
   const signal = abortController.signal;
 
   const dataPromise = new Promise<JSONExportData>(async (resolve) => {
@@ -280,6 +299,8 @@ export const actionSaveToActiveFile = register({
             exportedDataPromise,
             previousFileHandle,
             filename,
+            app,
+            abortController,
           )
         : await saveAsJSON({
             data: exportedDataPromise,
@@ -287,6 +308,9 @@ export const actionSaveToActiveFile = register({
             fileHandle: previousFileHandle,
           });
 
+      if (app.state.fileHandle !== previousFileHandle) {
+        return false;
+      }
       return {
         captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
@@ -306,15 +330,21 @@ export const actionSaveToActiveFile = register({
     } catch (error: any) {
       abortController.abort();
 
-      if (error?.name !== "AbortError") {
-        console.error(error);
-      } else {
-        console.warn(error);
+      if (error?.name === "AbortError") {
+        return {
+          captureUpdate: CaptureUpdateAction.NEVER,
+          appState: { toast: null },
+        };
       }
+      console.error(error);
       return {
         captureUpdate: CaptureUpdateAction.NEVER,
         appState: {
           toast: null,
+          errorMessage:
+            error?.name === "CANVAS_POSSIBLY_TOO_BIG"
+              ? t("canvasError.pngTooLarge")
+              : error?.message || t("errors.saveFileError"),
         },
       };
     } finally {
@@ -390,16 +420,46 @@ export const actionSaveFileToDisk = register({
   ),
 });
 
+const canLoadScene = (
+  appState: Pick<AppState, "viewModeEnabled">,
+  app: AppClassProperties,
+) => !!app.props.UIOptions.canvasActions.loadScene && !appState.viewModeEnabled;
+
 export const actionLoadScene = register({
   name: "loadScene",
   label: "buttons.load",
+  icon: LoadIcon,
   trackEvent: { category: "export" },
-  predicate: (elements, appState, props, app) => {
-    return (
-      !!app.props.UIOptions.canvasActions.loadScene && !appState.viewModeEnabled
-    );
-  },
-  perform: async (elements, appState, _, app) => {
+  predicate: (elements, appState, props, app) => canLoadScene(appState, app),
+  perform: async (_elements, _appState, _, app) => {
+    // the file replaces the scene, so ask first unless the canvas is empty
+    // (whichever way the action was run: menu, shortcut, command palette)
+    if (
+      app.scene.getNonDeletedElements().length &&
+      !(await openConfirmModal({
+        title: t("overwriteConfirm.modal.loadFromFile.title"),
+        actionLabel: t("overwriteConfirm.modal.loadFromFile.button"),
+        color: "warning",
+        description: (
+          <Trans
+            i18nKey="overwriteConfirm.modal.loadFromFile.description"
+            bold={(text) => <strong>{text}</strong>}
+            br={() => <br />}
+          />
+        ),
+      }))
+    ) {
+      return false;
+    }
+
+    // the editor may have changed while the confirmation was open
+    // (e.g. the host switched it to view mode)
+    if (!canLoadScene(app.state, app)) {
+      return false;
+    }
+    const elements = app.scene.getElementsIncludingDeleted();
+    const appState = app.state;
+
     try {
       const {
         elements: loadedElements,
@@ -410,6 +470,7 @@ export const actionLoadScene = register({
         elements: loadedElements,
         appState: loadedAppState,
         files,
+        loadFonts: true,
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       };
     } catch (error: any) {

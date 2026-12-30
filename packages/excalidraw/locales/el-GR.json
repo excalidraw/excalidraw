@@ -1,5 +1,8 @@
 {
   "labels": {
+    "signUp": "",
+    "signIn": "",
+    "upgrade": "",
     "paste": "Επικόλληση",
     "pasteAsPlaintext": "Επικόλληση ως απλό κείμενο",
     "pasteCharts": "Επικόλληση γραφημάτων",
@@ -25,6 +28,7 @@
     "copyStyles": "Αντιγραφή εμφάνισης",
     "pasteStyles": "Επικόλληση εμφάνισης",
     "stroke": "Μολυβιά",
+    "textColor": "",
     "changeStroke": "Αλλαγή χρώματος πινελιάς",
     "background": "Φόντο",
     "changeBackground": "Αλλαγή χρώματος παρασκηνίου",
@@ -35,6 +39,9 @@
     "strokeStyle_dashed": "Διακεκομμένη με παύλες",
     "strokeStyle_dotted": "Διακεκομμένη με τελείες",
     "sloppiness": "Ακαταστασία",
+    "pressure": "",
+    "pressure_constant": "",
+    "pressure_variable": "",
     "opacity": "Διαφάνεια",
     "textAlign": "Στοίχιση κειμένου",
     "edges": "Άκρες",
@@ -106,7 +113,10 @@
     "group": "Δημιουργία ομάδας από επιλογή",
     "ungroup": "Κατάργηση ομάδας από επιλογή",
     "collaborators": "Συνεργάτες",
+    "you": "",
     "toggleGrid": "Εναλλαγή ορατότητας πλέγματος",
+    "minimap": "",
+    "zoom": "",
     "addToLibrary": "Προσθήκη στη βιβλιοθήκη",
     "removeFromLibrary": "Αφαίρεση από τη βιβλιοθήκη",
     "libraryLoadingMessage": "Φόρτωση βιβλιοθήκης…",
@@ -176,17 +186,27 @@
     "zoomToFit": "Εστίαση για να χωρέσει σε όλα τα στοιχεία",
     "installPWA": "Τοπική εγκατάσταση Excalidraw (PWA)",
     "autoResize": "Ενεργοποίηση αυτόματης αλλαγής μεγέθους κειμένου",
+    "toggleAutoResize": "",
     "imageCropping": "",
     "unCroppedDimension": "",
     "copyElementLink": "",
     "linkToElement": "",
     "wrapSelectionInFrame": "",
+    "removeFrame": "",
+    "toggleWrap": "",
     "tab": "",
     "shapeSwitch": "",
     "preferences": "",
     "preferences_toolLock": "",
+    "boxSelectionMode": "",
+    "boxSelectionContain": "",
+    "boxSelectionOverlap": "",
     "arrowBinding": "",
-    "midpointSnapping": ""
+    "midpointSnapping": "",
+    "showHints": "",
+    "inputDevice": "",
+    "inputDeviceTrackpad": "",
+    "inputDeviceMouse": ""
   },
   "elementLink": {
     "title": "",
@@ -230,12 +250,14 @@
     "zoomIn": "Μεγέθυνση",
     "zoomOut": "Σμίκρυνση",
     "resetZoom": "Επαναφορά μεγέθυνσης",
+    "zoomToFit": "",
     "menu": "Μενού",
     "done": "Τέλος",
     "edit": "Επεξεργασία",
     "undo": "Αναίρεση",
     "redo": "Επαναφορά",
     "resetLibrary": "Καθαρισμός βιβλιοθήκης",
+    "reset": "",
     "createNewRoom": "Δημιουργία νέου χώρου",
     "fullScreen": "Πλήρης οθόνη",
     "darkMode": "Σκοτεινή λειτουργία",
@@ -323,12 +345,19 @@
     "eraser": "Γόμα",
     "frame": "Εργαλείο πλαισίου",
     "magicframe": "Wireframe σε κώδικα",
+    "stickynote": "",
     "embeddable": "Web Embed",
     "laser": "Δείκτης λέιζερ",
+    "autoshape": "",
+    "bucketfill": "",
     "hand": "Χέρι (εργαλείο μετακίνησης)",
     "extraTools": "Περισσότερα εργαλεία",
     "mermaidToExcalidraw": "Mermaid σε Excalidraw",
     "convertElementType": ""
+  },
+  "bucketfill": {
+    "noRegion": "",
+    "tooComplex": ""
   },
   "element": {
     "rectangle": "Ορθογώνιο",
@@ -342,6 +371,7 @@
     "group": "Ομάδα",
     "frame": "Πλαίσιο",
     "magicframe": "Wireframe σε κώδικα",
+    "stickynote": "",
     "embeddable": "Web Embed",
     "selection": "Επιλογή",
     "iframe": "IFrame"
@@ -360,13 +390,18 @@
     "freeDraw": "Κάντε κλικ και σύρτε, απελευθερώσατε όταν έχετε τελειώσει",
     "text": "Tip: μπορείτε επίσης να προσθέστε κείμενο με διπλό-κλικ οπουδήποτε με το εργαλείο επιλογών",
     "embeddable": "Κάντε κλικ και σύρετε για να δημιουργήσετε μια ενσωματωμένη ιστοσελίδα",
+    "stickynote": "",
+    "autoshape": "",
     "text_selected": "",
     "text_editing": "",
+    "toggleTextAutoResize": "",
     "linearElementMulti": "",
     "lockAngle": "",
     "resize": "",
     "resizeImage": "",
+    "resizeStickyNote": "",
     "rotate": "",
+    "toggleArrowhead": "",
     "lineEditor_info": "",
     "lineEditor_line_info": "",
     "lineEditor_pointSelected": "",
@@ -375,6 +410,7 @@
     "bindTextToElement": "",
     "createFlowchart": "",
     "deepBoxSelect": "",
+    "cycleSelection": "",
     "eraserRevert": "",
     "firefox_clipboard_write": "Αυτή η επιλογή μπορεί πιθανώς να ενεργοποιηθεί αλλάζοντας την ρύθμιση \"dom.events.asyncClipboard.clipboardItem\" σε \"true\". Για να αλλάξετε τις ρυθμίσεις του προγράμματος περιήγησης στο Firefox, επισκεφθείτε τη σελίδα \"about:config\".",
     "disableSnapping": "",
@@ -595,7 +631,11 @@
     "colors": "Χρώματα",
     "shades": "Αποχρώσεις",
     "hexCode": "Κωδικός Hex",
-    "noShades": "Δεν υπάρχουν διαθέσιμες αποχρώσεις για αυτό το χρώμα"
+    "noShades": "Δεν υπάρχουν διαθέσιμες αποχρώσεις για αυτό το χρώμα",
+    "invalidColor": "",
+    "invalidHexLength": "",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "overwriteConfirm": {
     "action": {
@@ -628,6 +668,15 @@
       }
     }
   },
+  "fileDrop": {
+    "replace": "",
+    "add": "",
+    "importLibrary": "",
+    "replaceHint": "",
+    "keepHint": "",
+    "libraryHint": "",
+    "replacedToast": ""
+  },
   "mermaid": {
     "title": "Mermaid σε Excalidraw",
     "button": "Εισαγωγή",
@@ -636,7 +685,10 @@
     "preview": "Προεπισκόπηση",
     "label": "",
     "inputPlaceholder": "",
-    "autoFixAvailable": ""
+    "autoFixAvailable": "",
+    "loadError": "",
+    "loadErrorReload": "",
+    "reload": ""
   },
   "ttd": {
     "error": ""
@@ -693,7 +745,9 @@
     },
     "sceneFonts": "Σε αυτή τη σκηνή",
     "availableFonts": "Διαθέσιμες γραμματοσειρές",
-    "empty": "Δεν βρέθηκαν γραμματοσειρές"
+    "empty": "Δεν βρέθηκαν γραμματοσειρές",
+    "topPicksTip": "",
+    "resetTopPicks": ""
   },
   "userList": {
     "empty": "Δεν βρέθηκαν χρήστες",
@@ -731,5 +785,16 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
+  },
+  "promoBanner": {
+    "presentations": "Παρουσίαση",
+    "mcp": "Σχέδια με ΤΝ",
+    "comments": "Σχόλια",
+    "teams": "Ομάδες",
+    "voiceChat": "Κλήσεις ήχου",
+    "withExcalidrawPlus": "στο Excalidraw+",
+    "excalidrawPlusMcp": "Excalidraw+ MCP",
+    "cli": "Excalidraw CLI",
+    "cliTagline": "για άτομα & ΤΝ"
   }
 }

@@ -1,8 +1,8 @@
 import clsx from "clsx";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Popover } from "radix-ui";
 
-import { CLASSES } from "@excalidraw/common";
+import { CLASSES, MAX_ZOOM, MIN_ZOOM } from "@excalidraw/common";
 
 import { isArrowElement } from "@excalidraw/element";
 
@@ -13,6 +13,16 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionToggleZenMode } from "../actions";
+import {
+  actionResetZoom,
+  actionZoomIn,
+  actionZoomOut,
+  actionZoomToFit,
+  actionZoomToFitSelectionInViewport,
+} from "../actions/actionCanvas";
+import { getShortcutFromShortcutName } from "../actions/shortcuts";
+import { getShortcutKey } from "../shortcut";
+import { useAppStateValue } from "../hooks/useAppStateValue";
 
 import { t } from "../i18n";
 import { getTargetElements } from "../scene";
@@ -25,8 +35,11 @@ import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 
 import "./Actions.scss";
 
-import { useExcalidrawContainer } from "./App";
-import Stack from "./Stack";
+import {
+  useExcalidrawContainer,
+  useExcalidrawSetAppState,
+} from "./App.context";
+import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import { Tooltip } from "./Tooltip";
 import { PropertiesPopover } from "./PropertiesPopover";
 import {
@@ -94,31 +107,24 @@ const AlignFieldset = ({
   return (
     <fieldset>
       <legend>{t("labels.align")}</legend>
-      <div className="buttonList">
-        {isRTL ? (
-          <>
-            {renderAction("alignRight")}
-            {renderAction("alignHorizontallyCentered")}
-            {renderAction("alignLeft")}
-          </>
-        ) : (
-          <>
-            {renderAction("alignLeft")}
-            {renderAction("alignHorizontallyCentered")}
-            {renderAction("alignRight")}
-          </>
-        )}
-        {showDistribute && renderAction("distributeHorizontally")}
-        {/* breaks the row ˇˇ */}
-        <div style={{ flexBasis: "100%", height: 0 }} />
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: ".5rem",
-            marginTop: "-0.5rem",
-          }}
-        >
+      <div className="buttonList align-buttons">
+        <div className="align-buttons__row">
+          {isRTL ? (
+            <>
+              {renderAction("alignRight")}
+              {renderAction("alignHorizontallyCentered")}
+              {renderAction("alignLeft")}
+            </>
+          ) : (
+            <>
+              {renderAction("alignLeft")}
+              {renderAction("alignHorizontallyCentered")}
+              {renderAction("alignRight")}
+            </>
+          )}
+          {showDistribute && renderAction("distributeHorizontally")}
+        </div>
+        <div className="align-buttons__row">
           {renderAction("alignTop")}
           {renderAction("alignVerticallyCentered")}
           {renderAction("alignBottom")}
@@ -152,6 +158,18 @@ export const SelectedShapeActions = ({
     app,
   );
 
+  // the bucket fill tool configures only the fill it creates: color, fill
+  // style, and opacity (shared `currentItem*` values; no stroke properties)
+  if (appState.activeTool.type === "bucketfill") {
+    return (
+      <div className="selected-shape-actions">
+        <div>{renderAction("changeBucketFillBackgroundColor")}</div>
+        {renderAction("changeFillStyle")}
+        {renderAction("changeOpacity")}
+      </div>
+    );
+  }
+
   return (
     <div className="selected-shape-actions">
       <div>{predicates.strokeColor && renderAction("changeStrokeColor")}</div>
@@ -162,14 +180,11 @@ export const SelectedShapeActions = ({
 
       {predicates.strokeWidth && renderAction("changeStrokeWidth")}
 
+      {predicates.strokeStyle && <>{renderAction("changeStrokeStyle")}</>}
+
       {predicates.freedrawMode && renderAction("changeFreedrawMode")}
 
-      {predicates.strokeStyle && (
-        <>
-          {renderAction("changeStrokeStyle")}
-          {renderAction("changeSloppiness")}
-        </>
-      )}
+      {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
 
       {predicates.roundness && <>{renderAction("changeRoundness")}</>}
 
@@ -186,9 +201,9 @@ export const SelectedShapeActions = ({
       {predicates.verticalAlign && renderAction("changeVerticalAlign")}
       {predicates.arrowheads && <>{renderAction("changeArrowhead")}</>}
 
-      {renderAction("changeOpacity")}
+      {predicates.opacity && renderAction("changeOpacity")}
 
-      <LayersFieldset renderAction={renderAction} />
+      {predicates.layers && <LayersFieldset renderAction={renderAction} />}
 
       {predicates.align && (
         <AlignFieldset
@@ -289,13 +304,11 @@ const CombinedShapeProperties = ({
                 predicates.freedrawMode && renderAction("changeFreedrawMode")
               }
               {predicates.strokeStyle && (
-                <>
-                  {renderAction("changeStrokeStyle")}
-                  {renderAction("changeSloppiness")}
-                </>
+                <>{renderAction("changeStrokeStyle")}</>
               )}
+              {predicates.sloppiness && <>{renderAction("changeSloppiness")}</>}
               {predicates.roundness && renderAction("changeRoundness")}
-              {renderAction("changeOpacity")}
+              {predicates.opacity && renderAction("changeOpacity")}
             </div>
           </PropertiesPopover>
         )}
@@ -321,11 +334,11 @@ const CombinedArrowProperties = ({
   container: HTMLDivElement | null;
   app: AppClassProperties;
 }) => {
-  const isOpen = appState.openPopup === "compactArrowProperties";
-
   if (!predicates.arrowType) {
     return null;
   }
+
+  const isOpen = appState.openPopup === "compactArrowProperties";
 
   return (
     <div className="compact-action-item">
@@ -413,7 +426,9 @@ const CombinedTextProperties = ({
   predicates: ShapeActionPredicates;
   container: HTMLDivElement | null;
 }) => {
-  const { saveCaretPosition, restoreCaretPosition } = useTextEditorFocus();
+  const { saveCaretPosition, restoreCaretPosition } = useTextEditorFocus(
+    container?.ownerDocument,
+  );
   const isOpen = appState.openPopup === "compactTextProperties";
 
   return (
@@ -549,7 +564,9 @@ const CombinedExtraActions = ({
             onClose={() => {}}
           >
             <div className="selected-shape-actions">
-              <LayersFieldset renderAction={renderAction} />
+              {predicates.layers && (
+                <LayersFieldset renderAction={renderAction} />
+              )}
 
               {predicates.align && (
                 <AlignFieldset
@@ -629,10 +646,14 @@ export const CompactShapeActions = ({
         </div>
       )}
 
-      {/* Background Color */}
+      {/* Background Color (the bucket fill variant excludes `transparent`) */}
       {predicates.backgroundColor && (
         <div className="compact-action-item">
-          {renderAction("changeBackgroundColor")}
+          {renderAction(
+            appState.activeTool.type === "bucketfill"
+              ? "changeBucketFillBackgroundColor"
+              : "changeBackgroundColor",
+          )}
         </div>
       )}
 
@@ -783,9 +804,14 @@ export const MobileShapeActions = ({
             {renderAction("changeStrokeColor")}
           </div>
         )}
+        {/* Background Color (the bucket fill variant excludes `transparent`) */}
         {predicates.backgroundColor && (
           <div className="compact-action-item">
-            {renderAction("changeBackgroundColor")}
+            {renderAction(
+              appState.activeTool.type === "bucketfill"
+                ? "changeBucketFillBackgroundColor"
+                : "changeBackgroundColor",
+            )}
           </div>
         )}
         <CombinedShapeProperties
@@ -861,19 +887,114 @@ export const MobileShapeActions = ({
   );
 };
 
+/**
+ * The zoom level, opening a menu of the zoom actions, along with the minimap
+ * toggle. Without the minimap toggle (removed by the host's `ui` config), the
+ * zoom out / zoom level (resetting it) / zoom in buttons instead.
+ */
 export const ZoomActions = ({
-  renderAction,
+  actionManager,
+  zoomUIEnabled,
+  minimapUIEnabled,
+  zenModeEnabled,
 }: {
-  renderAction: ActionManager["renderAction"];
+  actionManager: ActionManager;
+  zoomUIEnabled: boolean;
+  minimapUIEnabled: boolean;
+  zenModeEnabled: boolean;
 }) => (
-  <Stack.Col gap={1} className={CLASSES.ZOOM_ACTIONS}>
-    <Stack.Row align="center">
-      {renderAction("zoomOut")}
-      {renderAction("resetZoom")}
-      {renderAction("zoomIn")}
-    </Stack.Row>
-  </Stack.Col>
+  <div className={CLASSES.ZOOM_ACTIONS}>
+    {zoomUIEnabled &&
+      (minimapUIEnabled ? (
+        <ZoomMenu actionManager={actionManager} />
+      ) : (
+        <>
+          {actionManager.renderAction("zoomOut")}
+          {actionManager.renderAction("resetZoom")}
+          {actionManager.renderAction("zoomIn")}
+        </>
+      ))}
+    {minimapUIEnabled && (
+      <div
+        className={clsx("minimap-toggle zen-mode-transition", {
+          "transition-bottom": zenModeEnabled,
+        })}
+      >
+        {actionManager.renderAction("minimap")}
+      </div>
+    )}
+  </div>
 );
+
+const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const setAppState = useExcalidrawSetAppState();
+  const zoomValue = useAppStateValue((appState) => appState.zoom.value);
+  const zoomLevel = `${(zoomValue * 100).toFixed(0)}%`;
+
+  const renderItem = (
+    action:
+      | typeof actionZoomIn
+      | typeof actionZoomOut
+      | typeof actionResetZoom
+      | typeof actionZoomToFit
+      | typeof actionZoomToFitSelectionInViewport,
+    label: string,
+    {
+      disabled = false,
+      shortcut = getShortcutFromShortcutName(action.name),
+    }: { disabled?: boolean; shortcut?: string } = {},
+  ) => (
+    <DropdownMenu.Item
+      icon={action.icon}
+      shortcut={shortcut}
+      disabled={disabled}
+      data-testid={`zoom-menu-${action.name}`}
+      onSelect={() => actionManager.executeAction(action, "ui")}
+    >
+      {label}
+    </DropdownMenu.Item>
+  );
+
+  return (
+    <DropdownMenu open={isOpen}>
+      <DropdownMenu.Trigger
+        className="zoom-menu-trigger"
+        aria-label={`${t("labels.zoom")}: ${zoomLevel}`}
+        data-testid="zoom-menu-trigger"
+        onToggle={() => {
+          setIsOpen(!isOpen);
+          setAppState({ openMenu: null, openPopup: null });
+        }}
+      >
+        {zoomLevel}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content
+        className="zoom-menu"
+        align="start"
+        onClickOutside={() => setIsOpen(false)}
+      >
+        {renderItem(actionZoomIn, t("buttons.zoomIn"), {
+          disabled: zoomValue >= MAX_ZOOM,
+        })}
+        {renderItem(actionZoomOut, t("buttons.zoomOut"), {
+          disabled: zoomValue <= MIN_ZOOM,
+        })}
+        <DropdownMenu.Separator />
+        {renderItem(actionZoomToFit, t("buttons.zoomToFit"))}
+        {renderItem(
+          actionZoomToFitSelectionInViewport,
+          t("helpDialog.zoomToSelection"),
+        )}
+        {/* Shift+0 rather than its primary CtrlOrCmd+0, in line with the
+            Shift+1/2 above (it accepts both) */}
+        {renderItem(actionResetZoom, t("buttons.resetZoom"), {
+          shortcut: getShortcutKey("Shift+0"),
+        })}
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  );
+};
 
 export const UndoRedoActions = ({
   renderAction,
@@ -884,10 +1005,14 @@ export const UndoRedoActions = ({
 }) => (
   <div className={`undo-redo-buttons ${className}`}>
     <div className="undo-button-container">
-      <Tooltip label={t("buttons.undo")}>{renderAction("undo")}</Tooltip>
+      <Tooltip label={t("buttons.undo")} delay>
+        {renderAction("undo")}
+      </Tooltip>
     </div>
     <div className="redo-button-container">
-      <Tooltip label={t("buttons.redo")}> {renderAction("redo")}</Tooltip>
+      <Tooltip label={t("buttons.redo")} delay>
+        {renderAction("redo")}
+      </Tooltip>
     </div>
   </div>
 );

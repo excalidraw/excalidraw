@@ -1,15 +1,15 @@
-import type { AppState } from "@excalidraw/excalidraw/types";
-
 import { updateBoundElements } from "./binding";
 import { getCommonBoundingBox } from "./bounds";
 
 import { getSelectedElementsByGroup } from "./groups";
 
-import { getNonDeletedElements } from ".";
+import { getNonDeletedElements } from "./sceneElements";
 
+import type { RenderEnvironment } from "./renderEnvironment";
 import type { Scene } from "./Scene";
 
 import type { ElementsMap, NonDeletedExcalidrawElement } from "./types";
+import type { ElementsState } from "./types";
 
 export interface Distribution {
   space: "between";
@@ -20,8 +20,12 @@ export const distributeElements = (
   selectedElements: NonDeletedExcalidrawElement[],
   elementsMap: ElementsMap,
   distribution: Distribution,
-  appState: Readonly<AppState>,
+  appState: Readonly<
+    Pick<ElementsState, "selectedGroupIds" | "editingGroupId">
+  >,
   scene: Scene,
+  /** measures the labels of the bound arrows the distribution moves */
+  renderEnvironment?: RenderEnvironment,
 ): NonDeletedExcalidrawElement[] => {
   const [start, mid, end, extent] =
     distribution.axis === "x"
@@ -79,6 +83,7 @@ export const distributeElements = (
         });
         updateBoundElements(element, scene, {
           simultaneouslyUpdated: group,
+          renderEnvironment,
         });
         return updatedElement;
       });
@@ -107,6 +112,7 @@ export const distributeElements = (
       });
       updateBoundElements(element, scene, {
         simultaneouslyUpdated: group,
+        renderEnvironment,
       });
       return updatedElement;
     });

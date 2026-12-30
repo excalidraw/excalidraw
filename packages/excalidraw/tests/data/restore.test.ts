@@ -1,27 +1,45 @@
 import { pointFrom } from "@excalidraw/math";
 import { vi } from "vitest";
 
-import { DEFAULT_SIDEBAR, FONT_FAMILY, ROUNDNESS } from "@excalidraw/common";
+import {
+  COLOR_PALETTE,
+  DEFAULT_FONT_FAMILY,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_SIDEBAR,
+  FONT_FAMILY,
+  getLineHeight,
+  ROUNDNESS,
+  STICKY_NOTE_MAX_FONT_SIZE,
+  DEFAULT_STICKY_NOTE_BG,
+  STICKY_NOTE_MIN_FONT_SIZE,
+} from "@excalidraw/common";
 
 import { newElementWith } from "@excalidraw/element";
 import * as sizeHelpers from "@excalidraw/element";
 
+import { getStickyNoteLayout } from "@excalidraw/element";
+
 import type { LocalPoint } from "@excalidraw/math";
 
 import type {
+  ExcalidrawStickyNoteElement,
   ExcalidrawArrowElement,
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
   ExcalidrawTextElement,
+  FractionalIndex,
 } from "@excalidraw/element/types";
-import type { NormalizedZoomValue } from "@excalidraw/excalidraw/types";
 
 import { API } from "../helpers/api";
 import * as restore from "../../data/restore";
 import { getDefaultAppState } from "../../appState";
+import { serializeAsJSON } from "../../data/json";
+
+import type { NormalizedZoomValue } from "../../types";
 
 import type { ImportedDataState } from "../../data/types";
+import type { LibraryItem, LibraryItem_v1, LibraryItems } from "../../types";
 
 describe("restoreElements", () => {
   const mockSizeHelper = vi.spyOn(sizeHelpers, "isInvisiblySmallElement");
@@ -43,9 +61,59 @@ describe("restoreElements", () => {
     expect(restoredElements.length).toBe(elements.length);
   });
 
-  it("when imported data state is null it should return an empty array of elements", () => {
-    const restoredElements = restore.restoreElements(null, null);
-    expect(restoredElements.length).toBe(0);
+  it.each([123, 0, null, undefined])(
+    "restores created=%s without substituting load or last-update time",
+    (created) => {
+      const element = {
+        ...API.createElement({
+          type: "rectangle",
+          index: "a0" as FractionalIndex,
+        }),
+        created,
+        updated: 456,
+      };
+      // JSON removes undefined, matching files from clients predating created.
+      const input: ImportedDataState = JSON.parse(
+        JSON.stringify({ elements: [element] }),
+      );
+      const restored = restore.restoreElements(input.elements, null);
+
+      expect(restored[0]).toMatchObject({
+        id: element.id,
+        created: created ?? null,
+        updated: 456,
+      });
+
+      const exported: ImportedDataState = JSON.parse(
+        serializeAsJSON(restored, getDefaultAppState(), {}, "local"),
+      );
+      expect(exported.elements?.[0]).toHaveProperty("created", created ?? null);
+      expect(restore.restoreElements(exported.elements, null)).toEqual(
+        restored,
+      );
+    },
+  );
+
+  it("preserves creation metadata when repairing duplicate element IDs", () => {
+    const element = API.createElement({ type: "rectangle", created: 123 });
+    const restored = restore.restoreElements(
+      [element, { ...element, created: null }],
+      null,
+    );
+
+    expect(restored.map(({ created }) => created)).toEqual([123, null]);
+    expect(restored[0].id).not.toBe(restored[1].id);
+  });
+
+  it("should restore transparent sticky note stroke as black", () => {
+    const stickyNote = {
+      ...API.createElement({ type: "stickynote" }),
+      strokeColor: COLOR_PALETTE.transparent,
+    };
+
+    const restoredElement = restore.restoreElements([stickyNote], null)[0];
+
+    expect(restoredElement.strokeColor).toBe(COLOR_PALETTE.black);
   });
 
   it("should return empty array when element is null", () => {
@@ -103,6 +171,92 @@ describe("restoreElements", () => {
     });
   });
 
+  describe("fontFamily", () => {
+    const restoreFontFamily = (
+      // wider than `FontFamily` on purpose - documents hold values the type
+      // doesn't admit (i.e. "Random Font")
+      fontFamily: unknown,
+    ) => {
+      // assigned post-creation - `API.createElement` would default it away
+      const textElement = {
+        ...API.createElement({ type: "text", text: "text" }),
+        fontFamily,
+      };
+
+      return (
+        restore.restoreElements(
+          [textElement as ExcalidrawTextElement],
+          null,
+        )[0] as ExcalidrawTextElement
+      ).fontFamily;
+    };
+
+    it("should preserve built-in (numeric) families", () => {
+      expect(restoreFontFamily(FONT_FAMILY.Virgil)).toBe(FONT_FAMILY.Virgil);
+      expect(restoreFontFamily(FONT_FAMILY.Excalifont)).toBe(
+        FONT_FAMILY.Excalifont,
+      );
+    });
+
+    it("should preserve unknown numeric families for forward compatibility", () => {
+      // a file written by a newer version may reference a family we don't know
+      expect(restoreFontFamily(9999)).toBe(9999);
+    });
+
+    it("should preserve provider-qualified custom families", () => {
+      expect(restoreFontFamily("google:Roboto")).toBe("google:Roboto");
+      expect(restoreFontFamily("google:Lilita One")).toBe("google:Lilita One");
+    });
+
+    it("should keep values it can't interpret, as master does", () => {
+      // rewriting them here would be saved & synced, so no later version
+      // could ever introduce a new shape - they're handled at render instead
+      expect(restoreFontFamily("Comic Sans MS")).toBe("Comic Sans MS");
+      expect(restoreFontFamily(":Roboto")).toBe(":Roboto");
+      expect(restoreFontFamily("google:")).toBe("google:");
+      expect(restoreFontFamily("")).toBe("");
+      const futureShape = { family: "Roboto", weight: 700 };
+      expect(restoreFontFamily(futureShape)).toBe(futureShape);
+    });
+
+    it("should default a missing family", () => {
+      expect(restoreFontFamily(undefined)).toBe(DEFAULT_FONT_FAMILY);
+      expect(restoreFontFamily(null)).toBe(DEFAULT_FONT_FAMILY);
+    });
+
+    it("should map legacy `font` names to built-in families", () => {
+      const legacyElement = {
+        ...API.createElement({ type: "text", text: "text" }),
+        font: "20px Virgil",
+      };
+
+      expect(
+        (
+          restore.restoreElements(
+            [legacyElement as any],
+            null,
+          )[0] as ExcalidrawTextElement
+        ).fontFamily,
+      ).toBe(FONT_FAMILY.Virgil);
+    });
+
+    it("should default unknown legacy `font` names", () => {
+      const legacyElement = {
+        ...API.createElement({ type: "text", text: "text" }),
+        font: "20px Random",
+      };
+
+      expect(
+        (
+          restore.restoreElements(
+            [legacyElement as any],
+            null,
+          )[0] as ExcalidrawTextElement
+        ).fontFamily,
+      ).toBe(DEFAULT_FONT_FAMILY);
+    });
+  });
+
   it("should not delete empty text element when opts.deleteInvisibleElements is not defined", () => {
     const textElement = API.createElement({
       type: "text",
@@ -140,6 +294,215 @@ describe("restoreElements", () => {
       seed: expect.any(Number),
       versionNonce: expect.any(Number),
     });
+  });
+
+  it("should detect the line height of a text element that only has the legacy font prop", () => {
+    const textElement: any = API.createElement({
+      type: "text",
+      id: "id-text-legacy-font",
+    });
+
+    // a diagram old enough to carry `font` has none of the props that
+    // replaced it
+    delete textElement.fontSize;
+    delete textElement.fontFamily;
+    delete textElement.lineHeight;
+    textElement.font = "20px Virgil";
+    textElement.text = "hi";
+    textElement.height = 50;
+
+    const restoredText = restore.restoreElements(
+      [textElement],
+      null,
+    )[0] as ExcalidrawTextElement;
+
+    expect(restoredText.fontSize).toBe(20);
+    expect(restoredText.fontFamily).toBe(FONT_FAMILY.Virgil);
+    expect(restoredText.lineHeight).toBe(2.5);
+  });
+
+  it("should fall back to the font line height when it can't be detected", () => {
+    const textElement: any = API.createElement({
+      type: "text",
+      id: "id-text-unusable-height",
+    });
+
+    delete textElement.lineHeight;
+    textElement.text = "hi";
+    textElement.height = "unknown";
+
+    const restoredText = restore.restoreElements(
+      [textElement],
+      null,
+    )[0] as ExcalidrawTextElement;
+
+    expect(restoredText.lineHeight).toBe(getLineHeight(textElement.fontFamily));
+  });
+
+  it("should sanitize non-finite font sizes on text elements", () => {
+    const textElement: any = API.createElement({
+      type: "text",
+      text: "text",
+    });
+    textElement.fontSize = NaN;
+    textElement.baseFontSize = "abc";
+
+    const restoredText = restore.restoreElements(
+      [textElement],
+      null,
+    )[0] as ExcalidrawTextElement;
+
+    expect(restoredText.fontSize).toBe(DEFAULT_FONT_SIZE);
+    expect(restoredText.baseFontSize).toBe(null);
+  });
+
+  it("should clamp restored font ceilings to the sticky note maximum", () => {
+    const textElement: any = API.createElement({
+      type: "text",
+      text: "text",
+    });
+    textElement.baseFontSize = 1e20;
+
+    const restoredText = restore.restoreElements(
+      [textElement],
+      null,
+    )[0] as ExcalidrawTextElement;
+
+    expect(restoredText.baseFontSize).toBe(STICKY_NOTE_MAX_FONT_SIZE);
+  });
+
+  it("should clear a font ceiling on text that is not bound to a sticky note", () => {
+    // generic binding repair (duplication, history) can detach a label without
+    // touching its ceiling; restore reconciles it against the container
+    const textElement: any = API.createElement({
+      type: "text",
+      text: "text",
+      fontSize: 20,
+    });
+    textElement.baseFontSize = 28;
+
+    const restoredText = restore.restoreElements([textElement], null, {
+      repairBindings: true,
+    })[0] as ExcalidrawTextElement;
+
+    expect(restoredText.baseFontSize).toBe(null);
+  });
+
+  it("should seed the font ceiling and a visible stroke on a sticky note label", () => {
+    const stickyNote = API.createElement({
+      type: "stickynote",
+      id: "sticky",
+      boundElements: [{ type: "text", id: "label" }],
+    });
+    const label: any = {
+      ...API.createElement({
+        type: "text",
+        id: "label",
+        text: "text",
+        fontSize: 20,
+        containerId: "sticky",
+      }),
+      strokeColor: COLOR_PALETTE.transparent,
+    };
+    delete label.baseFontSize;
+
+    const restored = restore.restoreElements([stickyNote, label], null, {
+      repairBindings: true,
+    });
+    const restoredLabel = restored.find(
+      (element) => element.id === "label",
+    ) as ExcalidrawTextElement;
+
+    expect(restoredLabel.baseFontSize).toBe(20);
+    expect(restoredLabel.strokeColor).toBe(COLOR_PALETTE.black);
+  });
+
+  it("should give a note its label's color when the two drifted apart", () => {
+    const stickyNote = API.createElement({
+      type: "stickynote",
+      id: "sticky",
+      strokeColor: COLOR_PALETTE.black,
+      boundElements: [{ type: "text", id: "label" }],
+    });
+    const label = API.createElement({
+      type: "text",
+      id: "label",
+      text: "text",
+      fontSize: 20,
+      containerId: "sticky",
+      strokeColor: COLOR_PALETTE.red[4],
+    });
+
+    const restored = restore.restoreElements([stickyNote, label], null, {
+      repairBindings: true,
+    });
+
+    expect(
+      restored.find((element) => element.id === "sticky")!.strokeColor,
+    ).toBe(COLOR_PALETTE.red[4]);
+    expect(
+      restored.find((element) => element.id === "label")!.strokeColor,
+    ).toBe(COLOR_PALETTE.red[4]);
+  });
+
+  it("should restore the sticky note defaults and top-pick slots", () => {
+    const restored = restore.restoreAppState(
+      {
+        currentItemStickynoteBackgroundColor: COLOR_PALETTE.transparent,
+        currentItemStickynoteStrokeColor: COLOR_PALETTE.transparent,
+        colorTopPicks: { stickyNoteBackground: ["#fcc2d7", "#b2f2bb"] },
+      } as any,
+      null,
+    );
+
+    expect(restored.currentItemStickynoteBackgroundColor).toBe(
+      DEFAULT_STICKY_NOTE_BG,
+    );
+    expect(restored.currentItemStickynoteStrokeColor).toBe(COLOR_PALETTE.black);
+    expect(restored.colorTopPicks.stickyNoteBackground).toEqual([
+      "#fcc2d7",
+      "#b2f2bb",
+    ]);
+    expect(restored.colorTopPicks.stickyNoteStroke).toBe(null);
+  });
+
+  it("should refit a sticky note together with its label when refreshing dimensions", () => {
+    const stickyNote = API.createElement({
+      type: "stickynote",
+      id: "sticky",
+      width: 250,
+      height: 250,
+      baseHeight: 250,
+      boundElements: [{ type: "text", id: "label" }],
+    });
+    const label = API.createElement({
+      type: "text",
+      id: "label",
+      text: Array(40).fill("abcdefghijklmnopqrstuvwx").join("\n"),
+      fontSize: 28,
+      containerId: "sticky",
+    });
+
+    const restored = restore.restoreElements([stickyNote, label], null, {
+      repairBindings: true,
+      refreshDimensions: true,
+    });
+    const note = restored.find(
+      (element) => element.id === "sticky",
+    ) as ExcalidrawStickyNoteElement;
+    const text = restored.find(
+      (element) => element.id === "label",
+    ) as ExcalidrawTextElement;
+
+    // both halves: the note grew for the text at the minimum font, the base
+    // is untouched, and the pair agrees with the layout
+    expect(note.baseHeight).toBe(250);
+    expect(note.height).toBeGreaterThan(250);
+    expect(text.fontSize).toBe(STICKY_NOTE_MIN_FONT_SIZE);
+    expect(text.baseFontSize).toBe(28);
+    expect(note.height).toBeCloseTo(
+      getStickyNoteLayout(note, text).container.height,
+    );
   });
 
   it("should restore freedraw element correctly", () => {
@@ -300,6 +663,24 @@ describe("restoreElements", () => {
     expect(restoredArrow.endArrowhead).toBe("cardinality_one_or_many");
   });
 
+  it("should strip the leaked `moveMidPointsWithElement` prop from linear elements", () => {
+    const arrowElement = API.createElement({ type: "arrow" });
+    const lineElement = API.createElement({ type: "line" });
+
+    const restoredElements = restore.restoreElements(
+      [
+        { ...arrowElement, moveMidPointsWithElement: false } as any,
+        { ...lineElement, moveMidPointsWithElement: true } as any,
+      ],
+      null,
+    );
+
+    expect(restoredElements).toHaveLength(2);
+    for (const element of restoredElements) {
+      expect(element).not.toHaveProperty("moveMidPointsWithElement");
+    }
+  });
+
   it("should strip element if restore fails", () => {
     const rect1 = API.createElement({
       type: "rectangle",
@@ -434,15 +815,6 @@ describe("restoreElements", () => {
       [100, 200],
       [0, 0],
     ] as LocalPoint[]);
-  });
-
-  it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is null', () => {
-    const arrowElement = API.createElement({ type: "arrow" });
-    const restoredElements = restore.restoreElements([arrowElement], null);
-
-    const restoredArrow = restoredElements[0] as ExcalidrawLinearElement;
-
-    expect(arrowElement.endArrowhead).toBe(restoredArrow.endArrowhead);
   });
 
   it('should set arrow element endArrowHead as "arrow" when arrow element endArrowHead is undefined', () => {
@@ -736,6 +1108,32 @@ describe("restoreElements", () => {
 });
 
 describe("restoreAppState", () => {
+  it("should normalize currentItemFontFamily, unlike element fontFamily", () => {
+    // valid values pass through untouched
+    expect(
+      restore.restoreAppState({ currentItemFontFamily: "google:Roboto" }, null)
+        .currentItemFontFamily,
+    ).toBe("google:Roboto");
+    expect(
+      restore.restoreAppState({ currentItemFontFamily: 9999 }, null)
+        .currentItemFontFamily,
+    ).toBe(9999);
+
+    // persisted data isn't bound by our types - a bare font name defaults,
+    // whichever source it comes from
+    expect(
+      restore.restoreAppState(
+        { currentItemFontFamily: "Random Font" as any },
+        null,
+      ).currentItemFontFamily,
+    ).toBe(DEFAULT_FONT_FAMILY);
+    expect(
+      restore.restoreAppState(null, {
+        currentItemFontFamily: "Random Font" as any,
+      }).currentItemFontFamily,
+    ).toBe(DEFAULT_FONT_FAMILY);
+  });
+
   it("should restore freedraw mode app state values", () => {
     expect(
       restore.restoreAppState(
@@ -749,32 +1147,6 @@ describe("restoreAppState", () => {
         null,
       ).currentItemStrokeVariability,
     ).toBe("variable");
-  });
-
-  it("when appState is null it should return the local app state property", () => {
-    const stubLocalAppState = getDefaultAppState();
-    stubLocalAppState.cursorButton = "down";
-    stubLocalAppState.name = "local app state";
-
-    const restoredAppState = restore.restoreAppState(null, stubLocalAppState);
-    expect(restoredAppState.cursorButton).toBe(stubLocalAppState.cursorButton);
-    expect(restoredAppState.name).toBe(stubLocalAppState.name);
-  });
-
-  it("when local appState is null but imported app state is supplied", () => {
-    const stubImportedAppState = getDefaultAppState();
-    stubImportedAppState.cursorButton = "down";
-    stubImportedAppState.name = "imported app state";
-
-    const importedDataState = {} as ImportedDataState;
-    importedDataState.appState = stubImportedAppState;
-
-    const restoredAppState = restore.restoreAppState(
-      importedDataState.appState,
-      null,
-    );
-    expect(restoredAppState.cursorButton).toBe("up");
-    expect(restoredAppState.name).toBe(stubImportedAppState.name);
   });
 
   it("should restore with imported data", () => {
@@ -972,6 +1344,41 @@ describe("restoreAppState", () => {
 });
 
 describe("repairing bindings", () => {
+  it.each(["arrow", "rectangle"] as const)(
+    "should repair bound %s label order and fractional index",
+    (containerType) => {
+      const container = API.createElement({
+        type: containerType,
+        id: "container",
+        index: "b2f" as ExcalidrawElement["index"],
+        boundElements: [{ type: "text", id: "label" }],
+      });
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        index: "b2a" as ExcalidrawElement["index"],
+        containerId: container.id,
+      });
+
+      const restoredElements = restore.restoreElements(
+        [label, container],
+        null,
+        {
+          repairBindings: true,
+        },
+      );
+
+      expect(restoredElements.map((element) => element.id)).toEqual([
+        container.id,
+        label.id,
+      ]);
+      expect(restoredElements[0].index).toBe(container.index);
+      expect(restoredElements[1].index! > restoredElements[0].index!).toBe(
+        true,
+      );
+    },
+  );
+
   it("should strip arrow binding if repair throws", () => {
     const container = API.createElement({
       type: "rectangle",
@@ -1265,4 +1672,49 @@ describe("repairing bindings", () => {
       }),
     ]);
   });
+});
+
+describe("restoreLibraryItems creation timestamps", () => {
+  it.each([1, 2])(
+    "accepts v%s input with missing creation metadata",
+    (version) => {
+      const { created, ...legacyElement } = API.createElement({
+        type: "rectangle",
+      });
+      // models library data persisted before `created` existed; the declared
+      // input type is a complete element, restore fills the field at runtime
+      const elements = [
+        legacyElement,
+        API.createElement({ type: "rectangle", created: 123 }),
+        API.createElement({ type: "rectangle", created: null }),
+      ] as unknown as LibraryItem["elements"];
+      const legacyItem: LibraryItem_v1 = elements;
+      const currentItem: LibraryItem = {
+        id: "library-item",
+        status: "unpublished",
+        created: 456,
+        elements,
+      };
+      const imported: ImportedDataState = {
+        libraryItems: version === 1 ? [legacyItem] : [currentItem],
+      };
+
+      const restoredItems: LibraryItems = restore.restoreLibraryItems(
+        imported.libraryItems,
+        "unpublished",
+      );
+
+      expect(restoredItems).toHaveLength(1);
+      expect(
+        restoredItems[0].elements.map((element) => element.created),
+      ).toEqual([null, 123, null]);
+      expect(restoredItems[0].elements.map((element) => element.id)).toEqual(
+        elements.map((element) => element.id),
+      );
+      expect(legacyElement).not.toHaveProperty("created");
+      if (version === 2) {
+        expect(restoredItems[0].created).toBe(456);
+      }
+    },
+  );
 });

@@ -29,7 +29,7 @@ import {
   distributeLibraryItemsOnSquareGrid,
   libraryItemsAtom,
 } from "../data/library";
-import { atom, useAtom } from "../editor-jotai";
+import { useAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
 import { getSelectedElements } from "../scene";
@@ -39,7 +39,7 @@ import {
   useAppProps,
   useExcalidrawElements,
   useExcalidrawSetAppState,
-} from "./App";
+} from "./App.context";
 import { LibraryMenuControlButtons } from "./LibraryMenuControlButtons";
 import LibraryMenuItems from "./LibraryMenuItems";
 import Spinner from "./Spinner";
@@ -54,8 +54,6 @@ import type {
   AppClassProperties,
 } from "../types";
 import type Library from "../data/library";
-
-export const isLibraryMenuOpenAtom = atom(false);
 
 const LibraryMenuWrapper = ({ children }: { children: React.ReactNode }) => {
   return <div className="layer-ui__library">{children}</div>;
@@ -272,11 +270,16 @@ export const LibraryMenu = memo(() => {
   const pendingElements = usePendingElementsMemo(appState, app);
 
   useEffect(() => {
+    const ownerDocument = app.ownerDocument;
+    const ownerWindow = app.ownerWindow;
     return addEventListener(
-      document,
+      ownerDocument,
       EVENT.KEYDOWN,
       (event) => {
-        if (event.key === KEYS.ESCAPE && event.target instanceof HTMLElement) {
+        if (
+          event.key === KEYS.ESCAPE &&
+          event.target instanceof ownerWindow.HTMLElement
+        ) {
           const target = event.target;
           if (target.closest(`.${CLASSES.SIDEBAR}`)) {
             // stop propagation so that we don't prevent it downstream
@@ -285,8 +288,8 @@ export const LibraryMenu = memo(() => {
               event.stopPropagation();
               setSelectedItems([]);
             } else if (
+              target instanceof ownerWindow.HTMLInputElement &&
               isWritableElement(target) &&
-              target instanceof HTMLInputElement &&
               !target.value
             ) {
               event.stopPropagation();
@@ -296,8 +299,8 @@ export const LibraryMenu = memo(() => {
               app.focusContainer();
             }
           } else if (selectedItems.length > 0) {
-            const { x, y } = app.lastViewportPosition;
-            const elementUnderCursor = document.elementFromPoint(x, y);
+            const { x, y } = app.viewport.lastPosition;
+            const elementUnderCursor = ownerDocument.elementFromPoint(x, y);
             // also deselect elements if sidebar doesn't have focus but the
             // cursor is over it
             if (elementUnderCursor?.closest(`.${CLASSES.SIDEBAR}`)) {

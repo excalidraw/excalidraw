@@ -86,6 +86,9 @@ export class ActionManager {
     actions.forEach((action) => this.registerAction(action));
   }
 
+  private isActionBlockedByViewportTransition = (action: Action) =>
+    action.navigation === true && this.app.viewport.isLockedTransitionPending;
+
   handleKeyDown(event: React.KeyboardEvent | KeyboardEvent) {
     if (!this.app.isInteractionEnabled() && !this.app.isNavigationEnabled()) {
       return false;
@@ -127,6 +130,12 @@ export class ActionManager {
       return false;
     }
 
+    if (this.isActionBlockedByViewportTransition(action)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
+
     const elements = this.getElementsIncludingDeleted();
     const appState = this.getAppState();
     const value = null;
@@ -155,6 +164,10 @@ export class ActionManager {
       return;
     }
 
+    if (this.isActionBlockedByViewportTransition(action)) {
+      return;
+    }
+
     const elements = this.getElementsIncludingDeleted();
     const appState = this.getAppState();
 
@@ -179,10 +192,21 @@ export class ActionManager {
       const action = this.actions[name];
       const PanelComponent = action.PanelComponent!;
       PanelComponent.displayName = "PanelComponent";
-      const elements = this.getElementsIncludingDeleted();
-      const appState = this.getAppState();
       const updateData = (formState?: any) => {
-        trackAction(action, "ui", appState, elements, this.app, formState);
+        if (this.isActionBlockedByViewportTransition(action)) {
+          return;
+        }
+
+        // read fresh state at call time — memoized panel children may invoke
+        // an `updateData` closure minted by an earlier render
+        trackAction(
+          action,
+          "ui",
+          this.getAppState(),
+          this.getElementsIncludingDeleted(),
+          this.app,
+          formState,
+        );
 
         this.updater(
           action.perform(

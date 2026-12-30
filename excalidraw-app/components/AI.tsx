@@ -1,28 +1,79 @@
 import {
+  DiagramToCodeError,
   DiagramToCodePlugin,
-  exportToBlob,
+  exportScene,
   getNonDeletedElements,
   getTextFromElements,
-  MIME_TYPES,
+  parseSSEStream,
   TTDDialog,
   TTDStreamFetch,
+  THEME,
+  useOnExcalidrawStateChange,
 } from "@excalidraw/excalidraw";
 import { getDataURL } from "@excalidraw/excalidraw/data/blob";
 import { safelyParseJSON } from "@excalidraw/common";
 
+import type {
+  RenderDiagramToCodeError,
+  StreamChunk,
+} from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 
+import { cacheMermaidChunks } from "../data/cacheMermaidChunks";
 import { TTDIndexedDBAdapter } from "../data/TTDStorage";
+
+const ERR_RATE_LIMIT = "ERR_RATE_LIMIT";
+
+// rendered by the editor as app UI over the failed `iframe` element (not
+// inside its sandboxed frame). Error data comes from the (untrusted) element,
+// so we only use the `code` to pick our own content.
+const renderDiagramToCodeError: RenderDiagramToCodeError = ({ code }) => {
+  if (code !== ERR_RATE_LIMIT) {
+    return null;
+  }
+  return (
+    <>
+      <div style={{ color: "var(--color-danger)" }}>
+        Too many requests today,
+        <br />
+        please try again tomorrow!
+      </div>
+      <div>
+        You can also try{" "}
+        <a
+          href={`${
+            import.meta.env.VITE_APP_PLUS_LP
+          }/plus?utm_source=excalidraw&utm_medium=app&utm_content=d2c`}
+          target="_blank"
+          rel="noopener"
+        >
+          Excalidraw+
+        </a>{" "}
+        to get more requests.
+      </div>
+    </>
+  );
+};
 
 export const AIComponents = ({
   excalidrawAPI,
 }: {
   excalidrawAPI: ExcalidrawImperativeAPI;
 }) => {
+  useOnExcalidrawStateChange(
+    (appState) => appState.openDialog?.name === "ttd",
+    (isTTDDialogOpen) => {
+      if (isTTDDialogOpen) {
+        cacheMermaidChunks();
+      }
+    },
+  );
+
   return (
     <>
       <DiagramToCodePlugin
-        generate={async ({ frame, children }) => {
+        renderError={renderDiagramToCodeError}
+        generate={async ({ frame, children, onPartial }) => {
           const appState = excalidrawAPI.getAppState();
 
           // SAFETY: This should never happen, but log it just in case
@@ -32,16 +83,17 @@ export const AIComponents = ({
             );
           }
 
-          const blob = await exportToBlob({
-            elements: getNonDeletedElements(children),
-            appState: {
-              ...appState,
-              exportBackground: true,
-              viewBackgroundColor: appState.viewBackgroundColor,
+          const blob = await exportScene({
+            type: "jpeg",
+            data: {
+              elements: getNonDeletedElements(children),
+              appState,
+              files: excalidrawAPI.getFiles(),
             },
-            exportingFrame: frame,
-            files: excalidrawAPI.getFiles(),
-            mimeType: MIME_TYPES.jpg,
+            config: {
+              exportingFrame: frame,
+              theme: appState.exportWithDarkMode ? THEME.DARK : THEME.LIGHT,
+            },
           });
 
           const dataURL = await getDataURL(blob);
@@ -51,11 +103,11 @@ export const AIComponents = ({
           const response = await fetch(
             `${
               import.meta.env.VITE_APP_AI_BACKEND
-            }/v1/ai/diagram-to-code/generate`,
+            }/v1/ai/diagram-to-code/generate-streaming`,
             {
               method: "POST",
               headers: {
-                Accept: "application/json",
+                Accept: "text/event-stream",
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
@@ -75,37 +127,66 @@ export const AIComponents = ({
             }
 
             if (errorJSON.statusCode === 429) {
-              return {
-                html: `<html>
-                <body style="margin: 0; text-align: center">
-                <div style="display: flex; align-items: center; justify-content: center; flex-direction: column; height: 100vh; padding: 0 60px">
-                  <div style="color:red">Too many requests today,</br>please try again tomorrow!</div>
-                  </br>
-                  </br>
-                  <div>You can also try <a href="${
-                    import.meta.env.VITE_APP_PLUS_LP
-                  }/plus?utm_source=excalidraw&utm_medium=app&utm_content=d2c" target="_blank" rel="noopener">Excalidraw+</a> to get more requests.</div>
-                </div>
-                </body>
-                </html>`,
-              };
+              throw new DiagramToCodeError(
+                "Too many requests today, please try again tomorrow!",
+                ERR_RATE_LIMIT,
+              );
             }
 
             throw new Error(errorJSON.message || text);
           }
 
-          try {
-            const { html } = await response.json();
+          const reader = response.body?.getReader();
 
-            if (!html) {
-              throw new Error("Generation failed (invalid response)");
-            }
-            return {
-              html,
-            };
-          } catch (error: any) {
+          if (!reader) {
             throw new Error("Generation failed (invalid response)");
           }
+
+          let html = "";
+          let streamError: Error | null = null;
+
+          for await (const data of parseSSEStream(reader)) {
+            if (data === "[DONE]") {
+              break;
+            }
+
+            const chunk = safelyParseJSON(data) as StreamChunk | null;
+
+            if (!chunk) {
+              continue;
+            }
+
+            switch (chunk.type) {
+              case "content": {
+                if (chunk.delta) {
+                  html += chunk.delta;
+                  onPartial?.(html);
+                }
+                break;
+              }
+              case "error": {
+                streamError = new Error(
+                  chunk.error.message || "Generation failed",
+                );
+                break;
+              }
+              case "done": {
+                break;
+              }
+            }
+          }
+
+          if (streamError) {
+            throw streamError;
+          }
+
+          if (!html.trim()) {
+            throw new Error("Generation failed (invalid response)");
+          }
+
+          return {
+            html,
+          };
         }}
       />
 

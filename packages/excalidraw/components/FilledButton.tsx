@@ -21,6 +21,8 @@ export type ButtonSize = "medium" | "large";
 
 export type FilledButtonProps = {
   label?: string;
+  title?: string;
+  autoFocus?: boolean;
 
   children?: React.ReactNode;
   onClick?: (event: React.MouseEvent) => void;
@@ -43,6 +45,8 @@ export const FilledButton = forwardRef<HTMLButtonElement, FilledButtonProps>(
       icon,
       onClick,
       label,
+      title,
+      autoFocus,
       variant = "filled",
       color = "primary",
       size = "medium",
@@ -95,6 +99,8 @@ export const FilledButton = forwardRef<HTMLButtonElement, FilledButtonProps>(
         onClick={_onClick}
         type="button"
         aria-label={label}
+        title={title}
+        autoFocus={autoFocus}
         ref={ref}
         disabled={disabled || _status === "loading" || _status === "success"}
       >

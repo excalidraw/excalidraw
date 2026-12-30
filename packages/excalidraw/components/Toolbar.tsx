@@ -3,10 +3,12 @@ import { useState } from "react";
 
 import { KEYS } from "@excalidraw/common";
 
+import { trackEvent } from "../analytics";
 import { useTunnels } from "../context/tunnels";
+import { getFoldedTools } from "../hooks/useToolbarFolding";
 import { t } from "../i18n";
 
-import { useEditorInterface, useStylesPanelMode } from "./App";
+import { useEditorInterface, useStylesPanelMode } from "./App.context";
 import { HintViewer } from "./HintViewer";
 import { Island } from "./Island";
 import { LockButton } from "./LockButton";
@@ -14,29 +16,39 @@ import { PenModeButton } from "./PenModeButton";
 import Stack from "./Stack";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import {
+  drawShapeToolIcon,
   EmbedIcon,
-  extraToolsIcon,
   frameToolIcon,
+  ImageIcon,
   LassoIcon,
   laserPointerToolIcon,
+  bucketFillIcon,
   MagicIcon,
   mermaidLogoIcon,
+  DotsIcon,
 } from "./icons";
 import {
   ArrowToolButton,
   DiamondToolButton,
   EllipseToolButton,
   EraserToolButton,
+  FreedrawToolPopover,
   FreedrawToolButton,
+  getToolLetter,
+  getToolShortcut,
   HandToolButton,
-  ImageToolButton,
   LassoToolButton,
   LineToolButton,
   RectangleToolButton,
   SelectionToolButton,
   SelectionToolPopover,
+  StickyNoteToolButton,
   TextToolButton,
+  TOOLS,
 } from "./Tools";
+import { isToolButtonDisabled } from "./toolButtons";
+
+import type { FoldableToolType } from "../hooks/useToolbarFolding";
 
 import type {
   AppClassProperties,
@@ -49,31 +61,46 @@ const ExtraToolsDropdown = ({
   app,
   activeTool,
   setAppState,
+  UIOptions,
+  foldedTools,
 }: {
   app: AppClassProperties;
   activeTool: UIAppState["activeTool"];
   setAppState: React.Component<any, AppState>["setState"];
+  UIOptions: AppProps["UIOptions"];
+  /** toolbar tools that didn't fit the toolbar, in toolbar order */
+  foldedTools: readonly FoldableToolType[];
 }) => {
   const [isExtraToolsMenuOpen, setIsExtraToolsMenuOpen] = useState(false);
   const isFullStylesPanel = useStylesPanelMode() === "full";
   const { TTDDialogTriggerTunnel } = useTunnels();
 
+  const imageToolSelected = activeTool.type === "image";
   const frameToolSelected = activeTool.type === "frame";
+  const drawShapeToolSelected = activeTool.type === "autoshape";
   const laserToolSelected = activeTool.type === "laser";
+  const bucketFillToolSelected = activeTool.type === "bucketfill";
   const lassoToolSelected =
     isFullStylesPanel &&
     activeTool.type === "lasso" &&
     app.state.preferredSelectionTool.type !== "lasso";
   const embeddableToolSelected = activeTool.type === "embeddable";
+  const foldedToolSelected = foldedTools.find(
+    (type) => activeTool.type === type,
+  );
 
   return (
     <DropdownMenu open={isExtraToolsMenuOpen}>
       <DropdownMenu.Trigger
         className={clsx("App-toolbar__extra-tools-trigger", {
           "App-toolbar__extra-tools-trigger--selected":
+            !!foldedToolSelected ||
+            imageToolSelected ||
             frameToolSelected ||
             embeddableToolSelected ||
+            (isFullStylesPanel && drawShapeToolSelected) ||
             lassoToolSelected ||
+            bucketFillToolSelected ||
             // in collab we're already highlighting the laser button
             // outside toolbar, so let's not highlight extra-tools button
             // on top of it
@@ -85,27 +112,67 @@ const ExtraToolsDropdown = ({
         }}
         title={t("toolBar.extraTools")}
       >
-        {frameToolSelected
+        {foldedToolSelected
+          ? TOOLS[foldedToolSelected].icon
+          : imageToolSelected
+          ? ImageIcon
+          : frameToolSelected
           ? frameToolIcon
           : embeddableToolSelected
           ? EmbedIcon
+          : isFullStylesPanel && drawShapeToolSelected
+          ? drawShapeToolIcon
           : laserToolSelected && !app.props.isCollaborating
           ? laserPointerToolIcon
           : lassoToolSelected
           ? LassoIcon
-          : extraToolsIcon}
+          : bucketFillToolSelected
+          ? bucketFillIcon
+          : DotsIcon}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
         onClickOutside={() => setIsExtraToolsMenuOpen(false)}
         onSelect={() => setIsExtraToolsMenuOpen(false)}
         className="App-toolbar__extra-tools-dropdown"
       >
+        {foldedTools.map((type) => (
+          <DropdownMenu.Item
+            key={type}
+            onSelect={() => {
+              if (app.state.activeTool.type !== type) {
+                trackEvent("toolbar", type, "ui");
+                app.setActiveTool({ type });
+              }
+            }}
+            icon={<>{TOOLS[type].icon}</>}
+            shortcut={getToolLetter(type) || TOOLS[type].numericKey}
+            data-testid={`toolbar-${type}`}
+            selected={activeTool.type === type}
+            disabled={isToolButtonDisabled(app, type)}
+          >
+            {t(`toolBar.${type}`)}
+          </DropdownMenu.Item>
+        ))}
+        {foldedTools.length > 0 && <DropdownMenu.Separator />}
+        {UIOptions.tools?.image !== false && (
+          <DropdownMenu.Item
+            onSelect={() => app.setActiveTool({ type: "image" })}
+            icon={ImageIcon}
+            shortcut={KEYS["9"]}
+            data-testid="toolbar-image"
+            selected={imageToolSelected}
+            disabled={isToolButtonDisabled(app, "image")}
+          >
+            {t("toolBar.image")}
+          </DropdownMenu.Item>
+        )}
         <DropdownMenu.Item
           onSelect={() => app.setActiveTool({ type: "frame" })}
           icon={frameToolIcon}
           shortcut={KEYS.F.toLocaleUpperCase()}
           data-testid="toolbar-frame"
           selected={frameToolSelected}
+          disabled={isToolButtonDisabled(app, "frame")}
         >
           {t("toolBar.frame")}
         </DropdownMenu.Item>
@@ -114,8 +181,19 @@ const ExtraToolsDropdown = ({
           icon={EmbedIcon}
           data-testid="toolbar-embeddable"
           selected={embeddableToolSelected}
+          disabled={isToolButtonDisabled(app, "embeddable")}
         >
           {t("toolBar.embeddable")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          onSelect={() => app.setActiveTool({ type: "autoshape" })}
+          icon={drawShapeToolIcon}
+          shortcut={getToolShortcut("autoshape")}
+          data-testid="toolbar-autoshape"
+          selected={drawShapeToolSelected}
+          disabled={isToolButtonDisabled(app, "autoshape")}
+        >
+          {t("toolBar.autoshape")}
         </DropdownMenu.Item>
         <DropdownMenu.Item
           onSelect={() => app.setActiveTool({ type: "laser" })}
@@ -123,8 +201,19 @@ const ExtraToolsDropdown = ({
           data-testid="toolbar-laser"
           selected={laserToolSelected}
           shortcut={KEYS.K.toLocaleUpperCase()}
+          disabled={isToolButtonDisabled(app, "laser")}
         >
           {t("toolBar.laser")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          onSelect={() => app.setActiveTool({ type: "bucketfill" })}
+          icon={bucketFillIcon}
+          data-testid="toolbar-bucketfill"
+          selected={bucketFillToolSelected}
+          shortcut={KEYS.B.toLocaleUpperCase()}
+          disabled={isToolButtonDisabled(app, "bucketfill")}
+        >
+          {t("toolBar.bucketfill")}
         </DropdownMenu.Item>
         {isFullStylesPanel && (
           <DropdownMenu.Item
@@ -132,6 +221,7 @@ const ExtraToolsDropdown = ({
             icon={LassoIcon}
             data-testid="toolbar-lasso"
             selected={lassoToolSelected}
+            disabled={isToolButtonDisabled(app, "lasso")}
           >
             {t("toolBar.lasso")}
           </DropdownMenu.Item>
@@ -153,6 +243,7 @@ const ExtraToolsDropdown = ({
             icon={MagicIcon}
             data-testid="toolbar-magicframe"
             badge={<DropdownMenu.Item.Badge>AI</DropdownMenu.Item.Badge>}
+            disabled={isToolButtonDisabled(app, "magicframe")}
           >
             {t("toolBar.magicframe")}
           </DropdownMenu.Item>
@@ -171,6 +262,7 @@ export const Toolbar = ({
   onPenModeToggle,
   onLockToggle,
   heading,
+  foldedCount = 0,
 }: {
   app: AppClassProperties;
   appState: UIAppState;
@@ -179,12 +271,17 @@ export const Toolbar = ({
   onPenModeToggle: AppClassProperties["togglePenMode"];
   onLockToggle: () => void;
   heading: React.ReactNode;
+  /** how many tools to move into the extra-tools dropdown (see `useToolbarFolding`) */
+  foldedCount?: number;
 }) => {
   const editorInterface = useEditorInterface();
   const isCompactStylesPanel = useStylesPanelMode() === "compact";
 
   const activeTool = appState.activeTool;
   const toolProps = { app, activeTool };
+
+  const foldedTools = getFoldedTools(foldedCount);
+  const shows = (type: FoldableToolType) => !foldedTools.includes(type);
 
   return (
     <Island
@@ -213,13 +310,22 @@ export const Toolbar = ({
             penDetected={appState.penDetected}
           />
         )}
-        <LockButton
-          checked={appState.activeTool.locked}
-          onChange={onLockToggle}
-          title={t("toolBar.lock")}
-        />
+        {app.props.activeTool == null && (
+          <>
+            <LockButton
+              checked={appState.activeTool.locked}
+              onChange={onLockToggle}
+              title={t("toolBar.lock")}
+              // the active tool — including its lock state — is host-controlled
+              disabled={app.props.activeTool != null}
+            />
 
-        <div className="App-toolbar__divider" />
+            <div
+              className="App-toolbar__divider"
+              style={{ marginRight: "0.25rem" }}
+            />
+          </>
+        )}
 
         <HandToolButton {...toolProps} hideKeyBinding />
         {isCompactStylesPanel ? (
@@ -229,22 +335,32 @@ export const Toolbar = ({
         ) : (
           <SelectionToolButton {...toolProps} />
         )}
-        <RectangleToolButton {...toolProps} />
-        <DiamondToolButton {...toolProps} />
-        <EllipseToolButton {...toolProps} />
-        <ArrowToolButton {...toolProps} />
-        <LineToolButton {...toolProps} />
-        <FreedrawToolButton {...toolProps} />
-        <TextToolButton {...toolProps} />
-        {UIOptions.tools?.image !== false && <ImageToolButton {...toolProps} />}
-        <EraserToolButton {...toolProps} />
+        {shows("rectangle") && <RectangleToolButton {...toolProps} />}
+        {shows("diamond") && <DiamondToolButton {...toolProps} />}
+        {shows("ellipse") && <EllipseToolButton {...toolProps} />}
+        {shows("arrow") && <ArrowToolButton {...toolProps} />}
+        {shows("line") && <LineToolButton {...toolProps} />}
+        {shows("freedraw") &&
+          (isCompactStylesPanel ? (
+            <FreedrawToolPopover {...toolProps} />
+          ) : (
+            <FreedrawToolButton {...toolProps} />
+          ))}
+        {shows("text") && <TextToolButton {...toolProps} />}
+        {shows("stickynote") && <StickyNoteToolButton {...toolProps} />}
+        {shows("eraser") && <EraserToolButton {...toolProps} />}
 
-        <div className="App-toolbar__divider" />
+        <div
+          className="App-toolbar__divider"
+          style={{ marginLeft: "0.25rem" }}
+        />
 
         <ExtraToolsDropdown
           app={app}
           activeTool={activeTool}
           setAppState={setAppState}
+          UIOptions={UIOptions}
+          foldedTools={foldedTools}
         />
       </Stack.Row>
     </Island>

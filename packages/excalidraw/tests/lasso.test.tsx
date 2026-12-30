@@ -32,6 +32,8 @@ import { getSelectedElements } from "../scene";
 
 import { getLassoSelectedElementIds } from "../lasso/utils";
 
+import { API } from "./helpers/api";
+
 import { act, render } from "./test-utils";
 
 const { h } = window;
@@ -74,6 +76,7 @@ const updatePath = (startPoint: GlobalPoint, points: LocalPoint[]) => {
       elementsSegments,
       intersectedElements: new Set(),
       enclosedElements: new Set(),
+      mode: h.state.boxSelectionMode,
     });
 
     act(() =>
@@ -83,6 +86,81 @@ const updatePath = (startPoint: GlobalPoint, points: LocalPoint[]) => {
     h.app.lassoTrail.endPath();
   });
 };
+
+const renderedLasso = async () => {
+  const { ownerDocument, ownerWindow } = h.app;
+  await new Promise((resolve) => ownerWindow.requestAnimationFrame(resolve));
+  return ownerDocument.querySelector(".SVGLayer path[stroke-dasharray]")!;
+};
+
+it("keeps the dashes on the drawn edge steady while the pointer loops inside", async () => {
+  const { lassoTrail, ownerWindow } = h.app;
+  const clock = vi.spyOn(ownerWindow.performance, "now").mockReturnValue(0);
+  try {
+    act(() => {
+      lassoTrail.startPath(0, 0);
+      lassoTrail.addPointToPath(100, 0);
+      lassoTrail.addPointToPath(100, 100);
+      lassoTrail.addPointToPath(0, 100);
+    });
+    const path = await renderedLasso();
+    expect(path).toHaveAttribute("stroke-dasharray", "7");
+    expect(path).not.toHaveAttribute("pathLength");
+    const offset = () => Number(path.getAttribute("stroke-dashoffset"));
+    const initial = offset();
+
+    // The path grew, but the closing edge is 37px shorter at the same angle.
+    // At a fixed time the offset must cancel exactly that difference.
+    act(() => {
+      lassoTrail.addPointToPath(70, 40);
+      lassoTrail.addPointToPath(50, 80);
+      lassoTrail.addPointToPath(0, 63);
+    });
+    await renderedLasso();
+    expect(offset()).toBeCloseTo(initial + 37);
+
+    // Half a cycle advances the pattern by one dash, even when stationary.
+    clock.mockReturnValue(150);
+    await renderedLasso();
+    expect(offset()).toBeCloseTo(initial + 37 - 7);
+  } finally {
+    clock.mockRestore();
+    lassoTrail.endPath();
+  }
+});
+
+it("rounds the lasso at the press and pointer without overlapping the closing edge", async () => {
+  const { lassoTrail } = h.app;
+  const path = async () => (await renderedLasso()).getAttribute("d");
+
+  act(() => {
+    lassoTrail.startPath(10, 20);
+    lassoTrail.addPointToPath(11, 20);
+  });
+  // A single move still draws all the way to the pointer.
+  expect(await path()).toMatch(
+    /^M11\.00,20\.00 L10\.00,20\.00 .*11\.00,20\.00 Z$/,
+  );
+
+  act(() => {
+    lassoTrail.addPointToPath(110, 20);
+    lassoTrail.addPointToPath(110, 70);
+    lassoTrail.addPointToPath(10, 120);
+  });
+  // The stroke runs continuously from the closing edge through the press.
+  // Both ends are trimmed by 4px, even with a first sample closer than 4px.
+  expect(await path()).toMatch(
+    /^M10\.00,116\.00 L10\.00,24\.00 Q10\.00,20\.00 14\.00,20\.00 .* 10\.00,116\.00 Z$/,
+  );
+
+  // When the gap is less than 8px, the curves meet at the midpoint.
+  act(() => lassoTrail.addPointToPath(10, 24));
+  expect(await path()).toMatch(/^M10\.00,22\.00 .* 10\.00,22\.00 Z$/);
+
+  act(() => lassoTrail.addPointToPath(10, 20));
+  expect(await path()).toMatch(/^M10\.00,20\.00 .* 10\.00,20\.00 Z$/);
+  lassoTrail.endPath();
+});
 
 describe("Basic lasso selection tests", () => {
   beforeEach(() => {
@@ -359,12 +437,14 @@ describe("Basic lasso selection tests", () => {
           ...e,
           angle: e.angle as Radians,
           index: null,
+          created: null,
         } as ExcalidrawElement),
     );
 
     act(() => {
       h.elements = elements;
       h.app.setActiveTool({ type: "lasso" });
+      h.app.setState({ boxSelectionMode: "overlap" });
     });
   });
 
@@ -1043,10 +1123,12 @@ describe("Special cases", () => {
       ].map((e) => ({
         ...e,
         index: null,
+        created: null,
         angle: e.angle as Radians,
       })) as ExcalidrawElement[];
 
       h.elements = elements;
+      h.app.setState({ boxSelectionMode: "overlap" });
     });
 
     const startPoint = pointFrom<GlobalPoint>(-352, -64);
@@ -1762,10 +1844,12 @@ describe("Special cases", () => {
       ].map((e) => ({
         ...e,
         index: null,
+        created: null,
         angle: e.angle as Radians,
       })) as ExcalidrawElement[];
 
       h.elements = elements;
+      h.app.setState({ boxSelectionMode: "overlap" });
     });
 
     const startPoint = pointFrom<GlobalPoint>(117, 463);
@@ -1800,5 +1884,367 @@ describe("Special cases", () => {
     const selectedElements = getSelectedElements(h.elements, h.state);
     expect(selectedElements.length).toBe(16);
     expect(h.app.state.selectedGroupIds["-9NzH7Fa5JaHu4ArEFpa_"]).toBe(true);
+  });
+});
+
+describe("Box selection mode (through the lasso tool)", () => {
+  const drawLasso = (points: GlobalPoint[]) => {
+    act(() => {
+      h.app.lassoTrail.startPath(points[0][0], points[0][1]);
+      points
+        .slice(1)
+        .forEach(([x, y]) => h.app.lassoTrail.addPointToPath(x, y));
+      h.app.lassoTrail.endPath();
+    });
+  };
+
+  const selectedIds = () => Object.keys(h.state.selectedElementIds).sort();
+
+  describe("lasso enclosing one element and cutting through another", () => {
+    // NOTE: the lasso wraps around `enclosed`, while its right edge (x = 320) cuts
+    // through `crossed` (x = 300 to 350)
+    const LASSO: GlobalPoint[] = (
+      [
+        [80, 80],
+        [320, 80],
+        [320, 220],
+        [80, 220],
+        [80, 80],
+      ] as [number, number][]
+    ).map(([x, y]) => pointFrom<GlobalPoint>(x, y));
+
+    beforeEach(() => {
+      act(() => {
+        h.elements = [
+          API.createElement({
+            type: "rectangle",
+            id: "enclosed",
+            x: 100,
+            y: 100,
+            width: 50,
+            height: 50,
+          }),
+          API.createElement({
+            type: "rectangle",
+            id: "crossed",
+            x: 300,
+            y: 100,
+            width: 50,
+            height: 50,
+          }),
+        ];
+      });
+    });
+
+    it("selects only enclosed elements with the default mode ('contain')", () => {
+      expect(h.state.boxSelectionMode).toBe("contain");
+
+      drawLasso(LASSO);
+
+      expect(selectedIds()).toEqual(["enclosed"]);
+    });
+
+    it("selects intersected elements as well in 'overlap' mode", () => {
+      act(() => h.app.setState({ boxSelectionMode: "overlap" }));
+
+      drawLasso(LASSO);
+
+      expect(selectedIds()).toEqual(["crossed", "enclosed"]);
+    });
+  });
+
+  it("does not treat an element as contained when the lasso cuts through it", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "rectangle",
+          id: "rect",
+          x: 100,
+          y: 100,
+          width: 50,
+          height: 50,
+        }),
+      ];
+    });
+
+    // NOTE: the lasso surrounding the rectangle, but with a spike poking through
+    // its top edge into its interior: all four corners are inside the lasso
+    // polygon, yet the rectangle is not fully contained
+    const LASSO: GlobalPoint[] = (
+      [
+        [80, 80],
+        [120, 80],
+        [120, 125],
+        [130, 125],
+        [130, 80],
+        [170, 80],
+        [170, 170],
+        [80, 170],
+        [80, 80],
+      ] as [number, number][]
+    ).map(([x, y]) => pointFrom<GlobalPoint>(x, y));
+
+    drawLasso(LASSO);
+
+    expect(h.state.boxSelectionMode).toBe("contain");
+    expect(selectedIds()).toEqual([]);
+
+    // NOTE: the very same lasso still selects it in "overlap" mode
+    act(() => h.app.setState({ boxSelectionMode: "overlap" }));
+
+    drawLasso(LASSO);
+
+    expect(selectedIds()).toEqual(["rect"]);
+  });
+
+  it("does not select a container whose label alone is enclosed", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "rectangle",
+          id: "container",
+          x: 100,
+          y: 100,
+          width: 200,
+          height: 100,
+          boundElements: [{ type: "text", id: "label" }],
+        }),
+        API.createElement({
+          type: "text",
+          id: "label",
+          x: 140,
+          y: 130,
+          width: 80,
+          height: 25,
+          containerId: "container",
+        }),
+      ];
+    });
+
+    // NOTE: the lasso wraps around the label only, staying well inside the
+    // container it is bound to
+    const LASSO: GlobalPoint[] = (
+      [
+        [130, 120],
+        [230, 120],
+        [230, 165],
+        [130, 165],
+        [130, 120],
+      ] as [number, number][]
+    ).map(([x, y]) => pointFrom<GlobalPoint>(x, y));
+
+    expect(h.state.boxSelectionMode).toBe("contain");
+
+    drawLasso(LASSO);
+
+    expect(selectedIds()).toEqual([]);
+
+    // NOTE: reaching the label is enough to select the container in "overlap"
+    act(() => h.app.setState({ boxSelectionMode: "overlap" }));
+
+    drawLasso(LASSO);
+
+    expect(selectedIds()).toEqual(["container"]);
+  });
+
+  describe("lasso enclosing a single member of a group", () => {
+    const LASSO: GlobalPoint[] = (
+      [
+        [80, 80],
+        [200, 80],
+        [200, 200],
+        [80, 200],
+        [80, 80],
+      ] as [number, number][]
+    ).map(([x, y]) => pointFrom<GlobalPoint>(x, y));
+
+    beforeEach(() => {
+      act(() => {
+        h.elements = [
+          API.createElement({
+            type: "rectangle",
+            id: "member1",
+            x: 100,
+            y: 100,
+            width: 50,
+            height: 50,
+            groupIds: ["group"],
+          }),
+          API.createElement({
+            type: "rectangle",
+            id: "member2",
+            x: 300,
+            y: 100,
+            width: 50,
+            height: 50,
+            groupIds: ["group"],
+          }),
+        ];
+      });
+    });
+
+    it("selects nothing in 'contain' mode, as the group isn't complete", () => {
+      expect(h.state.boxSelectionMode).toBe("contain");
+
+      drawLasso(LASSO);
+
+      expect(selectedIds()).toEqual([]);
+    });
+
+    it("selects the whole group in 'overlap' mode", () => {
+      act(() => h.app.setState({ boxSelectionMode: "overlap" }));
+
+      drawLasso(LASSO);
+
+      expect(selectedIds()).toEqual(["member1", "member2"]);
+    });
+
+    it("selects the whole group once all its members are enclosed", () => {
+      expect(h.state.boxSelectionMode).toBe("contain");
+
+      drawLasso(
+        (
+          [
+            [80, 80],
+            [400, 80],
+            [400, 200],
+            [80, 200],
+            [80, 80],
+          ] as [number, number][]
+        ).map(([x, y]) => pointFrom<GlobalPoint>(x, y)),
+      );
+
+      expect(selectedIds()).toEqual(["member1", "member2"]);
+    });
+  });
+
+  it("contains an element whose frame-clipped part is enclosed", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "frame",
+          id: "frame",
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 200,
+        }),
+        // NOTE: overflows the frame to the right, so only the x = 150 to 200
+        // part of it is visible
+        API.createElement({
+          type: "rectangle",
+          id: "overflowing",
+          x: 150,
+          y: 50,
+          width: 100,
+          height: 50,
+          frameId: "frame",
+        }),
+      ];
+    });
+
+    // NOTE: wraps the visible part of the rectangle, while its right edge cuts
+    // through the clipped-away part of it
+    const LASSO: GlobalPoint[] = (
+      [
+        [140, 40],
+        [210, 40],
+        [210, 110],
+        [140, 110],
+        [140, 40],
+      ] as [number, number][]
+    ).map(([x, y]) => pointFrom<GlobalPoint>(x, y));
+
+    expect(h.state.boxSelectionMode).toBe("contain");
+
+    drawLasso(LASSO);
+
+    expect(selectedIds()).toEqual(["overflowing"]);
+  });
+
+  it("contains elements without an outline, such as a freedraw dot", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "freedraw",
+          id: "dot",
+          x: 100,
+          y: 100,
+          width: 0,
+          height: 0,
+          points: [pointFrom<LocalPoint>(0, 0)],
+        }),
+      ];
+    });
+
+    const LASSO: GlobalPoint[] = (
+      [
+        [80, 80],
+        [120, 80],
+        [120, 120],
+        [80, 120],
+        [80, 80],
+      ] as [number, number][]
+    ).map(([x, y]) => pointFrom<GlobalPoint>(x, y));
+
+    expect(h.state.boxSelectionMode).toBe("contain");
+
+    drawLasso(LASSO);
+
+    expect(selectedIds()).toEqual(["dot"]);
+  });
+
+  it("contains elements whose outline lies exactly on the lasso path", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "rectangle",
+          id: "rect",
+          x: 100,
+          y: 100,
+          width: 50,
+          height: 50,
+        }),
+      ];
+    });
+
+    // NOTE: a lasso running exactly along one edge of the rectangle, from each
+    // of the four sides in turn. Which side it is may not decide the outcome.
+    const LASSOS = {
+      right: [
+        [80, 80],
+        [150, 80],
+        [150, 200],
+        [80, 200],
+      ],
+      left: [
+        [100, 80],
+        [200, 80],
+        [200, 200],
+        [100, 200],
+      ],
+      top: [
+        [80, 100],
+        [200, 100],
+        [200, 200],
+        [80, 200],
+      ],
+      bottom: [
+        [80, 50],
+        [200, 50],
+        [200, 150],
+        [80, 150],
+      ],
+    } as Record<string, [number, number][]>;
+
+    expect(h.state.boxSelectionMode).toBe("contain");
+
+    for (const [side, lasso] of Object.entries(LASSOS)) {
+      drawLasso(
+        [...lasso, lasso[0]].map(([x, y]) => pointFrom<GlobalPoint>(x, y)),
+      );
+
+      expect([side, selectedIds()]).toEqual([side, ["rect"]]);
+    }
   });
 });

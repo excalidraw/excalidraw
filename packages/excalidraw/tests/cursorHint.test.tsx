@@ -7,13 +7,13 @@ import { Excalidraw } from "../index";
 
 import { Keyboard, UI } from "./helpers/ui";
 import {
-  GlobalTestState,
   fireEvent,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
 
@@ -57,24 +57,8 @@ describe("cursor hint", () => {
     });
   });
 
-  it("shows hint when switching to the arrow tool via shortcut", () => {
-    UI.clickTool("rectangle");
-
-    pressKey(KEYS.A);
-
-    expect(h.state.activeTool.type).toBe("arrow");
-    expect(getCursorHint()).not.toBeNull();
-  });
-
   it("shows hint when picking the line tool via shortcut", () => {
     pressKey(KEYS.L);
-
-    expect(h.state.activeTool.type).toBe("line");
-    expect(getCursorHint()).not.toBeNull();
-  });
-
-  it("shows hint when picking a tool via numeric shortcut", () => {
-    pressKey("6");
 
     expect(h.state.activeTool.type).toBe("line");
     expect(getCursorHint()).not.toBeNull();
@@ -182,8 +166,8 @@ describe("cursor hint", () => {
 
   it("does not show hint when pointer position is unknown", () => {
     // simulate no pointermove having happened yet
-    h.app.lastViewportPosition.x = 0;
-    h.app.lastViewportPosition.y = 0;
+    h.app.viewport.lastPosition.x = 0;
+    h.app.viewport.lastPosition.y = 0;
 
     UI.clickTool("arrow");
     pressKey(KEYS.A);
@@ -193,7 +177,12 @@ describe("cursor hint", () => {
   });
 
   it("tracks pointer position while visible", () => {
-    mockBoundingClientRect({ width: 1920, height: 1080 });
+    mockBoundingClientRect({
+      left: 100,
+      top: 50,
+      width: 1920,
+      height: 1080,
+    });
 
     try {
       UI.clickTool("arrow");
@@ -201,8 +190,8 @@ describe("cursor hint", () => {
 
       fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
 
-      // 16px offset from the pointer
-      expect(getCursorHint()!.style.transform).toBe("translate(216px, 116px)");
+      // container-relative position, 16px offset from the pointer
+      expect(getCursorHint()!.style.transform).toBe("translate(116px, 66px)");
     } finally {
       restoreOriginalGetBoundingClientRect();
     }

@@ -1,10 +1,15 @@
-import type {
-  ExcalidrawElement,
-  FontFamilyValues,
-} from "@excalidraw/element/types";
-import type { AppProps, AppState } from "@excalidraw/excalidraw/types";
-
 import { COLOR_PALETTE } from "./colors";
+
+import type {
+  ArrowType,
+  FillStyle,
+  NormalizedZoomValue,
+  RoundnessType,
+  StrokeStyle,
+  Zoom,
+} from "./types";
+
+export { DEFAULT_STICKY_NOTE_BG } from "./colors";
 
 export const supportsResizeObserver =
   typeof window !== "undefined" && "ResizeObserver" in window;
@@ -16,6 +21,15 @@ export const APP_NAME = "Excalidraw";
 // don't unintentionally create text elements that are wrapped to a few chars
 // (happens a lot with fast clicks with the text tool)
 export const TEXT_AUTOWRAP_THRESHOLD = 36; // px
+// room left at each side of the visible canvas when a text stops growing at
+// its width, or is brought into view once it wraps
+export const TEXT_VIEWPORT_PADDING = 20; // px
+// the widest a typed or pasted text gets before it wraps, however wide the
+// view: in scene units when zoomed in or at 100%, on screen when zoomed out
+// (so the further out, the wider in scene units)...
+export const TEXT_MAX_WRAP_WIDTH = 800; // px
+// ...up to this width, in scene units
+export const TEXT_MAX_WRAP_WIDTH_ZOOMED_OUT = 2000; // px
 export const DRAGGING_THRESHOLD = 10; // px
 export const MINIMUM_ARROW_SIZE = 20; // px
 export const LINE_CONFIRM_THRESHOLD = 8; // px
@@ -69,6 +83,7 @@ export enum EVENT {
   POINTER_MOVE = "pointermove",
   POINTER_DOWN = "pointerdown",
   POINTER_UP = "pointerup",
+  POINTER_CANCEL = "pointercancel",
   STATE_CHANGE = "statechange",
   WHEEL = "wheel",
   TOUCH_START = "touchstart",
@@ -140,6 +155,131 @@ export const FONT_FAMILY = {
   Assistant: 10,
 };
 
+/** separates the provider id from the family name, i.e. "google:Roboto" */
+export const FONT_PROVIDER_SEPARATOR = ":";
+
+/**
+ * A custom font family, qualified by the provider able to resolve it.
+ *
+ * WARN: the type only enforces the separator's presence - either side may
+ * still be empty (i.e. ":Roboto"), so anything trusting the parts has to go
+ * through {@link parseProviderFontFamily} regardless.
+ */
+export type CustomFontFamily =
+  `${string}${typeof FONT_PROVIDER_SEPARATOR}${string}`;
+
+/** numeric id for built-ins ({@link FONT_FAMILY}), qualified name for custom */
+export type FontFamily = number | CustomFontFamily;
+
+/**
+ * Whether the family is a custom one, i.e. "google:Roboto".
+ *
+ * WARN: only tells built-in from custom - not whether the family is
+ * well-formed, let alone resolvable. Use {@link parseProviderFontFamily} for
+ * anything which needs the provider.
+ */
+export const isCustomFontFamily = (
+  fontFamily: FontFamily,
+): fontFamily is CustomFontFamily => typeof fontFamily === "string";
+
+/** whether the family is a built-in one (see {@link FONT_FAMILY}) */
+export const isBuiltInFontFamily = (
+  fontFamily: FontFamily,
+): fontFamily is number => typeof fontFamily === "number";
+
+/**
+ * Parse a provider-qualified custom font family, i.e. "google:Roboto". Splits
+ * on the first separator, so family names may contain one themselves.
+ *
+ * @returns `null` when the separator is missing, leading (":Roboto") or
+ * trailing ("google:")
+ */
+export const parseProviderFontFamily = (
+  fontFamily: string,
+): { providerId: string; familyName: string } | null => {
+  const separatorIndex = fontFamily.indexOf(FONT_PROVIDER_SEPARATOR);
+
+  if (separatorIndex <= 0 || separatorIndex === fontFamily.length - 1) {
+    return null;
+  }
+
+  return {
+    providerId: fontFamily.slice(0, separatorIndex),
+    familyName: fontFamily.slice(separatorIndex + 1),
+  };
+};
+
+/**
+ * Type-guard flavor of {@link parseProviderFontFamily}, for narrowing plain
+ * strings at data boundaries (i.e. restored documents, DOM round-trips).
+ */
+export const isProviderQualifiedFontFamily = (
+  fontFamily: string,
+): fontFamily is CustomFontFamily =>
+  parseProviderFontFamily(fontFamily) !== null;
+
+/** build a provider-qualified custom font family from its parts */
+export const createProviderFontFamily = (
+  providerId: string,
+  familyName: string,
+): CustomFontFamily => `${providerId}${FONT_PROVIDER_SEPARATOR}${familyName}`;
+
+const CSS_FONT_FAMILY_PREFIX = "xf-";
+const CSS_FONT_FAMILY_SLUG_LENGTH = 40;
+
+/** per page, as it's asked for on every text measure & render */
+const cssFontFamilies = new Map<string, string>();
+
+/** 32-bit FNV-1a over UTF-16 code units, so lone surrogates stay distinct */
+const hashFontFamily = (fontFamily: string) => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < fontFamily.length; i++) {
+    hash ^= fontFamily.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+};
+
+/**
+ * The CSS family name a custom font is registered and referred to by, i.e.
+ * "google:Press Start 2P" -> "xf-press-start-2p-b5b3c1d0".
+ *
+ * The persisted id itself never reaches CSS, canvas or SVG. That is what lets
+ * its family part be any string (as `text` can): CSS matches family names
+ * case-insensitively and has its own escaping, so ids differing only by case
+ * would share a font, and control characters, quotes or a lone surrogate
+ * would match no font at all. The result is a plain CSS identifier - nothing
+ * to quote or escape anywhere it ends up.
+ *
+ * - prefix: keeps a bare name (i.e. "Nunito") from matching an installed or
+ *   built-in font
+ * - slug: the family part, for readability only
+ * - hash: of the whole id, which is what makes the name unique
+ *
+ * WARN: one-way and never persisted, so the format is free to change - don't
+ * parse it back into an id, and don't store it.
+ */
+export const getCustomFontCSSFamily = (fontFamily: string): string => {
+  let cssFamily = cssFontFamilies.get(fontFamily);
+
+  if (cssFamily === undefined) {
+    const familyName =
+      parseProviderFontFamily(fontFamily)?.familyName ?? fontFamily;
+    const slug = familyName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, CSS_FONT_FAMILY_SLUG_LENGTH)
+      .replace(/^-+|-+$/g, "");
+
+    cssFamily = `${CSS_FONT_FAMILY_PREFIX}${
+      slug ? `${slug}-` : ""
+    }${hashFontFamily(fontFamily)}`;
+    cssFontFamilies.set(fontFamily, cssFamily);
+  }
+
+  return cssFamily;
+};
+
 // Segoe UI Emoji fails to properly fallback for some glyphs: ∞, ∫, ≠
 // so we need to have generic font fallback before it
 export const SANS_SERIF_GENERIC_FONT = "sans-serif";
@@ -157,7 +297,7 @@ export const FONT_FAMILY_FALLBACKS = {
 };
 
 export function getGenericFontFamilyFallback(
-  fontFamily: number,
+  fontFamily: FontFamily,
 ): keyof typeof FONT_FAMILY_GENERIC_FALLBACKS {
   switch (fontFamily) {
     case FONT_FAMILY.Cascadia:
@@ -170,7 +310,7 @@ export function getGenericFontFamilyFallback(
 }
 
 export const getFontFamilyFallbacks = (
-  fontFamily: number,
+  fontFamily: FontFamily,
 ): Array<keyof typeof FONT_FAMILY_FALLBACKS> => {
   const genericFallbackFont = getGenericFontFamilyFallback(fontFamily);
 
@@ -194,13 +334,13 @@ export const THEME = {
 export const DARK_THEME_FILTER = "invert(93%) hue-rotate(180deg)";
 
 export const FRAME_STYLE = {
-  strokeColor: "#bbb" as ExcalidrawElement["strokeColor"],
-  strokeWidth: 2 as ExcalidrawElement["strokeWidth"],
-  strokeStyle: "solid" as ExcalidrawElement["strokeStyle"],
-  fillStyle: "solid" as ExcalidrawElement["fillStyle"],
-  roughness: 0 as ExcalidrawElement["roughness"],
-  roundness: null as ExcalidrawElement["roundness"],
-  backgroundColor: "transparent" as ExcalidrawElement["backgroundColor"],
+  strokeColor: "#bbb" as string,
+  strokeWidth: 2 as number,
+  strokeStyle: "solid" as StrokeStyle,
+  fillStyle: "solid" as FillStyle,
+  roughness: 0 as number,
+  roundness: null as null | { type: RoundnessType; value?: number },
+  backgroundColor: "transparent" as string,
   radius: 8,
   nameOffsetY: 3,
   nameColorLightTheme: "#999999",
@@ -211,8 +351,78 @@ export const FRAME_STYLE = {
 
 export const MIN_FONT_SIZE = 1;
 export const DEFAULT_FONT_SIZE = 20;
-export const DEFAULT_FONT_FAMILY: FontFamilyValues = FONT_FAMILY.Excalifont;
+export const STICKY_NOTE_MIN_FONT_SIZE = 16;
+export const STICKY_NOTE_MAX_FONT_SIZE = 512;
+export const STICKY_NOTE_FALLBACK_FONT_SIZE = 28;
+export const STICKY_NOTE_FONT_STEP = 2;
+export const STICKY_NOTE_PADDING = 16;
+/**
+ * The creation-date footer: a 20px text row under the label body plus a 12px
+ * gap above it, inside the note's bottom padding. Reserved for every note —
+ * also when `created` is unknown — so geometry never depends on data
+ * availability. The label is chosen by width bucket, never measured, so
+ * painting stays measurement-free (the server has no text measurer):
+ * `minBodyWidthForYear` is the worst case ("30 May 2026") in the system sans
+ * stack at 12px, with margin for wider fallbacks such as DejaVu Sans.
+ */
+/**
+ * The creation-date footer of a sticky note. The label body ends `height`
+ * above the note's bottom padding, and the date's baseline sits
+ * `baselineFromBottom` above the note's bottom edge — so the 12px glyphs
+ * (~9px above the baseline, ~3px below) end up roughly 11px from the edge
+ * with a ~13px gap to the label body above them.
+ */
+export const STICKY_NOTE_FOOTER = {
+  height: 20,
+  fontSize: 12,
+  fontFamily: "Helvetica, Arial, sans-serif",
+  baselineFromBottom: 14,
+  opacity: 1,
+  minBodyWidthForYear: 80,
+} as const;
+/**
+ * outer height → label body height: top + bottom padding + footer. The body
+ * is what the label is fitted into; a middle-aligned label is still centered
+ * in the whole padded note when it fits (see `computeBoundTextPosition`).
+ */
+export const STICKY_NOTE_BODY_INSET_Y =
+  STICKY_NOTE_PADDING * 2 + STICKY_NOTE_FOOTER.height;
+export const DEFAULT_STICKY_NOTE_SIZE = 250;
+// floor for a finalized note's width and base height; the UI floor is font-aware
+// on top of it (see `getStickyNoteMinSize`)
+export const STICKY_NOTE_MIN_SIZE = 75;
+export const STICKY_NOTE_SHADOW_OFFSET = 3;
+export const STICKY_NOTE_SHADOW_OPACITY = 0.16;
+export const STICKY_NOTE_EDGE_SHADOW_WIDTH = 0.5;
+export const STICKY_NOTE_EDGE_SHADOW_OPACITY = 0.08;
+export const DEFAULT_FONT_FAMILY = FONT_FAMILY.Excalifont;
+/** number of slots in the font-picker top-picks strip — pick customization
+ * (replace / reorder) preserves it. Must equal `DEFAULT_FONTS.length` in
+ * `packages/excalidraw/components/FontPicker/FontPicker.tsx` (enforced by
+ * `fontTopPicks.test.ts`) */
+export const FONT_TOP_PICKS_SLOTS = 3;
 export const DEFAULT_TEXT_ALIGN = "left";
+
+/**
+ * How a canvas shapes the text it measures or draws.
+ *
+ * Left on the default (`auto`), Chrome's canvas shapes a line word by word,
+ * where its text editor (the DOM) lays the line out as a whole. Two things
+ * then differ between the two, and the same text wraps at different words:
+ *
+ * - the kerning between a letter and a space is left out on canvas, so a
+ *   line such as "A V A T A R" is several px wider there;
+ * - a font which picks a letter's shape by what's around it, across spaces
+ *   too (i.e. Caveat), comes out several px a line wider or narrower.
+ *
+ * `optimizeLegibility` has the canvas shape the line as a whole as well.
+ *
+ * For the canvas only: the DOM, Firefox's canvas and skia-canvas shape whole
+ * lines as it is. Kerning itself (`font-kerning`) is left on the browser's
+ * default everywhere: set to `normal`, Firefox also closes up Japanese and
+ * Chinese text.
+ */
+export const TEXT_RENDERING = "optimizeLegibility";
 export const DEFAULT_VERTICAL_ALIGN = "top";
 export const DEFAULT_VERSION = "{version}";
 export const DEFAULT_TRANSFORM_HANDLE_SPACING = 2;
@@ -299,9 +509,14 @@ export const TOUCH_CTX_MENU_TIMEOUT = 500;
 export const TITLE_TIMEOUT = 10000;
 export const VERSION_TIMEOUT = 30000;
 export const SCROLL_TIMEOUT = 100;
+export const ZEN_MODE_TRANSITION_DURATION = 250;
 export const ZOOM_STEP = 0.1;
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 30;
+/** 100% zoom, for computations that have no editor zoom to go by */
+export const DEFAULT_ZOOM: Zoom = Object.freeze({
+  value: 1 as NormalizedZoomValue,
+});
 export const HYPERLINK_TOOLTIP_DELAY = 300;
 
 // Report a user inactive after IDLE_THRESHOLD milliseconds
@@ -317,30 +532,10 @@ export const URL_HASH_KEYS = {
   addLibrary: "addLibrary",
 } as const;
 
-export const DEFAULT_UI_OPTIONS: AppProps["UIOptions"] = {
-  canvasActions: {
-    changeViewBackgroundColor: true,
-    clearCanvas: true,
-    export: { saveFileToDisk: true },
-    loadScene: true,
-    saveToActiveFile: true,
-    toggleTheme: null,
-    saveAsImage: true,
-  },
-  tools: {
-    image: true,
-  },
-};
-
 export const MAX_DECIMALS_FOR_SVG_EXPORT = 2;
 
 export const EXPORT_SCALES = [1, 2, 3];
 export const DEFAULT_EXPORT_PADDING = 10; // px
-
-export const DEFAULT_IMAGE_OPTIONS: AppProps["imageOptions"] = {
-  maxWidthOrHeight: 1440,
-  maxFileSizeBytes: 4 * 1024 * 1024,
-};
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
 export const SVG_DOCUMENT_PREAMBLE = `<?xml version="1.0" standalone="no"?>
@@ -371,6 +566,7 @@ export const TEXT_ALIGN = {
 };
 
 export const ELEMENT_READY_TO_ERASE_OPACITY = 20;
+export const ELEMENT_PENDING_DRAW_SHAPE_OPACITY = 70;
 
 // Radius represented as 25% of element's largest side (width/height).
 // Used for LEGACY and PROPORTIONAL_RADIUS algorithms, or when the element is
@@ -413,7 +609,7 @@ export const STROKE_WIDTH_KEYS: readonly StrokeWidthKey[] = [
 ];
 
 export const STROKE_WIDTH: Readonly<
-  Record<StrokeWidthKey | "extraBold", ExcalidrawElement["strokeWidth"]>
+  Record<StrokeWidthKey | "extraBold", number>
 > = {
   thin: 1,
   medium: 2,
@@ -427,7 +623,7 @@ export const STROKE_WIDTH: Readonly<
 //
 // note that in the UI, STROKE_WIDTH.thin == FREEDRAW_STROKE_WIDTH.thin still
 export const FREEDRAW_STROKE_WIDTH: Readonly<
-  Record<StrokeWidthKey | "extraBold", ExcalidrawElement["strokeWidth"]>
+  Record<StrokeWidthKey | "extraBold", number>
 > = {
   thin: 0.5,
   medium: 1,
@@ -436,9 +632,9 @@ export const FREEDRAW_STROKE_WIDTH: Readonly<
 };
 
 export const getStrokeWidthByKey = (
-  elementType: ExcalidrawElement["type"],
+  elementType: string,
   strokeWidthKey: StrokeWidthKey,
-): ExcalidrawElement["strokeWidth"] => {
+): number => {
   return elementType === "freedraw"
     ? FREEDRAW_STROKE_WIDTH[strokeWidthKey]
     : STROKE_WIDTH[strokeWidthKey];
@@ -447,14 +643,14 @@ export const getStrokeWidthByKey = (
 export const DEFAULT_ELEMENT_STROKE_WIDTH_KEY: StrokeWidthKey = "medium";
 
 export const DEFAULT_ELEMENT_PROPS: {
-  strokeColor: ExcalidrawElement["strokeColor"];
-  backgroundColor: ExcalidrawElement["backgroundColor"];
-  fillStyle: ExcalidrawElement["fillStyle"];
-  strokeWidth: ExcalidrawElement["strokeWidth"];
-  strokeStyle: ExcalidrawElement["strokeStyle"];
-  roughness: ExcalidrawElement["roughness"];
-  opacity: ExcalidrawElement["opacity"];
-  locked: ExcalidrawElement["locked"];
+  strokeColor: string;
+  backgroundColor: string;
+  fillStyle: FillStyle;
+  strokeWidth: number;
+  strokeStyle: StrokeStyle;
+  roughness: number;
+  opacity: number;
+  locked: boolean;
 } = {
   strokeColor: COLOR_PALETTE.black,
   backgroundColor: COLOR_PALETTE.transparent,
@@ -496,8 +692,11 @@ export const TOOL_TYPE = {
   hand: "hand",
   frame: "frame",
   magicframe: "magicframe",
+  stickynote: "stickynote",
   embeddable: "embeddable",
   laser: "laser",
+  autoshape: "autoshape",
+  bucketfill: "bucketfill",
 } as const;
 
 export const EDITOR_LS_KEYS = {
@@ -505,6 +704,8 @@ export const EDITOR_LS_KEYS = {
   // legacy naming (non)scheme
   MERMAID_TO_EXCALIDRAW: "mermaid-to-excalidraw",
   PUBLISH_LIBRARY: "publish-library-data",
+  // TEMPORARY (see MinimapAnnouncementDot)
+  MINIMAP_ANNOUNCEMENT_DISMISSED: "excalidraw-minimap-announcement-dismissed",
 } as const;
 
 /**
@@ -517,7 +718,7 @@ export const STATS_PANELS = { generalStats: 1, elementProperties: 2 } as const;
 
 export const MIN_WIDTH_OR_HEIGHT = 1;
 
-export const ARROW_TYPE: { [T in AppState["currentItemArrowType"]]: T } = {
+export const ARROW_TYPE: { [T in ArrowType]: T } = {
   sharp: "sharp",
   round: "round",
   elbow: "elbow",

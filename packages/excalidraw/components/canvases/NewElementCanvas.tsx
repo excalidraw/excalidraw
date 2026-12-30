@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
 
+import type { RoughCanvas } from "@excalidraw/sloppy";
+
 import { isRenderThrottlingEnabled } from "../../reactUtils";
 import { renderNewElementScene } from "../../renderer/renderNewElementScene";
 
@@ -10,7 +12,6 @@ import type {
   StaticCanvasRenderConfig,
 } from "../../scene/types";
 import type { AppState } from "../../types";
-import type { RoughCanvas } from "roughjs/bin/canvas";
 
 interface NewElementCanvasProps {
   appState: AppState;
@@ -20,6 +21,8 @@ interface NewElementCanvasProps {
   scale: number;
   rc: RoughCanvas;
   renderConfig: StaticCanvasRenderConfig;
+  /** CSS opacity of the whole canvas — a translucent preview of a finished element */
+  opacity?: number;
 }
 
 const NewElementCanvas = (props: NewElementCanvasProps) => {
@@ -49,6 +52,7 @@ const NewElementCanvas = (props: NewElementCanvasProps) => {
       style={{
         width: props.appState.width,
         height: props.appState.height,
+        opacity: props.opacity,
       }}
       width={props.appState.width * props.scale}
       height={props.appState.height * props.scale}

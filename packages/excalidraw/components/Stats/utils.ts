@@ -3,20 +3,21 @@ import { pointFrom, pointRotateRads } from "@excalidraw/math";
 import {
   getBoundTextElement,
   getNonDeletedElements,
+  getSelectedGroupForElement,
   isBindingElement,
+  isNonDeletedElement,
   unbindBindingElement,
 } from "@excalidraw/element";
 import { isFrameLikeElement } from "@excalidraw/element";
 
-import {
-  getSelectedGroupIds,
-  getElementsInGroup,
-  isInGroup,
-} from "@excalidraw/element";
-
 import { getFrameChildren } from "@excalidraw/element";
 
-import { updateBindings } from "@excalidraw/element";
+import {
+  getFrameArrowIdsToReattach,
+  moveFrameArrows,
+  removeArrowsWithoutEndInFrame,
+  updateBindings,
+} from "@excalidraw/element";
 import { DRAGGING_THRESHOLD } from "@excalidraw/common";
 
 import type { Radians } from "@excalidraw/math";
@@ -24,10 +25,12 @@ import type { Radians } from "@excalidraw/math";
 import type {
   ElementsMap,
   ExcalidrawElement,
+  GroupId,
   NonDeletedExcalidrawElement,
+  NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
-import type { Scene } from "@excalidraw/element";
+import type { RenderEnvironment, Scene } from "@excalidraw/element";
 
 import type { AppState } from "../../types";
 
@@ -37,6 +40,8 @@ export type StatsInputProperty =
   | "width"
   | "height"
   | "angle"
+  | "arcSweep"
+  | "arcStart"
   | "fontSize"
   | "gridStep";
 
@@ -53,27 +58,26 @@ export const isPropertyEditable = (
   return true;
 };
 
-export const getStepSizedValue = (value: number, stepSize: number) => {
-  const v = value + stepSize / 2;
-  return v - (v % stepSize);
-};
+/** the multiple of the step that's closest to the value (the larger of two) */
+export const getStepSizedValue = (value: number, stepSize: number) =>
+  Math.floor((value + stepSize / 2) / stepSize) * stepSize;
 
-export type AtomicUnit = Record<string, true>;
+export type AtomicUnit = [
+  NonDeletedExcalidrawElement,
+  ...NonDeletedExcalidrawElement[],
+];
 export const getElementsInAtomicUnit = (
   atomicUnit: AtomicUnit,
-  elementsMap: ElementsMap,
-  originalElementsMap?: ElementsMap,
-) => {
-  return Object.keys(atomicUnit)
-    .map((id) => ({
-      original: (originalElementsMap ?? elementsMap).get(id),
-      latest: elementsMap.get(id),
-    }))
-    .filter((el) => el.original !== undefined && el.latest !== undefined) as {
-    original: NonDeletedExcalidrawElement;
-    latest: NonDeletedExcalidrawElement;
-  }[];
-};
+  elementsMap: NonDeletedSceneElementsMap,
+  originalElementsMap: ElementsMap,
+) =>
+  atomicUnit.flatMap(({ id }) => {
+    const original = originalElementsMap.get(id);
+    const latest = elementsMap.get(id);
+    return original && isNonDeletedElement(original) && latest
+      ? [{ original, latest }]
+      : [];
+  });
 
 export const newOrigin = (
   x1: number,
@@ -119,6 +123,8 @@ export const moveElement = (
   appState: AppState,
   originalElementsMap: ElementsMap,
   shouldInformMutation = true,
+  /** measures the labels of the bound arrows the move moves */
+  renderEnvironment?: RenderEnvironment,
 ) => {
   if (
     isBindingElement(originalElement) &&
@@ -167,7 +173,7 @@ export const moveElement = (
     },
     { informMutation: shouldInformMutation, isDragging: false },
   );
-  updateBindings(latestElement, scene, appState);
+  updateBindings(latestElement, scene, appState, { renderEnvironment });
 
   const boundTextElement = getBoundTextElement(
     originalElement,
@@ -191,10 +197,15 @@ export const moveElement = (
       originalElementsMap,
       originalElement.id,
     );
+    const frameArrowIds = getFrameArrowIdsToReattach([
+      originalElement,
+      ...originalChildren,
+    ]);
     originalChildren.forEach((child) => {
       const latestChildElement = elementsMap.get(child.id);
 
-      if (!latestChildElement) {
+      // moved with their frame once the rest has (below)
+      if (!latestChildElement || frameArrowIds.has(child.id)) {
         return;
       }
 
@@ -227,28 +238,40 @@ export const moveElement = (
       );
       updateBindings(latestChildElement, scene, appState, {
         simultaneouslyUpdated: getNonDeletedElements(originalChildren),
+        renderEnvironment,
       });
     });
+    moveFrameArrows(frameArrowIds, { x: changeInX, y: changeInY }, scene, {
+      originalElements: originalElementsMap,
+      renderEnvironment,
+    });
   }
+
+  // a moved arrow's ends may have left its frame
+  removeArrowsWithoutEndInFrame(
+    [latestElement],
+    scene.getNonDeletedElementsMap(),
+  );
 };
 
 export const getAtomicUnits = (
-  targetElements: readonly ExcalidrawElement[],
+  targetElements: readonly NonDeletedExcalidrawElement[],
   appState: AppState,
-) => {
-  const selectedGroupIds = getSelectedGroupIds(appState);
-  const _atomicUnits = selectedGroupIds.map((gid) => {
-    return getElementsInGroup(targetElements, gid).reduce((acc, el) => {
-      acc[el.id] = true;
-      return acc;
-    }, {} as AtomicUnit);
-  });
-  targetElements
-    .filter((el) => !isInGroup(el))
-    .forEach((el) => {
-      _atomicUnits.push({
-        [el.id]: true,
-      });
-    });
-  return _atomicUnits;
+): AtomicUnit[] => {
+  const groups = new Map<GroupId, AtomicUnit>();
+  const individuals: AtomicUnit[] = [];
+  for (const element of targetElements) {
+    const groupId = getSelectedGroupForElement(appState, element);
+    if (!groupId) {
+      individuals.push([element]);
+      continue;
+    }
+    const members = groups.get(groupId);
+    if (members) {
+      members.push(element);
+    } else {
+      groups.set(groupId, [element]);
+    }
+  }
+  return [...groups.values(), ...individuals];
 };

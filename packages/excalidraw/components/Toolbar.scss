@@ -13,10 +13,6 @@
       .ToolIcon__keybinding {
         display: none;
       }
-
-      .App-toolbar__divider {
-        margin: 0;
-      }
     }
 
     &__divider {
@@ -24,11 +20,6 @@
       height: 1.5rem;
       align-self: center;
       background-color: var(--default-border-color);
-      margin: 0 0.25rem;
-
-      @include isMobile {
-        margin: 0;
-      }
     }
   }
 
@@ -47,10 +38,11 @@
       background-color: transparent;
     }
 
+    // same state colors as checked tool buttons (`ToolIcon--checked`)
     &--selected,
     &--selected:hover {
-      background: var(--color-primary-light);
-      color: var(--color-primary);
+      background: var(--color-surface-primary-container);
+      color: var(--color-on-primary-container);
     }
   }
 
@@ -58,6 +50,8 @@
     margin-top: 0.375rem;
     right: 0;
     min-width: 11.875rem;
-    z-index: 1;
+    // above the region panels it can drop over (stats, styles panel) — the
+    // popper wrapper copies this z-index
+    z-index: var(--zIndex-ui-top);
   }
 }
