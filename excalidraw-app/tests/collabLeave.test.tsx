@@ -7,7 +7,11 @@ import { vi } from "vitest";
 import type { SocketId } from "@excalidraw/excalidraw/types";
 
 import ExcalidrawApp from "../App";
-import { WS_EVENTS, WS_SUBTYPES } from "../app_constants";
+import {
+  INITIAL_SCENE_UPDATE_TIMEOUT,
+  WS_EVENTS,
+  WS_SUBTYPES,
+} from "../app_constants";
 
 const { h } = window;
 
@@ -56,12 +60,17 @@ const mocks = vi.hoisted(() => {
     return socket;
   };
 
-  return { sockets, connect };
+  const loadFromFirebase = vi.fn(
+    async (roomId: string): Promise<unknown[] | null> => null,
+  );
+  const saveToFirebase = vi.fn(async (): Promise<unknown[] | null> => null);
+
+  return { sockets, connect, loadFromFirebase, saveToFirebase };
 });
 
 vi.mock("../../excalidraw-app/data/firebase.ts", () => ({
-  loadFromFirebase: async () => null,
-  saveToFirebase: async () => null,
+  loadFromFirebase: mocks.loadFromFirebase,
+  saveToFirebase: mocks.saveToFirebase,
   isSavedToFirebase: () => true,
   loadFilesFromFirebase: async () => ({ loadedFiles: [], erroredFiles: [] }),
   saveFilesToFirebase: async () => ({
@@ -252,5 +261,127 @@ describe("collaboration after leaving a room", () => {
     expect(sentPointers(socket).map(([, roomId]) => roomId)).toEqual([
       ROOM.roomId,
     ]);
+  });
+});
+
+describe("opening the link of another room while in a room", () => {
+  const openLink = async ({ roomId, roomKey }: typeof ROOM) => {
+    const index = mocks.sockets.length;
+    await act(async () => {
+      window.location.hash = `#room=${roomId},${roomKey}`;
+    });
+    await waitFor(() => {
+      expect(window.collab.portal.roomId).toBe(roomId);
+      expect(mocks.sockets[index]?.listensTo("first-in-room")).toBe(true);
+    });
+    return mocks.sockets[index];
+  };
+
+  const enter = (socket: { trigger: (event: string) => Promise<unknown> }) =>
+    act(async () => {
+      await socket.trigger("first-in-room");
+    });
+
+  /** lets go of a held up request, and waits for all that comes of it */
+  const finish = (request: () => void) =>
+    act(async () => {
+      request();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+  const [drawing] = syncInvalidIndices([
+    API.createElement({ type: "rectangle", id: "A", width: 9, height: 9 }),
+  ]);
+
+  beforeEach(() => {
+    mocks.sockets.length = 0;
+    window.history.replaceState({}, "", "/");
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      window.collab.stopCollaboration(false);
+    });
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("switches to that room", async () => {
+    await render(<ExcalidrawApp />);
+    const socket = await openLink(ROOM);
+    await enter(socket);
+    API.setElements([drawing]);
+    const close = vi.spyOn(socket, "close");
+
+    await enter(await openLink(NEXT_ROOM));
+
+    expect(close).toHaveBeenCalled();
+    expect(window.collab.portal.roomId).toBe(NEXT_ROOM.roomId);
+    expect(window.collab.getActiveRoomLink()).toContain(NEXT_ROOM.roomId);
+    expect(h.elements).toEqual([]);
+  });
+
+  it("doesn't bring along what it was still saving", async () => {
+    await render(<ExcalidrawApp />);
+    await enter(await openLink(ROOM));
+    API.setElements([drawing]);
+
+    let saved!: (elements: unknown[]) => void;
+    mocks.saveToFirebase.mockImplementationOnce(
+      () => new Promise((resolve) => (saved = resolve)),
+    );
+    await enter(await openLink(NEXT_ROOM));
+    await finish(() => saved([drawing]));
+
+    expect(h.elements).toEqual([]);
+  });
+
+  it("shows what it was still saving when coming back", async () => {
+    await render(<ExcalidrawApp />);
+    await enter(await openLink(ROOM));
+    API.setElements([drawing]);
+
+    let saved!: (elements: unknown[]) => void;
+    mocks.saveToFirebase.mockImplementationOnce(
+      () => new Promise((resolve) => (saved = resolve)),
+    );
+    await enter(await openLink(NEXT_ROOM));
+    await enter(await openLink(ROOM));
+    await finish(() => saved([drawing]));
+
+    expect(h.elements).toEqual([expect.objectContaining({ id: drawing.id })]);
+  });
+
+  it("doesn't bring along what it was still loading", async () => {
+    await render(<ExcalidrawApp />);
+    let loaded!: (elements: unknown[]) => void;
+    mocks.loadFromFirebase.mockImplementationOnce(
+      () => new Promise((resolve) => (loaded = resolve)),
+    );
+    const entering = enter(await openLink(ROOM));
+    await openLink(NEXT_ROOM);
+    await finish(() => loaded([drawing]));
+    await entering;
+
+    expect(h.elements).toEqual([]);
+    expect(window.collab.portal.socketInitialized).toBe(false);
+  });
+
+  it("doesn't load the scene of the room it left", async () => {
+    await render(<ExcalidrawApp />);
+    mocks.loadFromFirebase.mockClear();
+    vi.useFakeTimers();
+
+    // neither room says anything, so its scene is loaded after a while
+    await openLink(ROOM);
+    await openLink(NEXT_ROOM);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * INITIAL_SCENE_UPDATE_TIMEOUT);
+    });
+
+    expect(mocks.loadFromFirebase.mock.calls.map(([roomId]) => roomId)).toEqual(
+      [NEXT_ROOM.roomId],
+    );
   });
 });
