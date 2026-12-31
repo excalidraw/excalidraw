@@ -118,11 +118,25 @@ const getViewBoxSize = (viewBox: string) => {
 
   const values = parts.map(Number);
   const [, , width, height] = values;
-  if (!values.every(Number.isFinite) || width < 0 || height < 0) {
+  if (!values.every(Number.isFinite) || width <= 0 || height <= 0) {
     return null;
   }
 
-  return { width: String(width), height: String(height) };
+  return { width, height };
+};
+
+const scaleSVGLength = (length: string, ratio: number) => {
+  const match = length
+    .trim()
+    .match(/^(.+?)(px|cm|mm|q|in|pt|pc|em|ex|rem|ch)?$/i);
+  if (!match || !SVG_NUMBER.test(match[1])) {
+    return null;
+  }
+
+  const scaled = Number(match[1]) * ratio;
+  return Number.isFinite(scaled) && scaled > 0
+    ? `${scaled}${match[2] || ""}`
+    : null;
 };
 
 export const normalizeSVG = (SVGString: string) => {
@@ -152,9 +166,19 @@ export const normalizeSVG = (SVGString: string) => {
 
     if (!width || !height) {
       const size = viewBox ? getViewBoxSize(viewBox) : null;
-      width = size?.width || width || "50";
-      height = size?.height || height || "50";
+      if (size) {
+        if (width) {
+          height = scaleSVGLength(width, size.height / size.width);
+        } else if (height) {
+          width = scaleSVGLength(height, size.width / size.height);
+        } else {
+          width = String(size.width);
+          height = String(size.height);
+        }
+      }
 
+      width = width || "50";
+      height = height || "50";
       svg.setAttribute("width", width);
       svg.setAttribute("height", height);
     }

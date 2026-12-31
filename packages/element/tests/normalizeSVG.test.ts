@@ -41,6 +41,22 @@ describe("normalizeSVG", () => {
   });
 
   it.each([
+    ['width="64" viewBox="0 0 320 80"', "64", "16"],
+    ['width="64" viewBox="0,0,320,80"', "64", "16"],
+    ['height="16" viewBox="0 -20 320 80"', "64", "16"],
+    ['width="auto" height="16px" viewBox="0 0 320 80"', "64px", "16px"],
+    ['width="2cm" height="100%" viewBox="0 0 320 80"', "2cm", "0.5cm"],
+    ['width="64" viewBox="0 0 0 80"', "64", "50"],
+    ['height="16" viewBox="0 0 320 0"', "50", "16"],
+    ['width="64" viewBox="0 0 1 1e308"', "64", "50"],
+  ])("preserves the specified dimension for %s", (attrs, width, height) => {
+    expect(getSize(attrs)).toEqual([width, height]);
+  });
+
+  it.each([
+    "0 0 0 0",
+    "0,0,0,80",
+    "0 -20 320 0",
     "0 0 320 80px",
     "0 0 320 80 1",
     "0 0 -320 80",
