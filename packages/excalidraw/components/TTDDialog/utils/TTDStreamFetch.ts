@@ -66,13 +66,13 @@ export async function* parseSSEStream(
 
       for (const line of lines) {
         const trimmedLine = line.trim();
-        if (!trimmedLine) {
+        if (!trimmedLine.startsWith("data:")) {
           continue;
         }
 
-        if (trimmedLine.startsWith("data: ")) {
-          const data = trimmedLine.slice(6);
-          yield data;
+        const data = trimmedLine.slice(5);
+        if (data) {
+          yield data.startsWith(" ") ? data.slice(1) : data;
         }
       }
     }
