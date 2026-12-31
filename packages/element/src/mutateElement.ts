@@ -106,7 +106,7 @@ export const mutateElement = <TElement extends Mutable<ExcalidrawElement>>(
         if (prevPoints.length === nextPoints.length) {
           let didChangePoints = false;
           let index = prevPoints.length;
-          while (--index) {
+          while (index--) {
             const prevPoint = prevPoints[index];
             const nextPoint = nextPoints[index];
             if (
