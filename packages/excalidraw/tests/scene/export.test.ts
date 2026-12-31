@@ -1043,6 +1043,25 @@ describe("exporting frames", () => {
       ).toEqual(["..."]);
     });
 
+    it.each([
+      [50, "A..."],
+      [60, "A😀..."],
+    ] as const)(
+      "keeps surrogate pairs intact when truncating a %ipx frame name",
+      async (width, expected) => {
+        const frame = {
+          ...API.createElement({ type: "frame", width }),
+          name: "A😀 long title",
+        };
+        const svg = await exportScene({
+          type: "svg",
+          data: { elements: [frame] },
+        });
+
+        expect(svg.querySelector("text")?.textContent).toBe(expected);
+      },
+    );
+
     it("clips a frame export larger than the frame to the frame", async () => {
       const frame = API.createElement({
         type: "frame",
