@@ -29,17 +29,18 @@ export const actionSelectAll = register({
       return false;
     }
 
-    const selectedElementIds = elements
-      .filter(
-        (element) =>
-          !element.isDeleted &&
-          !(isTextElement(element) && element.containerId) &&
-          !element.locked,
-      )
-      .reduce((map: Record<ExcalidrawElement["id"], true>, element) => {
+    const selectableElements = getNonDeletedElements(elements).filter(
+      (element) =>
+        !(isTextElement(element) && element.containerId) && !element.locked,
+    );
+
+    const selectedElementIds = selectableElements.reduce(
+      (map: Record<ExcalidrawElement["id"], true>, element) => {
         map[element.id] = true;
         return map;
-      }, {});
+      },
+      {},
+    );
 
     return {
       appState: {
@@ -55,10 +56,10 @@ export const actionSelectAll = register({
         ),
         selectedLinearElement:
           // single linear element selected
-          Object.keys(selectedElementIds).length === 1 &&
-          isLinearElement(elements[0])
+          selectableElements.length === 1 &&
+          isLinearElement(selectableElements[0])
             ? new LinearElementEditor(
-                elements[0] as NonDeleted<ExcalidrawLinearElement>,
+                selectableElements[0] as NonDeleted<ExcalidrawLinearElement>,
                 arrayToMap(elements),
               )
             : null,
