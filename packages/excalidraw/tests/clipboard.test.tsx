@@ -1209,6 +1209,29 @@ describe("paste routing", () => {
     expect(h.elements.length).toBe(0);
   });
 
+  it("keeps pasted text when all image requests fail", async () => {
+    const fetchImage = vi
+      .spyOn(window, "fetch")
+      .mockRejectedValue(new TypeError());
+    try {
+      document.dispatchEvent(
+        createPasteEvent({
+          types: {
+            "text/html":
+              '<p>Caption</p><img src="https://example.com/missing.png" />',
+          },
+        }),
+      );
+
+      await waitFor(() => {
+        expect(h.state.errorMessage).toBeTruthy();
+        expect(h.elements).toMatchObject([{ type: "text", text: "Caption" }]);
+      });
+    } finally {
+      fetchImage.mockRestore();
+    }
+  });
+
   it("should paste the text of mixed content when images can't be inserted", async () => {
     unmountComponent();
     await render(
