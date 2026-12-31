@@ -96,9 +96,15 @@ export function polygonSignedArea<Point extends LocalPoint | GlobalPoint>(
   const pts = polygonIsClosed(polygon, tolerance)
     ? polygon.slice(0, -1)
     : polygon;
+  // Shift the origin to the first vertex to avoid subtracting large products.
+  const origin = pts[0];
   let sum = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    sum += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+  for (let i = 2; i < pts.length; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    sum +=
+      (a[0] - origin[0]) * (b[1] - origin[1]) -
+      (b[0] - origin[0]) * (a[1] - origin[1]);
   }
   return sum / 2;
 }
