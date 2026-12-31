@@ -53,14 +53,20 @@
     &.ExcButton--status-loading,
     &.ExcButton--status-success {
       pointer-events: none;
-      background-color: var(--color-success);
 
       .ExcButton__contents {
         visibility: hidden;
       }
     }
 
-    &[disabled] {
+    // the button is disabled meanwhile, which would override --text-color
+    &.ExcButton--status-success {
+      background-color: var(--color-success);
+      color: var(--color-success-text);
+    }
+
+    // Loading disables clicks but keeps the button's colors for the spinner.
+    &[disabled]:not(.ExcButton--status-loading) {
       cursor: not-allowed;
 
       &.ExcButton--variant-filled,
@@ -156,13 +162,13 @@
         }
 
         &:hover {
-          --text-color: var(--color-danger-darkest);
-          --border-color: var(--color-danger-darkest);
+          --text-color: var(--color-danger-hover);
+          --border-color: var(--color-danger-hover);
         }
 
         &:active {
-          --text-color: var(--color-danger-darker);
-          --border-color: var(--color-danger-darker);
+          --text-color: var(--color-danger-active);
+          --border-color: var(--color-danger-active);
         }
       }
     }
@@ -173,7 +179,7 @@
         --back-color: var(--color-success);
 
         .Spinner {
-          --spinner-color: var(--color-success);
+          --spinner-color: var(--text-color);
         }
 
         &:hover {

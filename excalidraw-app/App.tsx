@@ -1,6 +1,7 @@
 import {
   Excalidraw,
   LiveCollaborationTrigger,
+  Region,
   TTDDialogTrigger,
   CaptureUpdateAction,
   reconcileElements,
@@ -10,10 +11,8 @@ import {
 } from "@excalidraw/excalidraw";
 import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { getDefaultAppState } from "@excalidraw/excalidraw/appState";
-import {
-  CommandPalette,
-  DEFAULT_CATEGORIES,
-} from "@excalidraw/excalidraw/components/CommandPalette/CommandPalette";
+import { CommandPalette } from "@excalidraw/excalidraw/components/CommandPalette/CommandPalette";
+import { DEFAULT_CATEGORIES } from "@excalidraw/excalidraw/components/CommandPalette/categories";
 import { ErrorDialog } from "@excalidraw/excalidraw/components/ErrorDialog";
 import { OverwriteConfirmDialog } from "@excalidraw/excalidraw/components/OverwriteConfirm/OverwriteConfirm";
 import { openConfirmModal } from "@excalidraw/excalidraw/components/OverwriteConfirm/OverwriteConfirmState";
@@ -93,6 +92,7 @@ import {
   STORAGE_KEYS,
   SYNC_BROWSER_TABS_TIMEOUT,
 } from "./app_constants";
+import { APP_ROUTES } from "./app_routes";
 import Collab, {
   collabAPIAtom,
   isCollaboratingAtom,
@@ -143,6 +143,7 @@ import DebugCanvas, {
 import { useSimulatedCollaborators } from "./debugCollaborators";
 import { AIComponents } from "./components/AI";
 import { ExcalidrawPlusIframeExport } from "./ExcalidrawPlusIframeExport";
+import { fontProviders } from "./data/googleFonts";
 
 import "./index.scss";
 
@@ -963,6 +964,7 @@ const ExcalidrawWrapper = () => {
       })}
     >
       <Excalidraw
+        fontProviders={fontProviders}
         viewportStatusFrame={viewportStatusFrame}
         userToFollow={userToFollow}
         onChange={onChange}
@@ -1009,32 +1011,6 @@ const ExcalidrawWrapper = () => {
         autoFocus={true}
         theme={editorTheme}
         onThemeChange={setAppTheme}
-        renderTopRightUI={(isMobile) => {
-          if (isMobile) {
-            return null;
-          }
-
-          return (
-            <div className="excalidraw-ui-top-right">
-              <BoardsTopBarButton />
-
-              {collabAPI && isCollabAvailable && (
-                <>
-                  {collabError.message && (
-                    <CollabError collabError={collabError} />
-                  )}
-                  <LiveCollaborationTrigger
-                    isCollaborating={isCollaborating}
-                    onSelect={() =>
-                      setShareDialogState({ isOpen: true, type: "share" })
-                    }
-                    editorInterface={editorInterface}
-                  />
-                </>
-              )}
-            </div>
-          );
-        }}
         onLinkOpen={(element, event) => {
           if (element.link && isElementLink(element.link)) {
             event.preventDefault();
@@ -1046,6 +1022,30 @@ const ExcalidrawWrapper = () => {
           }
         }}
       >
+        <Region area="top-right">
+          <Region.Item mobile="hide">
+            <BoardsTopBarButton />
+          </Region.Item>
+          {collabAPI && isCollabAvailable && collabError.message && (
+            <Region.Item mobile="hide">
+              <CollabError collabError={collabError} />
+            </Region.Item>
+          )}
+          {collabAPI && isCollabAvailable && (
+            <Region.Item collapse="render" priority={10} mobile="hide">
+              {({ collapsed }) => (
+                <LiveCollaborationTrigger
+                  isCollaborating={isCollaborating}
+                  onSelect={() =>
+                    setShareDialogState({ isOpen: true, type: "share" })
+                  }
+                  editorInterface={editorInterface}
+                  iconOnly={collapsed}
+                />
+              )}
+            </Region.Item>
+          )}
+        </Region>
         <AppMainMenu
           onCollabDialogOpen={onCollabDialogOpen}
           isCollaborating={isCollaborating}
@@ -1325,7 +1325,7 @@ const ExcalidrawWrapper = () => {
 
 const ExcalidrawApp = () => {
   const isCloudExportWindow =
-    window.location.pathname === "/excalidraw-plus-export";
+    window.location.pathname === APP_ROUTES.excalidrawPlusExport;
   if (isCloudExportWindow) {
     return <ExcalidrawPlusIframeExport />;
   }

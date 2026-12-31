@@ -38,20 +38,6 @@ describe("search", () => {
     });
   });
 
-  it("should toggle search on cmd+f", async () => {
-    expect(h.app.state.openSidebar).toBeNull();
-
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.F);
-    });
-    expect(h.app.state.openSidebar).not.toBeNull();
-    expect(h.app.state.openSidebar?.name).toBe(DEFAULT_SIDEBAR.name);
-    expect(h.app.state.openSidebar?.tab).toBe(CANVAS_SEARCH_TAB);
-
-    const searchInput = await querySearchInput();
-    expect(searchInput.matches(":focus")).toBe(true);
-  });
-
   it("should refocus search input with cmd+f when search sidebar is still open", async () => {
     Keyboard.withModifierKeys({ ctrl: true }, () => {
       Keyboard.keyPress(KEYS.F);

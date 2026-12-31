@@ -70,6 +70,11 @@ export const getNormalizedCanvasDimensions = (
   return [canvas.width / scale, canvas.height / scale];
 };
 
+// Only assume opacity for unambiguous #RGB and #RRGGBB backgrounds.
+export const isOpaqueCanvasBackground = (
+  color: StaticCanvasAppState["viewBackgroundColor"],
+) => typeof color === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color);
+
 export const bootstrapCanvas = ({
   canvas,
   scale,
@@ -98,11 +103,7 @@ export const bootstrapCanvas = ({
     // For anything else — transparency, or a value we can't be certain about
     // (e.g. corrupted persisted state like "0000") — clear first so the
     // previous frame can't bleed through.
-    //
-    // We skip opaque #RRGGBB and #RGB hex colors as a quick optimization.
-    const isOpaque = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(viewBackgroundColor);
-
-    if (!isOpaque) {
+    if (!isOpaqueCanvasBackground(viewBackgroundColor)) {
       context.clearRect(0, 0, normalizedWidth, normalizedHeight);
     }
 

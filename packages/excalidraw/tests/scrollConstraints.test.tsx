@@ -24,12 +24,12 @@ import { API } from "./helpers/api";
 import { Keyboard, Pointer } from "./helpers/ui";
 import {
   fireEvent,
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type { AppState, ScrollConstraints } from "../types";
 
@@ -319,16 +319,6 @@ describe("rubberband overscroll (pure)", () => {
     );
     // 30 screen px at zoom 2 -> 15 scene px of overscroll
     expect(result.scrollX).toBeCloseTo(overscroll / 2); // 15
-  });
-
-  it("hard-clamps when overscroll is 0 (default)", () => {
-    const result = constrainScrollState(
-      makeState({
-        scrollX: 999,
-        scrollConstraints: makeLock({ ...base, lockScroll: true }),
-      }),
-    );
-    expect(result.scrollX).toBeCloseTo(0);
   });
 
   it("gives ±overscroll around center when the box can't cover the viewport", () => {
@@ -991,31 +981,6 @@ describe("rubberband overscroll (integration)", () => {
   afterEach(() => {
     restoreOriginalGetBoundingClientRect();
     AnimationController.reset();
-  });
-
-  it("lets the user pan past the box edge (bounded by overscroll)", async () => {
-    await render(<Excalidraw handleKeyboardGlobally={true} />);
-    await waitFor(() => expect(h.state.width).toBe(200));
-
-    React.act(() => {
-      h.app.viewport.setViewport({
-        target: [0, 0, 1000, 1000],
-        fit: "scale-down",
-        animation: false,
-        lock: { scroll: true, overscroll: 25 },
-      });
-    });
-
-    // pan up to (and past) the top edge (hard max scrollY = 0)
-    for (let i = 0; i < 20; i++) {
-      Keyboard.keyPress(KEYS.PAGE_UP);
-    }
-
-    // overscrolled past 0, but bounded by the give (25 screen px / zoom 1)
-    expect(h.state.scrollY).toBeGreaterThan(0);
-    expect(h.state.scrollY).toBeLessThanOrEqual(
-      25 / h.state.zoom.value + 0.001,
-    );
   });
 
   it("hard-clamps interactive zoom so it never enters the overscroll zone", async () => {

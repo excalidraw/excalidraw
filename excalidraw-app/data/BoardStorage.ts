@@ -92,6 +92,10 @@ export class BoardStorage {
   private static initialized = false;
   private static isSwitching = false;
 
+  static getActiveBoardId() {
+    return appJotaiStore.get(activeBoardIdAtom);
+  }
+
   /**
    * Atomically updates the index in IDB. Other tabs may have changed it, so
    * never write back this tab's in-memory list.
@@ -339,6 +343,8 @@ export class BoardStorage {
         appState: {
           ...scene?.appState,
           name: activeMeta.name,
+          // a text edit goes on through the sync
+          editingTextElement: excalidrawAPI.getAppState().editingTextElement,
         } as AppState,
         captureUpdate: CaptureUpdateAction.NEVER,
       });
@@ -691,3 +697,5 @@ export class BoardStorage {
     return allIds;
   }
 }
+
+LocalData.boards = BoardStorage;

@@ -94,18 +94,19 @@ describe("bound labels re-measured with the host's render environment", () => {
     expectLabelMeasuredByHost();
   });
 
-  const dragRectBBy1px = () => {
+  const dragRectB = () => {
     const rectB = getRect("B");
     mouse.select(rectB);
     mouse.downAt(rectB.x + 50, rectB.y + 50);
-    mouse.moveTo(rectB.x + 51, rectB.y + 50);
-    mouse.upAt(rectB.x + 51, rectB.y + 50);
+    // (far enough for a quick press to drag)
+    mouse.moveTo(rectB.x + 52, rectB.y + 50);
+    mouse.upAt(rectB.x + 52, rectB.y + 50);
   };
 
   it("when dragging a bound shape", () => {
-    dragRectBBy1px();
+    dragRectB();
 
-    expect(getRect("B").x).toBe(401);
+    expect(getRect("B").x).toBe(402);
     expectLabelMeasuredByHost();
   });
 
@@ -126,15 +127,15 @@ describe("bound labels re-measured with the host's render environment", () => {
   });
 
   it("when undoing and redoing a drag of a bound shape", () => {
-    dragRectBBy1px();
-    expect(getRect("B").x).toBe(401);
+    dragRectB();
+    expect(getRect("B").x).toBe(402);
 
     Keyboard.undo();
     expect(getRect("B").x).toBe(400);
     expectLabelMeasuredByHost();
 
     Keyboard.redo();
-    expect(getRect("B").x).toBe(401);
+    expect(getRect("B").x).toBe(402);
     expectLabelMeasuredByHost();
   });
 

@@ -1,0 +1,39 @@
+@use "../css/variables.module" as *;
+
+.excalidraw .ExportPrompt {
+  .Dialog__titleContent {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+
+    svg {
+      width: 1.5rem;
+      height: 1.5rem;
+      flex: none;
+      color: var(--color-warning-darkest);
+    }
+  }
+
+  p {
+    margin: 0 0 1.5rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  &__size {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+
+    @include isMobile {
+      flex-direction: column;
+    }
+  }
+}

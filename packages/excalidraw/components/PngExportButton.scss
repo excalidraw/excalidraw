@@ -1,0 +1,80 @@
+.excalidraw .ExcButton.PngExportButton {
+  overflow: hidden;
+  transition: background-color 180ms ease-out;
+
+  &:disabled,
+  &[data-ignore-hover]:hover:not(:active) {
+    background-color: var(--color-primary);
+    color: var(--color-surface-lowest);
+  }
+
+  &.ProgressRing--choosing {
+    cursor: default;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-success);
+    clip-path: circle(0 at center);
+    opacity: 0;
+    transition: opacity 180ms ease-out, clip-path 0s 180ms;
+  }
+
+  .PngExportButton__label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: opacity 150ms 60ms,
+      transform 240ms 60ms cubic-bezier(0.2, 1.5, 0.5, 1);
+  }
+
+  &.ProgressRing--active,
+  &.ProgressRing--finishing,
+  &.ProgressRing--quick-success,
+  &.ProgressRing--success {
+    .PngExportButton__label {
+      opacity: 0;
+      transform: translateY(4px) scale(0.85);
+      transition: opacity 100ms, transform 140ms;
+    }
+  }
+
+  @media (hover: none) {
+    &.ProgressRing--active .ProgressRing__stop {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  &.ProgressRing--quick-success,
+  &.ProgressRing--success {
+    background-color: var(--color-success);
+  }
+
+  &.ProgressRing--success {
+    transition: background-color 100ms 350ms;
+
+    &::before {
+      opacity: 1;
+      clip-path: circle(72% at center);
+      transition: clip-path 290ms 220ms cubic-bezier(0.25, 0.8, 0.3, 1);
+    }
+  }
+}
+
+.excalidraw .PngExportBar {
+  position: absolute;
+  inset: auto 0.625rem 0.25rem;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--color-surface-low);
+
+  & > span {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+  }
+}

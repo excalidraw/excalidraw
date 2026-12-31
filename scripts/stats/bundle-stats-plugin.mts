@@ -9,7 +9,7 @@ import type { Plugin, Rollup } from "vite";
  * `scripts/stats/post.mjs`).
  */
 type BundleStatsAsset = {
-  /** the same from build to build: a chunk's entry module or name, an asset's source file */
+  /** the same from build to build: a chunk's entry module or name, an asset's file without its hash */
   name: string;
   /** the emitted file, e.g. `assets/index-CNToBGx8.js` */
   file: string;
@@ -116,16 +116,10 @@ const getInitialFiles = (chunks: Rollup.OutputChunk[]) => {
  * `scripts/stats/vite.config.mts`, not by the app's own builds.
  */
 export const bundleStatsPlugin = (): Plugin => {
-  // the assets' source files are relative to it
-  let root = process.cwd();
-
   return {
     name: "excalidraw-bundle-stats",
     apply: "build",
     enforce: "post",
-    configResolved(config) {
-      root = config.root;
-    },
     writeBundle(options, bundle) {
       const outputs = Object.values(bundle).filter(
         (output) => !output.fileName.endsWith(".map"),
@@ -171,13 +165,12 @@ export const bundleStatsPlugin = (): Plugin => {
           };
         }
 
-        const source = output.originalFileNames?.[0];
         return {
+          // The emitted file without its hash, and not the asset's source file
+          // (`originalFileNames`): the page's CSS and HTML both come from
+          // `index.html`, which is the entry chunk's name already.
           name: uniqueName(
-            source
-              ? toRepoPath(path.resolve(root, source))
-              : // emitted without a source (the HTML, CSS of chunks): the file without its hash
-                output.fileName.replace(/-[\w-]{8}(\.[^./]+)$/, "$1"),
+            output.fileName.replace(/-[\w-]{8}(\.[^./]+)$/, "$1"),
           ),
           file: output.fileName,
           type,

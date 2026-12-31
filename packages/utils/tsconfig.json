@@ -4,6 +4,6 @@
     "rootDir": "../",
     "outDir": "./dist/types"
   },
-  "include": ["src/**/*", "global.d.ts"],
-  "exclude": ["**/*.test.*", "tests", "types", "examples", "dist"]
+  "include": ["src/**/*", "global.d.ts", "../excalidraw/scene/export.ts", "../excalidraw/fonts/resolvers.ts", "../common/src", "../element/src", "../history/src", "../laser-pointer/src", "../math/src", "../sloppy/src"],
+  "exclude": ["**/*.test.*", "../*/src/**/*.test.*", "tests", "types", "examples", "dist"]
 }

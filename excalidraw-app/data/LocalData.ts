@@ -41,11 +41,12 @@ import type { MaybePromise } from "@excalidraw/common/utility-types";
 import { appJotaiStore, atom } from "../app-jotai";
 import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 
-import { BoardStorage, activeBoardIdAtom } from "./BoardStorage";
 import { FileManager } from "./FileManager";
 import { FileStatusStore } from "./fileStatusStore";
 import { Locker } from "./Locker";
 import { updateBrowserStateVersion } from "./tabSync";
+
+import type { BoardStorage } from "./BoardStorage";
 
 const filesStore = createStore("files-db", "files-store");
 
@@ -53,7 +54,11 @@ export const localStorageQuotaExceededAtom = atom(false);
 
 class LocalFileManager extends FileManager {
   clearObsoleteFiles = async (opts: { currentFileIds: FileId[] }) => {
-    const boardFileIds = await BoardStorage.getAllReferencedFileIds();
+    if (!LocalData.boards) {
+      // can't tell which images the boards use
+      return;
+    }
+    const boardFileIds = await LocalData.boards.getAllReferencedFileIds();
     await entries(filesStore).then((entries) => {
       for (const [id, imageData] of entries as [FileId, BinaryFileData][]) {
         // if image is unused (not on canvas or any saved board) & is older than 1 day,
@@ -98,7 +103,7 @@ const saveDataStateToLocalStorage = (
       STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
       JSON.stringify(_appState),
     );
-    const boardId = appJotaiStore.get(activeBoardIdAtom);
+    const boardId = LocalData.boards?.getActiveBoardId();
     if (boardId) {
       localStorage.setItem(
         STORAGE_KEYS.LOCAL_STORAGE_SCENE_OWNER,
@@ -132,6 +137,12 @@ const isQuotaExceededError = (error: any) => {
 type SavingLockTypes = "collaboration";
 
 export class LocalData {
+  /** set by BoardStorage, as importing it here would be a cycle */
+  static boards: Pick<
+    typeof BoardStorage,
+    "getAllReferencedFileIds" | "getActiveBoardId" | "saveActiveBoard"
+  > | null = null;
+
   private static _save = debounce(
     async (
       elements: readonly ExcalidrawElement[],
@@ -141,7 +152,7 @@ export class LocalData {
     ) => {
       saveDataStateToLocalStorage(elements, appState);
       try {
-        await BoardStorage.saveActiveBoard(elements, appState);
+        await LocalData.boards?.saveActiveBoard(elements, appState);
       } catch (error) {
         // localStorage has the scene, and BoardStorage.init() recovers it
         console.error("Failed to save board", error);

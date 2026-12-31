@@ -1,5 +1,5 @@
 import { nanoid } from "nanoid";
-import { Random } from "roughjs/bin/math";
+import { Random } from "@excalidraw/math";
 
 import { isTestEnv } from "./utils";
 

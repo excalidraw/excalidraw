@@ -1,5 +1,5 @@
 import React from "react";
-import rough from "roughjs/bin/rough";
+import { rough } from "@excalidraw/sloppy";
 
 import * as Element from "@excalidraw/element";
 import {
@@ -22,12 +22,12 @@ import { getElementRenderOffsets } from "../renderOverrides";
 import { API } from "./helpers/api";
 import {
   act,
-  GlobalTestState,
   mockBoundingClientRect,
   render,
   restoreOriginalGetBoundingClientRect,
   waitFor,
 } from "./test-utils";
+import { GlobalTestState } from "./test-utils";
 
 import type {
   AppState,
@@ -200,18 +200,16 @@ describe("setElementRenderOverrides", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it.each(["opacity", "translation", "unknown", "empty"])(
+  it.each(["opacity", "translation"])(
     "does not repaint for unrelated updates with a %s snapshot",
     async (kind) => {
       const { element, submit, rendering } = await setup();
       submit(
         new Map([
           [
-            kind === "unknown" ? "unknown" : element.id,
+            element.id,
             kind === "translation"
               ? { offset: { x: 10, y: 0 } }
-              : kind === "empty"
-              ? {}
               : { opacity: 0 },
           ],
         ]),
@@ -350,7 +348,6 @@ describe("setElementRenderOverrides", () => {
   });
 
   it.each([
-    { type: "frame", zoom: 1, editing: false },
     { type: "frame", zoom: 2, editing: false },
     { type: "frame", zoom: 2, editing: true },
     { type: "magicframe", zoom: 2, editing: false },

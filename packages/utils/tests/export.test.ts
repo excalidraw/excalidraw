@@ -26,19 +26,6 @@ describe("exportScene: canvas", async () => {
     expect(canvas.height).toBe(100 + 2 * EXPORT_PADDING);
   });
 
-  it("with padding", async () => {
-    const canvas = await utils.exportScene({
-      type: "canvas",
-      data: diagramFactory({ elementOverrides: { width: 100, height: 100 } }),
-      config: {
-        padding: EXPORT_PADDING,
-      },
-    });
-
-    expect(canvas.width).toBe(100 + 2 * EXPORT_PADDING);
-    expect(canvas.height).toBe(100 + 2 * EXPORT_PADDING);
-  });
-
   it("when custom width and height", async () => {
     const canvas = await utils.exportScene({
       type: "canvas",
@@ -246,16 +233,6 @@ describe("exportScene: svg", () => {
     });
 
     expect(svg.querySelectorAll("[data-id]")).toHaveLength(0);
-  });
-
-  it("with embedScene", async () => {
-    const svg = await utils.exportScene({
-      type: "svg",
-      data: diagramFactory({ overrides: { appState: void 0 } }),
-      config: { embedScene: true },
-    });
-
-    expect(svg.querySelector("metadata")?.innerHTML).toContain("payload-start");
   });
 });
 

@@ -1,7 +1,6 @@
 import {
   COLOR_PALETTE,
   DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX,
-  isSelectionLikeTool,
   isTransparent,
   KEYS,
   MAX_CUSTOM_COLORS_USED_IN_CANVAS,
@@ -12,6 +11,7 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 
 import type { ColorPickerColor, ColorPaletteCustom } from "@excalidraw/common";
 
+import { isSelectionLikeTool } from "../../appState";
 import { atom } from "../../editor-jotai";
 
 import type { AppState } from "../../types";
