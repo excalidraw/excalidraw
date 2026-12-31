@@ -41,6 +41,7 @@ import type { MaybePromise } from "@excalidraw/common/utility-types";
 import { appJotaiStore, atom } from "../app-jotai";
 import { SAVE_TO_LOCAL_STORAGE_TIMEOUT, STORAGE_KEYS } from "../app_constants";
 
+import { BoardStorage, activeBoardIdAtom } from "./BoardStorage";
 import { FileManager } from "./FileManager";
 import { FileStatusStore } from "./fileStatusStore";
 import { Locker } from "./Locker";
@@ -52,16 +53,16 @@ export const localStorageQuotaExceededAtom = atom(false);
 
 class LocalFileManager extends FileManager {
   clearObsoleteFiles = async (opts: { currentFileIds: FileId[] }) => {
+    const boardFileIds = await BoardStorage.getAllReferencedFileIds();
     await entries(filesStore).then((entries) => {
       for (const [id, imageData] of entries as [FileId, BinaryFileData][]) {
-        // if image is unused (not on canvas) & is older than 1 day, delete it
-        // from storage. We check `lastRetrieved` we care about the last time
-        // the image was used (loaded on canvas), not when it was initially
-        // created.
+        // if image is unused (not on canvas or any saved board) & is older than 1 day,
+        // delete it from storage.
         if (
           (!imageData.lastRetrieved ||
             Date.now() - imageData.lastRetrieved > 24 * 3600 * 1000) &&
-          !opts.currentFileIds.includes(id as FileId)
+          !opts.currentFileIds.includes(id as FileId) &&
+          !boardFileIds.has(id as FileId)
         ) {
           del(id, filesStore);
         }
@@ -87,6 +88,8 @@ const saveDataStateToLocalStorage = (
       _appState.openSidebar = null;
     }
 
+    // removed first so that a partial save is never attributed to a board
+    localStorage.removeItem(STORAGE_KEYS.LOCAL_STORAGE_SCENE_OWNER);
     localStorage.setItem(
       STORAGE_KEYS.LOCAL_STORAGE_ELEMENTS,
       JSON.stringify(getNonDeletedElements(elements)),
@@ -95,6 +98,13 @@ const saveDataStateToLocalStorage = (
       STORAGE_KEYS.LOCAL_STORAGE_APP_STATE,
       JSON.stringify(_appState),
     );
+    const boardId = appJotaiStore.get(activeBoardIdAtom);
+    if (boardId) {
+      localStorage.setItem(
+        STORAGE_KEYS.LOCAL_STORAGE_SCENE_OWNER,
+        JSON.stringify({ boardId, savedAt: Date.now() }),
+      );
+    }
     updateBrowserStateVersion(STORAGE_KEYS.VERSION_DATA_STATE);
     if (localStorageQuotaExceeded) {
       appJotaiStore.set(localStorageQuotaExceededAtom, false);
@@ -130,6 +140,12 @@ export class LocalData {
       onFilesSaved: () => void,
     ) => {
       saveDataStateToLocalStorage(elements, appState);
+      try {
+        await BoardStorage.saveActiveBoard(elements, appState);
+      } catch (error) {
+        // localStorage has the scene, and BoardStorage.init() recovers it
+        console.error("Failed to save board", error);
+      }
 
       await this.fileStorage.saveFiles({
         elements,
@@ -169,6 +185,10 @@ export class LocalData {
 
   static isSavePaused = () => {
     return document.hidden || this.locker.isLocked();
+  };
+
+  static isCollabLocked = () => {
+    return this.locker.isLocked("collaboration");
   };
 
   // ---------------------------------------------------------------------------

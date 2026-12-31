@@ -146,8 +146,10 @@ import { ExcalidrawPlusIframeExport } from "./ExcalidrawPlusIframeExport";
 
 import "./index.scss";
 
-import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
-import { AppSidebar } from "./components/AppSidebar";
+import { AppSidebar, BoardsTopBarButton } from "./components/AppSidebar";
+import { CommentsLayer } from "./components/Comments";
+import { PresentationOverlay } from "./components/Presentation";
+import { BoardStorage } from "./data/BoardStorage";
 
 import type { CollabAPI } from "./collab/Collab";
 
@@ -231,6 +233,10 @@ const initializeScene = async (opts: {
   const externalUrlMatch = window.location.hash.match(/^#url=(.*)$/);
 
   const localDataState = importFromLocalStorage();
+  const boardDataState = await BoardStorage.init(
+    localDataState?.elements || [],
+    localDataState?.appState || null,
+  );
 
   let scene: Omit<
     RestoredDataState,
@@ -240,11 +246,11 @@ const initializeScene = async (opts: {
   > & {
     scrollToContent?: boolean;
   } = {
-    elements: restoreElements(localDataState?.elements, null, {
+    elements: restoreElements(boardDataState.elements, null, {
       repairBindings: true,
       deleteInvisibleElements: true,
     }),
-    appState: restoreAppState(localDataState?.appState, null),
+    appState: restoreAppState(boardDataState.appState, null),
   };
 
   let roomLinkData = getCollaborationLinkData(window.location.href);
@@ -594,7 +600,7 @@ const ExcalidrawWrapper = () => {
       }
     };
 
-    const syncData = debounce(() => {
+    const syncData = debounce(async () => {
       if (isTestEnv()) {
         return;
       }
@@ -603,14 +609,17 @@ const ExcalidrawWrapper = () => {
         ((collabAPI && !collabAPI.isCollaborating()) || isCollabDisabled)
       ) {
         // don't sync if local state is newer or identical to browser state
-        if (isBrowserStorageStateNewer(STORAGE_KEYS.VERSION_DATA_STATE)) {
-          const localDataState = importFromLocalStorage();
+        const isSceneStale = isBrowserStorageStateNewer(
+          STORAGE_KEYS.VERSION_DATA_STATE,
+        );
+        try {
+          await BoardStorage.syncFromOtherTabs(excalidrawAPI, isSceneStale);
+        } catch (error) {
+          console.error("Failed to sync boards from other tabs", error);
+        }
+        if (isSceneStale) {
           const username = importUsernameFromLocalStorage();
           setLangCode(getPreferredLanguage());
-          excalidrawAPI.updateScene({
-            ...localDataState,
-            captureUpdate: CaptureUpdateAction.NEVER,
-          });
           LibraryIndexedDBAdapter.load().then((data) => {
             if (data) {
               excalidrawAPI.updateLibrary({
@@ -1001,26 +1010,28 @@ const ExcalidrawWrapper = () => {
         theme={editorTheme}
         onThemeChange={setAppTheme}
         renderTopRightUI={(isMobile) => {
-          if (isMobile || !collabAPI || !isCollabAvailable) {
+          if (isMobile) {
             return null;
           }
 
           return (
             <div className="excalidraw-ui-top-right">
-              {excalidrawAPI?.getEditorInterface().formFactor === "desktop" && (
-                <ExcalidrawPlusPromoBanner
-                  isSignedIn={isExcalidrawPlusSignedUser}
-                />
-              )}
+              <BoardsTopBarButton />
 
-              {collabError.message && <CollabError collabError={collabError} />}
-              <LiveCollaborationTrigger
-                isCollaborating={isCollaborating}
-                onSelect={() =>
-                  setShareDialogState({ isOpen: true, type: "share" })
-                }
-                editorInterface={editorInterface}
-              />
+              {collabAPI && isCollabAvailable && (
+                <>
+                  {collabError.message && (
+                    <CollabError collabError={collabError} />
+                  )}
+                  <LiveCollaborationTrigger
+                    isCollaborating={isCollaborating}
+                    onSelect={() =>
+                      setShareDialogState({ isOpen: true, type: "share" })
+                    }
+                    editorInterface={editorInterface}
+                  />
+                </>
+              )}
             </div>
           );
         }}
@@ -1109,6 +1120,8 @@ const ExcalidrawWrapper = () => {
         />
 
         <AppSidebar />
+        <CommentsLayer />
+        <PresentationOverlay />
 
         {errorMessage && (
           <ErrorDialog onClose={() => setErrorMessage("")}>

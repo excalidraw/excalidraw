@@ -1,0 +1,149 @@
+.excalidraw {
+  .presentation-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    overflow-y: auto;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h3 {
+      font-size: 0.95rem;
+    }
+
+    p {
+      color: var(--color-gray-60);
+    }
+
+    kbd {
+      padding: 0 0.25rem;
+      border: 1px solid var(--color-gray-40);
+      border-radius: var(--border-radius-md);
+    }
+  }
+
+  .presentation-panel__slides {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    button {
+      display: flex;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.625rem 0.75rem;
+      border: 1px solid var(--default-border-color);
+      border-radius: var(--border-radius-md);
+      background: var(--island-bg-color);
+      color: var(--text-primary-color);
+      font: inherit;
+      font-weight: 600;
+      text-align: left;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+
+      &:hover {
+        border-color: var(--color-primary);
+        background: var(--button-hover-bg);
+      }
+
+      span {
+        color: var(--color-primary);
+      }
+    }
+  }
+
+  .presentation-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--zIndex-modal);
+    background: #000;
+    outline: none;
+  }
+
+  .presentation-overlay__slide {
+    width: 100%;
+    height: 100%;
+    // laser pointer
+    cursor: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="9" fill="red" opacity="0.3"/><circle cx="10" cy="10" r="5" fill="red"/></svg>')
+        10 10,
+      pointer;
+
+    svg {
+      display: block;
+    }
+  }
+
+  .presentation-overlay__error {
+    position: absolute;
+    top: 50%;
+    width: 100%;
+    color: #fff;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .presentation-overlay__controls {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: var(--border-radius-lg);
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 0.8125rem;
+    opacity: 0.75;
+
+    &:hover,
+    &:focus-within {
+      opacity: 1;
+    }
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--default-button-size);
+      height: var(--default-button-size);
+      padding: 0;
+      border: none;
+      border-radius: var(--border-radius-md);
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      &:focus-visible {
+        outline: 2px solid #fff;
+      }
+
+      &[aria-disabled="true"] {
+        opacity: 0.35;
+      }
+    }
+
+    svg {
+      width: var(--default-icon-size);
+      height: var(--default-icon-size);
+    }
+  }
+
+  .presentation-overlay__previous svg {
+    transform: rotate(180deg);
+  }
+}
