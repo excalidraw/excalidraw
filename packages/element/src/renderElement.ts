@@ -302,11 +302,8 @@ const generateElementCanvas = (
   if (isLinearElement(element) || isFreeDrawElement(element)) {
     const [x1, y1] = getElementAbsoluteCoords(element, elementsMap);
 
-    canvasOffsetX =
-      element.x > x1 ? distance(element.x, x1) * renderConfig.scale * scale : 0;
-
-    canvasOffsetY =
-      element.y > y1 ? distance(element.y, y1) * renderConfig.scale * scale : 0;
+    canvasOffsetX = (element.x - x1) * renderConfig.scale * scale;
+    canvasOffsetY = (element.y - y1) * renderConfig.scale * scale;
 
     context.translate(canvasOffsetX, canvasOffsetY);
   }
