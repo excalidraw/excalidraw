@@ -469,6 +469,18 @@ let firstTapPosition: { x: number; y: number } | null = null;
 let isDraggingScrollBar: boolean = false;
 let currentScrollBars: ScrollBars = { horizontal: null, vertical: null };
 
+const VIMEO_EMBED_ORIGIN = "https://player.vimeo.com";
+const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
+
+const getIframeOrigin = (src: string): string | null => {
+  try {
+    const { origin } = new URL(src);
+    return origin === "null" ? null : origin;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Map of youtube embed video states
  */
@@ -1055,8 +1067,8 @@ class App extends React.Component<AppProps, AppState> {
 
   private onWindowMessage = (event: MessageEvent) => {
     if (
-      event.origin !== "https://player.vimeo.com" &&
-      event.origin !== "https://www.youtube.com"
+      event.origin !== VIMEO_EMBED_ORIGIN &&
+      event.origin !== YOUTUBE_EMBED_ORIGIN
     ) {
       return;
     }
@@ -1070,7 +1082,7 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     switch (event.origin) {
-      case "https://player.vimeo.com":
+      case VIMEO_EMBED_ORIGIN:
         //Allowing for multiple instances of Excalidraw running in the window
         if (data.method === "paused") {
           let source: Window | null = null;
@@ -1090,11 +1102,11 @@ class App extends React.Component<AppProps, AppState> {
               method: data.value ? "play" : "pause",
               value: true,
             }),
-            "*",
+            VIMEO_EMBED_ORIGIN,
           );
         }
         break;
-      case "https://www.youtube.com":
+      case YOUTUBE_EMBED_ORIGIN:
         if (
           data.event === "infoDelivery" &&
           data.info &&
@@ -1628,7 +1640,9 @@ class App extends React.Component<AppProps, AppState> {
       return true;
     }
 
-    if (iframe.src.includes("youtube")) {
+    const iframeOrigin = getIframeOrigin(iframe.src);
+
+    if (iframeOrigin === YOUTUBE_EMBED_ORIGIN) {
       const state = YOUTUBE_VIDEO_STATES.get(iframeLikeElement.id);
       if (!state) {
         YOUTUBE_VIDEO_STATES.set(
@@ -1640,7 +1654,7 @@ class App extends React.Component<AppProps, AppState> {
             event: "listening",
             id: iframeLikeElement.id,
           }),
-          "*",
+          YOUTUBE_EMBED_ORIGIN,
         );
       }
       switch (state) {
@@ -1652,7 +1666,7 @@ class App extends React.Component<AppProps, AppState> {
               func: "pauseVideo",
               args: "",
             }),
-            "*",
+            YOUTUBE_EMBED_ORIGIN,
           );
           break;
         default:
@@ -1662,17 +1676,17 @@ class App extends React.Component<AppProps, AppState> {
               func: "playVideo",
               args: "",
             }),
-            "*",
+            YOUTUBE_EMBED_ORIGIN,
           );
       }
     }
 
-    if (iframe.src.includes("player.vimeo.com")) {
+    if (iframeOrigin === VIMEO_EMBED_ORIGIN) {
       iframe.contentWindow.postMessage(
         JSON.stringify({
           method: "paused", //video play/pause in onWindowMessage handler
         }),
-        "*",
+        VIMEO_EMBED_ORIGIN,
       );
     }
 
