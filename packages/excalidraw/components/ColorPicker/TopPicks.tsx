@@ -19,6 +19,8 @@ import {
   TopPicksDnDOutline,
 } from "../TopPicksDnD/topPicksDnD";
 
+import HotkeyLabel from "./HotkeyLabel";
+import { BACKGROUND_COLOR_HOTKEYS } from "./colorPickerUtils";
 import { useColorPickerDnD } from "./colorTopPicksDnD";
 
 import type { ColorPickerType } from "./colorPickerUtils";
@@ -34,6 +36,7 @@ interface TopPicksProps {
   onReset?: () => void;
   /** whether custom picks are currently applied (enables the reset item) */
   isCustomized?: boolean;
+  showBackgroundHotkeys?: boolean;
 }
 
 export const TopPicks = ({
@@ -44,6 +47,7 @@ export const TopPicks = ({
   topPicks,
   onReset,
   isCustomized,
+  showBackgroundHotkeys,
 }: TopPicksProps) => {
   const dnd = useColorPickerDnD();
   const dragState = dnd?.dragState ?? null;
@@ -87,6 +91,11 @@ export const TopPicks = ({
         {colors.map((color: string, index: number) => {
           const reorderOffset = getTopPickReorderOffset(dragState, index);
           const displayColor = applyDarkModeFilter(color, theme === THEME.DARK);
+          const hotkey =
+            showBackgroundHotkeys &&
+            Object.entries(BACKGROUND_COLOR_HOTKEYS)
+              .find(([, hotkeyColor]) => hotkeyColor === color)?.[0]
+              .toUpperCase();
           return (
             <button
               className={clsx("color-picker__button top-picks-dnd__pick", {
@@ -113,6 +122,9 @@ export const TopPicks = ({
               key={color}
               type="button"
               title={color}
+              // otherwise the hotkey letter would become the button's name
+              aria-label={hotkey ? color : undefined}
+              aria-keyshortcuts={hotkey || undefined}
               onClick={() => onChange(color)}
               onPointerDown={
                 dnd
@@ -123,6 +135,7 @@ export const TopPicks = ({
               data-top-pick-index={index}
             >
               <div className="color-picker__button-outline" />
+              {hotkey && <HotkeyLabel color={displayColor} keyLabel={hotkey} />}
             </button>
           );
         })}

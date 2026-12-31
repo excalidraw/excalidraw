@@ -506,6 +506,10 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
               shortcuts={[getShortcutKey("G")]}
             />
             <Shortcut
+              label={t("labels.changeBackground")}
+              shortcuts={["R", "G", "B", "Y"]}
+            />
+            <Shortcut
               label={t("labels.showFonts")}
               shortcuts={[getShortcutKey("Shift+F")]}
             />

@@ -105,6 +105,7 @@ import { trackEvent } from "../analytics";
 import { RadioSelection } from "../components/RadioSelection";
 import { IconButton } from "../components/IconButton";
 import { ColorPicker } from "../components/ColorPicker/ColorPicker";
+import { canUseBackgroundColorHotkeys } from "../components/ColorPicker/colorPickerUtils";
 import { FontPicker } from "../components/FontPicker/FontPicker";
 import { IconPicker } from "../components/IconPicker";
 import { Range } from "../components/Range";
@@ -537,6 +538,10 @@ export const actionChangeBackgroundColor = register<
           palette={target.palette}
           customizableTopPicks={target.customizableTopPicks}
           excludedColors={target.excludedColors}
+          showBackgroundHotkeys={canUseBackgroundColorHotkeys(
+            app.scene.getSelectedElements(appState),
+            appState.activeTool.type,
+          )}
           type="elementBackground"
           label={t("labels.background")}
           color={getFormValue(

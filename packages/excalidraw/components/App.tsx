@@ -277,6 +277,7 @@ import {
   actionUngroup,
   actionLink,
   actionToggleElementLock,
+  actionChangeBackgroundColor,
   actionToggleLinearEditor,
   actionToggleObjectsSnapMode,
   actionToggleArrowBinding,
@@ -423,6 +424,10 @@ import { CursorHint, CursorHints } from "./CursorHint";
 import { MagicIcon, copyIcon, fullscreenIcon } from "./icons";
 import { AppStateObserver, type OnStateChange } from "./AppStateObserver";
 
+import {
+  BACKGROUND_COLOR_HOTKEYS,
+  canUseBackgroundColorHotkeys,
+} from "./ColorPicker/colorPickerUtils";
 import { findShapeByKey, TOGGLE_TOOLS } from "./Tools";
 
 import UnlockPopup from "./UnlockPopup";
@@ -5136,6 +5141,58 @@ class App extends React.Component<AppProps, AppState> {
   );
 
   // Input handling
+  /** with shapes selected, color letters fill them (taking precedence over
+   * tool shortcuts); pressing the current color's letter again clears it */
+  private maybeHandleBackgroundColorKeyDown = (
+    event: React.KeyboardEvent | KeyboardEvent,
+  ): boolean => {
+    const color =
+      BACKGROUND_COLOR_HOTKEYS[
+        event.key as keyof typeof BACKGROUND_COLOR_HOTKEYS
+      ];
+    if (
+      !color ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      this.state.viewModeEnabled ||
+      this.state.openPopup ||
+      this.state.newElement ||
+      this.state.selectionElement ||
+      this.state.selectedElementsAreBeingDragged
+    ) {
+      return false;
+    }
+
+    const selectedElements = this.scene.getSelectedElements(this.state);
+    if (
+      !canUseBackgroundColorHotkeys(
+        selectedElements,
+        this.state.activeTool.type,
+      )
+    ) {
+      return false;
+    }
+
+    // holding the key down mustn't flicker between the color and transparent
+    if (!event.repeat) {
+      const shouldClear =
+        selectedElements.every(
+          (element) => element.backgroundColor === color,
+        ) &&
+        // sticky notes can't be transparent
+        !selectedElements.some((element) => element.type === "stickynote");
+
+      this.actionManager.executeAction(
+        actionChangeBackgroundColor,
+        "keyboard",
+        { color: shouldClear ? COLOR_PALETTE.transparent : color },
+      );
+    }
+    return true;
+  };
+
   private onKeyDown = withBatchedUpdates(
     (event: React.KeyboardEvent | KeyboardEvent) => {
       if (!this.isInteractionEnabled()) {
@@ -5311,6 +5368,12 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (this.actionManager.handleKeyDown(event)) {
+        return;
+      }
+
+      if (this.maybeHandleBackgroundColorKeyDown(event)) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
 

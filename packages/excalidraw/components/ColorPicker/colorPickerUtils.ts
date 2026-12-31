@@ -1,6 +1,11 @@
 import {
+  COLOR_PALETTE,
+  DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX,
+  isSelectionLikeTool,
   isTransparent,
+  KEYS,
   MAX_CUSTOM_COLORS_USED_IN_CANVAS,
+  oneOf,
 } from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
@@ -8,6 +13,8 @@ import type { ExcalidrawElement } from "@excalidraw/element/types";
 import type { ColorPickerColor, ColorPaletteCustom } from "@excalidraw/common";
 
 import { atom } from "../../editor-jotai";
+
+import type { AppState } from "../../types";
 
 export const getColorNameAndShadeFromColor = ({
   palette,
@@ -40,6 +47,24 @@ export const colorPickerHotkeyBindings = [
   ["a", "s", "d", "f", "g"],
   ["z", "x", "c", "v", "b"],
 ].flat();
+
+/** fill the selected shapes directly, without opening the color picker */
+export const BACKGROUND_COLOR_HOTKEYS = {
+  [KEYS.R]: COLOR_PALETTE.red[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+  [KEYS.G]: COLOR_PALETTE.green[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+  [KEYS.B]: COLOR_PALETTE.blue[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+  [KEYS.Y]: COLOR_PALETTE.yellow[DEFAULT_ELEMENT_BACKGROUND_COLOR_INDEX],
+} as const;
+
+export const canUseBackgroundColorHotkeys = (
+  selectedElements: readonly ExcalidrawElement[],
+  activeToolType: AppState["activeTool"]["type"],
+) =>
+  isSelectionLikeTool(activeToolType) &&
+  selectedElements.length > 0 &&
+  selectedElements.every((element) =>
+    oneOf(element.type, ["rectangle", "diamond", "ellipse", "stickynote"]),
+  );
 
 export const isCustomColor = ({
   color,

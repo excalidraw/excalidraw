@@ -67,6 +67,8 @@ interface ColorPickerProps {
    * from the picker popup onto it. The value names the
    * `appState.colorTopPicks` slot the customization is stored in */
   customizableTopPicks?: keyof AppState["colorTopPicks"];
+  /** show the letters of `BACKGROUND_COLOR_HOTKEYS` on the top picks */
+  showBackgroundHotkeys?: boolean;
 }
 
 const ColorPickerPopupContent = ({
@@ -359,6 +361,7 @@ const ColorPickerComponent = ({
   appState,
   excludedColors,
   customizableTopPicks,
+  showBackgroundHotkeys,
 }: ColorPickerProps) => {
   const openRef = useRef(appState.openPopup);
   useEffect(() => {
@@ -445,6 +448,8 @@ const ColorPickerComponent = ({
             topPicks={customTopPicks?.length ? customTopPicks : topPicks}
             isCustomized={!!customTopPicks?.length}
             onReset={resetTopPicks}
+            // an open popup takes over the letters
+            showBackgroundHotkeys={showBackgroundHotkeys && !appState.openPopup}
           />
         )}
         {!isCompactMode && <ButtonSeparator />}
@@ -537,6 +542,7 @@ const areColorPickerPropsEqual = (
     prev.topPicks === next.topPicks &&
     prev.excludedColors === next.excludedColors &&
     prev.customizableTopPicks === next.customizableTopPicks &&
+    prev.showBackgroundHotkeys === next.showBackgroundHotkeys &&
     prev.appState.theme === next.appState.theme &&
     prev.appState.colorTopPicks === next.appState.colorTopPicks &&
     // the trigger tweaks its click behavior while a text element is edited
