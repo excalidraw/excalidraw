@@ -6,13 +6,6 @@ namespace xrender
 /// it off, which is another one while it is dragged over a frame.
 pub const REFS: u64 = 5
 
-/// Laid-out text: a glyph and its pen position in its element's own coordinates.
-pub struct Spots {
-    pub all: Vec<Placed> = []
-    /// The browser draws the text as a whole: it has characters the editor's fonts don't have, or another font.
-    pub borrowed: bool = false
-}
-
 /// What changed since the last frame was drawn.
 pub struct Looks {
     pub moved: Vec<u32> = []
@@ -22,10 +15,8 @@ pub struct Looks {
 pub struct Editor {
     pub scene: Scene
     pub shapes: Shapes
-    pub fonts: FontSet
     /// Around all an element draws, in the scene.
     pub boxes: Vec<Box4>
-    pub spots: Vec<Spots>
     /// The frame that cuts an element off.
     pub clips: Vec<u64>
     /// What is drawn, with the frames that cut it off.
@@ -52,16 +43,14 @@ pub struct Editor {
     pub in_group: Vec<bool> = []
     pub shift_x: f64 = 0.0
     pub shift_y: f64 = 0.0
-    /// Texts whose fonts may be missing.
-    unlaid: Vec<u32>
 }
 
 pub fn Editor.new() -> Editor {
     Editor {
         textures: Map.new(), cropping: NO_ELEMENT, icons: [],
-        scene: Scene { elements: [], background: 0xFFFF_FFFF }, shapes: Shapes { ops: Ops {}, sets: [], refs: [] }, fonts: FontSet.new(),
-        boxes: [], spots: [], clips: [], order: [],
-        sx: 0.0, sy: 0.0, zoom: 1.0, w: 1.0, h: 1.0, dpr: 1.0, dark: false, looks: Looks {}, epoch: 0, unlaid: [],
+        scene: Scene { elements: [], background: 0xFFFF_FFFF }, shapes: Shapes { ops: Ops {}, sets: [], refs: [] },
+        boxes: [], clips: [], order: [],
+        sx: 0.0, sy: 0.0, zoom: 1.0, w: 1.0, h: 1.0, dpr: 1.0, dark: false, looks: Looks {}, epoch: 0,
     }
 }
 
@@ -70,35 +59,6 @@ pub fn Editor.scale(d: Editor) -> f64 { d.zoom * d.dpr }
 
 /// Where the scene's origin is, in whole device pixels, as `snapScrollToDevicePixels` has it.
 pub fn Editor.origin(d: Editor) -> (f64, f64) { ((d.sx * d.scale() + 0.5).floor(), (d.sy * d.scale() + 0.5).floor()) }
-
-/// Lays an element's text out once; what is drawn from then on are glyphs at places.
-priv fn lay_text(mut fonts: FontSet, e: Element) -> Spots {
-    let out = Spots {}
-    if !(e.kind is .Text) { return out }
-    let size = e.font_size
-    let line_height = size * e.line_height
-    let (asc, desc) = font_metrics(e.font_family)
-    let y = (line_height - size * asc + size * desc) / 2.0 + size * asc
-    let lines = e.text.split("\n")
-    let placed: Vec<Placed> = []
-    for i in 0..lines.len() {
-        placed.clear()
-        let w = (fonts.layout(e.font_family, lines[i], mut placed) ?? { return Spots { borrowed: true } }) * size
-        let ink = lines[i].len()
-        while ink > 0 && lines[i].byte(ink - 1) == ' ' { ink -= 1 }
-        let spaces = lines[i].len() - ink
-        if spaces > 0 && spaces < placed.len() { w = placed[placed.len() - spaces].x * size }
-        let x: f64 = match e.align { 1 => (e.w - w) / 2.0, 2 => e.w - w, _ => 0.0 }
-        let base = y + i.to_f64() * line_height
-        for k in 0..placed.len() {
-            let g = placed[k]
-            g.x = x + g.x * size
-            g.y = base - g.y * size
-            out.all.push(g)
-        }
-    }
-    out
-}
 
 /// How far an element's drawing may reach out of its box.
 priv fn reach(e: Element) -> f64 {
@@ -172,25 +132,21 @@ pub fn Editor.put(mut d: Editor, json: [u8], refs: [u32]) fails { std.json.Bad }
 priv fn Editor.settle(mut d: Editor, i: u64) {
     d.follow_arrow(i)
     let b = d.box_of(i)
-    let spots = lay_text(mut d.fonts, d.scene.elements[i])
     if i < d.boxes.len() {
         d.boxes[i] = b
-        d.spots[i] = move spots
         d.looks.reshaped.push(i.to_u32())
     } else {
         d.boxes.push(b)
-        d.spots.push(move spots)
     }
-    if d.scene.elements[i].kind is .Text { d.unlaid.push(i.to_u32()) }
 }
 
 /// A label lies where its arrow is, whatever its own place says.
 priv fn Editor.follow_arrow(mut d: Editor, i: u64) {
     let c = d.scene.elements[i].container_ix
     if c == NO_ELEMENT || !(d.scene.elements[c].kind is .Arrow) { return }
-    let (_, _, x, y) = text_place(d.scene, d.shapes, d.scene.elements[i])
-    d.scene.elements[i].x = x
-    d.scene.elements[i].y = y
+    let (x, y) = label_center(d.scene.elements[c], d.shapes.refs[c].coords, d.scene.elements[i].label_pos)
+    d.scene.elements[i].x = x - d.scene.elements[i].w / 2.0
+    d.scene.elements[i].y = y - d.scene.elements[i].h / 2.0
     d.looks.moved.push(c.to_u32())
 }
 
@@ -343,24 +299,6 @@ pub fn Editor.paint_behind(mut d: Editor, color: u32) {
     }
 }
 
-/// The font files that the new texts still need. When there are none, the texts are laid out with what is there.
-pub fn Editor.lacks(mut d: Editor) -> Vec<str> {
-    let out: Vec<str> = []
-    for k in 0..d.unlaid.len() {
-        let e = d.scene.elements[d.unlaid[k].to_u64()]
-        d.fonts.lacks(e.font_family, e.text, mut out)
-    }
-    if out.len() > 0 { return out }
-    for k in 0..d.unlaid.len() {
-        let i = d.unlaid[k].to_u64()
-        let was = d.spots[i].borrowed
-        d.spots[i] = lay_text(mut d.fonts, d.scene.elements[i])
-        if !was || !d.spots[i].borrowed { d.looks.reshaped.push(i.to_u32()) }
-    }
-    d.unlaid.clear()
-    out
-}
-
 // ---- where elements are --------------------------------------------------------------------
 
 /// Where an element's box ends up.
@@ -378,15 +316,6 @@ priv fn element_box(scene: Scene, shapes: Shapes, i: u64) -> Box4 {
         }
     }
     rotated_box(e, r.coords)
-}
-
-/// Where a text element is and what it turns around: `(cx, cy, x, y)`. An arrow carries its label.
-priv fn text_place(scene: Scene, shapes: Shapes, e: Element) -> (f64, f64, f64, f64) {
-    if e.container_ix != NO_ELEMENT && scene.elements[e.container_ix].kind is .Arrow {
-        let (x, y) = label_center(scene.elements[e.container_ix], shapes.refs[e.container_ix].coords, e.label_pos)
-        return (x, y, x - e.w / 2.0, y - e.h / 2.0)
-    }
-    (e.x + e.w / 2.0, e.y + e.h / 2.0, e.x, e.y)
 }
 
 /// How solid an element's frame lets it be. One that is itself the page does not count.

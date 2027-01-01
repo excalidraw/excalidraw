@@ -82,13 +82,8 @@ pub struct Element {
     pub elbow: bool = false
     /// Only a part of an ellipse is drawn.
     pub wedge: bool = false
-    pub text: str = ""
+    pub has_text: bool = false
     pub font_size: f64 = 20.0
-    /// The editor's number for a family; 0 for a Google font.
-    pub font_family: u64 = 5
-    pub line_height: f64 = 1.25
-    /// 0 left, 1 center, 2 right
-    pub align: u8 = 0
     /// Negative: no explicit position along the arrow.
     pub label_pos: f64 = -1.0
     /// Images: the file's id, mirroring, and the part of the picture shown (empty: all of it).
@@ -112,6 +107,13 @@ pub struct Scene {
     pub elements: Vec<Element>
     /// Straight alpha. What outline arrowheads are filled with, even when it is not painted.
     pub background: u32
+}
+
+priv fn hex_digit(c: u8) -> Option<u32> {
+    if c >= '0' && c <= '9' { return .Some((c - '0').to_u32()) }
+    if c >= 'a' && c <= 'f' { return .Some((c - 'a').to_u32() + 10) }
+    if c >= 'A' && c <= 'F' { return .Some((c - 'A').to_u32() + 10) }
+    .None
 }
 
 priv fn hex_at(s: [u8], k: u64) -> u32 { hex_digit(s[k]) ?? 0 }
@@ -206,10 +208,7 @@ priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad }
                 e.kind = parse_kind(s)
                 e.magic = std.json.key_eq(s, "magicframe")
             } else if f.key_eq("text") {
-                e.text = owned(v)?
-            } else if f.key_eq("textAlign") && v.kind()? is std.json.Kind.Str {
-                let a = v.as_str_raw()?
-                e.align = if std.json.key_eq(a, "center") { 1 } else if std.json.key_eq(a, "right") { 2 } else { 0 }
+                e.has_text = v.kind()? is std.json.Kind.Str && v.as_str_raw()?.len() > 0
             }
         } else if c0 == 'w' && f.key_eq("width") {
             e.w = geo(v, 0.0)?
@@ -255,8 +254,6 @@ priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad }
                 e.fill = if std.json.key_eq(s, "hachure") { .Hachure } else if std.json.key_eq(s, "cross-hatch") { .CrossHatch } else if std.json.key_eq(s, "zigzag") { .Zigzag } else { .Solid }
             } else if f.key_eq("fontSize") {
                 e.font_size = std.f64.clamp(num(v, 20.0)?, 0.0, 10000.0)
-            } else if f.key_eq("fontFamily") {
-                e.font_family = std.f64.clamp(num(v, 0.0)?, 0.0, 999.0).to_u64()
             } else if f.key_eq("fileId") {
                 e.file = owned(v)?
             }
@@ -274,11 +271,7 @@ priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad }
                 parse_numbers(v, mut e.pressures, 0)?
             }
         } else if c0 == 'l' {
-            if f.key_eq("lineHeight") {
-                e.line_height = std.f64.clamp(num(v, 1.25)?, 0.0, 100.0)
-            } else if f.key_eq("labelPosition") {
-                e.label_pos = num(v, -1.0)?
-            }
+            if f.key_eq("labelPosition") { e.label_pos = num(v, -1.0)? }
         } else if c0 == 'e' {
             if f.key_eq("elbowed") && v.kind()? is std.json.Kind.Bool {
                 e.elbow = v.as_bool()?
@@ -302,7 +295,7 @@ priv fn parse_element(move c: std.json.Cursor) -> Element fails { std.json.Bad }
 priv fn is_visible(e: Element) -> bool {
     match e.kind {
         .Skip => false
-        .Text => !e.text.is_empty()
+        .Text => e.has_text
         .Line | .Freedraw => e.points.len() >= 4
         .Arrow => {
             let n = e.points.len()

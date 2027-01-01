@@ -10,7 +10,7 @@ const isReady = (
 ): scene is BloodScene => !!scene && !("isLoading" in scene);
 
 /**
- * `window.EXCALIDRAW_BLOOD` is where the module and its fonts are. Without it nothing of this is loaded.
+ * `window.EXCALIDRAW_BLOOD` is where the module is. Without it nothing of this is loaded.
  * `window.EXCALIDRAW_BLOOD_DEBUG` keeps the renderer at `window.blood`, and lets it use a graphics card that is slow.
  * One renderer for each static canvas; null when it can't be used.
  */
@@ -49,15 +49,6 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
           window.EXCALIDRAW_BLOOD_DEBUG,
         ),
       )
-      .then(async (made) => {
-        try {
-          await made?.ready(latest.get(canvas)!);
-        } catch (error) {
-          made?.destroy();
-          throw error;
-        }
-        return made;
-      })
       .catch((error) => {
         console.error(error);
         return null;

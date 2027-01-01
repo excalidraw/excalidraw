@@ -104,23 +104,11 @@ fn normal(code: u32) -> vec2f {
     let ratio = s / made;
     let off = vec2f(f32(r.a.z & 0xffffu), f32(r.a.z >> 16u)) - 32768.0;
     let size = vec2f(f32(r.a.w & 0xffffu), f32(r.a.w >> 16u));
-    var uv = vec2f(f32(r.b.x & 0xffffu), f32(r.b.x >> 16u));
+    let uv = vec2f(f32(r.b.x & 0xffffu), f32(r.b.x >> 16u));
     let pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin + select(shift, vec2f(0.0), (r.b.w & 11u) == 11u);
-    let exact = abs(ratio - 1.0) < 1e-4;
-    if (kind == 3u) {
-      p = select(pen, floor(pen + 0.5), exact) + (off + u * size) * ratio;
-      // Nothing of what is next to it in the atlas.
-      o.b = vec4f(uv + 0.5, uv + size - 0.5) / cam.atlas;
-    } else if (exact && row.w == 0.0) {
-      // On a whole row, and at the nearest of the four places between two columns.
-      let q = floor(pen.x * 4.0 + 0.5);
-      let x = floor(q / 4.0);
-      uv.x += (q - 4.0 * x) * size.x;
-      p = vec2f(x, floor(pen.y + 0.5)) + off + u * size;
-    } else {
-      let d = (off + u * size) * ratio;
-      p = pen + vec2f(d.x * row.z - d.y * row.w, d.x * row.w + d.y * row.z);
-    }
+    p = select(pen, floor(pen + 0.5), abs(ratio - 1.0) < 1e-4) + (off + u * size) * ratio;
+    // Nothing of what is next to it in the atlas.
+    o.b = vec4f(uv + 0.5, uv + size - 0.5) / cam.atlas;
     o.uv = (uv + u * size) / cam.atlas;
   }
   o.at = vec4f(p.x / cam.size.x * 2.0 - 1.0, 1.0 - p.y / cam.size.y * 2.0, 0.0, 1.0);
@@ -162,7 +150,6 @@ fn normal(code: u32) -> vec2f {
   let texels = abs(v.b.zw - v.b.xy) * vec2f(textureDimensions(atlas, 0)) / max(v.a.xy * v.a.w, vec2f(1e-6));
   let near = select(v.uv, clamp(v.uv, v.b.xy, v.b.zw), kind == 3u);
   let texel = textureSampleLevel(atlas, smooth_, select(near, mix(v.b.xy, v.b.zw, share), own), select(0.0, max(log2(max(texels.x, texels.y)), 0.0), own));
-  if (kind == 2u) { c = texel.a; }
   if (kind == 3u) { color = texel * v.color.a; }
   if (own) {
     let q = abs(v.uv - v.a.xy * 0.5) - v.a.xy * 0.5 + v.a.z;
@@ -384,7 +371,7 @@ export class SceneGpu {
     }
     // What the module leaves to the 2D canvas.
     if (pictures) {
-      paint(this.words(4, pictures * 14), this.atlas);
+      paint(this.words(4, pictures * 8), this.atlas);
     }
     queue.writeBuffer(
       this.camera,

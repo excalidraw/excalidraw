@@ -113,7 +113,7 @@ type Slot = {
 class Core {
   h: any;
   private lent = { at: 0, bytes: 0 };
-  constructor(public x: any, private base: string) {
+  constructor(public x: any) {
     x.__wasm_call_ctors?.();
   }
   get memory(): ArrayBuffer {
@@ -146,10 +146,6 @@ class Core {
       this.free(at, n);
     }
   }
-  async file(name: string) {
-    const r = await fetch(`${this.base}fonts/${name}`).catch(() => null);
-    return r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;
-  }
 }
 
 const loadCore = async (base: string) => {
@@ -157,7 +153,7 @@ const loadCore = async (base: string) => {
     fetch(`${base}renderer.wasm`),
     {},
   );
-  const core = new Core(instance.exports, base);
+  const core = new Core(instance.exports);
   core.h = core.x.rd_new();
   return core;
 };
@@ -191,7 +187,6 @@ export class BloodScene {
   private lastSelection: unknown = null;
   private lastDragged: string[] = [];
   private awaited = new Set<string>();
-  private fetching = false;
   private encoder = new TextEncoder();
   stats = { diff: 0, send: 0, plan: 0, upload: 0, moved: 0, put: 0, made: 0 };
 
@@ -228,12 +223,6 @@ export class BloodScene {
       core.x.rd_repaint(core.h);
       redraw();
     });
-  }
-
-  /** Reads the scene and gets its fonts, before the first drawing. */
-  async ready(config: StaticSceneRenderConfig) {
-    this.sync(config);
-    await this.fetchFonts();
   }
 
   private words(
@@ -684,9 +673,6 @@ export class BloodScene {
         }
       }
     }
-    if (put.length) {
-      this.fetchFonts();
-    }
     // Which frame cuts off what is dragged only changes with the one that is highlighted, and then it is special.
     if (
       groupMove &&
@@ -751,37 +737,6 @@ export class BloodScene {
       this.core.lend(this.encoder.encode(id), (p, n) =>
         this.core.x.rd_texture(this.core.h, p, n, number),
       );
-      this.redraw();
-    }
-  }
-
-  /** Gets the fonts that new texts need, then draws again. */
-  private async fetchFonts() {
-    if (this.fetching) {
-      return;
-    }
-    this.fetching = true;
-    const { x, h } = this.core;
-    let late = false;
-    for (let round = 0; round < 8; round++) {
-      const at = this.core.room(65536);
-      const size = x.rd_lacks(h, at, 65536);
-      if (!size) {
-        break;
-      }
-      late = true;
-      const names = new TextDecoder()
-        .decode(new Uint8Array(this.core.memory, at, size))
-        .split("\n");
-      const files = await Promise.all(
-        names.map((name) => this.core.file(name)),
-      );
-      files.forEach((f, k) =>
-        this.core.lend(f ?? new Uint8Array(0), (p, n) => x.rd_give(h, k, p, n)),
-      );
-    }
-    this.fetching = false;
-    if (late) {
       this.redraw();
     }
   }

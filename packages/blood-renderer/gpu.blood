@@ -12,9 +12,7 @@ priv const FILL_PART: u32 = 1
 /// Flags of a piece: its top or bottom is an edge of the shape, not a cut through it.
 priv const FLAT_TOP: u32 = 4
 priv const FLAT_BOTTOM: u32 = 8
-/// A letter from the atlas: its pen, where its picture starts from there, its size, its place in the atlas, its scale.
-priv const LETTER: u32 = 2
-/// A picture from the atlas, the same way.
+/// A picture from the atlas: a point, where the picture starts from there, its size, its place in the atlas, its scale.
 priv const PICTURE: u32 = 3
 /// Flag of a picture: it stays where it is, see `write_row`.
 priv const STAYS: u32 = 8
@@ -23,16 +21,15 @@ priv const STAYS: u32 = 8
 /// element's size instead.
 priv const OWN: u32 = 4
 
-/// A row of the element table: where it is, its turn (letters only), the box it is cut off by, the box left free for a
+/// A row of the element table: where it is, its turn (images only), the box it is cut off by, the box left free for a
 /// label, the radius of the first, flags, and the corner of its canvas, see `Editor.canvas_corner`. Flags: 1 and 2 for the
 /// boxes, 4 when that corner has to lie on a whole pixel, 8 when it also has to be whole pixels from its container's, which
 /// is then in the place of the second box, 16 when it is one of those that move together, 32 when the first box is one of them.
 pub const ROW: u64 = 16
 
-/// In pixels: curves stay this close to their lines. Text with larger letters is painted as a whole. The sides of the tiles
-/// large pictures are cut into, and how far past the window those reach.
+/// In pixels: curves stay this close to their lines. The sides of the tiles large pictures are cut into, and how far past the
+/// window those reach.
 priv const GPU_TOLERANCE: f64 = 0.12
-priv const GPU_LARGEST_LETTER: f64 = 96.0
 priv const TILE: f64 = 1024.0
 priv const TILE_MARGIN: f64 = 256.0
 priv const ATLAS_MOST: u64 = 8192
@@ -72,24 +69,19 @@ pub struct Xf {
 /// A picture that JavaScript paints into the atlas.
 @derive(Copy)
 pub struct Borrowed {
-    /// The element, or `ICON` and which sign of a link, or `LETTERS` and the number of a font.
+    /// The element, or `ICON` and which sign of a link.
     pub what: u32
     pub u: u32
     pub v: u32
     pub w: u32
     pub h: u32
     pub scale: f32
-    /// Where the picture starts, in pixels from the element's own corner or the letter's pen.
+    /// Where the picture starts, in pixels from the element's own corner.
     pub x: f32
     pub y: f32
-    /// A letter's characters, colour and size.
-    pub text: [u32; 4] = [0; 4]
-    pub color: u32 = 0
-    pub size: f32 = 0.0
 }
 
 pub const ICON: u32 = 0xFFFF_FFF0
-pub const LETTERS: u32 = 0xFFFF_FF00
 
 @derive(Copy)
 priv struct Side {
@@ -120,10 +112,10 @@ priv struct Slot {
     texture: u32 = 0
     /// How many of the records use it.
     own: u32 = 0
-    /// The level of detail; and for letters and pictures the exact scale, otherwise 0.
+    /// The level of detail; and for pictures the exact scale, otherwise 0.
     lod: f64 = 0.0
     exact: f64 = 0.0
-    /// JavaScript paints it, as a whole or its letters.
+    /// JavaScript paints it.
     borrowed: bool = false
     /// Counts its changes, to know which pictures of it are still good.
     turns: u32 = 0
@@ -168,7 +160,6 @@ pub fn Gpu.new() -> Gpu {
     Gpu {
         records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, borrowed: [], atlas: 2048, made: 0,
         slots: [], epoch: 0, shelves: [], known: Map.new(), full: false, shrink: 1.0, shrunk_at: 0.0,
-       
         out: [], line: [], sides: [], last: [], detail: 1.0, info: 0, dark: false, view: Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
     }
 }
@@ -516,50 +507,13 @@ priv fn Gpu.room(mut g: Gpu, w: u64, h: u64) -> Option<(u64, u64)> {
     .Some((0, y))
 }
 
-/// Empties the atlas. Everything that has letters or pictures from it is made anew.
+/// Empties the atlas. Everything that has pictures from it is made anew.
 priv fn Gpu.empty_atlas(mut g: Gpu) {
     g.shelves.clear()
     g.known = Map.new()
     g.borrowed.clear()
     g.full = false
     for i in 0..g.slots.len() { if g.slots[i].exact != 0.0 { g.slots[i].built = false } }
-}
-
-/// A letter's picture at four places between two pixels, side by side. JavaScript paints it, for only the browser knows how it
-/// fits letters to the pixels on this computer.
-priv fn Gpu.letter(mut g: Gpu, fonts: FontSet, p: Placed, number: u64, size: f64, scale: f64, color: u32) -> Option<Spot> {
-    let key = ((shade(color) << 60) | (number << 48) | p.text.to_u64(), (size * scale).to_bits())
-    if g.known.lookup(key) is .Some(s) { return .Some(s) }
-    let font = fonts.fonts.get_view(p.font) ?? { return .None }
-    let k = size / font.upem * scale
-    let (left, bottom, right, top) = font.bounds(p.glyph) ?? {
-        let none = Spot { u: 0, v: 0, w: 0, h: 0, off_x: 0, off_y: 0 }
-        g.known.insert(key, none)
-        return .Some(none)
-    }
-    // A pixel more all around: fitted letters may be a bit larger.
-    let x = (left * k).floor() - 1.0
-    let y = (0.0 - top * k).floor() - 2.0
-    let w = ((right * k).ceil() + 2.0 - x).to_u64()
-    let h = ((0.0 - bottom * k).ceil() + 2.0 - y).to_u64()
-    let (u, v) = g.room(4 * w, h) ?? { return .None }
-    let s = Spot { u: u.to_u32(), v: v.to_u32(), w: w.to_u32(), h: h.to_u32(), off_x: x.to_i64().to_i32(), off_y: y.to_i64().to_i32() }
-    let text: [u32; 4] = if p.text & JOINED != 0 { fonts.joined[(p.text ^ JOINED).to_u64()] } else { [p.text, 0, 0, 0] }
-    g.borrowed.push(Borrowed { what: LETTERS + number.to_u32(), u: s.u, v: s.v, w: s.w, h: s.h, scale: scale.to_f32(), x: x.to_f32(), y: y.to_f32(), text, color, size: size.to_f32() })
-    g.known.insert(key, s)
-    .Some(s)
-}
-
-/// Which of eight brightnesses a colour has. Browsers smooth the edges of light and dark letters differently, but no finer
-/// than that.
-priv fn shade(color: u32) -> u64 {
-    let light: u32 = 0
-    let weights: [u32; 3] = [54, 183, 19]
-    for i in 0u32..3u32 {
-        let v = (color >> (8 * i + 5)) & 7
-        light += ((v << 5) | (v << 2) | (v >> 1)) * weights[i.to_u64()]
-    }
-    (light >> 13).to_u64()
 }
 
 /// Where an element's own corner is, turned.
@@ -571,13 +525,12 @@ priv fn local_place(e: Element, cx: f64, cy: f64, x: f64, y: f64) -> Xf {
     Xf { a: c, b: n, c: 0.0 - n, d: c, e: cx - e.x + c * dx - n * dy, f: cy - e.y + n * dx + c * dy }
 }
 
-/// Whether the browser draws an element: files that are no texture, text in other fonts, and what has such text on it.
+/// Whether the browser draws an element: text, files that are no texture, and what has text on it.
 priv fn is_borrowed(d: Editor, i: u64) -> bool {
     match d.scene.elements[i].kind {
         .Image => d.texture_of(i) == 0
-        .Embed | .Sticky => true
+        .Embed | .Sticky | .Text => true
         .Ellipse => d.scene.elements[i].wedge
-        .Text => d.spots[i].borrowed
         _ => false
     }
 }
@@ -585,7 +538,7 @@ priv fn is_borrowed(d: Editor, i: u64) -> bool {
 /// Whether a shape has to be drawn as a picture: the parts of a see-through one must not show through each other.
 priv fn is_faint(d: Editor, i: u64) -> bool {
     let e = d.scene.elements.get_view(i) ?? { return false }
-    if e.kind is .Text | .Frame | .Image { return false }
+    if e.kind is .Frame | .Image { return false }
     if e.opacity * opacity_around(d.scene, e) < 100.0 { return true }
     for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { if d.shapes.sets[k].color >> 24 != 0 && d.shapes.sets[k].color >> 24 != 255 { return true } }
     false
@@ -595,17 +548,6 @@ priv fn with_alpha(color: u32, alpha: f64) -> u32 {
     if alpha >= 1.0 { return color }
     let a = ((color >> 24).to_f64() * alpha + 0.5).to_u32()
     (color & 0x00FF_FFFF) | (a << 24)
-}
-
-priv fn Gpu.spots(mut g: Gpu, fonts: FontSet, spots: Spots, e: Element, m: Xf, scale: f64, color: u32) {
-    if color >> 24 == 0 { return }
-    let color = if g.dark { darkened(color) } else { color }
-    for k in 0..spots.all.len() {
-        let p = spots.all[k]
-        let s = g.letter(fonts, p, e.font_family, e.font_size, scale, color) ?? { return }
-        if s.w == 0 { continue }
-        g.emit_spot(LETTER, m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f, s, scale, color)
-    }
 }
 
 /// How far past a whole pixel an element's corner comes to lie, once its canvas is on one.
@@ -678,10 +620,8 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
     g.info = i.to_u32() << 4
     let e = d.scene.elements.get_view(i) ?? { return false }
     g.slots[i].partial = false
-    // Large letters would fill the atlas, and hardly show twice.
-    let borrowed = is_borrowed(d, i) || (e.kind is .Text && e.font_size * scale > GPU_LARGEST_LETTER)
-    g.slots[i].borrowed = borrowed || e.kind is .Text
-    if borrowed || is_faint(d, i) {
+    g.slots[i].borrowed = is_borrowed(d, i)
+    if g.slots[i].borrowed || is_faint(d, i) {
         g.picture(d, i, scale)
         return true
     }
@@ -699,11 +639,6 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
         g.emit_own(0.0, 0.0, e.w, e.h, c, e, solid)
         g.slots[i].texture = d.texture_of(i)
         return false
-    }
-    if e.kind is .Text {
-        let (cx, cy, x, y) = text_place(d.scene, d.shapes, e)
-        g.spots(d.fonts, d.spots[i], e, local_place(e, cx, cy, x, y), scale, with_alpha(e.stroke, e.opacity / 100.0 * opacity_around(d.scene, e)))
-        return true
     }
     if e.kind is .Frame {
         // Its name is HTML in the editor. The edge is as wide at every zoom.
@@ -761,7 +696,6 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
 
 /// JavaScript would paint its pictures differently now: a font or an image came in.
 pub fn Gpu.repaint(mut g: Gpu, d: Editor) {
-    // Letters are looked up by their looks alone, so forget all of them.
     g.known = Map.new()
     for i in 0..g.slots.len() { if g.slots[i].borrowed || d.icons[i] != 0 { g.slots[i].built = false } }
 }

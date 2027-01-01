@@ -8,12 +8,7 @@ import {
   isTextElement,
 } from "@excalidraw/element";
 import { getRenderEnvironment } from "@excalidraw/element/renderEnvironment";
-import {
-  TEXT_RENDERING,
-  THEME,
-  applyDarkModeFilter,
-  getFontFamilyString,
-} from "@excalidraw/common";
+import { THEME, applyDarkModeFilter } from "@excalidraw/common";
 
 import type { FontFamily } from "@excalidraw/common";
 import type {
@@ -30,22 +25,16 @@ import type { StaticSceneRenderConfig } from "../../scene/types";
 
 declare const GPUTextureUsage: Record<string, number>;
 
-/**
- * A picture is 14 words: which element, its place in the atlas and size, its scale, and where it starts from the element.
- * Then for letters: up to four characters, the colour (0xaabbggrr) and the font size.
- */
-const WORDS = 14;
+/** A picture is 8 words: which element, its place in the atlas and size, its scale, and where it starts from the element. */
+const WORDS = 8;
 /** From here on it is no element but the sign of a link. */
 const ICON = 0xfffffff0;
-/** From here on it is a letter, in the font of this number: at four places between two pixels, side by side. */
-const LETTERS = 0xffffff00;
 const WIDTH = 2048;
 const MOST = 4096;
 
 /**
- * Paints what the module has no code for into its atlas, with the editor's own functions for the 2D canvas: emoji, text in
- * other scripts and fonts, SVG files, sticky notes, embeds, and see-through shapes. And the letters of all other text, each once: browsers fit
- * them to the pixels in their own way on every system.
+ * Paints what the module has no code for into its atlas, with the editor's own functions for the 2D canvas: text, SVG files,
+ * sticky notes, embeds, and see-through shapes.
  */
 export class Painter {
   private canvas: HTMLCanvasElement;
@@ -118,7 +107,7 @@ export class Painter {
       let width = WIDTH;
       let k = from;
       for (; k < list.length; k += WORDS) {
-        const w = this.width(list, k);
+        const w = list[k + 3];
         const h = list[k + 4];
         if (x && x + w > WIDTH) {
           x = 0;
@@ -144,10 +133,6 @@ export class Painter {
         context.clearRect(0, 0, canvas.width, y + row);
       }
       for (let j = from, p = 0; j < k; j += WORDS, p += 2) {
-        if (list[j] >= LETTERS && list[j] < ICON) {
-          this.letter(list, floats, j, places[p], places[p + 1]);
-          continue;
-        }
         context.save();
         context.beginPath();
         context.rect(places[p], places[p + 1], list[j + 3], list[j + 4]);
@@ -198,57 +183,12 @@ export class Painter {
         encoder.copyTextureToTexture(
           { texture: this.sheet, origin: [places[p], places[p + 1]] },
           { texture: atlas, origin: [list[j + 1], list[j + 2]] },
-          [this.width(list, j), list[j + 4]],
+          [list[j + 3], list[j + 4]],
         );
       }
       device.queue.submit([encoder.finish()]);
       from = k;
     }
-  }
-
-  private width(list: Uint32Array, j: number) {
-    return list[j] >= LETTERS && list[j] < ICON ? 4 * list[j + 3] : list[j + 3];
-  }
-
-  private families: string[] = [];
-
-  private letter(
-    list: Uint32Array,
-    floats: Float32Array,
-    j: number,
-    left: number,
-    top: number,
-  ) {
-    const { context } = this;
-    const number = list[j] - LETTERS;
-    const w = list[j + 3];
-    const scale = floats[j + 5];
-    const color = list[j + 12];
-    const text = String.fromCodePoint(
-      ...list.subarray(j + 8, j + 12).filter(Boolean),
-    );
-    const font = `${floats[j + 13]}px ${(this.families[number] ??=
-      getFontFamilyString({ fontFamily: number }))}`;
-    context.save();
-    context.font = font;
-    context.textRendering = TEXT_RENDERING;
-    context.direction = "ltr";
-    context.textAlign = "left";
-    context.fillStyle = `rgb(${color & 255}, ${(color >> 8) & 255}, ${
-      (color >> 16) & 255
-    })`;
-    for (let k = 0; k < 4; k++) {
-      context.setTransform(
-        scale,
-        0,
-        0,
-        scale,
-        left + k * w + k / 4 - floats[j + 6],
-        top - floats[j + 7],
-      );
-      context.fillText(text, 0, 0);
-    }
-    context.restore();
   }
 
   /** Around the element's own corner. The module sees to how solid it is, but not for embeds, whose label always is. */
