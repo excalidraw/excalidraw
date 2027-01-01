@@ -1081,7 +1081,16 @@ const ExcalidrawWrapper = () => {
             </OverwriteConfirmDialog.Action>
           )}
         </OverwriteConfirmDialog>
-        <AppFooter onChange={() => excalidrawAPI?.refresh()} />
+        <AppFooter
+          isCollaborating={isCollaborating}
+          onChange={() => excalidrawAPI?.refresh()}
+          onSaveError={() =>
+            excalidrawAPI?.setToast({
+              message:
+                "Local save failed. Export a backup before clearing browser data.",
+            })
+          }
+        />
         {excalidrawAPI && <AIComponents excalidrawAPI={excalidrawAPI} />}
 
         <TTDDialogTrigger />

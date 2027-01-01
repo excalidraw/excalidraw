@@ -49,6 +49,12 @@ import { updateBrowserStateVersion } from "./tabSync";
 const filesStore = createStore("files-db", "files-store");
 
 export const localStorageQuotaExceededAtom = atom(false);
+export type LocalSaveStatus =
+  | { state: "idle" }
+  | { state: "saving" }
+  | { state: "saved"; lastSavedAt: number }
+  | { state: "error"; reason: "write" | "external" };
+export const localSaveStatusAtom = atom<LocalSaveStatus>({ state: "idle" });
 
 class LocalFileManager extends FileManager {
   clearObsoleteFiles = async (opts: { currentFileIds: FileId[] }) => {
@@ -99,12 +105,14 @@ const saveDataStateToLocalStorage = (
     if (localStorageQuotaExceeded) {
       appJotaiStore.set(localStorageQuotaExceededAtom, false);
     }
+    return true;
   } catch (error: any) {
     // Unable to access window.localStorage
     console.error(error);
     if (isQuotaExceededError(error) && !localStorageQuotaExceeded) {
       appJotaiStore.set(localStorageQuotaExceededAtom, true);
     }
+    return false;
   }
 };
 
@@ -129,13 +137,28 @@ export class LocalData {
       files: BinaryFiles,
       onFilesSaved: () => void,
     ) => {
-      saveDataStateToLocalStorage(elements, appState);
+      appJotaiStore.set(localSaveStatusAtom, { state: "saving" });
+      const localStorageSaved = saveDataStateToLocalStorage(elements, appState);
 
-      await this.fileStorage.saveFiles({
-        elements,
-        files,
-      });
-      onFilesSaved();
+      try {
+        const { erroredFiles } = await this.fileStorage.saveFiles({
+          elements,
+          files,
+        });
+        appJotaiStore.set(
+          localSaveStatusAtom,
+          localStorageSaved && erroredFiles.size === 0
+            ? { state: "saved", lastSavedAt: Date.now() }
+            : { state: "error", reason: "write" },
+        );
+        onFilesSaved();
+      } catch (error) {
+        console.error(error);
+        appJotaiStore.set(localSaveStatusAtom, {
+          state: "error",
+          reason: "write",
+        });
+      }
     },
     SAVE_TO_LOCAL_STORAGE_TIMEOUT,
   );
@@ -169,6 +192,13 @@ export class LocalData {
 
   static isSavePaused = () => {
     return document.hidden || this.locker.isLocked();
+  };
+
+  static markExternalChange = () => {
+    appJotaiStore.set(localSaveStatusAtom, {
+      state: "error",
+      reason: "external",
+    });
   };
 
   // ---------------------------------------------------------------------------
