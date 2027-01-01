@@ -42,7 +42,7 @@ A new property that changes how an element looks has to be added to `MORE` in `b
 ## What differs
 
 - Thin sketchy lines are a bit darker where their two strokes overlap.
-- While zooming, the edges of filled shapes that are almost level are stepped.
+- Zoomed out to less than half, the edges of filled shapes are smoothed less until the zoom ends.
 - Elements that are turned are sharper, and up to half a pixel from where the 2D canvas puts them.
 - Zoomed in so far that the 2D canvas gets blurry, this stays sharp.
 

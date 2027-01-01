@@ -127,6 +127,24 @@ it.each(SCALES)("$name, zoomed to $zoom", async ({ name, sheet, zoom }) => {
   await expectTheSame(`${name} at ${zoom}`, sheet, act, { zoom });
 });
 
+// Records stay as they are until a zoom ends. The 2D canvas stretches its pictures, so this is compared with what it shows
+// afterwards, when elements are on whole pixels: with shapes that are on them anyway.
+it.each([0.5, 0.25])("zooming from 1 to %s", async (zoom) => {
+  const sheet = {
+    cases: SHEETS["fills without an outline"].cases.filter(({ name }) =>
+      /^(wedges|teeth)/.test(name),
+    ),
+  };
+  const elements = elementsOf(sheet);
+  const act = async (editor: Editor) => {
+    await show(editor, { elements, appState: { zoom: 1 } });
+    await editor.page.waitForTimeout(400);
+    const shouldCacheIgnoreZoom = editor === editors.inBlood;
+    await show(editor, { elements, appState: { zoom, shouldCacheIgnoreZoom } });
+  };
+  await expectTheSame(`zooming to ${zoom}`, sheet, act, { zoom });
+});
+
 type Change = {
   /** New properties of an element, when this share of the change is done. */
   element?: (element: Part, by: number) => object;
@@ -161,6 +179,7 @@ const CHANGES: Record<string, Change> = {
 const LIGHT = {
   frameRendering: FRAMES,
   gridModeEnabled: false,
+  shouldCacheIgnoreZoom: false,
   theme: "light",
   viewBackgroundColor: "#ffffff",
 };

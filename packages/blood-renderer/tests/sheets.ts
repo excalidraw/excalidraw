@@ -116,6 +116,8 @@ const OUTLINES: Record<string, Point[]> = {
   comb: closed([[0, 0], [20, 0], [20, 44], [40, 44.3], [40, 4], [60, 4], [60, 44.6], [80, 44.1], [80, 0], [100, 0], [100, 80], [0, 80]]), // prettier-ignore
   // edges that are almost level
   wedges: closed([[0, 0], [100, 4], [0, 8], [100, 40], [0, 40.7], [100, 42], [100, 70], [50, 48], [0, 68]]), // prettier-ignore
+  // thinner than a pixel, and then than half of one, when zoomed out
+  teeth: closed([[0, 0], ...Array.from({ length: 50 }, (_, k): Point[] => [[100, k], [100, k + 0.45], [4, k + 0.45], [4, k + 1]]).flat(), [0, 50]]), // prettier-ignore
 };
 
 const wave = (n: number, width: number): Point[] =>

@@ -1072,6 +1072,8 @@ priv fn Gpu.write_row(mut g: Gpu, d: Editor, i: u64, owner: u64) {
     }
     if d.is_grouped(i) { flags += 16.0 }
     if owner != NO_ELEMENT && d.is_grouped(owner) { flags += 32.0 }
+    // The detail its records are made for, in eighths.
+    if i < g.slots.len() { flags += 64.0 * (g.slots[i].lod * 8.0).to_f32() }
     g.rows[at + 13] = flags
     g.rows_from = std.num.min(g.rows_from, i)
     g.rows_until = std.num.max(g.rows_until, i + 1)
@@ -1182,9 +1184,10 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
                 g.build(mut d, i, scale, false)
             }
             if g.full { return }
+            let other = s.lod != g.slots[i].lod
             s = g.slots[i]
             let turn = angle - s.angle
-            if g.rows[i * ROW + 2] != turn.cos().to_f32() || g.rows[i * ROW + 3] != turn.sin().to_f32() { g.write_row(d, i, owner) }
+            if other || g.rows[i * ROW + 2] != turn.cos().to_f32() || g.rows[i * ROW + 3] != turn.sin().to_f32() { g.write_row(d, i, owner) }
         }
         if s.count == 0 { continue }
         if s.own > 0 { g.runs.push((s.first, s.own, s.texture)) }

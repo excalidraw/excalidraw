@@ -111,6 +111,9 @@ fn normal(code: u32) -> vec2f {
       o.more = vec4f(around, by);
     }
     o.a = vec4f(at, 0.0, 0.0);
+    // Half the width of what is smoothed: of a pixel. Zoomed out since the records were made it is less, for then more pieces
+    // can be in a pixel than are listed.
+    o.b = vec4f(min(0.5, s * 8.0 / f32(flags >> 6u)), 0.0, 0.0, 0.0);
   } else if (kind == 2u) {
     // A list for the one before it.
   } else if (own) {
@@ -169,31 +172,25 @@ fn mean(u: f32, v: f32) -> f32 {
   return ((a.y * a.y - a.x * a.x) * 0.5 + max(high - 1.0, 0.0)) / (high - low);
 }
 
-// How much of the pixel with its middle at q a piece of a shape covers.
-fn piece(r: Record, q: vec2f) -> f32 {
+// How much of the square around q a piece of a shape covers. Its sides are 2 * h long.
+fn piece(r: Record, q: vec2f, h: f32) -> f32 {
   let y = bitcast<vec2f>(r.a.xy) * cam.scale;
-  var top = max(y.x, q.y - 0.5);
-  var bottom = min(y.y, q.y + 0.5);
+  let top = max(y.x, q.y - h);
+  let bottom = min(y.y, q.y + h);
   if (bottom <= top) { return 0.0; }
-  if (cam.moving != 0.0) {
-    // What is next to it isn't known, see shape: a pixel belongs to the piece that has its middle.
-    if (q.y < y.x || q.y >= y.y) { return 0.0; }
-    top = q.y - 0.5;
-    bottom = q.y + 0.5;
-  }
   let t = (vec2f(top, bottom) - y.x) / (y.y - y.x);
-  let left = bitcast<vec2f>(r.a.zw) * cam.scale - q.x + 0.5;
-  let right = bitcast<vec2f>(r.b.xy) * cam.scale - q.x + 0.5;
+  let left = (bitcast<vec2f>(r.a.zw) * cam.scale - q.x) * 0.5 / h + 0.5;
+  let right = (bitcast<vec2f>(r.b.xy) * cam.scale - q.x) * 0.5 / h + 0.5;
   let l = mix(left.xx, left.yy, t);
   let r_ = mix(right.xx, right.yy, t);
-  return max(mean(r_.x, r_.y) - mean(l.x, l.y), 0.0) * (bottom - top);
+  return max(mean(r_.x, r_.y) - mean(l.x, l.y), 0.0) * (bottom - top) * 0.5 / h;
 }
 
-// How much of a pixel all pieces of a shape cover that are in it. The first of them paints it, the others don't.
-fn shape(record: u32, q: vec2f) -> f32 {
-  var c = piece(records[record], q);
-  // Nothing else is in a pixel it covers. And the lists are made for the scale it had before a zoom.
-  var more = cam.moving == 0.0 && c < 0.999 && (records[record].b.w & 4u) != 0u;
+// How much of a square all pieces of a shape cover that are in it. The first of them paints it, the others don't.
+fn shape(record: u32, q: vec2f, h: f32) -> f32 {
+  var c = piece(records[record], q, h);
+  // Nothing else is in a square it covers.
+  var more = c < 0.999 && (records[record].b.w & 4u) != 0u;
   var list = record;
   while (more) {
     list += 1u;
@@ -202,7 +199,7 @@ fn shape(record: u32, q: vec2f) -> f32 {
       let two = select(near.b[(k >> 1u) & 3u], near.a[(k >> 1u) & 3u], k < 8u);
       let away = i32(two << (16u - 16u * (k & 1u))) >> 16u;
       if (away == 0) { break; }
-      let part = piece(records[u32(i32(record) + away)], q);
+      let part = piece(records[u32(i32(record) + away)], q, h);
       c = select(c + part, -100.0, part > 0.0 && away < 0);
     }
     more = c >= 0.0 && (near.b.w & 4u) != 0u;
@@ -233,7 +230,7 @@ fn shape(record: u32, q: vec2f) -> f32 {
   } else if (kind == 1u) {
     // Turned back, to where the pieces were cut.
     let q = select(p, turn(p, v.more.xy, vec2f(v.more.z, -v.more.w)), v.more.z != 1.0 || v.more.w != 0.0) - v.a.xy;
-    c = shape(v.record, q);
+    c = shape(v.record, q, v.b.x);
   }
   let own = (v.kind & 7u) == 7u;
   let share = clamp(v.uv / v.a.xy, vec2f(0.0), vec2f(1.0));
