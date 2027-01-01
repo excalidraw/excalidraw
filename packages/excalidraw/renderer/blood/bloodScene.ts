@@ -2,12 +2,13 @@
  * Draws the static canvas with the Blood renderer (WASM and WebGPU) instead of the 2D canvas.
  *
  * The elements stay here. The module has a copy, and after each change it gets only what is different: elements that only
- * moved as numbers, the others as JSON. Until the module is loaded, or without WebGPU, the caller draws as before.
+ * moved or turned as numbers, the others as JSON. Until the module is loaded, or without WebGPU, the caller draws as before.
  */
 import {
   ELEMENT_READY_TO_ERASE_OPACITY,
   THEME,
   applyDarkModeFilter,
+  debounce,
 } from "@excalidraw/common";
 import {
   getBoundTextElement,
@@ -32,13 +33,14 @@ const MOST_GONE = { elements: 2000, images: 8 };
 
 const NONE = 0xffffffff;
 const REFS = 5;
+/** How long elements have to be at rest, in ms, before those that were turned are painted anew. */
+const REST = 150;
 
-/** What a drawing depends on besides its place. Read from the element by these names, for every type the same. */
+/** What a drawing depends on besides its place and angle. Read from the element by these names, for every type the same. */
 const LOOKS = [
   "type",
   "width",
   "height",
-  "angle",
   "strokeColor",
   "backgroundColor",
   "fillStyle",
@@ -97,6 +99,7 @@ type Slot = {
   version: number;
   x: number;
   y: number;
+  angle: number;
   opacity: number;
   clip: number;
   /** the slot of its label, as the module knows it */
@@ -224,6 +227,13 @@ export class BloodScene {
       redraw();
     });
   }
+
+  /** Elements that are being turned show the picture they had, turned. Once they rest they get a new one, which is sharper. */
+  private settle = debounce(() => {
+    if (this.core.x.rd_settle(this.core.h)) {
+      this.redraw();
+    }
+  }, REST);
 
   private words(
     list: number[] | Uint32Array,
@@ -374,11 +384,12 @@ export class BloodScene {
     let depth = 0;
     let count = 0;
     let framed = false;
-    if (this.moves.length < (elementsMap.size + 64) * 3) {
-      this.moves = new Float64Array((elementsMap.size + 64) * 4);
+    if (this.moves.length < (elementsMap.size + 64) * 4) {
+      this.moves = new Float64Array((elementsMap.size + 64) * 5);
     }
     const { moves } = this;
     let moved = 0;
+    let turned = false;
     const put: number[] = [];
     const clips: number[] = [];
     const signs: number[] = [];
@@ -396,6 +407,7 @@ export class BloodScene {
           version: -1,
           x: 0,
           y: 0,
+          angle: 0,
           opacity: 0,
           clip: NONE,
           label: NONE,
@@ -473,13 +485,16 @@ export class BloodScene {
         ) {
           this.awaited.add(element.fileId);
         }
-      } else if (x !== s.x || y !== s.y) {
+      } else if (x !== s.x || y !== s.y || element.angle !== s.angle) {
         moves[moved++] = ix;
         moves[moved++] = x;
         moves[moved++] = y;
+        moves[moved++] = element.angle;
+        turned ||= element.angle !== s.angle;
       }
       s.x = x;
       s.y = y;
+      s.angle = element.angle;
     };
     for (const element of elementsMap.values()) {
       visit(element, false);
@@ -615,6 +630,9 @@ export class BloodScene {
         moves.subarray(0, moved),
       );
       x.rd_move(h, at, moved);
+      if (turned) {
+        this.settle();
+      }
     }
     const gone: number[] = [];
     for (let ix = 0; this.shown !== count && ix < all.length; ix++) {
@@ -693,7 +711,7 @@ export class BloodScene {
       };
     }
     this.stats.send = performance.now() - t;
-    this.stats.moved = moved / 3;
+    this.stats.moved = moved / 4;
     this.stats.put = put.length;
   }
 
@@ -760,6 +778,7 @@ export class BloodScene {
   }
 
   destroy() {
+    this.settle.cancel();
     this.painter.destroy();
     this.gpu.destroy();
     this.canvas.remove();

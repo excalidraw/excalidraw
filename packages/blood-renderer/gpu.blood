@@ -1,6 +1,6 @@
 /// The scene as instances for the GPU. An element is turned into records once, in its own coordinates, and they stay in a
-/// buffer on the GPU. Panning and zooming change the camera, dragging changes the element's row in a second table, and only
-/// a new shape or a new level of detail makes new records. sceneGpu.js draws them.
+/// buffer on the GPU. Panning and zooming change the camera, dragging and rotating change the element's row in a second table,
+/// and only a new shape or a new level of detail makes new records. sceneGpu.js draws them.
 namespace xrender
 
 /// A record is 8 words: six numbers, a colour (0xAABBGGRR) and `kind | flags << 2 | element << 4`.
@@ -14,17 +14,18 @@ priv const FLAT_TOP: u32 = 4
 priv const FLAT_BOTTOM: u32 = 8
 /// A picture from the atlas: a point, where the picture starts from there, its size, its place in the atlas, its scale.
 priv const PICTURE: u32 = 3
-/// Flag of a picture: it stays where it is, see `write_row`.
+/// Flag of a picture: it stays upright, and off the whole pixels that `write_row` may ask for.
 priv const STAYS: u32 = 8
 /// Flag of a picture: it has a texture of its own, which JavaScript made. Its corner, its size, the part of the texture
 /// that shows; the colour's alpha is how solid it is. The row's box for a label has its corners' radius and the
 /// element's size instead.
 priv const OWN: u32 = 4
 
-/// A row of the element table: where it is, its turn (images only), the box it is cut off by, the box left free for a
-/// label, the radius of the first, flags, and the corner of its canvas, see `Editor.canvas_corner`. Flags: 1 and 2 for the
-/// boxes, 4 when that corner has to lie on a whole pixel, 8 when it also has to be whole pixels from its container's, which
-/// is then in the place of the second box, 16 when it is one of those that move together, 32 when the first box is one of them.
+/// A row of the element table: where it is, by how much its records are to be turned, the box it is cut off by, the box left
+/// free for a label, the radius of the first, flags, and the point it turns around. Flags: 1 and 2 for the boxes, 4 when it is
+/// upright and the corner of its canvas has to lie on a whole pixel, which is then in the place of that point, see
+/// `Editor.canvas_corner`, 8 when that also has to be whole pixels from its container's, which is then in the place of the
+/// second box, 16 when it is one of those that move together, 32 when the first box is one of them.
 pub const ROW: u64 = 16
 
 /// In pixels: curves stay this close to their lines. The sides of the tiles large pictures are cut into, and how far past the
@@ -53,17 +54,6 @@ priv struct Shelf {
     y: u64
     h: u64
     x: u64
-}
-
-/// A place, a turn and a scale, in the order of `setTransform`.
-@derive(Copy)
-pub struct Xf {
-    pub a: f64
-    pub b: f64
-    pub c: f64
-    pub d: f64
-    pub e: f64
-    pub f: f64
 }
 
 /// A picture that JavaScript paints into the atlas.
@@ -115,10 +105,12 @@ priv struct Slot {
     /// The level of detail; and for pictures the exact scale, otherwise 0.
     lod: f64 = 0.0
     exact: f64 = 0.0
-    /// JavaScript paints it.
-    borrowed: bool = false
+    /// It is a picture, which JavaScript painted.
+    pictured: bool = false
+    /// The angle it is drawn at in that picture. Shapes are always upright here, and turned by the GPU.
+    angle: f64 = 0.0
     /// Counts its changes, to know which pictures of it are still good.
-    turns: u32 = 0
+    version: u32 = 0
     /// There are only pictures of the part around the window, here from the element's corner.
     partial: bool = false
     cover: Box4 = Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
@@ -451,7 +443,7 @@ priv fn Gpu.end_line(mut g: Gpu, set: DrawSet, color: u32) {
     g.line = move line
 }
 
-priv fn Gpu.draw_set(mut g: Gpu, ops: Ops, set: DrawSet, m: Xf) {
+priv fn Gpu.draw_set(mut g: Gpu, ops: Ops, set: DrawSet) {
     g.last.clear()
     let p = set.p0
     let cx: f64 = 0.0
@@ -462,13 +454,8 @@ priv fn Gpu.draw_set(mut g: Gpu, ops: Ops, set: DrawSet, m: Xf) {
         let c = ops.cmd[i]
         let n: u64 = if c == CUBIC { 3 } else { 1 }
         let q: [f64; 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-        for k in 0..n {
-            let x = ops.pts[p]
-            let y = ops.pts[p + 1]
-            q[2 * k] = m.a * x + m.c * y + m.e
-            q[2 * k + 1] = m.b * x + m.d * y + m.f
-            p += 2
-        }
+        for k in 0..2 * n { q[k] = ops.pts[p + k] }
+        p += 2 * n
         if c == CUBIC {
             g.curve(cx, cy, q[0], q[1], q[2], q[3], q[4], q[5])
         } else {
@@ -516,15 +503,6 @@ priv fn Gpu.empty_atlas(mut g: Gpu) {
     for i in 0..g.slots.len() { if g.slots[i].exact != 0.0 { g.slots[i].built = false } }
 }
 
-/// Where an element's own corner is, turned.
-priv fn local_place(e: Element, cx: f64, cy: f64, x: f64, y: f64) -> Xf {
-    let c = e.angle.cos()
-    let n = e.angle.sin()
-    let dx = x - cx
-    let dy = y - cy
-    Xf { a: c, b: n, c: 0.0 - n, d: c, e: cx - e.x + c * dx - n * dy, f: cy - e.y + n * dx + c * dy }
-}
-
 /// Whether the browser draws an element: text, files that are no texture, and what has text on it.
 priv fn is_borrowed(d: Editor, i: u64) -> bool {
     match d.scene.elements[i].kind {
@@ -562,6 +540,11 @@ priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64) {
     let e = d.scene.elements.get_view(i) ?? { return }
     let s = scale * g.shrink
     let b = d.boxes[i]
+    if g.slots[i].angle != e.angle {
+        g.slots[i].angle = e.angle
+        g.slots[i].version = (g.slots[i].version + 1) & 0xFF_FFFF
+    }
+    g.slots[i].pictured = true
     let (px, py) = past_pixel(d, i, s)
     // Whole pixels, counted from the one its corner is in.
     let x = ((b.x0 - e.x) * s + px).floor()
@@ -594,7 +577,7 @@ priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64) {
             let ty = y + r.to_f64() * TILE
             let tw = std.f64.min(TILE, x + w - tx).to_u64()
             let th = std.f64.min(TILE, y + h - ty).to_u64()
-            let key = ((0xE << 60) | (g.slots[i].turns.to_u64() << 32) | i, (s.to_f32().to_bits().to_u64() << 32) | (r.to_u64() << 16) | c.to_u64())
+            let key = ((0xE << 60) | (g.slots[i].version.to_u64() << 32) | i, (s.to_f32().to_bits().to_u64() << 32) | (r.to_u64() << 16) | c.to_u64())
             let u: u64 = 0
             let v: u64 = 0
             if g.known.lookup(key) is .Some(old) {
@@ -620,11 +603,12 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
     g.info = i.to_u32() << 4
     let e = d.scene.elements.get_view(i) ?? { return false }
     g.slots[i].partial = false
-    g.slots[i].borrowed = is_borrowed(d, i)
-    if g.slots[i].borrowed || is_faint(d, i) {
+    if is_borrowed(d, i) || is_faint(d, i) {
         g.picture(d, i, scale)
         return true
     }
+    g.slots[i].pictured = false
+    g.slots[i].angle = 0.0
     if e.kind is .Image {
         let c = if e.crop.x1 > e.crop.x0 && e.crop.y1 > e.crop.y0 && e.full_w > 0.0 { Box4 { x0: e.crop.x0 / e.full_w, y0: e.crop.y0 / e.full_h, x1: e.crop.x1 / e.full_w, y1: e.crop.y1 / e.full_h } } else { Box4 { x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 } }
         let solid = e.opacity / 100.0 * opacity_around(d.scene, e)
@@ -645,12 +629,10 @@ priv fn Gpu.make(mut g: Gpu, mut d: Editor, i: u64, scale: f64) -> bool {
         let px = d.dpr / scale
         let p = box_path(e.w, e.h, std.f64.min(8.0 * px, std.f64.min(e.w, e.h) / 2.0))
         let edge = if !e.magic { FRAME_EDGE } else if g.dark { MAGIC_EDGE_DARK } else { MAGIC_EDGE }
-        g.draw_set(p, DrawSet { c0: 0, c1: p.cmd.len(), p0: 0, paint: .Stroke, color: edge, width: 2.0 * px, dash_on: 0.0, dash_off: 0.0 }, Xf { a: 1.0, b: 0.0, c: 0.0, d: 1.0, e: 0.0, f: 0.0 })
+        g.draw_set(p, DrawSet { c0: 0, c1: p.cmd.len(), p0: 0, paint: .Stroke, color: edge, width: 2.0 * px, dash_on: 0.0, dash_off: 0.0 })
         return true
     }
-    let c = d.shapes.refs[i].coords
-    let m = local_place(e, (c.x0 + c.x1) / 2.0, (c.y0 + c.y1) / 2.0, e.x, e.y)
-    for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { g.draw_set(d.shapes.ops, d.shapes.sets[k], m) }
+    for k in d.shapes.refs[i].s0..d.shapes.refs[i].s1 { g.draw_set(d.shapes.ops, d.shapes.sets[k]) }
     false
 }
 
@@ -679,8 +661,10 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
     let c = d.shapes.refs[i].coords
     let dx = c.x1 + 2.0 * unit + size / 2.0 - (c.x0 + c.x1) / 2.0
     let dy = c.y0 - 14.0 * unit + size / 2.0 - (c.y0 + c.y1) / 2.0
-    let x = (c.x0 + c.x1) / 2.0 + dx * e.angle.cos() - dy * e.angle.sin() - size / 2.0 - e.x
-    let y = (c.y0 + c.y1) / 2.0 + dx * e.angle.sin() + dy * e.angle.cos() - size / 2.0 - e.y
+    // The GPU turns the rest of the way, see `write_row`.
+    let angle = g.slots[i].angle
+    let x = (c.x0 + c.x1) / 2.0 + dx * angle.cos() - dy * angle.sin() - size / 2.0 - e.x
+    let y = (c.y0 + c.y1) / 2.0 + dx * angle.sin() + dy * angle.cos() - size / 2.0 - e.y
     let n = std.f64.max((size * scale).round(), 1.0)
     let color = with_alpha(0xFFFF_FFFF, e.opacity / 100.0 * opacity_around(d.scene, e))
     let key: (u64, u64) = ((0xFFFF << 48) | d.icons[i].to_u64(), (d.scene.background.to_u64() << 32) | n.to_u64())
@@ -697,7 +681,19 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
 /// JavaScript would paint its pictures differently now: a font or an image came in.
 pub fn Gpu.repaint(mut g: Gpu, d: Editor) {
     g.known = Map.new()
-    for i in 0..g.slots.len() { if g.slots[i].borrowed || d.icons[i] != 0 { g.slots[i].built = false } }
+    for i in 0..g.slots.len() { if g.slots[i].pictured || d.icons[i] != 0 { g.slots[i].built = false } }
+}
+
+/// Elements that were turned are at rest. Their pictures are painted anew at the angle they have now, to be as sharp as the
+/// others. Whether there are any.
+pub fn Gpu.settle(mut g: Gpu, d: Editor) -> bool {
+    let some = false
+    for i in 0..g.slots.len() {
+        if !g.slots[i].pictured || g.slots[i].angle == d.scene.elements[i].angle { continue }
+        g.slots[i].built = false
+        some = true
+    }
+    some
 }
 
 /// Makes an element's records and puts them where the old ones were, or at the end.
@@ -757,8 +753,9 @@ priv fn Gpu.write_row(mut g: Gpu, d: Editor, i: u64, owner: u64) {
     let (nx, ny) = d.nudge(i)
     g.rows[at] = (e.x + nx).to_f32()
     g.rows[at + 1] = (e.y + ny).to_f32()
-    g.rows[at + 2] = e.angle.cos().to_f32()
-    g.rows[at + 3] = e.angle.sin().to_f32()
+    let turn = e.angle - (if i < g.slots.len() { g.slots[i].angle } else { 0.0 })
+    g.rows[at + 2] = turn.cos().to_f32()
+    g.rows[at + 3] = turn.sin().to_f32()
     if owner != NO_ELEMENT {
         let f = d.scene.elements.get_view(owner) ?? { return }
         g.rows[at + 4] = f.x.to_f32()
@@ -785,7 +782,11 @@ priv fn Gpu.write_row(mut g: Gpu, d: Editor, i: u64, owner: u64) {
         g.rows[at + 10] = e.h.to_f32()
     }
     // Frames are drawn without a canvas in between.
-    if e.angle == 0.0 && !(e.kind is .Frame | .Image) {
+    if e.angle != 0.0 || turn != 0.0 || e.kind is .Frame | .Image {
+        let (x, y) = d.middle(i)
+        g.rows[at + 14] = (x - e.x).to_f32()
+        g.rows[at + 15] = (y - e.y).to_f32()
+    } else {
         let (x, y) = d.canvas_corner(i)
         flags += 4.0
         g.rows[at + 14] = x.to_f32()
@@ -845,7 +846,7 @@ pub fn Gpu.plan(mut g: Gpu, mut d: Editor, moving: bool) {
         let i = d.looks.reshaped[k].to_u64()
         g.write_row(d, i, owners[i])
         g.slots[i].built = false
-        g.slots[i].turns = (g.slots[i].turns + 1) & 0xFF_FFFF
+        g.slots[i].version = (g.slots[i].version + 1) & 0xFF_FFFF
     }
     let scale = d.scale()
     if !moving && scale != g.shrunk_at { g.shrink = 1.0 }
@@ -870,37 +871,41 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
     let x1 = (d.w * d.dpr - ox) / scale
     let y1 = (d.h * d.dpr - oy) / scale
     let detail = level(scale)
-    let seen: Vec<u32> = []
+    // Places in `order`.
+    let seen: Vec<u64> = []
     let stale: u64 = 0
     for k in 0..d.order.len() {
         let (i, _) = d.order[k]
         let b = d.boxes[i]
         let (sx, sy) = d.shift_of(i)
         if b.x1 + sx < x0 || b.x0 + sx > x1 || b.y1 + sy < y0 || b.y0 + sy > y1 { continue }
-        seen.push(i.to_u32())
+        seen.push(k)
         let s = g.slots[i]
         if !s.built || s.lod != detail || (s.exact != 0.0 && s.exact != scale) { stale += 1 }
     }
     if !moving && stale * 2 > seen.len() && stale > 200 {
         // Most of it is new: start over, so that the records lie in the order they are drawn in.
         g.records.clear()
-        for i in 0..g.slots.len() { g.slots[i] = Slot { turns: g.slots[i].turns } }
+        for i in 0..g.slots.len() { g.slots[i] = Slot { version: g.slots[i].version, angle: g.slots[i].angle } }
         g.changed.clear()
     }
     g.runs.clear()
     for k in 0..seen.len() {
-        let i = seen[k].to_u64()
+        let (i, owner) = d.order[seen[k]]
         let s = g.slots[i]
         // The window as the element's own place has it.
         let (sx, sy) = d.shift_of(i)
         g.view = Box4 { x0: x0 - sx, y0: y0 - sy, x1: x1 - sx, y1: y1 - sy }
         let old = s.lod != detail || (s.exact != 0.0 && s.exact != scale)
+        let angle = d.scene.elements[i].angle
         // Something of it came into the window that there is no picture of.
-        let short = s.partial && !g.covers(d, i)
+        let short = s.partial && (s.angle != angle || !g.covers(d, i))
         if !s.built || short || (old && !moving) {
             g.build(mut d, i, scale, s.room > 0 && !s.built)
             if g.full { return }
             s = g.slots[i]
+            let turn = angle - s.angle
+            if g.rows[i * ROW + 2] != turn.cos().to_f32() || g.rows[i * ROW + 3] != turn.sin().to_f32() { g.write_row(d, i, owner) }
         }
         if s.count == 0 { continue }
         if s.own > 0 { g.runs.push((s.first, s.own, s.texture)) }

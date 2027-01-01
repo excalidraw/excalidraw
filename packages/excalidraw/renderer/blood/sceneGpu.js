@@ -19,8 +19,15 @@ struct Varying {
   @location(3) uv: vec2f,
   @location(4) @interpolate(flat) kind: u32,
   @location(5) @interpolate(flat) row: u32,
-  // The normals of the cuts at both ends of a line, or nothing.
-  @location(6) @interpolate(flat) cuts: vec4f,
+  // Of a line the normals of the cuts at both ends, or nothing. Of a piece of a shape the point it was turned around, and the
+  // turn.
+  @location(6) @interpolate(flat) more: vec4f,
+}
+
+// The last one is a cosine and a sine.
+fn turn(at: vec2f, around: vec2f, by: vec2f) -> vec2f {
+  let d = at - around;
+  return around + vec2f(d.x * by.x - d.y * by.y, d.x * by.y + d.y * by.x);
 }
 
 fn normal(code: u32) -> vec2f {
@@ -56,10 +63,19 @@ fn normal(code: u32) -> vec2f {
   o.row = select(0xffffffffu, ix, (flags & 3u) != 0u);
   o.color = vec4f(color.rgb * color.a, color.a);
   var p = vec2f(0.0);
+  // Records lie as they did at the angle they were made for. Left alone when that is the one the element has.
+  let by = row.zw;
+  let turned = row.z != 1.0 || row.w != 0.0;
+  let around = (row.xy + rows[ix].more.zw) * s + cam.origin;
   if (kind == 0u) {
-    let a = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin + shift;
-    let b = (bitcast<vec2f>(r.a.zw) + row.xy) * s + cam.origin + shift;
-    o.cuts = vec4f(normal(r.b.y & 0xffffu), normal(r.b.y >> 16u));
+    var a = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin + shift;
+    var b = (bitcast<vec2f>(r.a.zw) + row.xy) * s + cam.origin + shift;
+    o.more = vec4f(normal(r.b.y & 0xffffu), normal(r.b.y >> 16u));
+    if (turned) {
+      a = turn(a, around, by);
+      b = turn(b, around, by);
+      o.more = vec4f(turn(o.more.xy, vec2f(0.0), by), turn(o.more.zw, vec2f(0.0), by));
+    }
     let hw = bitcast<f32>(r.b.x) * s;
     // Thinner than a pixel: as wide as one, and as much paler.
     let w = max(hw, 0.5);
@@ -83,19 +99,26 @@ fn normal(code: u32) -> vec2f {
     let xl = max(left.x + ml * t - sqrt(1.0 + ml * ml), min(left.x, left.y) - 1.0);
     let xr = min(right.x + mr * t + sqrt(1.0 + mr * mr), max(right.x, right.y) + 1.0);
     p = vec2f(select(xl, xr, u.x > 0.5), py);
+    o.more = vec4f(0.0, 0.0, 1.0, 0.0);
+    if (turned) {
+      p = turn(p, around, by);
+      o.more = vec4f(around, by);
+    }
     o.a = vec4f(left.x, ml, right.x, mr);
     o.b = vec4f(y, 0.0, 0.0);
   } else if (own) {
     // An image with its own texture. One pixel more on each side, for smooth edges.
     let corner = bitcast<vec2f>(r.a.xy);
     let size = bitcast<vec2f>(r.a.zw);
-    let middle = rows[ix].hole.yz * 0.5;
     let at = corner + mix(vec2f(-1.0 / s), size + 1.0 / s, u);
-    let d = at - middle;
-    // Unturned ones start at a whole pixel.
-    let first = (row.xy + corner) * s + cam.origin;
-    let snap = select(vec2f(0.0), floor(first + 0.5) - first, row.w == 0.0);
-    p = (middle + vec2f(d.x * row.z - d.y * row.w, d.x * row.w + d.y * row.z) + row.xy) * s + cam.origin + snap;
+    p = (row.xy + at) * s + cam.origin;
+    if (turned) {
+      p = turn(p, around, by);
+    } else {
+      // Starts at a whole pixel.
+      let first = (row.xy + corner) * s + cam.origin;
+      p += floor(first + 0.5) - first;
+    }
     o.uv = at - corner;
     o.a = vec4f(size, rows[ix].hole.x, s);
     o.b = vec4f(unpack2x16unorm(r.b.x), unpack2x16unorm(r.b.y));
@@ -105,8 +128,14 @@ fn normal(code: u32) -> vec2f {
     let off = vec2f(f32(r.a.z & 0xffffu), f32(r.a.z >> 16u)) - 32768.0;
     let size = vec2f(f32(r.a.w & 0xffffu), f32(r.a.w >> 16u));
     let uv = vec2f(f32(r.b.x & 0xffffu), f32(r.b.x >> 16u));
-    let pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin + select(shift, vec2f(0.0), (r.b.w & 11u) == 11u);
-    p = select(pen, floor(pen + 0.5), abs(ratio - 1.0) < 1e-4) + (off + u * size) * ratio;
+    let upright = (r.b.w & 11u) == 11u;
+    var pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin + select(shift, vec2f(0.0), upright);
+    if (turned && upright) {
+      let middle = pen + (off + size * 0.5) * ratio;
+      pen += turn(middle, around, by) - middle;
+    }
+    p = select(pen, floor(pen + 0.5), abs(ratio - 1.0) < 1e-4 && (upright || !turned)) + (off + u * size) * ratio;
+    if (turned && !upright) { p = turn(p, around, by); }
     // Nothing of what is next to it in the atlas.
     o.b = vec4f(uv + 0.5, uv + size - 0.5) / cam.atlas;
     o.uv = (uv + u * size) / cam.atlas;
@@ -123,8 +152,8 @@ fn normal(code: u32) -> vec2f {
   if (kind == 0u) {
     let d = v.a.zw - v.a.xy;
     let q = p - v.a.xy;
-    let start = any(v.cuts.xy != vec2f(0.0));
-    let end = any(v.cuts.zw != vec2f(0.0));
+    let start = any(v.more.xy != vec2f(0.0));
+    let end = any(v.more.zw != vec2f(0.0));
     if (v.b.y < 0.5) {
       let x = select(vec2f(1.0, 0.0), d / max(v.b.z, 1e-6), v.b.z > 1e-6);
       let t = dot(q, x);
@@ -134,14 +163,16 @@ fn normal(code: u32) -> vec2f {
       let t = clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0);
       c = clamp(0.5 + v.b.x - length(q - d * t), 0.0, 1.0);
     }
-    if ((start && dot(q, v.cuts.xy) < 0.0) || (end && dot(p - v.a.zw, v.cuts.zw) >= 0.0)) { c = 0.0; }
+    if ((start && dot(q, v.more.xy) < 0.0) || (end && dot(p - v.a.zw, v.more.zw) >= 0.0)) { c = 0.0; }
   } else if (kind == 1u) {
-    let t = p.y - v.b.x;
-    let l = clamp(0.5 + (p.x - v.a.x - v.a.y * t) / sqrt(1.0 + v.a.y * v.a.y), 0.0, 1.0);
-    let r = clamp(0.5 + (v.a.z + v.a.w * t - p.x) / sqrt(1.0 + v.a.w * v.a.w), 0.0, 1.0);
+    // Turned back: pieces meet where one of them has a pixel's middle and the other has not, and that must be the same for both.
+    let q = select(p, turn(p, v.more.xy, vec2f(v.more.z, -v.more.w)), v.more.z != 1.0 || v.more.w != 0.0);
+    let t = q.y - v.b.x;
+    let l = clamp(0.5 + (q.x - v.a.x - v.a.y * t) / sqrt(1.0 + v.a.y * v.a.y), 0.0, 1.0);
+    let r = clamp(0.5 + (v.a.z + v.a.w * t - q.x) / sqrt(1.0 + v.a.w * v.a.w), 0.0, 1.0);
     c = max(l + r - 1.0, 0.0);
-    let below = p.y - v.b.x;
-    let above = v.b.y - p.y;
+    let below = q.y - v.b.x;
+    let above = v.b.y - q.y;
     c *= select(select(0.0, 1.0, below >= 0.0), clamp(0.5 + below, 0.0, 1.0), (v.kind & 4u) != 0u);
     c *= select(select(0.0, 1.0, above > 0.0), clamp(0.5 + above, 0.0, 1.0), (v.kind & 8u) != 0u);
   }

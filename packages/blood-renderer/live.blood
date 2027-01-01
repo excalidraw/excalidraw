@@ -150,25 +150,33 @@ priv fn Editor.follow_arrow(mut d: Editor, i: u64) {
     d.looks.moved.push(c.to_u32())
 }
 
-/// Moves elements: slot, x, y of each.
+/// Moves and turns elements: slot, x, y and angle of each.
 pub fn Editor.move_to(mut d: Editor, to: [f64]) {
     let frames = false
-    for k in 0..to.len() / 3 {
-        let i = to[3 * k].to_u64()
-        let dx = to[3 * k + 1] - d.scene.elements[i].x
-        let dy = to[3 * k + 2] - d.scene.elements[i].y
+    for k in 0..to.len() / 4 {
+        let i = to[4 * k].to_u64()
+        let dx = to[4 * k + 1] - d.scene.elements[i].x
+        let dy = to[4 * k + 2] - d.scene.elements[i].y
+        let angle = to[4 * k + 3]
         d.scene.elements[i].x += dx
         d.scene.elements[i].y += dy
         let c = d.shapes.refs[i].coords
         d.shapes.refs[i].coords = Box4 { x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy }
-        let b = d.boxes[i]
-        d.boxes[i] = Box4 { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy }
+        if angle != d.scene.elements[i].angle {
+            d.scene.elements[i].angle = angle
+            d.boxes[i] = d.box_of(i)
+            // Where a label lies also goes by whether its container is upright.
+            if d.scene.elements[i].label_ix != NO_ELEMENT { d.looks.moved.push(d.scene.elements[i].label_ix.to_u32()) }
+        } else {
+            let b = d.boxes[i]
+            d.boxes[i] = Box4 { x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy }
+        }
         d.looks.moved.push(i.to_u32())
         frames = frames || d.scene.elements[i].kind is .Frame
     }
     // Labels last: their arrows are in place now.
-    for k in 0..to.len() / 3 {
-        let i = to[3 * k].to_u64()
+    for k in 0..to.len() / 4 {
+        let i = to[4 * k].to_u64()
         let t = if d.scene.elements[i].kind is .Arrow { d.scene.elements[i].label_ix } else if d.scene.elements[i].kind is .Text { i } else { NO_ELEMENT }
         if t == NO_ELEMENT { continue }
         d.follow_arrow(t)
@@ -316,6 +324,14 @@ priv fn element_box(scene: Scene, shapes: Shapes, i: u64) -> Box4 {
         }
     }
     rotated_box(e, r.coords)
+}
+
+/// What an element turns around: not the middle of its size, for lines can start anywhere.
+pub fn Editor.middle(d: Editor, i: u64) -> (f64, f64) {
+    let e = d.scene.elements.get_view(i) ?? { return (0.0, 0.0) }
+    if e.kind is .Text { return (e.x + e.w / 2.0, e.y + e.h / 2.0) }
+    let c = d.shapes.refs[i].coords
+    ((c.x0 + c.x1) / 2.0, (c.y0 + c.y1) / 2.0)
 }
 
 /// How solid an element's frame lets it be. One that is itself the page does not count.

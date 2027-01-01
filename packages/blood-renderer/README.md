@@ -21,11 +21,12 @@ packages/blood-renderer/build.sh check  # only looks for errors
 
 ## How it works
 
-- `live.blood` keeps a copy of the scene, `gpu.blood` makes records of 32 bytes from it: a line with round ends, a piece of a filled shape, or a picture. They stay on the GPU. Panning and zooming only change the camera.
-- `packages/excalidraw/renderer/blood/bloodScene.ts` finds what changed and sends only that: elements that moved as three numbers, others as JSON. When a drag moves elements and nothing else (`Scene.getGroupMove()`), it is two numbers a frame.
+- `live.blood` keeps a copy of the scene, `gpu.blood` makes records of 32 bytes from it: a line with round ends, a piece of a filled shape, or a picture. They stay on the GPU. Panning and zooming only change the camera, and rotating an element only its row in a second table.
+- `packages/excalidraw/renderer/blood/bloodScene.ts` finds what changed and sends only that: elements that moved or turned as four numbers, others as JSON. When a drag moves elements and nothing else (`Scene.getGroupMove()`), it is two numbers a frame.
 - `sceneGpu.js`, next to it, draws the records.
 - `painter.ts` draws what the module has no code for, with the editor's own functions for the 2D canvas: text, SVG images, sticky notes, embeds, wedges of ellipses, see-through shapes and the signs of links. Its canvas is kept off the graphics card, for getting the pictures from there takes longer than painting them on the CPU.
-- `renderer.wasm` is 107 KB to download with brotli.
+- While an element is being rotated the GPU turns its picture, and it gets a new, sharper one when it comes to rest.
+- `renderer.wasm` is 108 KB to download with brotli.
 - The module never lets go of an element or an image. When most of them are gone from the scene, `index.ts` starts over with a new one, and the 2D canvas draws until that is ready.
 
 A new property that changes how an element looks has to be added to `MORE` in `bloodScene.ts`, and to `scene.blood` or `painter.ts`.

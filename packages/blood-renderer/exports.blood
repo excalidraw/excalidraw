@@ -18,6 +18,7 @@ pub fn rd_put(h: u64, json: [u8], refs: [u32]) -> i32 {
     })
 }
 
+/// Elements that only moved or turned, see `Editor.move_to`.
 @export("rd_move")
 pub fn rd_move(h: u64, to: [f64]) { std.hot.with_box_mut(h, { mut a: App => a.ed.move_to(to) }) }
 
@@ -51,6 +52,10 @@ pub fn rd_texture(h: u64, id: [u8], number: u32) { std.hot.with_box_mut(h, { mut
 /// JavaScript would paint its pictures differently now.
 @export("rd_repaint")
 pub fn rd_repaint(h: u64) { std.hot.with_box_mut(h, { mut a: App => a.gpu.repaint(a.ed) }) }
+
+/// Nothing turns any more. 1 when that leaves something to draw.
+@export("rd_settle")
+pub fn rd_settle(h: u64) -> u32 { std.hot.with_box_mut(h, { mut a: App => if a.gpu.settle(a.ed) { 1 } else { 0 } }) }
 
 @export("rd_signs")
 pub fn rd_signs(h: u64, pairs: [u32]) { std.hot.with_box_mut(h, { mut a: App => a.ed.sign(pairs) }) }
