@@ -3,7 +3,11 @@
 import { RoughCanvas } from "@excalidraw/sloppy";
 
 import * as Common from "@excalidraw/common";
-import { MIME_TYPES } from "@excalidraw/common";
+import {
+  applyDarkModeFilter,
+  COLOR_WHITE,
+  MIME_TYPES,
+} from "@excalidraw/common";
 import {
   Scene,
   ShapeCache,
@@ -291,6 +295,20 @@ describe("link icon cache", () => {
     expect(secondBake).not.toBe(firstBake);
     expect(secondBake.width).toBe(firstBake.width * 2);
     expect(secondBake.height).toBe(firstBake.height * 2);
+  });
+
+  it("bakes the icon onto the background the canvas has in the dark theme", () => {
+    const { env, canvases } = makeEnv();
+    const config = makeConfig([linkedRect()], {
+      scale: 1,
+      renderEnvironment: env,
+    });
+    config.appState = { ...appState, theme: "dark" };
+    renderStaticScene(config);
+    const [icon] = iconBlits(config.canvas, canvases);
+    expect(icon.getContext("2d")!.fillStyle).toBe(
+      applyDarkModeFilter(COLOR_WHITE).toLowerCase(),
+    );
   });
 
   it("bakes an icon only for the environment whose image decoded", () => {
