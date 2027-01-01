@@ -92,13 +92,27 @@ export class FileManager {
   saveFiles = async ({
     elements,
     files,
+    forgetUnusedFiles = false,
   }: {
     elements: readonly ExcalidrawElement[];
     files: BinaryFiles;
+    forgetUnusedFiles?: boolean;
   }) => {
     const addedFiles: Map<FileId, BinaryFileData> = new Map();
 
+    // A different tab can garbage-collect unreferenced local images.
+    // Re-adding one must write its bytes again, even at the same version.
+    const unused = forgetUnusedFiles ? new Set(this.savedFiles.keys()) : null;
+
     for (const element of elements) {
+      if (unused) {
+        if (element.isDeleted) {
+          continue;
+        }
+        if (isInitializedImageElement(element)) {
+          unused.delete(element.fileId);
+        }
+      }
       const fileData =
         isInitializedImageElement(element) && files[element.fileId];
 
@@ -111,6 +125,8 @@ export class FileManager {
         this.savingFiles.set(element.fileId, this.getFileVersion(fileData));
       }
     }
+
+    unused?.forEach((id) => this.savedFiles.delete(id));
 
     try {
       const { savedFiles, erroredFiles } = await this._saveFiles({
