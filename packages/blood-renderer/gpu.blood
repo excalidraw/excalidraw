@@ -1087,7 +1087,7 @@ priv fn Gpu.covers(g: Gpu, d: Editor, i: u64) -> bool {
     std.f64.max(b.x0, g.view.x0) - e.x >= c.x0 && std.f64.max(b.y0, g.view.y0) - e.y >= c.y0 && std.f64.min(b.x1, g.view.x1) - e.x <= c.x1 && std.f64.min(b.y1, g.view.y1) - e.y <= c.y1
 }
 
-/// Readies a frame. While `moving` the zoom, what has records keeps them.
+/// Readies a frame. While `moving` the zoom, what has records keeps them, but for the edges of frames.
 pub fn Gpu.plan(mut g: Gpu, mut d: Editor, moving: bool) {
     let n = d.scene.elements.len()
     g.dark = d.dark
@@ -1175,7 +1175,8 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
         let angle = d.scene.elements[i].angle
         // Something of it came into the window that there is no picture of.
         let short = s.partial && (s.angle != angle || !g.covers(d, i))
-        if !s.built || short || (old && !moving) {
+        // The edge of a frame is as wide at every zoom.
+        if !s.built || short || (old && (!moving || d.scene.elements[i].kind is .Frame)) {
             g.build(mut d, i, scale, s.room > 0 && !s.built)
             if g.full && !forgot {
                 forgot = true

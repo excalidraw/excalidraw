@@ -127,22 +127,31 @@ it.each(SCALES)("$name, zoomed to $zoom", async ({ name, sheet, zoom }) => {
   await expectTheSame(`${name} at ${zoom}`, sheet, act, { zoom });
 });
 
-// Records stay as they are until a zoom ends. The 2D canvas stretches its pictures, so this is compared with what it shows
-// afterwards, when elements are on whole pixels: with shapes that are on them anyway.
-it.each([0.5, 0.25])("zooming from 1 to %s", async (zoom) => {
+// Most records stay as they are until a zoom ends. The 2D canvas stretches its pictures, so this is compared with what it
+// shows afterwards, when elements are on whole pixels: with cases where that makes no difference.
+it.each([
+  ["fills without an outline", /^(wedges|teeth)/, 0.5],
+  ["fills without an outline", /^(wedges|teeth)/, 0.25],
+  // what is as large at every zoom
+  ["frames", /^empty/, 2],
+  ["images, links and notes", /^linked rectangle/, 2],
+] as const)("%s %s, zooming from 1 to %s", async (from, names, zoom) => {
   const sheet = {
-    cases: SHEETS["fills without an outline"].cases.filter(({ name }) =>
-      /^(wedges|teeth)/.test(name),
-    ),
+    cases: SHEETS[from].cases.filter(({ name }) => names.test(name)),
   };
-  const elements = elementsOf(sheet);
   const act = async (editor: Editor) => {
-    await show(editor, { elements, appState: { zoom: 1 } });
+    await show(editor, { elements: elementsOf(sheet), appState: { zoom: 1 } });
     await editor.page.waitForTimeout(400);
-    const shouldCacheIgnoreZoom = editor === editors.inBlood;
-    await show(editor, { elements, appState: { zoom, shouldCacheIgnoreZoom } });
+    // without the elements, which would get new records
+    await editor.page.evaluate(
+      (appState) => window.editor!.updateScene({ appState }),
+      {
+        zoom: { value: zoom as any },
+        shouldCacheIgnoreZoom: editor === editors.inBlood,
+      },
+    );
   };
-  await expectTheSame(`zooming to ${zoom}`, sheet, act, { zoom });
+  await expectTheSame(`${from} zooming to ${zoom}`, sheet, act, { zoom });
 });
 
 type Change = {

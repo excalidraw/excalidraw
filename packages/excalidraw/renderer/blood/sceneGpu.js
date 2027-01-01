@@ -2,7 +2,7 @@
 // @ts-nocheck
 // Draws the scene with WebGPU, from the records gpu.blood makes. One pipeline, one buffer, back to front.
 const WGSL = /* wgsl */ `
-struct Camera { origin: vec2f, scale: f32, atlas: f32, size: vec2f, moving: f32, pad: f32, shift: vec2f, pads: vec2f }
+struct Camera { origin: vec2f, scale: f32, atlas: f32, size: vec2f, moving: f32, dpr: f32, shift: vec2f, pads: vec2f }
 struct Record { a: vec4u, b: vec4u }
 struct Row { place: vec4f, clip: vec4f, hole: vec4f, more: vec4f }
 @group(0) @binding(0) var<uniform> cam: Camera;
@@ -143,11 +143,16 @@ fn normal(code: u32) -> vec2f {
     if ((r.b.w & 11u) == 11u) {
       // The sign of a link. Its corner is where it would be if it were upright, with its middle in the right place.
       let all = turn(off / 32767.0, vec2f(0.0), by);
+      // As large at every zoom above 100%, and as far from the corner of the element: 8 to the right and up. Also during a zoom.
+      let unit = min(cam.dpr / s, 1.0);
+      let was = min(cam.dpr / made, 1.0);
+      let now = size * ratio * (unit / was);
+      let first = pen + (size * ratio - now) * 0.5 + turn(vec2f(8.0, -8.0) * (unit - was) * s, vec2f(0.0), off / 32767.0);
       if (all.x > 0.0 && abs(all.y) < 1e-4) {
-        p = select(pen, floor(pen + 0.5), same) + u * size * ratio;
+        p = select(first, floor(first + 0.5), same) + u * now;
       } else {
-        let middle = pen + size * 0.5 * ratio;
-        p = turn(middle + (u - 0.5) * size * ratio, middle, all);
+        let middle = first + now * 0.5;
+        p = turn(middle + (u - 0.5) * now, middle, all);
         p += turn(middle, around, by) - middle;
       }
     } else {
@@ -403,8 +408,8 @@ export class SceneGpu {
     return true;
   }
 
-  /** Draws a frame. `moving`: a zoom is going on. `paint`: paints pictures into the atlas, see painter.ts. */
-  draw(moving, grid, paint) {
+  /** Draws a frame. `moving`: a zoom is going on. `dpr`: pixels for one of the page. `paint`: paints pictures into the atlas, see painter.ts. */
+  draw(moving, dpr, grid, paint) {
     const { core, device } = this;
     const t0 = performance.now();
     core.x.rd_plan(core.h, moving ? 1 : 0, this.head, PLAN);
@@ -471,7 +476,7 @@ export class SceneGpu {
         this.canvas.width,
         this.canvas.height,
         moving ? 1 : 0,
-        0,
+        dpr,
         ...this.shift,
         0,
         0,

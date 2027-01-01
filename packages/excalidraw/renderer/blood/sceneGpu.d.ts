@@ -29,6 +29,7 @@ export class SceneGpu {
 
   draw(
     moving: boolean,
+    dpr: number,
     grid: Grid | null,
     paint: (list: Uint32Array, atlas: unknown) => void,
   ): void;

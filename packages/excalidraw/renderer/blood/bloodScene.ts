@@ -305,6 +305,7 @@ export class BloodScene {
     );
     this.gpu.draw(
       appState.shouldCacheIgnoreZoom,
+      scale,
       renderConfig.renderGrid && appState.gridSize
         ? {
             size: appState.gridSize,
