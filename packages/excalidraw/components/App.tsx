@@ -5376,6 +5376,7 @@ class App extends React.Component<AppProps, AppState> {
           return;
         } else if (
           event.key === KEYS.TAB &&
+          !event.ctrlKey &&
           (this.ownerDocument.activeElement ===
             this.excalidrawContainerRef?.current ||
             this.ownerDocument.activeElement?.classList.contains(

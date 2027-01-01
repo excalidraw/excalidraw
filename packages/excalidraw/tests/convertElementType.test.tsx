@@ -9,7 +9,7 @@ import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
 import { Keyboard } from "./helpers/ui";
-import { act, render } from "./test-utils";
+import { act, fireEvent, render } from "./test-utils";
 
 const { h } = window;
 
@@ -17,6 +17,30 @@ describe("convert element type", () => {
   beforeEach(async () => {
     await render(<Excalidraw handleKeyboardGlobally={true} />);
   });
+
+  it.each([false, true])(
+    "leaves Ctrl+Tab to the browser and handles plain Tab (shiftKey=%s)",
+    (shiftKey) => {
+      const rectangle = API.createElement({ type: "rectangle" });
+      API.setElements([rectangle]);
+      API.setSelectedElements([rectangle]);
+      const editor = document.querySelector<HTMLElement>(".excalidraw")!;
+      editor.focus();
+
+      expect(
+        fireEvent.keyDown(editor, { key: KEYS.TAB, ctrlKey: true, shiftKey }),
+      ).toBe(true);
+      expect(editorJotaiStore.get(convertElementTypePopupAtom)).toBe(null);
+
+      expect(fireEvent.keyDown(editor, { key: KEYS.TAB, shiftKey })).toBe(
+        false,
+      );
+      expect(editorJotaiStore.get(convertElementTypePopupAtom)?.type).toBe(
+        "panel",
+      );
+      Keyboard.keyPress(KEYS.ESCAPE);
+    },
+  );
 
   // #9662
   it("recalculates roundness type when switching between generic shapes", () => {
