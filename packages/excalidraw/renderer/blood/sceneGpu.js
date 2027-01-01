@@ -128,14 +128,22 @@ fn normal(code: u32) -> vec2f {
     let off = vec2f(f32(r.a.z & 0xffffu), f32(r.a.z >> 16u)) - 32768.0;
     let size = vec2f(f32(r.a.w & 0xffffu), f32(r.a.w >> 16u));
     let uv = vec2f(f32(r.b.x & 0xffffu), f32(r.b.x >> 16u));
-    let upright = (r.b.w & 11u) == 11u;
-    var pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin + select(shift, vec2f(0.0), upright);
-    if (turned && upright) {
-      let middle = pen + (off + size * 0.5) * ratio;
-      pen += turn(middle, around, by) - middle;
+    let same = abs(ratio - 1.0) < 1e-4;
+    let pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin;
+    if ((r.b.w & 11u) == 11u) {
+      // The sign of a link. Its corner is where it would be if it were upright, with its middle in the right place.
+      let all = turn(off / 32767.0, vec2f(0.0), by);
+      if (all.x > 0.0 && abs(all.y) < 1e-4) {
+        p = select(pen, floor(pen + 0.5), same) + u * size * ratio;
+      } else {
+        let middle = pen + size * 0.5 * ratio;
+        p = turn(middle + (u - 0.5) * size * ratio, middle, all);
+        p += turn(middle, around, by) - middle;
+      }
+    } else {
+      p = select(pen + shift, floor(pen + shift + 0.5), same && !turned) + (off + u * size) * ratio;
+      if (turned) { p = turn(p, around, by); }
     }
-    p = select(pen, floor(pen + 0.5), abs(ratio - 1.0) < 1e-4 && (upright || !turned)) + (off + u * size) * ratio;
-    if (turned && !upright) { p = turn(p, around, by); }
     // Nothing of what is next to it in the atlas.
     o.b = vec4f(uv + 0.5, uv + size - 0.5) / cam.atlas;
     o.uv = (uv + u * size) / cam.atlas;

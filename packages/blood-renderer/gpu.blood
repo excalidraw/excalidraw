@@ -14,8 +14,9 @@ priv const FLAT_TOP: u32 = 4
 priv const FLAT_BOTTOM: u32 = 8
 /// A picture from the atlas: a point, where the picture starts from there, its size, its place in the atlas, its scale.
 priv const PICTURE: u32 = 3
-/// Flag of a picture: it stays upright, and off the whole pixels that `write_row` may ask for.
-priv const STAYS: u32 = 8
+/// Flag of a picture: the sign of a link. It turns around its own middle, and in place of where it starts is the cosine and
+/// sine of the angle it was placed at. The whole pixels that `write_row` may ask for are not for it.
+priv const SIGN: u32 = 8
 /// Flag of a picture: it has a texture of its own, which JavaScript made. Its corner, its size, the part of the texture
 /// that shows; the colour's alpha is how solid it is. The row's box for a label has its corners' radius and the
 /// element's size instead.
@@ -751,7 +752,7 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
     let c = d.shapes.refs[i].coords
     let dx = c.x1 + 2.0 * unit + size / 2.0 - (c.x0 + c.x1) / 2.0
     let dy = c.y0 - 14.0 * unit + size / 2.0 - (c.y0 + c.y1) / 2.0
-    // The GPU turns the rest of the way, see `write_row`.
+    // The GPU turns it there, and the rest of the way, see `write_row`.
     let angle = g.slots[i].angle
     let x = (c.x0 + c.x1) / 2.0 + dx * angle.cos() - dy * angle.sin() - size / 2.0 - e.x
     let y = (c.y0 + c.y1) / 2.0 + dx * angle.sin() + dy * angle.cos() - size / 2.0 - e.y
@@ -765,7 +766,9 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
         g.known.insert(key, made)
         made
     }
-    g.emit_spot(PICTURE | STAYS, x, y, s, scale, color)
+    s.off_x = (angle.cos() * 32767.0).round().to_i64().to_i32()
+    s.off_y = (angle.sin() * 32767.0).round().to_i64().to_i32()
+    g.emit_spot(PICTURE | SIGN, x, y, s, scale, color)
 }
 
 /// JavaScript would paint its pictures differently now: a font or an image came in.
