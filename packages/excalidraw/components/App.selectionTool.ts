@@ -1178,14 +1178,32 @@ export class AppSelectionTool {
           );
         }
 
+        // Count memberships after the move. Looking up each element's
+        // outermost group separately would rescan the scene for every member.
+        const groupSizes = new Map<string, number>();
+        const updateGroupSizes = (
+          { groupIds }: ExcalidrawElement,
+          delta: 1 | -1,
+        ) => {
+          // Count each element once even if an imported group ID repeats.
+          const ids = groupIds.length > 1 ? new Set(groupIds) : groupIds;
+          for (const id of ids) {
+            groupSizes.set(id, (groupSizes.get(id) ?? 0) + delta);
+          }
+        };
+        for (const element of nextElements.values()) {
+          updateGroupSizes(element, 1);
+        }
+
         nextElements.forEach((element) => {
+          const outerGroupId = element.groupIds.at(-1);
           if (
-            element.groupIds.length &&
-            getElementsInGroup(
-              nextElements,
-              element.groupIds[element.groupIds.length - 1],
-            ).length < 2
+            outerGroupId !== undefined &&
+            groupSizes.get(outerGroupId) === 1
           ) {
+            // Removing all memberships can leave a later element alone
+            // in a nested group, as in the original scene-order scan.
+            updateGroupSizes(element, -1);
             this.app.scene.mutateElement(
               element,
               {
