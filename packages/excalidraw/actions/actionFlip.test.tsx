@@ -121,6 +121,62 @@ describe("flipping arrowheads", () => {
     expect(API.getElement(arrow).endArrowhead).toBe("arrow");
   });
 
+  it("flips only the heads of a labeled bound arrow", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 210,
+      y: 130,
+      boundElements: [{ type: "arrow", id: "connector" }],
+    });
+    const arrow = API.createElement({
+      type: "arrow",
+      id: "connector",
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 160,
+      points: [pointFrom(0, 0), pointFrom(200, 160)],
+      startArrowhead: null,
+      endArrowhead: "arrow",
+      endBinding: {
+        elementId: rect.id,
+        fixedPoint: [0.5, 0.5],
+        mode: "orbit",
+      },
+      boundElements: [{ type: "text", id: "label" }],
+    });
+    const label = API.createElement({
+      type: "text",
+      id: "label",
+      text: "Yes",
+      containerId: arrow.id,
+    });
+    API.setElements([rect, arrow, label]);
+    API.setSelectedElements([arrow]);
+
+    const { x, y, points, endBinding } = API.getElement(arrow);
+    API.executeAction(actionFlipHorizontal);
+    expect(API.getElement(arrow)).toMatchObject({
+      x,
+      y,
+      points,
+      endBinding,
+      startArrowhead: "arrow",
+      endArrowhead: null,
+    });
+    expect(API.getElement(label).containerId).toBe(arrow.id);
+
+    API.executeAction(actionFlipVertical);
+    expect(API.getElement(arrow)).toMatchObject({
+      x,
+      y,
+      points,
+      endBinding,
+      startArrowhead: null,
+      endArrowhead: "arrow",
+    });
+  });
+
   it("flipping bound arrow should flip arrowheads only 2", () => {
     const rect = API.createElement({
       type: "rectangle",

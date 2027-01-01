@@ -6,6 +6,7 @@ import { deepCopyElement } from "@excalidraw/element";
 import { resizeMultipleElements } from "@excalidraw/element";
 import {
   isArrowElement,
+  isBoundToContainer,
   isElbowArrow,
   updateElbowArrowRoute,
 } from "@excalidraw/element";
@@ -117,13 +118,20 @@ const flipElements = (
   flipDirection: "horizontal" | "vertical",
   app: AppClassProperties,
 ): ExcalidrawElement[] => {
+  // Bound labels are included for geometry updates, but selecting a labeled
+  // connector should still count as selecting just the arrow.
+  const selectedIds = new Set(selectedElements.map((element) => element.id));
+  const targets = selectedElements.filter(
+    (element) =>
+      !isBoundToContainer(element) || !selectedIds.has(element.containerId),
+  );
   if (
-    selectedElements.every(
+    targets.every(
       (element) =>
         isArrowElement(element) && (element.startBinding || element.endBinding),
     )
   ) {
-    return selectedElements.map((element) => {
+    return targets.map((element) => {
       const _element = element as ExcalidrawArrowElement;
       const flipped = newElementWith(_element, {
         startArrowhead: _element.endArrowhead,
