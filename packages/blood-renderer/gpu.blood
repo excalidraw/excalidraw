@@ -34,9 +34,13 @@ priv const GPU_TOLERANCE: f64 = 0.12
 priv const TILE: f64 = 1024.0
 priv const TILE_MARGIN: f64 = 256.0
 priv const ATLAS_MOST: u64 = 8192
+/// The atlas may get as large as this only to have room to spare.
+priv const ATLAS_AMPLE: u64 = 4096
 priv const FRAME_EDGE: u32 = 0xFFBB_BBBB
 priv const MAGIC_EDGE: u32 = 0xFFD7_FF7A
 priv const MAGIC_EDGE_DARK: u32 = 0xFF64_821D
+/// What the name of an element's picture in the atlas starts with.
+priv const PICTURE_KEY: u64 = 0xE
 
 /// A place in the atlas.
 @derive(Copy)
@@ -49,11 +53,20 @@ priv struct Spot {
     off_y: i32
 }
 
+/// A row of pictures in the atlas.
 @derive(Copy)
 priv struct Shelf {
     y: u64
     h: u64
+}
+
+/// A part of the atlas that is free, from `x` to `until`: of a shelf, or as wide as the atlas and not cut into shelves yet.
+@derive(Copy)
+priv struct Gap {
+    y: u64
+    h: u64
     x: u64
+    until: u64
 }
 
 /// A picture that JavaScript paints into the atlas.
@@ -109,6 +122,8 @@ priv struct Slot {
     pictured: bool = false
     /// The angle it is drawn at in that picture. Shapes are always upright here, and turned by the GPU.
     angle: f64 = 0.0
+    /// The scale the picture was painted for, as bits.
+    painted: u32 = 0
     /// Counts its changes, to know which pictures of it are still good.
     version: u32 = 0
     /// There are only pictures of the part around the window, here from the element's corner.
@@ -131,8 +146,11 @@ pub struct Gpu {
     slots: Vec<Slot>
     epoch: u64
     shelves: Vec<Shelf>
+    gaps: Vec<Gap>
     known: Map<(u64, u64), Spot>
     full: bool
+    /// How many pixels of the atlas were in use when it was full.
+    held: u64
     /// Pictures are this much coarser than the screen, once they don't fit into the atlas otherwise, at `shrunk_at`.
     shrink: f64
     shrunk_at: f64
@@ -151,7 +169,7 @@ pub struct Gpu {
 pub fn Gpu.new() -> Gpu {
     Gpu {
         records: [], rows: [], runs: [], changed: [], rows_from: 0, rows_until: 0, borrowed: [], atlas: 2048, made: 0,
-        slots: [], epoch: 0, shelves: [], known: Map.new(), full: false, shrink: 1.0, shrunk_at: 0.0,
+        slots: [], epoch: 0, shelves: [], gaps: [Gap { y: 0, h: 2048, x: 0, until: 2048 }], known: Map.new(), full: false, held: 0, shrink: 1.0, shrunk_at: 0.0,
         out: [], line: [], sides: [], last: [], detail: 1.0, info: 0, dark: false, view: Box4 { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
     }
 }
@@ -472,35 +490,106 @@ priv fn Gpu.draw_set(mut g: Gpu, ops: Ops, set: DrawSet) {
 
 // ---- the atlas -----------------------------------------------------------------------------
 
+/// A free place: in a shelf about as high, otherwise in a new one, and once there is no space for another, in the lowest it fits
+/// into.
 priv fn Gpu.room(mut g: Gpu, w: u64, h: u64) -> Option<(u64, u64)> {
-    if w > g.atlas || h > g.atlas {
-        g.full = true
-        return .None
-    }
-    let y: u64 = 0
-    for k in 0..g.shelves.len() {
-        let s = g.shelves[k]
-        if s.h >= h && s.h <= h + h / 4 + 3 && s.x + w <= g.atlas {
-            g.shelves[k].x += w
-            return .Some((s.x, s.y))
+    let best: Option<u64> = .None
+    let space: Option<u64> = .None
+    for k in 0..g.gaps.len() {
+        let a = g.gaps[k]
+        if a.until - a.x < w || a.h < h { continue }
+        if a.x == 0 && a.until == g.atlas {
+            if space is .None { space = .Some(k) }
+            continue
         }
-        y = s.y + s.h
+        if a.h <= h + h / 4 + 3 {
+            g.gaps[k].x += w
+            return .Some((a.x, a.y))
+        }
+        if best is .Some(at) && g.gaps[at].h <= a.h { continue }
+        best = .Some(k)
     }
-    if y + h > g.atlas {
-        g.full = true
-        return .None
+    if space is .Some(k) {
+        let y = g.gaps[k].y
+        g.gaps[k].y += h
+        g.gaps[k].h -= h
+        g.shelves.push(Shelf { y, h })
+        g.gaps.push(Gap { y, h, x: w, until: g.atlas })
+        return .Some((0, y))
     }
-    g.shelves.push(Shelf { y, h, x: w })
-    .Some((0, y))
+    if best is .Some(k) {
+        let a = g.gaps[k]
+        g.gaps[k].x += w
+        return .Some((a.x, a.y))
+    }
+    g.full = true
+    .None
 }
 
 /// Empties the atlas. Everything that has pictures from it is made anew.
 priv fn Gpu.empty_atlas(mut g: Gpu) {
     g.shelves.clear()
+    g.gaps.clear()
+    g.gaps.push(Gap { y: 0, h: g.atlas, x: 0, until: g.atlas })
     g.known = Map.new()
     g.borrowed.clear()
     g.full = false
     for i in 0..g.slots.len() { if g.slots[i].exact != 0.0 { g.slots[i].built = false } }
+}
+
+/// Makes room in a full atlas: forgets all pictures but those of elements in the window that are still good at this scale,
+/// and of element `now`, which is being made. That leaves far less to paint than `empty_atlas`.
+priv fn Gpu.forget_unseen(mut g: Gpu, d: Editor, seen: [u64], now: u64, scale: f64, moving: bool) {
+    let shown: Vec<bool> = Vec.filled<bool>(g.slots.len(), false)
+    for k in 0..seen.len() {
+        let i = d.order[seen[k]].0
+        let s = g.slots[i]
+        shown[i] = i == now || (s.built && (moving || s.exact == scale))
+    }
+    let all = std.mem.take(mut g.known).into_entries()
+    let kept: Vec<Spot> = []
+    g.held = 0
+    for k in 0..all.len() {
+        let (key, spot) = all[k]
+        // The signs of links are few and small.
+        if key.0 >> 60 == PICTURE_KEY {
+            let i = key.0 & 0xFFFF_FFFF
+            let s = g.slots[i]
+            let good = key.0 >> 32 & 0xFF_FFFF == s.version.to_u64() && key.1 >> 32 == s.painted.to_u64()
+            if !good { continue }
+            if !shown[i] {
+                g.slots[i].built = false
+                continue
+            }
+        }
+        g.held += spot.w.to_u64() * spot.h.to_u64()
+        kept.push(spot)
+        g.known.insert(key, spot)
+    }
+    // What lies between them is free. Shelves without any become one with the space around them.
+    kept.sort_by { a, b => if a.v != b.v { a.v.cmp(b.v) } else { a.u.cmp(b.u) } }
+    let rows = std.mem.take(mut g.shelves)
+    rows.sort_by { a, b => a.y.cmp(b.y) }
+    g.gaps.clear()
+    let k: u64 = 0
+    let top: u64 = 0
+    for j in 0..rows.len() {
+        let r = rows[j]
+        let x: u64 = 0
+        let first = k
+        while k < kept.len() && kept[k].v.to_u64() == r.y {
+            let u = kept[k].u.to_u64()
+            if u > x { g.gaps.push(Gap { y: r.y, h: r.h, x, until: u }) }
+            x = u + kept[k].w.to_u64()
+            k += 1
+        }
+        if k == first { continue }
+        if x < g.atlas { g.gaps.push(Gap { y: r.y, h: r.h, x, until: g.atlas }) }
+        if r.y > top { g.gaps.push(Gap { y: top, h: r.y - top, x: 0, until: g.atlas }) }
+        top = r.y + r.h
+        g.shelves.push(r)
+    }
+    if top < g.atlas { g.gaps.push(Gap { y: top, h: g.atlas - top, x: 0, until: g.atlas }) }
 }
 
 /// Whether the browser draws an element: text, files that are no texture, and what has text on it.
@@ -545,6 +634,7 @@ priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64) {
         g.slots[i].version = (g.slots[i].version + 1) & 0xFF_FFFF
     }
     g.slots[i].pictured = true
+    g.slots[i].painted = s.to_f32().to_bits()
     let (px, py) = past_pixel(d, i, s)
     // Whole pixels, counted from the one its corner is in.
     let x = ((b.x0 - e.x) * s + px).floor()
@@ -577,7 +667,7 @@ priv fn Gpu.picture(mut g: Gpu, d: Editor, i: u64, scale: f64) {
             let ty = y + r.to_f64() * TILE
             let tw = std.f64.min(TILE, x + w - tx).to_u64()
             let th = std.f64.min(TILE, y + h - ty).to_u64()
-            let key = ((0xE << 60) | (g.slots[i].version.to_u64() << 32) | i, (s.to_f32().to_bits().to_u64() << 32) | (r.to_u64() << 16) | c.to_u64())
+            let key = ((PICTURE_KEY << 60) | (g.slots[i].version.to_u64() << 32) | i, (g.slots[i].painted.to_u64() << 32) | (r.to_u64() << 16) | c.to_u64())
             let u: u64 = 0
             let v: u64 = 0
             if g.known.lookup(key) is .Some(old) {
@@ -680,8 +770,12 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
 
 /// JavaScript would paint its pictures differently now: a font or an image came in.
 pub fn Gpu.repaint(mut g: Gpu, d: Editor) {
-    g.known = Map.new()
-    for i in 0..g.slots.len() { if g.slots[i].pictured || d.icons[i] != 0 { g.slots[i].built = false } }
+    // The signs of links are looked up by their looks alone.
+    g.known.retain { key, _ => key.0 >> 60 == PICTURE_KEY }
+    for i in 0..g.slots.len() {
+        if g.slots[i].pictured { g.slots[i].version = (g.slots[i].version + 1) & 0xFF_FFFF }
+        if g.slots[i].pictured || d.icons[i] != 0 { g.slots[i].built = false }
+    }
 }
 
 /// Elements that were turned are at rest. Their pictures are painted anew at the angle they have now, to be as sharp as the
@@ -854,8 +948,9 @@ pub fn Gpu.plan(mut g: Gpu, mut d: Editor, moving: bool) {
     while true {
         g.pass(mut d, scale, moving)
         if !g.full || tries == 6 { break }
-        // First without what is left from other zooms, then with a larger atlas, then with coarser pictures.
-        if tries > 0 { if g.atlas < ATLAS_MOST { g.atlas *= 2 } else { g.shrink *= 0.5 } }
+        // First with the pictures closer together, then with a larger atlas, then with coarser pictures. An atlas that is
+        // mostly in use would soon be full again.
+        if g.atlas < ATLAS_AMPLE && g.held * 2 > g.atlas * g.atlas || tries > 0 { if g.atlas < ATLAS_MOST { g.atlas *= 2 } else { g.shrink *= 0.5 } }
         g.shrunk_at = scale
         tries += 1
         g.empty_atlas()
@@ -890,6 +985,7 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
         g.changed.clear()
     }
     g.runs.clear()
+    let forgot = false
     for k in 0..seen.len() {
         let (i, owner) = d.order[seen[k]]
         let s = g.slots[i]
@@ -902,6 +998,12 @@ priv fn Gpu.pass(mut g: Gpu, mut d: Editor, scale: f64, moving: bool) {
         let short = s.partial && (s.angle != angle || !g.covers(d, i))
         if !s.built || short || (old && !moving) {
             g.build(mut d, i, scale, s.room > 0 && !s.built)
+            if g.full && !forgot {
+                forgot = true
+                g.full = false
+                g.forget_unseen(d, seen, i, scale, moving)
+                g.build(mut d, i, scale, false)
+            }
             if g.full { return }
             s = g.slots[i]
             let turn = angle - s.angle
