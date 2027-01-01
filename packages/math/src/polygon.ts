@@ -49,8 +49,10 @@ export const polygonIncludesPointNonZero = <Point extends [number, number]>(
 
   for (let i = 0; i < polygon.length; i++) {
     const j = (i + 1) % polygon.length;
-    const [xi, yi] = polygon[i];
-    const [xj, yj] = polygon[j];
+    const xi = polygon[i][0];
+    const yi = polygon[i][1];
+    const xj = polygon[j][0];
+    const yj = polygon[j][1];
 
     if (yi <= y) {
       if (yj > y) {
