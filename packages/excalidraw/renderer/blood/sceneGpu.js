@@ -22,6 +22,7 @@ struct Varying {
   // Of a line the normals of the cuts at both ends, or nothing. Of a piece of a shape the point it was turned around, and the
   // turn.
   @location(6) @interpolate(flat) more: vec4f,
+  @location(7) @interpolate(flat) record: u32,
 }
 
 // The last one is a cosine and a sine.
@@ -60,6 +61,7 @@ fn normal(code: u32) -> vec2f {
   let color = unpack4x8unorm(r.b.z);
   var o: Varying;
   o.kind = r.b.w & 15u;
+  o.record = i;
   o.row = select(0xffffffffu, ix, (flags & 3u) != 0u);
   o.color = vec4f(color.rgb * color.a, color.a);
   var p = vec2f(0.0);
@@ -88,24 +90,29 @@ fn normal(code: u32) -> vec2f {
     o.a = vec4f(a, b);
     o.b = vec4f(w, hw, l, 0.0);
   } else if (kind == 1u) {
-    let y = (bitcast<vec2f>(r.a.xy) + row.y) * s + cam.origin.y + shift.y;
-    let left = (bitcast<vec2f>(r.a.zw) + row.x) * s + cam.origin.x + shift.x;
-    let right = (bitcast<vec2f>(r.b.xy) + row.x) * s + cam.origin.x + shift.x;
-    let h = max(y.y - y.x, 1e-4);
-    let ml = (left.y - left.x) / h;
-    let mr = (right.y - right.x) / h;
-    let py = select(y.x - 1.0, y.y + 1.0, u.y > 0.5);
-    let t = py - y.x;
-    let xl = max(left.x + ml * t - sqrt(1.0 + ml * ml), min(left.x, left.y) - 1.0);
-    let xr = min(right.x + mr * t + sqrt(1.0 + mr * mr), max(right.x, right.y) + 1.0);
-    p = vec2f(select(xl, xr, u.x > 0.5), py);
+    let at = row.xy * s + cam.origin + shift;
+    let y = bitcast<vec2f>(r.a.xy) * s + at.y;
+    let left = bitcast<vec2f>(r.a.zw) * s + at.x;
+    let right = bitcast<vec2f>(r.b.xy) * s + at.x;
+    // All pixels that it has a part of: along its sides, or a box when it is so low that they would lead far away. Half a pixel
+    // reaches their middles, and a GPU may move a corner by a sixteenth.
+    let e = 0.6;
+    let h = y.y - y.x;
+    let along = h > 2.0;
+    let ml = select(0.0, (left.y - left.x) / h, along);
+    let mr = select(0.0, (right.y - right.x) / h, along);
+    let t = select(-e, h + e, u.y > 0.5);
+    let xl = select(min(left.x, left.y), left.x + ml * t, along) - e * (1.0 + abs(ml));
+    let xr = select(max(right.x, right.y), right.x + mr * t, along) + e * (1.0 + abs(mr));
+    p = vec2f(select(min(xl, xr), max(xl, xr), u.x > 0.5), y.x + t);
     o.more = vec4f(0.0, 0.0, 1.0, 0.0);
     if (turned) {
       p = turn(p, around, by);
       o.more = vec4f(around, by);
     }
-    o.a = vec4f(left.x, ml, right.x, mr);
-    o.b = vec4f(y, 0.0, 0.0);
+    o.a = vec4f(at, 0.0, 0.0);
+  } else if (kind == 2u) {
+    // A list for the one before it.
   } else if (own) {
     // An image with its own texture. One pixel more on each side, for smooth edges.
     let corner = bitcast<vec2f>(r.a.xy);
@@ -152,6 +159,57 @@ fn normal(code: u32) -> vec2f {
   return o;
 }
 
+// Along a line from u to v, the mean of how much of a pixel between 0 and 1 is to the left of it.
+fn mean(u: f32, v: f32) -> f32 {
+  let low = min(u, v);
+  let high = max(u, v);
+  if (low >= 1.0) { return 1.0; }
+  if (high - low < 1e-3) { return clamp(low, 0.0, 1.0); }
+  let a = clamp(vec2f(low, high), vec2f(0.0), vec2f(1.0));
+  return ((a.y * a.y - a.x * a.x) * 0.5 + max(high - 1.0, 0.0)) / (high - low);
+}
+
+// How much of the pixel with its middle at q a piece of a shape covers.
+fn piece(r: Record, q: vec2f) -> f32 {
+  let y = bitcast<vec2f>(r.a.xy) * cam.scale;
+  var top = max(y.x, q.y - 0.5);
+  var bottom = min(y.y, q.y + 0.5);
+  if (bottom <= top) { return 0.0; }
+  if (cam.moving != 0.0) {
+    // What is next to it isn't known, see shape: a pixel belongs to the piece that has its middle.
+    if (q.y < y.x || q.y >= y.y) { return 0.0; }
+    top = q.y - 0.5;
+    bottom = q.y + 0.5;
+  }
+  let t = (vec2f(top, bottom) - y.x) / (y.y - y.x);
+  let left = bitcast<vec2f>(r.a.zw) * cam.scale - q.x + 0.5;
+  let right = bitcast<vec2f>(r.b.xy) * cam.scale - q.x + 0.5;
+  let l = mix(left.xx, left.yy, t);
+  let r_ = mix(right.xx, right.yy, t);
+  return max(mean(r_.x, r_.y) - mean(l.x, l.y), 0.0) * (bottom - top);
+}
+
+// How much of a pixel all pieces of a shape cover that are in it. The first of them paints it, the others don't.
+fn shape(record: u32, q: vec2f) -> f32 {
+  var c = piece(records[record], q);
+  // Nothing else is in a pixel it covers. And the lists are made for the scale it had before a zoom.
+  var more = cam.moving == 0.0 && c < 0.999 && (records[record].b.w & 4u) != 0u;
+  var list = record;
+  while (more) {
+    list += 1u;
+    let near = records[list];
+    for (var k = 0u; k < 14u; k++) {
+      let two = select(near.b[(k >> 1u) & 3u], near.a[(k >> 1u) & 3u], k < 8u);
+      let away = i32(two << (16u - 16u * (k & 1u))) >> 16u;
+      if (away == 0) { break; }
+      let part = piece(records[u32(i32(record) + away)], q);
+      c = select(c + part, -100.0, part > 0.0 && away < 0);
+    }
+    more = c >= 0.0 && (near.b.w & 4u) != 0u;
+  }
+  return clamp(c, 0.0, 1.0);
+}
+
 @fragment fn fs(v: Varying) -> @location(0) vec4f {
   let p = v.at.xy;
   let kind = v.kind & 3u;
@@ -173,16 +231,9 @@ fn normal(code: u32) -> vec2f {
     }
     if ((start && dot(q, v.more.xy) < 0.0) || (end && dot(p - v.a.zw, v.more.zw) >= 0.0)) { c = 0.0; }
   } else if (kind == 1u) {
-    // Turned back: pieces meet where one of them has a pixel's middle and the other has not, and that must be the same for both.
-    let q = select(p, turn(p, v.more.xy, vec2f(v.more.z, -v.more.w)), v.more.z != 1.0 || v.more.w != 0.0);
-    let t = q.y - v.b.x;
-    let l = clamp(0.5 + (q.x - v.a.x - v.a.y * t) / sqrt(1.0 + v.a.y * v.a.y), 0.0, 1.0);
-    let r = clamp(0.5 + (v.a.z + v.a.w * t - q.x) / sqrt(1.0 + v.a.w * v.a.w), 0.0, 1.0);
-    c = max(l + r - 1.0, 0.0);
-    let below = q.y - v.b.x;
-    let above = v.b.y - q.y;
-    c *= select(select(0.0, 1.0, below >= 0.0), clamp(0.5 + below, 0.0, 1.0), (v.kind & 4u) != 0u);
-    c *= select(select(0.0, 1.0, above > 0.0), clamp(0.5 + above, 0.0, 1.0), (v.kind & 8u) != 0u);
+    // Turned back, to where the pieces were cut.
+    let q = select(p, turn(p, v.more.xy, vec2f(v.more.z, -v.more.w)), v.more.z != 1.0 || v.more.w != 0.0) - v.a.xy;
+    c = shape(v.record, q);
   }
   let own = (v.kind & 7u) == 7u;
   let share = clamp(v.uv / v.a.xy, vec2f(0.0), vec2f(1.0));

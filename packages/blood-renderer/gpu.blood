@@ -9,9 +9,13 @@ pub const RECORD: u64 = 8
 priv const LINE_PART: u32 = 0
 /// A piece of a filled shape between two rows: y0, y1, the left side at both, the right side at both.
 priv const FILL_PART: u32 = 1
-/// Flags of a piece: its top or bottom is an edge of the shape, not a cut through it.
-priv const FLAT_TOP: u32 = 4
-priv const FLAT_BOTTOM: u32 = 8
+/// Comes after a piece, and isn't drawn: how many records away the other pieces are that can be in the same pixel, two in a
+/// word, 0 for none. Those more than `FAR` pieces away are left out, for which there would be no room.
+priv const NEAR_PART: u32 = 2
+priv const NEAR_EACH: u32 = 14
+priv const FAR: u64 = 2000
+/// Flag of a piece and of such a list: another list follows.
+priv const MORE: u32 = 4
 /// A picture from the atlas: a point, where the picture starts from there, its size, its place in the atlas, its scale.
 priv const PICTURE: u32 = 3
 /// Flag of a picture: the sign of a link. It turns around its own middle, and in place of where it starts is the cosine and
@@ -93,6 +97,8 @@ priv struct Side {
     y0: f64
     x1: f64
     y1: f64
+    /// How far it goes to the right in a unit down, once its rows are known.
+    slope: f64
     turn: i32
 }
 
@@ -102,7 +108,17 @@ priv struct Reach {
     right: u32
     from: f64
     kept: bool
-    flat: bool
+}
+
+/// A piece of a filled shape: from y0 to y1, its left side at both, its right side at both.
+@derive(Copy)
+priv struct Piece {
+    y0: f64
+    y1: f64
+    l0: f64
+    l1: f64
+    r0: f64
+    r1: f64
 }
 
 /// Where an element's records are, and what they were made for.
@@ -336,29 +352,82 @@ priv fn Gpu.dashes(mut g: Gpu, line: [f64], on: f64, off: f64, hw: f64, color: u
     if drawing && part.len() >= 4 { g.lines(part, hw, color) }
 }
 
+/// Leaves out the points that are no further than `off` from a straight way past them, and gives how many are left. Small on
+/// the screen, most of an outline's points are. Those left are at the front.
+priv fn straightened(mut line: Vec<f64>, off: f64) -> u64 {
+    let n = line.len() / 2
+    let kept: u64 = 1
+    let k: u64 = 1
+    // From the last point that is kept: between these two directions the way passes all after it closely enough.
+    let (ax, ay, bx, by) = (0.0f64, 0.0f64, 0.0f64, 0.0f64)
+    let bound = false
+    let most: f64 = 0.0
+    while k < n {
+        let dx = line[2 * k] - line[2 * kept - 2]
+        let dy = line[2 * k + 1] - line[2 * kept - 1]
+        let d = std.f64.hypot(dx, dy)
+        if d < most - off || bound && d > off && (ax * dy - ay * dx < 0.0 || dx * by - dy * bx < 0.0) {
+            // Not this one any more: keep the one before, and go on from there.
+            line[2 * kept] = line[2 * k - 2]
+            line[2 * kept + 1] = line[2 * k - 1]
+            kept += 1
+            bound = false
+            most = 0.0
+            continue
+        }
+        most = std.f64.max(most, d)
+        if d > off {
+            let s = off / d
+            let c = (1.0 - s * s).sqrt()
+            let (px, py, qx, qy) = (dx * c + dy * s, dy * c - dx * s, dx * c - dy * s, dy * c + dx * s)
+            if !bound || ax * py - ay * px > 0.0 {
+                ax = px
+                ay = py
+            }
+            if !bound || bx * qy - by * qx < 0.0 {
+                bx = qx
+                by = qy
+            }
+            bound = true
+        }
+        k += 1
+    }
+    if kept < n {
+        line[2 * kept] = line[2 * n - 2]
+        line[2 * kept + 1] = line[2 * n - 1]
+        kept += 1
+    }
+    kept
+}
+
 @inline
 priv fn Gpu.side(mut g: Gpu, ax: f64, ay: f64, bx: f64, by: f64) {
-    // Rows on a fine grid, so that there are no slivers between nearly equal ones.
-    let grid = 16.0 * g.detail
-    let y0 = (ay * grid + 0.5).floor() / grid
-    let y1 = (by * grid + 0.5).floor() / grid
-    if y0 == y1 { return }
-    g.sides.push(if y0 < y1 { Side { x0: ax, y0, x1: bx, y1, turn: 1 } } else { Side { x0: bx, y0: y1, x1: ax, y1: y0, turn: -1 } })
+    if ay == by { return }
+    g.sides.push(if ay < by { Side { x0: ax, y0: ay, x1: bx, y1: by, slope: 0.0, turn: 1 } } else { Side { x0: bx, y0: by, x1: ax, y1: ay, slope: 0.0, turn: -1 } })
 }
 
 @inline
-priv fn Side.at(s: Side, y: f64) -> f64 { s.x0 + (s.x1 - s.x0) * (y - s.y0) / (s.y1 - s.y0) }
-
-priv fn Gpu.piece(mut g: Gpu, s: Reach, until: f64, flat: bool, color: u32) {
-    if until <= s.from { return }
-    let l = g.sides[s.left.to_u64()]
-    let r = g.sides[s.right.to_u64()]
-    let kind = FILL_PART | (if s.flat { FLAT_TOP } else { 0 }) | (if flat { FLAT_BOTTOM } else { 0 })
-    g.emit(kind, s.from, until, l.at(s.from), l.at(until), r.at(s.from), r.at(until), color)
-}
+priv fn Side.at(s: Side, y: f64) -> f64 { s.x0 + s.slope * (y - s.y0) }
 
 /// Cuts the shape between `sides` into pieces that reach down as far as both of their sides do.
 priv fn Gpu.fill(mut g: Gpu, even_odd: bool, color: u32) {
+    let b = Box4 { x0: std.f64.INFINITY, y0: std.f64.INFINITY, x1: std.f64.NEG_INFINITY, y1: std.f64.NEG_INFINITY }
+    for s in g.sides {
+        b.x0 = std.f64.min(b.x0, std.f64.min(s.x0, s.x1))
+        b.y0 = std.f64.min(b.y0, s.y0)
+        b.x1 = std.f64.max(b.x1, std.f64.max(s.x0, s.x1))
+        b.y1 = std.f64.max(b.y1, s.y1)
+    }
+    // Rows on a grid, so that there are no slivers between nearly equal ones. It is less fine for a shape with more sides than
+    // pixels, as what was drawn by hand has when it is small on the screen: that saves most of its pieces and can't be seen.
+    let crowded = g.sides.len().to_f64() > (b.x1 - b.x0 + b.y1 - b.y0) * g.detail
+    let grid = (if crowded { 4.0 } else { 16.0 }) * g.detail
+    for k in 0..g.sides.len() {
+        g.sides[k].y0 = (g.sides[k].y0 * grid + 0.5).floor() / grid
+        g.sides[k].y1 = (g.sides[k].y1 * grid + 0.5).floor() / grid
+        g.sides[k].slope = (g.sides[k].x1 - g.sides[k].x0) / (g.sides[k].y1 - g.sides[k].y0)
+    }
+    g.sides.retain { s => s.y0 < s.y1 }
     let n = g.sides.len()
     if n < 2 {
         g.sides.clear()
@@ -373,34 +442,39 @@ priv fn Gpu.fill(mut g: Gpu, even_odd: bool, color: u32) {
     std.slice.sort_f64(mut rows)
     let active: Vec<(f64, u32)> = []
     let open: Vec<Reach> = []
+    let pieces: Vec<Piece> = []
     let next: u64 = 0
     let row = rows[0]
-    for k in 1..rows.len() {
+    let k: u64 = 1
+    while k < rows.len() {
         let below = rows[k]
-        if below <= row { continue }
+        if below <= row {
+            k += 1
+            continue
+        }
         while next < n && g.sides[next].y0 <= row {
             active.push((0.0, next.to_u32()))
             next += 1
         }
-        let mid = (row + below) / 2.0
-        let kept: u64 = 0
-        for j in 0..active.len() {
-            let (_, id) = active[j]
-            let s = g.sides[id.to_u64()]
-            if s.y1 <= row { continue }
-            let x = s.at(mid)
-            let at = kept
-            while at > 0 && active[at - 1].0 > x {
-                active[at] = active[at - 1]
-                at -= 1
+        active.retain { a => g.sides[a.1.to_u64()].y1 > row }
+        // Until two sides cross, or else until the next one starts or ends.
+        while true {
+            g.in_order(mut active, (row + below) / 2.0)
+            let first = below
+            for j in 1..active.len() {
+                let a = g.sides[active[j - 1].1.to_u64()]
+                let b = g.sides[active[j].1.to_u64()]
+                let above = b.at(row) - a.at(row)
+                let under = b.at(below) - a.at(below)
+                if above >= 0.0 && under >= 0.0 || above == under { continue }
+                let y = ((row + (below - row) * above / (above - under)) * grid + 0.5).floor() / grid
+                if y > row && y < first { first = y }
             }
-            active[at] = (x, id)
-            kept += 1
+            if first == below { break }
+            below = first
         }
-        active.truncate(kept)
         for j in 0..open.len() { open[j].kept = false }
         let before = open.len()
-        let found: u64 = 0
         let turn: i32 = 0
         let left: u32 = 0
         for j in 0..active.len() {
@@ -416,28 +490,127 @@ priv fn Gpu.fill(mut g: Gpu, even_odd: bool, color: u32) {
                         old = true
                     }
                 }
-                if old { found += 1 } else { open.push(Reach { left, right: id, from: row, kept: true, flat: false }) }
+                if !old { open.push(Reach { left, right: id, from: row, kept: true }) }
             }
         }
-        // Where nothing ends, what starts has nothing above it; and the other way round.
-        let starts = found == before
-        let ends = open.len() == before
         let live: u64 = 0
         for j in 0..open.len() {
             let s = open[j]
-            if j >= before { s.flat = starts }
             if s.kept {
                 open[live] = s
                 live += 1
             } else {
-                g.piece(s, row, ends, color)
+                pieces.push(g.piece(s, row))
             }
         }
         open.truncate(live)
         row = below
     }
-    for j in 0..open.len() { g.piece(open[j], row, true, color) }
+    for j in 0..open.len() { pieces.push(g.piece(open[j], row)) }
     g.sides.clear()
+    g.pieces(pieces, color)
+}
+
+/// Sorts sides from left to right, as they are at `y`.
+priv fn Gpu.in_order(g: Gpu, mut active: Vec<(f64, u32)>, y: f64) {
+    for j in 0..active.len() {
+        let (_, id) = active[j]
+        let x = g.sides[id.to_u64()].at(y)
+        let at = j
+        while at > 0 && active[at - 1].0 > x {
+            active[at] = active[at - 1]
+            at -= 1
+        }
+        active[at] = (x, id)
+    }
+}
+
+priv fn Gpu.piece(g: Gpu, s: Reach, until: f64) -> Piece {
+    let l = g.sides[s.left.to_u64()]
+    let r = g.sides[s.right.to_u64()]
+    Piece { y0: s.from, y1: until, l0: l.at(s.from), l1: l.at(until), r0: r.at(s.from), r1: r.at(until) }
+}
+
+/// Writes the pieces of a shape, which are in the order they end in, each with a list of those that can be in the same pixel.
+priv fn Gpu.pieces(mut g: Gpu, pieces: [Piece], color: u32) {
+    let n = pieces.len()
+    // A pixel at the smallest scale these are drawn at.
+    let pixel = 2.01 / g.detail
+    let near: Vec<(u32, u32)> = []
+    let counts: Vec<u32> = Vec.filled(n, 0)
+    for i in 1..n {
+        let j = i
+        while j > 0 && i - j < FAR && pieces[j - 1].y1 > pieces[i].y0 - pixel {
+            j -= 1
+            if !pieces[i].is_near(pieces[j], pixel) { continue }
+            near.push((i.to_u32(), j.to_u32()))
+            counts[i] += 1
+            counts[j] += 1
+        }
+    }
+    // Where the list of each begins, and its record.
+    let from: Vec<u32> = Vec.with_capacity(n + 1)
+    let at: Vec<u32> = Vec.with_capacity(n)
+    let all: u32 = 0
+    let records: u32 = 0
+    for i in 0..n {
+        from.push(all)
+        at.push(records)
+        all += counts[i]
+        records += 1 + (counts[i] + NEAR_EACH - 1) / NEAR_EACH
+        counts[i] = 0
+    }
+    let others: Vec<u32> = Vec.filled(all.to_u64(), 0)
+    for k in 0..near.len() {
+        let (a, b) = near[k]
+        let (i, j) = (a.to_u64(), b.to_u64())
+        others[(from[i] + counts[i]).to_u64()] = b
+        others[(from[j] + counts[j]).to_u64()] = a
+        counts[i] += 1
+        counts[j] += 1
+    }
+    for i in 0..n {
+        let p = pieces[i]
+        let left = counts[i]
+        g.emit(FILL_PART | (if left > 0 { MORE } else { 0 }), p.y0, p.y1, p.l0, p.l1, p.r0, p.r1, color)
+        let k = from[i]
+        while left > 0 {
+            let list: [u32; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+            for m in 0..std.num.min(left, NEAR_EACH) {
+                // How far away its record is.
+                let away = at[others[(k + m).to_u64()].to_u64()].wrapping_sub(at[i]) & 0xFFFF
+                list[(m / 2).to_u64()] |= away << (16 * (m % 2))
+            }
+            k += NEAR_EACH
+            left = if left > NEAR_EACH { left - NEAR_EACH } else { 0 }
+            list[7] = g.info | NEAR_PART | (if left > 0 { MORE } else { 0 })
+            for word in list { g.out.push(word) }
+        }
+    }
+}
+
+/// Whether a square of a pixel can touch both.
+priv fn Piece.is_near(p: Piece, o: Piece, pixel: f64) -> bool {
+    let y0 = std.f64.max(p.y0, o.y0) - pixel
+    let y1 = std.f64.min(p.y1, o.y1) + pixel
+    if y0 > y1 { return false }
+    // Most are far apart, whatever the height.
+    if std.f64.max(p.r0, p.r1) + pixel <= std.f64.min(o.l0, o.l1) { return false }
+    if std.f64.max(o.r0, o.r1) + pixel <= std.f64.min(p.l0, p.l1) { return false }
+    let (a0, a1) = p.across(y0, y1)
+    let (b0, b1) = o.across(y0, y1)
+    a0 - pixel < b1 && b0 - pixel < a1
+}
+
+/// How far it reaches to the left and to the right between two heights.
+priv fn Piece.across(p: Piece, y0: f64, y1: f64) -> (f64, f64) {
+    let h = p.y1 - p.y0
+    let t = std.f64.min(std.f64.max(y0 - p.y0, 0.0), h) / h
+    let u = std.f64.min(std.f64.max(y1 - p.y0, 0.0), h) / h
+    (
+        std.f64.min(p.l0 + (p.l1 - p.l0) * t, p.l0 + (p.l1 - p.l0) * u),
+        std.f64.max(p.r0 + (p.r1 - p.r0) * t, p.r0 + (p.r1 - p.r0) * u),
+    )
 }
 
 priv fn Gpu.end_line(mut g: Gpu, set: DrawSet, color: u32) {
@@ -447,6 +620,7 @@ priv fn Gpu.end_line(mut g: Gpu, set: DrawSet, color: u32) {
     let again = !(set.paint is .FillNonZero | .FillEvenOdd) && n > 0 && g.last == line
     if n > 0 && !again {
         if set.paint is .FillNonZero | .FillEvenOdd {
+            let n = straightened(mut line, GPU_TOLERANCE / 2.0 / g.detail)
             for i in 0..n {
                 let j = if i + 1 == n { 0 } else { i + 1 }
                 g.side(line[2 * i], line[2 * i + 1], line[2 * j], line[2 * j + 1])
