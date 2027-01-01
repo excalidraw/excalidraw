@@ -1,5 +1,4 @@
 import { isTextElement } from "@excalidraw/element";
-import { getTextFromElements } from "@excalidraw/element";
 
 import { CODES, KEYS, isFirefox } from "@excalidraw/common";
 
@@ -288,7 +287,13 @@ export const copyText = register({
     });
 
     try {
-      copyTextToSystemClipboard(getTextFromElements(selectedElements));
+      // Keep the user's line breaks when the canvas wraps a text box.
+      const text = selectedElements
+        .flatMap((element) =>
+          isTextElement(element) ? [element.originalText ?? element.text] : [],
+        )
+        .join("\n\n");
+      copyTextToSystemClipboard(text);
     } catch (e) {
       throw new Error(t("errors.copyToSystemClipboardFailed"));
     }
