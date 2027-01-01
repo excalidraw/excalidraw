@@ -703,6 +703,7 @@ const ExcalidrawWrapper = () => {
         excalidrawAPI &&
         LocalData.fileStorage.shouldPreventUnload(
           excalidrawAPI.getSceneElements(),
+          excalidrawAPI.getFiles(),
         )
       ) {
         if (import.meta.env.VITE_APP_DISABLE_PREVENT_UNLOAD !== "true") {

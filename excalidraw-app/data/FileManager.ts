@@ -102,11 +102,7 @@ export class FileManager {
       const fileData =
         isInitializedImageElement(element) && files[element.fileId];
 
-      if (
-        fileData &&
-        // NOTE if errored during save, won't retry due to this check
-        !this.isFileSavedOrBeingSaved(fileData)
-      ) {
+      if (fileData && !this.isFileSavedOrBeingSaved(fileData)) {
         addedFiles.set(element.fileId, files[element.fileId]);
         this.savingFiles.set(element.fileId, this.getFileVersion(fileData));
       }
@@ -118,7 +114,11 @@ export class FileManager {
       });
 
       for (const [fileId, fileData] of savedFiles) {
-        this.savedFiles.set(fileId, this.getFileVersion(fileData));
+        const version = this.getFileVersion(fileData);
+        this.savedFiles.set(fileId, version);
+        if (this.erroredFiles_save.get(fileId) === version) {
+          this.erroredFiles_save.delete(fileId);
+        }
       }
 
       for (const [fileId, fileData] of erroredFiles) {
@@ -179,19 +179,23 @@ export class FileManager {
     }
   };
 
-  /** a file element prevents unload only if it's being saved regardless of
-   *  its `status`. This ensures that elements who for any reason haven't
-   *  beed set to `saved` status don't prevent unload in future sessions.
-   *  Technically we should prevent unload when the origin client haven't
-   *  yet saved the `status` update to storage, but that should be taken care
-   *  of during regular beforeUnload unsaved files check.
-   */
-  shouldPreventUnload = (elements: readonly ExcalidrawElement[]) => {
+  /** Local saves also protect live files whose current bytes failed to
+   * persist. A missing file on load or a stale element status alone must
+   * never trap users on the page. */
+  shouldPreventUnload = (
+    elements: readonly ExcalidrawElement[],
+    files?: BinaryFiles,
+  ) => {
     return elements.some((element) => {
+      if (!isInitializedImageElement(element) || element.isDeleted) {
+        return false;
+      }
+      const file = files?.[element.fileId];
       return (
-        isInitializedImageElement(element) &&
-        !element.isDeleted &&
-        this.savingFiles.has(element.fileId)
+        this.savingFiles.has(element.fileId) ||
+        (!!file &&
+          this.erroredFiles_save.get(element.fileId) ===
+            this.getFileVersion(file))
       );
     });
   };
