@@ -776,13 +776,19 @@ const configExportDimension = async ({
   // with `contain`, derive a missing `width`/`height` from the content's
   // aspect ratio (keeping the padding the same on all sides)
   if (cfg.fit === "contain") {
-    if (cfg.width != null && cfg.height == null && origWidth > 0) {
+    // A target on the flat axis of a line cannot determine a scale. Keep
+    // the other axis at its natural size, with room for both margins.
+    if (cfg.width != null && cfg.height == null) {
       height =
-        ((cfg.width - cfg.padding * 2) * origHeight) / origWidth +
+        (origWidth > 0
+          ? ((cfg.width - cfg.padding * 2) * origHeight) / origWidth
+          : origHeight) +
         cfg.padding * 2;
-    } else if (cfg.height != null && cfg.width == null && origHeight > 0) {
+    } else if (cfg.height != null && cfg.width == null) {
       width =
-        ((cfg.height - cfg.padding * 2) * origWidth) / origHeight +
+        (origHeight > 0
+          ? ((cfg.height - cfg.padding * 2) * origWidth) / origHeight
+          : origWidth) +
         cfg.padding * 2;
     }
   }
@@ -1089,8 +1095,8 @@ const exportToSvg = async ({
     config: cfg,
     elements,
     normalizedPadding,
-    exportWidth,
-    exportHeight,
+    exportWidth: width,
+    exportHeight: height,
     exportScale,
     x,
     y,
@@ -1103,8 +1109,14 @@ const exportToSvg = async ({
     fonts,
   } = await configExportDimension({ data, config, renderEnvironment });
 
-  const offsetX = -(x - normalizedPadding);
-  const offsetY = -(y - normalizedPadding);
+  // A zero viewBox axis suppresses all SVG rendering. As on canvas, give
+  // an unpadded straight line one output pixel and center it in that pixel.
+  const exportWidth = width === 0 ? 1 : width;
+  const exportHeight = height === 0 ? 1 : height;
+  const offsetX =
+    -x + normalizedPadding + (exportWidth - width) / (2 * exportScale);
+  const offsetY =
+    -y + normalizedPadding + (exportHeight - height) / (2 * exportScale);
 
   const exportWithDarkMode = theme === THEME.DARK;
 
