@@ -19,6 +19,14 @@ packages/blood-renderer/build.sh check  # only looks for errors
 
 `build.sh` needs Blood 0.0.19, clang, lld and wasm-opt. What it makes is committed, so nobody needs any of this to work on the editor.
 
+## Test
+
+`pnpm test:blood` draws sheets of elements with this renderer and with the 2D canvas and compares them. It also compares what both show after changes, such as turning, dragging and zooming. It takes a few minutes and isn't a part of `pnpm test`. CI runs it when something changes that decides how elements look, see `.github/workflows/test-blood-renderer.yml`.
+
+It needs the browser of Playwright: `pnpm exec playwright install chromium`. Pictures of what differs are in `tests/differences`: the 2D canvas, Blood, and the pixels that count. New cases go into `tests/sheets.ts`.
+
+It tests the `renderer.wasm` that is committed, so build that first after a change to the module.
+
 ## How it works
 
 - `live.blood` keeps a copy of the scene, `gpu.blood` makes records of 32 bytes from it: a line with round ends, a piece of a filled shape, or a picture. A piece also lists those that can share a pixel with it, and together they cover as much of that as the shape does. They stay on the GPU. Panning and zooming only change the camera, and rotating an element only its row in a second table.
@@ -41,5 +49,5 @@ A new property that changes how an element looks has to be added to `MORE` in `b
 ## Not done
 
 - The npm package doesn't include the module.
-- CI neither builds the module nor tests this renderer.
+- CI doesn't build the module.
 - Not tried: Firefox, Safari, phones, live collaboration, and more than one editor on a page.

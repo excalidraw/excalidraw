@@ -82,6 +82,7 @@
     "start:example": "pnpm build:packages && pnpm --dir examples/with-script-in-browser start",
     "test:all": "pnpm test:typecheck && pnpm test:code && pnpm test:other && pnpm test:app --watch=false",
     "test:app": "vitest",
+    "test:blood": "vitest run --config packages/blood-renderer/tests/vitest.config.mts",
     "test:code": "eslint --max-warnings=0 --ext .js,.ts,.tsx .",
     "test:other": "pnpm prettier --list-different",
     "test:typecheck": "tsc",

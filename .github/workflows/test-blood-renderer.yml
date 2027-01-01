@@ -1,0 +1,52 @@
+name: Blood renderer
+
+# Compares the Blood renderer with the 2D canvas (packages/blood-renderer/tests),
+# only when something changes that can decide how elements look. Don't make it a
+# required check: a pull request without such a change would wait for it forever.
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/test-blood-renderer.yml
+      - packages/blood-renderer/**
+      - public/blood/**
+      # whole folders, so that this needs no care when files are added
+      - packages/*/src/**
+      - packages/excalidraw/renderer/**
+      - packages/excalidraw/scene/**
+  push:
+    branches: master
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Same as the 2D canvas
+    # Playwright 1.58 can't install its browser on ubuntu-latest's 26.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.x
+          cache: pnpm
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Compare
+        run: pnpm test:blood
+      - name: Keep the pictures of what differs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: differences
+          path: packages/blood-renderer/tests/differences
+          if-no-files-found: ignore

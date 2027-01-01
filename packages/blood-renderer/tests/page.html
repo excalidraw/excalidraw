@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+        margin: 0;
+      }
+      /* Only what the static canvas shows. The other canvas still has to get the mouse. */
+      .excalidraw .layer-ui__wrapper,
+      .excalidraw .SVGLayer {
+        display: none !important;
+      }
+      .excalidraw canvas.interactive {
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./page.tsx"></script>
+  </body>
+</html>
