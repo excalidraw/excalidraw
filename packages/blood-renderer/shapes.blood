@@ -665,7 +665,7 @@ priv fn cubic_axis(mut b: Box4, p0: f64, p1: f64, p2: f64, p3: f64, x_axis: bool
     }
 }
 
-/// Box of the cubics in an op range, rotated by `angle` about (cx, cy).
+/// Box of the lines and cubics in an op range, rotated by `angle` about (cx, cy).
 priv fn ops_box(ops: Ops, from: Mark, to: Mark, cx: f64, cy: f64, angle: f64) -> Box4 {
     let b = Box4.empty()
     let c = angle.cos()
@@ -686,6 +686,13 @@ priv fn ops_box(ops: Ops, from: Mark, to: Mark, cx: f64, cy: f64, angle: f64) ->
             cubic_axis(mut b, q[1], q[3], q[5], q[7], false)
             p += 6
         } else {
+            if ops.cmd[i] == LINE {
+                for j in 0..2 {
+                    let x = ops.pts[p - 2 + 2 * j] - cx
+                    let y = ops.pts[p - 1 + 2 * j] - cy
+                    b.add(x * c - y * s + cx, x * s + y * c + cy)
+                }
+            }
             p += 2
         }
     }
@@ -904,7 +911,7 @@ priv fn stroke_end(s: Shapes, s0: u64, from: Mark) -> Mark {
 /// Box a linear element takes on the canvas.
 pub fn linear_box(s: Shapes, e: Element, r: ShapeRef) -> Box4 {
     if e.angle == 0.0 || r.s0 == r.s1 { return r.coords }
-    // A closed line paints its fill first and its own stroke last; an arrow's stroke comes first.
+    // A closed line paints its fill first and its own stroke, if it shows, last; an arrow's stroke comes first.
     let first = s.sets[if e.kind is .Line { r.s1 - 1 } else { r.s0 }]
     let from = Mark { c: first.c0, p: first.p0 }
     let to = Mark { c: first.c1, p: 0 }
