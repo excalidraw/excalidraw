@@ -590,3 +590,17 @@ describe("Arrow binding – non-default case (bindingPreference: disabled)", () 
     });
   });
 });
+
+it("cancels a pending bind mode change when the editor unmounts", async () => {
+  const { unmount } = await render(<Excalidraw />);
+  const app = h.app;
+  let fired = false;
+  app.bindModeHandler = app.ownerWindow.setTimeout(() => {
+    fired = true;
+  }, 0);
+
+  unmount();
+  await new Promise<void>((resolve) => app.ownerWindow.setTimeout(resolve, 0));
+  expect(fired).toBe(false);
+  expect(app.bindModeHandler).toBeNull();
+});
