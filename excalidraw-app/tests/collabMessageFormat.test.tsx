@@ -432,6 +432,8 @@ describe("collaboration message formats", () => {
 
     it("sends a pointer and the change it made as one message", async () => {
       await joinRoom();
+      // joining sends the empty scene: a change right after waits for its turn
+      await settle();
       mocks.emitted.length = 0;
 
       sendPointer(5);
