@@ -36,6 +36,7 @@ import type {
 } from "@excalidraw/common/utility-types";
 
 import type {
+  ElementsMap,
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
   ExcalidrawLinearElement,
@@ -1698,16 +1699,20 @@ export class ElementsDelta implements DeltaContainer<SceneElementsMap> {
     changed: Map<string, OrderedExcalidrawElement>,
     renderEnvironment?: RenderEnvironment,
   ) {
+    let elementsMap: ElementsMap | undefined;
+
     for (const element of changed.values()) {
       if (!element.isDeleted && isBindableElement(element)) {
+        // with the deleted elements, as arrows may still be bound to them
+        elementsMap ??= new Map([
+          ...scene.getNonDeletedElementsMap(),
+          ...changed,
+        ]);
         // TODO: with precise bindings this is quite expensive, so consider optimisation so it's only triggered when the arrow does not intersect (imprecise) element bounds
         updateBoundElements(
           element as NonDeletedExcalidrawElement, // NOTE: Assumed correct, no runtime check for isDeleted due to performance reasons
           scene,
-          {
-            changedElements: changed,
-            renderEnvironment,
-          },
+          { elementsMap, renderEnvironment },
         );
       }
     }

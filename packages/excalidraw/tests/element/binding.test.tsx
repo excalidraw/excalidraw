@@ -1170,6 +1170,41 @@ describe("rebinding an arrow end to another element", () => {
   );
 });
 
+describe("updateBoundElements with an elements map", () => {
+  it("moves the arrow to the bound shape in the map", () => {
+    const scene = new Scene(
+      convertToExcalidrawElements(
+        [
+          { type: "rectangle", id: "A", x: 0, y: 0, width: 100, height: 100 },
+          {
+            type: "arrow",
+            id: "arrow",
+            x: 100,
+            y: 50,
+            points: [pointFrom(0, 0), pointFrom(300, 0)],
+            start: { id: "A" },
+          },
+        ],
+        { regenerateIds: false },
+      ),
+      { skipValidation: true },
+    );
+    const elementsMap = scene.getNonDeletedElementsMap();
+    const rect = elementsMap.get("A") as NonDeleted<ExcalidrawBindableElement>;
+    const arrow = elementsMap.get(
+      "arrow",
+    ) as NonDeleted<ExcalidrawArrowElement>;
+    const moved = { ...rect, y: rect.y + 200 };
+
+    updateBoundElements(moved, scene, {
+      elementsMap: arrayToMap([moved, arrow]),
+    });
+
+    expect(arrow.y).toBeGreaterThan(moved.y);
+    expect(arrow.y).toBeLessThan(moved.y + moved.height);
+  });
+});
+
 describe("updateBoundElements with a render environment", () => {
   it("re-measures bound arrow labels with the given environment", () => {
     const renderEnvironment: RenderEnvironment = {

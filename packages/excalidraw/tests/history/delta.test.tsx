@@ -9,6 +9,7 @@ import { Delta } from "@excalidraw/history";
 
 import type { LinearElementEditor } from "@excalidraw/element";
 import type {
+  ExcalidrawArrowElement,
   ExcalidrawTextElement,
   FractionalIndex,
   SceneElementsMap,
@@ -290,6 +291,57 @@ describe("ElementsDelta", () => {
       ]) as SceneElementsMap;
       expect(apply(before, after)[1]).toBe(true);
     });
+  });
+
+  it("redraws an arrow whose other shape was deleted by a collaborator", () => {
+    const [left, right] = [0, 400].map((x, i) =>
+      API.createElement({
+        type: "rectangle",
+        id: `rect${i}`,
+        index: `a${i}` as FractionalIndex,
+        x,
+        boundElements: [{ id: "arrow", type: "arrow" }],
+      }),
+    );
+    const arrow = API.createElement({
+      type: "arrow",
+      id: "arrow",
+      index: "a2" as FractionalIndex,
+      x: 105,
+      y: 50,
+      points: [pointFrom(0, 0), pointFrom(290, 0)],
+      startBinding: {
+        elementId: left.id,
+        mode: "orbit",
+        fixedPoint: [0.9, 0.5],
+      },
+      endBinding: {
+        elementId: right.id,
+        mode: "orbit",
+        fixedPoint: [0.1, 0.5],
+      },
+    });
+    const before = arrayToMap([left, right, arrow]) as SceneElementsMap;
+    const moved = arrayToMap(
+      [left, right, arrow].map((el) => newElementWith(el, { y: el.y + 300 })),
+    ) as SceneElementsMap;
+
+    const undoMove = (isDeleted: boolean) => {
+      const elements = arrayToMap(
+        [...moved.values()].map((el) =>
+          el.id === right.id ? newElementWith(el, { isDeleted }) : el,
+        ),
+      ) as SceneElementsMap;
+      const [undone] = ElementsDelta.calculate(moved, before).applyTo(
+        elements,
+        before,
+        { excludedProperties: new Set(["version", "versionNonce"]) },
+      );
+      const { x, y, points } = undone.get(arrow.id) as ExcalidrawArrowElement;
+      return { x, y, points };
+    };
+
+    expect(undoMove(true)).toEqual(undoMove(false));
   });
 
   describe("index collisions", () => {

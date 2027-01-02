@@ -1866,6 +1866,12 @@ export const updateBoundElements = (
     /** see `getSimultaneouslyUpdatedElementIds` for how to pass it */
     simultaneouslyUpdated?: readonly NonDeletedExcalidrawElement[];
     changedElements?: Map<string, ExcalidrawElement>;
+    /**
+     * has the arrows and what they're bound to, in place of the scene's map
+     * (which still routes elbow arrows). Share one between the calls that update
+     * many elements, as `changedElements` copies the scene's map on each
+     */
+    elementsMap?: ElementsMap;
     /** measures the labels of the arrows it updates (the host's, in the editor) */
     renderEnvironment?: RenderEnvironment;
   },
@@ -1879,7 +1885,8 @@ export const updateBoundElements = (
     simultaneouslyUpdated,
   );
 
-  let elementsMap: ElementsMap = scene.getNonDeletedElementsMap();
+  let elementsMap: ElementsMap =
+    options?.elementsMap ?? scene.getNonDeletedElementsMap();
   if (options?.changedElements) {
     elementsMap = new Map(elementsMap) as typeof elementsMap;
     options.changedElements.forEach((element) => {
