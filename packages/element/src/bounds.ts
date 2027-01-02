@@ -32,12 +32,9 @@ import type { Mutable } from "@excalidraw/common/utility-types";
 
 import type { Drawable, Op } from "@excalidraw/sloppy";
 
-import type { RoughPoint } from "@excalidraw/sloppy";
-
 import { getCurvePathOps, type GeometricShape } from "./geometricShapes";
 
 import { ELBOW_ARROW_CORNER_RADIUS, generateRoughOptions } from "./shape";
-import { ShapeCache } from "./shape";
 import { LinearElementEditor } from "./linearElementEditor";
 import { getBoundTextElement, getContainerElement } from "./boundText";
 import {
@@ -1227,27 +1224,35 @@ export const getArrowheadPoints = (
   return [tx, ty, x3, y3, x4, y4];
 };
 
-// TODO reuse shape.ts
-const generateLinearElementShape = (
+const getLinearElementPointsBounds = (
   element: ExcalidrawLinearElement,
-): Drawable => {
-  const generator = rough.generator();
-  const options = generateRoughOptions(element);
+  points: readonly (readonly [number, number])[],
+  transformXY?: (p: GlobalPoint) => GlobalPoint,
+): Bounds => {
+  if (points.length === 0) {
+    return [Infinity, Infinity, -Infinity, -Infinity];
+  }
 
-  const method = (() => {
-    if (element.roundness) {
-      return "curve";
-    }
-    if (options.fill) {
-      return "polygon";
-    }
-    return "linearPath";
-  })();
+  // Straight/sharp linear elements, 2-point segments, and elbow arrows do not
+  // bow beyond their vertices; computing bounds directly from points (and
+  // forcing roughness: 0 for multi-point curves) avoids RoughJS stroke jitter
+  // shifting dimensions or alignment when sloppiness changes.
+  if (points.length <= 2 || !element.roundness || isElbowArrow(element)) {
+    return transformXY
+      ? getBoundsFromPoints(
+          points.map(([x, y]) => transformXY(pointFrom(x, y))),
+        )
+      : getBoundsFromPoints(points as readonly LocalPoint[]);
+  }
 
-  return generator[method](
-    element.points as Mutable<LocalPoint>[] as RoughPoint[],
-    options,
-  );
+  const curve = rough.generator().curve(points as [number, number][], {
+    ...generateRoughOptions(element),
+    roughness: 0,
+    disableMultiStroke: true,
+    preserveVertices: true,
+  });
+
+  return getMinMaxXYFromCurvePathOps(getCurvePathOps(curve), transformXY);
 };
 
 const getLinearElementRotatedBounds = (
@@ -1258,43 +1263,17 @@ const getLinearElementRotatedBounds = (
 ): Bounds => {
   const boundTextElement = getBoundTextElement(element, elementsMap);
 
-  if (element.points.length < 2) {
-    const [pointX, pointY] = element.points[0];
-    const [x, y] = pointRotateRads(
-      pointFrom(element.x + pointX, element.y + pointY),
-      pointFrom(cx, cy),
-      element.angle,
-    );
-
-    let coords: Bounds = [x, y, x, y];
-    if (boundTextElement) {
-      const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
-        element,
-        elementsMap,
-        [x, y, x, y],
-        boundTextElement,
-      );
-      coords = [
-        coordsWithBoundText[0],
-        coordsWithBoundText[1],
-        coordsWithBoundText[2],
-        coordsWithBoundText[3],
-      ];
-    }
-    return coords;
-  }
-
-  // first element is always the curve
-  const cachedShape = ShapeCache.get(element, null)?.[0];
-  const shape = cachedShape ?? generateLinearElementShape(element);
-  const ops = getCurvePathOps(shape);
   const transformXY = ([x, y]: GlobalPoint) =>
     pointRotateRads<GlobalPoint>(
       pointFrom(element.x + x, element.y + y),
       pointFrom(cx, cy),
       element.angle,
     );
-  const res = getMinMaxXYFromCurvePathOps(ops, transformXY);
+  const res = getLinearElementPointsBounds(
+    element,
+    element.points,
+    transformXY,
+  );
   let coords: Bounds = [res[0], res[1], res[2], res[3]];
   if (boundTextElement) {
     const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
@@ -1382,24 +1361,9 @@ export const getResizedElementAbsoluteCoords = (
     normalizePoints,
   );
 
-  let bounds: Bounds;
-
-  if (isFreeDrawElement(element)) {
-    // Free Draw
-    bounds = getBoundsFromPoints(points);
-  } else {
-    // Line
-    const gen = rough.generator();
-    const curve = !element.roundness
-      ? gen.linearPath(
-          points as [number, number][],
-          generateRoughOptions(element),
-        )
-      : gen.curve(points as [number, number][], generateRoughOptions(element));
-
-    const ops = getCurvePathOps(curve);
-    bounds = getMinMaxXYFromCurvePathOps(ops);
-  }
+  const bounds: Bounds = isFreeDrawElement(element)
+    ? getBoundsFromPoints(points)
+    : getLinearElementPointsBounds(element, points);
 
   const [minX, minY, maxX, maxY] = bounds;
   return [
@@ -1414,17 +1378,10 @@ export const getElementPointsCoords = (
   element: ExcalidrawLinearElement,
   points: readonly (readonly [number, number])[],
 ): Bounds => {
-  // This might be computationally heavey
-  const gen = rough.generator();
-  const curve =
-    element.roundness == null
-      ? gen.linearPath(
-          points as [number, number][],
-          generateRoughOptions(element),
-        )
-      : gen.curve(points as [number, number][], generateRoughOptions(element));
-  const ops = getCurvePathOps(curve);
-  const [minX, minY, maxX, maxY] = getMinMaxXYFromCurvePathOps(ops);
+  const [minX, minY, maxX, maxY] = getLinearElementPointsBounds(
+    element,
+    points,
+  );
   return [
     minX + element.x,
     minY + element.y,

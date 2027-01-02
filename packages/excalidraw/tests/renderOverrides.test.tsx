@@ -1193,6 +1193,10 @@ describe("render override geometry", () => {
     const bitmap = Element.elementWithCanvasCache.get(arrow);
     const shape = Element.ShapeCache.get(arrow, null);
     const generateShape = vi.spyOn(Element.ShapeCache, "generateElementShape");
+    const getAbsoluteCoords = vi.spyOn(
+      Element.LinearElementEditor,
+      "getElementAbsoluteCoords",
+    );
     for (const x of [10, 20, 0]) {
       draw(new Map([[arrow.id, { offset: { x, y: 0 }, opacity: 40 }]]));
     }
@@ -1200,9 +1204,10 @@ describe("render override geometry", () => {
     expect(shape).toBeDefined();
     expect(Element.elementWithCanvasCache.get(arrow)).toBe(bitmap);
     expect(Element.ShapeCache.get(arrow, null)).toBe(shape);
-    expect(generateShape).toHaveBeenCalled();
+    expect(generateShape).not.toHaveBeenCalled();
+    expect(getAbsoluteCoords).toHaveBeenCalled();
     expect(
-      generateShape.mock.calls.every(([element]) => element === arrow),
+      getAbsoluteCoords.mock.calls.every(([element]) => element === arrow),
     ).toBe(true);
   });
 

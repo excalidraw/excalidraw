@@ -5,7 +5,12 @@ import {
   pointDistance,
   pointFrom,
 } from "@excalidraw/math";
-import { arrayToMap, type Bounds, ROUNDNESS } from "@excalidraw/common";
+import {
+  arrayToMap,
+  type Bounds,
+  ROUGHNESS,
+  ROUNDNESS,
+} from "@excalidraw/common";
 
 import {
   CARDINALITY_ONE_OR_MANY_BAR_OFFSET,
@@ -13,12 +18,15 @@ import {
   getArrowheadAngle,
   getArrowheadPoints,
   getArrowheadSize,
+  getCommonBounds,
   getElementAbsoluteCoords,
   getElementBounds,
+  getElementPointsCoords,
+  getResizedElementAbsoluteCoords,
   ShapeCache,
 } from "@excalidraw/element";
 
-import type { LocalPoint } from "@excalidraw/math";
+import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   Arrowhead,
@@ -375,5 +383,146 @@ describe("getArrowheadPoints()", () => {
     expect(
       pointDistance(pointFrom(tipX, tipY), pointFrom(backX, backY)),
     ).toBeCloseTo(lastSegmentLength);
+  });
+});
+
+describe("linear element bounds with varying sloppiness (roughness)", () => {
+  const createLineOrArrow = (
+    type: "line" | "arrow",
+    roughness: number,
+    overrides: Partial<ExcalidrawLinearElement> = {},
+  ): ExcalidrawLinearElement =>
+    API.createElement({
+      type,
+      x: 100,
+      y: 200,
+      width: 240,
+      height: 0,
+      roughness,
+      roundness: null,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(240, 0)],
+      ...overrides,
+    });
+
+  it("keeps bounds and absolute coords unchanged across sloppiness for straight lines and arrows", () => {
+    for (const type of ["line", "arrow"] as const) {
+      const elements = [
+        ROUGHNESS.architect,
+        ROUGHNESS.artist,
+        ROUGHNESS.cartoonist,
+      ].map((roughness) => {
+        const el = createLineOrArrow(type, roughness, {
+          seed: 100 + roughness,
+        });
+        // Warm ShapeCache just like canvas rendering does
+        ShapeCache.generateElementShape(el, null);
+        return el;
+      });
+
+      for (const el of elements) {
+        expect(getElementBounds(el, arrayToMap([el]))).toEqual([
+          100, 200, 340, 200,
+        ]);
+        expect(getCommonBounds([el])).toEqual([100, 200, 340, 200]);
+        expect(getElementAbsoluteCoords(el, arrayToMap([el]))).toEqual([
+          100, 200, 340, 200, 220, 200,
+        ]);
+      }
+    }
+  });
+
+  it("keeps rotated and multi-point straight linear bounds independent of roughness", () => {
+    const basePoints = [
+      pointFrom<LocalPoint>(0, 0),
+      pointFrom<LocalPoint>(120, 80),
+      pointFrom<LocalPoint>(240, -20),
+    ];
+
+    const architect = createLineOrArrow("arrow", ROUGHNESS.architect, {
+      angle: (Math.PI / 6) as Radians,
+      width: 240,
+      height: 100,
+      points: basePoints,
+      seed: 1,
+    });
+    const cartoonist = createLineOrArrow("arrow", ROUGHNESS.cartoonist, {
+      angle: (Math.PI / 6) as Radians,
+      width: 240,
+      height: 100,
+      points: basePoints,
+      seed: 999,
+    });
+
+    ShapeCache.generateElementShape(architect, null);
+    ShapeCache.generateElementShape(cartoonist, null);
+
+    expect(getElementBounds(cartoonist, arrayToMap([cartoonist]))).toEqual(
+      getElementBounds(architect, arrayToMap([architect])),
+    );
+    expect(
+      getElementAbsoluteCoords(cartoonist, arrayToMap([cartoonist])),
+    ).toEqual(getElementAbsoluteCoords(architect, arrayToMap([architect])));
+  });
+
+  it("keeps curved multi-point linear bounds independent of roughness while preserving curve bounds", () => {
+    const points = [
+      pointFrom<LocalPoint>(0, 0),
+      pointFrom<LocalPoint>(67.33984375, 92.48828125),
+      pointFrom<LocalPoint>(-102.7890625, 52.15625),
+    ];
+    const architect = createLineOrArrow("line", ROUGHNESS.architect, {
+      x: 449.58203125,
+      y: 186.0625,
+      width: 170.12890625,
+      height: 92.48828125,
+      angle: 0.6447741904932416 as Radians,
+      roundness: { type: ROUNDNESS.PROPORTIONAL_RADIUS },
+      points,
+      seed: 10,
+    });
+    const cartoonist = {
+      ...architect,
+      id: `${architect.id}-cartoonist`,
+      roughness: ROUGHNESS.cartoonist,
+      seed: 42,
+    };
+
+    ShapeCache.generateElementShape(architect, null);
+    ShapeCache.generateElementShape(cartoonist, null);
+
+    expect(getElementBounds(cartoonist, arrayToMap([cartoonist]))).toEqual(
+      getElementBounds(architect, arrayToMap([architect])),
+    );
+    expect(
+      getElementAbsoluteCoords(cartoonist, arrayToMap([cartoonist])),
+    ).toEqual(getElementAbsoluteCoords(architect, arrayToMap([architect])));
+  });
+
+  it("ignores roughness in getResizedElementAbsoluteCoords and getElementPointsCoords", () => {
+    const points = [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(200, 0)];
+    const architect = createLineOrArrow("line", ROUGHNESS.architect, {
+      width: 200,
+      points,
+      seed: 7,
+    });
+    const cartoonist = createLineOrArrow("line", ROUGHNESS.cartoonist, {
+      width: 200,
+      points,
+      seed: 88,
+    });
+
+    expect(getResizedElementAbsoluteCoords(cartoonist, 300, 0, true)).toEqual([
+      100, 200, 400, 200,
+    ]);
+    expect(getResizedElementAbsoluteCoords(cartoonist, 300, 0, true)).toEqual(
+      getResizedElementAbsoluteCoords(architect, 300, 0, true),
+    );
+
+    expect(getElementPointsCoords(cartoonist, points)).toEqual([
+      100, 200, 300, 200,
+    ]);
+    expect(getElementPointsCoords(cartoonist, points)).toEqual(
+      getElementPointsCoords(architect, points),
+    );
   });
 });

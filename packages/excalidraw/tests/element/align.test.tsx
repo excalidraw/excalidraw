@@ -1,4 +1,6 @@
-import { KEYS } from "@excalidraw/common";
+import { KEYS, ROUGHNESS } from "@excalidraw/common";
+import { ShapeCache } from "@excalidraw/element";
+import { pointFrom, type LocalPoint } from "@excalidraw/math";
 
 import {
   actionAlignVerticallyCentered,
@@ -7,6 +9,7 @@ import {
   actionAlignTop,
   actionAlignBottom,
   actionAlignLeft,
+  actionAlignRight,
 } from "../../actions/index";
 import { defaultLang, setLanguage } from "../../i18n";
 import { Excalidraw } from "../../index";
@@ -712,5 +715,91 @@ describe("aligning", () => {
 
     expect(API.getElement(boundText).x).toEqual(20);
     expect(API.getElement(boundText).y).toEqual(140);
+  });
+
+  it("aligns straight lines and arrows with different sloppiness without shifting", () => {
+    const lineArchitect = {
+      ...API.createElement({
+        type: "line",
+        id: "line-architect",
+        x: 100,
+        y: 100,
+        width: 240,
+        height: 0,
+        roughness: ROUGHNESS.architect,
+        roundness: null,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(240, 0)],
+      }),
+      seed: 101,
+    };
+    const lineCartoonist = {
+      ...API.createElement({
+        type: "line",
+        id: "line-cartoonist",
+        x: 150,
+        y: 160,
+        width: 240,
+        height: 0,
+        roughness: ROUGHNESS.cartoonist,
+        roundness: null,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(240, 0)],
+      }),
+      seed: 102,
+    };
+
+    ShapeCache.generateElementShape(lineArchitect, null);
+    ShapeCache.generateElementShape(lineCartoonist, null);
+
+    API.setElements([lineArchitect, lineCartoonist]);
+    API.setSelectedElements([lineArchitect, lineCartoonist]);
+
+    API.executeAction(actionAlignLeft);
+    expect(API.getElement(lineArchitect).x).toEqual(100);
+    expect(API.getElement(lineCartoonist).x).toEqual(100);
+
+    API.executeAction(actionAlignRight);
+    expect(API.getElement(lineArchitect).x).toEqual(100);
+    expect(API.getElement(lineCartoonist).x).toEqual(100);
+  });
+
+  it("aligns vertical arrows to the top regardless of sloppiness", () => {
+    const arrowArchitect = {
+      ...API.createElement({
+        type: "arrow",
+        id: "arrow-architect",
+        x: 100,
+        y: 100,
+        width: 0,
+        height: 200,
+        roughness: ROUGHNESS.architect,
+        roundness: null,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(0, 200)],
+      }),
+      seed: 201,
+    };
+    const arrowCartoonist = {
+      ...API.createElement({
+        type: "arrow",
+        id: "arrow-cartoonist",
+        x: 180,
+        y: 100,
+        width: 0,
+        height: 200,
+        roughness: ROUGHNESS.cartoonist,
+        roundness: null,
+        points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(0, 200)],
+      }),
+      seed: 202,
+    };
+
+    ShapeCache.generateElementShape(arrowArchitect, null);
+    ShapeCache.generateElementShape(arrowCartoonist, null);
+
+    API.setElements([arrowArchitect, arrowCartoonist]);
+    API.setSelectedElements([arrowArchitect, arrowCartoonist]);
+
+    API.executeAction(actionAlignTop);
+    expect(API.getElement(arrowArchitect).y).toEqual(100);
+    expect(API.getElement(arrowCartoonist).y).toEqual(100);
   });
 });
