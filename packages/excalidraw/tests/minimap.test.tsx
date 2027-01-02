@@ -7,6 +7,8 @@ import { actionToggleMinimap } from "../actions";
 import { Excalidraw } from "../index";
 import { AnimationController } from "../renderer/animation";
 
+import { Keyboard } from "./helpers/ui";
+
 import { API } from "./helpers/api";
 import {
   act,
@@ -115,6 +117,32 @@ describe("minimap", () => {
     );
     // the rest of the default UI stays
     expect(document.querySelector(".main-menu-trigger")).not.toBe(null);
+  });
+
+  it("toggles the minimap with M", async () => {
+    await render(<Excalidraw handleKeyboardGlobally />);
+
+    expect(getMinimap()).toBeNull();
+
+    Keyboard.keyPress("m");
+    expect(getMinimap()).not.toBeNull();
+
+    Keyboard.keyPress("m");
+    expect(getMinimap()).toBeNull();
+  });
+
+  it("ignores M when the minimap is disabled", async () => {
+    await render(
+      <Excalidraw
+        handleKeyboardGlobally
+        ui={{ disabled: { minimap: true } }}
+      />,
+    );
+
+    Keyboard.keyPress("m");
+
+    expect(h.state.minimapEnabled).toBe(false);
+    expect(getMinimap()).toBeNull();
   });
 
   it("is toggled by the footer button", async () => {
