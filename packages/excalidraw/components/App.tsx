@@ -575,6 +575,24 @@ class App extends React.Component<AppProps, AppState> {
 
   private _initialized = false;
 
+  /** whether `initializeScene()` has finished loading the initial scene */
+  private hasInitializedScene = false;
+
+  /**
+   * Incremented on mount and unmount so an async `initializeScene()` from an
+   * earlier (e.g. StrictMode simulated) mount can bail out instead of
+   * overwriting the current scene.
+   */
+  private sceneInitGeneration = 0;
+
+  /**
+   * `updateScene()` calls made before the initial scene finished loading.
+   * They're replayed once `initializeScene()` completes so loading
+   * `initialData` doesn't overwrite them (e.g. a host calling `updateScene()`
+   * right after receiving the API).
+   */
+  private pendingSceneUpdates: Array<() => void> = [];
+
   private readonly editorLifecycleEvents = new AppEventBus<
     ExcalidrawImperativeAPIEventMap,
     typeof editorLifecycleEventBehavior
@@ -3686,7 +3704,11 @@ class App extends React.Component<AppProps, AppState> {
     },
   );
 
-  private initializeScene = async () => {
+  private initializeScene = async (generation: number) => {
+    if (generation !== this.sceneInitGeneration || this.unmounted) {
+      return;
+    }
+
     if (
       "launchQueue" in this.ownerWindow &&
       "LaunchParams" in this.ownerWindow
@@ -3739,6 +3761,13 @@ class App extends React.Component<AppProps, AppState> {
         },
       };
     }
+
+    // the editor may have unmounted (or StrictMode remounted) while the
+    // initial data was loading
+    if (generation !== this.sceneInitGeneration || this.unmounted) {
+      return;
+    }
+
     const restoredElements = restoreElements(initialData?.elements, null, {
       repairBindings: true,
       deleteInvisibleElements: true,
@@ -3839,6 +3868,11 @@ class App extends React.Component<AppProps, AppState> {
         animation: false,
       });
     }
+
+    this.hasInitializedScene = true;
+    const pendingSceneUpdates = this.pendingSceneUpdates;
+    this.pendingSceneUpdates = [];
+    pendingSceneUpdates.forEach((applyUpdate) => applyUpdate());
   };
 
   private getFormFactor = (editorWidth: number, editorHeight: number) => {
@@ -3940,6 +3974,7 @@ class App extends React.Component<AppProps, AppState> {
 
   public async componentDidMount() {
     this.unmounted = false;
+    const sceneInitGeneration = ++this.sceneInitGeneration;
     this.fonts.onMount();
     this.api = this.createExcalidrawAPI();
     this.host.sync();
@@ -4021,7 +4056,7 @@ class App extends React.Component<AppProps, AppState> {
       this.resizeObserver?.observe(this.excalidrawContainerRef.current);
     }
 
-    this.updateDOMRect(this.initializeScene);
+    this.updateDOMRect(() => this.initializeScene(sceneInitGeneration));
 
     // note that this check seems to always pass in localhost
     if (isBrave() && !isMeasureTextSupported()) {
@@ -4041,6 +4076,10 @@ class App extends React.Component<AppProps, AppState> {
   }
 
   public componentWillUnmount() {
+    this.sceneInitGeneration++;
+    this.hasInitializedScene = false;
+    this.pendingSceneUpdates = [];
+
     // we're recreating the api object reference so that the
     // <ExcalidrawAPIContext.Provider/> picks up on it
     this.api = { ...this.api, isDestroyed: true };
@@ -5103,6 +5142,13 @@ class App extends React.Component<AppProps, AppState> {
        */
       animateTransforms?: boolean | { collaboratorId: SocketId };
     }) => {
+      // hold updates until the initial scene is loaded, otherwise
+      // `initializeScene()` would overwrite them with `initialData`
+      if (!this.hasInitializedScene) {
+        this.pendingSceneUpdates.push(() => this.updateScene(sceneData));
+        return;
+      }
+
       const { elements, appState, captureUpdate, animateTransforms } =
         sceneData;
       // collaborators are part of the app state, and some hosts pass them
