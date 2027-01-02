@@ -47,6 +47,8 @@ import {
   getElementLinkImg,
   getLinkHandleFromCoords,
 } from "../components/hyperlink/helpers";
+import { frameTime, withShownElements } from "../remoteTransforms";
+import { addElementRenderOffsets } from "../renderOverrides";
 
 import {
   bootstrapCanvas,
@@ -250,11 +252,6 @@ const renderLinkIcon = (
       element.angle,
       appState,
     );
-    const centerX = x + width / 2;
-    const centerY = y + height / 2;
-    context.save();
-    context.translate(appState.scrollX + centerX, appState.scrollY + centerY);
-    context.rotate(element.angle);
 
     const canvasKey: LinkIconCanvasCacheType = isElementLink(element.link)
       ? "elementLink"
@@ -266,7 +263,6 @@ const renderLinkIcon = (
         : getExternalLinkImg(renderEnvironment);
 
     if (linkImg.status !== "decoded") {
-      context.restore();
       return;
     }
 
@@ -278,7 +274,10 @@ const renderLinkIcon = (
       1,
       Math.floor(height * scale * appState.zoom.value),
     );
-    const backgroundColor = appState.viewBackgroundColor || COLOR_WHITE;
+    const backgroundColor = applyDarkModeFilter(
+      appState.viewBackgroundColor || COLOR_WHITE,
+      appState.theme === THEME.DARK,
+    );
     const cacheKey = getLinkIconCacheKey(
       canvasKey,
       canvasWidth,
@@ -326,23 +325,97 @@ const renderLinkIcon = (
 
       linkCanvasCacheContext.restore();
     }
+    context.save();
     context.globalAlpha = renderState.opacity;
-    context.drawImage(linkCanvas, x - centerX, y - centerY, width, height);
+    // upright also on rotated elements, like the area that can be clicked
+    context.drawImage(
+      linkCanvas,
+      appState.scrollX + x,
+      appState.scrollY + y,
+      width,
+      height,
+    );
     context.restore();
   }
 };
-const _renderStaticScene = ({
+
+type StaticSceneLayer = {
+  elements: readonly NonDeletedExcalidrawElement[];
+  draw: (element: NonDeletedExcalidrawElement) => void;
+};
+
+// Keep one canvas, clip and set of binding maps for the entire draw. The
+// preview can pause between elements without changing their paint order.
+const prepareStaticScene = ({
   canvas,
   rc,
-  elementsMap,
-  allElementsMap,
-  visibleElements,
+  elementsMap: givenElementsMap,
+  allElementsMap: givenAllElementsMap,
+  visibleElements: givenVisibleElements,
+  renderer,
   scale,
   appState: unsnappedAppState,
-  renderConfig,
-}: StaticSceneRenderConfig) => {
+  renderConfig: givenRenderConfig,
+}: StaticSceneRenderConfig): StaticSceneLayer[] => {
   if (canvas === null) {
-    return;
+    return [];
+  }
+
+  // What glides is drawn as it is shown in this frame. Asked for here and not
+  // by the caller: a throttled draw runs a frame after it was asked for. And
+  // for the elements drawn here, which can be from before the newest step.
+  const glides = givenRenderConfig.remoteTransforms?.show(
+    frameTime(canvas.ownerDocument),
+    givenElementsMap,
+  );
+  const renderConfig = glides?.offsets.size
+    ? {
+        ...givenRenderConfig,
+        elementRenderOverrides: addElementRenderOffsets(
+          givenRenderConfig.elementRenderOverrides,
+          glides.offsets,
+        ),
+      }
+    : givenRenderConfig;
+  // an element on its way to another size or shape is drawn as another one,
+  // and is that one to everything drawn with it: its label, what it clips
+  const reshaped = glides?.elements.size ? glides.elements : null;
+  const elementsMap = reshaped
+    ? withShownElements(givenElementsMap, reshaped)
+    : givenElementsMap;
+  const allElementsMap = reshaped
+    ? withShownElements(givenAllElementsMap, reshaped)
+    : givenAllElementsMap;
+  // The destination may be off screen while the element is still in view.
+  // Recheck only the gliding elements, in their current shape and position,
+  // keeping scene order and the host's own render offsets.
+  let visibleElements = givenVisibleElements;
+  if (renderer && glides && (glides.offsets.size || reshaped)) {
+    const offsets = new Map<string, { x: number; y: number }>();
+    for (const changed of [glides.offsets, glides.elements]) {
+      for (const id of changed.keys()) {
+        offsets.set(
+          id,
+          renderConfig.elementRenderOverrides?.get(id)?.offset ?? {
+            x: 0,
+            y: 0,
+          },
+        );
+      }
+    }
+    visibleElements = renderer.getVisibleElementsWithRenderOffsets(
+      givenVisibleElements,
+      givenElementsMap,
+      unsnappedAppState,
+      offsets,
+      elementsMap,
+    );
+  }
+  if (reshaped) {
+    visibleElements = visibleElements.map(
+      (element) =>
+        (reshaped.get(element.id) as typeof element | undefined) ?? element,
+    );
   }
 
   const { renderGrid = true, isExporting } = renderConfig;
@@ -465,10 +538,9 @@ const _renderStaticScene = ({
     }
   };
 
-  // Paint visible elements
-  visibleElements
-    .filter((el) => !isIframeLikeElement(el))
-    .forEach((element) => {
+  const content: StaticSceneLayer = {
+    elements: visibleElements.filter((el) => !isIframeLikeElement(el)),
+    draw: (element) => {
       try {
         if (
           isTextElement(element) &&
@@ -522,12 +594,13 @@ const _renderStaticScene = ({
       } catch (error: any) {
         logElementRenderError(error, element);
       }
-    });
+    },
+  };
 
   // render embeddables on top
-  visibleElements
-    .filter((el) => isIframeLikeElement(el))
-    .forEach((element) => {
+  const embeds: StaticSceneLayer = {
+    elements: visibleElements.filter(isIframeLikeElement),
+    draw: (element) => {
       try {
         const renderState = getRenderState(element);
         withSavedContext(context, () => {
@@ -587,24 +660,57 @@ const _renderStaticScene = ({
       } catch (error: any) {
         logElementRenderError(error, element);
       }
-    });
+    },
+  };
 
-  // render pending nodes for flowcharts
-  renderConfig.pendingFlowchartNodes?.forEach((element) => {
-    try {
-      renderElement(
-        element,
-        elementsMap,
-        allElementsMap,
-        rc,
-        context,
-        renderConfig,
-        appState,
-      );
-    } catch (error) {
-      logElementRenderError(error, element);
+  const pending: StaticSceneLayer = {
+    elements: renderConfig.pendingFlowchartNodes ?? [],
+    draw: (element) => {
+      try {
+        renderElement(
+          element,
+          elementsMap,
+          allElementsMap,
+          rc,
+          context,
+          renderConfig,
+          appState,
+        );
+      } catch (error) {
+        logElementRenderError(error, element);
+      }
+    },
+  };
+  return [content, embeds, pending];
+};
+
+const _renderStaticScene = (config: StaticSceneRenderConfig) => {
+  for (const { elements, draw } of prepareStaticScene(config)) {
+    elements.forEach(draw);
+  }
+};
+
+export const renderStaticSceneInBatches = async (
+  config: StaticSceneRenderConfig,
+  ownerWindow: Window,
+  signal: AbortSignal,
+) => {
+  const { performance } = ownerWindow;
+  // Leave time in each frame for input, layout and paint.
+  const budget = 10;
+  let start = performance.now();
+  for (const { elements, draw } of prepareStaticScene(config)) {
+    for (const element of elements) {
+      if (performance.now() - start >= budget) {
+        await new Promise((resolve) => ownerWindow.setTimeout(resolve, 0));
+        if (signal.aborted) {
+          return;
+        }
+        start = performance.now();
+      }
+      draw(element);
     }
-  });
+  }
 };
 
 type StaticSceneThrottle = ReturnType<typeof throttleRAF>;
@@ -666,5 +772,7 @@ export const renderStaticScene = (
     return;
   }
 
+  // An immediate draw supersedes any queued frame for the same canvas.
+  cancelStaticSceneThrottle(renderConfig.canvas);
   _renderStaticScene(renderConfig);
 };

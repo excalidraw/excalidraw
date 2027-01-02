@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 
 import type { NonDeletedSceneElementsMap } from "@excalidraw/element/types";
 
+import type { RoughCanvas } from "@excalidraw/sloppy";
+
 import { isRenderThrottlingEnabled } from "../../reactUtils";
 import { renderNewElementScene } from "../../renderer/renderNewElementScene";
 
@@ -10,7 +12,6 @@ import type {
   StaticCanvasRenderConfig,
 } from "../../scene/types";
 import type { AppState } from "../../types";
-import type { RoughCanvas } from "roughjs/bin/canvas";
 
 interface NewElementCanvasProps {
   appState: AppState;

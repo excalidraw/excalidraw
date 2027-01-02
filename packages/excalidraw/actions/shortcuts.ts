@@ -50,6 +50,12 @@ export type ShortcutName =
       | "wrapSelectionInFrame"
       | "toggleWrap"
       | "autoResize"
+      | "alignTop"
+      | "alignBottom"
+      | "alignLeft"
+      | "alignRight"
+      | "distributeHorizontally"
+      | "distributeVertically"
     >
   | "saveScene"
   | "imageExport"
@@ -100,6 +106,12 @@ const shortcutMap: Record<ShortcutName, string[]> = {
   addToLibrary: [],
   flipHorizontal: [getShortcutKey("Shift+H")],
   flipVertical: [getShortcutKey("Shift+V")],
+  alignTop: [getShortcutKey("CtrlOrCmd+Shift+Up")],
+  alignBottom: [getShortcutKey("CtrlOrCmd+Shift+Down")],
+  alignLeft: [getShortcutKey("CtrlOrCmd+Shift+Left")],
+  alignRight: [getShortcutKey("CtrlOrCmd+Shift+Right")],
+  distributeHorizontally: [getShortcutKey("Alt+H")],
+  distributeVertically: [getShortcutKey("Alt+V")],
   viewMode: [getShortcutKey("Alt+R")],
   hyperlink: [getShortcutKey("CtrlOrCmd+K")],
   toggleElementLock: [getShortcutKey("CtrlOrCmd+Shift+L")],

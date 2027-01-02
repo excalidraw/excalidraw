@@ -7,7 +7,6 @@ import { getCommonBounds } from "@excalidraw/element";
 
 import type {
   ElementsMap,
-  ExcalidrawElement,
   NonDeletedExcalidrawElement,
 } from "@excalidraw/element/types";
 
@@ -29,7 +28,6 @@ import type { AppState } from "../../types";
 interface MultiPositionProps {
   property: "x" | "y";
   elements: readonly NonDeletedExcalidrawElement[];
-  elementsMap: ElementsMap;
   atomicUnits: AtomicUnit[];
   scene: Scene;
   appState: AppState;
@@ -230,19 +228,13 @@ const handlePositionChange: DragInputCallbackType<
 const MultiPosition = ({
   property,
   elements,
-  elementsMap,
   atomicUnits,
   scene,
   appState,
 }: MultiPositionProps) => {
   const positions = useMemo(
     () =>
-      atomicUnits.map((atomicUnit) => {
-        const elementsInUnit = Object.keys(atomicUnit)
-          .map((id) => elementsMap.get(id))
-          .filter((el) => el !== undefined) as ExcalidrawElement[];
-
-        // we're dealing with a group
+      atomicUnits.map((elementsInUnit) => {
         if (elementsInUnit.length > 1) {
           const [x1, y1] = getCommonBounds(elementsInUnit);
           return Math.round((property === "x" ? x1 : y1) * 100) / 100;
@@ -259,7 +251,7 @@ const MultiPosition = ({
 
         return Math.round((property === "x" ? topLeftX : topLeftY) * 100) / 100;
       }),
-    [atomicUnits, elementsMap, property],
+    [atomicUnits, property],
   );
 
   const value = new Set(positions).size === 1 ? positions[0] : "Mixed";

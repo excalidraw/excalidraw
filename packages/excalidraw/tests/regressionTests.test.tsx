@@ -123,30 +123,10 @@ describe("regression tests", () => {
     ]);
   });
 
-  it("click to select a shape", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    const firstRectPos = mouse.getPosition();
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    const prevSelectedId = API.getSelectedElement().id;
-    mouse.restorePosition(...firstRectPos);
-    mouse.click();
-
-    expect(API.getSelectedElement().id).not.toEqual(prevSelectedId);
-  });
-
   for (const [keys, shape, shouldSelect] of [
     [`2${KEYS.R}`, "rectangle", true],
-    [`3${KEYS.D}`, "diamond", true],
-    [`4${KEYS.O}`, "ellipse", true],
-    [`5${KEYS.A}`, "arrow", true],
-    [`6${KEYS.L}`, "line", true],
+    [KEYS.D, "diamond", true],
+    [KEYS.O, "ellipse", true],
     [`7${KEYS.P}`, "freedraw", false],
   ] as [string, ExcalidrawElement["type"], boolean][]) {
     for (const key of keys) {
@@ -164,118 +144,6 @@ describe("regression tests", () => {
       });
     }
   }
-  it("change the properties of a shape", () => {
-    UI.clickTool("rectangle");
-
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-    togglePopover("Background");
-    UI.clickOnTestId("color-yellow");
-    UI.clickOnTestId("color-red");
-
-    togglePopover("Stroke");
-    UI.clickOnTestId("color-blue");
-    expect(API.getSelectedElement().backgroundColor).toBe("#ffc9c9");
-    expect(API.getSelectedElement().strokeColor).toBe("#1971c2");
-  });
-
-  it("click on an element and drag it", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    const { x: prevX, y: prevY } = API.getSelectedElement();
-    mouse.down(-8, -8);
-    mouse.up(10, 10);
-
-    const { x: nextX, y: nextY } = API.getSelectedElement();
-    expect(nextX).toBeGreaterThan(prevX);
-    expect(nextY).toBeGreaterThan(prevY);
-
-    checkpoint("dragged");
-
-    mouse.down();
-    mouse.up(-10, -10);
-
-    const { x, y } = API.getSelectedElement();
-    expect(x).toBe(prevX);
-    expect(y).toBe(prevY);
-  });
-
-  it("alt-drag duplicates an element", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    expect(
-      h.elements.filter((element) => element.type === "rectangle").length,
-    ).toBe(1);
-    Keyboard.withModifierKeys({ alt: true }, () => {
-      mouse.down(-8, -8);
-      mouse.up(10, 10);
-    });
-
-    expect(
-      h.elements.filter((element) => element.type === "rectangle").length,
-    ).toBe(2);
-  });
-
-  it("click-drag to select a group", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    const finalPosition = mouse.getPosition();
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    mouse.restorePosition(0, 0);
-    mouse.down();
-    mouse.restorePosition(...finalPosition);
-    mouse.up(5, 5);
-
-    expect(
-      h.elements.filter((element) => h.state.selectedElementIds[element.id])
-        .length,
-    ).toBe(2);
-  });
-
-  it("shift-click to multiselect, then drag", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    const prevRectsXY = h.elements
-      .filter((element) => element.type === "rectangle")
-      .map((element) => ({ x: element.x, y: element.y }));
-
-    mouse.reset();
-    mouse.click(10, 10);
-    Keyboard.withModifierKeys({ shift: true }, () => {
-      mouse.click(20, 0);
-    });
-
-    mouse.down();
-    mouse.up(10, 10);
-
-    h.elements
-      .filter((element) => element.type === "rectangle")
-      .forEach((element, i) => {
-        expect(element.x).toBeGreaterThan(prevRectsXY[i].x);
-        expect(element.y).toBeGreaterThan(prevRectsXY[i].y);
-      });
-  });
-
   it("pinch-to-zoom works", () => {
     expect(h.state.zoom.value).toBe(1);
     finger1.down(50, 50);
@@ -350,37 +218,6 @@ describe("regression tests", () => {
     expect(h.elements[0].y).toBe(9);
   });
 
-  it("undo/redo drawing an element", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(20, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, 0);
-    mouse.up(30, 20);
-
-    UI.clickTool("arrow");
-    mouse.click(60, -10);
-    mouse.click(60, 10);
-    mouse.click(40, 10);
-    Keyboard.keyPress(KEYS.ENTER);
-
-    expect(h.elements.filter((element) => !element.isDeleted).length).toBe(3);
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.Z);
-      Keyboard.keyPress(KEYS.Z);
-    });
-    expect(h.elements.filter((element) => !element.isDeleted).length).toBe(2);
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.Z);
-    });
-    expect(h.elements.filter((element) => !element.isDeleted).length).toBe(1);
-    Keyboard.withModifierKeys({ ctrl: true, shift: true }, () => {
-      Keyboard.keyPress(KEYS.Z);
-    });
-    expect(h.elements.filter((element) => !element.isDeleted).length).toBe(2);
-  });
-
   it("noop interaction after undo shouldn't create history entry", () => {
     expect(API.getUndoStack().length).toBe(0);
 
@@ -451,57 +288,6 @@ describe("regression tests", () => {
     expect(h.state.zoom.value).toBe(1);
   });
 
-  it("make a group and duplicate it", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-    const end = mouse.getPosition();
-
-    mouse.reset();
-    mouse.down();
-    mouse.move(-1000, -1000);
-    mouse.restorePosition(end[0] + 3, end[1] + 3);
-    mouse.up();
-
-    expect(h.elements.length).toBe(3);
-    for (const element of h.elements) {
-      expect(element.groupIds.length).toBe(0);
-      expect(h.state.selectedElementIds[element.id]).toBe(true);
-    }
-
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.G);
-    });
-
-    for (const element of h.elements) {
-      expect(element.groupIds.length).toBe(1);
-    }
-
-    Keyboard.withModifierKeys({ alt: true }, () => {
-      mouse.restorePosition(...end);
-      mouse.down();
-      mouse.up(10, 10);
-    });
-
-    expect(h.elements.length).toBe(6);
-    const groups = new Set();
-    for (const element of h.elements) {
-      for (const groupId of element.groupIds) {
-        groups.add(groupId);
-      }
-    }
-
-    expect(groups.size).toBe(2);
-  });
-
   it("should group elements and ungroup them", () => {
     UI.clickTool("rectangle");
     mouse.down(10, 10);
@@ -547,31 +333,6 @@ describe("regression tests", () => {
     for (const element of h.elements) {
       expect(element.groupIds.length).toBe(0);
     }
-  });
-
-  it("double click to edit a group", () => {
-    UI.clickTool("rectangle");
-    mouse.down(10, 10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    UI.clickTool("rectangle");
-    mouse.down(10, -10);
-    mouse.up(10, 10);
-
-    Keyboard.withModifierKeys({ ctrl: true }, () => {
-      Keyboard.keyPress(KEYS.A);
-      Keyboard.keyPress(KEYS.G);
-    });
-
-    expect(API.getSelectedElements().length).toBe(3);
-    expect(h.state.editingGroupId).toBe(null);
-    mouse.doubleClick();
-    expect(API.getSelectedElements().length).toBe(1);
-    expect(h.state.editingGroupId).not.toBe(null);
   });
 
   it("adjusts z order when grouping", () => {

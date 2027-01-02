@@ -2,7 +2,6 @@ import React from "react";
 import { vi } from "vitest";
 import { KEYS, reseed, DEFAULT_ZOOM } from "@excalidraw/common";
 import { bindBindingElement } from "@excalidraw/element";
-import "@excalidraw/utils/test-utils";
 
 import type {
   ExcalidrawArrowElement,
@@ -130,7 +129,7 @@ describe("move element", () => {
     expect(renderInteractiveScene.mock.calls.length).toMatchInlineSnapshot(
       `16`,
     );
-    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`15`);
+    expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`13`);
     expect(h.state.selectionElement).toBeNull();
     expect(h.elements.length).toEqual(3);
     expect(h.state.selectedElementIds[rectB.id]).toBeTruthy();

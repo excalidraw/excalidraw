@@ -1,6 +1,3 @@
-import { pointsOnBezierCurves, simplify } from "points-on-curve";
-import { curveToBezier } from "points-on-curve/lib/curve-to-bezier";
-
 import {
   distanceToLineSegment,
   lineSegment,
@@ -12,6 +9,9 @@ import {
   polygonIncludesPoint,
   polygonIncludesPointNonZero,
   polygonSignedArea,
+  pointsOnBezierCurves,
+  simplify,
+  curveToBezier,
 } from "@excalidraw/math";
 
 import { isOpaqueColor, isTransparent } from "@excalidraw/common";
@@ -42,8 +42,6 @@ import {
   isValidPolygon,
 } from "./typeChecks";
 import { isPathALoop } from "./utils";
-
-import type { Point } from "points-on-curve";
 
 import type {
   ElementsMap,
@@ -346,7 +344,7 @@ const lineElementIdealSegments = (
   const localPoints =
     element.roundness && element.points.length > 2
       ? (pointsOnBezierCurves(
-          curveToBezier(element.points as unknown as Point[]),
+          curveToBezier(element.points as unknown as [number, number][]),
           // near-exact adaptive subdivision (the lib default); the sample
           // count is then bounded by the RDP pass below, which is the
           // actual fidelity knob

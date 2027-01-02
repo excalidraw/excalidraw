@@ -2,6 +2,11 @@ import type { ActionManager } from "../../actions/manager";
 import type { Action } from "../../actions/types";
 
 export type CommandPaletteItem = {
+  /**
+   * stable identity of the command (e.g. for "last used"). Set it when the
+   * label changes with state (e.g. "Mute" ↔ "Unmute"). Defaults to `label`.
+   */
+  id?: string;
   label: string;
   /** additional keywords to match against
    * (appended to haystack, not displayed) */

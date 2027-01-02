@@ -35,7 +35,13 @@ const wrapperOf = (container: HTMLElement, label: string) =>
   container.querySelector<HTMLDivElement>(`[data-testid="${label}"]`)!
     .parentElement!;
 
-const Harness = ({ labels, delay }: { labels: string[]; delay?: boolean }) => (
+const Harness = ({
+  labels,
+  delay,
+}: {
+  labels: string[];
+  delay?: boolean | number;
+}) => (
   <>
     {labels.map((label) => (
       <Tooltip key={label} label={label} delay={delay}>
@@ -69,6 +75,23 @@ describe("Tooltip", () => {
       vi.advanceTimersByTime(TOOLTIP_DELAY);
     });
     expect(isTooltipVisible()).toBe(false);
+  });
+
+  it("waits a custom delay given in ms", () => {
+    const { container } = renderComponent(
+      <Harness labels={["a"]} delay={150} />,
+    );
+
+    fireEvent.pointerEnter(wrapperOf(container, "a"));
+    act(() => {
+      vi.advanceTimersByTime(149);
+    });
+    expect(isTooltipVisible()).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(isTooltipVisible()).toBe(true);
   });
 
   it("skips the delay while still warm from a tooltip that just hid", () => {

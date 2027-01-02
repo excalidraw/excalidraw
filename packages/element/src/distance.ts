@@ -11,11 +11,14 @@ import type { GlobalPoint, Radians } from "@excalidraw/math";
 
 import {
   deconstructDiamondElement,
+  deconstructEllipseArcElement,
   deconstructLinearOrFreeDrawElement,
   deconstructRectanguloidElement,
 } from "./utils";
 
 import { elementCenterPoint } from "./bounds";
+import { getTextElementWithAccuratePosition } from "./textElement";
+import { isEllipseArcElement } from "./typeChecks";
 
 import type {
   ElementsMap,
@@ -33,11 +36,16 @@ export const distanceToElement = (
   p: GlobalPoint,
 ): number => {
   switch (element.type) {
+    case "text":
+      return distanceToRectanguloidElement(
+        getTextElementWithAccuratePosition(element, elementsMap),
+        elementsMap,
+        p,
+      );
     case "selection":
     case "rectangle":
     case "stickynote":
     case "image":
-    case "text":
     case "iframe":
     case "embeddable":
     case "frame":
@@ -46,7 +54,14 @@ export const distanceToElement = (
     case "diamond":
       return distanceToDiamondElement(element, elementsMap, p);
     case "ellipse":
-      return distanceToEllipseElement(element, elementsMap, p);
+      return isEllipseArcElement(element)
+        ? distanceToOutline(
+            element,
+            elementsMap,
+            deconstructEllipseArcElement(element),
+            p,
+          )
+        : distanceToEllipseElement(element, elementsMap, p);
     case "line":
     case "arrow":
       return distanceToLinearOrFreeDraElement(element, elementsMap, p);
@@ -94,17 +109,32 @@ const distanceToDiamondElement = (
   element: ExcalidrawDiamondElement,
   elementsMap: ElementsMap,
   p: GlobalPoint,
+): number =>
+  distanceToOutline(
+    element,
+    elementsMap,
+    deconstructDiamondElement(element),
+    p,
+  );
+
+/**
+ * The distance of a point from an element's outline given as lines and curves
+ * (as the `deconstruct*Element()` functions return it, not rotated yet).
+ */
+const distanceToOutline = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  [lines, curves]: ReturnType<typeof deconstructDiamondElement>,
+  p: GlobalPoint,
 ): number => {
   const center = elementCenterPoint(element, elementsMap);
 
-  // Rotate the point to the inverse direction to simulate the rotated diamond
-  // points. It's all the same distance-wise.
+  // Rotate the point to the inverse direction instead of the outline. It's
+  // all the same distance-wise.
   const rotatedPoint = pointRotateRads(p, center, -element.angle as Radians);
 
-  const [sides, curves] = deconstructDiamondElement(element);
-
   return Math.min(
-    ...sides.map((s) => distanceToLineSegment(rotatedPoint, s)),
+    ...lines.map((s) => distanceToLineSegment(rotatedPoint, s)),
     ...curves.map((a) => curvePointDistance(a, rotatedPoint)),
   );
 };

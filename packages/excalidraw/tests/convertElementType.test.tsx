@@ -49,6 +49,29 @@ describe("convert element type", () => {
     expect(h.elements[0].roundness?.type).toBe(ROUNDNESS.ADAPTIVE_RADIUS);
   });
 
+  it("raises the version on every switch, back to an earlier linear type included", () => {
+    const arrow = API.createElement({ type: "arrow", width: 100, height: 50 });
+    API.setElements([arrow]);
+    API.setSelectedElements([arrow]);
+
+    // the popup caches the elements by type, to switch back to them as they were
+    act(() => {
+      editorJotaiStore.set(convertElementTypePopupAtom, { type: "panel" });
+    });
+
+    let version = h.elements[0].version;
+
+    // all the way around, and one further
+    for (let i = 0; i < 5; i++) {
+      act(() => {
+        convertElementTypes(h.app, { conversionType: "linear" });
+      });
+
+      expect(h.elements[0].version).toBeGreaterThan(version);
+      version = h.elements[0].version;
+    }
+  });
+
   it.each([KEYS.ESCAPE, KEYS.ENTER])(
     "%s only closes the popup, keeping the selection and not editing",
     (key) => {

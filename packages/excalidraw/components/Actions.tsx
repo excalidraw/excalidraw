@@ -35,7 +35,10 @@ import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 
 import "./Actions.scss";
 
-import { useExcalidrawContainer, useExcalidrawSetAppState } from "./App";
+import {
+  useExcalidrawContainer,
+  useExcalidrawSetAppState,
+} from "./App.context";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
 import { Tooltip } from "./Tooltip";
 import { PropertiesPopover } from "./PropertiesPopover";
@@ -914,7 +917,7 @@ export const ZoomActions = ({
     {minimapUIEnabled && (
       <div
         className={clsx("minimap-toggle zen-mode-transition", {
-          "layer-ui__wrapper__footer-left--transition-bottom": zenModeEnabled,
+          "transition-bottom": zenModeEnabled,
         })}
       >
         {actionManager.renderAction("minimap")}
@@ -970,7 +973,6 @@ const ZoomMenu = ({ actionManager }: { actionManager: ActionManager }) => {
         className="zoom-menu"
         align="start"
         onClickOutside={() => setIsOpen(false)}
-        onSelect={() => setIsOpen(false)}
       >
         {renderItem(actionZoomIn, t("buttons.zoomIn"), {
           disabled: zoomValue >= MAX_ZOOM,

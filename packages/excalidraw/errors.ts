@@ -1,4 +1,7 @@
-type CANVAS_ERROR_NAMES = "CANVAS_ERROR" | "CANVAS_POSSIBLY_TOO_BIG";
+type CANVAS_ERROR_NAMES =
+  | "CANVAS_ERROR"
+  | "CANVAS_POSSIBLY_TOO_BIG"
+  | "CLIPBOARD_IMAGE_TOO_BIG";
 
 export class CanvasError extends Error {
   constructor(

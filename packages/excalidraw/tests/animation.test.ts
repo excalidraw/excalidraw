@@ -18,6 +18,36 @@ describe("AnimationController", () => {
     vi.useRealTimers();
   });
 
+  it("shares one frame per window even with render throttling disabled", () => {
+    let paint!: FrameRequestCallback;
+    const scheduler = {
+      requestAnimationFrame: vi.fn((callback: FrameRequestCallback) => {
+        paint = callback;
+        return 0;
+      }),
+      cancelAnimationFrame: vi.fn(),
+      setTimeout: vi.fn(),
+      clearTimeout: vi.fn(),
+    };
+    const animate = vi.fn(() => ({}));
+    AnimationController.start(FIRST_KEY, animate, scheduler);
+    AnimationController.start(SECOND_KEY, animate, scheduler);
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(scheduler.requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(scheduler.setTimeout).not.toHaveBeenCalled();
+
+    paint(10);
+    paint(26);
+    expect(animate).toHaveBeenCalledTimes(6);
+    expect(animate).toHaveBeenLastCalledWith({ deltaTime: 16, state: {} });
+    expect(scheduler.requestAnimationFrame).toHaveBeenCalledTimes(3);
+
+    AnimationController.cancel(FIRST_KEY);
+    expect(scheduler.cancelAnimationFrame).not.toHaveBeenCalled();
+    AnimationController.cancel(SECOND_KEY);
+    expect(scheduler.cancelAnimationFrame).toHaveBeenCalledWith(0);
+  });
+
   it("starts a new animation after the previous last animation was cancelled", async () => {
     let firstFrames = 0;
     AnimationController.start(FIRST_KEY, () => {

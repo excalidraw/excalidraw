@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- The package's type declarations no longer refer to `@excalidraw/excalidraw` and the other workspace packages by name, which typed `exportScene()` and the rest as `any` unless those packages were installed. Code that passed the wrong arguments may now get type errors.
+
 ### Breaking
 
 - `exportToCanvas`, `exportToBlob` and `exportToSvg` are replaced by `exportScene({ type: "canvas" | "png" | "jpeg" | "svg", data, config })`, with the rendering options moved from `appState` into `config`. See the "Export API: `exportScene`" entry in the [`@excalidraw/excalidraw` changelog](../excalidraw/CHANGELOG.md) for the migration.

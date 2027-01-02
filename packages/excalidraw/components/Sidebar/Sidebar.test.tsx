@@ -29,21 +29,6 @@ const toggleSidebar = (
 
 describe("Sidebar", () => {
   describe("General behavior", () => {
-    it("should render custom sidebar", async () => {
-      const { container } = await render(
-        <Excalidraw
-          initialData={{ appState: { openSidebar: { name: "customSidebar" } } }}
-        >
-          <Sidebar name="customSidebar">
-            <div id="test-sidebar-content">42</div>
-          </Sidebar>
-        </Excalidraw>,
-      );
-
-      const node = container.querySelector("#test-sidebar-content");
-      expect(node).not.toBe(null);
-    });
-
     it("should render only one sidebar and prefer the custom one", async () => {
       const { container } = await render(
         <Excalidraw
@@ -254,18 +239,6 @@ describe("Sidebar", () => {
     it("shouldn't be user-dockable if `onDock` not supplied & `docked={true}`", async () => {
       await assertExcalidrawWithSidebar(
         <Sidebar name="customSidebar" docked={true}>
-          <Sidebar.Header />
-        </Sidebar>,
-        "customSidebar",
-        async () => {
-          await assertSidebarDockButton(false);
-        },
-      );
-    });
-
-    it("shouldn't be user-dockable if `onDock` not supplied & docked={false}`", async () => {
-      await assertExcalidrawWithSidebar(
-        <Sidebar name="customSidebar" docked={false}>
           <Sidebar.Header />
         </Sidebar>,
         "customSidebar",

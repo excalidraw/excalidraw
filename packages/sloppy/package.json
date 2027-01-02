@@ -1,0 +1,71 @@
+{
+  "name": "@excalidraw/sloppy",
+  "version": "0.18.0",
+  "type": "module",
+  "types": "./dist/types/sloppy/src/index.d.ts",
+  "main": "./dist/prod/index.js",
+  "module": "./dist/prod/index.js",
+  "exports": {
+    ".": {
+      "excalidraw-source": "./src/index.ts",
+      "types": "./dist/types/sloppy/src/index.d.ts",
+      "development": "./dist/dev/index.js",
+      "production": "./dist/prod/index.js",
+      "default": "./dist/prod/index.js"
+    }
+  },
+  "files": [
+    "dist/*"
+  ],
+  "description": "Hand-drawn shape generation for Excalidraw, ported from roughjs",
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/types/sloppy/src/index.d.ts",
+        "development": "./dist/dev/index.js",
+        "production": "./dist/prod/index.js",
+        "default": "./dist/prod/index.js"
+      }
+    }
+  },
+  "license": "MIT",
+  "keywords": [
+    "excalidraw",
+    "excalidraw-sloppy",
+    "sketchy",
+    "hand-drawn"
+  ],
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not ie <= 11",
+      "not op_mini all",
+      "not safari < 12",
+      "not kaios <= 2.5",
+      "not edge < 79",
+      "not chrome < 70",
+      "not and_uc < 13",
+      "not samsung < 10"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "bugs": "https://github.com/excalidraw/excalidraw/issues",
+  "repository": "https://github.com/excalidraw/excalidraw",
+  "dependencies": {
+    "@excalidraw/math": "workspace:*"
+  },
+  "devDependencies": {
+    "roughjs": "4.6.4"
+  },
+  "scripts": {
+    "gen:types": "rimraf types && tsc",
+    "build:esm": "rimraf dist && node ../../scripts/buildBase.js && pnpm gen:types",
+    "prepublishOnly": "node ../../scripts/ensure-pnpm-publish.js"
+  }
+}
