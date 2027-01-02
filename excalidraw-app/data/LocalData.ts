@@ -132,6 +132,7 @@ export class LocalData {
       saveDataStateToLocalStorage(elements, appState);
 
       await this.fileStorage.saveFiles({
+        forgetUnusedFiles: true,
         elements,
         files,
       });
