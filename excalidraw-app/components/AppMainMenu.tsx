@@ -14,7 +14,11 @@ import type { Theme } from "@excalidraw/element/types";
 import { LanguageList } from "../app-language/LanguageList";
 import { isExcalidrawPlusSignedUser } from "../app_constants";
 
+import { KIDS_HAND_ICONS, KidsModeIcon } from "../kids-mode/KidsModeIcons";
+
 import { saveDebugState } from "./DebugCanvas";
+
+import type { KidsHand } from "../kids-mode/kidsModeConfig";
 
 export const AppMainMenu: React.FC<{
   onCollabDialogOpen: () => any;
@@ -22,6 +26,7 @@ export const AppMainMenu: React.FC<{
   isCollabEnabled: boolean;
   theme: Theme | "system";
   refresh: () => void;
+  onKidsModeEnter: (hand: KidsHand) => void;
 }> = React.memo((props) => {
   const { t } = useI18n();
   return (
@@ -40,6 +45,23 @@ export const AppMainMenu: React.FC<{
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />
       <MainMenu.DefaultItems.ClearCanvas />
+      <MainMenu.Sub>
+        <MainMenu.Sub.Trigger icon={KidsModeIcon} data-testid="kids-mode-menu">
+          {t("kidsMode.enter")}
+        </MainMenu.Sub.Trigger>
+        <MainMenu.Sub.Content>
+          {(["right", "left"] as const).map((hand) => (
+            <MainMenu.Item
+              key={hand}
+              icon={KIDS_HAND_ICONS[hand]}
+              onSelect={() => props.onKidsModeEnter(hand)}
+              data-testid={`kids-mode-enter-${hand}`}
+            >
+              {t(`kidsMode.${hand}Handed`)}
+            </MainMenu.Item>
+          ))}
+        </MainMenu.Sub.Content>
+      </MainMenu.Sub>
       <MainMenu.Separator />
       <MainMenu.ItemLink
         icon={ExcalLogo}

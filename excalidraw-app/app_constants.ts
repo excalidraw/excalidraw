@@ -38,6 +38,8 @@ export enum WS_SUBTYPES {
   ELEMENTS_REQUEST = "ELEMENTS_REQUEST",
   /** a user that joined is sent the scene, or has it (see `JoinAnswers`) */
   JOIN_ANSWERED = "JOIN_ANSWERED",
+  /** the board is in kids mode */
+  KIDS_MODE = "KIDS_MODE",
 }
 
 export const FIREBASE_STORAGE_PREFIXES = {
@@ -53,6 +55,8 @@ export const STORAGE_KEYS = {
   LOCAL_STORAGE_COLLAB: "excalidraw-collab",
   LOCAL_STORAGE_THEME: "excalidraw-theme",
   LOCAL_STORAGE_DEBUG: "excalidraw-debug",
+  LOCAL_STORAGE_KIDS_MODE: "excalidraw-kids-mode",
+  LOCAL_STORAGE_KIDS_MODE_HAND: "excalidraw-kids-mode-hand",
   VERSION_DATA_STATE: "version-dataState",
   VERSION_FILES: "version-files",
 

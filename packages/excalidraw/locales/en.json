@@ -336,6 +336,16 @@
     "asyncPasteFailedOnParse": "Couldn't paste.",
     "copyToSystemClipboardFailed": "Couldn't copy to clipboard."
   },
+  "kidsMode": {
+    "enter": "Kids mode",
+    "rightHanded": "Right-handed",
+    "leftHanded": "Left-handed",
+    "exit": "Hold to exit kids mode",
+    "exitHint": "Hold for {{seconds}} seconds to exit",
+    "newPage": "New page",
+    "pen": "Pen",
+    "paintbrush": "Paintbrush"
+  },
   "toolBar": {
     "selection": "Selection",
     "lasso": "Lasso selection",

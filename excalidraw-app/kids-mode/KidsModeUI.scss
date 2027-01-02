@@ -1,0 +1,444 @@
+.excalidraw .kids-ui {
+  position: absolute;
+  inset: 0;
+  z-index: var(--zIndex-layerUI);
+  display: flex;
+  align-items: center;
+  // the canvas underneath has to stay drawable
+  pointer-events: none;
+
+  --kids-panel: #fff3bf;
+  --kids-panel-edge: #ffd43b;
+  --kids-button: #fff;
+  --kids-button-edge: #e9d8a6;
+  --kids-selected: #d0bfff;
+  --kids-selected-edge: #7950f2;
+  // overshoots a bit, like a toy
+  --kids-bounce: cubic-bezier(0.34, 1.7, 0.5, 1);
+
+  // sized for all the tools and colors to fit in one line
+  --kids-tool-size: min(5.4dvh, 3rem);
+  --kids-color-size: min(4.4dvh, 2.5rem);
+  --kids-gap: min(1dvh, 0.625rem);
+
+  // there's room for undo and "new page" on top of them
+  @media (min-height: 800px) {
+    --kids-tool-size: min(5dvh, 3rem);
+    --kids-color-size: min(4dvh, 2.5rem);
+    --kids-gap: min(0.9dvh, 0.625rem);
+  }
+
+  // on phones held sideways one line would be too small for little fingers
+  @media (max-height: 599px) {
+    --kids-tool-size: min(11dvh, 3rem);
+    --kids-color-size: min(8dvh, 2.5rem);
+    --kids-gap: 1dvh;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    // lets strokes pass over the buttons while drawing
+    pointer-events: var(--ui-pointerEvents);
+    // no browser zoom when pinching over the buttons
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+
+    transition: transform 0.25s var(--kids-bounce), background-color 0.15s,
+      box-shadow 0.15s;
+
+    &:active:not(:disabled) {
+      transform: scale(0.88);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--color-primary-darkest);
+      outline-offset: 2px;
+    }
+  }
+
+  // Undo, "new page" and the toolbar. It isn't positioned, for the "new page"
+  // question to cover the whole screen.
+  &__side {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-left: auto;
+    margin-right: calc(0.5rem + env(safe-area-inset-right, 0px));
+    animation: kids-slide-in 0.5s var(--kids-bounce);
+
+    @media (min-height: 800px) {
+      // undo and "new page" are in line with the exit button
+      align-self: flex-start;
+      margin-top: calc(1rem + env(safe-area-inset-top, 0px));
+      flex-direction: column;
+      align-items: flex-end;
+    }
+  }
+
+  &__toolbar {
+    padding: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: min(2dvh, 1.5rem);
+    border-radius: 1.5rem;
+    background-color: var(--kids-panel);
+    box-shadow: 0 5px 0 var(--kids-panel-edge), var(--shadow-island-stronger);
+    pointer-events: var(--ui-pointerEvents);
+    touch-action: none;
+    // keeps the selected color below the "new page" question
+    isolation: isolate;
+
+    .kids-ui__group {
+      flex-direction: column;
+    }
+
+    @media (max-height: 599px) {
+      flex-direction: row;
+      gap: 0.75rem;
+    }
+  }
+
+  &__group {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--kids-gap);
+  }
+
+  &__tool {
+    width: var(--kids-tool-size);
+    height: var(--kids-tool-size);
+    border-radius: 30%;
+    background-color: var(--kids-button);
+    box-shadow: 0 4px 0 var(--kids-button-edge);
+
+    svg {
+      width: 68%;
+      height: 68%;
+    }
+
+    .kids-ui__paint {
+      fill: var(--kids-color);
+      transition: fill 0.2s;
+    }
+
+    &[aria-pressed="true"] {
+      background-color: var(--kids-selected);
+    }
+  }
+
+  // grows for a moment when it's picked
+  &__tool,
+  &__color {
+    &[aria-pressed="true"] {
+      z-index: 1;
+      animation: kids-picked 0.5s ease-in-out;
+    }
+  }
+
+  &__color {
+    width: var(--kids-color-size);
+    height: var(--kids-color-size);
+    border-radius: 50%;
+    // a shiny drop of paint
+    background-image: radial-gradient(
+      circle at 32% 28%,
+      var(--kids-shine, rgba(255, 255, 255, 0.75)) 0 9%,
+      transparent 10%
+    );
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15);
+
+    &[aria-pressed="true"] {
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.15), 0 0 0 2px #fff,
+        0 0 0 5px var(--kids-selected-edge);
+    }
+  }
+
+  // a white shine wouldn't show
+  &__color--white {
+    --kids-shine: #ced4da;
+  }
+
+  &__page-actions {
+    --kids-page-action-size: 3rem;
+    display: flex;
+    // undo is the closest one to the tools
+    flex-direction: row-reverse;
+    gap: 0.75rem;
+    // in line with the first tool
+    margin-top: calc(
+      0.5rem + (var(--kids-tool-size) - var(--kids-page-action-size)) / 2
+    );
+
+    @media (min-height: 800px) {
+      margin: 0 0.5rem;
+    }
+  }
+
+  &__page-action,
+  &__page-actions .ToolIcon_type_button {
+    width: var(--kids-page-action-size);
+    height: var(--kids-page-action-size);
+    margin: 0;
+    border-radius: 30%;
+    color: #343a40;
+    // the editor sets others on its undo button: on phones, and when it's
+    // hovered or pressed
+    background-color: var(--kids-panel) !important;
+    box-shadow: 0 4px 0 var(--kids-panel-edge), var(--shadow-island) !important;
+
+    svg {
+      width: 66%;
+      height: 66%;
+    }
+
+    &:disabled {
+      cursor: default;
+
+      svg {
+        opacity: 0.3;
+      }
+    }
+  }
+
+  &__page-actions .ToolIcon__icon {
+    width: 100%;
+    height: 100%;
+    color: inherit;
+    background: none !important;
+    border: 0 !important;
+
+    svg {
+      color: inherit !important;
+    }
+
+    svg * {
+      stroke-width: 2.5;
+    }
+  }
+
+  &__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--overlay-bg-color);
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  &__confirm {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 2rem;
+    border-radius: 2rem;
+    background-color: var(--kids-panel);
+    box-shadow: 0 6px 0 var(--kids-panel-edge), var(--shadow-island-stronger);
+    animation: kids-pop 0.35s var(--kids-bounce);
+  }
+
+  &__confirm-picture svg {
+    display: block;
+    width: 7rem;
+    height: 7rem;
+  }
+
+  &__answer {
+    width: 5rem;
+    height: 5rem;
+    margin-inline: 0.5rem;
+    border-radius: 50%;
+    color: #fff;
+
+    svg {
+      width: 3rem;
+      height: 3rem;
+
+      * {
+        stroke-width: 3;
+      }
+    }
+
+    &--no {
+      background-color: #e03131;
+      box-shadow: 0 4px 0 #a51111;
+    }
+
+    &--yes {
+      background-color: #2f9e44;
+      box-shadow: 0 4px 0 #1b6e2c;
+    }
+  }
+
+  &__exit {
+    position: absolute;
+    top: calc(1rem + env(safe-area-inset-top, 0px));
+    left: calc(1rem + env(safe-area-inset-left, 0px));
+    width: 3rem;
+    height: 3rem;
+    overflow: hidden;
+    border-radius: 50%;
+    color: var(--icon-fill-color);
+    background-color: var(--island-bg-color);
+    box-shadow: var(--shadow-island);
+
+    svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    // drawn around the button while it's held
+    .kids-ui__exit-ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      // starts at the top
+      transform: rotate(-90deg);
+
+      circle {
+        stroke: var(--color-primary);
+        stroke-width: 4;
+        stroke-dasharray: 1 2;
+        // a bit more than the whole circle, or a sliver of it shows
+        stroke-dashoffset: 1.01;
+      }
+    }
+
+    &--holding .kids-ui__exit-ring circle {
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset var(--kids-exit-hold) linear;
+    }
+  }
+
+  // a speech bubble that comes out of the exit button
+  &__exit-hint {
+    position: absolute;
+    top: calc(4.75rem + env(safe-area-inset-top, 0px));
+    left: calc(1rem + env(safe-area-inset-left, 0px));
+    max-width: 11rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 1rem;
+    color: #fff;
+    background-color: var(--kids-selected-edge);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    transform-origin: 1.5rem 0;
+    animation: kids-pop 0.35s var(--kids-bounce);
+
+    &::before {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      // the center of the button
+      left: 1.5rem;
+      transform: translateX(-50%);
+      border: 0.5rem solid transparent;
+      border-top-width: 0;
+      border-bottom-color: var(--kids-selected-edge);
+    }
+  }
+
+  // the same layout, mirrored
+  &--left-handed {
+    --kids-slide-from: -130%;
+
+    .kids-ui__side {
+      margin-left: calc(0.5rem + env(safe-area-inset-left, 0px));
+      margin-right: auto;
+
+      @media (min-height: 800px) {
+        align-items: flex-start;
+      }
+
+      @media (max-height: 799px) {
+        flex-direction: row-reverse;
+      }
+    }
+
+    .kids-ui__toolbar {
+      @media (max-height: 599px) {
+        flex-direction: row-reverse;
+      }
+    }
+
+    .kids-ui__exit {
+      left: auto;
+      right: calc(1rem + env(safe-area-inset-right, 0px));
+    }
+
+    .kids-ui__exit-hint {
+      left: auto;
+      right: calc(1rem + env(safe-area-inset-right, 0px));
+      transform-origin: calc(100% - 1.5rem) 0;
+
+      &::before {
+        left: auto;
+        right: 1.5rem;
+        transform: translateX(50%);
+      }
+    }
+
+    .kids-ui__page-actions {
+      flex-direction: row;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    button {
+      animation: none !important;
+      transition-property: background-color, stroke-dashoffset;
+    }
+  }
+}
+
+// on a dark menu, an outline alone is hard to recognize as a horse
+.excalidraw.theme--dark .kids-mode-icon {
+  stroke-width: 1.5;
+
+  .kids-mode-icon__body {
+    fill: #ced4da;
+  }
+
+  $rainbow: #ff6b6b, #ff922b, #fcc419, #51cf66, #4dabf7, #9775fa;
+  @each $color in $rainbow {
+    stop:nth-child(#{index($rainbow, $color)}) {
+      stop-color: $color;
+    }
+  }
+}
+
+@keyframes kids-slide-in {
+  from {
+    transform: translateX(var(--kids-slide-from, 130%));
+  }
+}
+
+@keyframes kids-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes kids-picked {
+  25%,
+  65% {
+    transform: scale(1.35);
+  }
+}

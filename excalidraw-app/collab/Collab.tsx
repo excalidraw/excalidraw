@@ -96,12 +96,17 @@ import {
 import { resetBrowserStateVersions } from "../data/tabSync";
 
 import { getSyncableElements } from "../data/syncable";
+import {
+  isValidKidsPage,
+  receivedKidsModeAtom,
+} from "../kids-mode/kidsModeSession";
 
 import { collabErrorIndicatorAtom } from "./CollabError";
 import Portal from "./Portal";
 
 import type { SocketUpdateDataSource } from "../data";
 import type { SyncableExcalidrawElement } from "../data/syncable";
+import type { KidsModeMessage } from "../kids-mode/kidsModeSession";
 
 export const collabAPIAtom = atom<CollabAPI | null>(null);
 export const isCollaboratingAtom = atom(false);
@@ -143,6 +148,7 @@ export interface CollabAPI {
   getActiveRoomLink: CollabInstance["getActiveRoomLink"];
   setCollabError: CollabInstance["setErrorDialog"];
   setUserToFollow: CollabInstance["setUserToFollow"];
+  shareKidsMode: CollabInstance["shareKidsMode"];
 }
 
 interface CollabProps {
@@ -267,6 +273,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       getActiveRoomLink: this.getActiveRoomLink,
       setCollabError: this.setErrorDialog,
       setUserToFollow: this.setUserToFollow,
+      shareKidsMode: this.shareKidsMode,
     };
 
     appJotaiStore.set(collabAPIAtom, collabAPI);
@@ -874,6 +881,17 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           break;
         }
 
+        case WS_SUBTYPES.KIDS_MODE: {
+          const { page, onJoin } = decryptedData.payload ?? {};
+          if (isValidKidsPage(page)) {
+            appJotaiStore.set(receivedKidsModeAtom, {
+              page,
+              onJoin: onJoin === true,
+            });
+          }
+          break;
+        }
+
         default: {
           assertNever(decryptedData, null);
         }
@@ -1388,6 +1406,13 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
 
     appJotaiStore.set(userToFollowAtom, userToFollow);
+  };
+
+  /** turns kids mode on for everyone in the room */
+  shareKidsMode = (page: KidsModeMessage["page"]) => {
+    if (this.portal.isOpen()) {
+      this.portal.broadcastKidsMode({ page, onJoin: false });
+    }
   };
 
   setUsername = (username: string) => {

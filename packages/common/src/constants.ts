@@ -600,8 +600,9 @@ export const ROUGHNESS = {
   cartoonist: 2,
 } as const;
 
-export type StrokeWidthKey = "thin" | "medium" | "bold";
+export type StrokeWidthKey = "thin" | "medium" | "bold" | "brush";
 
+/** the widths the UI offers (`brush` is for host apps to set) */
 export const STROKE_WIDTH_KEYS: readonly StrokeWidthKey[] = [
   "thin",
   "medium",
@@ -615,6 +616,7 @@ export const STROKE_WIDTH: Readonly<
   medium: 2,
   bold: 4,
   extraBold: 8, // unused (may be introduced in the future)
+  brush: 4, // only freedraw has a brush, the rest is as bold
 };
 
 // freedraw schema 2.0 uses thinner stroke, but to maintain backwards and
@@ -629,6 +631,7 @@ export const FREEDRAW_STROKE_WIDTH: Readonly<
   medium: 1,
   bold: 2,
   extraBold: 4, // legacy (may be used again in the future)
+  brush: 8.57, // 24px when drawn with a constant width
 };
 
 export const getStrokeWidthByKey = (
