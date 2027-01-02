@@ -932,12 +932,17 @@ export const textWysiwyg = ({
       followsScene = false;
       const normalized = normalizeText(editable.value);
       if (editable.value !== normalized) {
-        const selectionStart = editable.selectionStart;
+        // A pasted tab expands to several spaces. Map both ends using the
+        // same normalization so the next edit stays after the pasted text.
+        const { value, selectionStart, selectionEnd, selectionDirection } =
+          editable;
+        const start = normalizeText(value.slice(0, selectionStart)).length;
+        const end =
+          selectionEnd === selectionStart
+            ? start
+            : normalizeText(value.slice(0, selectionEnd)).length;
         editable.value = normalized;
-        // put the cursor at some position close to where it was before
-        // normalization (otherwise it'll end up at the end of the text)
-        editable.selectionStart = selectionStart;
-        editable.selectionEnd = selectionStart;
+        editable.setSelectionRange(start, end, selectionDirection);
       }
       onChange(editable.value);
       // once the update, and any scroll it made (see

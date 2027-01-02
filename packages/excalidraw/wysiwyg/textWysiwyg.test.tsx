@@ -803,6 +803,30 @@ describe("textWysiwyg", () => {
       restoreOriginalGetBoundingClientRect();
     });
 
+    it("keeps the caret after pasted tab-separated text", () => {
+      const pasted = "ID\t😀123456";
+      textarea.value = " suffix";
+      textarea.setSelectionRange(0, 0);
+      // jsdom does not perform the native insertion for a paste event.
+      textarea.setRangeText(pasted, 0, 0, "end");
+      fireEvent.input(textarea, { inputType: "insertFromPaste", data: pasted });
+
+      const expected = "ID        😀123456";
+      expect(textarea.value).toEqual(`${expected} suffix`);
+      expect(textarea.selectionStart).toEqual(expected.length);
+      expect(textarea.selectionEnd).toEqual(expected.length);
+    });
+
+    it("maps both selection endpoints when expanding tabs", () => {
+      textarea.value = "A\tB\tC";
+      textarea.setSelectionRange(2, 4, "backward");
+      fireEvent.input(textarea);
+
+      expect(textarea.selectionStart).toEqual(9);
+      expect(textarea.selectionEnd).toEqual(18);
+      expect(textarea.selectionDirection).toEqual("backward");
+    });
+
     it("should add a tab at the start of the first line", () => {
       textarea.value = "Line#1\nLine#2";
       // cursor: "|Line#1\nLine#2"
