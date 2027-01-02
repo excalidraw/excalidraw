@@ -274,6 +274,31 @@ describe("restoreElements", () => {
     ]);
   });
 
+  it("versions the deletion of empty, zero-size text only once", () => {
+    const text = {
+      ...API.createElement({ type: "text" }),
+      index: "a0" as FractionalIndex,
+      text: "",
+      originalText: "",
+      width: 0,
+      height: 0,
+    };
+    const options = { deleteInvisibleElements: true };
+    const [deleted] = restore.restoreElements([text], null, options);
+
+    expect(deleted).toMatchObject({
+      isDeleted: true,
+      version: text.version + 1,
+    });
+
+    const [restored] = restore.restoreElements([deleted], null, options);
+    expect(restored).toMatchObject({
+      isDeleted: true,
+      version: deleted.version,
+      versionNonce: deleted.versionNonce,
+    });
+  });
+
   it("should restore text element correctly with unknown font family, null text and undefined alignment", () => {
     const textElement: any = API.createElement({
       type: "text",
