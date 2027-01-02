@@ -366,6 +366,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     syncableElements: readonly SyncableExcalidrawElement[],
   ) => {
     syncableElements = cloneJSON(syncableElements);
+    const { roomId } = this.portal;
     try {
       const storedElements = await saveToFirebase(
         this.portal,
@@ -375,8 +376,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
       this.resetErrorIndicator();
 
-      // a save that outlives this instance leaves the scene alone
-      if (this.mounted && this.isCollaborating() && storedElements) {
+      // a save that outlives this instance, or its room, leaves the scene alone
+      if (storedElements && this.portal.roomId === roomId) {
         this.handleRemoteSceneUpdate(this._reconcileElements(storedElements));
       }
     } catch (error: any) {
@@ -649,6 +650,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
 
     const fallbackInitializationHandler = () => {
+      // the room may have been left for another one meanwhile
+      if (this.portal.socket !== socket) {
+        scenePromise.resolve(null);
+        return;
+      }
       this.initializeRoom({
         roomLinkData: existingRoomLinkData,
         fetchScene: true,
@@ -976,16 +982,18 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         this.fallbackInitializationHandler,
       );
     }
-    if (fetchScene && roomLinkData && this.portal.socket) {
+    const { socket } = this.portal;
+    if (fetchScene && roomLinkData && socket) {
       this.excalidrawAPI.resetScene();
 
       try {
         const elements = await loadFromFirebase(
           roomLinkData.roomId,
           roomLinkData.roomKey,
-          this.portal.socket,
+          socket,
         );
-        if (elements) {
+        // the room may have been left while loading
+        if (elements && this.portal.socket === socket) {
           this.setLastBroadcastedOrReceivedSceneVersion(
             getSceneVersion(elements),
           );
@@ -999,7 +1007,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         // log the error and move on. other peers will sync us the scene.
         console.error(error);
       } finally {
-        this.portal.socketInitialized = true;
+        if (this.portal.socket === socket) {
+          this.portal.socketInitialized = true;
+        }
       }
     } else {
       this.portal.socketInitialized = true;
