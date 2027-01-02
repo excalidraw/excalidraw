@@ -128,6 +128,10 @@ const truncateText = (
     // and no label at all where even that overflows the frame.
     let truncated = "";
     for (let i = text.length; i >= 0; i--) {
+      // Skip cuts between the two halves of a UTF-16 surrogate pair.
+      if (i > 0 && text.codePointAt(i - 1)! > 0xffff) {
+        continue;
+      }
       const newText = `${text.slice(0, i)}...`;
       if (getLineWidth(newText, font, renderEnvironment) <= maxWidth) {
         truncated = newText;
