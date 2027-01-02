@@ -5,11 +5,9 @@ import {
 } from "@excalidraw/excalidraw";
 import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
 import {
-  DuplicateIcon,
   LoadIcon,
   PlusIcon,
   TrashIcon,
-  downloadIcon,
   messageCircleIcon,
   pencilIcon,
   presentationIcon,
@@ -26,6 +24,7 @@ import {
   activeBoardIdAtom,
   boardsListAtom,
 } from "../data/BoardStorage";
+import { BOARD_ICONS, toggleBoardIcon } from "../data/boardIcons";
 
 import { CommentsPanel } from "./Comments";
 import { PresentationPanel } from "./Presentation";
@@ -43,6 +42,20 @@ const boardsFolderIcon = (
     style={{ width: 18, height: 18 }}
   >
     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
+const smileIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0" />
   </svg>
 );
 
@@ -99,6 +112,9 @@ export const AppSidebar = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingBoardId, setEditingBoardId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [iconPickerBoardId, setIconPickerBoardId] = useState<string | null>(
+    null,
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredBoards = boards.filter((b) =>
@@ -203,6 +219,7 @@ export const AppSidebar = () => {
               filteredBoards.map((board) => {
                 const isActive = board.id === activeBoardId;
                 const isEditing = editingBoardId === board.id;
+                const isPickingIcon = iconPickerBoardId === board.id;
 
                 return (
                   <div
@@ -259,29 +276,14 @@ export const AppSidebar = () => {
                       <button
                         type="button"
                         className="board-icon-btn"
-                        title="Nhân bản"
-                        disabled={isCollaborating}
+                        title="Chọn icon"
+                        aria-label="Chọn icon"
+                        aria-expanded={isPickingIcon}
                         onClick={() =>
-                          excalidrawAPI &&
-                          BoardStorage.duplicateBoard(board.id, excalidrawAPI)
+                          setIconPickerBoardId(isPickingIcon ? null : board.id)
                         }
                       >
-                        {DuplicateIcon}
-                      </button>
-                      <button
-                        type="button"
-                        className="board-icon-btn"
-                        title="Tải về file .excalidraw"
-                        disabled={isCollaborating && isActive}
-                        onClick={() =>
-                          excalidrawAPI &&
-                          BoardStorage.exportBoardToFile(
-                            board.id,
-                            excalidrawAPI,
-                          )
-                        }
-                      >
-                        {downloadIcon}
+                        {smileIcon}
                       </button>
                       <button
                         type="button"
@@ -305,6 +307,32 @@ export const AppSidebar = () => {
                         {TrashIcon}
                       </button>
                     </div>
+
+                    {isPickingIcon && (
+                      <div
+                        className="board-icon-picker"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {BOARD_ICONS.map((icon) => (
+                          <button
+                            key={icon}
+                            type="button"
+                            className="board-icon-btn"
+                            aria-pressed={board.name.startsWith(icon)}
+                            onClick={() => {
+                              BoardStorage.renameBoard(
+                                board.id,
+                                toggleBoardIcon(board.name, icon),
+                                excalidrawAPI,
+                              );
+                              setIconPickerBoardId(null);
+                            }}
+                          >
+                            {icon}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })

@@ -163,6 +163,7 @@
 
   .board-card {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
@@ -281,6 +282,24 @@
     &--danger:hover {
       color: var(--button-destructive-color);
       background: var(--button-destructive-bg-color);
+    }
+  }
+
+  .board-icon-picker {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    justify-items: center;
+    gap: 2px;
+    cursor: default;
+
+    .board-icon-btn {
+      font-size: 1rem;
+      opacity: 1;
+
+      &[aria-pressed="true"] {
+        background: var(--button-gray-2);
+      }
     }
   }
 
