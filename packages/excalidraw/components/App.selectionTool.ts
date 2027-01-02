@@ -786,15 +786,17 @@ export class AppSelectionTool {
       // A press isn't a drag until the pointer moves far enough (in screen
       // pixels, at any zoom), so that a click which wobbles stays a click
       // for pointerup. A quick press gets more leeway than a held one, which
-      // drags from the first pixel, for precise placement. Alt-clicks get
-      // the most, to cycle the selection before the duplication starts.
+      // drags from the first pixel, for precise placement. Quick pen taps
+      // get extra leeway for stylus jitter, as do Alt-clicks for cycling.
       const start = this.app.lastPointerDownEvent;
       if (!pointerDownState.drag.hasOccurred && start) {
-        const threshold = event.altKey
-          ? DRAGGING_THRESHOLD
-          : event.timeStamp - start.timeStamp > DRAG_HOLD_DURATION
-          ? HELD_DRAG_THRESHOLD
-          : QUICK_DRAG_THRESHOLD;
+        const held = event.timeStamp - start.timeStamp > DRAG_HOLD_DURATION;
+        const threshold =
+          event.altKey || (event.pointerType === "pen" && !held)
+            ? DRAGGING_THRESHOLD
+            : held
+            ? HELD_DRAG_THRESHOLD
+            : QUICK_DRAG_THRESHOLD;
         if (
           Math.hypot(
             event.clientX - start.clientX,
