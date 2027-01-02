@@ -97,6 +97,9 @@ export const SearchMenu = () => {
   });
   const searchedQueryRef = useRef<SearchQuery | null>(null);
   const lastSceneNonceRef = useRef<number | undefined>(undefined);
+  // results of the last completed search, used to keep the list order stable
+  // when the same query is re-run because the scene changed
+  const lastMatchesRef = useRef<readonly SearchMatchItem[]>([]);
 
   const [focusIndex, setFocusIndex] = useAtom(searchItemInFocusAtom);
   const elementsMap = app.scene.getNonDeletedElementsMap();
@@ -109,8 +112,13 @@ export const SearchMenu = () => {
       searchQuery !== searchedQueryRef.current ||
       app.scene.getSceneNonce() !== lastSceneNonceRef.current
     ) {
+      const previousMatches =
+        searchedQueryRef.current === searchQuery
+          ? lastMatchesRef.current
+          : null;
       searchedQueryRef.current = null;
-      handleSearch(searchQuery, app, (matchItems, index) => {
+      handleSearch(searchQuery, app, previousMatches, (matchItems, index) => {
+        lastMatchesRef.current = matchItems;
         setSearchMatches({
           nonce: randomInteger(),
           items: matchItems,
@@ -355,7 +363,9 @@ export const SearchMenu = () => {
             setInputValue(value);
             setIsSearching(true);
             const searchQuery = value.trim() as SearchQuery;
-            handleSearch(searchQuery, app, (matchItems, index) => {
+            // a new query starts from a fresh, position-based order
+            handleSearch(searchQuery, app, null, (matchItems, index) => {
+              lastMatchesRef.current = matchItems;
               setSearchMatches({
                 nonce: randomInteger(),
                 items: matchItems,
@@ -789,10 +799,53 @@ const escapeSpecialCharacters = (string: string) => {
   return string.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
 };
 
+const getMatchKey = (match: SearchMatchItem) =>
+  `${match.element.id}:${match.index}`;
+
+/**
+ * Keeps matches that were already listed in their previous order, so the
+ * results don't reshuffle while elements are moved around the canvas.
+ * Matches that weren't listed before keep their position-based order and
+ * go after the existing ones.
+ */
+const keepPreviousOrder = (
+  matches: SearchMatchItem[],
+  previousMatches: readonly SearchMatchItem[] | null,
+): SearchMatchItem[] => {
+  if (!previousMatches?.length) {
+    return matches;
+  }
+
+  const previousIndex = new Map(
+    previousMatches.map((match, index) => [getMatchKey(match), index]),
+  );
+
+  return matches
+    .map((match, index) => ({
+      match,
+      index,
+      previous: previousIndex.get(getMatchKey(match)),
+    }))
+    .sort((a, b) => {
+      if (a.previous !== undefined && b.previous !== undefined) {
+        return a.previous - b.previous;
+      }
+      if (a.previous !== undefined) {
+        return -1;
+      }
+      if (b.previous !== undefined) {
+        return 1;
+      }
+      return a.index - b.index;
+    })
+    .map(({ match }) => match);
+};
+
 const handleSearch = debounce(
   (
     searchQuery: SearchQuery,
     app: AppClassProperties,
+    previousMatches: readonly SearchMatchItem[] | null,
     cb: (matchItems: SearchMatchItem[], focusIndex: number | null) => void,
   ) => {
     if (!searchQuery || searchQuery === "") {
@@ -874,7 +927,10 @@ const handleSearch = debounce(
     );
 
     // putting frame matches first
-    const matchItems: SearchMatchItem[] = [...frameMatches, ...textMatches];
+    const matchItems: SearchMatchItem[] = [
+      ...keepPreviousOrder(frameMatches, previousMatches),
+      ...keepPreviousOrder(textMatches, previousMatches),
+    ];
 
     const focusIndex =
       matchItems.findIndex((matchItem) =>
