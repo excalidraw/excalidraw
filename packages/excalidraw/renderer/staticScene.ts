@@ -252,11 +252,6 @@ const renderLinkIcon = (
       element.angle,
       appState,
     );
-    const centerX = x + width / 2;
-    const centerY = y + height / 2;
-    context.save();
-    context.translate(appState.scrollX + centerX, appState.scrollY + centerY);
-    context.rotate(element.angle);
 
     const canvasKey: LinkIconCanvasCacheType = isElementLink(element.link)
       ? "elementLink"
@@ -268,7 +263,6 @@ const renderLinkIcon = (
         : getExternalLinkImg(renderEnvironment);
 
     if (linkImg.status !== "decoded") {
-      context.restore();
       return;
     }
 
@@ -280,7 +274,10 @@ const renderLinkIcon = (
       1,
       Math.floor(height * scale * appState.zoom.value),
     );
-    const backgroundColor = appState.viewBackgroundColor || COLOR_WHITE;
+    const backgroundColor = applyDarkModeFilter(
+      appState.viewBackgroundColor || COLOR_WHITE,
+      appState.theme === THEME.DARK,
+    );
     const cacheKey = getLinkIconCacheKey(
       canvasKey,
       canvasWidth,
@@ -328,8 +325,16 @@ const renderLinkIcon = (
 
       linkCanvasCacheContext.restore();
     }
+    context.save();
     context.globalAlpha = renderState.opacity;
-    context.drawImage(linkCanvas, x - centerX, y - centerY, width, height);
+    // upright also on rotated elements, like the area that can be clicked
+    context.drawImage(
+      linkCanvas,
+      appState.scrollX + x,
+      appState.scrollY + y,
+      width,
+      height,
+    );
     context.restore();
   }
 };

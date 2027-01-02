@@ -3,15 +3,21 @@
 import { RoughCanvas } from "@excalidraw/sloppy";
 
 import * as Common from "@excalidraw/common";
-import { MIME_TYPES } from "@excalidraw/common";
+import {
+  applyDarkModeFilter,
+  COLOR_WHITE,
+  MIME_TYPES,
+} from "@excalidraw/common";
 import {
   Scene,
   ShapeCache,
   elementWithCanvasCache,
+  getElementAbsoluteCoords,
   newArrowElement,
   newElement,
   newFreeDrawElement,
   newImageElement,
+  newLinearElement,
   newTextElement,
 } from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
@@ -20,7 +26,7 @@ import { vi } from "vitest";
 
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
-import type { LocalPoint } from "@excalidraw/math";
+import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ElementsMap,
@@ -252,14 +258,40 @@ describe("element canvas cache", () => {
   });
 });
 
+it("draws a sketchy line at its points when its stroke starts right of and below the first one", () => {
+  const line = newLinearElement({
+    type: "line",
+    x: 100,
+    y: 100,
+    points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(80, 50)],
+    strokeStyle: "dashed",
+    roughness: 2,
+    seed: 1,
+  }) as NonDeletedExcalidrawElement;
+  const config = makeConfig([line], {
+    scale: 2,
+    renderEnvironment: makeEnv().env,
+  });
+  renderStaticScene(config);
+
+  const [x1, y1] = getElementAbsoluteCoords(line, config.allElementsMap);
+  expect(x1).toBeGreaterThan(line.x);
+  expect(y1).toBeGreaterThan(line.y);
+  // the bitmap starts at the corner of the stroke's bounds
+  const { canvasOffsetX, canvasOffsetY } = elementWithCanvasCache.get(line)!;
+  expect(canvasOffsetX).toBeCloseTo((line.x - x1) * 2);
+  expect(canvasOffsetY).toBeCloseTo((line.y - y1) * 2);
+});
+
 describe("link icon cache", () => {
-  const linkedRect = () =>
+  const linkedRect = (angle = 0) =>
     newElement({
       type: "rectangle",
       x: 0,
       y: 0,
       width: 100,
       height: 50,
+      angle: angle as Radians,
       link: "https://excalidraw.com",
     }) as NonDeletedExcalidrawElement;
 
@@ -291,6 +323,20 @@ describe("link icon cache", () => {
     expect(secondBake).not.toBe(firstBake);
     expect(secondBake.width).toBe(firstBake.width * 2);
     expect(secondBake.height).toBe(firstBake.height * 2);
+  });
+
+  it("bakes the icon onto the background the canvas has in the dark theme", () => {
+    const { env, canvases } = makeEnv();
+    const config = makeConfig([linkedRect()], {
+      scale: 1,
+      renderEnvironment: env,
+    });
+    config.appState = { ...appState, theme: "dark" };
+    renderStaticScene(config);
+    const [icon] = iconBlits(config.canvas, canvases);
+    expect(icon.getContext("2d")!.fillStyle).toBe(
+      applyDarkModeFilter(COLOR_WHITE).toLowerCase(),
+    );
   });
 
   it("bakes an icon only for the environment whose image decoded", () => {
@@ -356,6 +402,20 @@ describe("link icon cache", () => {
     // decode state is per environment: B still bakes nothing
     renderStaticScene(configB);
     expect(iconBlits(sceneB, b.canvases)).toHaveLength(0);
+  });
+
+  it("draws the icon upright on a rotated element", () => {
+    const { env, canvases } = makeEnv();
+    const config = makeConfig([linkedRect(0.5)], {
+      scale: 1,
+      renderEnvironment: env,
+    });
+    renderStaticScene(config);
+    const [icon] = iconBlits(config.canvas, canvases);
+    const { transform } = (config.canvas.getContext("2d") as any)
+      .__getDrawCalls()
+      .find((call: any) => call.props.img === icon);
+    expect(transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
   });
 });
 
