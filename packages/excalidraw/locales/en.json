@@ -212,7 +212,8 @@
     "showHints": "Toolbar hints",
     "inputDevice": "Input",
     "inputDeviceTrackpad": "Trackpad",
-    "inputDeviceMouse": "Mouse"
+    "inputDeviceMouse": "Mouse",
+    "autoEnablePenMode": "Automatically enable pen mode"
   },
   "elementLink": {
     "title": "Link to object",

@@ -489,6 +489,26 @@ const PreferencesInputDeviceItem = () => {
   );
 };
 
+const PreferencesToggleAutoEnablePenModeItem = () => {
+  const { t } = useI18n();
+  const appState = useUIAppState();
+  const setAppState = useExcalidrawSetAppState();
+
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.autoEnablePenMode}
+      onSelect={(event) => {
+        setAppState((state) => ({
+          autoEnablePenMode: !state.autoEnablePenMode,
+        }));
+        event.preventDefault();
+      }}
+    >
+      {t("labels.autoEnablePenMode")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 const PreferencesToggleSnapModeItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -672,6 +692,7 @@ export const Preferences = ({
           <>
             <PreferencesBoxSelectionModeItem />
             <PreferencesInputDeviceItem />
+            <PreferencesToggleAutoEnablePenModeItem />
             <PreferencesToggleToolLockItem />
             <PreferencesToggleSnapModeItem />
             <PreferencesToggleGridModeItem />
@@ -693,6 +714,7 @@ export const Preferences = ({
 Preferences.ToggleToolLock = PreferencesToggleToolLockItem;
 Preferences.BoxSelectionMode = PreferencesBoxSelectionModeItem;
 Preferences.InputDevice = PreferencesInputDeviceItem;
+Preferences.ToggleAutoEnablePenMode = PreferencesToggleAutoEnablePenModeItem;
 Preferences.ToggleSnapMode = PreferencesToggleSnapModeItem;
 Preferences.ToggleArrowBinding = PreferencesToggleArrowBindingItem;
 Preferences.ToggleMidpointSnapping = PreferencesToggleMidpointSnappingItem;

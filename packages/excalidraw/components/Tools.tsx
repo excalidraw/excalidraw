@@ -296,9 +296,7 @@ const createToolButton = (
           app.toolDrag.handleButtonPointerDown(type, event.nativeEvent);
         }}
         onSelect={({ pointerType }) => {
-          if (!app.state.penDetected && pointerType === "pen") {
-            app.togglePenMode(true);
-          }
+          app.detectPen(pointerType);
 
           if (behavior?.onSelect) {
             behavior.onSelect(app, { pointerType });
