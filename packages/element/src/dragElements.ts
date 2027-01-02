@@ -1,3 +1,5 @@
+import { vector } from "@excalidraw/math";
+
 import {
   type Bounds,
   TEXT_AUTOWRAP_THRESHOLD,
@@ -6,6 +8,7 @@ import {
   DRAGGING_THRESHOLD,
 } from "@excalidraw/common";
 
+import type { Vector } from "@excalidraw/math";
 import type { NormalizedZoomValue, NullableGridSize } from "@excalidraw/common";
 
 import {
@@ -39,12 +42,9 @@ import type { OriginalElementsMap } from "./types";
 export const dragSelectedElements = (
   pointerDownState: { originalElements: OriginalElementsMap },
   _selectedElements: NonDeletedExcalidrawElement[],
-  offset: { x: number; y: number },
+  offset: Vector,
   scene: Scene,
-  snapOffset: {
-    x: number;
-    y: number;
-  },
+  snapOffset: Vector,
   gridSize: NullableGridSize,
   /** measures the labels of the bound arrows the drag moves */
   renderEnvironment?: RenderEnvironment,
@@ -147,7 +147,7 @@ export const dragSelectedElements = (
       // is the single element being dragged to avoid accidentally unbinding
       // the arrow when the user just wants to select it.
       elementsToUpdate.size > 1 ||
-      Math.max(Math.abs(adjustedOffset.x), Math.abs(adjustedOffset.y)) >
+      Math.max(Math.abs(adjustedOffset[0]), Math.abs(adjustedOffset[1])) >
         DRAGGING_THRESHOLD ||
       (!element.startBinding && !element.endBinding)
     ) {
@@ -182,46 +182,43 @@ export const dragSelectedElements = (
 
 const calculateOffset = (
   commonBounds: Bounds,
-  dragOffset: { x: number; y: number },
-  snapOffset: { x: number; y: number },
+  dragOffset: Vector,
+  snapOffset: Vector,
   gridSize: NullableGridSize,
-): { x: number; y: number } => {
+): Vector => {
   const [x, y] = commonBounds;
-  let nextX = x + dragOffset.x + snapOffset.x;
-  let nextY = y + dragOffset.y + snapOffset.y;
+  let nextX = x + dragOffset[0] + snapOffset[0];
+  let nextY = y + dragOffset[1] + snapOffset[1];
 
-  if (snapOffset.x === 0 || snapOffset.y === 0) {
+  if (snapOffset[0] === 0 || snapOffset[1] === 0) {
     const [nextGridX, nextGridY] = getGridPoint(
-      x + dragOffset.x,
-      y + dragOffset.y,
+      x + dragOffset[0],
+      y + dragOffset[1],
       gridSize,
     );
 
-    if (snapOffset.x === 0) {
+    if (snapOffset[0] === 0) {
       nextX = nextGridX;
     }
 
-    if (snapOffset.y === 0) {
+    if (snapOffset[1] === 0) {
       nextY = nextGridY;
     }
   }
-  return {
-    x: nextX - x,
-    y: nextY - y,
-  };
+  return vector(nextX - x, nextY - y);
 };
 
 const updateElementCoords = (
   pointerDownState: { originalElements: OriginalElementsMap },
   element: ExcalidrawElement,
   scene: Scene,
-  dragOffset: { x: number; y: number },
+  dragOffset: Vector,
 ) => {
   const originalElement =
     pointerDownState.originalElements.get(element.id) ?? element;
 
-  const nextX = originalElement.x + dragOffset.x;
-  const nextY = originalElement.y + dragOffset.y;
+  const nextX = originalElement.x + dragOffset[0];
+  const nextY = originalElement.y + dragOffset[1];
 
   scene.mutateElement(element, {
     x: nextX,
@@ -233,9 +230,9 @@ export const getDragOffsetXY = (
   selectedElements: NonDeletedExcalidrawElement[],
   x: number,
   y: number,
-): [number, number] => {
+): Vector => {
   const [x1, y1] = getCommonBounds(selectedElements);
-  return [x - x1, y - y1];
+  return vector(x - x1, y - y1);
 };
 
 /**
@@ -341,10 +338,7 @@ export const dragNewElement = ({
   /** whether to keep given aspect ratio when `isResizeWithSidesSameLength` is
       true */
   widthAspectRatio?: number | null;
-  originOffset?: {
-    x: number;
-    y: number;
-  } | null;
+  originOffset?: Vector | null;
   informMutation?: boolean;
 }) => {
   if (shouldMaintainAspectRatio && newElement.type !== "selection") {
@@ -379,10 +373,10 @@ export const dragNewElement = ({
     // content — so it grows away from the point the drag started at
     dragNewTextElement({
       newElement,
-      anchorX: originX + (originOffset?.x ?? 0),
+      anchorX: originX + (originOffset?.[0] ?? 0),
       anchorRatio: shouldResizeFromCenter ? 0.5 : x < originX ? 1 : 0,
       pointerX: x,
-      nextY: originY + (originOffset?.y ?? 0),
+      nextY: originY + (originOffset?.[1] ?? 0),
       zoom,
       scene,
       renderEnvironment,
@@ -413,8 +407,8 @@ export const dragNewElement = ({
     scene.mutateElement(
       newElement,
       {
-        x: newX + (originOffset?.x ?? 0),
-        y: newY + (originOffset?.y ?? 0),
+        x: newX + (originOffset?.[0] ?? 0),
+        y: newY + (originOffset?.[1] ?? 0),
         width,
         height,
         ...imageInitialDimension,

@@ -1,4 +1,4 @@
-import { pointFrom } from "@excalidraw/math";
+import { pointFrom, vector } from "@excalidraw/math";
 
 import {
   Scene,
@@ -40,7 +40,7 @@ const pointerDownStateFor = (scene: Scene): PointerDownState => {
 const drag = (
   scene: Scene,
   selectedElements: NonDeletedExcalidrawElement[],
-  offset = { x: 20, y: 30 },
+  offset = vector(20, 30),
   pointerDownState = pointerDownStateFor(scene),
 ) => {
   dragSelectedElements(
@@ -48,7 +48,7 @@ const drag = (
     selectedElements,
     offset,
     scene,
-    { x: 0, y: 0 },
+    vector(0, 0),
     null,
   );
 };
@@ -221,14 +221,14 @@ describe("dragSelectedElements", () => {
     const versions = () => [rectangle.version, second.version];
     const initial = versions();
 
-    drag(scene, [rectangle, second], { x: 0, y: 0 }, originalState);
+    drag(scene, [rectangle, second], vector(0, 0), originalState);
     expect(versions()).toEqual(initial);
 
-    drag(scene, [rectangle, second], { x: 20, y: 30 }, originalState);
+    drag(scene, [rectangle, second], vector(20, 30), originalState);
     const moved = versions();
     expect(moved).toEqual(initial.map((version) => version + 1));
 
-    drag(scene, [rectangle, second], { x: 20, y: 30 }, originalState);
+    drag(scene, [rectangle, second], vector(20, 30), originalState);
     expect(versions()).toEqual(moved);
   });
 });

@@ -25,7 +25,12 @@ import {
 
 import { getCenterForBounds } from "@excalidraw/common";
 
-import type { LineSegment, LocalPoint, Radians } from "@excalidraw/math";
+import type {
+  LineSegment,
+  LocalPoint,
+  Radians,
+  Vector,
+} from "@excalidraw/math";
 import type { MapEntry, Mutable } from "@excalidraw/common/utility-types";
 import type { Bounds } from "@excalidraw/common";
 
@@ -1797,7 +1802,7 @@ export const getFrameArrowIdsToReattach = (
  */
 export const moveFrameArrows = (
   arrowIds: ReadonlySet<ExcalidrawElement["id"]>,
-  offset: { x: number; y: number },
+  offset: Vector,
   scene: Scene,
   opts?: {
     originalElements?: ElementsMap;
@@ -1816,8 +1821,8 @@ export const moveFrameArrows = (
     // its points too, as putting its ends on what they're bound to (which
     // moving it from where it was undoes) changes them
     const moved = {
-      x: original.x + offset.x,
-      y: original.y + offset.y,
+      x: original.x + offset[0],
+      y: original.y + offset[1],
       points: original.points,
     };
     if (isElbowArrow(arrow)) {
