@@ -44,7 +44,8 @@ export const start = async () => {
     "--use-webgpu-adapter=swiftshader",
     "--enable-features=Vulkan",
     "--use-vulkan=swiftshader",
-    "--use-angle=vulkan",
+    // not "vulkan", which needs a driver that CI doesn't have
+    "--use-angle=swiftshader",
     "--disable-accelerated-2d-canvas",
     "--disable-gpu-rasterization",
     // otherwise Linux puts the letters of unturned text on whole pixels, and those of turned text not
