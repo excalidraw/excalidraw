@@ -14,7 +14,7 @@ import {
   STICKY_NOTE_MIN_FONT_SIZE,
 } from "@excalidraw/common";
 
-import { newElementWith } from "@excalidraw/element";
+import { newElementWith, newTextElement } from "@excalidraw/element";
 import * as sizeHelpers from "@excalidraw/element";
 
 import { getStickyNoteLayout } from "@excalidraw/element";
@@ -337,6 +337,39 @@ describe("restoreElements", () => {
     )[0] as ExcalidrawTextElement;
 
     expect(restoredText.lineHeight).toBe(getLineHeight(textElement.fontFamily));
+  });
+
+  it.each([undefined, null])(
+    "should measure text elements whose dimensions are %s",
+    (missing) => {
+      const textElement = newTextElement({
+        text: "hello\nworld",
+        fontSize: 28,
+        x: 0,
+        y: 0,
+      });
+      const { width, height } = textElement;
+      expect(width).toBeGreaterThan(0);
+      expect(height).toBeGreaterThan(0);
+
+      const [restoredText] = restore.restoreElements(
+        [{ ...textElement, width: missing, height: missing } as any],
+        null,
+      );
+      expect(restoredText).toEqual(expect.objectContaining({ width, height }));
+    },
+  );
+
+  it("should only measure the missing dimension of a text element", () => {
+    const textElement = newTextElement({ text: "hello", x: 0, y: 0 });
+
+    const [restoredText] = restore.restoreElements(
+      [{ ...textElement, width: 321, height: undefined } as any],
+      null,
+    );
+    expect(restoredText).toEqual(
+      expect.objectContaining({ width: 321, height: textElement.height }),
+    );
   });
 
   it("should sanitize non-finite font sizes on text elements", () => {
