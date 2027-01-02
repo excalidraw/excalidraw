@@ -129,6 +129,40 @@ describe("parseClipboard()", () => {
     ]);
   });
 
+  it("keeps visible code when using HTML as the only text source", async () => {
+    const clipboardData = await parseClipboard(
+      await parseDataTransferEvent(
+        createPasteEvent({
+          types: {
+            "text/html": `<div><style>code { color: red; }</style><code>p { color: blue; }</code></div>`,
+          },
+        }),
+      ),
+    );
+    expect(clipboardData.text).toBe("p { color: blue; }");
+  });
+
+  it("skips embedded styles and scripts but keeps visible text and images", async () => {
+    const clipboardData = await parseClipboard(
+      await parseDataTransferEvent(
+        createPasteEvent({
+          types: {
+            "text/html": `<figure>
+              <style>figcaption { color: red; }</style>
+              <img src="https://example.com/chart.png" />
+              <script type="application/json">{"values":[1,2]}</script>
+              <figcaption>Weekly totals</figcaption>
+            </figure>`,
+          },
+        }),
+      ),
+    );
+    expect(clipboardData.mixedContent).toEqual([
+      { type: "imageUrl", value: "https://example.com/chart.png" },
+      { type: "text", value: "Weekly totals" },
+    ]);
+  });
+
   it("should parse text content alongside <image> `src` urls out of text/html", async () => {
     const clipboardData = await parseClipboard(
       await parseDataTransferEvent(
